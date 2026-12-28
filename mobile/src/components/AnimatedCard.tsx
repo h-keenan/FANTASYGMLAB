@@ -7,6 +7,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 
+import CardFrost, { FrostScope } from './CardFrost';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { glowShadow, gradients, lightGradients, motion, radii, shadows, spacing, type ThemeColors } from '../theme';
 
@@ -80,10 +81,11 @@ export default function AnimatedCard({ style, children, glow, glowColor, onPress
       }}
       {...rest}
     >
+      <CardFrost radius={radii.lg} />
       <Animated.View pointerEvents="none" style={[styles.highlight, highlightStyle]}>
         <LinearGradient colors={['#FFFFFF', 'rgba(255,255,255,0)']} style={StyleSheet.absoluteFillObject} />
       </Animated.View>
-      {children}
+      <FrostScope>{children}</FrostScope>
     </AnimatedPressable>
   );
 

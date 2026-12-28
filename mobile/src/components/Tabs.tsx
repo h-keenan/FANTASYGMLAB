@@ -137,7 +137,12 @@ export function useTabs({ id, tabs, initial, onChange }: { id: string; tabs: rea
   const panelInner = (
     <Animated.View
       accessibilityRole="none"
-      onLayout={(e: LayoutChangeEvent) => (width.value = e.nativeEvent.layout.width || 1, setMinHeight((prev) => nextPanelMinHeight(prev, e.nativeEvent.layout.height)))}
+      onLayout={(e: LayoutChangeEvent) => {
+        // Read the event NOW: React Native recycles it (nativeEvent becomes null) and a state updater can run later, during render.
+        const { width: w, height: h } = e.nativeEvent.layout;
+        width.value = w || 1;
+        setMinHeight((prev) => nextPanelMinHeight(prev, h));
+      }}
       style={{
         gap: spacing.lg,
         minHeight: minHeight > 0 ? minHeight : undefined,

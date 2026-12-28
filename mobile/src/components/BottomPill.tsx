@@ -79,7 +79,10 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
               showsHorizontalScrollIndicator={false}
               bounces={false}
               scrollEventThrottle={32}
-              onScroll={(e) => setContent((c) => (Math.abs(c.x - e.nativeEvent.contentOffset.x) > 1 ? { ...c, x: Math.round(e.nativeEvent.contentOffset.x) } : c))}
+              onScroll={(e) => {
+                const { x } = e.nativeEvent.contentOffset; // read now: the event is recycled before a late state updater runs
+                setContent((c) => (Math.abs(c.x - x) > 1 ? { ...c, x: Math.round(x) } : c));
+              }}
               onContentSizeChange={(w) => setContent((c) => (c.w === w ? c : { ...c, w }))}
               contentContainerStyle={styles.tabsContent}
             >

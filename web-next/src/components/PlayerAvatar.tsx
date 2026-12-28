@@ -146,7 +146,8 @@ export function PlayerAvatar({
   const glowIntensity = tier ? tierGlowIntensity(tierIdentity.tierId) : null;
   const glowStyle: GlowStyle | undefined = glowIntensity
     ? {
-        "--glow-color": ringColor,
+        // The halo is the player's value level; the ring keeps his position colour.
+        "--glow-color": `var(${tierIdentity.colorVar})`,
         "--glow-min": GLOW_STYLE_BY_INTENSITY[glowIntensity].min,
         "--glow-max": GLOW_STYLE_BY_INTENSITY[glowIntensity].max,
         "--glow-duration": GLOW_STYLE_BY_INTENSITY[glowIntensity].duration,

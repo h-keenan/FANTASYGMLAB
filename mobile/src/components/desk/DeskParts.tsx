@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 're
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 
+import CardFrost from '../CardFrost';
 import AppText from '../AppText';
 import LeagueCrest from '../LeagueCrest';
 import PlayerAvatarSlot from '../PlayerAvatarSlot';
@@ -22,7 +23,7 @@ export function usePanel() {
     () => ({
       colors,
       isDark,
-      panel: { backgroundColor: isDark ? 'rgba(20,21,26,0.82)' : 'rgba(255,255,255,0.9)', borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(60,60,67,0.18)', borderWidth: StyleSheet.hairlineWidth, borderRadius: 20 } as ViewStyle,
+      panel: { backgroundColor: isDark ? 'rgba(20,21,26,0.72)' : 'rgba(255,255,255,0.84)', borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(60,60,67,0.18)', borderWidth: StyleSheet.hairlineWidth, borderRadius: 20 } as ViewStyle,
       divider: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(60,60,67,0.16)',
       live: isDark ? '#8ec5ff' : '#0a5db8',
     }),
@@ -139,6 +140,7 @@ export function LeaguesWindow({ rows, onOpen, note }: { rows: DeskLeagueView[]; 
   const { panel, colors, divider, isDark } = usePanel();
   return (
     <View style={[panel, styles.leagues]} testID="desk-leagues">
+      <CardFrost radius={20} />
       {rows.map((r, i) => (
         <ZoomWindow key={r.id} onOpen={() => onOpen(r.id)} accessibilityLabel={r.label} accessibilityHint="Opens this week's matchup" style={[styles.leagueRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: divider }]} testID={`desk-league-${r.id}`}>
           <LeagueCrest leagueId={r.id} name={r.name} size={40} />
@@ -182,6 +184,7 @@ export function MovesPanel({ view, onOpen, style }: { view: MovesPanelView; onOp
   const label = view.count > 0 ? `Moves to make, ${view.count}. First: ${view.first}` : `Moves to make. ${view.note}`;
   return (
     <ZoomWindow onOpen={onOpen} accessibilityLabel={label} accessibilityHint="Opens your moves" style={[panel, styles.panel, style]} testID="desk-moves">
+      <CardFrost radius={20} />
       <AppText style={[styles.panelTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>
         Moves to make
       </AppText>
@@ -239,6 +242,7 @@ export function PlayersPanel({ players, onOpen, style }: { players: DeskPlayerVi
       style={[panel, styles.panel, style]}
       testID="desk-players"
     >
+      <CardFrost radius={20} />
       <AppText style={[styles.panelTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>
         Your players
       </AppText>
@@ -258,6 +262,7 @@ export function StepsWindow({ steps, onOpen }: { steps: FirstStep[]; onOpen: (ke
   const { panel, colors, divider } = usePanel();
   return (
     <View style={[panel, styles.leagues]} testID="desk-steps">
+      <CardFrost radius={20} />
       <AppText style={[styles.panelTitle, { color: colors.textPrimary, paddingHorizontal: spacing.lg, paddingTop: spacing.md }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
         First steps
       </AppText>
@@ -284,6 +289,7 @@ export function DeskNote({ text, action, onAction }: { text: string; action?: st
   const { panel, colors } = usePanel();
   return (
     <View style={[panel, styles.note]} accessibilityRole="text">
+      <CardFrost radius={20} />
       <AppText style={[styles.rowSub, { color: colors.textPrimary, flex: 1 }]} maxFontSizeMultiplier={1.3}>
         {text}
       </AppText>
@@ -367,6 +373,7 @@ export function TodayButton({ leagueName, onOpen }: { leagueName: string; onOpen
   const { panel, colors } = usePanel();
   return (
     <ZoomWindow onOpen={onOpen} accessibilityLabel={`Today, ${leagueName}`} accessibilityHint="Opens Today for this league" style={[panel, styles.todayButton]} testID="desk-today">
+      <CardFrost radius={20} />
       <View style={styles.todayText}>
         <AppText style={[styles.todayLabel, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>
           Today

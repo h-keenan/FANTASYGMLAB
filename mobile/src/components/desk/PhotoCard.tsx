@@ -3,6 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 
+import CardFrost from '../CardFrost';
 import AppText from '../AppText';
 import ZoomWindow from './ZoomWindow';
 import { usePanel } from './DeskParts';
@@ -64,6 +65,7 @@ export default function PhotoCard({
   const artWidth = tall ? 150 : 104;
   return (
     <View style={[panel, styles.card, { minHeight: tall ? 128 : 84 }, style]}>
+      <CardFrost radius={radii.lg} />
       {block ? (
         <LinearGradient pointerEvents="none" colors={[tint(block, 0), tint(block, isDark ? 0.85 : 0.6)]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={[styles.wash, { width: artWidth * 1.6 }]} />
       ) : null}

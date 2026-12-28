@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
+import CardFrost, { FrostScope } from './CardFrost';
 import GlassEdges from './GlassEdges';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -68,6 +69,7 @@ export default function GlassCard({
   const cardStyle = [styles.card, radius === 'md' && styles.radiusMd, isPrimary && styles.primary, styles[pad], onPress && styles.tap, style];
   const inner = (
     <>
+      <CardFrost radius={radius === 'md' ? radii.md : radii.lg} />
       {/* Top-edge catch-light: the first layer of web's --glass-bg (white 8% fading out by 34% of the height). */}
       <LinearGradient
         pointerEvents="none"
@@ -76,7 +78,7 @@ export default function GlassCard({
         style={[styles.highlight, radius === 'md' && styles.radiusMd]}
       />
       <GlassEdges radius={radius === 'md' ? radii.md : radii.lg} shade />
-      {children}
+      <FrostScope>{children}</FrostScope>
     </>
   );
   if (onPress) {
