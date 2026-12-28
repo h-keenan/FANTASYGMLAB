@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, View, StyleSheet, DeviceEventEmitter } from 'react-native';
+import { ActivityIndicator, AppState, View, StyleSheet, DeviceEventEmitter } from 'react-native';
 import PressableScale from './PressableScale';
 import { OPEN_GUESS_EVENT } from '../lib/orbEvents';
 
@@ -18,11 +18,9 @@ import {
   setDismissedGuessThePlayerPickId,
 } from '../lib/guessThePlayerDismissed';
 import { guessThePlayerStreakCaption, shouldShowGuessThePlayerPrompt } from '../lib/guessThePlayerPrompt';
-import { pushTapQueue } from '../lib/pushNotifications';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, typography, type ThemeColors, scrim, FS } from '../theme';
-import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
-import Icon from './Icon';
+import { radii, spacing, typography, type ThemeColors } from '../theme';
+import AutoPopupSheet, { useAutoPopup } from './AutoPopupSheet';
 
 type RevealState = {
   correct: boolean;
@@ -63,6 +61,9 @@ export default function GuessThePlayerPrompt() {
   const [reveal, setReveal] = useState<RevealState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const loadedDismissed = useRef(false);
+  // Opens by itself only under the shared rules (lib/autoPopup.ts); the Dashboard card opens it by hand.
+  const wants = shouldShowGuessThePlayerPrompt(response, dismissedPickId);
+  const popup = useAutoPopup('guess-the-player', wants);
 
   const applyResponse = (result: GuessThePlayerResponse) => {
     setResponse(result);
@@ -85,8 +86,12 @@ export default function GuessThePlayerPrompt() {
 
   // The Dashboard's Guess the Player card re-opens today's prompt.
   useEffect(() => {
-    const subscription = DeviceEventEmitter.addListener(OPEN_GUESS_EVENT, () => setDismissedPickId(null));
+    const subscription = DeviceEventEmitter.addListener(OPEN_GUESS_EVENT, () => {
+      setDismissedPickId(null);
+      popup.openNow();
+    });
     return () => subscription.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -102,20 +107,13 @@ export default function GuessThePlayerPrompt() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // `dismissedPickId` always finishes loading from storage before `response`
-  // is ever set (both awaited in sequence in the mount effect above), so
-  // gating on `response` having real data is already enough to guarantee
-  // the dismissed-check below never runs against a not-yet-loaded `null`.
-  // A tapped push owns the screen: never cover (or race) the screen it routes to.
-  const [, forceRender] = useState(0);
-  useEffect(() => pushTapQueue.subscribe(() => forceRender((n) => n + 1)), []);
-  const visible = !pushTapQueue.isHoldingScreen() && shouldShowGuessThePlayerPrompt(response, dismissedPickId);
-  if (!visible || !response?.prompt) return null;
+  if (!response?.prompt) return null;
   const prompt = response.prompt;
 
   function dismiss() {
     setDismissedPickId(prompt.pick_id);
     void setDismissedGuessThePlayerPickId(prompt.pick_id);
+    popup.close();
   }
 
   async function handleGuess(option: GuessThePlayerOption) {
@@ -150,19 +148,15 @@ export default function GuessThePlayerPrompt() {
   }
 
   return (
-    <SheetModal visible transparent animationType="fade" onRequestClose={dismiss}>
-      <Pressable style={styles.backdrop}>
-        <SwipeDismissCard style={styles.sheet} onDismiss={dismiss} testID="guess-the-player-prompt">
-          <View style={styles.headerRow}>
-            <View style={styles.headerText}>
-              <AppText style={styles.kicker}>Guess the Player</AppText>
-              <AppText style={styles.title}>Whose stats are these?</AppText>
-            </View>
-            <PressableScale onPress={dismiss} hitSlop={8} accessibilityLabel="Dismiss Guess the Player">
-              <Icon name="close" size="sm" color={colors.textTertiary} />
-            </PressableScale>
-          </View>
-
+    <AutoPopupSheet
+      visible={popup.open}
+      onClose={dismiss}
+      kicker="Guess the Player"
+      title="Whose stats are these?"
+      testID="guess-the-player-prompt"
+      closeLabel="Dismiss Guess the Player"
+    >
+      <>
           <View style={styles.identityRow}>
             <PlayerAvatar playerId={reveal ? reveal.correctPlayer.player_id : null} tier={prompt.tier} size={56} />
             <View style={styles.identityText}>
@@ -237,36 +231,13 @@ export default function GuessThePlayerPrompt() {
           {error ? <AppText style={styles.errorText}>{error}</AppText> : null}
 
           <AppText style={styles.streakText}>{guessThePlayerStreakCaption(response.streak)}</AppText>
-        </SwipeDismissCard>
-      </Pressable>
-    </SheetModal>
+      </>
+    </AutoPopupSheet>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: scrim,
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: spacing.lg,
-    },
-    sheet: {
-      backgroundColor: colors.sheetBacking,
-      borderRadius: radii.lg,
-      borderWidth: 1,
-      borderColor: colors.glassBorder,
-      padding: spacing.lg,
-      width: '100%',
-      maxWidth: 420,
-      gap: spacing.md,
-    },
-    headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
-    headerText: { flex: 1, gap: 2 },
-    kicker: { ...typography.kicker, color: colors.accent },
-    title: { ...typography.heading, color: colors.textPrimary },
-    closeGlyph: { fontSize: FS.bodyLg, color: colors.textTertiary, paddingTop: 2 },
     identityRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     identityText: { flex: 1, gap: 4 },
     name: { ...typography.heading, color: colors.textPrimary },

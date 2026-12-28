@@ -73,6 +73,11 @@ export const USER_SCOPED_KEEP_BASES: readonly string[] = [
   "fgl:college-football-interest",
   // app: the intro tutorial is finished per account, so a new account on a used phone still gets it
   "fgl:onboarding-complete",
+  // app: auto pop-ups. A close is remembered for the day and the app-open count for the account, even across sign-out
+  "fgl:auto-popup-closed-day:guess-the-player",
+  "fgl:auto-popup-closed-day:name-match",
+  "fgl:auto-popup-closed-day:trade-outcome",
+  "fgl:launch-count",
 ];
 
 function isKeptUserScopedKey(key: string): boolean {

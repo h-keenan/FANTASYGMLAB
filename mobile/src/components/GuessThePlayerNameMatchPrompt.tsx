@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, View, StyleSheet } from 'react-native';
+import { ActivityIndicator, AppState, View, StyleSheet } from 'react-native';
 import PressableScale from './PressableScale';
 
 import AppText from './AppText';
@@ -19,11 +19,9 @@ import {
   guessThePlayerStreakCaption,
   shouldShowGuessThePlayerNameMatchPrompt,
 } from '../lib/guessThePlayerNameMatchPrompt';
-import { pushTapQueue } from '../lib/pushNotifications';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, typography, type ThemeColors, scrim, FS } from '../theme';
-import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
-import Icon from './Icon';
+import { radii, spacing, typography, type ThemeColors } from '../theme';
+import AutoPopupSheet, { useAutoPopup } from './AutoPopupSheet';
 
 type RevealState = {
   correct: boolean;
@@ -60,6 +58,8 @@ export default function GuessThePlayerNameMatchPrompt() {
   const [reveal, setReveal] = useState<RevealState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const loadedDismissed = useRef(false);
+  // Opens by itself only under the shared rules (lib/autoPopup.ts: connected league, not the first session, one per app open).
+  const popup = useAutoPopup('name-match', shouldShowGuessThePlayerNameMatchPrompt(response, dismissedPickId));
 
   const applyResponse = (result: GuessThePlayerNameMatchResponse) => {
     setResponse(result);
@@ -93,17 +93,14 @@ export default function GuessThePlayerNameMatchPrompt() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A tapped push owns the screen: never cover (or race) the screen it routes to.
-  const [, forceRender] = useState(0);
-  useEffect(() => pushTapQueue.subscribe(() => forceRender((n) => n + 1)), []);
-  const visible = !pushTapQueue.isHoldingScreen() && shouldShowGuessThePlayerNameMatchPrompt(response, dismissedPickId);
-  if (!visible || !response?.prompt) return null;
+  if (!response?.prompt) return null;
   const prompt = response.prompt;
   const slotEntries = Object.entries(prompt.slots).sort(([a], [b]) => a.localeCompare(b));
 
   function dismiss() {
     setDismissedPickId(prompt.pick_id);
     void setDismissedGuessThePlayerNameMatchPickId(prompt.pick_id);
+    popup.close();
   }
 
   async function handleGuess(slot: string) {
@@ -138,19 +135,15 @@ export default function GuessThePlayerNameMatchPrompt() {
   }
 
   return (
-    <SheetModal visible transparent animationType="fade" onRequestClose={dismiss}>
-      <Pressable style={styles.backdrop}>
-        <SwipeDismissCard style={styles.sheet} onDismiss={dismiss} testID="guess-the-player-name-match-prompt">
-          <View style={styles.headerRow}>
-            <View style={styles.headerText}>
-              <AppText style={styles.kicker}>Name Match</AppText>
-              <AppText style={styles.title}>Who Is Who?</AppText>
-            </View>
-            <PressableScale onPress={dismiss} hitSlop={8} accessibilityLabel="Dismiss Name Match">
-              <Icon name="close" size="sm" color={colors.textTertiary} />
-            </PressableScale>
-          </View>
-
+    <AutoPopupSheet
+      visible={popup.open}
+      onClose={dismiss}
+      kicker="Name Match"
+      title="Who Is Who?"
+      testID="guess-the-player-name-match-prompt"
+      closeLabel="Dismiss Name Match"
+    >
+      <>
           <View style={styles.identitiesRow}>
             {[
               { identity: prompt.famous_player, kicker: 'Known Name' },
@@ -227,36 +220,13 @@ export default function GuessThePlayerNameMatchPrompt() {
           {error ? <AppText style={styles.errorText}>{error}</AppText> : null}
 
           <AppText style={styles.streakText}>{guessThePlayerStreakCaption(response.streak)}</AppText>
-        </SwipeDismissCard>
-      </Pressable>
-    </SheetModal>
+      </>
+    </AutoPopupSheet>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: scrim,
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: spacing.lg,
-    },
-    sheet: {
-      backgroundColor: colors.sheetBacking,
-      borderRadius: radii.lg,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      padding: spacing.lg,
-      width: '100%',
-      maxWidth: 420,
-      gap: spacing.md,
-    },
-    headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
-    headerText: { flex: 1, gap: 2 },
-    kicker: { ...typography.kicker, color: colors.accent },
-    title: { ...typography.heading, color: colors.textPrimary },
-    closeGlyph: { fontSize: FS.bodyLg, color: colors.textTertiary, paddingTop: 2 },
     identitiesRow: { flexDirection: 'row', gap: spacing.md },
     identityColumn: { flex: 1, gap: 2 },
     identityKicker: { ...typography.caption, color: colors.textTertiary },
