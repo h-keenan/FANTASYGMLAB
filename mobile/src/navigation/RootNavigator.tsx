@@ -267,7 +267,7 @@ const GmTargetsRedirect = createLegacyRedirectScreen('GmTargets');
 const TeamStanceRedirect = createLegacyRedirectScreen('TeamStance');
 const PlayoffOddsRedirect = createLegacyRedirectScreen('PlayoffOdds');
 const EspnWaiversScreen = withEspnGate(WaiversScreen);
-const EspnDashboardScreen = withEspnGate(DashboardScreen);
+const EspnDashboardScreen = withZoom(withEspnGate(DashboardScreen));
 const EspnGamesScreen = withEspnGate(GamesScreen);
 const EspnCommissionerScreen = withEspnGate(CommissionerScreen);
 const EspnDraftCenterScreen = withEspnGate(DraftCenterScreen);
@@ -579,6 +579,7 @@ export default function RootNavigator() {
           <AppStack.Screen
             name="Dashboard"
             component={EspnDashboardScreen}
+            options={zoomOptions}
           />
           <AppStack.Screen name="Trades" component={TradesScreen} />
           <AppStack.Screen name="TradeOffer" component={TradeOfferScreen} />
