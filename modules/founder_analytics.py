@@ -1103,7 +1103,6 @@ def build_report(
                 else " on this instance's JSONL."
             ),
             "Conversion rates are omitted because these counts cannot represent all users.",
-            "Enable DYNASTYGM_LAUNCH_ANALYTICS=1 on FANTASYGMLAB to record new events.",
             (
                 f"Excluded {bot_filtered_sessions} likely bot/crawler session(s) from these counts "
                 "(single SEO-page view, no referrer, no further activity in this window); "
@@ -1111,5 +1110,10 @@ def build_report(
                 "modules.launch_analytics.is_bot_user_agent and "
                 "modules.founder_analytics._filter_bot_like_sessions."
             ),
-        ],
+        ]
+        + (
+            []
+            if enabled
+            else ["Event saving is OFF: set DYNASTYGM_LAUNCH_ANALYTICS=1 on the API to record new events."]
+        ),
     }

@@ -1628,6 +1628,12 @@ _FOUNDER_EXPORT_SAFE_KEYS = (
     "read_truncated",
     "partial_notes",
 )
+# Count tables for the exporter's Feature Adoption and premium funnel tabs. Rows are rebuilt from these fields only, so a
+# new field on the internal report never reaches the export by itself. Names come from fixed server maps, not clients.
+_FOUNDER_EXPORT_COUNT_TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
+    "product_modules": ("module", ("users", "sessions", "views", "meaningful_interactions")),
+    "premium": ("event", ("count",)),
+}
 # Defense in depth: nothing identifying may ever leave through this route even if a future report field adds one.
 _FOUNDER_EXPORT_FORBIDDEN_KEYS = frozenset(
     {"email", "user_id", "user_key", "account_hash", "anon_id", "session_key", "username", "name", "token", "league_id"}
@@ -1640,6 +1646,25 @@ def _founder_export_scrub(value: Any) -> Any:
     if isinstance(value, list):
         return [_founder_export_scrub(v) for v in value]
     return value
+
+
+def _founder_export_count_tables(report: dict[str, Any]) -> dict[str, Any]:
+    """The count tables of ``report``, reduced to a name, its label and whole-number totals."""
+
+    out: dict[str, Any] = {}
+    for table, (name_key, count_keys) in _FOUNDER_EXPORT_COUNT_TABLES.items():
+        rows = []
+        for item in report.get(table) or []:
+            if not isinstance(item, dict) or not isinstance(item.get(name_key), str):
+                continue
+            row: dict[str, Any] = {name_key: item[name_key]}
+            if isinstance(item.get("label"), str):
+                row["label"] = item["label"]
+            row.update({k: item[k] for k in count_keys if isinstance(item.get(k), int)})
+            rows.append(row)
+        if rows:
+            out[table] = rows
+    return out
 
 
 def _founder_export_local_hit(scope: str, limit: int) -> bool:
@@ -1699,7 +1724,10 @@ def get_founder_export_analytics(
         "ok": True,
         "export_schema_version": 1,
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "report": _founder_export_scrub({k: report.get(k) for k in _FOUNDER_EXPORT_SAFE_KEYS if k in report}),
+        "report": {
+            **_founder_export_scrub({k: report.get(k) for k in _FOUNDER_EXPORT_SAFE_KEYS if k in report}),
+            **_founder_export_count_tables(report),
+        },
     }
     _FOUNDER_EXPORT_CACHE[window_key] = (time.time(), payload)
     return payload
