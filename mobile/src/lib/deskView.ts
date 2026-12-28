@@ -358,11 +358,15 @@ export interface DeskScreenState {
 
 export function screenState(glance: DeskGlance | null, live: DeskLive | null, glanceLoaded: boolean, glanceFailed: boolean): DeskScreenState {
   const leagues = glance?.leagues ?? [];
+  // The server sends the Pro upsell to EVERY Free account, with or without leagues, so an upsell says nothing about
+  // whether the account has a league. Zero cards, no failed cards and a read that worked is what "no leagues" means:
+  // the start choices show then, and the upsell is only for a Free account that has something to upgrade.
+  const noLeagues = glanceLoaded && leagues.length === 0 && !glance?.failed_leagues?.length && glance?.reason !== 'saved_leagues_unavailable';
   return {
     loading: !glance && !glanceLoaded && !glanceFailed,
-    noLeagues: glanceLoaded && leagues.length === 0 && !glance?.failed_leagues?.length && !glance?.upsell,
+    noLeagues,
     offseason: live?.state === 'offseason',
-    upsell: leagues.length === 0 && glance?.upsell ? glance.upsell : null,
+    upsell: leagues.length === 0 && !noLeagues && glance?.upsell ? glance.upsell : null,
     failedLeagues: (glance?.failed_leagues ?? []).map((f) => f.league_name).filter(Boolean),
   };
 }

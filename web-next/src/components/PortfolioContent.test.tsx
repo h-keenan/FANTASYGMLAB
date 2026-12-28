@@ -432,6 +432,18 @@ describe("PortfolioContent", () => {
     expect(screen.getByRole("link", { name: "Connect a league" })).toHaveAttribute("href", "/connect-league");
   });
 
+  it("a Free account with zero saved leagues gets the start choices, not the Pro box", () => {
+    render(
+      <PortfolioContent
+        data={{ ...BASE_RESPONSE, is_premium: false, leagues: [], upsell: { title: "See every league at a glance", body: "Pro." } }}
+        savedLeagueCount={0}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Connect a league" })).toHaveAttribute("href", "/connect-league");
+    expect(screen.getByTestId("sample-league-link")).toBeInTheDocument();
+    expect(screen.queryByText("See every league at a glance")).not.toBeInTheDocument();
+  });
+
   it("shows free accounts the upsell (their upgrade path), not the add link", () => {
     render(<PortfolioContent data={{ ...BASE_RESPONSE, is_premium: false }} />);
     expect(screen.queryByRole("link", { name: "Connect a league" })).not.toBeInTheDocument();

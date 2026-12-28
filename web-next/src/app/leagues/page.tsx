@@ -184,6 +184,7 @@ export default function LeaguesHomePage() {
       onNearEnd={releaseMoreLeagues}
       windowSize={windowSize}
       archivedLeagues={index.archived_leagues}
+      savedLeagueCount={index.saved_leagues?.length}
       onArchiveChange={({ kind, needsReload }) => {
         // The saved snapshot would repaint a stale league on the next visit; the next index read is the truth.
         writePortfolioSnapshot(safeLocalStorage(), userId, PORTFOLIO_LENS, null);

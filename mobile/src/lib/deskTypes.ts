@@ -75,6 +75,8 @@ export interface DeskGlance {
   leagues?: DeskLeague[];
   failed_leagues?: Array<{ league_id: string; league_name: string; reason?: string }>;
   upsell?: { title: string; body: string } | null;
+  /** Set when the server could not read the saved leagues (then an empty list does not mean no leagues). */
+  reason?: string;
   nfl_games?: DeskLegacyGame[];
   updated_at?: string;
 }

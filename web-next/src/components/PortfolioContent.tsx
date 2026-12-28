@@ -517,8 +517,12 @@ export function PortfolioContent({
   windowSize = Number.MAX_SAFE_INTEGER,
   archivedLeagues = [],
   onArchiveChange,
+  savedLeagueCount,
 }: {
   data: PortfolioResponse;
+  /** How many leagues the account has saved, when the page knows. 0 means a Free account with nothing to upgrade yet:
+   * it gets the start choices, not the Pro box (the server sends that upsell to every Free account). */
+  savedLeagueCount?: number;
   /** Saved-league order (progressive loading); defaults to data.leagues' own order. */
   order?: string[];
   /** Saved leagues whose row hasn't arrived yet — rendered as skeleton cards in place. */
@@ -621,7 +625,7 @@ export function PortfolioContent({
     }
   };
 
-  if (!data.is_premium) {
+  if (!data.is_premium && savedLeagueCount !== 0) {
     return (
       <main className="page-shell">
         <PageTitle page="Your leagues" />
