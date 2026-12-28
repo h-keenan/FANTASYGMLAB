@@ -47,7 +47,6 @@ import { useDeskRefresh, useDeskState } from '../lib/useDesk';
 import { buildDoThisFirst } from '../lib/todayFirst';
 import { TodayAllClear, handledRows } from '../components/TodayDoFirst';
 import { nextLockAtMs } from '../lib/lineupLock';
-import { LargeTitle } from '../components/TitleKit';
 import { TODAY_COPY } from '../lib/todayHeroView';
 import TodayOverview from '../components/TodayOverview';
 import { useRosterAlerts } from '../lib/useRosterAlerts';
@@ -564,6 +563,63 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const matchupGames = dayGamesToViews(todayGames(matchup));
   const scoreGames = liveGames.length ? liveGames : matchupGames.length ? matchupGames : gameViews(null, deskState.snapshot.glance, nowMs);
   const hasNewsFeed = rosterAlerts.rostered.length > 0 || watchItems.length > 0 || rosterAlerts.roundupNotice != null || rosterAlerts.recapReadyWeek != null;
+  // With the Moves cards on screen the same actions would read twice (Also today, All clear), so they fold into the one collapsed More; the Alerts deep link keeps them in the page so it can scroll to them.
+  const foldOverview = !matchupQuery.isPending && queue.all.length > 0 && !focusAlerts;
+  const overviewBlock = (
+    <>
+      <View
+        style={styles.sectionLead}
+        onLayout={(event) => {
+          alertsY.current = event.nativeEvent.layout.y;
+          scrollToAlerts();
+        }}
+      >
+        <TodayOverview
+          overview={overview}
+          leagueId={leagueId}
+          leagueName={leagueName}
+          onNavigate={navigate}
+          onReadAlert={rosterAlerts.markRead}
+          pending={queuePending}
+          proUpsell={queue.proUpsell}
+          entitlement={entitlement}
+          quietReason={dashboardData?.quiet_reason}
+          heroKind={first?.kind ?? null}
+          showHandled={!heroDecision}
+          forceNewsOpen={focusAlerts}
+          newsBody={
+            hasNewsFeed ? (
+              <AlertsSection
+                leagueId={leagueId}
+                leagueName={leagueName}
+                alerts={rosterAlerts}
+                watchBody={
+                  <WatchlistRows
+                    snapshot={null}
+                    items={watchItems}
+                    leagueId={leagueId}
+                    leagueName={leagueName}
+                    navigation={navigation}
+                    newRecommendationIds={newRecommendationIds}
+                    showExplanations={showExplanations}
+                  />
+                }
+              />
+            ) : undefined
+          }
+        />
+      </View>
+
+      {/* Everything already handled, folded into one collapsed group under the overview. */}
+      {heroDecision && handledRows(overview.rows).length > 0 ? (
+        <DismissibleModule leagueId={leagueId} id="allclear" label={TODAY_COPY.allClear}>
+          <TodayAllClear rows={overview.rows} />
+        </DismissibleModule>
+      ) : null}
+
+    </>
+  );
+
   return (
     <View style={styles.root}>
       <GridBackground />
@@ -571,7 +627,6 @@ export default function DashboardScreen({ route, navigation }: Props) {
       {/* Module order: lib/dashboardLayout.ts DASHBOARD_MODULE_ORDER (same on web). */}
       {/* The title and its freshness lines are ONE head group (rhythm.title between them); the content container's gap (rhythm.stack) spaces every module under it. Web twin: data-testid="today-head". */}
       <View style={styles.head} testID="today-head">
-        <LargeTitle>{leagueName}</LargeTitle>
         {dashboardData ? <StaleNote updatedAt={dashboardQuery.dataUpdatedAt} refreshFailed={dashboardQuery.isRefetchError} /> : null}
         {/* Served from last-known provider data after a failed refresh: say how old it is (shared FreshnessLabel). */}
         {dashboardData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={dashboardData.sleeper_data_as_of} style={styles.headLine} /> : null}
@@ -644,55 +699,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
       <DirectionCheckinCard leagueId={leagueId} leagueName={leagueName} onNavigate={navigate} />
 
-      <View
-        style={styles.sectionLead}
-        onLayout={(event) => {
-          alertsY.current = event.nativeEvent.layout.y;
-          scrollToAlerts();
-        }}
-      >
-        <TodayOverview
-          overview={overview}
-          leagueId={leagueId}
-          leagueName={leagueName}
-          onNavigate={navigate}
-          onReadAlert={rosterAlerts.markRead}
-          pending={queuePending}
-          proUpsell={queue.proUpsell}
-          entitlement={entitlement}
-          quietReason={dashboardData?.quiet_reason}
-          heroKind={first?.kind ?? null}
-          showHandled={!heroDecision}
-          forceNewsOpen={focusAlerts}
-          newsBody={
-            hasNewsFeed ? (
-              <AlertsSection
-                leagueId={leagueId}
-                leagueName={leagueName}
-                alerts={rosterAlerts}
-                watchBody={
-                  <WatchlistRows
-                    snapshot={null}
-                    items={watchItems}
-                    leagueId={leagueId}
-                    leagueName={leagueName}
-                    navigation={navigation}
-                    newRecommendationIds={newRecommendationIds}
-                    showExplanations={showExplanations}
-                  />
-                }
-              />
-            ) : undefined
-          }
-        />
-      </View>
-
-      {/* Everything already handled, folded into one collapsed group under the overview. */}
-      {heroDecision && handledRows(overview.rows).length > 0 ? (
-        <DismissibleModule leagueId={leagueId} id="allclear" label={TODAY_COPY.allClear}>
-          <TodayAllClear rows={overview.rows} />
-        </DismissibleModule>
-      ) : null}
+      {foldOverview ? null : overviewBlock}
 
       {/* First-run trial offer, after the person has seen their own Today
           briefing (paywall after connect). Dismissible; nothing is gated. */}
@@ -706,6 +713,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       {/* Secondary modules stay collapsed behind "More" so the actionable ones
           above are reachable without scrolling past them. */}
       <DashboardMore>
+        {foldOverview ? overviewBlock : null}
         {readyRecap ? (
           <View>
             <SectionHeading title="Storylines" icon="newspaper-outline" />

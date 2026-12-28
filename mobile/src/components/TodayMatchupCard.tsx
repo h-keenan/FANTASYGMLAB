@@ -81,7 +81,7 @@ export default function TodayMatchupCard({
           testID="today-matchup-toggle"
         >
           {ring.pct != null ? (
-            <CircularProgressRing percent={ring.pct} size={96} strokeWidth={8} color={tone} valueLabel={`${Math.round(ring.pct)}%`} valueFontScale={0.24} label="to win" />
+            <CircularProgressRing percent={ring.pct} size={84} strokeWidth={7} color={tone} valueLabel={`${Math.round(ring.pct)}%`} valueFontScale={0.24} label="to win" />
           ) : (
             <AppText style={styles.caption}>{ring.mine == null ? (ring.beforeKickoff ? 'Games have not started' : 'Score not available yet') : 'Win chance not modeled'}</AppText>
           )}

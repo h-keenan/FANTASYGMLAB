@@ -156,7 +156,7 @@ export function DashboardTeamStats({
  */
 export function DashboardMore({ children }: { children?: React.ReactNode }) {
   return (
-    <CompactModule id="today.more" title="More" testID="dashboard-more" tone="muted" parts={[{ key: 'a', text: 'Quick actions, standings' }]}>
+    <CompactModule id="today.more" title="More" testID="dashboard-more" tone="muted" parts={[{ key: "a", text: "Also today, quick actions, standings" }]}>
       {children}
     </CompactModule>
   );

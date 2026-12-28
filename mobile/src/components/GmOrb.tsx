@@ -297,7 +297,7 @@ function NavRow({
           {destination.subtitle}
         </AppText>
       </View>
-      {unreadCount ? (
+      {unreadCount && !isCurrent ? (
         <View style={styles.unreadCountBadge}>
           <AppText style={styles.unreadCountBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</AppText>
         </View>
@@ -884,7 +884,7 @@ function createStyles(colors: ThemeColors) {
     color: colors.accent,
     letterSpacing: 0.6,
   },
-  sheetTitle: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
+  sheetTitle: { fontSize: FS.title, lineHeight: FS.title + 8, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
   // Same searchInput treatment Players/Waivers already use (border + sm
   // radius + background-toned fill) — this sheet's background is
   // `backgroundElevated`, so the input itself still uses the app's base
