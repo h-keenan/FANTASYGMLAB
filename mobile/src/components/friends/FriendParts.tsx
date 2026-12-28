@@ -12,6 +12,8 @@ import PremiumLock from '../PremiumLock';
 import { Surface } from '../kit';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import { api } from '../../lib/api';
+import { FriendGlyph } from './FriendGlyph';
+import type { FriendGlyphName } from '../../lib/friendGlyphs';
 import { FOOTER_SCROLL } from '../../lib/footerScroll';
 import {
   BIRTHDAY_BODY,
@@ -52,13 +54,13 @@ export function FriendScroll({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function NoteRow({ children, title }: { children: string; title?: string }) {
+export function NoteRow({ children, title, glyph }: { children: string; title?: string; glyph?: FriendGlyphName }) {
   const styles = useFriendStyles();
   const { colors } = useThemeMode();
   return (
     <Surface open>
       <View style={styles.noteRow}>
-        <Ionicons name="information-circle-outline" size={20} color={colors.accent} accessibilityElementsHidden importantForAccessibility="no" />
+        {glyph ? <FriendGlyph name={glyph} size={20} color={colors.accent} /> : <Ionicons name="information-circle-outline" size={20} color={colors.accent} accessibilityElementsHidden importantForAccessibility="no" />}
         <AppText style={styles.noteText}>
           {title ? <AppText style={styles.strong}>{title} </AppText> : null}
           {children}
@@ -169,7 +171,11 @@ function createStyles(colors: ThemeColors) {
     ring: { width: 72, height: 72, borderRadius: radii.pill, borderWidth: 5, alignItems: 'center', justifyContent: 'center' },
     ringValue: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
     ringUnit: { fontSize: FS.caption, color: colors.textSecondary },
-    check: { width: 28, height: 28, borderRadius: radii.pill, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+    check: { width: 28, height: 28, borderRadius: radii.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+    choiceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    pill: { alignSelf: 'flex-start', minHeight: 36, borderRadius: radii.pill, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', marginTop: spacing.xs },
+    pillText: { fontSize: FS.body, fontWeight: '700' },
+    openSeat: { width: 40, height: 40, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.hairline, alignItems: 'center', justifyContent: 'center' },
     plus: { width: 36, height: 36, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.hairline, alignItems: 'center', justifyContent: 'center' },
     score: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary },
   });

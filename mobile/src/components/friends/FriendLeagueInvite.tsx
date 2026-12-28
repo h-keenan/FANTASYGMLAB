@@ -7,6 +7,8 @@ import EmptyState from '../EmptyState';
 import ErrorState from '../ErrorState';
 import { SkeletonCard } from '../Skeleton';
 import { Surface } from '../kit';
+import { FriendGlyph } from './FriendGlyph';
+import { useThemeMode } from '../../context/ThemeModeContext';
 import { api } from '../../lib/api';
 import {
   INVITE_BODY,
@@ -29,6 +31,7 @@ const REFRESH_MS = 15_000;
 /** Step 5: the link, who has joined, and the practice note. The app opens its share sheet (web copies the link). Web twin: FriendLeagueInvite.tsx. */
 export function FriendLeagueInvite({ code, onHome }: { code: string; onHome: () => void }) {
   const styles = useFriendStyles();
+  const { colors } = useThemeMode();
   const [league, setLeague] = useState<FriendLeague | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
@@ -78,9 +81,12 @@ export function FriendLeagueInvite({ code, onHome }: { code: string; onHome: () 
         <AppText style={styles.body}>{INVITE_BODY}</AppText>
       </View>
       <Surface open>
-        <View style={styles.tight}>
-          <AppText style={styles.cardTitle} selectable testID="invite-link">{friendJoinLinkDisplay(league.code)}</AppText>
-          <AppText style={styles.body} selectable>{`Or tell them the code ${league.code}`}</AppText>
+        <View style={[styles.rowBetween, { justifyContent: 'flex-start' }]}>
+          <FriendGlyph name="link" size={24} color={colors.accent} />
+          <View style={[styles.tight, styles.flex]}>
+            <AppText style={styles.cardTitle} selectable testID="invite-link">{friendJoinLinkDisplay(league.code)}</AppText>
+            <AppText style={styles.body} selectable>{`Or tell them the code ${league.code}`}</AppText>
+          </View>
         </View>
       </Surface>
       <View style={styles.rowBetween}>

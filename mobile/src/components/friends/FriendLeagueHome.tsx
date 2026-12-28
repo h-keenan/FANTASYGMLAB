@@ -9,11 +9,13 @@ import EmptyState from '../EmptyState';
 import ErrorState from '../ErrorState';
 import PressableScale from '../PressableScale';
 import { Collapse } from '../Presence';
+import PhotoCard from '../desk/PhotoCard';
 import { SkeletonCard } from '../Skeleton';
 import { ListRow, Surface } from '../kit';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import { api } from '../../lib/api';
-import { LESSONS, lessonsDoneLine } from '../../lib/beginnerLessons';
+import { readFavoriteTeam } from '../../lib/favoriteTeam';
+import { LESSONS, exampleForTeam, lessonsDoneLine } from '../../lib/beginnerLessons';
 import {
   CLOSE_COPY,
   COUNTDOWN_BODY,
@@ -46,6 +48,10 @@ export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft 
   const [expanded, setExpanded] = useState(false);
   const [options, setOptions] = useState(false);
   const [report, setReport] = useState<ReportTarget | null>(null);
+  const [practicePlayer, setPracticePlayer] = useState(() => exampleForTeam('DET'));
+  useEffect(() => {
+    void readFavoriteTeam().then((t) => setPracticePlayer(exampleForTeam(t) ?? exampleForTeam('DET'))).catch(() => undefined);
+  }, []);
   const countdown = useMemo(() => draftCountdown(new Date()), []);
 
   useEffect(() => {
@@ -162,14 +168,21 @@ export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft 
       </Collapse>
 
       <AppText style={styles.cardTitle} accessibilityRole="header">{HOME_PRACTICE.section}</AppText>
-      <Surface open>
-        <View style={styles.stack}>
-          <AppText style={styles.cardTitle}>{HOME_PRACTICE.title}</AppText>
-          <AppText style={[styles.strong, { color: colors.accent }]}>{HOME_PRACTICE.kicker}</AppText>
-          <AppText style={styles.body}>{HOME_PRACTICE.body}</AppText>
-          <Button label={league.practice.game_id ? HOME_PRACTICE.again : HOME_PRACTICE.cta} loading={busy} onPress={() => void practice()} />
-        </View>
-      </Surface>
+      <PhotoCard
+        tall
+        player={practicePlayer}
+        title={HOME_PRACTICE.title}
+        sub={HOME_PRACTICE.kicker}
+        detail={HOME_PRACTICE.body}
+        gauges={
+          <View style={[styles.pill, { backgroundColor: colors.accent }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <AppText style={[styles.pillText, { color: colors.onAccent }]}>{league.practice.game_id ? HOME_PRACTICE.again : HOME_PRACTICE.cta}</AppText>
+          </View>
+        }
+        onOpen={() => void practice()}
+        accessibilityLabel={league.practice.game_id ? HOME_PRACTICE.again : HOME_PRACTICE.cta}
+        testID="friends-practice-card"
+      />
       {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
 
       <View style={styles.rowBetween}>
@@ -183,8 +196,8 @@ export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft 
             title={l.title}
             subtitle={`${l.minutes} min`}
             avatar={
-              <View style={[styles.check, { borderColor: done.includes(l.key) ? colors.success : colors.hairline, backgroundColor: done.includes(l.key) ? colors.success : 'transparent' }]}>
-                {done.includes(l.key) ? <Ionicons name="checkmark" size={16} color={colors.background} /> : null}
+              <View style={[styles.check, { borderColor: done.includes(l.key) ? colors.accent : colors.textSecondary, backgroundColor: done.includes(l.key) ? colors.accent : 'transparent' }]}>
+                {done.includes(l.key) ? <Ionicons name="checkmark" size={16} color={colors.onAccent} /> : null}
               </View>
             }
             chevron

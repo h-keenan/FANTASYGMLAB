@@ -13,6 +13,7 @@ export default function FriendInviteScreen({ navigation, route }: NativeStackScr
     <FriendInvite
       code={code}
       onJoined={(joined) => navigation.replace('FriendLeagueHome', { code: joined })}
+      onSignIn={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Login' as never))}
       onNotFriend={() => navigation.replace('SimLobbyDetail', { code: lobbyNormalizeCode(route.params.code) })}
     />
   );

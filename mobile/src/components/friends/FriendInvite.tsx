@@ -119,6 +119,9 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
         <View style={styles.stack}>
           <View style={[styles.wrap, { alignItems: 'center' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <LeagueCrest leagueId={`${code}-host`} name={host} size={36} />
+            {Array.from({ length: Math.min(3, Math.max(0, (preview.seats_filled ?? 1) - 1)) }, (_, i) => (
+              <View key={i} style={[styles.plus, { backgroundColor: 'rgba(255,255,255,0.14)' }]} />
+            ))}
             <View style={styles.plus}><Ionicons name="add" size={18} color={colors.textSecondary} /></View>
           </View>
           <AppText style={styles.body}>{previewLine(preview)}</AppText>
@@ -145,7 +148,7 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
         </Surface>
       )}
       <PracticeNote />
-      <NoteRow>{NO_MONEY_NOTE}</NoteRow>
+      <NoteRow glyph="shield">{NO_MONEY_NOTE}</NoteRow>
       {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
       <Button label={`Join ${leagueName}`} loading={busy} disabled={needAge} onPress={() => void join()} />
       {session || !onSignIn ? null : <Button label={JOIN_SIGN_IN} variant="ghost" onPress={onSignIn} />}

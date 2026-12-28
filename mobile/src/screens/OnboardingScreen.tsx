@@ -81,6 +81,10 @@ import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 import { MOTION_MS } from '../lib/motion';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { ModeChoice } from '../components/friends/ModeChoice';
+import { GlyphWell } from '../components/friends/FriendGlyph';
+import PhotoCard from '../components/desk/PhotoCard';
+import { Surface } from '../components/kit';
+import type { FriendGlyphName } from '../lib/friendGlyphs';
 import PlayerAvatarSlot from '../components/PlayerAvatarSlot';
 import { exampleForTeam } from '../lib/beginnerLessons';
 import { useFriendOptions } from '../components/friends/useFriendOptions';
@@ -103,6 +107,8 @@ const LANDING_VISUALS: Record<LandingVisualKey, number> = {
 type Props = NativeStackScreenProps<RootStackParamList, 'Onboarding'>;
 
 // The replay tour (More > "Replay the tour") is one swipeable slide per feature: a one-line benefit over a live
+const SPORT_GLYPH: Record<string, FriendGlyphName> = { football: 'football', basketball: 'basketball', baseball: 'baseball', hockey: 'hockey' };
+
 // example card (shared HeroCard and PhotoRow filled from FEATURE_SAMPLES in lib/onboardingFlow.ts, labeled as sample
 // data). Keep this list and its copy in lockstep with web-next's onboardingFeatures.ts ONBOARDING_FEATURES.
 //
@@ -238,7 +244,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const isLast = index === stepKeys.length - 1;
   const currentKey = stepKeys[Math.min(index, stepKeys.length - 1)];
   // Friends leagues: only when the server answers that they are on. Anything else leaves the practice card exactly as it was.
-  const friends = useFriendOptions(!isReplay && (currentKey === 'team' || currentKey === 'practice'));
+  const friends = useFriendOptions(!isReplay && currentKey !== 'welcome');
   const modeCard = !isReplay && currentKey === 'practice' && friends.status === 'ready';
 
   // One step_viewed per step per session (deduped in the helper).
@@ -387,6 +393,36 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           </View>
         );
       case 'sports':
+        if (friends.status === 'ready') {
+          return (
+            <>
+              {header}
+              <View style={styles.sportCards} testID="onboarding-sports-cards">
+                {SPORT_CHOICES.map((sport) => (
+                  <Surface
+                    key={sport.key}
+                    open
+                    variant={sport.live ? 'primary' : 'default'}
+                    accessibilityLabel={sport.live ? `${sport.title}, selected` : `${sport.title}, ${SPORT_SOON_LABEL}`}
+                  >
+                    <View style={styles.sportCardRow}>
+                      <GlyphWell name={SPORT_GLYPH[sport.key] ?? 'football'} tone={sport.live ? 'accent' : undefined} />
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <AppText style={styles.sportCardTitle}>{sport.title}</AppText>
+                        {sport.body ? <AppText style={styles.sportCardBody}>{sport.body}</AppText> : null}
+                      </View>
+                      {sport.live ? (
+                        <View style={styles.sportCardTick}><Icon name="check" size="sm" color={colors.onAccent} /></View>
+                      ) : (
+                        <AppText style={styles.soonTag}>{SPORT_SOON_LABEL}</AppText>
+                      )}
+                    </View>
+                  </Surface>
+                ))}
+              </View>
+            </>
+          );
+        }
         return (
           <>
             {header}
@@ -479,7 +515,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                 );
               })}
             </View>
-            {chosenTeam ? (
+            {chosenTeam && !(friends.status === 'ready' && exampleForTeam(team)) ? (
               <View style={styles.teamConfirm} testID="onboarding-team-confirm">
                 <PhotoRow
                   last
@@ -497,13 +533,16 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                 />
               </View>
             ) : null}
-            {friends.status === 'ready' && exampleForTeam(team) ? (
-              <View style={styles.teamConfirm} testID="onboarding-team-example">
-                <PhotoRow
-                  last
-                  leading={<PlayerAvatarSlot player={{ id: exampleForTeam(team)!.id, name: exampleForTeam(team)!.name, position: exampleForTeam(team)!.pos, team: exampleForTeam(team)!.team }} nonInteractive="Example beside your team pick" />}
-                  title={`Examples start with ${exampleForTeam(team)!.name}`}
-                  sub={`${exampleForTeam(team)!.pos} for the ${chosenTeam?.name ?? ''}`}
+            {friends.status === 'ready' && chosenTeam && exampleForTeam(team) ? (
+              <View style={{ alignSelf: 'stretch', marginTop: spacing.sm }} testID="onboarding-team-example">
+                <PhotoCard
+                  tall
+                  player={{ id: exampleForTeam(team)!.id, name: exampleForTeam(team)!.name, position: exampleForTeam(team)!.pos, team: exampleForTeam(team)!.team }}
+                  title={chosenTeam.name}
+                  sub={`Examples start with ${exampleForTeam(team)!.name}`}
+                  detail={`${exampleForTeam(team)!.pos} for the ${chosenTeam.name}`}
+                  onOpen={() => undefined}
+                  accessibilityLabel={`${chosenTeam.name}. Examples start with ${exampleForTeam(team)!.name}`}
                 />
               </View>
             ) : null}
@@ -691,6 +730,11 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
     },
     segments: { flexDirection: 'row', gap: 4, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, zIndex: 1 },
+    sportCards: { alignSelf: 'stretch', marginTop: spacing.lg, gap: spacing.md },
+    sportCardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
+    sportCardTitle: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
+    sportCardBody: { fontSize: FS.body, color: colors.textSecondary },
+    sportCardTick: { width: 28, height: 28, borderRadius: radii.pill, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
     segment: { flex: 1, height: 4, borderRadius: radii.pill, backgroundColor: colors.border },
     segmentOn: { backgroundColor: colors.accent },
     scroll: { flex: 1 },

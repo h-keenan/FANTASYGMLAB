@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import AppText from '../AppText';
 import Button from '../Button';
 import Chip from '../Chip';
+import CircularProgressRing from '../CircularProgressRing';
 import EmptyState from '../EmptyState';
 import PlayerAvatarSlot from '../PlayerAvatarSlot';
 import Tag from '../Tag';
 import { ListRow, Surface } from '../kit';
 import { useThemeMode } from '../../context/ThemeModeContext';
+import { radii } from '../../theme';
 import { api } from '../../lib/api';
 import {
   EXAMPLE_LABEL,
@@ -54,8 +57,11 @@ function Example({ lesson }: { lesson: Lesson }) {
             </View>
             <View style={styles.rowBetween}>
               <View><AppText style={styles.body}>{ex.scoreboard.you.name}</AppText><AppText style={[styles.score, { color: colors.success }]}>{ex.scoreboard.you.score}</AppText></View>
-              <View style={styles.center}><AppText style={styles.cardTitle}>{ex.scoreboard.chance}</AppText><AppText style={styles.body}>to win</AppText></View>
+              <CircularProgressRing percent={parseInt(ex.scoreboard.chance, 10) || 0} size={72} strokeWidth={6} color={colors.success} valueLabel={ex.scoreboard.chance} innerLabel="to win" />
               <View style={{ alignItems: 'flex-end' }}><AppText style={styles.body}>{ex.scoreboard.them.name}</AppText><AppText style={styles.score}>{ex.scoreboard.them.score}</AppText></View>
+            </View>
+            <View style={styles.bar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <View style={{ width: `${Math.round((parseFloat(ex.scoreboard.you.score) / (parseFloat(ex.scoreboard.you.score) + parseFloat(ex.scoreboard.them.score) || 1)) * 100)}%`, height: '100%', borderRadius: radii.pill, backgroundColor: colors.success }} />
             </View>
           </View>
         </Surface>
@@ -86,7 +92,10 @@ function Example({ lesson }: { lesson: Lesson }) {
               <AppText style={styles.strong}>Fairness</AppText>
               <AppText style={[styles.strong, { color: colors.success }]}>{ex.fairness.label}</AppText>
             </View>
-            <View style={styles.bar}><View style={[styles.barMark, { left: `${ex.fairness.at * 100}%` }]} /></View>
+            <View style={styles.bar}>
+              <LinearGradient colors={[colors.danger, colors.warning, colors.success]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={[StyleSheet.absoluteFill, { borderRadius: radii.pill }]} />
+              <View style={[styles.barMark, { left: `${ex.fairness.at * 100}%` }]} />
+            </View>
             <View style={styles.rowBetween}>
               <AppText style={styles.body}>{ex.fairness.left}</AppText>
               <AppText style={styles.body}>{ex.fairness.middle}</AppText>

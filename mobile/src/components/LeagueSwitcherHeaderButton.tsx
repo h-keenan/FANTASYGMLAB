@@ -13,6 +13,7 @@ import { maskShowcaseFields } from '../lib/showcaseMode';
 import { supabase } from '../lib/supabase';
 import { filterLeagues, SWITCHER_SEARCH_FROM } from '../lib/appHeader';
 import LeagueCrest from './LeagueCrest';
+import { FriendLeaguesSection } from './friends/FriendLeaguesSection';
 import GlassCard from './GlassCard';
 import IconCircle from './IconCircle';
 import ListRow from './ListRow';
@@ -157,6 +158,12 @@ export function LeagueSwitcher({
                   }}
                 />
               </GlassCard>
+              <FriendLeaguesSection
+                onOpen={(code) => {
+                  setOpen(false);
+                  if (navigationRef.isReady()) navigationRef.dispatch(StackActions.push('FriendLeagueHome', { code }));
+                }}
+              />
             </SheetScrollView>
           </SwipeDismissCard>
         </Pressable>

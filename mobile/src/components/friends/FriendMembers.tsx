@@ -5,7 +5,8 @@ import AppText from '../AppText';
 import Button from '../Button';
 import Chip from '../Chip';
 import ConfirmInPlace from '../ConfirmInPlace';
-import Tag from '../Tag';
+import { Ionicons } from '@expo/vector-icons';
+import { useThemeMode } from '../../context/ThemeModeContext';
 import { ListRow, Surface } from '../kit';
 import { api } from '../../lib/api';
 import {
@@ -32,6 +33,7 @@ export type ReportTarget = { kind: FriendReportBody['target_kind']; seat?: numbe
  */
 export function MemberRows({ league, onLeague, onReport, onError }: { league: FriendLeague; onLeague: (league: FriendLeague) => void; onReport: (target: ReportTarget) => void; onError: (message: string) => void }) {
   const styles = useFriendStyles();
+  const { colors } = useThemeMode();
   const [open, setOpen] = useState<number | null>(null);
 
   const run = async (call: () => Promise<FriendEnvelope>, fallback: string): Promise<boolean> => {
@@ -57,8 +59,7 @@ export function MemberRows({ league, onLeague, onReport, onError }: { league: Fr
             avatar={<MemberAvatar member={m} />}
             title={m.is_you ? `${m.team_name} (you)` : m.team_name}
             subtitle={memberSubtitle(m)}
-            trailing={m.is_you && m.is_commissioner ? <Tag label="Commissioner" tone="accent" /> : undefined}
-            onPress={m.is_you ? undefined : () => setOpen(open === m.seat ? null : m.seat)}
+                        onPress={m.is_you ? undefined : () => setOpen(open === m.seat ? null : m.seat)}
             accessibilityLabel={m.is_you ? undefined : `${m.team_name}, ${memberSubtitle(m)}. Options`}
           />
           {open === m.seat ? (
@@ -76,7 +77,7 @@ export function MemberRows({ league, onLeague, onReport, onError }: { league: Fr
           ) : null}
         </View>
       ))}
-      {league.seats_open > 0 ? <ListRow title={openSpotsLine(league.seats_open)} subtitle={computerTeamsLine()} /> : null}
+      {league.seats_open > 0 ? <ListRow avatar={<View style={styles.openSeat}><Ionicons name="add" size={18} color={colors.textSecondary} /></View>} title={openSpotsLine(league.seats_open)} subtitle={computerTeamsLine()} /> : null}
     </Surface>
   );
 }
