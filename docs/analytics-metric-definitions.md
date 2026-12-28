@@ -98,11 +98,29 @@ Exposed as `report.onboarding_conversion` on `GET /v1/founder/analytics` and on 
 - `pages`: entry page, last observed page, single-page exits without an import. `attribution`: first-touch channel (utm_source, else `referrer:<host>`, else direct) with persons, import-completed persons and sign-up persons, plus top campaigns, and `attribution_coverage_pct`.
 - `diagnostics`: rows analyzed, exclusions (test rows, bot-like sessions), `read_truncated`, `account_acquisition_available`, and `expected_events_with_zero_rows`.
 
+### Sign-ups: which field the exporter must read (2026-12)
+Why the Conversion Funnel sign-up step read 0: `steps[].persons` for `signup_completed` is strict and sequential, so a person who
+registered BEFORE importing a league (or never imported) counts 0 there, and that is not a bug in the data. Its meaning is unchanged
+so history is not redefined. Read these instead (all additive, all aggregates, no identifiers; export schema stays `export_schema_version: 1`):
+- **Sign-up column (real accounts): `report.onboarding_conversion.auth_signups.new_permanent_accounts`** for the requested window
+  (`window_key` 24h | 7d | 30d | all; `all` = all permanent accounts). Source: Supabase Auth, by account creation time, guests excluded and
+  reported in `new_guest_accounts`, upgrades in `guest_upgrades`, internal/test accounts excluded. If `auth_signups.available` is `false`
+  the value is `null` with a `reason`: show "unavailable", never 0. `stale: true` means the last Auth read failed and cached data is shown.
+  The same number sits beside the funnel step as `steps[step=signup_completed].auth_new_permanent_accounts` (+ `auth_source`).
+  The full census is also in `report.account_census` (windows 1h/24h/7d/30d, 30-day history).
+- Event-based, order-independent view: `report.onboarding_conversion.signups_any_order` = `persons_total`, `signed_up_before_import`,
+  `signed_up_after_import` (includes guests who imported and then registered), `signed_up_never_imported`. Client-reported, so a floor;
+  also on the step as `persons_any_order`. `steps[].persons` (strict) and `ever_reached_any_order` are unchanged.
+- Staleness: `report.data_freshness` = `{scope, window_key, as_of, event_saving_enabled (boolean), read_source, overall, groups}` where
+  `overall` and each of `groups.page_views | imports | signups | feature_use | premium_funnel` is `{newest_event_at, age_seconds}`
+  (null when no such stored event in the window; use `window=all` for the true overall newest). Reading it: `event_saving_enabled=false`
+  or old `age_seconds` on the server side means the SERVER stopped storing; fresh `newest_event_at` with an old spreadsheet means the exporter is stale.
+
 League-import events (`league_import_started|completed|failed`) now carry `provider` (device `platform` is web|ios|android) and failures carry `reason` (stable code)
 and, for a thrown error, `error_class` (`http_401`, `network`, ...). Mobile now emits the same events (it previously sent only `feature_use league_connect`, which the funnel still reads for old builds).
 
 ## Read-only export route for the desktop exporter
 `GET /v1/founder/export/analytics?window=24h|7d|30d|all` with `Authorization: Bearer <FOUNDER_EXPORT_KEY>`.
 - The key is accepted ONLY by this route. Unset or shorter than 32 characters: 503 (fail closed, nothing is compared). Wrong key: 401, and 8 wrong attempts per 10 minutes per IP: 429. 30 requests per 10 minutes per IP: 429. Result cached 60 s per window. Every call is logged as `founder_export served|denied` with a hashed IP, never the key.
-- Returns `{ok, export_schema_version, generated_at, report}`; `report` is an allow-list (`audience`, `onboarding_conversion`, `signup_reconciliation`, `sample_league_funnel`, `try_link_funnel`, `onboarding_funnel`, `espn_import_outcomes`, `platforms`, `errors`, `event_count`, `bot_filtered_sessions`, `read_truncated`, `partial_notes`, window fields) with identifier-named keys scrubbed. No emails, names or user ids.
+- Returns `{ok, export_schema_version, generated_at, report}`; `report` is an allow-list (`audience`, `onboarding_conversion`, `signup_reconciliation`, `sample_league_funnel`, `try_link_funnel`, `onboarding_funnel`, `espn_import_outcomes`, `platforms`, `errors`, `event_count`, `bot_filtered_sessions`, `read_truncated`, `partial_notes`, `account_census`, `auth_vs_events_reconciliation`, `data_freshness`, window fields) with identifier-named keys scrubbed. No emails, names or user ids.
 - Owner steps: (1) generate a key: `openssl rand -base64 48 | tr -d '\n='`; (2) put `FOUNDER_EXPORT_KEY=<key>` in the API's environment on the box (next to `ANALYTICS_HASH_SALT`) and restart the API; (3) in the desktop exporter, send `Authorization: Bearer <key>` to the URL above instead of a founder user session; keep the key in the exporter's own secret store, never in the repo; (4) to rotate or revoke, change or unset the variable and restart.

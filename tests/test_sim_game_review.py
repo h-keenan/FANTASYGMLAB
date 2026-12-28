@@ -111,3 +111,64 @@ def test_award_tally_counts_only_what_exists():
     assert mgr["holders"][0]["id"] == "b" and mgr["holders"][0]["count"] == 2 and mgr["holders"][0]["is_you"]
     assert season_award_tally([], season_no=1, regular_weeks=14) is None
     assert season_award_tally(weeks, season_no=5, regular_weeks=14) is None
+
+
+# ------------------------------------------------------------- trade round-up
+
+from modules.sim.game_trade_roundup import build_trade_roundups, untracked  # noqa: E402
+
+
+def _ev(seq, typ, payload, actor="engine", week=1):
+    return {"seq": seq, "week": week, "actor": actor, "type": typ, "payload": payload}
+
+
+def test_roundup_counts_every_outcome_and_handles_ties():
+    snap, state, em, _ = season(3, user_slot=2)
+    me = snap.user_team.tid
+    a, b = [t for t in snap.tids if t != me][:2]
+    ev = [
+        _ev(1, "inbox_offer", {"id": "o1", "team": a, "give": [], "get": []}),
+        _ev(2, "inbox_offer", {"id": "o2", "team": a, "give": [], "get": []}),
+        _ev(3, "inbox_offer", {"id": "o3", "team": b, "give": [], "get": []}),
+        _ev(4, "inbox_response", {"id": "o1", "action": "accept"}, "user"),
+        _ev(5, "trade", {"team_a": a, "team_b": me, "give": [], "get": [], "source": "ai_offer"}, "user"),
+        _ev(6, "inbox_response", {"id": "o2", "action": "decline"}, "user"),
+        _ev(7, "trade_reject", {"key": "k", "team": b}, "user"),
+        _ev(8, "trade_counter", {"key": "k2", "team": b}, "user"),
+        _ev(9, "trade", {"team_a": me, "team_b": b, "give": [], "get": [], "source": "user_offer"}, "user"),
+    ]
+    blk = build_trade_roundups(snap, ev)[1]
+    rows = {r["team_id"]: r for r in blk["managers"]}
+    assert (rows[a]["sent"], rows[a]["completed"], rows[a]["declined"]) == (2, 1, 1)
+    assert (rows[b]["sent"], rows[b]["expired"], rows[b]["completion_rate"]) == (1, 1, 0.0)
+    assert (rows[me]["sent"], rows[me]["declined"], rows[me]["countered"], rows[me]["completed"]) == (3, 1, 1, 1)
+    assert blk["busiest"]["team_ids"] == [me] and not blk["busiest"]["tie"]
+    quiet = next(r for r in blk["managers"] if r["team_id"] not in (a, b, me))
+    assert quiet["sent"] == 0 and quiet["completion_rate"] is None
+    # a tie names everyone tied
+    ev2 = ev[:3] + [_ev(10, "trade", {"team_a": b, "team_b": a, "give": [], "get": [], "source": "ai_ai"})]
+    tied = build_trade_roundups(snap, ev2)[1]["busiest"]
+    assert tied["tie"] and tied["sent"] == 2 and set(tied["team_ids"]) == {a, b}
+    assert "—" not in blk["summary"] + blk["note"]
+
+
+def test_roundup_open_vs_expired_and_untracked_seasons():
+    snap, state, em, _ = season(3, user_slot=2)
+    a = next(t for t in snap.tids if t != snap.user_team.tid)
+    ev = [_ev(1, "inbox_offer", {"id": "o1", "team": a, "give": [], "get": []})]
+    live = build_trade_roundups(snap, ev, ["o1"], current_season=1, season_over=False)[1]
+    assert live["totals"]["open"] == 1 and live["totals"]["expired"] == 0
+    done = build_trade_roundups(snap, ev, [], current_season=1, season_over=True, known_seasons=[1, 2])
+    assert done[1]["totals"]["expired"] == 1
+    assert done[2] == untracked(2) and done[2]["tracked"] is False and done[2]["totals"] is None
+    empty = build_trade_roundups(snap, [_ev(1, "week_advanced", {})])[1]
+    assert empty["busiest"] is None and empty["totals"]["completion_rate"] is None
+
+
+def test_review_carries_trade_roundup_on_a_real_season():
+    snap, state, em, result = _review(5)
+    blk = result["review"]["trade_roundup"]
+    json.dumps(blk, allow_nan=False)
+    assert blk["tracked"] and len(blk["managers"]) == len(snap.tids)
+    real = sum(1 for e in em.events if e["type"] == "trade" and e["payload"].get("source") == "ai_ai")
+    assert sum(r["sent"] for r in blk["managers"]) >= real
