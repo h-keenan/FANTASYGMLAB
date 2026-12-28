@@ -5703,8 +5703,10 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
    lineup list (12) / "This week" heading / lineup 6 + news 6 / playoffs 6 + next week 6, each pair equal height with no empty gaps.
    The strip and the lineup list sit between the matchup and the rail in the markup, so `order` puts the matchup and rail side by side. */
 @media (min-width: 1280px) {
-  .today-shell > [data-testid="today-matchup"], .today-shell > [data-testid="team-status-hero-loading"],
+  .today-shell > :has(.today-hero), .today-shell > [data-testid="team-status-hero-loading"] { grid-column: span 8; }
+  .today-shell > :has(.today-hero), .today-shell > [data-testid="team-status-hero-loading"],
   .today-shell > .today-rail:not(.today-rail-solo) { order: 1; align-self: stretch; }
+  .today-shell > :has(.today-hero) > * { height: 100%; }
   .today-shell > [data-testid="today-score-strip"], .today-shell > [data-testid="today-lineup"],
   .today-shell .today-overview > :first-child { order: 2; }
   .today-shell [data-testid="overview-lineup"], .today-shell [data-testid="overview-news"],
