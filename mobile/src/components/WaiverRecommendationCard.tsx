@@ -232,6 +232,7 @@ export default function WaiverRecommendationCard({
   const addNowButton = addNow ? (
     <Button
       label="Add now in Sleeper"
+      trailingIcon="arrow-up-right"
       onPress={() => void Linking.openURL(addNow)}
     />
   ) : null;
@@ -373,7 +374,7 @@ export default function WaiverRecommendationCard({
         description={WAIVER_ROW_COPY.sheetDescription}
         footer={
           <View style={styles.sheetFooter}>
-            {addNow ? <Button label={WAIVER_ROW_COPY.addNow} onPress={() => void Linking.openURL(addNow)} /> : null}
+            {addNow ? <Button label={WAIVER_ROW_COPY.addNow} trailingIcon="arrow-up-right" onPress={() => void Linking.openURL(addNow)} /> : null}
             <Button label={WAIVER_ROW_COPY.playerDetails} variant={addNow ? 'ghost' : 'primary'} onPress={onPress} />
           </View>
         }

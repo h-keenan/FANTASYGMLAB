@@ -112,7 +112,7 @@ export default function TodayMatchupCard({
       <Collapse open={open}>
         <View style={styles.body}>
           <SwingPlayers swing={swing} />
-          <Button label="Open matchup" variant="ghost" style={styles.open} onPress={onOpenMatchup} testID="today-matchup-open" />
+          <Button label="Open matchup" trailingIcon="arrow-right" variant="ghost" style={styles.open} onPress={onOpenMatchup} testID="today-matchup-open" />
         </View>
       </Collapse>
     </Surface>

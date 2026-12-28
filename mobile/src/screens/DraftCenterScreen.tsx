@@ -243,7 +243,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
               { key: 'overview', label: 'Overview', glyph: 'overview' },
               ...(locked ? [] : [{ key: 'picks' as const, label: 'Picks', glyph: 'picks' as const }]),
               { key: 'prospects', label: 'Prospects', glyph: 'prospects' },
-              ...(liveDraft && !locked ? [{ key: 'live' as const, label: 'Live room', glyph: 'board' as const }] : []),
+              ...(liveDraft && !locked ? [{ key: 'live' as const, label: 'Live room', glyph: 'scores' as const }] : []),
             ]}
             active={tab}
             onChange={setTab}

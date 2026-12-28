@@ -25,13 +25,14 @@ export function expandToneColor(tone: CompactTone | undefined, colors: ThemeColo
   }
 }
 
-/** The tinted rounded icon tile: a soft disc of the tone behind a real registry glyph (no emoji). */
+/** The tinted rounded icon tile (web IconTile): a soft disc of the tone behind a real registry glyph (no emoji). */
 export function IconTile({ icon, tone = 'accent', size = 34, children }: { icon?: TabIconName; tone?: CompactTone; size?: number; children?: ReactNode }) {
   const { colors } = useThemeMode();
   const color = expandToneColor(tone, colors);
+  const hex = /^#[0-9a-fA-F]{6}$/.test(color) ? `${color}29` : colors.glassInset;
   return (
-    <View testID="expand-tile" style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      {children ?? (icon ? <TabIcon name={icon} color={tone === 'accent' ? colors.textTertiary : color} size={Math.round(size * 0.52)} /> : null)}
+    <View testID="expand-tile" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: hex }}>
+      {children ?? (icon ? <TabIcon name={icon} color={color} size={Math.round(size * 0.52)} /> : null)}
     </View>
   );
 }

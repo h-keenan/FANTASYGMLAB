@@ -39,6 +39,7 @@ export default function LimitWall({ wall, feature }: { wall: LimitWallModel; fea
         <AppText style={styles.pro}>{wall.proLine}</AppText>
         <Button
           label={wall.ctaLabel}
+          trailingIcon="arrow-right"
           variant="primary"
           onPress={() => {
             trackUse(feature, 'upsell_tapped', { tier: 'free' });

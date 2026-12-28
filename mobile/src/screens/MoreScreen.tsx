@@ -725,12 +725,16 @@ export default function MoreScreen({ navigation, route }: Props) {
             </View>
           ) : null}
           <SettingsRow
+            icon="phone-portrait-outline"
+            iconColor={colors.accent}
             label="Haptics"
             description="Taps and snaps you can feel. Never on live scores."
             showDivider
             right={<Toggle value={effects.haptics} onValueChange={(v) => { effectsPrefs.set({ haptics: v }) }} label="Haptics" />}
           />
           <SettingsRow
+            icon="contract-outline"
+            iconColor={colors.accent}
             label="Reduced effects"
             description="Turns off shimmer and ambient motion to save battery."
             showDivider={false}

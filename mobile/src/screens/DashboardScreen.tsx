@@ -775,18 +775,21 @@ export function TeamSnapshotRow({ snapshot, leagueSize = null }: { snapshot: Tea
           {
             label: 'Starter Strength',
             icon: 'link-outline',
+            iconColor: colors.success,
             value: snapshot.starter_rank != null ? formatRank(snapshot.starter_rank, !!snapshot.starter_rank_tied) : '—',
             fill: rankFill(snapshot.starter_rank, leagueSize),
           },
           {
             label: 'Bench Strength',
             icon: 'layers-outline',
+            iconColor: colors.opportunity,
             value: snapshot.bench_rank != null ? formatRank(snapshot.bench_rank, !!snapshot.bench_rank_tied) : '—',
             fill: rankFill(snapshot.bench_rank, leagueSize),
           },
           {
             label: 'Injuries',
             icon: 'medkit-outline',
+            iconColor: colors.danger,
             value: injuredCount != null ? (injuredCount > 0 ? String(injuredCount) : 'Stable') : '—',
             valueColor: injuredCount != null && injuredCount > 0 ? colors.danger : undefined,
           },
