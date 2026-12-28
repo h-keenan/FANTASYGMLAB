@@ -16,6 +16,7 @@ import AppFooter from '../components/AppFooter';
 import GmOrb from '../components/GmOrb';
 import TradeOutcomePrompt from '../components/TradeOutcomePrompt';
 import PushKeepPrompt from '../components/PushKeepPrompt';
+import PurchaseSyncWatcher from '../components/PurchaseSyncWatcher';
 import { pushTapQueue } from '../lib/pushNotifications';
 import GuessThePlayerPrompt from '../components/GuessThePlayerPrompt';
 import GuessThePlayerNameMatchPrompt from '../components/GuessThePlayerNameMatchPrompt';
@@ -607,6 +608,8 @@ export default function RootNavigator() {
         <AppFooter routeName={currentRouteName} routeParams={currentRouteParams} hideChrome={hideFloatingChrome} />
         {hideFloatingChrome ? null : <TradeOutcomePrompt />}
         {hideFloatingChrome ? null : <PushKeepPrompt />}
+        {/* Store says Pro, server says Free: ask the server to re-read this account's purchases (renders nothing). */}
+        <PurchaseSyncWatcher />
         {hideFloatingChrome || onboardingComplete !== true ? null : <GuessThePlayerPrompt />}
         {hideFloatingChrome || onboardingComplete !== true ? null : <GuessThePlayerNameMatchPrompt />}
         </View>

@@ -28,6 +28,7 @@ import { planCtaLabel, plansTitle, termsLine, trialFor } from '../lib/onboarding
 import { packagePeriodLabel, packagePriceSuffix } from '../lib/paywallPackages';
 import { annualSavingsPercent } from '../lib/paywallCopy';
 import { FALLBACK_PREMIUM_COMPARISON, normalizePremiumComparison, type PremiumComparisonRow } from '../lib/premiumComparison';
+import { STILL_LOCKED_MESSAGE, UNLOCKING_MESSAGE } from '../lib/purchaseSync';
 import { getCurrentOffering, getIntroEligibility, purchasePackage, restorePurchases } from '../lib/revenuecat';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 
@@ -133,18 +134,22 @@ export default function OnboardingPlans({
       props: { result: outcome.purchased ? 'purchased' : outcome.cancelled ? 'cancelled' : 'error' },
     });
     if (outcome.purchased) onContinue();
-    else if (!outcome.cancelled) setError(outcome.errorMessage ?? 'Purchase failed. Please try again.');
+    else if (outcome.cancelled) return;
+    else if (outcome.followUp === 'unlocking') setError(UNLOCKING_MESSAGE);
+    else if (outcome.followUp === 'still_locked') setError(STILL_LOCKED_MESSAGE);
+    else setError(outcome.errorMessage ?? 'Purchase failed. Please try again.');
   };
 
   const restore = async () => {
     setError(null);
     setRestoring(true);
     try {
-      const ok = await restorePurchases();
+      const restored = await restorePurchases();
       if (!mounted.current) return;
       setRestoring(false);
-      trackUse('paywall', 'restore', { props: { result: ok ? 'restored' : 'none' } });
-      if (ok) onContinue();
+      trackUse('paywall', 'restore', { props: { result: restored.active ? 'restored' : 'none' } });
+      if (restored.active && restored.followUp && restored.followUp !== 'unlocked') setError(restored.followUp === 'unlocking' ? UNLOCKING_MESSAGE : STILL_LOCKED_MESSAGE);
+      else if (restored.active) onContinue();
       else setError('No active purchase found for this account.');
     } catch {
       if (!mounted.current) return;

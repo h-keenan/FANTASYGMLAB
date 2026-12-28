@@ -43,11 +43,13 @@ import {
   trackPremiumViewed,
 } from '../lib/milestoneAnalytics';
 import { useOrbClearance } from '../lib/orbLayout';
+import { STILL_LOCKED_MESSAGE, UNLOCKING_MESSAGE, UNLOCKING_RETRY_LABEL } from '../lib/purchaseSync';
 import {
   getCurrentOffering,
   getIntroEligibility,
   purchasePackage,
   restorePurchases,
+  syncPurchasesNow,
 } from '../lib/revenuecat';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/Button';
@@ -131,6 +133,9 @@ export default function PaywallScreen({ navigation, route }: Props) {
   const [restoring, setRestoring] = useState(false);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
   const [purchased, setPurchased] = useState(false);
+  // The store charged but Pro is not on the account yet: 'unlocking' (retry) or 'still_locked' (plain message + Restore).
+  const [followUp, setFollowUp] = useState<'unlocking' | 'still_locked' | null>(null);
+  const [rechecking, setRechecking] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const mountedRef = useRef(true);
 
@@ -267,15 +272,36 @@ export default function PaywallScreen({ navigation, route }: Props) {
       return;
     }
     if (outcome.cancelled) return;
+    // The store took the money but Pro is not active yet: that is not a failed purchase, so never say "Purchase failed".
+    if (outcome.followUp === 'unlocking' || outcome.followUp === 'still_locked') {
+      setFollowUp(outcome.followUp);
+      return;
+    }
     setPurchaseError(outcome.errorMessage ?? 'Purchase failed. Please try again.');
+  };
+
+  const onRecheck = async () => {
+    setRechecking(true);
+    const result = await syncPurchasesNow();
+    setRechecking(false);
+    if (result.isPro) {
+      setFollowUp(null);
+      refreshAfterPlanChange();
+      setPurchased(true);
+    } else {
+      setFollowUp(result.reached ? 'still_locked' : 'unlocking');
+    }
   };
 
   const onRestore = async () => {
     setPurchaseError(null);
     setRestoring(true);
     let active = false;
+    let restoredFollowUp: 'unlocked' | 'unlocking' | 'still_locked' | null = null;
     try {
-      active = await restorePurchases();
+      const restored = await restorePurchases();
+      active = restored.active;
+      restoredFollowUp = restored.followUp;
     } catch {
       // Offline / store error: say so instead of leaving the button spinning.
       setRestoring(false);
@@ -284,7 +310,9 @@ export default function PaywallScreen({ navigation, route }: Props) {
     }
     setRestoring(false);
     trackUse('paywall', 'restore', { props: { result: active ? 'restored' : 'none' } });
-    if (active) {
+    if (active && restoredFollowUp && restoredFollowUp !== 'unlocked') {
+      setFollowUp(restoredFollowUp);
+    } else if (active) {
       refreshAfterPlanChange();
       setPurchased(true);
     } else {
@@ -562,6 +590,17 @@ export default function PaywallScreen({ navigation, route }: Props) {
       </AppText>
     </ScrollView>
     <View style={[styles.stickyBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]} testID="paywall-sticky-bar">
+      {followUp ? (
+        <View style={styles.errorRow} accessibilityRole="alert" testID="paywall-unlocking-note">
+          <Ionicons name="information-circle-outline" size={18} color={colors.accent} />
+          <View style={styles.followUpText}>
+            <AppText style={styles.errorText}>{followUp === 'unlocking' ? UNLOCKING_MESSAGE : STILL_LOCKED_MESSAGE}</AppText>
+            {followUp === 'unlocking' ? (
+              <Button label={rechecking ? 'Checking' : UNLOCKING_RETRY_LABEL} variant="secondary" size="sm" onPress={() => void onRecheck()} loading={rechecking} disabled={rechecking} />
+            ) : null}
+          </View>
+        </View>
+      ) : null}
       {purchaseError ? (
         <View style={styles.errorRow} accessibilityRole="alert">
           <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
@@ -716,6 +755,7 @@ function createStyles(colors: ThemeColors) {
   // Amber, never red: the purchase error and the load errors share one tone (alert icon on the purchase error).
   error: { color: colors.warning, marginBottom: spacing.md },
   errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginBottom: spacing.sm },
+  followUpText: { flex: 1, gap: spacing.sm },
   errorText: { flex: 1, color: colors.warning, fontSize: FS.bodySm, lineHeight: 20 },
   loadErrorBlock: { marginBottom: spacing.md },
   retryButton: { alignSelf: 'flex-start' },
