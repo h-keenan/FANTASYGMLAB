@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
+import Icon from '../components/Icon';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -337,6 +338,12 @@ export default function MyTeamScreen({ route, navigation }: Props) {
           />
         </HeroEnter>
 
+        {/* Matchup is not in the bottom bar and no longer a tab on this page: one quiet row keeps it a single tap away. */}
+        <PressableScale onPress={() => navigation.navigate('Matchup', { leagueId, leagueName })} accessibilityRole="link" accessibilityLabel="This week's matchup" accessibilityHint="Opens the matchup page" style={styles.matchupLink} testID="myteam-matchup-link">
+          <AppText style={styles.matchupLinkText} maxFontSizeMultiplier={1.3}>This week's matchup</AppText>
+          <Icon name="chevron-right" size="sm" color={colors.accent} />
+        </PressableScale>
+
         {tab === 'roster' ? (
           <>
             <View style={styles.roomsGap}>
@@ -468,6 +475,8 @@ function createStyles(colors: ThemeColors) {
   roomsGap: { marginVertical: spacing.md },
   tabBar: { marginBottom: spacing.md },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  matchupLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  matchupLinkText: { fontSize: FS.body, fontWeight: '600', color: colors.accent },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   titleSwitch: { width: 176 },
   teamValueLine: { fontSize: FS.bodySm, color: colors.textSecondary, paddingHorizontal: spacing.xs },

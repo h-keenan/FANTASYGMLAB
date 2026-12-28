@@ -32,6 +32,7 @@ export default function PhotoCard({
   player,
   leading,
   trailing,
+  trailingMuted,
   gauges,
   tall,
   done,
@@ -49,6 +50,8 @@ export default function PhotoCard({
   leading?: React.ReactNode;
   /** A big number (points). */
   trailing?: string | null;
+  /** The trailing text is a time ("5:25 AM"), not points: quiet colour and size, so a game not yet played never looks like a score. */
+  trailingMuted?: boolean;
   /** Optional gauge row (shared OvrGauge / TierGems / Delta), drawn under the sub line. */
   gauges?: React.ReactNode;
   tall?: boolean;
@@ -66,9 +69,11 @@ export default function PhotoCard({
   const art = (source ?? logo) as { url: string; key: string; kind: string } | undefined;
   const cutout = art?.kind === 'headshot' && isRealHeadshotId(player?.id);
   const block = teamBlockColor(player?.team);
-  const artWidth = tall ? 150 : 104;
+  const artWidth = tall ? 156 : 128;
+  // The cut-out's own margins are empty, so the words may run under its first 20pt; the colour wash starts right of them.
+  const textClear = artWidth - 20;
   return (
-    <View style={[panel, styles.card, { minHeight: tall ? 128 : 84 }, style]}>
+    <View style={[panel, styles.card, { minHeight: tall ? 132 : 108 }, style]}>
       <CardFrost radius={radii.lg} />
       {block ? (
         <LinearGradient pointerEvents="none" colors={[tint(block, 0), tint(block, isDark ? 0.85 : 0.6)]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={[styles.wash, { width: artWidth * 1.6 }]} />
@@ -76,7 +81,7 @@ export default function PhotoCard({
       {art ? (
         <Image
           source={{ uri: art.url }}
-          style={cutout ? [styles.cutout, { width: artWidth, height: tall ? 116 : 78 }] : [styles.logo, { width: tall ? 72 : 48, height: tall ? 72 : 48, marginTop: tall ? -36 : -24 }]}
+          style={cutout ? [styles.cutout, { width: artWidth, height: tall ? 124 : 104 }] : [styles.logo, { width: tall ? 72 : 48, height: tall ? 72 : 48, marginTop: tall ? -36 : -24 }]}
           contentFit="contain"
           contentPosition="bottom"
           cachePolicy="disk"
@@ -86,7 +91,7 @@ export default function PhotoCard({
         />
       ) : null}
       {leading}
-      <PressableScale onPress={onOpen} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint} style={[styles.body, !leading && { paddingLeft: spacing.lg }, { paddingRight: art ? artWidth : spacing.lg }]} testID={testID}>
+      <PressableScale onPress={onOpen} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint} style={[styles.body, !leading && { paddingLeft: spacing.lg }, { paddingRight: art ? textClear : spacing.lg }]} testID={testID}>
         <View style={styles.words}>
           <AppText style={[tall ? styles.titleTall : styles.title, { color: done ? colors.textSecondary : colors.textPrimary }, done && { textDecorationLine: 'line-through' }]} maxFontSizeMultiplier={1.3}>
             {title}
@@ -95,7 +100,7 @@ export default function PhotoCard({
           {gauges ? <View style={styles.gauges}>{gauges}</View> : null}
           {detail ? <AppText style={[styles.detail, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>{detail}</AppText> : null}
         </View>
-        {trailing ? <AppText style={[styles.trailing, { color: isDark ? colors.successBright : colors.success }]} maxFontSizeMultiplier={1.2}>{trailing}</AppText> : null}
+        {trailing ? <AppText style={[styles.trailing, trailingMuted ? styles.trailingTime : null, { color: trailingMuted ? colors.textSecondary : isDark ? colors.successBright : colors.success }]} maxFontSizeMultiplier={1.2}>{trailing}</AppText> : null}
       </PressableScale>
     </View>
   );
@@ -114,4 +119,5 @@ const styles = StyleSheet.create({
   sub: { fontSize: FS.bodySm, lineHeight: 19, fontWeight: fontWeights.semibold },
   detail: { fontSize: FS.bodySm, lineHeight: 19 },
   trailing: { fontSize: FS.title, lineHeight: 26, fontWeight: fontWeights.bold },
+  trailingTime: { fontSize: FS.bodySm, lineHeight: 20, fontWeight: fontWeights.semibold },
 });

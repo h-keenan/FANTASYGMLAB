@@ -57,7 +57,7 @@ function GaugeGroup({ g, valueRow }: { g: MoveGaugeView; valueRow: boolean }) {
   const tierLabel = tierTextLabel(g.tier);
   return (
     <View style={styles.gauge} testID="move-gauge">
-      {g.ovr != null ? <OvrGauge rating={g.ovr} size="md" /> : null}
+      {g.ovr != null ? <OvrGauge rating={g.ovr} size="sm" /> : null}
       <View style={styles.gaugeText}>
         {g.name ? <AppText style={styles.gaugeName} numberOfLines={1}>{g.name}</AppText> : null}
         {g.proj != null ? (
@@ -107,7 +107,7 @@ export function TodayMoves({
   if (shown.length === 0) return null;
   return (
     <View style={styles.section} testID="today-moves">
-      <SectionHeading title="Moves" sentenceCase right={<SectionLink label="See all" hint="Opens Moves across all your leagues" onPress={onSeeAll} />} />
+      <SectionHeading title="Moves" right={<SectionLink label={decisions.length > 1 ? `See all ${decisions.length}` : "See all"} hint="Opens Moves across all your leagues" onPress={onSeeAll} />} />
       <View style={styles.stack}>
         {shown.map((d, index) => {
           // The top move keeps what the old "Do this first" card said: the suggested bid and who the add covers (the cut), when the server sends them.
@@ -166,7 +166,7 @@ export function TodayLineupMeters({ rows, week, onSeeAll }: { rows: ReadonlyArra
   const shown = rows.slice(0, LINEUP_SHOWN);
   return (
     <View style={styles.section} testID="today-lineup">
-      <SectionHeading title="Your lineup" sentenceCase right={week != null ? <AppText style={styles.muted}>Week {week}</AppText> : undefined} />
+      <SectionHeading title="Your lineup" right={week != null ? <AppText style={styles.muted}>Week {week}</AppText> : undefined} />
       <GlassCard padding="none">
         {shown.map((r, i) => {
           const caption = projectionCaption(r);
@@ -211,7 +211,7 @@ export function TodayScores({ games, week, onOpen }: { games: DeskGameView[]; we
   return (
     <View style={styles.sectionFlush} testID="today-scores">
       <View style={styles.inset}>
-        <SectionHeading title="NFL scores" sentenceCase right={week != null ? <AppText style={styles.muted}>Week {week}</AppText> : undefined} />
+        <SectionHeading title="NFL scores" right={week != null ? <AppText style={styles.muted}>Week {week}</AppText> : undefined} />
       </View>
       <GameRail games={games} onOpen={onOpen} />
     </View>
@@ -227,7 +227,7 @@ export function TodayStrength({ rings, outlook, leagueSize }: { rings: ReadonlyA
   if (rings.length === 0 && outlook.length === 0) return null;
   return (
     <View style={styles.section} testID="today-strength">
-      <SectionHeading title="Your team strength" sentenceCase right={leagueSize ? <AppText style={styles.muted}>Rank in {leagueSize} teams</AppText> : undefined} />
+      <SectionHeading title="Your team strength" right={leagueSize ? <AppText style={styles.muted}>Rank in {leagueSize} teams</AppText> : undefined} />
       <GlassCard>
         {rings.length > 0 ? (
           <View style={styles.rings}>
@@ -268,7 +268,7 @@ export function TodayOtherLeagues({ rows, onOpen }: { rows: ReadonlyArray<OtherL
   if (rows.length === 0) return null;
   return (
     <View style={styles.section} testID="today-other-leagues">
-      <SectionHeading title="Your other leagues" sentenceCase />
+      <SectionHeading title="Your other leagues" />
       <GlassCard padding="none">
         {rows.map((r, i) => {
           const line = [r.standing, r.mine != null ? `${r.mine} to ${r.theirs}` : r.trailing].filter(Boolean).join(' · ');
@@ -297,9 +297,9 @@ function createStyles(colors: ThemeColors) {
     muted: { fontSize: FS.bodySm, color: colors.textSecondary },
     link: { fontSize: FS.body, fontWeight: fontWeights.semibold },
     gauge: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    gaugeText: { gap: 2 },
+    gaugeText: { gap: 1, flexShrink: 1 },
     gaugeName: { fontSize: FS.bodySm, fontWeight: fontWeights.semibold, color: colors.textPrimary },
-    gaugeProj: { fontSize: FS.bodyLg, fontWeight: fontWeights.bold, color: colors.textPrimary },
+    gaugeProj: { fontSize: FS.body, fontWeight: fontWeights.bold, color: colors.textPrimary },
     gaugeCaption: { fontSize: FS.bodySm, color: colors.textSecondary },
     bid: { fontSize: FS.bodyLg, fontWeight: fontWeights.bold, color: colors.successBright },
     tierRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

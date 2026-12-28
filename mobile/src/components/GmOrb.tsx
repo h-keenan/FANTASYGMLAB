@@ -138,8 +138,8 @@ function generalDestinations(colors: ThemeColors): Destination[] {
   return [
     // Moves across every league and Play (games), with the first-league guide for newcomers.
     { label: 'Moves', route: 'Moves', icon: 'swap-horizontal-outline', color: colors.accent, subtitle: 'The best moves across every league' },
-    { label: 'Your players', route: 'YourPlayers', icon: 'people-outline', color: colors.accent, subtitle: 'Every player of yours across leagues, live or playing today' },
-    { label: 'Play', route: 'Play', icon: 'football-outline', color: colors.accent, subtitle: 'Fantasy Sim, practice season and games' },
+    { label: 'Your players', route: 'YourPlayers', icon: 'people-outline', color: colors.accent, subtitle: 'Your players across leagues' },
+    { label: 'Play', route: 'Play', icon: 'football-outline', color: colors.accent, subtitle: 'Fantasy Sim and games' },
     { label: 'First league guide', route: 'FirstLeagueGuide', icon: 'book-outline', color: colors.accent, subtitle: 'A short guide to your first league' },
     // The league switcher; Account (below) owns settings.
     { label: TERMS.yourLeagues, route: 'Home', icon: 'home-outline', color: colors.accent, subtitle: HOME_SUBTITLE },
@@ -293,7 +293,7 @@ function NavRow({
           {hasNew ? <View style={[styles.newDot, { backgroundColor: destination.color }]} /> : null}
           {showPro && destination.pro ? <ToneBadge label="Pro" color={colors.premium} size="xs" /> : null}
         </View>
-        <AppText style={styles.destSubtitle} numberOfLines={1}>
+        <AppText style={styles.destSubtitle}>
           {destination.subtitle}
         </AppText>
       </View>
@@ -445,6 +445,8 @@ export default function GmOrb() {
   const insets = { ...rawInsets, bottom: Math.max(rawInsets.bottom, 0) };
   const [fallbackLeague, setFallbackLeague] = useState<{ leagueId: string; leagueName: string } | null>(null);
   const [pageRows, setPageRows] = useState<OrbMenuRow[]>([]);
+  // One way to switch league: the page's own "Switch league or add one" row when it gave one, else the inline list (never both).
+  const hasSwitchRow = pageRows.some((r) => r.key === 'switch');
   const league = open ? currentLeagueContext() ?? fallbackLeague : null;
   const currentRouteName = open && navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined;
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -816,7 +818,7 @@ export default function GmOrb() {
                 {navGroups(colors, league ? league.leagueName || '' : null, storeSubscriber, founder).map((group) => (
                   <React.Fragment key={group.id}>
                     {/* Switch League trails GM Tools, ahead of General (concept sheet order). */}
-                    {group.id === 'general' && (league || savedLeagues.length > 1) ? (
+                    {group.id === 'general' && (league || savedLeagues.length > 1) && !hasSwitchRow ? (
                       <LeagueSwitcher league={league} savedLeagues={savedLeagues} onSwitch={switchToLeague} />
                     ) : null}
                     <NavSection label={group.title}>
@@ -878,13 +880,16 @@ function createStyles(colors: ThemeColors) {
     borderRadius: 2,
     backgroundColor: colors.borderStrong,
   },
+  // flexShrink 0 on both: AppText shrinks by default, and inside this height-capped column that squashed the line boxes and cut the descenders ("go", "y").
   sheetKicker: {
+    flexShrink: 0,
+    lineHeight: FS.caption + 6,
     fontSize: FS.caption,
     fontWeight: '700',
     color: colors.accent,
     letterSpacing: 0.6,
   },
-  sheetTitle: { fontSize: FS.title, lineHeight: FS.title + 8, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
+  sheetTitle: { flexShrink: 0, fontSize: FS.title, lineHeight: FS.title + 8, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
   // Same searchInput treatment Players/Waivers already use (border + sm
   // radius + background-toned fill) — this sheet's background is
   // `backgroundElevated`, so the input itself still uses the app's base

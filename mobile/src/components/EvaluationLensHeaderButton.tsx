@@ -73,9 +73,9 @@ export default function EvaluationLensHeaderButton({
       <SheetModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
           <SwipeDismissCard style={styles.sheet} onDismiss={() => setOpen(false)}>
-            <AppText style={styles.title}>Evaluation Lens</AppText>
+            <AppText style={styles.title}>Value view</AppText>
             <AppText style={styles.subtitle}>
-              Which score field decides value in these trades. It is a second axis from Team Situation, not a replacement for it.
+              How we put a value on players in trade ideas and grades. It is separate from your team direction.
             </AppText>
             {LENS_OPTIONS.map((option) => {
               const active = option.value === lens;

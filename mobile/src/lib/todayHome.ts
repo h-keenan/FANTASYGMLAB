@@ -94,8 +94,9 @@ export function moveGauges(players: ReadonlyArray<MoveGaugeInput>, facts: Readon
       ovr: f?.ovr ?? null,
       proj: f?.proj != null ? one(f.proj) : null,
       value: opts.withValue && f?.value != null ? String(Math.round(f.value)) : null,
-      // Only a real tier name counts (a role label such as "Starter role" has no gems to draw).
-      tier: [f?.tier, p.tier].find((t) => tierTextLabel(t) != null) ?? null,
+      // Only a real tier name counts (a role label such as "Starter role" has no gems to draw), and only where the card draws tiers
+      // (a lineup swap card draws none, so a tier alone must not make a name-only gauge).
+      tier: opts.withValue ? ([f?.tier, p.tier].find((t) => tierTextLabel(t) != null) ?? null) : null,
     };
     if (hasAnyGauge(view)) out.push(view);
   }

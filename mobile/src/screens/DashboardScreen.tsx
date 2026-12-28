@@ -279,6 +279,13 @@ export default function DashboardScreen({ route, navigation }: Props) {
     queryFn: () => api.getLeagueMyTeamNeeds(leagueId),
     enabled: gates.belowFold && !isEspnLeagueId(leagueId),
   });
+  // The bench players a lineup move starts: the matchup read only carries starters, so their rating and projection come from your roster read (the cache the Team page shares).
+  const rosterQuery = useQuery({
+    queryKey: queryKeys.myTeam(leagueId),
+    queryFn: () => api.getLeagueMyTeam(leagueId),
+    enabled: !isEspnLeagueId(leagueId),
+    retry: false,
+  });
   // The server's own per-room league ranks (the team profile of your roster); an older server may not answer: the rings then use the starter slot's rank.
   const myRosterId = matchupQuery.data?.my_team?.roster_id;
   const profileQuery = useQuery({
@@ -555,7 +562,20 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const heroDecision = first?.decision ?? null;
   const beginnerItems = matchupQuery.isPending ? [] : buildBeginnerWeekly({ overview, matchup: matchupLine ? { week: matchupLine.week, opponentName: matchupLine.opponentName } : null });
   // The new Today's data (lib/todayHome.ts): numbers behind each Move's gauges, the lineup meters, the scores strip.
-  const moveFacts = playerFactsById([matchup?.my_team?.starters, matchup?.my_team?.real_starters, matchup?.opponent?.starters, waiversQuery.data?.priority_adds]);
+  const moveFacts = playerFactsById([
+    matchup?.my_team?.starters,
+    matchup?.my_team?.real_starters,
+    matchup?.opponent?.starters,
+    waiversQuery.data?.priority_adds,
+    // Roster read (starters and bench): its projection is `lineup_points` only when that field's basis says so.
+    [...(rosterQuery.data?.starters ?? []), ...(rosterQuery.data?.bench ?? [])].map((p) => ({
+      player_id: p.player_id,
+      overall_rating: p.overall_rating,
+      tier: p.tier,
+      score: p.score,
+      projection: p.lineup_points_basis === 'projection' && p.lineup_points != null ? { point_estimate: p.lineup_points } : null,
+    })),
+  ]);
   const lineupRows = lineupMeterRows(matchup as never);
   const week = matchup?.week ?? dashboardData?.this_week?.week ?? null;
   const nowMs = Date.now();

@@ -1,29 +1,34 @@
 import React from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
+import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { LOOK } from '../lib/look';
+
+/** How far below the header the wash keeps fading to nothing, so no edge is ever drawn. */
+const FADE = 36;
 
 /**
- * Backdrop for the transparent native-stack header (RootNavigator sets `headerTransparent`). A solid page-colored view fully covers the
- * status bar + header area, so scrolling rows never run through the title. The header's own height (status bar inset included) sizes
- * this view, so safe-area handling is inherited. A blur layer is added only when lib/look.ts says `surface: 'frosted'`.
+ * Backdrop for the transparent native-stack header (RootNavigator sets `headerTransparent`). The page colour is laid over the status
+ * bar and title as a wash that thins out smoothly (never a solid band with an edge), so the stadium picture shows through like the
+ * approved mockup, while rows scrolling underneath stay dimmed enough that the title and chips remain readable in dark and light mode.
+ * The header's own height (status bar inset included) sizes this view, so safe-area handling is inherited. No blur layer: a blur would end on a hard edge.
  */
 export default function HeaderBackdrop() {
-  const { colors, isDark } = useThemeMode();
+  const { colors } = useThemeMode();
   return (
     <View style={[StyleSheet.absoluteFill, styles.overflow]} pointerEvents="none">
-      {LOOK.surface === 'frosted' && Platform.OS === 'ios' ? <BlurView intensity={40} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]} />
-      {/* A short fade under the solid band, so the header melts into the stadium picture instead of ending on a hard edge. */}
-      <LinearGradient colors={[colors.background, 'transparent']} style={styles.fade} pointerEvents="none" />
+      <LinearGradient
+        colors={[withAlpha(colors.background, 0.9), withAlpha(colors.background, 0.82), withAlpha(colors.background, 0)]}
+        locations={[0, 0.62, 1]}
+        style={[styles.wash, { bottom: -FADE }]}
+        pointerEvents="none"
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   overflow: { overflow: 'visible' },
-  fade: { position: 'absolute', left: 0, right: 0, bottom: -18, height: 18 },
+  wash: { position: 'absolute', left: 0, right: 0, top: 0 },
 });

@@ -121,3 +121,14 @@ export function footerFamilyTarget(family: PageTabFamilyKey, tabKey: string, lea
 export function footerClearance(safeBottom: number, breathing: number): number {
   return barPillBottomOffset(safeBottom) + BAR_PILL_HEIGHT + breathing;
 }
+
+/**
+ * Team-family tabs the bottom bar already offers (Team = Roster, Players, Waivers). While the bar is on screen a page does not repeat them
+ * in its own strip; what is left (Matchup) is reached from the matchup card on Today, the Team page and the menu. Without the bar (tablets) the full strip stays.
+ */
+const FOOTER_COVERED_FAMILY_TABS: ReadonlySet<string> = new Set(['roster', 'players', 'waivers']);
+
+export function familyTabKeysAfterFooter<T extends { key: string }>(family: PageTabFamilyKey, options: readonly T[], footerShown: boolean): T[] {
+  if (!footerShown || family !== 'team') return [...options];
+  return options.filter((o) => !FOOTER_COVERED_FAMILY_TABS.has(o.key));
+}
