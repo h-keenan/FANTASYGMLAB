@@ -19,6 +19,7 @@ export default function CircularProgressRing({
   label,
   valueLabel,
   valueFontScale = 0.26,
+  innerLabel,
 }: {
   /** 0-100 */
   percent: number;
@@ -33,6 +34,8 @@ export default function CircularProgressRing({
    * three-character "87%"; a short plain number (a 0-99 rating) can carry a
    * bigger scale without crowding the stroke. */
   valueFontScale?: number;
+  /** Small caption centred INSIDE the ring under the number (e.g. "to win"). */
+  innerLabel?: string;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -75,6 +78,7 @@ export default function CircularProgressRing({
           <AppText style={[styles.value, { color: resolvedColor, fontSize: size * valueFontScale }]} numberOfLines={1}>
             {valueLabel ?? `${Math.round(clamped)}%`}
           </AppText>
+          {innerLabel ? <AppText style={[styles.inner, { fontSize: Math.max(11, size * 0.13) }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{innerLabel}</AppText> : null}
         </View>
       </View>
       {label ? <AppText style={styles.label}>{label}</AppText> : null}
@@ -87,6 +91,7 @@ function createStyles(colors: ThemeColors) {
     wrap: { alignItems: 'center' },
     centerContent: { alignItems: 'center', justifyContent: 'center' },
     value: { fontWeight: '800' },
+    inner: { color: colors.textSecondary, fontWeight: '600' },
     label: {
       fontSize: 10,
       fontWeight: '700',

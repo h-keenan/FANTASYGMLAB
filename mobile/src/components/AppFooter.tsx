@@ -27,6 +27,7 @@ import { FS, radii, spacing, type ThemeColors } from '../theme';
 /**
  * The app's one bottom bar (twin of web's AppShellBar), mounted ONCE at the root and driven by the current route. The same five
  * items on every page: Today, Team, Players, Waivers, Trades, each with its icon and label, the lit one in an accent capsule.
+ * Drawn as the approved floating rounded pill: side margins of BAR_METRICS.sideInset, lifted by the safe-area offset (footerClearance keeps the content clear of it).
  * They go to the league the page shows, else the last league opened; with no league at all there is no bar. Everything else
  * (switch league, all leagues, Moves, Play, news, account...) is in the header's one menu button, never down here.
  * It slides and fades with the motion tokens (a crossfade only under Reduce Motion), hides while scrolling down and returns
@@ -113,14 +114,11 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   if (!presence.mounted) return null;
   return (
     <Animated.View
-      style={[styles.dock, { left: 0, right: 0, bottom: 0 }, dockStyle]}
+      style={[styles.dock, { left: BAR_METRICS.sideInset, right: BAR_METRICS.sideInset, bottom: bottomOffset }, dockStyle]}
       pointerEvents={scrollHidden || !visible ? 'none' : 'box-none'}
       testID="app-footer"
     >
-      <BottomPill
-        showPro={showPro}
-        style={[styles.bar, { paddingBottom: BAR_METRICS.pillPadding + bottomOffset }]}
-      >
+      <BottomPill showPro={showPro}>
         <View style={styles.row} accessibilityRole="tablist" accessibilityLabel="Sections">
           {tabs.map((tab) => {
             const on = tab.key === lit;
@@ -150,11 +148,9 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     dock: { position: 'absolute', zIndex: 6 },
-    // Edge to edge like Apple's tab bar: a flat bar with a top hairline; the safe-area gap lives inside it so the orb and content clearance are unchanged.
-    bar: { borderRadius: 0, borderWidth: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: BAR_METRICS.sideInset },
     row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 2 },
     tabText: { fontSize: FS.caption, fontWeight: '800', color: colors.accentOnTint },
-    tabStacked: { flex: 1, minHeight: BAR_METRICS.buttonMinHeight, alignItems: 'center', justifyContent: 'center', gap: 1, borderRadius: radii.sm },
+    tabStacked: { flex: 1, minHeight: BAR_METRICS.buttonMinHeight, alignItems: 'center', justifyContent: 'center', gap: 1, borderRadius: radii.pill },
     tabOnStacked: { backgroundColor: colors.accentMuted },
     tabLabel: { fontSize: FS.caption, lineHeight: 14, fontWeight: '600', color: colors.textSecondary },
   });
