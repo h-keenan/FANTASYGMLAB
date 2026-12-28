@@ -106,3 +106,93 @@ def test_output_is_aggregates_only():
     ]
     blob = json.dumps(of.build_onboarding_conversion(rows, now=D0 + 100))
     assert "SECRET" not in blob
+
+
+# ---- sign-ups: order-independent view and the Auth census (2026-12 zero-signup fix) -------------------------------
+
+from modules import auth_account_census as census_mod  # noqa: E402
+
+
+def _census(users, now=NOW):
+    return {**census_mod.build_census([census_mod.classify(u) for u in users], now=now), "available": True,
+            "source": "supabase_auth_admin", "generated_at": "2026-12-27T00:00:00Z"}
+
+
+def _auth_user(created, provider="email", anonymous=False):
+    iso = __import__("datetime").datetime.fromtimestamp(created, tz=__import__("datetime").timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    user = {"id": f"id{created}", "created_at": iso, "email": "x@gmail.com",
+            "app_metadata": {"provider": provider, "providers": [provider]},
+            "identities": [{"provider": provider, "created_at": iso}]}
+    if anonymous:
+        user.update({"is_anonymous": True, "email": "", "identities": [], "app_metadata": {"provider": "anonymous"}})
+    return user
+
+
+def test_signup_before_import_is_zero_strict_but_counted_any_order():
+    rows = [
+        row("page_view", D0 + 1, anon="a1", route="/"),
+        row("signup_completed", D0 + 2, anon="a1", acct="acct_1", signup_method="email"),
+        row("league_import_started", D0 + 3, acct="acct_1", provider="sleeper"),
+        row("league_import_completed", D0 + 4, acct="acct_1", provider="sleeper"),
+    ]
+    out = of.build_onboarding_conversion(rows, now=D0 + 100, window_key="all")
+    assert steps(out)["signup_completed"]["persons"] == 0  # strict meaning unchanged
+    assert steps(out)["signup_completed"]["ever_reached_any_order"] == 1
+    assert out["signups_any_order"]["signed_up_before_import"] == 1
+    assert out["signups_any_order"]["persons_total"] == 1
+
+
+def test_signup_without_import_counts_as_never_imported():
+    rows = [
+        row("page_view", D0 + 1, anon="a1", route="/"),
+        row("signup_completed", D0 + 2, anon="a1", acct="acct_1", signup_method="google"),
+    ]
+    out = of.build_onboarding_conversion(rows, now=D0 + 100, window_key="all")
+    assert steps(out)["signup_completed"]["persons"] == 0
+    assert out["signups_any_order"] == {**out["signups_any_order"], "signed_up_never_imported": 1,
+                                        "signed_up_before_import": 0, "signed_up_after_import": 0}
+
+
+def test_guest_upgrade_imports_as_guest_then_signs_up_is_after_import():
+    rows = [
+        row("page_view", D0 + 1, anon="a1", route="/"),
+        row("league_import_started", D0 + 2, anon="a1", provider="sleeper"),
+        row("league_import_completed", D0 + 3, anon="a1", provider="sleeper"),
+        row("signup_completed", D0 + 4, anon="a1", acct="acct_1", signup_method="apple"),
+    ]
+    out = of.build_onboarding_conversion(rows, now=D0 + 100, window_key="all")
+    assert steps(out)["signup_completed"]["persons"] == 1
+    assert out["signups_any_order"]["signed_up_after_import"] == 1
+    assert out["signups_any_order"]["persons_total"] == 1  # one stitched person, not two
+
+
+def test_auth_signups_from_census_by_creation_time_guests_separate():
+    users = [_auth_user(NOW - 100), _auth_user(NOW - 200, "google"), _auth_user(NOW - 300, anonymous=True),
+             _auth_user(NOW - 3 * DAY)]
+    out = of.build_onboarding_conversion([], now=NOW, window_key="24h", account_census=_census(users))
+    auth = out["auth_signups"]
+    assert auth["available"] is True and auth["source"] == "supabase_auth_admin"
+    assert auth["new_permanent_accounts"] == 2 and auth["new_guest_accounts"] == 1
+    sign_step = steps(out)["signup_completed"]
+    assert sign_step["auth_new_permanent_accounts"] == 2 and sign_step["auth_source"] == "supabase_auth_admin"
+    wk = of.build_onboarding_conversion([], now=NOW, window_key="7d", account_census=_census(users))
+    assert wk["auth_signups"]["new_permanent_accounts"] == 3
+    allw = of.build_onboarding_conversion([], now=NOW, window_key="all", account_census=_census(users))
+    assert allw["auth_signups"]["new_permanent_accounts"] == 3
+
+
+def test_auth_unavailable_is_unavailable_never_zero():
+    for census in (None, {"available": False, "reason": "Supabase Auth admin listing failed."}):
+        out = of.build_onboarding_conversion([], now=NOW, window_key="7d", account_census=census)
+        assert out["auth_signups"]["available"] is False
+        assert out["auth_signups"]["new_permanent_accounts"] is None
+        assert out["auth_signups"]["reason"]
+        assert steps(out)["signup_completed"]["auth_new_permanent_accounts"] is None
+
+
+def test_auth_signups_and_any_order_carry_no_identifiers():
+    rows = [row("signup_completed", D0 + 1, anon="anon_SECRET_ID", acct="acct_SECRET_KEY", signup_method="email")]
+    users = [_auth_user(NOW - 10)]
+    blob = json.dumps(of.build_onboarding_conversion(rows, now=NOW, window_key="24h", account_census=_census(users)))
+    for needle in ("SECRET", "x@gmail.com", f"id{int(NOW - 10)}"):
+        assert needle not in blob

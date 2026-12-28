@@ -869,6 +869,80 @@ def _events_by_build(rows: list[dict[str, Any]]) -> dict[str, int]:
     return dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
 
 
+_FRESHNESS_GROUPS: tuple[str, ...] = ("page_views", "imports", "signups", "feature_use", "premium_funnel")
+_PREMIUM_FRESHNESS_EVENTS = frozenset(
+    {
+        "premium_viewed",
+        "premium_cta_clicked",
+        "checkout_started",
+        "checkout_completed",
+        "premium_entitlement_activated",
+        "portal_opened",
+    }
+)
+
+
+def _freshness_group(row: Mapping[str, Any]) -> str | None:
+    event = la.normalize_event_name(str(row.get("event") or ""))
+    if event == "page_view":
+        return "page_views"
+    if event.startswith("league_import_"):
+        return "imports"
+    if event == "signup_completed":
+        return "signups"
+    if event in _PREMIUM_FRESHNESS_EVENTS:
+        return "premium_funnel"
+    if event == "feature_use":
+        props = row.get("props") if isinstance(row.get("props"), Mapping) else {}
+        if str(props.get("feature") or "").strip() == "league_connect":
+            return "imports"
+        return "feature_use"
+    return None
+
+
+def _iso_utc(ts: float | None) -> str | None:
+    if ts is None:
+        return None
+    return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _data_freshness(
+    rows: list[dict[str, Any]], *, now: float, window_key: str, saving_enabled: bool, source: str
+) -> dict[str, Any]:
+    """Newest stored event time overall and per main group, within this report window's read. Lets a reader tell a
+    stale spreadsheet (exporter) from a stale server. Timestamps and one boolean only; no identifiers."""
+
+    newest: dict[str, float] = {}
+    overall: float | None = None
+    for row in rows:
+        try:
+            ts = float(row.get("ts") or 0)
+        except (TypeError, ValueError):
+            continue
+        if ts <= 0:
+            continue
+        overall = ts if overall is None else max(overall, ts)
+        group = _freshness_group(row)
+        if group and ts > newest.get(group, 0.0):
+            newest[group] = ts
+
+    def entry(ts: float | None) -> dict[str, Any]:
+        return {
+            "newest_event_at": _iso_utc(ts),
+            "age_seconds": None if ts is None else max(0, int(now - ts)),
+        }
+
+    return {
+        "scope": f"Stored events inside report window {window_key!r}; use window=all for the true overall newest.",
+        "window_key": window_key,
+        "as_of": _iso_utc(now),
+        "event_saving_enabled": bool(saving_enabled),
+        "read_source": source,
+        "overall": entry(overall),
+        "groups": {name: entry(newest.get(name)) for name in _FRESHNESS_GROUPS},
+    }
+
+
 def build_report(
     *,
     window_key: str = "7d",
@@ -889,6 +963,7 @@ def build_report(
     # Drop pytest/CI rows if a test run ever shared the durable table; legacy
     # rows with no environment stamp are kept.
     rows_read = len(rows)
+    all_read_rows = rows
     rows = [r for r in rows if str(r.get("environment") or "").strip().casefold() != "test"]
     test_rows_excluded = rows_read - len(rows)
     rows, bot_filtered_sessions = _filter_bot_like_sessions(rows)
@@ -941,6 +1016,15 @@ def build_report(
         },
         accounts_available=accounts is not None,
         read_truncated=bool(read_meta.get("truncated")),
+        account_census=account_census,
+        window_key=window_key,
+    )
+    data_freshness = _data_freshness(
+        [r for r in all_read_rows if str(r.get("environment") or "").strip().casefold() != "test"],
+        now=audience_now,
+        window_key=window_key,
+        saving_enabled=enabled,
+        source=source,
     )
 
     modules = []
@@ -977,6 +1061,7 @@ def build_report(
         "account_census": account_census,
         "auth_vs_events_reconciliation": auth_reconciliation,
         "onboarding_conversion": conversion,
+        "data_freshness": data_freshness,
         "read_truncated": bool(read_meta.get("truncated")),
         "sessions": _unique_ids(rows, field="session_key") or _unique_ids(rows, field="anon_id"),
         "anonymous_users": _unique_ids(rows, field="anon_id"),
