@@ -5,8 +5,8 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from '../components/AppText';
-import ZoomWindow from '../components/desk/ZoomWindow';
-import { DeskNote, PlayerRow, usePanel } from '../components/desk/DeskParts';
+import PhotoCard from '../components/desk/PhotoCard';
+import { DeskNote, usePanel } from '../components/desk/DeskParts';
 import { footerClearance } from '../lib/appFooter';
 import { playerViews } from '../lib/deskView';
 import { stubPlayer } from '../lib/playerQuickView';
@@ -22,7 +22,7 @@ export default function DeskPlayersScreen() {
   const navigation = useNavigation<any>();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
-  const { panel, colors, divider } = usePanel();
+  const { colors } = usePanel();
   const state = useDeskState();
   const glance = state.snapshot.glance;
   const players = useMemo(() => playerViews(glance?.leagues ?? [], Date.now()), [glance]);
@@ -32,20 +32,22 @@ export default function DeskPlayersScreen() {
         Your players
       </AppText>
       {players.length ? (
-        <View style={[panel, { overflow: 'hidden', paddingHorizontal: spacing.lg }]}>
-          {players.map((p, i) => (
-            <ZoomWindow
+        <View style={{ gap: spacing.sm }}>
+          {players.map((p) => (
+            <PhotoCard
               key={p.id}
+              title={p.name}
+              sub={[p.position, p.team].filter(Boolean).join(', ')}
+              detail={[p.leagueName, p.points ? '' : p.when].filter(Boolean).join(', ')}
+              trailing={p.points}
+              player={p}
               accessibilityLabel={`${p.name}${p.points ? `, ${p.points} points` : ''}, ${p.leagueName}`}
               accessibilityHint="Opens the player page"
-              style={i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: divider } : undefined}
               onOpen={() => {
                 void setLastLeague({ leagueId: p.leagueId, leagueName: p.leagueName });
                 navigation.navigate('PlayerDetail', { player: stubPlayer({ player_id: p.id, name: p.name, position: p.position, team: p.team }), leagueId: p.leagueId, leagueName: p.leagueName });
               }}
-            >
-              <PlayerRow p={p} showLeague />
-            </ZoomWindow>
+            />
           ))}
         </View>
       ) : (
@@ -56,5 +58,5 @@ export default function DeskPlayersScreen() {
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: FS.headline, lineHeight: 30, fontWeight: fontWeights.bold, paddingHorizontal: spacing.xs },
+  title: { fontSize: FS.display, lineHeight: 40, fontWeight: fontWeights.bold, paddingHorizontal: spacing.xs },
 });

@@ -50,6 +50,9 @@ export interface DeskLeague {
   record?: DeskRecord | null;
   matchup?: DeskMatchup;
   lineup?: { set?: boolean };
+  /** Pro only; already on older servers, so the Desk can show a move before /v1/desk/moves exists. */
+  waiver?: { player_id?: string; name?: string; position?: string; team?: string; reason?: string } | null;
+  trade?: { headline?: string; partner_team_name?: string; reason?: string } | null;
   action?: { kind?: string; headline?: string; why?: string; route?: string; player_id?: string };
   playing_today?: DeskPlaying[];
   platform?: string;
@@ -85,7 +88,7 @@ export interface DeskMove {
   action?: string;
   headline: string;
   reason?: string;
-  players?: Array<{ player_id: string; name: string }>;
+  players?: Array<{ player_id: string; name: string; team?: string; position?: string }>;
   deadline?: { at: string; kind?: string } | null;
   /** matchup | waivers | trade_hub */
   route?: string;

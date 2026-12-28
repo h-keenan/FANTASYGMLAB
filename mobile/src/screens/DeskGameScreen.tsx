@@ -6,13 +6,14 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from '../components/AppText';
-import ZoomWindow from '../components/desk/ZoomWindow';
+import PhotoCard from '../components/desk/PhotoCard';
 import { PAGE_PICTURES } from '../components/desk/DeskBackdrop';
-import { DeskNote, PlayerRow, TeamLogo, usePanel } from '../components/desk/DeskParts';
+import { DeskNote, TeamLogo, usePanel } from '../components/desk/DeskParts';
 import { footerClearance } from '../lib/appFooter';
 import { gameViews, playerViews } from '../lib/deskView';
 import type { DeskGame } from '../lib/deskTypes';
 import { NFL_TEAMS, teamNickname } from '../lib/onboardingFlow';
+import { shortPlayerName } from '../lib/playerNameDisplay';
 import { stubPlayer } from '../lib/playerQuickView';
 import { setLastLeague } from '../lib/lastLeague';
 import { useDeskState } from '../lib/useDesk';
@@ -32,7 +33,7 @@ export default function DeskGameScreen() {
   const route = useRoute<any>();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
-  const { panel, colors, isDark, live } = usePanel();
+  const { colors, isDark, live } = usePanel();
   const state = useDeskState();
   const params = route.params?.game as DeskGame;
   const now = Date.now();
@@ -61,13 +62,18 @@ export default function DeskGameScreen() {
           Your players
         </AppText>
         {starters.length ? (
-          <View style={[panel, { paddingHorizontal: spacing.lg }]}>
-            {starters.map((s, i) => {
+          <View style={{ gap: spacing.sm }}>
+            {starters.map((s) => {
               const lg = s.leagues?.[0];
               const row = points.get(s.player_id);
               return (
-                <ZoomWindow
+                <PhotoCard
                   key={s.player_id}
+                  title={shortPlayerName(s.name)}
+                  sub={[s.position, s.team].filter(Boolean).join(', ')}
+                  detail={lg?.league_name}
+                  trailing={row?.points}
+                  player={{ id: s.player_id, name: s.name, team: s.team, position: s.position }}
                   accessibilityLabel={`${s.name}${row?.points ? `, ${row.points} points` : ''}`}
                   accessibilityHint="Opens the player page"
                   onOpen={() => {
@@ -75,9 +81,7 @@ export default function DeskGameScreen() {
                     void setLastLeague({ leagueId: lg.league_id, leagueName: lg.league_name });
                     navigation.navigate('PlayerDetail', { player: stubPlayer({ player_id: s.player_id, name: s.name, position: s.position, team: s.team }), leagueId: lg.league_id, leagueName: lg.league_name });
                   }}
-                >
-                  <PlayerRow p={{ id: s.player_id, name: s.name, team: s.team ?? '', position: s.position ?? '', points: row?.points ?? null, when: null, leagueName: lg?.league_name ?? '', leagueId: lg?.league_id ?? '' }} showLeague divider={i > 0} />
-                </ZoomWindow>
+                />
               );
             })}
           </View>

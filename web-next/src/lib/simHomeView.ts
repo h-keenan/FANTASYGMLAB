@@ -53,6 +53,11 @@ export interface SimStreak {
   words: string;
 }
 
+/** A streak in plain words: "Won 3 in a row" / "Lost 4 in a row" (never "-4 L streak"). */
+export function simStreakText(signed: number): string {
+  return `${signed > 0 ? "Won" : "Lost"} ${Math.abs(signed)} in a row`;
+}
+
 /** "W3" / "L2" (the engine's streak string) to a signed run. Runs under two are not a streak: null. */
 export function simParseStreak(raw: string | null | undefined): SimStreak | null {
   const m = /^\s*([WL])\s*(\d+)\s*$/i.exec(raw ?? "");

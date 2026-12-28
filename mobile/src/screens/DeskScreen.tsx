@@ -5,13 +5,14 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import DeskBackdrop, { DESK_BOTTOM } from '../components/desk/DeskBackdrop';
+import PhotoCard from '../components/desk/PhotoCard';
 import { DeskHeader, DeskNote, DeskSkeleton, GameRail, Hero, LeaguesWindow, MovesPanel, PlayersPanel, StepsWindow, TodayButton, styles as deskStyles } from '../components/desk/DeskParts';
 import { useAuth } from '../context/AuthContext';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { footerClearance } from '../lib/appFooter';
 import { contentWidth, deskPictureLayout, heroMinHeight } from '../lib/deskLayout';
-import { beginnerLeague, deskAvailability, deskHeadline, liveFeedNote, deskMode, firstSteps, gameViews, leagueView, movesPanel, newEventsFor, playerViews, screenState, todayTarget, type DeskGameView, type FirstStep } from '../lib/deskView';
+import { beginnerLeague, deskAvailability, deskHeadline, liveFeedNote, moveDestination, moveKindWord, movePlayer, movesToShow, deskMode, firstSteps, gameViews, leagueView, movesPanel, newEventsFor, playerViews, screenState, todayTarget, type DeskGameView, type FirstStep } from '../lib/deskView';
 import { getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { lastUpdatedText } from '../lib/offlineToday';
 import { useDeskRefresh, useDeskState } from '../lib/useDesk';
@@ -66,11 +67,17 @@ export default function DeskScreen() {
   );
   const view = screenState(glance, live, state.loaded.glance, state.failed.glance);
   const leagues = useMemo(() => glance?.leagues ?? [], [glance]);
-  const headline = useMemo(() => (view.loading ? null : deskHeadline({ glance, moves, live, now, glanceLoaded: state.loaded.glance })), [view.loading, glance, moves, live, now, state.loaded.glance]);
+  // An older server has no ranked list yet: the waiver and trade advice in the leagues read stands in, so the Desk is never a page of words.
+  const shown = useMemo(() => movesToShow(moves, glance, state.missing.moves), [moves, glance, state.missing.moves]);
+  const open = useMemo(() => shown.list.filter((m) => !m.done), [shown]);
+  const headlineMoves = useMemo(() => moves ?? (open.length ? { state: 'moves', moves: open } : null), [moves, open]);
+  const headline = useMemo(() => (view.loading ? null : deskHeadline({ glance, moves: headlineMoves, live, now, glanceLoaded: state.loaded.glance })), [view.loading, glance, headlineMoves, live, now, state.loaded.glance]);
   const games = useMemo(() => gameViews(live, glance, now), [live, glance, now]);
   const players = useMemo(() => playerViews(leagues, now), [leagues, now]);
   const rows = useMemo(() => (beginner ? [beginnerLeague(leagues)].filter(Boolean) : leagues).map((l) => leagueView(l!, now)), [beginner, leagues, now]);
-  const panel = beginner ? null : movesPanel(moves);
+  const panel = beginner ? null : movesPanel(headlineMoves);
+  // Photo cards: one for a beginner, two when there is no players panel to sit beside the count.
+  const cards = open.slice(0, beginner ? 1 : players.length ? 0 : 2);
   const avail = useMemo(() => deskAvailability(state), [state]);
 
   // The lights flash once for each new scoring play of yours that arrives while the Desk is open.
@@ -114,6 +121,11 @@ export default function DeskScreen() {
     if (!today) return;
     void setLastLeague(today);
     navigation.navigate('Dashboard', today);
+  };
+  const openMove = (m: (typeof open)[number]) => {
+    const dest = moveDestination(m);
+    void setLastLeague({ leagueId: m.league_id, leagueName: m.league_name });
+    navigation.navigate(dest.name, dest.params);
   };
   const openGame = (g: DeskGameView) => navigation.navigate('DeskGame', { game: g.game });
   const openStep = (key: FirstStep['key']) => {
@@ -159,21 +171,23 @@ export default function DeskScreen() {
               <>
                 {today ? <TodayButton leagueName={today.leagueName} onOpen={openToday} /> : null}
                 {games.length ? <GameRail games={games} onOpen={openGame} /> : null}
-                {!games.length && avail.gamesNote ? <DeskNote text={avail.gamesNote} /> : null}
-                {avail.shared ? <DeskNote text={avail.shared} /> : null}
+                {!games.length && avail.games === 'error' && avail.gamesNote ? <DeskNote text={avail.gamesNote} /> : null}
                 {noteText ? <DeskNote text={noteText} /> : null}
                 {!glance && state.missing.glance ? <DeskNote text="Your Desk is coming soon. Your leagues are in the Leagues tab." action="Open Leagues" onAction={() => navigation.navigate('Home')} /> : null}
                 {!glance && state.failed.glance ? <DeskNote text="Your leagues did not load." action="Try again" onAction={onRefresh} /> : null}
                 {liveFeedNote(live) ? <DeskNote text={liveFeedNote(live) as string} /> : null}
                 {view.upsell ? <DeskNote text={`${view.upsell.title}. ${view.upsell.body}`} action="See Pro" onAction={() => navigation.navigate('Paywall')} /> : null}
                 {rows.length ? <LeaguesWindow rows={rows} onOpen={openLeague} /> : null}
+                {cards.map((m) => (
+                  <PhotoCard key={m.id} title={m.headline} sub={`${moveKindWord(m.kind)} in ${m.league_name}`} detail={m.reason} player={movePlayer(m, glance, live)} style={{ marginHorizontal: spacing.md }} onOpen={() => openMove(m)} accessibilityLabel={`${m.headline}. ${m.league_name}. ${m.reason ?? ''}`} accessibilityHint="Opens this move" testID={`desk-move-${m.id}`} />
+                ))}
                 {view.failedLeagues.length ? <DeskNote text={`${view.failedLeagues.join(', ')} did not load. Pull down to try again.`} /> : null}
                 {view.noLeagues ? <StepsWindow steps={firstSteps(false)} onOpen={openStep} /> : null}
-                {!beginner && !panel && avail.movesNote && !view.noLeagues ? <DeskNote text={avail.movesNote} /> : null}
-                {!players.length && avail.playersNote && !view.noLeagues ? <DeskNote text={avail.playersNote} /> : null}
-                {(panel || players.length) && !view.noLeagues ? (
+                {!beginner && !panel && avail.moves === 'error' && avail.movesNote && !view.noLeagues ? <DeskNote text={avail.movesNote} /> : null}
+                {!players.length && avail.players === 'error' && avail.playersNote && !view.noLeagues ? <DeskNote text={avail.playersNote} /> : null}
+                {((panel && !cards.length) || players.length) && !view.noLeagues ? (
                   <View style={deskStyles.pair}>
-                    {panel ? <MovesPanel view={panel} onOpen={() => navigation.navigate('Moves')} style={{ flex: 1 }} /> : null}
+                    {panel && !cards.length ? <MovesPanel view={panel} onOpen={() => navigation.navigate('Moves')} style={{ flex: 1 }} /> : null}
                     {players.length ? <PlayersPanel players={players} onOpen={() => navigation.navigate('DeskPlayers')} style={{ flex: 1.25 }} /> : null}
                   </View>
                 ) : null}

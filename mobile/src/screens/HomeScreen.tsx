@@ -31,10 +31,8 @@ import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 
 import { SkeletonPage } from '../components/Skeleton';
-import BrandMark from '../components/BrandMark';
 import LeagueWarmupProgress from '../components/LeagueWarmupProgress';
 import EmptyState from '../components/EmptyState';
-import GlassPanel from '../components/GlassPanel';
 import GridBackground from '../components/GridBackground';
 import IconCircle from '../components/IconCircle';
 import GlassCard from '../components/GlassCard';
@@ -321,6 +319,13 @@ export default function HomeScreen({ navigation, route }: Props) {
       void userStorage.set(HOME_SNAPSHOT_KEY, serializeHomeSnapshot(liveLeagues, liveMe));
     }
   }, []);
+
+  // The spinner belongs to a real pull only: `loading` also covers the first load, when iOS would hold an empty gap above the page.
+  const [pulling, setPulling] = useState(false);
+  const onPull = useCallback(() => {
+    setPulling(true);
+    void load().finally(() => setPulling(false));
+  }, [load]);
 
   // Stale-while-revalidate: paint (and auto-route) from this device's last-known leagues + account at once; the live
   // reads in load() replace it. Only while no live answer has landed, so an old copy never overwrites fresh data.
@@ -698,49 +703,33 @@ export default function HomeScreen({ navigation, route }: Props) {
         data={leagues ?? []}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.accent} />}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPull} progressViewOffset={headerHeight} tintColor={colors.accent} />}
         ListHeaderComponent={
           <>
-            <GlassPanel style={styles.header}>
-              <View style={styles.headerRow}>
-                <View style={styles.brandRow}>
-                  <BrandMark width={44} />
-                  <View style={styles.brandText}>
-                    <AppText style={styles.brandName}>FantasyDesk</AppText>
-                    <AppText style={styles.email} numberOfLines={1} ellipsizeMode="middle">
-                      {session?.user.is_anonymous
-                        ? 'Guest'
-                        : maskShowcaseText('email', session?.user.email)}
-                    </AppText>
-                  </View>
-                </View>
-              </View>
-              {/* Its own row: the armed label ("Tap again to confirm") needs the width, and a long email must not squeeze it. */}
-              <ConfirmInPlace label="Sign out" buttonVariant="ghost" size="sm" style={styles.signOutRow} onConfirm={() => signOut()} />
-              {me ? (
-                <PressableScale accessibilityRole="button"
-                  disabled={planOf(me) === 'pro'}
-                  onPress={() => (me.profile_status === 'error' ? void load() : navigation.navigate('Paywall'))}
-                  style={[
-                    styles.entitlementPill,
-                    me.profile_status !== 'error' && styles.entitlementPillPremium,
-                  ]}
-                >
-                  <AppText
-                    style={[
-                      styles.entitlementText,
-                      me.profile_status !== 'error' && styles.entitlementTextPremium,
-                    ]}
+            {/* One slim row: who is signed in, the plan, Sign out. The logo is already in the header, so it is not repeated here. */}
+            <GlassCard style={styles.header} testID="leagues-account-row">
+              <View style={styles.accountText}>
+                <AppText style={styles.email} numberOfLines={1} ellipsizeMode="middle">
+                  {session?.user.is_anonymous ? 'Guest' : maskShowcaseText('email', session?.user.email)}
+                </AppText>
+                {me ? (
+                  <PressableScale
+                    accessibilityRole="button"
+                    disabled={planOf(me) === 'pro'}
+                    hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+                    onPress={() => (me.profile_status === 'error' ? void load() : navigation.navigate('Paywall'))}
+                    style={styles.planTag}
                   >
-                    {me.profile_status === 'error'
-                      ? "Couldn't verify your plan: tap to retry"
-                      : planOf(me) === 'pro'
-                        ? 'Pro'
-                        : 'Free: Upgrade'}
-                  </AppText>
-                </PressableScale>
-              ) : null}
-            </GlassPanel>
+                    {me.profile_status === 'error' ? (
+                      <AppText style={styles.planText}>{"Couldn't check your plan. Tap to retry"}</AppText>
+                    ) : (
+                      <ToneBadge label={planOf(me) === 'pro' ? 'Pro' : 'Free: Upgrade'} color={colors.premium} />
+                    )}
+                  </PressableScale>
+                ) : null}
+              </View>
+              <ConfirmInPlace label="Sign out" buttonVariant="ghost" size="sm" onConfirm={() => signOut()} />
+            </GlassCard>
 
             {meError ? (
               <ErrorState compact title="Couldn't load your account" message={meError} onRetry={() => void load()} />
@@ -755,12 +744,14 @@ export default function HomeScreen({ navigation, route }: Props) {
 
             <View style={styles.quickActions}>
               {defaultLeague ? (
+                <GlassCard primary style={styles.heroPad}>
                 <ContinueInHero
                   league={defaultLeague}
                   glance={heroGlance?.find((entry) => entry.league_id === defaultLeague.league_id) ?? null}
                   onOpen={() => openLeague(defaultLeague.league_id, defaultLeague.league_name || 'League')}
                   onOpenWaivers={() => navigation.navigate('Waivers', { leagueId: defaultLeague.league_id, leagueName: defaultLeague.league_name || 'League' })}
                 />
+                </GlassCard>
               ) : null}
               <GlassCard padding="none">
                 <ListRow
@@ -1197,36 +1188,16 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   container: { flex: 1, backgroundColor: 'transparent' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
-  header: {
-    marginHorizontal: spacing.lg,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  brandRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  brandText: { flex: 1, minWidth: 0 },
-  signOutRow: { alignSelf: 'flex-start', marginTop: spacing.sm },
-  brandName: { ...typography.label, color: colors.textSecondary, letterSpacing: 0.4 },
-  email: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary, marginTop: 2 },
-  entitlementPill: {
-    alignSelf: 'flex-start',
-    marginTop: spacing.md,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-    backgroundColor: colors.accentMuted,
-  },
-  entitlementPillPremium: {
-    backgroundColor: colors.premiumMuted,
-  },
-  entitlementText: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
-  entitlementTextPremium: { color: colors.premium },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg, paddingVertical: spacing.sm },
+  heroPad: { paddingVertical: 0 },
+  accountText: { flex: 1, minWidth: 0, gap: 4 },
+  email: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
+  planTag: { alignSelf: 'flex-start' },
+  planText: { fontSize: FS.label, color: colors.textSecondary },
   signOut: { color: colors.danger, fontSize: FS.body, fontWeight: '500' },
-  titleWrap: { paddingHorizontal: spacing.lg, marginBottom: spacing.md },
+  titleWrap: { marginBottom: spacing.md },
   quickActions: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
     marginBottom: spacing.xl,
   },
   sectionHeader: {
@@ -1235,7 +1206,7 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'space-between',
     paddingRight: spacing.sm,
   },
-  sectionTitleWrap: { paddingHorizontal: spacing.xl },
+  sectionTitleWrap: { flexShrink: 1 },
   capLock: { marginBottom: spacing.sm },
   glanceTeaser: { marginTop: spacing.xl },
   standingSection: { marginTop: spacing.xl },

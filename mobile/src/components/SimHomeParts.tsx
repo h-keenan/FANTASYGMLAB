@@ -2,8 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
-import Button from './Button';
 import Delta from './Delta';
+import Button from './Button';
 import GlassCard from './GlassCard';
 import ListRow from './ListRow';
 import PlayerAvatar from './PlayerAvatar';
@@ -16,7 +16,7 @@ import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { bandSimNoRedTone, percentBand } from '../lib/verdictTone';
 import { simHeadshotId, type SimArc, type SimGamePlayer, type SimTransactionPlayer } from '../lib/simGame';
-import { simFeedOpenLabel, simFeedRowView, simFeedTarget, type SimArcModel, type SimChip, type SimFeedItem, type SimHeroModel, type SimMilestoneModel, type SimThisWeekModel } from '../lib/simHomeView';
+import { simStreakText, simFeedOpenLabel, simFeedRowView, simFeedTarget, type SimArcModel, type SimChip, type SimFeedItem, type SimHeroModel, type SimMilestoneModel, type SimThisWeekModel } from '../lib/simHomeView';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
 /** Fantasy Sim identity home (phase 1). Mirrors web-next components/SimHomeParts.tsx; the view models live in lib/simHomeView.ts. */
@@ -67,7 +67,7 @@ export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: (
         <AppText style={[styles.eyebrow, { color: colors.accent }]}>{model.eyebrow}</AppText>
         <AppText style={styles.heroName} accessibilityRole="header">{model.name}</AppText>
         <View style={styles.chips}>
-          {model.streak ? <Delta pill value={model.streak.signed} label={model.streak.signed > 0 ? 'W streak' : 'L streak'} testID="sim-hero-streak" /> : null}
+          {model.streak ? <View testID="sim-hero-streak"><ToneBadge label={simStreakText(model.streak.signed)} color={model.streak.signed > 0 ? colors.success : colors.warning} /></View> : null}
           {model.rankLabel ? <ToneBadge label={model.rankLabel} color={colors.accent} /> : null}
           {model.playoff ? <SimChipPill chip={model.playoff} /> : null}
         </View>

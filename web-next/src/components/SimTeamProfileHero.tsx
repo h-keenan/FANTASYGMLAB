@@ -9,7 +9,7 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { Delta } from "@/components/ui/Delta";
 import { api } from "@/lib/api";
 import { simCrestSpec } from "@/lib/simCrest";
-import { simFaceMeta, simCoreScorers, simHeroModel, simRivals, simTeamIdentityCaption } from "@/lib/simHomeView";
+import { simStreakText, simFaceMeta, simCoreScorers, simHeroModel, simRivals, simTeamIdentityCaption } from "@/lib/simHomeView";
 import { simTeamNameMap, type SimGamePlayer, type SimHomeResponse, type SimLeagueResponse } from "@/lib/simGame";
 
 const EYEBROW = { letterSpacing: "var(--letter-spacing-badge)" } as const;
@@ -57,7 +57,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
           <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "color-mix(in srgb, var(--color-accent) 70%, var(--color-text-primary))" }}>{simTeamIdentityCaption(hero)}</span>
           <h2 className="break-words text-headline font-extrabold leading-tight" style={{ textWrap: "balance" }}>{name}</h2>
           <div className="flex flex-wrap items-center justify-center gap-1.5 pb-3">
-            {hero.streak ? <Delta pill value={hero.streak.signed} label={hero.streak.signed > 0 ? "W streak" : "L streak"} testId="sim-team-streak" /> : null}
+            {hero.streak ? <span data-testid="sim-team-streak"><ToneBadge label={simStreakText(hero.streak.signed)} color={hero.streak.signed > 0 ? "var(--color-success)" : "var(--color-warning)"} size="sm" /></span> : null}
             {hero.rankLabel ? <ToneBadge label={hero.rankLabel} color="var(--color-accent)" size="sm" /> : null}
             {hero.pointsLine ? <ToneBadge label={hero.pointsLine} color="var(--color-premium)" size="sm" /> : null}
           </div>
@@ -70,7 +70,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
             <span className="text-caption font-extrabold " style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>Point diff</span>
           </div>
           <div className="flex flex-1 flex-col items-center gap-0.5 px-2 py-3" style={{ borderLeft: "var(--border-width-default) solid var(--color-border)" }}>
-            {hero.playoff ? <span className="text-headline font-extrabold leading-none whitespace-nowrap" style={{ color: simToneColor(hero.playoff.tone) }}>{hero.playoff.label.toUpperCase()}</span> : <span className="text-display font-extrabold leading-none">-</span>}
+            {hero.playoff ? <span className="text-display font-extrabold leading-none whitespace-nowrap" style={{ color: simToneColor(hero.playoff.tone) }}>{hero.playoff.label}</span> : <span className="text-display font-extrabold leading-none">-</span>}
             <span className="text-caption font-extrabold " style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>Playoff cut</span>
           </div>
         </div>

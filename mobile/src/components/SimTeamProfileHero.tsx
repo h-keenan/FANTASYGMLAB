@@ -10,7 +10,7 @@ import { SimTeamLogo } from './SimTeamIdentity';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
-import { simCoreScorers, simFaceMeta, simHeroModel, simRivals, simTeamIdentityCaption } from '../lib/simHomeView';
+import { simStreakText, simCoreScorers, simFaceMeta, simHeroModel, simRivals, simTeamIdentityCaption } from '../lib/simHomeView';
 import { simTeamNameMap, type SimGamePlayer, type SimHomeResponse, type SimLeagueResponse } from '../lib/simGame';
 import { FS, spacing, type ThemeColors } from '../theme';
 
@@ -48,7 +48,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
           <AppText style={[styles.eyebrow, { color: colors.accent }]}>{simTeamIdentityCaption(hero)}</AppText>
           <AppText style={styles.name} accessibilityRole="header">{name}</AppText>
           <View style={styles.chips}>
-            {hero.streak ? <Delta pill value={hero.streak.signed} label={hero.streak.signed > 0 ? 'W streak' : 'L streak'} testID="sim-team-streak" /> : null}
+            {hero.streak ? <View testID="sim-team-streak"><ToneBadge label={simStreakText(hero.streak.signed)} color={hero.streak.signed > 0 ? colors.success : colors.warning} /></View> : null}
             {hero.rankLabel ? <ToneBadge label={hero.rankLabel} color={colors.accent} /> : null}
             {hero.pointsLine ? <ToneBadge label={hero.pointsLine} color={colors.premium} /> : null}
           </View>
@@ -64,7 +64,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
             <AppText style={styles.statLabel}>Point diff</AppText>
           </View>
           <View style={[styles.stat, styles.statBorder, { borderLeftColor: colors.border }]}>
-            <AppText style={[styles.statValue, hero.playoff ? { fontSize: FS.headline, color: simToneColor(hero.playoff.tone, colors) } : null]} numberOfLines={1}>{hero.playoff ? hero.playoff.label.toUpperCase() : '-'}</AppText>
+            <AppText style={[styles.statValue, hero.playoff ? { color: simToneColor(hero.playoff.tone, colors) } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{hero.playoff ? hero.playoff.label : '-'}</AppText>
             <AppText style={styles.statLabel}>Playoff cut</AppText>
           </View>
         </View>
@@ -78,7 +78,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
               <SimTeamLink teamId={r.teamId} name={r.name} size="card" hideName />
               <View style={styles.grow}>
                 <AppText style={styles.bold}>{r.name}</AppText>
-                <AppText style={styles.small}>{r.line}</AppText>
+                <AppText style={[styles.small, styles.left]}>{r.line}</AppText>
               </View>
               <ToneBadge label={r.tag} color={simToneColor(r.tag === 'Chasing' || r.tag === 'Revenge' ? 'warning' : 'accent', colors)} />
             </View>
@@ -114,6 +114,7 @@ function createStyles(colors: ThemeColors) {
     eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8 },
     name: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
     small: { fontSize: FS.label, lineHeight: 18, color: colors.textSecondary, textAlign: 'center' },
+    left: { textAlign: 'left' },
     caption: { fontSize: FS.caption, color: colors.textTertiary },
     bold: { fontSize: FS.label, fontWeight: '800', color: colors.textPrimary },
     strip: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, marginTop: spacing.sm },

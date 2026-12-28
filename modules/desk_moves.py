@@ -201,7 +201,7 @@ def _waiver_candidate(glance: Mapping[str, Any]) -> dict[str, Any] | None:
         "tier": "waiver",
         "headline": f"Top add: {name}",
         "reason": why,
-        "players": [{"player_id": pid, "name": name}],
+        "players": [{"player_id": pid, "name": name, "team": _text(waiver.get("team")), "position": _text(waiver.get("position"))}],
         "deadline": None,
         "fingerprint": pid or name,
     }

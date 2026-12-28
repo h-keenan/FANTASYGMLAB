@@ -7,18 +7,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from '../components/AppText';
 import PressableScale from '../components/PressableScale';
+import PhotoCard, { type PhotoCardPlayer } from '../components/desk/PhotoCard';
 import { DeskNote, DeskSkeleton, usePanel } from '../components/desk/DeskParts';
 import { footerClearance } from '../lib/appFooter';
 import { deskStore } from '../lib/deskData';
-import { kickoffText, moveDestination } from '../lib/deskView';
+import { kickoffText, moveDestination, moveKindWord, movePlayer, movesToShow } from '../lib/deskView';
 import type { DeskMove } from '../lib/deskTypes';
 import { setLastLeague } from '../lib/lastLeague';
 import { lastUpdatedText } from '../lib/offlineToday';
 import { useDeskRefresh, useDeskState } from '../lib/useDesk';
 import { useOffline } from '../lib/useOffline';
 import { FS, fontWeights, spacing } from '../theme';
-
-const KIND_ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = { lineup: 'clipboard-outline', waiver: 'add-circle-outline', trade: 'swap-horizontal-outline' };
 
 /**
  * MOVES (top-level tab, and the page the Desk's Moves window opens): the ranked list across every league, with a check-off.
@@ -29,7 +28,7 @@ export default function MovesScreen() {
   const navigation = useNavigation<any>();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
-  const { panel, colors } = usePanel();
+  const { colors } = usePanel();
   const state = useDeskState();
   const refresh = useDeskRefresh(['moves'], { poll: false });
   const offline = useOffline();
@@ -58,14 +57,17 @@ export default function MovesScreen() {
     if (!ok) setSaveFailed(true);
   };
 
-  const list = moves?.moves ?? [];
+  const { list, ranked } = movesToShow(moves, state.snapshot.glance, state.missing.moves);
+  const who = (m: DeskMove) => movePlayer(m, state.snapshot.glance, state.snapshot.live);
   const todo = list.filter((m) => !m.done);
   const done = list.filter((m) => m.done);
   const loading = !moves && !state.loaded.moves && !state.failed.moves;
   const stale = state.snapshot.movesAt;
   const message =
-    state.missing.moves
-      ? 'Moves are not available yet on this version of the service. Your Desk and leagues still work.'
+    !ranked
+      ? list.length
+        ? null
+        : 'No moves to show right now. Pull down to check again.'
       : !moves && state.failed.moves
         ? 'Your moves did not load. Pull down to try again.'
         : moves?.state === 'moves'
@@ -87,9 +89,9 @@ export default function MovesScreen() {
       {loading ? <DeskSkeleton beginner /> : null}
       {message ? <DeskNote text={message} /> : null}
       {todo.length ? (
-        <View style={[panel, { overflow: 'hidden' }]}>
-          {todo.map((m, i) => (
-            <MoveRow key={m.id} move={m} first={i === 0} now={now} onOpen={() => open(m)} onToggle={() => toggle(m)} />
+        <View style={styles.list}>
+          {todo.map((m) => (
+            <MoveRow key={m.id} move={m} player={who(m)} now={now} onOpen={() => open(m)} onToggle={ranked ? () => toggle(m) : undefined} />
           ))}
         </View>
       ) : null}
@@ -98,56 +100,50 @@ export default function MovesScreen() {
           <AppText style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
             Checked off
           </AppText>
-          <View style={[panel, { overflow: 'hidden' }]}>
-            {done.map((m, i) => (
-              <MoveRow key={m.id} move={m} first={i === 0} now={now} onOpen={() => open(m)} onToggle={() => toggle(m)} />
+          <View style={styles.list}>
+            {done.map((m) => (
+              <MoveRow key={m.id} move={m} player={who(m)} now={now} onOpen={() => open(m)} onToggle={ranked ? () => toggle(m) : undefined} />
             ))}
           </View>
         </>
       ) : null}
       {missing.length ? <DeskNote text={`${missing.join(', ')} could not be read, so its moves are not here yet.`} /> : null}
       {moves?.locked_kinds?.length && moves.state !== 'unavailable' ? <DeskNote text="Waiver and trade moves are part of Pro." action="See Pro" onAction={() => navigation.navigate('Paywall')} /> : null}
-      <AppText style={[styles.fine, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>
+      {ranked && list.length ? <AppText style={[styles.fine, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>
         Checking a move off only marks it here. It never changes your league.
-      </AppText>
+      </AppText> : null}
     </ScrollView>
   );
 }
-function MoveRow({ move, first, onOpen, onToggle, now: t }: { move: DeskMove; first: boolean; onOpen: () => void; onToggle: () => void; now: number }) {
-  const { colors, divider, isDark } = usePanel();
+
+function MoveRow({ move, player, onOpen, onToggle, now: t }: { move: DeskMove; player: PhotoCardPlayer | null; onOpen: () => void; onToggle?: () => void; now: number }) {
+  const { colors, isDark } = usePanel();
   const by = move.deadline?.at ? kickoffText(move.deadline.at, t) : null;
   return (
-    <View style={[styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: divider }]}>
-      <PressableScale onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(move.done) }} accessibilityLabel={`${move.headline}, ${move.league_name}`} accessibilityHint={move.done ? 'Double tap to mark not done' : 'Double tap to check off'} style={styles.check} testID={`move-check-${move.id}`}>
-        <Ionicons name={move.done ? 'checkmark-circle' : 'ellipse-outline'} size={28} color={move.done ? (isDark ? colors.successBright : colors.success) : colors.textSecondary} />
-      </PressableScale>
-      <PressableScale onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${move.action ?? 'Open'}: ${move.headline}. ${move.league_name}`} style={styles.body} testID={`move-open-${move.id}`}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <AppText style={[styles.headline, { color: colors.textPrimary }, move.done && { textDecorationLine: 'line-through', color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>
-            {move.headline}
-          </AppText>
-          <AppText style={[styles.sub, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>
-            {[move.league_name, by ? `by ${by}` : ''].filter(Boolean).join(', ')}
-          </AppText>
-          {move.reason ? (
-            <AppText style={[styles.sub, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>
-              {move.reason}
-            </AppText>
-          ) : null}
-        </View>
-        <Ionicons name={KIND_ICON[move.kind] ?? 'chevron-forward'} size={18} color={colors.textSecondary} />
-      </PressableScale>
-    </View>
+    <PhotoCard
+      title={move.headline}
+      sub={[`${moveKindWord(move.kind)} in ${move.league_name}`, by ? `by ${by}` : ''].filter(Boolean).join(', ')}
+      detail={move.reason}
+      player={player}
+      done={Boolean(move.done)}
+      onOpen={onOpen}
+      accessibilityLabel={`${move.action ?? 'Open'}: ${move.headline}. ${move.league_name}. ${move.reason ?? ''}`}
+      testID={`move-open-${move.id}`}
+      leading={
+        onToggle ? (
+          <PressableScale onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(move.done) }} accessibilityLabel={`${move.headline}, ${move.league_name}`} accessibilityHint={move.done ? 'Double tap to mark not done' : 'Double tap to check off'} style={styles.check} testID={`move-check-${move.id}`}>
+            <Ionicons name={move.done ? 'checkmark-circle' : 'ellipse-outline'} size={28} color={move.done ? (isDark ? colors.successBright : colors.success) : colors.textSecondary} />
+          </PressableScale>
+        ) : undefined
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: FS.headline, lineHeight: 30, fontWeight: fontWeights.bold, paddingHorizontal: spacing.xs },
+  title: { fontSize: FS.display, lineHeight: 40, fontWeight: fontWeights.bold, paddingHorizontal: spacing.xs },
   section: { fontSize: FS.bodySm, fontWeight: fontWeights.semibold, paddingHorizontal: spacing.xs },
   fine: { fontSize: FS.bodySm, lineHeight: 20, paddingHorizontal: spacing.xs },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 64 },
+  list: { gap: spacing.md },
   check: { width: 52, minHeight: 64, alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingRight: spacing.lg, minHeight: 64 },
-  headline: { fontSize: FS.bodyLg, lineHeight: 22, fontWeight: fontWeights.semibold },
-  sub: { fontSize: FS.bodySm, lineHeight: 20 },
 });

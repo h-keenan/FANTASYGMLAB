@@ -11,6 +11,7 @@ import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import FadeInView from '../components/FadeInView';
 import FilterDropdownButton from '../components/FilterDropdownButton';
+import FrostedBackdrop from '../components/FrostedBackdrop';
 import GridBackground from '../components/GridBackground';
 import Input from '../components/Input';
 import PremiumLock from '../components/PremiumLock';
@@ -504,6 +505,12 @@ export default function GmGameScreen({ navigation, route }: Props) {
   // The in-season tabs get a persistent bottom action bar (Advance week / Auto-set) above the orb.
   const insets = useSafeAreaInsets();
   const [stackHeight, setStackHeight] = useState(0);
+  // One header only: an open game draws its own (SimGameHeader: back, team, alerts, search, menu), so the app's bar steps aside.
+  const ownHeader = flow.view === 'game' && Boolean(game);
+  useLayoutEffect(() => {
+    navigation.setOptions({ headerShown: !ownHeader });
+  }, [navigation, ownHeader]);
+  const topPad = ownHeader ? insets.top : headerHeight;
   const showBar =
     flow.view === 'game' && Boolean(game) && (flow.stage === 'week' || flow.stage === 'playoffs') && !draftRecap && !flow.recaps[flow.recapIndex] && !simToResult && simWatchSliders(game?.settings) === null;
   const showOffBar = flow.view === 'game' && Boolean(game) && flow.stage === 'offseason' && !draftRecap && !flow.recaps[flow.recapIndex];
@@ -558,12 +565,14 @@ export default function GmGameScreen({ navigation, route }: Props) {
         style={styles.container}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: hasStack ? stackHeight + spacing.xl : orbClearance, paddingTop: headerHeight + spacing.sm },
+          { paddingBottom: hasStack ? stackHeight + spacing.xl : orbClearance, paddingTop: topPad + spacing.sm },
         ]}
         keyboardShouldPersistTaps="handled"
       >
         {children}
       </ScrollView>
+      {/* No app bar here, so the page needs its own backing behind the clock and battery. */}
+      {ownHeader ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top }}><FrostedBackdrop /></View> : null}
       {hasStack && game && ctx ? (
         // Bottom stack: ONE bar (Sim to | orb | Advance), in flow inside one absolute container, so nothing overlaps or
         // clips (the content pads by its measured height).

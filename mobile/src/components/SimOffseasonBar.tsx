@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import BottomPill from './BottomPill';
+import FrostedBackdrop from './FrostedBackdrop';
 import Button from './Button';
 import type { SimCtx } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -90,6 +91,7 @@ export default function SimOffseasonBar({ ctx, onTab, orb, tab }: { ctx: SimCtx;
 
   return (
     <View style={styles.bar} testID="sim-offseason-bar">
+      <FrostedBackdrop radius={28} />
       {off.stage === 'rookie_draft' && confirmAuto ? (
         <View style={{ gap: spacing.sm }}>
           <AppText style={styles.confirm} accessibilityRole="alert">
@@ -140,7 +142,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 28,
       borderWidth: 1,
       borderColor: colors.glassBorder,
-      backgroundColor: colors.glass,
+      backgroundColor: 'transparent', // FrostedBackdrop paints the fill, so page text never reads through the bar
       shadowColor: '#000',
       shadowOpacity: 0.4,
       shadowRadius: 12,

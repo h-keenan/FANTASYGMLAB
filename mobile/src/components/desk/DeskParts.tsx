@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppText from '../AppText';
+import LeagueCrest from '../LeagueCrest';
 import PlayerAvatarSlot from '../PlayerAvatarSlot';
 import PressableScale from '../PressableScale';
 import Skeleton from '../Skeleton';
@@ -21,7 +22,7 @@ export function usePanel() {
     () => ({
       colors,
       isDark,
-      panel: { backgroundColor: isDark ? 'rgba(20,21,26,0.9)' : 'rgba(255,255,255,0.92)', borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(60,60,67,0.18)', borderWidth: StyleSheet.hairlineWidth, borderRadius: 20 } as ViewStyle,
+      panel: { backgroundColor: isDark ? 'rgba(20,21,26,0.82)' : 'rgba(255,255,255,0.9)', borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(60,60,67,0.18)', borderWidth: StyleSheet.hairlineWidth, borderRadius: 20 } as ViewStyle,
       divider: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(60,60,67,0.16)',
       live: isDark ? '#8ec5ff' : '#0a5db8',
     }),
@@ -140,6 +141,7 @@ export function LeaguesWindow({ rows, onOpen, note }: { rows: DeskLeagueView[]; 
     <View style={[panel, styles.leagues]} testID="desk-leagues">
       {rows.map((r, i) => (
         <ZoomWindow key={r.id} onOpen={() => onOpen(r.id)} accessibilityLabel={r.label} accessibilityHint="Opens this week's matchup" style={[styles.leagueRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: divider }]} testID={`desk-league-${r.id}`}>
+          <LeagueCrest leagueId={r.id} name={r.name} size={40} />
           <View style={styles.leagueText}>
             <AppText style={[styles.rowTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>
               {r.name}
@@ -202,8 +204,7 @@ export function MovesPanel({ view, onOpen, style }: { view: MovesPanelView; onOp
 }
 
 export function PlayerRow({ p, onOpen, showLeague, divider }: { p: DeskPlayerView; onOpen?: () => void; showLeague?: boolean; divider?: boolean }) {
-  const { colors } = useThemeMode();
-  const { divider: line } = usePanel();
+  const { divider: line, colors, isDark } = usePanel();
   const sub = [p.team, showLeague ? p.leagueName : '', !p.points && p.when ? p.when : ''].filter(Boolean).join(', ');
   return (
     <View style={[styles.playerRow, divider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line }]}>
@@ -219,7 +220,7 @@ export function PlayerRow({ p, onOpen, showLeague, divider }: { p: DeskPlayerVie
         ) : null}
       </View>
       {p.points ? (
-        <AppText style={[styles.playerPoints, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.2}>
+        <AppText style={[styles.playerPoints, { color: isDark ? colors.successBright : colors.success }]} maxFontSizeMultiplier={1.2}>
           {p.points}
         </AppText>
       ) : null}
@@ -250,6 +251,9 @@ export function PlayersPanel({ players, onOpen, style }: { players: DeskPlayerVi
   );
 }
 
+const STEP_ICON: Record<FirstStep['key'], React.ComponentProps<typeof Ionicons>['name']> = { connect: 'link', sample: 'eye', practice: 'american-football', guide: 'book' };
+const STEP_COLOR = (c: ReturnType<typeof usePanel>['colors']): Record<FirstStep['key'], string> => ({ connect: c.accent, sample: c.violet, practice: c.success, guide: c.premium });
+
 export function StepsWindow({ steps, onOpen }: { steps: FirstStep[]; onOpen: (key: FirstStep['key']) => void }) {
   const { panel, colors, divider } = usePanel();
   return (
@@ -259,6 +263,7 @@ export function StepsWindow({ steps, onOpen }: { steps: FirstStep[]; onOpen: (ke
       </AppText>
       {steps.map((s, i) => (
         <PressableScale key={s.key} onPress={() => onOpen(s.key)} accessibilityRole="button" accessibilityLabel={`${s.title}. ${s.detail}`} style={[styles.leagueRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: divider }]}>
+          <Ionicons name={STEP_ICON[s.key]} size={26} color={STEP_COLOR(colors)[s.key]} />
           <View style={styles.leagueText}>
             <AppText style={[styles.rowTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>
               {s.title}
@@ -321,7 +326,7 @@ export const styles = StyleSheet.create({
   brand: { fontSize: FS.titleSm, fontWeight: fontWeights.bold },
   avatarHit: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   hero: { justifyContent: 'flex-end', paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.xs },
-  todayButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  todayButton: { marginHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   todayText: { flex: 1, minWidth: 0 },
   todayLabel: { fontSize: FS.bodyLg, lineHeight: 22, fontWeight: fontWeights.bold },
   todayLeague: { fontSize: FS.bodySm, lineHeight: 20 },

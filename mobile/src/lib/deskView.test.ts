@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { beginnerLeague, deskHeadline, deskMode, firstSteps, gameViews, leagueView, movesPanel, moveDestination, newEventsFor, playerViews, pollIntervalMs, standingLine } from './deskView.ts';
+import { beginnerLeague, deskHeadline, deskMode, firstSteps, gameViews, leagueView, movesPanel, moveDestination, movePlayer, movesToShow, newEventsFor, playerViews, pollIntervalMs, standingLine } from './deskView.ts';
 import type { DeskGlance, DeskLive, DeskMoves } from './deskTypes.ts';
 
 const NOW = Date.parse('2026-12-27T15:00:00Z');
@@ -145,4 +145,20 @@ test('Today button: last league if still yours, else the first, none without lea
   assert.deepEqual(todayTarget(ls, 'gone'), { leagueId: 'A', leagueName: 'Alpha' });
   assert.deepEqual(todayTarget(ls, null), { leagueId: 'A', leagueName: 'Alpha' });
   assert.equal(todayTarget([], 'A'), null);
+});
+
+test('moves: the leagues read stands in while the server has no moves list, and never over a real answer', () => {
+  const glance = { leagues: [{ league_id: 'L', league_name: 'War Room', waiver: { player_id: '99', name: 'Oronde Gadsden', team: 'LAC', position: 'TE', reason: 'Best stash.' }, trade: { headline: 'Trade idea', partner_team_name: 'Sam' } }] };
+  const fall = movesToShow(null, glance, true);
+  assert.equal(fall.ranked, false);
+  assert.deepEqual(fall.list.map((m) => m.headline), ['Pick up O. Gadsden', 'Trade idea']);
+  assert.deepEqual(movePlayer(fall.list[0], glance, null), { id: '99', name: 'Oronde Gadsden', team: 'LAC', position: 'TE' });
+  assert.equal(movePlayer(fall.list[1], glance, null), null);
+  assert.deepEqual(movesToShow({ state: 'all_clear', moves: [] }, glance, false), { list: [], ranked: true });
+  assert.deepEqual(movesToShow(null, glance, false).list, []);
+});
+
+test('a move without a team gets it from the leagues read', () => {
+  const glance = { leagues: [{ league_id: 'L', league_name: 'W', playing_today: [{ player_id: '7', name: 'A B', team: 'KC', position: 'WR' }] }] };
+  assert.equal(movePlayer({ id: 'x', league_id: 'L', league_name: 'W', kind: 'lineup', headline: 'Start A. B', players: [{ player_id: '7', name: 'A B' }] }, glance, null)?.team, 'KC');
 });

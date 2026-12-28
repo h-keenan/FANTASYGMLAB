@@ -474,3 +474,44 @@ export function deskAvailability(s: AvailabilityInput): DeskAvailability {
     playersNote: one(players, 'Your players are coming soon.', 'Your players could not load. Pull down to try again.'),
   };
 }
+
+/**
+ * The moves to show. The server's ranked list wins; until a server has it, the same waiver and trade advice the leagues read already
+ * carries (nothing invented, no ranking claimed). `ranked` is false for that fallback, which also cannot be checked off.
+ */
+export function movesToShow(moves: DeskMoves | null, glance: DeskGlance | null, missing: boolean): { list: DeskMove[]; ranked: boolean } {
+  if (moves || !missing) return { list: moves?.moves ?? [], ranked: true };
+  const list: DeskMove[] = [];
+  for (const l of glance?.leagues ?? []) {
+    const w = l.waiver;
+    if (w?.player_id && w.name) {
+      list.push({ id: `glance-w-${l.league_id}`, league_id: l.league_id, league_name: l.league_name, kind: 'waiver', headline: `Pick up ${shortPlayerName(w.name)}`, reason: w.reason, players: [{ player_id: w.player_id, name: w.name, team: w.team, position: w.position }] });
+    }
+    if (l.trade?.headline) {
+      list.push({ id: `glance-t-${l.league_id}`, league_id: l.league_id, league_name: l.league_name, kind: 'trade', headline: l.trade.headline, reason: l.trade.reason ?? (l.trade.partner_team_name ? `With ${l.trade.partner_team_name}` : undefined) });
+    }
+  }
+  return { list, ranked: false };
+}
+
+/** Who a move is about, with the team and position filled in from the leagues read or the live games when the move leaves them out. */
+export function movePlayer(move: DeskMove, glance: DeskGlance | null, live: DeskLive | null): { id: string; name: string; team: string | null; position: string | null } | null {
+  const p = move.players?.[0];
+  if (!p?.player_id) return null;
+  let team = p.team ?? null;
+  let position = p.position ?? null;
+  const fill = (x: { player_id?: string; team?: string; position?: string } | null | undefined) => {
+    if (x?.player_id !== p.player_id) return;
+    team = team ?? x.team ?? null;
+    position = position ?? x.position ?? null;
+  };
+  for (const l of glance?.leagues ?? []) {
+    fill(l.waiver);
+    (l.playing_today ?? []).forEach(fill);
+  }
+  for (const g of live?.games ?? []) (g.your_starters ?? []).forEach(fill);
+  return { id: p.player_id, name: p.name, team, position };
+}
+
+const MOVE_WORD: Record<string, string> = { lineup: 'Lineup', waiver: 'Waivers', trade: 'Trade' };
+export const moveKindWord = (kind: string): string => MOVE_WORD[kind] ?? 'Move';

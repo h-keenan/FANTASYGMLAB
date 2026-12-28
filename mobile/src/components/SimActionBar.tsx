@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AppText from './AppText';
 import TabIcon from './TabIcon';
 import BottomPill from './BottomPill';
+import FrostedBackdrop from './FrostedBackdrop';
 import Button from './Button';
 import type { SimCtx } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -80,6 +81,7 @@ export default function SimActionBar({ ctx, paywalled, advancing, onAdvance, onS
     : null;
   return (
     <View style={styles.bar} testID="sim-action-bar">
+      <FrostedBackdrop radius={radii.lg} />
       {/* No standing "will score 0" line here (web's phone pill hides it too): it came and went with every lineup refetch, resizing the pill
           around each Advance. The same text is shown once, in the confirm Alert, when Advance is tapped. */}
       {state.reason && !paywalled ? (
@@ -132,7 +134,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.lg,
       borderWidth: 1,
       borderColor: colors.glassBorder,
-      backgroundColor: colors.glass,
+      backgroundColor: 'transparent', // FrostedBackdrop paints the fill, so page text never reads through the bar
     },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
     advance: { flex: 1, minWidth: 0 },
