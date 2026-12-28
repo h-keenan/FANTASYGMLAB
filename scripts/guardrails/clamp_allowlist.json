@@ -63,10 +63,6 @@
   "max": 1,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
  },
- "mobile/src/components/ScreenHeaderTitle.tsx": {
-  "max": 1,
-  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
- },
  "mobile/src/components/SheetChrome.tsx": {
   "max": 1,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"

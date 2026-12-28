@@ -88,7 +88,7 @@ export default function PhotoCard({
             {title}
           </AppText>
           {sub ? <AppText style={[styles.sub, { color: colors.accent }]} maxFontSizeMultiplier={1.3}>{sub}</AppText> : null}
-          {detail ? <AppText style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={3} maxFontSizeMultiplier={1.3}>{detail}</AppText> : null}
+          {detail ? <AppText style={[styles.detail, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>{detail}</AppText> : null}
         </View>
         {trailing ? <AppText style={[styles.trailing, { color: isDark ? colors.successBright : colors.success }]} maxFontSizeMultiplier={1.2}>{trailing}</AppText> : null}
       </ZoomWindow>

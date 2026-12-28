@@ -85,7 +85,7 @@ export default function LeagueHeaderMenu({
       <SheetModal visible={panel === 'menu'} transparent animationType="fade" onRequestClose={close}>
         <Pressable style={styles.backdrop} onPress={close}>
           <SwipeDismissCard style={styles.sheet} onDismiss={close}>
-            <AppText style={styles.title} numberOfLines={2}>{leagueName}</AppText>
+            <AppText style={styles.title}>{leagueName}</AppText>
             <GlassCard padding="none">
               <ListRow
                 avatar={<IconCircle name="home-outline" color={colors.textSecondary} size={36} iconSize={18} />}
