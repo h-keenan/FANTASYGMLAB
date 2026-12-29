@@ -117,35 +117,59 @@ and Back does not land on a blank screen.
 ## G. Simulator run (iPhone 17, iOS 26.0, mock server, Release JS bundle)
 
 Method: most button presses went through a test harness that calls the button's JS handler directly, not a finger. Real
-finger-style taps (mouse clicks on the Simulator window) were used for: Get started, Continue, Sign in, Forgot password, Send reset
-link, Skip, delete-account Cancel and Delete, the ESPN, Fleaflicker, MFL and Yahoo tiles and their Next, Find league and Cancel,
-and opening the player pop-up. Server was a local mock, not the real one. Google sign-in is not shown on the simulator. Apple
-sign-in was not run. Every step was checked by screenshot.
+finger-style clicks (mouse clicks on the Simulator window) were used for: Get started, Continue, Sign in, Forgot password, Send
+reset link, Skip, delete-account Cancel and Delete, the platform tiles and their Next, Find league and Cancel, opening the player
+pop-up, the percentile explorer (open and close 5 times), the paywall Upgrade, Start trial, Restore and close, and every onboarding
+Continue and Back on the Advanced path. The server was a local mock, not the real one. Google sign-in is not shown on the simulator
+and Apple sign-in was not run. Every step was checked by screenshot. Screens are in the harness screenshot folder, not in the repo.
+
+Found and fixed in this run:
+- **Crash (the one that froze before):** the first touch inside any tab panel (for example a stat row on the player quick view,
+  which opens the percentile explorer) aborted the app. The tab swipe gesture runs on the UI thread and called four functions in
+  `lib/swipeTabs.ts` that were not marked `'worklet'`. Fixed in both twins, with a test. After the fix the explorer opened and closed
+  5 of 5 times with real clicks and the app kept responding (tab switch and close worked afterwards).
+- Experience level in Account said "New to dynasty" and "Veteran dynasty manager" while sign-up says Beginner and Advanced. Both now
+  use Beginner, Intermediate (the middle level, set only from Account) and Advanced, app and web.
+- Fleaflicker and MFL ID step: the helper text touched the Next button. It now has space below it.
+- ESPN team step: the "Works for" and "Not available for" rows show only when they have items (app and web).
+- "Could not reach the FantasyDesk API." now reads "Could not reach the server. Check your connection and try again." Delete account
+  failures no longer show the server's raw text ("failed"); they say nothing was deleted and to try again.
+- "Play with friends" on the Fantasy Sim page now shows only when the server answers the lobby options call. On a server without it
+  the button is hidden (app and web).
+- At the largest standard text size the Fleaflicker tile name wrapped mid-word; it now shrinks to fit on one line.
+- Account row "Experience level" no longer wraps its description into a thin column.
+- Why some first-screen shots lacked "I already have an account": those were the first card of First-run cards after sign-up
+  (signed-in variant, which has no such link by design). The real sign-in welcome showed the link in every launch, sign-out and
+  relaunch tried (8 of 8).
 
 | Path | Simulator | Note |
 |---|---|---|
-| Welcome, Get started, email, password, Sign up | pass | lands on first-run cards |
-| Wrong password | pass | "Invalid login credentials", button usable |
-| No network on sign-in | pass | "Network request failed", spinner stops |
-| Forgot password | pass | neutral "If an account exists" note, Back works |
+| Welcome, Get started, email, password, Sign up | pass | real clicks |
+| Wrong password, no network, forgot password | pass | |
 | Sign in, sign out, sign up as another account | pass | |
-| Delete account: Cancel, server failure, success | pass | toast on failure; success lands on welcome |
+| Delete account: Cancel, server failure, success | pass | real clicks |
 | First-run cards, Beginner path, every step, Back | pass | football is the only sport shown |
-| First-run cards, Advanced path, every step, Skip on each step | not run | Skip on the welcome card passed (real tap) |
-| Double tap on Connect my league | pass | landed on Home once |
-| Practice, Sample, Fantasy Sim hand-off, cold install | pass | 5 of 5 each, no fix needed |
-| Home, new account, no league | pass | no auto pop-up, no overlap seen |
-| Home menu items for a new account | not run | |
-| Connect Sleeper: found, none, wrong name, no network, Cancel | pass | |
-| Connect ESPN: wrong ID, no network, found (team list), Cancel | pass | fixed leftover "yet" wording on the team list |
-| Connect Fleaflicker, MFL: ID step, validation text, Cancel | pass | found and no-network not run |
-| Connect Yahoo: sign-in card, Cancel | pass | the sign-in itself not run |
-| One-league account: Today, Matchup, Waivers, Trades, Players, My Team | pass | each opened and checked by screenshot |
-| Player pop-up: open and close 5 times, tabs | pass | |
-| Percentile explorer open and close 5 times | not run | |
-| Paywall open, close, restore | not run | |
-| Dark mode, new-account run | not run | |
-| Old server (404 on new endpoints), new account Home and Add league | pass | friends entries hidden, no error shown |
+| First-run cards, Advanced path, every step, Back, Skip | pass | real clicks; Skip checked on the welcome, plans and last step only |
+| Plans step: Continue with Free and Restore | pass, with a note | both sit below the fold and need a scroll; Skip at the top is always visible |
+| Plans: Start trial, Restore, close from Home Upgrade | pass | store is mocked: trial shows nothing on cancel (by design), Restore shows "No active purchase found" |
+| Paywall from More > Plan | pass | opens, closes |
+| Paywall from every other entry point | not run | Trade hub Finder, free-limit notes, sim Go Pro |
+| A real purchase or a store that is unavailable | not run | needs a phone with a store |
+| Practice, Sample, Fantasy Sim hand-off, cold install | pass | 5 of 5 each |
+| Home, new account, no league; no automatic pop-up in 35 seconds and after relaunch | pass | |
+| More menu for a new account: Search, Menu, GM Plan, Guess leaderboard, Report, Plan, Replay tour, How We Evaluate, News, Trade History | pass | each opened something or showed a message; GM Plan says to pick a league first |
+| More: Help and feedback, Legal, Pricing, Support | not run | external pages or covered by a system alert in this run |
+| More: Send test notification, Export | pass | system permission prompt and share sheet appear (expected) |
+| Connect Sleeper, ESPN: found, none, wrong, no network, Cancel | pass | |
+| Connect Fleaflicker: found, pick team, Add league | pass | lands on the league |
+| Connect MFL: validation, no network | pass | MFL found not run |
+| Connect Yahoo: sign-in card, Cancel | pass | "Connect Yahoo" press showed no visible change in the simulator; the real sign-in needs a phone |
+| One-league account: Today, Matchup, Waivers, Trades, Players, My Team | pass | |
+| Player pop-up, tabs, percentile explorer open and close 5 times | pass | after the crash fix |
+| Dark mode: welcome, first-run cards, Home, Add league, ESPN step | pass | no clipped text seen |
+| Largest standard text size: welcome, first-run cards, Home, Add league, MFL step | pass | after the tile fix; email in the header truncates |
+| Old server: new account Home and Add league; one-league Today, Waivers, Trades, Matchup | pass | screens showed cached or default data; the 404s were not visibly different |
+| Player pop-up on every tab (Outlook, Stats, Profile, Overview) | pass | |
 
 ## Tap-through script (two people, about 30 minutes, fresh install, no mail account set up on one phone)
 

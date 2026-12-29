@@ -44,3 +44,11 @@ test('swipeTargetKey', () => {
   assert.equal(swipeTargetKey(keys, 'c', 'next'), 'c');
   assert.equal(swipeTargetKey(keys, 'b', 'none'), 'b');
 });
+
+// Tabs.tsx calls these from gesture callbacks that run on the UI thread. A function without the 'worklet' directive
+// throws there and aborts the whole app on the first touch inside a tab panel (seen in the simulator on the player quick view).
+test('every function the tab swipe gesture calls is a worklet', () => {
+  for (const fn of [swipeMayStart, lockSwipeAxis, decideSwipe, swipeProgress]) {
+    assert.match(fn.toString(), /['"]worklet['"]/, `${fn.name} must start with 'worklet'`);
+  }
+});

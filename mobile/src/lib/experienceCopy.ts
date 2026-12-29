@@ -40,15 +40,15 @@ export function normalizeExperienceLevel(value: unknown): ExperienceLevelSetting
  */
 export const EXPERIENCE_LEVEL_OPTIONS = {
   new_to_fantasy: {
-    title: "New to fantasy football",
+    title: "Beginner",
     body: "We'll explain everything, terms included.",
   },
   beginner: {
-    title: "New to dynasty",
+    title: "Intermediate",
     body: "Explain the why behind every call.",
   },
   advanced: {
-    title: "Veteran dynasty manager",
+    title: "Advanced",
     body: "Skip the explanations. Just the call.",
   },
 } as const;

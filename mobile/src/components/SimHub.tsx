@@ -54,8 +54,8 @@ export default function SimHub({
   creating: boolean;
   onManage: () => void;
   onGoPro: () => void;
-  /** Opens the friend lobbies (public list, join with a code, create). */
-  onPlayWithFriends: () => void;
+  /** Opens the friend lobbies (public list, join with a code, create). Left out when the server has them switched off. */
+  onPlayWithFriends?: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => Promise<boolean>;
   onStart: (body: SimGameCreateBody) => void;
@@ -74,7 +74,7 @@ export default function SimHub({
           <AppText style={styles.body}>Draft a team and play a full season.</AppText>
         </View>
         <Button label="New game" disabled={Boolean(block)} onPress={() => setSheetOpen(true)} />
-        <Button label="Play with friends" variant="ghost" onPress={onPlayWithFriends} />
+        {onPlayWithFriends ? <Button label="Play with friends" variant="ghost" onPress={onPlayWithFriends} /> : null}
       </GlassCard>
       {block ? (
         <View style={styles.tight}>

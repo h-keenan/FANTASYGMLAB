@@ -33,6 +33,7 @@ export function SimHub({
   managing,
   deletingId,
   creating,
+  showFriends = false,
   onManage,
   onOpen,
   onDelete,
@@ -47,6 +48,8 @@ export function SimHub({
   managing: boolean;
   deletingId: string | null;
   creating: boolean;
+  /** The friend lobbies link; left out when the server has them switched off. */
+  showFriends?: boolean;
   onManage: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => Promise<boolean>;
@@ -63,7 +66,7 @@ export function SimHub({
         <h2 className="text-xl font-extrabold">Fantasy Sim</h2>
         <Button disabled={Boolean(block)} onClick={() => setSheetOpen(true)}>New game</Button>
       </div>
-      <ButtonLink href="/sim-lobby" variant="secondary" fullWidth>Play with friends</ButtonLink>
+      {showFriends ? <ButtonLink href="/sim-lobby" variant="secondary" fullWidth>Play with friends</ButtonLink> : null}
       {block ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="new-game-block">{block}</p>

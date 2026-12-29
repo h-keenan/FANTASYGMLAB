@@ -49,14 +49,8 @@ export async function requestAccountDeletion(deps: AccountDeletionDeps): Promise
     return { error: 'Could not reach the server. Check your connection and try again.' };
   }
   if (res.ok) return { error: null };
-  let message = '';
-  try {
-    const body = (await res.json()) as { error?: unknown } | null;
-    if (body && typeof body.error === 'string') message = body.error;
-  } catch {
-    // non-JSON error body
-  }
-  return { error: message || `Could not delete the account (status ${res.status}).` };
+  // The server's own error text is for developers ("failed", status codes); people get plain words and a next step.
+  return { error: 'We could not delete your account. Nothing was deleted. Try again in a moment.' };
 }
 
 /** True when the Supabase user signed in with Apple (so a revocation code is worth requesting). */

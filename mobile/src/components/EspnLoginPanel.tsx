@@ -8,6 +8,7 @@ import InfoToggle from './InfoToggle';
 import Input from './Input';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { ApiError, api } from '../lib/api';
+import { OFFLINE_ERROR_MESSAGE } from '../lib/badDayCopy';
 import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, espnCredentialFailureMessage } from '../lib/leaguePlatform';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
@@ -51,7 +52,7 @@ export function EspnLoginPanel({
       setSwid('');
       onConnected();
     } catch (error) {
-      setMessage(error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.');
+      setMessage(error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE);
     } finally {
       setBusy(false);
     }
@@ -125,7 +126,7 @@ export function EspnLoginStatus({ saved, onRemoved }: { saved: boolean; onRemove
       setMessage(espnCredentialFailureMessage(result));
       return false;
     } catch (error) {
-      setMessage(error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.');
+      setMessage(error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE);
       return false;
     } finally {
       setBusy(false);

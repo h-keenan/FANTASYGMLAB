@@ -47,6 +47,7 @@ import PlatformBadge from '../components/PlatformBadge';
 import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs';
 import PlatformPicker from '../components/PlatformPicker';
 import { ApiError, api, type MeResponse, type SleeperLeagueOption } from '../lib/api';
+import { OFFLINE_ERROR_MESSAGE } from '../lib/badDayCopy';
 import { trackImport, trackUse } from '../lib/analytics';
 import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
@@ -295,7 +296,7 @@ export default function HomeScreen({ navigation, route }: Props) {
       setMeError(
         meResult.reason instanceof Error
           ? meResult.reason.message
-          : 'Could not reach the FantasyDesk API.',
+          : OFFLINE_ERROR_MESSAGE,
       );
     }
 
@@ -475,7 +476,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     } catch (error) {
       trackImport('failed', 'sleeper', { reason: 'exception' });
       setAddMessage(
-        error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.',
+        error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE,
       );
     } finally {
       setAddBusy(false);
@@ -559,7 +560,7 @@ export default function HomeScreen({ navigation, route }: Props) {
         setAddConnectError(describeSleeperConnectError({ status: 'network', username: trimmed }));
       } else {
         setAddMessage(
-          error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.',
+          error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE,
         );
       }
     } finally {

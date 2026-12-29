@@ -178,6 +178,16 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
+  // "Play with friends" shows only when the server answers the lobby options call cleanly (a missing or switched-off feature hides it).
+  const [lobbiesOn, setLobbiesOn] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => api.getSimLobbyOptions())
+      .then((res) => { if (!cancelled) setLobbiesOn(Boolean(res && res.ok)); })
+      .catch(() => { if (!cancelled) setLobbiesOn(false); });
+    return () => { cancelled = true; };
+  }, []);
   const [setupSeed, setSetupSeed] = useState<SimSetupState | null>(null);
 
   // One overlay at a time (lib/overlayStack.ts): a player card opened from a trade picker / claim sheet replaces it on screen
@@ -632,6 +642,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         managing={managing}
         deletingId={deletingId}
         creating={creating}
+        showFriends={lobbiesOn}
         onManage={() => { setManaging(true); document.getElementById("sim-saved-games")?.scrollIntoView?.({ behavior: motionSafeScrollBehavior(), block: "start" }); }}
         onOpen={(id) => void openGame(id)}
         onDelete={deleteSaved}

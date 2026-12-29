@@ -96,10 +96,10 @@ const DENSITY_OPTIONS: Array<{ value: UiDensity; label: string; description: str
 
 // Onboarding's "How much dynasty experience do you have?" answer, changeable
 // here later. Copy only (lib/experienceCopy.ts); an unanswered account shows
-// as Veteran dynasty manager because that's exactly how it behaves. Same
+// as Advanced because that's exactly how it behaves. Same
 // wording as the onboarding picker (EXPERIENCE_LEVEL_OPTIONS) - this used to
 // spell its own "Beginner"/"Advanced" labels, which didn't match onboarding's
-// "New to dynasty"/"I know my stuff" for the same two values. Fixed 2026-10-27.
+// older onboarding wording for the same two values. Fixed 2026-10-27.
 const EXPERIENCE_OPTIONS: Array<{ value: ExperienceLevel; label: string; description: string }> = (
   Object.keys(EXPERIENCE_LEVEL_OPTIONS) as ExperienceLevel[]
 ).map((value) => ({
@@ -663,7 +663,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             icon="school-outline"
             iconColor={colors.violet}
             label="Experience level"
-            description="Sets how much Today shows. Beginner is one matchup, your players, games and first steps."
+            description="How much Today shows"
             value={experienceTitle}
             chevronOpen={openRow === 'experience'}
             onPress={() => toggleRow('experience')}

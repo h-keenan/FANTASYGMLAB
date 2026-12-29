@@ -562,6 +562,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
         accessibilityRole="button"
         accessibilityState={{ busy: restoring, disabled: restoring }}
         onPress={restoring ? undefined : onRestore}
+        testID="paywall-restore"
         style={styles.skipFree}
         hitSlop={LINK_HIT_SLOP}
       >

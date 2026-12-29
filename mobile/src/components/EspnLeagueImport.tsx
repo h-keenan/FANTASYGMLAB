@@ -12,6 +12,7 @@ import TeamAvatar from './TeamAvatar';
 import Button from './Button';
 import { IMPORT_STEP_ORDER, importStepProgress, importStepTitle, connectPlatformNotice, type ImportStepKey } from '../lib/connectFlow';
 import { ApiError, api, type EspnLeaguePreviewResponse, type YahooLeagueOption } from '../lib/api';
+import { OFFLINE_ERROR_MESSAGE } from '../lib/badDayCopy';
 import YahooConnectStep from './YahooConnectStep';
 import { yahooReasonMessage } from '../lib/yahooConnect';
 import { trackImport, trackUse } from '../lib/analytics';
@@ -127,7 +128,7 @@ export default function EspnLeagueImport({
       setPreview(result);
       if (!result.ok) setMessage(result.message);
     } catch (error) {
-      setMessage(error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.');
+      setMessage(error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE);
       trackImport('failed', platform, { reason: 'exception' });
     } finally {
       setBusy(false);
@@ -165,7 +166,7 @@ export default function EspnLeagueImport({
       setPreview(result);
       if (!result.ok) setMessage(result.message);
     } catch (error) {
-      setMessage(error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.');
+      setMessage(error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE);
       if (platform === 'espn') trackUse('league_import', 'failed', { props: { result: 'espn_error' } });
       trackImport('failed', platform, { reason: 'exception' });
     } finally {
@@ -197,7 +198,7 @@ export default function EspnLeagueImport({
       }
       setMessage(ESPN_SAVE_FAILURE_COPY[result.reason] ?? 'Could not save that league right now. Please try again in a moment.');
     } catch (error) {
-      setMessage(error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.');
+      setMessage(error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE);
     } finally {
       setBusy(false);
     }
@@ -263,16 +264,22 @@ export default function EspnLeagueImport({
             </ScrollView>
           </>
         ) : null}
-        <View style={styles.featureCard}>
-          <AppText style={styles.featureText}>
-            <AppText style={styles.featureStrong}>Works for {copy.label} leagues: </AppText>
-            {available.map((item) => item.feature).join(', ')}.
-          </AppText>
-          <AppText style={styles.featureText}>
-            <AppText style={styles.featureStrong}>Not available for {copy.label} leagues: </AppText>
-            {unavailable.map((item) => item.feature).join(', ')}.
-          </AppText>
-        </View>
+        {available.length > 0 || unavailable.length > 0 ? (
+          <View style={styles.featureCard}>
+            {available.length > 0 ? (
+              <AppText style={styles.featureText}>
+                <AppText style={styles.featureStrong}>Works for {copy.label} leagues: </AppText>
+                {available.map((item) => item.feature).join(', ')}.
+              </AppText>
+            ) : null}
+            {unavailable.length > 0 ? (
+              <AppText style={styles.featureText}>
+                <AppText style={styles.featureStrong}>Not available for {copy.label} leagues: </AppText>
+                {unavailable.map((item) => item.feature).join(', ')}.
+              </AppText>
+            ) : null}
+          </View>
+        ) : null}
         {message ? <AppText style={styles.error}>{message}</AppText> : null}
         <View style={styles.actions}>
           <PressableScale
@@ -469,7 +476,7 @@ function createStyles(colors: ThemeColors) {
     featureText: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 19 },
     featureStrong: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary },
     retryText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent, marginTop: spacing.sm },
-    error: { fontSize: FS.label, color: colors.warning, marginTop: spacing.sm, lineHeight: 18 },
+    error: { fontSize: FS.label, color: colors.warning, marginTop: spacing.sm, marginBottom: spacing.md, lineHeight: 18 },
     actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.md },
     cancelButton: { paddingHorizontal: spacing.md, paddingVertical: 10 },
     cancelText: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },

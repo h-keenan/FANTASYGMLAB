@@ -29,6 +29,7 @@ export interface SwipeStart {
 
 /** True when a touch starting here may ever become a tab swipe. */
 export function swipeMayStart(s: SwipeStart): boolean {
+  'worklet';
   if (s.inHorizontalScroller) return false;
   if (s.edgeGuard > 0 && (s.startX < s.edgeGuard || s.startX > s.viewportWidth - s.edgeGuard)) return false;
   return true;
@@ -36,6 +37,7 @@ export function swipeMayStart(s: SwipeStart): boolean {
 
 /** Lock the gesture to an axis once it has moved past the slop; undecided until then. */
 export function lockSwipeAxis(dx: number, dy: number): SwipeAxis {
+  'worklet';
   const ax = Math.abs(dx);
   const ay = Math.abs(dy);
   if (ax < SWIPE_LOCK_SLOP && ay < SWIPE_LOCK_SLOP) return "undecided";
@@ -49,6 +51,7 @@ export function lockSwipeAxis(dx: number, dy: number): SwipeAxis {
  * `velocityX` is px/ms (signed like dx). No neighbour in that direction means "none" (the caller springs back).
  */
 export function decideSwipe(dx: number, dy: number, velocityX: number, hasPrev: boolean, hasNext: boolean): SwipeDecision {
+  'worklet';
   if (lockSwipeAxis(dx, dy) !== "horizontal") return "none";
   const far = Math.abs(dx) >= SWIPE_COMMIT_DISTANCE;
   const flick = Math.abs(velocityX) >= SWIPE_FLICK_VELOCITY && Math.abs(dx) >= SWIPE_FLICK_MIN_DISTANCE;
@@ -62,6 +65,7 @@ export function decideSwipe(dx: number, dy: number, velocityX: number, hasPrev: 
  * with rubber-banding (a third of the travel) when there is no neighbour on that side.
  */
 export function swipeProgress(dx: number, width: number, hasPrev: boolean, hasNext: boolean): number {
+  'worklet';
   if (width <= 0) return 0;
   let p = Math.max(-1, Math.min(1, dx / width));
   if ((p < 0 && !hasNext) || (p > 0 && !hasPrev)) p /= 3;

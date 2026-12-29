@@ -333,12 +333,16 @@ export function EspnImportForm({
                 {diagnostics.unmapped_players.length > 12 ? `, +${diagnostics.unmapped_players.length - 12} more` : ""}.
               </p>
             ) : null}
-            <p className="m-0">
-              <strong>Works for {copy.label} leagues:</strong> {available.map((item) => item.feature).join(", ")}.
-            </p>
-            <p className="m-0">
-              <strong>Not available for {copy.label} leagues:</strong> {unavailable.map((item) => item.feature).join(", ")}.
-            </p>
+            {available.length > 0 ? (
+              <p className="m-0">
+                <strong>Works for {copy.label} leagues:</strong> {available.map((item) => item.feature).join(", ")}.
+              </p>
+            ) : null}
+            {unavailable.length > 0 ? (
+              <p className="m-0">
+                <strong>Not available for {copy.label} leagues:</strong> {unavailable.map((item) => item.feature).join(", ")}.
+              </p>
+            ) : null}
           </div>
         </details>
         {message ? (

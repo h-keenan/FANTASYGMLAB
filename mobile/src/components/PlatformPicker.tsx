@@ -30,7 +30,7 @@ export default function PlatformPicker({ onChange }: { onChange: (platform: Leag
           testID={`platform-tile-${option.key}`}
         >
           <PlatformBadge platform={option.key} size={44} />
-          <AppText style={styles.title}>{option.label}</AppText>
+          <AppText style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{option.label}</AppText>
           <AppText style={styles.hint}>{option.hint}</AppText>
         </PressableScale>
       ))}
