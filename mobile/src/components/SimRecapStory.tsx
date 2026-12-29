@@ -203,8 +203,15 @@ export default function SimWeekRecapStory({
   // top-level pop-up: that one hid the story (iOS shows one Modal at a time), so the recap vanished, the player card came up and the
   // recap came back (a flash, and the page state was rebuilt). Here the page never moves; closing the card shows the same page.
   const [recapPlayer, setRecapPlayer] = useState<SimGamePlayer | null>(null);
-  const canNest = outerCtx.renderPlayerSheet != null;
-  const ctx = useMemo<SimCtx>(() => (canNest ? { ...outerCtx, openPlayer: setRecapPlayer } : outerCtx), [outerCtx, canNest]);
+  const [recapTeam, setRecapTeam] = useState<string | null>(null);
+  const ctx = useMemo<SimCtx>(
+    () => ({
+      ...outerCtx,
+      ...(outerCtx.renderPlayerSheet ? { openPlayer: setRecapPlayer } : null),
+      ...(outerCtx.renderTeamSheet ? { openTeam: setRecapTeam } : null),
+    }),
+    [outerCtx],
+  );
   const [detail, setDetail] = useState(false);
   const [fullTable, setFullTable] = useState(false);
   // The "Around the league" rows open what they summarize: a game (matchup sheet) or a trade (story sheet); a claim opens the player.
@@ -238,6 +245,7 @@ export default function SimWeekRecapStory({
     return (
       <SimOpenersProvider ctx={ctx}>
         <SimWeekRecapView recap={recap} index={index} total={total} ctx={ctx} onNext={onNext} onClose={onClose} />
+        {recapTeam ? outerCtx.renderTeamSheet?.(recapTeam, () => setRecapTeam(null)) ?? null : null}
         {recapPlayer ? outerCtx.renderPlayerSheet?.(recapPlayer, () => setRecapPlayer(null)) ?? null : null}
       </SimOpenersProvider>
     );
@@ -579,7 +587,12 @@ export default function SimWeekRecapStory({
         pages={pages}
         onClose={actions.dismiss}
         testID="week-recap-story"
-        layer={recapPlayer ? outerCtx.renderPlayerSheet?.(recapPlayer, () => setRecapPlayer(null), actions.dismiss) ?? null : null}
+        layer={
+          <>
+            {recapTeam ? outerCtx.renderTeamSheet?.(recapTeam, () => setRecapTeam(null), actions.dismiss) ?? null : null}
+            {recapPlayer ? outerCtx.renderPlayerSheet?.(recapPlayer, () => setRecapPlayer(null), actions.dismiss) ?? null : null}
+          </>
+        }
       />
     </SimOpenersProvider>
   );

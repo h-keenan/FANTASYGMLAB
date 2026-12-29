@@ -24,10 +24,15 @@ test("the score is a UI-thread roll with a fixed layout, not a per-frame state u
 
 // Cause of "closes the recap, opens the card, reopens the recap": the card was a second top-level Modal, so the overlay stack hid the story's.
 test("a player opened from the recap is a layer of the story's own Modal", () => {
-  assert.match(story, /openPlayer: setRecapPlayer/);
-  assert.match(story, /layer=\{recapPlayer \? outerCtx\.renderPlayerSheet/);
-  assert.match(carousel, /\{layer\}\s*\n\s*<\/SheetModal>/);
   const screen = read("screens/GmGameScreen.tsx");
+  assert.match(story, /openPlayer: setRecapPlayer/);
+  assert.match(story, /\{recapPlayer \? outerCtx\.renderPlayerSheet\?\.\(recapPlayer, \(\) => setRecapPlayer\(null\), actions\.dismiss\)/);
+  // A team sheet opened from the standings is a layer too (it used to hide the story and bring it back).
+  assert.match(story, /openTeam: setRecapTeam/);
+  assert.match(story, /\{recapTeam \? outerCtx\.renderTeamSheet\?\.\(recapTeam, \(\) => setRecapTeam\(null\), actions\.dismiss\)/);
+  assert.match(screen, /renderTeamSheet: \(teamId, close, leave\)/);
+  assert.doesNotMatch(screen, /\{sheetTeam \? \(\s*<SimTeamSheet/);
+  assert.match(carousel, /\{layer\}\s*\n\s*<\/SheetModal>/);
   assert.match(screen, /renderPlayerSheet: \(player, close, leave\)/);
   assert.match(read("components/SimGameParts.tsx"), /renderPlayerSheet\?:/);
 });

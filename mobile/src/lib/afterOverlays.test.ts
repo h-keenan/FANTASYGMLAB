@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { createOverlayStack } from "./overlayStack.ts";
-import { OVERLAY_MAX_WAIT_MS, OVERLAY_SETTLE_MS, runAfterOverlaysClosed } from "./afterOverlays.ts";
+import { OVERLAY_MAX_WAIT_MS, runAfterOverlaysClosed } from "./afterOverlays.ts";
+import { DISMISS_FALLBACK_MS, DISMISS_MAX_MS, createNativeDismissals } from "./nativeDismissals.ts";
 
 function fakeTimers() {
   let now = 0;
@@ -34,77 +35,102 @@ function fakeTimers() {
   };
 }
 
-// The freeze: team sheet (hidden) -> player quick view -> "Open profile". Closing only the quick view un-hid the team sheet
-// while the page changed. The task must wait until BOTH are gone, plus the native dismissal.
-test("navigation waits for every stacked pop-up, then for the native dismissal", () => {
-  const stack = createOverlayStack();
+function setup() {
   const t = fakeTimers();
+  const stack = createOverlayStack();
+  const dismissals = createNativeDismissals(t.timers);
+  return { t, stack, dismissals };
+}
+
+// The freeze: team sheet (hidden) -> player quick view -> "Open profile". The task waits for the stack AND the native dismissals.
+test("navigation waits for every stacked pop-up, then for each native dismissal to report", () => {
+  const { t, stack, dismissals } = setup();
   let teamOpen = true;
   let pqvOpen = true;
   stack.open({ id: "team", kind: "sheet", title: "Team", dismiss: () => { teamOpen = false; } });
   stack.open({ id: "pqv", kind: "sheet", title: "Player", dismiss: () => { pqvOpen = false; } });
-  assert.equal(stack.isHidden("team"), true);
   let ran = 0;
-  runAfterOverlaysClosed(stack, () => (ran += 1), t.timers);
-  // closeAll dismissed both owners, newest first; React has not unmounted them yet.
+  runAfterOverlaysClosed(stack, dismissals, () => (ran += 1), t.timers);
   assert.equal(teamOpen, false);
   assert.equal(pqvOpen, false);
-  t.advance(OVERLAY_SETTLE_MS * 2);
-  assert.equal(ran, 0, "still mounted: no navigation yet");
+  t.advance(1000);
+  assert.equal(ran, 0, "still mounted: no navigation");
   stack.close("pqv");
-  assert.equal(stack.isHidden("team"), false, "the team sheet is visible again for a moment");
-  t.advance(OVERLAY_SETTLE_MS - 1);
-  assert.equal(ran, 0);
   stack.close("team");
-  t.advance(OVERLAY_SETTLE_MS - 1);
-  assert.equal(ran, 0, "the last pop-up is gone but its native dismissal is still running");
-  t.advance(1);
-  assert.equal(ran, 1);
-  t.advance(OVERLAY_MAX_WAIT_MS * 2);
+  dismissals.begin("pqv", true); // Modal kept mounted with visible=false: onDismiss will report
+  dismissals.begin("team", true);
+  t.advance(1200);
+  assert.equal(ran, 0, "native dismissal still running: a slow phone is waited for, not guessed");
+  dismissals.done("pqv");
+  t.advance(100);
+  assert.equal(ran, 0);
+  dismissals.done("team");
+  assert.equal(ran, 1, "navigates the moment the last one reports");
+  t.advance(10000);
   assert.equal(ran, 1, "never twice");
 });
 
-test("a pop-up that reopens during the wait restarts the settle", () => {
-  const stack = createOverlayStack();
-  const t = fakeTimers();
+test("an unmounted pop-up cannot report: the timer stands in", () => {
+  const { t, stack, dismissals } = setup();
   stack.open({ id: "a", kind: "sheet", title: "A", dismiss: () => {} });
   let ran = 0;
-  runAfterOverlaysClosed(stack, () => (ran += 1), t.timers);
+  runAfterOverlaysClosed(stack, dismissals, () => (ran += 1), t.timers);
   stack.close("a");
-  t.advance(OVERLAY_SETTLE_MS - 10);
-  stack.open({ id: "b", kind: "sheet", title: "B", dismiss: () => {} });
-  t.advance(30);
-  assert.equal(ran, 1, "the settle already running is not cancelled; the page change is not delayed forever");
+  dismissals.begin("a", false);
+  t.advance(DISMISS_FALLBACK_MS - 1);
+  assert.equal(ran, 0);
+  t.advance(1);
+  assert.equal(ran, 1);
 });
 
-test("no pop-up open: it runs at once", () => {
-  const stack = createOverlayStack();
-  const t = fakeTimers();
+test("no pop-up and no dismissal in flight: it runs at once", () => {
+  const { t, stack, dismissals } = setup();
   let ran = 0;
-  runAfterOverlaysClosed(stack, () => (ran += 1), t.timers);
+  runAfterOverlaysClosed(stack, dismissals, () => (ran += 1), t.timers);
   assert.equal(ran, 1);
 });
 
 test("a pop-up that ignores its dismiss does not strand the navigation", () => {
-  const stack = createOverlayStack();
-  const t = fakeTimers();
+  const { t, stack, dismissals } = setup();
   stack.open({ id: "stuck", kind: "sheet", title: "Stuck", dismiss: () => {} });
   let ran = 0;
-  runAfterOverlaysClosed(stack, () => (ran += 1), t.timers);
+  runAfterOverlaysClosed(stack, dismissals, () => (ran += 1), t.timers);
   t.advance(OVERLAY_MAX_WAIT_MS);
   assert.equal(ran, 1);
 });
 
-test("cancel stops the navigation (the caller unmounted)", () => {
-  const stack = createOverlayStack();
-  const t = fakeTimers();
+test("cancel stops the navigation", () => {
+  const { t, stack, dismissals } = setup();
   stack.open({ id: "a", kind: "sheet", title: "A", dismiss: () => {} });
   let ran = 0;
-  const cancel = runAfterOverlaysClosed(stack, () => (ran += 1), t.timers);
+  const cancel = runAfterOverlaysClosed(stack, dismissals, () => (ran += 1), t.timers);
   cancel();
   stack.close("a");
   t.advance(OVERLAY_MAX_WAIT_MS * 2);
   assert.equal(ran, 0);
+});
+
+// The reverse order: an ordinary close of the top sheet must not re-present the covered one while the top is still leaving.
+test("a covered sheet is held back until the top one's dismissal has reported", () => {
+  const { t, dismissals } = setup();
+  dismissals.begin("top", true);
+  assert.equal(dismissals.pending(), 1);
+  t.advance(DISMISS_FALLBACK_MS + 100);
+  assert.equal(dismissals.pending(), 1, "a real signal is waited for past the stand-in time");
+  dismissals.done("top");
+  assert.equal(dismissals.pending(), 0);
+  dismissals.begin("gone", true);
+  t.advance(DISMISS_MAX_MS);
+  assert.equal(dismissals.pending(), 0, "a signal that never comes is given up on");
+});
+
+test("SheetModal reports native dismissal and gates presenting on it", () => {
+  const src = readFileSync("src/components/SwipeDismissSheet.tsx", "utf8");
+  assert.match(src, /onDismiss=\{onModalDismiss\}/);
+  assert.match(src, /nativeDismissals\.done\(dismissId\)/);
+  assert.match(src, /nativeDismissals\.begin\(dismissId, true\)/); // visible toggled: Modal stays mounted, real signal
+  assert.match(src, /nativeDismissals\.begin\(dismissId, false\)/); // unmounted: no signal possible
+  assert.match(src, /const waiting = wantVisible && !shown\.current && nativeDismissals\.pending\(\) > 0;/);
 });
 
 // Every route out of the quick view goes through the one path; nothing closes itself and navigates in the same tick.

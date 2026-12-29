@@ -89,6 +89,8 @@ export interface SimCtx {
    * story and closing it shows the same page (lib/nestedLayers.ts). `leave` runs when an action leaves the surface (Add to trade).
    */
   renderPlayerSheet?: (player: SimGamePlayer, close: () => void, leave?: () => void) => ReactNode;
+  /** Same for a team's scouting sheet (a standings row on the recap): an in-story layer, never a second top-level Modal. */
+  renderTeamSheet?: (teamId: string, close: () => void, leave?: () => void) => ReactNode;
 }
 
 /** Shared status pill tinted from a presentation tone. */

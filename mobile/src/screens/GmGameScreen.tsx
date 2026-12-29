@@ -499,11 +499,27 @@ export default function GmGameScreen({ navigation, route }: Props) {
             openTeam: setSheetTeam,
             openPick: setSheetPick,
             renderPlayerSheet: (player, close, leave) => renderPlayerSheetRef.current?.(player, close, leave) ?? null,
+            renderTeamSheet: (teamId, close, leave) => renderTeamSheetRef.current?.(teamId, close, leave) ?? null,
           }
         : null,
     [game, preview, call, setGame, reloadGame, notify, tick],
   );
   // The player sheet reads the live game, trade seed and tab dispatch; the ctx above stays stable and reaches it through this ref.
+  const renderTeamSheetRef = useRef<NonNullable<SimCtx['renderTeamSheet']> | null>(null);
+  renderTeamSheetRef.current = (teamId, close, leave) =>
+    ctx ? (
+      <SimTeamSheet
+        ctx={ctx}
+        teamId={teamId}
+        onClose={close}
+        onTrade={(partner) => {
+          close();
+          leave?.();
+          setTradeSeed({ partner, get: '' });
+          dispatch({ type: 'tab', tab: 'trades' });
+        }}
+      />
+    ) : null;
   const renderPlayerSheetRef = useRef<NonNullable<SimCtx['renderPlayerSheet']> | null>(null);
   renderPlayerSheetRef.current = (player, close, leave) =>
     game && ctx ? (
@@ -761,18 +777,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
         ) : null}
         {sheetPlayer ? renderPlayerSheetRef.current?.(sheetPlayer, () => setSheetPlayer(null)) ?? null : null}
         {sheetPick ? <SimPickSheet pick={sheetPick} onClose={() => setSheetPick(null)} /> : null}
-        {sheetTeam ? (
-          <SimTeamSheet
-            ctx={ctx}
-            teamId={sheetTeam}
-            onClose={() => setSheetTeam(null)}
-            onTrade={(partner) => {
-              setSheetTeam(null);
-              setTradeSeed({ partner, get: '' });
-              dispatch({ type: 'tab', tab: 'trades' });
-            }}
-          />
-        ) : null}
+        {sheetTeam ? renderTeamSheetRef.current?.(sheetTeam, () => setSheetTeam(null)) ?? null : null}
       </SimOpenersProvider>,
     );
   }

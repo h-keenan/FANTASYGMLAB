@@ -16,6 +16,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { BACKDROP_FADE_MS, MOTION_MS, REDUCED_FADE_MS, SPRING } from '../lib/motion';
 import { createNestedLayerHost, type NestedLayerHost } from '../lib/nestedLayers';
 import { useOverlay } from '../lib/useOverlay';
+import { nativeDismissals } from '../lib/nativeDismissals';
 import { SHEET_PROFILE, SHEET_SCROLL_TOP_TOLERANCE_PX, classifySheetGesture, resolveSheetRelease, sheetDragPosition, type SheetGestureProfile } from '../lib/sheetGesture';
 import { radii, spacing } from '../theme';
 
@@ -215,7 +216,29 @@ export function SheetModal({
     enabled: open && !unmanaged,
   });
   const hiddenByStack = !nested && overlay.hidden;
-  const visible = open && !hiddenByStack;
+  const wantVisible = open && !hiddenByStack;
+  // Never present a Modal while another is still dismissing (UIKit drops the present and leaves a dead touch window), in either
+  // order: a covered sheet coming back as the top one leaves, or a new sheet opening as the old one leaves. A Modal that is
+  // already on screen is never hidden by this; only a not-yet-shown one waits (lib/nativeDismissals.ts).
+  useSyncExternalStore(nativeDismissals.subscribe, nativeDismissals.version, nativeDismissals.version);
+  const shown = useRef(false);
+  const waiting = wantVisible && !shown.current && nativeDismissals.pending() > 0;
+  const visible = wantVisible && !waiting;
+  const dismissId = useId();
+  // Visible -> not visible: the Modal stays mounted (React Native keeps it rendered on iOS) and reports `onDismiss` when UIKit is done.
+  // Unmounted while shown: no JS is left to report, so the tracker's timer stands in.
+  useEffect(() => {
+    if (nested) return;
+    if (!visible && shown.current) nativeDismissals.begin(dismissId, true);
+    shown.current = visible;
+  }, [visible, nested, dismissId]);
+  useEffect(
+    () => () => {
+      if (shown.current) nativeDismissals.begin(dismissId, false);
+    },
+    [dismissId],
+  );
+  // A sheet that was held back shows as soon as the last dismissal finishes (the tracker's change re-renders it).
 
   // Nested: hand the content to the host while open; take it back when closed or unmounted.
   const closeRef = useRef(modalProps.onRequestClose);
@@ -237,11 +260,15 @@ export function SheetModal({
   const layers = myHost.layers();
 
   if (nested) return null;
+  const onModalDismiss = () => {
+    nativeDismissals.done(dismissId);
+    modalProps.onDismiss?.();
+  };
   const onRequestClose: NonNullable<ModalProps["onRequestClose"]> = (event) => {
     myHost.back(() => modalProps.onRequestClose?.(event));
   };
   return (
-    <Modal {...modalProps} visible={visible} onRequestClose={onRequestClose}>
+    <Modal {...modalProps} visible={visible} onRequestClose={onRequestClose} onDismiss={onModalDismiss}>
       <NestedLayerContext.Provider value={myHost}>
         <GestureHandlerRootView style={styles.root}>
           {children}
