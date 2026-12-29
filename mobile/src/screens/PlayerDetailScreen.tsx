@@ -1275,7 +1275,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   // then the action buttons. Replaces the old stacked rosterRecCard (a full
   // bordered+background box) plus one combined actionRow that also crammed
   // the news pill in alongside the buttons.
-  const heroActions = (
+  const heroIdentityRows = (
     <>
       {leagueStatus && leagueStatus.kind !== 'mine' ? (
         <View style={styles.actionRow}>
@@ -1298,6 +1298,11 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
           <Ionicons name="share-outline" size={18} color={colors.textSecondary} />
         </PressableScale>
       </View>
+    </>
+  );
+  // Bench advice, news, watchlist, compare and the trade shortcuts: one tidy group under the stat tiles (website order).
+  const actionGroup = (
+    <>
       {rosterRec ? (
         <InsightRow
           icon={rosterRec.isStarter ? 'checkmark-circle-outline' : 'remove-circle-outline'}
@@ -1432,7 +1437,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       expanded={snapshotExpanded}
       onToggleExpand={overallRating !== null ? () => setSnapshotExpanded((value) => !value) : undefined}
     >
-      {heroActions}
+      {heroIdentityRows}
     </PlayerHero>,
   );
   // Decision Fit directly under the header as its own card (owner's PQV
@@ -1482,6 +1487,9 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         peakRatingTile(trend?.points ?? []),
       ].filter((tile): tile is PlayerTile => tile !== null);
       content.push(<PlayerStatTiles key="strip" tiles={strip} />);
+      if (rosterRec || hasNews || hasWatchControls || tradeShortcuts.canAddToTrade) {
+        content.push(<GlassCard key="actions" testID="player-action-group"><View style={styles.actionGroup}>{actionGroup}</View></GlassCard>);
+      }
     }
     content.push(
       <PlayerTrendCard
@@ -1763,6 +1771,7 @@ function createStyles(colors: ThemeColors) {
   // line with the buttons) — now its own row, positioned above actionRow, so
   // it never crowds or unpredictably wraps against the buttons.
   newsRow: { marginTop: spacing.sm },
+  actionGroup: { gap: spacing.sm },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
   // Primary CTA of this row (Magna Carta §17 button hierarchy /
   // Hierarchy Directive §14: one primary action per module) — solid accent

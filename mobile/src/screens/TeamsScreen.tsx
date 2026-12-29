@@ -9,7 +9,7 @@ import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-n
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
-import GlassCard from '../components/GlassCard';
+import PlayoffOddsSection from '../components/PlayoffOddsSection';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { SkeletonPage } from '../components/Skeleton';
@@ -568,14 +568,7 @@ function RankingsPanel({
               />
             ) : null}
             {onOpenPlayoff ? (
-              <PressableScale onPress={onOpenPlayoff} accessibilityRole="button" accessibilityLabel="Playoff Odds" testID="rankings-open-playoff">
-                <GlassCard padding="sm">
-                  <View style={styles.playoffRow}>
-                    <AppText style={styles.playoffTitle}>Playoff Odds</AppText>
-                    <Icon name="chevron-right" size="sm" color={colors.textSecondary} />
-                  </View>
-                </GlassCard>
-              </PressableScale>
+              <PlayoffOddsSection leagueId={leagueId} leagueName={leagueName} myRosterId={myRosterId} onSeeAll={onOpenPlayoff} />
             ) : null}
             {teamRankingsQuery.data ? (
               rankingsView === 'standings' && !teamRankingsQuery.data.standings_available ? (
@@ -753,8 +746,6 @@ function createStyles(colors: ThemeColors) {
   headerButtonRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   root: { flex: 1, backgroundColor: 'transparent' },
   topSection: { backgroundColor: 'transparent' },
-  playoffRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  playoffTitle: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary },
   backRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.lg },
   backText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.accent },
   contentArea: { flex: 1 },
