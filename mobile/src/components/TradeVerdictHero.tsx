@@ -81,8 +81,6 @@ export function ImpactTiles({ verdict }: { verdict: TradeVerdict }) {
           <AppText
             style={[styles.tileValue, { color: tile.value > 0 ? colors.deltaUp : tile.value < 0 ? colors.deltaDown : colors.deltaFlat }]}
             numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.6}
           >
             {tile.text}
           </AppText>

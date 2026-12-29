@@ -94,7 +94,7 @@ export default function InsightRow({
             <AppText style={[styles.label, { color }]}>
               {sentenceCase(label)}
             </AppText>
-            {isNew ? <ToneBadge solid size="xs" label="NEW" color={colors.accent} textColor={colors.onAccent} style={{ marginLeft: 4 }} /> : null}
+            {isNew ? <ToneBadge solid size="xs" label="NEW" color={colors.accent} textColor={colors.onAccent} style={{ marginLeft: spacing.xs }} /> : null}
           </View>
         ) : null}
         {/* Shown in full: it wraps, it is never clamped (a clamp cut "only #99 WR on the wire, ..." mid-sentence). */}

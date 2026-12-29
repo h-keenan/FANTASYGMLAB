@@ -115,7 +115,7 @@ export default function MetricCard({
           </AppText>
         </View>
         <View style={styles.denseValueRow}>
-          <AppText style={[styles.denseValue, valueColor ? { color: valueColor } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          <AppText style={[styles.denseValue, valueColor ? { color: valueColor } : null]} numberOfLines={1}>
             <Money>{typeof display === 'string' ? display : String(display)}</Money>
           </AppText>
           {note ? (
@@ -139,8 +139,6 @@ export default function MetricCard({
       <AppText
         style={[styles.value, centered && styles.valueCentered, valueColor ? { color: valueColor } : null]}
         numberOfLines={1}
-        adjustsFontSizeToFit={centered}
-        minimumFontScale={centered ? 0.6 : undefined}
       >
         {amount !== undefined ? (
           <TickNumber value={amount} format={(n) => formatMoney(Math.round(n))} style={{ color: colors.money }} testID="metric-amount-tick" />

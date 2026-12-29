@@ -94,7 +94,7 @@ export function NetEdgeBar({
 
 const styles = StyleSheet.create({
   pair: { flexDirection: 'row', alignItems: 'center' },
-  dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 28, height: 28, borderRadius: radii.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   dotText: { fontSize: FS.label, fontWeight: '800' },
   barWrap: { gap: spacing.xs },
   track: { height: 6, borderRadius: radii.pill, overflow: 'hidden' },

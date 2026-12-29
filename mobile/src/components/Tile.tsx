@@ -39,7 +39,7 @@ export function CategoryTile({ category }: { category: CategoryKey }) {
   const { colors } = useThemeMode();
   const k = categoryColor(category, colors);
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no" testID="tile-category-icon" style={{ width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: `${k}29`, borderWidth: 1, borderColor: `${k}61` }}>
+    <View accessibilityElementsHidden importantForAccessibility="no" testID="tile-category-icon" style={{ width: 28, height: 28, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: `${k}29`, borderWidth: 1, borderColor: `${k}61` }}>
       <Ionicons name={CATEGORY_ICON[category]} size={16} color={k} />
     </View>
   );
@@ -173,7 +173,7 @@ export default function Tile({
 function createStyles(colors: ThemeColors, category?: CategoryKey) {
   return StyleSheet.create({
     tile: { backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, padding: spacing.md, gap: spacing.sm },
-    tileLine: { paddingVertical: 8, justifyContent: 'center' },
+    tileLine: { paddingVertical: spacing.sm, justifyContent: 'center' },
     quietBody: { flexGrow: 1, flexShrink: 0, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     quietText: { fontSize: FS.bodySm, fontWeight: '700', textAlign: 'center', color: colors.textSecondary },
     quietLine: { flex: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import AppText from '../AppText';
 import Button from '../Button';
@@ -34,6 +33,7 @@ import {
 } from '../../lib/friendLeagues';
 import { MemberRows, ReportPanel, type ReportTarget } from './FriendMembers';
 import { FriendScroll, MemberAvatar, PracticeNote, failureText, useFriendStyles } from './FriendParts';
+import Icon from '../Icon';
 
 /** Step 6: the league home. Countdown, friends, the practice draft, the five lessons, the practice note. Web twin: FriendLeagueHome.tsx. */
 export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft }: { code: string; onInvite: () => void; onLesson: (key: string) => void; onPractice: (gameId: string) => void; onLeft: () => void }) {
@@ -118,7 +118,7 @@ export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft 
       <View style={styles.rowBetween}>
         <AppText style={[styles.pageTitle, styles.flex]} accessibilityRole="header">{league.name}</AppText>
         <PressableScale onPress={() => setOptions((v) => !v)} accessibilityRole="button" accessibilityLabel={MANAGE_TITLE} accessibilityState={{ expanded: options }} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} testID="league-menu">
-          <Ionicons name="ellipsis-horizontal" size={22} color={colors.textPrimary} />
+          <Icon name="more" size="md" color={colors.textPrimary} />
         </PressableScale>
       </View>
       {options ? (
@@ -158,7 +158,7 @@ export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft 
         <View style={styles.stack}>
           <View style={[styles.wrap, { alignItems: 'center' }]}>
             {first.map((m) => <MemberAvatar key={m.seat} member={m} size={36} />)}
-            {league.seats_open > 0 ? <View style={styles.plus}><Ionicons name="add" size={18} color={colors.textSecondary} /></View> : null}
+            {league.seats_open > 0 ? <View style={styles.plus}><Icon name="plus" size="md" color={colors.textSecondary} /></View> : null}
           </View>
           <AppText style={styles.body}>{whoJoinedLine(league)}</AppText>
         </View>
@@ -197,7 +197,7 @@ export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft 
             subtitle={`${l.minutes} min`}
             avatar={
               <View style={[styles.check, { borderColor: done.includes(l.key) ? colors.accent : colors.textSecondary, backgroundColor: done.includes(l.key) ? colors.accent : 'transparent' }]}>
-                {done.includes(l.key) ? <Ionicons name="checkmark" size={16} color={colors.onAccent} /> : null}
+                {done.includes(l.key) ? <Icon name="check" size="sm" color={colors.onAccent} /> : null}
               </View>
             }
             chevron

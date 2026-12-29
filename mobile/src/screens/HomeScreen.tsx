@@ -982,7 +982,7 @@ export default function HomeScreen({ navigation, route }: Props) {
                     </AppText>
                     <PressableScale accessibilityRole="button" style={styles.noLeagueButton} onPress={() => openExternal('https://sleeper.com')}>
                       <AppText style={styles.noLeagueButtonText}>Open Sleeper</AppText>
-                      <Ionicons name="open-outline" size={14} color={colors.accent} />
+                      <Icon name="arrow-up-right" size="sm" color={colors.accent} />
                     </PressableScale>
                   </>
                 ) : (

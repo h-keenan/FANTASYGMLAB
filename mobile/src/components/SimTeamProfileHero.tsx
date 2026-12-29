@@ -64,7 +64,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
             <AppText style={styles.statLabel}>Point diff</AppText>
           </View>
           <View style={[styles.stat, styles.statBorder, { borderLeftColor: colors.border }]}>
-            <AppText style={[styles.statValue, hero.playoff ? { color: simToneColor(hero.playoff.tone, colors) } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{hero.playoff ? hero.playoff.label : '-'}</AppText>
+            <AppText style={[styles.statValue, hero.playoff ? { color: simToneColor(hero.playoff.tone, colors) } : null]} numberOfLines={1}>{hero.playoff ? hero.playoff.label : '-'}</AppText>
             <AppText style={styles.statLabel}>Playoff cut</AppText>
           </View>
         </View>

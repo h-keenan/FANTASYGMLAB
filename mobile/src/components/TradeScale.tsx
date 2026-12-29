@@ -162,7 +162,7 @@ function createStyles(colors: ThemeColors) {
     removeText: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textTertiary },
     add: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: colors.accent, borderRadius: radii.md },
     addPlus: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.accent },
-    addHint: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, textAlign: 'center', paddingHorizontal: 4 },
+    addHint: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, textAlign: 'center', paddingHorizontal: spacing.xs },
     meterCard: { gap: 4, padding: spacing.sm, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
     actions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch' },
     action: { flex: 1, minWidth: 0 },

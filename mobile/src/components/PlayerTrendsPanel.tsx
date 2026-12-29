@@ -111,7 +111,7 @@ function createStyles(colors: ThemeColors) {
     yearRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.md },
     yearPill: {
       paddingHorizontal: spacing.sm,
-      paddingVertical: 4,
+      paddingVertical: spacing.xs,
       borderRadius: radii.pill,
       backgroundColor: colors.surfaceSolid,
       borderWidth: 1,

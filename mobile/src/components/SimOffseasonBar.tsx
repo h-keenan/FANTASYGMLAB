@@ -139,7 +139,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: BAR_METRICS.pillPadding,
       paddingHorizontal: BAR_METRICS.pillPadding + spacing.xs,
       gap: spacing.xs,
-      borderRadius: 28,
+      borderRadius: radii.sheet,
       borderWidth: 1,
       borderColor: colors.glassBorder,
       backgroundColor: 'transparent', // FrostedBackdrop paints the fill, so page text never reads through the bar

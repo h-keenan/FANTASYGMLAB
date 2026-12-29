@@ -343,7 +343,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
             <CardFrost radius={radii.lg} />
             <View style={styles.statusRow}>
               <View style={styles.statusIcon}>
-                <Ionicons name="star-outline" size={26} color={colors.accent} />
+                <Icon name="star" size="lg" color={colors.accent} />
               </View>
               <View style={styles.statusText}>
                 <AppText style={styles.statusTitle} accessibilityRole="header">{PRO_PAGE_COPY.subscriberTitle}</AppText>
@@ -605,7 +605,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
     <View style={[styles.stickyBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]} testID="paywall-sticky-bar">
       {followUp ? (
         <View style={styles.errorRow} accessibilityRole="alert" testID="paywall-unlocking-note">
-          <Ionicons name="information-circle-outline" size={18} color={colors.accent} />
+          <Icon name="info" size="md" color={colors.accent} />
           <View style={styles.followUpText}>
             <AppText style={styles.followUpMessage}>{followUp === 'unlocking' ? UNLOCKING_MESSAGE : STILL_LOCKED_MESSAGE}</AppText>
             {followUp === 'unlocking' ? (

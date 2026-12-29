@@ -11,6 +11,7 @@ import { activeBottomTab, bottomTabBadgeText, simGameBottomTabs, simOrbAriaLabel
 import { requestOrbSearch } from '../lib/orbEvents';
 import type { SimTab } from '../lib/simGameFlow';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 /**
  * The Fantasy Sim's own navigation orb. Replaces the global GM orb inside the
@@ -139,7 +140,7 @@ export default function SimGameOrb({
             accessibilityLabel="Search players and pages"
             style={styles.row}
           >
-            <Ionicons name="search-outline" size={22} color={colors.accent} />
+            <Icon name="search" size="md" color={colors.accent} />
             <AppText style={styles.rowLabel}>Search players and pages</AppText>
           </Pressable>
           <Pressable

@@ -573,7 +573,7 @@ function createStyles(colors: ThemeColors) {
     summary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 19 },
     note: { fontSize: FS.caption, color: colors.textTertiary },
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    chip: { alignSelf: 'flex-start', minHeight: 24, paddingHorizontal: 8, borderRadius: radii.pill, justifyContent: 'center', backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.glassBorder },
+    chip: { alignSelf: 'flex-start', minHeight: 24, paddingHorizontal: spacing.sm, borderRadius: radii.pill, justifyContent: 'center', backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.glassBorder },
     chipText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     tradeCard: { gap: spacing.sm, padding: spacing.md, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
     tradeTitle: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },

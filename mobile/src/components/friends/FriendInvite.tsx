@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import AppText from '../AppText';
 import Button from '../Button';
@@ -27,6 +26,7 @@ import {
 } from '../../lib/friendLeagues';
 import { takePendingJoin, setPendingJoin } from '../../lib/pendingJoin';
 import { BirthdayCheck, FriendScroll, NoteRow, PracticeNote, failureText, useFriendStyles } from './FriendParts';
+import Icon from '../Icon';
 
 /** Reasons that mean "this is not a friends league code": the screen then shows `fallback` (the ordinary Fantasy Sim lobby), exactly as before. */
 function notAFriendLeague(p: FriendPreview): boolean {
@@ -122,7 +122,7 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
             {Array.from({ length: Math.min(3, Math.max(0, (preview.seats_filled ?? 1) - 1)) }, (_, i) => (
               <View key={i} style={[styles.plus, { backgroundColor: 'rgba(255,255,255,0.14)' }]} />
             ))}
-            <View style={styles.plus}><Ionicons name="add" size={18} color={colors.textSecondary} /></View>
+            <View style={styles.plus}><Icon name="plus" size="md" color={colors.textSecondary} /></View>
           </View>
           <AppText style={styles.body}>{previewLine(preview)}</AppText>
         </View>

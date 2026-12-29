@@ -139,8 +139,8 @@ function createStyles(colors: ThemeColors) {
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
     advance: { flex: 1, minWidth: 0 },
     simToLabel: { flexShrink: 0, fontSize: FS.caption, lineHeight: 14, fontWeight: '700', color: colors.textSecondary },
-    inline: { minWidth: 44, flexShrink: 0, height: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radii.md, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border },
-    simTo: { minWidth: 60, flexShrink: 0, height: 48, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border },
+    inline: { minWidth: 44, flexShrink: 0, height: 48, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radii.md, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border },
+    simTo: { minWidth: 60, flexShrink: 0, height: 48, paddingHorizontal: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border },
     reason: { fontSize: FS.caption, fontWeight: '700', color: colors.warning, textAlign: 'center' },
     srOnly: { height: 0, width: 0, opacity: 0 },
   });

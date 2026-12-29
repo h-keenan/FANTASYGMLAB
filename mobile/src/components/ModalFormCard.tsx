@@ -88,7 +88,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.cardBorder,
       padding: spacing.lg,
     },
-    title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
+    title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
     hint: { fontSize: FS.label, color: colors.textSecondary, marginBottom: spacing.md, lineHeight: 18 },
     actions: {
       flexDirection: 'row',

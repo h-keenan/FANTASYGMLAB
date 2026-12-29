@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 
 import type { PortfolioLeague, PortfolioTopAsset } from '../lib/api';
-import { colors, radii, spacing } from '../theme';
+import { colors, radii, spacing, FS } from '../theme';
 import PlayerAvatar from './PlayerAvatar';
 import PlayerName from './PlayerName';
 import ShareCardChrome, { CARD_WIDTH } from './ShareCardChrome';
@@ -184,13 +184,13 @@ const styles = StyleSheet.create({
 
   kickerRight: { fontSize: 10, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.6 },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.sm },
-  headline: { fontSize: 24, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.xs },
-  headlineSub: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  headline: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.xs },
+  headlineSub: { fontSize: FS.caption, color: colors.textSecondary, marginTop: 2 },
   sectionLabel: { fontSize: 11, fontWeight: '700', color: colors.accent, letterSpacing: 0.6, marginTop: spacing.xs },
   stripGroup: { gap: spacing.sm, marginTop: spacing.sm },
   stripRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stripTextGroup: { flex: 1 },
-  stripLeagueName: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+  stripLeagueName: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary },
   stripMetaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
   stripMeta: { fontSize: 11, fontWeight: '600', color: colors.textSecondary },
   archetypeChip: {
@@ -211,9 +211,9 @@ const styles = StyleSheet.create({
     minWidth: 40,
   },
   rankPillFirst: { backgroundColor: `${colors.premium}1F` },
-  rankValue: { fontSize: 13, fontWeight: '700' },
+  rankValue: { fontSize: FS.label, fontWeight: '700' },
   standoutRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 2 },
   standoutTextGroup: { flex: 1 },
   standoutLabel: { fontSize: 9, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.5 },
-  standoutName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginTop: 1 },
+  standoutName: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, marginTop: 1 },
 });

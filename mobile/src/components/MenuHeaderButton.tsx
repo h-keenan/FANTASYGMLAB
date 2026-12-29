@@ -1,11 +1,11 @@
 import React, { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { requestOrbMenu } from '../lib/orbEvents';
 import { radii, type ThemeColors } from '../theme';
+import Icon from './Icon';
 
 /**
  * The header's one menu button on pages that have no league of their own (Leagues, Moves, Play). It opens the same menu as
@@ -16,7 +16,7 @@ export default function MenuHeaderButton() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <PressableScale style={styles.button} hitSlop={4} accessibilityRole="button" accessibilityLabel="Menu" accessibilityHint="Leagues, Moves, Play, news and account" testID="header-menu" onPress={() => requestOrbMenu()}>
-      <Ionicons name="ellipsis-horizontal" size={20} color={colors.textPrimary} />
+      <Icon name="more" size="md" color={colors.textPrimary} />
     </PressableScale>
   );
 }

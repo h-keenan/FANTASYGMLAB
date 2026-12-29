@@ -140,7 +140,7 @@ function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; lea
   }, [leagueId, nonce]);
   if (!data?.ok || data.league_type_override === undefined) return null;
   return (
-    <View style={{ gap: 8, marginBottom: 16 }} testID="league-settings">
+    <View style={{ gap: 8, marginBottom: spacing.lg }} testID="league-settings">
       <SectionHeading title={leagueName ? `League settings \u00b7 ${leagueName}` : 'League settings'} topGap={16} />
       <Surface>
         <LeagueTypeControl leagueId={leagueId} data={data} onChanged={() => setNonce((n) => n + 1)} />
@@ -1100,10 +1100,10 @@ function createStyles(colors: ThemeColors) {
     relinkError: { fontSize: FS.label, color: colors.danger, marginTop: spacing.sm, lineHeight: 18 },
     identityValue: { fontSize: FS.body, fontWeight: fontWeights.semibold, color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
     groupCard: { overflow: 'hidden' },
-    signOutCard: { overflow: 'hidden', marginTop: 16, marginBottom: 16 },
+    signOutCard: { overflow: 'hidden', marginTop: spacing.lg, marginBottom: spacing.lg },
     // Web wraps Preferences in one glass card; the option tiles nest as glassInset.
     prefsCard: { padding: spacing.md, paddingBottom: 0 },
-    referralWrap: { marginTop: 16 },
+    referralWrap: { marginTop: spacing.lg },
     profileCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
     profileText: { flex: 1, minWidth: 0 },
     profileName: { fontSize: FS.titleSm, fontWeight: fontWeights.bold, color: colors.textPrimary },

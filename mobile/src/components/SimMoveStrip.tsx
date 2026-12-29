@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
 import Button from './Button';
@@ -9,6 +8,7 @@ import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { SimMoveKind, SimMoveSpec } from '../lib/simMove';
 import { radii, spacing, FS } from '../theme';
+import Icon from './Icon';
 
 /** What a screen supplies: run one action (optionally with the chosen slot / taxi player). The strip never calls the API itself. */
 export type SimMoveRun = (kind: SimMoveKind, targetKey?: string) => Promise<unknown> | void;
@@ -49,7 +49,7 @@ export function SimMoveButton({ name, open, onToggle }: { name: string; open: bo
         backgroundColor: open ? withAlpha(colors.accent, 0.15) : withAlpha(colors.textPrimary, 0.05),
       }}
     >
-      <Ionicons name="ellipsis-horizontal" size={20} color={open ? colors.accent : colors.textSecondary} />
+      <Icon name="more" size="md" color={open ? colors.accent : colors.textSecondary} />
     </Pressable>
   );
 }

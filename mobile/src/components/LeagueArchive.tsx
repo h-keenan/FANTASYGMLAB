@@ -21,6 +21,7 @@ import {
   showArchivedSection,
 } from '../lib/archivedLeagues';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
+import Icon from './Icon';
 
 export type ArchiveResult = { ok: boolean; message?: string };
 
@@ -66,7 +67,7 @@ export function LeagueArchiveMenu({
         style={styles.kebab}
         onPress={() => setMenuOpen(true)}
       >
-        <Ionicons name="ellipsis-horizontal" size={20} color={colors.textSecondary} />
+        <Icon name="more" size="md" color={colors.textSecondary} />
       </PressableScale>
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={leagueName || 'League'} size="sm" testID="league-menu">
         <PressableScale
@@ -105,7 +106,7 @@ export function LeagueArchiveMenu({
         </View>
         {[ARCHIVE_COPY.hiddenBullet, ARCHIVE_COPY.alertsBullet].map((line) => (
           <View key={line} style={styles.bullet}>
-            <Ionicons name="checkmark" size={18} color={colors.accent} />
+            <Icon name="check" size="md" color={colors.accent} />
             <AppText style={styles.bulletText}>{line}</AppText>
           </View>
         ))}

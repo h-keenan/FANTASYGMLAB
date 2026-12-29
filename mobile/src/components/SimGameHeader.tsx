@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Icon from './Icon';
 
 import AppText from './AppText';
@@ -60,10 +59,10 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, bell }: { game: Sim
         )}
         {bell}
         <Pressable onPress={requestOrbSearch} accessibilityRole="button" accessibilityLabel="Search players and pages" style={styles.icon}>
-          <Ionicons name="search-outline" size={20} color={colors.textSecondary} />
+          <Icon name="search" size="md" color={colors.textSecondary} />
         </Pressable>
         <Pressable onPress={onMore} accessibilityRole="button" accessibilityLabel="Game menu: rules, reset week, delete" style={styles.icon}>
-          <Ionicons name="ellipsis-horizontal" size={20} color={colors.textSecondary} />
+          <Icon name="more" size="md" color={colors.textSecondary} />
         </Pressable>
       </View>
     </View>

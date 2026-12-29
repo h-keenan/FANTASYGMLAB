@@ -525,7 +525,7 @@ function createStyles(colors: ThemeColors) {
     sendBox: { gap: spacing.xs, padding: spacing.md, borderRadius: 12, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, },
     sendBoxActive: { borderColor: colors.accent },
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-    chip: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder, backgroundColor: colors.glass },
+    chip: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder, backgroundColor: colors.glass },
     chipText: { fontSize: FS.bodySm, color: colors.textPrimary },
     link: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     score: { fontSize: FS.hero, fontWeight: '900', lineHeight: 46 },

@@ -117,7 +117,7 @@ function createStyles(colors: ThemeColors) {
     toggle: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: EXPAND_ROW_MIN_HEIGHT },
     text: { flex: 1, minWidth: 0 },
     title: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: spacing.xs },
     caption: { fontSize: FS.caption, color: colors.textTertiary },
     chevron: { fontSize: FS.bodySm, color: colors.textTertiary },
     body: { gap: spacing.sm, paddingBottom: spacing.sm, paddingTop: spacing.xs },

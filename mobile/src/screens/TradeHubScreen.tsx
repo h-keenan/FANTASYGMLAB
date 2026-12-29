@@ -752,7 +752,7 @@ function createStyles(colors: ThemeColors) {
     color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
-    marginTop: 4,
+    marginTop: spacing.xs,
     marginBottom: spacing.md,
   },
   gateButtonRow: { flexDirection: 'row', gap: spacing.sm, width: '100%' },

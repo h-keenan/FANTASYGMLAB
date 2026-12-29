@@ -24,7 +24,7 @@ import {
   liveDraftDraftedPlayerOptions,
   toggleKey,
 } from '../lib/liveDraft';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS, radii } from '../theme';
 import { SkeletonText } from './Skeleton';
 import { Collapse } from './Presence';
 
@@ -372,7 +372,7 @@ function createStyles(colors: ThemeColors) {
     sideTitle: { fontSize: FS.label, fontWeight: '700' },
     checkGroup: { gap: spacing.xs },
     checkLabel: { fontSize: FS.label, fontWeight: '700', color: colors.textTertiary },
-    checkBox: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, overflow: 'hidden' },
+    checkBox: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm, overflow: 'hidden' },
     checkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
     checkRowOn: { backgroundColor: colors.accentMuted },
     checkDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
@@ -382,7 +382,7 @@ function createStyles(colors: ThemeColors) {
     resultBox: { gap: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md },
     verdictRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, flexWrap: 'wrap' },
     verdictValue: { fontSize: FS.headline, fontWeight: '800' },
-    verdictPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+    verdictPill: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 },
     verdictPillText: { fontSize: FS.caption, fontWeight: '800' },
   });
 }

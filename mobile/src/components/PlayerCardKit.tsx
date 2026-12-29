@@ -390,7 +390,7 @@ function createStyles(colors: ThemeColors) {
       gap: 6,
       paddingVertical: 10,
       paddingLeft: 15,
-      paddingRight: 12,
+      paddingRight: spacing.md,
       borderRadius: radii.md,
       borderWidth: 1,
       borderColor: colors.glassInputBorder,

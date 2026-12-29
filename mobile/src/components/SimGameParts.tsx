@@ -1,8 +1,8 @@
+import { Ionicons } from '@expo/vector-icons';
 import { PickOpenContext, PlayerOpenContext, TapScopeContext, type PickTapRef } from './PlayerOpenContext';
 import PressableScale from './PressableScale';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import AccentCard from './AccentCard';
 import { Presence } from './Presence';
@@ -48,6 +48,7 @@ import { simSeeAllLabel } from '../lib/simLayout';
 import { radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
 import { ProgressFill } from './Motion';
 import { SheetCloseButton } from './SheetChrome';
+import Icon from './Icon';
 
 /** Semantic theme color for a presentation tone (never a raw hex). */
 export function simToneColor(tone: SimGameTone, colors: ThemeColors): string {
@@ -161,7 +162,7 @@ export function SimProgressBar({ done, total, tone = 'accent', label }: { done: 
   const { colors } = useThemeMode();
   const pct = total > 0 ? Math.max(0, Math.min(100, (done / total) * 100)) : 0;
   return (
-    <View style={{ height: 6, borderRadius: 999, overflow: 'hidden', backgroundColor: colors.glassInset }} accessibilityRole="progressbar" accessibilityLabel={label ?? `${done} of ${total}`}>
+    <View style={{ height: 6, borderRadius: radii.pill, overflow: 'hidden', backgroundColor: colors.glassInset }} accessibilityRole="progressbar" accessibilityLabel={label ?? `${done} of ${total}`}>
       <ProgressFill percent={pct} color={simToneColor(tone, colors)} />
     </View>
   );
@@ -494,7 +495,7 @@ export function SimSideLabel({ side }: { side: 'give' | 'get' }) {
   const color = side === 'give' ? colors.textTertiary : simToneColor('success', colors); // Give is neutral grey, never red
   return (
     <View style={styles.sideLabel}>
-      <Ionicons name="swap-horizontal" size={14} color={color} />
+      <Icon name="swap" size="sm" color={color} />
       <AppText style={[styles.sideLabelText, { color }]}>{side === 'give' ? 'You give' : 'You get'}</AppText>
     </View>
   );

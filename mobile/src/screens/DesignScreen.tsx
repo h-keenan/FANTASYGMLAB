@@ -27,7 +27,7 @@ import ValueStat from '../components/ValueStat';
 import { SheetHandle } from '../components/SwipeDismissSheet';
 import { useThemeMode, type ThemeMode } from '../context/ThemeModeContext';
 import { useOrbClearance } from '../lib/orbLayout';
-import { radii, scrim, spacing, typography, type ThemeColors } from '../theme';
+import { radii, scrim, spacing, typography, type ThemeColors, FS } from '../theme';
 import Input from '../components/Input';
 import Toggle from '../components/Toggle';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
@@ -392,11 +392,11 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: { flex: 1 },
     content: { paddingHorizontal: spacing.lg, gap: spacing.lg },
-    pageTitle: { fontSize: 24, fontWeight: '900', color: colors.textPrimary },
-    note: { fontSize: 12, color: colors.textSecondary, lineHeight: 16 },
+    pageTitle: { fontSize: FS.headline, fontWeight: '900', color: colors.textPrimary },
+    note: { fontSize: FS.caption, color: colors.textSecondary, lineHeight: 16 },
     family: { gap: spacing.md, marginTop: spacing.lg },
     familyTitle: {
-      fontSize: 20,
+      fontSize: FS.title,
       fontWeight: '900',
       letterSpacing: 1,
       color: colors.textPrimary,
@@ -406,14 +406,14 @@ function createStyles(colors: ThemeColors) {
     },
     spec: { gap: spacing.xs },
     specHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-    specName: { fontSize: 14, fontWeight: '800', color: colors.accent },
+    specName: { fontSize: FS.bodySm, fontWeight: '800', color: colors.accent },
     path: { fontSize: 10, color: colors.textSecondary },
     specBody: { gap: spacing.sm, marginTop: spacing.xs },
-    dupFlag: { backgroundColor: colors.premium, borderRadius: radii.pill, paddingHorizontal: 8, paddingVertical: 2 },
+    dupFlag: { backgroundColor: colors.premium, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 },
     dupFlagText: { fontSize: 10, fontWeight: '900', color: '#000' },
-    dupNote: { fontSize: 12, color: colors.premium, lineHeight: 16 },
-    body: { fontSize: 14, color: colors.textPrimary },
-    link: { fontSize: 12, fontWeight: '700', color: colors.accent },
+    dupNote: { fontSize: FS.caption, color: colors.premium, lineHeight: 16 },
+    body: { fontSize: FS.bodySm, color: colors.textPrimary },
+    link: { fontSize: FS.caption, fontWeight: '700', color: colors.accent },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' },
     wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
     swatchGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
@@ -444,7 +444,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.input,
       paddingHorizontal: spacing.md,
       paddingVertical: 10,
-      fontSize: 15,
+      fontSize: FS.body,
       backgroundColor: colors.surface,
       color: colors.textPrimary,
     },

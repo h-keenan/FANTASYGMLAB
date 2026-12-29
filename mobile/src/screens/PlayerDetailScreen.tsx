@@ -1380,7 +1380,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
               accessibilityRole="button"
               accessibilityLabel={`Find trades for ${player.name ?? 'this player'}`}
             >
-              <Ionicons name="search-outline" size={14} color={colors.accent} />
+              <Icon name="search" size="sm" color={colors.accent} />
               <AppText style={styles.compareButtonText}>Find trades</AppText>
             </PressableScale>
           ) : null}
@@ -1818,7 +1818,7 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: spacing.xs,
     borderRadius: radii.pill,
     borderWidth: 1,
   },
@@ -1850,14 +1850,14 @@ function createStyles(colors: ThemeColors) {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  modalArticleTitle: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary, marginBottom: 4 },
-  modalArticleSummary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20, marginBottom: 4 },
+  modalArticleTitle: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary, marginBottom: spacing.xs },
+  modalArticleSummary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20, marginBottom: spacing.xs },
   modalArticleSource: { fontSize: FS.caption, color: colors.textTertiary },
   modalSpeculative: {
     fontSize: FS.caption,
     color: colors.premium,
     fontWeight: '700',
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
   cardSpaced: { marginTop: spacing.lg },
   bioHeading: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xs },
@@ -1947,7 +1947,7 @@ function createStyles(colors: ThemeColors) {
     paddingVertical: spacing.sm,
   },
   statCellLabelRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 2 },
-  statCellLabelIcon: { marginRight: 4 },
+  statCellLabelIcon: { marginRight: spacing.xs },
   statCellLabel: {
     flexShrink: 1,
     fontSize: FS.caption,
@@ -1972,7 +1972,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
   percentLabel: { fontSize: FS.label, color: colors.textSecondary, flexShrink: 1 },
   percentValueGroup: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },

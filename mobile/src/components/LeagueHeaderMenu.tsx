@@ -1,6 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import PressableScale from './PressableScale';
 import EvaluationLensHeaderButton, { LENS_LABELS } from './EvaluationLensHeaderButton';
@@ -13,6 +13,7 @@ import { TEAM_STANCE_OPTIONS } from '../lib/api';
 import { headerContextFor, sportHasLens } from '../lib/headerContext.model';
 import { requestOrbMenu, type OrbMenuRow } from '../lib/orbEvents';
 import { radii, type ThemeColors } from '../theme';
+import Icon from './Icon';
 
 type Panel = 'switch' | 'lens' | 'stance' | null;
 
@@ -75,7 +76,7 @@ export default function LeagueHeaderMenu({
         testID="header-league-menu"
         onPress={open}
       >
-        <Ionicons name="ellipsis-horizontal" size={20} color={colors.textPrimary} />
+        <Icon name="more" size="md" color={colors.textPrimary} />
       </PressableScale>
       <LeagueSwitcher leagueId={leagueId} leagueName={leagueName} controlled={{ open: panel === 'switch', onClose: close }} />
       <EvaluationLensHeaderButton leagueId={leagueId} sport={sport} controlled={{ open: panel === 'lens', onClose: close }} />

@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { haptic } from '../lib/haptic';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
@@ -38,6 +37,7 @@ import { ordinal, percentileColor } from '../lib/percentile';
 import { radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
 import ErrorState from './ErrorState';
 import { SheetCloseButton } from './SheetChrome';
+import Icon from './Icon';
 
 const LANE_STEP = 74;
 const BAR_AREA = 88;
@@ -491,7 +491,7 @@ export default function PercentileExplorerSheet({
                 {side(left)}
                 <View style={styles.delta}>
                   <PressableScale style={styles.swap} onPress={() => setSwapped((value) => !value)} accessibilityLabel="Swap comparison">
-                    <Ionicons name="swap-horizontal" size={18} color={colors.textSecondary} />
+                    <Icon name="swap" size="md" color={colors.textSecondary} />
                   </PressableScale>
                   <AppText style={styles.deltaValue}>{formatExplorerDelta(left.value, right.value, data.format)}</AppText>
                   <AppText style={styles.deltaLabel}>vs comparison</AppText>
@@ -559,12 +559,12 @@ function createStyles(colors: ThemeColors) {
     markerName: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary, maxWidth: MARKER_W },
     markerValueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     markerValue: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
-    face: { borderRadius: 20 },
+    face: { borderRadius: radii.lg },
     faceMe: { shadowColor: colors.accent, shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
     facePicked: { borderWidth: 2, borderColor: colors.premium },
-    badge: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 6, backgroundColor: colors.surface },
+    badge: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 6, backgroundColor: colors.surface },
     badgeText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
-    tag: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.4, color: colors.accent, backgroundColor: colors.accentMuted, borderRadius: 999, paddingHorizontal: 5, overflow: 'hidden' },
+    tag: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.4, color: colors.accent, backgroundColor: colors.accentMuted, borderRadius: radii.pill, paddingHorizontal: 5, overflow: 'hidden' },
     section: { gap: spacing.xs, marginBottom: spacing.md },
     sectionHead: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
     sectionTitle: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },

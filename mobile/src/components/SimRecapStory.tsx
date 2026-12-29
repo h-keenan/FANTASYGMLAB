@@ -25,7 +25,7 @@ import { simAchievementDate, simRecapAchievementModel } from '../lib/simAchievem
 import { useThemeMode } from '../context/ThemeModeContext';
 import { simGradeOf } from '../lib/simGrade';
 import { simFmtPts, simPlayoffRoundLabel, simTeamNameMap, type SimArc, type SimGamePlayer, type SimRecapScore, type SimWeekRecap } from '../lib/simGame';
-import { positionColor, spacing, FS } from '../theme';
+import { positionColor, spacing, FS, radii } from '../theme';
 import {
   STORY_ITEMS,
   simLeagueHighlights,
@@ -73,11 +73,11 @@ function createStyles() {
     hero: { flex: 1, minHeight: 240, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     heroCompact: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.md },
     versus: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'stretch' },
-    fact: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, borderLeftWidth: 3 },
-    standing: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 10, borderLeftWidth: 3, borderLeftColor: 'transparent' },
+    fact: { borderRadius: 12, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderLeftWidth: 3 },
+    standing: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: spacing.sm, borderRadius: radii.sm, borderLeftWidth: 3, borderLeftColor: 'transparent' },
     cut: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 2 },
     cutLine: { flex: 1, height: 0, borderTopWidth: 1, borderStyle: 'dashed' },
-    chip: { flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingHorizontal: 12, paddingVertical: 5 },
+    chip: { flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingHorizontal: spacing.md, paddingVertical: 5 },
   });
 }
 const styles = createStyles();

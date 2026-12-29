@@ -64,7 +64,7 @@ import {
 import { playerSurname } from '../lib/playerNameDisplay';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
-import { FS } from '../theme';
+import { FS, spacing, radii } from '../theme';
 type Busy = 'start' | 'pick' | 'auto' | 'season' | null;
 
 /**
@@ -215,7 +215,7 @@ function OffseasonHero({ off, steps }: { off: SimOffseason; steps: OffseasonStep
                   style={{
                     width: 28,
                     height: 28,
-                    borderRadius: 14,
+                    borderRadius: radii.md,
                     alignItems: 'center',
                     justifyContent: 'center',
                     backgroundColor: `${color}22`,
@@ -230,7 +230,7 @@ function OffseasonHero({ off, steps }: { off: SimOffseason; steps: OffseasonStep
                   {step.short}
                 </AppText>
               </View>
-              {i < steps.length - 1 ? <View style={{ flex: 1, height: 1, marginHorizontal: 4, marginBottom: 14, backgroundColor: step.state === 'done' ? colors.success : colors.borderStrong, opacity: step.state === 'done' ? 0.7 : 0.4 }} /> : null}
+              {i < steps.length - 1 ? <View style={{ flex: 1, height: 1, marginHorizontal: spacing.xs, marginBottom: 14, backgroundColor: step.state === 'done' ? colors.success : colors.borderStrong, opacity: step.state === 'done' ? 0.7 : 0.4 }} /> : null}
             </View>
           );
         })}
@@ -298,7 +298,7 @@ function ReviewStage({ off, ctx, years }: { off: SimOffseason; ctx: SimCtx; year
           <AppText style={common.muted}>No notable retirements this year.</AppText>
         ) : (
           retired.map((r) => (
-            <View key={r.id} style={[common.rowBetween, common.divider, { paddingVertical: 8 }]}>
+            <View key={r.id} style={[common.rowBetween, common.divider, { paddingVertical: spacing.sm }]}>
               <View style={common.grow}>
                 <CompactPlayerCard player={simPlayerAnatomyRef(r)} detail={r.age != null ? `age ${r.age}` : null} testID="retiree-player" />
               </View>
@@ -353,7 +353,7 @@ function ReviewStage({ off, ctx, years }: { off: SimOffseason; ctx: SimCtx; year
           <AppText style={common.muted}>You traded them all away. You can still trade for picks before the draft starts.</AppText>
         ) : (
           mine.map((row) => (
-            <View key={row.pick} style={[common.rowBetween, common.divider, { paddingVertical: 8 }]}>
+            <View key={row.pick} style={[common.rowBetween, common.divider, { paddingVertical: spacing.sm }]}>
               <AppText style={[common.bodyStrong, common.grow]}>{simRookiePickLine(row)}</AppText>
               {row.traded ? <SimToneBadge label="Traded for" tone="accent" /> : null}
             </View>
@@ -436,7 +436,7 @@ function RookieStage({
             <AppText style={common.muted}>You have no picks in this draft.</AppText>
           ) : (
             mine.map((row) => (
-              <View key={row.pick} style={[common.rowBetween, common.divider, { paddingVertical: 8 }]}>
+              <View key={row.pick} style={[common.rowBetween, common.divider, { paddingVertical: spacing.sm }]}>
                 <AppText style={[common.bodyStrong, common.grow]}>{simRookiePickLine(row)}</AppText>
                 {row.made ? <SimToneBadge label={row.made.pos} tone="success" /> : d.on_clock?.pick === row.pick ? <SimToneBadge label="On the clock" tone="accent" /> : null}
               </View>

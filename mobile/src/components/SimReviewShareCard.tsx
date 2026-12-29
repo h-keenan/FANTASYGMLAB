@@ -7,7 +7,7 @@ import ShareCardChrome, { ShareGlass } from './ShareCardChrome';
 import { SimTeamLogo } from './SimTeamIdentity';
 import { REVIEW_ICON } from './SeasonReviewSections';
 import { splitReviewGrade, type ReviewShareHighlight, type ReviewShareModel, type ReviewTone } from '../lib/simReview';
-import { colors, positionColor, radii, spacing } from '../theme';
+import { colors, positionColor, radii, spacing, FS } from '../theme';
 
 export const SIM_REVIEW_CARD_HEIGHT = 670;
 
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   hero: { flexDirection: 'column', gap: spacing.sm, padding: spacing.md, borderWidth: 1 },
   teamRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  team: { fontSize: 15, fontWeight: '800', color: colors.textPrimary },
+  team: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
   gradeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   // Fixed width: the text column never depends on the grade's glyph widths.
   gradeBox: { width: 92, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 3 },
@@ -137,9 +137,9 @@ const styles = StyleSheet.create({
   modifierText: { fontSize: 18, lineHeight: 20, fontWeight: '900', textAlign: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   headline: { flexShrink: 1, fontSize: 19, fontWeight: '900', color: colors.textPrimary },
-  subline: { fontSize: 12, fontWeight: '700', color: colors.textSecondary, marginTop: 2 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
-  tag: { paddingHorizontal: 8, paddingVertical: 2 },
+  subline: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary, marginTop: 2 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: spacing.xs },
+  tag: { paddingHorizontal: spacing.sm, paddingVertical: 2 },
   tagText: { fontSize: 10, fontWeight: '700', color: colors.textSecondary },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6, paddingHorizontal: spacing.sm, borderLeftWidth: 4, borderRadius: radii.md },
   photo: { backgroundColor: colors.surface },
@@ -149,10 +149,10 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, minWidth: 0 },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   kind: { fontSize: 10, fontWeight: '800', color: colors.textTertiary },
-  rowTitle: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
+  rowTitle: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
   meta: { fontSize: 10, fontWeight: '600', color: colors.textTertiary },
-  delta: { fontSize: 14, fontWeight: '900' },
+  delta: { fontSize: FS.bodySm, fontWeight: '900' },
   stats: { flexDirection: 'row', gap: spacing.xs },
   stat: { flex: 1, padding: spacing.sm, justifyContent: 'space-between', gap: 2 },
-  statValue: { fontSize: 16, fontWeight: '900', color: colors.textPrimary },
+  statValue: { fontSize: FS.bodyLg, fontWeight: '900', color: colors.textPrimary },
 });

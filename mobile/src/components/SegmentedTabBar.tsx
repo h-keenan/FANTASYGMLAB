@@ -205,7 +205,7 @@ function createStyles(colors: ThemeColors) {
     sliderSlim: { top: undefined, bottom: 0, height: 2, borderRadius: 0, borderWidth: 0, backgroundColor: colors.accent },
     segmentActiveSlim: { borderBottomWidth: 2, borderBottomColor: colors.accent },
     // Share a short row equally (no empty box after the last tab); keep the natural width and scroll when they overflow.
-    segmentScroll: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', paddingHorizontal: 12 },
+    segmentScroll: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', paddingHorizontal: spacing.md },
     segmentDense: { paddingHorizontal: 0 },
     slider: {
       position: 'absolute',
@@ -223,7 +223,7 @@ function createStyles(colors: ThemeColors) {
     },
     icon: { marginBottom: 1 },
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    countPill: { minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    countPill: { minWidth: 16, height: 16, paddingHorizontal: spacing.xs, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     countPillOverlay: { position: 'absolute', top: -4, right: -12 },
     countText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent },
     labelDense: { fontSize: FS.caption, letterSpacing: -0.2 },

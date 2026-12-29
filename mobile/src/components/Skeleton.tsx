@@ -249,7 +249,7 @@ export function SkeletonHero({ minHeight = 150 }: { minHeight?: number }) {
 export function SkeletonTodayHero() {
   const { colors } = useThemeMode();
   return (
-    <View style={[glassCard(colors), { height: BENTO_HERO_PHONE_HEIGHT, padding: 16, gap: 12, alignItems: 'center' }]} testID="skeleton-today-hero">
+    <View style={[glassCard(colors), { height: BENTO_HERO_PHONE_HEIGHT, padding: spacing.lg, gap: 12, alignItems: 'center' }]} testID="skeleton-today-hero">
       <SkeletonBlock width="32%" height={10} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
         <SkeletonAvatar size={52} />

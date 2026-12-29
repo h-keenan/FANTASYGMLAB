@@ -180,7 +180,7 @@ function GradeChip({ grade, colors }: { grade: string; colors: ThemeColors }) {
   const good = /^[AB]/.test(grade);
   const color = good ? colors.success : colors.textSecondary;
   return (
-    <View style={{ minWidth: 40, height: 40, paddingHorizontal: 12, borderRadius: 20, borderWidth: 2, borderColor: good ? colors.success : colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ minWidth: 40, height: 40, paddingHorizontal: spacing.md, borderRadius: radii.lg, borderWidth: 2, borderColor: good ? colors.success : colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
       <AppText style={{ color, fontSize: FS.titleSm, fontWeight: '800' }}>{grade}</AppText>
     </View>
   );
