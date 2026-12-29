@@ -40,6 +40,14 @@ def base_spec():
     return spec
 
 
+def spread_spec(weeks=(1, 2, 3, 4)):
+    """base_spec with roster 1 leaving a big scorer on the bench, so managers differ on lineups (an axis nobody differs on is left out)."""
+    spec = base_spec()
+    for wk in weeks:
+        spec[wk][1] = ({"1": 10.0, "2": 8.0}, {"3": 30.0})
+    return {wk: v for wk, v in spec.items() if wk in weeks}
+
+
 def deck(spec, txs=None, **kw):
     weeks = mkweeks(spec)
     return build_real_wrapped(weeks, 1, season="2026", team_name="T", profiles={}, lookup=NAMES, partial=kw.pop("partial", False),
@@ -70,7 +78,7 @@ def test_one_card_failing_never_breaks_the_deck(monkeypatch):
     def boom(*a, **k):
         raise RuntimeError("x")
     monkeypatch.setattr(rc, "trades_card", boom)
-    d = deck(base_spec(), {1: [], 2: [], 3: [], 4: []})
+    d = deck(spread_spec(), {1: [wtx("20", leg=1)], 2: [], 3: [], 4: []})
     assert d["unavailable"]["trades"] == "We could not build this card right now."
     assert card(d, "intro") and card(d, "persona")
 
@@ -427,7 +435,7 @@ def test_persona_needs_two_axes():
 
 
 def test_two_week_season_still_builds_and_partial_wording():
-    spec = {wk: v for wk, v in base_spec().items() if wk <= 2}
+    spec = spread_spec((1, 2))
     d = deck(spec, {1: [], 2: [wtx("20")]}, partial=True)
     assert card(d, "persona")["title"] == "Who you are so far"
     assert "so far" in d["unavailable"]["trades"]
@@ -568,3 +576,54 @@ def test_takeover_best_move_ignores_the_previous_managers_pickups():
     assert card(plain, "bestmove") is not None
     mine = deck(waiver_spec(), txs, owner_ids=["u1"])
     assert card(mine, "bestmove") is None or card(mine, "bestmove")["data"].get("type") != "pickup"
+
+
+# ---- commissioner-entered drafts
+
+def _by(p, who):
+    p["picked_by"] = who
+    return p
+
+
+def test_full_offline_draft_entered_by_one_person_hides_nobody():
+    picks = [_by(pick(1, 2, 14, 1), "commish"), _by(pick(2, 1, 12, 1), "commish"), _by(pick(3, 3, 16, 2), "commish"), _by(pick(4, 4, 17, 2), "commish")]
+    assert rc.pick_proxies(picks) == {"commish"}
+    assert not rc.takeover_proven(1, {}, draft_data(picks), ["u1"])
+    d = deck(dspec(), {1: []}, draft_data=draft_data(picks), owner_ids=["u1"])
+    assert card(d, "draft")["data"]["picks_total"] == 1
+
+
+def test_commissioner_entering_one_absent_managers_picks_is_not_a_takeover():
+    picks = [_by(pick(1, 2, 14, 1), "u2"), _by(pick(2, 1, 12, 1), "commish"), _by(pick(3, 3, 16, 2), "u3"), _by(pick(4, 2, 15, 2), "commish")]
+    # the commissioner picked for rosters 1 and 2: a proxy, so roster 1 keeps its pick
+    assert rc.pick_proxies(picks) == {"commish"}
+    assert not rc.takeover_proven(1, {}, draft_data(picks), ["u1"])
+    assert card(deck(dspec(), {1: []}, draft_data=draft_data(picks), owner_ids=["u1"]), "draft")["data"]["picks_total"] == 1
+
+
+def test_a_user_who_picked_for_one_roster_only_is_still_a_previous_manager():
+    picks = [_by(pick(1, 2, 14, 1), "u2"), _by(pick(2, 1, 12, 1), "old-manager"), _by(pick(3, 3, 16, 2), "u3")]
+    assert rc.pick_proxies(picks) == frozenset()
+    assert rc.takeover_proven(1, {}, draft_data(picks), ["u1"])
+    d = deck(dspec(), {1: []}, draft_data=draft_data(picks), owner_ids=["u1"])
+    assert card(d, "draft") is None and "previous manager" in d["unavailable"]["draft"]
+
+
+def test_traded_pick_made_by_the_new_slot_owner_is_not_a_takeover():
+    # roster 1 holds roster 2's slot (a traded pick) and its owner made it; roster 2's own owner made the rest
+    picks = [_by(pick(1, 1, 12, 1), "u1"), _by(pick(2, 2, 14, 1), "u2"), _by(pick(3, 1, 13, 2), "u1"), _by(pick(4, 3, 16, 2), "u3")]
+    assert not rc.takeover_proven(1, {}, draft_data(picks), ["u1"])
+    assert card(deck(dspec(), {1: []}, draft_data=draft_data(picks), owner_ids=["u1"]), "draft")["data"]["picks_total"] == 2
+
+
+# ---- real-data finding: an axis everyone is level on says nothing
+
+def test_axis_with_no_spread_is_left_out_not_drawn_at_the_middle():
+    spec = dspec()
+    # nobody trades; rosters differ on waivers
+    d = deck(spec, {1: [tx("waiver", adds={"3": 1}, leg=1), tx("waiver", adds={"4": 1}, leg=1, rids=(1,))], 2: []},
+             draft_data=draft_data([pick(1, 1, 12, 1), pick(2, 2, 14, 1), pick(3, 3, 16, 2)]))
+    persona = card(d, "persona")["data"]
+    assert persona["axes"]["trades"] is None and "trades" in persona["axes_missing"]
+    assert persona["axes"]["waivers"] is not None
+    assert all(f["axis"] != "trades" for f in persona["facts"])

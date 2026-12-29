@@ -126,7 +126,9 @@ def takeover_proven(
 
     if not owner_ids:
         return False
-    if any(isinstance(p, Mapping) and p.get("roster_id") == rid and not made_by_me(p, owner_ids) for p in (draft_data or {}).get("picks") or ()):
+    all_picks = (draft_data or {}).get("picks") or ()
+    proxies = pick_proxies(all_picks)
+    if any(isinstance(p, Mapping) and p.get("roster_id") == rid and not made_by_me(p, owner_ids, proxies) for p in all_picks):
         return True
     for _, tx in _complete_txs(transactions or {}):
         if tx.get("type") in _WAIVER_KINDS and rid in (tx.get("roster_ids") or ()) and str(tx.get("creator") or "") and not made_by_owner(tx, owner_ids):
@@ -313,14 +315,26 @@ def _got_away(
 
 # ---------------------------------------------------------------- draft
 
-def made_by_me(pick: Mapping[str, Any], owner_ids: Sequence[str] | None) -> bool:
-    """False only when Sleeper names who made the pick and it is not the roster's current manager (a team taken over after the draft).
-    With no owner known, or no ``picked_by`` on the pick, the roster that made it decides."""
+def pick_proxies(picks: Sequence[Mapping[str, Any]] | None) -> frozenset[str]:
+    """Users who entered picks for two or more rosters of this draft (an offline draft run by one person, or a commissioner covering for an
+    absent manager). Such a user's ``picked_by`` says nothing about who owned the roster, so it counts as no name at all."""
+
+    rosters: dict[str, set[Any]] = {}
+    for p in picks or ():
+        if isinstance(p, Mapping) and p.get("picked_by") and p.get("roster_id") is not None:
+            rosters.setdefault(str(p["picked_by"]), set()).add(p["roster_id"])
+    return frozenset(u for u, r in rosters.items() if len(r) >= 2)
+
+
+def made_by_me(pick: Mapping[str, Any], owner_ids: Sequence[str] | None, proxies: frozenset[str] = frozenset()) -> bool:
+    """False only when Sleeper names who made the pick, that user made picks for this roster alone, and they are not the roster's current
+    manager (a team taken over after the draft). With no owner known, no ``picked_by``, or a ``picked_by`` who entered picks for several
+    rosters, the roster that made the pick decides."""
 
     if not owner_ids:
         return True
     who = str(pick.get("picked_by") or "")
-    return not who or who in {str(o) for o in owner_ids}
+    return not who or who in proxies or who in {str(o) for o in owner_ids}
 
 
 def choose_draft(drafts: Sequence[Mapping[str, Any]] | None, season: str) -> Mapping[str, Any] | None:
@@ -384,6 +398,7 @@ def draft_card(
         meta = p.get("metadata") if isinstance(p.get("metadata"), Mapping) else {}
         return float_or_default(meta.get("amount"))
 
+    proxies = pick_proxies(picks)
     kept = [p for p in picks if p.get("is_keeper")]
     chosen = [p for p in picks if not p.get("is_keeper") and pos_of(p)]
     pools: dict[str, list[Mapping[str, Any]]] = {}
@@ -398,7 +413,7 @@ def draft_card(
         taken = {str(p["player_id"]): i + 1 for i, p in enumerate(order)}
         score_of = {str(p["player_id"]): pts.get(str(p["player_id"]), 0.0) for p in pool}
         for p in pool:
-            if p["roster_id"] != rid or not made_by_me(p, owner_ids):  # the roster that made the pick owns it, unless a previous manager made it
+            if p["roster_id"] != rid or not made_by_me(p, owner_ids, proxies):  # the roster that made the pick owns it, unless a previous manager made it
                 continue
             pid = str(p["player_id"])
             finish = 1 + sum(1 for v in score_of.values() if v > score_of[pid])
@@ -415,7 +430,7 @@ def draft_card(
                 row.update({"overall": no, "round": p.get("round"), "pick": per, "label": f"{p.get('round')}.{per:02d}" if per and p.get("round") else None})
             rows.append({**row, "_k": (score, n - finish, -no)})
     on_roster = [p for p in picks if p["roster_id"] == rid]
-    mine_all = [p for p in on_roster if made_by_me(p, owner_ids)]
+    mine_all = [p for p in on_roster if made_by_me(p, owner_ids, proxies)]
     if on_roster and not mine_all:
         return None, "This team's picks in the draft were made by a previous manager, so there is nothing of yours to show."
     if not mine_all:
@@ -426,7 +441,7 @@ def draft_card(
     for r in rows:
         r.pop("_k")
     return {"kind": kind, "type": dtype, "season": season, "teams": teams, "best": rows[0], "others": rows[1:1 + MAX_OTHER_PICKS],
-            "graded": len(rows), "kept": sum(1 for p in kept if p["roster_id"] == rid and made_by_me(p, owner_ids)), "picks_total": len(mine_all),
+            "graded": len(rows), "kept": sum(1 for p in kept if p["roster_id"] == rid and made_by_me(p, owner_ids, proxies)), "picks_total": len(mine_all),
             "points_so_far": partial, "rule": GRADE_RULE}, None
 
 
@@ -505,10 +520,11 @@ def persona_card(
     chosen = (draft_data or {}).get("chosen") if draft_data else None
     if chosen and chosen.get("status") == "complete" and played:
         final = {r.get("roster_id"): r for r in played[-1][1]}
+        proxies = pick_proxies((draft_data or {}).get("picks"))
         drafted: dict[int, set[str]] = {}
         for p in (draft_data or {}).get("picks") or ():
             if isinstance(p, Mapping) and p.get("player_id") and isinstance(p.get("roster_id"), int) and not p.get("is_keeper"):
-                if p["roster_id"] == rid and not made_by_me(p, owner_ids):
+                if p["roster_id"] == rid and not made_by_me(p, owner_ids, proxies):
                     continue  # a previous manager's pick is not part of your loyalty
                 drafted.setdefault(p["roster_id"], set()).add(str(p["player_id"]))
         for r, pids in drafted.items():
@@ -519,6 +535,9 @@ def persona_card(
                 keeps[r] = kept_n[r][0] / kept_n[r][1]
     metrics = {"trades": trades, "waivers": adds, "lineups": eff, "keeps": keeps}
     axes = {a: _percentile(vals, rid) for a, vals in metrics.items()}
+    for a, vals in metrics.items():
+        if len({v for v in vals.values() if v is not None}) <= 1:
+            axes[a] = None  # everyone is level on it (nobody traded, say): a middle-of-the-pack point would be invented, so the axis is left out
     if takeover:
         # Whole-roster averages stay the comparison, but a roster that changed hands is not ranked on a part of its season: waivers are
         # partial, and trades only count when every trade can be tied to the current owner.
