@@ -713,3 +713,93 @@ def test_an_ageing_add_that_fills_a_hole_is_still_allowed_out_of_the_title_race(
     plan = build(waiver_adds=[old], extra_players=[old], posture=RETOOL, active_limit=20, needs_model={"positions": [need("RB")]},
                  bracket={"status": "eliminated", "round": 2, "rounds": 3})
     assert [s["players_in"][0]["player_id"] for s in steps_of(plan, "waiver")] == ["fo"]
+
+
+# --- the lineup step is this week's lineup: byes, projections, locks, kickoff -----------------------------------------
+
+
+CURRENT = ["q1", "r1", "r2", "w1", "w2", "w3", "t1"]
+WEEK_ROSTER = [*base_roster(), P("t2", "Tad Backup", "TE", 25, 1500)]
+ALL_IDS = {r["player_id"] for r in WEEK_ROSTER}
+
+
+def week_ctx(**kw):
+    base = {"weekly_points": {}, "bye_ids": [], "started_ids": [], "kickoff_by_player": {}}
+    base.update(kw)
+    return base
+
+
+def lineup_of(plan):
+    steps = steps_of(plan, "lineup")
+    return steps[0] if steps else None
+
+
+def test_a_starter_on_bye_is_benched_for_the_player_behind_him():
+    plan = build(roster=WEEK_ROSTER, active_limit=10, current_starter_ids=CURRENT, week_context=week_ctx(bye_ids=["t1"]), current_week=8)
+    step = lineup_of(plan)
+    assert [p["player_id"] for p in step["players_in"]] == ["t2"] and [p["player_id"] for p in step["players_out"]] == ["t1"]
+    assert any("on a bye this week" in f["text"] for f in step["because"])
+
+
+def test_projected_points_decide_the_lineup_not_season_value():
+    plan = build(roster=WEEK_ROSTER, active_limit=10, current_starter_ids=CURRENT,
+                 week_context=week_ctx(weekly_points={"t1": 6.0, "t2": 13.5}), current_week=8)
+    step = lineup_of(plan)
+    assert [p["player_id"] for p in step["players_in"]] == ["t2"]
+    texts = [f["text"] for f in step["because"]]
+    assert any("projected for 13.5 points" in t for t in texts) and any("projected for 6.0 points, fewer" in t for t in texts)
+
+
+def test_without_week_inputs_the_lineup_is_by_season_value_and_kickoff_is_reported_unknown():
+    plan = build(roster=WEEK_ROSTER, active_limit=10, current_starter_ids=["q1", "r1", "r2", "w1", "w2", "w3", "t2"])
+    step = lineup_of(plan)
+    assert [p["player_id"] for p in step["players_in"]] == ["t1"]
+    assert "kickoff_time_unknown" in plan["missing"] and plan["week_state"] is None
+
+
+def test_a_started_game_locks_the_player_in_the_lineup_and_out_of_it():
+    def moved(plan):
+        step = lineup_of(plan)
+        return ([], []) if step is None else ([p["player_id"] for p in step["players_in"]], [p["player_id"] for p in step["players_out"]])
+
+    # t1 already played (locked in): he cannot be benched, however poorly he scored and however well his backup projects.
+    plan = build(roster=WEEK_ROSTER, active_limit=10, current_starter_ids=CURRENT,
+                 week_context=week_ctx(weekly_points={"t1": 2.0, "t2": 19.0}, started_ids=["t1"]), current_week=8)
+    assert "t1" not in moved(plan)[1]
+    # t2 already played (locked on the bench): he cannot be started either.
+    plan = build(roster=WEEK_ROSTER, active_limit=10, current_starter_ids=CURRENT,
+                 week_context=week_ctx(weekly_points={"t1": 2.0, "t2": 19.0}, started_ids=["t2"]), current_week=8)
+    assert moved(plan) == ([], [])
+
+
+def test_when_every_game_is_done_there_is_no_lineup_step_and_the_plan_says_so():
+    plan = build(roster=WEEK_ROSTER, active_limit=10, current_starter_ids=CURRENT,
+                 week_context=week_ctx(weekly_points={"t1": 2.0, "t2": 19.0}, started_ids=sorted(ALL_IDS)), current_week=16)
+    assert lineup_of(plan) is None
+    state = plan["week_state"]
+    assert state["week_over"] is True and state["locked_count"] == len(ALL_IDS)
+    assert state["label"] == "Week 16 games are done for your players. Your next lineup opens when the week rolls over."
+
+
+def test_the_lineup_step_carries_the_earliest_kickoff_of_players_it_still_moves():
+    kick = {"t1": "2026-12-28T18:00:00+00:00", "t2": "2026-12-27T18:00:00+00:00", "w1": "2026-12-26T18:00:00+00:00"}
+    plan = build(roster=WEEK_ROSTER, active_limit=10, current_starter_ids=CURRENT,
+                 week_context=week_ctx(weekly_points={"t1": 6.0, "t2": 13.5}, kickoff_by_player=kick), current_week=8)
+    step = lineup_of(plan)
+    assert step["timing"]["kickoff_at"] == "2026-12-27T18:00:00+00:00"  # w1 is not in the step; t2 is the earliest of the two it moves
+    assert "kickoff_time_unknown" not in plan["missing"]
+    assert plan["week_state"]["next_kickoff_at"] == "2026-12-26T18:00:00+00:00"
+
+
+def test_no_step_moves_a_player_whose_game_has_started():
+    plan = build(roster=WEEK_ROSTER, active_limit=10, current_starter_ids=CURRENT,
+                 week_context=week_ctx(weekly_points={"t1": 2.0, "t2": 19.0, "w3": 1.0}, started_ids=["t1"]), current_week=8)
+    started = {"t1"}
+    for s in steps_of(plan, "lineup"):
+        assert not started & {p["player_id"] for p in [*s["players_in"], *s["players_out"]]}
+
+
+def test_a_hold_for_a_team_out_of_the_title_race_is_for_next_season_not_win_now():
+    plan = build(bracket={"status": "eliminated", "round": 2, "rounds": 3}, current_starter_ids=CURRENT)
+    holds = steps_of(plan, "hold")
+    assert holds and all(h["goal"] == "next season: top starter in his prime" for h in holds)

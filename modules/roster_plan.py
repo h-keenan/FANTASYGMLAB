@@ -410,10 +410,18 @@ def build_roster_plan(
     trade_window: Mapping[str, Any] | None = None,
     season_phase: str = "",
     current_week: int | None = None,
+    week_context: Mapping[str, Any] | None = None,
     next_kickoff_at: str | None = None,
     unavailable: Iterable[str] = (),
 ) -> dict[str, Any]:
     """The roster plan. Deterministic: the same inputs give the same plan, ids and order.
+
+    ``next_kickoff_at`` is a plain fallback kickoff time for callers with no per-player times.
+
+    ``week_context`` is this week's lineup inputs, the same ones My Team uses (see ``modules.team_eval`` weekly mode):
+    ``weekly_points`` (player id to projected points), ``bye_ids``, ``started_ids`` (own game kicked off: locked in or
+    out) and ``kickoff_by_player`` (player id to the UTC kickoff of his next game that has not started). Without it
+    the lineup step falls back to season value and says the kickoff time is unknown.
 
     ``players`` maps player id to a valued-frame row (name, position, age, team, status, injury_status and
     ``score_field``). ``unavailable`` names inputs the caller tried and failed to load (``waivers``, ``trades``,
@@ -500,7 +508,7 @@ def build_roster_plan(
         cand.serves = _serves(cand, holes, bye_ids)
 
     # --- holds (the goal's protected core) --------------------------------------------------------------------
-    holds = _build_holds(group, base_lineup, base, profile, goal)
+    holds = _build_holds(group, base_lineup, base, profile, goal, out_of_title)
     protected = {h["players_out_blocked"][0]["player_id"]: h for h in holds}
 
     ctx = _Ctx(
@@ -570,8 +578,10 @@ def build_roster_plan(
     for c in waiver_steps:
         nxt, _code, _d, _x = _apply(waiver_state, c, ctx)
         waiver_state = nxt if nxt is not None else waiver_state
+    week_state = _week_state(week_context, base, current_week)
     lineup_step = _lineup_step(
-        current_starter_ids, waiver_state, lineup_settings, waiver_steps, bye_cover, next_kickoff_at, current_week, note
+        current_starter_ids, waiver_state, lineup_settings, waiver_steps, bye_cover, week_context, week_state, current_week, note,
+        next_kickoff_at=next_kickoff_at,
     )
     if lineup_step is not None:
         steps.append(lineup_step)
@@ -602,6 +612,7 @@ def build_roster_plan(
             "bye_cover": bye_cover is not None,
             "playoff_odds": playoff_odds is not None,
             "bracket": bool(bracket),
+            "week_inputs": week_context is not None,
             "trade_window": trade_window is not None,
             "injuries": True,
             "age_curve": True,
@@ -615,6 +626,7 @@ def build_roster_plan(
         "roster_id": str(roster_id),
         "season_phase": season_phase,
         "week": current_week,
+        "week_state": week_state,
         "status": "partial" if status["degraded"] else ("ok" if steps else "empty"),
         "goal": goal,
         "roster": {
@@ -1165,7 +1177,7 @@ def _reject(cand: _Cand, code: str, detail: str, conflicts_with: str | None = No
 
 
 def _build_holds(
-    group: str, base_lineup: pd.DataFrame, base: _State, profile: Mapping[str, Any], goal: Mapping[str, Any]
+    group: str, base_lineup: pd.DataFrame, base: _State, profile: Mapping[str, Any], goal: Mapping[str, Any], out_of_title: bool = False
 ) -> list[dict[str, Any]]:
     """The goal's protected core: who the plan keeps unless a trade is consistent with the goal."""
 
@@ -1178,7 +1190,7 @@ def _build_holds(
     elif group == "contender":
         starters = _starter_ids(base_lineup)
         core = [r for r in rows if r["player_id"] in starters and _phase(r) in ("prime", "rising") and not _ruled_out(r)][:MAX_HOLDS]
-        why = "win-now goal: top starter in his prime"
+        why = "next season: top starter in his prime" if out_of_title else "win-now goal: top starter in his prime"
     else:
         return holds
     for r in core:
@@ -1328,21 +1340,73 @@ def _step_dict(
     }
 
 
+def _week_state(week_context: Mapping[str, Any] | None, base: _State, week: int | None) -> dict[str, Any] | None:
+    """Where this week stands for the roster: how many players are locked in a started game, whether anyone can still
+    be moved, and the next kickoff among those who can."""
+
+    if week_context is None:
+        return None
+    started = {_pid(p) for p in week_context.get("started_ids") or ()}
+    byes = {_pid(p) for p in week_context.get("bye_ids") or ()}
+    ids = set(base.active)
+    open_ids = sorted(ids - started - byes)
+    kickoffs = week_context.get("kickoff_by_player") or {}
+    upcoming = sorted(str(kickoffs[p]) for p in open_ids if kickoffs.get(p))
+    week_over = bool(ids) and not open_ids
+    if week_over:
+        label = f"Week {week} games are done for your players. Your next lineup opens when the week rolls over." if week else "This week's games are done for your players."
+    else:
+        locked = len(started & ids)
+        label = f"{locked} of your players are locked in games that already started." if locked else "No game has started for your players yet."
+    return {"week": week, "week_over": week_over, "locked_count": len(started & ids), "bye_count": len(byes & ids), "next_kickoff_at": upcoming[0] if upcoming else None, "label": label}
+
+
+def _week_lineup(rows: Sequence[Mapping[str, Any]], settings: Mapping[str, Any], current: set[str], week_context: Mapping[str, Any] | None) -> pd.DataFrame:
+    """The lineup for THIS week: byes and ruled-out players never start, projected points rank the rest, and a player whose
+    game has started stays where he is. With no week inputs it is the season-value lineup."""
+
+    if not rows:
+        return pd.DataFrame()
+    frame = pd.DataFrame([dict(r) for r in rows])
+    if week_context is None:
+        return suggest_optimal_lineup(frame, dict(settings), score_field="plan_score", bye_player_ids=())
+    started = {_pid(p) for p in week_context.get("started_ids") or ()}
+    return suggest_optimal_lineup(
+        frame,
+        dict(settings),
+        score_field="plan_score",
+        weekly_points={str(k): v for k, v in (week_context.get("weekly_points") or {}).items()},
+        bye_player_ids={_pid(p) for p in week_context.get("bye_ids") or ()},
+        started_player_ids=started,
+        locked_starter_ids=started & current,
+    )
+
+
+def _points(week_context: Mapping[str, Any] | None, pid: str) -> float | None:
+    value = ((week_context or {}).get("weekly_points") or {}).get(pid)
+    return float_finite_or_none(value)
+
+
 def _lineup_step(
     current_starter_ids: Sequence[Any] | None,
     state: _State,
     settings: Mapping[str, Any],
     waiver_steps: Sequence[_Cand],
     bye_cover: Mapping[str, Any] | None,
-    next_kickoff_at: str | None,
+    week_context: Mapping[str, Any] | None,
+    week_state: Mapping[str, Any] | None,
     week: int | None,
     note: Any,
+    *,
+    next_kickoff_at: str | None = None,
 ) -> dict[str, Any] | None:
     if current_starter_ids is None:
         note("current_lineup_missing")
         return None
     current = {_pid(p) for p in current_starter_ids if _pid(p)}
-    lineup, _open = _lineup(list(state.active.values()), settings)
+    if week_state is not None and week_state["week_over"]:
+        return None  # every player's game is done: there is no lineup left to set this week
+    lineup = _week_lineup(list(state.active.values()), settings, current, week_context)
     suggested = _starter_ids(lineup)
     slots = _slot_by_id(lineup)
     ins = sorted(suggested - current)
@@ -1355,21 +1419,37 @@ def _lineup_step(
     # An out player who left the roster (traded) cannot be benched here; only roster players are listed.
     if not in_rows and not out_rows:
         return None
+    byes = {_pid(p) for p in (week_context or {}).get("bye_ids") or ()}
     facts: list[dict[str, Any]] = []
     for r in in_rows[:2]:
         slot = slots.get(r["player_id"])
-        facts.append(_fact("team_eval.suggest_optimal_lineup", f"lineup.slot.{r['player_id']}", {"slot": slot}, f"{_short(r['name'])} is the best fit for your {slot} slot"))
+        pts = _points(week_context, r["player_id"])
+        fit = f"{_short(r['name'])} is the best fit for your {slot} slot"
+        facts.append(_fact("team_eval.suggest_optimal_lineup", f"lineup.slot.{r['player_id']}", {"slot": slot, "projected_points": pts}, fit + (f", projected for {pts:.1f} points" if pts is not None else "")))
         facts.append(_fact("valued_frame.score", f"score.{r['player_id']}", r["plan_score"], f"{_short(r['name'])} value score {r['plan_score']:g}"))
     for r in out_rows[:2]:
-        why = "ruled out" if _ruled_out(r) else "lower score than the player replacing him"
-        facts.append(_fact("team_eval.suggest_optimal_lineup", f"lineup.bench.{r['player_id']}", {"score": r["plan_score"], "ruled_out": _ruled_out(r), "injury_status": r["injury_status"]}, f"{_short(r['name'])} comes out: {why} (score {r['plan_score']:g})"))
+        pts = _points(week_context, r["player_id"])
+        if r["player_id"] in byes:
+            why = "on a bye this week"
+        elif _ruled_out(r):
+            why = "ruled out"
+        elif pts is not None:
+            why = f"projected for {pts:.1f} points, fewer than the player replacing him"
+        else:
+            why = f"lower score than the player replacing him (score {r['plan_score']:g})"
+        facts.append(_fact("team_eval.suggest_optimal_lineup", f"lineup.bench.{r['player_id']}", {"score": r["plan_score"], "projected_points": pts, "ruled_out": _ruled_out(r), "on_bye": r["player_id"] in byes, "injury_status": r["injury_status"]}, f"{_short(r['name'])} comes out: {why}"))
     if bye_cover and bye_cover.get("week") == week:
         facts.append(_fact("bye_cover.build_bye_cover_tile", "bye.week", {"week": week}, f"A {bye_cover.get('position')} is on bye this week"))
     if len(facts) < MIN_FACTS:
         return None
     waiver_ids = {r["player_id"]: c.id for c in waiver_steps for r in c.ins}
     depends = sorted({waiver_ids[r["player_id"]] for r in in_rows if r["player_id"] in waiver_ids})
-    if next_kickoff_at is None:
+    kickoffs = (week_context or {}).get("kickoff_by_player") or {}
+    started = {_pid(p) for p in (week_context or {}).get("started_ids") or ()}
+    moving = [r["player_id"] for r in [*in_rows, *out_rows] if r["player_id"] not in started]
+    first = sorted(str(kickoffs[p]) for p in moving if kickoffs.get(p))
+    kickoff_at = first[0] if first else next_kickoff_at
+    if kickoff_at is None:
         note("kickoff_time_unknown")
     sid = step_id(KIND_LINEUP, ins, outs)
     return {
@@ -1385,7 +1465,7 @@ def _lineup_step(
         "because": facts,
         "depends_on": depends,
         "enables": [],
-        "timing": {"when": WHEN_KICKOFF, "label": "Before kickoff", "deadline_week": week, "kickoff_at": next_kickoff_at},
+        "timing": {"when": WHEN_KICKOFF, "label": "Before kickoff", "deadline_week": week, "kickoff_at": kickoff_at},
         "alternative": None,
         "requires_partner": False,
     }

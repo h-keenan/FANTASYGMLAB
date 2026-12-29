@@ -161,6 +161,9 @@ def test_gather_hands_the_existing_surfaces_outputs_to_the_builder(svc, monkeypa
     monkeypatch.setattr(svc, "_shared_playoff_odds_row", lambda *a, **k: {"playoff_probability": 72.0, "eliminated": False})
     monkeypatch.setattr(svc.playoff_bracket, "roster_bracket_status", lambda *a, **k: {"status": "unknown"})
     monkeypatch.setattr(svc.derived_cache, "derive_frame_key", lambda base, derived, *a, **k: derived)
+    # This week's lineup inputs (My Team's own: projections, byes, started games) reach the builder; nothing reads the network here.
+    monkeypatch.setattr(svc, "_roster_plan_week_context", lambda *a, **k: {
+        "week": 8, "weekly_points": {"t1": 9.0}, "bye_ids": [], "started_ids": ["q1"], "kickoff_by_player": {"t1": "2026-12-28T18:00:00+00:00"}})
 
     out = svc._build_roster_plan_payload(
         user={"id": "user-1", "_access_token": "tok"}, config=None, league_id="abc", lens="Dynasty", league=LEAGUE,
@@ -179,7 +182,7 @@ def test_gather_hands_the_existing_surfaces_outputs_to_the_builder(svc, monkeypa
     assert len(trade) + len(waiver) == 1
     assert [r["reason"] for r in plan["rejected"]] == [roster_plan.R_HOLE_ALREADY_FILLED]
     assert out["trade_window"]["trade_deadline_passed"] is False
-    assert "kickoff_time_unknown" in plan["missing"]
+    assert plan["week_state"]["locked_count"] == 1 and plan["week_state"]["next_kickoff_at"] == "2026-12-28T18:00:00+00:00"
 
 
 def test_gather_reports_failed_reads_as_unavailable_not_empty(svc, monkeypatch):
@@ -204,6 +207,7 @@ def test_gather_reports_failed_reads_as_unavailable_not_empty(svc, monkeypatch):
     monkeypatch.setattr(svc, "_shared_playoff_odds_row", boom)
     monkeypatch.setattr(svc.playoff_bracket, "roster_bracket_status", lambda *a, **k: {"status": "unknown"})
     monkeypatch.setattr(svc.derived_cache, "derive_frame_key", lambda base, derived, *a, **k: derived)
+    monkeypatch.setattr(svc, "_roster_plan_week_context", boom)  # a failed week-inputs read must not take the plan down
 
     plan = svc._build_roster_plan_payload(
         user={"id": "user-1", "_access_token": "tok"}, config=None, league_id="abc", lens="Dynasty", league=LEAGUE,

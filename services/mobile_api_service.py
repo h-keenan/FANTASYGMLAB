@@ -17007,6 +17007,46 @@ def _roster_plan_bye_input(tile: Mapping[str, Any] | None) -> dict[str, Any] | N
     }
 
 
+def _roster_plan_week_context(
+    league: Mapping[str, Any], roster_df: pd.DataFrame, my_roster: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    """This week's lineup inputs for the roster plan: exactly what My Team feeds its lineup (projected points, byes, games
+    that already kicked off), plus the kickoff of each player's next game that has not started. None when no NFL week is
+    live or the schedule could not load, so the plan says the kickoff time is unknown instead of guessing."""
+
+    week = _league_current_lineup_week(dict(league))
+    if not week or roster_df.empty:
+        return None
+    context = _build_projection_context(week, league.get("scoring_settings"))
+    if context is None or context.games is None:
+        return None
+    _projections, weekly_points, bye_ids = _weekly_lineup_inputs(roster_df, context)
+    current = {str(p) for p in (my_roster.get("starters") or []) if p and str(p) != "0"}
+    # Same rule as My Team: without a real lineup on record there is nobody to lock in or out.
+    started = _started_game_player_ids(roster_df, context) if current else set()
+    kickoff_by_player: dict[str, str] = {}
+    by_team: dict[str, str | None] = {}
+    for pid, team in zip(roster_df["player_id"].astype(str).tolist(), roster_df["team"].tolist() if "team" in roster_df.columns else []):
+        code = str(team or "").strip().upper() if isinstance(team, str) else ""
+        if not code or pid in started or pid in bye_ids:
+            continue
+        if code not in by_team:
+            try:
+                game = nfl_schedule.team_matchup_for_week(code, context.week, context.season, games=context.games)
+            except Exception:
+                game = None
+            by_team[code] = (game or {}).get("kickoff_at") if game and not game.get("bye") else None
+        if by_team[code]:
+            kickoff_by_player[pid] = by_team[code]
+    return {
+        "week": context.week,
+        "weekly_points": weekly_points,
+        "bye_ids": sorted(bye_ids),
+        "started_ids": sorted(started),
+        "kickoff_by_player": kickoff_by_player,
+    }
+
+
 def _build_roster_plan_payload(
     *,
     user: dict[str, Any],
@@ -17159,6 +17199,12 @@ def _build_roster_plan_payload(
         league_calendar.trade_deadline_week(league) if in_season else None,
         bracket["status"],
     )
+    week_context = None
+    if in_season and not roster_df.empty:
+        try:
+            week_context = _roster_plan_week_context(league, roster_df, my_roster)
+        except Exception:
+            logger.warning("roster plan week inputs unavailable (league=%s)", league_id, exc_info=True)
     starters = my_roster.get("starters")
     plan = roster_plan.build_roster_plan(
         league_id=league_id,
@@ -17179,6 +17225,7 @@ def _build_roster_plan_payload(
         bye_cover=bye_input,
         playoff_odds=odds_row,
         bracket=bracket,
+        week_context=week_context,
         trade_window=trade_window,
         season_phase=season_phase,
         current_week=current_week,
