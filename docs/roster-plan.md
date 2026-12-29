@@ -37,8 +37,11 @@ plan
   goal
     posture         key, group (contender | retool | rebuild), label, source (declared | auto | client), confidence
     summary         one plain sentence
-    evidence[]      facts (see below): posture and standing, core age and cliff / rising counts, pick capital, odds
-    tension[]       facts where posture and playoff odds disagree (audit flag, never a verdict)
+    evidence[]      facts (see below): posture and standing, core age and cliff / rising counts, pick capital, and the bracket
+                    (still alive, out of the title race) once the playoffs have started; playoff odds before that
+    tension[]       facts where posture and the playoff picture disagree (audit flag, never a verdict)
+    out_of_title    true once the real bracket (or the odds model, before a bracket exists) has the roster out
+  week_state        week, week_over, locked_count, bye_count, next_kickoff_at, label (null when no week inputs)
   roster
     size            active_count, active_limit, open_spots, ir_count, taxi_count
     lineup          open_slots now, open_slots_after_plan
@@ -88,15 +91,20 @@ and a candidate becomes a step only if every check holds on the roster the earli
 | `player_not_on_roster` | a step cannot give up a player who is not on the active roster |
 | `player_already_acquired` | a step cannot add a player already on the roster |
 | `pick_already_moved`, `pick_not_owned` | picks follow the same rule, checked against the team profile pick capital |
-| `roster_full_no_drop`, `roster_over_limit` | active roster stays within the league limit; a full roster needs a named drop (waiver `drop_suggestion`, trade `roster_overflow`) |
+| `roster_full_no_drop`, `roster_over_limit` | active roster stays within the league limit; a full roster needs a named drop (waiver `drop_suggestion`, trade `roster_overflow`). A move to IR needs an open IR spot, shared across steps |
 | `no_legal_lineup` | after the step no starting slot is open that was filled before it. Run by `team_eval.suggest_optimal_lineup` on the simulated roster, so league slots, superflex, 2QB, TE premium leagues, WR/RB and REC flex, and IDP slots all count; a ruled-out player does not fill a slot (`injury_status`) |
 | `trade_deadline_passed` | no trade or pick step once `league_calendar.trade_window` says the deadline passed |
 | `hole_already_filled` | two steps do not fill the same hole (a static, single definition of "fills" in `_serves`). The loser becomes the winner's `alternative` |
 | `reopens_hole` | a later step does not take away the healthy depth an earlier step added to fill a hole |
-| `goal_mismatch` | the step agrees with the goal. Rebuild or tank: no sale of the protected young core for ageing players or for nothing. Contender or fringe contender: no sale of a protected starter without a starter coming back. Retool: no protected core |
+| `goal_mismatch` | the step agrees with the goal. A rebuild never adds an ageing player; a roster out of the title race does not add one for depth. Rebuild or tank: no sale of the protected young core for ageing players or for nothing. Contender or fringe contender: no sale of a protected starter without a starter coming back. Retool: no protected core |
+| `beyond_waiver_limit` | only the three best waiver steps are kept (holes served first, then the ranker's order) out of a pool of eight |
 | `insufficient_evidence` | fewer than two facts |
 | `incomplete_trade_data` | a trade card shows fewer assets than the trade has (cannot be simulated honestly) |
 | `order_conflict` | a final re-run of the whole sequence found a step that no longer fits |
+
+The contest and the simulation are one loop: a hole winner that then fails the simulation (no drop, no IR spot, illegal
+lineup) is removed and the contest re-run, so a failed claim never blocks the next best one and no rejection names a step
+that is not in the plan.
 
 Who wins a hole: a waiver add wins when the need model says the wire holds a real upgrade there
 (`wire_verdict == "upgrade"`); otherwise a trade that fills the hole goes first and the waiver becomes its
@@ -126,7 +134,11 @@ Fed by the module that owns each one; the builder only reads.
 | lineup slots | `team_eval.suggest_optimal_lineup`, `lineup_open_slots` | legal lineup, open-slot holes, the lineup step |
 | age phase | `age_profile.phase` | facts, holds, goal check, future holes |
 | injuries | `injury_status.is_ruled_out` | lineup legality, depth guard |
-| waiver adds | `waivers_logic.shared_waiver_adds` (top 3, in season) | waiver steps |
+| waiver adds | `waivers_logic.shared_waiver_adds` (pool of 8, in season, `bracket_out` as the Waivers page passes it; the best three steps are kept) | waiver steps |
+| waiver drops | `drop_candidates.suggest_drop_for_add` over `_waiver_roster_value_bundle` (the Waivers page's own model) and the user's untouchable list | the player each add drops or moves to IR, and why |
+| this week's lineup inputs | the My Team inputs: `_weekly_lineup_inputs` (projected points, byes) and `_started_game_player_ids` (kickoff locks), plus each player's next kickoff | lineup step, `week_state`, kickoff time |
+| game lines | `nfl_schedule.team_schedule`: next game not started, spread and total | one fact on a lineup start and a waiver add |
+| playoff bracket | `playoff_bracket.roster_bracket_status` | goal evidence, `out_of_title`, ageing-add rule |
 | trade ideas | `trade_hub_engine.generate_trade_idea_records_cached`, converted by `roster_plan.idea_from_card` (top 5, skipped once the deadline has passed) | trade and pick steps |
 | bye cover | `bye_cover.build_bye_cover_tile` (`presentation.bye_cover`) | bye hole |
 | playoff odds | `playoff_simulator.team_odds_row` via `_shared_playoff_odds_row` | goal evidence and tension |
@@ -136,16 +148,13 @@ Fed by the module that owns each one; the builder only reads.
 Missing input codes (in `missing` and `model_status.reasons`): `team_profile_missing`, `roster_needs_missing`,
 `posture_default`, `roster_rows_missing`, `roster_limit_missing`, `trade_window_missing`, `current_lineup_missing`,
 `picks_unverified`, `kickoff_time_unknown`, `waivers_unavailable`, `trades_unavailable`, `bye_cover_unavailable`,
-`playoff_odds_unavailable`, `waiver_drop_not_connected`, `goal_thin`. A failed read is passed in as `unavailable` and
+`playoff_odds_unavailable`, `game_lines_unavailable`, `waiver_drops_unavailable`, `waiver_drop_not_connected`, `goal_thin`. A failed read is passed in as `unavailable` and
 reported; it is never read as "nothing to do".
 
 ## Not connected yet
 
 Listed in the payload as `inputs.not_connected`:
 
-* **Vegas lines.** `nfl_schedule` stores game lines and totals; nothing reads them. Later slice: a read-only fact on
-  lineup and waiver steps (implied team total for a start, a spread for a bye-week fill-in). Add it as a new `because`
-  fact with source `nfl_schedule.lines` and never as a score change. Missing lines must add a code, not a guess.
 * **Manager tendencies.** `team_profile` already carries a `tendency` block, nothing consumes it. Later slice: for
   trade steps, a fact (and a ranking tie-break inside `_contest`) from `manager_tendencies` once the sample minimum is
   met. Keep the existing Pro gate on manager-level text; the plan must not expose it to Free callers.
@@ -155,10 +164,13 @@ Listed in the payload as `inputs.not_connected`:
 * **Usage roles.** `usage_trends` rising and shrinking roles feed GM Plan but not the plan. Later slice: a fact on
   waiver and hold steps, and a hold for a rising role.
 
-Also not connected: waiver drops. The Waivers page builds `drop_suggestion` with a full roster value context; the
-endpoint does not build one, so on a full roster a waiver add is rejected as `roster_full_no_drop` and
-`waiver_drop_not_connected` is reported. The builder already reads `drop_suggestion` when a caller supplies it. The
-next kickoff time is not passed either (`kickoff_time_unknown`).
+Connected after the first real-league run (see the PR): kickoff time and lock (a started game locks a player in or out,
+and a week whose games are done has no lineup step), game lines, and the drop for each add. Game lines are context only:
+a fact on a lineup start and a waiver add, never a score and never a reason to prefer one player.
+
+Still not covered: moving an injured player to IR for its own sake (IR moves appear only as the drop for an add), a
+waiver step that the lineup step then starts (the lineup step reads the roster after waivers but has no week of its
+own once the current week is over), and a "trades reopen after the season" line once the deadline has passed.
 
 ## Adding a signal in a later slice
 
