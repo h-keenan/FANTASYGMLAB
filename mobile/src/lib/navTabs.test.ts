@@ -8,7 +8,7 @@ import { StackActions, StackRouter, TabRouter } from '@react-navigation/routers'
 
 import { planFooterTap } from '../navigation/footerTapPlan.ts';
 import { ALL_ROUTES, ROOT_ONLY_PAGES, ROOT_STACK_ROUTES, TABS_ROUTE, TAB_ROOTS, TAB_STACK_PAGES, tabForRoute, tabStackRoutes } from '../navigation/routeTable.ts';
-import { clearParkedTabs, removeRouteDeep, rootTabsRouter, tabStackRouter, tabRootRequest, tabsRouteParams } from '../navigation/tabsRouter.ts';
+import { PARKED_TTL_MS, clearParkedTabs, removeRouteDeep, rootTabsRouter, tabStackRouter, tabRootRequest, tabsRouteParams } from '../navigation/tabsRouter.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFileSync(join(here, rel), 'utf8');
@@ -269,5 +269,134 @@ test('All leagues parks the tabs; the same league gets them back (same key and s
   const fresh = other.routes.find((r: any) => r.name === 'Tabs');
   assert.notEqual(fresh.key, tabs.key);
   assert.equal(fresh.state, undefined);
+  clearParkedTabs();
+});
+
+test('parked tabs expire, are one slot only, and sign-out (clearParkedTabs) drops them', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const park = (router: any, options: any, initial: any, lg: any) => {
+    let s = router.getStateForAction(initial, { type: 'NAVIGATE', payload: { name: 'Players', params: { ...lg } } }, options);
+    s = { ...s, routes: s.routes.map((r: any) => (r.name === 'Tabs' ? { ...r, state: { index: 0, routes: [{ name: 'PlayersTab' }] } } : r)) };
+    return { s, home: router.getStateForAction(s, StackActions.popTo('Home'), options) };
+  };
+  const { router, options, initial } = rootRouter();
+  const realNow = Date.now;
+  try {
+    // Expired
+    clearParkedTabs();
+    let { s, home } = park(router, options, initial, L1);
+    const key = s.routes.find((r: any) => r.name === 'Tabs').key;
+    Date.now = () => realNow() + PARKED_TTL_MS + 1000;
+    let again = router.getStateForAction(home, { type: 'NAVIGATE', payload: { name: 'Players', params: { ...L1 } } }, options);
+    assert.notEqual(again.routes.find((r: any) => r.name === 'Tabs').key, key, 'an old parked route is not brought back');
+    Date.now = realNow;
+    // Sign-out
+    ({ s, home } = park(router, options, initial, L1));
+    const key2 = s.routes.find((r: any) => r.name === 'Tabs').key;
+    clearParkedTabs();
+    again = router.getStateForAction(home, { type: 'NAVIGATE', payload: { name: 'Players', params: { ...L1 } } }, options);
+    assert.notEqual(again.routes.find((r: any) => r.name === 'Tabs').key, key2, 'sign-out clears the parked tabs');
+    // One slot: parking a second league replaces the first
+    ({ s, home } = park(router, options, initial, L1));
+    const second = park(router, options, initial, L2);
+    const back1 = router.getStateForAction(second.home, { type: 'NAVIGATE', payload: { name: 'Players', params: { ...L1 } } }, options);
+    assert.equal(back1.routes.find((r: any) => r.name === 'Tabs').state, undefined, 'only the latest league is parked');
+  } finally {
+    Date.now = realNow;
+    clearParkedTabs();
+  }
+});
+
+test('random operations at router level: 5 seeds x 200 ops, every tab carries the new league after every switch', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const leagues: Record<string, string> = { '1001': 'Sunday Regulars', '1002': 'Work League', '1003': 'Dynasty Bros' };
+  const ids = Object.keys(leagues);
+  for (const seed0 of [11, 222, 3333, 44444, 555555]) {
+    let seed = seed0;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    const pick = <T,>(a: readonly T[]) => a[Math.floor(rnd() * a.length)];
+    clearParkedTabs();
+    const root = rootRouter();
+    let rootState: any = root.initial;
+    let lg = '1001';
+    let focused = 'today';
+    // The mounted tab stacks, keyed by the Tabs route key they belong to (a new Tabs key mounts fresh, empty ones).
+    let stacks = new Map<string, any>();
+    const tabsRoute = () => rootState.routes.find((r: any) => r.name === 'Tabs');
+    const stackFor = (tab: (typeof TAB_ROOTS)[number]) => {
+      let st = stacks.get(tab.key);
+      if (!st) {
+        const base: any = StackRouter({ initialRouteName: tab.route });
+        const opts: any = { routeNames: [tab.route, 'PlayerDetail', 'Matchup'], routeParamList: {}, routeGetIdList: {} };
+        const st0 = base.getInitialState(opts);
+        st0.routes[0].params = { leagueId: lg, leagueName: leagues[lg] };
+        st = { base, opts, state: st0, router: { ...base, ...tabStackRouter(base, () => tabsRoute()?.params?.lg ?? null) } };
+        stacks.set(tab.key, st);
+      }
+      return st;
+    };
+    const dispatch = (action: any) => {
+      // Like React Navigation: the focused tab's stack first, then (unhandled) the root.
+      const tab = TAB_ROOTS.find((t) => t.key === focused)!;
+      if (tabsRoute()) {
+        const st = stackFor(tab);
+        const handled = st.router.getStateForAction(st.state, action, st.opts);
+        if (handled) {
+          st.state = handled;
+          return;
+        }
+      }
+      const before = tabsRoute()?.key;
+      const next = root.router.getStateForAction(rootState, action, root.options);
+      if (!next) return;
+      rootState = next;
+      if (tabsRoute()?.key !== before) stacks = new Map();
+    };
+    const everyTabIs = (want: string, ctx: string) => {
+      assert.equal(tabsRoute()?.params?.lg, want, `${ctx}: Tabs route league`);
+      for (const [k, st] of stacks) for (const r of st.state.routes) {
+        const l = r.params?.leagueId;
+        assert.ok(l === undefined || l === want, `${ctx}: tab ${k} page ${r.name} shows ${l}, wanted ${want}`);
+      }
+    };
+    // Open the tabs for league 1001.
+    dispatch({ type: 'NAVIGATE', payload: { name: 'Dashboard', params: { leagueId: lg, leagueName: leagues[lg] } } });
+    for (let i = 0; i < 200; i++) {
+      const r = rnd();
+      if (r < 0.4) {
+        focused = pick(TAB_ROOTS).key;
+        const t = TAB_ROOTS.find((x) => x.key === focused)!;
+        if (tabsRoute()) stackFor(t);
+      } else if (r < 0.55) {
+        if (tabsRoute()) dispatch(StackActions.push(pick(['PlayerDetail', 'Matchup']), { leagueId: lg, leagueName: leagues[lg] }));
+      } else if (r < 0.7) {
+        if (tabsRoute()) dispatch({ type: 'GO_BACK' });
+      } else if (r < 0.9) {
+        if (!tabsRoute()) continue;
+        // League switch from the focused tab: every tab, mounted or not, must carry the new league.
+        const to = pick(ids.filter((x) => x !== lg));
+        const tab = TAB_ROOTS.find((t) => t.key === focused)!;
+        dispatch(StackActions.popTo(tab.route, { leagueId: to, leagueName: leagues[to] }));
+        lg = to;
+        everyTabIs(lg, `seed ${seed0} op ${i} switch`);
+        for (const t of TAB_ROOTS) {
+          focused = t.key;
+          stackFor(t);
+          dispatch(StackActions.popTo(t.route, { leagueId: lg, leagueName: leagues[lg] }));
+          everyTabIs(lg, `seed ${seed0} op ${i} visit ${t.key}`);
+        }
+      } else {
+        // All leagues, then back into the same or another league.
+        dispatch(StackActions.popTo('Home'));
+        const to = rnd() < 0.5 ? lg : pick(ids);
+        const hadParked = to === lg;
+        dispatch({ type: 'NAVIGATE', payload: { name: 'Players', params: { leagueId: to, leagueName: leagues[to] } } });
+        if (!hadParked) stacks = new Map();
+        lg = to;
+        focused = 'players';
+        everyTabIs(lg, `seed ${seed0} op ${i} reopen`);
+      }
+    }
+  }
   clearParkedTabs();
 });

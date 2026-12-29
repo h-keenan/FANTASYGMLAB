@@ -83,7 +83,9 @@ function tabsParamsFor(action: NavigationAction): Record<string, unknown> | null
  * when the SAME league is opened again, so you land on the page you left (its data is still cached and reloads in the background).
  * Another league, or sign-out (`clearParkedTabs`), drops it: nothing from one league can ever come back under another.
  */
-let parked: { lg: string; route: unknown } | null = null;
+/** Parked tabs older than this are dropped (their pages would be stale). One slot only: memory is one route's state, never a pile. */
+export const PARKED_TTL_MS = 30 * 60 * 1000;
+let parked: { lg: string; route: unknown; at: number } | null = null;
 export function clearParkedTabs(): void {
   parked = null;
 }
@@ -99,7 +101,7 @@ export function rootTabsRouter<R extends Router<NavigationState<ParamListBase>, 
         const had = state.routes.find((r) => r.name === TABS_ROUTE);
         if (had && result && !result.routes.some((r) => r.name === TABS_ROUTE)) {
           const lg = (had.params as { lg?: unknown } | undefined)?.lg;
-          parked = typeof lg === 'string' && had.state ? { lg, route: had } : null;
+          parked = typeof lg === 'string' && had.state ? { lg, route: had, at: Date.now() } : null;
         }
         return result;
       }
@@ -115,7 +117,7 @@ export function rootTabsRouter<R extends Router<NavigationState<ParamListBase>, 
       if (!tabsRoute && parked) {
         const back = parked;
         parked = null;
-        if (back.lg === (params.lg as string | undefined)) {
+        if (back.lg === (params.lg as string | undefined) && Date.now() - back.at < PARKED_TTL_MS) {
           // Same league again: the parked route (own key, own tab state) comes back instead of a blank one.
           base = { ...base, routes: [...base.routes, back.route as (typeof base.routes)[number]], index: base.routes.length };
           tabsRoute = back.route as (typeof base.routes)[number];
