@@ -240,8 +240,11 @@ export function rosterRowView(p: RosterPlayerLike, opts: { keeper?: boolean; val
   const isDefense = (p.position ?? "").toUpperCase() === "DEF";
   const slot = (p.slot ?? "").toUpperCase();
   const bye = Boolean(p.on_bye) || p.start_ineligible_reason === "Bye";
+  const flaggedEarly = Boolean(injury) || Boolean(p.ruled_out);
+  // The injury chip already says the status: the sub line does not say it a second time (a flagged player with no readable chip keeps the word).
+  const chipSaysIt = flaggedEarly && Boolean(rosterInjuryChip(injury, p.ruled_out));
   const note = injury
-    ? (STATUS_WORDS[injury.toUpperCase()] ?? injury)
+    ? (chipSaysIt ? null : (STATUS_WORDS[injury.toUpperCase()] ?? injury))
     : bye
       ? "Bye week"
       : opts.keeper

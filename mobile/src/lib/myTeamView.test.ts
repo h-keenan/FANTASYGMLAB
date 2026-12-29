@@ -55,7 +55,7 @@ test('roster rows use J. Surname, a middle-dot subline, and a plain overall numb
 
 test('an injury replaces the overall number with its real status chip', () => {
   const row = rosterRowView({ player_id: '2', name: 'Test Runner', position: 'RB', team: 'SF', injury_label: 'Q', overall_rating: 80 });
-  assert.equal(row.sub, 'RB · SF · Questionable');
+  assert.equal(row.sub, 'RB · SF'); // the chip names the status once
   assert.equal(row.trailingValue, null);
   assert.equal(row.trailingTag, null);
   assert.equal(row.trailingInjury?.text, 'Questionable');
@@ -71,7 +71,8 @@ test('final statuses show their real name in red, never Check status', () => {
     assert.equal(row.trailingTag, null);
   }
   assert.equal(chip(undefined, true).trailingInjury?.text, 'Out');
-  assert.equal(chip('IR').sub, 'QB · PHI · Injured reserve');
+  // The chip says it: the sub line does not repeat the status.
+  assert.equal(chip('IR').sub, 'QB · PHI');
 });
 
 test('Check status stays only for a label we cannot read', () => {
