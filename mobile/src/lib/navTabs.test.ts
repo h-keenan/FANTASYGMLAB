@@ -8,7 +8,7 @@ import { StackActions, StackRouter, TabRouter } from '@react-navigation/routers'
 
 import { planFooterTap } from '../navigation/footerTapPlan.ts';
 import { ALL_ROUTES, ROOT_ONLY_PAGES, ROOT_STACK_ROUTES, TABS_ROUTE, TAB_ROOTS, TAB_STACK_PAGES, tabForRoute, tabStackRoutes } from '../navigation/routeTable.ts';
-import { clearParkedTabs, removeRouteDeep, rootTabsRouter, tabStackRouter, tabRootRequest, tabsRouteParams } from '../navigation/tabsRouter.ts';
+import { PARKED_TTL_MS, clearParkedTabs, removeRouteDeep, rootTabsRouter, tabStackRouter, tabRootRequest, tabsRouteParams } from '../navigation/tabsRouter.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFileSync(join(here, rel), 'utf8');
@@ -270,4 +270,39 @@ test('All leagues parks the tabs; the same league gets them back (same key and s
   assert.notEqual(fresh.key, tabs.key);
   assert.equal(fresh.state, undefined);
   clearParkedTabs();
+});
+
+test('parked tabs expire, are one slot only, and sign-out (clearParkedTabs) drops them', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const park = (router: any, options: any, initial: any, lg: any) => {
+    let s = router.getStateForAction(initial, { type: 'NAVIGATE', payload: { name: 'Players', params: { ...lg } } }, options);
+    s = { ...s, routes: s.routes.map((r: any) => (r.name === 'Tabs' ? { ...r, state: { index: 0, routes: [{ name: 'PlayersTab' }] } } : r)) };
+    return { s, home: router.getStateForAction(s, StackActions.popTo('Home'), options) };
+  };
+  const { router, options, initial } = rootRouter();
+  const realNow = Date.now;
+  try {
+    // Expired
+    clearParkedTabs();
+    let { s, home } = park(router, options, initial, L1);
+    const key = s.routes.find((r: any) => r.name === 'Tabs').key;
+    Date.now = () => realNow() + PARKED_TTL_MS + 1000;
+    let again = router.getStateForAction(home, { type: 'NAVIGATE', payload: { name: 'Players', params: { ...L1 } } }, options);
+    assert.notEqual(again.routes.find((r: any) => r.name === 'Tabs').key, key, 'an old parked route is not brought back');
+    Date.now = realNow;
+    // Sign-out
+    ({ s, home } = park(router, options, initial, L1));
+    const key2 = s.routes.find((r: any) => r.name === 'Tabs').key;
+    clearParkedTabs();
+    again = router.getStateForAction(home, { type: 'NAVIGATE', payload: { name: 'Players', params: { ...L1 } } }, options);
+    assert.notEqual(again.routes.find((r: any) => r.name === 'Tabs').key, key2, 'sign-out clears the parked tabs');
+    // One slot: parking a second league replaces the first
+    ({ s, home } = park(router, options, initial, L1));
+    const second = park(router, options, initial, L2);
+    const back1 = router.getStateForAction(second.home, { type: 'NAVIGATE', payload: { name: 'Players', params: { ...L1 } } }, options);
+    assert.equal(back1.routes.find((r: any) => r.name === 'Tabs').state, undefined, 'only the latest league is parked');
+  } finally {
+    Date.now = realNow;
+    clearParkedTabs();
+  }
 });
