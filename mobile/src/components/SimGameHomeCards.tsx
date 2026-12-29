@@ -55,16 +55,12 @@ function LinkButton({ label, onPress }: { label: string; onPress: () => void }) 
   return <Button label={label} variant="ghost" onPress={onPress} style={{ alignSelf: 'flex-start' }} />;
 }
 
-/** The one action under a player row: a claim, as a full-height button (the row above opens the player). */
+/** The claim as a small button at the end of the player's own row (it used to take a whole row under it); the row still opens the player. */
 function ClaimAction({ player, onClaim }: { player: SimGamePlayer; onClaim: (p: SimGamePlayer) => void }) {
-  return (
-    <View style={styles0.claim}>
-      <Button label={`Claim ${simRowName(player)}`} size="sm" variant="secondary" onPress={() => onClaim(player)} />
-    </View>
-  );
+  return <Button label="Claim" accessibilityLabel={`Claim ${simRowName(player)}`} size="sm" variant="secondary" onPress={() => onClaim(player)} />;
 }
 
-const styles0 = StyleSheet.create({ claim: { alignItems: 'flex-end', paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }, note: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xs } });
+const styles0 = StyleSheet.create({ note: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xs } });
 
 /** Upcoming byes that leave a starter hole, with the bench cover or free agents to claim. */
 export function SimByeCard({ ctx, alerts, onTab, onClaim }: { ctx: SimCtx; alerts: SimByeAlert[]; onTab: OnTab; onClaim: (p: SimGamePlayer) => void }) {
@@ -104,16 +100,15 @@ export function SimByeCard({ ctx, alerts, onTab, onClaim }: { ctx: SimCtx; alert
               />
             ) : (
               fill.map((r) => (
-                <View key={r.id}>
-                  <ListRow
-                    avatar={<SimFace player={r} size={40} />}
-                    {...simCoverRowView(r, 'Free agent')}
-                    onPress={() => ctx.openPlayer(r)}
-                    accessibilityLabel={simCoverRowView(r, 'Free agent').spoken}
-                    divider={false}
-                  />
-                  <ClaimAction player={r} onClaim={onClaim} />
-                </View>
+                <ListRow
+                  key={r.id}
+                  avatar={<SimFace player={r} size={40} />}
+                  {...simCoverRowView(r, 'Free agent')}
+                  action={<ClaimAction player={r} onClaim={onClaim} />}
+                  onPress={() => ctx.openPlayer(r)}
+                  accessibilityLabel={simCoverRowView(r, 'Free agent').spoken}
+                  divider={false}
+                />
               ))
             )}
           </View>
@@ -153,12 +148,12 @@ export function SimWaiverCard({ ctx, suggestions, onClaim, onTab }: { ctx: SimCt
                 subtitle={v.subtitle}
                 value={v.value}
                 valueLabel={v.valueLabel}
+                action={<ClaimAction player={s.player} onClaim={onClaim} />}
                 onPress={() => ctx.openPlayer(s.player)}
                 accessibilityLabel={v.spoken}
                 divider={false}
               />
               {s.drop ? <AppText style={[common.muted, styles0.note]}>{`Your roster is full: drop ${simRowName(s.drop)} (${s.drop.pos})`}</AppText> : null}
-              <ClaimAction player={s.player} onClaim={onClaim} />
             </View>
           );
         })
@@ -322,11 +317,11 @@ export function SimHotColdCard({ ctx, hotCold, onClaim }: { ctx: SimCtx; hotCold
                 subtitle={v.subtitle}
                 value={v.value}
                 valueLabel={v.valueLabel}
+                action={claim ? <ClaimAction player={t.player} onClaim={onClaim} /> : undefined}
                 onPress={() => ctx.openPlayer(t.player)}
                 accessibilityLabel={v.spoken}
-                divider={!claim && idx < arr.length - 1}
+                divider={idx < arr.length - 1}
               />
-              {claim ? <ClaimAction player={t.player} onClaim={onClaim} /> : null}
             </View>
           );
         })}

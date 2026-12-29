@@ -172,7 +172,7 @@ export default function CompactModule({
   }
 
   return (
-    <AccentCard accent={accent ?? toneColor(tone, colors)} compact>
+    <AccentCard accent={accent ?? toneColor(tone, colors)} compact style={styles.card}>
       <View style={styles.head}>
         <Pressable
           accessibilityRole="button"
@@ -217,8 +217,10 @@ export default function CompactModule({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+    // Dense card: 12 across, 4 above and below, 4 between header and body, so a closed module is 52 + 8 = 60pt (was 58 + 32 = 90).
+    card: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, gap: spacing.xs },
     head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    toggle: { flex: 1, minWidth: 0, minHeight: EXPAND_ROW_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    toggle: { flex: 1, minWidth: 0, minHeight: EXPAND_ROW_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     partsRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md },
     partCell: { flexShrink: 1 },
     partDot: { position: 'absolute', left: -spacing.sm - 2, fontSize: FS.caption, color: colors.textTertiary },
