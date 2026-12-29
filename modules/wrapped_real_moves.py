@@ -65,34 +65,27 @@ def _gain(view: Mapping[int, Mapping[str, Any]], rid: int, pid: str, pos_of: Map
     return pts - base, base
 
 
-def best_move(
-    weeks: Sequence[Sequence[Mapping[str, Any]]], my_roster_id: int, transactions: Mapping[int, Sequence[Mapping[str, Any]] | None],
-    lookup: Mapping[str, Mapping[str, Any]],
-) -> tuple[dict[str, Any] | None, str | None]:
-    """``(card data, why-not)``: exactly one of the two is None."""
+class Measure:
+    """The one points-added measure: weekly views, positions, the run of a player's starts, and the trade net. ``best_move`` and the
+    Season Wrapped trades and waiver cards (modules.wrapped_real_recap) all read it, so no card has its own maths."""
 
-    views = {wk: _week_view(rows) for wk, rows in enumerate(weeks, start=1)}
-    if not any(my_roster_id in v for v in views.values()):
-        return None, NO_POINTS
-    missing = sorted(wk for wk, tx in transactions.items() if tx is None)
-    if transactions and len(missing) == len(transactions):
-        return None, UNREADABLE
-    pos_of = {pid: normalize_position(info.get("position")) for pid, info in lookup.items()}
-    for v in views.values():  # a player missing from the lookup gets no position, so no baseline: never a guess
-        for side in v.values():
-            for pid in side["pts"]:
-                pos_of.setdefault(pid, "")
+    def __init__(self, weeks: Sequence[Sequence[Mapping[str, Any]]], lookup: Mapping[str, Mapping[str, Any]]) -> None:
+        self.n_weeks = len(weeks)
+        self.views = {wk: _week_view(rows) for wk, rows in enumerate(weeks, start=1)}
+        self.pos_of = {pid: normalize_position(info.get("position")) for pid, info in lookup.items()}
+        for v in self.views.values():  # a player missing from the lookup gets no position, so no baseline: never a guess
+            for side in v.values():
+                for pid in side["pts"]:
+                    self.pos_of.setdefault(pid, "")
 
-    def info(pid: str) -> dict[str, Any]:
-        i = lookup.get(pid) or {}
-        return {"id": pid, "headshot_id": pid if pid.isdigit() else None, "name": i.get("name") or "Unavailable player",
-                "pos": i.get("position") or "", "team": i.get("team") or ""}
+    def has_points(self, rid: int) -> bool:
+        return any(rid in v for v in self.views.values())
 
-    def run(pid: str, rid: int, from_week: int, *, streak: bool = False) -> tuple[float, float, list[int]]:
+    def run(self, pid: str, rid: int, from_week: int, *, streak: bool = False, to_week: int | None = None) -> tuple[float, float, list[int]]:
         net = base_sum = 0.0
         started: list[int] = []
-        for wk in range(max(1, from_week), len(weeks) + 1):
-            g = _gain(views[wk], rid, pid, pos_of)
+        for wk in range(max(1, from_week), min(self.n_weeks, to_week if to_week is not None else self.n_weeks) + 1):
+            g = _gain(self.views[wk], rid, pid, self.pos_of)
             if g is None:
                 if streak and started:
                     break
@@ -100,6 +93,48 @@ def best_move(
             net, base_sum = net + g[0], base_sum + g[1]
             started.append(wk)
         return net, base_sum, started
+
+    def trade(self, tx: Mapping[str, Any], rid: int, leg: int) -> dict[str, Any]:
+        """Net points of one trade for roster ``rid``: what he got added to the lineup, minus what he sent scored in the new
+        owner's starting lineup afterwards. Picks have no points here, ``picks`` only says there were some."""
+
+        adds = {str(p): r for p, r in (tx.get("adds") or {}).items()}
+        drops = {str(p): r for p, r in (tx.get("drops") or {}).items()}
+        got = [p for p, r in adds.items() if r == rid]
+        sent = [p for p, r in drops.items() if r == rid]
+        gain = [self.run(p, rid, leg) for p in got]
+        gave = 0.0
+        for p in sent:
+            new_owner = adds.get(p)
+            if isinstance(new_owner, int):
+                for w2 in range(max(1, leg), self.n_weeks + 1):
+                    v = self.views[w2].get(new_owner)
+                    if v and p in v["starters"]:
+                        gave += v["pts"].get(p, 0.0)
+        got_pts = sum(g[0] for g in gain)
+        return {"week": leg, "net": got_pts - gave, "baseline": sum(g[1] for g in gain),
+                "weeks_started": sorted({w for g in gain for w in g[2]}), "got": got, "sent": sent, "gave_pts": gave,
+                "got_pts": got_pts, "picks": bool(tx.get("draft_picks"))}
+
+
+def best_move(
+    weeks: Sequence[Sequence[Mapping[str, Any]]], my_roster_id: int, transactions: Mapping[int, Sequence[Mapping[str, Any]] | None],
+    lookup: Mapping[str, Mapping[str, Any]],
+) -> tuple[dict[str, Any] | None, str | None]:
+    """``(card data, why-not)``: exactly one of the two is None."""
+
+    m = Measure(weeks, lookup)
+    views = m.views
+    if not m.has_points(my_roster_id):
+        return None, NO_POINTS
+    missing = sorted(wk for wk, tx in transactions.items() if tx is None)
+    if transactions and len(missing) == len(transactions):
+        return None, UNREADABLE
+
+    def info(pid: str) -> dict[str, Any]:
+        i = lookup.get(pid) or {}
+        return {"id": pid, "headshot_id": pid if pid.isdigit() else None, "name": i.get("name") or "Unavailable player",
+                "pos": i.get("position") or "", "team": i.get("team") or ""}
 
     cands: list[dict[str, Any]] = []
     acquired: set[str] = set()
@@ -115,34 +150,23 @@ def best_move(
             kind = tx.get("type")
             if kind in ("waiver", "free_agent"):
                 for pid in got:
-                    net, base, started = run(pid, my_roster_id, leg)
+                    net, base, started = m.run(pid, my_roster_id, leg)
                     if started:
                         dropped = next((p for p, r in drops.items() if r == my_roster_id), None)
                         cands.append({"type": "pickup", "week": leg, "net": net, "baseline": base, "weeks_started": started, "pid": pid, "drop": dropped})
             elif kind == "trade":
-                sent = [p for p, r in drops.items() if r == my_roster_id]
-                acquired.update(sent)
-                gain = [run(p, my_roster_id, leg) for p in got]
-                gave = 0.0
-                for p in sent:
-                    new_owner = adds.get(p)
-                    if isinstance(new_owner, int):
-                        for w2 in range(max(1, leg), len(weeks) + 1):
-                            v = views[w2].get(new_owner)
-                            if v and p in v["starters"]:
-                                gave += v["pts"].get(p, 0.0)
-                net = sum(g[0] for g in gain) - gave
-                started = sorted({w for g in gain for w in g[2]})
-                if got and (started or gave):
-                    cands.append({"type": "trade", "week": leg, "net": net, "baseline": sum(g[1] for g in gain), "weeks_started": started,
-                                  "got": got, "sent": sent, "gave_pts": gave, "picks": bool(tx.get("draft_picks"))})
+                t = m.trade(tx, my_roster_id, leg)
+                acquired.update(t["sent"])
+                if t["got"] and (t["weeks_started"] or t["gave_pts"]):
+                    cands.append({"type": "trade", "week": leg, "net": t["net"], "baseline": t["baseline"], "weeks_started": t["weeks_started"],
+                                  "got": t["got"], "sent": t["sent"], "gave_pts": t["gave_pts"], "picks": t["picks"]})
     # a bench player promoted into the lineup (not someone acquired this season): his best unbroken run of starts
     mine_ids = {pid for v in views.values() for pid in (v.get(my_roster_id) or {}).get("bench", ())}
     for pid in sorted(mine_ids - acquired):
         for wk in range(2, len(weeks) + 1):
             prev, cur = views[wk - 1].get(my_roster_id), views[wk].get(my_roster_id)
             if prev and cur and pid in prev["bench"] and pid in cur["starters"]:
-                net, base, started = run(pid, my_roster_id, wk, streak=True)
+                net, base, started = m.run(pid, my_roster_id, wk, streak=True)
                 if started:
                     cands.append({"type": "start", "week": wk, "net": net, "baseline": base, "weeks_started": started, "pid": pid})
     cands = [c for c in cands if c["net"] >= MIN_NET]
@@ -185,4 +209,4 @@ def best_move(
     return out, None
 
 
-__all__ = ["best_move", "short_name", "UNREADABLE", "NO_POINTS", "NONE_ADDED"]
+__all__ = ["best_move", "Measure", "short_name", "UNREADABLE", "NO_POINTS", "NONE_ADDED"]

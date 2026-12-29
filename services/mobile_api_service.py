@@ -316,6 +316,7 @@ from modules import derived_cache
 from modules import swr_cache
 from modules import dashboard_swr
 from modules import wrapped_real
+from modules import wrapped_real_recap
 from modules import league_prewarm, prewarm_governor
 from modules import stats_self_heal
 from modules import league_bundle, prefetch
@@ -8766,6 +8767,8 @@ def get_league_wrapped(
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, completed), thread_name_prefix="dgm-wrapped") as executor:
         weeks = list(executor.map(lambda w: sleeper.get_matchups(league_id, w) or [], range(1, completed + 1)))
     playoff_data = _wrapped_playoff_data(league_id, league, completed)
+    recap = wrapped_real_recap.recap_enabled()
+    draft_future = _WRAPPED_DRAFT_POOL.submit(_wrapped_draft_data, league_id, league) if recap else None  # overlaps the transactions
     transactions = _wrapped_transactions(league_id, weeks, my_roster_id, completed)
     profiles = sleeper.get_league_roster_profiles(league_id) or {}
     valued = league_value_settings.build_valued_players_frame_cached(league_id=league_id, lens="Dynasty", players_db_path=PLAYERS_DB_PATH)
@@ -8774,13 +8777,24 @@ def get_league_wrapped(
         cols = [c for c in ("player_id", "name", "position", "team") if c in valued.columns]
         if cols:
             lookup = league_history.player_lookup_from_rows(valued[cols].to_dict("records"))
+        if recap and "age" in valued.columns and "player_id" in valued.columns:
+            for pid, age in zip(valued["player_id"].astype(str), valued["age"]):
+                if pid in lookup:
+                    lookup[pid]["age"] = age
     status = str(league.get("status") or "")
     partial = not (status == "complete" or completed >= regular_end)
+    draft_data = None
+    if draft_future is not None:
+        try:
+            draft_data = draft_future.result(timeout=20)
+        except Exception:  # noqa: BLE001 - the draft card then says it could not be read
+            logger.warning("wrapped draft unavailable (league=%s)", league_id, exc_info=True)
     deck = wrapped_real.build_real_wrapped(
         weeks, my_roster_id, season=str(league.get("season") or ""), partial=partial, lookup=lookup, profiles=profiles,
         roster_positions=league.get("roster_positions") if isinstance(league.get("roster_positions"), list) else None,
         team_name=str((profiles.get(str(my_roster_id)) or {}).get("team_name") or "Your team"),
-        playoff_data=playoff_data, transactions=transactions,
+        playoff_data=playoff_data, transactions=transactions, recap_cards=recap,
+        league_settings=league.get("settings") if isinstance(league.get("settings"), dict) else None, draft_data=draft_data,
     )
     return {"ok": True, "wrapped": deck, "reason": ""}
 
@@ -8791,6 +8805,19 @@ _WRAPPED_NON_SLEEPER_MESSAGE = (
     "league's host does not give us, so they are not available for imported leagues yet."
 )
 _WRAPPED_MAX_TRANSACTION_WEEKS = 18
+_WRAPPED_DRAFT_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="dgm-wrapped-draft")
+
+
+def _wrapped_draft_data(league_id: str, league: dict[str, Any]) -> dict[str, Any] | None:
+    """This season's draft for the recap draft card: the league's drafts list plus the picks of the one chosen (two requests, both
+    cached by modules.sleeper). ``None`` for imported leagues; the card then says the draft could not be read."""
+
+    if str(league_id).startswith(_WRAPPED_NON_SLEEPER_PREFIXES):
+        return None
+    drafts = sleeper.get_league_drafts(league_id) or []
+    chosen = wrapped_real_recap.choose_draft(drafts, str(league.get("season") or ""))
+    picks = sleeper.get_draft_picks(str(chosen["draft_id"])) if chosen and chosen.get("status") == "complete" else []
+    return {"chosen": chosen, "picks": picks or []}
 
 
 def _wrapped_playoff_data(league_id: str, league: dict[str, Any], completed: int) -> dict[str, Any] | None:
