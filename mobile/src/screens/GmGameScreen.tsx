@@ -43,6 +43,7 @@ import { simMenuHero, simRulesParts } from '../lib/simSummaries';
 import CompactModule from '../components/CompactModule';
 import { Hero } from '../components/ModuleTemplates';
 import { SimTeamSheet } from '../components/SimGameTeamSheet';
+import HoldWhileClosing from '../components/HoldWhileClosing';
 import { SimRealismModule } from '../components/SimRealism';
 import { SimToResultBar, SimToResultView, SimToSheet, type SimToRequest } from '../components/SimToControl';
 import { SimBlockToggle } from '../components/SimTradeBlock';
@@ -775,9 +776,9 @@ export default function GmGameScreen({ navigation, route }: Props) {
             <AppText style={styles.muted}>{simToProgressLabel(simToBusy)}</AppText>
           </View>
         ) : null}
-        {sheetPlayer ? renderPlayerSheetRef.current?.(sheetPlayer, () => setSheetPlayer(null)) ?? null : null}
-        {sheetPick ? <SimPickSheet pick={sheetPick} onClose={() => setSheetPick(null)} /> : null}
-        {sheetTeam ? renderTeamSheetRef.current?.(sheetTeam, () => setSheetTeam(null)) ?? null : null}
+        <HoldWhileClosing>{sheetPlayer ? renderPlayerSheetRef.current?.(sheetPlayer, () => setSheetPlayer(null)) ?? null : null}</HoldWhileClosing>
+        <HoldWhileClosing>{sheetPick ? <SimPickSheet pick={sheetPick} onClose={() => setSheetPick(null)} /> : null}</HoldWhileClosing>
+        <HoldWhileClosing>{sheetTeam ? renderTeamSheetRef.current?.(sheetTeam, () => setSheetTeam(null)) ?? null : null}</HoldWhileClosing>
       </SimOpenersProvider>,
     );
   }

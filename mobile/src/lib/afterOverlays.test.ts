@@ -10,8 +10,14 @@ function fakeTimers() {
   let now = 0;
   let nextId = 1;
   const pending = new Map<number, { at: number; fn: () => void }>();
+  const micro: (() => void)[] = [];
+  const flush = () => {
+    while (micro.length) micro.shift()!();
+  };
   return {
+    flush,
     timers: {
+      defer: (fn: () => void) => micro.push(fn),
       setTimeout: (fn: () => void, ms: number) => {
         const id = nextId++;
         pending.set(id, { at: now + ms, fn });
@@ -22,6 +28,7 @@ function fakeTimers() {
       },
     },
     advance(ms: number) {
+      flush();
       const end = now + ms;
       for (;;) {
         const due = [...pending.entries()].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
@@ -131,6 +138,46 @@ test("SheetModal reports native dismissal and gates presenting on it", () => {
   assert.match(src, /nativeDismissals\.begin\(dismissId, true\)/); // visible toggled: Modal stays mounted, real signal
   assert.match(src, /nativeDismissals\.begin\(dismissId, false\)/); // unmounted: no signal possible
   assert.match(src, /const waiting = wantVisible && !shown\.current && nativeDismissals\.pending\(\) > 0;/);
+});
+
+// Sim team overview > player > "Open Full Profile": the owners hold their sheets mounted (HoldWhileClosing), so every Modal
+// reports onDismiss and the navigation runs from the signal. These timers never fire: a timer-driven run would stay at 0.
+test("Sim team overview > player > Open full profile navigates from the native signal, not a timer", () => {
+  const micro: (() => void)[] = [];
+  const never = { setTimeout: () => 0, clearTimeout: () => {}, defer: (fn: () => void) => micro.push(fn) };
+  const stack = createOverlayStack();
+  const dismissals = createNativeDismissals(never);
+  stack.open({ id: "team", kind: "sheet", title: "Team", dismiss: () => {} });
+  stack.open({ id: "pqv", kind: "sheet", title: "Player", dismiss: () => {} });
+  let ran = 0;
+  runAfterOverlaysClosed(stack, dismissals, () => (ran += 1), never);
+  // Owners drop both; the held Modals hide (stack entries end, dismissals begin with a real signal).
+  stack.close("pqv");
+  stack.close("team");
+  dismissals.begin("pqv", true);
+  dismissals.begin("team", true);
+  micro.splice(0).forEach((fn) => fn()); // the end of the effects batch
+  assert.equal(ran, 0);
+  dismissals.done("pqv");
+  assert.equal(ran, 0);
+  dismissals.done("team");
+  assert.equal(ran, 1);
+});
+
+test("the stacked and navigating pop-ups are held until their Modal reports; simple sheets stay on the timer", () => {
+  const hold = readFileSync("src/components/HoldWhileClosing.tsx", "utf8");
+  assert.match(hold, /closing = !hasContent && held\.current != null/); // frozen: the last element, same position
+  const sheet = readFileSync("src/components/SwipeDismissSheet.tsx", "utf8");
+  assert.match(sheet, /hold\?\.dismissed\(\)/);
+  assert.match(sheet, /!\(!nested && hold\?\.closing === true\)/);
+  const wrapped: Record<string, number> = {
+    "src/context/PlayerQuickViewContext.tsx": 1, // the player quick view (every real-league tap)
+    "src/screens/GmGameScreen.tsx": 3, // Sim player, team and pick sheets
+    "src/components/SimGameTrades.tsx": 1, // Sim player sheet from the trade picker
+  };
+  for (const [file, count] of Object.entries(wrapped)) {
+    assert.equal((readFileSync(file, "utf8").match(/<HoldWhileClosing>/g) ?? []).length, count, file);
+  }
 });
 
 // Every route out of the quick view goes through the one path; nothing closes itself and navigates in the same tick.

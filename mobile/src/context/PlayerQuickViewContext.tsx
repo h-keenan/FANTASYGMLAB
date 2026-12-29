@@ -5,6 +5,7 @@ const PlayerQuickViewSheet = lazy(() => Promise.resolve(require('../components/P
 import type { RankedPlayer } from '../lib/api';
 import { buildQuickViewRequest, type QuickViewRequest } from '../lib/playerQuickView';
 import { SymbolKeyHost } from '../components/PlayerBadge';
+import HoldWhileClosing from '../components/HoldWhileClosing';
 
 export interface OpenPlayerOptions {
   /** Omit on league-less surfaces (News): the sheet then shows only
@@ -54,11 +55,14 @@ export function PlayerQuickViewProvider({ children }: { children: React.ReactNod
   return (
     <PlayerQuickViewContext.Provider value={value}>
       {children}
-      {request ? (
-        <Suspense fallback={null}>
-          <PlayerQuickViewSheet key={request.player.player_id} request={request} onClose={closePlayer} />
-        </Suspense>
-      ) : null}
+      {/* Held while its Modal dismisses, so the native dismissal is a real signal (components/HoldWhileClosing.tsx). */}
+      <HoldWhileClosing>
+        {request ? (
+          <Suspense fallback={null}>
+            <PlayerQuickViewSheet key={request.player.player_id} request={request} onClose={closePlayer} />
+          </Suspense>
+        ) : null}
+      </HoldWhileClosing>
       <SymbolKeyHost />
     </PlayerQuickViewContext.Provider>
   );

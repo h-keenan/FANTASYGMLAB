@@ -17,6 +17,7 @@ import { BACKDROP_FADE_MS, MOTION_MS, REDUCED_FADE_MS, SPRING } from '../lib/mot
 import { createNestedLayerHost, type NestedLayerHost } from '../lib/nestedLayers';
 import { useOverlay } from '../lib/useOverlay';
 import { nativeDismissals } from '../lib/nativeDismissals';
+import { SheetClosingContext } from './HoldWhileClosing';
 import { SHEET_PROFILE, SHEET_SCROLL_TOP_TOLERANCE_PX, classifySheetGesture, resolveSheetRelease, sheetDragPosition, type SheetGestureProfile } from '../lib/sheetGesture';
 import { radii, spacing } from '../theme';
 
@@ -204,7 +205,9 @@ export function SheetModal({
   if (ownHost.current === null) ownHost.current = createNestedLayerHost();
   const myHost = ownHost.current;
   const layerId = useId();
-  const open = Boolean(modalProps.visible);
+  // Held by HoldWhileClosing after its owner dropped it: hidden, but still mounted so its Modal can report the native dismissal.
+  const hold = useContext(SheetClosingContext);
+  const open = Boolean(modalProps.visible) && !(!nested && hold?.closing === true);
 
   // One pop-up at a time (lib/overlayStack.ts): opening another top-level Modal hides this one (React Native cannot
   // present two reliably), Android back returns to it, and the X (closeAll) closes everything. A nested layer never
@@ -262,6 +265,7 @@ export function SheetModal({
   if (nested) return null;
   const onModalDismiss = () => {
     nativeDismissals.done(dismissId);
+    hold?.dismissed();
     modalProps.onDismiss?.();
   };
   const onRequestClose: NonNullable<ModalProps["onRequestClose"]> = (event) => {

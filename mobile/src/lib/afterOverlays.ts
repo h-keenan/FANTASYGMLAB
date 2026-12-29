@@ -14,10 +14,9 @@ import { nativeDismissals, type NativeDismissals } from "./nativeDismissals.ts";
 export interface AfterOverlaysTimers {
   setTimeout: (fn: () => void, ms: number) => unknown;
   clearTimeout: (handle: unknown) => void;
+  /** Runs `fn` after the current batch of effects (a microtask): by then every closing pop-up has registered its dismissal. No timer involved. */
+  defer: (fn: () => void) => void;
 }
-
-/** Time given for the unmount cleanups to register their dismissals after the stack empties. */
-export const OVERLAY_REGISTER_MS = 50;
 /** If the pop-ups never finish going away, navigate anyway after this long. */
 export const OVERLAY_MAX_WAIT_MS = 3000;
 
@@ -26,22 +25,20 @@ export function runAfterOverlaysClosed(
   dismissals: Pick<NativeDismissals, "pending" | "subscribe">,
   task: () => void,
   timers: AfterOverlaysTimers,
-  options: { registerMs?: number; maxWaitMs?: number } = {},
+  options: { maxWaitMs?: number } = {},
 ): () => void {
-  const registerMs = options.registerMs ?? OVERLAY_REGISTER_MS;
   const maxWaitMs = options.maxWaitMs ?? OVERLAY_MAX_WAIT_MS;
   if (stack.size() === 0 && dismissals.pending() === 0) {
     task();
     return () => {};
   }
   let done = false;
-  let register: unknown = null;
+  let registering = false;
   let guard: unknown = null;
   const unsubs: (() => void)[] = [];
   const stop = () => {
     done = true;
     unsubs.forEach((u) => u());
-    if (register != null) timers.clearTimeout(register);
     if (guard != null) timers.clearTimeout(guard);
   };
   const finish = () => {
@@ -50,20 +47,18 @@ export function runAfterOverlaysClosed(
     task();
   };
   const check = () => {
-    if (done || stack.size() > 0) return;
-    // The stack is empty: give the unmounting pop-ups a moment to report their dismissals, then wait for all of them.
-    if (register == null) {
-      register = timers.setTimeout(() => {
-        register = null;
-        if (dismissals.pending() === 0 && stack.size() === 0) finish();
-      }, registerMs);
-      return;
-    }
+    if (done || registering || stack.size() > 0) return;
+    // The stack is empty: let this batch of effects finish so every closing pop-up has registered its dismissal, then wait for them all.
+    registering = true;
+    timers.defer(() => {
+      registering = false;
+      if (!done && dismissals.pending() === 0 && stack.size() === 0) finish();
+    });
   };
   unsubs.push(stack.subscribe(check));
   unsubs.push(
     dismissals.subscribe(() => {
-      if (!done && register == null && stack.size() === 0 && dismissals.pending() === 0) finish();
+      if (!done && !registering && stack.size() === 0 && dismissals.pending() === 0) finish();
     }),
   );
   guard = timers.setTimeout(finish, maxWaitMs);
@@ -74,5 +69,5 @@ export function runAfterOverlaysClosed(
 
 /** The app's own use: the shared overlay stack, the shared dismissal tracker and real timers. Every pop-up that navigates away goes through this. */
 export function closeOverlaysThen(task: () => void): () => void {
-  return runAfterOverlaysClosed(overlayStack, nativeDismissals, task, { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) });
+  return runAfterOverlaysClosed(overlayStack, nativeDismissals, task, { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>), defer: (fn) => queueMicrotask(fn) });
 }

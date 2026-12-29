@@ -29,6 +29,7 @@ import { simTeamsByPower } from '../lib/simLeagueRosters';
 import { simGroupsToSheetItems } from '../lib/simTradeSheet';
 import { useSimLeagueRosters, type SimLeagueRostersState } from '../lib/useSimLeagueRosters';
 import { SimPlayerSheet } from './SimGamePlayers';
+import HoldWhileClosing from './HoldWhileClosing';
 import { SimMakeRoomSheet, type SimReserveState } from './SimGameReserves';
 import { selectedItems } from '../lib/tradeSheetPicker';
 import TradePickerSheet from './TradePickerSheet';
@@ -564,6 +565,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
           }}
         />
       ) : null}
+      <HoldWhileClosing>
       {viewing ? (
         <SimPlayerSheet
           gameId={gameId}
@@ -573,6 +575,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
           actions={<Button size="sm" variant="ghost" label="‹ Back to picker" onPress={() => setViewing(null)} />}
         />
       ) : null}
+      </HoldWhileClosing>
     </View>
   );
 }
