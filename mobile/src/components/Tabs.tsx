@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'rea
 import { Animated, Easing, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { haptic } from '../lib/haptic';
-import { EASE, TRANSITION_MS } from '../lib/motion';
+import { EASE, MOTION_MS, TRANSITION_MS } from '../lib/motion';
 import Reanimated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import SegmentedTabBar from './SegmentedTabBar';
@@ -142,8 +142,8 @@ export function useTabs({ id, tabs, initial, onChange }: { id: string; tabs: rea
           // the underline never drifts back to the old tab while the JS thread renders the new panel.
           const sign = decision === 'next' ? -1 : 1;
           if (!reduceMotion) {
-            progress.value = withTiming(sign, { duration: 110 });
-            panelX.value = withTiming(sign * SWIPE_PANEL_HANDOFF, { duration: 110 });
+            progress.value = withTiming(sign, { duration: MOTION_MS.instant });
+            panelX.value = withTiming(sign * SWIPE_PANEL_HANDOFF, { duration: MOTION_MS.instant });
           }
           runOnJS(pickByIndex)(decision === 'next' ? i + 1 : i - 1);
         })

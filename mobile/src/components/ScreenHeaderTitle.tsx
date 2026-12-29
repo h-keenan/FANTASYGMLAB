@@ -39,7 +39,7 @@ export default function ScreenHeaderTitle({ screen, league }: { screen: string; 
             accessibilityRole="button"
             accessibilityLabel={`${league}. Switch league`}
             accessibilityHint="Opens your leagues"
-            hitSlop={6}
+            hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
             style={[styles.switch, root ? styles.switchRoot : styles.switchSub]}
             testID="header-league-switch"
           >
