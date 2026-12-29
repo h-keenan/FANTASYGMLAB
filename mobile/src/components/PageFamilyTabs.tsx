@@ -6,7 +6,9 @@ import SegmentedTabBar from './SegmentedTabBar';
 import { pageTabFamily, activePageTab, type PageTabFamilyKey } from '../lib/pageFamilies';
 import { familyRoute, familyTabOptions } from '../lib/pageFamilyRoutes';
 import { useAppFooterOwnsOrb } from '../lib/appFooterChrome';
-import { familyTabKeysAfterFooter } from '../lib/appFooter';
+import { familyTabKeysAfterFooter, footerTabTarget, teamStripTabKey } from '../lib/appFooter';
+import { goToFooterTab } from '../navigation/footerNavigation';
+import { haptic } from '../lib/haptic';
 import { useShowProTags } from '../lib/useShowProTags';
 import { PAGE_TOP_GAP, spacing } from '../theme';
 
@@ -45,12 +47,20 @@ export default function PageFamilyTabs({
     (key: string) => {
       if (key === active) return;
       if (onLocalSelect?.(key)) return;
+      // Roster / Players / Waivers are kept-alive tabs: switch to them like the bar does (no slide, places kept).
+      const tabKey = family === 'team' ? teamStripTabKey(key) : null;
+      const tabTarget = tabKey ? footerTabTarget(tabKey, { leagueId, leagueName }) : null;
+      if (tabKey && tabTarget) {
+        haptic('select');
+        goToFooterTab(tabKey, tabTarget);
+        return;
+      }
       const tab = def.tabs.find((t) => t.key === key);
       if (!tab) return;
       const route = familyRoute(tab, leagueId, leagueName);
       navigation.replace(route.name, route.params);
     },
-    [active, onLocalSelect, def, leagueId, leagueName, navigation],
+    [active, onLocalSelect, def, family, leagueId, leagueName, navigation],
   );
   if (options.length < 2) return null;
   return (

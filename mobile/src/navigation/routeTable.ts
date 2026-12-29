@@ -4,12 +4,14 @@
  * Layout of the navigation tree:
  *
  *   Root stack (native stack)
- *     Tabs                   <- the five bottom tabs, kept alive (bottom-tabs navigator)
+ *     Tabs                   <- the kept-alive tabs (bottom-tabs navigator); the bar shows Today, Team, Trades, League (+ More, a menu),
+ *                               Players and Waivers are tabs too, lit under Team, reached from the Team strip
  *       TodayTab   (stack)   Dashboard      + league pages
  *       TeamTab    (stack)   MyTeam         + league pages
  *       PlayersTab (stack)   Players        + league pages
  *       WaiversTab (stack)   Waivers        + league pages
  *       TradesTab  (stack)   Trades         + league pages
+ *       LeagueTab  (stack)   Teams          + league pages
  *     every other page (Home, menu pages, modals, redirects ...), plus the league pages again
  *
  * "League pages" are the detail pages reached from a tab (a player, a matchup, a trade offer ...). They are registered
@@ -24,6 +26,7 @@ export const TAB_ROOTS = [
   { key: 'players', tab: 'PlayersTab', route: 'Players' },
   { key: 'waivers', tab: 'WaiversTab', route: 'Waivers' },
   { key: 'trades', tab: 'TradesTab', route: 'Trades' },
+  { key: 'league', tab: 'LeagueTab', route: 'Teams' },
 ] as const;
 
 export type TabRootRoute = (typeof TAB_ROOTS)[number]['route'];
@@ -53,7 +56,6 @@ export const TAB_STACK_PAGES = [
   'GmPlan',
   'TradeHistory',
   'TradeOffer',
-  'Teams',
   'Games',
   'Commissioner',
   'DraftCenter',
@@ -111,7 +113,7 @@ export type RootRouteName = (typeof TAB_ROOTS)[number]['route'] | (typeof TAB_ST
 /** Every route name of the app (the Tabs host excluded), the list the route-reachability test walks. */
 export const ALL_ROUTES: readonly string[] = [...TAB_ROOTS.map((t) => t.route), ...TAB_STACK_PAGES, ...ROOT_ONLY_PAGES];
 
-/** Names registered in the root stack: everything except the five tab roots (those open through the Tabs host). */
+/** Names registered in the root stack: everything except the tab roots (those open through the Tabs host). */
 export const ROOT_STACK_ROUTES: readonly string[] = [TABS_ROUTE, ...TAB_STACK_PAGES, ...ROOT_ONLY_PAGES];
 
 /** Names registered in one tab's stack: its own root plus the league pages. */

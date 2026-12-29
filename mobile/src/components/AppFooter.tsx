@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
-import { StackActions } from '@react-navigation/routers';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
@@ -132,7 +131,6 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
     haptic('select');
     // More is the app's one menu (web opens its nav sheet); every other item is a page.
     if (key === 'more') requestOrbMenu();
-    else if (key === 'league') navigationRef.dispatch(StackActions.popTo(target.name, target.params));
     else goToFooterTab(key, target);
   };
 

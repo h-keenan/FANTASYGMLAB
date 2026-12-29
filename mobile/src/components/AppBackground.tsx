@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { AppState, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, Ellipse, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -64,11 +64,19 @@ function Backdrop({ dark }: { dark: boolean }) {
       cancelAnimation(sweep);
       return undefined;
     }
+    // Resume from where each layer stopped (a tab regaining focus must not snap back to the start): the first leg runs the REST of the
+    // lap from the current value, then the loop continues. The field's lap end (1) and start (0) are the same picture (one line period).
     aurora.value = withRepeat(withTiming(1, { duration: FIELD_DRIFT.auroraMs, easing: Easing.inOut(Easing.ease) }), -1, true);
-    field.value = 0;
-    field.value = withRepeat(withTiming(1, { duration: FIELD_DRIFT.fieldMs, easing: Easing.linear }), -1, false);
-    sweep.value = 0;
-    sweep.value = withRepeat(withTiming(1, { duration: FIELD_DRIFT.sweepMs, easing: Easing.inOut(Easing.ease) }), -1, false);
+    const f = field.value;
+    field.value = withSequence(
+      withTiming(1, { duration: Math.max(1, (1 - f) * FIELD_DRIFT.fieldMs), easing: Easing.linear }),
+      withRepeat(withSequence(withTiming(0, { duration: 0 }), withTiming(1, { duration: FIELD_DRIFT.fieldMs, easing: Easing.linear })), -1, false),
+    );
+    const w = sweep.value;
+    sweep.value = withSequence(
+      withTiming(1, { duration: Math.max(1, (1 - w) * FIELD_DRIFT.sweepMs), easing: Easing.inOut(Easing.ease) }),
+      withRepeat(withSequence(withTiming(0, { duration: 0 }), withTiming(1, { duration: FIELD_DRIFT.sweepMs, easing: Easing.inOut(Easing.ease) })), -1, false),
+    );
     return () => {
       cancelAnimation(aurora);
       cancelAnimation(field);

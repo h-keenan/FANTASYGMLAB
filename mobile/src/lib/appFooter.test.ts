@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FOOTER_MAX_WIDTH, footerActiveTab, footerClearance, footerEnabled, footerFamilyTarget, familyTabKeysAfterFooter, footerLeagueOf, footerRouteAllowed, footerTabTarget, footerTabs, tradesPaneTabKey } from './appFooter.ts';
+import { FOOTER_MAX_WIDTH, footerActiveTab, footerClearance, footerEnabled, footerFamilyTarget, familyTabKeysAfterFooter, footerLeagueOf, footerRouteAllowed, footerTabTarget, footerTabs, teamStripTabKey, tradesPaneTabKey } from './appFooter.ts';
 import { BAR_PILL_HEIGHT, barPillBottomOffset } from './bottomBarMetrics.ts';
 
 const L = { leagueId: '123', leagueName: 'The League' };
@@ -68,4 +68,14 @@ test('where the footer is drawn', () => {
 test('clearance is the pill stack, smaller than the floating orb stack', () => {
   assert.equal(footerClearance(34, 24), barPillBottomOffset(34) + BAR_PILL_HEIGHT + 24);
   assert.ok(footerClearance(0, 24) < 112 + 24);
+});
+
+test('Team strip: Roster, Players and Waivers switch tabs; Matchup stays a pushed page', () => {
+  assert.equal(teamStripTabKey('roster'), 'team');
+  assert.equal(teamStripTabKey('players'), 'players');
+  assert.equal(teamStripTabKey('waivers'), 'waivers');
+  assert.equal(teamStripTabKey('matchup'), null);
+  assert.equal(footerTabTarget('players', L)?.name, 'Players');
+  assert.equal(footerTabTarget('waivers', L)?.name, 'Waivers');
+  assert.equal(footerTabTarget('league', L)?.name, 'Teams');
 });

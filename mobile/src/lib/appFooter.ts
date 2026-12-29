@@ -86,7 +86,7 @@ export function footerActiveTab(routeName: string | null | undefined): string | 
 
 export type FooterTarget = { name: string; params?: Record<string, unknown> };
 
-/** Where a footer tab goes. Imported (ESPN) leagues only open screens they support, as the family strip does. */
+/** Where a footer tab goes. 'players' and 'waivers' are kept-alive tabs that are not bar items (they are lit under Team and reached from the Team strip). Imported (ESPN) leagues only open screens they support, as the family strip does. */
 export function footerTabTarget(key: string, league: FooterLeague | null): FooterTarget | null {
   if (!league) return null;
   const params = { leagueId: league.leagueId, leagueName: league.leagueName };
@@ -97,6 +97,10 @@ export function footerTabTarget(key: string, league: FooterLeague | null): Foote
       return home;
     case 'team':
       return pick('MyTeam');
+    case 'players':
+      return pick('Players');
+    case 'waivers':
+      return pick('Waivers');
     case 'league':
       return pick('Teams');
     case 'trades': {
@@ -137,4 +141,14 @@ export function footerClearance(safeBottom: number, breathing: number): number {
  */
 export function familyTabKeysAfterFooter<T extends { key: string }>(_family: PageTabFamilyKey, options: readonly T[], _footerShown: boolean): T[] {
   return [...options];
+}
+
+/**
+ * The Team strip's tabs that are kept-alive TABS (Roster = the Team tab, Players, Waivers): picking one switches tabs like the bar does
+ * (no page slide, each place and scroll kept). Matchup is a pushed detail page inside a tab's stack, so it is not in this map and keeps the
+ * strip's in-place replace.
+ */
+const TEAM_STRIP_TAB: Record<string, string> = { roster: 'team', players: 'players', waivers: 'waivers' };
+export function teamStripTabKey(stripKey: string): string | null {
+  return TEAM_STRIP_TAB[stripKey] ?? null;
 }

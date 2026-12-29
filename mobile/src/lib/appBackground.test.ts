@@ -26,6 +26,9 @@ test('the page background moves like the website, cheaply: UI-thread transforms,
   const styleBlocks = src.match(/useAnimatedStyle\(\(\) => \(\{[\s\S]*?\}\)\);/g) ?? [];
   assert.ok(styleBlocks.length >= 3);
   for (const b of styleBlocks) assert.doesNotMatch(b, /\b(width|height|top|left|margin|padding)\s*:/, 'animated styles are transform only');
+  // resuming never snaps: no layer is reset to 0 on start, each runs the rest of its lap from where it stopped.
+  assert.doesNotMatch(src, /(field|sweep|aurora)\.value = 0;/);
+  assert.match(src, /withSequence/);
   // the drift timings come from the website's keyframes.
   assert.equal(FIELD_DRIFT.auroraMs, 18000);
   assert.equal(FIELD_DRIFT.sweepMs, 9000);

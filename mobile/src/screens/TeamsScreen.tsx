@@ -1,10 +1,10 @@
 import { TERMS } from '../lib/terms';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import ToneBadge from '../components/ToneBadge';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
@@ -355,6 +355,9 @@ function RankingsPanel({
   // regaining focus) but through React Query: invalidating marks each query
   // stale and triggers its background refetch if it's currently mounted —
   // cached data stays on screen throughout, never cleared first.
+  // League is a tab root: tapping its bar item again scrolls this list to the top (the tab stack pops to this root first).
+  const listRef = useRef<FlatList>(null);
+  useScrollToTop(listRef);
   useFocusEffect(
     useCallback(() => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.teamProfiles(leagueId) });
@@ -531,6 +534,7 @@ function RankingsPanel({
       </View>
       <ReSettle changeKey={`${metric}:${teams.slice(0, 24).map((t) => t.rosterId).join(',')}`}>
       <FlatList {...FOOTER_SCROLL}
+        ref={listRef}
         ListFooterComponent={
           <>
             <LeagueMore teams={teamRankingsQuery.data?.teams} leagueId={leagueId} leagueName={leagueName} onOpenRecap={() => navigation.navigate('News', { leagueId, leagueName, initialTab: 'league' })} />

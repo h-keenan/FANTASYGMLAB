@@ -12,7 +12,7 @@ const renderBrandMark = () => <BrandMark width={48} />;
 const renderHeaderBackdrop = () => <HeaderBackdrop />;
 
 /**
- * Options every native stack in the app shares (the root stack and the five tab stacks).
+ * Options every native stack in the app shares (the root stack and the tab stacks).
  *
  * The header is transparent so each screen's own wash extends up behind it (every screen adds top padding from
  * useHeaderHeight), and HeaderBackdrop keeps scrolling content from showing through the title and chips.
