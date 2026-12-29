@@ -62,7 +62,7 @@ describe("Yahoo import in the Connect League flow", () => {
     vi.mocked(api.startYahooOAuth).mockResolvedValue({ ok: false, reason: "not_configured", message: "Connecting Yahoo isn't available right now." });
     openYahoo();
     fireEvent.click(screen.getByRole("button", { name: /about yahoo/i }));
-    expect(screen.getByText(/Waiver and trade suggestions aren't available for Yahoo leagues yet/)).toBeInTheDocument();
+    expect(screen.getByText(/Waiver and trade suggestions aren't available for Yahoo leagues/)).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Connect Yahoo" }));
     await waitFor(() => expect(api.startYahooOAuth).toHaveBeenCalledWith("web"));
     expect(await screen.findByText("Connecting Yahoo isn't available right now.")).toBeInTheDocument();

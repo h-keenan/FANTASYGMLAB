@@ -56,8 +56,7 @@ import {
   ROLES,
   SKIP_LABEL,
   WELCOME_CTA,
-  SPORT_CHOICES,
-  SPORT_SOON_LABEL,
+  SPORTS_SHOWN,
   bucketForPath,
   continueWithTeamLabel,
   featureAnchor,
@@ -254,6 +253,10 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     trackOnboardingStepViewed(key, stepIndexFor(path, key));
   }, [currentKey, path, isReplay]);
 
+  // Set by the first tap that leaves the flow (Skip, Finish, Practice, Connect, Sample), so a double tap cannot leave twice,
+  // send the funnel event twice or open the same deep link twice. The screen unmounts when the leave lands.
+  const leaving = useRef(false);
+
   const goTo = (next: number) => {
     const clamped = Math.max(0, Math.min(stepKeys.length - 1, next));
     if (clamped < index && !isReplay) {
@@ -264,6 +267,8 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   };
 
   const onSkip = () => {
+    if (leaving.current) return;
+    leaving.current = true;
     if (isReplay) {
       leaveOnboarding(navigation, { isReplay: true });
       return;
@@ -275,6 +280,8 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   };
 
   const finish = (complete: () => void = completeOnboardingViaGetStarted) => {
+    if (leaving.current) return;
+    leaving.current = true;
     if (isReplay) {
       leaveOnboarding(navigation, { isReplay: true });
       return;
@@ -288,6 +295,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   // The stack remounts when the flag flips, so a screen pushed from here would be lost. The existing deep-link
   // handlers in RootNavigator wait for the new stack and open the destination, so route through them.
   const finishAndOpen = (url: string) => {
+    if (leaving.current) return;
     finish(completeOnboarding);
     Linking.openURL(url).catch(() => {});
   };
@@ -299,6 +307,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   };
 
   const startPractice = () => {
+    if (leaving.current) return;
     trackOnboarding('practice_started', { step: 'practice', step_index: stepIndexFor(path, 'practice') });
     noteSimStartSource('onboarding_practice');
     finishAndOpen(PRACTICE_APP_URL);
@@ -398,24 +407,20 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             <>
               {header}
               <View style={styles.sportCards} testID="onboarding-sports-cards">
-                {SPORT_CHOICES.map((sport) => (
+                {SPORTS_SHOWN.map((sport) => (
                   <Surface
                     key={sport.key}
                     open
-                    variant={sport.live ? 'primary' : 'default'}
-                    accessibilityLabel={sport.live ? `${sport.title}, selected` : `${sport.title}, ${SPORT_SOON_LABEL}`}
+                    variant="primary"
+                    accessibilityLabel={`${sport.title}, selected`}
                   >
                     <View style={styles.sportCardRow}>
-                      <GlyphWell name={SPORT_GLYPH[sport.key] ?? 'football'} tone={sport.live ? 'accent' : undefined} />
+                      <GlyphWell name={SPORT_GLYPH[sport.key] ?? 'football'} tone="accent" />
                       <View style={{ flex: 1, gap: 2 }}>
                         <AppText style={styles.sportCardTitle}>{sport.title}</AppText>
                         {sport.body ? <AppText style={styles.sportCardBody}>{sport.body}</AppText> : null}
                       </View>
-                      {sport.live ? (
-                        <View style={styles.sportCardTick}><Icon name="check" size="sm" color={colors.onAccent} /></View>
-                      ) : (
-                        <AppText style={styles.soonTag}>{SPORT_SOON_LABEL}</AppText>
-                      )}
+                      <View style={styles.sportCardTick}><Icon name="check" size="sm" color={colors.onAccent} /></View>
                     </View>
                   </Surface>
                 ))}
@@ -428,17 +433,17 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             {header}
             <View style={styles.list}>
 <CardFrost radius={radii.lg} />
-              {SPORT_CHOICES.map((sport, i) => (
+              {SPORTS_SHOWN.map((sport, i) => (
                 <View
                   key={sport.key}
                   accessible
-                  accessibilityRole={sport.live ? 'checkbox' : undefined}
-                  accessibilityState={sport.live ? { checked: true } : { disabled: true }}
-                  accessibilityLabel={sport.live ? `${sport.title}, selected` : `${sport.title}, ${SPORT_SOON_LABEL}`}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: true }}
+                  accessibilityLabel={`${sport.title}, selected`}
                 >
                   {listRow(sport.key, sport.title, sport.body, {
-                    last: i === SPORT_CHOICES.length - 1,
-                    end: sport.live ? <Icon name="check" size="sm" color={colors.accent} /> : <AppText style={styles.soonTag}>{SPORT_SOON_LABEL}</AppText>,
+                    last: i === SPORTS_SHOWN.length - 1,
+                    end: <Icon name="check" size="sm" color={colors.accent} />,
                   })}
                 </View>
               ))}
@@ -541,7 +546,6 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                   title={chosenTeam.name}
                   sub={`Examples start with ${exampleForTeam(team)!.name}`}
                   detail={`${exampleForTeam(team)!.pos} for the ${chosenTeam.name}`}
-                  onOpen={() => undefined}
                   accessibilityLabel={`${chosenTeam.name}. Examples start with ${exampleForTeam(team)!.name}`}
                 />
               </View>
@@ -807,7 +811,6 @@ function createStyles(colors: ThemeColors) {
     tagText: { fontWeight: '700', color: colors.accent },
     sportSoon: { opacity: 0.6 },
     sportCheck: { width: 28, height: 28, borderRadius: radii.sm, backgroundColor: colors.accentStrong, alignItems: 'center', justifyContent: 'center' },
-    soonTag: { fontSize: FS.bodySm, color: colors.textSecondary },
     teamGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, alignSelf: 'stretch', marginTop: spacing.sm },
     teamTile: {
       minHeight: 64,

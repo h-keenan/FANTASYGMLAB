@@ -245,9 +245,8 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
           submitted to Sleeper.
         </AppText>
         <View style={styles.previewNote}>
-          <ToneBadge label="Coming soon" color={colors.premium} size="xs" />
           <AppText style={styles.previewText}>
-            Still being tested against a real live draft. Treat recommendations as a preview.
+            Recommendations are suggestions and can lag behind the live draft. Confirm picks in Sleeper.
           </AppText>
         </View>
 

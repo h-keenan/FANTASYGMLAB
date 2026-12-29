@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import { useNotice } from '../components/NoticeToast';
+import { useOpenExternal } from '../components/useOpenExternal';
 import { useDialog } from '../components/DialogHost';
 import {
   ActivityIndicator,
-  Linking,
   Pressable,
   ScrollView,
   Share,
@@ -151,6 +151,7 @@ function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; lea
 
 export default function MoreScreen({ navigation, route }: Props) {
   const notify = useNotice();
+  const openExternal = useOpenExternal();
   const dialog = useDialog();
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
@@ -446,7 +447,7 @@ export default function MoreScreen({ navigation, route }: Props) {
   const manage = manageBilling(me?.billing_source, 'app');
   const onManageSubscription = () => {
     if (planOf(me) === 'free') return navigation.navigate('Paywall');
-    if (manage.action === 'web_account') return void Linking.openURL(`${PUBLIC_SITE_URL}${WEB_ACCOUNT_PATH}`);
+    if (manage.action === 'web_account') return openExternal(`${PUBLIC_SITE_URL}${WEB_ACCOUNT_PATH}`);
     return openStoreSubscriptionSettings();
   };
 
@@ -479,16 +480,19 @@ export default function MoreScreen({ navigation, route }: Props) {
         {
           text: 'Open Subscriptions',
           onPress: () => {
-            void Linking.openURL(APP_STORE_SUBSCRIPTIONS_URL).catch(() => {});
+            openExternal(APP_STORE_SUBSCRIPTIONS_URL);
           },
         },
         {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
+            if (deleting) return;
             setDeleting(true);
-            const { error } = await deleteAccount();
-            setDeleting(false);
+            // A thrown failure must still end in a message and a usable screen, never a stuck "deleting" state.
+            const { error } = await deleteAccount()
+              .catch(() => ({ error: DELETE_ACCOUNT_FAILED }))
+              .finally(() => setDeleting(false));
             if (error) {
               notify.alert('Could not delete account', error || DELETE_ACCOUNT_FAILED);
             }
@@ -878,7 +882,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.textSecondary}
             label="Help & feedback"
             onPress={() => {
-              void Linking.openURL(supportMailto({ topic: 'more' }, 'app')).catch(() => {});
+              openExternal(supportMailto({ topic: 'more' }, 'app'));
             }}
             showDivider
           />
@@ -887,7 +891,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.textSecondary}
             label="Pricing on the web"
             onPress={() => {
-              void Linking.openURL(PUBLIC_PAGES.pricing).catch(() => {});
+              openExternal(PUBLIC_PAGES.pricing);
             }}
             showDivider
           />
@@ -896,7 +900,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.textSecondary}
             label="Support page"
             onPress={() => {
-              void Linking.openURL(PUBLIC_PAGES.support).catch(() => {});
+              openExternal(PUBLIC_PAGES.support);
             }}
             showDivider
           />

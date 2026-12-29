@@ -78,19 +78,16 @@ describe("OnboardingCards", () => {
     expect(heading()).toBe(ONBOARDING_CARDS.level.title);
   });
 
-  it("sports: Football is checked, the others say Coming soon and cannot be picked", () => {
+  it("sports: only Football is shown, checked; no unfinished sport or soon wording", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     next();
     expect(screen.getByRole("checkbox", { name: "Football, selected" })).toHaveAttribute("aria-checked", "true");
 
-    expect(screen.getAllByText("Coming soon").length).toBeGreaterThanOrEqual(3);
-    expect(screen.getByText("Football is live now. More sports are coming.")).toBeInTheDocument();
-    expect(screen.queryByText(/tell you when/i)).toBeNull();
-    for (const name of ["Basketball", "Baseball", "Hockey"]) {
-      const row = screen.getByLabelText(`${name}, Coming soon`);
-      expect(row).toHaveAttribute("aria-disabled", "true");
-      expect(row.tagName).not.toBe("BUTTON");
-    }
+    expect(screen.queryByText(/coming soon|more sports/i)).toBeNull();
+    expect(screen.getByText("Fantasy football, the NFL game.")).toBeInTheDocument();
+    expect(screen.queryByText("Basketball")).toBeNull();
+    expect(screen.queryByText("Baseball")).toBeNull();
+    expect(screen.queryByText("Hockey")).toBeNull();
   });
 
   it("the first screen has nothing at the top: no Sign in, no Skip, no step bar, no numbered boxes", () => {

@@ -68,7 +68,7 @@ describe("ESPN login copy", () => {
     expect(ESPN_COOKIE_STEPS.join(" ")).toMatch(/SWID/);
     expect(ESPN_LOGIN_WHY).toMatch(/encrypted/);
     expect(espnCredentialFailureMessage({ reason: "x", message: "Server says." })).toBe("Server says.");
-    expect(espnCredentialFailureMessage({ reason: "not_configured" })).toMatch(/isn't available yet/);
+    expect(espnCredentialFailureMessage({ reason: "not_configured" })).toMatch(/isn't available right now/);
     expect(espnCredentialFailureMessage(null)).toMatch(/Check both values/);
   });
 });

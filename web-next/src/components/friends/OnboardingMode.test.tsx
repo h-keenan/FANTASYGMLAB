@@ -68,7 +68,7 @@ describe("onboarding how to play step", () => {
     next();
     expect(await screen.findByTestId("onboarding-sports-cards")).toBeInTheDocument();
     expect(document.querySelector(".onboarding-shell--friends")).not.toBeNull();
-    expect(screen.getAllByText("Coming soon")).toHaveLength(3);
+    expect(screen.queryByText(/coming soon/i)).toBeNull();
   });
 
   it("keeps the flat sport list and look while unavailable", async () => {

@@ -760,7 +760,7 @@ export function WaiversContent({
             </div>
             {data.team_defense?.empty_slot ? (
               <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                Your D/ST slot is open. Team defenses are not ranked here yet, so check Sleeper&apos;s free agents for one.
+                Your D/ST slot is open. Team defenses are not ranked here, so check Sleeper&apos;s free agents for one.
               </p>
             ) : null}
             {data.injury_positions && data.injury_positions.length > 0 ? (

@@ -56,7 +56,7 @@ test('ESPN login copy explains both cookies and prefers the server message', () 
   assert.match(ESPN_COOKIE_STEPS.join(' '), /SWID/);
   assert.match(ESPN_LOGIN_WHY, /encrypted/);
   assert.equal(espnCredentialFailureMessage({ reason: 'x', message: 'Server says.' }), 'Server says.');
-  assert.match(espnCredentialFailureMessage({ reason: 'not_configured' }), /isn't available yet/);
+  assert.match(espnCredentialFailureMessage({ reason: 'not_configured' }), /isn't available right now/);
   assert.match(espnCredentialFailureMessage(null), /Check both values/);
 });
 

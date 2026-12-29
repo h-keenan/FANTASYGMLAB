@@ -56,7 +56,8 @@ export default function PhotoCard({
   gauges?: React.ReactNode;
   tall?: boolean;
   done?: boolean;
-  onOpen: () => void;
+  /** Omit for a card that only shows something: it is then not a button (a tap that did nothing would look broken). */
+  onOpen?: () => void;
   accessibilityLabel: string;
   accessibilityHint?: string;
   style?: StyleProp<ViewStyle>;
@@ -91,7 +92,7 @@ export default function PhotoCard({
         />
       ) : null}
       {leading}
-      <PressableScale onPress={onOpen} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint} style={[styles.body, !leading && { paddingLeft: spacing.lg }, { paddingRight: art ? textClear : spacing.lg }]} testID={testID}>
+      <Body onOpen={onOpen} accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint} style={[styles.body, !leading && { paddingLeft: spacing.lg }, { paddingRight: art ? textClear : spacing.lg }]} testID={testID}>
         <View style={styles.words}>
           <AppText style={[tall ? styles.titleTall : styles.title, { color: done ? colors.textSecondary : colors.textPrimary }, done && { textDecorationLine: 'line-through' }]} maxFontSizeMultiplier={1.3}>
             {title}
@@ -101,9 +102,15 @@ export default function PhotoCard({
           {detail ? <AppText style={[styles.detail, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>{detail}</AppText> : null}
         </View>
         {trailing ? <AppText style={[styles.trailing, trailingMuted ? styles.trailingTime : null, { color: trailingMuted ? colors.textSecondary : isDark ? colors.successBright : colors.success }]} maxFontSizeMultiplier={1.2}>{trailing}</AppText> : null}
-      </PressableScale>
+      </Body>
     </View>
   );
+}
+
+/** The card's text area: a button when it opens something, a plain read-only view when it does not. */
+function Body({ onOpen, accessibilityLabel, accessibilityHint, style, testID, children }: { onOpen?: () => void; accessibilityLabel: string; accessibilityHint?: string; style: StyleProp<ViewStyle>; testID?: string; children: React.ReactNode }) {
+  if (!onOpen) return <View accessible accessibilityLabel={accessibilityLabel} style={style} testID={testID}>{children}</View>;
+  return <PressableScale onPress={onOpen} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint} style={style} testID={testID}>{children}</PressableScale>;
 }
 
 const styles = StyleSheet.create({

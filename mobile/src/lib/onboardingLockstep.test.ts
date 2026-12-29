@@ -10,6 +10,7 @@ import {
   BEGINNER_STEPS,
   PRE_LEVEL_STEPS,
   SPORT_CHOICES,
+  SPORTS_SHOWN,
   NFL_TEAMS,
   ONBOARDING_CARDS,
   PRACTICE_APP_URL,
@@ -44,7 +45,8 @@ test('only the cards up to the level question until a path is chosen; the answer
   assert.equal(bucketForPath('advanced'), 'expert');
 });
 
-test('only Football is a live sport', () => {
+test('only Football is a live sport, and only live sports are shown', () => {
+  assert.deepEqual(SPORTS_SHOWN.map((c) => c.key), ['football']);
   assert.deepEqual(SPORT_CHOICES.filter((c) => c.live).map((c) => c.key), ['football']);
 });
 

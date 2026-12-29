@@ -775,7 +775,7 @@ function SetupForm({
         {league && (leagues === null || leagues.length > 0) ? (
           <label className="flex flex-col gap-2 text-sm font-bold">
             Your league
-            <Select value={state.leagueId} onChange={(event) => setState((prev) => ({ ...prev, leagueId: event.target.value, rosterId: "" }))} aria-label="League to start from" disabled={leagues === null}>
+            <Select value={state.leagueId} onChange={(event) => { const leagueId = event.target.value; setState((prev) => ({ ...prev, leagueId, rosterId: "" })); }} aria-label="League to start from" disabled={leagues === null}>
               <option value="">{leagues === null ? "Loading your leagues..." : "Choose a league"}</option>
               {(leagues ?? []).map((row) => (
                 <option key={row.league_id} value={row.league_id}>{row.league_name || row.league_id}</option>

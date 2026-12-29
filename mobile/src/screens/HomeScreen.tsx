@@ -1,6 +1,7 @@
 import { FriendLeaguesSection } from '../components/friends/FriendLeaguesSection';
 import ConfirmInPlace from '../components/ConfirmInPlace';
 import { useNotice } from '../components/NoticeToast';
+import { useOpenExternal } from '../components/useOpenExternal';
 import { funnelStepIndex } from '../lib/firstRunFlow';
 import { createSingleFlight } from '../lib/latestRequest';
 import { isProOrNull, planOf } from '../lib/plan';
@@ -13,7 +14,6 @@ import {
   Alert,
   FlatList,
   InteractionManager,
-  Linking,
   RefreshControl,
   SectionList,
   StyleSheet,
@@ -125,6 +125,7 @@ interface SavedLeague {
 
 export default function HomeScreen({ navigation, route }: Props) {
   const notify = useNotice();
+  const openExternal = useOpenExternal();
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
   const { colors } = useThemeMode();
@@ -978,7 +979,7 @@ export default function HomeScreen({ navigation, route }: Props) {
                       doesn&apos;t create or host leagues itself. Create a free league in the Sleeper app
                       (or at sleeper.com), then come back here and search your Sleeper username.
                     </AppText>
-                    <PressableScale accessibilityRole="button" style={styles.noLeagueButton} onPress={() => void Linking.openURL('https://sleeper.com')}>
+                    <PressableScale accessibilityRole="button" style={styles.noLeagueButton} onPress={() => openExternal('https://sleeper.com')}>
                       <AppText style={styles.noLeagueButtonText}>Open Sleeper</AppText>
                       <Ionicons name="open-outline" size={14} color={colors.accent} />
                     </PressableScale>

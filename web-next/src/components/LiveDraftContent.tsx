@@ -507,19 +507,11 @@ export function LiveDraftContent({
         </header>
       )}
 
-      {/* coridian_, 2026-10-19: "at least put a coming soon tag on the live
-          draft section for now" — this page is real and functional, but
-          completely untested end-to-end against a live draft (see
-          docs/roadmap.md's open-initiatives entry). Not gated/disabled,
-          just honestly labeled while that testing pass is still pending. */}
       <div
         className="glass-input flex items-center gap-2 px-3 py-2 text-xs"
-        style={{ borderLeft: "var(--border-width-semantic) solid var(--color-warning)", color: "var(--color-text-secondary)" }}
+        style={{ color: "var(--color-text-secondary)" }}
       >
-        <span className="font-bold " style={{ color: "var(--color-warning)", letterSpacing: "var(--letter-spacing-badge)" }}>
-          Coming soon
-        </span>
-        <span>This page is still being tested end-to-end against a real live draft. Treat recommendations as a preview.</span>
+        <span>Recommendations are suggestions and can lag behind the live draft. Confirm picks in Sleeper.</span>
       </div>
 
       {liveOrPaused.length === 0 ? (

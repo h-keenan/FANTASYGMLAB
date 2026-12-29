@@ -669,7 +669,11 @@ export default function GmOrb() {
       navigationRef.dispatch(StackActions.popTo(destination.route));
       return;
     }
-    if (!league) return;
+    // No league yet (a new account): never close the sheet and do nothing; Home is where a league is connected.
+    if (!league) {
+      navigationRef.dispatch(StackActions.popTo('Home'));
+      return;
+    }
     navigationRef.dispatch(StackActions.popTo(destination.route, tabParams ? { ...league, ...tabParams } : league));
   };
 

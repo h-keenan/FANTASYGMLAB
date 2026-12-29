@@ -509,7 +509,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
       ) : null}
       {notice ? <AppText style={styles.notice}>{notice}</AppText> : null}
       {defenseSlotOpen ? (
-        <AppText style={styles.notice}>{"Your D/ST slot is open. Team defenses are not ranked here yet, so check Sleeper's free agents for one."}</AppText>
+        <AppText style={styles.notice}>{"Your D/ST slot is open. Team defenses are not ranked here, so check Sleeper's free agents for one."}</AppText>
       ) : null}
 
       {/* ONE tab row (the Team family strip) and ONE compact control row: the view selector plus the filters

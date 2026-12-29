@@ -94,10 +94,12 @@ export default function LoginScreen() {
   const submit = async () => {
     setError(null);
     setNotice(null);
+    if (submitting) return;
     setSubmitting(true);
-    const result =
-      mode === 'signIn' ? await signIn(email, password) : await signUp(email, password);
-    setSubmitting(false);
+    // A thrown network failure must end in a message, never a spinner that stays on.
+    const result: { error: string | null } = await (mode === 'signIn' ? signIn(email, password) : signUp(email, password))
+      .catch(() => ({ error: 'We could not reach the server. Check your connection and try again.' }))
+      .finally(() => setSubmitting(false));
     trackUse('auth', mode === 'signIn' ? 'sign_in' : 'sign_up', {
       props: { result: result.error ? 'error' : 'ok' },
     });
@@ -113,9 +115,11 @@ export default function LoginScreen() {
   const onResetPasswordPress = async () => {
     setError(null);
     setNotice(null);
+    if (resetSubmitting) return;
     setResetSubmitting(true);
-    const result = await resetPassword(email);
-    setResetSubmitting(false);
+    const result: { error: string | null } = await resetPassword(email)
+      .catch(() => ({ error: 'We could not reach the server. Check your connection and try again.' }))
+      .finally(() => setResetSubmitting(false));
     if (result.error) {
       setError(result.error);
       return;

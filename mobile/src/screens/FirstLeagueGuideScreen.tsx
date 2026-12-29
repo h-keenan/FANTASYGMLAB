@@ -1,3 +1,4 @@
+import { useOpenExternal } from '../components/useOpenExternal';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -45,12 +46,13 @@ const STEP_ICONS: Record<GuideStepKey, TabIconName> = {
 type Styles = ReturnType<typeof createStyles>;
 
 function SourceLinks({ links, styles }: { links: readonly GuideSource[]; styles: Styles }) {
+  const openExternal = useOpenExternal();
   return (
     <>
       {links.map((l) => (
         <PressableScale
           key={l.url}
-          onPress={() => void Linking.openURL(l.url).catch(() => {})}
+          onPress={() => openExternal(l.url)}
           accessibilityRole="link"
           accessibilityLabel={`${l.label}. ${displayUrl(l.url)}`}
           style={styles.sourceLink}

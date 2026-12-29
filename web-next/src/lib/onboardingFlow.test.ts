@@ -10,6 +10,7 @@ import {
   BEGINNER_STEPS,
   PRE_LEVEL_STEPS,
   SPORT_CHOICES,
+  SPORTS_SHOWN,
   LEVEL_CHOICES,
   NFL_TEAMS,
   ONBOARDING_CARDS,
@@ -46,10 +47,11 @@ describe("onboardingFlow (shared by web and mobile)", () => {
     expect(LEVEL_CHOICES.map((c) => c.title)).toEqual(["Beginner", "Advanced"]);
   });
 
-  it("only Football is live; the other sports are Coming soon", () => {
+  it("only Football is live, and only live sports are shown", () => {
     expect(SPORT_CHOICES.filter((c) => c.live).map((c) => c.key)).toEqual(["football"]);
     expect(SPORT_CHOICES.length).toBeGreaterThan(1);
-    expect(ONBOARDING_CARDS.sports.body).toBe("Football is live now. More sports are coming.");
+    expect(SPORTS_SHOWN.map((c) => c.key)).toEqual(["football"]);
+    expect(ONBOARDING_CARDS.sports.body).toBe("Fantasy football, the NFL game.");
   });
 
   it("every step has copy, none with an em-dash", () => {

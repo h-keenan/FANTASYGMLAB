@@ -74,6 +74,6 @@ describe("connect flow", () => {
 describe("connect help copy", () => {
   it("says where the Sleeper username lives and states a non-Sleeper limit up front", () => {
     expect(CONNECT_FIND_USERNAME).toContain("not your email");
-    expect(connectPlatformNotice("ESPN")).toContain("aren't available for ESPN leagues yet");
+    expect(connectPlatformNotice("ESPN")).toContain("aren't available for ESPN leagues");
   });
 });

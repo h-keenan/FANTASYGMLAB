@@ -278,7 +278,7 @@ describe("SimGameContent", () => {
   it("shows coming-soon when the flag is off (404)", async () => {
     mocked.getSimGameOptions.mockRejectedValue(Object.assign(new Error("Not Found"), { status: 404 }));
     render(<SimGameContent />);
-    expect(await screen.findByText("Fantasy Sim is coming soon")).toBeInTheDocument();
+    expect(await screen.findByText("Fantasy Sim is not available right now")).toBeInTheDocument();
   });
 
   it("shows a retryable unavailable state when storage is missing", async () => {

@@ -1809,7 +1809,6 @@ button.ob-row { cursor: pointer; }
 button.ob-choice, a.ob-choice { cursor: pointer; }
 .ob-choice[data-selected="true"] { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent), var(--glass-shadow); }
 .ob-choice-tick { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent); }
-.ob-choice-soon { flex: 0 0 auto; padding: 0.3rem 0.65rem; border: 1px solid var(--color-border-strong); border-radius: 999px; font-size: var(--text-caption); font-weight: var(--font-weight-semibold); color: var(--color-text-primary); }
 
 /* Page text must never read through a pop-up menu (it did over list rows: "Remove from league" over "Computer teams play them for now"). The menu uses the one sheet glass, like PQV and confirm sheets. */
 .ui-menu-list { background: var(--sheet-glass-bg), var(--sheet-backing); }

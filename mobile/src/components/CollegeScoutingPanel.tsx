@@ -241,7 +241,7 @@ export default function CollegeScoutingPanel({
         {controls()}
         <EmptyState
           icon="school-outline"
-          title={catalogAvailable ? 'No prospects yet' : "College Scouting isn't connected yet"}
+          title={catalogAvailable ? 'No prospects yet' : "College Scouting isn't available right now"}
           subtitle={catalogAvailable ? 'Check back soon: the prospect pool is still growing.' : "The prospect catalog isn't reachable right now. Check back soon."}
         />
       </View>

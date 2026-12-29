@@ -137,6 +137,6 @@ export const ESPN_COOKIE_STEPS: readonly string[] = [
 /** Message for a failed credentials save/delete; the server's own message wins. */
 export function espnCredentialFailureMessage(result: { reason?: string; message?: string } | null | undefined): string {
   if (result?.message) return result.message;
-  if (result?.reason === "not_configured") return "Connecting private ESPN leagues isn't available yet.";
+  if (result?.reason === "not_configured") return "Connecting private ESPN leagues isn't available right now.";
   return "Couldn't save your ESPN login. Check both values and try again.";
 }

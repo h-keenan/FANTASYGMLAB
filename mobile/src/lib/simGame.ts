@@ -1532,8 +1532,8 @@ export function simGameUnavailableCopy(cause: "off" | "storage" | "busy" | "plan
     };
   }
   return {
-    title: "Fantasy Sim is coming soon",
-    subtitle: "Draft a team, run a whole season against AI managers, and get graded. It is not switched on yet. Check back soon.",
+    title: "Fantasy Sim is not available right now",
+    subtitle: "The rest of the app works as normal. Try again later.",
   };
 }
 

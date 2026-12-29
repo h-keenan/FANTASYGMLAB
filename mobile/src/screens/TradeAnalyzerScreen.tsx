@@ -571,7 +571,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
             label={quickMode ? 'Quick Compare' : 'the Trade Analyzer'}
             lines={[
               quickMode
-                ? `Raw asset value only: ${leagueName}'s "Dynasty" valuations. Doesn't yet weigh roster fit or strategy, unlike the full Trade Analyzer.`
+                ? `Raw asset value only: ${leagueName}'s "Dynasty" valuations. Does not weigh roster fit or strategy, unlike the full Trade Analyzer.`
                 : `The real accept / decline / counter verdict for ${leagueName}. Weighs asset value, starting lineup impact, roster needs, age, draft capital, and injury risk.`,
             ]}
           />

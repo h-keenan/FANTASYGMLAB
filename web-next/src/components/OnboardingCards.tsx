@@ -42,8 +42,7 @@ import {
   PRACTICE_WEB_PATH,
   ROLES,
   SKIP_LABEL,
-  SPORT_CHOICES,
-  SPORT_SOON_LABEL,
+  SPORTS_SHOWN,
   WELCOME_CTA,
   HAVE_ACCOUNT_LABEL,
   bucketForPath,
@@ -250,31 +249,25 @@ export function OnboardingCards({
 
             {key === "sports" && friendsOn ? (
               <ul className="ob-choices" role="group" aria-label="Sports" data-testid="onboarding-sports-cards">
-                {SPORT_CHOICES.map((sport) => (
+                {SPORTS_SHOWN.map((sport) => (
                   <li
                     key={sport.key}
-                    role={sport.live ? "checkbox" : undefined}
-                    aria-checked={sport.live ? true : undefined}
-                    aria-disabled={sport.live ? undefined : true}
-                    aria-label={sport.live ? `${sport.title}, selected` : `${sport.title}, ${SPORT_SOON_LABEL}`}
+                    role="checkbox"
+                    aria-checked
+                    aria-label={`${sport.title}, selected`}
                     className="ob-choice"
-                    data-selected={sport.live ? "true" : "false"}
-                    style={sport.live ? undefined : { color: "var(--color-text-secondary)" }}
+                    data-selected="true"
                   >
-                    <GlyphWell name={SPORT_GLYPH[sport.key] ?? "football"} tone={sport.live ? "accent" : undefined} />
+                    <GlyphWell name={SPORT_GLYPH[sport.key] ?? "football"} tone="accent" />
                     <span className="ob-row-text">
                       <span className="ob-row-title">{sport.title}</span>
                       {sport.body ? <span className="ob-row-body">{sport.body}</span> : null}
                     </span>
-                    {sport.live ? (
-                      <span className="ob-choice-tick" aria-hidden="true">
+                                          <span className="ob-choice-tick" aria-hidden="true">
                         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M3.5 8.5l3 3 6-7" />
                         </svg>
                       </span>
-                    ) : (
-                      <span className="ob-choice-soon">{SPORT_SOON_LABEL}</span>
-                    )}
                   </li>
                 ))}
               </ul>
@@ -282,29 +275,23 @@ export function OnboardingCards({
 
             {key === "sports" && !friendsOn ? (
               <ul className="ob-list" role="group" aria-label="Sports">
-                {SPORT_CHOICES.map((sport) => (
+                {SPORTS_SHOWN.map((sport) => (
                   <li
                     key={sport.key}
-                    role={sport.live ? "checkbox" : undefined}
-                    aria-checked={sport.live ? true : undefined}
-                    aria-disabled={sport.live ? undefined : true}
-                    aria-label={sport.live ? `${sport.title}, selected` : `${sport.title}, ${SPORT_SOON_LABEL}`}
+                    role="checkbox"
+                    aria-checked
+                    aria-label={`${sport.title}, selected`}
                     className="ob-row"
-                    style={sport.live ? undefined : { color: "var(--color-text-secondary)" }}
                   >
                     <span className="ob-row-text">
                       <span className="ob-row-title">{sport.title}</span>
                       {sport.body ? <span className="ob-row-body">{sport.body}</span> : null}
                     </span>
-                    {sport.live ? (
-                      <span className="ob-check" aria-hidden="true">
+                                          <span className="ob-check" aria-hidden="true">
                         <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M3.5 8.5l3 3 6-7" />
                         </svg>
                       </span>
-                    ) : (
-                      <span className="ob-row-end">{SPORT_SOON_LABEL}</span>
-                    )}
                   </li>
                 ))}
               </ul>

@@ -41,20 +41,20 @@ test('both new routes 404: one calm shared line, no repeats, leagues still there
   assert.equal(a.games, 'soon');
   assert.equal(a.moves, 'soon');
   assert.equal(a.players, 'soon');
-  assert.match(a.shared ?? '', /coming soon/);
+  assert.match(a.shared ?? '', /not available right now/);
   assert.equal(a.gamesNote, null);
   assert.equal(a.movesNote, null);
   assert.equal(s.getState().snapshot.glance?.leagues?.length, 1);
   assert.equal(s.getState().failed.live, false);
 });
 
-test('one route 404: only that panel says coming soon', async () => {
+test('one route 404: only that panel says not available', async () => {
   const s = run({ moves: async () => { throw e(404); } });
   await s.refresh();
   const a = avail(s);
   assert.equal(a.shared, null);
   assert.equal(a.moves, 'soon');
-  assert.equal(a.movesNote, 'Moves are coming soon.');
+  assert.equal(a.movesNote, 'Moves are not available right now.');
   assert.equal(a.games, 'ok');
   assert.equal(a.gamesNote, null);
 });

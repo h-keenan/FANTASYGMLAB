@@ -447,7 +447,7 @@ interface AvailabilityInput {
 }
 
 /**
- * Decides, panel by panel, whether something is simply not on the server yet ("coming soon") or really failed, so the Desk never shows
+ * Decides, panel by panel, whether something is simply not available from the server yet or really failed, so the Desk never shows
  * a blank panel, a fake zero, "no games" or "no moves" when we just do not know. Offline and signed-out are separate (the Desk's own
  * note and the sign-in screen); this only looks at what the server answered.
  */
@@ -471,16 +471,16 @@ export function deskAvailability(s: AvailabilityInput): DeskAvailability {
   const anyPlayingField = leagues.some((l) => Array.isArray(l.playing_today));
   const players: PanelStatus = !snap.glance ? (failed.glance ? 'error' : missing.glance ? 'soon' : loaded.glance ? 'soon' : 'loading') : !leagues.length ? 'ok' : anyPlayingField ? 'ok' : 'soon';
   const soon = [games, moves, players].filter((p) => p === 'soon').length;
-  const shared = soon >= 2 ? 'Live scores, moves and your players are coming soon. Pull down to check again.' : null;
+  const shared = soon >= 2 ? 'Live scores, moves and your players are not available right now. Pull down to check again.' : null;
   const one = (p: PanelStatus, soonText: string, errText: string) => (shared ? null : p === 'soon' ? soonText : p === 'error' ? errText : null);
   return {
     games,
     moves,
     players,
     shared,
-    gamesNote: one(games, 'Live scores are coming soon.', 'Scores could not load. Pull down to try again.'),
-    movesNote: one(moves, 'Moves are coming soon.', 'Moves could not load. Pull down to try again.'),
-    playersNote: one(players, 'Your players are coming soon.', 'Your players could not load. Pull down to try again.'),
+    gamesNote: one(games, 'Live scores are not available right now.', 'Scores could not load. Pull down to try again.'),
+    movesNote: one(moves, 'Moves are not available right now.', 'Moves could not load. Pull down to try again.'),
+    playersNote: one(players, 'Your players are not available right now.', 'Your players could not load. Pull down to try again.'),
   };
 }
 
