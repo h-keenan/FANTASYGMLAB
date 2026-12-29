@@ -8,7 +8,7 @@ import { StackActions, StackRouter, TabRouter } from '@react-navigation/routers'
 
 import { planFooterTap } from '../navigation/footerTapPlan.ts';
 import { ALL_ROUTES, ROOT_ONLY_PAGES, ROOT_STACK_ROUTES, TABS_ROUTE, TAB_ROOTS, TAB_STACK_PAGES, tabForRoute, tabStackRoutes } from '../navigation/routeTable.ts';
-import { removeRouteDeep, rootTabsRouter, tabStackRouter, tabRootRequest, tabsRouteParams } from '../navigation/tabsRouter.ts';
+import { clearParkedTabs, removeRouteDeep, rootTabsRouter, tabStackRouter, tabRootRequest, tabsRouteParams } from '../navigation/tabsRouter.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFileSync(join(here, rel), 'utf8');
@@ -247,4 +247,27 @@ test('league switch from EVERY tab, through nested navigators (stack, then tabs,
     assert.equal(tabs.state, undefined, `${tab.route}: no nested tab state survives the switch`);
     assert.equal(next.routes.filter((r: any) => r.name === 'Tabs').length, 1, 'one Tabs route only (back never returns to the old league)');
   }
+});
+
+test('All leagues parks the tabs; the same league gets them back (same key and state), another league gets fresh ones', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  clearParkedTabs();
+  const { router, options, initial } = rootRouter();
+  let s = router.getStateForAction(initial, { type: 'NAVIGATE', payload: { name: 'Players', params: { ...L1 } } }, options);
+  const tabs = s.routes.find((r: any) => r.name === 'Tabs');
+  // The mounted navigator writes its state into the route; do the same here.
+  s = { ...s, routes: s.routes.map((r: any) => (r === tabs ? { ...r, state: { index: 2, routes: [{ name: 'PlayersTab', key: 'pt', state: { index: 1, routes: [{ name: 'Players' }, { name: 'PlayerDetail' }] } }] } } : r)) };
+  const home = router.getStateForAction(s, StackActions.popTo('Home'), options);
+  assert.ok(!home.routes.some((r: any) => r.name === 'Tabs'), 'All leagues leaves Home alone');
+  const again = router.getStateForAction(home, { type: 'NAVIGATE', payload: { name: 'Players', params: { ...L1 } } }, options);
+  const back = again.routes.find((r: any) => r.name === 'Tabs');
+  assert.equal(back.key, tabs.key, 'the same league brings the same Tabs route back');
+  assert.equal(back.state.routes[0].state.routes.length, 2, 'with the page you left (player detail) still open');
+  // Another league: nothing comes back.
+  const home2 = router.getStateForAction(again, StackActions.popTo('Home'), options);
+  const other = router.getStateForAction(home2, { type: 'NAVIGATE', payload: { name: 'Players', params: { ...L2 } } }, options);
+  const fresh = other.routes.find((r: any) => r.name === 'Tabs');
+  assert.notEqual(fresh.key, tabs.key);
+  assert.equal(fresh.state, undefined);
+  clearParkedTabs();
 });

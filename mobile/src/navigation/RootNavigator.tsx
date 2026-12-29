@@ -45,7 +45,7 @@ import TabsNavigator from './TabsNavigator';
 import { pageOptions, stackScreenOptions } from './screenOptions';
 import { SCREEN_COMPONENTS, TOP_SCREEN_LOADERS } from './screens';
 import { ROOT_ONLY_PAGES, TAB_STACK_PAGES, TABS_ROUTE, type RootRouteName } from './routeTable';
-import { rootTabsRouter, tabsRouteParams } from './tabsRouter';
+import { clearParkedTabs, rootTabsRouter, tabsRouteParams } from './tabsRouter';
 
 
 
@@ -386,6 +386,8 @@ export default function RootNavigator() {
   // resolves to Home. The trial-lapse page and a tapped push keep precedence (Home / the push queue own those).
   const [launchRoute, setLaunchRoute] = useState<LaunchRoute | null>(null);
   const launchSessionUser = session?.user?.id ?? null;
+  // Signing out (or in as someone else) drops the parked tabs of "All leagues": nothing of one account may come back for another.
+  useEffect(() => clearParkedTabs(), [launchSessionUser]);
   useEffect(() => {
     if (!session) {
       setLaunchRoute(null);
