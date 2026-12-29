@@ -62,7 +62,7 @@ path, `value` is the real number or object, `text` is short plain English.
 
 ```
 id            stable: rp_<kind>_<sha1 of kind, player ids, pick keys>[:10]; same advice, same id
-kind          lineup | waiver | trade | hold | pick
+kind          lineup | waiver | trade | hold | pick | ir_move
 action        e.g. "Claim F. Agent and drop W. Three"
 players_in, players_out, picks_in, picks_out
 serves[]      hole ids this step fills
@@ -121,6 +121,22 @@ waiver steps whose players it starts, and a trade that sends a player the lineup
 A hold step names a player the goal protects: for a rebuild, the top rising players (age phase); for a contender, the
 top starters in their prime. A trade that sends one of them is only kept if it passes the goal check above. Retool has
 no holds. At most three.
+
+The protection always applies, but a hold step is shown only where there is a real decision: a trade idea that would
+send the player out (not once trades are closed), or a waiver add whose drop options include him. The step then cites
+that idea or add as evidence. Otherwise "Keep X" would be noise and is left out.
+
+### IR moves
+
+An `ir_move` step ("Move W. Five to IR") appears for each active-roster player who is ruled out and whose designation the
+league lets go to IR (`roster_value_model.ir_eligible`), while an IR spot is open. Spots already used by a waiver step's
+"move to IR" drop are not counted twice. If the caller cannot say how many spots are open, no IR step is made.
+
+### Closed trade window
+
+`trade_state` is null while trades are open. Once `league_calendar.trade_window` says the deadline passed it is
+`{"open": false, "deadline_week": N, "label": "Trades are closed: the league's deadline was week N."}`. Sleeper settings
+give no reopening date, so none is stated.
 
 ## Inputs
 

@@ -75,7 +75,8 @@ KIND_WAIVER = "waiver"
 KIND_TRADE = "trade"
 KIND_HOLD = "hold"
 KIND_PICK = "pick"
-STEP_KINDS: tuple[str, ...] = (KIND_LINEUP, KIND_WAIVER, KIND_TRADE, KIND_HOLD, KIND_PICK)
+KIND_IR = "ir_move"
+STEP_KINDS: tuple[str, ...] = (KIND_LINEUP, KIND_WAIVER, KIND_TRADE, KIND_HOLD, KIND_PICK, KIND_IR)
 
 # Rejection reasons (machine readable; the audit list keeps them verbatim).
 R_PLAYER_ALREADY_MOVED = "player_already_moved"
@@ -111,7 +112,7 @@ HOLE_BYE = "bye"
 HOLE_FUTURE = "future"
 
 # Execution tiers: controllable moves first, then this week's lineup, then trades (need a partner).
-_TIER = {KIND_HOLD: 0, KIND_WAIVER: 1, KIND_LINEUP: 2, KIND_TRADE: 3, KIND_PICK: 3}
+_TIER = {KIND_HOLD: 0, KIND_IR: 0, KIND_WAIVER: 1, KIND_LINEUP: 2, KIND_TRADE: 3, KIND_PICK: 3}
 _NEED_TIERS = {"primary": 3, "secondary": 2}
 MAX_WAIVER_CANDIDATES = 3
 # The pool the contest picks from. The shared ranker orders adds by its own rules, so the best add for the most severe hole
@@ -439,6 +440,7 @@ def build_roster_plan(
     taxi_ids: Sequence[Any] = (),
     active_limit: int | None = None,
     ir_open_slots: int | None = None,
+    ir_eligible_ids: Sequence[Any] = (),
     players: Mapping[str, Mapping[str, Any]],
     current_starter_ids: Sequence[Any] | None = None,
     posture: Mapping[str, Any] | None = None,
@@ -463,6 +465,9 @@ def build_roster_plan(
     ``spread_line`` (the team's own side in the usual betting form, negative = this team is favored) and ``total_line``, as ``modules.nfl_schedule`` publishes them.
     They are cited as one fact on a lineup start and a waiver add, never as a score or a reason to pick one player over
     another.
+
+    ``ir_eligible_ids`` are active-roster players the league lets the manager move to IR (ruled out and an allowed
+    designation); with an open IR spot each gets a step of his own.
 
     ``next_kickoff_at`` is a plain fallback kickoff time for callers with no per-player times.
 
@@ -538,8 +543,9 @@ def build_roster_plan(
     rejected: list[dict[str, Any]] = []
     need_by_pos = {str(e.get("position")): e for e in ((needs_model or {}).get("positions") or ())}
     cands: list[_Cand] = []
+    ir_eligible_set = [_pid(x) for x in ir_eligible_ids if _pid(x)]
     for i, add in enumerate(list(waiver_adds)[:WAIVER_POOL]):
-        cand = _waiver_cand(i, add, score_field, base, profile, need_by_pos, posture, bye_cover)
+        cand = _waiver_cand(i, add, score_field, base, profile, need_by_pos, posture, bye_cover, ir_eligible_set)
         if cand is not None:
             cands.append(cand)
     for i, idea in enumerate(list(trade_ideas)[:MAX_TRADE_CANDIDATES]):
@@ -558,6 +564,8 @@ def build_roster_plan(
     # --- holds (the goal's protected core) --------------------------------------------------------------------
     holds = _build_holds(group, base_lineup, base, profile, goal, out_of_title)
     protected = {h["players_out_blocked"][0]["player_id"]: h for h in holds}
+    # A hold is shown only where there is a real decision: something on the table would send him out.
+    shown_holds = _tempted_holds(holds, cands, deadline_passed)
 
     ctx = _Ctx(
         settings=lineup_settings,
@@ -636,8 +644,11 @@ def build_roster_plan(
         steps.append(lineup_step)
 
     # --- hold steps ----------------------------------------------------------------------------------------------
-    for h in holds:
+    for h in shown_holds:
         steps.append(_hold_step(h))
+
+    # --- IR moves: an injured player who can go to an open IR spot -------------------------------------------------
+    steps.extend(_ir_steps(base, kept, ir_eligible_ids, ir_open_slots, active_limit))
 
     steps = _order_steps(steps)
     _link_enables(steps, kept, base)
@@ -677,6 +688,7 @@ def build_roster_plan(
         "season_phase": season_phase,
         "week": current_week,
         "week_state": week_state,
+        "trade_state": _trade_state(trade_window),
         "status": "partial" if status["degraded"] else ("ok" if steps else "empty"),
         "goal": goal,
         "roster": {
@@ -925,6 +937,7 @@ def _waiver_cand(
     need_by_pos: Mapping[str, Mapping[str, Any]],
     posture: Mapping[str, Any],
     bye_cover: Mapping[str, Any] | None,
+    ir_eligible: Sequence[str] = (),
 ) -> _Cand | None:
     row = _row(add, score_field=score_field)
     if row is None or not row["name"]:
@@ -945,6 +958,17 @@ def _waiver_cand(
         out_row = (base.active.get(pid) or _row(opt, score_field=score_field)) if pid else None
         if out_row is not None and pid not in {o["player_id"] for o in cand.drop_options}:
             cand.drop_options.append({**out_row, "_action": _text(opt.get("action")) or "drop", "_detail": dict(opt)})
+    if cand.drop_options and base.ir_open and base.ir_open > 0:
+        # A drop is needed, and an injured player the league lets go to IR can make the room without losing anyone: offer him
+        # ahead of any plain drop, so an add and an IR move never cost a roster spot twice.
+        have = {o["player_id"] for o in cand.drop_options}
+        extra = sorted(
+            (base.active[p] for p in ir_eligible if p in base.active and p not in have), key=lambda r: (-r["plan_score"], r["player_id"])
+        )
+        first_plain = next((i for i, o in enumerate(cand.drop_options) if o["_action"] != "move_to_ir"), len(cand.drop_options))
+        cand.drop_options[first_plain:first_plain] = [
+            {**r, "_action": "move_to_ir", "_detail": {"player_id": r["player_id"], "action": "move_to_ir"}} for r in extra
+        ]
     _choose_drop(cand, base)
     cand.freeze_id()
     return cand
@@ -1309,6 +1333,92 @@ def _build_holds(
             }
         )
     return holds
+
+
+def _trade_state(trade_window: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """One plain line when trades are closed; None otherwise. The league's settings give a deadline week but no reopening
+    date, so none is stated."""
+
+    if not (trade_window or {}).get("trade_deadline_passed"):
+        return None
+    week = (trade_window or {}).get("trade_deadline_week")
+    label = f"Trades are closed: the league's deadline was week {week}." if week else "Trades are closed: the league's deadline has passed."
+    return {"open": False, "deadline_week": week, "label": label}
+
+
+def _tempted_holds(holds: Sequence[dict[str, Any]], cands: Sequence["_Cand"], deadline_passed: bool) -> list[dict[str, Any]]:
+    """The holds with a real decision behind them, each with the evidence added. A protected player nobody is proposing to move
+    is not a step: "Keep X" with nothing to decide is noise. The temptations are a trade idea that sends him out (not once
+    trades are closed) and a waiver add whose drop options include him."""
+
+    shown: list[dict[str, Any]] = []
+    for h in holds:
+        pid = h["row"]["player_id"]
+        evidence: list[dict[str, Any]] = []
+        for c in cands:
+            if c.kind in (KIND_TRADE, KIND_PICK) and not deadline_passed and any(r["player_id"] == pid for r in c.outs):
+                evidence.append(
+                    _fact("trade_ideas", f"temptation.trade.{pid}", c.id, f"A trade idea would send him out: {c.action()}")
+                )
+            elif c.kind == KIND_WAIVER and any(o.get("player_id") == pid for o in c.drop_options):
+                evidence.append(
+                    _fact("waiver_drops", f"temptation.drop.{pid}", c.id, f"A waiver add for {_names(c.ins)} lists him as a possible drop")
+                )
+        if evidence:
+            shown.append({**h, "facts": [*h["facts"], *evidence[:2]]})
+    return shown
+
+
+def _ir_steps(
+    base: "_State",
+    kept: Sequence["_Cand"],
+    ir_eligible_ids: Sequence[Any],
+    ir_open_slots: int | None,
+    active_limit: int | None,
+) -> list[dict[str, Any]]:
+    """One step per injured active player the league lets go to IR while an IR spot is open (spots an earlier waiver step
+    already uses are not counted). It does not wait for a waiver add to need the spot: it is roster room and a clean lineup."""
+
+    if not ir_open_slots or ir_open_slots <= 0:
+        return []
+    moved = {r["player_id"] for c in kept for r in c.outs}
+    used = sum(1 for c in kept if c.kind == KIND_WAIVER and c.drop_ids and c.drop_action == "move_to_ir")
+    room = ir_open_slots - used
+    if room <= 0:
+        return []
+    eligible = [base.active[p] for p in (_pid(x) for x in ir_eligible_ids) if p in base.active and p not in moved]
+    eligible.sort(key=lambda r: (-r["plan_score"], r["player_id"]))
+    out: list[dict[str, Any]] = []
+    for r in eligible[:room]:
+        pid = r["player_id"]
+        label = _text(r.get("injury_status")) or _text(r.get("status")) or "out"
+        facts = [
+            _fact("injury_status", f"injury.{pid}", {"status": r.get("status"), "injury_status": r.get("injury_status")}, f"{_short(r['name'])} is listed {label}"),
+            _fact("roster_limits", "ir.open_slots", ir_open_slots, f"{ir_open_slots} IR spot{'s' if ir_open_slots != 1 else ''} open"),
+        ]
+        if active_limit is not None:
+            facts.append(_fact("roster_limits", "roster.active", len(base.active), f"{len(base.active)} of {active_limit} active spots used"))
+        out.append(
+            {
+                "id": step_id(KIND_IR, [], [pid]),
+                "kind": KIND_IR,
+                "action": f"Move {_short(r['name'])} to IR",
+                "players_in": [],
+                "players_out": [_public_player(r)],
+                "picks_in": [],
+                "picks_out": [],
+                "serves": [],
+                "goal": "Free a roster spot: he cannot play and an IR spot is open",
+                "because": facts,
+                "depends_on": [],
+                "enables": [],
+                "timing": {"when": WHEN_ONGOING, "label": "Any time", "deadline_week": None},
+                "alternative": None,
+                "requires_partner": False,
+                "unverified": [],
+            }
+        )
+    return out
 
 
 def _hold_step(h: Mapping[str, Any]) -> dict[str, Any]:

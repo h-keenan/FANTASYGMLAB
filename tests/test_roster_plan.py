@@ -568,8 +568,9 @@ def test_rejected_entries_are_machine_readable():
 
 
 @pytest.mark.parametrize("kind", rp.STEP_KINDS)
-def test_step_kinds_are_the_documented_five(kind):
-    assert kind in {"lineup", "waiver", "trade", "hold", "pick"}
+def test_step_kinds_are_the_documented_six(kind):
+    # "ir_move" is the sixth, added with docs/roster-plan.md: an injured player moved to an open IR spot.
+    assert kind in {"lineup", "waiver", "trade", "hold", "pick", "ir_move"}
 
 
 # --- acquisition packages: arranged, never built ---------------------------------------------------------------
@@ -800,7 +801,10 @@ def test_no_step_moves_a_player_whose_game_has_started():
 
 
 def test_a_hold_for_a_team_out_of_the_title_race_is_for_next_season_not_win_now():
-    plan = build(bracket={"status": "eliminated", "round": 2, "rounds": 3}, current_starter_ids=CURRENT)
+    # A hold shows only where something would move him: here a trade idea sends a top starter out.
+    sell = idea([asset(base_roster()[3])], [asset(P("x1", "Back Up", "WR", 25, 4000))])
+    plan = build(bracket={"status": "eliminated", "round": 2, "rounds": 3}, current_starter_ids=CURRENT,
+                 trade_ideas=[sell], extra_players=[P("x1", "Back Up", "WR", 25, 4000)], roster=deep_roster(), posture=CONTENDER)
     holds = steps_of(plan, "hold")
     assert holds and all(h["goal"] == "next season: top starter in his prime" for h in holds)
 
@@ -947,3 +951,73 @@ def test_a_rebuild_never_adds_an_ageing_player_even_for_a_need_and_keeps_the_you
     assert any(r["reason"] == rp.R_GOAL_MISMATCH and r["players_in"][0]["player_id"] == "fo" for r in plan["rejected"])
     # The rejected ageing player is never offered as the young player's alternative.
     assert steps_of(plan, "waiver")[0]["alternative"] is None
+
+
+# --- plan gaps: IR steps, a closed trade window, holds only for a real decision -----------------------------------------
+
+
+def test_a_protected_player_nobody_is_moving_gets_no_hold_step():
+    plan = build(posture=CONTENDER, current_starter_ids=CURRENT)
+    assert not steps_of(plan, "hold")
+
+
+def test_a_hold_names_the_trade_idea_that_tempts_the_plan_to_sell_him():
+    sell = idea([asset(base_roster()[3])], [asset(P("x1", "Back Up", "WR", 25, 4000))])
+    plan = build(roster=deep_roster(), trade_ideas=[sell], extra_players=[P("x1", "Back Up", "WR", 25, 4000)], posture=CONTENDER)
+    holds = steps_of(plan, "hold")
+    assert holds
+    assert any("A trade idea would send him out" in f["text"] for h in holds for f in h["because"])
+
+
+def test_no_hold_for_a_trade_idea_once_trades_are_closed():
+    sell = idea([asset(base_roster()[3])], [asset(P("x1", "Back Up", "WR", 25, 4000))])
+    plan = build(roster=deep_roster(), trade_ideas=[sell], extra_players=[P("x1", "Back Up", "WR", 25, 4000)], posture=CONTENDER,
+                 trade_window={**WINDOW_OPEN, "trade_deadline_passed": True, "weeks_to_deadline": None})
+    assert not steps_of(plan, "hold")
+
+
+def hurt_roster():
+    return [*base_roster(), P("w5", "Wyatt Five", "WR", 22, 1200, status="Active", injury_status="Out")]
+
+
+def test_an_injured_player_with_an_open_ir_spot_gets_his_own_step():
+    plan = build(roster=hurt_roster(), ir_open_slots=1, ir_eligible_ids=["w5"])
+    steps = steps_of(plan, "ir_move")
+    assert [s["action"] for s in steps] == ["Move W. Five to IR"]
+    assert steps[0]["players_out"][0]["player_id"] == "w5" and len(steps[0]["because"]) >= 2
+    assert steps[0]["timing"]["when"] == rp.WHEN_ONGOING
+
+
+def test_no_ir_step_without_an_open_spot_or_an_eligible_player():
+    assert not steps_of(build(roster=hurt_roster(), ir_open_slots=0, ir_eligible_ids=["w5"]), "ir_move")
+    assert not steps_of(build(roster=hurt_roster(), ir_open_slots=None, ir_eligible_ids=["w5"]), "ir_move")
+    assert not steps_of(build(roster=hurt_roster(), ir_open_slots=1, ir_eligible_ids=[]), "ir_move")
+
+
+def test_ir_steps_never_use_more_spots_than_are_open_or_a_spot_a_waiver_move_uses():
+    roster = [*hurt_roster(), P("w6", "Wally Six", "WR", 22, 1100, injury_status="Out")]
+    assert len(steps_of(build(roster=roster, ir_open_slots=1, ir_eligible_ids=["w5", "w6"]), "ir_move")) == 1
+    assert len(steps_of(build(roster=roster, ir_open_slots=2, ir_eligible_ids=["w5", "w6"]), "ir_move")) == 2
+    rb = P("f1", "Free Back", "RB", 23, 3500, drop_suggestion={"drop": drop("w5", "Wyatt Five", action="move_to_ir"), "alternatives": []})
+    plan = build(roster=roster, active_limit=len(roster), waiver_adds=[rb], extra_players=[rb], ir_open_slots=1, ir_eligible_ids=["w5", "w6"],
+                 needs_model={"positions": [need("RB")]})
+    moved = [s["players_out"][0]["player_id"] for s in plan["steps"] if s["kind"] in ("ir_move", "waiver") and s["players_out"]]
+    assert len(moved) == len(set(moved))
+    assert not steps_of(plan, "ir_move") or len(steps_of(plan, "ir_move")) + len([s for s in steps_of(plan, "waiver") if "IR" in s["action"]]) <= 1
+
+
+def test_a_closed_trade_window_is_one_plain_line_and_never_guesses_a_reopening():
+    closed = build(trade_window={**WINDOW_OPEN, "trade_deadline_passed": True, "trade_deadline_week": 14, "weeks_to_deadline": None})
+    assert closed["trade_state"] == {"open": False, "deadline_week": 14, "label": "Trades are closed: the league's deadline was week 14."}
+    assert "reopen" not in closed["trade_state"]["label"].lower()
+    assert build()["trade_state"] is None
+
+
+def test_an_add_that_needs_room_moves_an_injured_player_to_ir_instead_of_dropping_a_healthy_one():
+    roster = [*deep_roster(), P("w5", "Wyatt Five", "WR", 22, 1200, injury_status="Out"), P("b1", "Bench Guy", "WR", 22, 900)]
+    rb = P("f1", "Free Back", "RB", 23, 3500, drop_suggestion={"drop": drop("b1", "Bench Guy"), "alternatives": []})
+    plan = build(roster=roster, active_limit=len(roster), waiver_adds=[rb], extra_players=[rb], ir_open_slots=1, ir_eligible_ids=["w5"],
+                 needs_model={"positions": [need("RB")]})
+    waiver = steps_of(plan, "waiver")[0]
+    assert waiver["action"] == "Claim F. Back and move W. Five to IR"
+    assert not steps_of(plan, "ir_move")  # the one open spot is already used by the claim

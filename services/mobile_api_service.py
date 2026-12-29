@@ -312,6 +312,7 @@ from modules import practice_funnel_emitter
 from modules import account_acquisition
 from modules import external_ad_api
 from modules import age_profile
+from modules import injury_status as injury_rules
 from modules import decision_log
 from modules import derived_cache
 from modules import swr_cache
@@ -17314,6 +17315,12 @@ def _build_roster_plan_payload(
         taxi_ids=list(limits.taxi_ids),
         active_limit=limits.active_limit,
         ir_open_slots=limits.open_ir_slots,
+        ir_eligible_ids=[
+            pid for pid in limits.active_ids
+            if (row := players.get(str(pid)))
+            and roster_value_model.ir_eligible(row.get("status"), row.get("injury_status"), league)
+            and injury_rules.is_ruled_out(row.get("status"), row.get("injury_status"))
+        ],
         players=players,
         current_starter_ids=list(starters) if starters is not None else None,
         posture=posture,
