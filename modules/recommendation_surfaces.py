@@ -67,4 +67,8 @@ DOWNSTREAM_OF_REGISTERED = {
     "canonical_recommendation_narrative", "share_recommendation_cards", "compact_fantasy_assets", "external_interesting_trades",
     "live_draft_trade_evaluator", "trade_outcome_results", "roster_value_model", "session_integrity", "trust_engine",
     "trust_enforcement",
+    # Arranges trade ideas the Trade Hub already built and validated (trade_ideas._viable_target_assets ->
+    # target_viability) into one ordered roster plan. It never builds or edits a package: a trade step carries exactly
+    # the assets of one input idea or it is rejected (tests/test_roster_plan.py).
+    "roster_plan",
 }

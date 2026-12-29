@@ -63,6 +63,7 @@ Deployment topology (Render):
   - GET  /v1/leagues-glance        — compact per-league cards (record, top add, top trade, news count, top need, plus the Desk: this week matchup, top action, players playing today), 3-min cache; Free gets its own league without the Pro fields
   - GET  /v1/desk/live           — the Desk's live view: this week's NFL games + latest scoring events for your starters (read-only)
   - GET  /v1/desk/moves          — the Desk's ranked best moves across all leagues (read-only), POST /v1/desk/moves/done checks one off
+  - GET  /v1/leagues/{id}/roster-plan — one connected roster plan: goal, holes, ordered steps (Pro; behind DYNASTYGM_ROSTER_PLAN_V1, default off; docs/roster-plan.md)
   - GET  /v1/leagues/{id}/trade-hub — real trade ideas for the caller's roster
   - GET  /v1/leagues/{id}/trade-ideas/multi — 3-team trade ideas, every team Fair or better (Pro; Free gets a locked count; docs/multi-team-trade-api.md)
   - POST /v1/leagues/{id}/trade-analyzer/multi — 3-6 team trade, per-team verdicts + league summary (free, not metered; docs/multi-team-trade-api.md)
@@ -311,6 +312,7 @@ from modules import practice_funnel_emitter
 from modules import account_acquisition
 from modules import external_ad_api
 from modules import age_profile
+from modules import injury_status as injury_rules
 from modules import decision_log
 from modules import derived_cache
 from modules import swr_cache
@@ -330,7 +332,7 @@ from modules import usage_trends
 from modules import waiver_board
 from modules import waiver_never_played
 from modules import waiver_board_cache
-from modules import bye_cover, gm_plan_outlook
+from modules import bye_cover, compact_fantasy_assets, gm_plan_outlook, roster_plan
 from modules import team_profile as team_profile_module
 from modules import live_draft_context, playoff_context
 from modules import direction_checkin, trade_cautions, trade_posture
@@ -17002,6 +17004,406 @@ def get_gm_plan(
         **plan,
         "trade_window": trade_window,
     }
+
+
+_ROSTER_PLAN_UPSELL = {
+    "title": "Your roster roadmap",
+    "body": (
+        "The roster plan is a Pro feature: one ordered plan for your lineup, waivers and trades "
+        "that fit together. Upgrade to Pro to unlock it."
+    ),
+}
+
+
+def _require_roster_plan_enabled() -> None:
+    """The roster plan endpoint is dark unless DYNASTYGM_ROSTER_PLAN_V1 is on: 404, as if the route did not exist."""
+
+    if not roster_plan.enabled():
+        raise HTTPException(status_code=404, detail="Not found")
+
+
+def _roster_plan_bye_input(tile: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    cover = ((tile or {}).get("presentation") or {}).get("bye_cover")
+    if not cover:
+        return None
+    return {
+        "week": cover.get("week"),
+        "weeks_away": cover.get("weeks_away"),
+        "position": str((tile or {}).get("route_player_position") or "").upper(),
+        "depth": cover.get("depth"),
+        "also_on_bye": cover.get("also_on_bye"),
+        "suggestions": [dict(x) for x in cover.get("suggestions") or ()],
+    }
+
+
+def _roster_plan_game_lines(league: Mapping[str, Any], teams: Iterable[str]) -> dict[str, dict[str, Any]] | None:
+    """Each team's next game that has not started, with the published spread and total (modules.nfl_schedule, nflverse).
+    Context only, as that module promises: the plan cites it and never scores with it. None when no NFL week is live or the
+    schedule could not load."""
+
+    week = _league_current_lineup_week(dict(league))
+    if not week:
+        return None
+    games = nfl_schedule.load_games()
+    season = sleeper.default_player_stats_season()
+    if games is None or games.empty:
+        return None
+    out: dict[str, dict[str, Any]] = {}
+    for team in {str(t or "").strip().upper() for t in teams if isinstance(t, str)} - {""}:
+        for game in nfl_schedule.team_schedule(team, season, games=games):
+            if game.get("bye") or int(game.get("week") or 0) < week or nfl_schedule.game_has_started(game) is True:
+                continue
+            out[team] = {
+                "week": game["week"], "opponent": game.get("opponent"), "is_home": game.get("is_home"),
+                "spread_line": game.get("spread_line"), "total_line": game.get("total_line"), "kickoff_at": game.get("kickoff_at"),
+            }
+            break
+    return out
+
+
+def _roster_plan_drop_suggestions(
+    *,
+    user: dict[str, Any],
+    config: Any,
+    league_id: str,
+    league: dict[str, Any],
+    settings: dict[str, Any],
+    valued: pd.DataFrame,
+    free_agents: pd.DataFrame,
+    my_roster: dict[str, Any],
+    rosters: list[dict[str, Any]],
+    lens: str,
+    score_field: str,
+    declared_stance: str,
+    adds: list[dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    """"Add X, drop Y" for each waiver add, from the same engine and the same roster-value model the Waivers page uses
+    (modules.drop_candidates over ``_waiver_roster_value_bundle``). The user's untouchable list is read first: without it a
+    drop could name a player they protected, so nothing is suggested and the caller reports drops as unavailable."""
+
+    user_id = str(user.get("id") or "")
+    token = str(user.get("_access_token") or "")
+    rows, error = _fetch_gm_target_rows(config, user_id, token, league_id, select="player_id,untouchable")
+    if error:
+        raise RuntimeError("untouchable_lookup_failed")
+    untouchable = {
+        gm_targets.normalize_player_id(r.get("player_id")) for r in rows if r.get("player_id") and bool(r.get("untouchable"))
+    }
+    bundle = _waiver_roster_value_bundle(
+        user=user, league_id=league_id, league=league, settings=settings, valued=valued, free_agents=free_agents,
+        my_roster=my_roster, rosters=rosters, lens=lens, score_field=score_field, config=config, declared_stance=declared_stance,
+    )
+    rvc = bundle["rvc"]
+    season_stats: dict[str, Any] = {}
+    if (_league_current_lineup_week(dict(league)) or 0) > 0:
+        try:
+            season_stats = sleeper.get_season_player_stats(season=sleeper.default_player_stats_season(), retain_weekly=True)
+        except Exception:
+            season_stats = {}
+    usage = _waiver_usage_guard(rvc, season_stats, display=False)
+    pool = bundle["valued"].drop_duplicates("player_id")
+    by_id = pool.set_index(pool["player_id"].astype(str), drop=False)
+    out: dict[str, dict[str, Any]] = {}
+    for add in adds:
+        pid = str(add.get("player_id"))
+        if pid in by_id.index:
+            out[pid] = drop_candidates.suggest_drop_for_add(rvc, by_id.loc[pid].to_dict(), untouchable=untouchable, usage=usage)
+    return out
+
+
+def _roster_plan_week_context(
+    league: Mapping[str, Any], roster_df: pd.DataFrame, my_roster: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    """This week's lineup inputs for the roster plan: exactly what My Team feeds its lineup (projected points, byes, games
+    that already kicked off), plus the kickoff of each player's next game that has not started. None when no NFL week is
+    live or the schedule could not load, so the plan says the kickoff time is unknown instead of guessing."""
+
+    week = _league_current_lineup_week(dict(league))
+    if not week or roster_df.empty:
+        return None
+    context = _build_projection_context(week, league.get("scoring_settings"))
+    if context is None or context.games is None:
+        return None
+    _projections, weekly_points, bye_ids = _weekly_lineup_inputs(roster_df, context)
+    current = {str(p) for p in (my_roster.get("starters") or []) if p and str(p) != "0"}
+    # Same rule as My Team: without a real lineup on record there is nobody to lock in or out.
+    started = _started_game_player_ids(roster_df, context) if current else set()
+    kickoff_by_player: dict[str, str] = {}
+    by_team: dict[str, str | None] = {}
+    for pid, team in zip(roster_df["player_id"].astype(str).tolist(), roster_df["team"].tolist() if "team" in roster_df.columns else []):
+        code = str(team or "").strip().upper() if isinstance(team, str) else ""
+        if not code or pid in started or pid in bye_ids:
+            continue
+        if code not in by_team:
+            try:
+                game = nfl_schedule.team_matchup_for_week(code, context.week, context.season, games=context.games)
+            except Exception:
+                game = None
+            by_team[code] = (game or {}).get("kickoff_at") if game and not game.get("bye") else None
+        if by_team[code]:
+            kickoff_by_player[pid] = by_team[code]
+    return {
+        "week": context.week,
+        "weekly_points": weekly_points,
+        "bye_ids": sorted(bye_ids),
+        "started_ids": sorted(started),
+        "kickoff_by_player": kickoff_by_player,
+    }
+
+
+def _build_roster_plan_payload(
+    *,
+    user: dict[str, Any],
+    config: Any,
+    league_id: str,
+    lens: str,
+    league: Mapping[str, Any],
+    my_roster: Mapping[str, Any],
+    declared_stance: str,
+) -> dict[str, Any]:
+    """Gather what the existing surfaces already compute for this roster and hand it to modules.roster_plan.
+
+    Every input is the same shared, cached read GM Plan uses (valued frame, rankings frame, team profile, need table,
+    shared waiver adds, trade ideas, bye cover, playoff odds). A read that fails is reported to the builder as
+    unavailable; it is never read as "nothing to do"."""
+
+    unavailable: list[str] = []
+    my_roster_id = str(my_roster.get("roster_id") or "")
+    score_field = league_value_settings.valuation_score_field(lens)
+    settings = league_value_settings.detect_league_value_settings_from_payload(league)
+    valued = league_value_settings.build_valued_players_frame_cached(
+        league_id=league_id, lens=lens, players_db_path=PLAYERS_DB_PATH
+    )
+    in_season = league_calendar.is_in_season(league)
+    limits = roster_value_model.roster_limits(league, my_roster)
+    rosters = sleeper.get_rosters(league_id) or []
+
+    roster_ids = [str(p) for p in (my_roster.get("players") or []) if p is not None]
+    roster_df = pd.DataFrame()
+    players: dict[str, dict[str, Any]] = {}
+    if valued is not None and not valued.empty:
+        roster_df = valued[valued["player_id"].astype(str).isin(set(roster_ids))].copy()
+        players = {str(r["player_id"]): dict(r) for r in frame_records(roster_df)}
+
+    rankings_frame = league_rankings.build_league_rankings_frame_cached(
+        league_id=league_id, lens=lens, players_db_path=PLAYERS_DB_PATH
+    )
+    posture: dict[str, Any] = {}
+    try:
+        posture = _resolve_trade_posture(
+            user, league_id, league, my_roster, lens=lens, client_strategy="",
+            declared_stance=declared_stance, rankings_frame=rankings_frame,
+        )
+    except model_status.LOOKUP_ERRORS:
+        logger.warning("roster plan posture unavailable (league=%s)", league_id, exc_info=True)
+
+    team_profile: dict[str, Any] | None = None
+    try:
+        league_profile = team_profile_module.league_team_profiles_cached(
+            league_id=league_id, lens=lens, players_db_path=PLAYERS_DB_PATH
+        )
+        team_profile = ((league_profile or {}).get("teams") or {}).get(my_roster_id)
+    except Exception:
+        logger.warning("roster plan team profile unavailable (league=%s)", league_id, exc_info=True)
+    if team_profile is None:
+        unavailable.append("team_profile")
+
+    free_agents = None
+    if valued is not None and not valued.empty and rosters:
+        rostered = {str(pid) for r in rosters for pid in (r.get("players") or []) if pid is not None}
+        free_agents = derived_cache.derive_frame_key(
+            valued, valued[~valued["player_id"].astype(str).isin(rostered)], "gm_plan.free_agents", sorted(rostered)
+        )
+
+    needs_model: Mapping[str, Any] | None = None
+    try:
+        if valued is not None and not valued.empty and rosters:
+            strategy = str(posture.get("key") or "")
+            strategy = strategy if strategy in roster_value_model.tlm.POSTURE_WEIGHTS else roster_value_model.NEUTRAL_STRATEGY
+            needs_model = roster_value_model.league_needs(
+                valued=valued, rosters=rosters, league=league, settings=settings, score_field=score_field,
+                strategy=strategy, pool=free_agents, only_roster_ids=[my_roster_id],
+            ).for_roster(my_roster_id)
+    except Exception:
+        logger.warning("roster plan needs unavailable (league=%s)", league_id, exc_info=True)
+        needs_model = None
+
+    bracket = playoff_bracket.roster_bracket_status(league_id, my_roster.get("roster_id"), league)
+    waiver_adds: list[dict[str, Any]] = []
+    bye_input: dict[str, Any] | None = None
+    if in_season and free_agents is not None and not roster_df.empty:
+        try:
+            picked = waivers_logic.shared_waiver_adds(
+                free_agents, roster_df, dict(settings), score_field,
+                posture=str(posture.get("key") or ""), league=league, rosters=rosters,
+                roster_id=my_roster.get("roster_id"), valued=valued, max_items=roster_plan.WAIVER_POOL,
+                needs_model=needs_model, bracket_out=playoff_bracket.is_out(bracket["status"]),
+            )
+            waiver_adds = frame_records(picked) if picked is not None and not picked.empty else []
+        except Exception:
+            logger.warning("roster plan waivers unavailable (league=%s)", league_id, exc_info=True)
+            unavailable.append("waivers")
+        try:
+            lineup_df = suggest_optimal_lineup(roster_df, settings, score_field=score_field)
+            bye_input = _roster_plan_bye_input(
+                bye_cover.build_bye_cover_tile(
+                    league=league, roster_df=roster_df, lineup_df=lineup_df, free_agents_df=free_agents,
+                    league_settings=settings, score_field=score_field, players_frame=valued,
+                )
+            )
+        except Exception:
+            logger.warning("roster plan bye cover unavailable (league=%s)", league_id, exc_info=True)
+            unavailable.append("bye_cover")
+
+    if waiver_adds:
+        try:
+            suggestions = _roster_plan_drop_suggestions(
+                user=user, config=config, league_id=league_id, league=league, settings=settings, valued=valued,
+                free_agents=free_agents, my_roster=my_roster, rosters=rosters, lens=lens, score_field=score_field,
+                declared_stance=declared_stance, adds=waiver_adds,
+            )
+            for add in waiver_adds:
+                if str(add.get("player_id")) in suggestions:
+                    add["drop_suggestion"] = suggestions[str(add.get("player_id"))]
+        except Exception:
+            logger.warning("roster plan waiver drops unavailable (league=%s)", league_id, exc_info=True)
+            unavailable.append("waiver_drops")
+
+    trade_window = league_calendar.trade_window(league)
+    trade_ideas: list[dict[str, Any]] = []
+    if not trade_window["trade_deadline_passed"]:
+        try:
+            gm_target_ids, gm_untouchable_ids = _fetch_gm_target_player_ids(
+                config, str(user.get("id") or ""), str(user.get("_access_token") or ""), league_id
+            )
+            cards = trade_hub_engine.generate_trade_idea_records_cached(
+                league_id=league_id,
+                roster_id=int(my_roster.get("roster_id")),
+                strategy=str(posture.get("key") or ""),
+                lens=lens,
+                players_db_path=PLAYERS_DB_PATH,
+                untouchable_player_ids=gm_untouchable_ids,
+                gm_target_player_ids=gm_target_ids,
+                team_stance=declared_stance,
+                keeper_round_penalty=_trade_idea_keeper_round_penalty(user, league_id),
+                usage_roles_pro=_is_pro_caller(user),
+                posture=posture,
+            )
+            trade_ideas = [
+                roster_plan.idea_from_card(c, max_side_assets=compact_fantasy_assets.MAX_SIDE_ASSETS) for c in cards
+            ]
+        except (TypeError, ValueError, model_status.KeeperPricingUnavailable, *model_status.LOOKUP_ERRORS):
+            logger.warning("roster plan trade ideas unavailable (league=%s)", league_id, exc_info=True)
+            unavailable.append("trades")
+
+    odds_row: dict[str, Any] | None = None
+    if in_season:
+        try:
+            odds_row = _shared_playoff_odds_row(league_id, lens, my_roster_id)
+        except Exception:
+            logger.warning("roster plan playoff odds unavailable (league=%s)", league_id, exc_info=True)
+        if odds_row is None:
+            unavailable.append("playoff_odds")
+
+    raw_settings = league.get("settings") or {}
+    current_week = None if league_calendar.is_offseason(league) else (raw_settings.get("leg") or raw_settings.get("week"))
+    try:
+        current_week = int(current_week) if current_week else None
+    except (TypeError, ValueError):
+        current_week = None
+    season_phase = gm_plan.derive_season_phase(
+        current_week,
+        raw_settings.get("playoff_week_start"),
+        league_calendar.trade_deadline_week(league) if in_season else None,
+        bracket["status"],
+    )
+    week_context = None
+    if in_season and not roster_df.empty:
+        try:
+            week_context = _roster_plan_week_context(league, roster_df, my_roster)
+        except Exception:
+            logger.warning("roster plan week inputs unavailable (league=%s)", league_id, exc_info=True)
+    game_lines = None
+    if in_season:
+        try:
+            teams = [*(roster_df["team"].tolist() if "team" in roster_df.columns else []), *(w.get("team") for w in waiver_adds)]
+            game_lines = _roster_plan_game_lines(league, teams)
+        except Exception:
+            logger.warning("roster plan game lines unavailable (league=%s)", league_id, exc_info=True)
+        if game_lines is None:
+            unavailable.append("game_lines")
+    starters = my_roster.get("starters")
+    plan = roster_plan.build_roster_plan(
+        league_id=league_id,
+        roster_id=my_roster_id,
+        score_field=score_field,
+        lineup_settings=settings,
+        active_ids=list(limits.active_ids),
+        ir_ids=list(limits.ir_ids),
+        taxi_ids=list(limits.taxi_ids),
+        active_limit=limits.active_limit,
+        ir_open_slots=limits.open_ir_slots,
+        ir_eligible_ids=[
+            pid for pid in limits.active_ids
+            if (row := players.get(str(pid)))
+            and roster_value_model.ir_eligible(row.get("status"), row.get("injury_status"), league)
+            and injury_rules.is_ruled_out(row.get("status"), row.get("injury_status"))
+        ],
+        players=players,
+        current_starter_ids=list(starters) if starters is not None else None,
+        posture=posture,
+        team_profile=team_profile,
+        needs_model=needs_model,
+        waiver_adds=waiver_adds,
+        trade_ideas=trade_ideas,
+        bye_cover=bye_input,
+        playoff_odds=odds_row,
+        bracket=bracket,
+        week_context=week_context,
+        game_lines=game_lines,
+        trade_window=trade_window,
+        season_phase=season_phase,
+        current_week=current_week,
+        unavailable=unavailable,
+    )
+    return {"plan": plan, "trade_window": trade_window}
+
+
+@app.get("/v1/leagues/{league_id}/roster-plan", dependencies=[Depends(_require_roster_plan_enabled)])
+def get_roster_plan(
+    league_id: str = Depends(resolve_league_path_id),
+    lens: str = "Dynasty",
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
+    """One connected roster plan: the goal, the holes, and ordered lineup / waiver / trade / hold steps that agree.
+
+    Dark unless DYNASTYGM_ROSTER_PLAN_V1 is on (404 otherwise). Pro, like GM Plan: a Free caller gets the same quiet
+    shape with an upsell and no plan. Auth, roster resolution and caching follow ``get_gm_plan``: every input is a
+    shared cached read, nothing new is stored. See modules.roster_plan and docs/roster-plan.md."""
+
+    if lens not in league_value_settings.VALUATION_LENS_TO_SCORE_FIELD:
+        raise HTTPException(
+            status_code=422,
+            detail="lens must be one of: " + ", ".join(league_value_settings.VALUATION_LENS_TO_SCORE_FIELD),
+        )
+    config = auth_supabase.get_supabase_config()
+    user_id = str(user.get("id") or "")
+    access_token = str(user.get("_access_token") or "")
+    profile = _fetch_profile_fields(config, user_id, access_token) if user_id else {}
+    my_roster, reason = _resolve_my_roster(user, league_id, profile=profile)
+    if my_roster is None:
+        return {"ok": True, "quiet": True, "plan": None, "reason": reason, "is_premium": False, "upsell": None}
+    if not premium.is_at_least(profile.get("entitlement"), premium.PRO):
+        return {"ok": True, "quiet": True, "plan": None, "reason": "", "is_premium": False, "upsell": _ROSTER_PLAN_UPSELL}
+    league = sleeper.get_league(league_id)
+    if not league:
+        raise _league_missing_error(league_id)
+    declared_stance = _fetch_team_stance(config, user_id, access_token, league_id)
+    built = _build_roster_plan_payload(
+        user=user, config=config, league_id=league_id, lens=lens, league=league,
+        my_roster=my_roster, declared_stance=declared_stance,
+    )
+    return {"ok": True, "quiet": False, "reason": "", "is_premium": True, "upsell": None, **built}
 
 
 # Display order for My Team's starters section — matches
