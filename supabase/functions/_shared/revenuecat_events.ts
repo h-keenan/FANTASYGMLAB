@@ -6,6 +6,7 @@ import {
   RevenueCatConfig,
   rcApiConfigured,
   rcExpectedEnvironment,
+  rcSandboxUnlockAllowed,
   SUPPORTED_ENTITLEMENT_VALUES,
 } from "./config.ts";
 import { BillingStore, ProfilePayload } from "./stripe_events.ts";
@@ -59,6 +60,22 @@ export async function fetchActiveEntitlementLookupKeys(
     }
   }
   return keys;
+}
+
+/**
+ * What to do with an event / purchase from `environment`:
+ *   "ok"       the environment billing mode expects (or none given): handled as always.
+ *   "sandbox"  a SANDBOX purchase while billing mode is live and REVENUECAT_ALLOW_SANDBOX is on: handled, but stored
+ *              as SANDBOX and written only under the guards in revenueCatOrderingParams.
+ *   "mismatch" anything else: dropped, as before.
+ * TestFlight and Apple App Review purchases are always SANDBOX, so with the flag off (the default) a live deployment
+ * never grants Pro for them; that is the production behaviour this change leaves untouched.
+ */
+export function environmentDecision(environment: string, config: RevenueCatConfig): "ok" | "sandbox" | "mismatch" {
+  const env = st(environment).toUpperCase();
+  if (!env || env === rcExpectedEnvironment(config)) return "ok";
+  if (env === "SANDBOX" && rcSandboxUnlockAllowed(config)) return "sandbox";
+  return "mismatch";
 }
 
 function trialFields(event: Json, entitlement: string): Record<string, string> {
@@ -116,10 +133,12 @@ export async function mapRevenueCatEvent(event: Json, config: RevenueCatConfig, 
     result.reason = "test_event";
     return result;
   }
-  if (environment && environment !== rcExpectedEnvironment(config)) {
+  const decision = environmentDecision(environment, config);
+  if (decision === "mismatch") {
     result.reason = "environment_mismatch";
     return result;
   }
+  if (decision === "sandbox") result.sandbox_unlock = "true";
   if (!appUserId) {
     result.reason = "missing_app_user_id";
     return result;
@@ -174,9 +193,21 @@ export function buildRevenueCatPayload(action: Record<string, string>, now: Date
 export const NO_LIVE_STRIPE_SUBSCRIPTION =
   "or(stripe_subscription_status.is.null,stripe_subscription_status.not.in.(active,trialing))";
 
-export function revenueCatOrderingParams(payload: ProfilePayload): Record<string, string> {
+/**
+ * `sandbox`: the write comes from a SANDBOX purchase accepted only because REVENUECAT_ALLOW_SANDBOX is on. It may
+ *   - grant only to a Free row, or to a row that is already a sandbox grant (never over a live production, Stripe,
+ *     founder or code entitlement), and
+ *   - revoke only a sandbox grant (a sandbox expiry can never downgrade a production or Stripe Pro),
+ * and neither when a Stripe subscription is live.
+ */
+export function revenueCatOrderingParams(payload: ProfilePayload, sandbox = false): Record<string, string> {
   const ordering = revenueCatOrderingClause(payload);
-  if (st(payload.entitlement).toLowerCase() !== "free") return ordering ? { or: `(${ordering})` } : {};
+  const free = st(payload.entitlement).toLowerCase() === "free";
+  if (sandbox) {
+    const owner = free ? "revenuecat_environment.eq.SANDBOX" : "or(entitlement.eq.free,revenuecat_environment.eq.SANDBOX)";
+    return { and: `(${[ordering && `or(${ordering})`, NO_LIVE_STRIPE_SUBSCRIPTION, owner].filter(Boolean).join(",")})` };
+  }
+  if (!free) return ordering ? { or: `(${ordering})` } : {};
   return { and: `(${[ordering && `or(${ordering})`, NO_LIVE_STRIPE_SUBSCRIPTION].filter(Boolean).join(",")})` };
 }
 
@@ -199,19 +230,83 @@ function revenueCatOrderingClause(payload: ProfilePayload): string {
   return clauses.join(",");
 }
 
+/** Supabase user ids named by a TRANSFER event (both sides). Anonymous RevenueCat ids can never match a profile. */
+export function transferTargets(event: Json): string[] {
+  const out = new Set<string>();
+  for (const field of ["transferred_from", "transferred_to"]) {
+    const list = event[field];
+    if (!Array.isArray(list)) continue;
+    for (const id of list) {
+      const clean = st(id);
+      if (clean && isUuid(clean)) out.add(clean);
+    }
+  }
+  return [...out];
+}
+
+/**
+ * A TRANSFER (the same Apple ID buying on a second account moves the purchase to it) names its accounts in
+ * transferred_from / transferred_to and has no app_user_id, so it used to end as missing_app_user_id and the new account
+ * was never upgraded. Every named account is re-read from RevenueCat and handled as its own event (its own idempotency
+ * key), so the new account gains Pro and the old one loses it, exactly as RevenueCat now has it.
+ */
+async function processTransfer(
+  event: Json,
+  config: RevenueCatConfig,
+  store: BillingStore,
+  fetchFn: FetchFn,
+  opts: { now?: Date },
+) {
+  const targets = transferTargets(event);
+  const eventId = st(event.id);
+  if (targets.length === 0) {
+    return {
+      ok: true,
+      skipped: true,
+      error: "",
+      event_id: eventId,
+      action: { event_id: eventId, event_type: "TRANSFER", user_id: "", entitlement: "", reason: "transfer_no_user_ids" } as Record<string, string>,
+    };
+  }
+  const results = [];
+  for (const target of targets) {
+    results.push(
+      await processRevenueCatEvent(
+        { ...event, id: `${eventId}:${target}`, app_user_id: target, transferred_from: undefined, transferred_to: undefined },
+        config,
+        store,
+        fetchFn,
+        opts,
+      ),
+    );
+  }
+  const failed = results.find((r) => !r.ok);
+  const last = results[results.length - 1];
+  return {
+    ok: !failed,
+    skipped: results.every((r) => r.skipped),
+    error: failed ? failed.error : "",
+    event_id: eventId,
+    action: (failed ?? last).action as Record<string, string>,
+    transfer_users: targets.length,
+  };
+}
+
 export async function processRevenueCatEvent(
   event: Json,
   config: RevenueCatConfig,
   store: BillingStore,
   fetchFn: FetchFn,
   opts: { now?: Date } = {},
-) {
+): Promise<{ ok: boolean; skipped: boolean; duplicate?: boolean; error: string; event_id: string; action: Record<string, string>; transfer_users?: number }> {
+  if (st(event.type) === "TRANSFER" && !st(event.app_user_id)) return await processTransfer(event, config, store, fetchFn, opts);
   const action = await mapRevenueCatEvent(event, config, fetchFn);
   const eventId = st(action.event_id);
   if (eventId && await store.eventSeen("revenuecat", eventId)) {
     return { ok: true, skipped: true, duplicate: true, error: "", event_id: eventId, action };
   }
   const entitlement = st(action.entitlement).toLowerCase();
+  const sandbox = st(action.sandbox_unlock) === "true";
   const record = (outcome: string) =>
     eventId
       ? store.recordEvent({
@@ -244,7 +339,7 @@ export async function processRevenueCatEvent(
   } else {
     try {
       const payload = buildRevenueCatPayload(action, opts.now);
-      const res = await store.updateProfile(userId, payload, revenueCatOrderingParams(payload));
+      const res = await store.updateProfile(userId, payload, revenueCatOrderingParams(payload, sandbox));
       ok = res.ok;
       error = res.error;
     } catch (e) {
@@ -252,7 +347,9 @@ export async function processRevenueCatEvent(
       error = (e as Error).message;
     }
   }
-  if (ok) await record("applied");
+  // Sandbox rows are logged as "applied_sandbox": founder analytics only counts outcome "applied", so test purchases
+  // never reach revenue or subscriber numbers.
+  if (ok) await record(sandbox ? "applied_sandbox" : "applied");
   return {
     ok,
     skipped: false,

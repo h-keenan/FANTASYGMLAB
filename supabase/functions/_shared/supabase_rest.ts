@@ -215,6 +215,19 @@ export async function fetchBillingProfile(cfg: SupabaseConfig, fetchFn: FetchFn,
   return null;
 }
 
+/** The plan columns a purchase sync needs; older schemas without the RevenueCat columns still answer with the plan. */
+export async function fetchSyncProfile(cfg: SupabaseConfig, fetchFn: FetchFn, userId: string): Promise<Json | null> {
+  for (const select of ["entitlement,stripe_subscription_status,revenuecat_environment", "entitlement,stripe_subscription_status", "entitlement"]) {
+    const q = new URLSearchParams({ user_id: `eq.${userId}`, select, limit: "1" });
+    const res = await fetchFn(`${cfg.url}/rest/v1/profiles?${q}`, { headers: serviceHeaders(cfg) });
+    if (res.status < 400) {
+      const rows = await res.json();
+      return Array.isArray(rows) && isObj(rows[0]) ? rows[0] : {};
+    }
+  }
+  return null;
+}
+
 export function revenueCatStore(cfg: SupabaseConfig, fetchFn: FetchFn): BillingStore {
   const log = eventLog(cfg, fetchFn);
   return {

@@ -321,6 +321,12 @@
   --motion-fast: 120ms;
   --motion-standard: 180ms;
 
+  /* Moving background (field lines + light sweep): one set for every page, the front page and onboarding. */
+  --field-line: rgba(255, 255, 255, 0.1);
+  --field-line-fine: rgba(255, 255, 255, 0.035);
+  --field-opacity: 0.55;
+  --field-sweep: rgba(255, 255, 255, 0.14);
+  --field-sweep-edge: rgba(255, 255, 255, 0.06);
   color-scheme: dark;
 }
 
@@ -443,6 +449,11 @@
     --chip-fill-pct: 18%;
     --chip-ring-pct: 40%;
 
+    --field-line: rgba(16, 40, 70, 0.1);
+    --field-line-fine: rgba(16, 40, 70, 0.04);
+    --field-opacity: 0.7;
+    --field-sweep: rgba(255, 255, 255, 0.45);
+    --field-sweep-edge: rgba(255, 255, 255, 0.18);
     color-scheme: light;
   }
 }
@@ -565,6 +576,11 @@
   --chip-fill-pct: 18%;
   --chip-ring-pct: 40%;
 
+  --field-line: rgba(16, 40, 70, 0.1);
+  --field-line-fine: rgba(16, 40, 70, 0.04);
+  --field-opacity: 0.7;
+  --field-sweep: rgba(255, 255, 255, 0.45);
+  --field-sweep-edge: rgba(255, 255, 255, 0.18);
   color-scheme: light;
 }
 
@@ -933,10 +949,10 @@ body {
 :where(:root[data-theme="light"]) .app-background-aurora--low { background: radial-gradient(50% 55% at 70% 60%, rgba(0, 170, 205, 0.24), transparent 70%), radial-gradient(40% 50% at 20% 70%, rgba(110, 100, 240, 0.24), transparent 70%); }
 .app-background-field {
   inset: 0 0 0 -480px;
-  opacity: 0.55;
+  opacity: var(--field-opacity);
   background:
-    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.1) 0px, rgba(255, 255, 255, 0.1) 3px, transparent 3px, transparent 96px),
-    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.035) 0px, rgba(255, 255, 255, 0.035) 1.5px, transparent 1.5px, transparent 24px);
+    repeating-linear-gradient(112deg, var(--field-line) 0px, var(--field-line) 3px, transparent 3px, transparent 96px),
+    repeating-linear-gradient(112deg, var(--field-line-fine) 0px, var(--field-line-fine) 1.5px, transparent 1.5px, transparent 24px);
   animation: field-drift-x 14s linear infinite;
   will-change: transform;
 }
@@ -945,7 +961,7 @@ body {
   left: 0;
   width: 34%;
   height: 140%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06) 45%, rgba(255, 255, 255, 0.14) 50%, rgba(255, 255, 255, 0.06) 55%, transparent);
+  background: linear-gradient(90deg, transparent, var(--field-sweep-edge) 45%, var(--field-sweep) 50%, var(--field-sweep-edge) 55%, transparent);
   animation: onboarding-sweep 9s ease-in-out infinite;
 }
 /* Perf audit 2026-11: the viewport-sized field animates background-position (a repaint every frame) and the beam moves
@@ -972,7 +988,7 @@ body {
   opacity: var(--oled-glow);
 }
 :root[data-oled="on"][data-theme="dark"] .app-background-field {
-  opacity: calc(0.55 * var(--oled-glow));
+  opacity: calc(var(--field-opacity) * var(--oled-glow));
 }
 @media (prefers-color-scheme: dark) {
   :root[data-oled="on"]:not([data-theme="light"]) .app-background-aurora,
@@ -980,31 +996,9 @@ body {
     opacity: var(--oled-glow);
   }
   :root[data-oled="on"]:not([data-theme="light"]) .app-background-field {
-    opacity: calc(0.55 * var(--oled-glow));
+    opacity: calc(var(--field-opacity) * var(--oled-glow));
   }
 }
-@media (prefers-color-scheme: light) {
-  :where(:root:not([data-theme="dark"])) .app-background-field {
-    opacity: 0.7;
-    background:
-      repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.1) 0px, rgba(16, 40, 70, 0.1) 3px, transparent 3px, transparent 96px),
-      repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.04) 0px, rgba(16, 40, 70, 0.04) 1.5px, transparent 1.5px, transparent 24px);
-  }
-  :where(:root:not([data-theme="dark"])) .app-background-sweep {
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18) 45%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0.18) 55%, transparent);
-  }
-}
-/* Manual Day override (Account > Theme); same rules as the media query above. */
-:where(:root[data-theme="light"]) .app-background-field {
-  opacity: 0.7;
-  background:
-    repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.1) 0px, rgba(16, 40, 70, 0.1) 3px, transparent 3px, transparent 96px),
-    repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.04) 0px, rgba(16, 40, 70, 0.04) 1.5px, transparent 1.5px, transparent 24px);
-}
-:where(:root[data-theme="light"]) .app-background-sweep {
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18) 45%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0.18) 55%, transparent);
-}
-
 /* Real FD brand mark (Zach, 2026-10-18 — finally unblocking the "FD
    logomark" gap flagged all day): a solid-black source PNG
    (public/brand-mark.png). This app's :root is dark-first (light values
@@ -1082,8 +1076,8 @@ body {
   inset: 0 0 0 -480px;
   opacity: 0.4;
   background:
-    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.1) 0px, rgba(255, 255, 255, 0.1) 3px, transparent 3px, transparent 96px),
-    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.035) 0px, rgba(255, 255, 255, 0.035) 1.5px, transparent 1.5px, transparent 24px);
+    repeating-linear-gradient(112deg, var(--field-line) 0px, var(--field-line) 3px, transparent 3px, transparent 96px),
+    repeating-linear-gradient(112deg, var(--field-line-fine) 0px, var(--field-line-fine) 1.5px, transparent 1.5px, transparent 24px);
   animation: field-drift-x 14s linear infinite;
   will-change: transform;
 }
@@ -1784,8 +1778,8 @@ a {
   inset: 0 0 0 -480px;
   opacity: 0.4;
   background:
-    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.1) 0px, rgba(255, 255, 255, 0.1) 3px, transparent 3px, transparent 96px),
-    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.035) 0px, rgba(255, 255, 255, 0.035) 1.5px, transparent 1.5px, transparent 24px);
+    repeating-linear-gradient(112deg, var(--field-line) 0px, var(--field-line) 3px, transparent 3px, transparent 96px),
+    repeating-linear-gradient(112deg, var(--field-line-fine) 0px, var(--field-line-fine) 1.5px, transparent 1.5px, transparent 24px);
   animation: field-drift-x 14s linear infinite;
   will-change: transform;
 }
@@ -2688,10 +2682,10 @@ a {
 }
 .fd-landing-dark .onboarding-field {
   inset: 0 0 0 -480px;
-  opacity: 0.55;
+  opacity: var(--field-opacity);
   background:
-    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.1) 0px, rgba(255, 255, 255, 0.1) 3px, transparent 3px, transparent 96px),
-    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.035) 0px, rgba(255, 255, 255, 0.035) 1.5px, transparent 1.5px, transparent 24px);
+    repeating-linear-gradient(112deg, var(--field-line) 0px, var(--field-line) 3px, transparent 3px, transparent 96px),
+    repeating-linear-gradient(112deg, var(--field-line-fine) 0px, var(--field-line-fine) 1.5px, transparent 1.5px, transparent 24px);
   animation: field-drift-x 14s linear infinite;
   will-change: transform;
 }
@@ -2704,9 +2698,9 @@ a {
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.06) 45%,
-    rgba(255, 255, 255, 0.14) 50%,
-    rgba(255, 255, 255, 0.06) 55%,
+    var(--field-sweep-edge) 45%,
+    var(--field-sweep) 50%,
+    var(--field-sweep-edge) 55%,
     transparent
   );
   /* coridian_, 2026-10-19: "on desktop, that background animation looks a
@@ -2802,10 +2796,10 @@ a {
   position: absolute;
   inset: 0 0 0 -480px;
   z-index: 0;
-  opacity: 0.55;
+  opacity: var(--field-opacity);
   background:
-    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.1) 0px, rgba(255, 255, 255, 0.1) 3px, transparent 3px, transparent 96px),
-    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.035) 0px, rgba(255, 255, 255, 0.035) 1.5px, transparent 1.5px, transparent 24px);
+    repeating-linear-gradient(112deg, var(--field-line) 0px, var(--field-line) 3px, transparent 3px, transparent 96px),
+    repeating-linear-gradient(112deg, var(--field-line-fine) 0px, var(--field-line-fine) 1.5px, transparent 1.5px, transparent 24px);
   animation: field-drift-x 14s linear infinite;
   will-change: transform;
   /* coridian_, 2026-10-18: "Account creation does not work" — a real,
@@ -2833,9 +2827,9 @@ a {
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.06) 45%,
-    rgba(255, 255, 255, 0.14) 50%,
-    rgba(255, 255, 255, 0.06) 55%,
+    var(--field-sweep-edge) 45%,
+    var(--field-sweep) 50%,
+    var(--field-sweep-edge) 55%,
     transparent
   );
   animation: onboarding-sweep 7s ease-in-out infinite;
@@ -6302,7 +6296,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   bottom: 0;
   z-index: 5;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.85) 40%);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--color-bg) 85%, transparent) 40%);
   transform: translateY(110%);
   transition: transform 380ms cubic-bezier(0.3, 1.2, 0.5, 1);
   pointer-events: none;
