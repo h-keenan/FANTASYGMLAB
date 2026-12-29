@@ -94,7 +94,7 @@ const home: SimHomeResponse = {
     you_flagged: 1, opp_flagged: 0,
   },
   checklist: [
-    { id: "lineup", label: "Set your lineup", detail: "1 starter slot need attention (out, on bye or empty).", done: false, target: "team", severity: "danger" },
+    { id: "lineup", label: "Set your lineup", detail: "1 starter slot needs attention (out, on bye or empty).", done: false, target: "team", severity: "danger" },
     { id: "offers", label: "Answer trade offers", detail: "2 offers waiting in your inbox.", done: false, target: "trades", severity: "accent" },
   ],
   inbox: { count: 2, open: true, items: [] },

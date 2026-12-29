@@ -50,7 +50,7 @@ import { clearParkedTabs, rootTabsRouter, tabsRouteParams } from './tabsRouter';
 
 
 export type RootStackParamList = {
-  /** The five bottom tabs (navigation/TabsNavigator.tsx). `screen`/`params`/`pop` pick the tab and its root page; `lg` is the league the tabs show (navigation/tabsRouter.ts). */
+  /** The kept-alive tabs (navigation/TabsNavigator.tsx). `screen`/`params`/`pop` pick the tab and its root page; `lg` is the league the tabs show (navigation/tabsRouter.ts). */
   Tabs: { screen?: string; params?: object; initial?: boolean; pop?: boolean; lg?: string } | undefined;
   /** `openAddLeague`: opens Home's Add League sheet on arrival (the header
    * league switcher's "Add a league" row). */

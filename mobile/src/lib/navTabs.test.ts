@@ -136,7 +136,7 @@ test('a redirect page does not stay behind: replace from inside a tab stack remo
   assert.equal(removeRouteDeep(next as never, 'p'), null, 'the only route of a stack is never removed');
 });
 
-test('tab roots are recognised only for the five pages and only for the four navigation actions', () => {
+test('tab roots are recognised only for the tab root pages and only for the four navigation actions', () => {
   assert.deepEqual(tabRootRequest({ type: 'NAVIGATE', payload: { name: 'Trades', params: { a: 1 } } } as never), { name: 'Trades', params: { a: 1 } });
   assert.equal(tabRootRequest({ type: 'NAVIGATE', payload: { name: 'PlayerDetail' } } as never), null);
   assert.equal(tabRootRequest({ type: 'GO_BACK' } as never), null);
@@ -399,4 +399,82 @@ test('random operations at router level: 5 seeds x 200 ops, every tab carries th
     }
   }
   clearParkedTabs();
+});
+
+// ---- League is a kept-alive tab like the others ------------------------------------------------------------------------
+
+test('League is a tab: Teams is its root, not a page above the tabs, and the bar item routes through the tab host', () => {
+  const league = TAB_ROOTS.find((t) => t.key === 'league');
+  assert.deepEqual(league, { key: 'league', tab: 'LeagueTab', route: 'Teams' });
+  assert.ok(!(TAB_STACK_PAGES as readonly string[]).includes('Teams'), 'Teams is no longer a league page');
+  assert.ok(!ROOT_STACK_ROUTES.includes('Teams'), 'and is not registered in the root stack');
+  assert.equal(tabForRoute('Teams')?.tab, 'LeagueTab');
+  assert.equal(tabStackRoutes('Teams')[0], 'Teams');
+  // Players and Waivers stay kept-alive tabs even though the bar does not list them.
+  for (const key of ['players', 'waivers']) assert.ok(TAB_ROOTS.some((t) => t.key === key), `${key} is still a tab`);
+  const footer = read('../components/AppFooter.tsx');
+  assert.doesNotMatch(footer, /popTo\(target\.name/, 'the footer sends League through goToFooterTab like every other tab');
+});
+
+test('every way into Teams (navigate, popTo, replace: links, pushes, redirects) lands on the League tab of the Tabs host', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const { router, options, initial } = rootRouter();
+  for (const type of ['NAVIGATE', 'POP_TO', 'REPLACE'] as const) {
+    const payload = { name: 'Teams', params: { ...L1, initialTab: 'playoff' } };
+    const action = type === 'REPLACE' ? { type, payload, source: initial.routes[0].key } : { type, payload };
+    const next = router.getStateForAction(initial, action as never, options)!;
+    const top = next.routes[next.index];
+    assert.equal(top.name, TABS_ROUTE, type);
+    const p = top.params as any;
+    assert.equal(p.screen, 'LeagueTab', type);
+    assert.equal(p.params.screen, 'Teams', type);
+    assert.equal(p.params.params.initialTab, 'playoff', `${type} keeps the page's own params`);
+  }
+  // From a page above the tabs, Back still goes to where it came from: the Tabs route is pushed on top of the stack that was there.
+  let s = router.getStateForAction(initial, { type: 'NAVIGATE', payload: { name: 'More', params: L1 } } as never, options)!;
+  s = router.getStateForAction(s, { type: 'NAVIGATE', payload: { name: 'Teams', params: L1 } } as never, options)!;
+  assert.equal(s.routes[s.index].name, TABS_ROUTE);
+  const back = router.getStateForAction(s, { type: 'GO_BACK' } as never, options)!;
+  assert.equal(back.routes[back.index].name, 'More', 'Back from League returns to the page it was opened from');
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+});
+
+test('League keeps its state when you leave and return, and a league switch resets it', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const tabs: any = TabRouter({ initialRouteName: 'TodayTab', backBehavior: 'history' });
+  const topts: any = { routeNames: TAB_ROOTS.map((t) => t.tab), routeParamList: {}, routeGetIdList: {} };
+  let t: any = tabs.getInitialState(topts);
+  t = tabs.getStateForAction(t, { type: 'JUMP_TO', payload: { name: 'LeagueTab' } }, topts);
+  t = { ...t, routes: t.routes.map((r: any) => (r.name === 'LeagueTab' ? { ...r, state: { index: 1, routes: [{ name: 'Teams' }, { name: 'TeamRoster' }] } } : r)) };
+  t = tabs.getStateForAction(t, { type: 'JUMP_TO', payload: { name: 'TeamTab' } }, topts);
+  t = tabs.getStateForAction(t, { type: 'JUMP_TO', payload: { name: 'LeagueTab' } }, topts);
+  const lg = t.routes.find((r: any) => r.name === 'LeagueTab');
+  assert.equal(lg.state.index, 1, 'the opened team is still open');
+  assert.equal(lg.state.routes.length, 2);
+  const back = tabs.getStateForAction(t, { type: 'GO_BACK' }, topts);
+  assert.equal(back.routes[back.index].name, 'TeamTab', 'Back from the League tab goes to the tab you came from');
+
+  // Same league: the Tabs route (and League's stack) is kept. Another league: a fresh Tabs route with none of it.
+  const { router, options, initial } = rootRouter();
+  let s = router.getStateForAction(initial, { type: 'NAVIGATE', payload: { name: 'Teams', params: L1 } } as never, options)!;
+  const first = s.routes[s.index];
+  s = { ...s, routes: s.routes.map((r: any) => (r === first ? { ...r, state: { index: 0, routes: [{ name: 'LeagueTab', state: { index: 1, routes: [{ name: 'Teams' }, { name: 'TeamRoster' }] } }] } } : r)) };
+  const same = router.getStateForAction(s, { type: 'NAVIGATE', payload: { name: 'Trades', params: L1 } } as never, options)!;
+  assert.equal(same.routes[same.index].key, first.key);
+  const leagueState = (same.routes[same.index].state as any).routes.find((r: any) => r.name === 'LeagueTab').state;
+  assert.equal(leagueState.index, 1, 'League keeps its place while another tab opens');
+  const other = router.getStateForAction(s, { type: 'NAVIGATE', payload: { name: 'Teams', params: L2 } } as never, options)!;
+  assert.notEqual(other.routes[other.index].key, first.key, 'another league resets every tab, League included');
+  assert.equal(other.routes[other.index].state, undefined);
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+});
+
+test('footer taps: Team from Players/Waivers switches (scroll kept), Team on Team scrolls to top, League is a normal tab', () => {
+  const base = { hasTabs: true, sameLeague: true, tabsFocused: true, mounted: true };
+  for (const onTab of ['players', 'waivers']) assert.equal(planFooterTap({ ...base, focusedKey: onTab, key: 'team' }), 'switch', `Team from ${onTab} goes to the Team tab`);
+  assert.equal(planFooterTap({ ...base, focusedKey: 'team', key: 'team' }), 'tab-press', 'Team again scrolls to top');
+  assert.equal(planFooterTap({ ...base, focusedKey: 'today', key: 'league' }), 'switch');
+  assert.equal(planFooterTap({ ...base, focusedKey: 'league', key: 'league' }), 'tab-press');
+  assert.equal(planFooterTap({ ...base, focusedKey: 'today', key: 'league', mounted: false }), 'navigate');
+  assert.equal(planFooterTap({ ...base, focusedKey: 'today', key: 'league', sameLeague: false }), 'navigate', 'another league rebuilds the tabs');
 });

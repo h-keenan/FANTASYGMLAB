@@ -111,7 +111,8 @@ export default function PlayerListRow({
 }: PlayerListRowProps) {
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const dims = PLAYER_LIST_DENSITY[density];
+  // The founder's list density (2026-12-29): a 36pt photo (43 drawn) in the comfortable row, 28 in the compact one; the row height stays the 44pt touch target.
+  const dims = { ...PLAYER_LIST_DENSITY[density], avatar: density === 'compact' ? 28 : 36 };
   const edge = positionColor(position ?? '', isDark, colors.borderStrong);
   const slots = orderPlayerListStats(stats);
   // The chip and the status-like tags are glyph badges (one strip after the name); only non-status tags stay text pills.

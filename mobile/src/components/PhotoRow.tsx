@@ -78,10 +78,10 @@ export default function PhotoRow({
     >
       {photo ? (
         <View style={extraPhoto ? styles.faces : undefined}>
-          <PlayerAvatar playerId={photo.playerId} name={photo.name} position={photo.position} team={photo.team} tier={photo.tier} size={AVATAR_BASE_SIZE.card} />
+          <PlayerAvatar playerId={photo.playerId} name={photo.name} position={photo.position} team={photo.team} tier={photo.tier} size={AVATAR_BASE_SIZE.row} />
           {extraPhoto ? (
             <View style={styles.overlap}>
-              <PlayerAvatar playerId={extraPhoto.playerId} name={extraPhoto.name} position={extraPhoto.position} team={extraPhoto.team} tier={extraPhoto.tier} size={AVATAR_BASE_SIZE.card} />
+              <PlayerAvatar playerId={extraPhoto.playerId} name={extraPhoto.name} position={extraPhoto.position} team={extraPhoto.team} tier={extraPhoto.tier} size={AVATAR_BASE_SIZE.row} />
             </View>
           ) : null}
         </View>
@@ -119,14 +119,14 @@ export default function PhotoRow({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 60, paddingVertical: spacing.md },
+    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
     faces: { flexDirection: 'row', alignItems: 'center' },
     overlap: { marginLeft: -spacing.md },
     tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: 2 },
     text: { flex: 1, minWidth: 0, gap: 2 },
     title: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
-    sub: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
+    sub: { fontSize: FS.bodySm, lineHeight: 18, color: colors.textSecondary },
     trailing: { alignItems: 'flex-end', flexShrink: 0 },
     trailingTag: { alignSelf: 'center' },
     value: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },

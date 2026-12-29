@@ -37,45 +37,56 @@ export function footerLeagueOf(params: object | null | undefined): FooterLeague 
 }
 
 /**
- * ONE bar, the same five items on every page: Today, Team, Players, Waivers, Trades. Everything else (switch league, all leagues,
- * Moves, Play, news, account...) is in the header's one menu button. Pages without a league of their own use the last league opened.
+ * ONE bar, the same five items on every page, exactly web's league shell (web-next lib/shellNav.ts shellTabs): Today, Team, Trades,
+ * League, More. Players and Waivers are not bar items on the website either: they are tabs of the Team page's own strip (Roster /
+ * Players / Waivers / Matchup), so they stay reachable there. More opens the app's one menu (the where-to-go sheet).
+ * Pages without a league of their own use the last league opened.
  */
 export function footerTabs(): BottomTab[] {
   return [
     { key: 'today', label: 'Today', glyph: 'home' },
     { key: 'team', label: 'Team', glyph: 'team' },
-    { key: 'players', label: 'Players', glyph: 'players' },
-    { key: 'waivers', label: 'Waivers', glyph: 'addDrop' },
     { key: 'trades', label: 'Trades', glyph: 'trades' },
+    { key: 'league', label: 'League', glyph: 'league' },
+    { key: 'more', label: 'More', glyph: 'more' },
   ];
 }
 
+/** Route to lit tab, the same sections as web's LEAGUE_SEGMENT_TAB. */
 const ROUTE_TAB: Record<string, string> = {
   Dashboard: 'today',
   LeagueDetail: 'today',
-  GmTargets: 'today',
-  TeamStance: 'today',
-  Matchup: 'today',
   MyTeam: 'team',
   TeamRoster: 'team',
-  Players: 'players',
-  PlayerDetail: 'players',
-  PlayerCompare: 'players',
-  Waivers: 'waivers',
+  Matchup: 'team',
+  Players: 'team',
+  PlayerDetail: 'team',
+  PlayerCompare: 'team',
+  Waivers: 'team',
+  GmPlan: 'team',
+  GmTargets: 'team',
+  TeamStance: 'team',
+  DraftCenter: 'team',
+  FantasySim: 'team',
+  PickDetail: 'team',
+  CollegeProspects: 'team',
   Trades: 'trades',
   TradeOffer: 'trades',
   TradeHistory: 'trades',
+  Teams: 'league',
+  Games: 'league',
+  Commissioner: 'league',
 };
 
-/** The lit tab for a route; null when the page is none of the five (the menu's pages: Account, News, Draft, League rankings...). */
+/** The lit tab for a route. Like web, any page that is not a section's own page lights More; no route, nothing lit. */
 export function footerActiveTab(routeName: string | null | undefined): string | null {
   if (!routeName) return null;
-  return ROUTE_TAB[routeName] ?? null;
+  return ROUTE_TAB[routeName] ?? 'more';
 }
 
 export type FooterTarget = { name: string; params?: Record<string, unknown> };
 
-/** Where a footer tab goes. Imported (ESPN) leagues only open screens they support, as the family strip does. */
+/** Where a footer tab goes. 'players' and 'waivers' are kept-alive tabs that are not bar items (they are lit under Team and reached from the Team strip). Imported (ESPN) leagues only open screens they support, as the family strip does. */
 export function footerTabTarget(key: string, league: FooterLeague | null): FooterTarget | null {
   if (!league) return null;
   const params = { leagueId: league.leagueId, leagueName: league.leagueName };
@@ -90,6 +101,8 @@ export function footerTabTarget(key: string, league: FooterLeague | null): Foote
       return pick('Players');
     case 'waivers':
       return pick('Waivers');
+    case 'league':
+      return pick('Teams');
     case 'trades': {
       const t = pick('Trades');
       return isEspnLeagueId(league.leagueId) && t.name === 'Trades' ? { name: 'Trades', params: { ...params, initialTab: 'make' } } : t;
@@ -123,12 +136,19 @@ export function footerClearance(safeBottom: number, breathing: number): number {
 }
 
 /**
- * Team-family tabs the bottom bar already offers (Team = Roster, Players, Waivers). While the bar is on screen a page does not repeat them
- * in its own strip; what is left (Matchup) is reached from the matchup card on Today, the Team page and the menu. Without the bar (tablets) the full strip stays.
+ * The Team family's strip (Roster / Players / Waivers / Matchup) always shows its own tabs: the bar no longer offers Players or
+ * Waivers, so this strip is where they live, as on the website. (Kept as a function so callers and the footer state stay one place.)
  */
-const FOOTER_COVERED_FAMILY_TABS: ReadonlySet<string> = new Set(['roster', 'players', 'waivers']);
+export function familyTabKeysAfterFooter<T extends { key: string }>(_family: PageTabFamilyKey, options: readonly T[], _footerShown: boolean): T[] {
+  return [...options];
+}
 
-export function familyTabKeysAfterFooter<T extends { key: string }>(family: PageTabFamilyKey, options: readonly T[], footerShown: boolean): T[] {
-  if (!footerShown || family !== 'team') return [...options];
-  return options.filter((o) => !FOOTER_COVERED_FAMILY_TABS.has(o.key));
+/**
+ * The Team strip's tabs that are kept-alive TABS (Roster = the Team tab, Players, Waivers): picking one switches tabs like the bar does
+ * (no page slide, each place and scroll kept). Matchup is a pushed detail page inside a tab's stack, so it is not in this map and keeps the
+ * strip's in-place replace.
+ */
+const TEAM_STRIP_TAB: Record<string, string> = { roster: 'team', players: 'players', waivers: 'waivers' };
+export function teamStripTabKey(stripKey: string): string | null {
+  return TEAM_STRIP_TAB[stripKey] ?? null;
 }

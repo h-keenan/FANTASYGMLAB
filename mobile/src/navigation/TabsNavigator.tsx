@@ -12,7 +12,7 @@ import { tabStackRouter } from './tabsRouter';
 import { TAB_ROOTS, tabStackRoutes, type RootRouteName } from './routeTable';
 
 /**
- * The five bottom tabs, kept alive.
+ * The six kept-alive tabs (Today, Team, Players, Waivers, Trades, League).
  *
  * Each tab is its own native stack (own history, scroll position and sub-tab). A tab mounts the first time it is opened
  * (`lazy`) and, once another tab is open, is detached from the native view tree, so it costs no drawing.

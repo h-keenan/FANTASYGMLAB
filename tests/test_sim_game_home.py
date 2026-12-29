@@ -145,3 +145,11 @@ def test_team_detail_scouts_any_team():
     mine = client.get(f"/v1/sim/games/{gid}/teams/{league['teams'][0]['team_id']}", headers=hdr()).json()
     assert mine["reason"] == ""
     assert client.get(f"/v1/sim/games/{gid}/teams/nope", headers=hdr()).status_code == 404
+
+
+def test_lineup_checklist_detail_agrees_with_the_count():
+    from modules.sim.game_home import _lineup_detail
+
+    assert _lineup_detail(1) == "1 starter slot needs attention (out, on bye or empty)."
+    assert _lineup_detail(2) == "2 starter slots need attention (out, on bye or empty)."
+    assert _lineup_detail(0) == "Every starter is healthy and playing."

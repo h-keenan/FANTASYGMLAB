@@ -10,8 +10,8 @@ import type { TabIconName } from '../lib/tabIcons';
 import type { ThemeColors } from '../theme';
 
 import { FS, radii, spacing } from '../theme';
-/** Every expandable row on every page is at least this tall, so a stack of them has one rhythm. Twin of web EXPAND_ROW_MIN_HEIGHT. */
-export const EXPAND_ROW_MIN_HEIGHT = 58;
+/** Every expandable row on every page is at least this tall, so a stack of them has one rhythm. Web's is 58; the phone is denser on purpose (founder, 2026-12-29: about 60pt closed with the card padding). */
+export const EXPAND_ROW_MIN_HEIGHT = 52;
 
 export function expandToneColor(tone: CompactTone | undefined, colors: ThemeColors): string {
   switch (tone) {
@@ -26,7 +26,7 @@ export function expandToneColor(tone: CompactTone | undefined, colors: ThemeColo
 }
 
 /** The tinted rounded icon tile (web IconTile): a soft disc of the tone behind a real registry glyph (no emoji). */
-export function IconTile({ icon, tone = 'accent', size = 34, children }: { icon?: TabIconName; tone?: CompactTone; size?: number; children?: ReactNode }) {
+export function IconTile({ icon, tone = 'accent', size = 32, children }: { icon?: TabIconName; tone?: CompactTone; size?: number; children?: ReactNode }) {
   const { colors } = useThemeMode();
   const color = expandToneColor(tone, colors);
   const hex = /^#[0-9a-fA-F]{6}$/.test(color) ? `${color}29` : colors.glassInset;
@@ -98,7 +98,7 @@ export function ExpandHeaderFace({
 /** The expanded content's panel: a subtly tinted surface under the row, never another card. */
 export function ExpandPanel({ children }: { children: ReactNode }) {
   const { colors } = useThemeMode();
-  return <View testID="expand-panel" style={{ gap: spacing.md, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.glassInset }}>{children}</View>;
+  return <View testID="expand-panel" style={{ gap: spacing.sm, padding: spacing.sm + 2, borderRadius: radii.md, backgroundColor: colors.glassInset }}>{children}</View>;
 }
 
 function createStyles(colors: ThemeColors) {

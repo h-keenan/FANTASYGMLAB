@@ -31,6 +31,8 @@ export interface ListRowProps {
   valueTone?: 'default' | 'money';
   /** Replaces the value: a chip, tag or any short node. */
   trailing?: ReactNode;
+  /** One small button at the row's end (a Claim): sits in the row instead of under it, and replaces the chevron (the row still opens on tap). */
+  action?: ReactNode;
   chevron?: boolean;
   onPress?: () => void;
   /** Hairline below the row. Default true. */
@@ -48,6 +50,7 @@ export default function ListRow({
   valueLabel,
   valueTone = 'default',
   trailing,
+  action,
   chevron,
   onPress,
   divider = true,
@@ -56,7 +59,7 @@ export default function ListRow({
 }: ListRowProps) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const showChevron = chevron ?? Boolean(onPress);
+  const showChevron = chevron ?? (Boolean(onPress) && !action);
   const body = (
     <>
       {avatar ? (
@@ -78,6 +81,7 @@ export default function ListRow({
           )}
         </View>
       ) : null}
+      {action ? <View style={styles.action}>{action}</View> : null}
       {showChevron ? <Icon name="chevron-right" size="sm" color={colors.textTertiary} /> : null}
     </>
   );
@@ -111,6 +115,7 @@ function createStyles(colors: ThemeColors) {
     title: { fontSize: FS.bodyLg, fontWeight: fontWeights.semibold, color: colors.textPrimary },
     subtitle: { fontSize: FS.bodySm, color: colors.textSecondary },
     // Shrinks (never past 60% of the row) so a long value wraps under its own width instead of drawing over the title.
+    action: { flexShrink: 0 },
     trailing: { alignItems: 'flex-end', justifyContent: 'center', alignSelf: 'center', flexShrink: 1, maxWidth: '60%' },
     value: { fontSize: FS.titleSm, fontWeight: fontWeights.bold, color: colors.textPrimary, textAlign: 'right' },
     money: { color: colors.success },

@@ -2,7 +2,7 @@
  * Routing for the Tabs host, as a router override on the root stack (no React Native imports: node-testable).
  *
  * Screens and services still navigate by page name (`navigate('Players', ...)`, `popTo('Trades', ...)`, push taps, deep
- * links). Those five names are no longer registered in the root stack: they are the roots of the tabs' own stacks. An
+ * links). Those names are no longer registered in the root stack: they are the roots of the tabs' own stacks. An
  * action that names one of them reaches the root router (it bubbles up from wherever it started) and is rewritten
  * here into "go to Tabs, show that tab, show that page as its root, with these params". The old calls keep working
  * unchanged.
@@ -17,7 +17,7 @@ import { TABS_ROUTE, tabForRoute } from './routeTable.ts';
 type AnyState = NavigationState<ParamListBase> | PartialState<NavigationState<ParamListBase>>;
 type AnyRoute = { key?: string; name: string; params?: object | undefined; state?: AnyState };
 
-/** The page name and params an action asks for, when it asks for one of the five tab roots; else null. */
+/** The page name and params an action asks for, when it asks for one of the tab roots; else null. */
 export function tabRootRequest(action: NavigationAction): { name: string; params: Record<string, unknown> | undefined } | null {
   if (action.type !== 'NAVIGATE' && action.type !== 'PUSH' && action.type !== 'POP_TO' && action.type !== 'REPLACE') return null;
   const payload = (action.payload ?? {}) as { name?: string; params?: Record<string, unknown> };
