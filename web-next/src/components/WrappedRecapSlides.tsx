@@ -8,7 +8,7 @@ import { Surface } from "@/components/ui/Surface";
 import { teamBlockColor } from "@/lib/teamBlockColors";
 import { hasTeamColor, teamColor } from "@/lib/teamColors";
 import { wrappedShortName, type WrappedPlayer, type WrappedTone } from "@/lib/wrapped";
-import { radarPath, radarPoint, radarShape, RECAP_COPY, type RecapAsset, type RecapDraftBody, type RecapPersonaBody, type RecapTradesBody, type RecapWaiverBody } from "@/lib/wrappedRecap";
+import { radarPath, radarPoint, radarShape, recapTrio, RECAP_COPY, type RecapAsset, type RecapDraftBody, type RecapPersonaBody, type RecapTradesBody, type RecapWaiverBody } from "@/lib/wrappedRecap";
 
 import "./wrappedRecap.css";
 
@@ -94,11 +94,11 @@ export function RecapTradesSlide({ body, Counted }: { body: RecapTradesBody; Cou
 }
 
 export function RecapWaiverSlide({ body }: { body: RecapWaiverBody }) {
-  const size = body.photos.length === 1 ? 104 : 64;
+  const trio = recapTrio(body.photos);
   return (
     <div className="wrapped-slide recap-slide" data-testid="wrapped-recap-waiver">
       <div className="recap-trio">
-        {body.photos.map((p, i) => <TeamPhoto key={`${p.id}-${i}`} player={p} size={body.photos.length === 3 && i === 1 ? 84 : size} />)}
+        {trio.map((t, i) => <TeamPhoto key={`${t.player.id}-${i}`} player={t.player} size={t.big ? (trio.length === 1 ? 104 : 84) : 64} />)}
       </div>
       <Surface padding="md" className="recap-panel wrapped-rise" style={rise(1)}>
         <ul className="recap-list">

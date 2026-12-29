@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { normalizeWrappedDeck, wrappedShareModel, wrappedShareText, type WrappedCard } from "./wrapped";
 import { wrappedSlides } from "./wrappedDeck";
-import { isRecapTrades, isRecapWaiver, radarPoint, radarShape, recapDraftSlide, recapPersonaSlide, recapTradesSlide, recapWaiverSlide } from "./wrappedRecap";
+import { isRecapTrades, isRecapWaiver, radarPoint, radarShape, recapTrio, recapDraftSlide, recapPersonaSlide, recapTradesSlide, recapWaiverSlide } from "./wrappedRecap";
 import { ADAMS, draftCard, GIBBS, personaCard, player, realBase, recapDeck, tradesCard, waiverCard } from "./wrappedRecap.fixtures";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -257,5 +257,20 @@ describe("copy and geometry", () => {
     const shape = radarShape(100, 100, 50, [0, 1, 0, 1]);
     expect(shape[0].y).toBeLessThan(100);
     expect(shape[1].x).toBeCloseTo(150);
+  });
+});
+
+describe("waiver photo order", () => {
+  const names = (n: number) => {
+    const all = (waiverCard().data as { pickups: unknown[] }).pickups;
+    const b = body(recapWaiverSlide(waiverCard({ pickups: all.slice(0, n) }), false), "recapWaiver");
+    return recapTrio(b.photos).map((t) => [t.player.name, t.big]);
+  };
+  it("the top pickup is the big middle photo: 2nd, 1st, 3rd", () => {
+    expect(names(3)).toEqual([["Ladd McConkey", false], ["Bucky Irving", true], ["Brock Bowers", false]]);
+  });
+  it("two pickups put the top one big on the right, one pickup is just the top", () => {
+    expect(names(2)).toEqual([["Ladd McConkey", false], ["Bucky Irving", true]]);
+    expect(names(1)).toEqual([["Bucky Irving", true]]);
   });
 });

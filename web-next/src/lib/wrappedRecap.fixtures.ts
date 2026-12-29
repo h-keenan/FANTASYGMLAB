@@ -4,13 +4,13 @@ import type { WrappedCard, WrappedDeck, WrappedPlayer } from "./wrapped";
 export const player = (id: string, name: string, pos: string, team: string): WrappedPlayer => ({ id, headshot_id: /^\d+$/.test(id) ? id : null, name, pos, team });
 
 export const GIBBS = player("9221", "Jahmyr Gibbs", "RB", "DET");
-export const ADAMS = player("4034", "Davante Adams", "WR", "LV");
-export const IRVING = player("9493", "Bucky Irving", "RB", "TB");
-export const MCCONKEY = player("10859", "Ladd McConkey", "WR", "LAC");
+export const ADAMS = player("2133", "Davante Adams", "WR", "LAR");
+export const IRVING = player("11584", "Bucky Irving", "RB", "TB");
+export const MCCONKEY = player("11635", "Ladd McConkey", "WR", "LAC");
 export const BOWERS = player("11604", "Brock Bowers", "TE", "LV");
-export const CHASE = player("8137", "Ja'Marr Chase", "WR", "CIN");
-export const NACUA = player("11632", "Puka Nacua", "WR", "LAR");
-export const LONDON = player("11631", "Drake London", "WR", "ATL");
+export const CHASE = player("7564", "Ja'Marr Chase", "WR", "CIN");
+export const NACUA = player("9493", "Puka Nacua", "WR", "LAR");
+export const LONDON = player("8112", "Drake London", "WR", "ATL");
 export const DANIELS = player("11566", "Jayden Daniels", "QB", "WAS");
 
 const card = (id: string, eyebrow: string, title: string, sub: string | null, data: Record<string, unknown> | null): WrappedCard => ({ id, eyebrow, title, sub, pro: false, locked: false, data });

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
 import PressableScale from './PressableScale';
-import { SheetModal, useSheetDismissGesture } from './SwipeDismissSheet';
+import { SheetModal, SheetScrollProvider, useSheetDismissGesture } from './SwipeDismissSheet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { EASE, MOTION_MS } from '../lib/motion';
 import { overlayStack } from '../lib/overlayStack';
@@ -108,7 +108,7 @@ export default function StoryCarousel({
   // conflict with.
   const pullY = useSharedValue(0);
   const screenHeight = useSharedValue(0);
-  const { gesture: pullGesture } = useSheetDismissGesture({ translateY: pullY, sheetHeight: screenHeight, onDismiss: () => overlayStack.closeAll(), enabled: !hidden, profile: STORY_PROFILE });
+  const { gesture: pullGesture, scrollContext } = useSheetDismissGesture({ translateY: pullY, sheetHeight: screenHeight, onDismiss: () => overlayStack.closeAll(), enabled: !hidden, profile: STORY_PROFILE });
   const pullStyle = useAnimatedStyle(() => {
     const progress = screenHeight.value > 0 ? Math.min(1, Math.max(0, pullY.value / screenHeight.value)) : 0;
     return { opacity: 1 - 0.55 * progress, transform: [{ translateY: pullY.value }, { scale: 1 - 0.1 * progress }] };
@@ -185,7 +185,7 @@ export default function StoryCarousel({
             }}
           />
           <Animated.View style={[styles.page, { opacity: reduceMotion ? 1 : slide, transform: reduceMotion ? [] : [{ translateX }, { scale: slide.interpolate({ inputRange: [0, 1], outputRange: [0.985, 1] }) }] }]} pointerEvents="box-none" key={page.key} testID={`story-page-${page.key}`}>
-            {page.content}
+            <SheetScrollProvider value={scrollContext}>{page.content}</SheetScrollProvider>
           </Animated.View>
         </View>
         {page.footer ? <View style={styles.foot}>{page.footer}</View> : null}

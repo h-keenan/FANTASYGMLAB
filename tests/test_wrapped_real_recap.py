@@ -439,3 +439,52 @@ def test_copy_has_no_em_dash_or_emoji():
              draft_data=draft_data([pick(1, 1, 12, 1), pick(2, 2, 14, 1)]))
     blob = repr(d)
     assert "—" not in blob and "–" not in blob and all(ord(ch) < 0x2600 for ch in blob)
+
+
+# ---- a team taken over mid-season, and a league with no draft yet
+
+def test_draft_picks_made_by_a_previous_manager_are_not_yours():
+    spec = dspec()
+    mine = pick(3, 1, 12, 1)
+    mine["picked_by"] = "old-manager"
+    picks = [pick(1, 2, 14, 1), mine, pick(5, 3, 16, 2)]
+    d = deck(spec, {1: []}, draft_data=draft_data(picks), owner_ids=["new-manager"])
+    assert card(d, "draft") is None
+    assert "previous manager" in d["unavailable"]["draft"]
+    assert "your round" not in d["unavailable"]["draft"].lower()
+
+
+def test_draft_keeps_picks_the_current_manager_or_a_co_owner_made_or_with_no_picker_named():
+    spec = dspec()
+    a = pick(3, 1, 12, 1)
+    a["picked_by"] = "co-owner"
+    b = pick(5, 1, 13, 2)
+    b["picked_by"] = ""
+    d = deck(spec, {1: []}, draft_data=draft_data([pick(1, 2, 14, 1), a, b, pick(6, 3, 16, 2)]), owner_ids=["new-manager", "co-owner"])
+    assert card(d, "draft")["data"]["picks_total"] == 2
+
+
+def test_draft_mixed_ownership_counts_only_the_current_managers_picks():
+    spec = dspec()
+    old = pick(3, 1, 12, 1)
+    old["picked_by"] = "old-manager"
+    new = pick(5, 1, 13, 2)
+    new["picked_by"] = "new-manager"
+    data = card(deck(spec, {1: []}, draft_data=draft_data([pick(1, 2, 14, 1), old, new, pick(6, 3, 16, 2)]), owner_ids=["new-manager"]), "draft")["data"]
+    assert data["picks_total"] == 1 and data["best"]["player"]["id"] == "13"
+
+
+def test_persona_loyalty_ignores_a_previous_managers_draft_picks():
+    spec = dspec()
+    old = pick(3, 1, 12, 1)
+    old["picked_by"] = "old-manager"
+    picks = [pick(1, 2, 14, 1), old, pick(5, 3, 16, 2), pick(6, 4, 17, 2)]
+    d = deck(spec, {1: [tx("trade", rids=(1, 2)), tx("waiver", adds={"3": 1})]}, draft_data=draft_data(picks), owner_ids=["new-manager"])
+    persona = card(d, "persona")["data"]
+    assert persona["axes"]["keeps"] is None and "keeps" in persona["axes_missing"]
+
+
+def test_no_draft_yet_in_a_new_league_is_a_plain_reason_not_a_card():
+    for status in ("pre_draft", "drafting"):
+        d = deck(dspec(), {1: []}, draft_data=draft_data([], status=status))
+        assert card(d, "draft") is None and "not finished" in d["unavailable"]["draft"]

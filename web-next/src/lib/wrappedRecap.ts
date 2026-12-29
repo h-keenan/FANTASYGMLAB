@@ -281,6 +281,13 @@ export function recapWaiverSlide(card: WrappedCard, partial: boolean): RecapSlid
   };
 }
 
+/** The waiver photo cluster, top pickup big in the middle: 2nd, 1st, 3rd (with two: 2nd, 1st; with one: just the 1st). */
+export function recapTrio(photos: WrappedPlayer[]): { player: WrappedPlayer; big: boolean }[] {
+  const [first, second, third] = photos;
+  if (!first) return [];
+  return [second, first, third].filter((p): p is WrappedPlayer => !!p).map((p) => ({ player: p, big: p === first }));
+}
+
 // ---------------------------------------------------------------- draft class
 
 function draftHeadline(best: Record<string, unknown>, auction: boolean): string {

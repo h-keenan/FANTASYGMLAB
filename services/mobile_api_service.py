@@ -8795,6 +8795,7 @@ def get_league_wrapped(
         team_name=str((profiles.get(str(my_roster_id)) or {}).get("team_name") or "Your team"),
         playoff_data=playoff_data, transactions=transactions, recap_cards=recap,
         league_settings=league.get("settings") if isinstance(league.get("settings"), dict) else None, draft_data=draft_data,
+        owner_ids=[str(o) for o in [(my_roster or {}).get("owner_id"), *((my_roster or {}).get("co_owners") or [])] if o],
     )
     return {"ok": True, "wrapped": deck, "reason": ""}
 

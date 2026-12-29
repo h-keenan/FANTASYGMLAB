@@ -1,17 +1,18 @@
 import React, { type ComponentType } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 
 import AppText from './AppText';
 import GlassCard from './GlassCard';
 import Money from './Money';
 import PlayerAvatar from './PlayerAvatar';
+import { SheetScrollView } from './SwipeDismissSheet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 import { teamBlockColor } from '../lib/teamBlockColors';
 import { hasTeamColor, teamColor } from '../lib/teamColors';
 import { wrappedShortName, type WrappedPlayer, type WrappedTone } from '../lib/wrapped';
-import { radarPath, radarPoint, radarShape, RECAP_COPY, type RecapAsset, type RecapDraftBody, type RecapPersonaBody, type RecapTradesBody, type RecapWaiverBody } from '../lib/wrappedRecap';
+import { radarPath, radarPoint, radarShape, recapTrio, RECAP_COPY, type RecapAsset, type RecapDraftBody, type RecapPersonaBody, type RecapTradesBody, type RecapWaiverBody } from '../lib/wrappedRecap';
 
 type CountedComponent = ComponentType<{ value: string; style: object }>;
 type RiseComponent = ComponentType<{ i?: number; children: React.ReactNode; style?: object }>;
@@ -27,12 +28,12 @@ function TeamPhoto({ player, size, colors }: { player: WrappedPlayer; size: numb
   );
 }
 
-/** The slide's content scrolls when it is taller than the page (the largest text size), and sits centered when it fits. */
+/** The slide's content scrolls when it is taller than the page (the largest text size), and sits centered when it fits. SheetScrollView reports its offset to the story's pull-down gesture, so swipe-down closes only from the top. */
 function RecapPage({ children, styles }: { children: React.ReactNode; styles: Styles }) {
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} overScrollMode="never">
+    <SheetScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
       {children}
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 
@@ -108,14 +109,14 @@ export function RecapTradesSlide({ body, colors, styles, Counted, Rise }: { body
 }
 
 export function RecapWaiverSlide({ body, colors, styles, Rise }: { body: RecapWaiverBody; colors: ThemeColors; styles: Styles; Rise: RiseComponent }) {
-  const size = body.photos.length === 1 ? 104 : 64;
+  const trio = recapTrio(body.photos);
   return (
     <RecapPage styles={styles}>
       <View style={styles.slide} testID="wrapped-recap-waiver">
         <View style={styles.trio}>
-          {body.photos.map((p, i) => (
-            <View key={`${p.id}-${i}`} style={[styles.trioFace, body.photos.length === 3 && i === 1 ? { zIndex: 1 } : null]}>
-              <TeamPhoto player={p} size={body.photos.length === 3 && i === 1 ? 84 : size} colors={colors} />
+          {trio.map((t, i) => (
+            <View key={`${t.player.id}-${i}`} style={[styles.trioFace, t.big && trio.length > 1 ? { zIndex: 1 } : null]}>
+              <TeamPhoto player={t.player} size={t.big ? (trio.length === 1 ? 104 : 84) : 64} colors={colors} />
             </View>
           ))}
         </View>

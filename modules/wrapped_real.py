@@ -87,6 +87,7 @@ def build_real_wrapped(
     roster_positions: Sequence[Any] | None = None, playoff_data: Mapping[str, Any] | None = None,
     transactions: Mapping[int, Sequence[Mapping[str, Any]] | None] | None = None, recap_cards: bool = False,
     league_settings: Mapping[str, Any] | None = None, draft_data: Mapping[str, Any] | None = None,
+    owner_ids: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """``weeks[i]`` is Sleeper's ``/matchups/{i+1}`` list; weeks with no points for anyone (not played yet) are skipped.
     ``recap_cards`` (off by default) adds the trades, waiver, draft and persona cards from modules.wrapped_real_recap."""
@@ -209,7 +210,7 @@ def build_real_wrapped(
     if recap_cards:
         extra, why = build_recap_cards(
             weeks, played, my_roster_id, transactions=transactions, lookup=lookup, league_settings=league_settings, draft_data=draft_data,
-            roster_positions=roster_positions, season=season, partial=partial)
+            roster_positions=roster_positions, season=season, partial=partial, owner_ids=owner_ids)
         cards.extend(extra)
         unavailable.update(why)
 

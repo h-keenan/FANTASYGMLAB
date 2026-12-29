@@ -266,6 +266,16 @@ def _got_away(
 
 # ---------------------------------------------------------------- draft
 
+def made_by_me(pick: Mapping[str, Any], owner_ids: Sequence[str] | None) -> bool:
+    """False only when Sleeper names who made the pick and it is not the roster's current manager (a team taken over after the draft).
+    With no owner known, or no ``picked_by`` on the pick, the roster that made it decides."""
+
+    if not owner_ids:
+        return True
+    who = str(pick.get("picked_by") or "")
+    return not who or who in {str(o) for o in owner_ids}
+
+
 def choose_draft(drafts: Sequence[Mapping[str, Any]] | None, season: str) -> Mapping[str, Any] | None:
     """This league's draft for the season: a finished one beats an unfinished one, then the most recent start."""
 
@@ -298,7 +308,7 @@ def _grade(score: float) -> str:
 
 def draft_card(
     draft_data: Mapping[str, Any] | None, rid: int, weeks: Sequence[Sequence[Mapping[str, Any]]], lookup: Mapping[str, Mapping[str, Any]],
-    *, season: str, partial: bool,
+    *, season: str, partial: bool, owner_ids: Sequence[str] | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     if draft_data is None:
         return None, "We could not read this league's draft right now."
@@ -341,7 +351,7 @@ def draft_card(
         taken = {str(p["player_id"]): i + 1 for i, p in enumerate(order)}
         score_of = {str(p["player_id"]): pts.get(str(p["player_id"]), 0.0) for p in pool}
         for p in pool:
-            if p["roster_id"] != rid:  # the roster that made the pick owns it, whoever held the slot first
+            if p["roster_id"] != rid or not made_by_me(p, owner_ids):  # the roster that made the pick owns it, unless a previous manager made it
                 continue
             pid = str(p["player_id"])
             finish = 1 + sum(1 for v in score_of.values() if v > score_of[pid])
@@ -357,7 +367,10 @@ def draft_card(
                 per = (no - 1) % teams + 1 if teams else None
                 row.update({"overall": no, "round": p.get("round"), "pick": per, "label": f"{p.get('round')}.{per:02d}" if per and p.get("round") else None})
             rows.append({**row, "_k": (score, n - finish, -no)})
-    mine_all = [p for p in picks if p["roster_id"] == rid]
+    on_roster = [p for p in picks if p["roster_id"] == rid]
+    mine_all = [p for p in on_roster if made_by_me(p, owner_ids)]
+    if on_roster and not mine_all:
+        return None, "This team's picks in the draft were made by a previous manager, so there is nothing of yours to show."
     if not mine_all:
         return None, "You did not make any picks in this season's draft."
     if not rows:
@@ -366,7 +379,7 @@ def draft_card(
     for r in rows:
         r.pop("_k")
     return {"kind": kind, "type": dtype, "season": season, "teams": teams, "best": rows[0], "others": rows[1:1 + MAX_OTHER_PICKS],
-            "graded": len(rows), "kept": sum(1 for p in kept if p["roster_id"] == rid), "picks_total": len(mine_all),
+            "graded": len(rows), "kept": sum(1 for p in kept if p["roster_id"] == rid and made_by_me(p, owner_ids)), "picks_total": len(mine_all),
             "points_so_far": partial, "rule": GRADE_RULE}, None
 
 
@@ -419,7 +432,7 @@ def classify(axes: Mapping[str, float | None]) -> tuple[str, str | None]:
 def persona_card(
     weeks: Sequence[Sequence[Mapping[str, Any]]], played: Sequence[tuple[int, Sequence[Mapping[str, Any]]]], rid: int,
     roster_ids: Sequence[int], transactions: Mapping[int, Sequence[Mapping[str, Any]] | None] | None, lookup: Mapping[str, Mapping[str, Any]],
-    roster_positions: Sequence[Any] | None, draft_data: Mapping[str, Any] | None, *, partial: bool,
+    roster_positions: Sequence[Any] | None, draft_data: Mapping[str, Any] | None, *, partial: bool, owner_ids: Sequence[str] | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     rids = list(dict.fromkeys(roster_ids))
     tx_ok = transactions is not None and any(v is not None for v in transactions.values())
@@ -447,6 +460,8 @@ def persona_card(
         drafted: dict[int, set[str]] = {}
         for p in (draft_data or {}).get("picks") or ():
             if isinstance(p, Mapping) and p.get("player_id") and isinstance(p.get("roster_id"), int) and not p.get("is_keeper"):
+                if p["roster_id"] == rid and not made_by_me(p, owner_ids):
+                    continue  # a previous manager's pick is not part of your loyalty
                 drafted.setdefault(p["roster_id"], set()).add(str(p["player_id"]))
         for r, pids in drafted.items():
             row = final.get(r) or {}
@@ -491,6 +506,7 @@ def build_recap_cards(
     weeks: Sequence[Sequence[Mapping[str, Any]]], played: Sequence[tuple[int, Sequence[Mapping[str, Any]]]], my_roster_id: int, *,
     transactions: Mapping[int, Sequence[Mapping[str, Any]] | None] | None, lookup: Mapping[str, Mapping[str, Any]],
     league_settings: Mapping[str, Any] | None, draft_data: Mapping[str, Any] | None, roster_positions: Sequence[Any] | None, season: str, partial: bool,
+    owner_ids: Sequence[str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, str]]:
     """``(cards, unavailable)``: each of the four cards is built on its own, a failure only costs that card."""
 
@@ -535,8 +551,8 @@ def build_recap_cards(
     else:
         reason = no_moves if not tx_ok and transactions is not None else "This league's weekly player scores were not available, so this card is left out."
         unavailable["trades"] = unavailable["waiver"] = reason
-    run("draft", lambda: draft_card(draft_data, my_roster_id, weeks, lookup, season=season, partial=partial))
-    run("persona", lambda: persona_card(weeks, played, my_roster_id, roster_ids, transactions, lookup, roster_positions, draft_data, partial=partial))
+    run("draft", lambda: draft_card(draft_data, my_roster_id, weeks, lookup, season=season, partial=partial, owner_ids=owner_ids))
+    run("persona", lambda: persona_card(weeks, played, my_roster_id, roster_ids, transactions, lookup, roster_positions, draft_data, partial=partial, owner_ids=owner_ids))
     return cards, unavailable
 
 
