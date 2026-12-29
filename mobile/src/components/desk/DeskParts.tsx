@@ -9,6 +9,7 @@ import Skeleton from '../Skeleton';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import { teamLogoUrl } from '../../lib/avatarFallback';
 import { GAME_TINT_ALPHA, tint, type DeskGameView } from '../../lib/deskView';
+import { cardSurface } from '../GlassCard';
 import { FS, fontWeights, radii, spacing } from '../../theme';
 
 /** A Desk window's face: exactly the shared card (GlassCard's fill, rim and radius), so a Desk panel and a GlassCard cannot drift apart. */
@@ -18,7 +19,7 @@ export function usePanel() {
     () => ({
       colors,
       isDark,
-      panel: { backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: StyleSheet.hairlineWidth * 1.5, borderRadius: radii.lg } as ViewStyle,
+      panel: cardSurface(colors) as ViewStyle,
       divider: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(60,60,67,0.16)',
       live: isDark ? '#8ec5ff' : '#0a5db8',
     }),
@@ -123,9 +124,9 @@ export function DeskSkeleton({ beginner }: { beginner: boolean }) {
 }
 
 export const styles = StyleSheet.create({
-  rail: { paddingHorizontal: spacing.md, gap: 9, paddingVertical: 4 },
-  gameCard: { minWidth: 132, minHeight: 68, borderRadius: 14, overflow: 'hidden' },
-  gameFill: { flex: 1, paddingHorizontal: 11, paddingVertical: 7, gap: 2, justifyContent: 'center' },
+  rail: { paddingHorizontal: spacing.md, gap: spacing.sm, paddingVertical: spacing.xs },
+  gameCard: { minWidth: 132, minHeight: 68, borderRadius: radii.md, overflow: 'hidden' },
+  gameFill: { flex: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: 2, justifyContent: 'center' },
   gameStatus: { fontSize: FS.caption, lineHeight: 16, fontWeight: fontWeights.semibold },
   gameLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   gameTeam: { fontSize: FS.bodySm, fontWeight: fontWeights.semibold, color: '#ffffff', flex: 1 },

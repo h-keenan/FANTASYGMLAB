@@ -333,7 +333,7 @@ function UsageTile({ trend, loading, locked, compact, ink, tileStyle }: { trend:
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    wrap: { marginBottom: spacing.lg, gap: layout.innerGap },
+    wrap: { gap: layout.innerGap },
     // One grid: photo, then name / facts / tier in one column, then the three equal tiles. The team colour (when there is one) is this block's fill.
     headerGrid: { gap: layout.innerGap },
     identityRow: { flexDirection: 'row', alignItems: 'center', gap: layout.innerGap },

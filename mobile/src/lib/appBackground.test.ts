@@ -12,7 +12,7 @@ test('the page background is the website recipe drawn as vector art, not a photo
   assert.ok(!existsSync(fileURLToPath(new URL('../../assets/stadium-bg.jpg', import.meta.url).href)));
   assert.doesNotMatch(src, /expo-image|BlurView|blurRadius/);
   assert.match(src, /RadialGradient/);
-  assert.match(src, /useReducedMotion/);
+  assert.doesNotMatch(src, /reanimated|Animated|useSharedValue/, 'the background is one static drawing: no animation to cost frames');
 });
 
 test('the field lines repeat seamlessly: fine period divides the coarse period', () => {

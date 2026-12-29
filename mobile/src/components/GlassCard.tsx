@@ -96,14 +96,19 @@ export default function GlassCard({
   );
 }
 
+/** The card's fill, rim and corner: the one surface definition (the desk panel and every other card-like wrapper reuse it). */
+export function cardSurface(colors: ThemeColors) {
+  return {
+    backgroundColor: colors.glass,
+    borderRadius: radii.lg,
+    borderWidth: StyleSheet.hairlineWidth * 1.5,
+    borderColor: colors.glassBorder,
+  } as const;
+}
+
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    card: {
-      backgroundColor: colors.glass,
-      borderRadius: radii.lg, // web --radius-panel (20)
-      borderWidth: StyleSheet.hairlineWidth * 1.5,
-      borderColor: colors.glassBorder,
-    },
+    card: cardSurface(colors),
     radiusMd: { borderRadius: radii.md },
     highlight: { ...StyleSheet.absoluteFillObject, borderRadius: radii.lg },
     primary: {

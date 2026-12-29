@@ -73,7 +73,7 @@ export default function HeroCard({
             {leading}
             <View style={styles.headerText}>
               {kicker ? <AppText style={[styles.kicker, ink ? { color: ink } : null]}>{kicker}</AppText> : null}
-              <AppText style={[styles.title, ink ? { color: ink } : null]} numberOfLines={2}>{title}</AppText>
+              <AppText style={[styles.title, ink ? { color: ink } : null]}>{title}</AppText>
               {subtitle ? <AppText style={[styles.subtitle, ink ? { color: ink } : null]}>{subtitle}</AppText> : null}
             </View>
             {tags}

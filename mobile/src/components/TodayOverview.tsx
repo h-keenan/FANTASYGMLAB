@@ -27,7 +27,8 @@ import { playerSurname } from '../lib/playerNameDisplay';
 import { statusRing } from '../lib/statusHeader';
 import { BENTO_GAP, BENTO_SLOTS } from '../lib/todayBento';
 import { isQuietRow, quietLine, wordClamp, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from '../lib/todayOverview';
-import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
+import { LINK_HIT_SLOP, layout, radii, spacing, type ThemeColors, FS } from '../theme';
+import { cardSurface } from './GlassCard';
 import { Icon } from './Icon';
 
 function ref(p: OverviewPlayer) {
@@ -168,7 +169,7 @@ export default function TodayOverview({
     if (!chip) return null;
     const color = chip.up ? colors.deltaUp : colors.deltaDown;
     return (
-      <View testID="overview-status-chip" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4, backgroundColor: `${color}26`, borderColor: `${color}61`, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
+      <View testID="overview-status-chip" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs, backgroundColor: `${color}26`, borderColor: `${color}61`, borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 1 }}>
         <Icon name={chip.icon} size="sm" color={color} />
         <AppText style={{ color, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6 }} numberOfLines={1}>
           {chip.text.toUpperCase()}
@@ -571,7 +572,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     block: { gap: spacing.sm },
     grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: BENTO_GAP },
-    panel: { width: '100%', gap: spacing.sm, padding: spacing.md, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, backgroundColor: colors.glass },
+    panel: { width: '100%', gap: spacing.sm, padding: layout.cardPadding, ...cardSurface(colors) },
     panelAction: { flexDirection: 'row' },
     detail: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     detailText: { flex: 1, minWidth: 0, color: colors.textSecondary, fontSize: FS.bodySm },
@@ -583,7 +584,7 @@ function createStyles(colors: ThemeColors) {
     bottomRow: { marginTop: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     ringRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     faces: { flexDirection: 'row', alignItems: 'center' },
-    more: { marginLeft: -8, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceSolid, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder },
+    more: { marginLeft: -spacing.sm, width: 28, height: 28, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceSolid, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder },
     moreText: { fontSize: FS.caption, fontWeight: '800', color: colors.textSecondary },
     leadRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     leadText: { flex: 1, minWidth: 0 },
@@ -603,7 +604,7 @@ function createStyles(colors: ThemeColors) {
     newsHeadline: { minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     seeAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     also: { gap: spacing.sm },
-    alsoSurface: { overflow: 'hidden', borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, backgroundColor: colors.glass },
+    alsoSurface: { overflow: 'hidden', ...cardSurface(colors) },
     alsoDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     alsoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
     alsoTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 4 },
@@ -612,7 +613,7 @@ function createStyles(colors: ThemeColors) {
     quietReason: { fontSize: FS.bodySm, color: colors.textTertiary },
     lead: { color: colors.textSecondary, fontSize: FS.bodySm },
     link: { color: colors.accent, fontWeight: '700', fontSize: FS.body },
-    upsell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.premium, backgroundColor: colors.surface },
+    upsell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.md, ...cardSurface(colors), borderColor: colors.premium },
     upsellText: { color: colors.textPrimary, fontWeight: '700', flexShrink: 1 },
     upsellCta: { color: colors.premium, fontWeight: '700' },
   });

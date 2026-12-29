@@ -67,8 +67,6 @@ export const FIELD_LEAN = 0.404;
 /** Horizontal distance between two coarse lines (96px along the 112deg axis / cos(22deg)); the fine lines repeat 4x inside it. */
 export const FIELD_PERIOD = 104;
 export const FIELD_FINE_PERIOD = FIELD_PERIOD / 4;
-/** One drift loop moves exactly one period, so the loop is seamless. Slow on purpose (calm background). */
-export const FIELD_DRIFT_MS = 9000;
 
 /** Straight line segments covering a w x h screen, `count` lines `period` apart, leaning by FIELD_LEAN. Extra lines on both sides so the drift never shows an edge. */
 export function fieldLinePath(w: number, h: number, period: number): string {

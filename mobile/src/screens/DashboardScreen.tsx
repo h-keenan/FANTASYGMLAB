@@ -887,7 +887,7 @@ function TopPriorityTradeCard({
       <View style={styles.cardHeaderRow}>
         <Ionicons name="flash" size={15} color={colors.accent} style={styles.cardIcon} />
         <AppText style={[styles.cardLabel, { color: colors.accent }]}>TOP PRIORITY</AppText>
-        {isNew ? <ToneBadge solid size="xs" label="NEW" color={colors.accent} textColor={colors.onAccent} style={{ marginLeft: 4 }} /> : null}
+        {isNew ? <ToneBadge solid size="xs" label="NEW" color={colors.accent} textColor={colors.onAccent} style={{ marginLeft: spacing.xs }} /> : null}
         <ToneBadge label="Trade" icon="swap-horizontal" color={colors.textSecondary} style={styles.tradeBadge} />
       </View>
       <AppText style={styles.cardHeadline}>{presentation.partner_team_name}</AppText>
@@ -981,7 +981,7 @@ export function BriefingCard({
       <View style={styles.cardHeaderRow}>
         <Ionicons name={meta.icon} size={15} color={meta.color} style={styles.cardIcon} />
         <AppText style={[styles.cardLabel, { color: meta.color }]}>{meta.label.toUpperCase()}</AppText>
-        {isNew ? <ToneBadge solid size="xs" label="NEW" color={colors.accent} textColor={colors.onAccent} style={{ marginLeft: 4 }} /> : null}
+        {isNew ? <ToneBadge solid size="xs" label="NEW" color={colors.accent} textColor={colors.onAccent} style={{ marginLeft: spacing.xs }} /> : null}
         {/* Real signal for why this tile leads the priority ladder (roster
             need > injury pressure > future risk > upgrade opportunity) —
             not a fabricated confidence score, since that ladder is a strict
@@ -1288,7 +1288,7 @@ function createStyles(colors: ThemeColors) {
   cardHeaderRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs },
   cardIcon: { marginRight: spacing.xs },
   cardLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4 },
-  cardHeadline: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
+  cardHeadline: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
   cardReason: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20, marginTop: spacing.sm },
   tradeBadge: { marginLeft: 'auto' },
   sidesStack: { gap: spacing.sm, marginTop: spacing.sm },

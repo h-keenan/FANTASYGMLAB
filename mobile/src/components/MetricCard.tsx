@@ -221,7 +221,7 @@ function createStyles(colors: ThemeColors) {
       gap: spacing.xs,
       marginTop: 2,
     },
-    denseCard: { alignItems: 'center', paddingHorizontal: spacing.xs, paddingVertical: 6, gap: 2 },
+    denseCard: { alignItems: 'center', paddingHorizontal: spacing.xs, paddingVertical: spacing.xs, gap: 2 },
     denseLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' },
     denseLabel: { flexShrink: 1, fontSize: FS.caption, color: colors.textTertiary },
     denseValueRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 4, maxWidth: '100%' },
@@ -231,8 +231,8 @@ function createStyles(colors: ThemeColors) {
     centeredText: { textAlign: 'center', justifyContent: 'center' },
     valueCentered: { textAlign: 'center', fontVariant: ['tabular-nums'] },
     labelTextRow: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-    labelIcon: { marginRight: 4 },
-    labelAccessory: { marginLeft: 4, flexShrink: 0 },
+    labelIcon: { marginRight: spacing.xs },
+    labelAccessory: { marginLeft: spacing.xs, flexShrink: 0 },
     label: {
       flexShrink: 1,
       fontSize: FS.caption,
@@ -240,9 +240,9 @@ function createStyles(colors: ThemeColors) {
       letterSpacing: 0.3,
     },
     value: { fontSize: FS.headline, lineHeight: 30, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    pctlRow: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
+    pctlRow: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: spacing.xs },
     pctlText: { fontSize: FS.caption, fontWeight: '600', letterSpacing: 0.2 },
-    noteText: { fontSize: FS.caption, fontWeight: '600', letterSpacing: 0.2, marginTop: 3 },
+    noteText: { fontSize: FS.caption, fontWeight: '600', letterSpacing: 0.2, marginTop: spacing.xs },
     // Neutral pill, deliberately quieter than the percentile/position
     // badges — it's disambiguating metadata ("is this a season total or a
     // per-game rate"), not a judgment on the number, so it borrows
@@ -250,7 +250,7 @@ function createStyles(colors: ThemeColors) {
     periodTag: {
       borderRadius: radii.pill,
       backgroundColor: `${colors.textTertiary}26`,
-      paddingHorizontal: 5,
+      paddingHorizontal: spacing.xs,
       paddingVertical: 1,
     },
     periodTagText: {

@@ -45,7 +45,7 @@ import { formatRank, rankFill } from '../lib/percentile';
 import { queryKeys } from '../lib/queryKeys';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { openInsight } from '../lib/insightNav';
 import type { InsightKey } from '../lib/insightLinks';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -487,10 +487,10 @@ function createStyles(colors: ThemeColors) {
   roomMeterSegment: { flex: 1, height: 6, borderRadius: 3 },
   analysisBody: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20, paddingBottom: spacing.sm },
   analysisNotes: { marginTop: spacing.sm },
-  compBar: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', marginBottom: spacing.md },
+  compBar: { flexDirection: 'row', height: 12, borderRadius: radii.pill, overflow: 'hidden', marginBottom: spacing.md },
   compLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   compLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  compDot: { width: 8, height: 8, borderRadius: 4 },
+  compDot: { width: 8, height: 8, borderRadius: radii.pill },
   compLegendText: { fontSize: FS.label, color: colors.textSecondary },
   compLegendPct: { fontSize: FS.label, fontWeight: '800', color: colors.textPrimary },
   rosterEmpty: { fontSize: FS.bodySm, color: colors.textTertiary, paddingVertical: spacing.md },

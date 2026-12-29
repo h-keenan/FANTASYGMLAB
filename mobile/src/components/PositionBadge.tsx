@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 
 import { useThemeMode } from '../context/ThemeModeContext';
-import { positionBadgeColors, positionBadgeLabel, radii, FS } from '../theme';
+import { positionBadgeColors, positionBadgeLabel, radii, spacing, FS } from '../theme';
 
 /** The single shared position pill (owner decision 2026-10-22, option A).
  * Fully rounded, tinted by a fixed semantic color per position, tight
@@ -57,9 +57,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     height: 20,
     minWidth: 32,
-    paddingHorizontal: 8,
+    paddingHorizontal: spacing.sm,
   },
-  badgeMd: { height: 24, minWidth: 38, paddingHorizontal: 10 },
+  badgeMd: { height: 24, minWidth: 38, paddingHorizontal: spacing.sm },
   text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.44 },
   textMd: { fontSize: FS.bodySm, letterSpacing: 0.52 },
 });

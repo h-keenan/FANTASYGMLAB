@@ -16,6 +16,7 @@ import InfoMark from './InfoMark';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import MeterRow, { confidenceLevelFor } from './ConfidenceMeter';
 import FAABGuidance from './FAABGuidance';
+import StatTiles, { StatTile, StatTileFrame, useTileStyles } from './StatTiles';
 import OverallRatingBadge from './OverallRatingBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { WaiverPriorityAdd } from '../lib/api';
@@ -221,6 +222,7 @@ export default function WaiverRecommendationCard({
   const { colors } = useThemeMode();
   const copy = useExperienceCopy();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const tileBase = useTileStyles();
   const injury = waiverInjuryDisplay(player.injury_status);
   const contextLine = player.injury_replacement_fit ? player.injury_replacement_note : waiverOpponentContext(player);
   const isPrimary = variant === 'primary';
@@ -253,10 +255,36 @@ export default function WaiverRecommendationCard({
         subtitle={waiverHeroSub(player)}
         leading={<PlayerAvatarSlot player={{ id: player.player_id, name: player.name || 'Unknown player', position: player.position, team: player.team, tier: player.tier }} tier="sheet" />}
         tag={waiverNeedTag(player) ?? undefined}
-        stats={[{ value: heroBid.primary, label: heroBid.isBid ? WAIVER_COPY.suggestedBid : heroBid.secondary, money: heroBid.isBid }]}
         primaryLabel={addNowButton ? undefined : WAIVER_COPY.reviewAdd}
         onPrimary={onPress}
       >
+        <StatTiles>
+          <StatTile value={heroBid.primary} label={heroBid.isBid ? WAIVER_COPY.suggestedBid : heroBid.secondary} color={heroBid.isBid ? colors.success : undefined} />
+          <StatTile
+            value={player.score != null ? String(Math.round(player.score)) : '—'}
+            label="Value"
+            color={colors.accent}
+            accessory={
+              <InfoMark
+                label="this waiver target"
+                beginnerOnly
+                lines={[
+                  copy.help('waiverValue'),
+                  copy.help('faab'),
+                  player.confidence_label ? copy.help('waiverConfidence') : null,
+                ]}
+              />
+            }
+          />
+          <StatTileFrame>
+            <View style={tileBase.valueSlot}>
+              <View style={styles.tileGauge}>
+                <OverallRatingBadge rating={player.overall_rating} positionRank={player.position_rank} size="md" />
+              </View>
+            </View>
+            <AppText style={styles.tileLabel}>Overall</AppText>
+          </StatTileFrame>
+        </StatTiles>
         {heroWhy ? (
           <Money style={styles.heroWhy} testID={heroWhy === player.recommendation_reason ? 'waiver-fit-reason' : 'waiver-hero-why'}>
             {heroWhy}
@@ -266,22 +294,6 @@ export default function WaiverRecommendationCard({
         <ReasonChips player={player} />
         <SurfaceChipRow chips={contextChips} testID="waiver-context-chips" />
         <UsageFlagChip player={player} />
-        <View style={styles.metricsRow}>
-          <View style={styles.scoreBlock}>
-            <AppText style={styles.scoreNumberPrimary}>{player.score != null ? Math.round(player.score) : '—'}</AppText>
-            <AppText style={styles.scoreLabel}>Value</AppText>
-          </View>
-          <OverallRatingBadge rating={player.overall_rating} positionRank={player.position_rank} size="md" />
-          <InfoMark
-            label="this waiver target"
-            beginnerOnly
-            lines={[
-              copy.help('waiverValue'),
-              copy.help('faab'),
-              player.confidence_label ? copy.help('waiverConfidence') : null,
-            ]}
-          />
-        </View>
         {addNowButton}
         {addNowButton ? <Button label={WAIVER_COPY.reviewAdd} variant="ghost" style={styles.quietLink} onPress={onPress} /> : null}
       </HeroCard>
@@ -435,6 +447,8 @@ const compactChip = StyleSheet.create({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     primaryStack: { gap: spacing.md },
+    tileGauge: { alignItems: 'flex-start' },
+    tileLabel: { fontSize: FS.caption, lineHeight: 16, color: colors.textSecondary },
     metricsRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -475,7 +489,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.backgroundElevated,
     },
     sheetFooter: { gap: 12 },
-    quietLink: { marginTop: 12 },
+    quietLink: { marginTop: spacing.md },
     compactDetails: { gap: spacing.sm, paddingBottom: spacing.sm },
     compactSpacer: { flex: 1, alignItems: 'flex-end' },
     compactDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
