@@ -3,7 +3,7 @@ import { Animated, Easing, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { haptic } from '../lib/haptic';
 import { EASE, TRANSITION_MS } from '../lib/motion';
-import Reanimated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import Reanimated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import SegmentedTabBar from './SegmentedTabBar';
 import { nextPanelMinHeight } from '../lib/sheetTabs';
@@ -11,7 +11,7 @@ import { createMemoryTabStore, readSavedTab, resolveTab, saveTab, tabDirection }
 import type { TabIconName } from '../lib/tabIcons';
 import { spacing } from '../theme';
 import { swipeLock } from './swipeLock';
-import { decideSwipe, lockSwipeAxis, swipeMayStart, swipeProgress } from '../lib/swipeTabs';
+import { SWIPE_INDICATOR_TRAVEL, SWIPE_PANEL_HANDOFF, decideSwipe, lockSwipeAxis, swipeMayStart, swipePanelOffset, swipeProgress } from '../lib/swipeTabs';
 
 export interface TabItem {
   key: string;
@@ -55,9 +55,12 @@ export function useTabs({ id, tabs, initial, onChange }: { id: string; tabs: rea
     onChange?.(key);
   }
 
-  // Slide the new panel in: opacity + translateX only (native driver), skipped for reduced motion and the first paint.
+  // Slide the new panel in: opacity + translateX only (native driver), skipped for reduced motion, the first paint and a
+  // finished swipe (the panel already travelled with the finger and the hand-over below finishes it: one motion, not two).
+  const viaSwipe = useRef(false);
   useEffect(() => {
-    if (reduceMotion || dir.current === 0) {
+    if (reduceMotion || dir.current === 0 || viaSwipe.current) {
+      viaSwipe.current = false;
       slide.setValue(1);
       return;
     }
@@ -71,16 +74,23 @@ export function useTabs({ id, tabs, initial, onChange }: { id: string; tabs: rea
   // Swipe left/right to change tabs (an addition: the tab buttons stay). Manual-activation pan so it only takes clearly
   // horizontal drags that did not start in a horizontal scroller (swipeLock), and leaves vertical scroll and the
   // sheet's drag-to-dismiss alone. The panel and the strip's indicator follow the finger on the UI thread, then spring.
+  // `progress` (-1..1, negative = toward the next tab) drives the strip's underline 1:1 with the finger; `panelX` (px) is the
+  // panel under the finger. Both are UI-thread values: nothing re-renders while a finger is down.
   const progress = useSharedValue(0);
+  const panelX = useSharedValue(0);
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
   const blocked = useSharedValue(false);
-  const width = useSharedValue(1);
   const index = keys.indexOf(current);
   const nav = useSharedValue({ i: index, n: keys.length });
   nav.value = { i: index, n: keys.length };
   const commit = (target: string) => {
-    if (target === previous.current) return;
+    if (target === previous.current) {
+      progress.value = withSpring(0);
+      panelX.value = withSpring(0);
+      return;
+    }
+    viaSwipe.current = true;
     haptic('select');
     select(target);
   };
@@ -115,32 +125,53 @@ export function useTabs({ id, tabs, initial, onChange }: { id: string; tabs: rea
         })
         .onUpdate((e) => {
           if (reduceMotion) return;
-          progress.value = swipeProgress(e.translationX, width.value, nav.value.i > 0, nav.value.i < nav.value.n - 1);
+          const { i, n } = nav.value;
+          progress.value = swipeProgress(e.translationX, SWIPE_INDICATOR_TRAVEL, i > 0, i < n - 1);
+          panelX.value = swipePanelOffset(e.translationX, i > 0, i < n - 1);
         })
         .onEnd((e) => {
           const { i, n } = nav.value;
           const decision = decideSwipe(e.translationX, e.translationY, e.velocityX / 1000, i > 0, i < n - 1);
-          if (decision !== 'none') runOnJS(pickByIndex)(decision === 'next' ? i + 1 : i - 1);
-          progress.value = reduceMotion ? 0 : withSpring(0, { damping: 18, stiffness: 240, mass: 0.8 });
+          if (decision === 'none') {
+            progress.value = reduceMotion ? 0 : withSpring(0, { damping: 18, stiffness: 240, mass: 0.8 });
+            panelX.value = reduceMotion ? 0 : withSpring(0, { damping: 18, stiffness: 240, mass: 0.8 });
+            return;
+          }
+          // Committed: finish the move on the UI thread (underline lands on the neighbour, panel waits at the edge), then
+          // switch tabs. The hand-over effect below clears both in the same frame the new tab's content appears, so
+          // the underline never drifts back to the old tab while the JS thread renders the new panel.
+          const sign = decision === 'next' ? -1 : 1;
+          if (!reduceMotion) {
+            progress.value = withTiming(sign, { duration: 110 });
+            panelX.value = withTiming(sign * SWIPE_PANEL_HANDOFF, { duration: 110 });
+          }
+          runOnJS(pickByIndex)(decision === 'next' ? i + 1 : i - 1);
         })
-        .onFinalize(() => {
+        .onFinalize((_e, success) => {
           swipeLock.value = false;
+          if (!success) {
+            progress.value = withSpring(0, { damping: 18, stiffness: 240, mass: 0.8 });
+            panelX.value = withSpring(0, { damping: 18, stiffness: 240, mass: 0.8 });
+          }
         }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [reduceMotion],
   );
-  const dragStyle = useAnimatedStyle(() => ({
-    opacity: 1 - Math.abs(progress.value) * 0.35,
-    transform: [{ translateX: progress.value * 56 }],
-  }));
+  // Hand-over: the new tab is on screen, so the underline's offset is spent (the strip put its base on the new tab first).
+  useEffect(() => {
+    progress.value = 0;
+    // The new content appears where the old one waited and settles to rest from there: no jump.
+    panelX.value = reduceMotion ? 0 : withSpring(0, { damping: 20, stiffness: 260, mass: 0.8 });
+  }, [current, progress, panelX, reduceMotion]);
+  // Transform only: no opacity on the panel (a faded big layer is composited off-screen every frame).
+  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateX: panelX.value }] }));
   const bar = <SegmentedTabBar<string> slim scrollable options={options} active={current} onChange={select} drag={progress} />;
   const panelInner = (
     <Animated.View
       accessibilityRole="none"
       onLayout={(e: LayoutChangeEvent) => {
         // Read the event NOW: React Native recycles it (nativeEvent becomes null) and a state updater can run later, during render.
-        const { width: w, height: h } = e.nativeEvent.layout;
-        width.value = w || 1;
+        const { height: h } = e.nativeEvent.layout;
         setMinHeight((prev) => nextPanelMinHeight(prev, h));
       }}
       style={{

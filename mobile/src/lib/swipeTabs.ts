@@ -79,3 +79,17 @@ export function swipeTargetKey(keys: readonly string[], current: string, decisio
   const j = decision === "next" ? i + 1 : i - 1;
   return j >= 0 && j < keys.length ? keys[j] : current;
 }
+
+/** Finger travel (px) that carries the strip's underline all the way to the neighbouring tab (it moves 1:1 with the finger up to there). */
+export const SWIPE_INDICATOR_TRAVEL = 160;
+/** The panel never follows the finger further than this (px); past it the content is leaving anyway. */
+export const SWIPE_PANEL_MAX = 120;
+/** Where the panel waits (px, toward the finger's side) while a committed swipe hands over to the new tab. */
+export const SWIPE_PANEL_HANDOFF = 72;
+
+/** The panel's offset under the finger: 1:1, clamped, and a third of the travel (rubber band) when there is no neighbour that way. */
+export function swipePanelOffset(dx: number, hasPrev: boolean, hasNext: boolean): number {
+  'worklet';
+  const clamped = Math.max(-SWIPE_PANEL_MAX, Math.min(SWIPE_PANEL_MAX, dx));
+  return (clamped < 0 && !hasNext) || (clamped > 0 && !hasPrev) ? clamped / 3 : clamped;
+}
