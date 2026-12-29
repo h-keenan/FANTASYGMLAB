@@ -8,7 +8,7 @@ import { contrastRatio } from './glass.ts';
 const FLOOR: [number, number, number] = [0xcf, 0xe6, 0xf8];
 
 test('light mode has its own stadium picture, not a wash over the dark one', () => {
-  const src = readFileSync(new URL('../components/AppBackground.tsx', import.meta.url), 'utf8');
+  const src = String(readFileSync(new URL('../components/AppBackground.tsx', import.meta.url)));
   assert.ok(existsSync(new URL('../../assets/stadium-bg-light.jpg', import.meta.url)));
   assert.match(src, /isDark \? STADIUM : STADIUM_LIGHT/);
 });
