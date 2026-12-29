@@ -1058,6 +1058,7 @@ def rank_priority_add_candidates(
     stash_flags: list[bool] = []
     bigger_flags: list[bool] = []
     value_opportunity = []
+    elite_flags: list[bool] = []
     actionable = []
     cover_kept: list[str] = []
     skill_needs = (set(need_rank) if use_model else needed) - {"QB", "TE", "K"}
@@ -1157,6 +1158,7 @@ def rank_priority_add_candidates(
         stash_flags.append(is_stash)
         need_fit.append(is_need)
         value_opportunity.append(bool(is_elite_value and not is_need and not is_stash))
+        elite_flags.append(bool(is_elite_value))
         actionable.append(bool(is_need or is_elite_value or is_stash or is_bigger or is_insurance))
 
     positive = positive.copy()
@@ -1165,6 +1167,7 @@ def rank_priority_add_candidates(
     positive["priority_need_fit"] = need_fit
     positive["priority_value_opportunity"] = value_opportunity
     positive["priority_actionable"] = actionable
+    positive["_elite_value"] = elite_flags
     positive["_priority_score"] = pos_scores
     positive["_injury_fit"] = injury_fit.reindex(positive.index).fillna(False)
     positive["roster_posture"] = _safe_text(posture).strip()
@@ -1196,21 +1199,18 @@ def rank_priority_add_candidates(
         # Late season, a friendlier playoff stretch breaks a near-tie in lineup
         # points (within half a point a week): the same pts/wk, a better path.
         positive["_ppw_band"] = (positive["_ppw"] * 2).round() / 2
-        positive = positive.sort_values(
-            ["_bigger_ppw", "priority_need_fit", "priority_stash_for_need", "_need_rank", "_fa_urgency", "_ppw_band",
-             "_playoff_edge", "_ppw", "priority_insurance", "priority_value_opportunity", "_priority_score"],
-            ascending=[False, False, False, True, False, False, False, False, False, False, False],
-        )
+        sort_keys = ["_bigger_ppw", "priority_need_fit", "priority_stash_for_need", "_need_rank", "_fa_urgency", "_ppw_band",
+                     "_playoff_edge", "_ppw", "priority_insurance", "priority_value_opportunity", "_priority_score"]
+        sort_ascending = [False, False, False, True, False, False, False, False, False, False, False]
     else:
         # Scores within 5% of the best count as a tie, so a friendlier playoff
         # stretch only breaks near-ties (never outranks a clearly better player).
         top_score = max(float(positive["_priority_score"].max()), 1.0)
         positive["_score_band"] = (positive["_priority_score"] / (0.05 * top_score)).round()
-        positive = positive.sort_values(
-            ["_injury_fit", "priority_need_fit", "_score_band", "_fa_urgency", "_playoff_edge", "priority_insurance",
-             "priority_value_opportunity", "_priority_score"],
-            ascending=[False, False, False, False, False, False, False, False],
-        )
+        sort_keys = ["_injury_fit", "priority_need_fit", "_score_band", "_fa_urgency", "_playoff_edge", "priority_insurance",
+                     "priority_value_opportunity", "_priority_score"]
+        sort_ascending = [False] * len(sort_keys)
+    positive = positive.sort_values(sort_keys, ascending=sort_ascending)
 
     # One open slot, one answer: once the board holds the best pick for each open lineup slot at a position, further candidates
     # for that same slot are not needs any more (they stay on the full Waivers list, they just do not repeat the board).
@@ -1236,12 +1236,16 @@ def rank_priority_add_candidates(
         else:
             filled_slots[pos] = filled_slots.get(pos, 0) + 1
     if demoted:
+        # He is no longer a need, but whatever else he is still counts: a top free agent stays on the board on his own value,
+        # and takes the place that value earns rather than the one the need gave him.
         positive.loc[demoted, "priority_need_fit"] = False
-        keep = positive["priority_stash_for_need"] | positive["priority_bigger_upgrade"] | positive["priority_insurance"]
+        if "_need_rank" in positive.columns:
+            positive.loc[demoted, "_need_rank"] = 99
+        positive.loc[demoted, "priority_value_opportunity"] = (positive["_elite_value"] & ~positive["priority_stash_for_need"]).loc[demoted]
+        keep = (positive["priority_stash_for_need"] | positive["priority_bigger_upgrade"] | positive["priority_insurance"]
+                | positive["_elite_value"])
         positive.loc[demoted, "priority_actionable"] = keep.loc[demoted]
-        positive = positive[positive["priority_actionable"]].copy()
-        if positive.empty:
-            return positive
+        positive = positive[positive["priority_actionable"]].sort_values(sort_keys, ascending=sort_ascending)
 
     # Soft diversity: prefer decision utility across rooms without a rigid 1-of-each rule.
     selected_indices: list = []
@@ -1288,7 +1292,7 @@ def rank_priority_add_candidates(
                 break
 
     result = positive.loc[selected_indices].copy()
-    drop_cols = [col for col in ("_priority_score", "_injury_fit", "_need_rank", "_ppw", "_ppw_band", "_playoff_edge", "_score_band", "_fa_urgency") if col in result.columns]
+    drop_cols = [col for col in ("_priority_score", "_elite_value", "_injury_fit", "_need_rank", "_ppw", "_ppw_band", "_playoff_edge", "_score_band", "_fa_urgency") if col in result.columns]
     if drop_cols:
         result = result.drop(columns=drop_cols)
     return result.reset_index(drop=True)

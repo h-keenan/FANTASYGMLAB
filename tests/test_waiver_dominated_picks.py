@@ -160,3 +160,18 @@ def test_lost_starter_is_matched_by_id_not_by_a_shared_name():
     fas = [_fa("B1", "QB", "BBB", 900, 6.0)]
     ranked = _rank(fas, mine, model)
     assert ranked.empty or not bool(ranked.iloc[0]["priority_need_fit"])
+
+
+def test_a_top_free_agent_stays_on_the_board_when_another_already_fills_the_slot():
+    # One open WR slot, two real answers, neither better on both numbers. The second is not a need any more, but he is still
+    # one of the best free agents in the league: he stays, on his own value, below the need pick.
+    mine = [_mine("H", "WR", "ZZZ", 4000, 15.0, status="Out", injury="Out")]
+    mine[0]["name"] = "Hurt Starter"
+    model = _model(pos="WR", tier="primary", lost=("Hurt Starter",), wire=(("A", 4.0), ("B", 3.5)))
+    model["positions"][0].update({"wire_verdict": "helps", "starters": 1, "healthy_count": 0})
+    fas = [_fa("A", "WR", "BBB", 3000, 13.0, overall_rating=80), _fa("B", "WR", "CCC", 3400, 12.0, overall_rating=80)]
+    ranked = _rank(fas, mine, model)
+    assert set(ranked["player_id"]) == {"A", "B"}
+    assert int(ranked["priority_need_fit"].sum()) == 1
+    second = ranked.iloc[1]
+    assert not bool(second["priority_need_fit"]) and bool(second["priority_value_opportunity"])
