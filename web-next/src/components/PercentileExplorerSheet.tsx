@@ -60,7 +60,7 @@ export function explorerEmptyCopy(reason: PercentileExplorerResponse["reason"], 
   if (reason === "season_unavailable") {
     return { title: "Season not available", subtitle: "Only the current season is loaded." };
   }
-  return { title: "No data for this stat", subtitle: "This player has no ranked value for it yet." };
+  return { title: "No data for this stat", subtitle: "This player has no ranked value for this stat this season." };
 }
 
 function PlayerFace({ player, highlight }: { player: ExplorerPlayer; highlight: boolean }) {

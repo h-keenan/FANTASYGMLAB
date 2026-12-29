@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 
 import AppText from './AppText';
+import Button from './Button';
 import PressableScale from './PressableScale';
 import { SkeletonRows } from './Skeleton';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -122,15 +123,8 @@ export default function YahooConnectStep({ onPick, disabled }: { onPick: (league
       <View testID="yahoo-connect">
         <AppText style={styles.hint}>{YAHOO_WHY}</AppText>
         {message ? <AppText style={styles.error}>{message}</AppText> : null}
-        <PressableScale
-          style={[styles.primaryButton, (busy || disabled) && styles.primaryButtonDisabled]}
-          disabled={busy || disabled}
-          onPress={() => void connect()}
-          accessibilityRole="button"
-          accessibilityLabel={YAHOO_CONNECT_LABEL}
-        >
-          <AppText style={styles.primaryText}>{YAHOO_CONNECT_LABEL}</AppText>
-        </PressableScale>
+        {/* The shared Button shows a spinner while the sign-in is starting or open, so a tap always has a visible effect. */}
+        <Button label={YAHOO_CONNECT_LABEL} onPress={() => void connect()} loading={busy} disabled={disabled} />
       </View>
     );
   }
@@ -172,14 +166,5 @@ function createStyles(colors: ThemeColors) {
     leagueName: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary },
     meta: { fontSize: FS.label, color: colors.textSecondary, marginTop: 2 },
     linkText: { fontSize: FS.label, fontWeight: '700', color: colors.textTertiary, marginTop: spacing.md },
-    primaryButton: {
-      backgroundColor: colors.accent,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: 12,
-      borderRadius: radii.sm,
-      alignItems: 'center',
-    },
-    primaryButtonDisabled: { opacity: 0.5 },
-    primaryText: { fontSize: FS.body, fontWeight: '700', color: colors.onAccent },
   });
 }

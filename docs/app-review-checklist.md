@@ -171,6 +171,23 @@ Found and fixed in this run:
 | Old server: new account Home and Add league; one-league Today, Waivers, Trades, Matchup | pass | screens showed cached or default data; the 404s were not visibly different |
 | Player pop-up on every tab (Outlook, Stats, Profile, Overview) | pass | |
 
+## H. Third simulator pass (same harness, mock server, still not a real phone)
+
+| Item | Result from simulator | Real phone |
+|---|---|---|
+| Tab swipe crash is real | Pass. With only the four `'worklet'` directives removed from `swipeTabs.ts` and a real click inside a tab panel, the app aborts: `facebook::jsi::JSError: Object is not a function at runWorklet_reactNativeGestureHandler_useAnimatedGestureTs3`. With them present, 5 of 5 clicks are fine. Same babel config as the app (`babel-preset-expo` plus the worklets plugin), Release JS, Hermes. Build 63 (`ebaa11e8d`) has the same gesture code, same library versions and zero directives, so it almost certainly has the same crash. That last part is inferred from code, not run. | |
+| Other plain functions on the UI thread | Pass. New test `mobile/src/lib/workletGuard.test.ts` scans every gesture and animated callback in `mobile/src` and fails on any called function that is not marked. It fails on the original bug and finds no other. It checks calls by name only. | |
+| Yahoo Connect | Fixed. Cause: the button had no busy state, and the system sign-in prompt took a moment to appear. Now shows a spinner while starting. Start fails: red message, button usable. Sign-in cancelled: back on Connect, button usable. Success: league list. Disconnect returns to Connect. | |
+| Skip on every step, both paths | Pass. Skip on each of the 9 steps (beginner) and 6 steps (advanced) lands on Home. | |
+| Back on every step that has it | Pass. Beginner steps 2 to 9 and advanced steps 2 to 6 return to the previous step. | |
+| Menu: Help and feedback, Legal, Pricing, Support | Pass in code. Help opens the mail composer, Legal opens the in-app pages, Pricing and Support open the website. Plain GET: fantasydesk.app/pricing, /support, /terms, /privacy, /refund and / all return 200. | |
+| Paywall: no plans from the store | Pass. Message "No subscription plans are available right now." with Try again and Restore. Store error shows "Could not load subscription options." with Try again. Never blank. Fixed: the no-plans state had no Try again. | |
+| MFL league found | Pass. ID, season, Find league, team list. | |
+| Restore purchases touch area | Fixed on the paywall (44 pt minimum). Plans step was already 44 pt. | |
+| "No data for this stat" wording | Fixed on app and web, no "yet". | |
+
+Paywall from Trade hub Finder, the free-limit notes and Sim Go Pro all use the same Paywall screen. Checked in code only.
+
 ## Tap-through script (two people, about 30 minutes, fresh install, no mail account set up on one phone)
 
 Use a brand-new email for steps 1 to 20. Person A does steps 1 to 20; person B does 21 to 36 on a second phone.

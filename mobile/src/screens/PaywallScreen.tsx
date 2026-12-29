@@ -475,7 +475,10 @@ export default function PaywallScreen({ navigation, route }: Props) {
           <Button variant="secondary" label="Try again" loading={retrying} onPress={onRetry} style={styles.retryButton} />
         </View>
       ) : packages.length === 0 ? (
-        <AppText style={styles.error}>No subscription plans are available right now.</AppText>
+        <View style={styles.loadErrorBlock}>
+          <AppText style={styles.error}>No subscription plans are available right now.</AppText>
+          <Button variant="secondary" label="Try again" loading={retrying} onPress={onRetry} style={styles.retryButton} />
+        </View>
       ) : (
         <>
           <SectionTitle>{PRO_PAGE_COPY.planTitle}</SectionTitle>
@@ -756,7 +759,7 @@ function createStyles(colors: ThemeColors) {
   bestValueBadgeText: { color: colors.success, fontSize: FS.bodySm, fontWeight: '600' },
   ctaGap: { marginTop: spacing.sm },
   trialTerms: { fontSize: FS.label, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm, lineHeight: 19 },
-  skipFree: { alignSelf: 'center', marginTop: spacing.lg },
+  skipFree: { alignSelf: 'center', marginTop: spacing.sm, minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.md },
   skipFreeText: { fontSize: FS.bodySm, color: colors.textSecondary, textDecorationLine: 'underline' },
   disclosure: {
     fontSize: FS.caption,
