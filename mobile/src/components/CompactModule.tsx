@@ -27,7 +27,7 @@ const toneColor = expandToneColor;
  */
 /** A number and its unit never split across lines (an amount and FAAB, a count and its noun, points): a non-breaking space after a digit, before a word. */
 export function keepUnits(text: string): string {
-  return text.replace(/(\d)[ ](?=[A-Za-z%])/g, '$1\u00A0');
+  return text.replace(/(\d)[ ](?=[A-Za-z%])/g, (_match, digit: string) => `${digit}\u00A0`);
 }
 
 export default function CompactModule({
