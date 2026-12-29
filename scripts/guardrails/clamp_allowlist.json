@@ -51,10 +51,6 @@
   "max": 1,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
  },
- "mobile/src/components/PlayerStatTiles.tsx": {
-  "max": 1,
-  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
- },
  "mobile/src/components/RangeCompare.tsx": {
   "max": 1,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"

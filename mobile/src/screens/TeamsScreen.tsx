@@ -765,8 +765,8 @@ function createStyles(colors: ThemeColors) {
   listContent: { padding: spacing.lg },
   metricTabBarWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   infoNoteWrap: { marginBottom: spacing.md, gap: spacing.md },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  titleSwitch: { width: 212 },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  titleSwitch: { flexBasis: 212, flexShrink: 1, minWidth: 150 },
   center: {
     flex: 1,
     alignItems: 'center',

@@ -74,7 +74,7 @@ import { useOrbClearance } from '../lib/orbLayout';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useDensity } from '../context/DensityContext';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
+import { LINK_HIT_SLOP, layout, radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { Collapse, PresenceList } from '../components/Presence';
@@ -473,7 +473,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
         </View>
 
         {tab === 'overview' ? (
-          <>
+          <View style={styles.overviewStack}>
             {!gateNotice ? (
               <GmPlanHero
                 view={heroView}
@@ -662,7 +662,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                 { key: 'c', text: 'Pro', tone: 'action' },
               ]}
             />
-          </>
+          </View>
         ) : null}
 
         {tab === 'trades' ? (
@@ -990,11 +990,12 @@ function createStyles(colors: ThemeColors) {
     error: { color: colors.danger, textAlign: 'center', marginBottom: spacing.sm },
     tabs: { marginBottom: spacing.md },
     stack: { gap: spacing.sm },
+    overviewStack: { gap: layout.sectionGap },
     coreSection: { gap: spacing.sm },
     coreCount: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
     whyHeadline: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
     flex: { flex: 1 },
-    hero: { marginBottom: spacing.lg, gap: spacing.xs },
+    hero: { gap: spacing.xs },
     quietText: { fontSize: FS.body, color: colors.textSecondary, lineHeight: 22 },
     phaseLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.accent },
     headline: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, lineHeight: 23 },
@@ -1004,7 +1005,7 @@ function createStyles(colors: ThemeColors) {
     outlookText: { flex: 1, minWidth: 0, gap: 2 },
     outlookTitle: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     outlookBody: { fontSize: FS.label, color: colors.textSecondary },
-    situation: { gap: spacing.sm, marginBottom: spacing.lg },
+    situation: { gap: spacing.sm },
     stanceRow: { flexDirection: 'row', gap: spacing.sm },
     stanceChip: {
       flex: 1,
@@ -1030,7 +1031,7 @@ function createStyles(colors: ThemeColors) {
     },
     bannerText: { flex: 1, gap: 2 },
     bannerTitle: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.lg },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     cell: {
       width: '48.5%',
       flexDirection: 'row',

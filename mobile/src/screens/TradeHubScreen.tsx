@@ -310,6 +310,25 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
     isForYou && (impactFilter || positionFilter) && ideas && ideas.length > 0 && filteredIdeas && filteredIdeas.length === 0,
   );
 
+  const sectionTitleNode = (
+          <SectionTitle
+    right={
+      <InfoMark
+        label={isForYou ? 'your trade ideas' : 'all trades'}
+        lines={[
+          isForYou
+            ? 'Trust check: every idea is re-verified against your league’s live rosters right before it’s shown, so it can never suggest a player who’s since been traded, dropped, or picked up elsewhere.'
+            : 'Real ideas across every roster in the league, not just yours.',
+          isForYou ? copy.help('tradeHubPosture') : null,
+        ]}
+        legend={isForYou ? impactLegend(colors) : undefined}
+      />
+    }
+  >
+    {isForYou ? (heroIdea ? TRADE_HUB_COPY.moreIdeas : 'Your trade ideas') : TRADE_HUB_COPY.allTrades}
+  </SectionTitle>
+  );
+
   return (
     <View style={styles.root}>
       <GridBackground />
@@ -343,24 +362,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
             />
           </View>
           {staleAsOf ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={staleAsOf} /> : null}
-          {heroIdea && activeData.length === 0 ? null : (
-          <SectionTitle
-            right={
-              <InfoMark
-                label={isForYou ? 'your trade ideas' : 'all trades'}
-                lines={[
-                  isForYou
-                    ? 'Trust check: every idea is re-verified against your league’s live rosters right before it’s shown, so it can never suggest a player who’s since been traded, dropped, or picked up elsewhere.'
-                    : 'Real ideas across every roster in the league, not just yours.',
-                  isForYou ? copy.help('tradeHubPosture') : null,
-                ]}
-                legend={isForYou ? impactLegend(colors) : undefined}
-              />
-            }
-          >
-            {isForYou ? (heroIdea ? TRADE_HUB_COPY.moreIdeas : 'Your trade ideas') : TRADE_HUB_COPY.allTrades}
-          </SectionTitle>
-          )}
+          {!heroIdea ? sectionTitleNode : null}
           {isForYou && !activeLoading && !activeError && !notReadyReason && entitlement ? (
             <FreeLimitNote
               kind="window"
@@ -398,6 +400,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
               }}
             />
           ) : null}
+          {heroIdea && activeData.length > 0 ? sectionTitleNode : null}
           {activeLoading ? (
             <View style={styles.skeletonWrap}>
               <TradeIdeaSkeletonCard />
