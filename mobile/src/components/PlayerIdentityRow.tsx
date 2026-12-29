@@ -358,7 +358,7 @@ export default function PlayerIdentityRow({
           </AppText>
         </View>
       ) : null}
-      <PlayerAvatar playerId={playerId} name={name} position={position} team={team} size={38} tier={tier} style={styles.avatar} />
+      <PlayerAvatar playerId={playerId} name={name} position={position} team={team} size={34} tier={tier} style={styles.avatar} />
       <View style={styles.body}>
         <View style={styles.nameRow}>
           {/* PlayerName (not a plain numberOfLines AppText) so a name
@@ -452,7 +452,7 @@ export default function PlayerIdentityRow({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.sm + 2 },
+    row: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingVertical: spacing.xs + 2 },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     slotBadge: {
       width: 34,
