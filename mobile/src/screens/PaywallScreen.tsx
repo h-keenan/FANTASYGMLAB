@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
-import GridBackground from '../components/GridBackground';
+import AppBackground from '../components/AppBackground';
 import CardFrost from '../components/CardFrost';
 import { Collapse } from '../components/Presence';
 import { SectionTitle } from '../components/TitleKit';
@@ -332,7 +332,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
   if (purchased || (isPro && !loading)) {
     return (
       <View style={styles.root}>
-        <GridBackground />
+        <AppBackground />
         <ScrollView
           style={styles.container}
           contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance + spacing.xl }]}
@@ -386,7 +386,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.root}>
-    <GridBackground />
+    <AppBackground />
     <ScrollView
       style={styles.container}
       contentContainerStyle={[styles.content, { paddingBottom: orbClearance + STICKY_BAR_CLEARANCE, paddingTop: headerHeight }]}

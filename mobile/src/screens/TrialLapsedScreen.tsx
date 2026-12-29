@@ -4,7 +4,7 @@ import Button from '../components/Button';
 import PressableScale from '../components/PressableScale';
 import { Ionicons } from '@expo/vector-icons';
 import AppText from '../components/AppText';
-import GridBackground from '../components/GridBackground';
+import AppBackground from '../components/AppBackground';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 
@@ -34,7 +34,7 @@ export default function TrialLapsedScreen({ navigation }: Props) {
 
   return (
     <View style={styles.root}>
-      <GridBackground />
+      <AppBackground />
       <View style={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance }]}>
         <PressableScale accessibilityRole="button" style={styles.closeButton} onPress={() => navigation.goBack()} hitSlop={8}>
           <AppText style={styles.closeButtonText}>Not now</AppText>
