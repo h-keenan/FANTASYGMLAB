@@ -187,3 +187,13 @@ def test_a_stash_among_near_equal_values_goes_to_the_higher_scorer():
     far = _fa("FAR", "TE", "DDD", 2500, 9.0, age=22, overall_rating=70)
     ranked = _rank([top, close, far], mine, model)
     assert list(ranked[ranked["priority_stash_for_need"]]["player_id"]) == ["CLOSE"]
+
+
+def test_a_highly_rated_spare_kicker_is_not_elite_value():
+    mine = [_mine("S", "QB", "AAA", 4000, 15.0)]
+    fas = [_fa("K0", "K", "T0", 5000, 8.0, age=30, overall_rating=90), _fa("K1", "K", "T1", 4900, 8.5, age=30, overall_rating=90)]
+    ranked = waivers_logic.rank_priority_add_candidates(
+        pd.DataFrame(fas), score_field=SCORE, needed_positions=[], league_settings={"k_count": 1}, roster_df=pd.DataFrame(mine),
+        needs_model=_model(pos="QB", tier="covered"), max_items=6,
+    )
+    assert len(ranked) == 1 and bool(ranked.iloc[0]["priority_need_fit"])

@@ -1263,6 +1263,9 @@ def rank_priority_add_candidates(
         positive.loc[demoted, "priority_need_fit"] = False
         if "_need_rank" in positive.columns:
             positive.loc[demoted, "_need_rank"] = 99
+        # A kicker is only worth his lineup slot (no trade or future value), so a spare one is never "elite value".
+        positive.loc[demoted, "_elite_value"] = (
+            positive["_elite_value"] & positive["position"].astype(str).str.upper().ne("K")).loc[demoted]
         positive.loc[demoted, "priority_value_opportunity"] = (positive["_elite_value"] & ~positive["priority_stash_for_need"]).loc[demoted]
         keep = (positive["priority_stash_for_need"] | positive["priority_bigger_upgrade"] | positive["priority_insurance"]
                 | positive["_elite_value"])
