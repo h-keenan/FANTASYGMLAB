@@ -1187,16 +1187,21 @@ def _apply(state: _State, cand: _Cand, ctx: _Ctx, *, lineup_before: tuple | None
 
 
 def _ageing_depth_add(cand: _Cand, ctx: _Ctx) -> str | None:
-    """A waiver add that fills no hole must still agree with the goal. A rebuild, or a team already out of the title race,
-    does not spend a roster spot on an ageing player for depth."""
+    """A waiver add must agree with the goal. A rebuild never adds an ageing player, even for a need: the hole is better
+    filled by a young player or by a trade. A team already out of the title race does not spend a roster spot on an ageing
+    player for depth, but may still use one to fill a real hole."""
 
-    if cand.kind != KIND_WAIVER or cand.serves or not (ctx.group == "rebuild" or ctx.out_of_title):
+    if cand.kind != KIND_WAIVER:
+        return None
+    rebuild = ctx.group == "rebuild"
+    if not (rebuild or (ctx.out_of_title and not cand.serves)):
         return None
     aged = [r for r in cand.ins if _phase(r) in ("declining", "cliff")]
     if not aged:
         return None
-    who = "A rebuild plan" if ctx.group == "rebuild" else "A plan for a team out of the title race"
-    return f"{who} does not add ageing {_names(aged)} ({_phase(aged[0])}) for depth when no hole needs him."
+    if rebuild:
+        return f"A rebuild plan does not add ageing {_names(aged)} ({_phase(aged[0])}); a young player or a trade fills the hole."
+    return f"A plan for a team out of the title race does not add ageing {_names(aged)} ({_phase(aged[0])}) for depth when no hole needs him."
 
 
 def _goal_check(cand: _Cand, before: _State, after: _State, lineup_after: pd.DataFrame, ctx: _Ctx) -> tuple[str, str | None] | None:

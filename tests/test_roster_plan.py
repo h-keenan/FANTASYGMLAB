@@ -936,3 +936,13 @@ def test_two_players_a_reader_could_mix_up_are_told_apart():
     fa = P("f1", "Brian Robinson Jr.", "RB", 27, 3500, team="ATL", drop_suggestion={"drop": drop("b1", "Bijan Robinson", action="move_to_ir")})
     plan = build(roster=roster, active_limit=len(roster), waiver_adds=[fa], extra_players=[fa], needs_model={"positions": [need("RB")]})
     assert steps_of(plan, "waiver")[0]["action"] == "Claim B. Robinson Jr. (ATL) and move B. Robinson (ATL) to IR"
+
+
+def test_a_rebuild_never_adds_an_ageing_player_even_for_a_need_and_keeps_the_young_one():
+    old = P("fo", "Old Back", "RB", 29, 3600)
+    young = P("fy", "Young Back", "RB", 22, 3000)
+    plan = build(waiver_adds=[old, young], extra_players=[old, young], posture=REBUILD, active_limit=20, needs_model={"positions": [need("RB")]})
+    assert [s["players_in"][0]["player_id"] for s in steps_of(plan, "waiver")] == ["fy"]
+    assert any(r["reason"] == rp.R_GOAL_MISMATCH and r["players_in"][0]["player_id"] == "fo" for r in plan["rejected"])
+    # The rejected ageing player is never offered as the young player's alternative.
+    assert steps_of(plan, "waiver")[0]["alternative"] is None
