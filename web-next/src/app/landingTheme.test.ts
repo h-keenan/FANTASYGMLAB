@@ -29,6 +29,14 @@ describe("landing theme", () => {
     expect(shell).not.toContain("background: #000");
   });
 
+  it("the moving background reads theme tokens on every page, so its lines stay visible in light mode", () => {
+    for (const selector of [".app-background-field {\n  inset", ".fd-landing-dark .onboarding-field {", "\n.onboarding-field {"]) {
+      expect(rule(selector)).toContain("var(--field-line)");
+      expect(rule(selector)).not.toContain("rgba(255, 255, 255");
+    }
+    expect(css.match(/--field-line: rgba\(16, 40, 70/g)).toHaveLength(2); // light setting and the manual Day choice
+  });
+
   it("landing share-card variant swaps the h1 copy with a CSS flag, not a rerender", () => {
     expect(rule(".lp-share-only {")).toContain("display: none");
     expect(css).toContain("[data-share-landing] .lp-default-only");
