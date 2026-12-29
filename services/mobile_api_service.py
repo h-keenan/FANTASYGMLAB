@@ -17091,7 +17091,7 @@ def _build_roster_plan_payload(
             picked = waivers_logic.shared_waiver_adds(
                 free_agents, roster_df, dict(settings), score_field,
                 posture=str(posture.get("key") or ""), league=league, rosters=rosters,
-                roster_id=my_roster.get("roster_id"), valued=valued, max_items=roster_plan.MAX_WAIVER_CANDIDATES,
+                roster_id=my_roster.get("roster_id"), valued=valued, max_items=roster_plan.WAIVER_POOL,
                 needs_model=needs_model,
             )
             waiver_adds = frame_records(picked) if picked is not None and not picked.empty else []

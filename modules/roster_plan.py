@@ -93,6 +93,7 @@ R_INSUFFICIENT_EVIDENCE = "insufficient_evidence"
 R_ORDER_CONFLICT = "order_conflict"
 R_NOTHING_TO_DO = "no_player_or_pick_moved"
 R_INCOMPLETE = "incomplete_trade_data"
+R_WAIVER_LIMIT = "beyond_waiver_limit"
 
 # Timing windows (what the step is waiting on).
 WHEN_WAIVER = "before_next_waiver_run"
@@ -112,8 +113,12 @@ HOLE_FUTURE = "future"
 _TIER = {KIND_HOLD: 0, KIND_WAIVER: 1, KIND_LINEUP: 2, KIND_TRADE: 3, KIND_PICK: 3}
 _NEED_TIERS = {"primary": 3, "secondary": 2}
 MAX_WAIVER_CANDIDATES = 3
+# The pool the contest picks from. The shared ranker orders adds by its own rules, so the best add for the most severe hole
+# (an empty kicker slot, say) can sit below the top three; the plan reads a wider pool and then keeps the best three steps.
+WAIVER_POOL = 8
 MAX_TRADE_CANDIDATES = 5
 MAX_HOLDS = 3
+NO_HOLD_POSITIONS = frozenset({"K", "DEF"})
 MIN_FACTS = 2
 # Posture vs playoff odds: only a flag for the audit, never a verdict. Percent points.
 ODDS_TENSION_LOW = 10.0
@@ -468,7 +473,7 @@ def build_roster_plan(
     rejected: list[dict[str, Any]] = []
     need_by_pos = {str(e.get("position")): e for e in ((needs_model or {}).get("positions") or ())}
     cands: list[_Cand] = []
-    for i, add in enumerate(list(waiver_adds)[:MAX_WAIVER_CANDIDATES]):
+    for i, add in enumerate(list(waiver_adds)[:WAIVER_POOL]):
         cand = _waiver_cand(i, add, score_field, base, profile, need_by_pos, posture, bye_cover)
         if cand is not None:
             cands.append(cand)
@@ -499,12 +504,29 @@ def build_roster_plan(
         note=note,
     )
 
-    # --- contest for holes: one step per hole --------------------------------------------------------------------
-    accepted_pre, alternatives = _contest(cands, holes, need_by_pos, rejected)
-
-    # --- simulate in execution order -----------------------------------------------------------------------------
-    ordered = sorted(accepted_pre, key=lambda c: (_TIER[c.kind], -_severity(c, holes_by_id), c.rank))
-    kept = _simulate(ordered, base, ctx, rejected)
+    # --- contest for holes, then simulate: one loop ----------------------------------------------------------------
+    # A candidate that wins a hole but then fails the roster simulation (no drop for a full roster, an illegal lineup)
+    # must not keep blocking the next-best candidate for that hole. So the contest is re-run, without the failures,
+    # until every winner survives the simulation.
+    pool = list(cands)
+    failed_rejections: list[dict[str, Any]] = []
+    for _ in range(len(cands) + 1):
+        hole_rejections: list[dict[str, Any]] = []
+        accepted_pre, alternatives = _contest(pool, holes, need_by_pos, hole_rejections)
+        accepted_pre, trimmed = _cap_waivers(accepted_pre, holes_by_id)
+        ordered = sorted(accepted_pre, key=lambda c: (_TIER[c.kind], -_severity(c, holes_by_id), c.rank))
+        sim_rejections: list[dict[str, Any]] = []
+        kept = _simulate(ordered, base, ctx, sim_rejections)
+        failed = [c for c in ordered if c not in kept]
+        if not failed:
+            break
+        failed_rejections.extend(sim_rejections)
+        pool = [c for c in pool if c not in failed]
+    rejected.extend(hole_rejections)
+    rejected.extend(
+        _reject(c, R_WAIVER_LIMIT, f"Only the {MAX_WAIVER_CANDIDATES} best waiver steps are kept; this one ranked lower.") for c in trimmed
+    )
+    rejected.extend(failed_rejections)
 
     # --- a final clean pass: re-verify the sequence; whatever now fails is an order conflict --------------------
     for _ in range(len(kept) + 1):
@@ -784,7 +806,7 @@ def _roster_groups(
                 "need_type": _text(entry.get("need_type")) if entry else None,
                 "starters": entry.get("starters") if entry else None,
                 "weakest_slot": entry.get("weakest_slot") if entry else None,
-                "injured": list(entry.get("injured_starters") or ()) if entry else [],
+                "injured": [_short(n) for n in (entry.get("injured_starters") or ())] if entry else [],
                 "cliff_ids": [r["player_id"] for r in rows if r["player_id"] in cliff],
                 "rising_ids": [r["player_id"] for r in rows if r["player_id"] in rising],
                 "surplus_ids": [str(i) for i in surplus.get(pos) or ()],
@@ -928,6 +950,15 @@ def _contest(
             claimed[h] = c
         accepted.append(c)
     return accepted, alternatives
+
+
+def _cap_waivers(accepted: Sequence[_Cand], holes_by_id: Mapping[str, Mapping[str, Any]]) -> tuple[list[_Cand], list[_Cand]]:
+    """Keep the best ``MAX_WAIVER_CANDIDATES`` waiver steps: the ones that fill the most severe holes first, then the
+    shared ranker's own order. Trades and picks are not capped here."""
+
+    waivers = sorted((c for c in accepted if c.kind == KIND_WAIVER), key=lambda c: (-_severity(c, holes_by_id), c.rank))
+    drop = set(id(c) for c in waivers[MAX_WAIVER_CANDIDATES:])
+    return [c for c in accepted if id(c) not in drop], [c for c in waivers[MAX_WAIVER_CANDIDATES:]]
 
 
 # --- the simulation ----------------------------------------------------------------------------------------------
@@ -1087,7 +1118,8 @@ def _build_holds(
     """The goal's protected core: who the plan keeps unless a trade is consistent with the goal."""
 
     holds: list[dict[str, Any]] = []
-    rows = sorted(base.active.values(), key=lambda r: (-r["plan_score"], r["player_id"]))
+    # A kicker or a team defense is a weekly pick-up, never a long-term asset to protect.
+    rows = sorted((r for r in base.active.values() if r["position"] not in NO_HOLD_POSITIONS), key=lambda r: (-r["plan_score"], r["player_id"]))
     if group == "rebuild":
         core = [r for r in rows if _phase(r) == "rising"][:MAX_HOLDS]
         why = "rebuild goal: young player on the rise"

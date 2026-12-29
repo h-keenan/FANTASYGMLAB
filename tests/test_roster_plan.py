@@ -610,3 +610,61 @@ def test_roster_plan_never_imports_the_package_builders():
     src = pathlib.Path(rp.__file__).read_text(encoding="utf-8")
     for token in ("import trade_ideas", "from modules.trade_ideas", "trade_hub_engine import", "multi_team_trade_finder", "_make_idea("):
         assert token not in src, token
+
+
+# --- real-league findings: the contest, the kicker slot, the holds -------------------------------------------------
+
+
+def test_a_winner_that_fails_the_roster_simulation_does_not_block_the_next_best_for_the_hole():
+    """The first RB add has no drop on a full roster. It must not keep the RB hole from the second add, who has one."""
+
+    roster = deep_roster()
+    a = P("fa", "Alpha Back", "RB", 23, 3600)
+    b = P("fb", "Bravo Back", "RB", 23, 3500, drop_suggestion={"drop": {"player_id": "w4"}})
+    plan = build(roster=roster, active_limit=len(roster), waiver_adds=[a, b], extra_players=[a, b],
+                 needs_model={"positions": [need("RB")]})
+    waiver = steps_of(plan, "waiver")
+    assert [s["players_in"][0]["player_id"] for s in waiver] == ["fb"]
+    assert "drop W. Four" in waiver[0]["action"]
+    reasons = {r["players_in"][0]["player_id"]: r["reason"] for r in plan["rejected"] if r["kind"] == "waiver"}
+    assert reasons == {"fa": rp.R_ROSTER_FULL_NO_DROP}  # no reject names a step that does not exist
+
+
+def test_no_rejection_blames_a_step_that_is_not_in_the_plan():
+    roster = deep_roster()
+    fas = [P(f"f{i}", f"Free Back{i}", "RB", 23, 3600 - i) for i in range(3)]
+    plan = build(roster=roster, active_limit=len(roster), waiver_adds=fas, extra_players=fas, needs_model={"positions": [need("RB")]})
+    ids = {s["id"] for s in plan["steps"]}
+    for r in plan["rejected"]:
+        assert r["conflicts_with"] is None or r["conflicts_with"] in ids
+
+
+KICKER_SETTINGS = {**SETTINGS, "k_count": 1}
+
+
+def test_an_empty_kicker_slot_is_filled_even_when_the_ranker_lists_kickers_after_other_adds():
+    roster = [*base_roster(), P("k0", "Old Kicker", "K", 30, 900, status="Inactive", injury_status="IR")]
+    flood = [P(f"f{i}", f"Free Back{i}", "RB", 23, 3600 - i) for i in range(4)]
+    kicker = P("k1", "Free Kicker", "K", 27, 1200, drop_suggestion={"drop": {"player_id": "k0"}})
+    plan = build(roster=roster, active_limit=len(roster), lineup_settings=KICKER_SETTINGS, waiver_adds=[*flood, kicker],
+                 extra_players=[*flood, kicker])
+    assert any(h["id"] == "slot:K" for h in plan["holes"])
+    claimed = [s["players_in"][0]["player_id"] for s in steps_of(plan, "waiver")]
+    assert "k1" in claimed
+    assert next(h for h in plan["holes"] if h["id"] == "slot:K")["served_by"] is not None
+    assert plan["roster"]["lineup"]["open_slots_after_plan"] == []
+
+
+def test_at_most_three_waiver_steps_and_the_overflow_is_audited():
+    flood = [P(f"f{i}", f"Free Wide{i}", "WR", 23, 3600 - i) for i in range(6)]
+    plan = build(waiver_adds=flood, extra_players=flood, active_limit=20)
+    assert len(steps_of(plan, "waiver")) == rp.MAX_WAIVER_CANDIDATES
+    assert [s["players_in"][0]["player_id"] for s in steps_of(plan, "waiver")] == ["f0", "f1", "f2"]
+    assert [r["players_in"][0]["player_id"] for r in plan["rejected"] if r["reason"] == rp.R_WAIVER_LIMIT] == ["f3", "f4", "f5"]
+
+
+def test_a_kicker_is_never_a_hold():
+    roster = [*base_roster(), P("k0", "Young Kicker", "K", 22, 9999)]
+    plan = build(roster=roster, posture=REBUILD, lineup_settings=KICKER_SETTINGS, current_starter_ids=[])
+    held = [h["player_id"] for s in plan["steps"] if s["kind"] == "hold" for h in s["players_held"]]
+    assert "k0" not in held
