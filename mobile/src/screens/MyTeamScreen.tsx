@@ -4,7 +4,6 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import AfterFirstPaint from '../components/AfterFirstPaint';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
-import Icon from '../components/Icon';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import { shouldRefetchOnFocus } from '../lib/focusRefetch';
 import { STALE_TIME_MS } from '../lib/queryClient';
@@ -309,6 +308,9 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const lineupNotes = (
     <>
       {bestBall && myTeamData?.lineup_advice_message ? <AppText style={styles.bestBallNote}>{myTeamData.lineup_advice_message}</AppText> : null}
+      {!bestBall && myTeamData?.lineup_basis_label && myTeamData.lineup_basis && myTeamData.lineup_basis !== 'season_value' ? (
+        <AppText style={styles.disclaimer}>{myTeamData.lineup_basis_label}</AppText>
+      ) : null}
       {openSlotsText ? <AppText style={[styles.disclaimer, { color: colors.warning, marginBottom: 0 }]}>{openSlotsText}</AppText> : null}
     </>
   );
@@ -352,12 +354,6 @@ export default function MyTeamScreen({ route, navigation }: Props) {
             primary={heroPrimary}
           />
         </HeroEnter>
-
-        {/* Matchup is not in the bottom bar and no longer a tab on this page: one quiet row keeps it a single tap away. */}
-        <PressableScale onPress={() => navigation.navigate('Matchup', { leagueId, leagueName })} accessibilityRole="link" accessibilityLabel="This week's matchup" accessibilityHint="Opens the matchup page" style={styles.matchupLink} testID="myteam-matchup-link">
-          <AppText style={styles.matchupLinkText} maxFontSizeMultiplier={1.3}>This week's matchup</AppText>
-          <Icon name="chevron-right" size="sm" color={colors.accent} />
-        </PressableScale>
 
         {tab === 'roster' ? (
           <>
@@ -494,8 +490,6 @@ function createStyles(colors: ThemeColors) {
   roomsGap: { marginVertical: spacing.md },
   tabBar: { marginBottom: spacing.md },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  matchupLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  matchupLinkText: { fontSize: FS.body, fontWeight: '600', color: colors.accent },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginTop: spacing.sm, marginBottom: TITLE_BLOCK_GAP },
   titleSwitch: { width: 176 },
   teamValueLine: { fontSize: FS.bodySm, color: colors.textSecondary, paddingHorizontal: spacing.xs },

@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // Lowercased headings allowed to differ in case between clients.
-const ALLOW = new Set(["playoff odds"]);
+const ALLOW = new Set([]);
 
 function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

@@ -13,6 +13,7 @@ import GridBackground from '../components/GridBackground';
 import { SkeletonPage } from '../components/Skeleton';
 import InfoMark from '../components/InfoMark';
 import SectionHeading from '../components/SectionHeading';
+import Button from '../components/Button';
 import NewsDigest from '../components/NewsDigest';
 import { NOT_READY_MESSAGES } from '../components/AlertsSection';
 import LeagueRecapPanel from '../components/LeagueRecapPanel';
@@ -250,6 +251,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
   // Filtered to one player when opened from the quick view's "See all news".
   const playerId = route?.params?.playerId;
   const playerName = route?.params?.playerName;
+  const navigation = useNavigation<{ setParams: (params: object) => void }>();
   const orbClearance = useOrbClearance();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -305,10 +307,13 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
   return (
     <NewsShell>
       {playerId ? (
-        <SectionHeading
-          title="Player news"
-          info={<InfoMark label="player news" lines={[`Recent injury, role, transaction, and off-field items that mention ${playerName || 'this player'}.`]} />}
-        />
+        <>
+          <SectionHeading
+            title="Player news"
+            info={<InfoMark label="player news" lines={[`Recent injury, role, transaction, and off-field items that mention ${playerName || 'this player'}.`]} />}
+          />
+          <Button label="All news" variant="ghost" onPress={() => navigation.setParams({ playerId: undefined, playerName: undefined })} testID="news-all" />
+        </>
       ) : (
         <View style={styles.controls} testID="news-controls">
           <View style={styles.titleRow}>

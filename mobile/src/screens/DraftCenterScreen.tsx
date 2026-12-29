@@ -332,8 +332,17 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
         ) : null}
 
         {tab === 'picks' && !locked ? (
-          <>
-            <SectionHeading title="Pick Values" topGap={16} />
+          <CompactModule
+            id="draft.pick-values"
+            title="Pick Values"
+            persist={false}
+            defaultOpen
+            parts={[
+              { key: 'n', text: `${visiblePicks.length} ${pickScope === 'league' ? 'league ' : ''}pick${visiblePicks.length === 1 ? '' : 's'}`, strong: true },
+              visiblePicks[0] ? { key: 'first', text: [visiblePicks[0].season, visiblePicks[0].round ? `Rd ${visiblePicks[0].round}` : null].filter(Boolean).join(' ') || 'Top pick listed first' } : null,
+              { key: 'scope', text: pickScope === 'mine' ? 'Your picks' : 'Whole league', tone: 'muted' },
+            ]}
+          >
             {/* Only worth a toggle once there's a resolved roster to scope
                 to — otherwise pickScope is already pinned to 'league' and a
                 one-option control would just be dead chrome. */}
@@ -382,7 +391,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
                 }
               />
             )}
-          </>
+          </CompactModule>
         ) : null}
 
         {tab === 'overview' && !locked ? (

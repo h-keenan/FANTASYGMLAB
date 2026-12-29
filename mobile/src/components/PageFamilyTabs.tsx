@@ -18,8 +18,8 @@ import { PAGE_TOP_GAP, spacing } from '../theme';
  * (`replace`, so the back stack does not grow one entry per tab), except tabs the host handles itself (`onLocalSelect`
  * returns true), e.g. the Trades host's Hub / Finder / Analyzer panes.
  *
- * The bottom bar is always the same five items (Today, Team, Players, Waivers, Trades). While it is shown, the Team family's tabs it already
- * offers (Roster, Players, Waivers) are not repeated here (lib/appFooter.ts familyTabKeysAfterFooter); a strip with one tab left draws nothing.
+ * The bottom bar is always the same five items (Today, Team, Trades, League, More). The Team strip lists all four Team tabs (Roster,
+ * Players, Waivers, Matchup); the first three are kept-alive tabs it switches to in place. A strip with one tab left draws nothing.
  */
 export default function PageFamilyTabs({
   family,

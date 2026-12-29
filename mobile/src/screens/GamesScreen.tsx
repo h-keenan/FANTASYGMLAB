@@ -185,7 +185,7 @@ function SeasonSim({ leagueId, colors, styles, navigation }: Shared) {
 
       <WhatIf leagueId={leagueId} data={data} colors={colors} styles={styles} navigation={navigation} />
 
-      <SectionHeading title="Playoff odds" caption="Same simulation for every team." />
+      <SectionHeading title="League playoff odds" caption="Same simulation for every team." />
       <GlassCard open style={styles.card2}>
         {data.teams.map((team, index) => (
           <View key={team.roster_id} style={[styles.teamRow, team.mine && styles.teamRowMine, index > 0 && styles.divider]}>
@@ -261,7 +261,7 @@ function WhatIf({ leagueId, data, colors, styles }: Shared & { data: GamesSeason
   const toneColor = tone === 'positive' ? colors.success : tone === 'negative' ? sharedToneColor(colors, 'negative') : colors.textTertiary;
   return (
     <View style={styles.section}>
-      <SectionHeading title="What if" caption={`Pro. Up to ${MAX_PLAYERS} players on each side.`} />
+      <SectionHeading title="What if (Pro)" caption={`Up to ${MAX_PLAYERS} players on each side.`} />
       <GlassCard open style={styles.card2}>
         <AppText style={styles.label}>DROP</AppText>
         <ProgressiveRows items={data.roster} rowHeight={64} renderItem={(player) => (
@@ -427,7 +427,7 @@ function Pickem({ leagueId, colors, styles, navigation }: Shared) {
   return (
     <View style={styles.section}>
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} /> : null}
-      <SectionHeading title={`Week ${week}`} caption="Pick winners before the week starts. No money, just bragging rights." />
+      <SectionHeading title={`Week ${week}`} caption={`${data.season ? `Season ${data.season}. ` : ''}Pick winners before the week starts. No money, just bragging rights.`} />
       <View style={styles.rowBetween}>
         <Button label="Prev" variant="secondary" disabled={index <= 0} onPress={() => load(weeks[index - 1])} />
         <View style={styles.alignEnd}>
@@ -488,7 +488,7 @@ function Pickem({ leagueId, colors, styles, navigation }: Shared) {
       )}
 
       <SectionHeading
-        title="Leaderboard"
+        title="Pick'em leaderboard"
         caption={data.leaderboard_scope === 'you' ? 'Showing your picks only.' : 'League members who made picks.'}
       />
       {data.leaderboard && data.leaderboard.length > 0 ? (

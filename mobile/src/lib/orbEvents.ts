@@ -6,6 +6,8 @@ export const OPEN_ORB_SEARCH_EVENT = 'fd:open-search';
 export const OPEN_ORB_MENU_EVENT = 'fd:open-menu';
 /** Fired by the Dashboard's Guess the Player card to re-open today's prompt. */
 export const OPEN_GUESS_EVENT = 'fd:open-guess';
+/** Fired by the League tab's Name match row to re-open today's Name Match round. */
+export const OPEN_NAME_MATCH_EVENT = 'fd:open-name-match';
 
 export function requestOrbSearch(): void {
   DeviceEventEmitter.emit(OPEN_ORB_SEARCH_EVENT);
@@ -13,6 +15,10 @@ export function requestOrbSearch(): void {
 
 export function requestGuessThePlayer(): void {
   DeviceEventEmitter.emit(OPEN_GUESS_EVENT);
+}
+
+export function requestNameMatch(): void {
+  DeviceEventEmitter.emit(OPEN_NAME_MATCH_EVENT);
 }
 
 /** A row the opening page adds to the top of the menu ("This league": Value view, Team direction, Alerts...). */

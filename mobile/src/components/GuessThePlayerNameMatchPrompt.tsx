@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, View, StyleSheet } from 'react-native';
+import { ActivityIndicator, AppState, DeviceEventEmitter, View, StyleSheet } from 'react-native';
+import { OPEN_NAME_MATCH_EVENT } from '../lib/orbEvents';
 import PressableScale from './PressableScale';
 
 import AppText from './AppText';
@@ -79,6 +80,16 @@ export default function GuessThePlayerNameMatchPrompt() {
       setResponse(null);
     }
   };
+
+  // The League tab's Name match row re-opens today's round.
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener(OPEN_NAME_MATCH_EVENT, () => {
+      setDismissedPickId(null);
+      popup.openNow();
+    });
+    return () => subscription.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     (async () => {
