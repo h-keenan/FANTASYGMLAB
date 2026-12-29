@@ -60,8 +60,8 @@ def call():
     return svc.get_league_wrapped(league_id="L1", _user={"user_id": "u"})
 
 
-def test_flag_off_by_default_no_extra_requests_and_old_cards_unchanged(monkeypatch, wired):
-    monkeypatch.delenv("DGM_WRAPPED_RECAP_CARDS", raising=False)
+def test_switched_off_makes_no_extra_requests_and_old_cards_unchanged(monkeypatch, wired):
+    monkeypatch.setenv("DGM_WRAPPED_RECAP_CARDS", "0")
     out = call()
     ids = {c["id"] for c in out["wrapped"]["cards"]}
     assert out["ok"] and "intro" in ids and not ids & {"trades", "waiver", "draft", "persona"}
@@ -69,8 +69,8 @@ def test_flag_off_by_default_no_extra_requests_and_old_cards_unchanged(monkeypat
     assert not {"trades", "waiver", "draft", "persona"} & set(out["wrapped"].get("unavailable", {}))
 
 
-def test_flag_on_builds_cards_with_two_added_requests(monkeypatch, wired):
-    monkeypatch.setenv("DGM_WRAPPED_RECAP_CARDS", "1")
+def test_cards_are_built_by_default_with_two_added_requests(monkeypatch, wired):
+    monkeypatch.delenv("DGM_WRAPPED_RECAP_CARDS", raising=False)
     out = call()
     cards = {c["id"]: c for c in out["wrapped"]["cards"]}
     assert wired["drafts"] == 1 and wired["picks"] == 1 and wired["tx"] == 4  # transactions are the ones the deck already fetched

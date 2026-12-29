@@ -10,6 +10,7 @@ function tree(web, app, extra = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "wrapped-copy-"));
   for (const [side, files] of [["web-next", web], ["mobile", app]]) {
     for (const [rel, body] of Object.entries(files)) {
+      if (body === undefined) continue;
       const full = path.join(root, side, rel);
       mkdirSync(path.dirname(full), { recursive: true });
       writeFileSync(full, body);
@@ -23,7 +24,7 @@ function tree(web, app, extra = {}) {
   return root;
 }
 
-const same = { "src/lib/wrappedDeck.ts": "export const A = 1;\n", "src/lib/wrapped.ts": "export const B = 2;\n" };
+const same = { "src/lib/wrappedDeck.ts": "export const A = 1;\n", "src/lib/wrapped.ts": "export const B = 2;\n", "src/lib/wrappedRecap.ts": "export const C = 3;\n" };
 
 test("identical twins pass", () => {
   assert.deepEqual(check(tree(same, same)), []);
@@ -36,8 +37,11 @@ test("a drifted copy fails and names the file", () => {
 });
 
 test("a missing twin fails", () => {
-  const errors = check(tree(same, { "src/lib/wrapped.ts": same["src/lib/wrapped.ts"] }));
-  assert.match(errors[0], /missing/);
+  const errors = check(tree(same, { ...same, "src/lib/wrappedDeck.ts": undefined }));
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /wrappedDeck\.ts: missing/);
+  const recap = check(tree(same, { ...same, "src/lib/wrappedRecap.ts": undefined }));
+  assert.match(recap[0], /wrappedRecap\.ts: missing/);
 });
 
 test("an em-dash in copy fails but one in a comment does not", () => {

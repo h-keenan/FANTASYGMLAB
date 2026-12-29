@@ -60,9 +60,12 @@ def card(d, cid):
 
 # ---- flag and failure isolation
 
-def test_flag_default_off(monkeypatch):
+def test_flag_default_on_with_an_off_switch(monkeypatch):
     monkeypatch.delenv("DGM_WRAPPED_RECAP_CARDS", raising=False)
-    assert rc.recap_enabled() is False
+    assert rc.recap_enabled() is True
+    for off in ("0", "false", "off", "no"):
+        monkeypatch.setenv("DGM_WRAPPED_RECAP_CARDS", off)
+        assert rc.recap_enabled() is False
     monkeypatch.setenv("DGM_WRAPPED_RECAP_CARDS", "1")
     assert rc.recap_enabled() is True
 

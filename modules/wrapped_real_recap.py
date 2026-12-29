@@ -18,7 +18,7 @@ Card data (all players are ``{id, headshot_id, name, pos, team}``):
 * ``persona`` {key, name, glyph, runner_up, lines, axes: {trades, waivers, lineups, keeps} (0..1 within-league percentiles or None),
   axes_missing, facts, risk_axis: None, axes_note, rule}
 
-Rollout is behind ``DGM_WRAPPED_RECAP_CARDS`` (default off), see ``recap_enabled``.
+On by default; ``DGM_WRAPPED_RECAP_CARDS=0`` turns the cards off, see ``recap_enabled``.
 """
 
 from __future__ import annotations
@@ -56,9 +56,10 @@ _WAIVER_KINDS = ("waiver", "free_agent")
 
 
 def recap_enabled() -> bool:
-    """``DGM_WRAPPED_RECAP_CARDS``: the four recap cards (and the extra draft requests they need) are off unless this is set."""
+    """On by default (approved by the product owner 2026-12-29). ``DGM_WRAPPED_RECAP_CARDS=0`` switches the four recap cards,
+    and the extra draft requests they need, off again without a release."""
 
-    return os.environ.get("DGM_WRAPPED_RECAP_CARDS", "").strip().lower() in {"1", "true", "yes", "on"}
+    return os.environ.get("DGM_WRAPPED_RECAP_CARDS", "").strip().lower() not in {"0", "false", "no", "off"}
 
 
 def _info(pid: str, lookup: Mapping[str, Mapping[str, Any]], meta: Mapping[str, Any] | None = None) -> dict[str, Any]:

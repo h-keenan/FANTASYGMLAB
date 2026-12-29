@@ -34,8 +34,8 @@
 .recap-lead { font-size: var(--text-caption); color: var(--color-text-muted); font-weight: 600; }
 .recap-value { font-size: var(--text-title); font-weight: 800; font-variant-numeric: tabular-nums; min-width: 4.5ch; text-align: right; }
 .recap-grade { font-size: var(--text-title); font-weight: 800; min-width: var(--space-xl); text-align: right; }
-.recap-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--color-text-primary) 14%, transparent); margin-top: var(--space-xs); overflow: hidden; }
-.recap-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--recap-bar, var(--color-accent)); transform-origin: left; animation: recap-grow var(--motion-emphasized, 320ms) var(--ease-out, ease-out) both; }
+.recap-bar { height: 6px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-text-primary) 14%, transparent); margin-top: var(--space-xs); overflow: hidden; }
+.recap-bar > i { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--recap-bar, var(--color-accent)); transform-origin: left; animation: recap-grow var(--motion-emphasized, 320ms) var(--ease-out, ease-out) both; }
 .recap-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); }
 .recap-pair[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
 .recap-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
