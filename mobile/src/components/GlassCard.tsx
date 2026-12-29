@@ -7,17 +7,16 @@ import GlassEdges from './GlassEdges';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { normalizeSurfacePadding, normalizeSurfaceVariant, PRIMITIVE_TEST_IDS, type SurfacePadding, type SurfaceVariant } from '../lib/uiPrimitives';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { layout, radii, spacing, type ThemeColors } from '../theme';
 
 /**
  * Surface decision table (which card to reach for; none of these is deprecated,
  * they do different jobs, so a screen-local `colors.glass + glassBorder +
  * radii.*` copy is the thing to migrate here):
  *   static content card .......... GlassCard (this file)
- *   pressable / raised sheen ..... AnimatedCard
- *   semantic left rail ........... AccentCard (AnimatedCard + 3pt rail)
- *   one-off blurred hero/header .. GlassPanel (live blur, never in lists)
- *   stat tile with percentile .... MetricCard (label/value/bar, not a container)
+ *   pressable card ............... GlassCard `onPress` (AnimatedCard is the same card under its old name)
+ *   card with a gap between parts  AccentCard (GlassCard + gap)
+ *   stat tile with percentile .... MetricCard (the one stat tile; rows of them use StatTiles)
  *
  * Static (non-pressable) liquid-glass card: the `lib/glass.ts` fill + rim,
  * `radii.lg` (web panel radius), 1.5 hairline border. Replaces the per-screen copies of
@@ -64,7 +63,9 @@ export default function GlassCard({
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const pad = padding ? normalizeSurfacePadding(padding) : compact ? 'sm' : 'md';
+  // One padding inside every card (layout.cardPadding): `md` and `lg` are the same 16, `compact` is only a hint the card no longer needs.
+  const pad = padding ? normalizeSurfacePadding(padding) : 'md';
+  void compact;
   const isPrimary = primary || (variant !== undefined && normalizeSurfaceVariant(variant) === 'primary');
   const cardStyle = [styles.card, radius === 'md' && styles.radiusMd, isPrimary && styles.primary, styles[pad], onPress && styles.tap, style];
   const inner = (
@@ -115,8 +116,8 @@ function createStyles(colors: ThemeColors) {
     },
     tap: { minHeight: 44 },
     none: { padding: 0 },
-    sm: { padding: spacing.sm },
-    md: { padding: spacing.md },
-    lg: { padding: spacing.lg },
+    sm: { padding: spacing.md },
+    md: { padding: layout.cardPadding },
+    lg: { padding: layout.cardPadding },
   });
 }

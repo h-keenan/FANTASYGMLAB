@@ -6,7 +6,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import AppText from '../components/AppText';
 import Button from '../components/Button';
-import GlassPanel from '../components/GlassPanel';
+import GlassCard from '../components/GlassCard';
 import GridBackground from '../components/GridBackground';
 import PressableScale from '../components/PressableScale';
 import { useOnboarding } from '../context/OnboardingContext';
@@ -125,7 +125,7 @@ function StepBody({ step, styles }: { step: GuideStep; styles: Styles }) {
 
 function GuideStepCard({ step, index, styles, colors }: { step: GuideStep; index: number; styles: Styles; colors: ThemeColors }) {
   return (
-    <GlassPanel style={styles.stepCard}>
+    <GlassCard style={styles.stepCard}>
       <ExpandRow
         testID={`guide-step-${step.key}`}
         leading={
@@ -144,7 +144,7 @@ function GuideStepCard({ step, index, styles, colors }: { step: GuideStep; index
       >
         <StepBody step={step} styles={styles} />
       </ExpandRow>
-    </GlassPanel>
+    </GlassCard>
   );
 }
 
@@ -184,13 +184,13 @@ export default function FirstLeagueGuideScreen({ navigation }: Props) {
           <GuideStepCard key={s.key} step={s} index={i} styles={styles} colors={colors} />
         ))}
 
-        <GlassPanel style={styles.panel}>
+        <GlassCard style={styles.panel}>
           <AppText style={styles.eyebrow}>{GUIDE_COPY.connectEyebrow}</AppText>
           <AppText style={styles.body}>{GUIDE_COPY.connectBody}</AppText>
           <Button label={GUIDE_COPY.connectCta} onPress={connect} />
           <Button label={GUIDE_COPY.practiceCta} variant="secondary" onPress={practice} />
           <AppText style={styles.caption}>{GUIDE_COPY.practiceNote}</AppText>
-        </GlassPanel>
+        </GlassCard>
       </ScrollView>
     </View>
   );

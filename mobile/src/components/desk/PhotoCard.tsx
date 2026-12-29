@@ -1,14 +1,12 @@
 import React from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import CardFrost from '../CardFrost';
 import AppText from '../AppText';
 import PressableScale from '../PressableScale';
 import { usePanel } from './DeskParts';
 import { avatarChain, isRealHeadshotId } from '../../lib/avatarFallback';
-import { tint } from '../../lib/deskView';
 import { teamBlockColor } from '../../lib/teamBlockColors';
 import { FS, fontWeights, radii, spacing } from '../../theme';
 
@@ -22,7 +20,7 @@ export interface PhotoCardPlayer {
 /**
  * The approved photo card (founders' picture, 2026-12-28): words on the left, the player's cut-out photo standing on his team's colour
  * on the right. Used by Today's Moves, the Moves page and Play. `gauges` is an optional row of the shared gauges (OvrGauge, tier gems...)
- * between the words and the one-line reason; the caller hides any gauge whose number the server did not send. The colour starts right of the words, so text keeps its contrast.
+ * between the words and the one-line reason; the caller hides any gauge whose number the server did not send. The team colour is one flat block behind the photo, right of the words (never under them, never a gradient), so text keeps its contrast.
  * No photo: the team logo; no player at all: the card is words on the panel (never a made-up face).
  */
 export default function PhotoCard({
@@ -76,9 +74,7 @@ export default function PhotoCard({
   return (
     <View style={[panel, styles.card, { minHeight: tall ? 132 : 108 }, style]}>
       <CardFrost radius={radii.lg} />
-      {block ? (
-        <LinearGradient pointerEvents="none" colors={[tint(block, 0), tint(block, isDark ? 0.85 : 0.6)]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={[styles.wash, { width: artWidth * 1.6 }]} />
-      ) : null}
+      {block ? <View pointerEvents="none" style={[styles.wash, { width: artWidth - 8, backgroundColor: block }]} /> : null}
       {art ? (
         <Image
           source={{ uri: art.url }}

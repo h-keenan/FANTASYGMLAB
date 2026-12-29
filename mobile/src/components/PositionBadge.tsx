@@ -17,15 +17,21 @@ export default function PositionBadge({
   size = 'sm',
   rank,
   label,
+  ink,
+  blockColor,
 }: {
   position: string | null | undefined;
   size?: 'sm' | 'md';
   rank?: number | string | null;
   label?: string;
+  /** On a team-colour block: the block's readable ink (white or black). The tag turns inside out (ink fill, block-colour text) so it reads on every team colour. */
+  ink?: string | null;
+  /** The block colour the ink sits on (needed with `ink`). */
+  blockColor?: string | null;
 }) {
   const { isDark, colors } = useThemeMode();
   if (!position) return null;
-  const tint = positionBadgeColors(position, isDark, colors.textPrimary, colors.textSecondary);
+  const tint = ink && blockColor ? { fill: ink, border: ink, text: blockColor } : positionBadgeColors(position, isDark, colors.textPrimary, colors.textSecondary);
   const text = `${label ?? positionBadgeLabel(position)}${rank != null && rank !== '' ? rank : ''}`;
   return (
     <View

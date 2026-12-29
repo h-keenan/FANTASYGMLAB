@@ -9,16 +9,16 @@ import Skeleton from '../Skeleton';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import { teamLogoUrl } from '../../lib/avatarFallback';
 import { GAME_TINT_ALPHA, tint, type DeskGameView } from '../../lib/deskView';
-import { FS, fontWeights, spacing } from '../../theme';
+import { FS, fontWeights, radii, spacing } from '../../theme';
 
-/** A Desk window's face: a solid, slightly see-through panel. Dark in dark mode, white in light mode, so text on it clears 4.5:1 over the picture. */
+/** A Desk window's face: exactly the shared card (GlassCard's fill, rim and radius), so a Desk panel and a GlassCard cannot drift apart. */
 export function usePanel() {
   const { colors, isDark } = useThemeMode();
   return useMemo(
     () => ({
       colors,
       isDark,
-      panel: { backgroundColor: isDark ? 'rgba(20,21,26,0.72)' : 'rgba(255,255,255,0.84)', borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(60,60,67,0.18)', borderWidth: StyleSheet.hairlineWidth, borderRadius: 20 } as ViewStyle,
+      panel: { backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: StyleSheet.hairlineWidth * 1.5, borderRadius: radii.lg } as ViewStyle,
       divider: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(60,60,67,0.16)',
       live: isDark ? '#8ec5ff' : '#0a5db8',
     }),

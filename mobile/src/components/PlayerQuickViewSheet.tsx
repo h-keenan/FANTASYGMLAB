@@ -66,7 +66,7 @@ import { isOnWaiverList } from '../lib/waiverHighlight';
 import { playerSubRatings } from '../lib/subRatings';
 import { navigationRef } from '../navigation/navigationRef';
 import { nextSheetSnap, orderPlayerSheetTabs, peekSheetHeight, type SheetSnap } from '../lib/playerAnatomy';
-import { radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
+import { layout, radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
 import { SheetCloseButton } from './SheetChrome';
 
 type ExplorerTarget = { key: string; label: string };
@@ -518,11 +518,7 @@ export default function PlayerQuickViewSheet({
               <AppText style={styles.kicker} numberOfLines={1}>
                 {request.sourceLabel ?? ''}
               </AppText>
-              <SheetCloseButton label="Close" onClose={onClose} />
-            </View>
-
-            <PlayerHero
-              info={
+              <View style={styles.topActions}>
                 <InfoMark
                   label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'}
                   beginnerOnly
@@ -532,7 +528,12 @@ export default function PlayerQuickViewSheet({
                     tier: Boolean(scoped.tier),
                   })}
                 />
-              }
+              
+                <SheetCloseButton label="Close" onClose={onClose} />
+              </View>
+            </View>
+
+            <PlayerHero
               compact={snap === 'peek'}
               playerId={player.player_id}
               avatarId={remote ? player.player_id : null}
@@ -692,7 +693,8 @@ function createStyles(colors: ThemeColors) {
     stickyTabs: { paddingVertical: spacing.xs },
     // The grab strip above already gives the top breathing room, so content starts right under it.
     content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.md },
-    topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 },
+    topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: layout.touchMin },
+    topActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     kicker: { flex: 1, fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
     closeButton: {
       width: 28,

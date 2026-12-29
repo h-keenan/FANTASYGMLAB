@@ -4,7 +4,7 @@ import { PACKAGE_TYPE, type PurchasesPackage } from 'react-native-purchases';
 
 import AppText from './AppText';
 import Button from './Button';
-import GlassPanel from './GlassPanel';
+import GlassCard from './GlassCard';
 import GuestCreateAccountModal from './GuestCreateAccountModal';
 import PressableScale from './PressableScale';
 import { SkeletonCard } from './Skeleton';
@@ -174,7 +174,7 @@ export default function OnboardingPlans({
       </AppText>
       <AppText style={styles.body}>{ONBOARDING_CARDS.plans.body}</AppText>
 
-      <GlassPanel style={styles.table}>
+      <GlassCard padding="none" style={styles.table}>
         <View style={styles.tableRow}>
           <View style={styles.labelCell} />
           <AppText style={[styles.cell, styles.headCell]}>{PLANS_FREE_TITLE}</AppText>
@@ -187,7 +187,7 @@ export default function OnboardingPlans({
             <AppText style={[styles.cell, styles.proCell]}>{row.pro}</AppText>
           </View>
         ))}
-      </GlassPanel>
+      </GlassCard>
 
       {status === 'loading' || status === 'idle' ? <SkeletonCard /> : null}
 
@@ -206,7 +206,7 @@ export default function OnboardingPlans({
                 accessibilityState={{ selected: isSel, checked: isSel }}
                 accessibilityLabel={`${period}, ${pack.product.priceString}${suf}`}
               >
-                <GlassPanel style={isSel ? [styles.plan, styles.planOn] : styles.plan}>
+                <GlassCard padding="none" style={isSel ? [styles.plan, styles.planOn] : styles.plan}>
                   <View style={styles.planMain}>
                     <AppText style={styles.planTitle}>{period}</AppText>
                     {isAnnual(pack) ? <AppText style={styles.planBadge}>{saving ? `${PLANS_BEST_VALUE}, save ${saving}%` : PLANS_BEST_VALUE}</AppText> : null}
@@ -215,7 +215,7 @@ export default function OnboardingPlans({
                     {pack.product.priceString}
                     <AppText style={styles.planSuffix}>{suf}</AppText>
                   </AppText>
-                </GlassPanel>
+                </GlassCard>
               </PressableScale>
             );
           })}
