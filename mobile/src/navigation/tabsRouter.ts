@@ -78,12 +78,31 @@ function tabsParamsFor(action: NavigationAction): Record<string, unknown> | null
   return null;
 }
 
+/**
+ * "All leagues" (pop to Home) removes the Tabs route. Its state (each tab's history, sub-tab and params) is parked here, and put back
+ * when the SAME league is opened again, so you land on the page you left (its data is still cached and reloads in the background).
+ * Another league, or sign-out (`clearParkedTabs`), drops it: nothing from one league can ever come back under another.
+ */
+let parked: { lg: string; route: unknown } | null = null;
+export function clearParkedTabs(): void {
+  parked = null;
+}
+
 /** Router override for the root stack. Pass to `<Stack.Navigator UNSTABLE_router={rootTabsRouter}>`. */
 export function rootTabsRouter<R extends Router<NavigationState<ParamListBase>, NavigationAction>>(original: R): Partial<R> {
   return {
     getStateForAction(state: NavigationState<ParamListBase>, action: NavigationAction, options: RouterConfigOptions) {
       const params = tabsParamsFor(action);
-      if (!params) return original.getStateForAction(state, action, options);
+      if (!params) {
+        const result = original.getStateForAction(state, action, options);
+        // The Tabs route was popped away (All leagues): park it for the same league's return.
+        const had = state.routes.find((r) => r.name === TABS_ROUTE);
+        if (had && result && !result.routes.some((r) => r.name === TABS_ROUTE)) {
+          const lg = (had.params as { lg?: unknown } | undefined)?.lg;
+          parked = typeof lg === 'string' && had.state ? { lg, route: had } : null;
+        }
+        return result;
+      }
 
       let base = state;
       // A redirect page (replace('Dashboard') from a retired route) must not stay behind in its stack.
@@ -92,7 +111,16 @@ export function rootTabsRouter<R extends Router<NavigationState<ParamListBase>, 
         if (removed) base = removed;
       }
 
-      const tabsRoute = base.routes.find((r) => r.name === TABS_ROUTE);
+      let tabsRoute = base.routes.find((r) => r.name === TABS_ROUTE);
+      if (!tabsRoute && parked) {
+        const back = parked;
+        parked = null;
+        if (back.lg === (params.lg as string | undefined)) {
+          // Same league again: the parked route (own key, own tab state) comes back instead of a blank one.
+          base = { ...base, routes: [...base.routes, back.route as (typeof base.routes)[number]], index: base.routes.length };
+          tabsRoute = back.route as (typeof base.routes)[number];
+        }
+      }
       const wanted = params.lg as string | undefined;
       const had = (tabsRoute?.params as { lg?: string } | undefined)?.lg;
       if (tabsRoute && wanted && had && wanted !== had) {
