@@ -17,6 +17,8 @@ import { heroInitials } from '../lib/playerQuickViewPresentation';
 import { HERO_PHOTO_SIZE, HERO_TILE_CAPTIONS, heroRankLine } from '../lib/playerHeroView';
 import { teamBlockColor } from '../lib/teamBlockColors';
 import GlassCard from './GlassCard';
+import { LinearGradient } from 'expo-linear-gradient';
+import { withAlpha } from './ToneBadge';
 import TierGems from './TierGems';
 import { byePillText } from '../lib/playerAvailability';
 import { sentenceCase, usageConfidenceBars, usageTrendSummary, usageTrendTone } from '../lib/usageTrendPresentation';
@@ -74,6 +76,7 @@ export default function PlayerHero({
   ovrChart = null,
   gradeTile = null,
   compact = false,
+  reserveRight,
   children,
   info,
   metaLine = null,
@@ -136,6 +139,8 @@ export default function PlayerHero({
   onToggleExpand?: () => void;
   /** Peek sheet: 56px avatar, no archetype pill, the three tiles collapsed into one summary line (the full snap shows them). */
   compact?: boolean;
+  /** Room kept free on the right of the name row (the sheet's help mark and close button sit there). */
+  reserveRight?: number;
   children?: React.ReactNode;
   /** The hero's one InfoMark, inline directly after the player name. */
   info?: React.ReactNode;
@@ -150,7 +155,7 @@ export default function PlayerHero({
   const idStyles = styles;
   const scoreTileBody = (
     <>
-      <View style={tileBase.valueSlot}>
+      <View style={headerSlot(tileBase)}>
         <AppText style={[idStyles.tileValue, overallRating === null ? idStyles.tileValueEmpty : { color: ringColor }]}>{overallRating ?? '—'}</AppText>
       </View>
       <View style={styles.captionRow}>
@@ -163,16 +168,16 @@ export default function PlayerHero({
   );
 
   // The header's tiles are the compact size: less height than a screen's stat tiles, same grid and same baselines.
-  const tile = { ...tileBase, valueSlot: [tileBase.valueSlot, { minHeight: 26 }] };
+  const tile = { ...tileBase, valueSlot: headerSlot(tileBase) };
   const tileStyle = [tile.frame, { minHeight: 56, paddingVertical: spacing.sm }];
   return (
-    <GlassCard padding="md" style={styles.wrap} testID={block ? 'player-hero-team-accent' : 'player-hero'}>
-      {block ? <View pointerEvents="none" style={[styles.accentEdge, { backgroundColor: block }]} /> : null}
+    <GlassCard padding="sm" style={styles.wrap} testID={block ? 'player-hero-team-accent' : 'player-hero'}>
+      {block ? <LinearGradient pointerEvents="none" colors={[withAlpha(block, 0.2), withAlpha(block, 0)]} start={{ x: 0, y: 0 }} end={{ x: 0.85, y: 0.6 }} style={StyleSheet.absoluteFill} /> : null}
       <View style={styles.headerGrid}>
         <View style={styles.identityRow}>
-          <PlayerAvatar playerId={avatarId === undefined ? playerId : avatarId} size={compact ? 56 : HERO_PHOTO_SIZE} tier={tier} name={name} position={position} team={team} fallbackLabel={heroInitials(name)} />
+          <PlayerAvatar playerId={avatarId === undefined ? playerId : avatarId} size={56} tier={tier} name={name} position={position} team={team} fallbackLabel={heroInitials(name)} />
           <View style={styles.infoCol}>
-            <View style={styles.nameRow}>
+            <View style={[styles.nameRow, reserveRight ? { paddingRight: reserveRight } : null]}>
               <PlayerName name={name} short style={idStyles.name} />
               {nameAccessory}
             </View>
@@ -228,7 +233,7 @@ export default function PlayerHero({
             simTiles.map((t) => (
               <View key={t.label} style={tileStyle} testID="pqv-sim-tile">
                 <View style={tile.valueSlot}>
-                  <AppText style={idStyles.tileValue} numberOfLines={1} adjustsFontSizeToFit>{t.value}</AppText>
+                  <AppText style={idStyles.tileValue} numberOfLines={1}>{t.value}</AppText>
                 </View>
                 <AppText style={idStyles.tileCaption}>{t.label}</AppText>
                 {compact ? null : <AppText style={idStyles.tileNote}>{t.note}</AppText>}
@@ -239,7 +244,7 @@ export default function PlayerHero({
           {score != null ? (
             <TapForWhy metric={valueLabel ? 'trade_value' : 'value'} variant="tile" style={tileStyle} spoken={`${valueLabel ?? 'Value'} ${Math.round(score).toLocaleString()}`} chart={valueChart} testID="pqv-value-why">
               <View style={tile.valueSlot}>
-                <AppText style={idStyles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
+                <AppText style={idStyles.tileValue} numberOfLines={1}>
                   {Math.round(score).toLocaleString()}
                 </AppText>
               </View>
@@ -278,10 +283,15 @@ export default function PlayerHero({
   );
 }
 
+/** The header's value slot: the shared tile slot at the compact height. EVERY tile in the header must use it. */
+function headerSlot(base: ReturnType<typeof useTileStyles>) {
+  return [base.valueSlot, { height: 28 }];
+}
+
 function UsageTile({ trend, loading, locked, compact, tileStyle }: { trend: UsageTrend | null; loading: boolean; locked: boolean; compact: boolean; tileStyle: StyleProp<ViewStyle> }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const tile = useTileStyles();
+  const tile = { valueSlot: headerSlot(useTileStyles()) };
   if (!trend) {
     return (
       <View style={tileStyle}>
@@ -306,7 +316,7 @@ function UsageTile({ trend, loading, locked, compact, tileStyle }: { trend: Usag
       testID="pqv-usage-why"
     >
       <View style={tile.valueSlot}>
-        <AppText style={[styles.tileValue, { color: tint }]} numberOfLines={1} adjustsFontSizeToFit>
+        <AppText style={[styles.tileValue, { color: tint }]} numberOfLines={1}>
           {trend.arrow} {magnitude}%
         </AppText>
       </View>
@@ -329,13 +339,11 @@ function UsageTile({ trend, loading, locked, compact, tileStyle }: { trend: Usag
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    wrap: { gap: layout.innerGap, overflow: 'hidden' },
-    // The team colour: a thin edge on the card's left, nothing else.
-    accentEdge: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
+    wrap: { gap: spacing.sm, overflow: 'hidden' },
     // One grid: photo, then name / facts / tier in one column, then the three equal tiles.
-    headerGrid: { gap: layout.innerGap },
+    headerGrid: { gap: spacing.sm },
     // Rank, depth chart and role: one group under one hairline.
-    group: { gap: spacing.sm, paddingTop: layout.innerGap, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    group: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     identityRow: { flexDirection: 'row', alignItems: 'center', gap: layout.innerGap },
     rankLine: { fontSize: FS.caption, color: colors.textTertiary },
     archetypePill: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
@@ -350,8 +358,8 @@ function createStyles(colors: ThemeColors) {
     tilesRow: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
     tileValue: { fontSize: FS.title, lineHeight: 26, fontWeight: fontWeights.bold, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     tileValueEmpty: { color: colors.textTertiary },
-    captionRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-    tileCaption: { fontSize: FS.caption, lineHeight: 16, color: colors.textSecondary },
+    captionRow: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 16 },
+    tileCaption: { height: 16, fontSize: FS.caption, lineHeight: 16, color: colors.textSecondary },
     tileNote: { fontSize: FS.caption, lineHeight: 16, color: colors.textTertiary },
     confidenceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     signalBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },

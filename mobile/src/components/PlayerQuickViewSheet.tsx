@@ -512,29 +512,23 @@ export default function PlayerQuickViewSheet({
           >
             <View style={styles.gripBar} />
           </View>
+          {/* The website's layout: help mark and close sit on the header's first row, over the card's top-right; no label row of their own. */}
+          <View style={styles.topActions} pointerEvents="box-none">
+            <InfoMark
+              label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'}
+              beginnerOnly
+              lines={playerQuickViewHelpLines(helpCopy, {
+                value: !isSim && (player.score ?? resolved?.value_score ?? null) != null,
+                overall: overallRating != null,
+                tier: Boolean(scoped.tier),
+              })}
+            />
+            <SheetCloseButton label="Close" onClose={onClose} />
+          </View>
           <SheetScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-            {/* Top bar: source label left, round close right (web .pqv-topbar). */}
-            <View style={styles.topBar}>
-              <AppText style={styles.kicker} numberOfLines={1}>
-                {request.sourceLabel ?? ''}
-              </AppText>
-              <View style={styles.topActions}>
-                <InfoMark
-                  label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'}
-                  beginnerOnly
-                  lines={playerQuickViewHelpLines(helpCopy, {
-                    value: !isSim && (player.score ?? resolved?.value_score ?? null) != null,
-                    overall: overallRating != null,
-                    tier: Boolean(scoped.tier),
-                  })}
-                />
-              
-                <SheetCloseButton label="Close" onClose={onClose} />
-              </View>
-            </View>
-
             <PlayerHero
               compact={snap === 'peek'}
+              reserveRight={layout.touchMin + spacing.xl}
               playerId={player.player_id}
               avatarId={remote ? player.player_id : null}
               tier={scoped.tier}
@@ -691,9 +685,9 @@ function createStyles(colors: ThemeColors) {
     // around the tabs", coridian_ 2026-11-16). The strip is therefore not pinned either, so nothing scrolls under it.
     stickyTabs: { paddingVertical: spacing.xs },
     // The grab strip above already gives the top breathing room, so content starts right under it.
-    content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.md },
+    content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.sm },
     topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: layout.touchMin },
-    topActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    topActions: { position: 'absolute', top: spacing.sm, right: spacing.lg, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     kicker: { flex: 1, fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
     closeButton: {
       width: 28,

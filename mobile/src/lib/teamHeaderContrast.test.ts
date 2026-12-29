@@ -31,12 +31,11 @@ test('the inside-out position tag (team-colour text on an ink fill) is at least 
   }
 });
 
-test('the player header carries the team colour only as a thin edge, never as a fill behind text', () => {
+test('the player header carries the team colour only as a faint wash, never as a fill behind text', () => {
   const read = (f: string) => readFileSync(fileURLToPath(new URL(`../components/${f}`, import.meta.url).href), 'utf8');
   const hero = read('PlayerHero.tsx');
   assert.doesNotMatch(hero, /teamBlockInk/);
-  assert.match(hero, /accentEdge/);
-  assert.match(hero, /accentEdge: \{[^}]*width: 4/);
+  assert.match(hero, /withAlpha\(block, 0\.2\)/, 'a faint wash only');
   const badge = read('PositionBadge.tsx');
   assert.match(badge, /fill: ink, border: ink, text: blockColor/);
 });

@@ -118,10 +118,12 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.md,
       gap: 2,
+      justifyContent: 'flex-start',
     },
-    valueSlot: { minHeight: 40, justifyContent: 'center', alignItems: 'stretch', alignSelf: 'stretch' },
+    // Fixed heights, not minimums: every tile in a row puts its value, label and note on the same lines, whatever sits inside (a ring, a help mark, a wrapped label).
+    valueSlot: { height: 40, justifyContent: 'center', alignItems: 'stretch', alignSelf: 'stretch', overflow: 'hidden' },
     value: { fontSize: FS.headline, lineHeight: 30, fontWeight: fontWeights.bold, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, height: 16 },
     label: { fontSize: FS.caption, lineHeight: 16, color: colors.textSecondary },
     note: { fontSize: FS.caption, lineHeight: 16, fontWeight: fontWeights.semibold, color: colors.textTertiary },
   });
