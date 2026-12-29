@@ -17,6 +17,7 @@ import { api } from '../lib/api';
 import type { SimGameCreateBody, SimPos } from '../lib/simGame';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+import HoldWhileClosing from './HoldWhileClosing';
 import {
   SIM_WATCH_TRADE_OPTIONS,
   SIM_WATCH_WAIVER_OPTIONS,
@@ -322,7 +323,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
         {actions}
         <Button label="All games" variant="ghost" onPress={onHub} />
       </View>
-      {deck && story ? <SeasonWrapped deck={deck} visible onClose={() => setStory(false)} lastFooter={actions} /> : null}
+      <HoldWhileClosing>{deck && story ? <SeasonWrapped deck={deck} visible onClose={() => setStory(false)} lastFooter={actions} /> : null}</HoldWhileClosing>
     </View>
   );
 }

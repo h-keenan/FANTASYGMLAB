@@ -172,7 +172,7 @@ test("the stacked and navigating pop-ups are held until their Modal reports; sim
   assert.match(sheet, /!\(!nested && hold\?\.closing === true\)/);
   const wrapped: Record<string, number> = {
     "src/context/PlayerQuickViewContext.tsx": 1, // the player quick view (every real-league tap)
-    "src/screens/GmGameScreen.tsx": 3, // Sim player, team and pick sheets
+    "src/screens/GmGameScreen.tsx": 4, // Sim player, team and pick sheets, and the week recap story
     "src/components/SimGameTrades.tsx": 1, // Sim player sheet from the trade picker
   };
   for (const [file, count] of Object.entries(wrapped)) {

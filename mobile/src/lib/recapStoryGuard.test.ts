@@ -39,7 +39,7 @@ test("a player opened from the recap is a layer of the story's own Modal", () =>
 
 test("the story's overlay entry does not churn when the caller passes a new onClose", () => {
   assert.match(carousel, /dismissRef\.current = onClose/);
-  assert.match(carousel, /\}, \[id, title\]\);/);
+  assert.match(carousel, /\}, \[id, title, closing\]\);/); // `closing`: a story held by its owner is no longer an open pop-up
 });
 
 // Cause of the white flash: a non-transparent iOS Modal has a white window behind the card that shrinks under the finger.

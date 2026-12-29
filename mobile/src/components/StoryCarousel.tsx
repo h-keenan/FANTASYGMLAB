@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useReducer, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import React, { useContext, useEffect, useId, useMemo, useReducer, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
@@ -9,6 +9,7 @@ import AppText from './AppText';
 import AppBackground from './AppBackground';
 import PressableScale from './PressableScale';
 import { SheetModal, SheetScrollProvider, useSheetDismissGesture } from './SwipeDismissSheet';
+import { SheetClosingContext } from './HoldWhileClosing';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { EASE, MOTION_MS } from '../lib/motion';
 import { overlayStack } from '../lib/overlayStack';
@@ -94,10 +95,13 @@ export default function StoryCarousel({
   // close and re-open the entry each time, sending it to the top of the stack and hiding any pop-up opened in the meantime.
   const dismissRef = useRef(onClose);
   dismissRef.current = onClose;
+  // An owner that dropped the story holds it until its Modal reports the native dismissal (HoldWhileClosing): while held it is no longer an open pop-up.
+  const closing = useContext(SheetClosingContext)?.closing === true;
   useEffect(() => {
+    if (closing) return;
     overlayStack.open({ id, kind: 'sheet', title, dismiss: () => dismissRef.current() });
     return () => overlayStack.close(id);
-  }, [id, title]);
+  }, [id, title, closing]);
   const hidden = overlayStack.isHidden(id);
 
   useEffect(() => {

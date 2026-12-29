@@ -12,6 +12,8 @@ import Button from './Button';
 import PlayerAvatar from './PlayerAvatar';
 import { SheetCloseButton } from './SheetChrome';
 import { SheetModal } from './SwipeDismissSheet';
+import HoldWhileClosing from './HoldWhileClosing';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { CARD_WIDTH } from './ShareCardChrome';
 import WrappedShareCard, { WRAPPED_SHARE_HEIGHT } from './WrappedShareCard';
 import SeasonWrappedDeck from './SeasonWrappedDeck';
@@ -348,8 +350,7 @@ function LegacySeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wra
   const model = useMemo(() => wrappedShareModel(card, deck), [card, deck]);
   const go = (d: number) => setIndex((i) => Math.max(0, Math.min(last, i + d)));
   const onUnlock = () => {
-    onClose();
-    navigation.navigate('Paywall');
+    closeOverlaysThen(() => navigation.navigate('Paywall'));
   };
   const onShare = async () => {
     setSharing(true);
@@ -405,7 +406,8 @@ function LegacySeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wra
  */
 export function SeasonWrapped(props: { deck: WrappedDeck; visible: boolean; onClose: () => void; lastFooter?: React.ReactNode }) {
   const slides = useMemo(() => wrappedSlides(props.deck), [props.deck]);
-  if (slides) return props.visible ? <SeasonWrappedDeck deck={props.deck} slides={slides} onClose={props.onClose} /> : null;
+  // Held while its Modal dismisses, so the native dismissal is a real signal (components/HoldWhileClosing.tsx).
+  if (slides) return <HoldWhileClosing>{props.visible ? <SeasonWrappedDeck deck={props.deck} slides={slides} onClose={props.onClose} /> : null}</HoldWhileClosing>;
   return <LegacySeasonWrapped {...props} />;
 }
 
@@ -433,7 +435,7 @@ export function SeasonWrappedLauncher({ label, load, variant = 'secondary' }: { 
     <View style={{ gap: 4 }}>
       <Button label={label} variant={variant} onPress={open} loading={busy} />
       {note ? <AppText style={{ color: colors.textTertiary, fontSize: FS.caption }}>{note}</AppText> : null}
-      {deck ? <SeasonWrapped deck={deck} visible onClose={close} /> : null}
+      <HoldWhileClosing>{deck ? <SeasonWrapped deck={deck} visible onClose={close} /> : null}</HoldWhileClosing>
     </View>
   );
 }

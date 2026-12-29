@@ -6,6 +6,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import AppText from '../components/AppText';
 import BasketballFirstRun from '../components/BasketballFirstRun';
 import BasketballPickSheet from '../components/BasketballPickSheet';
+import HoldWhileClosing from '../components/HoldWhileClosing';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
@@ -233,7 +234,7 @@ export default function BasketballScreen() {
           )}
         </>,
       )}
-      {firstRun && screen === 'list' ? <BasketballFirstRun onDone={finishFirstRun} /> : null}
+      <HoldWhileClosing>{firstRun && screen === 'list' ? <BasketballFirstRun onDone={finishFirstRun} /> : null}</HoldWhileClosing>
       {openPick ? (
         <BasketballPickSheet
           key={openPick.player_id}

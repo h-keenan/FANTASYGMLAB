@@ -241,6 +241,10 @@ export function SheetModal({
     },
     [dismissId],
   );
+  // Held by an owner that dropped it, but nested: it is a layer of its host's Modal with no Modal (so no onDismiss) of its own, so it is gone at once.
+  useEffect(() => {
+    if (nested && hold?.closing) hold.dismissed();
+  }, [nested, hold]);
   // A sheet that was held back shows as soon as the last dismissal finishes (the tracker's change re-renders it).
 
   // Nested: hand the content to the host while open; take it back when closed or unmounted.

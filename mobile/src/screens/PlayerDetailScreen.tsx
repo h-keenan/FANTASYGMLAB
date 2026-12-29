@@ -74,6 +74,7 @@ import InfoMark from '../components/InfoMark';
 import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
+import HoldWhileClosing from '../components/HoldWhileClosing';
 import GlassCard from '../components/GlassCard';
 import { ListRow, Surface } from '../components/kit';
 import { bioRows } from '../lib/playerHeroView';
@@ -1731,18 +1732,20 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       {content}
     </ScrollView>
     </View>
-    {explorer ? (
-      <Suspense fallback={null}>
-      <PercentileExplorerSheet
-        playerId={player.player_id}
-        statKey={explorer.key}
-        statLabel={explorer.label}
-        leagueId={leagueId}
-        onClose={() => setExplorer(null)}
-        onOpenPlayer={openExplorerPlayer}
-      />
-      </Suspense>
-    ) : null}
+    <HoldWhileClosing>
+      {explorer ? (
+        <Suspense fallback={null}>
+        <PercentileExplorerSheet
+          playerId={player.player_id}
+          statKey={explorer.key}
+          statLabel={explorer.label}
+          leagueId={leagueId}
+          onClose={() => setExplorer(null)}
+          onOpenPlayer={openExplorerPlayer}
+        />
+        </Suspense>
+      ) : null}
+    </HoldWhileClosing>
     <NewsImpactModal visible={newsModalOpen} items={newsItems} onClose={() => setNewsModalOpen(false)} />
     <PlayerSharePreviewModal
       visible={shareOpen}

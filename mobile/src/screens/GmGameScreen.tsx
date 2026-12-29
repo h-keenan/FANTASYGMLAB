@@ -1245,15 +1245,16 @@ function GameScreen({
         <SimDraftRecapView recap={draftRecap.recap} ctx={ctx} onStart={onStartSeason} />
       ) : simToResult ? (
         <SimToResultView result={simToResult} onClose={onSimToDone} onTab={(tab) => onTab(tab)} onForce={onSimToForce} onGoPro={onGoPro} playoffTeams={game.settings.playoff_teams} />
-      ) : recap ? (
-        <>
-          <SimWeekRecapStory recap={recap} index={flow.recapIndex} total={flow.recaps.length} ctx={ctx} onNext={onRecapNext} onClose={onRecapClose} onFixLineup={() => { onRecapClose(); onTab('team'); }} />
-          {/* The story is a full-screen overlay. Whatever it does (hidden by the overlay stack, dismissed natively) the stage page stays rendered underneath, so a recap can never leave an empty body. */}
-          {stageBody}
-        </>
       ) : (
         stageBody
       )}
+      {/* The week recap story is a full-screen overlay. Whatever it does (hidden by the overlay stack, dismissed natively) the stage page stays rendered underneath, so a recap can never leave an empty body.
+          Held while its Modal dismisses, so the native dismissal is a real signal (components/HoldWhileClosing.tsx). */}
+      <HoldWhileClosing>
+        {stage !== 'draft' && !draftRecap && !simToResult && recap ? (
+          <SimWeekRecapStory recap={recap} index={flow.recapIndex} total={flow.recaps.length} ctx={ctx} onNext={onRecapNext} onClose={onRecapClose} onFixLineup={() => { onRecapClose(); onTab('team'); }} />
+        ) : null}
+      </HoldWhileClosing>
     </View>
     </SimRowAccordion>
   );

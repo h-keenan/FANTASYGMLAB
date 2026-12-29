@@ -16,6 +16,7 @@ import { SkeletonPage } from '../components/Skeleton';
 import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import ManagerProfileModal from '../components/ManagerProfileModal';
+import HoldWhileClosing from '../components/HoldWhileClosing';
 import InfoMark from '../components/InfoMark';
 import SectionHeading from '../components/SectionHeading';
 import PageFamilyTabs from '../components/PageFamilyTabs';
@@ -594,18 +595,20 @@ function RankingsPanel({
         renderItem={renderTeamItem}
       />
       </ReSettle>
-      {profileTeam ? (
-        <ManagerProfileModal
-          visible
-          onClose={() => setProfileTeam(null)}
-          leagueId={leagueId}
-          leagueName={leagueName}
-          rosterId={profileTeam.rosterId}
-          teamName={profileTeam.teamName}
-          ownerName={profileTeam.ownerName}
-          avatarId={profileTeam.avatarId}
-        />
-      ) : null}
+      <HoldWhileClosing>
+        {profileTeam ? (
+          <ManagerProfileModal
+            visible
+            onClose={() => setProfileTeam(null)}
+            leagueId={leagueId}
+            leagueName={leagueName}
+            rosterId={profileTeam.rosterId}
+            teamName={profileTeam.teamName}
+            ownerName={profileTeam.ownerName}
+            avatarId={profileTeam.avatarId}
+          />
+        ) : null}
+      </HoldWhileClosing>
     </View>
   );
 }

@@ -26,6 +26,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import CompactPlayerCard from './CompactPlayerCard';
 import { SkeletonText } from './Skeleton';
 import { Sheet } from './Sheet';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 
 interface Props {
   visible: boolean;
@@ -70,9 +71,9 @@ export default function ManagerProfileModal({ visible, onClose, leagueId, league
     staleTime: 5 * 60 * 1000,
   });
   const offer = (target: OpponentTradeTarget) => {
-    onClose();
+    // Close every pop-up and wait until they are really gone (their native dismissals), then change the page.
     // The target is on this manager's roster: Build an offer builds the package.
-    navigation.navigate('TradeOffer', { leagueId, leagueName, playerId: target.player_id });
+    closeOverlaysThen(() => navigation.navigate('TradeOffer', { leagueId, leagueName, playerId: target.player_id }));
   };
   const data = query.data;
   const sheet = sheetQuery.data && sheetQuery.data.ok && !sheetQuery.data.reason && sheetQuery.data.record ? sheetQuery.data : null;
@@ -85,8 +86,7 @@ export default function ManagerProfileModal({ visible, onClose, leagueId, league
   const upsell = data && !data.is_premium ? (
     <PressableScale
       onPress={() => {
-        onClose();
-        navigation.navigate('Paywall');
+        closeOverlaysThen(() => navigation.navigate('Paywall'));
       }}
     >
       <AppText style={styles.upsellTitle}>{data.upsell?.title ?? 'Manager Tendencies'}</AppText>

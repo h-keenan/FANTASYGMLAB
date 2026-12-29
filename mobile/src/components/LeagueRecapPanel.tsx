@@ -9,6 +9,7 @@ import { keepPreviousData, useIsRestoring, useQuery } from '@tanstack/react-quer
 import CompactModule from './CompactModule';
 import EmptyState from './EmptyState';
 import ManagerProfileModal from './ManagerProfileModal';
+import HoldWhileClosing from './HoldWhileClosing';
 import ModuleMore from './ModuleMore';
 import PlayerAccordionRow, { usePlayerAccordion } from './PlayerAccordionRow';
 import PlayerLine from './PlayerLine';
@@ -257,18 +258,20 @@ export default function LeagueRecapPanel({
         <SeasonStatsLauncher load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />
       </ScrollView>
       <RecapSharePreviewModal visible={shareOpen} onClose={() => setShareOpen(false)} leagueName={leagueName} recap={recap} rosterMap={rosterMap} />
-      {profile ? (
-        <ManagerProfileModal
-          visible
-          onClose={() => setProfile(null)}
-          leagueId={leagueId}
-          leagueName={leagueName}
-          rosterId={profile.rosterId}
-          teamName={profile.teamName}
-          ownerName={rosterMap[profile.rosterId]?.ownerName || null}
-          avatarId={rosterMap[profile.rosterId]?.avatarId || null}
-        />
-      ) : null}
+      <HoldWhileClosing>
+        {profile ? (
+          <ManagerProfileModal
+            visible
+            onClose={() => setProfile(null)}
+            leagueId={leagueId}
+            leagueName={leagueName}
+            rosterId={profile.rosterId}
+            teamName={profile.teamName}
+            ownerName={rosterMap[profile.rosterId]?.ownerName || null}
+            avatarId={rosterMap[profile.rosterId]?.avatarId || null}
+          />
+        ) : null}
+      </HoldWhileClosing>
     </View>
   );
 }
