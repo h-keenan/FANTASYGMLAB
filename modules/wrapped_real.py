@@ -21,7 +21,7 @@ from modules.coerce import float_finite_or_none, float_or_default
 from modules.weekly_roundup import normalize_position, optimal_lineup, starting_slots
 from modules.wrapped_bench import bench_card_data
 from modules.wrapped_real_moves import best_move
-from modules.wrapped_real_recap import build_recap_cards
+from modules.wrapped_real_recap import build_recap_cards, made_by_owner, takeover_proven, trades_tied_to_owner
 from modules.wrapped_real_playoffs import MISSED, playoff_path, playoff_unavailable
 
 MIN_WEEKS = 2
@@ -194,7 +194,13 @@ def build_real_wrapped(
         else:
             unavailable["playoffs"] = playoff_unavailable(winners, settings, played[-1][0]) or MISSED
     if transactions is not None:
-        move, why = best_move(weeks, my_roster_id, transactions, lookup)
+        is_mine = None
+        if owner_ids and transactions and takeover_proven(my_roster_id, transactions, draft_data, owner_ids):
+            # A roster that changed hands: only moves the current manager made can be "your best move" (a trade counts only when every
+            # trade of the roster was proposed by them).
+            tied = trades_tied_to_owner(my_roster_id, transactions, owner_ids)
+            is_mine = lambda tx: made_by_owner(tx, owner_ids) if tx.get("type") != "trade" else tied  # noqa: E731
+        move, why = best_move(weeks, my_roster_id, transactions, lookup, is_mine)
         if move:
             add("bestmove", "BEST MOVE", "Your best move of the year", "Points it added to your starting lineup", move)
         else:

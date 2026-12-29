@@ -15,7 +15,7 @@ The card is left out (never invented) when no move added points, or when per-pla
 
 from __future__ import annotations
 
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from modules.coerce import float_finite_or_none
 from modules.weekly_roundup import normalize_position
@@ -119,9 +119,10 @@ class Measure:
 
 def best_move(
     weeks: Sequence[Sequence[Mapping[str, Any]]], my_roster_id: int, transactions: Mapping[int, Sequence[Mapping[str, Any]] | None],
-    lookup: Mapping[str, Mapping[str, Any]],
+    lookup: Mapping[str, Mapping[str, Any]], is_mine: Callable[[Mapping[str, Any]], bool] | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
-    """``(card data, why-not)``: exactly one of the two is None."""
+    """``(card data, why-not)``: exactly one of the two is None. ``is_mine`` (given only for a roster that changed hands) says which moves the
+    current manager made: a move that is not theirs is never a candidate (it still counts as acquired, so it is not a "promoted bench" move)."""
 
     m = Measure(weeks, lookup)
     views = m.views
@@ -148,6 +149,10 @@ def best_move(
             acquired.update(got)
             leg = int(tx.get("leg") or wk)
             kind = tx.get("type")
+            if is_mine is not None and not is_mine(tx):
+                if kind == "trade":
+                    acquired.update(m.trade(tx, my_roster_id, leg)["sent"])
+                continue
             if kind in ("waiver", "free_agent"):
                 for pid in got:
                     net, base, started = m.run(pid, my_roster_id, leg)

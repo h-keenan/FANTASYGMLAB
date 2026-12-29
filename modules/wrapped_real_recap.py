@@ -107,6 +107,40 @@ def _percentile(values: Mapping[Any, float | None], who: Any) -> float | None:
     return round(below / len(others), 3)
 
 
+# ---------------------------------------------------------------- who made the moves
+
+def made_by_owner(tx: Mapping[str, Any], owner_ids: Sequence[str] | None) -> bool:
+    """A transaction's ``creator`` is the Sleeper user who submitted it: the claimant for a waiver or free agent move, only the proposer
+    for a trade, the commissioner for a ``commissioner`` move. True when that user is the roster's current owner or a co-owner."""
+
+    return bool(owner_ids) and str(tx.get("creator") or "") in {str(o) for o in owner_ids or ()}
+
+
+def takeover_proven(
+    rid: int, transactions: Mapping[int, Sequence[Mapping[str, Any]] | None] | None, draft_data: Mapping[str, Any] | None, owner_ids: Sequence[str] | None,
+) -> bool:
+    """True only on hard evidence that someone else ran this roster: a draft pick the roster made that Sleeper says another user made, or a
+    completed waiver or free agent move on it whose creator is not the current owner or a co-owner. Trades prove nothing (the creator is
+    the proposer, who may be the other side) and neither do commissioner moves (the commissioner's id is not a manager's). No owner known:
+    never proven."""
+
+    if not owner_ids:
+        return False
+    if any(isinstance(p, Mapping) and p.get("roster_id") == rid and not made_by_me(p, owner_ids) for p in (draft_data or {}).get("picks") or ()):
+        return True
+    for _, tx in _complete_txs(transactions or {}):
+        if tx.get("type") in _WAIVER_KINDS and rid in (tx.get("roster_ids") or ()) and str(tx.get("creator") or "") and not made_by_owner(tx, owner_ids):
+            return True
+    return False
+
+
+def trades_tied_to_owner(rid: int, transactions: Mapping[int, Sequence[Mapping[str, Any]] | None] | None, owner_ids: Sequence[str] | None) -> bool:
+    """Every trade of this roster was proposed by the current owner or a co-owner (the only way a trade can be tied to one person)."""
+
+    mine = [tx for _, tx in _complete_txs(transactions or {}) if tx.get("type") == "trade" and rid in (tx.get("roster_ids") or ())]
+    return bool(mine) and all(made_by_owner(tx, owner_ids) for tx in mine)
+
+
 # ---------------------------------------------------------------- trades
 
 def _picks_of(tx: Mapping[str, Any], rid: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -131,11 +165,13 @@ def _is_young(pid: str, lookup: Mapping[str, Mapping[str, Any]]) -> bool:
 
 def trades_card(
     m: Measure, rid: int, transactions: Mapping[int, Sequence[Mapping[str, Any]] | None], lookup: Mapping[str, Mapping[str, Any]],
-    *, partial: bool,
+    *, partial: bool, takeover: bool = False, owner_ids: Sequence[str] | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     """``(data, why-not)`` for the trades card. Net points are ``Measure.trade``: what you got added to your lineup minus what you sent
     scored in the new owner's lineup, from the week of the trade on."""
 
+    if takeover and not trades_tied_to_owner(rid, transactions, owner_ids):
+        return None, "This team changed hands during the season and its trades cannot be tied to you, so they are left out."
     rows: list[dict[str, Any]] = []
     count = 0
     for leg, tx in _complete_txs(transactions):
@@ -171,7 +207,7 @@ def trades_card(
 # ---------------------------------------------------------------- waiver
 
 def _pickups(
-    m: Measure, rid: int, txs: Sequence[tuple[int, Mapping[str, Any]]],
+    m: Measure, rid: int, txs: Sequence[tuple[int, Mapping[str, Any]]], owner_ids: Sequence[str] | None = None, *, only_owner: bool = False,
 ) -> list[dict[str, Any]]:
     """Waiver and free-agent adds of one roster with the points they scored in that roster's starting lineup. A player's weeks belong to
     his latest acquisition by this roster (so a player picked up, traded away and traded back is not counted twice)."""
@@ -186,6 +222,8 @@ def _pickups(
         for i, (leg, tx) in enumerate(evs):
             if tx.get("type") not in _WAIVER_KINDS:
                 continue
+            if only_owner and not made_by_owner(tx, owner_ids):
+                continue  # a previous manager's move
             nxt = evs[i + 1][0] if i + 1 < len(evs) else None
             if nxt is not None and nxt <= leg:
                 continue
@@ -199,15 +237,18 @@ def _pickups(
 
 def waiver_card(
     m: Measure, rid: int, roster_ids: Sequence[int], transactions: Mapping[int, Sequence[Mapping[str, Any]] | None],
-    lookup: Mapping[str, Mapping[str, Any]], settings: Mapping[str, Any] | None, *, partial: bool,
+    lookup: Mapping[str, Mapping[str, Any]], settings: Mapping[str, Any] | None, *, partial: bool, takeover: bool = False,
+    owner_ids: Sequence[str] | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     txs = _complete_txs(transactions)
-    mine = _pickups(m, rid, txs)
+    mine = _pickups(m, rid, txs, owner_ids, only_owner=takeover)
+    if not mine and takeover:
+        return None, "This team changed hands during the season and its waiver moves were made by a previous manager, so they are left out."
     if not mine:
         return None, "You have not added anyone from waivers or free agency so far." if partial else "You did not add anyone from waivers or free agency."
     totals = {r: sum(p["pts"] for p in _pickups(m, r, txs)) for r in roster_ids}
     totals[rid] = sum(p["pts"] for p in mine)
-    rank = 1 + sum(1 for r, v in totals.items() if r != rid and v > totals[rid])
+    rank = None if takeover else 1 + sum(1 for r, v in totals.items() if r != rid and v > totals[rid])  # never ranked on part of a season
     started = sorted((p for p in mine if p["starts"]), key=lambda p: (-p["pts"], p["week"], p["pid"]))
     if not started:
         return None, "None of your waiver adds started for you yet." if partial else "None of your waiver adds started for you."
@@ -221,8 +262,12 @@ def waiver_card(
             row["bid"] = int(float_or_default(p["bid"]))
         top.append(row)
     data: dict[str, Any] = {"pickups": top, "pickup_count": len(mine), "total_pts": round(totals[rid], 1), "rank": rank, "teams": len(totals),
-                            "got_away": _got_away(m, rid, txs, lookup), **{k: top[0][k] for k in ("player", "net", "pts", "week", "dropped")}}
-    if faab:
+                            "got_away": _got_away(m, rid, txs, lookup, owner_ids if takeover else None), **{k: top[0][k] for k in ("player", "net", "pts", "week", "dropped")}}
+    if takeover:
+        data["partial_owner"] = True
+        data.pop("rank")
+        data.pop("teams")
+    if faab and not takeover:  # money spent before the takeover is not yours to report, so no budget line
         budget = int(float_or_default(settings.get("waiver_budget"), 100.0))
         spent = 0
         for _, tx in txs:
@@ -239,13 +284,15 @@ def waiver_card(
 
 
 def _got_away(
-    m: Measure, rid: int, txs: Sequence[tuple[int, Mapping[str, Any]]], lookup: Mapping[str, Mapping[str, Any]],
+    m: Measure, rid: int, txs: Sequence[tuple[int, Mapping[str, Any]]], lookup: Mapping[str, Mapping[str, Any]], only_by: Sequence[str] | None = None,
 ) -> dict[str, Any] | None:
     """A player you dropped (not traded) who then scored the most in other rosters' starting lineups."""
 
     best: dict[str, Any] | None = None
     for leg, tx in txs:
         if tx.get("type") not in _WAIVER_KINDS and tx.get("type") != "commissioner":
+            continue
+        if only_by is not None and not made_by_owner(tx, only_by):
             continue
         for pid, owner in _owner_map(tx.get("drops")).items():
             if owner != rid:
@@ -433,6 +480,7 @@ def persona_card(
     weeks: Sequence[Sequence[Mapping[str, Any]]], played: Sequence[tuple[int, Sequence[Mapping[str, Any]]]], rid: int,
     roster_ids: Sequence[int], transactions: Mapping[int, Sequence[Mapping[str, Any]] | None] | None, lookup: Mapping[str, Mapping[str, Any]],
     roster_positions: Sequence[Any] | None, draft_data: Mapping[str, Any] | None, *, partial: bool, owner_ids: Sequence[str] | None = None,
+    takeover: bool = False,
 ) -> tuple[dict[str, Any] | None, str | None]:
     rids = list(dict.fromkeys(roster_ids))
     tx_ok = transactions is not None and any(v is not None for v in transactions.values())
@@ -471,6 +519,14 @@ def persona_card(
                 keeps[r] = kept_n[r][0] / kept_n[r][1]
     metrics = {"trades": trades, "waivers": adds, "lineups": eff, "keeps": keeps}
     axes = {a: _percentile(vals, rid) for a, vals in metrics.items()}
+    if takeover:
+        # Whole-roster averages stay the comparison, but a roster that changed hands is not ranked on a part of its season: waivers are
+        # partial, and trades only count when every trade can be tied to the current owner.
+        axes["waivers"] = None
+        if not trades_tied_to_owner(rid, transactions, owner_ids):
+            axes["trades"] = None
+        if axes["trades"] is None and axes["keeps"] is None:
+            return None, "This team changed hands during the season, so there is not enough of your own history to describe your style."
     missing = [a for a, v in axes.items() if v is None]
     if len(axes) - len(missing) < 2:
         return None, "There are not enough recorded moves and lineups yet to describe your style."
@@ -517,6 +573,7 @@ def build_recap_cards(
     no_moves = "We could not read this league's waiver and trade history right now."
     m = Measure(weeks, lookup)
     tx_ok = transactions is not None and any(v is not None for v in transactions.values())
+    takeover = takeover_proven(my_roster_id, transactions, draft_data, owner_ids)
 
     def add(cid: str, eyebrow: str, title: str, sub: str | None, data: dict[str, Any]) -> None:
         cards.append({"id": cid, "eyebrow": eyebrow, "title": title, "sub": sub, "pro": False, "locked": False, "data": data})
@@ -546,13 +603,13 @@ def build_recap_cards(
             add(cid, "YOUR MANAGER TYPE", "Who you are so far" if partial else "Who you were this season", None, data)
 
     if tx_ok and m.has_points(my_roster_id):
-        run("trades", lambda: trades_card(m, my_roster_id, transactions or {}, lookup, partial=partial))
-        run("waiver", lambda: waiver_card(m, my_roster_id, roster_ids, transactions or {}, lookup, league_settings, partial=partial))
+        run("trades", lambda: trades_card(m, my_roster_id, transactions or {}, lookup, partial=partial, takeover=takeover, owner_ids=owner_ids))
+        run("waiver", lambda: waiver_card(m, my_roster_id, roster_ids, transactions or {}, lookup, league_settings, partial=partial, takeover=takeover, owner_ids=owner_ids))
     else:
         reason = no_moves if not tx_ok and transactions is not None else "This league's weekly player scores were not available, so this card is left out."
         unavailable["trades"] = unavailable["waiver"] = reason
     run("draft", lambda: draft_card(draft_data, my_roster_id, weeks, lookup, season=season, partial=partial, owner_ids=owner_ids))
-    run("persona", lambda: persona_card(weeks, played, my_roster_id, roster_ids, transactions, lookup, roster_positions, draft_data, partial=partial, owner_ids=owner_ids))
+    run("persona", lambda: persona_card(weeks, played, my_roster_id, roster_ids, transactions, lookup, roster_positions, draft_data, partial=partial, owner_ids=owner_ids, takeover=takeover))
     return cards, unavailable
 
 

@@ -474,17 +474,97 @@ def test_draft_mixed_ownership_counts_only_the_current_managers_picks():
     assert data["picks_total"] == 1 and data["best"]["player"]["id"] == "13"
 
 
-def test_persona_loyalty_ignores_a_previous_managers_draft_picks():
+def test_persona_with_a_previous_managers_draft_picks_and_no_provable_trades_is_left_out():
     spec = dspec()
     old = pick(3, 1, 12, 1)
     old["picked_by"] = "old-manager"
     picks = [pick(1, 2, 14, 1), old, pick(5, 3, 16, 2), pick(6, 4, 17, 2)]
     d = deck(spec, {1: [tx("trade", rids=(1, 2)), tx("waiver", adds={"3": 1})]}, draft_data=draft_data(picks), owner_ids=["new-manager"])
-    persona = card(d, "persona")["data"]
-    assert persona["axes"]["keeps"] is None and "keeps" in persona["axes_missing"]
+    assert card(d, "persona") is None and "changed hands" in d["unavailable"]["persona"]
 
 
 def test_no_draft_yet_in_a_new_league_is_a_plain_reason_not_a_card():
     for status in ("pre_draft", "drafting"):
         d = deck(dspec(), {1: []}, draft_data=draft_data([], status=status))
         assert card(d, "draft") is None and "not finished" in d["unavailable"]["draft"]
+
+
+# ---- a roster that changed hands: never someone else's moves
+
+def _owned(txs, creator):
+    return [{**t, "creator": creator} for t in txs]
+
+
+def test_normal_roster_is_unchanged_by_owner_ids():
+    owner = ["u1"]
+    txs = {2: _owned([wtx("20", bid=12, drop="2")], "u1") + _owned([tx("trade", {"20b": 1}, {"20b": 2}, rids=(1, 2))], "u1")}
+    base = deck(waiver_spec(), {2: [wtx("20", bid=12, drop="2")]}, league_settings={"waiver_type": 2, "waiver_budget": 100})
+    same = deck(waiver_spec(), {2: _owned([wtx("20", bid=12, drop="2")], "u1")}, league_settings={"waiver_type": 2, "waiver_budget": 100}, owner_ids=owner)
+    assert card(same, "waiver")["data"] == card(base, "waiver")["data"]
+    assert not rc.takeover_proven(1, txs, None, owner)
+
+
+def test_commissioner_made_move_and_a_trade_proposed_by_the_other_side_are_not_a_takeover():
+    owner = ["u1"]
+    commish = {2: [{**tx("commissioner", {"20": 1}, None), "creator": "the-commissioner"}]}
+    assert not rc.takeover_proven(1, commish, None, owner)
+    other_proposed = {2: [{**tx("trade", {"20": 1, "2": 2}, {"20": 2, "2": 1}, rids=(1, 2)), "creator": "u2"}]}
+    assert not rc.takeover_proven(1, other_proposed, None, owner)
+    # ...but such a trade cannot be tied to the owner, so it is not shown as theirs either way
+    assert not rc.trades_tied_to_owner(1, other_proposed, owner)
+
+
+def test_co_owner_moves_count_as_the_owners():
+    txs = {2: [{**wtx("20", bid=12), "creator": "co-owner"}]}
+    assert not rc.takeover_proven(1, txs, None, ["u1", "co-owner"])
+    d = deck(waiver_spec(), txs, owner_ids=["u1", "co-owner"])
+    assert card(d, "waiver")["data"]["pickup_count"] == 1 and card(d, "waiver")["data"]["rank"] == 1
+
+
+def test_takeover_by_waiver_creator_keeps_only_the_new_managers_adds_and_drops_rank_and_budget():
+    txs = {2: [{**wtx("20", bid=12, drop="2"), "creator": "u1"}, {**wtx("21", bid=3), "creator": "old-manager"}], 3: []}
+    assert rc.takeover_proven(1, txs, None, ["u1"])
+    d = deck(waiver_spec(), txs, league_settings={"waiver_type": 2, "waiver_budget": 100}, owner_ids=["u1"])
+    c = card(d, "waiver")["data"]
+    assert c["pickup_count"] == 1 and [p["player"]["id"] for p in c["pickups"]] == ["20"]
+    assert "rank" not in c and "teams" not in c and "faab" not in c and c["partial_owner"] is True
+    assert c["got_away"]["player"]["id"] == "2"  # his own drop
+    # the previous manager's drop is not credited to him
+    old_drop = {2: [{**wtx("20", bid=12), "creator": "u1"}, {**wtx("21", drop="2"), "creator": "old-manager"}], 3: []}
+    assert card(deck(waiver_spec(), old_drop, owner_ids=["u1"]), "waiver")["data"]["got_away"] is None
+
+
+def test_takeover_with_only_the_previous_managers_adds_leaves_the_waiver_card_out():
+    txs = {2: [{**wtx("20", bid=12), "creator": "old-manager"}]}
+    d = deck(waiver_spec(), txs, owner_ids=["u1"])
+    assert card(d, "waiver") is None and "changed hands" in d["unavailable"]["waiver"]
+
+
+def test_takeover_leaves_trades_out_unless_every_trade_is_the_owners():
+    t = tx("trade", {"20": 1, "2": 2}, {"20": 2, "2": 1}, rids=(1, 2))
+    old = {2: [{**wtx("21", leg=2), "creator": "old-manager"}, {**t, "creator": "old-manager"}]}
+    d = deck(trade_spec(), old, owner_ids=["u1"])
+    assert card(d, "trades") is None and "changed hands" in d["unavailable"]["trades"]
+    mine = {2: [{**wtx("21", leg=2), "creator": "old-manager"}, {**t, "creator": "u1"}]}
+    assert card(deck(trade_spec(), mine, owner_ids=["u1"]), "trades")["data"]["count"] == 1
+
+
+def test_takeover_persona_needs_trades_or_loyalty_and_never_ranks_partial_waivers():
+    spec = dspec()
+    old_pick = pick(3, 1, 12, 1)
+    old_pick["picked_by"] = "old-manager"
+    picks = [pick(1, 2, 14, 1), old_pick, pick(5, 3, 16, 2), pick(6, 4, 17, 2)]
+    txs = {1: [{**tx("trade", rids=(1, 2), leg=1), "creator": "old-manager"}, {**tx("waiver", adds={"3": 1}, leg=1), "creator": "old-manager"}]}
+    d = deck(spec, txs, draft_data=draft_data(picks), owner_ids=["u1"])
+    assert card(d, "persona") is None and "changed hands" in d["unavailable"]["persona"]
+    # a normal roster still gets its type, with the waivers axis
+    ok = deck(spec, {1: [tx("trade", rids=(1, 2), leg=1), tx("waiver", adds={"3": 1}, leg=1)]}, draft_data=draft_data([pick(1, 2, 14, 1), pick(3, 1, 12, 1), pick(5, 3, 16, 2)]))
+    assert card(ok, "persona")["data"]["axes"]["waivers"] is not None
+
+
+def test_takeover_best_move_ignores_the_previous_managers_pickups():
+    txs = {2: [{**wtx("20", bid=12), "creator": "old-manager"}], 3: []}
+    plain = deck(waiver_spec(), txs)
+    assert card(plain, "bestmove") is not None
+    mine = deck(waiver_spec(), txs, owner_ids=["u1"])
+    assert card(mine, "bestmove") is None or card(mine, "bestmove")["data"].get("type") != "pickup"
