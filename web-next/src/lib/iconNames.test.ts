@@ -4,7 +4,7 @@ import { ICON_DEFAULT_LABEL, ICON_NAMES, ICON_SIZES, iconA11y, resolveIconSize }
 import { ICON_PATHS } from "./iconPaths";
 
 describe("icon vocabulary", () => {
-  it("has the 21 reviewed variants with no duplicates", () => {
+  it("has the 22 reviewed variants with no duplicates", () => {
     expect(ICON_NAMES.length).toBe(21);
     expect(new Set(ICON_NAMES).size).toBe(ICON_NAMES.length);
   });

@@ -111,7 +111,7 @@ export default function TradeHeroCard({
           </AppText>
         ) : null}
         <View style={styles.actions}>
-          <Button label={TRADE_HUB_COPY.sharePropose} onPress={() => setShareOpen(true)} />
+          <Button label="Share trade" trailingIcon="share" onPress={() => setShareOpen(true)} />
           <Button label={TRADE_HUB_COPY.details} variant="secondary" onPress={() => setOpen((value) => !value)} />
         </View>
       </HeroCard>
