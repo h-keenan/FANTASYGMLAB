@@ -73,7 +73,7 @@ export function TradeRow({ item, onViewDetails }: { item: GmPlanTradeItem; onVie
             {item.trade_confidence_label ? <ToneBadge size="xs" label={item.trade_confidence_label} color={colors.accent} /> : null}
           </View>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textTertiary} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textSecondary} />
       </PressableScale>
       <Collapse open={open}>
         <View style={s.detail}>
@@ -116,7 +116,7 @@ export function OutlookRow({ item }: { item: GmPlanOutlookItem }) {
           </AppText>
           <AppText style={s.swap}>{item.headline}</AppText>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textTertiary} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textSecondary} />
       </PressableScale>
       <Collapse open={open}>
         <View style={s.detail}>

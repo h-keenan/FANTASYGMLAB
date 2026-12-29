@@ -328,7 +328,7 @@ function UsageTile({ trend, loading, locked, compact, tileStyle }: { trend: Usag
               <View key={index} style={[styles.signalBar, { height: 4 + index * 3, backgroundColor: tint, opacity: index < lit ? 1 : 0.3 }]} />
             ))}
           </View>
-          <AppText style={[styles.confidenceText, { color: tint }]} numberOfLines={1}>
+          <AppText style={[styles.confidenceText, { color: tint }]}>
             {confidence}
           </AppText>
         </View>

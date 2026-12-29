@@ -756,7 +756,7 @@ function createStyles(colors: ThemeColors) {
   metricTabBarWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   infoNoteWrap: { marginBottom: spacing.md, gap: spacing.md },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  titleSwitch: { width: 192 },
+  titleSwitch: { width: 212 },
   center: {
     flex: 1,
     alignItems: 'center',
