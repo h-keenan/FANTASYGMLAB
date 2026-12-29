@@ -11,6 +11,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 
 import AnalyticsSection from '../components/AnalyticsSection';
 import AnimatedCard from '../components/AnimatedCard';
+import ProgressiveRows from '../components/ProgressiveRows';
 import { SkeletonPage } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
 import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
@@ -237,14 +238,18 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
               <View key={section.title} style={styles.positionGroup}>
                 <AppText style={styles.positionLabel}>{section.title}</AppText>
                 <AnimatedCard style={styles.groupCard}>
-                  {section.data.map((player, index) => (
-                    <RosterPlayerRow
-                      key={player.player_id}
-                      player={player}
-                      showDivider={index < section.data.length - 1}
-                      onPress={() => openQuickView(player, { leagueId, leagueName })}
-                    />
-                  ))}
+                  <ProgressiveRows
+                    items={section.data}
+                    rowHeight={68}
+                    renderItem={(player, index) => (
+                      <RosterPlayerRow
+                        key={player.player_id}
+                        player={player}
+                        showDivider={index < section.data.length - 1}
+                        onPress={() => openQuickView(player, { leagueId, leagueName })}
+                      />
+                    )}
+                  />
                 </AnimatedCard>
               </View>
             ))}

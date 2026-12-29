@@ -34,6 +34,7 @@ import PositionBadge from '../components/PositionBadge';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import DashboardStatRow from '../components/DashboardStatRow';
 import CompactModule from '../components/CompactModule';
+import AfterFirstPaint from '../components/AfterFirstPaint';
 import { MatchupHeroCard, type MatchupLiveSections } from '../components/MatchupModule';
 import { liveGamesFromStarters, mergeLivePlays } from '../lib/matchupLive';
 import type { MatchupSwingPlayer } from '../lib/matchupModules';
@@ -441,6 +442,8 @@ export default function MatchupScreen({ route, navigation }: Props) {
             }
           />
         ) : null}
+        {/* The lineup table and insights are the bulk of this page's first render: they mount after the page has painted and slid in (components/AfterFirstPaint). */}
+        <AfterFirstPaint stage={1} minHeight={520}>
         <View onLayout={(e) => { lineupY.current = e.nativeEvent.layout.y; }}>
         <LineupComparison
           matchup={matchup}
@@ -453,6 +456,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
         />
         </View>
         <Insights matchup={shown} />
+        </AfterFirstPaint>
           </>
         ) : null}
         {planner.sheet && planner.plan ? (
@@ -474,6 +478,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
         ) : (
           <SuggestedMoves matchup={matchup} leagueId={leagueId} leagueName={leagueName} />
         )}
+        <AfterFirstPaint stage={2}>
         <PageStatusLine
           context={
             null
@@ -490,6 +495,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
         />
         <NextSteps title="Fix a weak spot" steps={['waivers', 'trade-hub', 'my-team']} leagueId={leagueId} leagueName={leagueName} />
         <ValuesCredit />
+        </AfterFirstPaint>
       </ScrollView>
     </View>
   );

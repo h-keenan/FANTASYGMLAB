@@ -311,6 +311,10 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
       style={styles.container}
       data={activeData}
       keyExtractor={(_, index) => String(index)}
+      // The first screen shows the hero idea and a few cards; the rest render in small batches as the list is scrolled.
+      initialNumToRender={3}
+      maxToRenderPerBatch={3}
+      windowSize={7}
       contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}
       ListHeaderComponent={
         <View>

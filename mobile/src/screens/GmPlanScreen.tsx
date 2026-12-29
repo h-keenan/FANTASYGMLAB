@@ -22,6 +22,7 @@ import { listSummaryParts } from '../lib/moduleTemplates';
 import { abbreviatePlayerName } from '../lib/formatPlayerName';
 import { tradeIdeaGainText, tradeIdeaSummaryParts } from '../lib/tradeIdeaSummary';
 import { bandCompactTone, deltaBand } from '../lib/verdictTone';
+import ProgressiveRows from '../components/ProgressiveRows';
 import AnimatedCard from '../components/AnimatedCard';
 import AppText from '../components/AppText';
 import EmptyState from '../components/EmptyState';
@@ -612,9 +613,13 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                       tradeCards()
                     ) : (
                       <View>
-                        {tradeItems.map((item, idx) => (
-                          <TradeRow key={`${item.my_player_id}-${item.their_player_id}-${idx}`} item={item} onViewDetails={openTradeHub} />
-                        ))}
+                        <ProgressiveRows
+                          items={tradeItems}
+                          initial={4}
+                          step={4}
+                          rowHeight={150}
+                          renderItem={(item, idx) => <TradeRow key={`${item.my_player_id}-${item.their_player_id}-${idx}`} item={item} onViewDetails={openTradeHub} />}
+                        />
                       </View>
                     );
                   }
@@ -684,7 +689,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
               <>
                 {protectedRows.length > 0 ? (
                   <AnimatedCard style={styles.listCard}>
-                    {protectedRows.map((p, i) => protectRow(p, i === protectedRows.length - 1))}
+                    <ProgressiveRows items={protectedRows} rowHeight={72} renderItem={(p, i) => protectRow(p, i === protectedRows.length - 1)} />
                   </AnimatedCard>
                 ) : (
                   <EmptyState
@@ -700,7 +705,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                     <>
                       <SectionHeading title="Rest of Roster" icon="people-outline" topGap={spacing.md} />
                       <AnimatedCard style={styles.listCard}>
-                        {otherRows.map((p, i) => protectRow(p, i === otherRows.length - 1))}
+                        <ProgressiveRows items={otherRows} rowHeight={72} renderItem={(p, i) => protectRow(p, i === otherRows.length - 1)} />
                       </AnimatedCard>
                     </>
                   ) : (

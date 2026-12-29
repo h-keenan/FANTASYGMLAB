@@ -35,7 +35,11 @@ export function tabsRouteParams(name: string, params: Record<string, unknown> | 
   const tab = tabForRoute(name);
   const out: Record<string, unknown> = { screen: tab?.tab, params: { screen: name, params, pop: true } };
   const lg = leagueIdOf(params);
-  if (lg) out.lg = lg;
+  if (lg) {
+    out.lg = lg;
+    // The league's name travels with its id, so the footer can name the league the tabs show without a second source of truth.
+    if (typeof params?.leagueName === 'string') out.ln = params.leagueName;
+  }
   return out;
 }
 

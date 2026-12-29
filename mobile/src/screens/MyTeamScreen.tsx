@@ -1,6 +1,7 @@
 import { TERMS } from '../lib/terms';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import AfterFirstPaint from '../components/AfterFirstPaint';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import Icon from '../components/Icon';
@@ -362,7 +363,8 @@ export default function MyTeamScreen({ route, navigation }: Props) {
                 <RoomStrength bars={roomBars} />
               </HeroEnter>
             </View>
-            {rosterTabs.map((t) => (
+            {rosterTabs.map((t, i) => {
+              const section = (
               <RosterSection
                 key={t.key}
                 testID={`roster-group-${t.key}`}
@@ -377,7 +379,10 @@ export default function MyTeamScreen({ route, navigation }: Props) {
                 notes={t.key === 'starters' ? lineupNotes : undefined}
                 after={t.key === 'starters' ? lineupAction : undefined}
               />
-            ))}
+              );
+              // The first group (starters) is what the page opens on; the rest mount right after it (components/AfterFirstPaint).
+              return i === 0 ? section : <AfterFirstPaint key={t.key} stage={i} settleMs={40} minHeight={120}>{section}</AfterFirstPaint>;
+            })}
             {keepers && (keepers.candidates ?? []).length > 0 ? (
               <ExpandRowGroup accent={colors.accent} testID="roster-groups">
                 <KeeperCandidatesRow keepers={keepers} leagueId={leagueId} />

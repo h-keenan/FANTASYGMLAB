@@ -10,6 +10,7 @@ import TabIcon from './TabIcon';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { navigationRef } from '../navigation/navigationRef';
 import { goToFooterTab } from '../navigation/footerNavigation';
+import { tabsLeague } from '../navigation/tabsHandle';
 import { appFooterChrome } from '../lib/appFooterChrome';
 import { footerActiveTab, footerEnabled, footerLeagueOf, footerTabs, footerTabTarget, type FooterLeague } from '../lib/appFooter';
 import { bottomTabAriaLabel } from '../lib/bottomNav';
@@ -61,7 +62,8 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
       on = false;
     };
   }, [routeLeague?.leagueId, routeLeague?.leagueName, routeName]); // eslint-disable-line react-hooks/exhaustive-deps -- the league object is rebuilt each render
-  const league = routeLeague ?? storedLeague;
+  // The league the open tabs show comes before the remembered one: the footer must never send you to a league the pages are not on.
+  const league = routeLeague ?? tabsLeague() ?? storedLeague;
 
   const enabled = footerEnabled({ routeName, windowWidth: width, simOwnsChrome: simOwns, hideChrome, hasLeague: Boolean(league) });
   const [keyboardOpen, setKeyboardOpen] = useState(false);

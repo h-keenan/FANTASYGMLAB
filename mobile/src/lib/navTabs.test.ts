@@ -140,7 +140,7 @@ test('tab roots are recognised only for the five pages and only for the four nav
   assert.deepEqual(tabRootRequest({ type: 'NAVIGATE', payload: { name: 'Trades', params: { a: 1 } } } as never), { name: 'Trades', params: { a: 1 } });
   assert.equal(tabRootRequest({ type: 'NAVIGATE', payload: { name: 'PlayerDetail' } } as never), null);
   assert.equal(tabRootRequest({ type: 'GO_BACK' } as never), null);
-  assert.deepEqual(tabsRouteParams('MyTeam', L1), { screen: 'TeamTab', params: { screen: 'MyTeam', params: L1, pop: true }, lg: '1001' });
+  assert.deepEqual(tabsRouteParams('MyTeam', L1), { screen: 'TeamTab', params: { screen: 'MyTeam', params: L1, pop: true }, lg: '1001', ln: 'Sunday Regulars' });
 });
 
 test('tabs keep their state: switching tabs and back leaves each tab stack as it was', () => {

@@ -2,6 +2,7 @@ import { TERMS } from '../lib/terms';
 import FirstValueOfferCard from '../components/FirstValueOfferCard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InteractionManager, ScrollView, StyleSheet, View } from 'react-native';
+import AfterFirstPaint from '../components/AfterFirstPaint';
 import AppText from '../components/AppText';
 import ValueStat from '../components/ValueStat';
 import EmptyState from '../components/EmptyState';
@@ -705,6 +706,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
       <TodayLineupMeters rows={lineupRows} week={week} onSeeAll={() => navigate('Matchup', { leagueId, leagueName })} />
 
+      {/* Everything below the moves and the lineup meters mounts after Today has painted (components/AfterFirstPaint). */}
+      <AfterFirstPaint stage={1} settleMs={40} immediate={route.params?.focus === 'alerts'} minHeight={600}>
       <TodayScores games={scoreGames} week={week} onOpen={(g) => navigate('GameDetail', { game: g.game })} />
 
       <TodayStrength rings={strengthRings(profileQuery.data?.rooms, needsQuery.data?.needs_model)} outlook={outlookRows(teamRankings, matchup?.my_team?.roster_id)} leagueSize={teamRankings && teamRankings.length > 1 ? teamRankings.length : null} />
@@ -771,6 +774,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       {/* One-off prompts last: they never sit between the user and the first action. */}
       <CollegeFootballInterestPrompt />
       <PushPermissionPrompt leagueLoaded={!!session?.user?.id && !!dashboardData} />
+      </AfterFirstPaint>
       </ScrollView>
       {belowFoldOpen ? <DeskRefresher /> : null}
       <TodayOfflinePill bottom={orbClearance} />

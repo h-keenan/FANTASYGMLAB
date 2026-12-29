@@ -32,6 +32,12 @@ export function tabsLeagueId(): string | null {
   return typeof lg === 'string' ? lg : null;
 }
 
+/** The league the Tabs host shows (id and name), else null. The footer's league while the tabs are open: it can never name another league than the pages do. */
+export function tabsLeague(): { leagueId: string; leagueName: string } | null {
+  const p = tabsRoute()?.params as { lg?: unknown; ln?: unknown } | undefined;
+  return typeof p?.lg === 'string' && typeof p?.ln === 'string' ? { leagueId: p.lg, leagueName: p.ln } : null;
+}
+
 /** True while the top of the root stack is the Tabs host (no page open above the tabs). */
 export function tabsAreFocused(): boolean {
   if (!navigationRef.isReady()) return false;
