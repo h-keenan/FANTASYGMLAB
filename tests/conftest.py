@@ -238,13 +238,13 @@ def _no_real_background_news_download(monkeypatch):
     ROOT CAUSE of the intermittent test_my_roster_reports_not_a_member failure ('no_sleeper_username_linked'): the alerts code
     starts modules.news.schedule_news_cache_refresh, a daemon thread calling requests.get. It outlived the alert tests that
     started it and consumed the next test's scripted patch_http responses. The refresh now runs in a test only when that test
-    replaces fetch_news, which is how the tests of the refresh itself work."""
+    replaces the download or the thread, which is how the tests of the refresh itself work."""
     from modules import news
 
-    real_schedule, real_fetch = news.schedule_news_cache_refresh, news.fetch_news
+    real_schedule, real_fetch, real_thread = news.schedule_news_cache_refresh, news.fetch_news, news.threading.Thread
 
     def _schedule(*, force: bool = False) -> bool:
-        if news.fetch_news is real_fetch:
+        if news.fetch_news is real_fetch and news.threading.Thread is real_thread:
             return False
         return real_schedule(force=force)
 
