@@ -10,7 +10,7 @@ import TickNumber from '../components/TickNumber';
 import { HeroEnter } from '../components/Enter';
 import PageStatusLine from '../components/PageStatusLine';
 import ErrorState from '../components/ErrorState';
-import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
@@ -168,6 +168,8 @@ export default function MatchupScreen({ route, navigation }: Props) {
   // cache paints first, then staleTime 0 while live forces the revalidation.
   const isFocused = useIsFocused();
   const scrollRef = useRef<ScrollView>(null);
+  // Matchup is a kept-alive tab root: tapping its tab again scrolls to the top (the tab's stack pops to this page first).
+  useScrollToTop(scrollRef);
   const lineupY = useRef(0);
   const failures = useRef(0);
   const retryAfter = useRef<number | undefined>(undefined);
@@ -196,7 +198,11 @@ export default function MatchupScreen({ route, navigation }: Props) {
     refetchIntervalInBackground: false,
   });
   const [nowMs, setNowMs] = useState(() => Date.now());
+  // The tab stays mounted while another tab is open: a hidden Matchup keeps no clock and no foreground refetch (the focus effect below
+  // refreshes it when it comes back).
   useEffect(() => {
+    if (!isFocused) return undefined;
+    setNowMs(Date.now());
     const tick = setInterval(() => setNowMs(Date.now()), 5000);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void queryClient.invalidateQueries({ queryKey: queryKeys.matchup(leagueId) });
@@ -205,7 +211,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
       clearInterval(tick);
       sub.remove();
     };
-  }, [queryClient, leagueId]);
+  }, [queryClient, leagueId, isFocused]);
   const guillotineQuery = useQuery({
     queryKey: queryKeys.guillotine(leagueId),
     queryFn: () => api.getLeagueGuillotine(leagueId),
@@ -222,17 +228,25 @@ export default function MatchupScreen({ route, navigation }: Props) {
   const [tab, setTab] = useState<MatchupTab>('compare');
   const planner = useLineupPlanner(leagueId, matchupQuery.data ?? ({ best_ball: true } as MatchupResponse));
   const edited = planner.plan?.result;
-  // Today's "Swap" / "Fix all" open this screen with the planner already on that move (route params plan/out/in).
-  const autoPlanned = useRef(false);
-  const planRequest = parseMatchupPlan({ plan: route.params.plan, out: route.params.out, in: route.params.in });
+  // Today's "Swap" / "Fix all" open this screen with the planner already on that move (route params plan/out/in). The tab stays mounted,
+  // so a later open with new params must apply too: each params object is handled once, as soon as the matchup is ready.
+  const handledParams = useRef<object | null>(null);
+  const routeParams = route.params;
   useEffect(() => {
-    if (autoPlanned.current || !planRequest || !matchup || !matchup.ok || !matchup.my_team) return;
-    autoPlanned.current = true;
+    if (handledParams.current === routeParams) return;
+    const planRequest = parseMatchupPlan({ plan: routeParams.plan, out: routeParams.out, in: routeParams.in });
+    if (!planRequest) {
+      handledParams.current = routeParams;
+      return;
+    }
+    if (!matchup || !matchup.ok || !matchup.my_team) return;
+    handledParams.current = routeParams;
     const source = planRequest.kind === 'swap' && matchup.my_team.has_live_data ? 'actual' : 'suggested';
     setTab('compare');
     setView(source);
     planner.start(source, planRequest.kind === 'swap' && source === 'actual' ? { out: planRequest.out, in: planRequest.in } : undefined);
-  }, [planRequest, matchup, planner]);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [routeParams, matchup, planner]);
 
   useScreenHeaderTitle(navigation, 'Matchup', leagueName);
 
@@ -268,6 +282,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
       <View style={styles.root}>
         <GridBackground />
         <ScrollView {...FOOTER_SCROLL}
+          ref={scrollRef}
           style={styles.container}
           contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
         >

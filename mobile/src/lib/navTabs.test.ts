@@ -227,7 +227,7 @@ test('league switch from EVERY tab, through nested navigators (stack, then tabs,
   // The Tabs route as it stands after the app has opened every tab for league 1001.
   const stackOf = (rootName: string) => {
     const s: any = StackRouter({ initialRouteName: rootName });
-    const o: any = { routeNames: [rootName, 'PlayerDetail', 'Matchup'], routeParamList: {}, routeGetIdList: {} };
+    const o: any = { routeNames: [rootName, 'PlayerDetail', 'PlayerCompare'], routeParamList: {}, routeGetIdList: {} };
     const router: any = { ...s, ...tabStackRouter(s, () => '1001') };
     return { router, o, state: s.getInitialState(o) };
   };
@@ -327,7 +327,7 @@ test('random operations at router level: 5 seeds x 200 ops, every tab carries th
       let st = stacks.get(tab.key);
       if (!st) {
         const base: any = StackRouter({ initialRouteName: tab.route });
-        const opts: any = { routeNames: [tab.route, 'PlayerDetail', 'Matchup'], routeParamList: {}, routeGetIdList: {} };
+        const opts: any = { routeNames: [tab.route, 'PlayerDetail', 'PlayerCompare'], routeParamList: {}, routeGetIdList: {} };
         const st0 = base.getInitialState(opts);
         st0.routes[0].params = { leagueId: lg, leagueName: leagues[lg] };
         st = { base, opts, state: st0, router: { ...base, ...tabStackRouter(base, () => tabsRoute()?.params?.lg ?? null) } };
@@ -368,7 +368,7 @@ test('random operations at router level: 5 seeds x 200 ops, every tab carries th
         const t = TAB_ROOTS.find((x) => x.key === focused)!;
         if (tabsRoute()) stackFor(t);
       } else if (r < 0.55) {
-        if (tabsRoute()) dispatch(StackActions.push(pick(['PlayerDetail', 'Matchup']), { leagueId: lg, leagueName: leagues[lg] }));
+        if (tabsRoute()) dispatch(StackActions.push(pick(['PlayerDetail', 'PlayerCompare']), { leagueId: lg, leagueName: leagues[lg] }));
       } else if (r < 0.7) {
         if (tabsRoute()) dispatch({ type: 'GO_BACK' });
       } else if (r < 0.9) {
@@ -410,8 +410,8 @@ test('League is a tab: Teams is its root, not a page above the tabs, and the bar
   assert.ok(!ROOT_STACK_ROUTES.includes('Teams'), 'and is not registered in the root stack');
   assert.equal(tabForRoute('Teams')?.tab, 'LeagueTab');
   assert.equal(tabStackRoutes('Teams')[0], 'Teams');
-  // Players and Waivers stay kept-alive tabs even though the bar does not list them.
-  for (const key of ['players', 'waivers']) assert.ok(TAB_ROOTS.some((t) => t.key === key), `${key} is still a tab`);
+  // Players, Waivers and Matchup stay kept-alive tabs even though the bar does not list them.
+  for (const key of ['players', 'waivers', 'matchup']) assert.ok(TAB_ROOTS.some((t) => t.key === key), `${key} is still a tab`);
   const footer = read('../components/AppFooter.tsx');
   assert.doesNotMatch(footer, /popTo\(target\.name/, 'the footer sends League through goToFooterTab like every other tab');
 });
@@ -477,4 +477,57 @@ test('footer taps: Team from Players/Waivers switches (scroll kept), Team on Tea
   assert.equal(planFooterTap({ ...base, focusedKey: 'league', key: 'league' }), 'tab-press');
   assert.equal(planFooterTap({ ...base, focusedKey: 'today', key: 'league', mounted: false }), 'navigate');
   assert.equal(planFooterTap({ ...base, focusedKey: 'today', key: 'league', sameLeague: false }), 'navigate', 'another league rebuilds the tabs');
+});
+
+// ---- Matchup is a kept-alive tab like Players and Waivers --------------------------------------------------------------
+
+test('Matchup is a tab: its own root, not a page above the tabs, and every way into it lands on the Matchup tab with its params', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  assert.deepEqual(TAB_ROOTS.find((t) => t.key === 'matchup'), { key: 'matchup', tab: 'MatchupTab', route: 'Matchup' });
+  assert.ok(!(TAB_STACK_PAGES as readonly string[]).includes('Matchup'), 'Matchup is no longer a league page');
+  assert.ok(!ROOT_STACK_ROUTES.includes('Matchup'), 'and is not registered in the root stack');
+  assert.equal(tabStackRoutes('Matchup')[0], 'Matchup');
+  assert.ok(ALL_ROUTES.includes('Matchup'));
+  const { router, options, initial } = rootRouter();
+  const plan = { ...L1, plan: 'swap', out: 'a1', in: 'b2' };
+  for (const type of ['NAVIGATE', 'PUSH', 'POP_TO', 'REPLACE'] as const) {
+    const next = router.getStateForAction(initial, { type, payload: { name: 'Matchup', params: plan } } as never, options)!;
+    const top = next.routes[next.index];
+    assert.equal(top.name, TABS_ROUTE, type);
+    const p = top.params as any;
+    assert.equal(p.screen, 'MatchupTab', type);
+    assert.equal(p.params.screen, 'Matchup', type);
+    assert.deepEqual(p.params.params, plan, `${type} hands plan / out / in to the page`);
+    assert.equal(p.lg, L1.leagueId);
+  }
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+});
+
+test('Matchup opened again with other params keeps the same Tabs route (its place is kept), another league replaces it', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const { router, options, initial } = rootRouter();
+  let s = router.getStateForAction(initial, { type: 'NAVIGATE', payload: { name: 'Matchup', params: L1 } } as never, options)!;
+  const first = s.routes[s.index];
+  const again = router.getStateForAction(s, { type: 'NAVIGATE', payload: { name: 'Matchup', params: { ...L1, plan: 'all' } } } as never, options)!;
+  assert.equal(again.routes[again.index].key, first.key, 'same league: the Tabs route (and the mounted Matchup) is kept');
+  assert.equal((again.routes[again.index].params as any).params.params.plan, 'all', 'the new params reach the mounted page');
+  const other = router.getStateForAction(s, { type: 'NAVIGATE', payload: { name: 'Matchup', params: L2 } } as never, options)!;
+  assert.notEqual(other.routes[other.index].key, first.key, 'another league rebuilds every tab: the old matchup cannot stay on screen');
+  assert.equal(other.routes[other.index].state, undefined);
+  // The Matchup tab's own stack declines another league so the root router can rebuild the tabs.
+  const base: any = StackRouter({ initialRouteName: 'Matchup' });
+  const o: any = { routeNames: ['Matchup', 'PlayerDetail'], routeParamList: {}, routeGetIdList: {} };
+  const inner: any = { ...base, ...tabStackRouter(base, () => L1.leagueId) };
+  assert.equal(inner.getStateForAction(base.getInitialState(o), StackActions.popTo('Matchup', L2), o), null);
+  s = again;
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+});
+
+test('MatchupScreen: a hidden tab does not poll, applies new plan params while mounted, and scrolls to top on a repeat tab tap', () => {
+  const src = read('../screens/MatchupScreen.tsx');
+  assert.match(src, /refetchInterval:[\s\S]{0,160}isFocused/, 'live polling only while focused');
+  assert.match(src, /if \(!isFocused\) return undefined;[\s\S]{0,400}setInterval/, 'the clock and the foreground refetch run only while focused');
+  assert.match(src, /useScrollToTop\(scrollRef\)/);
+  assert.doesNotMatch(src, /autoPlanned/, 'the plan request is no longer applied once per screen lifetime');
+  assert.match(src, /handledParams\.current === routeParams/);
 });

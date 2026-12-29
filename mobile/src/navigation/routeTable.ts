@@ -5,11 +5,12 @@
  *
  *   Root stack (native stack)
  *     Tabs                   <- the kept-alive tabs (bottom-tabs navigator); the bar shows Today, Team, Trades, League (+ More, a menu),
- *                               Players and Waivers are tabs too, lit under Team, reached from the Team strip
+ *                               Players, Waivers and Matchup are tabs too, lit under Team, reached from the Team strip
  *       TodayTab   (stack)   Dashboard      + league pages
  *       TeamTab    (stack)   MyTeam         + league pages
  *       PlayersTab (stack)   Players        + league pages
  *       WaiversTab (stack)   Waivers        + league pages
+ *       MatchupTab (stack)   Matchup        + league pages
  *       TradesTab  (stack)   Trades         + league pages
  *       LeagueTab  (stack)   Teams          + league pages
  *     every other page (Home, menu pages, modals, redirects ...), plus the league pages again
@@ -25,6 +26,7 @@ export const TAB_ROOTS = [
   { key: 'team', tab: 'TeamTab', route: 'MyTeam' },
   { key: 'players', tab: 'PlayersTab', route: 'Players' },
   { key: 'waivers', tab: 'WaiversTab', route: 'Waivers' },
+  { key: 'matchup', tab: 'MatchupTab', route: 'Matchup' },
   { key: 'trades', tab: 'TradesTab', route: 'Trades' },
   { key: 'league', tab: 'LeagueTab', route: 'Teams' },
 ] as const;
@@ -61,7 +63,6 @@ export const TAB_STACK_PAGES = [
   'DraftCenter',
   'FantasySim',
   'PickDetail',
-  'Matchup',
   'CollegeProspects',
   'GuessThePlayerLeaderboard',
 ] as const;

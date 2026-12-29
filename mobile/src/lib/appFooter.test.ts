@@ -70,11 +70,14 @@ test('clearance is the pill stack, smaller than the floating orb stack', () => {
   assert.ok(footerClearance(0, 24) < 112 + 24);
 });
 
-test('Team strip: Roster, Players and Waivers switch tabs; Matchup stays a pushed page', () => {
+test('Team strip: Roster, Players, Waivers and Matchup all switch tabs in place', () => {
   assert.equal(teamStripTabKey('roster'), 'team');
   assert.equal(teamStripTabKey('players'), 'players');
   assert.equal(teamStripTabKey('waivers'), 'waivers');
-  assert.equal(teamStripTabKey('matchup'), null);
+  assert.equal(teamStripTabKey('matchup'), 'matchup');
+  assert.equal(teamStripTabKey('nope'), null);
+  assert.equal(footerTabTarget('matchup', L)?.name, 'Matchup');
+  assert.equal(footerTabTarget('matchup', null), null);
   assert.equal(footerTabTarget('players', L)?.name, 'Players');
   assert.equal(footerTabTarget('waivers', L)?.name, 'Waivers');
   assert.equal(footerTabTarget('league', L)?.name, 'Teams');
