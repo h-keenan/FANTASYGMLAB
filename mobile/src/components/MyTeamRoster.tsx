@@ -13,6 +13,7 @@ import { Collapse } from './Presence';
 import { SectionTitle } from './TitleKit';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { biggestNeedView, myTeamHeroView, playersCountLabel, rosterRowView, seeAllLabel, topCountLabel, type RosterPlayerLike, type TeamRankingLike } from '../lib/myTeamView';
+import { subWithoutChipStatus } from '../lib/rosterSub';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -108,7 +109,8 @@ export function RosterSection({
   const head = canExpand ? players.slice(0, shownCount) : players;
   const rest = canExpand ? players.slice(shownCount) : [];
   const renderRow = (player: RosterPlayerLike, last: boolean) => {
-    const row = rosterRowView(player, { keeper: keeperIds?.has(player.player_id), valueFallback: showValue });
+    const base = rosterRowView(player, { keeper: keeperIds?.has(player.player_id), valueFallback: showValue });
+    const row = { ...base, sub: subWithoutChipStatus(base.sub, Boolean(base.trailingInjury), Boolean((player.injury_label ?? '').trim())) };
     const isDefense = (player.position ?? '').toUpperCase() === 'DEF';
     return (
       <PhotoRow

@@ -13,6 +13,7 @@ import { abbreviatePlayerName } from '../lib/formatPlayerName';
 import type { TagTone } from '../lib/uiPrimitives';
 import { heroPickView, maxPickGain, moreCountLabel, neverPlayedChip, pickDetailChips, pickRowView, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN, WAIVER_PICK_COPY, type PickTone } from '../lib/waiverPickView';
 import CompactPlayerCard from './CompactPlayerCard';
+import CompactModule from './CompactModule';
 import GlassCard from './GlassCard';
 import PlayerIdentityRow from './PlayerIdentityRow';
 import SectionHeading from './SectionHeading';
@@ -266,10 +267,8 @@ export function WaiverBoardSection({ board, onOpen }: { board: WaiverBoard; onOp
       {board.best_move ? (
         <BestAddHero item={board.best_move} reason={bestMoveReason(board)} onOpen={onOpen} styles={styles} colors={colors} />
       ) : (
-        <GlassCard padding="md">
-          <AppText style={styles.heroTitle}>{hero.headline}</AppText>
-          <AppText style={styles.why}>{hero.sub}</AppText>
-        </GlassCard>
+        // Nothing beats the roster: ONE short line, then straight to the useful lists. The long explanation sits in the closed "Why" row below.
+        <AppText style={styles.heroTitle} testID="board-empty-line">{hero.headline}</AppText>
       )}
       <AppText style={styles.muted} testID="board-hero-chips">{hero.chips.join(' · ')}</AppText>
       {stash ? (
@@ -286,15 +285,23 @@ export function WaiverBoardSection({ board, onOpen }: { board: WaiverBoard; onOp
         <PickList key={c.key} category={c.key} label={c.label} items={c.items} count={c.count} onOpen={onOpen} styles={styles} colors={colors} />
       ))}
       {board.not_shown.length > 0 ? (
-        <GlassCard padding="md">
-          <AppText style={styles.cardTitle}>Not shown today</AppText>
+        <CompactModule
+          id="waivers.not-shown"
+          testID="board-not-shown"
+          title={board.total === 0 ? 'Why nothing made the list' : 'Not shown today'}
+          label={board.total === 0 ? 'Why nothing made the list' : 'Not shown today'}
+          icon="info"
+          tone="muted"
+          parts={[{ key: 'n', text: `${board.not_shown.length} ${board.not_shown.length === 1 ? 'reason' : 'reasons'}` }]}
+        >
+          {board.total === 0 ? <AppText style={styles.why}>{hero.sub}</AppText> : null}
           {board.not_shown.map((n) => (
             <AppText key={n.category} style={styles.why}>
               <AppText style={styles.pairName}>{`${BOARD_CHIP_LABEL[n.category]}. `}</AppText>
               {n.reason}
             </AppText>
           ))}
-        </GlassCard>
+        </CompactModule>
       ) : null}
     </View>
   );

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
-import { Pressable, StyleSheet, TextInput } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,7 @@ import { setLastLeague } from '../lib/lastLeague';
 import { maskShowcaseFields } from '../lib/showcaseMode';
 import { supabase } from '../lib/supabase';
 import { filterLeagues, SWITCHER_SEARCH_FROM } from '../lib/appHeader';
+import { switcherGroups } from '../lib/switcherGroups';
 import LeagueCrest from './LeagueCrest';
 import { FriendLeaguesSection } from './friends/FriendLeaguesSection';
 import GlassCard from './GlassCard';
@@ -148,7 +149,6 @@ export function LeagueSwitcher({
                   }}
                 />
                 <ListRow
-                  divider={false}
                   avatar={<IconCircle name="star-outline" color={colors.textSecondary} size={36} iconSize={18} />}
                   title="Try the sample league"
                   accessibilityLabel="Try the sample league"
@@ -158,6 +158,25 @@ export function LeagueSwitcher({
                   }}
                 />
               </GlassCard>
+              {/* Group 2 (lib/switcherGroups.ts): the games. Sports join the list the same way. */}
+              {switcherGroups().filter((g) => g.key === 'games').map((g) => (
+                <View key={g.key} style={styles.group}>
+                  <AppText style={styles.groupCaption}>{g.caption}</AppText>
+                  <GlassCard padding="none">
+                    <ListRow
+                      divider={false}
+                      avatar={<IconCircle name="game-controller-outline" color={colors.accentOnTint} size={36} iconSize={18} />}
+                      title="Fantasy Sim"
+                      subtitle="Play a season against the computer"
+                      accessibilityLabel="Fantasy Sim games"
+                      onPress={() => {
+                        setOpen(false);
+                        if (navigationRef.isReady()) navigationRef.dispatch(StackActions.push('GmGame'));
+                      }}
+                    />
+                  </GlassCard>
+                </View>
+              ))}
               <FriendLeaguesSection
                 onOpen={(code) => {
                   setOpen(false);
@@ -209,6 +228,8 @@ function createStyles(colors: ThemeColors) {
     },
     title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
     list: { flexGrow: 0 },
+    group: { marginTop: spacing.lg, gap: spacing.sm },
+    groupCaption: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     search: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: FS.bodyLg, color: colors.textPrimary, marginBottom: spacing.sm },
   });
 }
