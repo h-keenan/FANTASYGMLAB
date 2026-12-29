@@ -175,3 +175,15 @@ def test_a_top_free_agent_stays_on_the_board_when_another_already_fills_the_slot
     assert int(ranked["priority_need_fit"].sum()) == 1
     second = ranked.iloc[1]
     assert not bool(second["priority_need_fit"]) and bool(second["priority_value_opportunity"])
+
+
+def test_a_stash_among_near_equal_values_goes_to_the_higher_scorer():
+    mine = [_mine("S", "TE", "AAA", 4000, 12.0)]
+    model = _model(pos="TE", tier="secondary", wire=(("TOP", 0.0),), stash=None)
+    model["positions"][0]["wire_verdict"] = "none"
+    model["positions"][0]["stash"] = {"player_id": "TOP"}
+    top = _fa("TOP", "TE", "BBB", 3541, 4.1, age=23, overall_rating=70)
+    close = _fa("CLOSE", "TE", "CCC", 3513, 7.1, age=22, overall_rating=70)
+    far = _fa("FAR", "TE", "DDD", 2500, 9.0, age=22, overall_rating=70)
+    ranked = _rank([top, close, far], mine, model)
+    assert list(ranked[ranked["priority_stash_for_need"]]["player_id"]) == ["CLOSE"]

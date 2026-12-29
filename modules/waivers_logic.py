@@ -779,6 +779,9 @@ def _value_is_backed(row: Mapping[str, Any]) -> bool:
     return bool(age and age_profile.is_young(position, age, legacy_max=26))
 
 
+# Values within this share of each other count as a tie (the band the ranker already sorts by when no lineup model is present).
+NEAR_TIE_SHARE = 0.05
+
 # Points per game only means something over a real sample: the same four-game bar the value-trend and rank displays use.
 BEATEN_BY_MIN_GAMES = 4
 
@@ -1046,6 +1049,25 @@ def rank_priority_add_candidates(
         better = [b for b in stash_beaten_by.get(sid, ()) if b not in stash_beaten_by and value_backed(b)]
         if better:
             stash_ids[max(better, key=lambda b: float(pos_scores.get(positive.index[positive["player_id"].astype(str) == b][0], 0.0)))] = spos
+    # A stash at a position the team needs now: players whose value is within the near-tie band of the pick count as equal,
+    # and among equals the one who scores more takes it (value alone cannot tell them apart, production can).
+    for sid, spos in list(stash_ids.items()):
+        base_row = by_pid.get(sid)
+        base_value = _row_number(base_row or {}, score_field)
+        if base_row is None or base_value is None:
+            continue
+        near = [
+            r for pid, r in by_pid.items()
+            if r.get("position") == base_row.get("position")
+            and pid not in stash_beaten_by and value_backed(pid)
+            and (_row_number(r, score_field) or 0.0) >= base_value * (1.0 - NEAR_TIE_SHARE)
+            and (_row_number(r, "games_played") or 0.0) >= BEATEN_BY_MIN_GAMES
+            and _row_number(r, "ppg") is not None
+        ]
+        best = max(near, key=lambda r: (_row_number(r, "ppg") or 0.0, _row_number(r, score_field) or 0.0), default=None)
+        if best is not None and str(best.get("player_id")) != sid and (_row_number(best, "ppg") or 0.0) > (_row_number(base_row, "ppg") or 0.0):
+            del stash_ids[sid]
+            stash_ids[str(best.get("player_id"))] = spos
     # Exceptional wire value: top overall FA or clearly above the featured pack.
     top_cutoff = float(pos_scores.quantile(0.85)) if len(pos_scores) >= 4 else float(pos_scores.max())
     overall_rank = pos_scores.rank(ascending=False, method="first")
@@ -1206,7 +1228,7 @@ def rank_priority_add_candidates(
         # Scores within 5% of the best count as a tie, so a friendlier playoff
         # stretch only breaks near-ties (never outranks a clearly better player).
         top_score = max(float(positive["_priority_score"].max()), 1.0)
-        positive["_score_band"] = (positive["_priority_score"] / (0.05 * top_score)).round()
+        positive["_score_band"] = (positive["_priority_score"] / (NEAR_TIE_SHARE * top_score)).round()
         sort_keys = ["_injury_fit", "priority_need_fit", "_score_band", "_fa_urgency", "_playoff_edge", "priority_insurance",
                      "priority_value_opportunity", "_priority_score"]
         sort_ascending = [False] * len(sort_keys)
