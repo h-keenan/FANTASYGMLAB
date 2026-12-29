@@ -25,6 +25,7 @@ import InfoMark, { type InfoMarkLegendItem } from '../components/InfoMark';
 import FreeLimitNote from '../components/FreeLimitNote';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { tradeHubInfoLines } from '../lib/beginnerScreenHelp';
+import { applyChip, hubChips, ideaPositions, isChipActive, type HubFilter } from '../lib/tradeHubChips';
 import SkeletonBlock, { SkeletonRow } from '../components/Skeleton';
 import ManagerTendenciesChips from '../components/ManagerTendenciesChips';
 import DeadlineCard from '../components/DeadlineCard';
@@ -133,7 +134,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
   const [error, setError] = useState<string | null>(null);
   const [adUnlocks, setAdUnlocks] = useState(0);
   const [watchingAd, setWatchingAd] = useState(false);
-  // Filter chips in IdeaSummaryRow (null = "All" / the Trade Ideas total
+  // Filter chips in TradeHubFilters (null = "All" / the Trade Ideas total
   // tile). Client-side only — filters the same `ideas` the summary row
   // already counted, never re-requests or re-ranks anything.
   const [impactFilter, setImpactFilter] = useState<ImpactTagKey | null>(null);
@@ -289,7 +290,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
   const showNotReady = Boolean(notReadyReason && (isForYou || notReadyReason === 'trade_deadline_passed'));
   const activeLoading = isForYou ? loading : allTradesLoading;
   const activeError = isForYou ? error : allTradesError;
-  // IdeaSummaryRow's chips filter this same `ideas` list by impact_tag —
+  // The filter chips filter this same `ideas` list by impact_tag —
   // client-side only, same data, same ranking, just a narrower view of it.
   const filteredIdeas = useMemo(() => {
     if (!ideas || (!impactFilter && !positionFilter)) return ideas;
@@ -362,7 +363,23 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
             />
           </View>
           {staleAsOf ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={staleAsOf} /> : null}
-          {!heroIdea ? sectionTitleNode : null}
+          {heroIdea ? (
+            <TradeHeroCard key={heroIdea.partner_team_name} idea={heroIdea} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+          ) : null}
+          {isForYou && !activeLoading && !activeError && !notReadyReason && ideas && ideas.length > 0 ? (
+            <TradeHubFilters
+              ideas={ideas}
+              filter={{ impact: impactFilter, position: positionFilter }}
+              onChange={(next) => {
+                const kind = next.impact !== impactFilter ? 'impact' : 'position';
+                trackUse('trade_hub_filters', 'filter_changed', {
+                  props: { item_kind: kind, result: (kind === 'impact' ? next.impact : next.position) || 'all' },
+                });
+                setImpactFilter(next.impact);
+                setPositionFilter(next.position);
+              }}
+            />
+          ) : null}
           {isForYou && !activeLoading && !activeError && !notReadyReason && entitlement ? (
             <FreeLimitNote
               kind="window"
@@ -373,34 +390,13 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
               isPremium={entitlement.is_premium}
             />
           ) : null}
-          {heroIdea ? (
-            <TradeHeroCard key={heroIdea.partner_team_name} idea={heroIdea} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+          {isForYou && !activeLoading && !activeError ? (
+            <DeadlineCard window={tradeWindow} strategy={teamStrategy} />
           ) : null}
-          {isForYou && !activeLoading && !activeError && !notReadyReason && ideas ? (
-            <IdeaSummaryRow
-              ideas={ideas}
-              activeFilter={impactFilter}
-              onToggleFilter={(next) => {
-                trackUse('trade_hub_filters', 'filter_changed', {
-                  props: { item_kind: 'impact', result: next ?? 'all' },
-                });
-                setImpactFilter(next);
-              }}
-            />
+          {isForYou && !activeLoading && !activeError && hold ? (
+            <TradeHubHoldCard hold={hold} ideaCount={ideas?.length ?? 0} />
           ) : null}
-          {isForYou && !activeLoading && !activeError && !notReadyReason && ideas ? (
-            <PositionFilterRow
-              ideas={ideas}
-              active={positionFilter}
-              onSelect={(next) => {
-                trackUse('trade_hub_filters', 'filter_changed', {
-                  props: { item_kind: 'position', result: next ?? 'all' },
-                });
-                setPositionFilter(next);
-              }}
-            />
-          ) : null}
-          {heroIdea && activeData.length > 0 ? sectionTitleNode : null}
+          {!heroIdea || activeData.length > 0 ? sectionTitleNode : null}
           {activeLoading ? (
             <View style={styles.skeletonWrap}>
               <TradeIdeaSkeletonCard />
@@ -415,17 +411,6 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
               onRetry={() => (isForYou ? void load('auto', adUnlocks, lens) : void loadAllTrades({ reset: true }))}
               compact
             />
-          ) : null}
-          {isForYou && !activeLoading && !activeError && postureSentence ? (
-            <View style={styles.postureBlock}>
-              <AppText style={styles.postureText}>{postureSentence}</AppText>
-            </View>
-          ) : null}
-          {isForYou && !activeLoading && !activeError ? (
-            <DeadlineCard window={tradeWindow} strategy={teamStrategy} />
-          ) : null}
-          {isForYou && !activeLoading && !activeError && hold ? (
-            <TradeHubHoldCard hold={hold} ideaCount={ideas?.length ?? 0} />
           ) : null}
           {showNotReady && !(hold && notReadyReason === 'trade_deadline_passed') ? (
             <EmptyState icon="time-outline" title="Not ready yet" subtitle={NOT_READY_MESSAGES[notReadyReason ?? ""] ?? "Couldn't build Trade Hub ideas for this league."} />
@@ -613,123 +598,26 @@ function impactLegend(colors: ThemeColors): InfoMarkLegendItem[] {
  * (accentMuted fill + accent border) rather than inventing a new chip
  * style — this never changes which ideas exist or how they're ranked,
  * only which of the already-loaded ideas render below. */
-function IdeaSummaryRow({
-  ideas,
-  activeFilter,
-  onToggleFilter,
-}: {
-  ideas: TradeIdea[];
-  activeFilter: ImpactTagKey | null;
-  onToggleFilter: (filter: ImpactTagKey | null) => void;
-}) {
+/** The website's one filter row (TradeHubFilters): All (N), the impact tags on the board, then the positions. */
+function TradeHubFilters({ ideas, filter, onChange }: { ideas: TradeIdea[]; filter: HubFilter; onChange: (next: HubFilter) => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const counts = useMemo(() => {
-    let highImpact = 0;
-    let buyLow = 0;
-    let sellHigh = 0;
-    for (const idea of ideas) {
-      if (idea.impact_tag === 'high_impact') highImpact += 1;
-      else if (idea.impact_tag === 'buy_low') buyLow += 1;
-      else if (idea.impact_tag === 'sell_high') sellHigh += 1;
-    }
-    return { total: ideas.length, highImpact, buyLow, sellHigh };
-  }, [ideas]);
-
-  if (counts.total === 0) return null;
-
-  const tiles: Array<{
-    key: 'total' | ImpactTagKey;
-    value: number;
-    label: string;
-    icon: keyof typeof Ionicons.glyphMap;
-    color: string;
-  }> = [
-    { key: 'total', value: counts.total, label: 'Trade Ideas', icon: 'bulb-outline', color: colors.accent },
-    { key: 'high_impact', value: counts.highImpact, label: 'High Impact', icon: 'flash', color: colors.accent },
-    { key: 'buy_low', value: counts.buyLow, label: 'Buy Low', icon: 'trending-down', color: colors.success },
-    { key: 'sell_high', value: counts.sellHigh, label: 'Sell High', icon: 'trending-up', color: colors.accent },
-  ];
-
+  const chips = useMemo(() => hubChips(ideas), [ideas]);
+  if (chips.length === 0) return null;
   return (
-    <View style={styles.summaryBlock}>
-      <View style={styles.summaryRow}>
-        {tiles.map((tile) => {
-          const isActive = tile.key === 'total' ? activeFilter === null : activeFilter === tile.key;
-          return (
-            <PressableScale
-              key={tile.key}
-              style={[styles.summaryTile, isActive && styles.summaryTileActive]}
-              onPress={() =>
-                onToggleFilter(
-                  tile.key === 'total' ? null : activeFilter === tile.key ? null : (tile.key as ImpactTagKey),
-                )
-              }
-              accessibilityRole="button"
-              accessibilityState={{ selected: isActive }}
-              accessibilityLabel={`Filter trade ideas by ${tile.label}`}
-            >
-              <Ionicons name={tile.icon} size={16} color={tile.color} />
-              <AppText style={styles.summaryValue}>{tile.value}</AppText>
-              <AppText style={styles.summaryLabel} numberOfLines={1}>{tile.label}</AppText>
-            </PressableScale>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
-const POSITION_ORDER = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'DL', 'LB', 'DB'];
-
-function ideaPositions(idea: TradeIdea): string[] {
-  const seen = new Set<string>();
-  for (const asset of [...idea.package.send, ...idea.package.receive]) {
-    if (asset.asset_type === 'player' && asset.position) seen.add(asset.position);
-  }
-  return [...seen];
-}
-
-/** Positions filter chips (All + each position on the board). */
-function PositionFilterRow({
-  ideas,
-  active,
-  onSelect,
-}: {
-  ideas: TradeIdea[];
-  active: string | null;
-  onSelect: (position: string | null) => void;
-}) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  const positions = useMemo(() => {
-    const all = new Set<string>();
-    for (const idea of ideas) for (const pos of ideaPositions(idea)) all.add(pos);
-    const rank = (pos: string) => (POSITION_ORDER.indexOf(pos) === -1 ? 99 : POSITION_ORDER.indexOf(pos));
-    return [...all].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-  }, [ideas]);
-  if (positions.length < 2) return null;
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.positionChipRow}
-      contentContainerStyle={styles.positionChipContent}
-      accessibilityLabel="Filter by position"
-    >
-      {positions.map((pos) => {
-        const isActive = active === pos;
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow} contentContainerStyle={styles.chipContent} accessibilityLabel="Filter trade ideas" testID="trade-hub-filters">
+      {chips.map((chip) => {
+        const active = isChipActive(filter, chip);
         return (
           <PressableScale
-            key={pos}
-            style={[styles.positionChip, isActive && styles.summaryTileActive]}
-            hitSlop={{ top: 4, bottom: 4 }}
-            onPress={() => onSelect(isActive ? null : pos)}
+            key={chip.key}
+            style={[styles.chip, active && styles.chipActive]}
+            onPress={() => onChange(applyChip(filter, chip))}
             accessibilityRole="button"
-            accessibilityState={{ selected: isActive }}
-            accessibilityLabel={`Filter trade ideas by ${pos}`}
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={chip.kind === 'position' ? `Position ${chip.label}` : `Filter trade ideas by ${chip.label}`}
           >
-            <AppText style={styles.summaryLabel}>{pos}</AppText>
+            <AppText style={[styles.chipText, active && styles.chipTextActive]}>{chip.label}</AppText>
           </PressableScale>
         );
       })}
@@ -771,45 +659,13 @@ function createStyles(colors: ThemeColors) {
   skeletonWrap: { marginTop: spacing.sm },
   skeletonCard: { padding: spacing.md },
   skeletonValueBlock: { marginTop: spacing.md },
-  postureBlock: { marginBottom: spacing.sm, gap: 2 },
-  postureText: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
   notReadyText: { textAlign: 'center', color: colors.textSecondary, lineHeight: 20, marginTop: spacing.xl },
   empty: { textAlign: 'center', color: colors.textSecondary, marginTop: spacing.xl, lineHeight: 20 },
   card: { padding: 0, marginBottom: spacing.md },
-  summaryBlock: {
-    marginTop: spacing.sm,
-    marginBottom: spacing.md,
-    paddingVertical: spacing.md,
-    borderRadius: radii.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
-  },
-  summaryRow: { flexDirection: 'row' },
-  summaryTile: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-    paddingVertical: spacing.xs,
-    marginHorizontal: 2,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  // Filter-chip active state (this pass): same cyan-emphasis language as
-  // SegmentedTabBar's `segmentActive` (accentMuted fill + accent border) —
-  // reused rather than invented so "this chip is selected" reads
-  // identically everywhere in the app.
-  summaryTileActive: {
-    backgroundColor: colors.accentMuted,
-    borderColor: colors.accent,
-  },
-  summaryValue: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
-  summaryLabel: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary, textAlign: 'center' },
-  positionChipRow: { flexGrow: 0, marginBottom: spacing.md },
-  positionChipContent: { gap: spacing.sm, alignItems: 'center' },
-  positionChip: {
-    minHeight: 36,
-    minWidth: 52,
+  chipRow: { flexGrow: 0, marginBottom: spacing.md },
+  chipContent: { gap: spacing.sm, alignItems: 'center' },
+  chip: {
+    minHeight: 44,
     paddingHorizontal: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -817,5 +673,9 @@ function createStyles(colors: ThemeColors) {
     borderWidth: 1,
     borderColor: colors.hairline,
   },
+  // Same selected-chip language as SegmentedTabBar's active segment (accentMuted fill + accent border).
+  chipActive: { backgroundColor: colors.accentMuted, borderColor: colors.accent },
+  chipText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
+  chipTextActive: { color: colors.accent },
   });
 }

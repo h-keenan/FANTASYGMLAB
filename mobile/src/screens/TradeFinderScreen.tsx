@@ -4,6 +4,10 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import SectionHeading from '../components/SectionHeading';
+import CompactModule from '../components/CompactModule';
+import ProgressiveRows from '../components/ProgressiveRows';
+import { abbreviatePlayerName } from '../lib/formatPlayerName';
+import { FINDER_MODULE_TITLES, picksParts, playersParts, wantBackParts } from '../lib/tradeFinderModules';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Icon from '../components/Icon';
@@ -201,6 +205,8 @@ function SelectableRow({
     </View>
   );
 }
+
+const NO_ROWS: never[] = [];
 
 function PickSelectRow({
   pick,
@@ -527,8 +533,13 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   // only when the player really is on your roster (otherwise this is just
   // the normal empty builder). Free users get the same server response a
   // manual search would (this screen's existing gating, unchanged).
-  const listRef = useRef<FlatList<any>>(null);
+  const listRef = useRef<FlatList<never>>(null);
   useScrollToTop(listRef);
+  // After a search lands, the results sit below the three modules (the website's order): bring them into view.
+  const resultsY = useRef(0);
+  useEffect(() => {
+    if (ideas !== null && !searching) listRef.current?.scrollToOffset({ offset: Math.max(0, resultsY.current - spacing.sm), animated: true });
+  }, [ideas, searching]);
   const appliedPresetId = useRef<string | null>(null);
   useEffect(() => {
     if (loadingRoster || !presetPlayerId || appliedPresetId.current === presetPlayerId) return;
@@ -595,129 +606,155 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   return (
     <View style={styles.container}>
       <GridBackground />
-      <FlatList {...FOOTER_SCROLL}
+      <FlatList
+        {...FOOTER_SCROLL}
         ref={listRef}
-        data={roster}
-        keyExtractor={(item) => item.player_id}
+        data={NO_ROWS}
+        renderItem={null}
+        keyExtractor={(_, index) => String(index)}
         contentContainerStyle={[
           styles.listContent,
           { paddingTop: spacing.sm, paddingBottom: selectionCount > 0 ? spacing.lg : orbClearance + spacing.lg },
         ]}
+        // The page is a stack of modules (the website's order), not one long list: the roster rows mount in steps inside their module.
         ListHeaderComponent={
           <View>
-            <SectionHeading
-              title="What You'd Move"
-              info={
-                <InfoMark
-                  label="the Trade Finder"
-                  lines={[`Pick the players and draft picks you'd actually consider moving. The engine searches every other roster in ${leagueName} for plausible trades built around exactly that selection.`]}
-                />
-              }
-            />
-            <SectionHeading title="What you want back" topGap={12} />
-            <SegmentedTabBar<'any' | 'picks' | 'players'>
-              options={[
-                { key: 'any', label: 'Any return' },
-                { key: 'picks', label: 'Picks back' },
-                { key: 'players', label: 'Players back' },
-              ]}
-              active={returnScope}
-              onChange={(key) => {
-                retireSearch();
-                setReturnScope(key);
-                setIdeas(null);
-              }}
-            />
-            {ideas !== null && ideas.length === 0 && !searchError && !searching ? (
-              <View style={styles.resultsSection}>
-                <TradeFinderNoResults
-                  search={noResults.search}
-                  closest={noResults.closest}
-                  onRetry={() => void search()}
-                  renderIdea={(idea, index) => (
-                    <ResultCard
-                      key={`${idea.partner_team_name}-closest-${index}`}
-                      idea={idea}
-                      leagueId={leagueId}
-                      leagueName={leagueName}
-                      onPressPlayer={openPlayer}
-                      onPressPick={openPick}
+        {roster.length === 0 ? (
+          <EmptyState icon="people-outline" title="No roster found" subtitle={EMPTY_COPY.tradeFinderNoRoster} />
+        ) : (
+          <>
+            <View style={styles.moduleGap}>
+              <CompactModule
+                id="trade-finder.players"
+                title={FINDER_MODULE_TITLES.players}
+                info={
+                  <InfoMark
+                    label="the Trade Finder"
+                    lines={[`Pick the players and draft picks you'd actually consider moving. The engine searches every other roster in ${leagueName} for plausible trades built around exactly that selection.`]}
+                  />
+                }
+                persist={false}
+                defaultOpen
+                parts={playersParts(
+                  roster.filter((p) => selectedIds.has(p.player_id)).map((p) => abbreviatePlayerName(p.name)),
+                  selectedIds.size,
+                  roster.length,
+                )}
+              >
+                <ProgressiveRows
+                  items={roster}
+                  renderItem={(item, index) => (
+                    <RosterRow
+                      key={item.player_id}
+                      player={item}
+                      selected={selectedIds.has(item.player_id)}
+                      onToggle={toggle}
+                      isFirst={index === 0}
+                      isLast={index === roster.length - 1}
                     />
                   )}
                 />
-              </View>
-            ) : ideas !== null ? (
-              <View style={styles.resultsSection}>
-                <SectionHeading title={searching ? 'Searching…' : `${ideas.length} plausible trade${ideas.length === 1 ? '' : 's'} found`} topGap={12} />
-                {searchError ? <AppText style={styles.error}>{searchError}</AppText> : null}
-                {!searching ? <TradeFinderSummary search={noResults.search} /> : null}
-                {ideas.map((idea, index) => (
-                  <View key={`${idea.partner_team_name}-${index}`}>
-                    <TradeFinderNoteRow note={idea.finder_note} />
-                    <ResultCard idea={idea} leagueId={leagueId} leagueName={leagueName} onPressPlayer={openPlayer} onPressPick={openPick} />
-                  </View>
-                ))}
-                {!searching ? (
-                  <TradeFinderClosestSection
-                    options={noResults.closest}
-                    renderIdea={(idea, index) => (
-                      <ResultCard
-                        key={`${idea.partner_team_name}-closest-${index}`}
-                        idea={idea}
-                        leagueId={leagueId}
-                        leagueName={leagueName}
-                        onPressPlayer={openPlayer}
-                        onPressPick={openPick}
-                      />
-                    )}
-                  />
-                ) : null}
-              </View>
-            ) : searchError ? (
-              <AppText style={styles.error}>{searchError}</AppText>
-            ) : null}
-            <SectionHeading title="Your roster" topGap={12} />
-          </View>
-        }
-        ListFooterComponent={
-          <>
+              </CompactModule>
+            </View>
+
             {ownedPicks.length > 0 ? (
-              <View>
-                <SectionHeading title={`Your Picks (up to ${TRADE_FINDER_MAX_PICKS})`} topGap={12} />
-                <PickGroupList
-                  picks={ownedPicks}
-                  selectedIds={selectedPickIds}
-                  renderPick={(pick, isLast) => {
-                    const selected = selectedPickIds.has(pick.pick_id);
-                    return (
-                      <PickSelectRow
-                        pick={pick}
-                        selected={selected}
-                        disabled={!selected && selectedPickIds.size >= TRADE_FINDER_MAX_PICKS}
-                        onToggle={() => togglePick(pick.pick_id)}
-                        isFirst
-                        isLast={isLast}
-                      />
-                    );
+              <View style={styles.moduleGap}>
+                <CompactModule id="trade-finder.picks" title={FINDER_MODULE_TITLES.picks} persist={false} defaultOpen parts={picksParts(selectedPickIds.size, ownedPicks.length, TRADE_FINDER_MAX_PICKS)}>
+                  <PickGroupList
+                    picks={ownedPicks}
+                    selectedIds={selectedPickIds}
+                    renderPick={(pick, isLast) => {
+                      const selected = selectedPickIds.has(pick.pick_id);
+                      return (
+                        <PickSelectRow
+                          pick={pick}
+                          selected={selected}
+                          disabled={!selected && selectedPickIds.size >= TRADE_FINDER_MAX_PICKS}
+                          onToggle={() => togglePick(pick.pick_id)}
+                          isFirst
+                          isLast={isLast}
+                        />
+                      );
+                    }}
+                  />
+                  <AppText style={styles.pickCap}>Up to {TRADE_FINDER_MAX_PICKS} picks per search.</AppText>
+                </CompactModule>
+              </View>
+            ) : null}
+
+            <View style={styles.moduleGap}>
+              <CompactModule id="trade-finder.want" title={FINDER_MODULE_TITLES.want} persist={false} parts={wantBackParts(returnScope)}>
+                <SegmentedTabBar<'any' | 'picks' | 'players'>
+                  options={[
+                    { key: 'any', label: 'Any return' },
+                    { key: 'picks', label: 'Picks back' },
+                    { key: 'players', label: 'Players back' },
+                  ]}
+                  active={returnScope}
+                  onChange={(key) => {
+                    retireSearch();
+                    setReturnScope(key);
+                    setIdeas(null);
                   }}
                 />
-              </View>
-            ) : null}
-            <ValuesCredit />
+              </CompactModule>
+            </View>
           </>
-        }
-        ListEmptyComponent={
-          <EmptyState icon="people-outline" title="No roster found" subtitle={EMPTY_COPY.tradeFinderNoRoster} />
-        }
-        renderItem={({ item, index }) => (
-          <RosterRow
-            player={item}
-            selected={selectedIds.has(item.player_id)}
-            onToggle={toggle}
-            isFirst={index === 0}
-            isLast={index === roster.length - 1}
-          />
         )}
+
+        <View onLayout={(e) => { resultsY.current = e.nativeEvent.layout.y; }}>
+        {ideas !== null && ideas.length === 0 && !searchError && !searching ? (
+          <View style={styles.resultsSection}>
+            <TradeFinderNoResults
+              search={noResults.search}
+              closest={noResults.closest}
+              onRetry={() => void search()}
+              renderIdea={(idea, index) => (
+                <ResultCard
+                  key={`${idea.partner_team_name}-closest-${index}`}
+                  idea={idea}
+                  leagueId={leagueId}
+                  leagueName={leagueName}
+                  onPressPlayer={openPlayer}
+                  onPressPick={openPick}
+                />
+              )}
+            />
+          </View>
+        ) : ideas !== null ? (
+          <View style={styles.resultsSection}>
+            <SectionHeading title={searching ? 'Searching…' : `${ideas.length} plausible trade${ideas.length === 1 ? '' : 's'} found`} topGap={12} />
+            {searchError ? <AppText style={styles.error}>{searchError}</AppText> : null}
+            {!searching ? <TradeFinderSummary search={noResults.search} /> : null}
+            {ideas.map((idea, index) => (
+              <View key={`${idea.partner_team_name}-${index}`}>
+                <TradeFinderNoteRow note={idea.finder_note} />
+                <ResultCard idea={idea} leagueId={leagueId} leagueName={leagueName} onPressPlayer={openPlayer} onPressPick={openPick} />
+              </View>
+            ))}
+            {!searching ? (
+              <TradeFinderClosestSection
+                options={noResults.closest}
+                renderIdea={(idea, index) => (
+                  <ResultCard
+                    key={`${idea.partner_team_name}-closest-${index}`}
+                    idea={idea}
+                    leagueId={leagueId}
+                    leagueName={leagueName}
+                    onPressPlayer={openPlayer}
+                    onPressPick={openPick}
+                  />
+                )}
+              />
+            ) : null}
+          </View>
+        ) : searchError ? (
+          <AppText style={styles.error}>{searchError}</AppText>
+        ) : null}
+        </View>
+        <ValuesCredit />
+          </View>
+        }
       />
 
       {/* Selection mode: ONE sticky submit below the list ("3 selected · Find trades"), clear of the orb. */}
@@ -749,6 +786,8 @@ function createStyles(colors: ThemeColors) {
       marginBottom: spacing.sm,
     },
     resultsSection: { marginBottom: spacing.sm },
+    moduleGap: { marginBottom: spacing.sm },
+    pickCap: { fontSize: FS.bodySm, color: colors.textSecondary, marginTop: spacing.xs },
     // Roster selection list: one continuous grouped surface with hairline
     // dividers between rows (Magna Carta section 12) instead of a bordered
     // card per player — only the group's own first/last row rounds the
