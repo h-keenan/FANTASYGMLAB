@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
+import ProgressiveRows from './ProgressiveRows';
 import PlayerName from './PlayerName';
 import Button from './Button';
 import ListRow from './ListRow';
@@ -439,19 +440,23 @@ export function ClaimSheet({
         {!mustDrop ? (
           <Button size="sm" variant={dropId === '' ? 'primary' : 'secondary'} label="No drop" onPress={() => setDropId('')} style={{ alignSelf: 'flex-start' }} />
         ) : null}
-        {roster.map((p) => (
-          <SimPlayerLine
-            key={p.id}
-            player={p}
-            selected={dropId === p.id}
-            trailing={
-              <>
-                <SimStat label="Proj" value={simProjText(p)} />
-                <Button size="sm" variant={dropId === p.id ? 'primary' : 'secondary'} label={dropId === p.id ? 'Dropping' : 'Drop'} onPress={() => setDropId(dropId === p.id ? '' : p.id)} />
-              </>
-            }
-          />
-        ))}
+        <ProgressiveRows
+          items={roster}
+          rowHeight={64}
+          renderItem={(p) => (
+            <SimPlayerLine
+              key={p.id}
+              player={p}
+              selected={dropId === p.id}
+              trailing={
+                <>
+                  <SimStat label="Proj" value={simProjText(p)} />
+                  <Button size="sm" variant={dropId === p.id ? 'primary' : 'secondary'} label={dropId === p.id ? 'Dropping' : 'Drop'} onPress={() => setDropId(dropId === p.id ? '' : p.id)} />
+                </>
+              }
+            />
+          )}
+        />
         {eligibleSlots.length > 0 ? (
           <View style={common.tight}>
             <AppText style={common.bodyStrong}>Start him if the claim wins (optional)</AppText>

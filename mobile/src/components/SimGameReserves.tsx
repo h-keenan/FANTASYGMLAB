@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import Button from './Button';
+import ProgressiveRows from './ProgressiveRows';
 
 import AppText from './AppText';
 
@@ -199,19 +200,23 @@ export function SimMakeRoomSheet({
     <SimSheet title={title ?? `Make room for ${incoming.name}`} onClose={onClose}>
       <AppText style={common.muted}>{blurb ?? `Your roster is full. Pick who to cut or move and ${incoming.name} comes back at the same time.`}</AppText>
       <View testID="make-room-list">
-        {roster.map((player) => (
-          <SimRosterLine
-            key={player.id}
-            player={player}
-            trailing={
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 }}>
-                {simMakeRoomOptions(player, moveContext(state)).map((to) => (
-                  <Button key={to} size="sm" variant="secondary" label={MAKE_ROOM_LABEL[to]} onPress={() => void onPick(player, to)} />
-                ))}
-              </View>
-            }
-          />
-        ))}
+        <ProgressiveRows
+          items={roster}
+          rowHeight={76}
+          renderItem={(player) => (
+            <SimRosterLine
+              key={player.id}
+              player={player}
+              trailing={
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 }}>
+                  {simMakeRoomOptions(player, moveContext(state)).map((to) => (
+                    <Button key={to} size="sm" variant="secondary" label={MAKE_ROOM_LABEL[to]} onPress={() => void onPick(player, to)} />
+                  ))}
+                </View>
+              }
+            />
+          )}
+        />
       </View>
     </SimSheet>
   );

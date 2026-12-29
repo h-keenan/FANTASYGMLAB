@@ -6,6 +6,7 @@ import HeroCard from './HeroCard';
 import PhotoRow from './PhotoRow';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
 import PressableScale from './PressableScale';
+import ProgressiveRows from './ProgressiveRows';
 import { Surface } from './kit';
 import { SectionTitle } from './TitleKit';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -60,7 +61,8 @@ export default function NewsFeed({ view }: { view: NewsFeedView }) {
         <View key={section.label} style={styles.section} testID="news-section">
           <SectionTitle>{section.label}</SectionTitle>
           <Surface padding="none" style={styles.card} testID="news-section-surface">
-            {section.stories.map((story, index) => {
+            {/* A feed runs to 30 stories: the rows arrive in small steps, in the same card, with their final height held. */}
+            <ProgressiveRows items={section.stories} rowHeight={92} renderItem={(story, index) => {
               // An injury is the row's trailing chip (like the roster's status chip); other tags stay above the headline.
               const injury = story.eventTag?.tone === 'caution' ? story.eventTag : null;
               const tags = [...story.tags.filter((tag) => tag !== injury), ...(story.onRoster ? [{ label: NEWS_COPY.onRoster, tone: 'accent' as const }] : [])];
@@ -79,7 +81,7 @@ export default function NewsFeed({ view }: { view: NewsFeedView }) {
                   last={index === section.stories.length - 1}
                 />
               );
-            })}
+            }} />
           </Surface>
         </View>
       ))}

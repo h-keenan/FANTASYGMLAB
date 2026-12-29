@@ -6,6 +6,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 
 import AppText from '../components/AppText';
+import ProgressiveRows from '../components/ProgressiveRows';
 import FreshnessLabel from '../components/FreshnessLabel';
 import { SkeletonPage } from '../components/Skeleton';
 import Button from '../components/Button';
@@ -263,7 +264,7 @@ function WhatIf({ leagueId, data, colors, styles }: Shared & { data: GamesSeason
       <SectionHeading title="What if" caption={`Pro. Up to ${MAX_PLAYERS} players on each side.`} />
       <GlassCard open style={styles.card2}>
         <AppText style={styles.label}>DROP</AppText>
-        {data.roster.map((player) => (
+        <ProgressiveRows items={data.roster} rowHeight={64} renderItem={(player) => (
           <PlayerIdentityRow
             key={player.player_id}
             playerId={player.player_id}
@@ -277,7 +278,7 @@ function WhatIf({ leagueId, data, colors, styles }: Shared & { data: GamesSeason
             }
             onPress={() => toggleDrop(player.player_id)}
           />
-        ))}
+        )} />
       </GlassCard>
       <GlassCard open style={styles.card2}>
         <AppText style={styles.label}>ADD</AppText>
