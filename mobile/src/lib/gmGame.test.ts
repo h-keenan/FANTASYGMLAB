@@ -4,6 +4,7 @@
 // checked by source for the contract the web agent's hand-off asks for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ALL_ROUTES } from '../navigation/routeTable.ts';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -78,7 +79,7 @@ test('gm-game is a registered nav page with a route, a screen and an orb icon', 
   assert.equal(page.leagueScoped, false);
   assert.equal(ROUTE_BY_PAGE['gm-game'], 'GmGame');
   const navigator = read('navigation', 'RootNavigator.tsx');
-  assert.match(navigator, /AppStack\.Screen\s+name="GmGame"/);
+  assert.ok(ALL_ROUTES.includes('GmGame'));
   assert.match(navigator, /GmGame: \{ quickStart\?: boolean; gameId\?: string \} \| undefined;/);
   const orb = read('components', 'GmOrb.tsx');
   assert.match(orb, /'gm-game': 'game-controller-outline'/);

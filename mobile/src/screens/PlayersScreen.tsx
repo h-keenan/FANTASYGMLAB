@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { ReSettle } from '../components/Motion';
 import PressableScale from '../components/PressableScale';
@@ -13,6 +13,7 @@ import ExpandingSearch from '../components/ExpandingSearch';
 import PageControlRow, { ViewTabs } from '../components/PageControlRow';
 import CollegeScoutingPanel from '../components/CollegeScoutingPanel';
 import { needPositionsFrom, type ScoutingLens } from '../lib/scoutingLens';
+import { useScrollToTop } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -260,6 +261,9 @@ export default function PlayersScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
+  // Tapping the open Players tab in the footer scrolls the list to the top (after popping the tab's stack to this page).
+  const listRef = useRef<FlatList>(null);
+  useScrollToTop(listRef);
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName } = route.params;
@@ -513,6 +517,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
       ) : (
         <ReSettle changeKey={`${activeSortOption.key}:${sortMode}:${sortedPlayers.slice(0, 24).map((p) => p.player_id).join(',')}`}>
         <FlatList {...FOOTER_SCROLL}
+          ref={listRef}
           // Forces a clean remount on toggle — RN's FlatList explicitly does
           // not support changing `numColumns` on the fly (its own invariant
           // warning says to change `key` instead), since the internal row

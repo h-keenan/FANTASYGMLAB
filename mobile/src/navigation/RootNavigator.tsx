@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { InteractionManager, Linking, View } from 'react-native';
 import { isSimQuickStartUrl } from '../lib/simDeepLink';
 import { tryTabFromUrl } from '../lib/tryDeepLink';
@@ -11,7 +11,6 @@ import { Ionicons } from '@expo/vector-icons';
 
 import type { DraftPickAsset, RankedPlayer } from '../lib/api';
 import HeaderBackdrop from '../components/HeaderBackdrop';
-import BrandMark from '../components/BrandMark';
 import AppFooter from '../components/AppFooter';
 import GmOrb from '../components/GmOrb';
 import TradeOutcomePrompt from '../components/TradeOutcomePrompt';
@@ -28,98 +27,31 @@ import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import LoginScreen from '../screens/LoginScreen';
-import HomeScreen from '../screens/HomeScreen';
 import type { DeskGame } from '../lib/deskTypes';
-import { DeskRedirectScreen } from './openToday';
-import MenuHeaderButton from '../components/MenuHeaderButton';
-import { createLegacyRedirectScreen } from '../components/LegacyRouteRedirect';
 import { PlayerQuickViewProvider } from '../context/PlayerQuickViewContext';
 import type { OfferPrefill } from '../lib/tradeOffer';
 import type { MultiTransfer } from '../lib/multiTeamTrade';
 import LoadingScreen from '../screens/LoadingScreen';
-import EspnUnavailableScreen from '../components/EspnUnavailableScreen';
-import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { trackScreen } from '../lib/analytics';
 import { isLegacyRedirectRoute } from '../lib/homeRedirects';
-import { createLazyLoader, preloadInSequence, type LazyLoader } from '../lib/lazyModule';
+import { preloadInSequence } from '../lib/lazyModule';
 import { getLastLeague } from '../lib/lastLeague';
 import { decideLaunchRoute, type LaunchRoute } from '../lib/launchRoute';
 import { lapsedTrialExpiration } from '../lib/revenuecat';
 import { getShownTrialLapseExpiration } from '../lib/trialLapsedSeen';
 import { isShowcaseModeEnabled } from '../lib/showcaseMode';
-import { TRANSITION_MS } from '../lib/motion';
+import { useReducedMotion } from 'react-native-reanimated';
+import TabsNavigator from './TabsNavigator';
+import { pageOptions, stackScreenOptions } from './screenOptions';
+import { SCREEN_COMPONENTS, TOP_SCREEN_LOADERS } from './screens';
+import { ROOT_ONLY_PAGES, TAB_STACK_PAGES, TABS_ROUTE, type RootRouteName } from './routeTable';
+import { rootTabsRouter, tabsRouteParams } from './tabsRouter';
 
 
-// Screens are required on first render instead of at launch: every static
-// `import` of a screen used to evaluate that screen and everything only it
-// imports before the first frame (Metro's inlineRequires is off), although a
-// session opens one or two of them. Home, Login and Loading stay eager (first
-// frame); the top destinations are warmed at idle time below (see
-// `preloadTopScreens`). See docs/performance-audit-client-2026-11.md.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- screens take different param lists
-function lazyScreen(load: () => { default: React.ComponentType<any> }): React.ComponentType<any> & { loader: LazyLoader<React.ComponentType<any>> } {
-  const loader = createLazyLoader(() => load().default);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  function LazyScreen(props: any) {
-    const Screen = loader.get();
-    return <Screen {...props} />;
-  }
-  LazyScreen.loader = loader;
-  return LazyScreen;
-}
-
-/* eslint-disable @typescript-eslint/no-require-imports */
-const MovesScreen = lazyScreen(() => require('../screens/MovesScreen'));
-const PlayScreen = lazyScreen(() => require('../screens/PlayScreen'));
-const YourPlayersScreen = lazyScreen(() => require('../screens/YourPlayersScreen'));
-const GameDetailScreen = lazyScreen(() => require('../screens/GameDetailScreen'));
-const OnboardingScreen = lazyScreen(() => require('../screens/OnboardingScreen'));
-const TeamRosterScreen = lazyScreen(() => require('../screens/TeamRosterScreen'));
-const PaywallScreen = lazyScreen(() => require('../screens/PaywallScreen'));
-const TrialLapsedScreen = lazyScreen(() => require('../screens/TrialLapsedScreen'));
-const NewsScreen = lazyScreen(() => require('../screens/NewsScreen'));
-const DesignScreen = lazyScreen(() => require('../screens/DesignScreen'));
-const SampleLeagueScreen = lazyScreen(() => require('../screens/SampleLeagueScreen'));
-const MoreScreen = lazyScreen(() => require('../screens/MoreScreen'));
-const LegalPageScreen = lazyScreen(() => require('../screens/LegalPageScreen'));
-const BasketballScreen = lazyScreen(() => require('../screens/BasketballScreen'));
-const BasketballRecapScreen = lazyScreen(() => require('../screens/BasketballRecapScreen'));
-const FirstLeagueGuideScreen = lazyScreen(() => require('../screens/FirstLeagueGuideScreen'));
-const HowWeEvaluateScreen = lazyScreen(() => require('../screens/HowWeEvaluateScreen'));
-const PlayersScreen = lazyScreen(() => require('../screens/PlayersScreen'));
-const PlayerDetailScreen = lazyScreen(() => require('../screens/PlayerDetailScreen'));
-const PlayerCompareScreen = lazyScreen(() => require('../screens/PlayerCompareScreen'));
-const WaiversScreen = lazyScreen(() => require('../screens/WaiversScreen'));
-const GmPlanScreen = lazyScreen(() => require('../screens/GmPlanScreen'));
-const TradeHistoryScreen = lazyScreen(() => require('../screens/TradeHistoryScreen'));
-const CommunityScreen = lazyScreen(() => require('../screens/CommunityScreen'));
-const FeaturesScreen = lazyScreen(() => require('../screens/FeaturesScreen'));
-const DashboardScreen = lazyScreen(() => require('../screens/DashboardScreen'));
-const TradesScreen = lazyScreen(() => require('../screens/TradesScreen'));
-const TradeOfferScreen = lazyScreen(() => require('../screens/TradeOfferScreen'));
-const TeamsScreen = lazyScreen(() => require('../screens/TeamsScreen'));
-const GamesScreen = lazyScreen(() => require('../screens/GamesScreen'));
-const CommissionerScreen = lazyScreen(() => require('../screens/CommissionerScreen'));
-const DraftCenterScreen = lazyScreen(() => require('../screens/DraftCenterScreen'));
-const FantasySimScreen = lazyScreen(() => require('../screens/FantasySimScreen'));
-const PickDetailScreen = lazyScreen(() => require('../screens/PickDetailScreen'));
-const MyTeamScreen = lazyScreen(() => require('../screens/MyTeamScreen'));
-const MatchupScreen = lazyScreen(() => require('../screens/MatchupScreen'));
-const CollegeProspectsScreen = lazyScreen(() => require('../screens/CollegeProspectsScreen'));
-const GmGameScreen = lazyScreen(() => require('../screens/GmGameScreen'));
-const SimLobbyScreen = lazyScreen(() => require('../screens/SimLobbyScreen'));
-const SimLobbyCreateScreen = lazyScreen(() => require('../screens/SimLobbyCreateScreen'));
-const SimLobbyDetailScreen = lazyScreen(() => require('../screens/SimLobbyDetailScreen'));
-const FriendLeagueCreateScreen = lazyScreen(() => require('../screens/FriendLeagueCreateScreen'));
-const FriendLeagueInviteScreen = lazyScreen(() => require('../screens/FriendLeagueInviteScreen'));
-const FriendLeagueHomeScreen = lazyScreen(() => require('../screens/FriendLeagueHomeScreen'));
-const FriendInviteScreen = lazyScreen(() => require('../screens/FriendInviteScreen'));
-const LessonScreen = lazyScreen(() => require('../screens/LessonScreen'));
-const FounderAnalyticsScreen = lazyScreen(() => require('../screens/FounderAnalyticsScreen'));
-const GuessThePlayerLeaderboardScreen = lazyScreen(() => require('../screens/GuessThePlayerLeaderboardScreen'));
-/* eslint-enable @typescript-eslint/no-require-imports */
 
 export type RootStackParamList = {
+  /** The five bottom tabs (navigation/TabsNavigator.tsx). `screen`/`params`/`pop` pick the tab and its root page; `lg` is the league the tabs show (navigation/tabsRouter.ts). */
+  Tabs: { screen?: string; params?: object; initial?: boolean; pop?: boolean; lg?: string } | undefined;
   /** `openAddLeague`: opens Home's Add League sheet on arrival (the header
    * league switcher's "Add a league" row). */
   /** `focus: 'standing'` scrolls to the cross-league standing section (the retired Portfolio page). */
@@ -255,56 +187,13 @@ export type RootStackParamList = {
 };
 
 const AppStack = createNativeStackNavigator<RootStackParamList>();
-
-/**
- * ESPN leagues (league id "espn:{id}:{season}", lib/leaguePlatform.ts) can
- * feed only some league screens. Every other league screen is registered
- * through this wrapper, which shows EspnUnavailableScreen for an ESPN
- * league instead of loading a Sleeper-only screen. One check here instead
- * of a copy per screen; Sleeper leagues render the screen unchanged.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- wraps screens with different param lists
-function withEspnGate(Screen: React.ComponentType<any>): React.ComponentType<any> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  function EspnGatedScreen(props: any) {
-    const params = (props.route?.params ?? {}) as { leagueId?: string; leagueName?: string };
-    if (isEspnLeagueId(params.leagueId)) {
-      return <EspnUnavailableScreen leagueId={params.leagueId as string} leagueName={params.leagueName || 'This league'} />;
-    }
-    return <Screen {...props} />;
-  }
-  return EspnGatedScreen;
-}
-
-// Retired routes kept as redirects (deep links, push taps, stale nav state):
-// League Overview -> Dashboard, Watchlist / Team Situation -> GM Plan tabs.
-const LeagueDetailRedirect = createLegacyRedirectScreen('LeagueDetail');
-const GmTargetsRedirect = createLegacyRedirectScreen('GmTargets');
-const TeamStanceRedirect = createLegacyRedirectScreen('TeamStance');
-const PlayoffOddsRedirect = createLegacyRedirectScreen('PlayoffOdds');
-const EspnWaiversScreen = withEspnGate(WaiversScreen);
-const EspnDashboardScreen = withEspnGate(DashboardScreen);
-const EspnGamesScreen = withEspnGate(GamesScreen);
-const EspnCommissionerScreen = withEspnGate(CommissionerScreen);
-const EspnDraftCenterScreen = withEspnGate(DraftCenterScreen);
-const EspnFantasySimScreen = withEspnGate(FantasySimScreen);
-const EspnPickDetailScreen = withEspnGate(PickDetailScreen);
-const EspnMatchupScreen = withEspnGate(MatchupScreen);
-const EspnGmPlanScreen = withEspnGate(GmPlanScreen);
-const AlertsRedirect = createLegacyRedirectScreen('Alerts');
-const LiveDraftRedirect = createLegacyRedirectScreen('LiveDraft');
-const PortfolioRedirect = createLegacyRedirectScreen('Portfolio');
-const RecapRedirect = createLegacyRedirectScreen('Recap');
-const EspnGuessLeaderboardScreen = withEspnGate(GuessThePlayerLeaderboardScreen);
 const AuthStack = createNativeStackNavigator();
 
-// The destinations most sessions open first, warmed one per turn once the
-// first screen has settled so tapping them does not pay their module
-// evaluation. Everything else loads on first open.
-const TOP_SCREEN_LOADERS = [DashboardScreen, TradesScreen, PlayersScreen, GmPlanScreen, WaiversScreen].map(
-  (screen) => screen.loader,
-);
 const PRELOAD_GAP_MS = 150;
+
+/** Every page the root stack registers besides the Tabs host (the Design reference page only in development). */
+const ROOT_PAGES: RootRouteName[] = [...TAB_STACK_PAGES, ...ROOT_ONLY_PAGES].filter((name) => __DEV__ || name !== 'Design');
+const TABS_OPTIONS = { headerShown: false };
 
 export default function RootNavigator() {
   const { session, loading, signInAsGuest } = useAuth();
@@ -389,6 +278,9 @@ export default function RootNavigator() {
     return () => clearInterval(id);
   }, [pendingSimQuickStart, session, onboardingComplete]);
   const { colors, isDark } = useThemeMode();
+  const reducedMotion = useReducedMotion();
+  const stackOptions = useMemo(() => stackScreenOptions(colors, reducedMotion), [colors, reducedMotion]);
+  const perPageOptions = useMemo(() => Object.fromEntries(ROOT_PAGES.map((n) => [n, pageOptions(n, colors)])), [colors]);
   // Tracked purely so the GM orb / trade-outcome prompt can hide themselves
   // while the first-launch tutorial is the active screen — slide 3 already
   // explains the orb as a static stand-in, and letting the real (tappable,
@@ -432,8 +324,8 @@ export default function RootNavigator() {
     colors: {
       ...(isDark ? DarkTheme.colors : DefaultTheme.colors),
       primary: colors.accent,
-      // Transparent so the root AppBackground shows through every screen.
-      background: 'transparent',
+      // Solid: every screen is opaque and draws the stadium picture itself (navigation/screens.tsx).
+      background: colors.background,
       card: 'transparent',
       text: colors.textPrimary,
       border: colors.hairline,
@@ -511,8 +403,8 @@ export default function RootNavigator() {
   return (
     <PlayerQuickViewProvider>
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-    {/* The single shared animated page background, behind every screen. */}
-    <AppBackground />
+    {/* Signed-in screens draw their own background (navigation/screens.tsx); the sign-in stack is transparent over this one. */}
+    {session ? null : <AppBackground />}
     <NavigationContainer
       ref={navigationRef}
       theme={navigationTheme}
@@ -525,131 +417,24 @@ export default function RootNavigator() {
       {session ? (
         <View style={{ flex: 1 }}>
         <AppStack.Navigator
-          // Remounts the stack (with a fresh initialRouteName) the moment
-          // onboardingComplete flips from false to true, so completing/
-          // skipping the tutorial lands on Home without any manual
-          // navigation.reset call from OnboardingScreen itself.
+          // Remounts the stack (with a fresh initialRouteName) the moment onboardingComplete flips from false to true,
+          // so completing/skipping the tutorial lands on Home without any manual navigation.reset call.
           key={showOnboardingFirst ? 'onboarding-first' : 'app'}
-          initialRouteName={showOnboardingFirst ? 'Onboarding' : launchRoute?.name === 'Dashboard' ? 'Dashboard' : 'Home'}
-          screenOptions={{
-            // Default iOS behavior shows the previous screen's title next to
-            // the back chevron — on a league-scoped stack that repeats the
-            // league name as a redundant "pill" on every screen. "minimal"
-            // keeps just the chevron.
-            headerBackButtonDisplayMode: 'minimal',
-            // Transparent (not a flat colors.background fill) so each
-            // screen's own GridBackground gradient wash extends up behind
-            // the header instead of stopping at a hard seam where the
-            // header used to sit — coridian_'s "the background gradient
-            // should start in the header and bleed into the main
-            // background." Every screen must add its own top padding sized
-            // to the (now-floating) header's height, via useHeaderHeight(),
-            // since a transparent header no longer reserves layout space.
-            headerTransparent: true,
-            headerStyle: { backgroundColor: 'transparent' },
-            // Blurred/opaque backdrop so scrolling content never shows
-            // through the title and header chips (see HeaderBackdrop).
-            headerBackground: () => <HeaderBackdrop />,
-            headerTintColor: colors.textPrimary,
-            headerShadowVisible: false,
-            headerTitleAlign: 'center',
-            // Transparent: the shared animated AppBackground sits behind the
-            // whole navigator. 'fade' because a sliding transparent screen
-            // would show the previous screen through itself mid-transition.
-            contentStyle: { backgroundColor: 'transparent' },
-            animation: 'fade',
-            // Token scale (TRANSITION_MS.page, 240ms) instead of the platform default.
-            animationDuration: TRANSITION_MS.page,
-          }}
+          initialRouteName={showOnboardingFirst ? 'Onboarding' : launchRoute?.name === 'Dashboard' ? TABS_ROUTE : 'Home'}
+          screenOptions={stackOptions}
+          // Pages that are the roots of the bottom tabs (Dashboard, MyTeam, Players, Waivers, Trades) are reached through
+          // the Tabs host; this rewrites any navigate / popTo / replace that names one (navigation/tabsRouter.ts).
+          UNSTABLE_router={rootTabsRouter}
         >
           <AppStack.Screen
-            name="Onboarding"
-            component={OnboardingScreen}
-            options={{ headerShown: false, gestureEnabled: false }}
+            name={TABS_ROUTE}
+            component={TabsNavigator}
+            options={TABS_OPTIONS}
+            initialParams={launchRoute?.name === 'Dashboard' ? (tabsRouteParams('Dashboard', launchRoute.params as Record<string, unknown>) as never) : undefined}
           />
-          <AppStack.Screen name="Desk" component={DeskRedirectScreen} />
-          <AppStack.Screen name="Moves" component={MovesScreen} options={{ title: 'Moves', headerRight: () => <MenuHeaderButton /> }} />
-          <AppStack.Screen name="YourPlayers" component={YourPlayersScreen} options={{ title: 'Your players', headerRight: () => <MenuHeaderButton /> }} />
-          <AppStack.Screen name="GameDetail" component={GameDetailScreen} options={{ title: '', headerRight: () => <MenuHeaderButton /> }} />
-          <AppStack.Screen name="Play" component={PlayScreen} options={{ title: 'Play', headerRight: () => <MenuHeaderButton /> }} />
-          <AppStack.Screen
-            name="Home"
-            component={HomeScreen}
-            options={({ navigation }) => ({
-              title: 'Leagues',
-              headerTitle: () => (
-                <BrandMark width={48} />
-              ),
-              headerRight: () => <MenuHeaderButton />,
-            })}
-          />
-          <AppStack.Screen name="LeagueDetail" component={LeagueDetailRedirect} />
-          <AppStack.Screen name="TeamRoster" component={TeamRosterScreen} />
-          <AppStack.Screen name="News" component={NewsScreen} options={{ title: 'News' }} />
-          <AppStack.Screen name="More" component={MoreScreen} options={{ title: 'Account' }} />
-          {__DEV__ ? <AppStack.Screen name="Design" component={DesignScreen} options={{ title: 'Design' }} /> : null}
-          <AppStack.Screen name="SampleLeague" component={SampleLeagueScreen} options={{ title: 'Sample league' }} />
-          <AppStack.Screen name="LegalPage" component={LegalPageScreen} />
-          <AppStack.Screen name="Basketball" component={BasketballScreen} options={{ title: 'My week' }} />
-          <AppStack.Screen name="BasketballRecap" component={BasketballRecapScreen} options={{ title: 'Week recap' }} />
-          <AppStack.Screen name="FirstLeagueGuide" component={FirstLeagueGuideScreen} options={{ title: 'Start your first league' }} />
-          <AppStack.Screen
-            name="HowWeEvaluate"
-            component={HowWeEvaluateScreen}
-            options={{ title: 'How We Evaluate' }}
-          />
-          <AppStack.Screen name="Players" component={PlayersScreen} />
-          <AppStack.Screen name="PlayerDetail" component={PlayerDetailScreen} />
-          <AppStack.Screen name="PlayerCompare" component={PlayerCompareScreen} />
-          <AppStack.Screen name="Waivers" component={EspnWaiversScreen} />
-          <AppStack.Screen name="Recap" component={RecapRedirect} />
-          <AppStack.Screen
-            name="Dashboard"
-            component={EspnDashboardScreen}
-            initialParams={launchRoute?.name === 'Dashboard' ? launchRoute.params : undefined}
-          />
-          <AppStack.Screen name="Trades" component={TradesScreen} />
-          <AppStack.Screen name="TradeOffer" component={TradeOfferScreen} />
-          <AppStack.Screen name="Teams" component={TeamsScreen} />
-          <AppStack.Screen name="PlayoffOdds" component={PlayoffOddsRedirect} />
-          <AppStack.Screen name="Games" component={EspnGamesScreen} />
-          <AppStack.Screen name="Commissioner" component={EspnCommissionerScreen} />
-          <AppStack.Screen name="DraftCenter" component={EspnDraftCenterScreen} />
-          <AppStack.Screen name="FantasySim" component={EspnFantasySimScreen} />
-          <AppStack.Screen name="PickDetail" component={EspnPickDetailScreen} />
-          <AppStack.Screen name="MyTeam" component={MyTeamScreen} />
-          <AppStack.Screen name="Matchup" component={EspnMatchupScreen} />
-          <AppStack.Screen name="Alerts" component={AlertsRedirect} />
-          <AppStack.Screen name="GmTargets" component={GmTargetsRedirect} />
-          <AppStack.Screen name="CollegeProspects" component={CollegeProspectsScreen} />
-          <AppStack.Screen name="TeamStance" component={TeamStanceRedirect} />
-          <AppStack.Screen name="GmPlan" component={EspnGmPlanScreen} />
-          <AppStack.Screen name="TradeHistory" component={TradeHistoryScreen} options={{ title: 'Trade History' }} />
-          <AppStack.Screen name="Community" component={CommunityScreen} options={{ title: 'Community' }} />
-          <AppStack.Screen name="Features" component={FeaturesScreen} options={{ title: 'What FantasyDesk can do' }} />
-          <AppStack.Screen name="Portfolio" component={PortfolioRedirect} />
-          <AppStack.Screen name="GmGame" component={GmGameScreen} options={{ title: 'Fantasy Sim' }} />
-          <AppStack.Screen name="SimLobby" component={SimLobbyScreen} options={{ title: 'Public leagues' }} />
-          <AppStack.Screen name="SimLobbyCreate" component={SimLobbyCreateScreen} options={{ title: 'New sim league' }} />
-          <AppStack.Screen name="SimLobbyDetail" component={SimLobbyDetailScreen} options={{ title: 'Friend league' }} />
-          <AppStack.Screen name="FriendLeagueCreate" component={FriendLeagueCreateScreen} options={{ title: 'Make your league' }} />
-          <AppStack.Screen name="FriendLeagueInvite" component={FriendLeagueInviteScreen} options={{ title: 'League made' }} />
-          <AppStack.Screen name="FriendLeagueHome" component={FriendLeagueHomeScreen} options={{ title: 'My league' }} />
-          <AppStack.Screen name="FriendInvite" component={FriendInviteScreen} options={{ title: 'League invite' }} />
-          <AppStack.Screen name="Lesson" component={LessonScreen} options={{ title: 'Lesson' }} />
-          <AppStack.Screen name="FounderAnalytics" component={FounderAnalyticsScreen} options={{ title: 'Founder Analytics' }} />
-          <AppStack.Screen name="LiveDraft" component={LiveDraftRedirect} />
-          <AppStack.Screen name="GuessThePlayerLeaderboard" component={EspnGuessLeaderboardScreen} />
-          <AppStack.Screen
-            name="Paywall"
-            component={PaywallScreen}
-            options={{ presentation: 'modal', title: 'Pro', animation: 'default', contentStyle: { backgroundColor: colors.background } }}
-          />
-          <AppStack.Screen
-            name="TrialLapsed"
-            component={TrialLapsedScreen}
-            options={{ presentation: 'modal', headerShown: false, animation: 'default', contentStyle: { backgroundColor: colors.background } }}
-          />
+          {ROOT_PAGES.map((name) => (
+            <AppStack.Screen key={name} name={name} component={SCREEN_COMPONENTS[name]} options={perPageOptions[name]} />
+          ))}
         </AppStack.Navigator>
         {hideFloatingChrome ? null : <GmOrb />}
         {/* The smart footer pill (the orb lives inside it on phones); it hides itself on the Sim, modals and tablets. */}
@@ -667,7 +452,7 @@ export default function RootNavigator() {
           {/* The sample league needs no account: reachable from the sign-in screen (first-time-user audit F2). */}
           <AuthStack.Screen
             name="SampleLeague"
-            component={SampleLeagueScreen}
+            component={SCREEN_COMPONENTS.SampleLeague}
             options={{
               headerShown: true,
               title: 'Sample league',
@@ -683,7 +468,7 @@ export default function RootNavigator() {
           {/* A friend opens an invite link before they have an account: they see the league first (logged-out preview). */}
           <AuthStack.Screen
             name="FriendInvite"
-            component={FriendInviteScreen}
+            component={SCREEN_COMPONENTS.FriendInvite}
             options={{
               headerShown: true,
               title: 'League invite',

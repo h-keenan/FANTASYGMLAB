@@ -27,7 +27,7 @@ import { LargeTitle, SectionTitle } from '../components/TitleKit';
 import { WAIVER_COPY, WAIVER_ROW_COPY, WAIVER_TAB_LABELS, waiverPositionChipLabel } from '../lib/waiverHeroView';
 import { moreCountLabel, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN } from '../lib/waiverPickView';
 import { Collapse } from '../components/Presence';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 
@@ -144,6 +144,8 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName, playerId: deepLinkPlayerId } = route.params;
   const listRef = useRef<FlatList<WaiverPlayer | ExploreRow>>(null);
+  // Tapping the open Waivers tab in the footer scrolls the list to the top (after popping the tab's stack to this page).
+  useScrollToTop(listRef);
   const listWrapRef = useRef<View>(null);
   const scrollY = useRef(0);
   const handledDeepLink = useRef<string | null>(null);

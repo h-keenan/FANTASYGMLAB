@@ -7,7 +7,7 @@ import { api, type RankedPlayer } from '../lib/api';
 import { tradeShortcutsFor } from '../lib/tradeShortcuts';
 import { canBuildOffer } from '../lib/tradeOffer';
 import { useRosterOwnership } from '../lib/useRosterOwnership';
-import { navigationRef } from '../navigation/navigationRef';
+import { navigateInOpenTab, navigationRef } from '../navigation/navigationRef';
 import { spacing } from '../theme';
 
 /**
@@ -65,7 +65,7 @@ export default function PlayerLeagueActions({
   const goTrades = (initialTab: 'make' | 'search') => {
     onNavigate();
     if (navigationRef.isReady()) {
-      navigationRef.navigate('Trades', { leagueId, leagueName, initialTab, tradePlayer: player });
+      navigateInOpenTab('Trades', { leagueId, leagueName, initialTab, tradePlayer: player });
     }
   };
 
@@ -93,7 +93,7 @@ export default function PlayerLeagueActions({
   const goBuildOffer = () => {
     onNavigate();
     if (navigationRef.isReady()) {
-      navigationRef.navigate('TradeOffer', { leagueId, leagueName, playerId: player.player_id });
+      navigateInOpenTab('TradeOffer', { leagueId, leagueName, playerId: player.player_id });
     }
   };
 

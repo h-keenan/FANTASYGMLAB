@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import AppText from '../components/AppText';
 import ValueStat from '../components/ValueStat';
 import EmptyState from '../components/EmptyState';
-import { CommonActions, useFocusEffect } from '@react-navigation/native';
+import { CommonActions, useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
@@ -201,6 +201,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // scrolls to it. The param is cleared once handled so the bell works again.
   const focusAlerts = route.params.focus === 'alerts';
   const scrollRef = useRef<ScrollView>(null);
+  // Tapping the open Today tab in the footer scrolls to the top (after popping the tab's stack to this page).
+  useScrollToTop(scrollRef);
   const alertsY = useRef<number | null>(null);
   const scrollToAlerts = useCallback(() => {
     if (!focusAlerts || alertsY.current == null) return;
