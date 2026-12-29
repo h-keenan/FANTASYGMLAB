@@ -742,3 +742,29 @@ def test_only_the_commissioner_can_close_a_league_and_it_frees_their_slot():
     assert client.get(f"{FL}/{code}", headers=h("friend")).json()["reason"] == "league_not_found"
     assert client.get(f"{FL}/mine", headers=h("friend")).json()["leagues"] == []
     assert create(client).json()["ok"]
+
+
+# ------------------------------------------------------------------ only the creator needs Pro
+def test_only_the_creator_ever_needs_pro():
+    """Decided 2026-12-29: making a friends league is what needs Pro (after one free season). A friend on Free, even one
+    whose free sim season is spent, joins and plays every week without ever meeting the paywall."""
+
+    from tests.test_sim_game_api import advance, finish_draft
+
+    client, _, _ = make_app(pro=("pro",), free_used=("friend",))
+    code = new_league(client)
+    join(client, code, "friend", "Friend FC")
+    out = client.post(f"{FL}/{code}/practice", headers=h("friend")).json()
+    assert out["ok"], out
+    gid = out["league"]["practice"]["game_id"]
+    finish_draft(client, gid, "friend")
+    weeks = 0
+    for _ in range(40):
+        res = advance(client, gid, "friend")
+        assert res["reason"] != "premium_required", res
+        if res["reason"] == "season_complete":
+            break
+        assert res["preview"]["paywalled"] is False
+        weeks += 1
+    assert weeks >= 14
+    assert create(client, "friend").json()["reason"] == "premium_required"  # their own league does need Pro
