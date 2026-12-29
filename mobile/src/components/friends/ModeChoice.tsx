@@ -19,6 +19,7 @@ import {
   friendNormalizeCode,
 } from '../../lib/friendLeagues';
 import { PracticeNote, useFriendStyles } from './FriendParts';
+import { spacing } from '../../theme';
 
 /**
  * Step 3 of the beginner path ("How do you want to play?"), shown in place of the practice card only when the server says friends
@@ -74,7 +75,7 @@ export function ModeChoice({ onStartLeague, onJoinCode, onPractice, onHaveLeague
         </View>
       </Surface>
       <PracticeNote />
-      <PressableScale onPress={onHaveLeague} accessibilityRole="button" accessibilityLabel={MODE_HAVE_LEAGUE.label} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 24 }}>
+      <PressableScale onPress={onHaveLeague} accessibilityRole="button" accessibilityLabel={MODE_HAVE_LEAGUE.label} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: spacing.xl }}>
         <AppText style={styles.link}>{MODE_HAVE_LEAGUE.label}</AppText>
       </PressableScale>
       <AppText style={[styles.body, { textAlign: 'center' }]}>{MODE_HAVE_LEAGUE.note}</AppText>

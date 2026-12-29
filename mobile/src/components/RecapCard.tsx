@@ -101,7 +101,7 @@ function createStyles(colors: ThemeColors) {
     stack: { gap: spacing.sm },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.accent },
-    badge: { minWidth: 36, height: 30, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 15, borderWidth: 1.5, borderColor: colors.accent, backgroundColor: colors.accentMuted },
+    badge: { minWidth: 36, height: 30, paddingHorizontal: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 15, borderWidth: 1.5, borderColor: colors.accent, backgroundColor: colors.accentMuted },
     badgeText: { fontSize: FS.bodySm, fontWeight: '800', color: colors.accent },
     row: { gap: 4 },
     openRow: { gap: 4, minHeight: 44, justifyContent: 'center' },
@@ -111,6 +111,6 @@ function createStyles(colors: ThemeColors) {
     sub: { textAlign: 'right', fontSize: FS.caption, color: colors.textTertiary },
     moreBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     moreText: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
-    moreBody: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8 },
+    moreBody: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm },
   });
 }

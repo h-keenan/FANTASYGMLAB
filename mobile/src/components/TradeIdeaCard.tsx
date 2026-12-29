@@ -554,7 +554,7 @@ function createStyles(colors: ThemeColors) {
     borderWidth: 0,
     borderRadius: 0,
     paddingHorizontal: 0,
-    paddingVertical: 4,
+    paddingVertical: spacing.xs,
   },
   fairnessPillText: { fontSize: FS.label, fontWeight: '700' },
   partnerRow: {
@@ -649,7 +649,7 @@ function createStyles(colors: ThemeColors) {
     fontWeight: '600',
     color: colors.accentSoft,
     paddingHorizontal: spacing.md,
-    marginTop: 4,
+    marginTop: spacing.xs,
   },
   rationaleBackdrop: {
     flex: 1,

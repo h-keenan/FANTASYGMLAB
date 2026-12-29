@@ -983,7 +983,7 @@ function createStyles(colors: ThemeColors) {
     minWidth: 18,
     height: 18,
     borderRadius: 9,
-    paddingHorizontal: 4,
+    paddingHorizontal: spacing.xs,
     backgroundColor: colors.danger,
     alignItems: 'center',
     justifyContent: 'center',

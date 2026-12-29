@@ -30,6 +30,41 @@ export function keepUnits(text: string): string {
   return text.replace(/(\d)[ ](?=[A-Za-z%])/g, (_match, digit: string) => `${digit}\u00A0`);
 }
 
+/**
+ * The summary line: parts side by side, wrapping as whole parts, with a dot BETWEEN parts on the same line only. A line never starts or
+ * ends with a separator: the dot hangs in the gap left of a part and is hidden when that part is the first on its line (measured; the dot
+ * takes no width, so hiding it can never change how the parts wrap).
+ */
+function SummaryParts({ parts }: { parts: ReadonlyArray<CompactPart> }) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const [tops, setTops] = useState<Record<string, number>>({});
+  return (
+    <View style={styles.partsRow}>
+      {parts.map((part, i) => {
+        const prev = i > 0 ? parts[i - 1] : null;
+        const sameLine = prev != null && tops[prev.key] != null && tops[part.key] != null && Math.abs(tops[prev.key] - tops[part.key]) < 2;
+        const color = part.tone ? toneColor(part.tone, colors) : colors.textTertiary;
+        return (
+          <View
+            key={part.key}
+            style={styles.partCell}
+            onLayout={(e) => {
+              const y = Math.round(e.nativeEvent.layout.y);
+              setTops((cur) => (cur[part.key] === y ? cur : { ...cur, [part.key]: y }));
+            }}
+          >
+            {sameLine ? <AppText style={styles.partDot} accessible={false}>{'\u00B7'}</AppText> : null}
+            <AppText style={[styles.part, { color }, part.strong ? { fontWeight: '700' } : null]}>
+              <Money>{keepUnits(part.text)}</Money>
+            </AppText>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function CompactModule({
   id,
   title,
@@ -159,14 +194,7 @@ export default function CompactModule({
             showChevron={hasBody}
             summary={
               shown.length > 0 ? (
-                <AppText style={styles.parts}>
-                  {shown.map((part, i) => (
-                    <AppText key={part.key} style={[styles.part, part.tone ? { color: toneColor(part.tone, colors) } : null, part.strong ? { fontWeight: '700' } : null]}>
-                      {i > 0 ? '\u00A0· ' : ''}
-                      <Money>{keepUnits(part.text)}</Money>
-                    </AppText>
-                  ))}
-                </AppText>
+                <SummaryParts parts={shown} />
               ) : summary ? summary : null
             }
           />
@@ -191,7 +219,9 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     toggle: { flex: 1, minWidth: 0, minHeight: EXPAND_ROW_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-    parts: { fontSize: FS.caption, color: colors.textTertiary },
+    partsRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md },
+    partCell: { flexShrink: 1 },
+    partDot: { position: 'absolute', left: -spacing.sm - 2, fontSize: FS.caption, color: colors.textTertiary },
     part: { fontSize: FS.caption, color: colors.textTertiary },
     action: { flexShrink: 0 },
   });

@@ -272,7 +272,7 @@ function createStyles(colors: ThemeColors) {
     kickerMuted: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
     headline: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     context: { fontSize: FS.label, color: colors.textSecondary },
-    ringCenter: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+    ringCenter: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
     ringText: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     figure: { alignItems: 'flex-end' },
     figureValue: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },

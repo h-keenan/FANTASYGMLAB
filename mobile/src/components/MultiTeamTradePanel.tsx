@@ -736,7 +736,7 @@ function createStyles(colors: ThemeColors) {
     matrixRow: { flexDirection: 'row', gap: 4 },
     matrixHead: { flex: 1, minWidth: 0 },
     matrixHeadText: { fontSize: FS.caption, fontWeight: '800', color: colors.textPrimary },
-    matrixCell: { flex: 1, minWidth: 0, padding: 4, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm },
+    matrixCell: { flex: 1, minWidth: 0, padding: spacing.xs, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm },
     matrixCellText: { fontSize: FS.caption, color: colors.textPrimary },
     backdrop: { flex: 1, backgroundColor: scrim, justifyContent: 'flex-end' },
     sheet: {

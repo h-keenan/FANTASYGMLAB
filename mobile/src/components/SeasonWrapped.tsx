@@ -470,7 +470,7 @@ function createStyles(colors: ThemeColors) {
     rowValue: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
     dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     dot: { width: 12, height: 12, borderRadius: radii.pill, borderWidth: 2, borderColor: colors.accent },
-    netPill: { textAlign: 'center', fontSize: FS.caption, fontWeight: '700', paddingVertical: 4, overflow: 'hidden' },
+    netPill: { textAlign: 'center', fontSize: FS.caption, fontWeight: '700', paddingVertical: spacing.xs, overflow: 'hidden' },
     track: { height: 8, borderRadius: radii.pill, backgroundColor: colors.backgroundElevated },
     gradeDisc: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center' },
     gradeLetter: { fontSize: FS.display, fontWeight: '800' },

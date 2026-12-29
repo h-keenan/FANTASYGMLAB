@@ -823,7 +823,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: spacing.xs,
     },
     teamTileSelected: { borderColor: colors.accent, borderWidth: 2 },
-    teamCheck: { position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    teamCheck: { position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     teamConfirm: { alignSelf: 'stretch', marginTop: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.lg, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
     teamLogo: { width: 34, height: 34 },
     teamFallback: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.border },

@@ -300,7 +300,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.sm,
       borderWidth: 1,
       paddingHorizontal: spacing.sm,
-      paddingVertical: 4,
+      paddingVertical: spacing.xs,
       alignItems: 'center',
       minWidth: 56,
     },

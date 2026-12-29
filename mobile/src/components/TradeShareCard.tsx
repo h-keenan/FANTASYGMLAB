@@ -5,7 +5,7 @@ import Svg, { Circle } from 'react-native-svg';
 import AppText from './AppText';
 
 import type { DraftPickAsset, RankedPlayer, TradeVerdict } from '../lib/api';
-import { colors, radii, spacing } from '../theme';
+import { colors, radii, spacing, FS } from '../theme';
 import { confidenceLevelFor } from './ConfidenceMeter';
 import PlayerAvatar from './PlayerAvatar';
 import PlayerName from './PlayerName';
@@ -409,18 +409,18 @@ export { CARD_WIDTH, CARD_HEIGHT };
 const styles = StyleSheet.create({
   leagueName: { fontSize: 10, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.6, maxWidth: 120 },
   pitchHeadline: { fontSize: 22, fontWeight: '900', letterSpacing: -0.3, color: colors.textPrimary },
-  pitchLine: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
+  pitchLine: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
   pickBadge: { width: 34, height: 34, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: `${colors.accent}22`, borderWidth: 1, borderColor: `${colors.accent}80` },
   pickBadgeText: { fontSize: 11, fontWeight: '800', color: colors.accent },
-  matchup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 2, paddingHorizontal: spacing.md, paddingVertical: 8 },
+  matchup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 2, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   matchupSide: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  matchupName: { flex: 1, fontSize: 13, fontWeight: '800', color: colors.textPrimary, lineHeight: 15 },
+  matchupName: { flex: 1, fontSize: FS.label, fontWeight: '800', color: colors.textPrimary, lineHeight: 15 },
   panelsRow: { flex: 1, flexDirection: 'row', gap: spacing.md, marginTop: spacing.md, alignItems: 'stretch' },
   panel: { flex: 1, gap: 6 },
   panelHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   panelLabel: { fontSize: 9, fontWeight: '800', color: colors.textSecondary, letterSpacing: 1.4 },
-  panelTotal: { flex: 1, textAlign: 'right', fontSize: 16, fontWeight: '800', color: colors.textSecondary },
+  panelTotal: { flex: 1, textAlign: 'right', fontSize: FS.bodyLg, fontWeight: '800', color: colors.textSecondary },
   panelRows: { flex: 1, gap: 6 },
   assetRow: {
     flex: 1,
@@ -428,17 +428,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 6,
-    paddingVertical: 4,
+    paddingVertical: spacing.xs,
     minHeight: 46,
     borderRadius: radii.sm,
     borderWidth: 1,
   },
   assetTall: { flexDirection: 'column', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 6 },
-  assetNameTall: { fontSize: 15, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
+  assetNameTall: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
   tallBottom: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  assetValueTall: { fontSize: 16, fontWeight: '900', color: colors.textPrimary },
+  assetValueTall: { fontSize: FS.bodyLg, fontWeight: '900', color: colors.textPrimary },
   assetTextGroup: { flex: 1 },
-  assetName: { fontSize: 12, fontWeight: '800', color: colors.textPrimary },
+  assetName: { fontSize: FS.caption, fontWeight: '800', color: colors.textPrimary },
   assetMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   assetMeta: { fontSize: 9, color: colors.textTertiary, flexShrink: 1 },
   assetRight: { alignItems: 'center', gap: 1 },
@@ -450,11 +450,11 @@ const styles = StyleSheet.create({
   balanceCol: { alignItems: 'flex-end' },
   verdictDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   whyWrap: { gap: 3 },
-  bandChip: { alignSelf: 'flex-start', borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 3 },
-  bandChipText: { fontSize: 15, fontWeight: '900', letterSpacing: 1.2 },
+  bandChip: { alignSelf: 'flex-start', borderWidth: 1.5, borderRadius: radii.pill, paddingHorizontal: spacing.md, paddingVertical: 3 },
+  bandChipText: { fontSize: FS.body, fontWeight: '900', letterSpacing: 1.2 },
   balanceLabel: { fontSize: 10, fontWeight: '800', color: colors.textTertiary, letterSpacing: 1.4 },
-  balanceValue: { fontSize: 34, fontWeight: '900', letterSpacing: -0.5 },
+  balanceValue: { fontSize: FS.display, fontWeight: '900', letterSpacing: -0.5 },
   lowNote: { fontSize: 10, fontWeight: '600', color: WARNING },
   whyLabel: { fontSize: 10, fontWeight: '800', color: colors.accent, letterSpacing: 2 },
-  whyText: { fontSize: 12, fontWeight: '600', color: colors.textPrimary, lineHeight: 16 },
+  whyText: { fontSize: FS.caption, fontWeight: '600', color: colors.textPrimary, lineHeight: 16 },
 });

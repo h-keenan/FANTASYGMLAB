@@ -512,7 +512,7 @@ export default function PlayerQuickViewSheet({
           >
             <View style={styles.gripBar} />
           </View>
-          {/* The website's layout: help mark and close sit on the header's first row, over the card's top-right; no label row of their own. */}
+          {/* The website's layout: help mark and close sit fully inside the header card, on the name row, at the card's right padding; no label row of their own. */}
           <View style={styles.topActions} pointerEvents="box-none">
             <InfoMark
               label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'}
@@ -528,7 +528,7 @@ export default function PlayerQuickViewSheet({
           <SheetScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <PlayerHero
               compact={snap === 'peek'}
-              reserveRight={layout.touchMin + spacing.xl}
+              reserveRight={layout.touchMin * 2 + spacing.sm}
               playerId={player.player_id}
               avatarId={remote ? player.player_id : null}
               tier={scoped.tier}
@@ -687,7 +687,8 @@ function createStyles(colors: ThemeColors) {
     // The grab strip above already gives the top breathing room, so content starts right under it.
     content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.sm },
     topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: layout.touchMin },
-    topActions: { position: 'absolute', top: spacing.sm, right: spacing.lg, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    // 34 = grip row (24) + content top (4) + card padding (12) - 6: the 44pt targets centre on the name row.
+    topActions: { position: 'absolute', top: 34, right: spacing.lg + spacing.md, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     kicker: { flex: 1, fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
     closeButton: {
       width: 28,

@@ -9,7 +9,7 @@ import type { QuickViewStats, UsageProfile } from '../lib/api';
 import { seasonStatGroups } from '../lib/playerQuickViewPresentation';
 import { poolCaption, statItemRows, usageCardCoversLegacyTiles } from '../lib/statRows';
 
-import { FS } from '../theme';
+import { FS, spacing } from '../theme';
 /** Season stats as percentile-row cards (Production / Fantasy / Efficiency),
  * shared by the quick view sheet and the player detail Stats tab. The legacy
  * season "Usage" tiles are dropped when the unified Usage card is shown. */
@@ -31,7 +31,7 @@ export default function SeasonStatsRows({
     <>
       {stats.seasons.map((season) => (
         <View key={season.label}>
-          <AppText style={{ fontSize: FS.bodyLg, fontWeight: '700', marginVertical: 8, color: colors.textPrimary }}>
+          <AppText style={{ fontSize: FS.bodyLg, fontWeight: '700', marginVertical: spacing.sm, color: colors.textPrimary }}>
             {season.label}
             {season.games != null ? ` · ${season.games} games` : ''}
           </AppText>

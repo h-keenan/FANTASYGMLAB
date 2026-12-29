@@ -374,7 +374,7 @@ function createStyles(colors: ThemeColors) {
     proj: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
     slotRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     slotMid: { width: 50, alignItems: 'center' },
-    side: { flex: 1, alignItems: 'flex-start', gap: 2, minWidth: 0, borderRadius: radii.md, paddingHorizontal: 6, paddingVertical: 4 },
+    side: { flex: 1, alignItems: 'flex-start', gap: 2, minWidth: 0, borderRadius: radii.md, paddingHorizontal: 6, paddingVertical: spacing.xs },
     sideRight: { alignItems: 'flex-end' },
     sideProj: { fontSize: FS.bodySm, fontWeight: '800' },
     empty: { fontSize: FS.caption, color: colors.textTertiary },

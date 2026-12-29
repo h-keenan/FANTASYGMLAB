@@ -1099,7 +1099,7 @@ function SuggestedMoves({ matchup, leagueId, leagueName }: { matchup: MatchupRes
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     edgeChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-    edgeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
+    edgeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: spacing.xs },
     headerButtonRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     root: { flex: 1, backgroundColor: 'transparent' },
     container: { flex: 1, backgroundColor: 'transparent' },

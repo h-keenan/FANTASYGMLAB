@@ -59,7 +59,7 @@ export default function CompactPlayerCard({ player, detail, trailing, testID = '
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    accented: { paddingLeft: 8 },
+    accented: { paddingLeft: spacing.sm },
     // Narrow widths: the identity block keeps a 160pt floor and the trailing chips wrap to a second line, never squeezing the name.
     row: { minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: 2 },
     identity: { flex: 1, flexBasis: 160, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

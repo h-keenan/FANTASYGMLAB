@@ -293,7 +293,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       alignSelf: 'flex-start',
       gap: 4,
-      paddingHorizontal: 8,
+      paddingHorizontal: spacing.sm,
       paddingVertical: 3,
     },
     generatedChipText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.accent },

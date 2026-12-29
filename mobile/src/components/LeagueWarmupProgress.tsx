@@ -59,7 +59,7 @@ export default function LeagueWarmupProgress({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.sm, paddingVertical: spacing.md },
-    title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
+    title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     label: { fontSize: FS.body, color: colors.textSecondary },
     labelDone: { color: colors.textPrimary },

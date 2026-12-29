@@ -582,7 +582,7 @@ function createStyles(colors: ThemeColors) {
   chipSection: { gap: spacing.sm, marginBottom: spacing.md },
   chipSectionTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  oppChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: 4, paddingLeft: 4, paddingRight: spacing.md, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
+  oppChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: spacing.xs, paddingLeft: spacing.xs, paddingRight: spacing.md, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
   oppName: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
   oppMeta: { fontSize: FS.caption, color: colors.textTertiary },
   gridCard: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },

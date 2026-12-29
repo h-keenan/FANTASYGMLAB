@@ -161,7 +161,7 @@ export function SimProgressBar({ done, total, tone = 'accent', label }: { done: 
   const { colors } = useThemeMode();
   const pct = total > 0 ? Math.max(0, Math.min(100, (done / total) * 100)) : 0;
   return (
-    <View style={{ height: 6, borderRadius: 999, overflow: 'hidden', backgroundColor: colors.glassInset }} accessibilityRole="progressbar" accessibilityLabel={label ?? `${done} of ${total}`}>
+    <View style={{ height: 6, borderRadius: radii.pill, overflow: 'hidden', backgroundColor: colors.glassInset }} accessibilityRole="progressbar" accessibilityLabel={label ?? `${done} of ${total}`}>
       <ProgressFill percent={pct} color={simToneColor(tone, colors)} />
     </View>
   );

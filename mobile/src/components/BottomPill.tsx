@@ -13,7 +13,7 @@ import { BAR_METRICS } from '../lib/bottomBarMetrics';
 import { EASE, MOTION_MS } from '../lib/motion';
 import GlassEdges from './GlassEdges';
 import FrostedBackdrop from './FrostedBackdrop';
-import { radii, type ThemeColors, FS } from '../theme';
+import { radii, type ThemeColors, FS, spacing } from '../theme';
 import { usePresence } from '../lib/usePresence';
 import { haptic } from '../lib/haptic';
 
@@ -142,7 +142,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     // Frosted capsule: FrostedBackdrop (one live blur, strong tint; solid under Reduce Transparency), web twin --pill-glass-bg.
     pill: {
-      borderRadius: 28,
+      borderRadius: radii.sheet,
       borderWidth: 1,
       borderColor: colors.glassBorder,
       backgroundColor: 'transparent', // FrostedBackdrop paints the fill (solid fallback included)
@@ -165,7 +165,7 @@ function createStyles(colors: ThemeColors) {
     fadeEnd: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 18 },
     fadeStart: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 18 },
     tab: { minHeight: target, paddingHorizontal: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, flexShrink: 0, flexGrow: 1 },
-    tabPro: { marginLeft: 4 },
+    tabPro: { marginLeft: spacing.xs },
     tabOn: { backgroundColor: colors.glassInset },
     tabText: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     tabTextOn: { color: colors.textPrimary },

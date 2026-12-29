@@ -5,7 +5,7 @@ import Icon from './Icon';
 import AppText from './AppText';
 import ShareCardChrome, { ShareGlass } from './ShareCardChrome';
 import type { ShareEdge, ShareModel, ShareTeam, ShareValueTone } from '../lib/multiTeamTrade';
-import { colors, spacing } from '../theme';
+import { colors, spacing, FS } from '../theme';
 
 /**
  * Multi-team trade share card: the picture a manager sends to the other
@@ -168,9 +168,9 @@ MultiTeamTradeShareCard.displayName = 'MultiTeamTradeShareCard';
 export default MultiTeamTradeShareCard;
 
 const styles = StyleSheet.create({
-  title: { fontSize: 24, fontWeight: '900', color: colors.textPrimary, marginTop: spacing.xs },
-  subtitle: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
-  verdict: { fontSize: 12, fontWeight: '800', marginBottom: spacing.sm },
+  title: { fontSize: FS.headline, fontWeight: '900', color: colors.textPrimary, marginTop: spacing.xs },
+  subtitle: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
+  verdict: { fontSize: FS.caption, fontWeight: '800', marginBottom: spacing.sm },
   eyebrow: { fontSize: 9, fontWeight: '800', color: colors.accent, letterSpacing: 1.6 },
   flow: { padding: spacing.sm, gap: 6, marginBottom: spacing.sm },
   edgeBlock: { gap: 2 },
@@ -179,9 +179,9 @@ const styles = StyleSheet.create({
   edgeName: { flex: 1, fontSize: 10, fontWeight: '800', color: colors.textPrimary },
   edgeAssets: { marginLeft: 26, fontSize: 9, fontWeight: '600', color: colors.textSecondary },
   teams: { gap: 8 },
-  teamCard: { padding: 12, gap: 3, borderColor: 'rgba(103,232,249,0.3)' },
+  teamCard: { padding: spacing.md, gap: 3, borderColor: 'rgba(103,232,249,0.3)' },
   teamHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: 3 },
-  teamName: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '900', color: colors.textPrimary },
+  teamName: { flex: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '900', color: colors.textPrimary },
   gets: { fontSize: 11, lineHeight: 15, fontWeight: '700', color: colors.accent },
   sends: { fontSize: 11, lineHeight: 15, fontWeight: '700', color: colors.textSecondary },
   detail: { fontSize: 10, lineHeight: 14, fontWeight: '600', color: colors.textTertiary },

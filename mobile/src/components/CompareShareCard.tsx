@@ -8,7 +8,7 @@ import PositionBadge from './PositionBadge';
 import ShareCardChrome, { CARD_HEIGHT, CARD_WIDTH } from './ShareCardChrome';
 import { compareRowWinner, type CompareRow } from '../lib/playerCompare';
 import { overallRatingColor } from '../lib/percentile';
-import { colors, spacing } from '../theme';
+import { colors, spacing, FS } from '../theme';
 import PlayerName from './PlayerName';
 
 // Same safety net as TradeShareCard/PlayerShareCard's AVATAR_READY_TIMEOUT_MS
@@ -183,10 +183,10 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   identityColumn: { flex: 1, alignItems: 'center', gap: spacing.xs },
-  identityName: { fontSize: 14, fontWeight: '700', color: colors.textPrimary, textAlign: 'center', marginTop: 2 },
+  identityName: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center', marginTop: 2 },
   identityMetaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   identityMeta: { fontSize: 11, color: colors.textSecondary },
-  vsLabel: { fontSize: 12, fontWeight: '800', color: colors.textTertiary, marginTop: spacing.xl },
+  vsLabel: { fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary, marginTop: spacing.xl },
   rowsLabel: {
     fontSize: 11,
     fontWeight: '700',
@@ -213,6 +213,6 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.3,
   },
-  rowValue: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+  rowValue: { flex: 1, fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
   rowValueWin: { color: colors.successBright, fontWeight: '800' },
 });

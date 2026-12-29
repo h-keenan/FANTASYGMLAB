@@ -718,7 +718,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: 4,
       paddingHorizontal: spacing.sm,
-      paddingVertical: 4,
+      paddingVertical: spacing.xs,
       borderRadius: radii.pill,
       borderWidth: 1,
       borderColor: colors.glassBorder,

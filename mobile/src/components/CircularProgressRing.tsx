@@ -5,6 +5,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { ThemeColors } from '../theme';
+import { spacing } from '../theme';
 
 /** A confidence/value ring instead of a linear bar — pulled directly from a
  * UI reference coridian_ shared (the same circular-percentage pattern
@@ -97,7 +98,7 @@ function createStyles(colors: ThemeColors) {
       fontWeight: '700',
       color: colors.textTertiary,
       letterSpacing: 0.5,
-      marginTop: 4,
+      marginTop: spacing.xs,
     },
   });
 }

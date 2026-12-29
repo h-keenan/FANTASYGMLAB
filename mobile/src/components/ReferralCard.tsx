@@ -12,7 +12,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { api, type ReferralStatusResponse } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { referralHasData, referralProgressCopy, referralRewardCopy } from '../lib/referralCopy';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS, radii } from '../theme';
 
 /**
  * Account "Invite friends" card (port of web-next's ReferralCard), backed by
@@ -114,7 +114,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { padding: spacing.md, gap: spacing.md },
     body: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
-    linkBox: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+    linkBox: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
     link: { fontSize: FS.bodySm, color: colors.textPrimary },
     statRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     label: { fontSize: FS.bodySm, color: colors.textSecondary },

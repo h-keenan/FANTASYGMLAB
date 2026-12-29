@@ -103,6 +103,6 @@ function createStyles(colors: ThemeColors) {
     eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8 },
     performer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, borderWidth: 1, backgroundColor: colors.surface },
     top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, borderWidth: 1, backgroundColor: colors.surface },
-    chip: { paddingHorizontal: 12, paddingVertical: 4 },
+    chip: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   });
 }

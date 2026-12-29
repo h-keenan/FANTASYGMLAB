@@ -156,7 +156,7 @@ function createStyles(colors: ThemeColors) {
     badgeIcon: { position: 'absolute', top: -6, right: -6 },
     triggerOn: { borderColor: colors.accent },
     triggerText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
-    badge: { minWidth: 20, height: 20, paddingHorizontal: 4, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    badge: { minWidth: 20, height: 20, paddingHorizontal: spacing.xs, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     badgeText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent },
     active: {
       flexDirection: 'row',

@@ -34,7 +34,7 @@ export function FaceStack({ players, extra = 0 }: { players: readonly FacePlayer
         </View>
       ))}
       {extra > 0 ? (
-        <AppText style={{ marginLeft: 4, fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary }}>{`+${extra}`}</AppText>
+        <AppText style={{ marginLeft: spacing.xs, fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary }}>{`+${extra}`}</AppText>
       ) : null}
     </View>
   );
@@ -214,7 +214,7 @@ export function ValueSplit({ segments, line, colorFor }: { segments: { key: stri
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <View style={{ gap: 4, paddingHorizontal: 4 }} testID="value-split">
+    <View style={{ gap: 4, paddingHorizontal: spacing.xs }} testID="value-split">
       <AppText style={[styles.muted, { fontWeight: '800' }]}>Where your value sits</AppText>
       <View style={styles.splitBar} accessible accessibilityRole="image" accessibilityLabel={line}>
         {segments.map((s) => (
@@ -240,12 +240,12 @@ function createStyles(colors: ThemeColors) {
     headRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     headTitle: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
     tileRow: { flexDirection: 'row', gap: 6 },
-    tile: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6, paddingVertical: spacing.sm, paddingHorizontal: 4, borderRadius: radii.md, borderWidth: 1, borderColor: 'transparent', backgroundColor: colors.glassInset },
-    meter: { flexDirection: 'row', gap: 2, width: '100%', paddingHorizontal: 4 },
+    tile: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6, paddingVertical: spacing.sm, paddingHorizontal: spacing.xs, borderRadius: radii.md, borderWidth: 1, borderColor: 'transparent', backgroundColor: colors.glassInset },
+    meter: { flexDirection: 'row', gap: 2, width: '100%', paddingHorizontal: spacing.xs },
     meterSegment: { flex: 1, height: 4, borderRadius: 2 },
     body: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
     faceChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    faceChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 8, borderRadius: 999, backgroundColor: colors.glassInset },
+    faceChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: spacing.sm, borderRadius: radii.pill, backgroundColor: colors.glassInset },
     faceChipText: { fontSize: FS.caption, fontWeight: '600', color: colors.textPrimary },
     roomHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
     roomTitle: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },

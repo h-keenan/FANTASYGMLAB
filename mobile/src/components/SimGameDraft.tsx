@@ -581,7 +581,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
     autoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    queueChip: { minHeight: 24, paddingHorizontal: 8, borderRadius: 12, justifyContent: 'center', backgroundColor: colors.glassInput },
+    queueChip: { minHeight: 24, paddingHorizontal: spacing.sm, borderRadius: 12, justifyContent: 'center', backgroundColor: colors.glassInput },
     queueChipText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     needs: { flexDirection: 'row', gap: spacing.sm },
     need: {

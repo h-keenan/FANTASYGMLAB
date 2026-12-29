@@ -186,7 +186,7 @@ function createStyles(colors: ThemeColors) {
       borderWidth: 1,
       borderColor: colors.cardBorder,
       paddingHorizontal: spacing.sm,
-      paddingVertical: 4,
+      paddingVertical: spacing.xs,
     },
     countText: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     leagueList: { paddingLeft: spacing.xl, paddingBottom: spacing.xs, gap: 2 },

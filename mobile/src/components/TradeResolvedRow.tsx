@@ -22,6 +22,6 @@ export default function TradeResolvedRow({ kind, label, testID = 'trade-resolved
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: spacing.xs },
   label: { fontSize: FS.bodySm, fontWeight: '800' },
 });

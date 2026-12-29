@@ -142,7 +142,7 @@ function createStyles(colors: ThemeColors) {
     stripNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     stripName: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary, flexShrink: 1 },
     stripValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
-    stripValueLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, marginLeft: 4 },
+    stripValueLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, marginLeft: spacing.xs },
     oddsCaption: { fontSize: FS.caption, color: colors.textTertiary, marginTop: 2 },
     stripTextGroup2: { flex: 1, fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
   });

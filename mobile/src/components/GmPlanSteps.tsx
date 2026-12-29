@@ -14,7 +14,7 @@ import type { GmPlanOutlookItem, GmPlanTradeItem, PresentationAsset } from '../l
 import { abbreviatePlayerName } from '../lib/formatPlayerName';
 import { tradeIdeaGainPhrase, tradeIdeaNamesText } from '../lib/tradeIdeaSummary';
 import { deltaBand } from '../lib/verdictTone';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS, radii } from '../theme';
 
 type Person = { id: string | null; name: string; position?: string; team?: string };
 
@@ -147,7 +147,7 @@ function createStyles(colors: ThemeColors) {
     detail: { gap: spacing.sm, paddingBottom: spacing.sm },
     detailFoot: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
     why: { flex: 1, fontSize: FS.caption, color: colors.textSecondary },
-    num: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: `${colors.accent}2E` },
+    num: { width: 20, height: 20, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: `${colors.accent}2E` },
     numText: { fontSize: FS.caption, fontWeight: '800', color: colors.accent },
   });
 }

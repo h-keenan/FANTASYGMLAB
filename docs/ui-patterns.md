@@ -120,6 +120,36 @@ Hand-built pop-ups still on the shared overlay stack but not yet moved onto `She
 `SimGameParts` dialog, `StoryCarousel`, `AlertsDropdown` (an anchored popover), and the
 account menu in `AppHeader` (its Sign out confirms in place). Move one only together with its tests.
 
+## One look (app follows the website, branch feat/app-one-look)
+
+The app has one system, copied from the website and built into the shared parts, not screen by screen.
+
+- **Background.** `components/AppBackground.tsx` draws the website's own backdrop as ONE static vector picture: the base colour, six soft
+  aurora ellipses and two sets of leaning field lines (recipe in `lib/appBackdrop.ts`, dark and light; worst-case text contrast is checked
+  in `appBackground.test.ts`). No photo, no blur, no animation, so it costs nothing while a list scrolls and Reduce Motion has nothing to
+  turn off. The website's slow drift and light sweep are left out on purpose.
+- **Spacing (`theme.ts` `layout`).** Screen margin 16, gap between sections 16, padding inside a card 16, gap inside a card 12, list row at
+  least 56, stat tile at least 84, button 48, touch target 44. `TITLE_BLOCK_GAP` (16) is the one space under a page title and its control.
+- **Type.** Six roles from the one ramp (`FS`): `caption` 12, `bodySm` 14, `bodyLg` 16, `title` 20, `headline` 24 (values), `display` 34 (page titles); the other ramp steps (label 13, body 15, titleSm 17, hero 44) stay for existing uses. Weights 600 and 700.
+  Numbers that line up use `tabular-nums`. Never `adjustsFontSizeToFit` in a tile or row: on iOS it can shrink text to a few points and
+  moves one tile's baseline.
+- **One of each.** Card = `GlassCard` (`cardSurface()` is its surface; `AnimatedCard` is only a pressable wrapper). Stat tile = `StatTiles` /
+  `StatTile` / `StatTileFrame` (equal width, fixed value and label heights, so value and label sit on the same lines in a row whatever is
+  inside; `statTileAlignment.test.ts`). Tag = `Tag` (the website's tinted pill, 16% of the tone, one line). Position tag = `PositionBadge`.
+  Buttons = `Button` primary (filled) and secondary (outlined). Tabs = `SegmentedControl` / `SegmentedTabBar`: the selected segment is an
+  accent outline with accent text, like the website. Section header = `SectionHeading`. List row = `ListRow`.
+- **Team colour.** On a card header (`HeroCard`) the team colour is a block and everything on it is the ink proven against it (white or
+  black, at least 4.5:1 on all 32 teams, `teamHeaderContrast.test.ts`). The player header (`PlayerHero`) is the shared card with a faint
+  team-colour wash; it never puts text on the colour.
+- **Player header.** Photo with ring, name, position tag, team and age, three small tiles (Player score, Value, Usage trend), then rank,
+  depth chart and role as one group. Help mark and close sit inside the card on the name row. The full player page uses the same component.
+- **Units.** An amount and its unit never split across lines, and a separator never starts or ends a line (`keepUnits`, `CompactModule`).
+- **Guard.** `lib/oneLookGuard.test.ts` counts raw font sizes, radii above 3, paddings and margins above 2 and rival card surfaces. Files on
+  its CONVERTED list must have none; every other file counts against `lib/oneLookBaseline.json`, which can only go down (the test fails when
+  a count falls below the baseline: lower it with `node --experimental-strip-types src/lib/oneLookGuard.test.ts --write`).
+- **Lists.** Photo, name, detail and value in fixed columns, numbers right-aligned, one hairline between rows, rows with stable props and a
+  fixed minimum height so they can go into a virtualized list.
+
 ## Season Wrapped deck (web + app)
 
 `SeasonWrappedDeck` (web `components/SeasonWrappedDeck.tsx`, app `components/SeasonWrappedDeck.tsx`) is the swipeable Season Wrapped story on the shared `StoryCarousel`. Every word and number comes from ONE shared module, `lib/wrappedDeck.ts` (`wrappedSlides(deck)`, byte-identical twin, plus `lib/wrapped.ts`); `scripts/check_wrapped_copy.mjs` fails CI if the two copies differ or any deck copy carries an em-dash. Slides: intro win ring, MVP (real Sleeper headshot through `PlayerAvatar`), best and worst weeks, rival head to head, best trade and pickup, luck gauge, rank journey, grade medal, season poster. A slide is built only when the server card and its numbers exist, so a real league (no trade, grade or playoff-path data stored) shows intro, MVP, weeks, rival, luck, journey and the poster. The deck is `Share my season` (one poster image, standard QR footer) plus `Share this card`. Motion: every duration at or under 320ms (`--motion-emphasized`), the intro ring is one 320ms draw (the mock chained 900ms), no looping glow or rotation, reduced motion shows the end state. A deck with no intro card (Draft and Watch) keeps the plain card list.

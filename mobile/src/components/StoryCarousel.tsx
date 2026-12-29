@@ -12,7 +12,7 @@ import { EASE, MOTION_MS } from '../lib/motion';
 import { overlayStack } from '../lib/overlayStack';
 import { STORY_PROFILE } from '../lib/sheetGesture';
 import { storyInitial, storyIsLast, storyReducer, storySegmentFill, storySwipeAction, storyTapAction } from '../lib/storyCarousel';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS, radii } from '../theme';
 import Icon from './Icon';
 
 export interface StoryHeader {
@@ -183,10 +183,10 @@ function createStyles(colors: ThemeColors, accent?: string, sentenceCase = false
     root: { flex: 1, backgroundColor: colors.background },
     top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xs },
     progress: { flex: 1, flexDirection: 'row', gap: 4 },
-    segHit: { flex: 1, paddingVertical: 8 },
+    segHit: { flex: 1, paddingVertical: spacing.sm },
     seg: { height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: 'hidden' },
     segFill: { flex: 1, backgroundColor: accent ?? colors.accent },
-    close: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.backgroundElevated ?? 'transparent' },
+    close: { width: 40, height: 40, borderRadius: radii.lg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.backgroundElevated ?? 'transparent' },
     closeText: { fontSize: FS.title, lineHeight: 24, color: colors.textSecondary },
     head: { paddingHorizontal: spacing.lg, gap: 4 },
     eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary, ...caps },

@@ -141,7 +141,7 @@ function createStyles(colors: ThemeColors) {
     track: { height: 8, borderRadius: radii.pill, backgroundColor: colors.glass, overflow: 'hidden' },
     fill: { height: '100%', borderRadius: radii.pill, backgroundColor: colors.accent },
     etaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    etaBox: { minWidth: 48, height: 40, paddingHorizontal: 8, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
+    etaBox: { minWidth: 48, height: 40, paddingHorizontal: spacing.sm, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
     etaText: { fontSize: FS.titleSm, fontWeight: '800', fontVariant: ['tabular-nums'] },
     stripBox: { minHeight: 44, flexGrow: 0 },
     strip: { gap: spacing.sm, alignItems: 'center' },
