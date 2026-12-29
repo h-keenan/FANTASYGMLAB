@@ -245,6 +245,26 @@ def _private_player_stats_cache(tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_background_news_download(monkeypatch):
+    """Keep the background news refresh from downloading real feeds.
+
+    ROOT CAUSE of the intermittent test_my_roster_reports_not_a_member failure ('no_sleeper_username_linked'): the alerts code
+    starts modules.news.schedule_news_cache_refresh, a daemon thread calling requests.get. It outlived the alert tests that
+    started it and consumed the next test's scripted patch_http responses. The refresh now runs in a test only when that test
+    replaces the download or the thread, which is how the tests of the refresh itself work."""
+    from modules import news
+
+    real_schedule, real_fetch, real_thread = news.schedule_news_cache_refresh, news.fetch_news, news.threading.Thread
+
+    def _schedule(*, force: bool = False) -> bool:
+        if news.fetch_news is real_fetch and news.threading.Thread is real_thread:
+            return False
+        return real_schedule(force=force)
+
+    monkeypatch.setattr(news, "schedule_news_cache_refresh", _schedule)
+
+
+@pytest.fixture(autouse=True)
 def _restore_private_player_stats_cache(_private_player_stats_cache):
     """Undo any write a test made to the private stats copy so tests stay order independent."""
     work, pristine, template = _private_player_stats_cache
