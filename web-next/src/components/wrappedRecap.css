@@ -1,0 +1,54 @@
+/* Season Wrapped recap slides (components/WrappedRecapSlides.tsx): trades, waiver wire, draft class, manager type.
+   Tokens only, apart from the four per-card tints below (decoration, like lib/teamBlockColors). Motion is the deck's own
+   (opacity/transform, 320ms ceiling) and reduced motion shows the end state. */
+:root { --recap-tint-strength: 100%; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --recap-tint-strength: 18%; } }
+:root[data-theme="light"] { --recap-tint-strength: 18%; }
+
+.ui-story[data-tint] {
+  background:
+    radial-gradient(120% 60% at 50% 12%, color-mix(in srgb, var(--color-text-primary) 8%, transparent), transparent 60%),
+    linear-gradient(165deg, color-mix(in srgb, var(--recap-a) var(--recap-tint-strength), var(--color-bg)), color-mix(in srgb, var(--recap-b) var(--recap-tint-strength), var(--color-bg)));
+  background-color: var(--color-bg);
+}
+.ui-story[data-tint="trades"] { --recap-a: #0e3b3a; --recap-b: #071a22; }
+.ui-story[data-tint="waiver"] { --recap-a: #17324f; --recap-b: #081321; }
+.ui-story[data-tint="draft"] { --recap-a: #35244f; --recap-b: #120d22; }
+.ui-story[data-tint="persona"] { --recap-a: #0c4152; --recap-b: #08131f; }
+
+.recap-photo { display: inline-flex; flex: none; border-radius: var(--radius-pill); overflow: hidden; background: var(--color-surface-raised); }
+.recap-hero { display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); text-align: center; min-width: 0; }
+.recap-hero .recap-photo { margin-bottom: var(--space-xs); }
+.recap-big { font-size: var(--text-hero); line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.recap-cap { font-size: var(--text-body-sm); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.recap-trio { display: flex; justify-content: center; align-items: flex-end; }
+.recap-trio .recap-photo { margin: 0 -10px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--recap-b) 80%, var(--color-bg)); }
+.recap-trio .recap-photo:nth-child(2) { z-index: 1; }
+
+.recap-panel { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
+.recap-list { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; list-style: none; margin: 0; padding: 0; }
+.recap-line { display: flex; align-items: center; gap: var(--space-md); min-width: 0; }
+.recap-line-main { flex: 1; min-width: 0; }
+.recap-name { font-size: var(--text-body); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.recap-meta { font-size: var(--text-caption); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.recap-lead { font-size: var(--text-caption); color: var(--color-text-muted); font-weight: 600; }
+.recap-value { font-size: var(--text-title); font-weight: 800; font-variant-numeric: tabular-nums; min-width: 4.5ch; text-align: right; }
+.recap-grade { font-size: var(--text-title); font-weight: 800; min-width: var(--space-xl); text-align: right; }
+.recap-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--color-text-primary) 14%, transparent); margin-top: var(--space-xs); overflow: hidden; }
+.recap-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--recap-bar, var(--color-accent)); transform-origin: left; animation: recap-grow var(--motion-emphasized, 320ms) var(--ease-out, ease-out) both; }
+.recap-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); }
+.recap-pair[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.recap-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.recap-stat-value { font-size: var(--text-title); font-weight: 800; font-variant-numeric: tabular-nums; }
+.recap-stat-label { font-size: var(--text-caption); color: var(--color-text-secondary); line-height: 1.3; }
+.recap-note { font-size: var(--text-body-sm); color: var(--color-text-secondary); }
+.recap-radar { width: min(100%, 280px); align-self: center; display: block; overflow: visible; }
+.recap-radar text { font-size: var(--text-label); font-weight: 600; fill: var(--color-text-primary); }
+.recap-radar-ring { fill: none; stroke: color-mix(in srgb, var(--color-text-primary) 18%, transparent); stroke-width: 1; }
+.recap-radar-shape { fill: color-mix(in srgb, var(--color-accent) 28%, transparent); stroke: var(--color-accent); stroke-width: 3; stroke-linejoin: round; animation: recap-fade var(--motion-emphasized, 320ms) var(--ease-out, ease-out) both; }
+.recap-radar-dot { fill: var(--color-accent); }
+@keyframes recap-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes recap-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .recap-bar > i, .recap-radar-shape { animation: none; } }
+@media (max-height: 700px) { .recap-big { font-size: var(--text-display); } }
+.recap-slide { width: 100%; max-width: 560px; margin-inline: auto; }

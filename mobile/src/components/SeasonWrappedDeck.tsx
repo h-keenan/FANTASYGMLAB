@@ -14,6 +14,7 @@ import Icon from './Icon';
 import PlayerAvatar from './PlayerAvatar';
 import StoryCarousel, { type StoryPage } from './StoryCarousel';
 import { CARD_WIDTH } from './ShareCardChrome';
+import { createRecapStyles, RecapDraftSlide, RecapPersonaSlide, RecapTradesSlide, RecapWaiverSlide } from './WrappedRecapSlides';
 import WrappedShareCard, { WRAPPED_POSTER_HEIGHT, WRAPPED_SHARE_HEIGHT, WrappedPosterShareCard } from './WrappedShareCard';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -36,6 +37,7 @@ import {
   type WrappedSlideBody,
   type WrappedTile,
 } from '../lib/wrappedDeck';
+import { RECAP_TINT_COLORS } from '../lib/wrappedRecap';
 
 type Body<K extends WrappedSlideBody['kind']> = Extract<WrappedSlideBody, { kind: K }>;
 
@@ -597,7 +599,7 @@ function PosterSlide({ poster, colors, styles }: { poster: WrappedPoster; colors
   );
 }
 
-function SlideBody({ slide, colors, styles }: { slide: WrappedSlide; colors: ThemeColors; styles: Styles }) {
+function SlideBody({ slide, colors, styles, recap }: { slide: WrappedSlide; colors: ThemeColors; styles: Styles; recap: ReturnType<typeof createRecapStyles> }) {
   const b = slide.body;
   switch (b.kind) {
     case 'intro': return <IntroSlide body={b} colors={colors} styles={styles} />;
@@ -612,6 +614,10 @@ function SlideBody({ slide, colors, styles }: { slide: WrappedSlide; colors: The
     case 'journey': return <JourneySlide body={b} colors={colors} styles={styles} />;
     case 'grade': return <GradeSlide body={b} colors={colors} styles={styles} />;
     case 'share': return <PosterSlide poster={b.poster} colors={colors} styles={styles} />;
+    case 'recapTrades': return <RecapTradesSlide body={b} colors={colors} styles={recap} Counted={Counted} Rise={Rise} />;
+    case 'recapWaiver': return <RecapWaiverSlide body={b} colors={colors} styles={recap} Rise={Rise} />;
+    case 'recapDraft': return <RecapDraftSlide body={b} colors={colors} styles={recap} Rise={Rise} />;
+    case 'recapPersona': return <RecapPersonaSlide body={b} colors={colors} styles={recap} Rise={Rise} />;
   }
 }
 
@@ -669,6 +675,7 @@ function CardShareButton({ deck, cardId }: { deck: WrappedDeck; cardId: string }
 export default function SeasonWrappedDeck({ deck, slides, onClose }: { deck: WrappedDeck; slides: WrappedSlide[]; onClose: () => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const recapStyles = useMemo(() => createRecapStyles(colors), [colors]);
   const poster = useMemo(() => {
     const s = slides.find((x) => x.body.kind === 'share');
     return s && s.body.kind === 'share' ? s.body.poster : null;
@@ -681,7 +688,7 @@ export default function SeasonWrappedDeck({ deck, slides, onClose }: { deck: Wra
         {slide.body.kind !== 'share' && hasCard && slide.cardId ? <CardShareButton deck={deck} cardId={slide.cardId} /> : null}
       </View>
     ) : null;
-    return { key: slide.key, label: slide.label, header: { eyebrow: slide.header.eyebrow, title: slide.header.title, subtitle: slide.header.subtitle }, content: <SlideBody slide={slide} colors={colors} styles={styles} />, footer };
+    return { key: slide.key, label: slide.label, header: { eyebrow: slide.header.eyebrow, title: slide.header.title, subtitle: slide.header.subtitle }, content: <SlideBody slide={slide} colors={colors} styles={styles} recap={recapStyles} />, footer, tint: slide.tint ? RECAP_TINT_COLORS[slide.tint] : undefined };
   });
   return <StoryCarousel title={deck.partial ? 'Season so far' : 'Season wrapped'} pages={pages} onClose={onClose} testID="season-wrapped" />;
 }

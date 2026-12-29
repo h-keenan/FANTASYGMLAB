@@ -53,6 +53,8 @@ export const RAW_ALLOWLIST = {
   "web-next/src/components/SeasonWrapped.tsx": "the full-screen Season Wrapped story: player sheets would open underneath it, so a tap on a card player would only hide the story; each card is a shareable summary",
   "web-next/src/components/SeasonWrappedDeck.tsx": "the full-screen Season Wrapped deck: player sheets would open underneath it, so a tap on a card player would only hide the story; each card is a shareable summary",
   "mobile/src/components/SeasonWrappedDeck.tsx": "the full-screen Season Wrapped deck: player sheets would open underneath it, so a tap on a card player would only hide the story; each card is a shareable summary",
+  "web-next/src/components/WrappedRecapSlides.tsx": "the four recap slides of the full-screen Season Wrapped deck (SeasonWrappedDeck draws them): player sheets would open underneath the story, so a tap on a card player would only hide it",
+  "mobile/src/components/WrappedRecapSlides.tsx": "the four recap slides of the full-screen Season Wrapped deck (SeasonWrappedDeck draws them): player sheets would open underneath the story, so a tap on a card player would only hide it",
   "mobile/src/components/SeasonWrapped.tsx": "the full-screen Season Wrapped story: player sheets would open underneath it, so a tap on a card player would only hide the story; each card is a shareable summary",
   "mobile/src/components/WrappedShareCard.tsx": "exempt: a rendered share-card image, not interactive UI",
   "web-next/src/components/GmPlanSteps.tsx": "the avatars sit inside a trade row's expand toggle and are decorative; every player opens PQV from the expanded exchange rows (ExchangeSide)",

@@ -18,6 +18,7 @@ import {
   type WrappedTone,
   type WrappedTradeSide,
 } from "./wrapped";
+import { isRecapTrades, isRecapWaiver, recapDraftSlide, recapPersonaSlide, recapTradesSlide, recapWaiverSlide, type RecapBody, type RecapSlide, type RecapTint } from "./wrappedRecap";
 
 export const WRAPPED_COPY = {
   introFoot: "Swipe for the highs, the lows and the moves that mattered.",
@@ -117,7 +118,8 @@ export type WrappedSlideBody =
   | { kind: "luck"; diff: string; diffTone: WrappedTone; actual: number; expected: number; max: number; actualText: string; expectedText: string }
   | { kind: "journey"; ranks: number[]; teams: number; lo: number; hi: number; ticks: number[]; tiles: WrappedTile[] }
   | { kind: "grade"; overall: string; persona: string | null; subs: { label: string; letter: string; fraction: number }[]; lines: string[] }
-  | { kind: "share"; poster: WrappedPoster };
+  | { kind: "share"; poster: WrappedPoster }
+  | RecapBody;
 
 export interface WrappedPlayoffRound {
   title: string;
@@ -148,6 +150,8 @@ export interface WrappedSlide {
   body: WrappedSlideBody;
   /** The server card whose single-card share image this slide offers (null: none, the share slide shares the whole season). */
   cardId: string | null;
+  /** The recap slides (trades, waiver, draft, manager type) sit on a tinted background; the rest on the plain one. */
+  tint?: RecapTint | null;
 }
 
 function rec(value: unknown): Record<string, unknown> {
@@ -408,9 +412,10 @@ export function wrappedSlides(deck: WrappedDeck): WrappedSlide[] | null {
   }
 
   // 5. Moves: best trade and best pickup (Fantasy Sim only; a real league has neither stored).
-  const tradesRaw = deck.cards.find((c) => c.id === "trades");
-  const tradesCard = find(deck, "trades");
-  const waiverCard = find(deck, "waiver");
+  // A real league's recap cards reuse the ids "trades" and "waiver" with their own shape; they get their own slides below.
+  const tradesRaw = deck.cards.find((c) => c.id === "trades" && !isRecapTrades(c));
+  const tradesCard = find(deck, "trades") && !isRecapTrades(find(deck, "trades")) ? find(deck, "trades") : null;
+  const waiverCard = find(deck, "waiver") && !isRecapWaiver(find(deck, "waiver")) ? find(deck, "waiver") : null;
   const tv = tradesCard ? wrappedView(tradesCard) : null;
   const trade = tv && tv.kind === "trades" && tv.sides[0] ? tv.sides[0] : null;
   const pv = waiverCard ? wrappedView(waiverCard) : null;
@@ -464,6 +469,15 @@ export function wrappedSlides(deck: WrappedDeck): WrappedSlide[] | null {
     }
   }
 
+  // 5c. The recap slides for a real league: trades and waiver wire (only when the server sent them with real numbers).
+  const addRecap = (r: RecapSlide | null) => {
+    if (r) slides.push({ key: r.key, label: r.label, header: r.header, body: r.body, cardId: r.cardId, tint: r.tint });
+  };
+  const recapTrades = find(deck, "trades");
+  if (recapTrades && isRecapTrades(recapTrades)) addRecap(recapTradesSlide(recapTrades, deck.partial));
+  const recapWaiver = find(deck, "waiver");
+  if (recapWaiver && isRecapWaiver(recapWaiver)) addRecap(recapWaiverSlide(recapWaiver, deck.partial));
+
   // 6. Luck gauge.
   const luckCard = find(deck, "luck");
   if (luckCard) {
@@ -516,6 +530,14 @@ export function wrappedSlides(deck: WrappedDeck): WrappedSlide[] | null {
       });
     }
   }
+
+  // 7b. Draft class (real league recap).
+  const draftCard = find(deck, "draft");
+  if (draftCard) addRecap(recapDraftSlide(draftCard));
+
+  // 7c. Manager type (real league recap): the persona card with the four-axis percentiles. The sim's persona has no axes and feeds the grade slide.
+  const personaCard = find(deck, "persona");
+  if (personaCard) addRecap(recapPersonaSlide(personaCard));
 
   // 8. Grade medal (Fantasy Sim only).
   const gCard = find(deck, "grade");

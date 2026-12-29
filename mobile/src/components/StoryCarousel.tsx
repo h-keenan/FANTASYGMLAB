@@ -2,6 +2,7 @@ import React, { useEffect, useId, useMemo, useReducer, useRef, useSyncExternalSt
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
@@ -32,6 +33,14 @@ export interface StoryPage {
   content: ReactNode;
   /** Page footer (a CTA). The last page's footer is the story's finish action. */
   footer?: ReactNode;
+  /** Optional tinted background for this page: two dark-theme colors, top-left to bottom-right (blended toward the app background in light mode). The plain story look when unset. */
+  tint?: readonly [string, string];
+}
+
+function mixHex(a: string, b: string, t: number): string {
+  const ch = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+  const out = [0, 1, 2].map((i) => Math.round(ch(a, i) * t + ch(b, i) * (1 - t)));
+  return `#${out.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
 /**
@@ -61,7 +70,7 @@ export default function StoryCarousel({
   /** Keep the eyebrow and kicker in sentence case instead of small caps. */
   sentenceCase?: boolean;
 }) {
-  const { colors } = useThemeMode();
+  const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors, accent, sentenceCase), [colors, accent, sentenceCase]);
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
@@ -132,6 +141,15 @@ export default function StoryCarousel({
         accessibilityViewIsModal
         onLayout={(e) => (screenHeight.value = e.nativeEvent.layout.height)}
       >
+        {page.tint ? (
+          <LinearGradient
+            pointerEvents="none"
+            colors={[mixHex(page.tint[0], colors.background, isDark ? 1 : 0.18), mixHex(page.tint[1], colors.background, isDark ? 1 : 0.18)]}
+            start={{ x: 0.2, y: 0 }}
+            end={{ x: 0.8, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
         <View style={styles.top}>
           <View style={styles.progress} accessibilityRole="progressbar" accessibilityLabel={`Page ${state.index + 1} of ${state.count}`}>
             {pages.map((p, i) => (
