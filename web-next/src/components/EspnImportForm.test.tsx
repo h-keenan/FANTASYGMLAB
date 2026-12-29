@@ -50,7 +50,7 @@ const PREVIEW: EspnLeaguePreviewResponse = {
   },
   features: [
     { feature: "My Team", status: "available", note: "" },
-    { feature: "Waivers", status: "not_available", note: "Not available for ESPN leagues yet." },
+    { feature: "Waivers", status: "not_available", note: "Not available for ESPN leagues." },
   ],
 };
 
@@ -103,7 +103,7 @@ describe("ESPN import in the Connect League flow", () => {
 
     await waitFor(() => expect(screen.getByText("FFLR Test League")).toBeInTheDocument());
     expect(screen.getByText(/28 of 32 rostered players matched/i)).toBeInTheDocument();
-    expect(screen.getByText(/not available for espn leagues yet:/i).parentElement).toHaveTextContent("Waivers");
+    expect(screen.getByText(/not available for espn leagues:/i).parentElement).toHaveTextContent("Waivers");
 
     const save = screen.getByRole("button", { name: /add this league/i });
     expect(save).toBeDisabled();

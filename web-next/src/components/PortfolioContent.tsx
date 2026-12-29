@@ -207,7 +207,7 @@ function EspnLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) {
   return (
     <Surface padding="none">
       <p className="px-4 pt-3 pb-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        Portfolio isn&apos;t available for ESPN leagues yet. Open them from My Team instead.
+        Portfolio isn&apos;t available for ESPN leagues. Open them from My Team instead.
       </p>
       {leagues.map((league) => (
         <ListRow

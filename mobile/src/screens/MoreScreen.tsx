@@ -830,10 +830,14 @@ export default function MoreScreen({ navigation, route }: Props) {
           />
         </Surface>
 
-        {/* Hidden dev path: long-press (1.5s) opens the design-system reference. */}
-        <Pressable accessibilityRole="button" onLongPress={() => navigation.navigate('Design')} delayLongPress={1500}>
+        {/* Dev builds only: long-press (1.5s) opens the design-system reference. Release builds have no such entry (no hidden screen for App Review to find, no dead "button"). */}
+        {__DEV__ ? (
+          <Pressable accessibilityRole="button" onLongPress={() => navigation.navigate('Design')} delayLongPress={1500}>
+            <SectionHeading title="Help & legal" topGap={16} />
+          </Pressable>
+        ) : (
           <SectionHeading title="Help & legal" topGap={16} />
-        </Pressable>
+        )}
         <Surface padding="none" style={styles.groupCard}>
           <SettingsRow
             icon="school-outline"

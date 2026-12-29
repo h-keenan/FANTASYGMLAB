@@ -14,7 +14,7 @@ test('recognises ESPN league ids by their prefix', () => {
 
 test('Yahoo leagues are imported leagues with their own label', () => {
   assert.equal(isEspnLeagueId('yahoo:461.l.12345:2026'), true);
-  assert.equal(notAvailableMessage('yahoo:461.l.12345:2026'), 'Not available for Yahoo leagues yet.');
+  assert.equal(notAvailableMessage('yahoo:461.l.12345:2026'), 'Not available for Yahoo leagues.');
 });
 
 test('Fleaflicker and MFL leagues are imported leagues with their own label', () => {
@@ -22,8 +22,8 @@ test('Fleaflicker and MFL leagues are imported leagues with their own label', ()
   assert.equal(isEspnLeagueId('mfl:10015:2025'), true);
   assert.equal(isEspnLeagueId('unknown:1:2025'), false);
   assert.equal(importedPlatformLabel('mfl:10015:2025'), 'MFL');
-  assert.equal(notAvailableMessage('fleaflicker:206154:2025'), 'Not available for Fleaflicker leagues yet.');
-  assert.equal(notAvailableMessage('espn:1:2026'), 'Not available for ESPN leagues yet.');
+  assert.equal(notAvailableMessage('fleaflicker:206154:2025'), 'Not available for Fleaflicker leagues.');
+  assert.equal(notAvailableMessage('espn:1:2026'), 'Not available for ESPN leagues.');
   assert.equal(leagueHomeRoute('mfl:10015:2025'), 'Dashboard');
 });
 
@@ -47,7 +47,7 @@ test('ESPN leagues get their own glance note, not the "Couldn\'t load" one', () 
     { league_id: '99', league_name: 'Broken', reason: 'unavailable' },
   ];
   assert.equal(glanceFailedNote(failed), "Couldn't load 1 league right now: Broken.");
-  assert.equal(glanceEspnNote(failed), 'Not available for ESPN leagues yet: ESPN Dynasty. Open it from My Team.');
+  assert.equal(glanceEspnNote(failed), 'Not available for ESPN leagues: ESPN Dynasty. Open it from My Team.');
   assert.equal(glanceEspnNote([failed[1]]), '');
 });
 

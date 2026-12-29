@@ -337,7 +337,7 @@ export function EspnImportForm({
               <strong>Works for {copy.label} leagues:</strong> {available.map((item) => item.feature).join(", ")}.
             </p>
             <p className="m-0">
-              <strong>Not available for {copy.label} leagues yet:</strong> {unavailable.map((item) => item.feature).join(", ")}.
+              <strong>Not available for {copy.label} leagues:</strong> {unavailable.map((item) => item.feature).join(", ")}.
             </p>
           </div>
         </details>

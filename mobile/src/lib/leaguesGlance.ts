@@ -201,12 +201,12 @@ export function glanceFailedNote(failed: LeagueGlanceFailedLeague[]): string {
  * summary yet. Not a failure, so kept out of glanceFailedNote. */
 export const ESPN_NOT_SUPPORTED = 'espn_not_supported';
 
-/** "Not available for ESPN leagues yet: A. Open them from My Team." */
+/** "Not available for ESPN leagues: A. Open them from My Team." */
 export function glanceEspnNote(failed: LeagueGlanceFailedLeague[]): string {
   const espn = failed.filter((league) => league.reason === ESPN_NOT_SUPPORTED);
   if (espn.length === 0) return '';
   const names = espn.map((league) => league.league_name).join(', ');
-  return `Not available for ESPN leagues yet: ${names}. Open ${espn.length === 1 ? 'it' : 'them'} from My Team.`;
+  return `Not available for ESPN leagues: ${names}. Open ${espn.length === 1 ? 'it' : 'them'} from My Team.`;
 }
 
 /** "Draft still in progress for 1 league: A." */

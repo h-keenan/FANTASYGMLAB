@@ -1,6 +1,6 @@
 # App Review checklist (build for Apple review, 2.1(a))
 
-**Nothing in this document was run on a phone.** Every "result from code" below comes from reading the code and running the
+**Nothing in this document was run on a phone.** Section G records a run in one iOS simulator (iPhone 17, iOS 26.0) against a mock server. Every "result from code" below comes from reading the code and running the
 automated tests (mobile `npm test`, `tsc`, web `vitest`, the `scripts/check_*` guards). The "real phone" column is empty on
 purpose: two people must fill it in on a real iPhone before the build goes to Apple.
 
@@ -90,7 +90,7 @@ Result key: **pass** = traced in code, handler does something visible; **fixed**
 | Pop-ups over a new account | None. Notifications pre-prompt, "Did this trade happen?" and the daily games are held until the second app open and only for people with a league, one per app open, a close is remembered for the day | **fixed** (the notifications pre-prompt ignored these rules and could open over the first Today; it now follows them) | |
 | Paywall (open, close, restore, legal links) | Opens as a sheet; Done / Skip / swipe close it; Restore says restored or none; legal pages open | pass | |
 | Account screen rows | Each row opens a screen, sheet or setting; Help, Pricing and Support open the browser or mail, or say they could not | **fixed** (link failures were silent) | |
-| Design screen | Not reachable except a 1.5 second long press on the Account heading | open: consider removing from the release build | |
+| Design screen | Not reachable except a 1.5 second long press on the Account heading | fixed: entry is now behind `__DEV__`, absent from release builds | |
 
 ## E. Account with one Sleeper league
 
@@ -107,12 +107,45 @@ Result key: **pass** = traced in code, handler does something visible; **fixed**
 | Notifications pre-prompt | Only from the second app open: "Turn on" asks iOS; "Not now" closes and waits 14 days | **fixed** | |
 | Leagues screen: Friends leagues section | Hidden until the server lists a friends league | pass | |
 
-## F. Hand-off to a deep link (open)
+## F. Hand-off to a deep link (simulator: 15 of 15)
 
 "Practice", "Sample" and the friends buttons finish the cards and then open a `fantasygmlab://` link. The link is read by the
 app's navigator after the stack remounts. The code waits for the navigator to be ready, but the order of those two things
-could not be settled by reading. **Test on a phone first:** Beginner path, tap Practice, confirm Fantasy Sim opens
+could not be settled by reading. The simulator run opened the right screen 15 of 15 times (see G). **Still test on a phone:** Beginner path, tap Practice, confirm Fantasy Sim opens
 and Back does not land on a blank screen.
+
+## G. Simulator run (iPhone 17, iOS 26.0, mock server, Release JS bundle)
+
+Method: most button presses went through a test harness that calls the button's JS handler directly, not a finger. Real
+finger-style taps (mouse clicks on the Simulator window) were used for: Get started, Continue, Sign in, Forgot password, Send reset
+link, Skip, delete-account Cancel and Delete, the ESPN, Fleaflicker, MFL and Yahoo tiles and their Next, Find league and Cancel,
+and opening the player pop-up. Server was a local mock, not the real one. Google sign-in is not shown on the simulator. Apple
+sign-in was not run. Every step was checked by screenshot.
+
+| Path | Simulator | Note |
+|---|---|---|
+| Welcome, Get started, email, password, Sign up | pass | lands on first-run cards |
+| Wrong password | pass | "Invalid login credentials", button usable |
+| No network on sign-in | pass | "Network request failed", spinner stops |
+| Forgot password | pass | neutral "If an account exists" note, Back works |
+| Sign in, sign out, sign up as another account | pass | |
+| Delete account: Cancel, server failure, success | pass | toast on failure; success lands on welcome |
+| First-run cards, Beginner path, every step, Back | pass | football is the only sport shown |
+| First-run cards, Advanced path, every step, Skip on each step | not run | Skip on the welcome card passed (real tap) |
+| Double tap on Connect my league | pass | landed on Home once |
+| Practice, Sample, Fantasy Sim hand-off, cold install | pass | 5 of 5 each, no fix needed |
+| Home, new account, no league | pass | no auto pop-up, no overlap seen |
+| Home menu items for a new account | not run | |
+| Connect Sleeper: found, none, wrong name, no network, Cancel | pass | |
+| Connect ESPN: wrong ID, no network, found (team list), Cancel | pass | fixed leftover "yet" wording on the team list |
+| Connect Fleaflicker, MFL: ID step, validation text, Cancel | pass | found and no-network not run |
+| Connect Yahoo: sign-in card, Cancel | pass | the sign-in itself not run |
+| One-league account: Today, Matchup, Waivers, Trades, Players, My Team | pass | each opened and checked by screenshot |
+| Player pop-up: open and close 5 times, tabs | pass | |
+| Percentile explorer open and close 5 times | not run | |
+| Paywall open, close, restore | not run | |
+| Dark mode, new-account run | not run | |
+| Old server (404 on new endpoints), new account Home and Add league | pass | friends entries hidden, no error shown |
 
 ## Tap-through script (two people, about 30 minutes, fresh install, no mail account set up on one phone)
 

@@ -5,11 +5,11 @@
  * (modules/espn_leagues.py on the API side), so the id itself carries the
  * platform marker. They can feed only the pages listed in
  * ESPN_SUPPORTED_SEGMENTS; every other league-scoped page shows
- * "Not available for ESPN leagues yet" (EspnUnavailableState) instead of
+ * "Not available for ESPN leagues" (EspnUnavailableState) instead of
  * loading, and the API refuses those routes for ESPN ids too.
  */
 
-export const ESPN_NOT_AVAILABLE_MESSAGE = "Not available for ESPN leagues yet.";
+export const ESPN_NOT_AVAILABLE_MESSAGE = "Not available for ESPN leagues.";
 
 /**
  * Fleaflicker ("fleaflicker:{id}:{season}") and MFL ("mfl:{id}:{season}")
@@ -31,9 +31,9 @@ export function isEspnLeagueId(leagueId: string | null | undefined): boolean {
   return importedPlatformLabel(leagueId) !== "";
 }
 
-/** "Not available for MFL leagues yet." for the league's own platform. */
+/** "Not available for MFL leagues." for the league's own platform. */
 export function notAvailableMessage(leagueId: string | null | undefined): string {
-  return `Not available for ${importedPlatformLabel(leagueId) || "ESPN"} leagues yet.`;
+  return `Not available for ${importedPlatformLabel(leagueId) || "ESPN"} leagues.`;
 }
 
 /** First path segment of every league-scoped page an ESPN league can open. */

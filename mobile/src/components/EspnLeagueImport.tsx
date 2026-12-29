@@ -269,7 +269,7 @@ export default function EspnLeagueImport({
             {available.map((item) => item.feature).join(', ')}.
           </AppText>
           <AppText style={styles.featureText}>
-            <AppText style={styles.featureStrong}>Not available for {copy.label} leagues yet: </AppText>
+            <AppText style={styles.featureStrong}>Not available for {copy.label} leagues: </AppText>
             {unavailable.map((item) => item.feature).join(', ')}.
           </AppText>
         </View>

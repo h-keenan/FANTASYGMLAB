@@ -4,7 +4,7 @@ import type { LandingVisualKey } from "@/lib/onboardingFlow";
  * Copy and facts for the logged-out landing page. Pure data, no invented numbers or people.
  *
  * Platform status is read from the connectors (modules/sleeper_leagues.py, espn_leagues.py, yahoo_leagues.py,
- * fleaflicker_leagues.py, mfl_leagues.py) and the server's own "Not available for ESPN leagues yet" notice: Sleeper is
+ * fleaflicker_leagues.py, mfl_leagues.py) and the server's own "Not available for ESPN leagues" notice: Sleeper is
  * the only platform with every page. The others import the roster, matchup and trade grader.
  */
 export interface LandingPlatform {

@@ -587,7 +587,7 @@ export default function RootNavigator() {
           <AppStack.Screen name="TeamRoster" component={TeamRosterScreen} />
           <AppStack.Screen name="News" component={NewsScreen} options={{ title: 'News' }} />
           <AppStack.Screen name="More" component={MoreScreen} options={{ title: 'Account' }} />
-          <AppStack.Screen name="Design" component={DesignScreen} options={{ title: 'Design' }} />
+          {__DEV__ ? <AppStack.Screen name="Design" component={DesignScreen} options={{ title: 'Design' }} /> : null}
           <AppStack.Screen name="SampleLeague" component={SampleLeagueScreen} options={{ title: 'Sample league' }} />
           <AppStack.Screen name="LegalPage" component={LegalPageScreen} />
           <AppStack.Screen name="Basketball" component={BasketballScreen} options={{ title: 'My week' }} />

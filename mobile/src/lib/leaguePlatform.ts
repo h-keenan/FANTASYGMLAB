@@ -10,7 +10,7 @@
  * lib/leaguePlatform.ts.
  */
 
-export const ESPN_NOT_AVAILABLE_MESSAGE = 'Not available for ESPN leagues yet.';
+export const ESPN_NOT_AVAILABLE_MESSAGE = 'Not available for ESPN leagues.';
 
 /**
  * Fleaflicker ("fleaflicker:{id}:{season}") and MFL ("mfl:{id}:{season}")
@@ -30,9 +30,9 @@ export function isEspnLeagueId(leagueId: string | null | undefined): boolean {
   return importedPlatformLabel(leagueId) !== '';
 }
 
-/** "Not available for MFL leagues yet." for the league's own platform. */
+/** "Not available for MFL leagues." for the league's own platform. */
 export function notAvailableMessage(leagueId: string | null | undefined): string {
-  return `Not available for ${importedPlatformLabel(leagueId) || 'ESPN'} leagues yet.`;
+  return `Not available for ${importedPlatformLabel(leagueId) || 'ESPN'} leagues.`;
 }
 
 /** League-scoped stack routes an ESPN league can open. Trades opens on its
