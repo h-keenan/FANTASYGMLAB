@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
@@ -75,46 +75,57 @@ export default function MovesScreen() {
           : moves?.message || (moves ? 'Nothing needs you right now.' : null);
   const missing = (moves?.missing_leagues ?? []).map((m) => m.league_name).filter(Boolean);
 
+  // One flat list: the open moves, then (when there are any) a "Checked off" heading and the done ones.
+  const rows: MoveListRow[] = [...todo.map((m): MoveListRow => ({ kind: 'move', key: m.id, move: m })), ...(done.length ? [{ kind: 'section' as const, key: 'section-done' }, ...done.map((m): MoveListRow => ({ kind: 'move', key: m.id, move: m }))] : [])];
+
   return (
-    <ScrollView
-      contentContainerStyle={{ paddingTop: headerHeight + spacing.md, paddingBottom: footerClearance(insets.bottom, spacing.xl), paddingHorizontal: spacing.lg, gap: spacing.md }}
+    <FlatList
+      data={rows}
+      keyExtractor={(row) => row.key}
+      contentContainerStyle={{ paddingTop: headerHeight + spacing.md, paddingBottom: footerClearance(insets.bottom, spacing.xl), paddingHorizontal: spacing.lg }}
+      ItemSeparatorComponent={RowGap}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textSecondary} />}
+      initialNumToRender={10}
+      windowSize={7}
       testID="moves-screen"
-    >
-      <AppText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
-        {todo.length ? `${todo.length} ${todo.length === 1 ? 'move' : 'moves'} to make` : 'Moves'}
-      </AppText>
-      {offline && stale ? <DeskNote text={`You are offline. Showing what we last loaded. ${lastUpdatedText(stale, now)}.`} /> : null}
-      {saveFailed ? <DeskNote text="That did not save. Try again." /> : null}
-      {loading ? <DeskSkeleton beginner /> : null}
-      {message ? <DeskNote text={message} /> : null}
-      {todo.length ? (
-        <View style={styles.list}>
-          {todo.map((m) => (
-            <MoveRow key={m.id} move={m} player={who(m)} now={now} onOpen={() => open(m)} onToggle={ranked ? () => toggle(m) : undefined} />
-          ))}
+      ListHeaderComponentStyle={styles.header}
+      ListHeaderComponent={
+        <View style={styles.headerGap}>
+          <AppText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
+            {todo.length ? `${todo.length} ${todo.length === 1 ? 'move' : 'moves'} to make` : 'Moves'}
+          </AppText>
+          {offline && stale ? <DeskNote text={`You are offline. Showing what we last loaded. ${lastUpdatedText(stale, now)}.`} /> : null}
+          {saveFailed ? <DeskNote text="That did not save. Try again." /> : null}
+          {loading ? <DeskSkeleton beginner /> : null}
+          {message ? <DeskNote text={message} /> : null}
         </View>
-      ) : null}
-      {done.length ? (
-        <>
+      }
+      renderItem={({ item: row }) =>
+        row.kind === 'section' ? (
           <AppText style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
             Checked off
           </AppText>
-          <View style={styles.list}>
-            {done.map((m) => (
-              <MoveRow key={m.id} move={m} player={who(m)} now={now} onOpen={() => open(m)} onToggle={ranked ? () => toggle(m) : undefined} />
-            ))}
-          </View>
-        </>
-      ) : null}
-      {missing.length ? <DeskNote text={`${missing.join(', ')} could not be read, so its moves are not here yet.`} /> : null}
-      {moves?.locked_kinds?.length && moves.state !== 'unavailable' ? <DeskNote text="Waiver and trade moves are part of Pro." action="See Pro" onAction={() => navigation.navigate('Paywall')} /> : null}
-      {ranked && list.length ? <AppText style={[styles.fine, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>
-        Checking a move off only marks it here. It never changes your league.
-      </AppText> : null}
-    </ScrollView>
+        ) : (
+          <MoveRow move={row.move} player={who(row.move)} now={now} onOpen={() => open(row.move)} onToggle={ranked ? () => toggle(row.move) : undefined} />
+        )
+      }
+      ListFooterComponentStyle={styles.footer}
+      ListFooterComponent={
+        <View style={styles.headerGap}>
+          {missing.length ? <DeskNote text={`${missing.join(', ')} could not be read, so its moves are not here yet.`} /> : null}
+          {moves?.locked_kinds?.length && moves.state !== 'unavailable' ? <DeskNote text="Waiver and trade moves are part of Pro." action="See Pro" onAction={() => navigation.navigate('Paywall')} /> : null}
+          {ranked && list.length ? <AppText style={[styles.fine, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>
+            Checking a move off only marks it here. It never changes your league.
+          </AppText> : null}
+        </View>
+      }
+    />
   );
 }
+
+type MoveListRow = { kind: 'move'; key: string; move: DeskMove } | { kind: 'section'; key: string };
+
+const RowGap = () => <View style={{ height: spacing.md }} />;
 
 function MoveRow({ move, player, onOpen, onToggle, now: t }: { move: DeskMove; player: PhotoCardPlayer | null; onOpen: () => void; onToggle?: () => void; now: number }) {
   const { colors, isDark } = usePanel();
@@ -144,6 +155,8 @@ const styles = StyleSheet.create({
   title: { fontSize: FS.display, lineHeight: 40, fontWeight: fontWeights.bold, paddingHorizontal: spacing.xs },
   section: { fontSize: FS.bodySm, fontWeight: fontWeights.semibold, paddingHorizontal: spacing.xs },
   fine: { fontSize: FS.bodySm, lineHeight: 20, paddingHorizontal: spacing.xs },
-  list: { gap: spacing.md },
+  header: { marginBottom: spacing.md },
+  headerGap: { gap: spacing.md },
+  footer: { marginTop: spacing.md },
   check: { width: 52, minHeight: 64, alignItems: 'center', justifyContent: 'center' },
 });

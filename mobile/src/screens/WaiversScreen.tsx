@@ -27,7 +27,7 @@ import { LargeTitle, SectionTitle } from '../components/TitleKit';
 import { WAIVER_COPY, WAIVER_ROW_COPY, WAIVER_TAB_LABELS, waiverPositionChipLabel } from '../lib/waiverHeroView';
 import { moreCountLabel, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN } from '../lib/waiverPickView';
 import { Collapse } from '../components/Presence';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 
@@ -135,6 +135,9 @@ function reasonMessage(reason: string): string | null {
  * uppercase kicker plus an optional one-line caption underneath, replacing
  * a mix of ad hoc labels so "Priority Adds," "Best Available by Position,"
  * and "All Free Agents" all read as one family of section boundary. */
+/** A board fetched this recently is not fetched again when the Waivers tab regains focus. */
+const WAIVERS_FOCUS_FRESH_MS = 30 * 1000;
+
 export default function WaiversScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
@@ -144,6 +147,8 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName, playerId: deepLinkPlayerId } = route.params;
   const listRef = useRef<FlatList<WaiverPlayer | ExploreRow>>(null);
+  // Tapping the open Waivers tab in the footer scrolls the list to the top (after popping the tab's stack to this page).
+  useScrollToTop(listRef);
   const listWrapRef = useRef<View>(null);
   const scrollY = useRef(0);
   const handledDeepLink = useRef<string | null>(null);
@@ -202,9 +207,14 @@ export default function WaiversScreen({ route, navigation }: Props) {
     });
   }, [navigation, leagueId, styles]);
 
+  // The board loaded for (league, lens, reload) at this time. Waivers stays mounted in its tab, so coming back to it within
+  // the freshness window keeps what is on screen instead of fetching and re-rendering the whole board again.
+  const loadedAt = useRef<{ key: string; at: number } | null>(null);
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
+      const loadKey = `${leagueId}|${lens}|${reloadToken}`;
+      if (loadedAt.current && loadedAt.current.key === loadKey && Date.now() - loadedAt.current.at < WAIVERS_FOCUS_FRESH_MS) return undefined;
       (async () => {
         try {
           setError(null);
@@ -233,6 +243,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
               : { faab: result.faab_remaining != null ? formatMoney(result.faab_remaining) : '—', faabAmount: result.faab_remaining ?? null, faabLabel: 'FAAB' }),
           });
           setNotice(result.reason ? reasonMessage(result.reason) : null);
+          loadedAt.current = { key: loadKey, at: Date.now() };
         } catch (err) {
           if (!cancelled) setError(toUserErrorMessage(err, 'Failed to load waivers.'));
         } finally {

@@ -5,7 +5,7 @@ import * as Notifications from 'expo-notifications';
 import { StackActions } from '@react-navigation/routers';
 
 import { api, type RankedPlayer } from './api';
-import { navigationRef } from '../navigation/navigationRef';
+import { navigateInOpenTab, navigationRef } from '../navigation/navigationRef';
 import { resolvePushTapTarget } from './pushRouting';
 import { createPushTapQueue } from './pushTapQueue';
 import { announcePushTapCategory } from './pushKeepPromptStore';
@@ -152,27 +152,27 @@ function routeNotificationTap(data: unknown): void {
   announcePushTapCategory(data);
 
   if (target.screen === 'TradeHistory') {
-    navigationRef.navigate('TradeHistory');
+    navigateInOpenTab('TradeHistory');
     return;
   }
 
   if (target.screen === 'GmGame') {
-    navigationRef.navigate('GmGame');
+    navigateInOpenTab('GmGame');
     return;
   }
 
   if (target.screen === 'Basketball') {
-    navigationRef.navigate('Basketball');
+    navigateInOpenTab('Basketball');
     return;
   }
 
   if (target.screen === 'Matchup' || target.screen === 'Waivers' || target.screen === 'Trades') {
-    navigationRef.navigate(target.screen, { leagueId: target.leagueId, leagueName: target.leagueName });
+    navigateInOpenTab(target.screen, { leagueId: target.leagueId, leagueName: target.leagueName });
     return;
   }
 
   if (target.screen === 'NewsFeed') {
-    navigationRef.navigate('News', {
+    navigateInOpenTab('News', {
       initialTab: 'nfl',
       ...(target.leagueId ? { leagueId: target.leagueId, leagueName: target.leagueName } : {}),
     });
@@ -180,7 +180,7 @@ function routeNotificationTap(data: unknown): void {
   }
 
   if (target.screen === 'News') {
-    navigationRef.navigate('News', {
+    navigateInOpenTab('News', {
       initialTab: target.initialTab,
       leagueId: target.leagueId,
       leagueName: target.leagueName,
@@ -209,7 +209,7 @@ function routeNotificationTap(data: unknown): void {
       rank_unavailable_reason: null,
       opportunity_label: null,
     };
-    navigationRef.navigate('PlayerDetail', {
+    navigateInOpenTab('PlayerDetail', {
       player,
       leagueId: target.leagueId,
       leagueName: target.leagueName,

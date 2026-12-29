@@ -64,7 +64,7 @@ import { rankLine, rookieBadge, tierOpportunityMismatchCaption, opportunityUsage
 import { queryKeys } from '../lib/queryKeys';
 import { isOnWaiverList } from '../lib/waiverHighlight';
 import { playerSubRatings } from '../lib/subRatings';
-import { navigationRef } from '../navigation/navigationRef';
+import { navigateInOpenTab, navigationRef } from '../navigation/navigationRef';
 import { nextSheetSnap, orderPlayerSheetTabs, peekSheetHeight, type SheetSnap } from '../lib/playerAnatomy';
 import { layout, radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
 import { SheetCloseButton } from './SheetChrome';
@@ -309,7 +309,7 @@ export default function PlayerQuickViewSheet({
     if (!request.league) return;
     onClose();
     if (navigationRef.isReady()) {
-      navigationRef.navigate('Waivers', {
+      navigateInOpenTab('Waivers', {
         leagueId: request.league.leagueId,
         leagueName: request.league.leagueName,
         playerId: player.player_id,
@@ -330,14 +330,14 @@ export default function PlayerQuickViewSheet({
     if (!navigationRef.isReady()) return;
     // With a league the full profile can open, so land on its News tab;
     // otherwise fall back to the player-filtered News screen.
-    if (target) navigationRef.navigate('PlayerDetail', { ...target, initialTab: 'news' });
-    else navigationRef.navigate('News', { playerId: player.player_id, playerName: name });
+    if (target) navigateInOpenTab('PlayerDetail', { ...target, initialTab: 'news' });
+    else navigateInOpenTab('News', { playerId: player.player_id, playerName: name });
   };
 
   const openFullProfile = () => {
     if (!target) return;
     onClose();
-    if (navigationRef.isReady()) navigationRef.navigate('PlayerDetail', target);
+    if (navigationRef.isReady()) navigateInOpenTab('PlayerDetail', target);
   };
 
   const shownBio = bio ? pqvBioForContext(bio, isSim) : null;

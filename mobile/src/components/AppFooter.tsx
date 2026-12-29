@@ -1,8 +1,7 @@
-import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Keyboard, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { StackActions } from '@react-navigation/routers';
 
 import AppText from './AppText';
 import BottomPill from './BottomPill';
@@ -10,6 +9,7 @@ import PressableScale from './PressableScale';
 import TabIcon from './TabIcon';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { navigationRef } from '../navigation/navigationRef';
+import { goToFooterTab } from '../navigation/footerNavigation';
 import { appFooterChrome } from '../lib/appFooterChrome';
 import { footerActiveTab, footerEnabled, footerLeagueOf, footerTabs, footerTabTarget, type FooterLeague } from '../lib/appFooter';
 import { bottomTabAriaLabel } from '../lib/bottomNav';
@@ -34,6 +34,9 @@ import { FS, radii, spacing, type ThemeColors } from '../theme';
  * scrolling up (lib/footerScrollStore.ts, instant under Reduce Motion), and hides while the keyboard is open.
  * Not drawn on the Fantasy Sim (it owns its bar), the first-run flow, modals, or tablets.
  */
+/** Taps closer together than this count as one (a double tap, or a tap during the tab switch). */
+const TAP_GUARD_MS = 250;
+
 export default function AppFooter({ routeName, routeParams, hideChrome }: { routeName: string | undefined; routeParams: object | undefined; hideChrome: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -102,13 +105,16 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
 
   const tabs = footerTabs();
   const lit = footerActiveTab(routeName);
+  const lastTap = useRef(0);
   const go = (key: string) => {
-    if (key === lit) return;
     const target = footerTabTarget(key, league);
     if (!target || !navigationRef.isReady()) return;
+    // One tap, one move: a second tap inside a transition is dropped instead of queueing a second navigation.
+    const at = Date.now();
+    if (at - lastTap.current < TAP_GUARD_MS) return;
+    lastTap.current = at;
     haptic('select');
-    // popTo reuses an existing screen instance, so hopping between tabs never grows the back stack (same rule as the orb sheet).
-    navigationRef.dispatch(StackActions.popTo(target.name, target.params));
+    goToFooterTab(key, target);
   };
 
   if (!presence.mounted) return null;

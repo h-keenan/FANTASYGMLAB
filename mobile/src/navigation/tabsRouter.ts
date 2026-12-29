@@ -1,0 +1,103 @@
+/**
+ * Routing for the Tabs host, as a router override on the root stack (no React Native imports: node-testable).
+ *
+ * Screens and services still navigate by page name (`navigate('Players', ...)`, `popTo('Trades', ...)`, push taps, deep
+ * links). Those five names are no longer registered in the root stack: they are the roots of the tabs' own stacks. An
+ * action that names one of them reaches the root router (it bubbles up from wherever it started) and is rewritten
+ * here into "go to Tabs, show that tab, show that page as its root, with these params". The old calls keep working
+ * unchanged.
+ *
+ * League safety: the Tabs route remembers which league its tabs show (`lg`). An action for a DIFFERENT league replaces
+ * the Tabs route with a fresh one (new key), so every tab remounts empty and can never show the previous league's data.
+ */
+import type { NavigationAction, NavigationState, ParamListBase, PartialState, Router, RouterConfigOptions } from '@react-navigation/routers';
+
+import { TABS_ROUTE, tabForRoute } from './routeTable.ts';
+
+type AnyState = NavigationState<ParamListBase> | PartialState<NavigationState<ParamListBase>>;
+type AnyRoute = { key?: string; name: string; params?: object | undefined; state?: AnyState };
+
+/** The page name and params an action asks for, when it asks for one of the five tab roots; else null. */
+export function tabRootRequest(action: NavigationAction): { name: string; params: Record<string, unknown> | undefined } | null {
+  if (action.type !== 'NAVIGATE' && action.type !== 'PUSH' && action.type !== 'POP_TO' && action.type !== 'REPLACE') return null;
+  const payload = (action.payload ?? {}) as { name?: string; params?: Record<string, unknown> };
+  if (!payload.name || !tabForRoute(payload.name)) return null;
+  return { name: payload.name, params: payload.params };
+}
+
+function leagueIdOf(params: Record<string, unknown> | undefined): string | undefined {
+  const id = params?.leagueId;
+  return typeof id === 'string' && id ? id : undefined;
+}
+
+/** The params the Tabs route gets to show `name` as its tab's root. `lg` is the league the tabs belong to. */
+export function tabsRouteParams(name: string, params: Record<string, unknown> | undefined): Record<string, unknown> {
+  const tab = tabForRoute(name);
+  const out: Record<string, unknown> = { screen: tab?.tab, params: { screen: name, params, pop: true } };
+  const lg = leagueIdOf(params);
+  if (lg) out.lg = lg;
+  return out;
+}
+
+let keyCounter = 0;
+
+/** A copy of `state` without the route with this key, anywhere in the tree. Null when it is not there or is the only route of its stack. */
+export function removeRouteDeep<S extends AnyState>(state: S, key: string): S | null {
+  const routes = (state.routes ?? []) as AnyRoute[];
+  const at = routes.findIndex((r) => r.key === key);
+  if (at >= 0) {
+    if (routes.length < 2) return null;
+    const nextRoutes = routes.filter((_, i) => i !== at);
+    const index = Math.min(Math.max(0, (state.index ?? routes.length - 1) - (at <= (state.index ?? routes.length - 1) ? 1 : 0)), nextRoutes.length - 1);
+    return { ...state, routes: nextRoutes, index } as S;
+  }
+  for (let i = 0; i < routes.length; i += 1) {
+    const child = routes[i].state;
+    if (!child) continue;
+    const next = removeRouteDeep(child, key);
+    if (next) {
+      const nextRoutes = routes.map((r, j) => (j === i ? { ...r, state: next } : r));
+      return { ...state, routes: nextRoutes } as S;
+    }
+  }
+  return null;
+}
+
+/** The Tabs params an action asks for, either by naming a tab root page or by navigating to Tabs with a league (`lg`). */
+function tabsParamsFor(action: NavigationAction): Record<string, unknown> | null {
+  const request = tabRootRequest(action);
+  if (request) return tabsRouteParams(request.name, request.params);
+  if (action.type === 'NAVIGATE') {
+    const payload = (action.payload ?? {}) as { name?: string; params?: Record<string, unknown> };
+    if (payload.name === TABS_ROUTE && typeof payload.params?.lg === 'string') return payload.params;
+  }
+  return null;
+}
+
+/** Router override for the root stack. Pass to `<Stack.Navigator UNSTABLE_router={rootTabsRouter}>`. */
+export function rootTabsRouter<R extends Router<NavigationState<ParamListBase>, NavigationAction>>(original: R): Partial<R> {
+  return {
+    getStateForAction(state: NavigationState<ParamListBase>, action: NavigationAction, options: RouterConfigOptions) {
+      const params = tabsParamsFor(action);
+      if (!params) return original.getStateForAction(state, action, options);
+
+      let base = state;
+      // A redirect page (replace('Dashboard') from a retired route) must not stay behind in its stack.
+      if (action.type === 'REPLACE' && action.source) {
+        const removed = removeRouteDeep(state, action.source);
+        if (removed) base = removed;
+      }
+
+      const tabsRoute = base.routes.find((r) => r.name === TABS_ROUTE);
+      const wanted = params.lg as string | undefined;
+      const had = (tabsRoute?.params as { lg?: string } | undefined)?.lg;
+      if (tabsRoute && wanted && had && wanted !== had) {
+        keyCounter += 1;
+        base = { ...base, routes: base.routes.map((r) => (r === tabsRoute ? { ...r, key: `${TABS_ROUTE}-${wanted}-${keyCounter}`, state: undefined, params: undefined } : r)) };
+      }
+
+      const next = original.getStateForAction(base, { type: 'NAVIGATE', payload: { name: TABS_ROUTE, params, pop: true } } as NavigationAction, options);
+      return next ?? null;
+    },
+  } as Partial<R>;
+}

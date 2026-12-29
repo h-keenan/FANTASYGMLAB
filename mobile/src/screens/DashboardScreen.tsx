@@ -1,11 +1,11 @@
 import { TERMS } from '../lib/terms';
 import FirstValueOfferCard from '../components/FirstValueOfferCard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { InteractionManager, ScrollView, StyleSheet, View } from 'react-native';
 import AppText from '../components/AppText';
 import ValueStat from '../components/ValueStat';
 import EmptyState from '../components/EmptyState';
-import { CommonActions, useFocusEffect } from '@react-navigation/native';
+import { CommonActions, useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
@@ -201,6 +201,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // scrolls to it. The param is cleared once handled so the bell works again.
   const focusAlerts = route.params.focus === 'alerts';
   const scrollRef = useRef<ScrollView>(null);
+  // Tapping the open Today tab in the footer scrolls to the top (after popping the tab's stack to this page).
+  useScrollToTop(scrollRef);
   const alertsY = useRef<number | null>(null);
   const scrollToAlerts = useCallback(() => {
     if (!focusAlerts || alertsY.current == null) return;
@@ -238,6 +240,17 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const fullPassSettled = !isRestoring && dashboardQuery.fetchStatus === 'idle';
   const { open: belowFoldOpen, arm: armBelowFold, settle: settleBelowFold } = useAfterFullDashboard(leagueId);
   const gates = todayQueryGates(isRestoring, belowFoldOpen);
+  // The next tab over (Team) loads from this cache when opened: warm its two reads once Today has fully settled and the screen is
+  // idle. Same gate as the other below-the-fold reads, so it never competes with the full dashboard pass; one request each,
+  // skipped when the cache is already fresh (prefetchQuery honours staleTime).
+  useEffect(() => {
+    if (!belowFoldOpen) return;
+    const task = InteractionManager.runAfterInteractions(() => {
+      void queryClient.prefetchQuery({ queryKey: queryKeys.myTeam(leagueId), queryFn: () => api.getLeagueMyTeam(leagueId) });
+      void queryClient.prefetchQuery({ queryKey: queryKeys.myTeamNeeds(leagueId), queryFn: () => api.getLeagueMyTeamNeeds(leagueId) });
+    });
+    return () => task.cancel();
+  }, [belowFoldOpen, leagueId, queryClient]);
   useEffect(() => {
     if (firstPaintDone && !fullPassSettled) armBelowFold();
   }, [firstPaintDone, fullPassSettled, armBelowFold]);

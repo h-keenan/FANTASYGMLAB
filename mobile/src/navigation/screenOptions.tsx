@@ -1,0 +1,102 @@
+import React from 'react';
+import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
+
+import BrandMark from '../components/BrandMark';
+import HeaderBackdrop from '../components/HeaderBackdrop';
+import MenuHeaderButton from '../components/MenuHeaderButton';
+import type { ThemeColors } from '../theme';
+import type { RootRouteName } from './routeTable';
+
+const renderMenuButton = () => <MenuHeaderButton />;
+const renderBrandMark = () => <BrandMark width={48} />;
+const renderHeaderBackdrop = () => <HeaderBackdrop />;
+
+/**
+ * Options every native stack in the app shares (the root stack and the five tab stacks).
+ *
+ * The header is transparent so each screen's own wash extends up behind it (every screen adds top padding from
+ * useHeaderHeight), and HeaderBackdrop keeps scrolling content from showing through the title and chips.
+ * The screen itself is OPAQUE (contentStyle = the solid app colour; each screen draws the stadium picture itself, see
+ * screens.tsx), so a push is the platform's own slide with the interactive swipe-back on iOS, and a page never shows
+ * the one under it through itself. `reduceMotion` swaps the slide for a plain fade.
+ */
+export function stackScreenOptions(colors: ThemeColors, reduceMotion: boolean): NativeStackNavigationOptions {
+  return {
+    // "minimal" keeps just the chevron (the default repeats the previous page's title as a redundant pill).
+    headerBackButtonDisplayMode: 'minimal',
+    headerTransparent: true,
+    headerStyle: { backgroundColor: 'transparent' },
+    headerBackground: renderHeaderBackdrop,
+    headerTintColor: colors.textPrimary,
+    headerShadowVisible: false,
+    headerTitleAlign: 'center',
+    contentStyle: { backgroundColor: colors.background },
+    animation: reduceMotion ? 'fade' : 'default',
+  };
+}
+
+/** Per-page options (title, menu button, modal presentation). Pages not listed use the shared defaults. */
+export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeStackNavigationOptions | undefined {
+  switch (name) {
+    case 'Onboarding':
+      return { headerShown: false, gestureEnabled: false };
+    case 'Moves':
+      return { title: 'Moves', headerRight: renderMenuButton };
+    case 'YourPlayers':
+      return { title: 'Your players', headerRight: renderMenuButton };
+    case 'GameDetail':
+      return { title: '', headerRight: renderMenuButton };
+    case 'Play':
+      return { title: 'Play', headerRight: renderMenuButton };
+    case 'Home':
+      return { title: 'Leagues', headerTitle: renderBrandMark, headerRight: renderMenuButton };
+    case 'News':
+      return { title: 'News' };
+    case 'More':
+      return { title: 'Account' };
+    case 'Design':
+      return { title: 'Design' };
+    case 'SampleLeague':
+      return { title: 'Sample league' };
+    case 'Basketball':
+      return { title: 'My week' };
+    case 'BasketballRecap':
+      return { title: 'Week recap' };
+    case 'FirstLeagueGuide':
+      return { title: 'Start your first league' };
+    case 'HowWeEvaluate':
+      return { title: 'How We Evaluate' };
+    case 'TradeHistory':
+      return { title: 'Trade History' };
+    case 'Community':
+      return { title: 'Community' };
+    case 'Features':
+      return { title: 'What FantasyDesk can do' };
+    case 'GmGame':
+      return { title: 'Fantasy Sim' };
+    case 'SimLobby':
+      return { title: 'Public leagues' };
+    case 'SimLobbyCreate':
+      return { title: 'New sim league' };
+    case 'SimLobbyDetail':
+      return { title: 'Friend league' };
+    case 'FriendLeagueCreate':
+      return { title: 'Make your league' };
+    case 'FriendLeagueInvite':
+      return { title: 'League made' };
+    case 'FriendLeagueHome':
+      return { title: 'My league' };
+    case 'FriendInvite':
+      return { title: 'League invite' };
+    case 'Lesson':
+      return { title: 'Lesson' };
+    case 'FounderAnalytics':
+      return { title: 'Founder Analytics' };
+    case 'Paywall':
+      return { presentation: 'modal', title: 'Pro', animation: 'default', contentStyle: { backgroundColor: colors.background } };
+    case 'TrialLapsed':
+      return { presentation: 'modal', headerShown: false, animation: 'default', contentStyle: { backgroundColor: colors.background } };
+    default:
+      return undefined;
+  }
+}

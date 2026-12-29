@@ -3,6 +3,7 @@ import { NAV_PAGES } from './navCatalog.ts';
 import { ROUTE_BY_PAGE } from './orbTabs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ALL_ROUTES } from '../navigation/routeTable.ts';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +25,7 @@ test('ids are unique, groups are known and none is empty', () => {
 
 test('every item opens a screen that is registered in the navigator', () => {
   for (const item of FEATURE_ITEMS) {
-    assert.match(navigator, new RegExp(`AppStack\\.Screen\\s+name="${item.route}"`), `${item.id} -> ${item.route}`);
+    assert.ok(ALL_ROUTES.includes(item.route), `${item.id} -> ${item.route}`);
     assert.match(navigator, new RegExp(`^  ${item.route}: `, 'm'), `${item.id} param list entry`);
   }
 });

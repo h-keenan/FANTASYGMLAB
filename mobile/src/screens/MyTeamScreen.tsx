@@ -1,10 +1,12 @@
 import { TERMS } from '../lib/terms';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import Icon from '../components/Icon';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
+import { shouldRefetchOnFocus } from '../lib/focusRefetch';
+import { STALE_TIME_MS } from '../lib/queryClient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -97,6 +99,9 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
+  // Tapping the open Team tab in the footer scrolls to the top (after popping the tab's stack to this page).
+  const scrollRef = useRef<ScrollView>(null);
+  useScrollToTop(scrollRef);
   const { colors } = useThemeMode();
   const [tab, setTab] = useState<MyTeamTab>('roster');
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -152,8 +157,14 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   // Re-check on regaining focus; cached data stays on screen throughout.
   useFocusEffect(
     useCallback(() => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myTeam(leagueId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.teamRankings(leagueId) });
+      // Only what is older than its freshness window (or was invalidated by an edit): this tab stays mounted, so a plain
+      // invalidate here would refetch both requests on every return to it.
+      const now = Date.now();
+      for (const queryKey of [queryKeys.myTeam(leagueId), queryKeys.teamRankings(leagueId)]) {
+        if (shouldRefetchOnFocus(queryClient.getQueryState(queryKey), now, STALE_TIME_MS)) {
+          void queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
+        }
+      }
     }, [queryClient, leagueId]),
   );
 
@@ -302,7 +313,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+      <ScrollView {...FOOTER_SCROLL} ref={scrollRef} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
         <PageFamilyTabs family="team" active="roster" leagueId={leagueId} leagueName={leagueName} padded={false} />
         {myTeamData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeamData.sleeper_data_as_of} /> : null}
 
