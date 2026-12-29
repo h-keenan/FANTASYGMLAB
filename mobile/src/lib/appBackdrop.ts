@@ -91,3 +91,14 @@ export function worstCaseBackdrop(recipe: BackdropRecipe): [number, number, numb
   }
   return best as [number, number, number];
 }
+
+/**
+ * Drift timing, from the website's keyframes (web-next app/globals.css): the aurora eases back and forth over 18s
+ * (onboarding-aurora-drift), the field lines slide at web's 480px per 14s (so one 104px period takes 3.0s, and a period is seamless), the
+ * light sweep crosses every 9s. Transform and opacity only, so the app runs all of it on the UI thread.
+ */
+export const FIELD_DRIFT = {
+  auroraMs: 18000,
+  fieldMs: Math.round((FIELD_PERIOD / 480) * 14000),
+  sweepMs: 9000,
+} as const;
