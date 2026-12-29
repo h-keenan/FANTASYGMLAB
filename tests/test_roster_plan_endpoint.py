@@ -164,6 +164,10 @@ def test_gather_hands_the_existing_surfaces_outputs_to_the_builder(svc, monkeypa
     # This week's lineup inputs (My Team's own: projections, byes, started games) reach the builder; nothing reads the network here.
     monkeypatch.setattr(svc, "_roster_plan_week_context", lambda *a, **k: {
         "week": 8, "weekly_points": {"t1": 9.0}, "bye_ids": [], "started_ids": ["q1"], "kickoff_by_player": {"t1": "2026-12-28T18:00:00+00:00"}})
+    drop_calls = []
+    monkeypatch.setattr(svc, "_roster_plan_drop_suggestions", lambda **k: drop_calls.append(k) or {
+        "f1": {"drop": {"player_id": "w3", "name": "Wes Three", "action": "drop", "reasons": ["bench depth"], "effect": {"lineup_points_ros": 0.0, "weeks": 3}},
+               "alternatives": [], "no_good_drop": False}})
     seen_teams = []
     monkeypatch.setattr(svc, "_roster_plan_game_lines", lambda league, teams: seen_teams.extend(teams) or {
         "KC": {"week": 8, "opponent": "LV", "is_home": True, "spread_line": -3.0, "total_line": 47.0}})
@@ -185,6 +189,7 @@ def test_gather_hands_the_existing_surfaces_outputs_to_the_builder(svc, monkeypa
     assert len(trade) + len(waiver) == 1
     assert [r["reason"] for r in plan["rejected"]] == [roster_plan.R_HOLE_ALREADY_FILLED]
     assert out["trade_window"]["trade_deadline_passed"] is False
+    assert [a["player_id"] for a in drop_calls[0]["adds"]] == ["f1"]  # the same drop engine as the Waivers page is asked for each add
     assert "KC" in seen_teams and "game_lines_unavailable" not in plan["missing"]  # the roster's and the add's teams were asked for
     assert plan["week_state"]["locked_count"] == 1 and plan["week_state"]["next_kickoff_at"] == "2026-12-28T18:00:00+00:00"
 
@@ -213,6 +218,7 @@ def test_gather_reports_failed_reads_as_unavailable_not_empty(svc, monkeypatch):
     monkeypatch.setattr(svc.derived_cache, "derive_frame_key", lambda base, derived, *a, **k: derived)
     monkeypatch.setattr(svc, "_roster_plan_week_context", boom)  # a failed week-inputs read must not take the plan down
     monkeypatch.setattr(svc, "_roster_plan_game_lines", boom)
+    monkeypatch.setattr(svc, "_roster_plan_drop_suggestions", boom)
 
     plan = svc._build_roster_plan_payload(
         user={"id": "user-1", "_access_token": "tok"}, config=None, league_id="abc", lens="Dynasty", league=LEAGUE,
@@ -223,3 +229,42 @@ def test_gather_reports_failed_reads_as_unavailable_not_empty(svc, monkeypatch):
                  "trades_unavailable", "playoff_odds_unavailable", "game_lines_unavailable"):
         assert code in plan["missing"], code
     assert plan["steps"] == [] or all(s["kind"] in ("hold", "lineup") for s in plan["steps"])
+
+
+def test_failed_drop_suggestions_are_reported_and_the_adds_are_not_offered_on_a_full_roster(svc, monkeypatch):
+    valued = _frame()
+    full = ["q1", "r1", "r2", "w1", "w2", "t1", "w3"]
+    my_roster = {"roster_id": 1, "players": full, "starters": []}
+    small = {**LEAGUE, "roster_positions": ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX"]}  # seven active spots: the roster is full
+
+    def boom(*a, **k):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(svc.league_value_settings, "build_valued_players_frame_cached", lambda **k: valued)
+    monkeypatch.setattr(svc.sleeper, "get_rosters", lambda *a, **k: [my_roster])
+    monkeypatch.setattr(svc.league_rankings, "build_league_rankings_frame_cached", lambda **k: pd.DataFrame())
+    monkeypatch.setattr(svc, "_resolve_trade_posture", lambda *a, **k: {"key": "retool", "group": "retool", "label": "Retool", "source": "auto"})
+    monkeypatch.setattr(svc.team_profile_module, "league_team_profiles_cached", lambda **k: {"teams": {"1": {"age": {}, "picks": {"assets": [], "count": 0}}}})
+    monkeypatch.setattr(svc.roster_value_model, "league_needs", lambda **k: SimpleNamespace(for_roster=lambda rid: {"positions": [
+        {"position": "RB", "tier": "primary", "need_type": "starter", "starters": 2, "wire_verdict": "upgrade", "weakest_slot": {"slot": "RB2", "rank": 11, "of": 12},
+         "upgrade": {"ppw": 1.0}, "future_gap": False, "aging_starters": [], "injured_starters": []}]}))
+    monkeypatch.setattr(svc.waivers_logic, "shared_waiver_adds", lambda *a, **k: valued[valued["player_id"] == "f1"])
+    monkeypatch.setattr(svc.bye_cover, "build_bye_cover_tile", lambda **k: None)
+    monkeypatch.setattr(svc.trade_hub_engine, "generate_trade_idea_records_cached", lambda **k: [])
+    monkeypatch.setattr(svc, "_fetch_gm_target_player_ids", lambda *a, **k: ((), ()))
+    monkeypatch.setattr(svc, "_trade_idea_keeper_round_penalty", lambda *a, **k: 0)
+    monkeypatch.setattr(svc, "_is_pro_caller", lambda *a, **k: True)
+    monkeypatch.setattr(svc, "_shared_playoff_odds_row", lambda *a, **k: {"playoff_probability": 50.0, "eliminated": False})
+    monkeypatch.setattr(svc.playoff_bracket, "roster_bracket_status", lambda *a, **k: {"status": "unknown"})
+    monkeypatch.setattr(svc.derived_cache, "derive_frame_key", lambda base, derived, *a, **k: derived)
+    monkeypatch.setattr(svc, "_roster_plan_week_context", lambda *a, **k: None)
+    monkeypatch.setattr(svc, "_roster_plan_game_lines", lambda *a, **k: {})
+    monkeypatch.setattr(svc, "_roster_plan_drop_suggestions", boom)
+
+    plan = svc._build_roster_plan_payload(
+        user={"id": "user-1", "_access_token": "tok"}, config=None, league_id="abc", lens="Dynasty", league=small,
+        my_roster=my_roster, declared_stance="",
+    )["plan"]
+    assert "waiver_drops_unavailable" in plan["missing"] and plan["status"] == "partial"
+    assert [s for s in plan["steps"] if s["kind"] == "waiver"] == []
+    assert [r["reason"] for r in plan["rejected"] if r["kind"] == "waiver"] == [roster_plan.R_ROSTER_FULL_NO_DROP]

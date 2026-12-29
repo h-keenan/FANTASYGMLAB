@@ -52,6 +52,7 @@ Kill switch: ``DYNASTYGM_ROSTER_PLAN_V1`` (default OFF) gates the endpoint only;
 from __future__ import annotations
 
 import hashlib
+import re
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
@@ -155,9 +156,11 @@ MISSING_MESSAGES: dict[str, str] = {
     "bye_cover_unavailable": "Bye week cover could not be checked.",
     "playoff_odds_unavailable": "Playoff odds were not available.",
     "waiver_drop_not_connected": "A waiver add needs a roster spot and no drop was named, so it was left out.",
+    "waiver_drops_unavailable": "Safe drops for waiver adds could not be worked out, so adds on a full roster were left out.",
     "goal_thin": "Fewer than two facts back the goal.",
 }
 _UNAVAILABLE_CODES = {
+    "waiver_drops": "waiver_drops_unavailable",
     "game_lines": "game_lines_unavailable",
     "waivers": "waivers_unavailable",
     "trades": "trades_unavailable",
@@ -190,6 +193,15 @@ def _fact(source: str, key: str, value: Any, text: str) -> dict[str, Any]:
 
 def _short(name: Any) -> str:
     return short_player_name(name) or "a player"
+
+
+def _same_short_name(a: Any, b: Any) -> bool:
+    """True for two players a reader could mix up: the same short name once a Jr. or III is ignored."""
+
+    def base(name: Any) -> str:
+        return re.sub(r"\s+(?:Jr\.?|Sr\.?|II|III|IV|V)$", "", _short(name)).lower()
+
+    return base(a) == base(b)
 
 
 def _names(rows: Iterable[Mapping[str, Any]]) -> str:
@@ -247,7 +259,14 @@ def step_id(kind: str, in_ids: Iterable[str], out_ids: Iterable[str], picks: Ite
 class _State:
     """The roster after the steps applied so far. Copy-on-step; never mutated in place by callers."""
 
-    def __init__(self, active: Mapping[str, dict[str, Any]], picks: Mapping[tuple[str, str, str], dict[str, Any]], pick_known: bool):
+    def __init__(
+        self,
+        active: Mapping[str, dict[str, Any]],
+        picks: Mapping[tuple[str, str, str], dict[str, Any]],
+        pick_known: bool,
+        ir_open: int | None = None,
+    ):
+        self.ir_open = ir_open  # open IR spots left; None when the caller did not say
         self.active: dict[str, dict[str, Any]] = dict(active)
         self.picks: dict[tuple[str, str, str], dict[str, Any]] = dict(picks)
         self.pick_known = pick_known
@@ -257,7 +276,7 @@ class _State:
         self.guards: dict[str, tuple[int, str]] = {}
 
     def copy(self) -> "_State":
-        other = _State(self.active, self.picks, self.pick_known)
+        other = _State(self.active, self.picks, self.pick_known, self.ir_open)
         other.moved_out = dict(self.moved_out)
         other.moved_picks = dict(self.moved_picks)
         other.served = dict(self.served)
@@ -311,9 +330,23 @@ class _Cand:
         self.facts: list[dict[str, Any]] = []
         self.serves: list[str] = []
         self.overflow_unsatisfied = False
+        # Drops the engine named for this add, best first. The plan picks the first one an earlier step has not already used.
+        self.drop_options: list[dict[str, Any]] = []
+        self.drop_action = "drop"
+        self.drop_known = False  # the caller computed a drop answer for this add (even when it is "none is safe")
+        self.no_good_drop = False
+        self.drop_why = ""
+        self.drop_detail: dict[str, Any] = {}
+        self._id: str | None = None
+
+    def freeze_id(self) -> None:
+        self._id = None
+        self._id = self.id
 
     @property
     def id(self) -> str:
+        if self._id is not None:
+            return self._id
         return step_id(
             self.kind,
             [r["player_id"] for r in self.ins],
@@ -325,7 +358,13 @@ class _Cand:
         if self.kind == KIND_WAIVER:
             add = _names(self.ins)
             drop = [r for r in self.outs if r["player_id"] in self.drop_ids]
-            return f"Claim {add}" + (f" and drop {_names(drop)}" if drop else "")
+            verb = "move" if self.drop_action == "move_to_ir" else "drop"
+            tail = " to IR" if self.drop_action == "move_to_ir" else ""
+            if drop and _same_short_name(self.ins[0].get("name"), drop[0].get("name")):
+                # Two different players, one short name (B. Robinson and B. Robinson Jr.): say which is which.
+                add = f"{add} ({self.ins[0].get('team')})"
+                return f"Claim {add} and {verb} {_names(drop)} ({drop[0].get('team')}){tail}"
+            return f"Claim {add}" + (f" and {verb} {_names(drop)}{tail}" if drop else "")
         give = [*(_short(r.get("name")) for r in self.outs), *(_pick_label(p) for p in self.picks_out)]
         get = [*(_short(r.get("name")) for r in self.ins), *(_pick_label(p) for p in self.picks_in)]
         who = f" with {self.partner}" if self.partner else ""
@@ -399,6 +438,7 @@ def build_roster_plan(
     ir_ids: Sequence[Any] = (),
     taxi_ids: Sequence[Any] = (),
     active_limit: int | None = None,
+    ir_open_slots: int | None = None,
     players: Mapping[str, Mapping[str, Any]],
     current_starter_ids: Sequence[Any] | None = None,
     posture: Mapping[str, Any] | None = None,
@@ -475,7 +515,7 @@ def build_roster_plan(
     pick_known = pick_assets is not None
     picks = {_pick_key(a): dict(a) for a in (pick_assets or ())}
 
-    base = _State(active_rows, picks, pick_known)
+    base = _State(active_rows, picks, pick_known, ir_open_slots)
     base_lineup, base_open = _lineup(list(base.active.values()), lineup_settings)
 
     # --- goal -----------------------------------------------------------------------------------------------------
@@ -567,6 +607,7 @@ def build_roster_plan(
     # --- facts and evidence ---------------------------------------------------------------------------------------
     steps: list[dict[str, Any]] = []
     dep = _dependencies(kept, base, ctx)
+    _run(kept, base, ctx)  # leave-one-out runs may have re-pointed a drop; settle every candidate on the real sequence
     for c in kept:
         _add_facts(c, holes_by_id, need_by_pos, posture, profile, playoff_odds, bye_cover, game_lines, current_week)
         if len(c.facts) < MIN_FACTS:
@@ -891,14 +932,47 @@ def _waiver_cand(
         return None
     cand = _Cand(KIND_WAIVER, rank, add)
     cand.ins = [row]
-    drop = ((add.get("drop_suggestion") or {}).get("drop") or add.get("drop") or {}) if isinstance(add, Mapping) else {}
-    drop_id = _pid(drop.get("player_id")) if isinstance(drop, Mapping) else ""
-    if drop_id:
-        out_row = base.active.get(drop_id) or _row(drop, score_field=score_field)
-        if out_row is not None:
-            cand.outs = [out_row]
-            cand.drop_ids = {drop_id}
+    suggestion = add.get("drop_suggestion") if isinstance(add, Mapping) else None
+    options: list[Mapping[str, Any]] = []
+    if isinstance(suggestion, Mapping):
+        cand.drop_known = True
+        cand.no_good_drop = bool(suggestion.get("no_good_drop"))
+        cand.drop_why = _text(suggestion.get("why"))
+        options = [d for d in [suggestion.get("drop"), *(suggestion.get("alternatives") or ())] if isinstance(d, Mapping)]
+    elif isinstance(add, Mapping) and isinstance(add.get("drop"), Mapping):
+        options = [add["drop"]]
+    for opt in options:
+        pid = _pid(opt.get("player_id"))
+        out_row = (base.active.get(pid) or _row(opt, score_field=score_field)) if pid else None
+        if out_row is not None and pid not in {o["player_id"] for o in cand.drop_options}:
+            cand.drop_options.append({**out_row, "_action": _text(opt.get("action")) or "drop", "_detail": dict(opt)})
+    _choose_drop(cand, base)
+    cand.freeze_id()
     return cand
+
+
+def _choose_drop(cand: _Cand, state: _State) -> None:
+    """Point the candidate at the first drop option still on the roster, not used by an earlier step, and (for a move to
+    IR) with an IR spot still open. A pure function of the roster state, so the same sequence always gives the same drop."""
+
+    def usable(o: Mapping[str, Any]) -> bool:
+        if o["player_id"] not in state.active or o["player_id"] in state.moved_out:
+            return False
+        return not (o["_action"] == "move_to_ir" and state.ir_open is not None and state.ir_open <= 0)
+
+    chosen = next((o for o in cand.drop_options if usable(o)), None)
+    if chosen is None:
+        if cand.drop_options:
+            # Every option is gone: keep the first so the simulation reports why (a used player, or no IR spot).
+            chosen = cand.drop_options[0]
+        else:
+            cand.outs, cand.drop_ids = [], set()
+            return
+    row = {k: v for k, v in chosen.items() if not k.startswith("_")}
+    cand.outs = [row]
+    cand.drop_ids = {row["player_id"]}
+    cand.drop_action = chosen["_action"] if chosen["_action"] in ("drop", "move_to_ir") else "drop"
+    cand.drop_detail = chosen["_detail"]
 
 
 def _trade_cand(
@@ -943,6 +1017,7 @@ def _trade_cand(
                     cand.outs.append(row)
                     cand.drop_ids.add(did)
         cand.overflow_unsatisfied = not bool(overflow.get("satisfied"))
+    cand.freeze_id()
     return cand
 
 
@@ -1037,7 +1112,13 @@ def _apply(state: _State, cand: _Cand, ctx: _Ctx, *, lineup_before: tuple | None
 
     if cand.kind in (KIND_TRADE, KIND_PICK) and ctx.deadline_passed:
         return None, R_DEADLINE_PASSED, "The league's trade deadline has passed.", None
+    if cand.kind == KIND_WAIVER and cand.drop_options:
+        _choose_drop(cand, state)
     new = state.copy()
+    if cand.kind == KIND_WAIVER and cand.drop_ids and cand.drop_action == "move_to_ir" and new.ir_open is not None:
+        if new.ir_open <= 0:
+            return None, R_ROSTER_FULL_NO_DROP, "Every IR spot is already used by an earlier step.", None
+        new.ir_open -= 1
     out_ids = [r["player_id"] for r in cand.outs]
     in_ids = [r["player_id"] for r in cand.ins]
     for pid in out_ids:
@@ -1072,9 +1153,12 @@ def _apply(state: _State, cand: _Cand, ctx: _Ctx, *, lineup_before: tuple | None
 
     if ctx.active_limit is not None and len(new.active) > ctx.active_limit:
         code = R_ROSTER_OVER_LIMIT if cand.drop_ids else R_ROSTER_FULL_NO_DROP
-        if cand.kind == KIND_WAIVER and not cand.drop_ids:
+        if cand.kind == KIND_WAIVER and not cand.drop_ids and not cand.drop_known:
             ctx.note("waiver_drop_not_connected")
-        return None, code, f"Roster would be {len(new.active)} of {ctx.active_limit}.", None
+        detail = f"Roster would be {len(new.active)} of {ctx.active_limit}."
+        if cand.kind == KIND_WAIVER and cand.drop_known and cand.no_good_drop and cand.drop_why:
+            detail += f" {cand.drop_why}"
+        return None, code, detail, None
 
     lineup_after, open_after = _lineup(list(new.active.values()), ctx.settings)
     extra = _extra_slots(open_after, open_before)
@@ -1278,6 +1362,9 @@ def _add_facts(
             line = _line_fact(row, game_lines, None)
             if line is not None:
                 facts.append(line)
+            drop = next((r for r in c.outs if r["player_id"] in c.drop_ids), None)
+            if drop is not None and c.drop_detail:
+                facts.append(_drop_fact(row, drop, c))
             facts.append(_fact("waivers_logic.shared_waiver_adds", f"waiver.{row['player_id']}.score", row["plan_score"], f"{_short(row['name'])} value score {row['plan_score']:g}; top shared waiver add for your roster"))
     else:
         idea = c.source
@@ -1304,6 +1391,26 @@ def _add_facts(
         seen.add(f["key"])
         unique.append(f)
     c.facts = unique
+
+
+def _drop_fact(add: Mapping[str, Any], drop: Mapping[str, Any], cand: _Cand) -> dict[str, Any]:
+    """Why this player is the one to give up for this add: the drop engine's own reason and lineup effect."""
+
+    detail = cand.drop_detail
+    effect = detail.get("effect") or {}
+    reasons = [str(r) for r in detail.get("reasons") or () if r]
+    pts = float_finite_or_none(effect.get("lineup_points_ros"))
+    weeks = effect.get("weeks")
+    verb = "Moves to IR" if cand.drop_action == "move_to_ir" else "Goes"
+    parts = [f"{_short(drop['name'])}: {reasons[0]}" if reasons else f"{verb} for {_short(add['name'])}"]
+    if pts is not None and weeks:
+        parts.append(f"net {pts:+.0f} lineup points over the next {weeks} weeks" if abs(pts) >= 0.5 else "no change to your lineup points")
+    return _fact(
+        "drop_candidates.suggest_drop_for_add",
+        f"drop.{drop['player_id']}",
+        {"action": cand.drop_action, "lineup_points_ros": pts, "weeks": weeks, "reasons": reasons[:2]},
+        "; ".join(parts),
+    )
 
 
 def _line_fact(row: Mapping[str, Any], game_lines: Mapping[str, Mapping[str, Any]] | None, week: int | None) -> dict[str, Any] | None:

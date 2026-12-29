@@ -856,3 +856,83 @@ def test_a_waiver_add_cites_the_line_for_his_next_game():
 def test_lines_that_could_not_load_are_reported_by_the_caller_not_read_as_none():
     plan = build(unavailable=["game_lines"])
     assert "game_lines_unavailable" in plan["missing"] and plan["status"] == "partial"
+
+
+# --- which player to drop for each add --------------------------------------------------------------------------------
+
+
+def drop(pid, name, action="drop", **extra):
+    return {"player_id": pid, "name": name, "action": action, "reasons": ["bench depth he never starts"],
+            "effect": {"lineup_points_ros": 0.0, "weeks": 5, "value_delta": -120}, **extra}
+
+
+def test_a_waiver_add_on_a_full_roster_names_the_drop_and_why():
+    roster = [*deep_roster(), P("w5", "Wyatt Five", "WR", 22, 1200)]
+    fa = P("f1", "Free Agent", "RB", 23, 3500, drop_suggestion={"drop": drop("w5", "Wyatt Five"), "alternatives": [], "no_good_drop": False})
+    plan = build(roster=roster, active_limit=len(roster), waiver_adds=[fa], extra_players=[fa], needs_model={"positions": [need("RB")]})
+    step = steps_of(plan, "waiver")[0]
+    assert step["action"] == "Claim F. Agent and drop W. Five"
+    assert [p["player_id"] for p in step["players_out"]] == ["w5"]
+    fact = next(f for f in step["because"] if f["source"] == "drop_candidates.suggest_drop_for_add")
+    assert fact["text"] == "W. Five: bench depth he never starts; no change to your lineup points"
+    assert "waiver_drop_not_connected" not in plan["missing"]
+
+
+def test_two_adds_that_name_the_same_drop_do_not_both_use_him():
+    roster = [*deep_roster(), P("w5", "Wyatt Five", "WR", 22, 1200)]
+    rb = P("f1", "Free Back", "RB", 23, 3500, drop_suggestion={"drop": drop("w5", "Wyatt Five"), "alternatives": [drop("w4", "Wade Four")]})
+    te = P("f2", "Free End", "TE", 23, 3400, drop_suggestion={"drop": drop("w5", "Wyatt Five"), "alternatives": [drop("w4", "Wade Four")]})
+    plan = build(roster=roster, active_limit=len(roster), waiver_adds=[rb, te], extra_players=[rb, te],
+                 needs_model={"positions": [need("RB"), need("TE")]})
+    drops = sorted(p["player_id"] for s in steps_of(plan, "waiver") for p in s["players_out"])
+    assert drops == ["w4", "w5"]
+    ids = [s["id"] for s in steps_of(plan, "waiver")]
+    assert len(set(ids)) == 2
+
+
+def test_a_move_to_ir_reads_as_one():
+    roster = [*deep_roster(), P("w5", "Wyatt Five", "WR", 22, 1200, injury_status="Out")]
+    fa = P("f1", "Free Agent", "RB", 23, 3500, drop_suggestion={"drop": drop("w5", "Wyatt Five", action="move_to_ir")})
+    plan = build(roster=roster, active_limit=len(roster), waiver_adds=[fa], extra_players=[fa], needs_model={"positions": [need("RB")]})
+    assert steps_of(plan, "waiver")[0]["action"] == "Claim F. Agent and move W. Five to IR"
+
+
+def test_no_safe_drop_is_a_reasoned_rejection_not_a_missing_connection():
+    fa = P("f1", "Free Agent", "RB", 23, 3500, drop_suggestion={"drop": None, "alternatives": [], "no_good_drop": True,
+                                                              "why": "No good drop for Free Agent. Everyone else on your roster is protected."})
+    plan = build(active_limit=len(base_roster()), waiver_adds=[fa], extra_players=[fa], needs_model={"positions": [need("RB")]})
+    assert steps_of(plan, "waiver") == []
+    rej = next(r for r in plan["rejected"] if r["kind"] == "waiver")
+    assert rej["reason"] == rp.R_ROSTER_FULL_NO_DROP and "Everyone else on your roster is protected" in rej["detail"]
+    assert "waiver_drop_not_connected" not in plan["missing"]
+
+
+def test_a_step_id_does_not_change_when_an_earlier_step_forces_a_different_drop():
+    roster = [*deep_roster(), P("w5", "Wyatt Five", "WR", 22, 1200)]
+    alt = [drop("w4", "Wade Four")]
+    rb = P("f1", "Free Back", "RB", 23, 3500, drop_suggestion={"drop": drop("w5", "Wyatt Five"), "alternatives": alt})
+    te = P("f2", "Free End", "TE", 23, 3400, drop_suggestion={"drop": drop("w5", "Wyatt Five"), "alternatives": alt})
+    kw = dict(roster=roster, active_limit=len(roster), needs_model={"positions": [need("RB"), need("TE")]})
+    alone = {s["players_in"][0]["player_id"]: s for s in steps_of(build(waiver_adds=[te], extra_players=[te], **kw), "waiver")}
+    both = {s["players_in"][0]["player_id"]: s for s in steps_of(build(waiver_adds=[rb, te], extra_players=[rb, te], **kw), "waiver")}
+    assert alone["f2"]["players_out"][0]["player_id"] == "w5" and both["f2"]["players_out"][0]["player_id"] == "w4"
+    assert alone["f2"]["id"] == both["f2"]["id"]
+
+
+def test_adds_that_move_players_to_ir_share_the_open_ir_spots():
+    roster = [*deep_roster(), P("w5", "Wyatt Five", "WR", 22, 1200, injury_status="Out"), P("w6", "Wally Six", "WR", 22, 1100, injury_status="Out")]
+    rb = P("f1", "Free Back", "RB", 23, 3500, drop_suggestion={"drop": drop("w5", "Wyatt Five", action="move_to_ir"), "alternatives": []})
+    te = P("f2", "Free End", "TE", 23, 3400, drop_suggestion={"drop": drop("w6", "Wally Six", action="move_to_ir"), "alternatives": []})
+    kw = dict(roster=roster, active_limit=len(roster), waiver_adds=[rb, te], extra_players=[rb, te], needs_model={"positions": [need("RB"), need("TE")]})
+    one_spot = build(ir_open_slots=1, **kw)
+    assert len(steps_of(one_spot, "waiver")) == 1
+    assert [r["reason"] for r in one_spot["rejected"] if r["kind"] == "waiver"] == [rp.R_ROSTER_FULL_NO_DROP]
+    two_spots = build(ir_open_slots=2, **kw)
+    assert len(steps_of(two_spots, "waiver")) == 2
+
+
+def test_two_players_a_reader_could_mix_up_are_told_apart():
+    roster = [*deep_roster(), P("b1", "Bijan Robinson", "RB", 24, 7000, injury_status="Out", team="ATL")]
+    fa = P("f1", "Brian Robinson Jr.", "RB", 27, 3500, team="ATL", drop_suggestion={"drop": drop("b1", "Bijan Robinson", action="move_to_ir")})
+    plan = build(roster=roster, active_limit=len(roster), waiver_adds=[fa], extra_players=[fa], needs_model={"positions": [need("RB")]})
+    assert steps_of(plan, "waiver")[0]["action"] == "Claim B. Robinson Jr. (ATL) and move B. Robinson (ATL) to IR"

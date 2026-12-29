@@ -17032,6 +17032,56 @@ def _roster_plan_game_lines(league: Mapping[str, Any], teams: Iterable[str]) -> 
     return out
 
 
+def _roster_plan_drop_suggestions(
+    *,
+    user: dict[str, Any],
+    config: Any,
+    league_id: str,
+    league: dict[str, Any],
+    settings: dict[str, Any],
+    valued: pd.DataFrame,
+    free_agents: pd.DataFrame,
+    my_roster: dict[str, Any],
+    rosters: list[dict[str, Any]],
+    lens: str,
+    score_field: str,
+    declared_stance: str,
+    adds: list[dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    """"Add X, drop Y" for each waiver add, from the same engine and the same roster-value model the Waivers page uses
+    (modules.drop_candidates over ``_waiver_roster_value_bundle``). The user's untouchable list is read first: without it a
+    drop could name a player they protected, so nothing is suggested and the caller reports drops as unavailable."""
+
+    user_id = str(user.get("id") or "")
+    token = str(user.get("_access_token") or "")
+    rows, error = _fetch_gm_target_rows(config, user_id, token, league_id, select="player_id,untouchable")
+    if error:
+        raise RuntimeError("untouchable_lookup_failed")
+    untouchable = {
+        gm_targets.normalize_player_id(r.get("player_id")) for r in rows if r.get("player_id") and bool(r.get("untouchable"))
+    }
+    bundle = _waiver_roster_value_bundle(
+        user=user, league_id=league_id, league=league, settings=settings, valued=valued, free_agents=free_agents,
+        my_roster=my_roster, rosters=rosters, lens=lens, score_field=score_field, config=config, declared_stance=declared_stance,
+    )
+    rvc = bundle["rvc"]
+    season_stats: dict[str, Any] = {}
+    if (_league_current_lineup_week(dict(league)) or 0) > 0:
+        try:
+            season_stats = sleeper.get_season_player_stats(season=sleeper.default_player_stats_season(), retain_weekly=True)
+        except Exception:
+            season_stats = {}
+    usage = _waiver_usage_guard(rvc, season_stats, display=False)
+    pool = bundle["valued"].drop_duplicates("player_id")
+    by_id = pool.set_index(pool["player_id"].astype(str), drop=False)
+    out: dict[str, dict[str, Any]] = {}
+    for add in adds:
+        pid = str(add.get("player_id"))
+        if pid in by_id.index:
+            out[pid] = drop_candidates.suggest_drop_for_add(rvc, by_id.loc[pid].to_dict(), untouchable=untouchable, usage=usage)
+    return out
+
+
 def _roster_plan_week_context(
     league: Mapping[str, Any], roster_df: pd.DataFrame, my_roster: Mapping[str, Any]
 ) -> dict[str, Any] | None:
@@ -17176,6 +17226,20 @@ def _build_roster_plan_payload(
             logger.warning("roster plan bye cover unavailable (league=%s)", league_id, exc_info=True)
             unavailable.append("bye_cover")
 
+    if waiver_adds:
+        try:
+            suggestions = _roster_plan_drop_suggestions(
+                user=user, config=config, league_id=league_id, league=league, settings=settings, valued=valued,
+                free_agents=free_agents, my_roster=my_roster, rosters=rosters, lens=lens, score_field=score_field,
+                declared_stance=declared_stance, adds=waiver_adds,
+            )
+            for add in waiver_adds:
+                if str(add.get("player_id")) in suggestions:
+                    add["drop_suggestion"] = suggestions[str(add.get("player_id"))]
+        except Exception:
+            logger.warning("roster plan waiver drops unavailable (league=%s)", league_id, exc_info=True)
+            unavailable.append("waiver_drops")
+
     trade_window = league_calendar.trade_window(league)
     trade_ideas: list[dict[str, Any]] = []
     if not trade_window["trade_deadline_passed"]:
@@ -17249,6 +17313,7 @@ def _build_roster_plan_payload(
         ir_ids=list(limits.ir_ids),
         taxi_ids=list(limits.taxi_ids),
         active_limit=limits.active_limit,
+        ir_open_slots=limits.open_ir_slots,
         players=players,
         current_starter_ids=list(starters) if starters is not None else None,
         posture=posture,
