@@ -1,4 +1,3 @@
-import { TERMS } from '../lib/terms';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
@@ -20,9 +19,9 @@ import HoldWhileClosing from '../components/HoldWhileClosing';
 import InfoMark from '../components/InfoMark';
 import SectionHeading from '../components/SectionHeading';
 import PageFamilyTabs from '../components/PageFamilyTabs';
-import FilterDropdownButton from '../components/FilterDropdownButton';
+import RankBoardSection from '../components/RankBoards';
+import { RANK_BOARD_ORDER, type RankBoardKey } from '../lib/rankBoards';
 import TeamAvatar from '../components/TeamAvatar';
-import PlayoffOddsPanel from './PlayoffOddsPanel';
 import { RankingsHero, TopAndYouList } from '../components/RankingsGlass';
 import SegmentedControl from '../components/SegmentedControl';
 import EmptyState from '../components/EmptyState';
@@ -51,111 +50,23 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Teams'>;
 type TeamsNavigation = NativeStackNavigationProp<RootStackParamList>;
 
 type RankingMetric = NonNullable<Props['route']['params']['metric']>;
-type TeamsTab = 'rankings' | 'playoff';
-
-const TEAMS_TABS: Array<{ key: TeamsTab; label: string }> = [
-  { key: 'rankings', label: 'Rankings' },
-  { key: 'playoff', label: 'Playoff Odds' },
-];
 
 /**
- * Per-metric leaderboard config — the one thing that changes between "Teams"
- * (Roster Power, the long-standing default) and a metric-specific drill-down
- * (e.g. Age, opened from My Team's Analysis tab tiles via TeamAnalysisPanel).
- * Every metric here already exists on `TeamRanking` for every team in the
- * league (modules/team_eval.py + modules/league_rankings.py via
- * getLeagueTeamRankings) — nothing computed client-side.
+ * The league list's config: Roster Power, the long-standing default. The other five rankings (Franchise Value, Draft
+ * Capital, Starter Quality, Bench Depth, Roster Age) are the collapsed rank boards under the list (components/RankBoards.tsx),
+ * the same order as the website. Every rank here already exists on `TeamRanking` for every team in the league
+ * (modules/team_eval.py + modules/league_rankings.py via getLeagueTeamRankings), nothing is computed client-side.
  */
-const METRIC_CONFIG: Record<
-  RankingMetric,
-  {
-    title: string;
-    pillLabel: string;
-    infoLabel: string;
-    infoText: string;
-    rank: (team: TeamRanking) => number | null;
-    tied: (team: TeamRanking) => boolean;
-    /** Optional secondary value shown under the rank pill — only Age has
-     * a real-unit figure (average roster age) worth surfacing. */
-    detail?: (team: TeamRanking) => string | null;
-  }
-> = {
-  power: {
-    title: 'League Rankings',
-    pillLabel: 'ROSTER POWER',
-    infoLabel: 'How Roster Power works',
-    infoText:
-      'Teams are ordered by Roster Power: roster strength (starters + bench), not record, so you can see exactly where every team in the league stacks up. Your team is marked You and highlighted below.',
-    rank: (team) => team.power_rank,
-    tied: (team) => team.power_rank_tied,
-  },
-  franchise: {
-    title: 'Franchise Rankings',
-    pillLabel: 'FRANCHISE',
-    infoLabel: 'How the Long term rank works',
-    infoText:
-      'Teams are ordered by Long term rank: long-term roster value (youth, talent, draft capital), not just this season’s record. Your team is marked You and highlighted below.',
-    rank: (team) => team.franchise_rank,
-    tied: (team) => team.franchise_rank_tied,
-  },
-  draft_capital: {
-    title: 'Draft Capital Rankings',
-    pillLabel: 'DRAFT',
-    infoLabel: 'How Draft Capital Rank works',
-    infoText:
-      'Teams are ordered by Draft Capital Rank: the value of upcoming draft picks each team holds. Your team is marked You and highlighted below.',
-    rank: (team) => team.draft_capital_rank,
-    tied: (team) => team.draft_capital_rank_tied,
-  },
-  starter: {
-    title: 'Starter Rankings',
-    pillLabel: 'STARTERS',
-    infoLabel: 'How Starter Rank works',
-    infoText:
-      'Teams are ordered by Starter Rank: the combined strength of each team’s starting lineup. Your team is marked You and highlighted below.',
-    rank: (team) => team.starter_rank,
-    tied: (team) => team.starter_rank_tied,
-  },
-  bench: {
-    title: 'Bench Rankings',
-    pillLabel: 'BENCH',
-    infoLabel: 'How Bench Rank works',
-    infoText:
-      'Teams are ordered by Bench Rank: the depth and value of each team’s bench. Your team is marked You and highlighted below.',
-    rank: (team) => team.bench_rank,
-    tied: (team) => team.bench_rank_tied,
-  },
-  age: {
-    title: 'Age Rankings',
-    pillLabel: 'AGE',
-    infoLabel: 'How Age Rank works',
-    infoText:
-      'Teams are ordered by Age Rank: average age of starters, youngest roster ranked #1, so you can see exactly how your team’s timeline compares across the league. Your team is marked You and highlighted below.',
-    rank: (team) => team.age_rank,
-    tied: (team) => team.age_rank_tied,
-    detail: (team) => (team.average_age != null ? `${team.average_age.toFixed(1)} yrs avg` : null),
-  },
+const POWER_CONFIG = {
+  title: 'League Rankings',
+  pillLabel: 'ROSTER POWER',
+  infoLabel: 'How Roster Power works',
+  infoText:
+    'Teams are ordered by Roster Power: roster strength (starters + bench), not record, so you can see exactly where every team in the league stacks up. Your team is marked You and highlighted below.',
+  rank: (team: TeamRanking) => team.power_rank,
+  tied: (team: TeamRanking) => team.power_rank_tied,
+  detail: undefined as ((team: TeamRanking) => string | null) | undefined,
 };
-
-/**
- * In-screen metric switcher tabs — short pill labels for the same six
- * `METRIC_CONFIG` keys above, in the same order. This screen already fully
- * supported all six (it reads `metric` once from `route.params`), but with
- * no in-screen control to change it, every user landed on and stayed on
- * Power unless a caller happened to deep-link with a specific metric (only
- * the Age tile did). Reuses `SegmentedTabBar` — the same shared
- * pill-switcher Player Detail's Stats/Trends/Schedule/Career/Model tabs and
- * My Team's Overview/Bench/Analysis tabs already use — rather than a
- * page-local control.
- */
-const METRIC_TABS: Array<{ key: RankingMetric; label: string }> = [
-  { key: 'power', label: TERMS.thisSeason },
-  { key: 'franchise', label: TERMS.longTerm },
-  { key: 'draft_capital', label: 'Draft' },
-  { key: 'starter', label: 'Starters' },
-  { key: 'bench', label: 'Bench' },
-  { key: 'age', label: 'Age' },
-];
 
 interface TeamRow {
   rosterId: number | string;
@@ -219,34 +130,20 @@ interface BaseTeamRow {
 }
 
 /**
- * League Rankings host: one screen with a top tab switcher (same pattern as
- * the Trades host) holding the Rankings leaderboard and Playoff Odds. Each
- * tab body is its own component, lazy-mounted on first visit and then kept
- * mounted so switching back doesn't re-fetch. Playoff Odds stays Pro-gated
- * exactly as before: its panel makes the same request and renders the same
- * PremiumLock when the backend says the viewer isn't premium. The retired
- * 'PlayoffOdds' route redirects here with `initialTab: 'playoff'`.
+ * League Rankings: the Roster Power list, then Playoff Odds as a section and the five rank boards (Franchise Value, Draft
+ * Capital, Starter Quality, Bench Depth, Roster Age) as collapsed modules, in the website's order. Playoff Odds stays
+ * Pro-gated: the section locks when the plan is Free and renders the same PremiumLock when the backend withholds it. The
+ * retired 'PlayoffOdds' route and the GM orb's "Playoff Odds" entry arrive with `initialTab: 'playoff'`, and an insight
+ * link (My Team's Age tile) arrives with `metric`: the screen scrolls to that section and opens the board.
  */
 export default function TeamsScreen({ route, navigation }: Props) {
   const { leagueId, leagueName, metric, initialTab } = route.params;
   const headerHeight = useHeaderHeight();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  // Playoff Odds was never available for ESPN leagues (the old route sat
-  // behind the ESPN gate), so ESPN only gets the Rankings tab.
+  // Playoff Odds was never available for ESPN leagues (the old route sat behind the ESPN gate), so ESPN has no such section.
   const espn = isEspnLeagueId(leagueId);
-  const tabOptions = espn ? TEAMS_TABS.filter((option) => option.key === 'rankings') : TEAMS_TABS;
-  const firstTab: TeamsTab = espn ? 'rankings' : (initialTab ?? 'rankings');
-  const [activeTab, setActiveTab] = useState<TeamsTab>(firstTab);
-  const [visitedTabs, setVisitedTabs] = useState<Set<TeamsTab>>(() => new Set<TeamsTab>([firstTab]));
-  const onChangeTab = useCallback((tab: TeamsTab) => {
-    setActiveTab(tab);
-    setVisitedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
-  }, []);
-  // Picked from the GM orb while League Rankings is already open.
-  useEffect(() => {
-    if (initialTab && !espn) onChangeTab(initialTab);
-  }, [initialTab, espn, onChangeTab]);
+  const target = useMemo(() => sectionTarget(initialTab, metric, espn), [initialTab, metric, espn]);
 
   return (
     <View style={styles.root}>
@@ -255,58 +152,39 @@ export default function TeamsScreen({ route, navigation }: Props) {
         <PageFamilyTabs family="league" active="rankings" leagueId={leagueId} leagueName={leagueName} />
       </View>
       <View style={styles.contentArea}>
-        {visitedTabs.has('rankings') ? (
-          <View style={[styles.tabPane, activeTab !== 'rankings' && styles.tabPaneHidden]}>
-            <RankingsPanel
-              leagueId={leagueId}
-              leagueName={leagueName}
-              initialMetric={metric}
-              active={activeTab === 'rankings'}
-              navigation={navigation}
-              onOpenPlayoff={espn ? undefined : () => onChangeTab('playoff')}
-            />
-          </View>
-        ) : null}
-        {visitedTabs.has('playoff') ? (
-          <View style={[styles.tabPane, activeTab !== 'playoff' && styles.tabPaneHidden]}>
-            <PressableScale onPress={() => onChangeTab('rankings')} accessibilityRole="button" accessibilityLabel="Back to Rankings" style={styles.backRow} testID="playoff-back">
-              <Icon name="chevron-left" size="sm" color={colors.accent} />
-              <AppText style={styles.backText}>Rankings</AppText>
-            </PressableScale>
-            <PlayoffOddsPanel leagueId={leagueId} leagueName={leagueName} />
-          </View>
-        ) : null}
+        <RankingsPanel leagueId={leagueId} leagueName={leagueName} target={target} showPlayoffOdds={!espn} navigation={navigation} />
       </View>
     </View>
   );
 }
 
+type SectionTarget = 'playoff' | RankBoardKey | null;
+
+/** Which section a deep link asks for: Playoff Odds, or one of the five boards by its metric name. */
+function sectionTarget(initialTab: 'rankings' | 'playoff' | undefined, metric: RankingMetric | undefined, espn: boolean): SectionTarget {
+  if (initialTab === 'playoff' && !espn) return 'playoff';
+  if (metric && (RANK_BOARD_ORDER as readonly string[]).includes(metric)) return metric as RankBoardKey;
+  return null;
+}
+
 function RankingsPanel({
   leagueId,
   leagueName,
-  initialMetric,
-  active,
+  target,
+  showPlayoffOdds,
   navigation,
-  onOpenPlayoff,
 }: {
   leagueId: string;
   leagueName: string;
-  initialMetric?: RankingMetric;
-  active: boolean;
+  target: SectionTarget;
+  showPlayoffOdds: boolean;
   navigation: TeamsNavigation;
-  onOpenPlayoff?: () => void;
 }) {
   const orbClearance = useOrbClearance();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  // Local state, seeded once from `route.params.metric` (e.g. the Age tile's
-  // deep link) rather than read directly from route.params on every render —
-  // the in-screen switcher below changes this same state afterward, and a
-  // user can land on any of the six metrics in-screen regardless of how they
-  // navigated in.
-  const [metric, setMetric] = useState<RankingMetric>(initialMetric ?? 'power');
   const [rankingsView, setRankingsView] = useState<RankingsView>('power');
-  const config = METRIC_CONFIG[metric];
+  const config = POWER_CONFIG;
   const queryClient = useQueryClient();
   const [profileTeam, setProfileTeam] = useState<{ rosterId: number | string; teamName: string; ownerName: string; avatarId: string } | null>(null);
   // Gates every query below until the persisted AsyncStorage cache has
@@ -340,9 +218,7 @@ function RankingsPanel({
     enabled: !isRestoring,
   });
 
-  // Header title follows the active tab: the metric-specific rankings title,
-  // or Playoff Odds while that tab is showing.
-  useScreenHeaderTitle(navigation, active ? config.title : 'Playoff Odds', leagueName);
+  useScreenHeaderTitle(navigation, config.title, leagueName);
 
   useEffect(() => {
     navigation.setOptions({
@@ -359,6 +235,21 @@ function RankingsPanel({
   // League is a tab root: tapping its bar item again scrolls this list to the top (the tab stack pops to this root first).
   const listRef = useRef<FlatList>(null);
   useScrollToTop(listRef);
+  // A deep link (Playoff Odds, or a board by its metric) scrolls to that section once it has been laid out, once per request.
+  const footerY = useRef<number | null>(null);
+  const sectionY = useRef<Record<string, number>>({});
+  const scrolledFor = useRef<SectionTarget>(null);
+  const scrollToTarget = useCallback(() => {
+    if (!target || scrolledFor.current === target) return;
+    const inFooter = sectionY.current[target];
+    if (footerY.current == null || inFooter == null) return;
+    scrolledFor.current = target;
+    listRef.current?.scrollToOffset({ offset: Math.max(0, footerY.current + inFooter - spacing.sm), animated: true });
+  }, [target]);
+  useEffect(() => {
+    scrolledFor.current = null;
+    scrollToTarget();
+  }, [target, scrollToTarget]);
   useFocusEffect(
     useCallback(() => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.teamProfiles(leagueId) });
@@ -492,14 +383,14 @@ function RankingsPanel({
         isLast={index === lastTeamIndex}
         rankedTeamCount={rankedTeamCount}
         pillLabel={config.pillLabel}
-        showTrophy={metric === 'power'}
+        showTrophy
         colors={colors}
         styles={styles}
         onOpenProfile={openTeamProfile}
         onPress={openTeamRoster}
       />
     ),
-    [lastTeamIndex, rankedTeamCount, config.pillLabel, metric, colors, styles, openTeamProfile, openTeamRoster],
+    [lastTeamIndex, rankedTeamCount, config.pillLabel, colors, styles, openTeamProfile, openTeamRoster],
   );
 
   if (loading) {
@@ -524,24 +415,27 @@ function RankingsPanel({
   return (
     <View style={styles.root}>
       <GridBackground />
-      <View style={styles.metricTabBarWrap}>
-        <FilterDropdownButton<string>
-          label="Rank by"
-          options={METRIC_TABS.map((o) => o.label)}
-          value={METRIC_TABS.find((o) => o.key === metric)?.label ?? TERMS.thisSeason}
-          allValue={TERMS.thisSeason}
-          onChange={(label) => setMetric(METRIC_TABS.find((o) => o.label === label)?.key ?? 'power')}
-        />
-      </View>
-      <ReSettle changeKey={`${metric}:${teams.slice(0, 24).map((t) => t.rosterId).join(',')}`}>
+      <ReSettle changeKey={`${rankingsView}:${teams.slice(0, 24).map((t) => t.rosterId).join(',')}`}>
       <FlatList {...FOOTER_SCROLL}
         ref={listRef}
         ListFooterComponent={
-          <>
+          <View onLayout={(e) => { footerY.current = e.nativeEvent.layout.y; scrollToTarget(); }}>
+            {showPlayoffOdds ? (
+              <View onLayout={(e) => { sectionY.current.playoff = e.nativeEvent.layout.y; scrollToTarget(); }}>
+                <PlayoffOddsSection leagueId={leagueId} leagueName={leagueName} myRosterId={myRosterId} />
+              </View>
+            ) : null}
+            {teamRankingsQuery.data && teamRankingsQuery.data.teams.length > 0
+              ? RANK_BOARD_ORDER.map((board) => (
+                  <View key={board} onLayout={(e) => { sectionY.current[board] = e.nativeEvent.layout.y; scrollToTarget(); }}>
+                    <RankBoardSection board={board} teams={teamRankingsQuery.data!.teams} myRosterId={myRosterId} avatarIdByRoster={avatarIdByRoster} onOpenTeam={openStandingsTeam} forceOpen={target === board} />
+                  </View>
+                ))
+              : null}
             <LeagueMore teams={teamRankingsQuery.data?.teams} leagueId={leagueId} leagueName={leagueName} onOpenRecap={() => navigation.navigate('News', { leagueId, leagueName, initialTab: 'league' })} />
             <NextSteps title="Make a move" steps={['trade-hub', 'matchup']} leagueId={leagueId} leagueName={leagueName} />
             <ValuesCredit />
-          </>
+          </View>
         }
         style={styles.list}
         contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance }]}
@@ -571,9 +465,6 @@ function RankingsPanel({
                 weekLabel={teamRankingsQuery.data.week_label}
                 standingsAvailable={teamRankingsQuery.data.standings_available !== false}
               />
-            ) : null}
-            {onOpenPlayoff ? (
-              <PlayoffOddsSection leagueId={leagueId} leagueName={leagueName} myRosterId={myRosterId} onSeeAll={onOpenPlayoff} />
             ) : null}
             {teamRankingsQuery.data ? (
               rankingsView === 'standings' && !teamRankingsQuery.data.standings_available ? (
@@ -753,15 +644,9 @@ function createStyles(colors: ThemeColors) {
   headerButtonRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   root: { flex: 1, backgroundColor: 'transparent' },
   topSection: { backgroundColor: 'transparent' },
-  backRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.lg },
-  backText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.accent },
   contentArea: { flex: 1 },
-  tabPane: { flex: 1 },
-  // display: 'none' (not unmounting) keeps each tab's state alive across switches.
-  tabPaneHidden: { display: 'none' },
   list: { backgroundColor: 'transparent' },
   listContent: { padding: spacing.lg },
-  metricTabBarWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   infoNoteWrap: { marginBottom: spacing.md, gap: spacing.md },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   titleSwitch: { flexBasis: 212, flexShrink: 1, minWidth: 150 },

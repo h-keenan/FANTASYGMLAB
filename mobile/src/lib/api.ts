@@ -447,12 +447,18 @@ export interface TeamRanking {
   power_score?: number | null;
   franchise_rank: number | null;
   franchise_rank_tied: boolean;
+  franchise_score?: number | null;
   draft_capital_rank: number | null;
   draft_capital_rank_tied: boolean;
+  draft_capital_score?: number | null;
+  pick_count?: number | null;
+  first_rounders?: number | null;
   starter_rank: number | null;
   starter_rank_tied: boolean;
+  starter_score?: number | null;
   bench_rank: number | null;
   bench_rank_tied: boolean;
+  bench_score?: number | null;
   age_rank: number | null;
   age_rank_tied: boolean;
   average_age: number | null;
