@@ -1,0 +1,572 @@
+"""modules.roster_plan: one connected roster plan, checked by simulating the roster through the steps.
+
+Fixtures are plain dicts; nothing here reads players.db or the network."""
+
+from __future__ import annotations
+
+import json
+import random
+
+import pytest
+
+from modules import roster_plan as rp
+
+SETTINGS = {"qb_count": 1, "rb_count": 2, "wr_count": 2, "te_count": 1, "regular_flex_count": 1, "k_count": 0, "def_count": 0}
+CONTENDER = {"key": "contender", "group": "contender", "label": "Contender", "source": "auto", "confidence": 0.8,
+             "rank": 2, "league_size": 12, "record": "5-2", "why": "Auto: strong roster and record"}
+REBUILD = {"key": "rebuild", "group": "rebuild", "label": "Rebuild", "source": "declared", "confidence": 1.0,
+           "rank": 11, "league_size": 12, "record": "2-5", "why": "You set this in Team Situation"}
+RETOOL = {"key": "retool", "group": "retool", "label": "Retool", "source": "auto", "confidence": 0.5,
+          "rank": 6, "league_size": 12, "record": "4-3", "why": "Auto: middle of the league"}
+WINDOW_OPEN = {"trade_deadline_passed": False, "trade_deadline_week": 11, "weeks_to_deadline": 3, "current_week": 8}
+
+
+def P(pid, name, pos, age, score, **extra):
+    return {"player_id": pid, "name": name, "position": pos, "age": age, "team": "KC", "status": "Active",
+            "injury_status": "", "value_score": score, **extra}
+
+
+def base_roster():
+    return [
+        P("q1", "Quinn Back", "QB", 27, 9000),
+        P("r1", "Rex Runner", "RB", 29, 6000),
+        P("r2", "Ray Second", "RB", 24, 3000),
+        P("w1", "Will Wide", "WR", 25, 7000),
+        P("w2", "Walt Two", "WR", 26, 5000),
+        P("w3", "Wes Three", "WR", 23, 2500),
+        P("t1", "Tim End", "TE", 28, 4000),
+    ]
+
+
+def deep_roster():
+    """The base roster plus a spare WR, so a trade can send a starter and the lineup stays legal."""
+
+    return [*base_roster(), P("w4", "Wade Four", "WR", 24, 1500)]
+
+
+def asset(row, **extra):
+    return {"asset_type": "player", "player_id": row["player_id"], "name": row["name"], "position": row["position"],
+            "age": row["age"], "score": row["value_score"], "injury_status": row["injury_status"], **extra}
+
+
+def pick(season, rnd, rid="1", score=3000):
+    return {"asset_type": "pick", "season": season, "round": rnd, "original_roster_id": rid, "label": f"{season} round {rnd}", "score": score}
+
+
+def idea(send, receive, **extra):
+    base = {"partner_team_name": "Rivals", "send_assets": send, "receive_assets": receive, "trade_gain": 800,
+            "my_score": sum(a["score"] for a in send), "their_score": sum(a["score"] for a in receive),
+            "my_strategy": "Contender", "partner_strategy": "Rebuild", "my_mode": "contender", "partner_mode": "rebuild"}
+    base.update(extra)
+    return base
+
+
+def need(pos, tier="primary", wire="marginal", starters=2, **extra):
+    return {"position": pos, "tier": tier, "need_type": "starter", "starters": starters, "wire_verdict": wire,
+            "weakest_slot": {"slot": f"{pos}2", "rank": 11, "of": 12, "pct": 0.9}, "upgrade": {"ppw": 0.0, "name": "", "player_id": ""},
+            "future_gap": False, "aging_starters": [], "injured_starters": [], "surplus_player_ids": [], **extra}
+
+
+def profile(*, picks=None, cliff=(), rising=()):
+    assets = [{"season": s, "round": r, "original_roster_id": "1", "value": 3000} for s, r in (picks or [])]
+    return {"age": {"avg": 26.0, "core_avg": 26.4, "league_rank": 4, "cliff_ids": list(cliff), "rising_ids": list(rising)},
+            "picks": {"assets": assets, "capital": 3000 * len(assets), "tier": "middle", "count": len(assets),
+                      "firsts": sum(1 for _, r in (picks or []) if r == 1)},
+            "needs": {"needs": [], "surplus_ids": {}}}
+
+
+def build(roster=None, extra_players=(), **kw):
+    roster = base_roster() if roster is None else roster
+    players = {r["player_id"]: r for r in [*roster, *extra_players]}
+    args = dict(
+        league_id="L1", roster_id=1, score_field="value_score", lineup_settings=SETTINGS,
+        active_ids=[r["player_id"] for r in roster], active_limit=10, players=players,
+        current_starter_ids=None, posture=CONTENDER, team_profile=profile(picks=[(2027, 1), (2027, 2)]),
+        needs_model={"positions": []}, trade_window=WINDOW_OPEN, season_phase="trade_deadline_approach", current_week=8,
+    )
+    args.update(kw)
+    return rp.build_roster_plan(**args)
+
+
+def steps_of(plan, kind):
+    return [s for s in plan["steps"] if s["kind"] == kind]
+
+
+def rejected_reasons(plan):
+    return [(r["kind"], r["reason"]) for r in plan["rejected"]]
+
+
+# --- shape and facts ---------------------------------------------------------------------------------------------
+
+
+def test_plan_shape_goal_roster_steps_and_status():
+    fa = P("f1", "Free Agent", "RB", 23, 3500)
+    plan = build(waiver_adds=[fa], extra_players=[fa], current_starter_ids=["q1", "r1", "r2", "w1", "w2", "w3", "t1"])
+    assert plan["version"] == 1 and plan["league_id"] == "L1" and plan["roster_id"] == "1"
+    assert plan["goal"]["posture"]["group"] == "contender"
+    assert plan["goal"]["summary"].startswith("Win now")
+    assert len(plan["goal"]["evidence"]) >= 2
+    assert {g["position"] for g in plan["roster"]["groups"]} == {"QB", "RB", "WR", "TE"}
+    assert plan["roster"]["size"] == {"active_count": 7, "active_limit": 10, "open_spots": 3, "ir_count": 0, "taxi_count": 0}
+    waiver = steps_of(plan, "waiver")[0]
+    assert waiver["players_in"][0]["player_id"] == "f1"
+    assert set(rp.STEP_KINDS) >= {s["kind"] for s in plan["steps"]}
+    assert [s["order"] for s in plan["steps"]] == list(range(1, len(plan["steps"]) + 1))
+
+
+def test_every_step_states_at_least_two_facts_with_source_and_key():
+    fa = P("f1", "Free Agent", "RB", 23, 3500)
+    plan = build(waiver_adds=[fa], extra_players=[fa], current_starter_ids=["q1", "r1", "r2", "w1", "w2", "w3", "t1"],
+                 needs_model={"positions": [need("RB")]})
+    assert plan["steps"]
+    for step in plan["steps"]:
+        assert len(step["because"]) >= 2, step["id"]
+        for fact in step["because"]:
+            assert fact["source"] and fact["key"] and fact["text"] and "value" in fact
+    text = json.dumps(plan, ensure_ascii=False)
+    assert "\u2014" not in text and "\u2013" not in text
+
+
+def test_step_without_two_facts_is_rejected_not_emitted():
+    # No posture, no trade value, unknown ages: nothing real to say about this trade.
+    bare = idea([asset(P("w3", "Wes Three", "WR", None, 2500))], [asset(P("x9", "Xavier Nine", "WR", None, 3100))])
+    for key in ("trade_gain", "my_strategy", "partner_strategy", "my_mode", "partner_mode"):
+        bare.pop(key)
+    plan = build(trade_ideas=[bare], posture={}, extra_players=[P("x9", "Xavier Nine", "WR", None, 3100)],
+                 roster=[{**r, "age": None} if r["player_id"] == "w3" else r for r in base_roster()])
+    assert not steps_of(plan, "trade")
+    assert ("trade", rp.R_INSUFFICIENT_EVIDENCE) in rejected_reasons(plan)
+
+
+def test_step_ids_are_stable_and_content_based():
+    a = rp.step_id("waiver", ["f1"], ["d1"])
+    assert a == rp.step_id("waiver", ["f1"], ["d1"])
+    assert a != rp.step_id("waiver", ["f2"], ["d1"])
+    assert a.startswith("rp_waiver_")
+
+
+# --- conflicts ---------------------------------------------------------------------------------------------------
+
+
+def test_waiver_and_trade_cannot_fill_the_same_hole():
+    fa = P("f1", "Free Agent", "RB", 23, 3500)
+    star = P("x1", "Star Back", "RB", 24, 6500)
+    trade = idea([asset(P("w3", "Wes Three", "WR", 23, 2500))], [asset(star)])
+    # The wire only holds a marginal RB: the trade gets the hole, the waiver becomes its alternative.
+    plan = build(waiver_adds=[fa], trade_ideas=[trade], extra_players=[fa, star], needs_model={"positions": [need("RB", wire="marginal")]})
+    assert [s["kind"] for s in plan["steps"] if s["kind"] in ("waiver", "trade")] == ["trade"]
+    kept = steps_of(plan, "trade")[0]
+    rej = next(r for r in plan["rejected"] if r["kind"] == "waiver")
+    assert rej["reason"] == rp.R_HOLE_ALREADY_FILLED and rej["conflicts_with"] == kept["id"]
+    assert kept["alternative"]["kind"] == "waiver" and kept["alternative"]["players_in"][0]["player_id"] == "f1"
+    # When the wire holds a real upgrade the waiver wins and the trade is the one dropped.
+    plan = build(waiver_adds=[fa], trade_ideas=[trade], extra_players=[fa, star], needs_model={"positions": [need("RB", wire="upgrade")]})
+    assert [s["kind"] for s in plan["steps"] if s["kind"] in ("waiver", "trade")] == ["waiver"]
+    assert ("trade", rp.R_HOLE_ALREADY_FILLED) in rejected_reasons(plan)
+    assert plan["holes"][0]["served_by"] == steps_of(plan, "waiver")[0]["id"]
+
+
+def test_two_waiver_adds_for_the_same_hole_keep_the_first():
+    a, b = P("f1", "First Add", "RB", 23, 3500), P("f2", "Second Add", "RB", 22, 3400)
+    plan = build(waiver_adds=[a, b], extra_players=[a, b], needs_model={"positions": [need("RB", wire="upgrade")]})
+    assert [s["players_in"][0]["player_id"] for s in steps_of(plan, "waiver")] == ["f1"]
+    assert steps_of(plan, "waiver")[0]["alternative"]["players_in"][0]["player_id"] == "f2"
+
+
+def test_a_player_leaves_the_roster_at_most_once():
+    fa = P("f1", "Free Agent", "RB", 23, 3500)
+    add = {**fa, "drop_suggestion": {"drop": {"player_id": "w3", "name": "Wes Three"}}}
+    trade = idea([asset(P("w3", "Wes Three", "WR", 23, 2500))], [asset(P("x2", "Extra Wide", "WR", 22, 2800))])
+    plan = build(waiver_adds=[add], trade_ideas=[trade], extra_players=[fa, P("x2", "Extra Wide", "WR", 22, 2800)])
+    waiver = steps_of(plan, "waiver")[0]
+    assert [p["player_id"] for p in waiver["players_out"]] == ["w3"]
+    rej = next(r for r in plan["rejected"] if r["kind"] == "trade")
+    assert rej["reason"] == rp.R_PLAYER_ALREADY_MOVED and rej["conflicts_with"] == waiver["id"]
+    # No kept step moves the same player twice.
+    out_ids = [p["player_id"] for s in plan["steps"] for p in s["players_out"] if s["kind"] != "lineup"]
+    assert len(out_ids) == len(set(out_ids))
+
+
+def test_a_step_cannot_use_a_player_who_is_not_on_the_roster():
+    ghost = idea([asset(P("zz", "Not Mine", "WR", 25, 2000))], [asset(P("x2", "Extra Wide", "WR", 22, 2800))])
+    plan = build(trade_ideas=[ghost], extra_players=[P("x2", "Extra Wide", "WR", 22, 2800)])
+    assert ("trade", rp.R_PLAYER_NOT_ON_ROSTER) in rejected_reasons(plan)
+
+
+def test_adding_a_player_already_owned_is_rejected():
+    owned = idea([asset(P("w3", "Wes Three", "WR", 23, 2500))], [asset(base_roster()[0])])
+    plan = build(trade_ideas=[owned])
+    assert ("trade", rp.R_PLAYER_ALREADY_ACQUIRED) in rejected_reasons(plan)
+
+
+def test_trade_that_leaves_no_legal_lineup_is_rejected():
+    # The only QB goes out for a WR: the QB slot cannot be filled.
+    trade = idea([asset(base_roster()[0])], [asset(P("x3", "Wide Three", "WR", 24, 8000))])
+    plan = build(trade_ideas=[trade], extra_players=[P("x3", "Wide Three", "WR", 24, 8000)], posture=RETOOL)
+    rej = next(r for r in plan["rejected"] if r["kind"] == "trade")
+    assert rej["reason"] == rp.R_NO_LEGAL_LINEUP and "QB" in rej["detail"]
+
+
+def test_ruled_out_replacement_does_not_make_a_lineup_legal():
+    hurt = P("x4", "Hurt Quarterback", "QB", 28, 8000, status="Injured Reserve", injury_status="Out")
+    trade = idea([asset(base_roster()[0])], [asset(hurt)])
+    plan = build(trade_ideas=[trade], extra_players=[hurt], posture=RETOOL)
+    assert ("trade", rp.R_NO_LEGAL_LINEUP) in rejected_reasons(plan)
+
+
+def test_roster_full_needs_a_named_drop():
+    fa = P("f1", "Free Agent", "RB", 23, 3500)
+    full = build(waiver_adds=[fa], extra_players=[fa], active_limit=7)
+    assert not steps_of(full, "waiver")
+    assert ("waiver", rp.R_ROSTER_FULL_NO_DROP) in rejected_reasons(full)
+    assert "waiver_drop_not_connected" in full["missing"]
+    add = {**fa, "drop_suggestion": {"drop": {"player_id": "w3", "name": "Wes Three"}}}
+    with_drop = build(waiver_adds=[add], extra_players=[fa], active_limit=7)
+    step = steps_of(with_drop, "waiver")[0]
+    assert step["action"] == "Claim F. Agent and drop W. Three"
+    assert step["players_out"][0]["player_id"] == "w3"
+
+
+def test_trade_that_overfills_the_roster_without_a_satisfied_drop_is_rejected():
+    spare = P("w4", "Wade Four", "WR", 24, 1200)
+    roster = [*base_roster(), spare]
+    incoming = [P("x5", "Wide Five", "WR", 24, 2600), P("x6", "Wide Six", "WR", 24, 2700)]
+    two_for_one = idea([asset(P("w3", "Wes Three", "WR", 23, 2500))], [asset(p) for p in incoming],
+                       roster_overflow={"need": 1, "drops": [], "satisfied": False})
+    plan = build(roster=roster, trade_ideas=[two_for_one], active_limit=8, posture=RETOOL, extra_players=incoming)
+    assert ("trade", rp.R_ROSTER_FULL_NO_DROP) in rejected_reasons(plan)
+    # The engine named the cut: the trade is kept and the drop appears as a player out.
+    satisfied = dict(two_for_one, roster_overflow={"need": 1, "satisfied": True, "drops": [{"player_id": "w4", "name": "Wade Four"}]})
+    plan = build(roster=roster, trade_ideas=[satisfied], active_limit=8, posture=RETOOL, extra_players=incoming)
+    assert {p["player_id"] for p in steps_of(plan, "trade")[0]["players_out"]} == {"w3", "w4"}
+    # Without any overflow note the simulation itself refuses to go over the limit.
+    plain = dict(two_for_one, roster_overflow=None)
+    plan = build(roster=roster, trade_ideas=[plain], active_limit=8, posture=RETOOL, extra_players=incoming)
+    assert ("trade", rp.R_ROSTER_FULL_NO_DROP) in rejected_reasons(plan)
+
+
+def test_trade_deadline_passed_drops_every_trade_but_keeps_waivers():
+    fa = P("f1", "Free Agent", "RB", 23, 3500)
+    trade = idea([asset(P("w3", "Wes Three", "WR", 23, 2500))], [asset(P("x2", "Extra Wide", "WR", 22, 2800))])
+    pick_only = idea([], [], send_assets=[pick(2027, 2)], receive_assets=[pick(2028, 2, "5")])
+    plan = build(waiver_adds=[fa], trade_ideas=[trade, pick_only], extra_players=[fa, P("x2", "Extra Wide", "WR", 22, 2800)],
+                 trade_window={**WINDOW_OPEN, "trade_deadline_passed": True, "weeks_to_deadline": None})
+    assert not steps_of(plan, "trade") and not steps_of(plan, "pick")
+    assert steps_of(plan, "waiver")
+    assert sorted(rejected_reasons(plan)) == [("pick", rp.R_DEADLINE_PASSED), ("trade", rp.R_DEADLINE_PASSED)]
+
+
+def test_pick_ownership_is_checked_against_the_pick_capital():
+    owned = idea([], [], send_assets=[pick(2027, 1)], receive_assets=[pick(2028, 1, "5")])
+    not_owned = idea([], [], send_assets=[pick(2030, 1)], receive_assets=[pick(2028, 2, "6")])
+    plan = build(trade_ideas=[owned, not_owned], team_profile=profile(picks=[(2027, 1)]), posture=RETOOL)
+    assert [s["kind"] for s in plan["steps"] if s["kind"] in ("pick", "trade")] == ["pick"]
+    assert ("pick", rp.R_PICK_NOT_OWNED) in rejected_reasons(plan)
+
+
+def test_same_pick_cannot_be_sent_twice():
+    one = idea([], [], send_assets=[pick(2027, 1)], receive_assets=[pick(2028, 1, "5")])
+    two = idea([], [], send_assets=[pick(2027, 1)], receive_assets=[pick(2028, 2, "6")])
+    plan = build(trade_ideas=[one, two], team_profile=profile(picks=[(2027, 1)]), posture=RETOOL)
+    assert len([s for s in plan["steps"] if s["kind"] == "pick"]) == 1
+    assert ("pick", rp.R_PICK_ALREADY_MOVED) in rejected_reasons(plan)
+
+
+def test_unknown_pick_holdings_are_reported_not_assumed():
+    one = idea([], [], send_assets=[pick(2027, 1)], receive_assets=[pick(2028, 1, "5")])
+    plan = build(trade_ideas=[one], team_profile=None, posture=RETOOL)
+    assert "team_profile_missing" in plan["missing"] and "picks_unverified" in plan["missing"]
+    step = next(s for s in plan["steps"] if s["kind"] == "pick")
+    assert step["unverified"] == ["picks"]
+
+
+def test_later_step_cannot_reopen_a_hole_an_earlier_step_filled():
+    fa = P("f1", "Free Agent", "RB", 23, 3500)
+    sell_rb = idea([asset(base_roster()[2])], [asset(P("x7", "Wide Seven", "WR", 24, 3000))])  # sends r2
+    plan = build(waiver_adds=[fa], trade_ideas=[sell_rb], extra_players=[fa, P("x7", "Wide Seven", "WR", 24, 3000)],
+                 needs_model={"positions": [need("RB", wire="upgrade")]}, posture=RETOOL)
+    assert steps_of(plan, "waiver") and not steps_of(plan, "trade")
+    rej = next(r for r in plan["rejected"] if r["kind"] == "trade")
+    assert rej["reason"] == rp.R_REOPENS_HOLE and rej["conflicts_with"] == steps_of(plan, "waiver")[0]["id"]
+
+
+# --- dependencies ------------------------------------------------------------------------------------------------
+
+
+def test_trade_that_is_only_legal_after_a_waiver_depends_on_it():
+    # RB2 goes out for a WR; the roster still fields two RBs only because the waiver add came first.
+    fa = P("f1", "Free Agent", "RB", 23, 3500)
+    sell_rb = idea([asset(base_roster()[2])], [asset(P("x7", "Wide Seven", "WR", 24, 7000))])
+    plan = build(waiver_adds=[fa], trade_ideas=[sell_rb], extra_players=[fa, P("x7", "Wide Seven", "WR", 24, 7000)], posture=RETOOL)
+    waiver, trade = steps_of(plan, "waiver")[0], steps_of(plan, "trade")[0]
+    assert waiver["id"] in trade["depends_on"] and trade["id"] in waiver["enables"]
+    order = [s["id"] for s in plan["steps"]]
+    assert order.index(waiver["id"]) < order.index(trade["id"])
+    alone = build(trade_ideas=[sell_rb], extra_players=[P("x7", "Wide Seven", "WR", 24, 7000)], posture=RETOOL)
+    assert ("trade", rp.R_NO_LEGAL_LINEUP) in rejected_reasons(alone)
+
+
+def test_lineup_step_depends_on_the_waiver_it_starts():
+    fa = P("f1", "Free Agent", "RB", 23, 8000)
+    plan = build(waiver_adds=[fa], extra_players=[fa], current_starter_ids=["q1", "r1", "r2", "w1", "w2", "w3", "t1"], posture=RETOOL)
+    waiver, lineup = steps_of(plan, "waiver")[0], steps_of(plan, "lineup")[0]
+    assert waiver["id"] in lineup["depends_on"] and lineup["id"] in waiver["enables"]
+    assert "f1" in [p["player_id"] for p in lineup["players_in"]]
+    order = [s["id"] for s in plan["steps"]]
+    assert order.index(waiver["id"]) < order.index(lineup["id"])
+
+
+def test_a_trade_that_sends_a_player_the_lineup_step_starts_runs_after_it():
+    # The FLEX slot is empty in the real lineup; the plan starts w3 there, and a trade then sends him.
+    sell_w3 = idea([asset(base_roster()[5])], [asset(P("x8", "Wide Eight", "WR", 22, 2600))])
+    plan = build(roster=deep_roster(), trade_ideas=[sell_w3], extra_players=[P("x8", "Wide Eight", "WR", 22, 2600)],
+                 current_starter_ids=["q1", "r1", "r2", "w1", "w2", "t1"], posture=RETOOL)
+    lineup, trade = steps_of(plan, "lineup")[0], steps_of(plan, "trade")[0]
+    assert "w3" in [p["player_id"] for p in lineup["players_in"]]
+    assert lineup["id"] in trade["depends_on"] and trade["id"] in lineup["enables"]
+    order = [s["id"] for s in plan["steps"]]
+    assert order.index(lineup["id"]) < order.index(trade["id"])
+
+
+def test_dependencies_only_point_at_kept_steps():
+    plan = build(waiver_adds=[P("f1", "Free Agent", "RB", 23, 3500)], extra_players=[P("f1", "Free Agent", "RB", 23, 3500)],
+                 current_starter_ids=["q1", "r1", "r2", "w1", "w2", "w3", "t1"])
+    ids = {s["id"] for s in plan["steps"]}
+    for s in plan["steps"]:
+        assert set(s["depends_on"]) <= ids and set(s["enables"]) <= ids
+
+
+# --- goal agreement ----------------------------------------------------------------------------------------------
+
+
+def test_rebuild_does_not_sell_youth_for_an_ageing_veteran():
+    young = P("y1", "Young Wide", "WR", 21, 6500)
+    vet = P("v1", "Old Wide", "WR", 33, 6400)
+    roster = [*base_roster(), young]
+    trade = idea([asset(young)], [asset(vet)])
+    plan = build(roster=roster, trade_ideas=[trade], extra_players=[vet], posture=REBUILD, team_profile=profile(picks=[(2027, 1)], rising=["y1"]))
+    assert any(h["players_held"][0]["player_id"] == "y1" for h in steps_of(plan, "hold"))
+    rej = next(r for r in plan["rejected"] if r["kind"] == "trade")
+    assert rej["reason"] == rp.R_GOAL_MISMATCH and "rebuild" in rej["detail"].lower()
+    assert rej["conflicts_with"] in [h["id"] for h in steps_of(plan, "hold")]
+
+
+def test_rebuild_may_sell_an_ageing_veteran_for_a_pick():
+    vet = P("v2", "Old Back", "RB", 31, 5000)
+    roster = [*base_roster(), vet]
+    trade = idea([asset(vet)], [], receive_assets=[pick(2028, 1, "5", 4000)])
+    plan = build(roster=roster, trade_ideas=[trade], posture=REBUILD)
+    assert steps_of(plan, "trade")
+
+
+def test_tank_reads_like_rebuild_and_fringe_contender_like_contender():
+    young = P("y1", "Young Wide", "WR", 21, 6500)
+    vet = P("v1", "Old Wide", "WR", 33, 6400)
+    trade = idea([asset(young)], [asset(vet)])
+    tank = {**REBUILD, "key": "tank", "label": "Tank/Rebuild"}
+    plan = build(roster=[*base_roster(), young], trade_ideas=[trade], extra_players=[vet], posture=tank)
+    assert ("trade", rp.R_GOAL_MISMATCH) in rejected_reasons(plan)
+    fringe = {**CONTENDER, "key": "fringe_contender", "label": "Fringe Contender"}
+    sell_starter = idea([asset(base_roster()[3])], [], receive_assets=[pick(2028, 1, "5", 6000)])
+    plan = build(roster=deep_roster(), trade_ideas=[sell_starter], posture=fringe)
+    assert ("trade", rp.R_GOAL_MISMATCH) in rejected_reasons(plan)
+
+
+def test_contender_does_not_sell_a_starter_without_a_starter_back():
+    sell_starter = idea([asset(base_roster()[3])], [], receive_assets=[pick(2028, 1, "5", 6000)])
+    plan = build(roster=deep_roster(), trade_ideas=[sell_starter], posture=CONTENDER)
+    rej = next(r for r in plan["rejected"] if r["kind"] == "trade")
+    assert rej["reason"] == rp.R_GOAL_MISMATCH and "contender" in rej["detail"].lower()
+    better = P("x9", "Better Wide", "WR", 26, 9000)
+    upgrade = idea([asset(base_roster()[3])], [asset(better)])
+    plan = build(roster=deep_roster(), trade_ideas=[upgrade], extra_players=[better], posture=CONTENDER)
+    assert steps_of(plan, "trade")
+
+
+def test_retool_has_no_protected_core_beyond_the_lineup_rules():
+    sell_starter = idea([asset(base_roster()[3])], [asset(P("x1", "Back Up", "WR", 25, 4000))])
+    plan = build(roster=deep_roster(), trade_ideas=[sell_starter], extra_players=[P("x1", "Back Up", "WR", 25, 4000)], posture=RETOOL)
+    assert not steps_of(plan, "hold") and steps_of(plan, "trade")
+
+
+def test_goal_notes_tension_between_posture_and_odds():
+    plan = build(playoff_odds={"playoff_probability": 4.0, "eliminated": False})
+    assert plan["goal"]["tension"][0]["key"] == "tension.contender_low_odds"
+    plan = build(posture=REBUILD, playoff_odds={"playoff_probability": 80.0})
+    assert plan["goal"]["tension"][0]["key"] == "tension.rebuild_high_odds"
+    assert build(playoff_odds={"playoff_probability": 55.0})["goal"]["tension"] == []
+
+
+# --- timing ------------------------------------------------------------------------------------------------------
+
+
+def test_timing_by_kind_and_phase():
+    fa = P("f1", "Free Agent", "RB", 23, 3500)
+    trade = idea([asset(base_roster()[2])], [asset(P("x7", "Wide Seven", "WR", 24, 7000))])
+    plan = build(waiver_adds=[fa], trade_ideas=[trade], extra_players=[fa, P("x7", "Wide Seven", "WR", 24, 7000)], posture=RETOOL,
+                 current_starter_ids=["q1", "r1", "r2", "w1", "w2", "w3", "t1"], next_kickoff_at="2026-12-28T18:00:00+00:00")
+    assert steps_of(plan, "waiver")[0]["timing"]["when"] == rp.WHEN_WAIVER
+    assert steps_of(plan, "lineup")[0]["timing"]["kickoff_at"] == "2026-12-28T18:00:00+00:00"
+    t = steps_of(plan, "trade")[0]["timing"]
+    assert t["when"] == rp.WHEN_TRADE_DEADLINE and t["deadline_week"] == 11 and t["weeks_left"] == 3
+    late = build(trade_ideas=[trade], extra_players=[P("x7", "Wide Seven", "WR", 24, 7000)], posture=RETOOL, season_phase="playoff_push",
+                 waiver_adds=[fa])
+    assert steps_of(late, "trade")[0]["timing"]["when"] == rp.WHEN_BEFORE_PLAYOFFS
+    off = build(waiver_adds=[fa], extra_players=[fa], season_phase="offseason_adjacent", current_week=None)
+    assert steps_of(off, "waiver")[0]["timing"]["when"] == rp.WHEN_OFFSEASON
+
+
+# --- missing inputs ----------------------------------------------------------------------------------------------
+
+
+def test_missing_inputs_are_reported_never_invented():
+    plan = rp.build_roster_plan(
+        league_id="L1", roster_id=1, score_field="value_score", lineup_settings=SETTINGS,
+        active_ids=[r["player_id"] for r in base_roster()], players={r["player_id"]: r for r in base_roster()},
+    )
+    assert plan["status"] == "partial" and plan["model_status"]["degraded"] is True
+    for code in ("team_profile_missing", "roster_needs_missing", "posture_default", "roster_limit_missing",
+                 "trade_window_missing", "current_lineup_missing"):
+        assert code in plan["missing"], code
+    assert [r["code"] for r in plan["model_status"]["reasons"]] == plan["missing"]
+    assert not plan["steps"] and not plan["holes"]
+
+
+def test_unavailable_inputs_are_named_by_the_caller():
+    plan = build(unavailable=["waivers", "trades", "bye_cover", "playoff_odds"])
+    for code in ("waivers_unavailable", "trades_unavailable", "bye_cover_unavailable", "playoff_odds_unavailable"):
+        assert code in plan["missing"]
+    assert plan["status"] == "partial"
+
+
+def test_rows_missing_for_roster_players_are_reported():
+    roster = base_roster()
+    plan = build(roster=roster, active_ids=[*[r["player_id"] for r in roster], "ghost"])
+    assert "roster_rows_missing" in plan["missing"]
+
+
+def test_full_inputs_give_an_ok_plan_and_lists_what_is_not_connected():
+    fa = P("f1", "Free Agent", "RB", 23, 3500)
+    plan = build(waiver_adds=[fa], extra_players=[fa], current_starter_ids=["q1", "r1", "r2", "w1", "w2", "w3", "t1"],
+                 next_kickoff_at="2026-12-28T18:00:00+00:00")
+    assert plan["missing"] == [] and plan["status"] == "ok"
+    assert set(plan["inputs"]["not_connected"]) == {"vegas_lines", "manager_tendencies", "decision_outcome_history", "usage_roles"}
+
+
+def test_empty_plan_status_when_nothing_to_do():
+    plan = build(next_kickoff_at="x", current_starter_ids=["q1", "r1", "r2", "w1", "w2", "w3", "t1"], posture=RETOOL)
+    assert plan["steps"] == [] and plan["status"] == "empty"
+
+
+def test_truncated_trade_card_is_rejected():
+    card = {"partner_team_name": "Rivals", "trade_gain": 100, "send_score": 9999, "receive_score": 100,
+            "package": {"send": [asset(P(f"s{i}", f"S{i}", "WR", 25, 100)) for i in range(3)], "receive": [asset(P("x1", "X One", "WR", 25, 100))]}}
+    converted = rp.idea_from_card(card, max_side_assets=3)
+    assert converted["assets_truncated"] is True
+    plan = build(trade_ideas=[converted], extra_players=[P("x1", "X One", "WR", 25, 100)])
+    assert ("trade", rp.R_INCOMPLETE) in rejected_reasons(plan)
+    whole = dict(card, send_score=300)
+    assert rp.idea_from_card(whole, max_side_assets=3)["assets_truncated"] is False
+
+
+# --- lineup formats ----------------------------------------------------------------------------------------------
+
+
+def test_superflex_second_quarterback_is_protected_by_the_slot():
+    sf = {**SETTINGS, "superflex_count": 1}
+    roster = [*base_roster(), P("q2", "Second Back", "QB", 25, 7000)]
+    sell_qb2 = idea([asset(roster[-1])], [asset(P("x1", "Plain Wide", "WR", 25, 1500))])
+    # With a super flex slot the bench WR3 / RB can fill it, so selling QB2 is legal ...
+    legal = build(roster=roster, lineup_settings=sf, trade_ideas=[sell_qb2], extra_players=[P("x1", "Plain Wide", "WR", 25, 1500)], posture=RETOOL)
+    assert steps_of(legal, "trade")
+    # ... but with 2QB starting slots it is not.
+    two_qb = {**SETTINGS, "qb_format": "2QB", "qb_count": 2}
+    illegal = build(roster=roster, lineup_settings=two_qb, trade_ideas=[sell_qb2], extra_players=[P("x1", "Plain Wide", "WR", 25, 1500)], posture=RETOOL)
+    assert ("trade", rp.R_NO_LEGAL_LINEUP) in rejected_reasons(illegal)
+
+
+def test_te_premium_league_open_te_slot_becomes_a_hole_a_waiver_can_fill():
+    tep = {**SETTINGS, "te_premium": True}
+    hurt = P("t1", "Tim End", "TE", 28, 4000, status="Injured Reserve", injury_status="Out")
+    roster = [*base_roster()[:-1], hurt]
+    te = P("f9", "Free Tight", "TE", 24, 2000)
+    plan = build(roster=roster, lineup_settings=tep, waiver_adds=[te], extra_players=[te], posture=RETOOL)
+    assert plan["roster"]["lineup"]["open_slots"] == ["TE"]
+    hole = next(h for h in plan["holes"] if h["id"] == "slot:TE")
+    waiver = steps_of(plan, "waiver")[0]
+    assert hole["served_by"] == waiver["id"] and plan["roster"]["lineup"]["open_slots_after_plan"] == []
+
+
+def test_idp_slots_are_part_of_the_legal_lineup():
+    idp = {**SETTINGS, "idp_slots": {"LB": 1}}
+    lb = P("l1", "Line Backer", "LB", 26, 3000)
+    roster = [*base_roster(), lb]
+    sell_lb = idea([asset(lb)], [asset(P("x1", "Plain Wide", "WR", 25, 2000))])
+    plan = build(roster=roster, lineup_settings=idp, trade_ideas=[sell_lb], extra_players=[P("x1", "Plain Wide", "WR", 25, 2000)], posture=RETOOL)
+    assert ("trade", rp.R_NO_LEGAL_LINEUP) in rejected_reasons(plan)
+    assert any(g["position"] == "LB" for g in plan["roster"]["groups"])
+
+
+def test_odd_flex_slots_wrrb_and_rec_flex():
+    odd = {**SETTINGS, "regular_flex_count": 0, "wrrb_flex_count": 1, "rec_flex_count": 1}
+    plan = build(roster=deep_roster(), lineup_settings=odd, posture=RETOOL)
+    assert plan["roster"]["lineup"]["open_slots"] == []
+    thin = [r for r in base_roster() if r["player_id"] not in {"w3", "r2"}]
+    plan = build(roster=thin, lineup_settings=odd, posture=RETOOL)
+    assert set(plan["roster"]["lineup"]["open_slots"]) <= {"RB", "WR/RB", "REC_FLEX"} and plan["roster"]["lineup"]["open_slots"]
+
+
+def test_bye_cover_hole_is_served_by_a_suggested_waiver_add():
+    fa = P("f1", "Free Agent", "RB", 23, 3500)
+    bye = {"week": 9, "weeks_away": 1, "position": "RB", "depth": 1, "also_on_bye": 0, "suggestions": [{"player_id": "f1", "name": "Free Agent"}]}
+    plan = build(waiver_adds=[fa], extra_players=[fa], bye_cover=bye)
+    hole = next(h for h in plan["holes"] if h["kind"] == rp.HOLE_BYE)
+    assert hole["served_by"] == steps_of(plan, "waiver")[0]["id"]
+    assert any(f["key"] == "bye.week" for f in steps_of(plan, "waiver")[0]["because"])
+
+
+def test_ageing_starters_future_hole_is_served_by_young_cover():
+    youth = P("f2", "Young Back", "RB", 21, 3200)
+    old = {**need("RB", tier="covered", wire="marginal"), "future_gap": True, "aging_starters": ["Rex Runner"]}
+    plan = build(waiver_adds=[youth], extra_players=[youth], needs_model={"positions": [old]})
+    assert next(h for h in plan["holes"] if h["id"] == "future:RB")["served_by"] == steps_of(plan, "waiver")[0]["id"]
+
+
+# --- determinism -------------------------------------------------------------------------------------------------
+
+
+def test_same_inputs_same_plan_regardless_of_input_order():
+    fa, fb = P("f1", "Free Agent", "RB", 23, 3500), P("f2", "Second Add", "WR", 22, 3000)
+    trade = idea([asset(base_roster()[2])], [asset(P("x7", "Wide Seven", "WR", 24, 7000))])
+    kwargs = dict(waiver_adds=[fa, fb], trade_ideas=[trade], extra_players=[fa, fb, P("x7", "Wide Seven", "WR", 24, 7000)],
+                  current_starter_ids=["q1", "r1", "r2", "w1", "w2", "w3", "t1"], posture=RETOOL)
+    first = json.dumps(build(**kwargs), sort_keys=True, default=str)
+    assert first == json.dumps(build(**kwargs), sort_keys=True, default=str)
+    roster = base_roster()
+    random.Random(7).shuffle(roster)
+    shuffled = build(roster=roster, **kwargs)
+    ordered = build(**kwargs)
+    assert [s["id"] for s in shuffled["steps"]] == [s["id"] for s in ordered["steps"]]
+    assert [r["id"] for r in shuffled["rejected"]] == [r["id"] for r in ordered["rejected"]]
+
+
+def test_flag_default_off(monkeypatch):
+    monkeypatch.delenv(rp.ROSTER_PLAN_ENV_KEY, raising=False)
+    assert rp.enabled() is False
+    monkeypatch.setenv(rp.ROSTER_PLAN_ENV_KEY, "1")
+    assert rp.enabled() is True
+    monkeypatch.setenv(rp.ROSTER_PLAN_ENV_KEY, "off")
+    assert rp.enabled() is False
+
+
+def test_rejected_entries_are_machine_readable():
+    ghost = idea([asset(P("zz", "Not Mine", "WR", 25, 2000))], [asset(P("x2", "Extra Wide", "WR", 22, 2800))])
+    plan = build(trade_ideas=[ghost], extra_players=[P("x2", "Extra Wide", "WR", 22, 2800)])
+    rej = plan["rejected"][0]
+    assert set(rej) >= {"id", "kind", "action", "players_in", "players_out", "picks_in", "picks_out", "reason", "detail", "conflicts_with", "serves"}
+    assert rej["reason"] in {v for k, v in vars(rp).items() if k.startswith("R_")}
+
+
+@pytest.mark.parametrize("kind", rp.STEP_KINDS)
+def test_step_kinds_are_the_documented_five(kind):
+    assert kind in {"lineup", "waiver", "trade", "hold", "pick"}
