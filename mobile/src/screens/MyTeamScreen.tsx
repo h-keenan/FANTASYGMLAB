@@ -1,6 +1,7 @@
 import { TERMS } from '../lib/terms';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import AfterFirstPaint from '../components/AfterFirstPaint';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import Icon from '../components/Icon';
@@ -53,6 +54,8 @@ import type { InsightKey } from '../lib/insightLinks';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
+import { useFooterScrollHandler } from '../lib/footerScrollUI';
+import Animated from 'react-native-reanimated';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MyTeam'>;
 
@@ -100,7 +103,8 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
   // Tapping the open Team tab in the footer scrolls to the top (after popping the tab's stack to this page).
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollView>(null) as React.RefObject<ScrollView>;
+  const footerScroll = useFooterScrollHandler(); // hide/show of the footer decided on the UI thread
   useScrollToTop(scrollRef);
   const { colors } = useThemeMode();
   const [tab, setTab] = useState<MyTeamTab>('roster');
@@ -313,7 +317,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView {...FOOTER_SCROLL} ref={scrollRef} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+      <Animated.ScrollView onScroll={footerScroll} scrollEventThrottle={16} ref={scrollRef as any} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
         <PageFamilyTabs family="team" active="roster" leagueId={leagueId} leagueName={leagueName} padded={false} />
         {myTeamData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeamData.sleeper_data_as_of} /> : null}
 
@@ -362,7 +366,8 @@ export default function MyTeamScreen({ route, navigation }: Props) {
                 <RoomStrength bars={roomBars} />
               </HeroEnter>
             </View>
-            {rosterTabs.map((t) => (
+            {rosterTabs.map((t, i) => {
+              const section = (
               <RosterSection
                 key={t.key}
                 testID={`roster-group-${t.key}`}
@@ -377,7 +382,10 @@ export default function MyTeamScreen({ route, navigation }: Props) {
                 notes={t.key === 'starters' ? lineupNotes : undefined}
                 after={t.key === 'starters' ? lineupAction : undefined}
               />
-            ))}
+              );
+              // The first group (starters) is what the page opens on; the rest mount right after it (components/AfterFirstPaint).
+              return i === 0 ? section : <AfterFirstPaint key={t.key} stage={i} settleMs={40} minHeight={120}>{section}</AfterFirstPaint>;
+            })}
             {keepers && (keepers.candidates ?? []).length > 0 ? (
               <ExpandRowGroup accent={colors.accent} testID="roster-groups">
                 <KeeperCandidatesRow keepers={keepers} leagueId={leagueId} />
@@ -412,7 +420,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
           </>
         )}
         <ValuesCredit freshness={['values', 'injuries']} />
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

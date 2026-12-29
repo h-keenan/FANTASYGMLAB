@@ -4,6 +4,7 @@ import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import FreshnessLabel from '../components/FreshnessLabel';
+import { useScrollToTop } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -64,7 +65,8 @@ import { setSeenTradeIdeaCount } from '../lib/tradeHubSeen';
 import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
-import { FOOTER_SCROLL } from '../lib/footerScroll';
+import Animated from 'react-native-reanimated';
+import { useFooterScrollHandler } from '../lib/footerScrollUI';
 
 /**
  * Stand-in for a loading `TradeIdeaCard` — partner row (avatar + name/value
@@ -194,6 +196,10 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
   // stance *change* still reloads; the initial unloaded -> loaded settle of
   // the stance context does not (the server already used that stance).
   const settledStrategy = stanceLoaded ? strategy : null;
+  const listRef = useRef<FlatList<any>>(null);
+  const footerScroll = useFooterScrollHandler(); // hide/show of the footer decided on the UI thread
+  // Tapping the active Trades tab scrolls this list to the top (the tab navigator's tabPress).
+  useScrollToTop(listRef);
   const lastSettledStrategy = useRef<TeamStrategy | null>(null);
   const hasRequested = useRef(false);
   useEffect(() => {
@@ -307,10 +313,17 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
   return (
     <View style={styles.root}>
       <GridBackground />
-      <FlatList {...FOOTER_SCROLL}
+      <Animated.FlatList
+      onScroll={footerScroll}
+      scrollEventThrottle={16}
+      ref={listRef as any}
       style={styles.container}
       data={activeData}
       keyExtractor={(_, index) => String(index)}
+      // The first screen shows the hero idea and a few cards; the rest render in small batches as the list is scrolled.
+      initialNumToRender={3}
+      maxToRenderPerBatch={3}
+      windowSize={7}
       contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}
       ListHeaderComponent={
         <View>

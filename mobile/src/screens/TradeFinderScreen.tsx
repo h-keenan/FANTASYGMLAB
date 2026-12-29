@@ -4,7 +4,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import SectionHeading from '../components/SectionHeading';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Icon from '../components/Icon';
 
@@ -527,6 +527,8 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   // only when the player really is on your roster (otherwise this is just
   // the normal empty builder). Free users get the same server response a
   // manual search would (this screen's existing gating, unchanged).
+  const listRef = useRef<FlatList<any>>(null);
+  useScrollToTop(listRef);
   const appliedPresetId = useRef<string | null>(null);
   useEffect(() => {
     if (loadingRoster || !presetPlayerId || appliedPresetId.current === presetPlayerId) return;
@@ -594,6 +596,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
     <View style={styles.container}>
       <GridBackground />
       <FlatList {...FOOTER_SCROLL}
+        ref={listRef}
         data={roster}
         keyExtractor={(item) => item.player_id}
         contentContainerStyle={[

@@ -80,7 +80,7 @@ const BASELINE: Record<string, number> = {
   'screens/FounderAnalyticsScreen.tsx': 1,
   'screens/GameDetailScreen.tsx': 1,
   'screens/GmGameScreen.tsx': 18,
-  'screens/GmPlanScreen.tsx': 11,
+  'screens/GmPlanScreen.tsx': 8,
   'screens/GuessThePlayerLeaderboardScreen.tsx': 1,
   'screens/MatchupScreen.tsx': 1,
   'screens/MoreScreen.tsx': 6,
@@ -90,7 +90,7 @@ const BASELINE: Record<string, number> = {
   'screens/PickDetailScreen.tsx': 1,
   'screens/PlayScreen.tsx': 1,
   'screens/PlayerCompareScreen.tsx': 4,
-  'screens/TeamRosterScreen.tsx': 2,
+  'screens/TeamRosterScreen.tsx': 1,
   'screens/TradeOfferScreen.tsx': 4,
 };
 

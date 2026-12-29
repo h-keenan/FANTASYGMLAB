@@ -578,6 +578,9 @@ export default function WaiversScreen({ route, navigation }: Props) {
             }, 300);
           }}
           ListFooterComponent={<ValuesCredit freshness={['values', 'injuries']} />}
+          initialNumToRender={5}
+          maxToRenderPerBatch={4}
+          windowSize={7}
           key={`${tab}-${viewMode}`}
           data={tab === 'explore' ? (waiverBoard ? exploreSorted : filtered) : tab === 'watchlist' ? watchlistPlayers : []}
           keyExtractor={(item) => ('player' in item ? item.player.player_id : item.player_id)}

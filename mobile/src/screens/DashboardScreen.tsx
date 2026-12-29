@@ -2,6 +2,7 @@ import { TERMS } from '../lib/terms';
 import FirstValueOfferCard from '../components/FirstValueOfferCard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InteractionManager, ScrollView, StyleSheet, View } from 'react-native';
+import AfterFirstPaint from '../components/AfterFirstPaint';
 import AppText from '../components/AppText';
 import ValueStat from '../components/ValueStat';
 import EmptyState from '../components/EmptyState';
@@ -110,6 +111,8 @@ import { LINK_HIT_SLOP, radii, rhythm, spacing, type ThemeColors, FS } from '../
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
+import { useFooterScrollHandler } from '../lib/footerScrollUI';
+import Animated from 'react-native-reanimated';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Dashboard'>;
 export type DashboardNavigation = Props['navigation'];
@@ -200,7 +203,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // Alerts is a section of Today: `focus: 'alerts'` (header bell, links, the retired Alerts route) expands it and
   // scrolls to it. The param is cleared once handled so the bell works again.
   const focusAlerts = route.params.focus === 'alerts';
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollView>(null) as React.RefObject<ScrollView>;
+  const footerScroll = useFooterScrollHandler(); // hide/show of the footer decided on the UI thread
   // Tapping the open Today tab in the footer scrolls to the top (after popping the tab's stack to this page).
   useScrollToTop(scrollRef);
   const alertsY = useRef<number | null>(null);
@@ -656,7 +660,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView {...FOOTER_SCROLL} ref={scrollRef} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+      <Animated.ScrollView onScroll={footerScroll} scrollEventThrottle={16} ref={scrollRef as any} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
       {/* Module order: lib/dashboardLayout.ts DASHBOARD_MODULE_ORDER (same on web). */}
       {/* The title and its freshness lines are ONE head group (rhythm.title between them); the content container's gap (rhythm.stack) spaces every module under it. Web twin: data-testid="today-head". */}
       <View style={styles.head} testID="today-head">
@@ -705,6 +709,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
       <TodayLineupMeters rows={lineupRows} week={week} onSeeAll={() => navigate('Matchup', { leagueId, leagueName })} />
 
+      {/* Everything below the moves and the lineup meters mounts after Today has painted (components/AfterFirstPaint). */}
+      <AfterFirstPaint stage={1} settleMs={40} immediate={route.params?.focus === 'alerts'} minHeight={600}>
       <TodayScores games={scoreGames} week={week} onOpen={(g) => navigate('GameDetail', { game: g.game })} />
 
       <TodayStrength rings={strengthRings(profileQuery.data?.rooms, needsQuery.data?.needs_model)} outlook={outlookRows(teamRankings, matchup?.my_team?.roster_id)} leagueSize={teamRankings && teamRankings.length > 1 ? teamRankings.length : null} />
@@ -771,7 +777,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
       {/* One-off prompts last: they never sit between the user and the first action. */}
       <CollegeFootballInterestPrompt />
       <PushPermissionPrompt leagueLoaded={!!session?.user?.id && !!dashboardData} />
-      </ScrollView>
+      </AfterFirstPaint>
+      </Animated.ScrollView>
       {belowFoldOpen ? <DeskRefresher /> : null}
       <TodayOfflinePill bottom={orbClearance} />
     </View>

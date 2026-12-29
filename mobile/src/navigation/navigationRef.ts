@@ -1,6 +1,7 @@
 import { CommonActions, createNavigationContainerRef } from '@react-navigation/native';
 import { StackActions } from '@react-navigation/routers';
 
+import { setLastLeague } from '../lib/lastLeague';
 import { leagueSwitchDestination, type LeagueTarget } from '../lib/leagueSwitch';
 
 import type { RootStackParamList } from './RootNavigator';
@@ -58,6 +59,8 @@ function openTabStackKey(): string | undefined {
  */
 export function switchLeagueKeepingScreen(target: LeagueTarget, currentLeagueId: string | null | undefined): void {
   if (!navigationRef.isReady()) return;
+  // The league the app opens to next time, and the one the footer names when no page shows a league.
+  void setLastLeague(target);
   const current = navigationRef.getCurrentRoute();
   const destination = leagueSwitchDestination(current, currentLeagueId, target);
   if (tabForRoute(destination.name)) {
@@ -70,7 +73,7 @@ export function switchLeagueKeepingScreen(target: LeagueTarget, currentLeagueId:
     navigationRef.dispatch(
       CommonActions.navigate({
         name: TABS_ROUTE,
-        params: { lg: target.leagueId, screen: openTab.tab, params: { state: { index: 1, routes: [{ name: openTab.route, params: rootParams }, { name: destination.name, params: destination.params }] } } },
+        params: { lg: target.leagueId, ln: target.leagueName, screen: openTab.tab, params: { state: { index: 1, routes: [{ name: openTab.route, params: rootParams }, { name: destination.name, params: destination.params }] } } },
       }),
     );
     return;

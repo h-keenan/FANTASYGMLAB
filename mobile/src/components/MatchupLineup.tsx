@@ -1,3 +1,4 @@
+import ProgressiveRows from './ProgressiveRows';
 import TeamNameLink from './TeamNameLink';
 import { WeatherNoteLine } from './CaveatChip';
 import { weatherNote } from '../lib/computedSurface';
@@ -409,17 +410,23 @@ export function SlotList({
   return (
     <View style={{ gap: spacing.xs }}>
       <Legend />
-      {ordered.map((slot) => (
-        <SlotRow
-          key={slot.key}
-          slot={slot}
-          pulses={pulses}
-          onPressPlayer={onPressPlayer}
-          onEditMine={planEditIndex?.(slot)}
-          open={openKey === slot.key}
-          onToggle={() => setOpenKey((current) => (current === slot.key ? null : slot.key))}
-        />
-      ))}
+      <ProgressiveRows
+        items={ordered}
+        initial={6}
+        step={6}
+        rowHeight={72}
+        renderItem={(slot) => (
+          <SlotRow
+            key={slot.key}
+            slot={slot}
+            pulses={pulses}
+            onPressPlayer={onPressPlayer}
+            onEditMine={planEditIndex?.(slot)}
+            open={openKey === slot.key}
+            onToggle={() => setOpenKey((current) => (current === slot.key ? null : slot.key))}
+          />
+        )}
+      />
     </View>
   );
 }

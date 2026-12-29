@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useEffect, useState, type ReactNode } from 'react';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { EASE } from '../lib/motion';
 import {
@@ -50,16 +51,23 @@ export function Presence({
   if (show && kept !== children) setKept(children);
 
   const collapse = variant === 'collapse';
-  // `shown` (native driver): opacity and transform. `open` (JS driver): the measured height, collapse only.
-  const shown = useRef(new Animated.Value(phase === 'entered' ? 1 : 0)).current;
-  const open = useRef(new Animated.Value(phase === 'entered' ? 1 : 0)).current;
+  // `shown`: opacity and transform. `open`: the measured height, collapse only. Both run on the UI thread (Reanimated).
+  const shown = useSharedValue(phase === 'entered' ? 1 : 0);
+  const open = useSharedValue(phase === 'entered' ? 1 : 0);
   const [measured, setMeasured] = useState<number | null>(null);
+  const hiddenFrame = presenceFrame(variant, false);
+  const hiddenY = hiddenFrame.translateY;
+  const hiddenScale = hiddenFrame.scale;
+  const measuredSV = useSharedValue(0);
+  useEffect(() => {
+    measuredSV.value = measured ?? 0;
+  }, [measured, measuredSV]);
 
   useEffect(() => {
     if (phase !== 'entering' && phase !== 'exiting') {
       const rest = phase === 'entered' ? 1 : 0;
-      shown.setValue(rest);
-      open.setValue(rest);
+      shown.value = rest;
+      open.value = rest;
       return;
     }
     // A collapse cannot enter before its body has been measured.
@@ -67,27 +75,21 @@ export function Presence({
     const to = phase === 'entering' ? 1 : 0;
     const ms = phase === 'entering' ? state.enterMs : state.exitMs;
     const curve = phase === 'entering' ? EASE.out : EASE.in;
-    const easing = Easing.bezier(curve[0], curve[1], curve[2], curve[3]);
-    const run = Animated.parallel([
-      Animated.timing(shown, { toValue: to, duration: ms, easing, useNativeDriver: true }),
-      Animated.timing(open, { toValue: to, duration: ms, easing, useNativeDriver: false }),
-    ]);
-    run.start();
-    return () => run.stop();
+    const config = { duration: ms, easing: Easing.bezier(curve[0], curve[1], curve[2], curve[3]) };
+    shown.value = withTiming(to, config);
+    open.value = withTiming(to, config);
+    return undefined;
   }, [phase, measured, collapse, shown, open, state.enterMs, state.exitMs]);
 
+  const bodyStyle = useAnimatedStyle(() => ({
+    opacity: shown.value,
+    transform: [{ translateY: hiddenY * (1 - shown.value) }, { scale: hiddenScale + (1 - hiddenScale) * shown.value }],
+  }));
+  const heightAnimated = useAnimatedStyle(() => ({ height: measuredSV.value * open.value }));
+
   if (!state.mounted) return null;
-  const hidden = presenceFrame(variant, false);
   const body = (
-    <Animated.View
-      style={{
-        opacity: shown,
-        transform: [
-          { translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [hidden.translateY, 0] }) },
-          { scale: shown.interpolate({ inputRange: [0, 1], outputRange: [hidden.scale, 1] }) },
-        ],
-      }}
-    >
+    <Animated.View style={bodyStyle}>
       {show ? children : kept}
     </Animated.View>
   );
@@ -102,7 +104,7 @@ export function Presence({
   const animating = phase === 'entering' || phase === 'exiting';
   const heightStyle =
     animating && measured !== null
-      ? { height: open.interpolate({ inputRange: [0, 1], outputRange: [0, measured] }), overflow: 'hidden' as const }
+      ? [heightAnimated, { overflow: 'hidden' as const }]
       : animating
         ? { height: 0, overflow: 'hidden' as const }
         : null;
