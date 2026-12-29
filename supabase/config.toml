@@ -18,6 +18,10 @@ verify_jwt = true
 [functions.billing-portal-session]
 verify_jwt = true
 
+# Re-reads the signed-in user's own App Store / Play entitlements from RevenueCat and writes their plan.
+[functions.sync-purchases]
+verify_jwt = true
+
 # Self-service account deletion: cancels Stripe, revokes Apple, deletes auth user.
 [functions.delete-account]
 verify_jwt = true

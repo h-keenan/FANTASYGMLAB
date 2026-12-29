@@ -101,9 +101,49 @@ supabase functions deploy revenuecat-webhook --no-verify-jwt
 supabase functions deploy create-checkout-session
 supabase functions deploy billing-portal-session
 supabase functions deploy billing-plans --no-verify-jwt   # public; new in Phase 2
+supabase functions deploy sync-purchases                  # signed-in users only; build 69 (see "Sandbox purchases")
 ```
 
 Function URLs: `https://<PROJECT_REF>.supabase.co/functions/v1/<name>`.
+
+## Sandbox purchases (TestFlight, App Review) and "sync my purchases"
+
+Every TestFlight and Apple App Review purchase is a RevenueCat **SANDBOX** purchase. With `REVENUECAT_BILLING_MODE=live`
+the webhook (correctly) drops SANDBOX events as `environment_mismatch`, so such a tester pays, sees the store receipt, and
+Pro never reaches `profiles.entitlement`. Two things fix that without touching real billing:
+
+**`REVENUECAT_ALLOW_SANDBOX`** (Supabase function secret, `true`/`1`/`yes`/`on`; **default OFF**, so production behaviour is
+unchanged until the owner turns it on). Only matters in live mode (in test mode SANDBOX is already expected).
+When on:
+- A SANDBOX purchase unlocks Pro, stored with `profiles.revenuecat_environment = 'SANDBOX'`.
+- It can only **grant** to a Free account or one that is already a sandbox grant, and only **revoke** a sandbox grant. It can
+  never overwrite or downgrade a production RevenueCat entitlement, a live Stripe subscription, or a plan from a founder
+  or code grant. These are database-level `PATCH` filters (`revenueCatOrderingParams(payload, sandbox)`), not client checks.
+- Its `billing_webhook_events` row has outcome `applied_sandbox`. Founder analytics only reads outcome `applied`, so test
+  purchases never reach revenue, subscriber, trial or churn numbers. Anything that counts subscribers straight from
+  `profiles` must exclude `revenuecat_environment = 'SANDBOX'`.
+
+Security implications of turning it on: anyone can make a sandbox purchase (a TestFlight tester, or anyone with an Apple
+sandbox account on a TestFlight build; App Review does). They get **real Pro features for free**, for as long as the sandbox
+subscription lasts (Apple shortens sandbox renewals to minutes, so it lapses fast and the account drops back to Free).
+They get no revenue, no Stripe access and no founder tier. The risk is therefore giveaway of Pro to test accounts, not data
+or money loss. Recommended: turn it on for the review/test window, off again for steady state. Turning it off stops new
+sandbox grants; existing sandbox rows then only lapse via a sandbox `EXPIRATION` event or manual SQL
+(`update profiles set entitlement='free' where revenuecat_environment='SANDBOX'`).
+
+**`sync-purchases`** (`POST /functions/v1/sync-purchases`, JWT required, empty body). The app calls it after a purchase or
+restore, on start and on foreground, when the store says Pro but the account is Free. The server verifies the JWT, reads
+THAT user's active entitlements (and which environment each subscription is in) from RevenueCat, and applies them under the
+same rules as the webhook: environment check, ordering guard, Stripe protection, sandbox guards. It only ever grants (a
+failed or empty read never downgrades; revoking stays with the webhooks), ignores the request body, and is limited to 6
+calls per user per minute per function instance. Its write carries `revenuecat_event_id = sync:<user>:<ms>` so a later
+webhook with an older timestamp cannot undo it. Note: RevenueCat's subscription `environment` field is relied on to tell
+sandbox from production; if RevenueCat does not return it, a live deployment fails closed (`environment_unknown`).
+
+**TRANSFER events** (the same Apple ID buying again on a second account): the event names accounts in
+`transferred_from` / `transferred_to` and has no `app_user_id`. Every named Supabase user id is re-read from RevenueCat and
+handled as its own event (`<event id>:<user id>`), so the new account gains Pro and the old one loses it. Anonymous
+RevenueCat ids are ignored.
 
 ## Tests
 
