@@ -1,14 +1,17 @@
 // Run with: node --experimental-strip-types --test src/lib/navTabs.test.ts
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { StackRouter, TabRouter } from '@react-navigation/routers';
 
 import { planFooterTap } from '../navigation/footerTapPlan.ts';
 import { ALL_ROUTES, ROOT_ONLY_PAGES, ROOT_STACK_ROUTES, TABS_ROUTE, TAB_ROOTS, TAB_STACK_PAGES, tabForRoute, tabStackRoutes } from '../navigation/routeTable.ts';
 import { removeRouteDeep, rootTabsRouter, tabRootRequest, tabsRouteParams } from '../navigation/tabsRouter.ts';
 
-const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+const here = dirname(fileURLToPath(import.meta.url));
+const read = (rel: string) => readFileSync(join(here, rel), 'utf8');
 
 /** The route names declared in RootNavigator's RootStackParamList (the app's one list of pages), without the Tabs host. */
 function declaredRoutes(): string[] {
@@ -50,9 +53,12 @@ test('route table: each tab stack has its own root first, then the league pages'
 function rootRouter() {
   const routeNames = [...ROOT_STACK_ROUTES];
   const base = StackRouter({ initialRouteName: 'Home' });
-  const router = { ...base, ...rootTabsRouter(base as never) } as typeof base;
-  const options = { routeNames, routeParamList: {}, routeGetIdList: {} } as never;
-  const initial = router.getInitialState(options);
+  // The routers are driven with plain objects here (their real state types are not worth reproducing in a test).
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const router: any = { ...base, ...(rootTabsRouter(base as any) as object) };
+  const options: any = { routeNames, routeParamList: {}, routeGetIdList: {} };
+  const initial: any = router.getInitialState(options);
+  /* eslint-enable @typescript-eslint/no-explicit-any */
   return { router, options, initial };
 }
 const L1 = { leagueId: '1001', leagueName: 'Sunday Regulars' };
@@ -95,7 +101,7 @@ test('opening a tab page twice keeps ONE Tabs route (no growing stack)', () => {
   let s = router.getStateForAction(initial, { type: 'NAVIGATE', payload: { name: 'Players', params: L1 } } as never, options)!;
   s = router.getStateForAction(s, { type: 'POP_TO', payload: { name: 'Waivers', params: L1 } } as never, options)!;
   s = router.getStateForAction(s, { type: 'NAVIGATE', payload: { name: 'Dashboard', params: L1 } } as never, options)!;
-  assert.equal(s.routes.filter((r) => r.name === TABS_ROUTE).length, 1);
+  assert.equal(s.routes.filter((r: { name: string }) => r.name === TABS_ROUTE).length, 1);
 });
 
 test('league switch never leaks: another league replaces the Tabs route (new key, no old state), the same league keeps it', () => {
@@ -103,7 +109,7 @@ test('league switch never leaks: another league replaces the Tabs route (new key
   let s = router.getStateForAction(initial, { type: 'NAVIGATE', payload: { name: 'Players', params: L1 } } as never, options)!;
   const first = s.routes[s.index];
   // Pretend the Tabs host mounted and the Players tab holds a deep page of league 1001.
-  s = { ...s, routes: s.routes.map((r) => (r === first ? { ...r, state: { index: 0, routes: [{ name: 'PlayersTab', state: { routes: [{ name: 'Players' }, { name: 'PlayerDetail' }], index: 1 } }] } } : r)) } as typeof s;
+  s = { ...s, routes: s.routes.map((r: object) => (r === first ? { ...r, state: { index: 0, routes: [{ name: 'PlayersTab', state: { routes: [{ name: 'Players' }, { name: 'PlayerDetail' }], index: 1 } }] } } : r)) };
   const same = router.getStateForAction(s, { type: 'NAVIGATE', payload: { name: 'Trades', params: L1 } } as never, options)!;
   assert.equal(same.routes[same.index].key, first.key, 'same league keeps the Tabs route and its tabs');
   assert.ok(same.routes[same.index].state, 'and their state');
@@ -112,7 +118,7 @@ test('league switch never leaks: another league replaces the Tabs route (new key
   assert.notEqual(top.key, first.key, 'another league gets a fresh Tabs route');
   assert.equal(top.state, undefined, 'with none of the old tabs');
   assert.equal((top.params as { lg: string }).lg, '1002');
-  assert.equal(other.routes.filter((r) => r.name === TABS_ROUTE).length, 1);
+  assert.equal(other.routes.filter((r: { name: string }) => r.name === TABS_ROUTE).length, 1);
   // Navigating straight to Tabs for a league (the league switcher on a league page) follows the same rule.
   const direct = router.getStateForAction(s, { type: 'NAVIGATE', payload: { name: TABS_ROUTE, params: { lg: '1002', screen: 'PlayersTab' } } } as never, options)!;
   assert.notEqual(direct.routes[direct.index].key, first.key);
@@ -123,7 +129,7 @@ test('a redirect page does not stay behind: replace from inside a tab stack remo
     index: 0,
     routes: [{ key: 'tabs', name: TABS_ROUTE, state: { index: 0, routes: [{ key: 'pt', name: 'PlayersTab', state: { index: 1, routes: [{ key: 'p', name: 'Players' }, { key: 'redir', name: 'LeagueDetail' }] } }] } }],
   };
-  const next = removeRouteDeep(state as never, 'redir') as typeof state;
+  const next = removeRouteDeep(state as never, 'redir') as unknown as typeof state;
   const stack = (next.routes[0].state!.routes[0] as { state: { routes: { key: string }[]; index: number } }).state;
   assert.deepEqual(stack.routes.map((r) => r.key), ['p']);
   assert.equal(stack.index, 0);
@@ -138,15 +144,17 @@ test('tab roots are recognised only for the five pages and only for the four nav
 });
 
 test('tabs keep their state: switching tabs and back leaves each tab stack as it was', () => {
-  const router = TabRouter({ initialRouteName: 'TodayTab' });
-  const options = { routeNames: TAB_ROOTS.map((t) => t.tab), routeParamList: {}, routeGetIdList: {} } as never;
-  let s = router.getInitialState(options);
-  const withDeepStack = (st: typeof s, tab: string) => ({ ...st, routes: st.routes.map((r) => (r.name === tab ? { ...r, state: { index: 1, routes: [{ name: 'Players' }, { name: 'PlayerDetail' }] } } : r)) }) as typeof s;
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const router: any = TabRouter({ initialRouteName: 'TodayTab' });
+  const options: any = { routeNames: TAB_ROOTS.map((t) => t.tab), routeParamList: {}, routeGetIdList: {} };
+  let s: any = router.getInitialState(options);
+  const withDeepStack = (st: any, tab: string) => ({ ...st, routes: st.routes.map((r: any) => (r.name === tab ? { ...r, state: { index: 1, routes: [{ name: 'Players' }, { name: 'PlayerDetail' }] } } : r)) });
+  /* eslint-enable @typescript-eslint/no-explicit-any */
   s = router.getStateForAction(s, { type: 'JUMP_TO', payload: { name: 'PlayersTab' } } as never, options)!;
   s = withDeepStack(s, 'PlayersTab');
   s = router.getStateForAction(s, { type: 'JUMP_TO', payload: { name: 'TradesTab' } } as never, options)!;
   s = router.getStateForAction(s, { type: 'JUMP_TO', payload: { name: 'PlayersTab' } } as never, options)!;
-  const players = s.routes.find((r) => r.name === 'PlayersTab') as { state?: { index: number; routes: unknown[] } };
+  const players = s.routes.find((r: { name: string }) => r.name === 'PlayersTab') as { state?: { index: number; routes: unknown[] } };
   assert.equal(players.state?.index, 1, 'the open player is still open');
   assert.equal(players.state?.routes.length, 2);
 });

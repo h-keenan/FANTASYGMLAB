@@ -529,9 +529,9 @@ export default function PlayersScreen({ route, navigation }: Props) {
           numColumns={viewMode === 'grid' ? 2 : 1}
           columnWrapperStyle={viewMode === 'grid' ? styles.gridRow : undefined}
           contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance }]}
-          initialNumToRender={16}
-          maxToRenderPerBatch={16}
-          windowSize={9}
+          initialNumToRender={10}
+          maxToRenderPerBatch={8}
+          windowSize={7}
           renderItem={renderPlayerItem}
           ListFooterComponent={
             <>

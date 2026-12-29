@@ -6,7 +6,7 @@ import type { SampleTab } from '../lib/sampleLeague';
 import PressableScale from '../components/PressableScale';
 import AppBackground from '../components/AppBackground';
 import { DarkTheme, DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createNativeStackNavigator, type NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
 import type { DraftPickAsset, RankedPlayer } from '../lib/api';
@@ -186,6 +186,14 @@ export type RootStackParamList = {
   GuessThePlayerLeaderboard: { leagueId: string; leagueName: string };
 };
 
+// The floating chrome takes no props: memoised so a navigation (which re-renders RootNavigator) does not re-render it.
+const MemoGmOrb = React.memo(GmOrb);
+const MemoTradeOutcomePrompt = React.memo(TradeOutcomePrompt);
+const MemoPushKeepPrompt = React.memo(PushKeepPrompt);
+const MemoPurchaseSyncWatcher = React.memo(PurchaseSyncWatcher);
+const MemoGuessThePlayerPrompt = React.memo(GuessThePlayerPrompt);
+const MemoGuessThePlayerNameMatchPrompt = React.memo(GuessThePlayerNameMatchPrompt);
+
 const AppStack = createNativeStackNavigator<RootStackParamList>();
 const AuthStack = createNativeStackNavigator();
 
@@ -194,6 +202,46 @@ const PRELOAD_GAP_MS = 150;
 /** Every page the root stack registers besides the Tabs host (the Design reference page only in development). */
 const ROOT_PAGES: RootRouteName[] = [...TAB_STACK_PAGES, ...ROOT_ONLY_PAGES].filter((name) => __DEV__ || name !== 'Design');
 const TABS_OPTIONS = { headerShown: false };
+
+/**
+ * The root stack, memoised. RootNavigator re-renders on every navigation (it tracks the current route for the footer), and the
+ * stack's ~55 screen elements and option objects must not be rebuilt each time: their inputs change only with the theme,
+ * the reduce-motion setting or the signed-in session.
+ */
+const AppStackTree = React.memo(function AppStackTree({
+  showOnboardingFirst,
+  launchRoute,
+  stackOptions,
+  perPageOptions,
+}: {
+  showOnboardingFirst: boolean;
+  launchRoute: LaunchRoute | null;
+  stackOptions: NativeStackNavigationOptions;
+  perPageOptions: Record<string, NativeStackNavigationOptions | undefined>;
+}) {
+  return (
+    <AppStack.Navigator
+      // Remounts the stack (with a fresh initialRouteName) the moment onboardingComplete flips from false to true,
+      // so completing/skipping the tutorial lands on Home without any manual navigation.reset call.
+      key={showOnboardingFirst ? 'onboarding-first' : 'app'}
+      initialRouteName={showOnboardingFirst ? 'Onboarding' : launchRoute?.name === 'Dashboard' ? TABS_ROUTE : 'Home'}
+      screenOptions={stackOptions}
+      // Pages that are the roots of the bottom tabs (Dashboard, MyTeam, Players, Waivers, Trades) are reached through
+      // the Tabs host; this rewrites any navigate / popTo / replace that names one (navigation/tabsRouter.ts).
+      UNSTABLE_router={rootTabsRouter}
+    >
+      <AppStack.Screen
+        name={TABS_ROUTE}
+        component={TabsNavigator}
+        options={TABS_OPTIONS}
+        initialParams={launchRoute?.name === 'Dashboard' ? (tabsRouteParams('Dashboard', launchRoute.params as Record<string, unknown>) as never) : undefined}
+      />
+      {ROOT_PAGES.map((name) => (
+        <AppStack.Screen key={name} name={name} component={SCREEN_COMPONENTS[name]} options={perPageOptions[name]} />
+      ))}
+    </AppStack.Navigator>
+  );
+});
 
 export default function RootNavigator() {
   const { session, loading, signInAsGuest } = useAuth();
@@ -416,35 +464,21 @@ export default function RootNavigator() {
     >
       {session ? (
         <View style={{ flex: 1 }}>
-        <AppStack.Navigator
-          // Remounts the stack (with a fresh initialRouteName) the moment onboardingComplete flips from false to true,
-          // so completing/skipping the tutorial lands on Home without any manual navigation.reset call.
-          key={showOnboardingFirst ? 'onboarding-first' : 'app'}
-          initialRouteName={showOnboardingFirst ? 'Onboarding' : launchRoute?.name === 'Dashboard' ? TABS_ROUTE : 'Home'}
-          screenOptions={stackOptions}
-          // Pages that are the roots of the bottom tabs (Dashboard, MyTeam, Players, Waivers, Trades) are reached through
-          // the Tabs host; this rewrites any navigate / popTo / replace that names one (navigation/tabsRouter.ts).
-          UNSTABLE_router={rootTabsRouter}
-        >
-          <AppStack.Screen
-            name={TABS_ROUTE}
-            component={TabsNavigator}
-            options={TABS_OPTIONS}
-            initialParams={launchRoute?.name === 'Dashboard' ? (tabsRouteParams('Dashboard', launchRoute.params as Record<string, unknown>) as never) : undefined}
-          />
-          {ROOT_PAGES.map((name) => (
-            <AppStack.Screen key={name} name={name} component={SCREEN_COMPONENTS[name]} options={perPageOptions[name]} />
-          ))}
-        </AppStack.Navigator>
-        {hideFloatingChrome ? null : <GmOrb />}
+        <AppStackTree
+          showOnboardingFirst={showOnboardingFirst}
+          launchRoute={launchRoute}
+          stackOptions={stackOptions}
+          perPageOptions={perPageOptions}
+        />
+        {hideFloatingChrome ? null : <MemoGmOrb />}
         {/* The smart footer pill (the orb lives inside it on phones); it hides itself on the Sim, modals and tablets. */}
         <AppFooter routeName={currentRouteName} routeParams={currentRouteParams} hideChrome={hideFloatingChrome} />
-        {hideFloatingChrome ? null : <TradeOutcomePrompt />}
-        {hideFloatingChrome ? null : <PushKeepPrompt />}
+        {hideFloatingChrome ? null : <MemoTradeOutcomePrompt />}
+        {hideFloatingChrome ? null : <MemoPushKeepPrompt />}
         {/* Store says Pro, server says Free: ask the server to re-read this account's purchases (renders nothing). */}
-        <PurchaseSyncWatcher />
-        {hideFloatingChrome || onboardingComplete !== true ? null : <GuessThePlayerPrompt />}
-        {hideFloatingChrome || onboardingComplete !== true ? null : <GuessThePlayerNameMatchPrompt />}
+        <MemoPurchaseSyncWatcher />
+        {hideFloatingChrome || onboardingComplete !== true ? null : <MemoGuessThePlayerPrompt />}
+        {hideFloatingChrome || onboardingComplete !== true ? null : <MemoGuessThePlayerNameMatchPrompt />}
         </View>
       ) : (
         <AuthStack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>

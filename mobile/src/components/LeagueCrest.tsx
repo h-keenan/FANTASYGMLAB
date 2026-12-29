@@ -1,5 +1,6 @@
 import React from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
 
 import AppText from './AppText';
 import { leagueCrestColors, leagueInitials } from '../lib/leagueCrest';
@@ -10,7 +11,7 @@ import { leagueCrestColors, leagueInitials } from '../lib/leagueCrest';
  */
 export default function LeagueCrest({ leagueId, name, avatarUrl, size = 32 }: { leagueId?: string | null; name?: string | null; avatarUrl?: string | null; size?: number }) {
   const dim = { width: size, height: size, borderRadius: size / 2 };
-  if (avatarUrl) return <Image source={{ uri: avatarUrl }} style={dim} accessibilityIgnoresInvertColors />;
+  if (avatarUrl) return <Image source={{ uri: avatarUrl }} style={dim} cachePolicy="memory-disk" transition={0} recyclingKey={avatarUrl} accessibilityIgnoresInvertColors />;
   const c = leagueCrestColors(leagueId || name);
   return (
     <View style={[styles.base, dim, { backgroundColor: c.fill }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="league-crest">

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,37 +28,44 @@ export default function YourPlayersScreen() {
   const glance = state.snapshot.glance;
   const players = useMemo(() => playerViews(glance?.leagues ?? [], Date.now()), [glance]);
   return (
-    <ScrollView contentContainerStyle={{ paddingTop: headerHeight + spacing.md, paddingBottom: footerClearance(insets.bottom, spacing.xl), paddingHorizontal: spacing.lg, gap: spacing.md }} testID="your-players-screen">
-      <AppText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
-        Your players
-      </AppText>
-      {players.length ? (
-        <View style={{ gap: spacing.sm }}>
-          {players.map((p) => (
-            <PhotoCard
-              key={p.id}
-              title={p.name}
-              sub={[p.position, p.team].filter(Boolean).join(', ')}
-              detail={p.leagueName}
-              trailing={p.points ?? p.when}
-              trailingMuted={!p.points}
-              player={p}
-              accessibilityLabel={`${p.name}${p.points ? `, ${p.points} points` : p.when ? `, plays ${p.when}` : ''}, ${p.leagueName}`}
-              accessibilityHint="Opens the player page"
-              onOpen={() => {
-                void setLastLeague({ leagueId: p.leagueId, leagueName: p.leagueName });
-                navigation.navigate('PlayerDetail', { player: stubPlayer({ player_id: p.id, name: p.name, position: p.position, team: p.team }), leagueId: p.leagueId, leagueName: p.leagueName });
-              }}
-            />
-          ))}
-        </View>
-      ) : (
-        <DeskNote text="None of your players are live or playing today." />
+    <FlatList
+      data={players}
+      keyExtractor={(p) => p.id}
+      contentContainerStyle={{ paddingTop: headerHeight + spacing.md, paddingBottom: footerClearance(insets.bottom, spacing.xl), paddingHorizontal: spacing.lg }}
+      ItemSeparatorComponent={RowGap}
+      ListHeaderComponent={
+        <AppText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
+          Your players
+        </AppText>
+      }
+      ListHeaderComponentStyle={styles.header}
+      ListEmptyComponent={<DeskNote text="None of your players are live or playing today." />}
+      initialNumToRender={10}
+      windowSize={7}
+      testID="your-players-screen"
+      renderItem={({ item: p }) => (
+        <PhotoCard
+          title={p.name}
+          sub={[p.position, p.team].filter(Boolean).join(', ')}
+          detail={p.leagueName}
+          trailing={p.points ?? p.when}
+          trailingMuted={!p.points}
+          player={p}
+          accessibilityLabel={`${p.name}${p.points ? `, ${p.points} points` : p.when ? `, plays ${p.when}` : ''}, ${p.leagueName}`}
+          accessibilityHint="Opens the player page"
+          onOpen={() => {
+            void setLastLeague({ leagueId: p.leagueId, leagueName: p.leagueName });
+            navigation.navigate('PlayerDetail', { player: stubPlayer({ player_id: p.id, name: p.name, position: p.position, team: p.team }), leagueId: p.leagueId, leagueName: p.leagueName });
+          }}
+        />
       )}
-    </ScrollView>
+    />
   );
 }
 
+const RowGap = () => <View style={{ height: spacing.sm }} />;
+
 const styles = StyleSheet.create({
+  header: { marginBottom: spacing.md },
   title: { fontSize: FS.display, lineHeight: 40, fontWeight: fontWeights.bold, paddingHorizontal: spacing.xs },
 });

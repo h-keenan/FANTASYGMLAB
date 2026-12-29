@@ -1,7 +1,7 @@
 import { TERMS } from '../lib/terms';
 import FirstValueOfferCard from '../components/FirstValueOfferCard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { InteractionManager, ScrollView, StyleSheet, View } from 'react-native';
 import AppText from '../components/AppText';
 import ValueStat from '../components/ValueStat';
 import EmptyState from '../components/EmptyState';
@@ -240,6 +240,17 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const fullPassSettled = !isRestoring && dashboardQuery.fetchStatus === 'idle';
   const { open: belowFoldOpen, arm: armBelowFold, settle: settleBelowFold } = useAfterFullDashboard(leagueId);
   const gates = todayQueryGates(isRestoring, belowFoldOpen);
+  // The next tab over (Team) loads from this cache when opened: warm its two reads once Today has fully settled and the screen is
+  // idle. Same gate as the other below-the-fold reads, so it never competes with the full dashboard pass; one request each,
+  // skipped when the cache is already fresh (prefetchQuery honours staleTime).
+  useEffect(() => {
+    if (!belowFoldOpen) return;
+    const task = InteractionManager.runAfterInteractions(() => {
+      void queryClient.prefetchQuery({ queryKey: queryKeys.myTeam(leagueId), queryFn: () => api.getLeagueMyTeam(leagueId) });
+      void queryClient.prefetchQuery({ queryKey: queryKeys.myTeamNeeds(leagueId), queryFn: () => api.getLeagueMyTeamNeeds(leagueId) });
+    });
+    return () => task.cancel();
+  }, [belowFoldOpen, leagueId, queryClient]);
   useEffect(() => {
     if (firstPaintDone && !fullPassSettled) armBelowFold();
   }, [firstPaintDone, fullPassSettled, armBelowFold]);
