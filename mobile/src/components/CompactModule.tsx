@@ -25,6 +25,11 @@ const toneColor = expandToneColor;
  * `action` that works without expanding. Tap the header to expand inline (default) or into a shared Sheet
  * (`expandIn="sheet"`). The open state is remembered per `id` unless `persist` is false.
  */
+/** A number and its unit never split across lines (an amount and FAAB, a count and its noun, points): a non-breaking space after a digit, before a word. */
+export function keepUnits(text: string): string {
+  return text.replace(/(\d)[ ](?=[A-Za-z%])/g, (_match, digit: string) => `${digit}\u00A0`);
+}
+
 export default function CompactModule({
   id,
   title,
@@ -157,8 +162,8 @@ export default function CompactModule({
                 <AppText style={styles.parts}>
                   {shown.map((part, i) => (
                     <AppText key={part.key} style={[styles.part, part.tone ? { color: toneColor(part.tone, colors) } : null, part.strong ? { fontWeight: '700' } : null]}>
-                      {i > 0 ? ' · ' : ''}
-                      <Money>{part.text}</Money>
+                      {i > 0 ? '\u00A0· ' : ''}
+                      <Money>{keepUnits(part.text)}</Money>
                     </AppText>
                   ))}
                 </AppText>

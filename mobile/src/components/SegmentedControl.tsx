@@ -81,10 +81,10 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     track: { padding: 2, borderRadius: radii.segment, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
     inner: { flexDirection: 'row' },
-    pill: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: radii.segmentInner, backgroundColor: colors.segmentSelected },
+    pill: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: radii.segmentInner, backgroundColor: colors.segmentSelected, borderWidth: 1, borderColor: colors.accent },
     segment: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.segmentInner },
-    segmentSelected: { backgroundColor: colors.segmentSelected },
+    segmentSelected: { backgroundColor: colors.segmentSelected, borderWidth: 1, borderColor: colors.accent },
     label: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
-    labelSelected: { color: colors.textPrimary, fontWeight: '700' },
+    labelSelected: { color: colors.accent, fontWeight: '700' },
   });
 }

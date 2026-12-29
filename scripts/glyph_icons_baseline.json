@@ -55,9 +55,6 @@
     "▲": 1,
     "▼": 1
   },
-  "mobile/src/components/PlayerHero.tsx": {
-    "•": 2
-  },
   "mobile/src/components/PlayerLeagueActions.tsx": {
     "★": 1,
     "☆": 1

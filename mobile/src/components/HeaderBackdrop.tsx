@@ -16,8 +16,8 @@ export default function HeaderBackdrop() {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <LinearGradient
-        colors={[colors.background, colors.background, withAlpha(colors.background, 0)]}
-        locations={[0, 0.88, 1]}
+        colors={[withAlpha(colors.background, 0.55), withAlpha(colors.background, 0.35), withAlpha(colors.background, 0)]}
+        locations={[0, 0.6, 1]}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />

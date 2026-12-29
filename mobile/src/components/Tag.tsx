@@ -30,7 +30,7 @@ export default function Tag({
   const styles = useMemo(() => createStyles(), []);
   const color = toneColor(normalizeTagTone(tone), colors);
   return (
-    <View testID={testID} style={[styles.pill, count && styles.count, style]}>
+    <View testID={testID} style={[styles.pill, !count && styles.padded, { backgroundColor: withAlpha(color, 0.16) }, count && styles.count, style]}>
       <AppText style={[styles.text, count && styles.countText, { color }]}>{label}</AppText>
     </View>
   );
@@ -51,8 +51,10 @@ function toneColor(tone: TagTone, colors: ThemeColors): string {
 
 function createStyles() {
   return StyleSheet.create({
-    pill: { alignSelf: 'flex-start', flexShrink: 0 },
-    count: { minWidth: spacing.xl, alignItems: 'center', justifyContent: 'center' },
+    // Same pill as the website's Tag: 16% tint of the tone, 10pt side padding, one line.
+    pill: { alignSelf: 'flex-start', flexShrink: 0, borderRadius: radii.pill, paddingVertical: 2 },
+    padded: { paddingHorizontal: spacing.sm },
+    count: { minWidth: spacing.xl, height: spacing.xl, paddingHorizontal: spacing.sm, alignItems: 'center', justifyContent: 'center' },
     text: { fontSize: FS.label, fontWeight: '600', textAlign: 'center' },
     countText: { fontVariant: ['tabular-nums'] },
   });

@@ -10,7 +10,6 @@ import DashboardStatRow from '../components/DashboardStatRow';
 import DraftPickAssetRow from '../components/DraftPickAssetRow';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
-import GlassPanel from '../components/GlassPanel';
 import GridBackground from '../components/GridBackground';
 import MeterRow from '../components/ConfidenceMeter';
 import MetricCard from '../components/MetricCard';
@@ -268,7 +267,7 @@ export default function DesignScreen() {
           </Spec>
         </Family>
 
-        <Family styles={styles} title="Cards" note="AccentCard has the semantic left rail; GlassPanel is for one-off heroes.">
+        <Family styles={styles} title="Cards" note="One card: GlassCard. AccentCard is GlassCard with a gap.">
           <Spec styles={styles} name="AccentCard" path="mobile/src/components/AccentCard.tsx">
             <AccentCard accent={colors.success}>
               <AppText style={styles.body}>Standard accent card (success)</AppText>
@@ -276,11 +275,6 @@ export default function DesignScreen() {
             <AccentCard accent={colors.premium} compact>
               <AppText style={styles.body}>Compact accent card (warning)</AppText>
             </AccentCard>
-          </Spec>
-          <Spec styles={styles} name="GlassPanel" path="mobile/src/components/GlassPanel.tsx">
-            <GlassPanel style={{ padding: spacing.lg }}>
-              <AppText style={styles.body}>Glass panel surface</AppText>
-            </GlassPanel>
           </Spec>
           <Spec
             styles={styles}

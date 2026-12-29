@@ -78,7 +78,7 @@ import { usePlayerListViewMode } from '../lib/viewModePreference';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { useValuationLens } from '../context/ValuationLensContext';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { radii, spacing, TITLE_BLOCK_GAP, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import Money from '../components/Money';
@@ -1151,7 +1151,7 @@ function createStyles(colors: ThemeColors) {
   freeAgentTrailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: spacing.xs, paddingBottom: spacing.xs },
   freeAgentValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.accent },
   beginnerIntro: { paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
-  largeTitleGap: { marginBottom: spacing.sm },
+  largeTitleGap: { marginTop: spacing.sm, marginBottom: TITLE_BLOCK_GAP },
   headerModule: { paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
   headerBody: { gap: spacing.sm },
   headerRow: {

@@ -131,7 +131,7 @@ export default function SegmentedTabBar<T extends string>({
       {options.map((option) => {
         const isActive = option.key === active;
         // Icon always matches its label (labelActive / label styles below).
-        const iconColor = isActive ? colors.textPrimary : colors.textSecondary;
+        const iconColor = isActive ? colors.accent : colors.textSecondary;
         return (
           <PressableScale
             key={option.key}
@@ -213,9 +213,13 @@ function createStyles(colors: ThemeColors) {
       bottom: 2,
       borderRadius: radii.segmentInner,
       backgroundColor: colors.segmentSelected,
+      borderWidth: 1,
+      borderColor: colors.accent,
     },
     segmentActive: {
       backgroundColor: colors.segmentSelected,
+      borderWidth: 1,
+      borderColor: colors.accent,
     },
     icon: { marginBottom: 1 },
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -224,8 +228,8 @@ function createStyles(colors: ThemeColors) {
     countText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent },
     labelDense: { fontSize: FS.caption, letterSpacing: -0.2 },
     label: { fontSize: FS.label, fontWeight: '600', letterSpacing: -0.2, color: colors.textSecondary },
-    // Plain primary text on the neutral selected fill (Apple segmented control).
-    labelActive: { color: colors.textPrimary, fontWeight: '700' },
+    // The website's selected tab: accent outline, accent text.
+    labelActive: { color: colors.accent, fontWeight: '700' },
   });
 }
 

@@ -4,7 +4,7 @@
 // page background) and the newer look (sentence case, no pills for plain text, flat reading text). Each switch is read in exactly
 // ONE place, so changing the look is a one-line change here, never a per-screen edit:
 //   background  "plain" | "ambient"   web: the aurora/field/sweep layers in app/layout.tsx + globals.css (coridian_'s background);
-//                                     app: components/AppBackground.tsx (the dark blue stadium picture, or the plain colour in "plain").
+//                                     app: components/AppBackground.tsx (the same aurora and field lines drawn as vector art, or the plain colour in "plain").
 //   surface     "solid" | "frosted"   web --frost in app/globals.css (the only backdrop-filter value any rule may use) and app
 //                                     lib/glass.ts (the only translucent surface values). "solid" is a flat grey card.
 // scripts/check_look.mjs reads these two values: a kind of decoration (glass, coloured shadow, gradient) is only checked while its

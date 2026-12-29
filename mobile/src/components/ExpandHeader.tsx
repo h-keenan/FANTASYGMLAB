@@ -9,7 +9,7 @@ import type { CompactTone } from '../lib/compactModule';
 import type { TabIconName } from '../lib/tabIcons';
 import type { ThemeColors } from '../theme';
 
-import { FS } from '../theme';
+import { FS, radii, spacing } from '../theme';
 /** Every expandable row on every page is at least this tall, so a stack of them has one rhythm. Twin of web EXPAND_ROW_MIN_HEIGHT. */
 export const EXPAND_ROW_MIN_HEIGHT = 58;
 
@@ -31,7 +31,7 @@ export function IconTile({ icon, tone = 'accent', size = 34, children }: { icon?
   const color = expandToneColor(tone, colors);
   const hex = /^#[0-9a-fA-F]{6}$/.test(color) ? `${color}29` : colors.glassInset;
   return (
-    <View testID="expand-tile" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: hex }}>
+    <View testID="expand-tile" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: hex }}>
       {children ?? (icon ? <TabIcon name={icon} color={color} size={Math.round(size * 0.52)} /> : null)}
     </View>
   );
@@ -42,7 +42,7 @@ export function ValueChip({ children, tone }: { children: ReactNode; tone?: Comp
   const { colors } = useThemeMode();
   const color = tone ? expandToneColor(tone, colors) : colors.textPrimary;
   return (
-    <View testID="expand-value" style={{ flexShrink: 0, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.glassInset }}>
+    <View testID="expand-value" style={{ flexShrink: 0, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radii.pill, backgroundColor: colors.glassInset }}>
       {typeof children === 'string' || typeof children === 'number' ? <AppText style={{ fontSize: FS.bodySm, fontWeight: '700', color }} numberOfLines={1}>{children}</AppText> : children}
     </View>
   );
@@ -98,7 +98,7 @@ export function ExpandHeaderFace({
 /** The expanded content's panel: a subtly tinted surface under the row, never another card. */
 export function ExpandPanel({ children }: { children: ReactNode }) {
   const { colors } = useThemeMode();
-  return <View testID="expand-panel" style={{ gap: 12, padding: 12, borderRadius: 12, backgroundColor: colors.glassInset }}>{children}</View>;
+  return <View testID="expand-panel" style={{ gap: spacing.md, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.glassInset }}>{children}</View>;
 }
 
 function createStyles(colors: ThemeColors) {

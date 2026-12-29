@@ -15,7 +15,7 @@ import type { MatchupResponse } from '../lib/api';
 import { matchupSwingPlayers, swingInputsFromMatchup } from '../lib/matchupModules';
 import type { TeamStatusMatchup } from '../lib/teamStatus';
 import { todayMatchupRing } from '../lib/todayView';
-import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
+import { fontWeights, radii, spacing, type ThemeColors, FS } from '../theme';
 import Icon from './Icon';
 
 /**
@@ -60,7 +60,7 @@ export default function TodayMatchupCard({
       </TeamNameLink>
       <AppText style={[styles.record, !you && styles.textEnd]}>{record ?? ' '}</AppText>
       {score != null ? (
-        <AppText style={[styles.score, !you && styles.textEnd]} testID={you ? 'today-matchup-score' : undefined} maxFontSizeMultiplier={1.15} adjustsFontSizeToFit numberOfLines={1}>
+        <AppText style={[styles.score, !you && styles.textEnd]} testID={you ? 'today-matchup-score' : undefined} maxFontSizeMultiplier={1.15} numberOfLines={1}>
           {score}
         </AppText>
       ) : null}
@@ -133,7 +133,7 @@ function createStyles(colors: ThemeColors) {
     caption: { fontSize: FS.caption, color: colors.textTertiary },
     ringCaption: { fontSize: FS.caption, color: colors.textTertiary, textAlign: 'center', maxWidth: 92 },
     proj: { fontSize: FS.caption, color: colors.textSecondary },
-    bar: { height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.surfaceSolid },
+    bar: { height: 6, borderRadius: radii.pill, overflow: 'hidden', backgroundColor: colors.surfaceSolid },
     barFill: { height: '100%', borderRadius: 3 },
     body: { gap: spacing.sm, paddingTop: spacing.xs },
     open: { alignSelf: 'flex-start' },

@@ -369,6 +369,27 @@ export const positionColorsLight: Record<string, string> = {
   FLEX: '#3F3F46',
 };
 
+/** Light-mode FILL colours for bars and dots (not text): cleaner than the text-safe table above, still 3:1 against the track. App only. */
+export const positionBarColorsLight: Record<string, string> = {
+  QB: '#6E9A00',
+  RB: '#16A34A',
+  WR: '#0284C7',
+  TE: '#EA580C',
+  K: '#7C3AED',
+  DEF: '#52525B',
+  DST: '#52525B',
+  DL: '#DB2777',
+  LB: '#0D9488',
+  DB: '#4F46E5',
+  FLEX: '#52525B',
+};
+
+/** The colour for a position's bar fill: the dark text colour as is, a cleaner fill in light mode. */
+export function positionBarColor(position: string | null | undefined, isDark = true, fallback: string = colors.textSecondary): string {
+  if (isDark) return positionColor(position, true, fallback);
+  return positionBarColorsLight[positionLane(position)] ?? fallback;
+}
+
 export function positionColor(
   position: string | null | undefined,
   isDark = true,
@@ -552,6 +573,9 @@ export const LINK_HIT_SLOP = { top: 14, bottom: 14, left: 12, right: 12 } as con
 /** Batch B: the one small gap between the page chrome (header, tab strip, status line) and the first module. Web twin: --page-top-gap. */
 export const PAGE_TOP_GAP = 12;
 
+/** One title block: the page title (and its control) sits this far below the header and this far above the first card. Web: the page title margin. */
+export const TITLE_BLOCK_GAP = 16;
+
 export const spacing = {
   xs: 4,
   sm: 8,
@@ -586,6 +610,34 @@ export const sheetHeight = { min: '56%', max: '80%' } as const;
 
 /** Title tracking on glass (-0.015em at the 20pt section-title size; web `--letter-spacing-tight` is -0.02em). */
 export const tracking = { tight: -0.3 };
+
+/**
+ * THE layout numbers every screen shares (the one-look system, docs/ui-patterns.md "One look"). All on the 4-pt grid and all
+ * measured from the website at phone width: 16 side margin, 16 between cards, 24 before a headed section, 16 inside a card,
+ * 8 between a heading and its content. A screen uses these names and never a number of its own; src/lib/oneLookGuard.test.ts counts
+ * the raw sizes, radii and paddings left in screens and fails if that count goes up.
+ */
+export const layout = {
+  /** Left and right margin of every screen (web `--page-gutter`). */
+  screenMargin: spacing.lg,
+  /** Between two cards or modules (web `--stack-gap`). */
+  stackGap: rhythm.stack,
+  /** Before a headed group (web `--section-gap`). */
+  sectionGap: rhythm.section,
+  /** Inside every card, on every side (web `--card-padding`). */
+  cardPadding: spacing.lg,
+  /** Between the items inside one card (a header and its body, a row of tiles). */
+  innerGap: spacing.md,
+  /** A list row: photo, words and value sit in one row at least this tall (two text lines plus 8 above and below, and a 44 touch target). */
+  rowMinHeight: 56,
+  /** Photo column of a list row. */
+  rowPhoto: 40,
+  /** A stat tile: same minimum height in a row so label, value and note share baselines. */
+  tileMinHeight: 84,
+  /** Primary and secondary button height and the smallest touch target. */
+  buttonHeight: 48,
+  touchMin: 44,
+} as const;
 
 export const radii = {
   sm: 10,

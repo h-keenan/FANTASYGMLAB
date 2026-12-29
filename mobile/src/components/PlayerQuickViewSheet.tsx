@@ -66,7 +66,7 @@ import { isOnWaiverList } from '../lib/waiverHighlight';
 import { playerSubRatings } from '../lib/subRatings';
 import { navigateInOpenTab, navigationRef } from '../navigation/navigationRef';
 import { nextSheetSnap, orderPlayerSheetTabs, peekSheetHeight, type SheetSnap } from '../lib/playerAnatomy';
-import { radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
+import { layout, radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
 import { SheetCloseButton } from './SheetChrome';
 
 type ExplorerTarget = { key: string; label: string };
@@ -512,28 +512,23 @@ export default function PlayerQuickViewSheet({
           >
             <View style={styles.gripBar} />
           </View>
+          {/* The website's layout: help mark and close sit on the header's first row, over the card's top-right; no label row of their own. */}
+          <View style={styles.topActions} pointerEvents="box-none">
+            <InfoMark
+              label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'}
+              beginnerOnly
+              lines={playerQuickViewHelpLines(helpCopy, {
+                value: !isSim && (player.score ?? resolved?.value_score ?? null) != null,
+                overall: overallRating != null,
+                tier: Boolean(scoped.tier),
+              })}
+            />
+            <SheetCloseButton label="Close" onClose={onClose} />
+          </View>
           <SheetScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-            {/* Top bar: source label left, round close right (web .pqv-topbar). */}
-            <View style={styles.topBar}>
-              <AppText style={styles.kicker} numberOfLines={1}>
-                {request.sourceLabel ?? ''}
-              </AppText>
-              <SheetCloseButton label="Close" onClose={onClose} />
-            </View>
-
             <PlayerHero
-              info={
-                <InfoMark
-                  label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'}
-                  beginnerOnly
-                  lines={playerQuickViewHelpLines(helpCopy, {
-                    value: !isSim && (player.score ?? resolved?.value_score ?? null) != null,
-                    overall: overallRating != null,
-                    tier: Boolean(scoped.tier),
-                  })}
-                />
-              }
               compact={snap === 'peek'}
+              reserveRight={layout.touchMin + spacing.xl}
               playerId={player.player_id}
               avatarId={remote ? player.player_id : null}
               tier={scoped.tier}
@@ -572,10 +567,9 @@ export default function PlayerQuickViewSheet({
             >
               {injuryPanel ? <InjuryPanel view={injuryPanel} open={injuryOpen} /> : null}
               {ranks || (realWorld.showDepthChartNote && model?.depth_chart_note) ? (
-                <View style={styles.footnote}>
-                  {ranks ? <AppText style={styles.rankLine}>{ranks}</AppText> : null}
-                  {realWorld.showDepthChartNote && model?.depth_chart_note ? <AppText style={styles.note}>{model.depth_chart_note}</AppText> : null}
-                </View>
+                <AppText style={styles.rankLine}>
+                  {[ranks, realWorld.showDepthChartNote ? model?.depth_chart_note : null].filter(Boolean).join(' · ')}
+                </AppText>
               ) : null}
               {showSignals ? (
                 <View style={styles.signalRow}>
@@ -691,8 +685,9 @@ function createStyles(colors: ThemeColors) {
     // around the tabs", coridian_ 2026-11-16). The strip is therefore not pinned either, so nothing scrolls under it.
     stickyTabs: { paddingVertical: spacing.xs },
     // The grab strip above already gives the top breathing room, so content starts right under it.
-    content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.md },
-    topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 },
+    content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.sm },
+    topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: layout.touchMin },
+    topActions: { position: 'absolute', top: spacing.sm, right: spacing.lg, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     kicker: { flex: 1, fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
     closeButton: {
       width: 28,
@@ -704,9 +699,8 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.glassBorder,
       backgroundColor: colors.glassInset,
     },
-    footnote: { gap: 2 },
-    rankLine: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
-    note: { fontSize: FS.label, lineHeight: 19, color: colors.textTertiary },
+    rankLine: { fontSize: FS.bodySm, lineHeight: 20, fontWeight: '600', color: colors.textSecondary },
+    note: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
     signalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     body: { gap: spacing.lg },
     section: { gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md },
