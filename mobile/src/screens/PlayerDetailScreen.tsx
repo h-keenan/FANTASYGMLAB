@@ -46,7 +46,8 @@ import { headlineRows } from '../lib/statRows';
 import ValuesCredit from '../components/ValuesCredit';
 import PlayerTrendsPanel from '../components/PlayerTrendsPanel';
 import { injuryTone } from '../lib/injuryDisplay';
-import { rookieBadge } from '../lib/playerQuickViewPresentation';
+import { showWatchToggle } from '../lib/playerWatchVisibility';
+import { rookieBadge, tierOpportunityMismatchCaption } from '../lib/playerQuickViewPresentation';
 import { percentileColor, overallRatingColor, percentileLabel, percentileTrendIcon } from '../lib/percentile';
 import { playerSubRatings } from '../lib/subRatings';
 import {
@@ -1266,7 +1267,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
 
   const rosterRecToneValue = rosterRec ? rosterRecTone(rosterRec) : null;
   const rosterRecColor = rosterRecToneValue ? rosterRecToneColor(rosterRecToneValue, colors) : colors.textTertiary;
-  const hasWatchControls = watching !== null;
+  // The website offers Watch only for a player who is not on your roster; a rostered player who is already watched keeps the toggle so he can be removed.
+  const hasWatchControls = showWatchToggle(watching, rosterOwnership ? tradeShortcuts.canFindTrades : null);
   const hasNews = newsItems.length > 0;
 
   // Below the tag-pill row: three light rows, top to bottom, per the
@@ -1318,41 +1320,46 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
           <NewsImpactBadge items={newsItems} onPress={() => setNewsModalOpen(true)} />
         </View>
       ) : null}
-      {hasWatchControls ? (
-        <View style={styles.actionRow}>
-          <PressableScale
-            style={[styles.watchButton, watching && styles.watchButtonActive]}
-            onPress={toggleWatch}
-            disabled={watchBusy}
-          >
-            <AppText style={[styles.watchButtonText, watching && styles.watchButtonTextActive]}>
-              {watching ? '★ Watching' : '☆ Add to Watchlist'}
-            </AppText>
-          </PressableScale>
-          {watching ? (
+      <View style={styles.actionRow}>
+        {hasWatchControls ? (
+          <>
             <PressableScale
-              style={[styles.untouchableButton, untouchable && styles.untouchableButtonActive]}
-              hitSlop={5}
-              onPress={toggleUntouchable}
-              disabled={untouchableBusy}
-              accessibilityLabel={untouchable ? 'Remove untouchable flag' : 'Mark untouchable'}
+              style={[styles.watchButton, watching && styles.watchButtonActive]}
+              onPress={toggleWatch}
+              disabled={watchBusy}
             >
-              <Ionicons
-                name={untouchable ? 'lock-closed' : 'lock-open-outline'}
-                size={16}
-                color={untouchable ? colors.background : colors.textSecondary}
-              />
+              <AppText style={[styles.watchButtonText, watching && styles.watchButtonTextActive]}>
+                {watching ? '★ Watching' : '☆ Add to Watchlist'}
+              </AppText>
             </PressableScale>
-          ) : null}
-          <PressableScale
-            style={styles.compareButton}
-            onPress={() => navigation.navigate('PlayerCompare', { player, leagueId, leagueName })}
-          >
-            <Ionicons name="swap-vertical-outline" size={14} color={colors.accent} />
-            <AppText style={styles.compareButtonText}>Compare</AppText>
-          </PressableScale>
-        </View>
-      ) : null}
+            {watching ? (
+              <PressableScale
+                style={[styles.untouchableButton, untouchable && styles.untouchableButtonActive]}
+                hitSlop={5}
+                onPress={toggleUntouchable}
+                disabled={untouchableBusy}
+                accessibilityLabel={untouchable ? 'Remove untouchable flag' : 'Mark untouchable'}
+              >
+                <Ionicons
+                  name={untouchable ? 'lock-closed' : 'lock-open-outline'}
+                  size={16}
+                  color={untouchable ? colors.background : colors.textSecondary}
+                />
+              </PressableScale>
+            ) : null}
+          </>
+        ) : null}
+        <PressableScale
+          style={styles.compareButton}
+          onPress={() => navigation.navigate('PlayerCompare', { player, leagueId, leagueName })}
+          accessibilityRole="button"
+          accessibilityLabel={`Compare ${player.name ?? 'this player'} with another player`}
+          testID="player-compare-button"
+        >
+          <Ionicons name="swap-vertical-outline" size={14} color={colors.accent} />
+          <AppText style={styles.compareButtonText}>Compare</AppText>
+        </PressableScale>
+      </View>
       {tradeShortcuts.canAddToTrade ? (
         <View style={styles.actionRow}>
           <PressableScale
@@ -1477,21 +1484,6 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   // identity, value, trend and what to do, and the tabs below hold the deep detail.
   {
     const trend = trendQuery.data ?? null;
-    const trendIdentity = quickViewQuery.data?.identity ?? null;
-    if (!loading) {
-      const identity = trendIdentity;
-      // The strip under the hero: workload, peak (this view has no trade price). The season row follows.
-      const usageTrend = model?.usage_trend ?? null;
-      const strip = [
-        // Value is in the header's tiles already: shown once.
-        workloadTile(usageTrend ? (usageTrend.direction === 'up' ? 'Rising' : 'Easing') : player.opportunity_label),
-        peakRatingTile(trend?.points ?? []),
-      ].filter((tile): tile is PlayerTile => tile !== null);
-      content.push(<PlayerStatTiles key="strip" tiles={strip} />);
-      if (rosterRec || hasNews || hasWatchControls || tradeShortcuts.canAddToTrade) {
-        content.push(<GlassCard key="actions" testID="player-action-group"><View style={styles.actionGroup}>{actionGroup}</View></GlassCard>);
-      }
-    }
     content.push(
       <PlayerTrendCard
         key="trend"
@@ -1503,6 +1495,14 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       />,
     );
     if (!loading) {
+      // The strip under the trend: workload, peak (this view has no trade price). The stat tiles follow.
+      const usageTrend = model?.usage_trend ?? null;
+      const strip = [
+        // Value is in the header's tiles already: shown once.
+        workloadTile(usageTrend ? (usageTrend.direction === 'up' ? 'Rising' : 'Easing') : player.opportunity_label),
+        peakRatingTile(trend?.points ?? []),
+      ].filter((tile): tile is PlayerTile => tile !== null);
+      content.push(<PlayerStatTiles key="strip" tiles={strip} />);
       const headline = headlineRows(stats ?? null, model?.usage_profile);
       const ppgRow = headline.find((row) => row.label === 'PPR PPG');
       const usageRow = headline.find((row) => row.label !== 'PPR PPG');
@@ -1515,6 +1515,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         nextGameTile(scheduleQuery.data?.weeks ?? null, identity?.bye_week ?? null) ?? byeTile(identity?.bye_week ?? null),
       ].filter((tile): tile is PlayerTile => tile !== null);
       content.push(<PlayerStatTiles key="tiles" tiles={tiles} />);
+      // Actions sit under the stat tiles, before the section rows (website order); Compare is always there.
+      content.push(<GlassCard key="actions" testID="player-action-group"><View style={styles.actionGroup}>{actionGroup}</View></GlassCard>);
       const sections = playerSections({
         tier: player.tier,
         opportunityLabel: player.opportunity_label,
@@ -1530,10 +1532,17 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
           key="sections"
           sections={sections}
           bodies={{
-            scouting: model?.decision_fit_narrative ? (
-              <AppText style={styles.notice}>{model.decision_fit_narrative}</AppText>
-            ) : (
-              <AppText style={styles.notice}>No scouting read for this player yet.</AppText>
+            scouting: (
+              <>
+                {model?.decision_fit_narrative ? <AppText style={styles.notice}>{model.decision_fit_narrative}</AppText> : null}
+                {model?.depth_chart_note ? <AppText style={styles.notice}>{model.depth_chart_note}</AppText> : null}
+                {tierOpportunityMismatchCaption(player.tier, player.opportunity_label) ? (
+                  <AppText style={styles.notice}>{tierOpportunityMismatchCaption(player.tier, player.opportunity_label)}</AppText>
+                ) : null}
+                {!model?.decision_fit_narrative && !model?.depth_chart_note && !tierOpportunityMismatchCaption(player.tier, player.opportunity_label) ? (
+                  <AppText style={styles.notice}>No scouting read for this player yet.</AppText>
+                ) : null}
+              </>
             ),
             news: (
               <PlayerNewsSection
