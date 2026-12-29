@@ -81,7 +81,10 @@ export default function PlayerHero({
   info,
   metaLine = null,
   teamLogo = null,
+  flat = false,
 }: {
+  /** No card: the header sits straight on its sheet and flows into the tab strip under it (the quick view). Player Detail keeps the card. */
+  flat?: boolean;
   /** College prospect: replaces "Age N" in the meta pill with his class / size line. */
   metaLine?: string | null;
   /** College prospect: the school's logo beside the school name. */
@@ -170,9 +173,11 @@ export default function PlayerHero({
   // The header's tiles are the compact size: less height than a screen's stat tiles, same grid and same baselines.
   const tile = { ...tileBase, valueSlot: headerSlot(tileBase) };
   const tileStyle = [tile.frame, { minHeight: 56, paddingVertical: spacing.sm }];
+  const Shell = flat ? View : GlassCard;
+  const shellProps = flat ? { style: styles.wrapFlat, testID: 'player-hero-flat' } : { padding: 'sm' as const, style: styles.wrap, testID: block ? 'player-hero-team-accent' : 'player-hero' };
   return (
-    <GlassCard padding="sm" style={styles.wrap} testID={block ? 'player-hero-team-accent' : 'player-hero'}>
-      {block ? <LinearGradient pointerEvents="none" colors={[withAlpha(block, 0.2), withAlpha(block, 0)]} start={{ x: 0, y: 0 }} end={{ x: 0.85, y: 0.6 }} style={StyleSheet.absoluteFill} /> : null}
+    <Shell {...(shellProps as object)}>
+      {block && !flat ? <LinearGradient pointerEvents="none" colors={[withAlpha(block, 0.2), withAlpha(block, 0)]} start={{ x: 0, y: 0 }} end={{ x: 0.85, y: 0.6 }} style={StyleSheet.absoluteFill} /> : null}
       <View style={styles.headerGrid}>
         <View style={styles.identityRow}>
           <PlayerAvatar playerId={avatarId === undefined ? playerId : avatarId} size={56} tier={tier} name={name} position={position} team={team} fallbackLabel={heroInitials(name)} />
@@ -279,7 +284,7 @@ export default function PlayerHero({
       </View>
       {!compact && rankLine ? <AppText style={styles.rankLine} testID="player-hero-rank">{rankLine}</AppText> : null}
       {children ? <View style={styles.group}>{children}</View> : null}
-    </GlassCard>
+    </Shell>
   );
 }
 
@@ -340,6 +345,7 @@ function UsageTile({ trend, loading, locked, compact, tileStyle }: { trend: Usag
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.sm, overflow: 'hidden' },
+    wrapFlat: { gap: spacing.sm },
     // One grid: photo, then name / facts / tier in one column, then the three equal tiles.
     headerGrid: { gap: spacing.sm },
     // Rank, depth chart and role: one group under one hairline.

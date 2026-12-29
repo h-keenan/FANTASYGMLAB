@@ -29,7 +29,8 @@ export default function PlayerLeagueActions({
   player: RankedPlayer;
   leagueId: string;
   leagueName: string;
-  onNavigate: () => void;
+  /** Leaves for another page: the owner closes its pop-ups, waits for them to be gone, then runs `go` (see lib/afterOverlays.ts). */
+  onNavigate: (go: () => void) => void;
   /** Quick view opened inside the Trade Analyzer itself. */
   hideAddToTrade?: boolean;
 }) {
@@ -63,10 +64,9 @@ export default function PlayerLeagueActions({
   }, [leagueId, player.player_id, onMyRoster]);
 
   const goTrades = (initialTab: 'make' | 'search') => {
-    onNavigate();
-    if (navigationRef.isReady()) {
-      navigateInOpenTab('Trades', { leagueId, leagueName, initialTab, tradePlayer: player });
-    }
+    onNavigate(() => {
+      if (navigationRef.isReady()) navigateInOpenTab('Trades', { leagueId, leagueName, initialTab, tradePlayer: player });
+    });
   };
 
   const toggleWatch = async () => {
@@ -91,10 +91,9 @@ export default function PlayerLeagueActions({
   };
 
   const goBuildOffer = () => {
-    onNavigate();
-    if (navigationRef.isReady()) {
-      navigateInOpenTab('TradeOffer', { leagueId, leagueName, playerId: player.player_id });
-    }
+    onNavigate(() => {
+      if (navigationRef.isReady()) navigateInOpenTab('TradeOffer', { leagueId, leagueName, playerId: player.player_id });
+    });
   };
 
   const available: LeagueActionKey[] = [

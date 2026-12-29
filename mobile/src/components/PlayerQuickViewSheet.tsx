@@ -46,6 +46,7 @@ import { api } from '../lib/api';
 import { injuryTone } from '../lib/injuryDisplay';
 import { cleanInjuryLabel } from '../lib/playerAvailability';
 import { getLastLeague } from '../lib/lastLeague';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { isTradeAnalyzerRoute } from '../lib/tradeShortcuts';
 import { type ExplorerPlayer } from '../lib/percentileExplorer';
 import { overallRatingColor } from '../lib/percentile';
@@ -170,6 +171,8 @@ export default function PlayerQuickViewSheet({
   // The sim's own ids (generated rookies, DEF-<TEAM>, fixtures) are not Sleeper ids: they never hit the real endpoints.
   const remote = remoteProp && (!isSim || /^\d+$/.test(player.player_id));
   const [explorer, setExplorer] = useState<ExplorerTarget | null>(null);
+  const cancelLeave = useRef<(() => void) | null>(null);
+  // Not cancelled on unmount: closing the pop-ups unmounts this sheet, and the navigation it queued must still happen.
   const scoped = leagueScopedIdentity(request);
 
   const detailQuery = useQuery({
@@ -305,16 +308,21 @@ export default function PlayerQuickViewSheet({
     <AppText style={styles.muted}>Couldn&apos;t load this player&apos;s detail right now.</AppText>
   ) : null;
 
+  // Leaving for another page: close EVERY pop-up (this one and any it was opened from), wait until they are gone, then navigate.
+  // Closing only this sheet un-hid the one under it while the page changed, which froze iOS (lib/afterOverlays.ts).
+  const leaveQuickView = (go: () => void) => {
+    setExplorer(null);
+    cancelLeave.current?.();
+    cancelLeave.current = closeOverlaysThen(() => {
+      cancelLeave.current = null;
+      if (navigationRef.isReady()) go();
+    });
+  };
+
   const openWaivers = () => {
-    if (!request.league) return;
-    onClose();
-    if (navigationRef.isReady()) {
-      navigateInOpenTab('Waivers', {
-        leagueId: request.league.leagueId,
-        leagueName: request.league.leagueName,
-        playerId: player.player_id,
-      });
-    }
+    const league = request.league;
+    if (!league) return;
+    leaveQuickView(() => navigateInOpenTab('Waivers', { leagueId: league.leagueId, leagueName: league.leagueName, playerId: player.player_id }));
   };
 
   const openExplorerPlayer = (other: ExplorerPlayer) => {
@@ -326,18 +334,17 @@ export default function PlayerQuickViewSheet({
   };
 
   const openPlayerNews = () => {
-    onClose();
-    if (!navigationRef.isReady()) return;
     // With a league the full profile can open, so land on its News tab;
     // otherwise fall back to the player-filtered News screen.
-    if (target) navigateInOpenTab('PlayerDetail', { ...target, initialTab: 'news' });
-    else navigateInOpenTab('News', { playerId: player.player_id, playerName: name });
+    leaveQuickView(() => {
+      if (target) navigateInOpenTab('PlayerDetail', { ...target, initialTab: 'news' });
+      else navigateInOpenTab('News', { playerId: player.player_id, playerName: name });
+    });
   };
 
   const openFullProfile = () => {
     if (!target) return;
-    onClose();
-    if (navigationRef.isReady()) navigateInOpenTab('PlayerDetail', target);
+    leaveQuickView(() => navigateInOpenTab('PlayerDetail', target));
   };
 
   const shownBio = bio ? pqvBioForContext(bio, isSim) : null;
@@ -512,7 +519,7 @@ export default function PlayerQuickViewSheet({
           >
             <View style={styles.gripBar} />
           </View>
-          {/* The website's layout: help mark and close sit fully inside the header card, on the name row, at the card's right padding; no label row of their own. */}
+          {/* Help mark and close sit on the name row at the sheet's right padding; no label row of their own. */}
           <View style={styles.topActions} pointerEvents="box-none">
             <InfoMark
               label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'}
@@ -527,6 +534,7 @@ export default function PlayerQuickViewSheet({
           </View>
           <SheetScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <PlayerHero
+              flat
               compact={snap === 'peek'}
               reserveRight={layout.touchMin * 2 + spacing.sm}
               playerId={player.player_id}
@@ -627,7 +635,7 @@ export default function PlayerQuickViewSheet({
                   player={player}
                   leagueId={actionsLeague.leagueId}
                   leagueName={actionsLeague.leagueName}
-                  onNavigate={onClose}
+                  onNavigate={leaveQuickView}
                   hideAddToTrade={insideTradeAnalyzer()}
                 />
               ) : null}
@@ -687,8 +695,8 @@ function createStyles(colors: ThemeColors) {
     // The grab strip above already gives the top breathing room, so content starts right under it.
     content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.sm },
     topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: layout.touchMin },
-    // 34 = grip row (24) + content top (4) + card padding (12) - 6: the 44pt targets centre on the name row.
-    topActions: { position: 'absolute', top: 34, right: spacing.lg + spacing.md, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    // 22 = grip row (24) + content top (4) - 6: the 44pt targets centre on the name row (the header has no card around it).
+    topActions: { position: 'absolute', top: 22, right: spacing.lg, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     kicker: { flex: 1, fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
     closeButton: {
       width: 28,
