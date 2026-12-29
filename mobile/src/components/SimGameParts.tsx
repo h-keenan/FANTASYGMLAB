@@ -83,6 +83,12 @@ export interface SimCtx {
   openTeam: (teamId: string) => void;
   /** Opens the pick detail sheet (a tapped pick anywhere in the game). */
   openPick: (pick: PickTapRef) => void;
+  /**
+   * The game's player sheet (the shared quick view with the sim's own tabs and actions) as an element, for a surface that is itself
+   * a full-screen Modal (the recap story): the sheet is drawn INSIDE that Modal as a layer, so opening a player never hides the
+   * story and closing it shows the same page (lib/nestedLayers.ts). `leave` runs when an action leaves the surface (Add to trade).
+   */
+  renderPlayerSheet?: (player: SimGamePlayer, close: () => void, leave?: () => void) => ReactNode;
 }
 
 /** Shared status pill tinted from a presentation tone. */

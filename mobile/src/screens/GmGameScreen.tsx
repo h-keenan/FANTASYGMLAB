@@ -498,10 +498,43 @@ export default function GmGameScreen({ navigation, route }: Props) {
             openPlayer: setSheetPlayer,
             openTeam: setSheetTeam,
             openPick: setSheetPick,
+            renderPlayerSheet: (player, close, leave) => renderPlayerSheetRef.current?.(player, close, leave) ?? null,
           }
         : null,
     [game, preview, call, setGame, reloadGame, notify, tick],
   );
+  // The player sheet reads the live game, trade seed and tab dispatch; the ctx above stays stable and reaches it through this ref.
+  const renderPlayerSheetRef = useRef<NonNullable<SimCtx['renderPlayerSheet']> | null>(null);
+  renderPlayerSheetRef.current = (player, close, leave) =>
+    game && ctx ? (
+      <SimPlayerSheet
+        gameId={game.id}
+        startYear={game.settings.start_year}
+        seasonLabel={game.dynasty ? simSeasonText(game.dynasty) : null}
+        player={player}
+        onClose={close}
+        actions={
+          <>
+            {game.can_trade && simTradeSeedFor(player, game.settings) ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                label="Add to trade"
+                onPress={() => {
+                  const seed = simTradeSeedFor(player, game.settings);
+                  if (!seed) return;
+                  setTradeSeed(seed);
+                  close();
+                  leave?.();
+                  dispatch({ type: 'tab', tab: 'trades' });
+                }}
+              />
+            ) : null}
+            <SimBlockToggle ctx={ctx} player={player} />
+          </>
+        }
+      />
+    ) : null;
 
   // A new page (tab, recap, draft -> season, offseason step) starts at the top, instantly.
   const scrollRef = useRef<ScrollView>(null);
@@ -726,34 +759,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
             <AppText style={styles.muted}>{simToProgressLabel(simToBusy)}</AppText>
           </View>
         ) : null}
-        {sheetPlayer ? (
-          <SimPlayerSheet
-            gameId={game.id}
-            startYear={game.settings.start_year}
-            seasonLabel={game.dynasty ? simSeasonText(game.dynasty) : null}
-            player={sheetPlayer}
-            onClose={() => setSheetPlayer(null)}
-            actions={
-              <>
-              {game.can_trade && simTradeSeedFor(sheetPlayer, game.settings) ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  label="Add to trade"
-                  onPress={() => {
-                    const seed = simTradeSeedFor(sheetPlayer, game.settings);
-                    if (!seed) return;
-                    setTradeSeed(seed);
-                    setSheetPlayer(null);
-                    dispatch({ type: 'tab', tab: 'trades' });
-                  }}
-                />
-              ) : null}
-              <SimBlockToggle ctx={ctx} player={sheetPlayer} />
-              </>
-            }
-          />
-        ) : null}
+        {sheetPlayer ? renderPlayerSheetRef.current?.(sheetPlayer, () => setSheetPlayer(null)) ?? null : null}
         {sheetPick ? <SimPickSheet pick={sheetPick} onClose={() => setSheetPick(null)} /> : null}
         {sheetTeam ? (
           <SimTeamSheet

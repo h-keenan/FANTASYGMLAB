@@ -99,7 +99,7 @@ describe("simRecapHeroModel", () => {
     expect(simRecapHeroModel(game({ result: "tie", your_pts: 100, opp_pts: 100 }), "t5")!.chip.label).toBe("Tie");
   });
   it("context only with a win probability", () => {
-    expect(simRecapHeroModel(game({ win_prob: 0.66 }), "t5")!.context).toBe("You were 66% favourites");
+    expect(simRecapHeroModel(game({ win_prob: 0.66 }), "t5")!.context).toBe("You were 66% favorites");
     expect(simRecapHeroModel(game({ win_prob: 0.38 }), "t5")!.context).toBe("You had a 38% win chance going in");
     expect(simRecapHeroModel(game({}), "t5")!.context).toBeNull();
   });

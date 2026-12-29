@@ -127,7 +127,7 @@ export interface SimRecapHeroModel {
   yours: number;
   theirs: number;
   chip: SimRecapHeroChip;
-  /** "You were 66% favourites"; null without a stored win probability. */
+  /** "You were 66% favorites"; null without a stored win probability. */
   context: string | null;
   /** The standings move as one chip ("▼ to 3rd"); null in the playoffs or without a previous rank. */
   move: { text: string; tone: "success" | "warning" | "muted" } | null;
@@ -135,7 +135,7 @@ export interface SimRecapHeroModel {
 
 const MINUS = "\u2212";
 
-/** The result hero in one pass: the final score, ONE chip (outcome + margin + context), the favourites line and the standings move. Each fact appears once. */
+/** The result hero in one pass: the final score, ONE chip (outcome + margin + context), the favorites line and the standings move. Each fact appears once. */
 export function simRecapHeroModel(recap: SimWeekRecap, youId?: string | null): SimRecapHeroModel | null {
   const g = recap.your_game;
   if (!g || g.result === "bye" || typeof g.your_pts !== "number" || typeof g.opp_pts !== "number") return null;
@@ -156,7 +156,7 @@ export function simRecapHeroModel(recap: SimWeekRecap, youId?: string | null): S
   }
   const margin = diff === 0 ? "" : ` \u00b7 ${diff > 0 ? "+" : MINUS}${fmt(Math.abs(diff))}`;
   const pct = wp == null ? null : Math.round(wp * 100);
-  const context = pct == null ? null : favourite ? `You were ${pct}% favourites` : `You had a ${pct}% win chance going in`;
+  const context = pct == null ? null : favourite ? `You were ${pct}% favorites` : `You had a ${pct}% win chance going in`;
   const me = recap.kind === "playoff" ? null : (recap.standings ?? []).find((r) => (youId ? r.team_id === youId : r.is_you)) ?? null;
   let move: SimRecapHeroModel["move"] = null;
   const prev = me == null ? null : typeof me.rank_prev === "number" ? me.rank_prev : typeof me.rank_delta === "number" ? me.rank + me.rank_delta : null;

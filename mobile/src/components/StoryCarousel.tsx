@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
+import AppBackground from './AppBackground';
 import PressableScale from './PressableScale';
 import { SheetModal, SheetScrollProvider, useSheetDismissGesture } from './SwipeDismissSheet';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -58,6 +59,7 @@ export default function StoryCarousel({
   testID = 'story-carousel',
   accent,
   sentenceCase = false,
+  layer = null,
 }: {
   title: string;
   pages: StoryPage[];
@@ -69,6 +71,8 @@ export default function StoryCarousel({
   accent?: string;
   /** Keep the eyebrow and kicker in sentence case instead of small caps. */
   sentenceCase?: boolean;
+  /** A pop-up drawn INSIDE the story's Modal, above the page (a player card): it nests as a layer (lib/nestedLayers.ts), so the story is never hidden, never remounted, and closing it shows the same page. */
+  layer?: ReactNode;
 }) {
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors, accent, sentenceCase), [colors, accent, sentenceCase]);
@@ -86,10 +90,14 @@ export default function StoryCarousel({
   // This entry is the story's ONLY one (the SheetModal below is `unmanaged`): a second, Modal-owned entry would sit under
   // this one, count as "hidden behind a newer sheet", and dismiss the recap a moment after it appeared.
   useSyncExternalStore(overlayStack.subscribe, overlayStack.version, overlayStack.version);
+  // The dismiss callback is read through a ref: callers pass a fresh arrow every render, and a changed dependency here would
+  // close and re-open the entry each time, sending it to the top of the stack and hiding any pop-up opened in the meantime.
+  const dismissRef = useRef(onClose);
+  dismissRef.current = onClose;
   useEffect(() => {
-    overlayStack.open({ id, kind: 'sheet', title, dismiss: onClose });
+    overlayStack.open({ id, kind: 'sheet', title, dismiss: () => dismissRef.current() });
     return () => overlayStack.close(id);
-  }, [id, title, onClose]);
+  }, [id, title]);
   const hidden = overlayStack.isHidden(id);
 
   useEffect(() => {
@@ -109,6 +117,12 @@ export default function StoryCarousel({
   const pullY = useSharedValue(0);
   const screenHeight = useSharedValue(0);
   const { gesture: pullGesture, scrollContext } = useSheetDismissGesture({ translateY: pullY, sheetHeight: screenHeight, onDismiss: () => overlayStack.closeAll(), enabled: !hidden, profile: STORY_PROFILE });
+  // Pulling the card down must show the page beneath, never a white window: the Modal is transparent, this backdrop is the app's own
+  // dark base (opaque while the card is still) and fades out as the card leaves, and the card carries the shared animated background.
+  const backdropStyle = useAnimatedStyle(() => {
+    const progress = screenHeight.value > 0 ? Math.min(1, Math.max(0, pullY.value / screenHeight.value)) : 0;
+    return { opacity: 1 - Math.min(1, progress * 3) };
+  });
   const pullStyle = useAnimatedStyle(() => {
     const progress = screenHeight.value > 0 ? Math.min(1, Math.max(0, pullY.value / screenHeight.value)) : 0;
     return { opacity: 1 - 0.55 * progress, transform: [{ translateY: pullY.value }, { scale: 1 - 0.1 * progress }] };
@@ -133,7 +147,8 @@ export default function StoryCarousel({
   const translateX = slide.interpolate({ inputRange: [0, 1], outputRange: [28 * dir, 0] });
 
   return (
-    <SheetModal unmanaged visible={!hidden} transparent={false} animationType="fade" onRequestClose={() => overlayStack.back?.() ?? onClose()} statusBarTranslucent>
+    <SheetModal unmanaged visible={!hidden} transparent animationType="fade" onRequestClose={() => overlayStack.back?.() ?? onClose()} statusBarTranslucent>
+      <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]} testID="story-backdrop" />
       <GestureDetector gesture={pullGesture}>
       <Reanimated.View
         style={[styles.root, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, spacing.md) }, pullStyle]}
@@ -141,6 +156,7 @@ export default function StoryCarousel({
         accessibilityViewIsModal
         onLayout={(e) => (screenHeight.value = e.nativeEvent.layout.height)}
       >
+        <AppBackground />
         {page.tint ? (
           <LinearGradient
             pointerEvents="none"
@@ -191,6 +207,7 @@ export default function StoryCarousel({
         {page.footer ? <View style={styles.foot}>{page.footer}</View> : null}
       </Reanimated.View>
       </GestureDetector>
+      {layer}
     </SheetModal>
   );
 }
@@ -198,7 +215,8 @@ export default function StoryCarousel({
 function createStyles(colors: ThemeColors, accent?: string, sentenceCase = false) {
   const caps = sentenceCase ? ({ textTransform: 'none', letterSpacing: 0 } as const) : null;
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: colors.background },
+    root: { flex: 1, backgroundColor: colors.background, overflow: 'hidden' },
+    backdrop: { backgroundColor: colors.background },
     top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xs },
     progress: { flex: 1, flexDirection: 'row', gap: 4 },
     segHit: { flex: 1, paddingVertical: spacing.sm },
