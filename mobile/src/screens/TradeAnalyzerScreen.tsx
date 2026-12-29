@@ -237,7 +237,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
 
   // Ids carried in by a deep link/prefill may be ranked below the top-300 window;
   // the load below resolves them by exact id. A ref so a new prefill does not refetch everything.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   useScrollToTop(scrollRef);
   const prefillIdsRef = useRef<string[]>([]);
   prefillIdsRef.current = [

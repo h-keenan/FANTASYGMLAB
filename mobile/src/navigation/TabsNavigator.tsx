@@ -55,7 +55,7 @@ const renderNoBar = () => null;
 export default function TabsNavigator() {
   const { colors } = useThemeMode();
   const screenOptions = useMemo(
-    () => ({ headerShown: false, lazy: true, freezeOnBlur: false, // NOT frozen: react-freeze hung the JS thread under rapid tab taps (see below) animation: 'none' as const, sceneStyle: { backgroundColor: colors.background } }),
+    () => ({ headerShown: false, lazy: true, freezeOnBlur: false, animation: 'none' as const, sceneStyle: { backgroundColor: colors.background } }),
     [colors.background],
   );
   useEffect(() => () => setTabsNavigation(null), []);

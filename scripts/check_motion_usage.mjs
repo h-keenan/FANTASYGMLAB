@@ -25,7 +25,6 @@ export const LAYOUT_TRANSITION_ALLOW = [
   { file: "web-next/src/app/globals.css", needle: ".pqv-modal {", why: "PQV sheet height snap" },
   { file: "web-next/src/app/globals.css", needle: "transition: left 200ms ease, bottom 200ms ease", why: "percentile explorer markers reposition on data change" },
   { file: "web-next/src/app/globals.css", needle: "transition: transform 180ms ease, width 180ms ease", why: "PillRow underline (legacy copy; owned by the PillRow work)" },
-  { file: "mobile/src/components/Presence.tsx", needle: "useNativeDriver: false", why: "collapse animates measured height (the documented Presence exception)" },
   { file: "mobile/src/components/SegmentedTabBar.tsx", needle: "useNativeDriver: false", why: "tab indicator width/left (candidate: scaleX + translateX)" },
 ];
 
