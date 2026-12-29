@@ -25,7 +25,7 @@ const toneColor = expandToneColor;
  * `action` that works without expanding. Tap the header to expand inline (default) or into a shared Sheet
  * (`expandIn="sheet"`). The open state is remembered per `id` unless `persist` is false.
  */
-/** A number and its unit never split across lines: "$64 FAAB", "214 available", "3.2 pts" (non-breaking space after a digit, before a word). */
+/** A number and its unit never split across lines (an amount and FAAB, a count and its noun, points): a non-breaking space after a digit, before a word. */
 export function keepUnits(text: string): string {
   return text.replace(/(\d)[ ](?=[A-Za-z%])/g, '$1\u00A0');
 }
