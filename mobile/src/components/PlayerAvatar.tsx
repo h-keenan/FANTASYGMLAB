@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, makeMutable, useAnimatedStyle, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
@@ -40,25 +40,46 @@ const HALO: Record<Exclude<TierGlowIntensity, null>, { reach: number; opacity: n
  * The prestige halo (coridian_, 2026-12-28: "redo the glow around player PFPs that indicate their prestige"): the colour is the
  * player's VALUE level (the ring keeps his position colour), brightest at the photo's edge and fading to nothing, with no visible rim.
  */
-function PrestigeGlow({ size, color, intensity }: { size: number; color: string; intensity: Exclude<TierGlowIntensity, null> }) {
+const sharedPulses = new Map<number, { sv: SharedValue<number>; users: number }>();
+/** The one shared halo pulse for a speed: started by the first halo that needs it, stopped when the last one goes. */
+function useSharedPulse(periodMs: number, ambient: boolean): SharedValue<number> {
+  const entry = React.useMemo(() => {
+    let e = sharedPulses.get(periodMs);
+    if (!e) {
+      e = { sv: makeMutable(0.5), users: 0 };
+      sharedPulses.set(periodMs, e);
+    }
+    return e;
+  }, [periodMs]);
+  useEffect(() => {
+    if (!ambient) return undefined;
+    entry.users += 1;
+    if (entry.users === 1) {
+      entry.sv.value = 0;
+      entry.sv.value = withRepeat(withTiming(1, { duration: periodMs, easing: Easing.inOut(Easing.ease) }), -1, true);
+    }
+    return () => {
+      entry.users -= 1;
+      if (entry.users === 0) {
+        cancelAnimation(entry.sv);
+        entry.sv.value = 0.5;
+      }
+    };
+  }, [entry, periodMs, ambient]);
+  return entry.sv;
+}
+
+function PrestigeGlowBase({ size, color, intensity }: { size: number; color: string; intensity: Exclude<TierGlowIntensity, null> }) {
   // List-row photos sit close together, so their halo stays tight and soft; the big photos get the full one.
   const small = size < 72;
   const reach = HALO[intensity].reach * (small ? 0.6 : 1);
   const opacity = HALO[intensity].opacity * (small ? 0.7 : 1);
   const { durationMs } = GLOW_STYLE_BY_INTENSITY[intensity];
   const gradientId = React.useId().replace(/:/g, '');
-  const pulse = useSharedValue(0);
-  // Ambient loop: stops (a still, mid-strength halo) under Reduce Motion and Reduced effects.
+  // Ambient loop: stops (a still, mid-strength halo) under Reduce Motion and Reduced effects. ONE shared pulse per speed drives every
+  // halo on screen (a list of 30 haloed rows used to run 30 separate repeating animations while scrolling).
   const { ambient } = useMotion();
-
-  useEffect(() => {
-    if (!ambient) {
-      pulse.value = 0.5;
-      return;
-    }
-    pulse.value = 0;
-    pulse.value = withRepeat(withTiming(1, { duration: durationMs * 1.6, easing: Easing.inOut(Easing.ease) }), -1, true);
-  }, [pulse, durationMs, ambient]);
+  const pulse = useSharedPulse(durationMs * 1.6, ambient);
 
   const animatedStyle = useAnimatedStyle(() => ({ opacity: 0.7 + pulse.value * 0.3 }));
   const spread = Math.max(4, Math.round(size * reach));
@@ -82,6 +103,7 @@ function PrestigeGlow({ size, color, intensity }: { size: number; color: string;
     </Animated.View>
   );
 }
+const PrestigeGlow = React.memo(PrestigeGlowBase);
 
 interface PlayerAvatarProps {
   playerId: string | null | undefined;
