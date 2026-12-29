@@ -15,8 +15,10 @@ import { TAB_ROOTS, tabStackRoutes, type RootRouteName } from './routeTable';
  * The five bottom tabs, kept alive.
  *
  * Each tab is its own native stack (own history, scroll position and sub-tab). A tab mounts the first time it is opened
- * (`lazy`) and, once another tab is open, is frozen (`freezeOnBlur`) and detached from the native view tree, so a tab you
- * are not looking at costs no rendering. Switching tabs is instant (no animation): the screens are already there.
+ * (`lazy`) and, once another tab is open, is detached from the native view tree, so it costs no drawing.
+ * It is NOT frozen (`freezeOnBlur` stays off): in the 200-random-operation stress run, react-freeze (react-native-screens 4.16 on React 19.1)
+ * left the JS thread in an endless commit loop within 10-35 operations of rapid tab taps; with it off, 200 operations and league
+ * switches ran clean. Revisit when screens/freeze are upgraded. Switching tabs is instant (no animation): the screens are already there.
  *
  * The visible bar is the app-wide footer (components/AppFooter), mounted once at the root so it also shows on pages
  * above the tabs; this navigator draws no bar of its own. Android's back button pops the open tab's stack, then goes
@@ -53,7 +55,7 @@ const renderNoBar = () => null;
 export default function TabsNavigator() {
   const { colors } = useThemeMode();
   const screenOptions = useMemo(
-    () => ({ headerShown: false, lazy: true, freezeOnBlur: true, animation: 'none' as const, sceneStyle: { backgroundColor: colors.background } }),
+    () => ({ headerShown: false, lazy: true, freezeOnBlur: false, // NOT frozen: react-freeze hung the JS thread under rapid tab taps (see below) animation: 'none' as const, sceneStyle: { backgroundColor: colors.background } }),
     [colors.background],
   );
   useEffect(() => () => setTabsNavigation(null), []);
