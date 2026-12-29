@@ -225,13 +225,13 @@ export default function PlayerListRow({
                   <TapForWhy key={stat.key} metric={stat.why as WhyMetricId} spoken={`${stat.label} ${stat.value}`}>
                     <View style={styles.pill}>
                       <AppText style={styles.pillLabel}>{stat.label}</AppText>
-                      <AppText style={styles.pillValue}>{stat.value}</AppText>
+                      <AppText style={[styles.pillValue, stat.label === 'Value' && { color: colors.accent }]}>{stat.value}</AppText>
                     </View>
                   </TapForWhy>
                 ) : (
                   <View key={stat.key} style={styles.pill}>
                     <AppText style={styles.pillLabel}>{stat.label}</AppText>
-                    <AppText style={[styles.pillValue, stat.tone && { color: toneColor(stat.tone, colors, colors.textPrimary) }]}>{stat.value}</AppText>
+                    <AppText style={[styles.pillValue, stat.label === 'Value' && { color: colors.accent }, stat.tone && { color: toneColor(stat.tone, colors, colors.textPrimary) }]}>{stat.value}</AppText>
                   </View>
                 )
               ) : null,

@@ -496,7 +496,6 @@ export default function PlayersScreen({ route, navigation }: Props) {
             groups={filterGroups}
             values={filterValues}
             showChips={false}
-            iconOnly
             resultCount={filterResultCount}
             onApply={(next) => {
               setPosition(singleValue(filterGroups[0], next));

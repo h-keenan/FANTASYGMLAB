@@ -37,6 +37,7 @@ import CompactModule from '../components/CompactModule';
 import AfterFirstPaint from '../components/AfterFirstPaint';
 import { MatchupHeroCard, type MatchupLiveSections } from '../components/MatchupModule';
 import { liveGamesFromStarters, mergeLivePlays } from '../lib/matchupLive';
+import { playersLeftFromMatchup } from '../lib/matchupPlayersLeft';
 import type { MatchupSwingPlayer } from '../lib/matchupModules';
 import { bandColor } from '../lib/verdictToneTheme';
 import { edgeChips, insightsParts, insightsValue, lineupParts, lineupValue, matchupCardModel, matchupSwingPlayers, movesParts, movesValue, swingInputsFromMatchup, teamsValuesParts, teamsValuesValue } from '../lib/matchupModules';
@@ -615,6 +616,7 @@ function MatchupHero({
         ageSeconds: ageSeconds ?? null,
         projectedLine: null,
         playersLeft: hasKickedOff(matchup) ? playersLeft : null,
+        left: playersLeftFromMatchup(mine, opponent),
         projected: myProjected != null && opponentProjected != null ? { mine: myProjected.toFixed(1), opponent: opponentProjected.toFixed(1) } : null,
       }
     : undefined;

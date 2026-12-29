@@ -158,6 +158,7 @@ export const IDENTICAL = [
   "matchupPlanner.ts",
   "matchupLive.ts",
   "matchupModules.ts",
+  "matchupPlayersLeft.ts",
   "money.ts",
   "playersModules.ts",
   "rosterBasis.ts",
