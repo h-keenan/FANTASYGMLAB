@@ -17084,6 +17084,7 @@ def _build_roster_plan_payload(
         logger.warning("roster plan needs unavailable (league=%s)", league_id, exc_info=True)
         needs_model = None
 
+    bracket = playoff_bracket.roster_bracket_status(league_id, my_roster.get("roster_id"), league)
     waiver_adds: list[dict[str, Any]] = []
     bye_input: dict[str, Any] | None = None
     if in_season and free_agents is not None and not roster_df.empty:
@@ -17092,7 +17093,7 @@ def _build_roster_plan_payload(
                 free_agents, roster_df, dict(settings), score_field,
                 posture=str(posture.get("key") or ""), league=league, rosters=rosters,
                 roster_id=my_roster.get("roster_id"), valued=valued, max_items=roster_plan.WAIVER_POOL,
-                needs_model=needs_model,
+                needs_model=needs_model, bracket_out=playoff_bracket.is_out(bracket["status"]),
             )
             waiver_adds = frame_records(picked) if picked is not None and not picked.empty else []
         except Exception:
@@ -17156,7 +17157,7 @@ def _build_roster_plan_payload(
         current_week,
         raw_settings.get("playoff_week_start"),
         league_calendar.trade_deadline_week(league) if in_season else None,
-        playoff_bracket.roster_bracket_status(league_id, my_roster.get("roster_id"), league)["status"],
+        bracket["status"],
     )
     starters = my_roster.get("starters")
     plan = roster_plan.build_roster_plan(
@@ -17177,6 +17178,7 @@ def _build_roster_plan_payload(
         trade_ideas=trade_ideas,
         bye_cover=bye_input,
         playoff_odds=odds_row,
+        bracket=bracket,
         trade_window=trade_window,
         season_phase=season_phase,
         current_week=current_week,

@@ -130,6 +130,13 @@ GOAL_TEXT = {
     "rebuild": "Build: keep young players and picks, and sell ageing value.",
 }
 
+# Once the playoffs have started the real bracket, not the odds model, says who is still playing for the title.
+GOAL_TEXT_OUT = {
+    "contender": "Your title run is over. Set your best lineup for any game you have left, then fix the holes below for next season.",
+    "retool": "Your title run is over. Fix the holes below for next season without giving up your core.",
+}
+BRACKET_OUT = frozenset({"eliminated", "consolation"})
+
 NOT_CONNECTED: tuple[str, ...] = ("vegas_lines", "manager_tendencies", "decision_outcome_history", "usage_roles")
 
 MISSING_MESSAGES: dict[str, str] = {
@@ -399,6 +406,7 @@ def build_roster_plan(
     trade_ideas: Sequence[Mapping[str, Any]] = (),
     bye_cover: Mapping[str, Any] | None = None,
     playoff_odds: Mapping[str, Any] | None = None,
+    bracket: Mapping[str, Any] | None = None,
     trade_window: Mapping[str, Any] | None = None,
     season_phase: str = "",
     current_week: int | None = None,
@@ -454,7 +462,8 @@ def build_roster_plan(
     base_lineup, base_open = _lineup(list(base.active.values()), lineup_settings)
 
     # --- goal -----------------------------------------------------------------------------------------------------
-    goal = _build_goal(posture, profile, playoff_odds, note)
+    goal = _build_goal(posture, profile, playoff_odds, bracket, note)
+    out_of_title = bool(goal["out_of_title"])
     group = goal["posture"]["group"]
 
     # --- holes ----------------------------------------------------------------------------------------------------
@@ -499,6 +508,7 @@ def build_roster_plan(
         active_limit=active_limit,
         deadline_passed=deadline_passed,
         group=group,
+        out_of_title=out_of_title,
         protected=protected,
         holes_by_id=holes_by_id,
         note=note,
@@ -591,6 +601,7 @@ def build_roster_plan(
             "trades": bool(trade_ideas),
             "bye_cover": bye_cover is not None,
             "playoff_odds": playoff_odds is not None,
+            "bracket": bool(bracket),
             "trade_window": trade_window is not None,
             "injuries": True,
             "age_curve": True,
@@ -630,7 +641,11 @@ def build_roster_plan(
 
 
 def _build_goal(
-    posture: Mapping[str, Any], profile: Mapping[str, Any], odds: Mapping[str, Any] | None, note: Any
+    posture: Mapping[str, Any],
+    profile: Mapping[str, Any],
+    odds: Mapping[str, Any] | None,
+    bracket: Mapping[str, Any] | None,
+    note: Any,
 ) -> dict[str, Any]:
     key = _text(posture.get("key")) or "retool"
     group = _text(posture.get("group")) or "retool"
@@ -675,7 +690,25 @@ def _build_goal(
             )
         )
     tension: list[dict[str, Any]] = []
-    if odds:
+    bracket_status = _text((bracket or {}).get("status")).lower()
+    bracket_known = bracket_status in {"alive", "bye", "champion", "eliminated", "consolation"}
+    eliminated_by_odds = bool(odds and odds.get("eliminated"))
+    out_of_title = bracket_status in BRACKET_OUT or (not bracket_known and eliminated_by_odds)
+    if bracket_known:
+        rnd, rounds = (bracket or {}).get("round"), (bracket or {}).get("rounds")
+        where = f", round {rnd} of {rounds}" if rnd and rounds else ""
+        text = {
+            "alive": f"Still alive in the playoff bracket{where}",
+            "bye": f"Seeded past the first round of the playoff bracket{where}",
+            "champion": "League champion",
+            "consolation": "Out of the title race; only a placement game is left",
+            "eliminated": "Out of the playoffs",
+        }[bracket_status]
+        facts.append(_fact("playoff_bracket.roster_bracket_status", "bracket.status", {"status": bracket_status, "round": rnd, "rounds": rounds}, text))
+        if bracket_status in BRACKET_OUT and group == "contender":
+            tension.append(_fact("playoff_bracket.roster_bracket_status", "tension.out_of_title", True, f"Contender goal but {text[0].lower() + text[1:]}"))
+    elif odds:
+        # Before the bracket exists, the odds model is the only read on the playoffs.
         prob = float_finite_or_none(odds.get("playoff_probability"))
         if prob is not None:
             facts.append(_fact("playoff_simulator.team_odds_row", "odds.playoff_probability", prob, f"{prob:g}% playoff odds"))
@@ -683,7 +716,7 @@ def _build_goal(
                 tension.append(_fact("playoff_simulator.team_odds_row", "tension.contender_low_odds", prob, f"Contender goal but only {prob:g}% playoff odds"))
             if group == "rebuild" and prob > ODDS_TENSION_HIGH:
                 tension.append(_fact("playoff_simulator.team_odds_row", "tension.rebuild_high_odds", prob, f"Rebuild goal but {prob:g}% playoff odds"))
-        if odds.get("eliminated"):
+        if eliminated_by_odds:
             tension.append(_fact("playoff_simulator.team_odds_row", "tension.eliminated", True, "Eliminated from the playoffs"))
     if len(facts) < MIN_FACTS:
         note("goal_thin")
@@ -695,9 +728,10 @@ def _build_goal(
             "source": source,
             "confidence": posture.get("confidence"),
         },
-        "summary": GOAL_TEXT.get(group, GOAL_TEXT["retool"]),
+        "summary": (GOAL_TEXT_OUT.get(group) if out_of_title else None) or GOAL_TEXT.get(group, GOAL_TEXT["retool"]),
         "evidence": facts,
         "tension": tension,
+        "out_of_title": out_of_title,
     }
 
 
@@ -965,8 +999,9 @@ def _cap_waivers(accepted: Sequence[_Cand], holes_by_id: Mapping[str, Mapping[st
 
 
 class _Ctx:
-    def __init__(self, *, settings, active_limit, deadline_passed, group, protected, holes_by_id, note):
+    def __init__(self, *, settings, active_limit, deadline_passed, group, out_of_title, protected, holes_by_id, note):
         self.settings = settings
+        self.out_of_title = out_of_title
         self.active_limit = active_limit
         self.deadline_passed = deadline_passed
         self.group = group
@@ -1029,6 +1064,10 @@ def _apply(state: _State, cand: _Cand, ctx: _Ctx, *, lineup_before: tuple | None
         if guard is not None and _healthy_count(new, pos) < guard[0]:
             return None, R_REOPENS_HOLE, f"Takes a healthy {pos} away from a hole an earlier step filled.", guard[1]
 
+    aged_add = _ageing_depth_add(cand, ctx)
+    if aged_add is not None:
+        return None, R_GOAL_MISMATCH, aged_add, None
+
     goal_failure = _goal_check(cand, state, new, lineup_after, ctx)
     if goal_failure is not None:
         return None, R_GOAL_MISMATCH, goal_failure[0], goal_failure[1]
@@ -1039,6 +1078,19 @@ def _apply(state: _State, cand: _Cand, ctx: _Ctx, *, lineup_before: tuple | None
         if pos and pos in before:
             new.guards[pos] = (_healthy_count(new, pos), cand.id)
     return new, None, None, None
+
+
+def _ageing_depth_add(cand: _Cand, ctx: _Ctx) -> str | None:
+    """A waiver add that fills no hole must still agree with the goal. A rebuild, or a team already out of the title race,
+    does not spend a roster spot on an ageing player for depth."""
+
+    if cand.kind != KIND_WAIVER or cand.serves or not (ctx.group == "rebuild" or ctx.out_of_title):
+        return None
+    aged = [r for r in cand.ins if _phase(r) in ("declining", "cliff")]
+    if not aged:
+        return None
+    who = "A rebuild plan" if ctx.group == "rebuild" else "A plan for a team out of the title race"
+    return f"{who} does not add ageing {_names(aged)} ({_phase(aged[0])}) for depth when no hole needs him."
 
 
 def _goal_check(cand: _Cand, before: _State, after: _State, lineup_after: pd.DataFrame, ctx: _Ctx) -> tuple[str, str | None] | None:

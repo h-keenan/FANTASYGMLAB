@@ -171,6 +171,7 @@ def test_gather_hands_the_existing_surfaces_outputs_to_the_builder(svc, monkeypa
     assert plan["roster"]["size"]["active_limit"] == 10
     # The need model and the waiver ranker were given the SAME need table inputs: one answer, not two.
     assert calls["waiver_kwargs"]["needs_model"] is needs
+    assert calls["waiver_kwargs"]["bracket_out"] is False  # the plan ranks adds the way the Waivers page does for a roster out of the bracket
     assert calls["needs_kwargs"]["only_roster_ids"] == ["1"]
     trade = [s for s in plan["steps"] if s["kind"] == "trade"]
     waiver = [s for s in plan["steps"] if s["kind"] == "waiver"]

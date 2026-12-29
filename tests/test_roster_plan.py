@@ -668,3 +668,48 @@ def test_a_kicker_is_never_a_hold():
     plan = build(roster=roster, posture=REBUILD, lineup_settings=KICKER_SETTINGS, current_starter_ids=[])
     held = [h["player_id"] for s in plan["steps"] if s["kind"] == "hold" for h in s["players_held"]]
     assert "k0" not in held
+
+
+# --- the real bracket beats the odds model once the playoffs have started -------------------------------------------
+
+
+ODDS_IN_FIELD = {"playoff_probability": 100.0, "eliminated": False}
+
+
+def test_a_team_out_of_the_bracket_is_not_told_it_has_full_playoff_odds():
+    plan = build(playoff_odds=ODDS_IN_FIELD, bracket={"status": "consolation", "round": 2, "rounds": 3})
+    keys = [f["key"] for f in plan["goal"]["evidence"]]
+    assert "bracket.status" in keys and "odds.playoff_probability" not in keys
+    assert any("Out of the title race" in f["text"] for f in plan["goal"]["evidence"])
+    assert plan["goal"]["out_of_title"] is True
+    assert plan["goal"]["summary"].startswith("Your title run is over")
+    assert [t["key"] for t in plan["goal"]["tension"]] == ["tension.out_of_title"]
+
+
+def test_a_team_still_alive_reads_the_bracket_not_the_odds():
+    plan = build(playoff_odds=ODDS_IN_FIELD, bracket={"status": "alive", "round": 2, "rounds": 3})
+    text = [f["text"] for f in plan["goal"]["evidence"]]
+    assert "Still alive in the playoff bracket, round 2 of 3" in text
+    assert plan["goal"]["out_of_title"] is False and plan["goal"]["summary"].startswith("Win now")
+
+
+def test_without_a_bracket_the_odds_still_speak():
+    plan = build(playoff_odds=ODDS_IN_FIELD, bracket={"status": "unknown", "round": None, "rounds": None})
+    assert "odds.playoff_probability" in [f["key"] for f in plan["goal"]["evidence"]]
+
+
+def test_a_team_out_of_the_title_race_does_not_add_an_ageing_player_for_depth():
+    old = P("fo", "Old Back", "RB", 29, 3000)
+    young = P("fy", "Young Back", "RB", 22, 2900)
+    plan = build(waiver_adds=[old, young], extra_players=[old, young], posture=RETOOL, active_limit=20,
+                 bracket={"status": "eliminated", "round": 2, "rounds": 3})
+    claimed = [s["players_in"][0]["player_id"] for s in steps_of(plan, "waiver")]
+    assert "fo" not in claimed
+    assert any(r["reason"] == rp.R_GOAL_MISMATCH and r["players_in"][0]["player_id"] == "fo" for r in plan["rejected"])
+
+
+def test_an_ageing_add_that_fills_a_hole_is_still_allowed_out_of_the_title_race():
+    old = P("fo", "Old Back", "RB", 29, 3000)
+    plan = build(waiver_adds=[old], extra_players=[old], posture=RETOOL, active_limit=20, needs_model={"positions": [need("RB")]},
+                 bracket={"status": "eliminated", "round": 2, "rounds": 3})
+    assert [s["players_in"][0]["player_id"] for s in steps_of(plan, "waiver")] == ["fo"]
