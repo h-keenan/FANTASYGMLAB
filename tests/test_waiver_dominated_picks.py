@@ -106,3 +106,57 @@ def test_a_stash_beaten_on_both_numbers_goes_to_the_one_who_beats_him():
     stashed = ranked[ranked["priority_stash_for_need"]]
     assert list(stashed["player_id"]) == ["HIGH"]
     assert "LOW" not in set(ranked["player_id"])
+
+
+def _kickers(n):
+    return [_fa(f"K{i}", "K", f"T{i}", 5000 - i * 200, 8.0 - i * 0.1, age=30) for i in range(n)]
+
+
+def test_one_open_kicker_slot_gets_one_kicker_need():
+    mine = [_mine("S", "QB", "AAA", 4000, 15.0)]
+    fas = [
+        _fa("K0", "K", "T0", 5000, 8.0, age=30), _fa("K1", "K", "T1", 4900, 8.5, age=30), _fa("K2", "K", "T2", 3000, 8.8, age=30),
+    ]
+    ranked = waivers_logic.rank_priority_add_candidates(
+        pd.DataFrame(fas), score_field=SCORE, needed_positions=[], league_settings={"k_count": 1}, roster_df=pd.DataFrame(mine),
+        needs_model=_model(pos="QB", tier="covered"), max_items=6,
+    )
+    assert len(ranked[ranked["position"] == "K"]) == 1
+
+
+def test_two_open_kicker_slots_get_two():
+    mine = [_mine("S", "QB", "AAA", 4000, 15.0)]
+    fas = [
+        _fa("K0", "K", "T0", 5000, 8.0, age=30), _fa("K1", "K", "T1", 4900, 8.5, age=30), _fa("K2", "K", "T2", 3000, 8.8, age=30),
+    ]
+    ranked = waivers_logic.rank_priority_add_candidates(
+        pd.DataFrame(fas), score_field=SCORE, needed_positions=[], league_settings={"k_count": 2}, roster_df=pd.DataFrame(mine),
+        needs_model=_model(pos="QB", tier="covered"), max_items=6,
+    )
+    assert len(ranked[ranked["position"] == "K"]) == 2
+
+
+def test_an_unavailable_free_agent_does_not_beat_a_healthy_one():
+    mine = [_mine("S", "WR", "AAA", 4000, 15.0)]
+    healthy = _fa("OK", "WR", "BBB", 2000, 7.0, age=25, overall_rating=80)
+    hurt = _fa("IR", "WR", "CCC", 3000, 12.0, age=25, overall_rating=80, status="Active", injury_status="IR")
+    ids = set(_rank([healthy, hurt], mine, _model(pos="WR", tier="covered"))["player_id"])
+    assert "OK" in ids
+
+
+def test_points_from_too_few_games_do_not_beat_a_season():
+    mine = [_mine("S", "WR", "AAA", 4000, 15.0)]
+    season = _fa("SEASON", "WR", "BBB", 2000, 7.0, age=25, overall_rating=80, games_played=14)
+    one_game = _fa("ONE", "WR", "CCC", 3000, 25.0, age=25, overall_rating=80, games_played=1)
+    ids = set(_rank([season, one_game], mine, _model(pos="WR", tier="covered"))["player_id"])
+    assert "SEASON" in ids
+
+
+def test_lost_starter_is_matched_by_id_not_by_a_shared_name():
+    mine = [_mine("H1", "QB", "BBB", 4000, 18.0, status="Out", injury="Out")]
+    mine[0]["name"] = "Same Name"
+    model = _model(lost=("Same Name",))
+    model["positions"][0]["injured_starter_ids"] = ["SOMEONE_ELSE"]
+    fas = [_fa("B1", "QB", "BBB", 900, 6.0)]
+    ranked = _rank(fas, mine, model)
+    assert ranked.empty or not bool(ranked.iloc[0]["priority_need_fit"])
