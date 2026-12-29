@@ -70,18 +70,32 @@ def _match(row_value: Any, expr: str) -> bool:
 class InMemoryLobbyBackend:
     """Test/dev backend with the same contract as the service-role one."""
 
-    def __init__(self, *, fail: bool = False) -> None:
+    def __init__(self, *, fail: bool = False, missing: frozenset[str] | set[str] = frozenset()) -> None:
         self.tables: dict[str, list[dict[str, Any]]] = {}
         self.fail = fail
+        # "table" or "table.column" names that behave like a migration that has not been run: any read or write
+        # touching them answers with a storage error (what PostgREST does for an unknown table or column).
+        self.missing = set(missing)
         self._lock = threading.RLock()
 
-    _KEYS = {LOBBIES: ("id",), MEMBERS: ("lobby_id", "user_id")}
-    _UNIQUE = {LOBBIES: ("code",)}
+    _KEYS = {LOBBIES: ("id",), MEMBERS: ("lobby_id", "user_id"), "sim_lobby_removed": ("lobby_id", "user_id"),
+             "age_checks": ("user_id",), "league_blocks": ("blocker_id", "blocked_id"),
+             "learn_progress": ("user_id", "lesson_key"), "league_reports": ("id",)}
+    # Unique indexes. A row with a NULL in any key column never conflicts (Postgres treats NULLs as distinct), so
+    # lobby rows written before the friends-league columns existed are unaffected.
+    _UNIQUE = {LOBBIES: [("code",)], MEMBERS: [("lobby_id", "seat"), ("lobby_id", "team_key")]}
+
+    def _missing_err(self, table: str, columns: Any = ()) -> str:
+        if table in self.missing or any(f"{table}.{c}" in self.missing for c in columns):
+            return "Supabase tables are not set up yet. (400)"
+        return ""
 
     def select(self, table, *, filters=None, order="", limit=0):
         with self._lock:
             if self.fail:
                 return [], "Supabase tables are not set up yet."
+            if self._missing_err(table, (filters or {}).keys()):
+                return [], self._missing_err(table)
             rows = [r for r in self.tables.get(table, []) if all(_match(r.get(k), v) for k, v in (filters or {}).items())]
             if order:
                 name, _, direction = order.partition(".")
@@ -94,9 +108,12 @@ class InMemoryLobbyBackend:
         with self._lock:
             if self.fail:
                 return False, "Supabase tables are not set up yet."
+            if self._missing_err(table, row.keys()):
+                return False, self._missing_err(table)
             rows = self.tables.setdefault(table, [])
-            for keys in (self._KEYS.get(table, ()), self._UNIQUE.get(table, ())):
-                if keys and any(all(r.get(k) == row.get(k) for k in keys) for r in rows):
+            for keys in [self._KEYS.get(table, ()), *self._UNIQUE.get(table, [])]:
+                if keys and all(row.get(k) is not None for k in keys) and any(
+                        all(r.get(k) == row.get(k) for k in keys) for r in rows):
                     return False, CONFLICT
             rows.append(copy.deepcopy(dict(row)))
             return True, ""
@@ -105,6 +122,8 @@ class InMemoryLobbyBackend:
         with self._lock:
             if self.fail:
                 return [], "Supabase tables are not set up yet."
+            if self._missing_err(table, [*filters.keys(), *values.keys()]):
+                return [], self._missing_err(table)
             hit = [r for r in self.tables.get(table, []) if all(_match(r.get(k), v) for k, v in filters.items())]
             for r in hit:
                 r.update(copy.deepcopy(dict(values)))
@@ -114,6 +133,8 @@ class InMemoryLobbyBackend:
         with self._lock:
             if self.fail:
                 return False, "Supabase tables are not set up yet."
+            if self._missing_err(table, filters.keys()):
+                return False, self._missing_err(table)
             self.tables[table] = [
                 r for r in self.tables.get(table, []) if not all(_match(r.get(k), v) for k, v in filters.items())
             ]
@@ -149,9 +170,14 @@ class LobbyStore:
             raise SimStoreError(err)
         return rows
 
-    def by_code(self, code: str) -> dict[str, Any] | None:
+    def by_code(self, code: str, *, friends: bool = False) -> dict[str, Any] | None:
+        """The lobby with this code. Friends leagues (``kind == 'friends'``) share the table but are invisible to the
+        original sim-lobby routes: ``friends=False`` answers None for them, ``friends=True`` answers only for them."""
+
         rows = self._rows(LOBBIES, filters={"code": code}, limit=1)
-        return rows[0] if rows else None
+        if not rows or (rows[0].get("kind") == "friends") != friends:
+            return None
+        return rows[0]
 
     def members(self, lobby_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
         out: dict[str, list[dict[str, Any]]] = {i: [] for i in lobby_ids}
@@ -161,8 +187,9 @@ class LobbyStore:
             out.setdefault(str(row["lobby_id"]), []).append(row)
         return out
 
-    def hosted_count(self, user_id: str) -> int:
-        return len(self._rows(LOBBIES, filters={"host_user_id": user_id}))
+    def hosted_count(self, user_id: str, *, friends: bool = False) -> int:
+        rows = self._rows(LOBBIES, filters={"host_user_id": user_id})
+        return sum(1 for r in rows if (r.get("kind") == "friends") == friends)
 
     def create(self, host_id: str, *, name: str, visibility: str, week_hours: int, teams: int, team_name: str) -> dict[str, Any]:
         for _ in range(8):
@@ -217,7 +244,8 @@ class LobbyStore:
 
     def public_open(self, week_hours: int | None) -> list[dict[str, Any]]:
         filters = {"visibility": "public", **({"week_hours": str(week_hours)} if week_hours else {})}
-        return self._rows(LOBBIES, filters=filters, order="created_at.desc", limit=PUBLIC_LIST_LIMIT)
+        rows = self._rows(LOBBIES, filters=filters, order="created_at.desc", limit=PUBLIC_LIST_LIMIT)
+        return [r for r in rows if r.get("kind") != "friends"]
 
 
 def lobby_view(row: Mapping[str, Any], members: list[dict[str, Any]], user_id: str) -> dict[str, Any]:
