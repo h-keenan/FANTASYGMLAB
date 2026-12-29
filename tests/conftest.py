@@ -20,6 +20,7 @@ import fakeredis
 import pytest
 
 from modules import redis_cache
+from scripts.ci_test_shard import in_shard, parse_shard
 
 
 _REPO_DATA_DIR = Path(__file__).resolve().parents[1] / "data"
@@ -203,6 +204,18 @@ def pytest_configure(config):
         "markers",
         "live_data_fingerprints: opt out of the autouse freeze of real data/ file versions in SWR cache-key fingerprints",
     )
+
+
+def pytest_collection_modifyitems(config, items):
+    """CI runs a quarter of the suite per machine (PYTEST_SHARD); without the variable everything runs."""
+
+    shard = parse_shard(os.environ.get("PYTEST_SHARD"))
+    if shard is None:
+        return
+    keep = [item for item in items if in_shard(item.nodeid, *shard)]
+    kept = set(map(id, keep))
+    config.hook.pytest_deselected(items=[item for item in items if id(item) not in kept])
+    items[:] = keep
 
 
 @pytest.fixture(scope="session", autouse=True)

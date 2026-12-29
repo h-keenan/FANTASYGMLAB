@@ -8,6 +8,12 @@ on:
   push:
     branches: [main]
 
+# A newer push, label or edit on a pull request replaces its older run instead of paying for both.
+# Every push to main gets its own group, so a main run is never cancelled.
+concurrency:
+  group: delivery-validation-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -29,9 +35,16 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: python scripts/classify_pr_changes.py --base "$BASE_SHA" --head "$HEAD_SHA" --github-output "$GITHUB_OUTPUT"
 
-  test:
+  # The whole Python suite, split over four machines (tests/conftest.py keeps each test on exactly one of them).
+  test-shard:
     needs: classify
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      PYTEST_SHARD: ${{ matrix.shard }}/4
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -64,6 +77,17 @@ jobs:
         run: python scripts/check_data_integrity.py --check-clean
       - name: Benchmark public player cache
         run: python scripts/benchmark_public_player_cache.py
+
+  # One result named `test` for people and tools: green only when every shard ran and passed.
+  test:
+    needs: test-shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every shard passed
+        env:
+          SHARDS: ${{ needs.test-shard.result }}
+        run: test "$SHARDS" = "success"
 
   billing-edge-functions:
     runs-on: ubuntu-latest
