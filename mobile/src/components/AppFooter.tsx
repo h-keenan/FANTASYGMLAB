@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { StackActions } from '@react-navigation/routers';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
@@ -19,6 +20,7 @@ import { setPillBarPresent } from '../lib/bottomPillStore';
 import { footerScrollStore, setFooterMirror } from '../lib/footerScrollStore';
 import { footerHiddenSV, resetFooterScrollUI, setFooterHiddenFromJS } from '../lib/footerScrollUI';
 import { haptic } from '../lib/haptic';
+import { requestOrbMenu } from '../lib/orbEvents';
 import { EASE, MOTION_MS } from '../lib/motion';
 import { useSimGameOwnsOrb } from '../lib/simGameChrome';
 import { usePresence } from '../lib/usePresence';
@@ -28,7 +30,7 @@ import { FS, radii, spacing, type ThemeColors } from '../theme';
 
 /**
  * The app's one bottom bar (twin of web's AppShellBar), mounted ONCE at the root and driven by the current route. The same five
- * items on every page: Today, Team, Players, Waivers, Trades, each with its icon and label, the lit one in an accent capsule.
+ * items on every page, as on the website: Today, Team, Trades, League, More, each with its icon and label, the lit one in an accent capsule.
  * Drawn as the approved floating rounded pill: side margins of BAR_METRICS.sideInset, lifted by the safe-area offset (footerClearance keeps the content clear of it).
  * They go to the league the page shows, else the last league opened; with no league at all there is no bar. Everything else
  * (switch league, all leagues, Moves, Play, news, account...) is in the header's one menu button, never down here.
@@ -121,14 +123,17 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   const lit = footerActiveTab(routeName);
   const lastTap = useRef(0);
   const go = (key: string) => {
-    const target = footerTabTarget(key, league);
+    const target = key === 'more' ? { name: 'More' } : footerTabTarget(key, league);
     if (!target || !navigationRef.isReady()) return;
     // One tap, one move: a second tap inside a transition is dropped instead of queueing a second navigation.
     const at = Date.now();
     if (at - lastTap.current < TAP_GUARD_MS) return;
     lastTap.current = at;
     haptic('select');
-    goToFooterTab(key, target);
+    // More is the app's one menu (web opens its nav sheet); every other item is a page.
+    if (key === 'more') requestOrbMenu();
+    else if (key === 'league') navigationRef.dispatch(StackActions.popTo(target.name, target.params));
+    else goToFooterTab(key, target);
   };
 
   if (!presence.mounted) return null;
