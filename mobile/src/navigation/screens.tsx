@@ -133,7 +133,7 @@ function withScreenBackground(Screen: React.ComponentType<any>): React.Component
   function ScreenWithBackground(props: any) {
     return (
       <View style={styles.fill}>
-        <AppBackground />
+        <MemoBackground />
         <Screen {...props} />
       </View>
     );
@@ -141,6 +141,7 @@ function withScreenBackground(Screen: React.ComponentType<any>): React.Component
   ScreenWithBackground.displayName = `WithBackground(${Screen.displayName || Screen.name || 'Screen'})`;
   return React.memo(ScreenWithBackground);
 }
+const MemoBackground = React.memo(AppBackground);
 const styles = StyleSheet.create({ fill: { flex: 1 } });
 
 /** The component behind every route name. A route with no entry here fails the type check (and routeTable.test.ts). */
