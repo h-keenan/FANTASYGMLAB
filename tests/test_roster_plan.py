@@ -570,3 +570,43 @@ def test_rejected_entries_are_machine_readable():
 @pytest.mark.parametrize("kind", rp.STEP_KINDS)
 def test_step_kinds_are_the_documented_five(kind):
     assert kind in {"lineup", "waiver", "trade", "hold", "pick"}
+
+
+# --- acquisition packages: arranged, never built ---------------------------------------------------------------
+
+
+def test_plan_cannot_emit_a_package_that_did_not_come_from_a_validated_idea():
+    """roster_plan is a downstream presenter (modules/recommendation_surfaces.py). Ideas that failed
+    modules.target_viability never reach it; and whatever it is given, a step carries exactly one idea's assets."""
+
+    from modules import target_viability, trade_ideas
+
+    ir = P("ir", "IR Guy", "RB", 24, 2600, status="Inactive", injury_status="IR", injury_body_part="Knee", depth_chart_order=6)
+    ok = P("ok", "Starter Back", "RB", 26, 2600, depth_chart_order=1)
+    import os
+    os.environ[target_viability.ENV_KEY] = "1"
+    try:
+        import pandas as pd
+        assets = [asset(ir, label=ir["name"]), asset(ok, label=ok["name"])]
+        viable = trade_ideas._viable_target_assets(
+            [{**a, "label": a["name"]} for a in assets], pd.DataFrame([ir, ok]), strategy="contender", league_settings={"current_week": 11}
+        )
+    finally:
+        os.environ.pop(target_viability.ENV_KEY, None)
+    assert [a["player_id"] for a in viable] == ["ok"]
+    ideas = [idea([asset(base_roster()[5])], [asset(ok)])]  # only the viable target is ever offered to the plan
+    plan = build(roster=deep_roster(), trade_ideas=ideas, extra_players=[ok, ir], posture=RETOOL)
+    seen = {p["player_id"] for s in plan["steps"] for p in s["players_in"] + s["players_out"]}
+    assert "ir" not in seen
+    for s in steps_of(plan, "trade"):
+        given = ideas[0]
+        assert {p["player_id"] for p in s["players_in"]} <= {a["player_id"] for a in given["receive_assets"]}
+        assert {p["player_id"] for p in s["players_out"]} <= {a["player_id"] for a in given["send_assets"]}
+
+
+def test_roster_plan_never_imports_the_package_builders():
+    import pathlib
+
+    src = pathlib.Path(rp.__file__).read_text(encoding="utf-8")
+    for token in ("import trade_ideas", "from modules.trade_ideas", "trade_hub_engine import", "multi_team_trade_finder", "_make_idea("):
+        assert token not in src, token
