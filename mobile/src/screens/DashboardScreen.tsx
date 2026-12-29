@@ -111,6 +111,8 @@ import { LINK_HIT_SLOP, radii, rhythm, spacing, type ThemeColors, FS } from '../
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
+import { useFooterScrollHandler } from '../lib/footerScrollUI';
+import Animated from 'react-native-reanimated';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Dashboard'>;
 export type DashboardNavigation = Props['navigation'];
@@ -201,7 +203,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // Alerts is a section of Today: `focus: 'alerts'` (header bell, links, the retired Alerts route) expands it and
   // scrolls to it. The param is cleared once handled so the bell works again.
   const focusAlerts = route.params.focus === 'alerts';
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollView>(null) as React.RefObject<ScrollView>;
+  const footerScroll = useFooterScrollHandler(); // hide/show of the footer decided on the UI thread
   // Tapping the open Today tab in the footer scrolls to the top (after popping the tab's stack to this page).
   useScrollToTop(scrollRef);
   const alertsY = useRef<number | null>(null);
@@ -657,7 +660,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView {...FOOTER_SCROLL} ref={scrollRef} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+      <Animated.ScrollView onScroll={footerScroll} scrollEventThrottle={16} ref={scrollRef as any} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
       {/* Module order: lib/dashboardLayout.ts DASHBOARD_MODULE_ORDER (same on web). */}
       {/* The title and its freshness lines are ONE head group (rhythm.title between them); the content container's gap (rhythm.stack) spaces every module under it. Web twin: data-testid="today-head". */}
       <View style={styles.head} testID="today-head">
@@ -775,7 +778,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       <CollegeFootballInterestPrompt />
       <PushPermissionPrompt leagueLoaded={!!session?.user?.id && !!dashboardData} />
       </AfterFirstPaint>
-      </ScrollView>
+      </Animated.ScrollView>
       {belowFoldOpen ? <DeskRefresher /> : null}
       <TodayOfflinePill bottom={orbClearance} />
     </View>

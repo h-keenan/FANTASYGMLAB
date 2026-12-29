@@ -10,6 +10,7 @@ import NextSteps from '../components/NextSteps';
 import ShareToCommunityToggle from '../components/ShareToCommunityToggle';
 import type { SharedTradeAssetInput } from '../lib/sharedTrades';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useScrollToTop } from '@react-navigation/native';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -236,6 +237,8 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
 
   // Ids carried in by a deep link/prefill may be ranked below the top-300 window;
   // the load below resolves them by exact id. A ref so a new prefill does not refetch everything.
+  const scrollRef = useRef<ScrollView>(null);
+  useScrollToTop(scrollRef);
   const prefillIdsRef = useRef<string[]>([]);
   prefillIdsRef.current = [
     quickAddPlayer?.player_id ?? '',
@@ -767,6 +770,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <GridBackground />
         <ScrollView {...FOOTER_SCROLL}
+          ref={scrollRef}
           style={styles.container}
           contentContainerStyle={[styles.resultsList, { paddingBottom: orbClearance }]}
           keyboardShouldPersistTaps="handled"
@@ -809,6 +813,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     >
       <GridBackground />
       <ScrollView {...FOOTER_SCROLL}
+        ref={scrollRef}
         style={styles.container}
         contentContainerStyle={[styles.resultsList, { paddingBottom: !quickMode && canAnalyze ? spacing.lg : orbClearance }]}
         keyboardShouldPersistTaps="handled"

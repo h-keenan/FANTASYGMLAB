@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { StackRouter, TabRouter } from '@react-navigation/routers';
+import { StackActions, StackRouter, TabRouter } from '@react-navigation/routers';
 
 import { planFooterTap } from '../navigation/footerTapPlan.ts';
 import { ALL_ROUTES, ROOT_ONLY_PAGES, ROOT_STACK_ROUTES, TABS_ROUTE, TAB_ROOTS, TAB_STACK_PAGES, tabForRoute, tabStackRoutes } from '../navigation/routeTable.ts';
-import { removeRouteDeep, rootTabsRouter, tabRootRequest, tabsRouteParams } from '../navigation/tabsRouter.ts';
+import { removeRouteDeep, rootTabsRouter, tabStackRouter, tabRootRequest, tabsRouteParams } from '../navigation/tabsRouter.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFileSync(join(here, rel), 'utf8');
@@ -173,4 +173,50 @@ test('footer tap plan: the open tab pops and scrolls, an opened tab switches, a 
 
 test('menu pages open above the tabs and the footer is the same on them', () => {
   for (const name of ['News', 'More', 'Moves', 'Play', 'Home']) assert.ok((ROOT_ONLY_PAGES as readonly string[]).includes(name));
+});
+
+test('a tab stack never handles an action for another league (it bubbles up so the whole Tabs route is replaced)', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const base: any = StackRouter({ initialRouteName: 'Dashboard' });
+  const router: any = { ...base, ...tabStackRouter(base, () => '1001') };
+  const opts: any = { routeNames: ['Dashboard', 'PlayerDetail'], routeParamList: {}, routeGetIdList: {} };
+  const state = base.getInitialState(opts);
+  const other = router.getStateForAction(state, StackActions.popTo('Dashboard', { leagueId: '1002', leagueName: 'B' }), opts);
+  assert.equal(other, null, 'another league is unhandled here');
+  const same = router.getStateForAction(state, StackActions.popTo('Dashboard', { leagueId: '1001', leagueName: 'A' }), opts);
+  assert.ok(same, 'the same league is still handled in the tab');
+});
+
+test('Android back: from a detail page, from a tab root, and from a menu page', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const names = ['TodayTab', 'TeamTab', 'PlayersTab'];
+  const tabs: any = TabRouter({ backBehavior: 'history', initialRouteName: 'TodayTab' });
+  const topts: any = { routeNames: names, routeParamList: {}, routeGetIdList: {} };
+  // A tab's own stack: root + detail. Back pops the detail first.
+  const stack: any = StackRouter({ initialRouteName: 'Players' });
+  const sopts: any = { routeNames: ['Players', 'PlayerDetail'], routeParamList: {}, routeGetIdList: {} };
+  let s = stack.getInitialState(sopts);
+  s = stack.getStateForAction(s, StackActions.push('PlayerDetail', { id: 1 }), sopts);
+  assert.equal(s.routes.length, 2);
+  const popped = stack.getStateForAction(s, { type: 'GO_BACK' }, sopts);
+  assert.equal(popped.routes.length, 1, 'back from a detail page pops it and stays in the tab');
+  // At a tab's root, the stack has nothing to pop: it bubbles up to the tab navigator, which goes back through its HISTORY.
+  assert.equal(stack.getStateForAction(popped, { type: 'GO_BACK' }, sopts), null, 'a tab root has nothing to pop');
+  let t = tabs.getInitialState(topts);
+  t = tabs.getStateForAction(t, { type: 'JUMP_TO', payload: { name: 'PlayersTab' } }, topts);
+  t = tabs.getStateForAction(t, { type: 'JUMP_TO', payload: { name: 'TeamTab' } }, topts);
+  const back1 = tabs.getStateForAction(t, { type: 'GO_BACK' }, topts);
+  assert.equal(back1.routes[back1.index].name, 'PlayersTab', 'back from a tab root goes to the tab you came from');
+  const back2 = tabs.getStateForAction(back1, { type: 'GO_BACK' }, topts);
+  assert.equal(back2.routes[back2.index].name, 'TodayTab');
+  assert.equal(tabs.getStateForAction(back2, { type: 'GO_BACK' }, topts), null, 'back from the first tab leaves the tabs (root stack decides)');
+  // A menu page sits above Tabs on the root stack: back returns to the Tabs route with its state untouched.
+  const root: any = StackRouter({ initialRouteName: 'Home' });
+  const ropts: any = { routeNames: ['Home', 'Tabs', 'Settings'], routeParamList: {}, routeGetIdList: {} };
+  let r = root.getInitialState(ropts);
+  r = root.getStateForAction(r, StackActions.push('Tabs', { lg: '1001' }), ropts);
+  const tabsKey = r.routes[1].key;
+  r = root.getStateForAction(r, StackActions.push('Settings'), ropts);
+  const fromMenu = root.getStateForAction(r, { type: 'GO_BACK' }, ropts);
+  assert.equal(fromMenu.routes.at(-1).key, tabsKey, 'back from a menu page returns to the same Tabs route');
 });

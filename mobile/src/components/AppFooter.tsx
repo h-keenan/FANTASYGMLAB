@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
@@ -16,7 +16,8 @@ import { footerActiveTab, footerEnabled, footerLeagueOf, footerTabs, footerTabTa
 import { bottomTabAriaLabel } from '../lib/bottomNav';
 import { BAR_METRICS, BAR_PILL_HEIGHT, barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { setPillBarPresent } from '../lib/bottomPillStore';
-import { footerScrollStore } from '../lib/footerScrollStore';
+import { footerScrollStore, setFooterMirror } from '../lib/footerScrollStore';
+import { footerHiddenSV, resetFooterScrollUI, setFooterHiddenFromJS } from '../lib/footerScrollUI';
 import { haptic } from '../lib/haptic';
 import { EASE, MOTION_MS } from '../lib/motion';
 import { useSimGameOwnsOrb } from '../lib/simGameChrome';
@@ -46,7 +47,6 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   const reduced = useReducedMotion();
   const simOwns = useSimGameOwnsOrb();
   const showPro = useShowProTags();
-  const scrollHidden = useSyncExternalStore(footerScrollStore.subscribe, footerScrollStore.get, footerScrollStore.get);
 
   // Pages with no league of their own (Leagues, Moves, News, Account...) keep the bar for the last league opened.
   const routeLeague = footerLeagueOf(routeParams);
@@ -85,6 +85,10 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
       setPillBarPresent(false);
     };
   }, [enabled]);
+  useEffect(() => {
+    setFooterMirror({ set: setFooterHiddenFromJS, reset: resetFooterScrollUI });
+    return () => setFooterMirror(null);
+  }, []);
   useEffect(() => footerScrollStore.reset(), [routeName]);
 
   const visible = enabled && !keyboardOpen;
@@ -94,16 +98,24 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   useEffect(() => {
     gone.value = withTiming(visible ? 0 : 1, { duration: reduced ? MOTION_MS.fast : MOTION_MS.base, easing: Easing.bezier(...EASE.out) });
   }, [visible, reduced, gone]);
-  useEffect(() => {
-    // Hide / return on scroll: instant under Reduce Motion.
-    scrolled.value = withTiming(scrollHidden ? 1 : 0, { duration: reduced ? 0 : MOTION_MS.base, easing: Easing.bezier(...EASE.out) });
-  }, [scrollHidden, reduced, scrolled]);
+  // Hide / return on scroll, decided and animated on the UI thread (lib/footerScrollUI.ts); instant under Reduce Motion.
+  useAnimatedReaction(
+    () => footerHiddenSV.value,
+    (hidden, prev) => {
+      if (hidden === prev) return;
+      scrolled.value = withTiming(hidden, { duration: reduced ? 0 : MOTION_MS.base, easing: Easing.bezier(...EASE.out) });
+    },
+    [reduced],
+  );
   const bottomOffset = barPillBottomOffset(insets.bottom);
   const shift = reduced ? 0 : BAR_PILL_HEIGHT + bottomOffset + spacing.xl;
   const dockStyle = useAnimatedStyle(() => {
     const away = Math.min(1, gone.value + scrolled.value);
     return { opacity: 1 - away, transform: [{ translateY: shift * away }] };
   });
+
+  // Taps pass through the footer while scrolling has hidden it (read on the UI thread, like the hide itself).
+  const dockProps = useAnimatedProps(() => ({ pointerEvents: footerHiddenSV.value === 1 || gone.value > 0.5 ? ('none' as const) : ('box-none' as const) }));
 
   const tabs = footerTabs();
   const lit = footerActiveTab(routeName);
@@ -123,7 +135,7 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   return (
     <Animated.View
       style={[styles.dock, { left: BAR_METRICS.sideInset, right: BAR_METRICS.sideInset, bottom: bottomOffset }, dockStyle]}
-      pointerEvents={scrollHidden || !visible ? 'none' : 'box-none'}
+      animatedProps={dockProps}
       testID="app-footer"
     >
       <BottomPill showPro={showPro}>

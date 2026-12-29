@@ -7,7 +7,8 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { RootStackParamList } from './RootNavigator';
 import { pageOptions, stackScreenOptions } from './screenOptions';
 import { SCREEN_COMPONENTS } from './screens';
-import { setTabsNavigation } from './tabsHandle';
+import { setTabsNavigation, tabsLeagueId } from './tabsHandle';
+import { tabStackRouter } from './tabsRouter';
 import { TAB_ROOTS, tabStackRoutes, type RootRouteName } from './routeTable';
 
 /**
@@ -25,6 +26,8 @@ const Tabs = createBottomTabNavigator();
 
 function createTabStack(rootRoute: string) {
   const Stack = createNativeStackNavigator<RootStackParamList>();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the router type is generic over the navigator
+  const tabStackRouterFn = (original: any) => tabStackRouter(original, tabsLeagueId);
   const names = tabStackRoutes(rootRoute) as RootRouteName[];
   function TabStack() {
     const { colors } = useThemeMode();
@@ -32,7 +35,7 @@ function createTabStack(rootRoute: string) {
     const screenOptions = useMemo(() => stackScreenOptions(colors, reduced), [colors, reduced]);
     const perPage = useMemo(() => Object.fromEntries(names.map((n) => [n, pageOptions(n, colors)])), [colors]);
     return (
-      <Stack.Navigator initialRouteName={rootRoute as keyof RootStackParamList} screenOptions={screenOptions}>
+      <Stack.Navigator initialRouteName={rootRoute as keyof RootStackParamList} screenOptions={screenOptions} UNSTABLE_router={tabStackRouterFn}>
         {names.map((name) => (
           <Stack.Screen key={name} name={name as keyof RootStackParamList} component={SCREEN_COMPONENTS[name]} options={perPage[name]} />
         ))}

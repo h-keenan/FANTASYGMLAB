@@ -105,3 +105,28 @@ export function rootTabsRouter<R extends Router<NavigationState<ParamListBase>, 
     },
   } as Partial<R>;
 }
+
+const LEAGUE_ACTIONS = new Set(['NAVIGATE', 'PUSH', 'POP_TO', 'REPLACE']);
+
+/**
+ * Router override for each tab's own stack. An action aimed at ANOTHER league than the one the tabs show must not be handled inside one
+ * tab's stack (that would give a single tab the new league's params while the other four keep the old league's pages). It returns null
+ * (unhandled), so the action bubbles up to the root stack, where `rootTabsRouter` replaces the whole Tabs route for the new league.
+ * `shownLeague` reads the league the Tabs route shows now (tabsHandle.tabsLeagueId).
+ */
+export function tabStackRouter<R extends Router<NavigationState<ParamListBase>, NavigationAction>>(
+  original: R,
+  shownLeague: () => string | null,
+): Partial<R> {
+  return {
+    getStateForAction(state: NavigationState<ParamListBase>, action: NavigationAction, options: RouterConfigOptions) {
+      if (LEAGUE_ACTIONS.has(action.type)) {
+        const payload = (action.payload ?? {}) as { params?: { leagueId?: unknown } };
+        const wanted = payload.params?.leagueId;
+        const shown = shownLeague();
+        if (typeof wanted === 'string' && shown && wanted !== shown) return null;
+      }
+      return original.getStateForAction(state, action, options);
+    },
+  } as Partial<R>;
+}
