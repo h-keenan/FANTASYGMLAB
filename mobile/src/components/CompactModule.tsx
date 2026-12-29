@@ -157,7 +157,7 @@ export default function CompactModule({
                 <AppText style={styles.parts}>
                   {shown.map((part, i) => (
                     <AppText key={part.key} style={[styles.part, part.tone ? { color: toneColor(part.tone, colors) } : null, part.strong ? { fontWeight: '700' } : null]}>
-                      {i > 0 ? ' · ' : ''}
+                      {i > 0 ? '\u00A0· ' : ''}
                       <Money>{part.text}</Money>
                     </AppText>
                   ))}

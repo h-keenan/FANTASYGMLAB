@@ -5,7 +5,6 @@ import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
-import OvrGauge from './OvrGauge';
 import PlayerAvatar from './PlayerAvatar';
 import PositionBadge from './PositionBadge';
 import TapForWhy from './TapForWhy';
@@ -16,7 +15,8 @@ import type { UsageTrend } from '../lib/api';
 import { byePills } from '../lib/playerByePresentation';
 import { heroInitials } from '../lib/playerQuickViewPresentation';
 import { HERO_PHOTO_SIZE, HERO_TILE_CAPTIONS, heroRankLine } from '../lib/playerHeroView';
-import { teamBlockColor, teamBlockInk } from '../lib/teamBlockColors';
+import { teamBlockColor } from '../lib/teamBlockColors';
+import GlassCard from './GlassCard';
 import TierGems from './TierGems';
 import { byePillText } from '../lib/playerAvailability';
 import { sentenceCase, usageConfidenceBars, usageTrendSummary, usageTrendTone } from '../lib/usageTrendPresentation';
@@ -144,35 +144,31 @@ export default function PlayerHero({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const bye = byePills(byeWeek, onByeThisWeek);
   const rankLine = heroRankLine({ position, overallRank, positionRank });
-  // The photo and name sit on the team colour with computed readable ink (as in the Today lead story); no team: the plain surface.
+  // The header is the website's: photo, name, position tag, team and age on the shared card. The team colour is only a thin edge (an accent, never text or fill behind text).
   const block = teamBlockColor(team);
-  const ink = block ? teamBlockInk(block) : null;
   const tileBase = useTileStyles();
-  const idStyles = useMemo(() => createStyles(ink ? { ...colors, textPrimary: ink, textSecondary: ink, textTertiary: ink } : colors), [colors, ink]);
+  const idStyles = styles;
   const scoreTileBody = (
     <>
       <View style={tileBase.valueSlot}>
-        {overallRating !== null && !ink ? (
-          <OvrGauge rating={overallRating} size="sm" color={ringColor} />
-        ) : (
-          <AppText style={[idStyles.tileValue, overallRating === null && idStyles.tileValueEmpty]}>{overallRating ?? '—'}</AppText>
-        )}
+        <AppText style={[idStyles.tileValue, overallRating === null ? idStyles.tileValueEmpty : { color: ringColor }]}>{overallRating ?? '—'}</AppText>
       </View>
       <View style={styles.captionRow}>
         <AppText style={idStyles.tileCaption}>{HERO_TILE_CAPTIONS.score}</AppText>
         {onToggleExpand && overallRating !== null ? (
-          <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={10} color={ink ?? colors.textTertiary} />
+          <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={10} color={colors.textTertiary} />
         ) : null}
       </View>
     </>
   );
 
-  const tile = tileBase;
-  // Tiles on a team colour: no fill (a fill would change the contrast the ink was proven against), just an ink hairline.
-  const tileStyle = [tile.frame, ink ? { backgroundColor: 'transparent', borderColor: ink, borderWidth: StyleSheet.hairlineWidth * 2 } : null];
+  // The header's tiles are the compact size: less height than a screen's stat tiles, same grid and same baselines.
+  const tile = { ...tileBase, valueSlot: [tileBase.valueSlot, { minHeight: 26 }] };
+  const tileStyle = [tile.frame, { minHeight: 56, paddingVertical: spacing.sm }];
   return (
-    <View style={styles.wrap} testID={block ? 'player-hero-team-block' : undefined}>
-      <View style={[styles.headerGrid, block ? { backgroundColor: block, padding: layout.cardPadding, borderRadius: radii.md } : null]}>
+    <GlassCard padding="md" style={styles.wrap} testID={block ? 'player-hero-team-accent' : 'player-hero'}>
+      {block ? <View pointerEvents="none" style={[styles.accentEdge, { backgroundColor: block }]} /> : null}
+      <View style={styles.headerGrid}>
         <View style={styles.identityRow}>
           <PlayerAvatar playerId={avatarId === undefined ? playerId : avatarId} size={compact ? 56 : HERO_PHOTO_SIZE} tier={tier} name={name} position={position} team={team} fallbackLabel={heroInitials(name)} />
           <View style={styles.infoCol}>
@@ -183,7 +179,7 @@ export default function PlayerHero({
             <View style={styles.metaRow}>
               {position ? (
                 <SymbolKeyTap id="position" label="Position">
-                  <PositionBadge position={position} size="md" ink={ink} blockColor={block} />
+                  <PositionBadge position={position} size="md" />
                 </SymbolKeyTap>
               ) : null}
               {teamLogo ? <Image source={{ uri: teamLogo }} style={styles.teamLogo} contentFit="contain" accessibilityLabel="" /> : null}
@@ -193,13 +189,13 @@ export default function PlayerHero({
               {rookie ? <PlayerBadge kind="rookie" detail={rookie.detail} /> : null}
               {bye.thisWeek && !unavailable ? (
                 <SymbolKeyTap id="bye" label="On bye">
-                  <ToneBadge label="On bye this week" color={ink ?? colors.textTertiary} />
+                  <ToneBadge label="On bye this week" color={colors.textTertiary} />
                 </SymbolKeyTap>
               ) : null}
             </View>
             {tierLabel && !compact ? (
               <View style={styles.archetypePill}>
-                {tier ? <TierGems tier={tier} size={5} /> : <Ionicons name="person" size={11} color={ink ?? tierColor} />}
+                {tier ? <TierGems tier={tier} size={5} /> : <Ionicons name="person" size={11} color={tierColor} />}
                 <AppText style={idStyles.archetypeText} numberOfLines={1}>
                   {tierLabel}
                 </AppText>
@@ -271,32 +267,32 @@ export default function PlayerHero({
               </TapForWhy>
             )
           )}
-          <UsageTile trend={usageTrend} loading={usageLoading} locked={usageLocked} compact={compact} ink={ink} tileStyle={tileStyle} />
+          <UsageTile trend={usageTrend} loading={usageLoading} locked={usageLocked} compact={compact} tileStyle={tileStyle} />
             </>
           )}
         </View>
       </View>
       {!compact && rankLine ? <AppText style={styles.rankLine} testID="player-hero-rank">{rankLine}</AppText> : null}
-      {children}
-    </View>
+      {children ? <View style={styles.group}>{children}</View> : null}
+    </GlassCard>
   );
 }
 
-function UsageTile({ trend, loading, locked, compact, ink, tileStyle }: { trend: UsageTrend | null; loading: boolean; locked: boolean; compact: boolean; ink: string | null; tileStyle: StyleProp<ViewStyle> }) {
+function UsageTile({ trend, loading, locked, compact, tileStyle }: { trend: UsageTrend | null; loading: boolean; locked: boolean; compact: boolean; tileStyle: StyleProp<ViewStyle> }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const tile = useTileStyles();
   if (!trend) {
     return (
       <View style={tileStyle}>
-        <View style={tile.valueSlot}><AppText style={[styles.tileValue, ink ? { color: ink } : styles.tileValueEmpty]}>{loading ? '…' : '—'}</AppText></View>
-        <AppText style={[styles.tileCaption, ink ? { color: ink } : null]}>{HERO_TILE_CAPTIONS.usage}</AppText>
-        {loading || compact ? null : <AppText style={[styles.tileNote, ink ? { color: ink } : null]}>{locked ? 'Pro' : 'No clear trend'}</AppText>}
+        <View style={tile.valueSlot}><AppText style={[styles.tileValue, styles.tileValueEmpty]}>{loading ? '…' : '—'}</AppText></View>
+        <AppText style={styles.tileCaption}>{HERO_TILE_CAPTIONS.usage}</AppText>
+        {loading || compact ? null : <AppText style={styles.tileNote}>{locked ? 'Pro' : 'No clear trend'}</AppText>}
       </View>
     );
   }
   const tone = usageTrendTone(trend);
-  const tint = ink ?? (tone === 'positive' ? colors.success : tone === 'warning' ? colors.warning : colors.textSecondary);
+  const tint = tone === 'positive' ? colors.success : tone === 'warning' ? colors.warning : colors.textSecondary;
   const magnitude = Math.abs(trend.trend_pct);
   const confidence = sentenceCase(trend.confidence_label);
   const lit = usageConfidenceBars(trend.confidence_label);
@@ -314,7 +310,7 @@ function UsageTile({ trend, loading, locked, compact, ink, tileStyle }: { trend:
           {trend.arrow} {magnitude}%
         </AppText>
       </View>
-      <AppText style={[styles.tileCaption, ink ? { color: ink } : null]}>{HERO_TILE_CAPTIONS.usage}</AppText>
+      <AppText style={styles.tileCaption}>{HERO_TILE_CAPTIONS.usage}</AppText>
       {compact ? null : (
         <View style={styles.confidenceRow}>
           <View style={styles.signalBars}>
@@ -333,9 +329,13 @@ function UsageTile({ trend, loading, locked, compact, ink, tileStyle }: { trend:
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    wrap: { gap: layout.innerGap },
-    // One grid: photo, then name / facts / tier in one column, then the three equal tiles. The team colour (when there is one) is this block's fill.
+    wrap: { gap: layout.innerGap, overflow: 'hidden' },
+    // The team colour: a thin edge on the card's left, nothing else.
+    accentEdge: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
+    // One grid: photo, then name / facts / tier in one column, then the three equal tiles.
     headerGrid: { gap: layout.innerGap },
+    // Rank, depth chart and role: one group under one hairline.
+    group: { gap: spacing.sm, paddingTop: layout.innerGap, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     identityRow: { flexDirection: 'row', alignItems: 'center', gap: layout.innerGap },
     rankLine: { fontSize: FS.caption, color: colors.textTertiary },
     archetypePill: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
@@ -348,7 +348,7 @@ function createStyles(colors: ThemeColors) {
     teamLogo: { width: 16, height: 16 },
     metaPillText: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: fontWeights.semibold, color: colors.textSecondary },
     tilesRow: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
-    tileValue: { fontSize: FS.headline, lineHeight: 30, fontWeight: fontWeights.bold, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    tileValue: { fontSize: FS.title, lineHeight: 26, fontWeight: fontWeights.bold, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     tileValueEmpty: { color: colors.textTertiary },
     captionRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
     tileCaption: { fontSize: FS.caption, lineHeight: 16, color: colors.textSecondary },

@@ -121,7 +121,10 @@ export function TodayMoves({
             : d.kind === 'waiver' && d.players[0]
               ? [{ key: d.players[0].id ?? d.players[0].name, id: d.players[0].id, name: d.players[0].name, tier: d.players[0].tier }]
               : [];
-          const gauges = moveGauges(gaugePlayers, facts, { named: Boolean(swap), withValue: !swap });
+          // A photo with no name beside it is a guess: when the headline is about someone else ("Replace Travis Kelce" pictures the pickup), the pictured player is named on the card.
+          const surname = lead?.name.trim().split(/\s+/).pop()?.toLowerCase() ?? '';
+          const pictured = Boolean(lead) && !d.title.toLowerCase().includes(surname);
+          const gauges = moveGauges(gaugePlayers, facts, { named: Boolean(swap) || pictured, withValue: !swap });
           const gain = swap?.gain ?? null;
           const route = decisionRoute(d, leagueId, leagueName);
           return (

@@ -45,7 +45,7 @@ import { formatRank, rankFill } from '../lib/percentile';
 import { queryKeys } from '../lib/queryKeys';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { radii, spacing, TITLE_BLOCK_GAP, type ThemeColors, FS } from '../theme';
 import { openInsight } from '../lib/insightNav';
 import type { InsightKey } from '../lib/insightLinks';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -477,7 +477,7 @@ function createStyles(colors: ThemeColors) {
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   matchupLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   matchupLinkText: { fontSize: FS.body, fontWeight: '600', color: colors.accent },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginTop: spacing.sm, marginBottom: TITLE_BLOCK_GAP },
   titleSwitch: { width: 176 },
   teamValueLine: { fontSize: FS.bodySm, color: colors.textSecondary, paddingHorizontal: spacing.xs },
   skeletonList: { padding: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm },

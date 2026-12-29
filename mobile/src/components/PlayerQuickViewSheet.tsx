@@ -573,10 +573,9 @@ export default function PlayerQuickViewSheet({
             >
               {injuryPanel ? <InjuryPanel view={injuryPanel} open={injuryOpen} /> : null}
               {ranks || (realWorld.showDepthChartNote && model?.depth_chart_note) ? (
-                <View style={styles.footnote}>
-                  {ranks ? <AppText style={styles.rankLine}>{ranks}</AppText> : null}
-                  {realWorld.showDepthChartNote && model?.depth_chart_note ? <AppText style={styles.note}>{model.depth_chart_note}</AppText> : null}
-                </View>
+                <AppText style={styles.rankLine}>
+                  {[ranks, realWorld.showDepthChartNote ? model?.depth_chart_note : null].filter(Boolean).join(' · ')}
+                </AppText>
               ) : null}
               {showSignals ? (
                 <View style={styles.signalRow}>
@@ -706,7 +705,6 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.glassBorder,
       backgroundColor: colors.glassInset,
     },
-    footnote: { gap: spacing.xs },
     rankLine: { fontSize: FS.bodySm, lineHeight: 20, fontWeight: '600', color: colors.textSecondary },
     note: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
     signalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },

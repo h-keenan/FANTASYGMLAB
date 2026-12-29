@@ -295,7 +295,7 @@ export default function WaiverRecommendationCard({
         <SurfaceChipRow chips={contextChips} testID="waiver-context-chips" />
         <UsageFlagChip player={player} />
         {addNowButton}
-        {addNowButton ? <Button label={WAIVER_COPY.reviewAdd} variant="ghost" style={styles.quietLink} onPress={onPress} /> : null}
+        {addNowButton ? <Button label={WAIVER_COPY.reviewAdd} variant="secondary" style={styles.quietLink} onPress={onPress} /> : null}
       </HeroCard>
         <CompactModule id="waivers.top.detail" title="Why and roster move" icon="moves" tone="success" value={player.confidence_label} parts={moveParts}>
         <SurfaceChipRow chips={contextChips} only="hidden" testID="waiver-context-more" />

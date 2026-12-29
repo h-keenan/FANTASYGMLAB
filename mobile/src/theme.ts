@@ -369,6 +369,27 @@ export const positionColorsLight: Record<string, string> = {
   FLEX: '#3F3F46',
 };
 
+/** Light-mode FILL colours for bars and dots (not text): cleaner than the text-safe table above, still 3:1 against the track. App only. */
+export const positionBarColorsLight: Record<string, string> = {
+  QB: '#6E9A00',
+  RB: '#16A34A',
+  WR: '#0284C7',
+  TE: '#EA580C',
+  K: '#7C3AED',
+  DEF: '#52525B',
+  DST: '#52525B',
+  DL: '#DB2777',
+  LB: '#0D9488',
+  DB: '#4F46E5',
+  FLEX: '#52525B',
+};
+
+/** The colour for a position's bar fill: the dark text colour as is, a cleaner fill in light mode. */
+export function positionBarColor(position: string | null | undefined, isDark = true, fallback: string = colors.textSecondary): string {
+  if (isDark) return positionColor(position, true, fallback);
+  return positionBarColorsLight[positionLane(position)] ?? fallback;
+}
+
 export function positionColor(
   position: string | null | undefined,
   isDark = true,
@@ -551,6 +572,9 @@ export const LINK_HIT_SLOP = { top: 14, bottom: 14, left: 12, right: 12 } as con
 
 /** Batch B: the one small gap between the page chrome (header, tab strip, status line) and the first module. Web twin: --page-top-gap. */
 export const PAGE_TOP_GAP = 12;
+
+/** One title block: the page title (and its control) sits this far below the header and this far above the first card. Web: the page title margin. */
+export const TITLE_BLOCK_GAP = 16;
 
 export const spacing = {
   xs: 4,

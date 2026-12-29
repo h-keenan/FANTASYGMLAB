@@ -1,8 +1,10 @@
 import React from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import CardFrost from '../CardFrost';
+import { withAlpha } from '../ToneBadge';
 import AppText from '../AppText';
 import PressableScale from '../PressableScale';
 import { usePanel } from './DeskParts';
@@ -69,12 +71,14 @@ export default function PhotoCard({
   const cutout = art?.kind === 'headshot' && isRealHeadshotId(player?.id);
   const block = teamBlockColor(player?.team);
   const artWidth = tall ? 156 : 128;
-  // The cut-out's own margins are empty, so the words may run under its first 20pt; the colour wash starts right of them.
-  const textClear = artWidth - 20;
+  // The cut-out's own margins are empty, but the words stop where the photo starts. One static gradient per card blends the team colour in from the left.
+  const textClear = artWidth + spacing.xs;
   return (
     <View style={[panel, styles.card, { minHeight: tall ? 132 : 108 }, style]}>
       <CardFrost radius={radii.lg} />
-      {block ? <View pointerEvents="none" style={[styles.wash, { width: artWidth - 8, backgroundColor: block }]} /> : null}
+      {block ? (
+        <LinearGradient pointerEvents="none" colors={[withAlpha(block, 0), withAlpha(block, 0.85), block]} locations={[0, 0.6, 1]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={[styles.wash, { width: artWidth + 12 }]} />
+      ) : null}
       {art ? (
         <Image
           source={{ uri: art.url }}
