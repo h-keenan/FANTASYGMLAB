@@ -220,3 +220,31 @@ test('Android back: from a detail page, from a tab root, and from a menu page', 
   const fromMenu = root.getStateForAction(r, { type: 'GO_BACK' }, ropts);
   assert.equal(fromMenu.routes.at(-1).key, tabsKey, 'back from a menu page returns to the same Tabs route');
 });
+
+test('league switch from EVERY tab, through nested navigators (stack, then tabs, then root): no tab can keep the old league', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const root = rootRouter();
+  // The Tabs route as it stands after the app has opened every tab for league 1001.
+  const stackOf = (rootName: string) => {
+    const s: any = StackRouter({ initialRouteName: rootName });
+    const o: any = { routeNames: [rootName, 'PlayerDetail', 'Matchup'], routeParamList: {}, routeGetIdList: {} };
+    const router: any = { ...s, ...tabStackRouter(s, () => '1001') };
+    return { router, o, state: s.getInitialState(o) };
+  };
+  for (const tab of TAB_ROOTS) {
+    const inner = stackOf(tab.route);
+    inner.state.routes[0].params = { ...L1 };
+    const action = StackActions.popTo(tab.route, { ...L2 });
+    // 1. The tab's own stack is asked first and must decline.
+    assert.equal(inner.router.getStateForAction(inner.state, action, inner.o), null, `${tab.route}: the tab stack declines another league`);
+    // 2. (The tab navigator has no route of that name and declines too.) The root router then handles it.
+    const start = root.router.getStateForAction(root.initial, { type: 'NAVIGATE', payload: { name: tab.route, params: { ...L1 } } }, root.options);
+    const tabsKey = start.routes.find((r: any) => r.name === 'Tabs').key;
+    const next = root.router.getStateForAction(start, action, root.options);
+    const tabs = next.routes.find((r: any) => r.name === 'Tabs');
+    assert.notEqual(tabs.key, tabsKey, `${tab.route}: the Tabs route is replaced, not edited`);
+    assert.equal(tabs.params.lg, '1002');
+    assert.equal(tabs.state, undefined, `${tab.route}: no nested tab state survives the switch`);
+    assert.equal(next.routes.filter((r: any) => r.name === 'Tabs').length, 1, 'one Tabs route only (back never returns to the old league)');
+  }
+});
