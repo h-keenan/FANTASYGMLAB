@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import { APP_DEFAULT_THEME_MODE as DEFAULT_THEME_MODE, DEFAULT_THEME_MODE as WEB_DEFAULT_THEME_MODE, THEME_OPTIONS } from './themeCopy.ts';
 import { resolveIsDark } from './themeResolve.ts';
 
-test('the app defaults to auto (follow the phone), the website to Night, and all three stay available', () => {
+test('the app and the website both default to auto (follow the device), and all three stay available', () => {
   assert.equal(DEFAULT_THEME_MODE, 'auto');
-  assert.equal(WEB_DEFAULT_THEME_MODE, 'dark');
+  assert.equal(WEB_DEFAULT_THEME_MODE, 'auto');
   assert.deepEqual(THEME_OPTIONS.map((o) => o.value).sort(), ['auto', 'dark', 'light']);
   assert.ok(!THEME_OPTIONS.some((o) => o.description.includes('\u2014')));
 });
