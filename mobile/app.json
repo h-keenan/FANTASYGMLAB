@@ -18,7 +18,7 @@
       "entitlements": {
         "aps-environment": "production"
       },
-      "buildNumber": "72"
+      "buildNumber": "73"
     },
     "android": {
       "package": "com.fantasygmlab.app",
@@ -30,7 +30,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "versionCode": 13
+      "versionCode": 14
     },
     "web": {
       "favicon": "./assets/favicon.png"
