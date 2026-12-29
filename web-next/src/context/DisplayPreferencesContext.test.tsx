@@ -122,14 +122,14 @@ describe("DisplayPreferencesProvider", () => {
     vi.mocked(api.updateDevicePreferences).mockReset().mockResolvedValue(prefs());
   });
 
-  it("keeps the dark default when the account never picked a theme", async () => {
+  it("keeps following the device when the account never picked a theme", async () => {
     vi.mocked(api.getDevicePreferences).mockResolvedValue(prefs({ ui_density: "compact" }));
     render(
       <DisplayPreferencesProvider>
         <Probe />
       </DisplayPreferencesProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId("state").textContent).toBe("compact|false|dark|on"));
+    await waitFor(() => expect(screen.getByTestId("state").textContent).toBe("compact|false|auto|on"));
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
   });
 
