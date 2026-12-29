@@ -90,18 +90,18 @@ describe("displayPreferences helpers", () => {
     expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
   });
 
-  it("boot script opens dark on every page when no choice is saved, and keeps a saved Auto", () => {
+  it("boot script follows the device on every page when no choice is saved, and keeps a saved Auto", () => {
     window.localStorage.clear();
     for (const path of ["/sample-league", "/portfolio", "/"]) {
       window.history.pushState({}, "", path);
       document.documentElement.removeAttribute("data-theme");
       new Function(THEME_BOOT_SCRIPT)();
-      expect(document.documentElement.getAttribute("data-theme")).toBe(DEFAULT_THEME_MODE);
+      expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
     }
     window.localStorage.setItem(THEME_STORAGE_KEY, "garbage");
     document.documentElement.removeAttribute("data-theme");
     new Function(THEME_BOOT_SCRIPT)();
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
     document.documentElement.removeAttribute("data-theme");
     window.localStorage.setItem(THEME_STORAGE_KEY, "auto");
     new Function(THEME_BOOT_SCRIPT)();
@@ -109,8 +109,8 @@ describe("displayPreferences helpers", () => {
     window.history.pushState({}, "", "/");
   });
 
-  it("defaults to dark", () => {
-    expect(DEFAULT_THEME_MODE).toBe("dark");
+  it("defaults to Auto, the device's own setting (coridian_, 2026-12-29)", () => {
+    expect(DEFAULT_THEME_MODE).toBe("auto");
   });
 });
 
