@@ -14,7 +14,6 @@ import { simMatchupCardModel } from '../lib/matchupModules';
 import { SimSeasonArcBody } from './SimArcParts';
 import { SimArcCard, SimFeedPreview, SimHomeHero, SimMilestoneCard, SimThisWeekCard } from './SimHomeParts';
 import { simArcModel, simChecklistChipLabel, simFeedItems, simFeedPreview, simHeroModel, simMilestoneModel, simThisWeekModel } from '../lib/simHomeView';
-import { simChecklistDetail } from '../lib/simChecklistDetail';
 import CompactModule from './CompactModule';
 import ListRow from './ListRow';
 import { Surface } from './kit';
@@ -332,7 +331,7 @@ function SimChecklistCard({ home, onTab, onAuto, autoBusy = false, optimal = fal
       tone={allDone ? 'success' : 'accent'}
       value={`${done}/${total}`}
       valueTone={allDone ? 'success' : 'accent'}
-      parts={[{ key: 'next', text: nextItem ? nextItem.label : 'All set for this week', strong: true }, nextItem?.detail ? { key: 'detail', text: simChecklistDetail(nextItem.detail, true) } : null]}
+      parts={[{ key: 'next', text: nextItem ? nextItem.label : 'All set for this week', strong: true }, nextItem?.detail ? { key: 'detail', text: nextItem.detail } : null]}
     >
       <View style={styles.thinTrack}>
         <View style={[styles.thinFill, { width: total ? `${(done / total) * 100}%` : '0%', backgroundColor: accent }]} />
@@ -353,12 +352,12 @@ function SimChecklistCard({ home, onTab, onAuto, autoBusy = false, optimal = fal
               </View>
             }
             title={item.label}
-            subtitle={item.done ? undefined : simChecklistDetail(item.detail)}
+            subtitle={item.done ? undefined : item.detail}
             trailing={<SimToneBadge label={simChecklistChipLabel(item)} tone={item.done ? 'success' : tone} />}
             onPress={target ? () => onTab(target as SimTab) : undefined}
             chevron={Boolean(target)}
             divider={index < items.length - 1}
-            accessibilityLabel={`${item.label}. ${simChecklistDetail(item.detail)}`}
+            accessibilityLabel={`${item.label}. ${item.detail}`}
           />
         );
       })}
