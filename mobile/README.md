@@ -57,6 +57,29 @@ mobile/
       TeamRosterScreen.tsx    one team's players (name, position, status)
 ```
 
+## Navigation and motion architecture
+
+Installed: Expo SDK 54, React Native 0.81 (New Architecture), React 19.1, react-native-reanimated ~4.1 with react-native-worklets 0.5, react-native-gesture-handler ~2.28, react-native-screens ~4.16, react-native-svg, expo-image, React Navigation 7 (native-stack + bottom-tabs).
+
+How pages are laid out (`src/navigation/`):
+
+- `routeTable.ts` is the one list of pages and where each lives. Root stack: `Tabs` plus the menu pages, modals and redirects. `Tabs` is a bottom-tabs navigator (lazy, frozen when not shown, no animation) with one native stack per tab (Today, Team, Players, Waivers, Trades); each tab stack also holds the league detail pages, so a player or matchup opened from a tab belongs to that tab's history.
+- The visible bar is still the single footer pill (`components/AppFooter.tsx`), mounted at the root. The tabs navigator draws no bar of its own (UI_MAGNA_CARTA: one bottom navigation). The footer drives the tabs through `footerNavigation.ts` / `footerTapPlan.ts`: the open tab again pops to its root then scrolls to top, an opened tab is just switched to, a new tab or another league is opened by page name.
+- Pages are still opened by name (`navigate('Players')`, `popTo('Trades')`, push taps, links). `tabsRouter.ts` is a router override on the root stack that rewrites any action naming a tab root into "Tabs, this tab, this page". A different league replaces the Tabs route, so no tab can show the previous league's data.
+- `screens.tsx` gives every screen its own opaque background (the stadium picture is drawn by each screen), and `screenOptions.tsx` holds the shared stack options. That is what allows the platform's native push slide and iOS interactive swipe-back; Reduce Motion switches the slide to a fade.
+- `src/lib/navTabs.test.ts` runs the real routers over every page; `src/lib/scrollListGuard.test.ts` keeps long `.map()` lists out of ScrollViews (baseline only goes down).
+
+What fits richer visuals and animation next (checked against current official docs, 2026-12):
+
+| Idea | Fits because | Needs | Blocked today by |
+| --- | --- | --- | --- |
+| @shopify/react-native-skia (drawn, high-fidelity visuals, shaders, charts) | Works with Reanimated shared values on the UI thread; Expo lists it as included in Expo Go | `npx expo install`; a new native build for the store binary | nothing in the code. Do not draw it inside long lists; give it a fixed size |
+| Shared element transitions (player photo from list to detail) | Each screen is now opaque and a real native-stack screen | Reanimated 4.8+ (on by default there; experimental behind a flag in 4.2 to 4.7), matching worklets, an SDK whose React Native it supports, then a native rebuild | Reanimated is 4.1 here, so an SDK upgrade comes first |
+| Designer-made animation files (Lottie or Rive) | Plain views that can sit in any screen | a native module (lottie-react-native or rive-react-native) and a native build | no native module installed; decide the format with the designer first |
+| Gesture-driven sheets and cards | gesture-handler + Reanimated are in place | nothing new | handlers must be worklets (`lib/workletGuard.test.ts`) |
+
+Things in the code today that would get in the way: scroll-linked behaviour such as the footer hide still decides on the JS thread (`lib/footerScroll.ts`); 13 files use the old `Animated` API and about 60 screens use plain ScrollViews (see the guard baseline); four files use BlurView over scrolling content; very heavy first renders (Today and Players mount thousands of elements) leave little frame budget for extra drawing until they are split or virtualised.
+
 ## What's not built yet
 
 - Player *values*/rankings — `/v1/players` returns Sleeper's own fields only
