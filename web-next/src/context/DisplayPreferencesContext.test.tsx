@@ -130,7 +130,7 @@ describe("DisplayPreferencesProvider", () => {
       </DisplayPreferencesProvider>,
     );
     await waitFor(() => expect(screen.getByTestId("state").textContent).toBe("compact|false|auto|on"));
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
   });
 
   it("adopts a theme the account picked elsewhere (the app)", async () => {
