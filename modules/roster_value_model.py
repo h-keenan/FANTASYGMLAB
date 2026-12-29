@@ -922,6 +922,7 @@ def assess_needs(
             "required_depth": required_depth,
             "depth_short": depth_short,
             "injured_starters": [p.name for p in injured_starters],
+            "injured_starter_ids": [str(p.player_id) for p in injured_starters],
             "ir_starters": [p.name for p in ir_starters],
             "aging_starters": [p.name for p in aging],
             "future_gap": future_gap,

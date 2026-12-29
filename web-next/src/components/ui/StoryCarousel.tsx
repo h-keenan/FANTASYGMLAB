@@ -30,6 +30,8 @@ export interface StoryPage {
   content: ReactNode;
   /** Page footer (a CTA). The last page's footer is the story's finish action. */
   footer?: ReactNode;
+  /** Optional tinted background for this page (a data-tint the page's own CSS styles, see wrappedRecap.css); the plain story look when unset. */
+  tint?: string;
 }
 
 /**
@@ -138,6 +140,7 @@ export function StoryCarousel({
       aria-label={title}
       tabIndex={-1}
       data-testid={testId}
+      data-tint={page.tint}
       hidden={hidden}
       style={{ zIndex: overlay.zIndex }}
       onKeyDown={onKeyDown}

@@ -132,6 +132,7 @@ export const IDENTICAL = [
   "simSummaries.ts",
   "wrapped.ts",
   "wrappedDeck.ts",
+  "wrappedRecap.ts",
   "billingSource.ts",
   "simWatch.ts",
   "simMoments.ts",

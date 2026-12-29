@@ -1,5 +1,8 @@
 from pathlib import Path
 
+import pytest
+
+from scripts.ci_test_shard import in_shard, parse_shard
 from scripts.classify_pr_changes import is_backend_path, is_mobile_app_path, is_web_next_path
 
 
@@ -70,6 +73,35 @@ def test_ci_scopes_full_python_suite_but_never_on_main_pushes():
     assert "github.event_name != 'pull_request' || needs.classify.outputs.backend_changed != 'false'" in workflow
     assert "github.event_name == 'pull_request' && needs.classify.outputs.backend_changed == 'false'" in workflow
     assert "python -m pytest -q -n auto --dist worksteal $(grep -rlE" in workflow
+
+
+def test_suite_is_split_so_every_test_runs_on_exactly_one_machine():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    total = 4
+    assert f"shard: [{', '.join(str(i) for i in range(1, total + 1))}]" in workflow
+    assert "PYTEST_SHARD: ${{ matrix.shard }}/" + str(total) in workflow
+    ids = [f"tests/test_x.py::test_{n}[case-{n % 7}]" for n in range(4000)]
+    for nodeid in ids:
+        assert sum(in_shard(nodeid, i, total) for i in range(1, total + 1)) == 1
+    sizes = [sum(in_shard(nodeid, i, total) for nodeid in ids) for i in range(1, total + 1)]
+    assert max(sizes) < 1.25 * min(sizes)
+    assert parse_shard(None) is None and parse_shard("") is None and parse_shard("2/4") == (2, 4)
+    for bad in ("0/4", "5/4", "x", "2", "2/"):
+        with pytest.raises(ValueError):
+            parse_shard(bad)
+
+
+def test_the_test_check_is_green_only_when_every_shard_passed():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    gate = workflow.split("\n  test:\n", 1)[1].split("\n  billing-edge-functions:", 1)[0]
+    assert "needs: test-shard" in gate and "if: always()" in gate
+    assert 'test "$SHARDS" = "success"' in gate
+
+
+def test_newer_pull_request_runs_replace_older_ones_but_main_is_never_cancelled():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "github.event.pull_request.number || github.run_id" in workflow
+    assert "cancel-in-progress: ${{ github.event_name == 'pull_request' }}" in workflow
 
 
 def _workflows():

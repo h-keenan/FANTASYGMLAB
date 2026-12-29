@@ -765,6 +765,56 @@ def players_with_games(season_stats: Mapping[str, Any] | None) -> set[str]:
     return out
 
 
+def _value_is_backed(row: Mapping[str, Any]) -> bool:
+    """A high value score is only "elite" when something current stands behind it: real starter-level production this season, or
+    a young player the position's age curve still expects to grow. An old player scoring below a starter's pace has value from
+    past seasons only. Rows with no production figure are not second-guessed."""
+
+    if _row_number(row, "ppg") is None:
+        return True
+    if steal_has_production(row):
+        return True
+    age = _row_number(row, "age")
+    position = _safe_text(row.get("position")).strip().upper()
+    return bool(age and age_profile.is_young(position, age, legacy_max=26))
+
+
+# Values within this share of each other count as a tie (the band the ranker already sorts by when no lineup model is present).
+NEAR_TIE_SHARE = 0.05
+
+# Points per game only means something over a real sample: the same four-game bar the value-trend and rank displays use.
+BEATEN_BY_MIN_GAMES = 4
+
+
+def _beaten_by(frame: pd.DataFrame, scores: pd.Series, *, include_unavailable: bool = False) -> dict[str, set[str]]:
+    """``player_id -> ids of free agents at his position who beat him on BOTH value and production`` (this season's points per
+    game over at least ``BEATEN_BY_MIN_GAMES`` games). A missing figure neither beats nor is beaten, so a player is only listed
+    on real evidence. A free agent who cannot play (out, on IR, suspended, no team) never beats a healthy one, unless
+    ``include_unavailable`` (a stash is a bet on the future)."""
+
+    if frame is None or frame.empty or "player_id" not in frame.columns or "ppg" not in frame.columns:
+        return {}
+    ppg = pd.to_numeric(frame["ppg"], errors="coerce")
+    games = pd.to_numeric(frame["games_played"], errors="coerce") if "games_played" in frame.columns else pd.Series(float("nan"), index=frame.index)
+    position = frame["position"].astype(str).str.upper() if "position" in frame.columns else pd.Series("", index=frame.index)
+    pids = frame["player_id"].astype(str)
+    team = frame["team"].astype(str).str.strip().str.upper() if "team" in frame.columns else pd.Series("X", index=frame.index)
+    records = frame.to_dict("records")
+    can_play = {
+        i: bool(team.at[i] not in {"", "FA", "NONE", "NAN"} and not candidate_availability(rec)[0])
+        for i, rec in zip(frame.index, records)
+    }
+    out: dict[str, set[str]] = {}
+    for _pos, group in position.groupby(position):
+        idx = [i for i in group.index if not pd.isna(ppg.at[i])]
+        beaters = [j for j in idx if games.at[j] >= BEATEN_BY_MIN_GAMES and (include_unavailable or can_play[j])]
+        for i in idx:
+            better = {pids.at[j] for j in beaters if j != i and scores.at[j] > scores.at[i] and ppg.at[j] > ppg.at[i]}
+            if better:
+                out[pids.at[i]] = better
+    return out
+
+
 def rank_priority_add_candidates(
     free_agents: pd.DataFrame,
     *,
@@ -959,6 +1009,18 @@ def rank_priority_add_candidates(
             elif top_need.get("stash"):
                 stash_ids[str(top_need["stash"]["player_id"])] = str(top_need["position"]).upper()
 
+    # Starters the lineup model says are out and would start if healthy, by position (their names, lowercase).
+    lost_starter_ids: dict[str, set[str]] = {}
+    lost_starters: dict[str, set[str]] = {}
+    if use_model:
+        for entry in model_positions:
+            ids = {str(i) for i in entry.get("injured_starter_ids") or () if str(i)}
+            if ids:
+                lost_starter_ids[str(entry["position"]).upper()] = ids
+            names = {_safe_text(n).strip().casefold() for n in entry.get("injured_starters") or () if _safe_text(n).strip()}
+            if names:
+                lost_starters[str(entry["position"]).upper()] = names
+
     has_played = (
         candidates["player_id"].astype(str).isin(played_ids)
         if played_ids is not None and "player_id" in candidates.columns
@@ -969,6 +1031,43 @@ def rank_priority_add_candidates(
         return candidates.iloc[0:0].copy()
 
     pos_scores = _score_series(positive, score_field)
+    beaten_by = _beaten_by(positive, pos_scores)
+    # A stash is a bet on the future, so an injured but better player may still win it.
+    stash_beaten_by = _beaten_by(positive, pos_scores, include_unavailable=True)
+    by_pid = {str(r.get("player_id")): r for r in positive.to_dict("records")}
+
+    def value_backed(pid: str) -> bool:
+        return _value_is_backed(by_pid.get(pid) or {})
+
+    # A stash is a bet on the future, so it must be a real one: not a player another free agent beats on every number, and
+    # not an old player with no production this season (value alone is a long-horizon number). The best free agent who
+    # beats him takes the stash instead.
+    for sid, spos in list(stash_ids.items()):
+        if sid in by_pid and sid not in stash_beaten_by and value_backed(sid):
+            continue
+        del stash_ids[sid]
+        better = [b for b in stash_beaten_by.get(sid, ()) if b not in stash_beaten_by and value_backed(b)]
+        if better:
+            stash_ids[max(better, key=lambda b: float(pos_scores.get(positive.index[positive["player_id"].astype(str) == b][0], 0.0)))] = spos
+    # A stash at a position the team needs now: players whose value is within the near-tie band of the pick count as equal,
+    # and among equals the one who scores more takes it (value alone cannot tell them apart, production can).
+    for sid, spos in list(stash_ids.items()):
+        base_row = by_pid.get(sid)
+        base_value = _row_number(base_row or {}, score_field)
+        if base_row is None or base_value is None:
+            continue
+        near = [
+            r for pid, r in by_pid.items()
+            if r.get("position") == base_row.get("position")
+            and pid not in stash_beaten_by and value_backed(pid)
+            and (_row_number(r, score_field) or 0.0) >= base_value * (1.0 - NEAR_TIE_SHARE)
+            and (_row_number(r, "games_played") or 0.0) >= BEATEN_BY_MIN_GAMES
+            and _row_number(r, "ppg") is not None
+        ]
+        best = max(near, key=lambda r: (_row_number(r, "ppg") or 0.0, _row_number(r, score_field) or 0.0), default=None)
+        if best is not None and str(best.get("player_id")) != sid and (_row_number(best, "ppg") or 0.0) > (_row_number(base_row, "ppg") or 0.0):
+            del stash_ids[sid]
+            stash_ids[str(best.get("player_id"))] = spos
     # Exceptional wire value: top overall FA or clearly above the featured pack.
     top_cutoff = float(pos_scores.quantile(0.85)) if len(pos_scores) >= 4 else float(pos_scores.max())
     overall_rank = pos_scores.rank(ascending=False, method="first")
@@ -981,7 +1080,9 @@ def rank_priority_add_candidates(
     stash_flags: list[bool] = []
     bigger_flags: list[bool] = []
     value_opportunity = []
+    elite_flags: list[bool] = []
     actionable = []
+    cover_kept: list[str] = []
     skill_needs = (set(need_rank) if use_model else needed) - {"QB", "TE", "K"}
     # One records pass instead of a per-candidate ``.loc[idx]`` Series build (up to three per row:
     # each is a mixed-dtype row copy that dominated this loop).
@@ -1004,6 +1105,9 @@ def rank_priority_add_candidates(
         is_elite_value = bool(
             (overall_rank.at[idx] <= 2 or score >= top_cutoff)
             and _clear_elite_bar(row, score)
+            # Not "elite wire value" when another free agent at his position is better on both value and production.
+            and pid not in beaten_by
+            and value_backed(pid)
         )
         if position in {"QB", "TE"} and position not in (need_rank if use_model else needed) and not injured:
             is_need = False
@@ -1034,7 +1138,22 @@ def rank_priority_add_candidates(
         if cover_for and position in {"QB", "RB", "WR", "TE"}:
             # The player directly behind one of YOUR ruled-out starters inherits
             # his work: a real need regardless of what the wire-wide model priced.
-            is_need = True
+            # But only a lost STARTER leaves a hole: when the lineup model has a
+            # healthy lineup without the hurt player (a bench or IR body, or a
+            # starter already replaced), his backup fills nothing. And a backup
+            # another free agent beats on both value and production does not fill
+            # a hole better than that free agent would.
+            cover_id = _safe_text(row.get("injury_cover_for_id"))
+            if not use_model:
+                hurt_is_starter = True
+            elif cover_id and position in lost_starter_ids:
+                hurt_is_starter = cover_id in lost_starter_ids[position]  # ids when the model has them: two players can share a name
+            else:
+                hurt_is_starter = cover_for.strip().casefold() in lost_starters.get(position, set())
+            if hurt_is_starter and pid not in beaten_by:
+                is_need = True
+            elif not is_need:
+                cover_for = ""
         is_insurance = bool(
             handcuff_of
             and not is_need
@@ -1047,6 +1166,7 @@ def rank_priority_add_candidates(
             injured = False
             is_insurance = False
             is_elite_value = bool(is_elite_value and not redraft)
+        cover_kept.append(cover_for)
         urgency, steal = free_agent_urgency(
             row,
             starter_level=bool((is_need or is_bigger) and not candidate_availability(row)[0]),
@@ -1060,12 +1180,16 @@ def rank_priority_add_candidates(
         stash_flags.append(is_stash)
         need_fit.append(is_need)
         value_opportunity.append(bool(is_elite_value and not is_need and not is_stash))
+        elite_flags.append(bool(is_elite_value))
         actionable.append(bool(is_need or is_elite_value or is_stash or is_bigger or is_insurance))
 
     positive = positive.copy()
+    # The depth-chart link survives only where it really leaves a hole (the reason text reads this column).
+    positive["injury_cover_for"] = cover_kept
     positive["priority_need_fit"] = need_fit
     positive["priority_value_opportunity"] = value_opportunity
     positive["priority_actionable"] = actionable
+    positive["_elite_value"] = elite_flags
     positive["_priority_score"] = pos_scores
     positive["_injury_fit"] = injury_fit.reindex(positive.index).fillna(False)
     positive["roster_posture"] = _safe_text(posture).strip()
@@ -1097,29 +1221,72 @@ def rank_priority_add_candidates(
         # Late season, a friendlier playoff stretch breaks a near-tie in lineup
         # points (within half a point a week): the same pts/wk, a better path.
         positive["_ppw_band"] = (positive["_ppw"] * 2).round() / 2
-        positive = positive.sort_values(
-            ["_bigger_ppw", "priority_need_fit", "priority_stash_for_need", "_need_rank", "_fa_urgency", "_ppw_band",
-             "_playoff_edge", "_ppw", "priority_insurance", "priority_value_opportunity", "_priority_score"],
-            ascending=[False, False, False, True, False, False, False, False, False, False, False],
-        )
+        sort_keys = ["_bigger_ppw", "priority_need_fit", "priority_stash_for_need", "_need_rank", "_fa_urgency", "_ppw_band",
+                     "_playoff_edge", "_ppw", "priority_insurance", "priority_value_opportunity", "_priority_score"]
+        sort_ascending = [False, False, False, True, False, False, False, False, False, False, False]
     else:
         # Scores within 5% of the best count as a tie, so a friendlier playoff
         # stretch only breaks near-ties (never outranks a clearly better player).
         top_score = max(float(positive["_priority_score"].max()), 1.0)
-        positive["_score_band"] = (positive["_priority_score"] / (0.05 * top_score)).round()
-        positive = positive.sort_values(
-            ["_injury_fit", "priority_need_fit", "_score_band", "_fa_urgency", "_playoff_edge", "priority_insurance",
-             "priority_value_opportunity", "_priority_score"],
-            ascending=[False, False, False, False, False, False, False, False],
-        )
+        positive["_score_band"] = (positive["_priority_score"] / (NEAR_TIE_SHARE * top_score)).round()
+        sort_keys = ["_injury_fit", "priority_need_fit", "_score_band", "_fa_urgency", "_playoff_edge", "priority_insurance",
+                     "priority_value_opportunity", "_priority_score"]
+        sort_ascending = [False] * len(sort_keys)
+    positive = positive.sort_values(sort_keys, ascending=sort_ascending)
+
+    # One open slot, one answer: once the board holds the best pick for each open lineup slot at a position, further candidates
+    # for that same slot are not needs any more (they stay on the full Waivers list, they just do not repeat the board).
+    # Open slots come from the lineup model (starters minus healthy players) and, for a kicker, from the league's K count.
+    slot_capacity: dict[str, int] = {}
+    if use_model:
+        for entry in model_positions:
+            if entry.get("tier") in ("primary", "secondary") or str(entry.get("position")).upper() in lost_starters:
+                open_slots = int(entry.get("starters") or 1) - int(entry.get("healthy_count") or 0)
+                slot_capacity[str(entry["position"]).upper()] = max(1, open_slots)
+    slot_capacity["K"] = max(1, int(settings.get("k_count") or 1))
+    filled_slots: dict[str, int] = {}
+    demoted: list = []
+    for idx, row in positive.iterrows():
+        if not row.get("priority_need_fit"):
+            continue
+        pos = str(row.get("position") or "").upper()
+        cap = slot_capacity.get(pos)
+        if cap is None:
+            continue
+        if filled_slots.get(pos, 0) >= cap:
+            demoted.append(idx)
+        else:
+            filled_slots[pos] = filled_slots.get(pos, 0) + 1
+    if demoted:
+        # He is no longer a need, but whatever else he is still counts: a top free agent stays on the board on his own value,
+        # and takes the place that value earns rather than the one the need gave him.
+        positive.loc[demoted, "priority_need_fit"] = False
+        if "_need_rank" in positive.columns:
+            positive.loc[demoted, "_need_rank"] = 99
+        # A kicker is only worth his lineup slot (no trade or future value), so a spare one is never "elite value".
+        positive.loc[demoted, "_elite_value"] = (
+            positive["_elite_value"] & positive["position"].astype(str).str.upper().ne("K")).loc[demoted]
+        positive.loc[demoted, "priority_value_opportunity"] = (positive["_elite_value"] & ~positive["priority_stash_for_need"]).loc[demoted]
+        keep = (positive["priority_stash_for_need"] | positive["priority_bigger_upgrade"] | positive["priority_insurance"]
+                | positive["_elite_value"])
+        positive.loc[demoted, "priority_actionable"] = keep.loc[demoted]
+        positive = positive[positive["priority_actionable"]].sort_values(sort_keys, ascending=sort_ascending)
 
     # Soft diversity: prefer decision utility across rooms without a rigid 1-of-each rule.
     selected_indices: list = []
     position_counts: dict[str, int] = {}
     soft_cap = 2
+    chosen_pids: set[str] = set()
     for idx, row in positive.iterrows():
         position = str(row.get("position") or "").upper()
         count = position_counts.get(position, 0)
+        if (
+            not row.get("priority_insurance")  # a handcuff protects YOUR player: a better stranger does not replace him
+            and beaten_by.get(str(row.get("player_id")))
+            and beaten_by[str(row.get("player_id"))] & chosen_pids
+        ):
+            # A better free agent at his position is already on the board: he adds nothing beside him.
+            continue
         exceptional = bool(row.get("priority_need_fit")) or bool(row.get("_injury_fit"))
         if count >= soft_cap and not (
             exceptional and count < soft_cap + 1 and qb_format != "1qb" and position == "QB"
@@ -1134,6 +1301,7 @@ def rank_priority_add_candidates(
                 if not exceptional:
                     continue
         selected_indices.append(idx)
+        chosen_pids.add(str(row.get("player_id")))
         position_counts[position] = count + 1
         if len(selected_indices) >= max_items:
             break
@@ -1142,12 +1310,14 @@ def rank_priority_add_candidates(
         for idx in positive.index:
             if idx in selected_indices:
                 continue
+            if beaten_by.get(str(positive.at[idx, "player_id"])) and not positive.at[idx, "priority_insurance"]:
+                continue  # filling the board never re-adds a player another free agent beats on value and production
             selected_indices.append(idx)
             if len(selected_indices) >= max_items:
                 break
 
     result = positive.loc[selected_indices].copy()
-    drop_cols = [col for col in ("_priority_score", "_injury_fit", "_need_rank", "_ppw", "_ppw_band", "_playoff_edge", "_score_band", "_fa_urgency") if col in result.columns]
+    drop_cols = [col for col in ("_priority_score", "_elite_value", "_injury_fit", "_need_rank", "_ppw", "_ppw_band", "_playoff_edge", "_score_band", "_fa_urgency") if col in result.columns]
     if drop_cols:
         result = result.drop(columns=drop_cols)
     return result.reset_index(drop=True)

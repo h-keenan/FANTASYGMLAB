@@ -25,7 +25,7 @@ def _games_frame() -> pd.DataFrame:
                 "away_team": "BUF",
                 "home_score": 24.0,
                 "away_score": 20.0,
-                "spread_line": -2.5,
+                "spread_line": 2.5,
                 "total_line": 47.5,
             },
             # Week 2: BUF (home) vs LA (nflverse's Rams code), not yet played.
@@ -88,9 +88,24 @@ def test_spread_line_is_flipped_to_the_requested_teams_own_perspective():
 
     kc_week1 = next(row for row in kc_schedule if row["week"] == 1)
     buf_week1 = next(row for row in buf_schedule if row["week"] == 1)
-    # Published spread_line (-2.5) is from the home team's (KC's) perspective.
+    # Published spread_line (2.5) means the home team, KC, is favored by 2.5. Ours reads negative = this team favored.
     assert kc_week1["spread_line"] == -2.5
     assert buf_week1["spread_line"] == 2.5
+
+
+def test_favorite_agrees_with_the_moneyline_in_published_rows():
+    """Published shape: a positive spread_line goes with a negative home moneyline. The favorite must read negative here."""
+    base = {"season": 2026, "home_score": None, "away_score": None, "total_line": 44.5}
+    games = pd.DataFrame([
+        {**base, "week": 1, "home_team": "KC", "away_team": "BUF", "spread_line": 3.0, "home_moneyline": -155, "away_moneyline": 135},
+        {**base, "week": 2, "home_team": "BUF", "away_team": "KC", "spread_line": -6.5, "home_moneyline": 240, "away_moneyline": -290},
+        {**base, "week": 3, "home_team": "KC", "away_team": "BUF", "spread_line": 0.0, "home_moneyline": -110, "away_moneyline": -110},
+    ])
+    kc = {row["week"]: row["spread_line"] for row in nfl_schedule.team_schedule("KC", 2026, games=games)}
+    buf = {row["week"]: row["spread_line"] for row in nfl_schedule.team_schedule("BUF", 2026, games=games)}
+    assert kc == {1: -3.0, 2: -6.5, 3: 0.0}
+    assert buf == {1: 3.0, 2: 6.5, 3: 0.0}
+    assert str(kc[3]) == str(buf[3]) == "0.0"
 
 
 def test_unplayed_game_reports_no_scores_but_real_market_lines():
@@ -456,7 +471,7 @@ def test_team_schedule_never_reuses_an_index_across_different_frames():
     games = _games_frame()
     assert nfl_schedule.team_schedule("BUF", 2026, games=games)[0]["spread_line"] == 2.5
     changed = _games_frame()
-    changed.loc[changed["week"] == 1, "spread_line"] = -7.0
+    changed.loc[changed["week"] == 1, "spread_line"] = 7.0
     # A refreshed frame (new object) must read its own data, not the old index.
     assert nfl_schedule.team_schedule("BUF", 2026, games=changed)[0]["spread_line"] == 7.0
     assert nfl_schedule.team_schedule("BUF", 2026, games=games)[0]["spread_line"] == 2.5

@@ -9,9 +9,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const TWINS = ["src/lib/wrappedDeck.ts", "src/lib/wrapped.ts"];
+export const TWINS = ["src/lib/wrappedDeck.ts", "src/lib/wrapped.ts", "src/lib/wrappedRecap.ts"];
 export const COPY_FILES = [
   "web-next/src/lib/wrappedDeck.ts",
+  "web-next/src/lib/wrappedRecap.ts",
+  "web-next/src/components/WrappedRecapSlides.tsx",
+  "mobile/src/components/WrappedRecapSlides.tsx",
   "web-next/src/components/SeasonWrappedDeck.tsx",
   "web-next/src/lib/shareCard/wrappedCard.tsx",
   "mobile/src/components/SeasonWrappedDeck.tsx",

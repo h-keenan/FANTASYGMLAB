@@ -131,7 +131,7 @@ def insurance_links(
         injured = [(i, r) for i, r in ahead if i in studs and _is_out(r)]
         if injured:
             _i, r = max(injured, key=lambda e: float_nan_to_none(e[1].get(score_field)) or 0.0)
-            out[pid] = {"kind": "injured_backup", "player": _text(r.get("name")), "position": pos}
+            out[pid] = {"kind": "injured_backup", "player": _text(r.get("name")), "position": pos, "player_id": _text(r.get("player_id"))}
             continue
         if pos in _HANDCUFF_POSITIONS:
             healthy_studs = [(i, r) for i, r in ahead if i in studs and not _is_out(r)]
@@ -150,6 +150,7 @@ def annotate_insurance(candidates: pd.DataFrame, roster_df: pd.DataFrame | None,
     out = candidates.copy()
     pids = out["player_id"].astype(str) if "player_id" in out.columns else pd.Series("", index=out.index)
     out["injury_cover_for"] = [links.get(p, {}).get("player", "") if links.get(p, {}).get("kind") == "injured_backup" else "" for p in pids]
+    out["injury_cover_for_id"] = [links.get(p, {}).get("player_id", "") if links.get(p, {}).get("kind") == "injured_backup" else "" for p in pids]
     out["handcuff_of"] = [links.get(p, {}).get("player", "") if links.get(p, {}).get("kind") == "handcuff" else "" for p in pids]
     return out
 

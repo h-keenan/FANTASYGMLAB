@@ -21,6 +21,7 @@ from modules.coerce import float_finite_or_none, float_or_default
 from modules.weekly_roundup import normalize_position, optimal_lineup, starting_slots
 from modules.wrapped_bench import bench_card_data
 from modules.wrapped_real_moves import best_move
+from modules.wrapped_real_recap import build_recap_cards, made_by_owner, takeover_proven, trades_tied_to_owner
 from modules.wrapped_real_playoffs import MISSED, playoff_path, playoff_unavailable
 
 MIN_WEEKS = 2
@@ -84,9 +85,12 @@ def build_real_wrapped(
     weeks: Sequence[Sequence[Mapping[str, Any]]], my_roster_id: int, *, season: str, team_name: str,
     profiles: Mapping[str, Mapping[str, Any]], lookup: Mapping[str, Mapping[str, Any]], partial: bool,
     roster_positions: Sequence[Any] | None = None, playoff_data: Mapping[str, Any] | None = None,
-    transactions: Mapping[int, Sequence[Mapping[str, Any]] | None] | None = None,
+    transactions: Mapping[int, Sequence[Mapping[str, Any]] | None] | None = None, recap_cards: bool = False,
+    league_settings: Mapping[str, Any] | None = None, draft_data: Mapping[str, Any] | None = None,
+    owner_ids: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    """``weeks[i]`` is Sleeper's ``/matchups/{i+1}`` list; weeks with no points for anyone (not played yet) are skipped."""
+    """``weeks[i]`` is Sleeper's ``/matchups/{i+1}`` list; weeks with no points for anyone (not played yet) are skipped.
+    ``recap_cards`` (off by default) adds the trades, waiver, draft and persona cards from modules.wrapped_real_recap."""
 
     played = [(i + 1, rows) for i, rows in enumerate(weeks) if any(float_or_default(r.get("points")) for r in rows)]
     deck: dict[str, Any] = {"kind": "real", "partial": partial, "season_label": f"{season} season" if season else "Season",
@@ -190,7 +194,13 @@ def build_real_wrapped(
         else:
             unavailable["playoffs"] = playoff_unavailable(winners, settings, played[-1][0]) or MISSED
     if transactions is not None:
-        move, why = best_move(weeks, my_roster_id, transactions, lookup)
+        is_mine = None
+        if owner_ids and transactions and takeover_proven(my_roster_id, transactions, draft_data, owner_ids):
+            # A roster that changed hands: only moves the current manager made can be "your best move" (a trade counts only when every
+            # trade of the roster was proposed by them).
+            tied = trades_tied_to_owner(my_roster_id, transactions, owner_ids)
+            is_mine = lambda tx: made_by_owner(tx, owner_ids) if tx.get("type") != "trade" else tied  # noqa: E731
+        move, why = best_move(weeks, my_roster_id, transactions, lookup, is_mine)
         if move:
             add("bestmove", "BEST MOVE", "Your best move of the year", "Points it added to your starting lineup", move)
         else:
@@ -202,6 +212,13 @@ def build_real_wrapped(
     if len(journey) >= MIN_WEEKS:
         add("journey", "RANK JOURNEY", f"{_ord(journey[0])} to {_ord(journey[-1])}", f"Peaked at {_ord(min(journey))}",
             {"ranks": journey, "weeks": [wk for wk, _ in played][: len(journey)], "teams": teams})
+
+    if recap_cards:
+        extra, why = build_recap_cards(
+            weeks, played, my_roster_id, transactions=transactions, lookup=lookup, league_settings=league_settings, draft_data=draft_data,
+            roster_positions=roster_positions, season=season, partial=partial, owner_ids=owner_ids)
+        cards.extend(extra)
+        unavailable.update(why)
 
     deck["cards"] = cards
     if unavailable:

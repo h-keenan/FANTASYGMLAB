@@ -7,6 +7,7 @@ import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { Icon } from "@/components/ui/Icon";
 import { StoryCarousel, type StoryPage } from "@/components/ui/StoryCarousel";
 import { Surface } from "@/components/ui/Surface";
+import { RecapDraftSlide, RecapPersonaSlide, RecapTradesSlide, RecapWaiverSlide } from "@/components/WrappedRecapSlides";
 import { shareCardCacheKey } from "@/lib/shareCard/cacheKey";
 import { useShareImage } from "@/lib/useShareImage";
 import { wrappedShareModel, wrappedShareText, wrappedShortName, type WrappedDeck, type WrappedPlayer, type WrappedTone } from "@/lib/wrapped";
@@ -528,6 +529,10 @@ function SlideBody({ slide }: { slide: WrappedSlide }) {
     case "journey": return <JourneySlide body={b} />;
     case "grade": return <GradeSlide body={b} />;
     case "share": return <PosterSlide poster={b.poster} />;
+    case "recapTrades": return <RecapTradesSlide body={b} Counted={Counted} />;
+    case "recapWaiver": return <RecapWaiverSlide body={b} />;
+    case "recapDraft": return <RecapDraftSlide body={b} />;
+    case "recapPersona": return <RecapPersonaSlide body={b} />;
   }
 }
 
@@ -598,7 +603,7 @@ export function SeasonWrappedDeck({ deck, slides, itemId, onClose, startIndex = 
           </>
         );
     }
-    return { key: slide.key, label: slide.label, header: { eyebrow: slide.header.eyebrow, title: slide.header.title, subtitle: slide.header.subtitle }, content: <SlideBody slide={slide} />, footer };
+    return { key: slide.key, label: slide.label, header: { eyebrow: slide.header.eyebrow, title: slide.header.title, subtitle: slide.header.subtitle }, content: <SlideBody slide={slide} />, footer, tint: slide.tint ?? undefined };
   });
   return <StoryCarousel title={deck.partial ? "Season so far" : "Season wrapped"} pages={pages} onClose={onClose} initialIndex={startIndex} testId="season-wrapped" />;
 }
