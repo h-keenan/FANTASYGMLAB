@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { haptic } from '../lib/haptic';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
@@ -38,6 +37,7 @@ import { ordinal, percentileColor } from '../lib/percentile';
 import { radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
 import ErrorState from './ErrorState';
 import { SheetCloseButton } from './SheetChrome';
+import Icon from './Icon';
 
 const LANE_STEP = 74;
 const BAR_AREA = 88;
@@ -491,7 +491,7 @@ export default function PercentileExplorerSheet({
                 {side(left)}
                 <View style={styles.delta}>
                   <PressableScale style={styles.swap} onPress={() => setSwapped((value) => !value)} accessibilityLabel="Swap comparison">
-                    <Ionicons name="swap-horizontal" size={18} color={colors.textSecondary} />
+                    <Icon name="swap" size="md" color={colors.textSecondary} />
                   </PressableScale>
                   <AppText style={styles.deltaValue}>{formatExplorerDelta(left.value, right.value, data.format)}</AppText>
                   <AppText style={styles.deltaLabel}>vs comparison</AppText>

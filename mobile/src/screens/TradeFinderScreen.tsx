@@ -6,7 +6,6 @@ import AppText from '../components/AppText';
 import SectionHeading from '../components/SectionHeading';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 
 import Button from '../components/Button';
@@ -356,7 +355,7 @@ function ResultCard({
         />
         <View style={styles.exchangeGutter}>
           <View style={styles.swapDisc}>
-            <Ionicons name="swap-horizontal" size={16} color={colors.accent} />
+            <Icon name="swap" size="sm" color={colors.accent} />
           </View>
         </View>
         <ExchangeSide

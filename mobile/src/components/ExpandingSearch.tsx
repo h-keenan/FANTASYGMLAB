@@ -1,11 +1,11 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
 import Input from './Input';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 /**
  * Search in a crowded control row: collapsed it is a 44pt search icon button (so the row's tabs and Filters keep their room and a
@@ -33,7 +33,7 @@ export default function ExpandingSearch({
   if (!open) {
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => onOpenChange(true)} style={styles.icon} testID="search-open">
-        <Ionicons name="search-outline" size={20} color={value ? colors.accent : colors.textSecondary} />
+        <Icon name="search" size="md" color={value ? colors.accent : colors.textSecondary} />
       </Pressable>
     );
   }

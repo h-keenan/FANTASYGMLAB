@@ -1,6 +1,5 @@
 import React, { forwardRef, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import AppText from './AppText';
 
@@ -17,6 +16,7 @@ import { cautionShareLine } from '../lib/tradeCautions';
 import { formatTradeGain } from '../lib/liveDraft';
 import { LOW_CONFIDENCE_NOTE, TRADE_SHARE_COPY, plainTradeWhy } from '../lib/tradeShareCopy';
 import { overallRatingColor } from '../lib/percentile';
+import Icon from './Icon';
 
 const CARD_HEIGHT = 620;
 // Safety net only — NOT the fix. If some avatar never fires onLoad/onError
@@ -322,7 +322,7 @@ const TradeShareCard = forwardRef<View, {
             {me}
           </AppText>
         </View>
-        <Ionicons name="swap-horizontal" size={20} color={colors.accent} />
+        <Icon name="swap" size="md" color={colors.accent} />
         <View style={styles.matchupSide}>
           <TeamAvatar avatarId={partnerTeamAvatarUrl} name={partner} size={30} />
           <AppText style={styles.matchupName} numberOfLines={2}>
@@ -356,7 +356,7 @@ const TradeShareCard = forwardRef<View, {
 
       {pitch ? (
         <ShareGlass style={styles.verdictBlock}>
-          <AppText style={styles.pitchHeadline} numberOfLines={2} adjustsFontSizeToFit>
+          <AppText style={styles.pitchHeadline} numberOfLines={2}>
             {pitch.headline}
           </AppText>
           {pitch.lines.length ? <AppText style={styles.whyLabel}>WHY IT WORKS FOR YOU</AppText> : null}

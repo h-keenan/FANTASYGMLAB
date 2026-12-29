@@ -76,6 +76,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import ErrorState from '../components/ErrorState';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
+import Icon from '../components/Icon';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Players'>;
 type PlayersTab = 'players' | 'prospects';
@@ -122,7 +123,7 @@ function RowTradeActions({
           accessibilityRole="button"
           accessibilityLabel={`Find trades for ${playerName}`}
         >
-          <Ionicons name="search-outline" size={18} color={colors.accent} />
+          <Icon name="search" size="md" color={colors.accent} />
         </PressableScale>
       ) : null}
     </View>

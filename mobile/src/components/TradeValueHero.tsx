@@ -65,7 +65,6 @@ export default function TradeValueHero({
         format={(n) => tradeValueLabel(Math.round(n))}
         style={[styles.value, { color: tone, fontSize: metrics.value, letterSpacing: metrics.tracking }]}
         numberOfLines={1}
-        adjustsFontSizeToFit
       />
       <AppText style={[styles.label, { fontSize: metrics.label }]}>{label}</AppText>
     </View>

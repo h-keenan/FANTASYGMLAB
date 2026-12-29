@@ -150,7 +150,7 @@ function SwapBody({ suggestion, drop, alternatives, hideTiles = false }: { sugge
       {hideTiles ? null : (
       <View style={styles.swapRow}>
         <SwapTile side="add" name={suggestion.add.name} playerId={suggestion.add.player_id} position={suggestion.add.position} />
-        <Ionicons name="swap-horizontal" size={22} color={colors.textTertiary} />
+        <Icon name="swap" size="md" color={colors.textTertiary} />
         <SwapTile side="drop" player={selected} name={selected.name} playerId={selected.player_id} position={selected.position} team={selected.team} />
       </View>
       )}

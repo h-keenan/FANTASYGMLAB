@@ -61,7 +61,6 @@ export default function TickNumber({
   decimals = 1,
   format,
   numberOfLines,
-  adjustsFontSizeToFit,
   style,
   testID,
   variant = 'count',
@@ -72,7 +71,6 @@ export default function TickNumber({
   /** Formats the shown (in-between) value instead of `toFixed(decimals)` (money, signed gains). Round inside it. */
   format?: (n: number) => string;
   numberOfLines?: number;
-  adjustsFontSizeToFit?: boolean;
   style?: StyleProp<TextStyle>;
   testID?: string;
   /** `count` (default) tweens through the in-between values; `roll` slides each changed digit like an odometer (UI thread). */
@@ -90,7 +88,7 @@ export default function TickNumber({
   const firstPending = useRef(firstRun);
   const previous = useRef<number | null>(firstRun && variant !== 'roll' ? 0 : target);
   const reduced = useRef(false);
-  const roll = variant === 'roll' && !adjustsFontSizeToFit && !numberOfLines;
+  const roll = variant === 'roll' && !numberOfLines;
   // Roll direction and whether to animate are decided during render (before the digits' own effects run).
   const rollRef = useRef<{ seen: number | null; dir: 1 | -1; animate: boolean }>({ seen: target, dir: 1, animate: firstRun });
   if (roll && rollRef.current.seen !== target) {
@@ -190,7 +188,6 @@ export default function TickNumber({
     <AppText
       testID={testID}
       numberOfLines={numberOfLines}
-      adjustsFontSizeToFit={adjustsFontSizeToFit}
       style={[{ fontVariant: ['tabular-nums'] }, style, flashing === 'up' && { color: colors.successBright }, flashing === 'down' && { color: colors.danger }]}
     >
       {shown == null ? '—' : format ? format(shown) : shown.toFixed(decimals)}

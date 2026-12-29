@@ -13,6 +13,7 @@ import { footerClearance } from '../lib/appFooter';
 import { getLastLeague } from '../lib/lastLeague';
 import { useDeskState } from '../lib/useDesk';
 import { FS, fontWeights, spacing } from '../theme';
+import Icon from '../components/Icon';
 
 /** The faces on the two big cards, from the founders' approved picture. Decoration only: neither is a hint or advice. */
 const SIM_FACE = { id: '4984', name: 'Josh Allen', team: 'BUF', position: 'QB' };
@@ -65,7 +66,7 @@ export default function PlayScreen() {
                 {r.detail}
               </AppText>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+            <Icon name="chevron-right" size="md" color={colors.textSecondary} />
           </PressableScale>
         ))}
       </View>

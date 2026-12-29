@@ -5,7 +5,6 @@ import AppText from '../AppText';
 import Button from '../Button';
 import Input from '../Input';
 import PressableScale from '../PressableScale';
-import { Ionicons } from '@expo/vector-icons';
 import { Surface } from '../kit';
 import { GlyphWell } from './FriendGlyph';
 import { useThemeMode } from '../../context/ThemeModeContext';
@@ -20,6 +19,7 @@ import {
 } from '../../lib/friendLeagues';
 import { PracticeNote, useFriendStyles } from './FriendParts';
 import { spacing } from '../../theme';
+import Icon from '../Icon';
 
 /**
  * Step 3 of the beginner path ("How do you want to play?"), shown in place of the practice card only when the server says friends
@@ -53,7 +53,7 @@ export function ModeChoice({ onStartLeague, onJoinCode, onPractice, onHaveLeague
             <AppText style={styles.cardTitle}>{MODE_JOIN.title}</AppText>
             <AppText style={styles.body}>{MODE_JOIN.body}</AppText>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+          <Icon name="chevron-right" size="md" color={colors.textSecondary} />
         </View>
       </Surface>
       {joining ? (
@@ -71,7 +71,7 @@ export function ModeChoice({ onStartLeague, onJoinCode, onPractice, onHaveLeague
             <AppText style={styles.cardTitle}>{MODE_PRACTICE.title}</AppText>
             <AppText style={styles.body}>{MODE_PRACTICE.body}</AppText>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+          <Icon name="chevron-right" size="md" color={colors.textSecondary} />
         </View>
       </Surface>
       <PracticeNote />

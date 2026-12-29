@@ -1380,7 +1380,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
               accessibilityRole="button"
               accessibilityLabel={`Find trades for ${player.name ?? 'this player'}`}
             >
-              <Ionicons name="search-outline" size={14} color={colors.accent} />
+              <Icon name="search" size="sm" color={colors.accent} />
               <AppText style={styles.compareButtonText}>Find trades</AppText>
             </PressableScale>
           ) : null}

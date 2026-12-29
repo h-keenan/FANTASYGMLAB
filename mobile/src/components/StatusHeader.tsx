@@ -70,7 +70,7 @@ export function StatusRingMark({ ring, size = 54 }: { ring: StatusRing; size?: n
         ) : null}
       </Svg>
       <View style={[StyleSheet.absoluteFillObject, styles.ringCenter]} pointerEvents="none">
-        <AppText style={styles.ringText} numberOfLines={1} adjustsFontSizeToFit>
+        <AppText style={styles.ringText} numberOfLines={1}>
           {ring.center}
         </AppText>
       </View>

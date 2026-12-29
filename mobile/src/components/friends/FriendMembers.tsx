@@ -5,7 +5,6 @@ import AppText from '../AppText';
 import Button from '../Button';
 import Chip from '../Chip';
 import ConfirmInPlace from '../ConfirmInPlace';
-import { Ionicons } from '@expo/vector-icons';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import { ListRow, Surface } from '../kit';
 import { api } from '../../lib/api';
@@ -24,6 +23,7 @@ import {
   type FriendReportBody,
 } from '../../lib/friendLeagues';
 import { MemberAvatar, failureText, useFriendStyles } from './FriendParts';
+import Icon from '../Icon';
 
 export type ReportTarget = { kind: FriendReportBody['target_kind']; seat?: number; label: string };
 
@@ -77,7 +77,7 @@ export function MemberRows({ league, onLeague, onReport, onError }: { league: Fr
           ) : null}
         </View>
       ))}
-      {league.seats_open > 0 ? <ListRow avatar={<View style={styles.openSeat}><Ionicons name="add" size={18} color={colors.textSecondary} /></View>} title={openSpotsLine(league.seats_open)} subtitle={computerTeamsLine()} /> : null}
+      {league.seats_open > 0 ? <ListRow avatar={<View style={styles.openSeat}><Icon name="plus" size="md" color={colors.textSecondary} /></View>} title={openSpotsLine(league.seats_open)} subtitle={computerTeamsLine()} /> : null}
     </Surface>
   );
 }
