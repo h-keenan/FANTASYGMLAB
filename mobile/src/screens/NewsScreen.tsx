@@ -154,7 +154,7 @@ export default function NewsScreen({ route }: { route?: { params?: NewsParams } 
 /** The News section switch (NFL / My league): a shared SegmentedControl under the title row. */
 function SectionSelect({ tab, onTab }: { tab: NewsTab; onTab: (tab: NewsTab) => void }) {
   return (
-    <View style={{ width: 212 }}>
+    <View style={{ flexBasis: 212, flexShrink: 1, minWidth: 150 }}>
     <SegmentedControl<NewsTab>
       testID="news-section-select"
       options={[
@@ -206,7 +206,7 @@ function MyLeagueNews({ params, section }: { params: NewsParams; section: React.
   }, [params?.leagueId]);
   const league = params?.leagueId ? { leagueId: params.leagueId, leagueName: params.leagueName ?? 'League' } : last;
   const sectionRow = (
-    <View style={[styles.header, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+    <View style={[styles.header, { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }]}>
       <LargeTitle>{NEWS_COPY.title}</LargeTitle>
       {section}
     </View>
@@ -524,7 +524,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
     controls: { paddingHorizontal: spacing.lg, gap: spacing.sm, marginBottom: spacing.md },
-    titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+    titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     filterRow: { flexDirection: 'row', marginTop: spacing.sm },
     listContent: { padding: spacing.lg, paddingTop: 0, paddingBottom: spacing.xl * 3 },
     sectionHeader: { paddingTop: spacing.sm, paddingBottom: spacing.xs },
