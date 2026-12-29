@@ -137,7 +137,7 @@ GOAL_TEXT_OUT = {
 }
 BRACKET_OUT = frozenset({"eliminated", "consolation"})
 
-NOT_CONNECTED: tuple[str, ...] = ("vegas_lines", "manager_tendencies", "decision_outcome_history", "usage_roles")
+NOT_CONNECTED: tuple[str, ...] = ("manager_tendencies", "decision_outcome_history", "usage_roles")
 
 MISSING_MESSAGES: dict[str, str] = {
     "roster_needs_missing": "Your roster needs could not be modeled, so holes come from open lineup slots only.",
@@ -149,6 +149,7 @@ MISSING_MESSAGES: dict[str, str] = {
     "trade_window_missing": "The trade deadline was not available, so trade steps are not checked against it.",
     "picks_unverified": "Your pick holdings were not available, so picks in trade steps are not verified.",
     "kickoff_time_unknown": "The next kickoff time was not available.",
+    "game_lines_unavailable": "Game lines (spread and total) could not be loaded, so no step cites them.",
     "waivers_unavailable": "Waiver adds could not be loaded, so none are in the plan.",
     "trades_unavailable": "Trade ideas could not be loaded, so none are in the plan.",
     "bye_cover_unavailable": "Bye week cover could not be checked.",
@@ -157,6 +158,7 @@ MISSING_MESSAGES: dict[str, str] = {
     "goal_thin": "Fewer than two facts back the goal.",
 }
 _UNAVAILABLE_CODES = {
+    "game_lines": "game_lines_unavailable",
     "waivers": "waivers_unavailable",
     "trades": "trades_unavailable",
     "bye_cover": "bye_cover_unavailable",
@@ -411,10 +413,17 @@ def build_roster_plan(
     season_phase: str = "",
     current_week: int | None = None,
     week_context: Mapping[str, Any] | None = None,
+    game_lines: Mapping[str, Mapping[str, Any]] | None = None,
     next_kickoff_at: str | None = None,
     unavailable: Iterable[str] = (),
 ) -> dict[str, Any]:
     """The roster plan. Deterministic: the same inputs give the same plan, ids and order.
+
+    ``game_lines`` maps an NFL team code to its next game that has not started: ``week``, ``opponent``, ``is_home``,
+    ``spread_line`` (the team's own side, positive = this team is favored, as nflverse publishes it: the home team's
+    line is positive when the home team is favored) and ``total_line``, as ``modules.nfl_schedule`` publishes them.
+    They are cited as one fact on a lineup start and a waiver add, never as a score or a reason to pick one player over
+    another.
 
     ``next_kickoff_at`` is a plain fallback kickoff time for callers with no per-player times.
 
@@ -559,7 +568,7 @@ def build_roster_plan(
     steps: list[dict[str, Any]] = []
     dep = _dependencies(kept, base, ctx)
     for c in kept:
-        _add_facts(c, holes_by_id, need_by_pos, posture, profile, playoff_odds, bye_cover)
+        _add_facts(c, holes_by_id, need_by_pos, posture, profile, playoff_odds, bye_cover, game_lines, current_week)
         if len(c.facts) < MIN_FACTS:
             rejected.append(_reject(c, R_INSUFFICIENT_EVIDENCE, f"only {len(c.facts)} fact(s) available"))
             continue
@@ -581,7 +590,7 @@ def build_roster_plan(
     week_state = _week_state(week_context, base, current_week)
     lineup_step = _lineup_step(
         current_starter_ids, waiver_state, lineup_settings, waiver_steps, bye_cover, week_context, week_state, current_week, note,
-        next_kickoff_at=next_kickoff_at,
+        next_kickoff_at=next_kickoff_at, game_lines=game_lines,
     )
     if lineup_step is not None:
         steps.append(lineup_step)
@@ -613,6 +622,7 @@ def build_roster_plan(
             "playoff_odds": playoff_odds is not None,
             "bracket": bool(bracket),
             "week_inputs": week_context is not None,
+            "game_lines": bool(game_lines),
             "trade_window": trade_window is not None,
             "injuries": True,
             "age_curve": True,
@@ -1246,6 +1256,8 @@ def _add_facts(
     profile: Mapping[str, Any],
     odds: Mapping[str, Any] | None,
     bye_cover: Mapping[str, Any] | None,
+    game_lines: Mapping[str, Mapping[str, Any]] | None = None,
+    week: int | None = None,
 ) -> None:
     facts = c.facts
     for hid in c.serves:
@@ -1263,6 +1275,9 @@ def _add_facts(
                 )
     if c.kind == KIND_WAIVER:
         for row in c.ins:
+            line = _line_fact(row, game_lines, None)
+            if line is not None:
+                facts.append(line)
             facts.append(_fact("waivers_logic.shared_waiver_adds", f"waiver.{row['player_id']}.score", row["plan_score"], f"{_short(row['name'])} value score {row['plan_score']:g}; top shared waiver add for your roster"))
     else:
         idea = c.source
@@ -1289,6 +1304,30 @@ def _add_facts(
         seen.add(f["key"])
         unique.append(f)
     c.facts = unique
+
+
+def _line_fact(row: Mapping[str, Any], game_lines: Mapping[str, Mapping[str, Any]] | None, week: int | None) -> dict[str, Any] | None:
+    """The published spread and total for this player's next game, as one plain fact. ``week`` limits it to a game in that
+    week (a lineup start cares about this week's game only); None takes his next game whenever it is. Missing lines give
+    no fact, never a guess."""
+
+    game = (game_lines or {}).get(row["team"]) if row.get("team") else None
+    if not game or (week is not None and game.get("week") != week):
+        return None
+    spread, total = float_finite_or_none(game.get("spread_line")), float_finite_or_none(game.get("total_line"))
+    if spread is None or total is None or not game.get("opponent"):
+        return None
+    team, opp = row["team"], _text(game.get("opponent")).upper()
+    where = "vs" if game.get("is_home") else "at"
+    implied = (total + spread) / 2
+    side = f"{team} is favored by {spread:g}" if spread > 0 else (f"{team} is an underdog by {abs(spread):g}" if spread < 0 else f"{team} is a pick'em")
+    when = "" if week is not None or game.get("week") is None else f"Week {game.get('week')}: "
+    return _fact(
+        "nfl_schedule.team_matchup_for_week",
+        f"line.{row['player_id']}",
+        {"week": game.get("week"), "opponent": opp, "is_home": bool(game.get("is_home")), "spread": spread, "total": total, "implied_total": implied},
+        f"{when}{side} {where} {opp}; game total {total:g}, about {implied:.1f} points for {team}",
+    )
 
 
 def _timing(kind: str, trade_window: Mapping[str, Any] | None, season_phase: str, week: int | None) -> dict[str, Any]:
@@ -1399,6 +1438,7 @@ def _lineup_step(
     note: Any,
     *,
     next_kickoff_at: str | None = None,
+    game_lines: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any] | None:
     if current_starter_ids is None:
         note("current_lineup_missing")
@@ -1427,6 +1467,9 @@ def _lineup_step(
         fit = f"{_short(r['name'])} is the best fit for your {slot} slot"
         facts.append(_fact("team_eval.suggest_optimal_lineup", f"lineup.slot.{r['player_id']}", {"slot": slot, "projected_points": pts}, fit + (f", projected for {pts:.1f} points" if pts is not None else "")))
         facts.append(_fact("valued_frame.score", f"score.{r['player_id']}", r["plan_score"], f"{_short(r['name'])} value score {r['plan_score']:g}"))
+        line = _line_fact(r, game_lines, week)
+        if line is not None:
+            facts.append(line)
     for r in out_rows[:2]:
         pts = _points(week_context, r["player_id"])
         if r["player_id"] in byes:

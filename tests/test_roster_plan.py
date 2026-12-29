@@ -450,7 +450,7 @@ def test_full_inputs_give_an_ok_plan_and_lists_what_is_not_connected():
     plan = build(waiver_adds=[fa], extra_players=[fa], current_starter_ids=["q1", "r1", "r2", "w1", "w2", "w3", "t1"],
                  next_kickoff_at="2026-12-28T18:00:00+00:00")
     assert plan["missing"] == [] and plan["status"] == "ok"
-    assert set(plan["inputs"]["not_connected"]) == {"vegas_lines", "manager_tendencies", "decision_outcome_history", "usage_roles"}
+    assert set(plan["inputs"]["not_connected"]) == {"manager_tendencies", "decision_outcome_history", "usage_roles"}
 
 
 def test_empty_plan_status_when_nothing_to_do():
@@ -803,3 +803,56 @@ def test_a_hold_for_a_team_out_of_the_title_race_is_for_next_season_not_win_now(
     plan = build(bracket={"status": "eliminated", "round": 2, "rounds": 3}, current_starter_ids=CURRENT)
     holds = steps_of(plan, "hold")
     assert holds and all(h["goal"] == "next season: top starter in his prime" for h in holds)
+
+
+# --- game lines: one plain fact, never a score ---------------------------------------------------------------------------
+
+
+def line(week=8, opp="LV", home=True, spread=3.5, total=47.5):
+    return {"week": week, "opponent": opp, "is_home": home, "spread_line": spread, "total_line": total}
+
+
+def test_a_lineup_start_cites_this_weeks_spread_total_and_implied_points():
+    plan = build(roster=WEEK_ROSTER, active_limit=10, current_starter_ids=CURRENT,
+                 week_context=week_ctx(weekly_points={"t1": 6.0, "t2": 13.5}), current_week=8, game_lines={"KC": line()})
+    facts = {f["key"]: f for f in lineup_of(plan)["because"]}
+    fact = facts["line.t2"]
+    assert fact["source"] == "nfl_schedule.team_matchup_for_week"
+    assert fact["text"] == "KC is favored by 3.5 vs LV; game total 47.5, about 25.5 points for KC"
+    assert fact["value"]["implied_total"] == 25.5  # (47.5 + 3.5) / 2: the favorite gets the larger share of the total
+
+
+def test_the_line_changes_no_choice():
+    kwargs = dict(roster=WEEK_ROSTER, active_limit=10, current_starter_ids=CURRENT, week_context=week_ctx(weekly_points={"t1": 6.0, "t2": 13.5}), current_week=8)
+    with_lines = build(game_lines={"KC": line(spread=-9.0, total=30.0)}, **kwargs)
+    without = build(**kwargs)
+    assert [s["id"] for s in with_lines["steps"]] == [s["id"] for s in without["steps"]]
+    assert [h["id"] for h in with_lines["holes"]] == [h["id"] for h in without["holes"]]
+
+
+def test_an_underdog_away_and_a_pickem_read_plainly():
+    away = rp._line_fact({"player_id": "x", "team": "KC"}, {"KC": line(opp="DEN", home=False, spread=-2.5, total=40.0)}, None)
+    assert away["text"] == "Week 8: KC is an underdog by 2.5 at DEN; game total 40, about 18.8 points for KC"
+    pick = rp._line_fact({"player_id": "x", "team": "KC"}, {"KC": line(spread=0.0, total=44.0)}, 8)
+    assert pick["text"] == "KC is a pick'em vs LV; game total 44, about 22.0 points for KC"
+
+
+def test_a_line_for_another_week_is_not_cited_on_this_weeks_lineup_and_missing_lines_add_no_fact():
+    plan = build(roster=WEEK_ROSTER, active_limit=10, current_starter_ids=CURRENT,
+                 week_context=week_ctx(weekly_points={"t1": 6.0, "t2": 13.5}), current_week=8, game_lines={"KC": line(week=9)})
+    assert not [f for f in lineup_of(plan)["because"] if f["key"].startswith("line.")]
+    assert rp._line_fact({"player_id": "x", "team": "KC"}, {"KC": line(spread=None)}, None) is None
+    assert rp._line_fact({"player_id": "x", "team": "ZZ"}, {"KC": line()}, None) is None
+
+
+def test_a_waiver_add_cites_the_line_for_his_next_game():
+    fa = P("f1", "Free Agent", "RB", 23, 3500)
+    plan = build(waiver_adds=[fa], extra_players=[fa], active_limit=20, game_lines={"KC": line(week=9, opp="DEN", home=False, spread=1.5, total=44.5)},
+                 needs_model={"positions": [need("RB")]})
+    step = steps_of(plan, "waiver")[0]
+    assert any(f["text"].startswith("Week 9: KC is favored by 1.5 at DEN") for f in step["because"])
+
+
+def test_lines_that_could_not_load_are_reported_by_the_caller_not_read_as_none():
+    plan = build(unavailable=["game_lines"])
+    assert "game_lines_unavailable" in plan["missing"] and plan["status"] == "partial"

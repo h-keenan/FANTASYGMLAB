@@ -17007,6 +17007,31 @@ def _roster_plan_bye_input(tile: Mapping[str, Any] | None) -> dict[str, Any] | N
     }
 
 
+def _roster_plan_game_lines(league: Mapping[str, Any], teams: Iterable[str]) -> dict[str, dict[str, Any]] | None:
+    """Each team's next game that has not started, with the published spread and total (modules.nfl_schedule, nflverse).
+    Context only, as that module promises: the plan cites it and never scores with it. None when no NFL week is live or the
+    schedule could not load."""
+
+    week = _league_current_lineup_week(dict(league))
+    if not week:
+        return None
+    games = nfl_schedule.load_games()
+    season = sleeper.default_player_stats_season()
+    if games is None or games.empty:
+        return None
+    out: dict[str, dict[str, Any]] = {}
+    for team in {str(t or "").strip().upper() for t in teams if isinstance(t, str)} - {""}:
+        for game in nfl_schedule.team_schedule(team, season, games=games):
+            if game.get("bye") or int(game.get("week") or 0) < week or nfl_schedule.game_has_started(game) is True:
+                continue
+            out[team] = {
+                "week": game["week"], "opponent": game.get("opponent"), "is_home": game.get("is_home"),
+                "spread_line": game.get("spread_line"), "total_line": game.get("total_line"), "kickoff_at": game.get("kickoff_at"),
+            }
+            break
+    return out
+
+
 def _roster_plan_week_context(
     league: Mapping[str, Any], roster_df: pd.DataFrame, my_roster: Mapping[str, Any]
 ) -> dict[str, Any] | None:
@@ -17205,6 +17230,15 @@ def _build_roster_plan_payload(
             week_context = _roster_plan_week_context(league, roster_df, my_roster)
         except Exception:
             logger.warning("roster plan week inputs unavailable (league=%s)", league_id, exc_info=True)
+    game_lines = None
+    if in_season:
+        try:
+            teams = [*(roster_df["team"].tolist() if "team" in roster_df.columns else []), *(w.get("team") for w in waiver_adds)]
+            game_lines = _roster_plan_game_lines(league, teams)
+        except Exception:
+            logger.warning("roster plan game lines unavailable (league=%s)", league_id, exc_info=True)
+        if game_lines is None:
+            unavailable.append("game_lines")
     starters = my_roster.get("starters")
     plan = roster_plan.build_roster_plan(
         league_id=league_id,
@@ -17226,6 +17260,7 @@ def _build_roster_plan_payload(
         playoff_odds=odds_row,
         bracket=bracket,
         week_context=week_context,
+        game_lines=game_lines,
         trade_window=trade_window,
         season_phase=season_phase,
         current_week=current_week,

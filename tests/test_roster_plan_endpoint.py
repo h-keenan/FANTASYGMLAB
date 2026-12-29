@@ -164,6 +164,9 @@ def test_gather_hands_the_existing_surfaces_outputs_to_the_builder(svc, monkeypa
     # This week's lineup inputs (My Team's own: projections, byes, started games) reach the builder; nothing reads the network here.
     monkeypatch.setattr(svc, "_roster_plan_week_context", lambda *a, **k: {
         "week": 8, "weekly_points": {"t1": 9.0}, "bye_ids": [], "started_ids": ["q1"], "kickoff_by_player": {"t1": "2026-12-28T18:00:00+00:00"}})
+    seen_teams = []
+    monkeypatch.setattr(svc, "_roster_plan_game_lines", lambda league, teams: seen_teams.extend(teams) or {
+        "KC": {"week": 8, "opponent": "LV", "is_home": True, "spread_line": -3.0, "total_line": 47.0}})
 
     out = svc._build_roster_plan_payload(
         user={"id": "user-1", "_access_token": "tok"}, config=None, league_id="abc", lens="Dynasty", league=LEAGUE,
@@ -182,6 +185,7 @@ def test_gather_hands_the_existing_surfaces_outputs_to_the_builder(svc, monkeypa
     assert len(trade) + len(waiver) == 1
     assert [r["reason"] for r in plan["rejected"]] == [roster_plan.R_HOLE_ALREADY_FILLED]
     assert out["trade_window"]["trade_deadline_passed"] is False
+    assert "KC" in seen_teams and "game_lines_unavailable" not in plan["missing"]  # the roster's and the add's teams were asked for
     assert plan["week_state"]["locked_count"] == 1 and plan["week_state"]["next_kickoff_at"] == "2026-12-28T18:00:00+00:00"
 
 
@@ -208,6 +212,7 @@ def test_gather_reports_failed_reads_as_unavailable_not_empty(svc, monkeypatch):
     monkeypatch.setattr(svc.playoff_bracket, "roster_bracket_status", lambda *a, **k: {"status": "unknown"})
     monkeypatch.setattr(svc.derived_cache, "derive_frame_key", lambda base, derived, *a, **k: derived)
     monkeypatch.setattr(svc, "_roster_plan_week_context", boom)  # a failed week-inputs read must not take the plan down
+    monkeypatch.setattr(svc, "_roster_plan_game_lines", boom)
 
     plan = svc._build_roster_plan_payload(
         user={"id": "user-1", "_access_token": "tok"}, config=None, league_id="abc", lens="Dynasty", league=LEAGUE,
@@ -215,6 +220,6 @@ def test_gather_reports_failed_reads_as_unavailable_not_empty(svc, monkeypatch):
     )["plan"]
     assert plan["status"] == "partial"
     for code in ("team_profile_missing", "roster_needs_missing", "waivers_unavailable", "bye_cover_unavailable",
-                 "trades_unavailable", "playoff_odds_unavailable"):
+                 "trades_unavailable", "playoff_odds_unavailable", "game_lines_unavailable"):
         assert code in plan["missing"], code
     assert plan["steps"] == [] or all(s["kind"] in ("hold", "lineup") for s in plan["steps"])
