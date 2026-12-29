@@ -29,7 +29,7 @@ import PlayerHero from '../components/PlayerHero';
 import PlayerSectionRows from '../components/PlayerSectionRows';
 import PlayerStatTiles from '../components/PlayerStatTiles';
 import PlayerTrendCard from '../components/PlayerTrendCard';
-import { byeTile, last4Tile, nextGameTile, peakRatingTile, playerSections, ppgTile, usageTile, valueTile, workloadTile, type PlayerTile } from '../lib/playerPage';
+import { byeTile, last4Tile, nextGameTile, peakRatingTile, playerSections, ppgTile, usageTile, workloadTile, type PlayerTile } from '../lib/playerPage';
 import ToneBadge from '../components/ToneBadge';
 import DecisionFitCard from '../components/DecisionFitCard';
 import PlayerSharePreviewModal from '../components/PlayerSharePreviewModal';
@@ -1474,10 +1474,10 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     const trendIdentity = quickViewQuery.data?.identity ?? null;
     if (!loading) {
       const identity = trendIdentity;
-      // The strip under the hero: value, workload, peak (this view has no trade price). The season row follows.
+      // The strip under the hero: workload, peak (this view has no trade price). The season row follows.
       const usageTrend = model?.usage_trend ?? null;
       const strip = [
-        valueTile(player.score ?? identity?.value_score ?? null),
+        // Value is in the header's tiles already: shown once.
         workloadTile(usageTrend ? (usageTrend.direction === 'up' ? 'Rising' : 'Easing') : player.opportunity_label),
         peakRatingTile(trend?.points ?? []),
       ].filter((tile): tile is PlayerTile => tile !== null);
@@ -1758,7 +1758,7 @@ function createStyles(colors: ThemeColors) {
   headerButtonRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   root: { flex: 1 },
   container: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
+  content: { padding: spacing.lg, paddingBottom: spacing.xl * 4, gap: spacing.lg },
   // The injury/news pill used to live inside actionRow (flexWrap, sharing a
   // line with the buttons) — now its own row, positioned above actionRow, so
   // it never crowds or unpredictably wraps against the buttons.

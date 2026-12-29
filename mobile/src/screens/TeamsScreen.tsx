@@ -9,6 +9,7 @@ import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-n
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
+import GlassCard from '../components/GlassCard';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { SkeletonPage } from '../components/Skeleton';
@@ -19,7 +20,6 @@ import InfoMark from '../components/InfoMark';
 import SectionHeading from '../components/SectionHeading';
 import PageFamilyTabs from '../components/PageFamilyTabs';
 import FilterDropdownButton from '../components/FilterDropdownButton';
-import { ViewTabs } from '../components/PageControlRow';
 import TeamAvatar from '../components/TeamAvatar';
 import PlayoffOddsPanel from './PlayoffOddsPanel';
 import { RankingsHero, TopAndYouList } from '../components/RankingsGlass';
@@ -252,16 +252,6 @@ export default function TeamsScreen({ route, navigation }: Props) {
       <GridBackground />
       <View style={[styles.topSection, { paddingTop: headerHeight }]}>
         <PageFamilyTabs family="league" active="rankings" leagueId={leagueId} leagueName={leagueName} />
-        {tabOptions.length > 1 ? (
-          <View style={styles.viewRow}>
-            <ViewTabs<string>
-              options={tabOptions.map((o) => o.label)}
-              value={tabOptions.find((o) => o.key === activeTab)?.label ?? 'Rankings'}
-              onChange={(label) => onChangeTab(tabOptions.find((o) => o.label === label)?.key ?? 'rankings')}
-              testID="league-view-select"
-            />
-          </View>
-        ) : null}
       </View>
       <View style={styles.contentArea}>
         {visitedTabs.has('rankings') ? (
@@ -272,11 +262,16 @@ export default function TeamsScreen({ route, navigation }: Props) {
               initialMetric={metric}
               active={activeTab === 'rankings'}
               navigation={navigation}
+              onOpenPlayoff={espn ? undefined : () => onChangeTab('playoff')}
             />
           </View>
         ) : null}
         {visitedTabs.has('playoff') ? (
           <View style={[styles.tabPane, activeTab !== 'playoff' && styles.tabPaneHidden]}>
+            <PressableScale onPress={() => onChangeTab('rankings')} accessibilityRole="button" accessibilityLabel="Back to Rankings" style={styles.backRow} testID="playoff-back">
+              <Icon name="chevron-left" size="sm" color={colors.accent} />
+              <AppText style={styles.backText}>Rankings</AppText>
+            </PressableScale>
             <PlayoffOddsPanel leagueId={leagueId} leagueName={leagueName} />
           </View>
         ) : null}
@@ -291,12 +286,14 @@ function RankingsPanel({
   initialMetric,
   active,
   navigation,
+  onOpenPlayoff,
 }: {
   leagueId: string;
   leagueName: string;
   initialMetric?: RankingMetric;
   active: boolean;
   navigation: TeamsNavigation;
+  onOpenPlayoff?: () => void;
 }) {
   const orbClearance = useOrbClearance();
   const { colors } = useThemeMode();
@@ -570,6 +567,16 @@ function RankingsPanel({
                 standingsAvailable={teamRankingsQuery.data.standings_available !== false}
               />
             ) : null}
+            {onOpenPlayoff ? (
+              <PressableScale onPress={onOpenPlayoff} accessibilityRole="button" accessibilityLabel="Playoff Odds" testID="rankings-open-playoff">
+                <GlassCard padding="sm">
+                  <View style={styles.playoffRow}>
+                    <AppText style={styles.playoffTitle}>Playoff Odds</AppText>
+                    <Icon name="chevron-right" size="sm" color={colors.textSecondary} />
+                  </View>
+                </GlassCard>
+              </PressableScale>
+            ) : null}
             {teamRankingsQuery.data ? (
               rankingsView === 'standings' && !teamRankingsQuery.data.standings_available ? (
                 <EmptyState icon="information-circle-outline" title={teamRankingsQuery.data.standings_message || STANDINGS_EMPTY} />
@@ -746,7 +753,10 @@ function createStyles(colors: ThemeColors) {
   headerButtonRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   root: { flex: 1, backgroundColor: 'transparent' },
   topSection: { backgroundColor: 'transparent' },
-  viewRow: { flexDirection: 'row', paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  playoffRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  playoffTitle: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary },
+  backRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.lg },
+  backText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.accent },
   contentArea: { flex: 1 },
   tabPane: { flex: 1 },
   // display: 'none' (not unmounting) keeps each tab's state alive across switches.
@@ -756,7 +766,7 @@ function createStyles(colors: ThemeColors) {
   metricTabBarWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   infoNoteWrap: { marginBottom: spacing.md, gap: spacing.md },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  titleSwitch: { width: 192 },
+  titleSwitch: { width: 212 },
   center: {
     flex: 1,
     alignItems: 'center',

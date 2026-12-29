@@ -224,7 +224,15 @@ export default function LeagueRecapPanel({
     return (
       <View style={styles.root}>
         {weekStrip}
-        <EmptyState icon="newspaper-outline" title="Recap not ready yet" subtitle="Check back after this week's matchups finish scoring." />
+        <EmptyState
+          icon="newspaper-outline"
+          title="No recap yet"
+          subtitle="No completed week is ready for a recap yet. Open History for the recorded transaction timeline."
+          actionLabel="Open History"
+          onPressAction={() => setTab('history')}
+        />
+        <SeasonWrappedLauncher label="Your season, wrapped" load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />
+        <SeasonStatsLauncher load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />
       </View>
     );
   }

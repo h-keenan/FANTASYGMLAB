@@ -610,7 +610,7 @@ export default function MoreScreen({ navigation, route }: Props) {
         {savedLeaguesFailed && savedLeagues.length === 0 ? (
           <ErrorState compact title="Could not load your saved leagues" onRetry={() => setSavedLeaguesAttempt((n) => n + 1)} />
         ) : null}
-        <SectionHeading title="Leagues" topGap={16} />
+        <SectionHeading title="Saved leagues" topGap={16} />
         <Surface padding="none" style={styles.groupCard}>
           {savedLeagues.map((league) => (
             <SettingsRow

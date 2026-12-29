@@ -2,47 +2,49 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
-import AccentCard from './AccentCard';
+import StatTiles, { StatTileFrame, useTileStyles } from './StatTiles';
 import { useThemeMode } from '../context/ThemeModeContext';
 import TierGems from './TierGems';
 import { DELTA_ARROW } from '../lib/colorMeaning';
 import { resolvePlayerTier } from '../lib/playerTier';
 import { fitTileValueStep, type PlayerTile } from '../lib/playerPage';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { type ThemeColors, FS } from '../theme';
 
 /** The 3-4 big-number strip under the hero (value, vs trade price, workload, peak; also the season row: PPG, usage, last four weeks, next game): value first, label under it. Models come from lib/playerPage; nothing renders when none is known. Never red. Web twin: components/player/PlayerStatTiles.tsx. */
 export default function PlayerStatTiles({ tiles, wrapTile }: { tiles: readonly PlayerTile[]; wrapTile?: (key: string, node: React.ReactElement) => React.ReactElement }) {
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const tile0 = useTileStyles();
   if (tiles.length === 0) return null;
   const tone = { good: colors.success, neutral: colors.textPrimary, muted: colors.textSecondary } as const;
   const glyphColor = { up: colors.deltaUp, flat: colors.deltaFlat, down: colors.deltaDown } as const;
   return (
-    <View style={styles.grid} testID="player-stat-tiles">
+    <StatTiles testID="player-stat-tiles">
       {tiles.map((tile) => {
         const deltaColor = tile.delta != null ? (tile.delta > 0 ? colors.deltaUp : colors.deltaDown) : null;
         const node = (
-          <View key={tile.key} style={[styles.cell, tiles.length >= 3 ? styles.cellStrip : null]} testID={`player-tile-${tile.key}`}>
-            <AccentCard compact>
-              <View style={styles.center}>
-                <FitValue
-                  value={tile.delta != null ? `${DELTA_ARROW[tile.delta > 0 ? 'up' : 'down']} ${tile.value}` : tile.glyph ? `${DELTA_ARROW[tile.glyph]} ${tile.value}` : tile.value}
-                  color={deltaColor ?? (tile.tier ? resolvePlayerTier(tile.tier, isDark).color : tile.glyph ? glyphColor[tile.glyph] : tone[tile.tone])}
-                />
-                {tile.tier ? <TierGems tier={tile.tier} /> : null}
-                <AppText style={styles.label}>{tile.label}</AppText>
-                {tile.sub ? <AppText style={styles.sub}>{tile.sub}</AppText> : null}
-              </View>
-            </AccentCard>
-          </View>
+          <StatTileFrame key={tile.key} testID={`player-tile-${tile.key}`}>
+            <View style={tile0.valueSlot}>
+              <FitValue
+                value={tile.delta != null ? `${DELTA_ARROW[tile.delta > 0 ? 'up' : 'down']} ${tile.value}` : tile.glyph ? `${DELTA_ARROW[tile.glyph]} ${tile.value}` : tile.value}
+                color={deltaColor ?? (tile.tier ? resolvePlayerTier(tile.tier, isDark).color : tile.glyph ? glyphColor[tile.glyph] : tone[tile.tone])}
+              />
+            </View>
+            <View style={tile0.labelRow}>
+              <AppText style={styles.label} numberOfLines={1}>{tile.label}</AppText>
+              {tile.tier ? <TierGems tier={tile.tier} /> : null}
+            </View>
+            {tile.sub ? <AppText style={styles.sub}>{tile.sub}</AppText> : null}
+          </StatTileFrame>
         );
         return wrapTile ? wrapTile(tile.key, node) : node;
       })}
-    </View>
+    </StatTiles>
   );
 }
 
-const STEP_SIZE = { display: FS.display, headline: FS.headline, title: FS.title } as const;
+// The tile value is the shared tile size (FS.headline) and steps down only when a word would not fit.
+const STEP_SIZE = { display: FS.headline, headline: FS.title, title: FS.bodyLg } as const;
 
 /**
  * The big tile value: never breaks inside a word (it wraps only at spaces) and steps down the type ramp
@@ -53,7 +55,7 @@ function FitValue({ value, color }: { value: string; color: string }) {
   const step = width > 0 ? fitTileValueStep(value, width, STEP_SIZE) : 'display';
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <AppText style={{ fontSize: STEP_SIZE[step], fontWeight: '700', color, textAlign: 'left' }} numberOfLines={2} testID="player-tile-value">
+      <AppText style={{ fontSize: STEP_SIZE[step], fontWeight: '700', color, textAlign: 'left', fontVariant: ['tabular-nums'] }} numberOfLines={1} testID="player-tile-value">
         {value}
       </AppText>
     </View>
@@ -62,11 +64,7 @@ function FitValue({ value, color }: { value: string; color: string }) {
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    cell: { flexBasis: '48%', flexGrow: 1 },
-    cellStrip: { flexBasis: '22%' },
-    center: { alignItems: 'flex-start' },
-    label: { fontSize: FS.label, fontWeight: '600', textAlign: 'left', color: colors.textSecondary },
+    label: { fontSize: FS.caption, lineHeight: 16, textAlign: 'left', color: colors.textSecondary },
     sub: { fontSize: FS.caption, textAlign: 'left', color: colors.textSecondary },
   });
 }

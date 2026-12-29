@@ -113,7 +113,7 @@ function createStyles(colors: ThemeColors) {
     input: { flex: 1, minHeight: 44, fontSize: FS.body, color: colors.textPrimary },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     positions: { flex: 1, minWidth: 0 },
-    sortButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: spacing.sm, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.cardBorder, backgroundColor: colors.background, flexShrink: 1 },
+    sortButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: spacing.sm, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.cardBorder, backgroundColor: colors.glassInset, flexShrink: 1 },
     sortText: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
     explainer: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, backgroundColor: colors.accentMuted },
     explainerText: { flex: 1, fontSize: FS.bodySm, color: colors.textSecondary },

@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 
 import AccentCard from '../components/AccentCard';
+import CompactModule from '../components/CompactModule';
 import CircularProgressRing from '../components/CircularProgressRing';
 import EmptyState from '../components/EmptyState';
 import IconRow from '../components/IconRow';
@@ -275,9 +276,16 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
 
         {tab === 'overview' && !locked ? (
           <>
-        <SectionHeading title="Your draft stance" topGap={16} />
         {posture ? (
-          <AccentCard accent={toneColorMap(colors)[posture.tone] ?? colors.accent}>
+          <CompactModule
+            id="draft.stance"
+            title="Your draft stance"
+            icon="picks"
+            tone="accent"
+            defaultOpen
+            value={posture.label}
+            parts={[{ key: 'firsts', text: `${posture.first_rounders ?? 0} firsts` }, { key: 'picks', text: `${posture.pick_count ?? 0} picks` }]}
+          >
             <View style={styles.postureHead}>
               <ToneBadge label={posture.label} color={toneColorMap(colors)[posture.tone] ?? colors.accent} />
               <View style={styles.postureChips}>
@@ -312,7 +320,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
                 note={`Roster Power ${formatRank(posture.power_rank, posture.power_rank_tied)} · Franchise ${formatRank(posture.franchise_rank, posture.franchise_rank_tied)}`}
               />
             </View>
-          </AccentCard>
+          </CompactModule>
         ) : (
           <EmptyState
             icon="information-circle-outline"
@@ -550,7 +558,7 @@ function createStyles(colors: ThemeColors) {
   headerButtonRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   root: { flex: 1, backgroundColor: 'transparent' },
   container: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
+  content: { padding: spacing.lg, paddingBottom: spacing.xl * 4, gap: spacing.lg },
   center: {
     flex: 1,
     alignItems: 'center',
@@ -577,7 +585,7 @@ function createStyles(colors: ThemeColors) {
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
-  tileRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  tileRow: { gap: spacing.sm },
   tileChevron: { marginLeft: 'auto' },
   tile: {
     flexBasis: '30%',

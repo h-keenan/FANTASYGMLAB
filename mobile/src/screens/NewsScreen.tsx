@@ -154,6 +154,7 @@ export default function NewsScreen({ route }: { route?: { params?: NewsParams } 
 /** The News section switch (NFL / My league): a shared SegmentedControl under the title row. */
 function SectionSelect({ tab, onTab }: { tab: NewsTab; onTab: (tab: NewsTab) => void }) {
   return (
+    <View style={{ width: 212 }}>
     <SegmentedControl<NewsTab>
       testID="news-section-select"
       options={[
@@ -163,6 +164,7 @@ function SectionSelect({ tab, onTab }: { tab: NewsTab; onTab: (tab: NewsTab) => 
       active={tab}
       onChange={onTab}
     />
+    </View>
   );
 }
 
@@ -204,7 +206,7 @@ function MyLeagueNews({ params, section }: { params: NewsParams; section: React.
   }, [params?.leagueId]);
   const league = params?.leagueId ? { leagueId: params.leagueId, leagueName: params.leagueName ?? 'League' } : last;
   const sectionRow = (
-    <View style={styles.header}>
+    <View style={[styles.header, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
       <LargeTitle>{NEWS_COPY.title}</LargeTitle>
       {section}
     </View>
@@ -311,6 +313,9 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
         <View style={styles.controls} testID="news-controls">
           <View style={styles.titleRow}>
             <LargeTitle>{NEWS_COPY.title}</LargeTitle>
+            <SectionSelect tab={tab} onTab={onTab} />
+          </View>
+          <View style={styles.filterRow}>
             <FilterDropdownButton<string>
               select
               label="News type"
@@ -320,7 +325,6 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
               testID="news-type-select"
             />
           </View>
-          <SectionSelect tab={tab} onTab={onTab} />
         </View>
       )}
 
@@ -521,6 +525,7 @@ function createStyles(colors: ThemeColors) {
     container: { flex: 1, backgroundColor: 'transparent' },
     controls: { paddingHorizontal: spacing.lg, gap: spacing.sm, marginBottom: spacing.md },
     titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+    filterRow: { flexDirection: 'row', marginTop: spacing.sm },
     listContent: { padding: spacing.lg, paddingTop: 0, paddingBottom: spacing.xl * 3 },
     sectionHeader: { paddingTop: spacing.sm, paddingBottom: spacing.xs },
     sectionHeaderText: {
