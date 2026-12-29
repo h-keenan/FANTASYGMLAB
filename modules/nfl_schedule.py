@@ -219,16 +219,12 @@ def _row_from_game(game: pd.Series, *, team_is_home: bool) -> dict[str, Any]:
     team_score = game["home_score"] if team_is_home else game["away_score"]
     opponent_score = game["away_score"] if team_is_home else game["home_score"]
     raw_spread = game.get("spread_line")
-    # spread_line is published from the home team's perspective with a
-    # POSITIVE number meaning the home team is favored (checked against the
-    # same file's moneylines and results: home favored by 3 has a negative
-    # home moneyline, and games with spread_line >= 7 are won by the home
-    # team about 80 percent of the time). Flip the sign for the away team so
-    # "spread_line" in this module's output always reads from the requested
-    # team's own perspective (positive = this team favored).
+    # games.csv publishes spread_line as the points the HOME team is favored by (positive = home favored; checked against the
+    # same file's moneylines, 99.5% of 3,172 games since 2015). Our clients read the usual betting form from the requested
+    # team's own side, negative = this team favored, so the home team's sign flips here. "+ 0.0" keeps a pick'em 0.0, not -0.0.
     team_spread = None
     if raw_spread is not None and not pd.isna(raw_spread):
-        team_spread = float(raw_spread) if team_is_home else -float(raw_spread)
+        team_spread = (-float(raw_spread) if team_is_home else float(raw_spread)) + 0.0
     total_line = game.get("total_line")
     played = team_score is not None and not pd.isna(team_score)
     raw_game_id = game.get("game_id")

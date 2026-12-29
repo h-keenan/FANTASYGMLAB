@@ -460,8 +460,7 @@ def build_roster_plan(
     """The roster plan. Deterministic: the same inputs give the same plan, ids and order.
 
     ``game_lines`` maps an NFL team code to its next game that has not started: ``week``, ``opponent``, ``is_home``,
-    ``spread_line`` (the team's own side, positive = this team is favored, as nflverse publishes it: the home team's
-    line is positive when the home team is favored) and ``total_line``, as ``modules.nfl_schedule`` publishes them.
+    ``spread_line`` (the team's own side in the usual betting form, negative = this team is favored) and ``total_line``, as ``modules.nfl_schedule`` publishes them.
     They are cited as one fact on a lineup start and a waiver add, never as a score or a reason to pick one player over
     another.
 
@@ -1431,8 +1430,8 @@ def _line_fact(row: Mapping[str, Any], game_lines: Mapping[str, Mapping[str, Any
         return None
     team, opp = row["team"], _text(game.get("opponent")).upper()
     where = "vs" if game.get("is_home") else "at"
-    implied = (total + spread) / 2
-    side = f"{team} is favored by {spread:g}" if spread > 0 else (f"{team} is an underdog by {abs(spread):g}" if spread < 0 else f"{team} is a pick'em")
+    implied = (total - spread) / 2
+    side = f"{team} is favored by {abs(spread):g}" if spread < 0 else (f"{team} is an underdog by {spread:g}" if spread > 0 else f"{team} is a pick'em")
     when = "" if week is not None or game.get("week") is None else f"Week {game.get('week')}: "
     return _fact(
         "nfl_schedule.team_matchup_for_week",
