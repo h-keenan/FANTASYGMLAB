@@ -163,3 +163,15 @@ def test_a_real_league_is_started_from_this_pool_not_the_sim_pool(data):
     assert all(re.fullmatch(r"00-\d{7}|DEF:[A-Z]{2,3}", p) for p in snap.pids)
     assert snap.bye_weeks == real_clock.bye_weeks(real_clock.games_from_nflverse(_game_rows()), SEASON, 18)
     assert any("draft position only" in n for n in snap.notes)
+
+
+def test_kickers_and_defenses_are_ranked_by_last_seasons_points_and_everyone_else_by_the_model(data, pool):
+    last = real_pool.Season(2024, data.snapshots(2024), SCORING)
+    rows = {r["pid"]: r for r in pool.rows}
+    for pos in ("K", "DEF"):
+        for pid, row in rows.items():
+            if row["pos"] != pos or not last.pts.get(pid) or not last.games.get(pid):
+                continue
+            assert row["extra"]["expected"] == pytest.approx(last.pts[pid] / 17, abs=0.01), pid
+    qb = next(r for r in pool.rows if r["pos"] == "QB" and r["extra"]["basis"] == "history")
+    assert qb["extra"]["expected"] != pytest.approx(last.pts.get(qb["pid"], 0.0) / 17, abs=0.01)  # a quarterback still gets the shrunk, weighted model

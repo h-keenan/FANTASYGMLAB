@@ -41,6 +41,10 @@ HISTORY = 3  # seasons of production read, newest first
 WEIGHTS = (1.0, 0.55, 0.30)
 PRIOR_GAMES = 4.0
 DEF_PRIOR_GAMES = 10.0
+# Kickers and defenses: the weighted, shrunk model ranked them no better than last season's points. Tested on 2023, 2024 and 2025, each ranked from
+# earlier seasons only: the simple rule has the better rank correlation with the real points in 2024 and 2025 (2023 is a tie for defenses and a win
+# for the model for kickers), so it is used (scripts/real_pool_quality.py prints the numbers). A player with no points last season is ranked by the model.
+SIMPLE_POSITIONS = ("K", "DEF")
 TYPICAL_AVAILABILITY = 0.80
 AVAILABILITY_PRIOR = 0.5  # weight, in seasons, of the 80% prior
 SEASON_GAMES = 17
@@ -270,6 +274,9 @@ class Model:
         pts, games, share = self.history(pid)
         if games <= 0:
             return None
+        if pos in SIMPLE_POSITIONS and self.seasons and self.seasons[0].pts.get(pid) and self.seasons[0].games.get(pid):
+            last = self.seasons[0]  # kickers and defenses: last season's points, as they are (see SIMPLE_POSITIONS)
+            return last.pts[pid] / last.games[pid], last.pts[pid] / SEASON_GAMES
         k = DEF_PRIOR_GAMES if pos == "DEF" else PRIOR_GAMES
         mean = (pts + k * self.prior[pos]) / (games + k)
         wsum = sum(WEIGHTS[: len(self.seasons)])
@@ -301,6 +308,7 @@ METHOD_NOTES = (
     "Expected points come from our own scoring of past seasons of nflverse stats.",
     "Rookies and players with no games in the last three seasons are ranked by draft position only: the bucket of the overall pick sets a share of the "
     "position's typical player, measured from the three rookie classes before. Undrafted players get the undrafted bucket.",
+    "Kickers and defenses are ranked by last season's points: in tests on 2023, 2024 and 2025 that matched or beat the weighted model in most seasons.",
     ATTRIBUTION,
 )
 
