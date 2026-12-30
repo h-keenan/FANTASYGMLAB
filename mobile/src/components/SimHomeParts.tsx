@@ -126,7 +126,7 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
           </View>
           <View style={[styles.side, styles.sideRight]}>
             <View style={[styles.grow, { alignItems: 'flex-end' }]}>
-              <AppText style={[styles.sideName, { textAlign: 'right' }]} numberOfLines={1}>{model.opponentName}</AppText>
+              <AppText style={[styles.sideName, { textAlign: 'right' }]}>{model.opponentName}</AppText>
               <AppText style={styles.caption}>{`proj ${(model.oppProj ?? 0).toFixed(1)}`}</AppText>
             </View>
             <SimTeamLink teamId={model.opponentId} name={model.opponentName} size="card" hideName />
