@@ -166,7 +166,7 @@ class InMemoryLeagueBackend:
             hit = self._hits(table, filters)
             for r in hit:
                 after = {**r, **copy.deepcopy(dict(values))}
-                if self._clash(table, [o for o in self.tables.get(table, []) if o is not r], after):
+                if table in self.UNIQUE_ACTIVE_TID and self._clash(table, [o for o in self.tables.get(table, []) if o is not r], after):
                     return [], CONFLICT  # the database's unique index, on an update
             for r in hit:
                 r.update(copy.deepcopy(dict(values)))
