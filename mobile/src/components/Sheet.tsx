@@ -41,6 +41,12 @@ export type SheetProps = {
    * the footer, and only the grab bar drags. Never nest a FlatList in the default scroll body.
    */
   fill?: boolean;
+  /**
+   * Android Back while a step is open INSIDE the sheet (a Filters panel): it goes back one step instead of closing. Only Back may do
+   * this. The X, a swipe and a tap outside always close: a swipe has already slid the card off screen, so an `onClose` that keeps the
+   * sheet open would leave an empty dimmed page.
+   */
+  onBack?: () => void;
   /** Before the title (a side's colour dot). */
   leading?: ReactNode;
   testID?: string;
@@ -59,7 +65,7 @@ export type SheetProps = {
  * the Modal, so keep anything that must survive in the CALLER's state, not inside
  * the sheet.
  */
-export function Sheet({ open: openProp, onClose, title, description, children, footer, hideTitle = false, scrollToY = null, fill = false, leading, testID }: SheetProps) {
+export function Sheet({ open: openProp, onClose, title, description, children, footer, hideTitle = false, scrollToY = null, fill = false, onBack, leading, testID }: SheetProps) {
   const scrollRef = useRef<ScrollView>(null);
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -139,7 +145,7 @@ export function Sheet({ open: openProp, onClose, title, description, children, f
 
   return (
     <SheetClosingContext.Provider value={null}>
-    <SheetModal unmanaged visible={presented && !hidden} transparent animationType="none" onRequestClose={onClose} onDismiss={finished} statusBarTranslucent>
+    <SheetModal unmanaged visible={presented && !hidden} transparent animationType="none" onRequestClose={onBack ?? onClose} onDismiss={finished} statusBarTranslucent>
       <View style={styles.backdrop}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]} />
         <PopupBackdrop onPress={onClose} label={`Close ${shown.title}`} />

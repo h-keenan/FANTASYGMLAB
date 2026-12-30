@@ -57,3 +57,14 @@ test("tap outside has one implementation, and a form with typed text does not lo
     assert.ok(dirty.length >= count, `${name}: ${dirty.length} dirty form cards, expected ${count}`);
   }
 });
+
+test("only Android Back may step back inside a sheet: a swipe, the X and a tap outside always close it", () => {
+  // A swipe has already slid the card off screen, so an onClose that keeps the sheet open leaves an empty dimmed page.
+  const sheet = read("components/Sheet.tsx");
+  assert.match(sheet, /onRequestClose=\{onBack \?\? onClose\}/);
+  assert.equal((sheet.match(/onBack \?\? onClose/g) ?? []).length, 1);
+  const picker = read("components/TradePickerSheet.tsx");
+  const onClose = /onClose=\{\(\) => \{([\s\S]*?)\n {6}\}\}/.exec(picker)?.[1] ?? "";
+  assert.match(onClose, /onClose\(\);/);
+  assert.doesNotMatch(onClose, /closeFilters|return;/);
+});

@@ -503,7 +503,7 @@ export default function PercentileExplorerSheet({
                 />
               </>
             ) : null}
-</View>
+      </View>
     </Sheet>
   );
 }
@@ -554,7 +554,7 @@ function createStyles(colors: ThemeColors) {
     rowValue: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
     more: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     moreText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
-        compare: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
+    compare: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
     side: { flex: 1, padding: spacing.sm, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: radii.md, backgroundColor: colors.surface },
     sideId: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 },
     sideName: { flex: 1, fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },

@@ -155,12 +155,9 @@ export default function TradePickerSheet<T = unknown>({
   return (
     <Sheet
       open={!hidden && !hiddenExternal}
-      // Back / swipe / tap outside / the X: the open Filters panel is a step inside the sheet, so it closes first.
+      // Android Back leaves the Filters panel first; every other way out closes the sheet.
+      onBack={filtersOpen ? () => dispatch({ type: 'closeFilters' }) : undefined}
       onClose={() => {
-        if (filtersOpen) {
-          dispatch({ type: 'closeFilters' });
-          return;
-        }
         closeKeyboard();
         onClose();
       }}

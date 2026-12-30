@@ -258,8 +258,9 @@ export function SheetModal({
   // The Sim's banners draw inside the topmost shown pop-up (lib/simBannerHost.ts); the app root draws them when none is shown.
   useEffect(() => {
     if (nested || !visible) return undefined;
-    bannerHosts.register(layerId);
+    // The host first: registering tells the dialog and toast hosts to look it up.
     popupHosts.set(layerId, myHost);
+    bannerHosts.register(layerId);
     return () => {
       bannerHosts.unregister(layerId);
       popupHosts.delete(layerId);
