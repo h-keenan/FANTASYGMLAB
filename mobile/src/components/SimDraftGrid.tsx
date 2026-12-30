@@ -34,7 +34,7 @@ export function SimDraftGrid({ draft, teams, onOpen }: { draft: SimDraftState; t
           {grid.teams.map((t) => (
             <View key={t.team_id} style={[styles.head, t.is_you && { borderBottomColor: colors.accent, borderBottomWidth: 3 }]}>
               <SimDraftEmblem name={t.name} you={t.is_you} />
-              <AppText style={[styles.headName, t.is_you && { color: colors.accent }]} numberOfLines={1}>
+              <AppText style={[styles.headName, t.is_you && { color: colors.accent }]} numberOfLines={2}>
                 {t.is_you ? 'You' : t.name}
               </AppText>
             </View>
