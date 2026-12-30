@@ -311,7 +311,9 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
   // The verdict is stored with the offer it answers, so a changed offer
   // never shows the old verdict (no reset effect needed).
   const [verdictFor, setVerdictFor] = useState<{ key: string; verdict: SimTradeVerdict | null } | null>(null);
-  const [previewing, setPreviewing] = useState(false);
+  // The offer a preview read is running for: the skeleton shows only while that is still the offer on screen, so changing or
+  // emptying the offer meanwhile never leaves it up.
+  const [previewFor, setPreviewFor] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sheetSide, setSheetSide] = useState<"give" | "get" | null>(null);
   const closed = simTradeClosedReason(game);
@@ -382,10 +384,10 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
     if (!payload || closed || singletonMessage) return;
     let cancelled = false;
     const id = setTimeout(async () => {
-      setPreviewing(true);
+      setPreviewFor(key);
       const body = await call(() => api.previewSimTrade(gameId, payload));
       if (!cancelled) {
-        setPreviewing(false);
+        setPreviewFor((current) => (current === key ? null : current));
         setVerdictFor({ key, verdict: body?.verdict ?? null });
       }
     }, 300);
@@ -499,7 +501,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
               <div aria-live="polite" className="flex flex-col gap-2">
                 {singletonMessage ? <SimTradeWarning message={singletonMessage} /> : null}
                 {(game.settings.kd_v ?? 0) < 1 ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="trade-kd-locked">{SIM_KD_LOCKED_NOTE}</p> : null}
-                {previewing && !verdict && !singletonMessage ? <SkeletonCard lines={3} /> : null}
+                {previewFor === key && simTradePayload(draft) && !verdict && !singletonMessage ? <SkeletonCard lines={3} /> : null}
                 {verdict && !singletonMessage ? (
                   <VerdictCard key={`${key}-${verdict.decision}`} verdict={verdict} />
                 ) : null}

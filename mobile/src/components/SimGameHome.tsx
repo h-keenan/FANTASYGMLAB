@@ -58,6 +58,7 @@ import {
 import type { SimTab } from '../lib/simGameFlow';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
+import RefreshFailedStrip from './RefreshFailedStrip';
 
 /**
  * The game's landing tab: this week's head-to-head, what to do this week,
@@ -170,6 +171,16 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
   return (
     <SimClaimBusyContext.Provider value={claimBusyId}>
     <View style={common.stack} testID="sim-home">
+      {/* A re-read that failed (after the week moved on, say) keeps the last Home on screen and says so, with Retry. */}
+      {failed ? (
+        <RefreshFailedStrip
+          testID="sim-home-refresh-failed"
+          onRetry={() => {
+            setFailed(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      ) : null}
       <SimRealismBanner ctx={ctx} />
       <SimHomeHero model={hero} onOpen={() => onTab('team')} />
       {thisWeek ? <SimThisWeekCard model={thisWeek} youName={youName} onOpenPlayer={ctx.openPlayer} onSetLineup={() => onTab('team')} onMatchup={() => setMatchupOpen(true)} /> : null}

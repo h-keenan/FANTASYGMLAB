@@ -526,6 +526,9 @@ function CutdownStage({ off, ctx, onTrade, onTeam }: { off: SimOffseason; ctx: S
   const { gameId, game, call } = ctx;
   const teamId = game.you?.team_id;
   const [roster, setRoster] = useState<SimTeamRosterResponse | null>(null);
+  // The roster read failed (nothing to show yet): said with Retry, never a loading skeleton that never ends.
+  const [rosterFailed, setRosterFailed] = useState(false);
+  const [rosterAttempt, setRosterAttempt] = useState(0);
   const picks = useSimPicks(ctx);
   const r = off.roster;
 
@@ -535,15 +538,21 @@ function CutdownStage({ off, ctx, onTrade, onTeam }: { off: SimOffseason; ctx: S
     api
       .getSimGameTeam(gameId, teamId)
       .then((body) => {
-        if (!cancelled && !body.reason) setRoster(body);
+        if (cancelled) return;
+        if (body.reason) setRosterFailed(true);
+        else {
+          setRosterFailed(false);
+          setRoster(body);
+        }
       })
       .catch(() => {
-        /* the summary above still works */
+        // The summary above still works; the list says it did not load.
+        if (!cancelled) setRosterFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [gameId, teamId, ctx.tick]);
+  }, [gameId, teamId, ctx.tick, rosterAttempt]);
 
   async function cut(player: SimGamePlayer) {
     const body = await call(() => api.cutSimPlayer(gameId, player.id));
@@ -608,7 +617,9 @@ function CutdownStage({ off, ctx, onTrade, onTeam }: { off: SimOffseason; ctx: S
             </SimIconButton>
           </div>
         ) : null}
-        {players.length === 0 ? (
+        {players.length === 0 && rosterFailed ? (
+          <EmptyState title="Could not load your roster" subtitle="Check your connection and try again." actionLabel="Try again" onAction={() => { setRosterFailed(false); setRosterAttempt((n) => n + 1); }} />
+        ) : players.length === 0 ? (
           <SkeletonList label="your roster" count={5} />
         ) : (
           players.map((player) => (

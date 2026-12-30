@@ -95,7 +95,9 @@ export function SimPlayerBrowser({
   const debouncedText = useSimDebounced(text, PLAYER_SEARCH_DEBOUNCE_MS);
   const [items, setItems] = useState<SimGamePlayer[]>([]);
   const [total, setTotal] = useState(0);
-  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  // The last answer and the filter it was for: when the filter moves on, the rows (or error) on screen belong to the old one, so
+  // the list shows as loading again until the new answer lands, never the old filter's result at full strength.
+  const [answer, setAnswer] = useState<{ key: string | null; status: "ready" | "error" }>({ key: null, status: "ready" });
   const [attempt, setAttempt] = useState(0);
   // A failed re-read or "Show more" keeps the rows on screen with a Retry strip (lib/loadState.ts); only a failed read for a
   // filter that has no rows of its own yet is an error, so another filter's rows are never shown as this one's.
@@ -142,19 +144,20 @@ export function SimPlayerBrowser({
         setTotal(body.total ?? 0);
         // Only a read that put rows on screen counts as something to keep (an empty answer has nothing to protect).
         itemsFilterKey.current = got.length > 0 || filter.page > 1 ? windowKey : null;
-        setState("ready");
+        setAnswer({ key: windowKey, status: "ready" });
         onItems?.(got);
       })
       .catch(() => {
         if (controller.signal.aborted) return;
         if (itemsFilterKey.current === windowKey) setRefreshFailed(true);
-        else setState("error");
+        else setAnswer({ key: windowKey, status: "error" });
       });
     return () => controller.abort();
     // onItems is a stable setter from the caller; refetch on refreshKey / retry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId, query, refreshKey, attempt]);
 
+  const state: "loading" | "ready" | "error" = answer.key !== windowKey ? "loading" : answer.status;
   const suppressed = simSuppressedBadges(items);
   const rows = simWindow(items, wide ? items.length : visible);
   return (
@@ -216,7 +219,7 @@ export function SimPlayerBrowser({
           title={SIM_LOAD_ERROR.players}
           subtitle="Check your connection and try again."
           actionLabel="Try again"
-          onAction={() => setAttempt((n) => n + 1)}
+          onAction={() => { setAnswer({ key: null, status: "ready" }); setAttempt((n) => n + 1); }}
         />
       ) : items.length === 0 ? (
         <EmptyState title={emptyTitle} subtitle="Try a different search or filter." />

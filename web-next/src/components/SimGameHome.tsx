@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -166,6 +167,8 @@ export function SimHomeTab({
   }
 
   const names = { ...leagueNames, ...Object.fromEntries((home.standings?.rows ?? []).map((r) => [r.team_id, r.name])) };
+  // A re-read that failed (after the week moved on, say) keeps the last Home on screen and says so, with Retry.
+  const staleStrip = failed ? <RefreshFailedStrip testId="sim-home-refresh-failed" onRetry={() => { setFailed(null); setAttempt((n) => n + 1); }} /> : null;
   const sheet = claiming ? (
     <ClaimSheet ctx={ctx} player={claiming.player} roster={claiming.roster} onClose={() => setClaiming(null)} onClaimed={(next) => { setClaims(next); ctx.bump(); }} />
   ) : null;
@@ -206,6 +209,7 @@ export function SimHomeTab({
     return (
       <SimClaimBusyContext.Provider value={claimBusyId}>
       <div className="flex flex-col gap-3" data-testid="sim-home">
+        {staleStrip}
         <SimRealismBanner ctx={ctx} />
         {heroNode}
         {weekNode}
@@ -237,6 +241,7 @@ export function SimHomeTab({
     <SimClaimBusyContext.Provider value={claimBusyId}>
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start" data-testid="sim-home">
       <div className="flex flex-col gap-4">
+        {staleStrip}
         <SimRealismBanner ctx={ctx} />
         {heroNode}
         {weekNode}
