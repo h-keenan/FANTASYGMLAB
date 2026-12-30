@@ -63,6 +63,8 @@ import {
 import { spacing, type ThemeColors, FS, radii } from '../theme';
 import { playerSurname, shortPlayerName } from '../lib/playerNameDisplay';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
+import { createQueueSaver, type QueueSaveStatus, type QueueSaver } from '../lib/draftQueueSaver';
+import RefreshFailedStrip from './RefreshFailedStrip';
 
 type Panel = 'clock' | 'board' | 'queue' | 'recap';
 
@@ -72,8 +74,6 @@ type Panel = 'clock' | 'board' | 'queue' | 'recap';
  * Clock, Best (search, one filter/sort row), Queue and Recap (your roster by need and the pick log). The pick clock runs only on your turn; at zero,
  * and while AUTO DRAFT is on, your queue goes first and then your chosen mode picks. A pick resolves every AI pick up to your next turn in one call.
  */
-/** Automatic tries after a failed queue save (a new edit starts over). */
-const QUEUE_SAVE_RETRIES = 2;
 
 export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (recap: SimDraftRecap | null) => void }) {
   const { gameId, game, call } = ctx;
@@ -103,14 +103,24 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const [attempt, setAttempt] = useState(0);
   const [fullBoard, setFullBoard] = useState(false);
   const queueLoaded = useRef(false);
-  const [queueSaveTry, setQueueSaveTry] = useState(0);
-  const queueSaveFails = useRef({ key: '', count: 0 });
-  // The queue as last saved (or read from the server), and the queue on screen: a refetch must not overwrite edits not yet saved.
-  const saved = useRef<string>('');
-  const queueNow = useRef<string[]>([]);
+  // Saves the queue one request at a time, newest last, a few tries, then "not saved" with Retry (lib/draftQueueSaver.ts).
+  const [queueStatus, setQueueStatus] = useState<QueueSaveStatus>('saved');
+  const saver = useRef<QueueSaver | null>(null);
+  const callRef = useRef(call);
   useEffect(() => {
-    queueNow.current = queue.ids;
+    callRef.current = call;
   });
+  useEffect(() => {
+    const created = createQueueSaver({
+      send: async (ids) => Boolean(await callRef.current(() => api.putSimDraftQueue(gameId, ids))),
+      onStatus: setQueueStatus,
+    });
+    saver.current = created;
+    return () => {
+      created.dispose();
+      if (saver.current === created) saver.current = null;
+    };
+  }, [gameId]);
 
   // The first load, and after a conflict/retry.
   useEffect(() => {
@@ -127,9 +137,10 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         setDraft(body.draft ?? null);
         setHint(body.hint ?? null);
         const serverQueue = body.draft?.queue ?? [];
-        const unsaved = queueLoaded.current && queueNow.current.join(',') !== saved.current;
+        // A refetch must not overwrite edits not yet saved.
+        const unsaved = queueLoaded.current && Boolean(saver.current?.hasUnsaved());
         if (!unsaved) {
-          saved.current = serverQueue.join(',');
+          saver.current?.markSaved(serverQueue);
           dispatchQueue({ type: 'set', ids: serverQueue });
         }
         queueLoaded.current = true;
@@ -157,25 +168,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   // Persist the queue shortly after it changes (auto-pick reads it server-side).
   useEffect(() => {
     if (!queueLoaded.current) return;
-    const key = queue.ids.join(',');
-    if (key === saved.current) return;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    const id = setTimeout(() => {
-      // Saved only once the server says so: a failed save is tried again, so auto-pick never drafts from an older queue than the one shown.
-      void call(() => api.putSimDraftQueue(gameId, queue.ids)).then((body) => {
-        if (body) saved.current = key;
-        // Tried again a few times only: each failure is announced, and a refusal (the draft moved on) would never succeed.
-        else if (queueSaveFails.current.key !== key || queueSaveFails.current.count < QUEUE_SAVE_RETRIES) {
-          queueSaveFails.current = { key, count: queueSaveFails.current.key === key ? queueSaveFails.current.count + 1 : 1 };
-          retryTimer = setTimeout(() => setQueueSaveTry((n) => n + 1), 4000);
-        }
-      });
-    }, 500);
-    return () => {
-      clearTimeout(id);
-      if (retryTimer) clearTimeout(retryTimer);
-    };
-  }, [queue.ids, gameId, call, queueSaveTry]);
+    saver.current?.request(queue.ids);
+  }, [queue.ids]);
 
   // Best player still on the board by ADP: the bar's avatar line when the server has no pick suggestion for you.
   const [topAvailable, setTopAvailable] = useState<SimGamePlayer | null>(null);
@@ -488,6 +482,9 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const survival = simDraftSurvival(draft, survivalTargets, needPills);
   return (
     <View style={common.stack}>
+      {queueStatus === 'failed' ? (
+        <RefreshFailedStrip testID="queue-not-saved" text="Queue not saved. Auto-pick may use an older queue until it saves." onRetry={() => saver.current?.retry()} />
+      ) : null}
       {panel === 'clock' ? (
       <CompactModule
         id="draft.clock"
