@@ -15,7 +15,7 @@ import type { SimCtx } from "@/components/SimGameParts";
 import { useSimAutoSet } from "@/components/useSimAutoSet";
 import { api } from "@/lib/api";
 import { simAdvanceLabel } from "@/lib/simGame";
-import { simAdvanceButtonLabel, simAdvanceState, simLineupIssues, type SimZeroStarter } from "@/lib/simLayout";
+import { simAdvanceButtonLabel, simAdvanceState, simAdvanceWhenLineupUnread, simLineupIssues, type SimZeroStarter } from "@/lib/simLayout";
 
 /**
  * The persistent bottom action bar for the in-season tabs: Advance week
@@ -28,6 +28,8 @@ export function SimActionBar({ ctx, paywalled, advancing, onAdvance, onSimTo, on
   const pill = usePillState();
   const { gameId, game } = ctx;
   const [issues, setIssues] = useState<{ empty: string[]; zero: SimZeroStarter[] }>({ empty: [], zero: [] });
+  // The latest lineup read failed: that is "not checked", never "no empty slots" (Advance then asks before it plays).
+  const [lineupUnread, setLineupUnread] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const auto = useSimAutoSet(ctx);
@@ -40,6 +42,7 @@ export function SimActionBar({ ctx, paywalled, advancing, onAdvance, onSimTo, on
       .getSimLineup(gameId)
       .then((body) => {
         if (cancelled) return;
+        setLineupUnread(false);
         const next = simLineupIssues(body.slots ?? [], body.warnings ?? []);
         const sig = JSON.stringify([next.empty, next.zero]);
         setIssues(next);
@@ -48,13 +51,16 @@ export function SimActionBar({ ctx, paywalled, advancing, onAdvance, onSimTo, on
         if (sig !== issuesSig.current) setConfirming(false);
         issuesSig.current = sig;
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setLineupUnread(true);
+      });
     return () => {
       cancelled = true;
     };
   }, [gameId, ctx.tick, game]);
 
-  const state = simAdvanceState(game, issues.empty, issues.zero);
+  const baseState = simAdvanceState(game, issues.empty, issues.zero);
+  const state = lineupUnread ? simAdvanceWhenLineupUnread(baseState) : baseState;
   const tapAdvance = () => {
     if (state.confirm && !confirming) setConfirming(true);
     else {
@@ -82,6 +88,7 @@ export function SimActionBar({ ctx, paywalled, advancing, onAdvance, onSimTo, on
   const lineupText = [
     ...issues.zero.map((z) => `${shortPlayerName(z.name)} (${z.label}) ${z.reason === "bye" ? "is on a bye" : "is out"} and will score 0 this week.`),
     ...(issues.empty.length > 0 ? [`${issues.empty.join(", ")} ${issues.empty.length === 1 ? "is" : "are"} empty and will score 0 unless a healthy bench player fits.`] : []),
+    ...(lineupUnread && issues.empty.length + issues.zero.length === 0 ? ["We could not check your lineup for empty slots."] : []),
   ].join(" ");
   const reasonId = "sim-advance-reason";
   // The accessible name starts with the visible text (WCAG 2.5.3), then adds the plain-language detail.

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
@@ -32,6 +32,7 @@ export default function SimOffseasonBar({ ctx, onTab, orb, tab }: { ctx: SimCtx;
   const { gameId, call } = ctx;
   const [off, setOff] = useState<SimOffseason | null>(null);
   const [busy, setBusy] = useState(false);
+  const running = useRef(false);
   const [confirmAuto, setConfirmAuto] = useState(false);
   // The bar (game menu, page tabs, action) always stays. A slow or failed offseason read shows inside it with a retry; it never removes the bar.
   const [loadState, setLoadState] = useState<'loading' | 'failed' | 'ready'>('loading');
@@ -65,8 +66,12 @@ export default function SimOffseasonBar({ ctx, onTab, orb, tab }: { ctx: SimCtx;
 
   const run = useCallback(
     async (fn: () => Promise<SimOffseasonResponse>, message?: (body: SimOffseasonResponse) => string, action?: SimStageAction) => {
+      // One stage action at a time: a second tap in the same frame (state is stale there) must not send it twice.
+      if (running.current) return;
+      running.current = true;
       setBusy(true);
       const body = await call(fn);
+      running.current = false;
       setBusy(false);
       if (body) {
         if (body.offseason) setOff(body.offseason);

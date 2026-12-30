@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SIM_ASSET_ALL, simAdvanceState, simEmptySlotLabels, simLineupIssues, simAutoSetMessage, simScoreboardLabel, simMatchupStatus, simMatchupMargin, simLineupDiff, simFilterGroups, simGroupByPosition, simSideSummary, simTradeFit, SIM_REVIEW_VIEWS, simReviewViewFor, simOpenKey, simParseOpen, simPreview, simSeeAllLabel, simWindow } from "./simLayout";
+import { SIM_ASSET_ALL, simAdvanceState, simAdvanceWhenLineupUnread, simEmptySlotLabels, simLineupIssues, simAutoSetMessage, simScoreboardLabel, simMatchupStatus, simMatchupMargin, simLineupDiff, simFilterGroups, simGroupByPosition, simSideSummary, simTradeFit, SIM_REVIEW_VIEWS, simReviewViewFor, simOpenKey, simParseOpen, simPreview, simSeeAllLabel, simWindow } from "./simLayout";
 
 describe("simLayout", () => {
   it("namespaces and parses open state", () => {
@@ -109,5 +109,18 @@ describe("simLayout", () => {
     expect(simMatchupMargin({ home: "a", away: "b", home_pts: 68.9, away_pts: 140.7 }, names)).toBe("Flex Appeal won by 71.8");
     expect(simMatchupMargin({ home: "a", away: "b", home_pts: 90, away_pts: 90 }, names)).toBe("Tie");
     expect(simMatchupMargin({ home: "a", away: "b", home_pts: null, away_pts: null }, names)).toBe("Not played yet");
+  });
+  it("a failed lineup read asks before advancing, and never hides a cut or a problem already found", () => {
+    const game = { week: 3, phase: "regular_season" };
+    const clean = simAdvanceState(game, []);
+    expect(clean.confirm).toBeNull();
+    const unread = simAdvanceWhenLineupUnread(clean);
+    expect(unread.blocked).toBe(false);
+    expect(unread.confirm).toMatch(/could not check your lineup.*Advance anyway\?$/);
+    expect(unread.warning).toMatch(/could not check/);
+    const cut = simAdvanceState({ ...game, pending: { cuts_needed: 1 } }, []);
+    expect(simAdvanceWhenLineupUnread(cut)).toBe(cut);
+    const empty = simAdvanceState(game, ["QB"]);
+    expect(simAdvanceWhenLineupUnread(empty)).toBe(empty);
   });
 });

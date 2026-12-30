@@ -1,7 +1,7 @@
 "use client";
 
 import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
-import { useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useReducer, useRef, useState, type Dispatch } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
@@ -54,6 +54,7 @@ import {
   simTradeKey,
   simTradePayload,
   simTradeReducer,
+  type SimTradeAction,
   simKeepResolved,
   simWithout,
   type SimResolvedOffer,
@@ -110,6 +111,9 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
   const [busyAction, setBusyAction] = useState<"accept" | "decline" | null>(null);
   // Answered offers stay in the list a beat so the card can collapse into a "Trade completed" / "Declined" row (motion audit).
   const [resolved, setResolved] = useState<Record<string, SimResolvedOffer<SimInboxItem>>>({});
+  // Offers being answered or looked up right now: a second tap in the same frame (state is stale there) must not send twice.
+  const answering = useRef(new Set<string>());
+  const responding = useRef(new Set<string>());
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
   function settleOffer(item: SimInboxItem, kind: "accepted" | "declined", index: number) {
@@ -158,9 +162,12 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
       return;
     }
     if (spots === 1) {
+      if (answering.current.has(item.id)) return;
+      answering.current.add(item.id);
       setBusyId(item.id);
       setBusyAction("accept");
       const lineup = await api.getSimLineup(gameId).catch(() => null);
+      answering.current.delete(item.id);
       setBusyId(null);
       setBusyAction(null);
       if (!lineup?.slots) {
@@ -176,6 +183,8 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
   }
 
   async function respond(item: SimInboxItem, action: "accept" | "decline", room?: { make_room: string; make_room_to: SimMakeRoomTo }) {
+    if (responding.current.has(item.id)) return;
+    responding.current.add(item.id);
     setBusyId(item.id);
     setBusyAction(action);
     const at = Math.max(0, (items ?? []).findIndex((i) => i.id === item.id));
@@ -185,6 +194,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
       settleOffer(item, "declined", at);
     }
     const body = await call(() => api.respondSimInbox(gameId, item.id, action, room));
+    responding.current.delete(item.id);
     setBusyId(null);
     setBusyAction(null);
     if (body) {
@@ -298,9 +308,8 @@ function VerdictCard({ verdict }: { verdict: SimTradeVerdict }) {
 }
 
 /** Build an offer to any AI team, preview the (deterministic) verdict, then send it. */
-function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx; seed: SimTradeSeed | null; onSeedUsed: () => void; rosters: SimLeagueRostersState; onRetryTeams: () => void }) {
+function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch }: { ctx: SimCtx; seed: SimTradeSeed | null; onSeedUsed: () => void; rosters: SimLeagueRostersState; onRetryTeams: () => void; draft: SimTradeDraft; dispatch: Dispatch<SimTradeAction> }) {
   const { gameId, game, call } = ctx;
-  const [draft, dispatch] = useReducer(simTradeReducer, SIM_TRADE_EMPTY);
   const [partnerLoaded, setPartnerLoaded] = useState<{ partner: string; players: SimGamePlayer[] } | null>(null);
   const [mine, setMine] = useState<SimGamePlayer[]>([]);
   // A failed roster load must not leave the builder silently empty ("nothing to trade").
@@ -314,7 +323,12 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
   // The offer a preview read is running for: the skeleton shows only while that is still the offer on screen, so changing or
   // emptying the offer meanwhile never leaves it up.
   const [previewFor, setPreviewFor] = useState<string | null>(null);
+  // The offer whose verdict read failed (or came back without one): it says so with a Retry, never a silent blank.
+  const [previewFailedFor, setPreviewFailedFor] = useState<string | null>(null);
+  const [previewAttempt, setPreviewAttempt] = useState(0);
   const [sending, setSending] = useState(false);
+  // A second tap on Send in the same frame must not send twice (state alone is stale inside the frame).
+  const sendingRef = useRef(false);
   const [sheetSide, setSheetSide] = useState<"give" | "get" | null>(null);
   const closed = simTradeClosedReason(game);
   const teamId = game.you?.team_id;
@@ -385,10 +399,12 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
     let cancelled = false;
     const id = setTimeout(async () => {
       setPreviewFor(key);
+      setPreviewFailedFor((current) => (current === key ? null : current));
       const body = await call(() => api.previewSimTrade(gameId, payload));
       if (!cancelled) {
         setPreviewFor((current) => (current === key ? null : current));
         setVerdictFor({ key, verdict: body?.verdict ?? null });
+        if (!body?.verdict) setPreviewFailedFor(key);
       }
     }, 300);
     return () => {
@@ -397,11 +413,14 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
     };
     // The key stands in for the draft contents.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, closed, gameId, singletonMessage]);
+  }, [key, closed, gameId, singletonMessage, previewAttempt]);
 
   async function send(offer: { partner: string; give: string[]; get: string[] }) {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
     setSending(true);
     const body = await call(() => api.sendSimTrade(gameId, offer));
+    sendingRef.current = false;
     setSending(false);
     if (!body) return;
     if (body.executed) {
@@ -502,6 +521,14 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
                 {singletonMessage ? <SimTradeWarning message={singletonMessage} /> : null}
                 {(game.settings.kd_v ?? 0) < 1 ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="trade-kd-locked">{SIM_KD_LOCKED_NOTE}</p> : null}
                 {previewFor === key && simTradePayload(draft) && !verdict && !singletonMessage ? <SkeletonCard lines={3} /> : null}
+                {previewFailedFor === key && !verdict && previewFor !== key && simTradePayload(draft) && !singletonMessage ? (
+                  <div className="flex flex-col gap-2" role="alert" data-testid="trade-verdict-failed">
+                    <p className="text-sm">We could not check this offer. Check your connection and try again.</p>
+                    <div>
+                      <Button size="sm" variant="secondary" onClick={() => setPreviewAttempt((n) => n + 1)}>Try again</Button>
+                    </div>
+                  </div>
+                ) : null}
                 {verdict && !singletonMessage ? (
                   <VerdictCard key={`${key}-${verdict.decision}`} verdict={verdict} />
                 ) : null}
@@ -581,6 +608,8 @@ export function SimTradesTab({
   onSeedUsed: () => void;
 }) {
   const [mode, setMode] = useState<"inbox" | "build" | "block">(seed ? "build" : "inbox");
+  // The half-built offer lives here, not in the builder, so flipping to Inbox or My block and back keeps it.
+  const [draft, dispatch] = useReducer(simTradeReducer, SIM_TRADE_EMPTY);
   const offers = ctx.game.pending?.inbox ?? 0;
   const [prevSeed, setPrevSeed] = useState(seed);
   // "Make an offer" from the block view seeds the builder locally (partner + the asset asked for).
@@ -614,7 +643,7 @@ export function SimTradesTab({
       ) : mode === "block" ? (
         <SimBlockView ctx={ctx} onMakeOffer={(partner, get) => { setBlockSeed({ partner, get }); setMode("build"); }} />
       ) : (
-        <Builder ctx={ctx} rosters={rosters} onRetryTeams={() => setTeamsAttempt((n) => n + 1)} seed={blockSeed ?? seed} onSeedUsed={() => { setBlockSeed(null); onSeedUsed(); }} />
+        <Builder ctx={ctx} draft={draft} dispatch={dispatch} rosters={rosters} onRetryTeams={() => setTeamsAttempt((n) => n + 1)} seed={blockSeed ?? seed} onSeedUsed={() => { setBlockSeed(null); onSeedUsed(); }} />
       )}
     </div>
     </TapForWhyOff>

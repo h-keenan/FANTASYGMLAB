@@ -6,6 +6,7 @@ import {
   SIM_ASSET_ALL,
   SIM_REVIEW_VIEWS,
   simAdvanceState,
+  simAdvanceWhenLineupUnread,
   simEmptySlotLabels,
   simLineupIssues,
   simAutoSetMessage,
@@ -141,4 +142,17 @@ test('the last regular week says the playoffs start, in the visible and the scre
   assert.match(closed('complete') ?? '', /season is over/);
   assert.match(closed('playoffs') ?? '', /playoffs/);
   assert.match(closed('regular_season') ?? '', /deadline has passed/);
+});
+
+test('a failed lineup read asks before advancing, and never hides a cut or a problem already found', () => {
+  const game = { week: 3, phase: 'regular_season' };
+  const clean = simAdvanceState(game, []);
+  assert.equal(clean.confirm, null);
+  const unread = simAdvanceWhenLineupUnread(clean);
+  assert.equal(unread.blocked, false);
+  assert.match(unread.confirm ?? '', /could not check your lineup.*Advance anyway\?$/);
+  const cut = simAdvanceState({ ...game, pending: { cuts_needed: 1 } }, []);
+  assert.equal(simAdvanceWhenLineupUnread(cut), cut);
+  const empty = simAdvanceState(game, ['QB']);
+  assert.equal(simAdvanceWhenLineupUnread(empty), empty);
 });

@@ -395,4 +395,32 @@ describe("picks in trades", () => {
     expect(screen.getByRole("button", { name: "Remove 2028 Round 2" })).toBeInTheDocument();
   });
 
+
+  it("a half-built offer survives a trip to the Inbox tab, and a failed verdict read says so with Try again", async () => {
+    await openTrades();
+    fireEvent.click(await screen.findByRole("tab", { name: "Make an offer" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Rivals.*Trade with this team/ }));
+    // A failed preview: the person sees why there is no verdict, with a way to ask again (never a bare blank).
+    mocked.previewSimTrade.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ ok: true, reason: "", verdict: { decision: "accept", reason: "Fair.", chips: [] } });
+    fireEvent.click(await screen.findByRole("button", { name: /^You send/ }));
+    let sheet = screen.getByRole("dialog");
+    fireEvent.click(within(sheet).getByRole("tab", { name: /^Picks/ }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add 2027 Round 1 (early)" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Add 1 to trade/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^You receive/ }));
+    sheet = screen.getByRole("dialog");
+    fireEvent.click(within(sheet).getByRole("tab", { name: /^Picks/ }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add 2028 Round 2" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Add 1 to trade/ }));
+    expect(await screen.findByTestId("trade-verdict-failed")).toHaveTextContent("could not check this offer");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Send offer" })).toBeInTheDocument();
+    expect(screen.queryByTestId("trade-verdict-failed")).toBeNull();
+    // Flip to the Inbox and back: the offer is still there.
+    fireEvent.click(screen.getByRole("tab", { name: /^Inbox/ }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Make an offer" }));
+    expect(await screen.findByRole("button", { name: "Change partner" })).toBeInTheDocument();
+    expect(screen.getAllByTestId("pick-avatar").length).toBeGreaterThanOrEqual(2);
+  });
+
 });

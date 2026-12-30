@@ -15,7 +15,7 @@ import { isSelectionAction, simAdvanceChip, simFooterTabs, simPillPlan, type Pil
 import type { SimTab } from '../lib/simGameFlow';
 import { shortPlayerName } from '../lib/playerNameDisplay';
 import { simAdvanceLabel } from '../lib/simGame';
-import { simAdvanceButtonLabel, simAdvanceState, simLineupIssues, type SimZeroStarter } from '../lib/simLayout';
+import { simAdvanceButtonLabel, simAdvanceState, simAdvanceWhenLineupUnread, simLineupIssues, type SimZeroStarter } from '../lib/simLayout';
 import { BAR_METRICS } from '../lib/bottomBarMetrics';
 import { useDialog } from './DialogHost';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -34,22 +34,29 @@ export default function SimActionBar({ ctx, paywalled, advancing, onAdvance, onS
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { gameId, game } = ctx;
   const [issues, setIssues] = useState<{ empty: string[]; zero: SimZeroStarter[] }>({ empty: [], zero: [] });
+  // The latest lineup read failed: that is "not checked", never "no empty slots" (Advance then asks before it plays).
+  const [lineupUnread, setLineupUnread] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     api
       .getSimLineup(gameId)
       .then((body) => {
-        if (!cancelled) setIssues(simLineupIssues(body.slots ?? [], body.warnings ?? []));
+        if (cancelled) return;
+        setLineupUnread(false);
+        setIssues(simLineupIssues(body.slots ?? [], body.warnings ?? []));
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setLineupUnread(true);
+      });
     return () => {
       cancelled = true;
     };
   }, [gameId, ctx.tick, game]);
 
   const plan = simPillPlan({ context: pill.barPresent ? pill.ctx : null, simToAvailable: Boolean(onSimTo), paywalled });
-  const state = simAdvanceState(game, issues.empty, issues.zero);
+  const baseState = simAdvanceState(game, issues.empty, issues.zero);
+  const state = lineupUnread ? simAdvanceWhenLineupUnread(baseState) : baseState;
   // An empty slot is a warning, not a block: confirm, with shortcuts to fix it first.
   const tapAdvance = () => {
     if (!state.confirm) {
