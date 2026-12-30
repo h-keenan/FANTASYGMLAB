@@ -34,6 +34,7 @@ export function SimHub({
   deletingId,
   creating,
   showFriends = false,
+  showRanked = false,
   onManage,
   onOpen,
   onDelete,
@@ -50,6 +51,8 @@ export function SimHub({
   creating: boolean;
   /** The friend lobbies link; left out when the server has them switched off. */
   showFriends?: boolean;
+  /** The ranked leagues link; left out unless the server answers its options call cleanly (off, or tables missing, shows nothing). */
+  showRanked?: boolean;
   onManage: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => Promise<boolean>;
@@ -66,6 +69,7 @@ export function SimHub({
         <h2 className="text-xl font-extrabold">Fantasy Sim</h2>
         <Button loading={creating} disabled={Boolean(block) || creating} onClick={() => setSheetOpen(true)}>{creating ? "Starting..." : "New game"}</Button>
       </div>
+      {showRanked ? <ButtonLink href="/sim-leagues" variant="secondary" fullWidth>Ranked leagues</ButtonLink> : null}
       {showFriends ? <ButtonLink href="/sim-lobby" variant="secondary" fullWidth>Play with friends</ButtonLink> : null}
       {block ? (
         <div className="flex flex-col gap-2">

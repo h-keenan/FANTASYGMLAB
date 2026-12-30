@@ -104,6 +104,8 @@ const OUTSIDE_SEGMENT_TAB: Record<string, string> = {
   leagues: "home", // Home: the league list with your standing across every league
   portfolio: "home", // retired route: redirects to the Standing section of Home
   "gm-game": "sim",
+  "sim-leagues": "sim",
+  "sim-lobby": "sim",
   news: "news",
 };
 
@@ -134,6 +136,15 @@ const PARENT_SEGMENT: Record<string, string> = {
   "trade-history": "trade-hub",
 };
 
+/** The Fantasy Sim league pages belong to the Sim, not to the open real league: each goes back to the page above it. */
+function simParent(parts: string[]): { label: string; href: string } | null {
+  const [root, id, sub] = parts;
+  if (root !== "sim-leagues" && root !== "sim-lobby") return null;
+  if (!id) return { label: TERMS.fantasySim, href: "/gm-game" };
+  if (sub) return { label: "League", href: `/${root}/${id}` };
+  return { label: root === "sim-leagues" ? "Ranked leagues" : "Public leagues", href: `/${root}` };
+}
+
 /** The standard header's back target: the parent page's name, so "Players" is said on a player page. Null on a tab root. */
 export function shellParent(pathname: string | null | undefined, ctx: ShellContext): { label: string; href: string } | null {
   const segment = (pathname || "").split("/").filter(Boolean)[0] ?? "";
@@ -142,6 +153,8 @@ export function shellParent(pathname: string | null | undefined, ctx: ShellConte
   const id = ctx.leagueId ? encodeURIComponent(ctx.leagueId) : "";
   const parts = (pathname || "").split("/").filter(Boolean);
   if (segment === "players" && parts.length > 2 && ctx.leagueId) return { label: PAGE_TITLE_BY_SEGMENT.players ?? "Players", href: `/players/${id}${q}` };
+  const sim = simParent(parts);
+  if (sim) return sim;
   const mapped = PARENT_SEGMENT[segment];
   // Under Trades the parent is the first Trades page this league can open; when that is this very page, it is a tab root.
   const parentSeg = mapped === "trade-hub" && ctx.leagueId ? tradesHomeSegment(ctx.leagueId) : mapped;

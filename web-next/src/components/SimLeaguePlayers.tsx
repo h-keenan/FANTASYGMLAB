@@ -1,0 +1,191 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { Button, ButtonLink } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
+import { ErrorState } from "@/components/ErrorState";
+import { Input } from "@/components/Input";
+import { SectionHeading } from "@/components/SectionHeading";
+import { SkeletonCard } from "@/components/Skeleton";
+import { LeaguePlayerRow, muted } from "@/components/SimLeagueParts";
+import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
+import { Chip } from "@/components/ui/Chip";
+import { Sheet } from "@/components/ui/Sheet";
+import { Surface } from "@/components/ui/Surface";
+import { Tag } from "@/components/ui/Tag";
+import { api } from "@/lib/api";
+import { simErrorText } from "@/lib/simErrorText";
+import { useLatestGate } from "@/lib/useLatestGate";
+import {
+  FA_POSITIONS,
+  LEAGUES_NOT_OPEN,
+  LEAGUE_FA_PAGE_SIZE,
+  LEAGUE_LOAD_ERROR,
+  claimedMessage,
+  commandsClosed,
+  isLeaguesOff,
+  leagueReasonMessage,
+  leaguesUnavailable,
+  mergeFreeAgents,
+  nextFreeAgentPage,
+  rosterFullNote,
+  type LeagueDayResponse,
+  type LeagueFreeAgent,
+  type LeagueFreeAgentsResponse,
+} from "@/lib/simLeagues";
+
+const CLOSED = "Moves are closed until game time passes.";
+
+/** Find free agents (search, position, more as you scroll down) and claim one with an optional drop. Mobile twin: SimLeagueViews.tsx. */
+export function SimLeaguePlayers({ id }: { id: string }) {
+  const now = useNow();
+  const toast = useLeagueToast();
+  const cmd = useLeagueCommand(id);
+  const home = useLeagueLoad(useCallback(() => api.getLeagueHome(id), [id]), (d) => (d.league as { next_due_at?: string | null } | undefined)?.next_due_at ?? null, LEAGUE_LOAD_ERROR, id);
+  const gate = useLatestGate();
+  const [text, setText] = useState("");
+  const [query, setQuery] = useState("");
+  const [pos, setPos] = useState("");
+  const [items, setItems] = useState<LeagueFreeAgent[]>([]);
+  const [meta, setMeta] = useState<LeagueFreeAgentsResponse | null>(null);
+  const [phase, setPhase] = useState<"loading" | "ready" | "error" | "off">("loading");
+  const [error, setError] = useState("");
+  const [moreFailed, setMoreFailed] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [target, setTarget] = useState<LeagueFreeAgent | null>(null);
+  const [drop, setDrop] = useState<string | null>(null);
+  const week = home.data?.ok ? ((home.data.league as { week?: number } | undefined)?.week ?? null) : null;
+
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(text.trim()), 300);
+    return () => clearTimeout(t);
+  }, [text]);
+
+  const fetchPage = useCallback(
+    async (page: number, reset: boolean) => {
+      const current = gate.begin();
+      try {
+        const res = await api.getLeagueFreeAgents(id, { q: query, pos, page, pageSize: LEAGUE_FA_PAGE_SIZE });
+        if (!current()) return;
+        if (leaguesUnavailable(res)) return setPhase("off");
+        if (!res.ok) {
+          setError(leagueReasonMessage(res.reason, res.message));
+          return reset ? setPhase("error") : setMoreFailed(true);
+        }
+        setItems((have) => (reset ? res.items : mergeFreeAgents(have, res.items)));
+        setMeta(res);
+        setMoreFailed(false);
+        setPhase("ready");
+      } catch (e) {
+        if (!current()) return;
+        if (isLeaguesOff(e)) return setPhase("off");
+        setError(simErrorText(e, "Could not load players. Try again."));
+        if (reset) setPhase("error");
+        else setMoreFailed(true);
+      } finally {
+        if (current()) setLoadingMore(false);
+      }
+    },
+    [id, query, pos, gate],
+  );
+
+  // A new search or position starts over from page one (an older reply that lands late is ignored by the gate).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new search starts the list again
+    setPhase("loading");
+    void fetchPage(1, true);
+  }, [fetchPage]);
+
+  // The week moved on while the list was open: read the first page again, keeping what is on screen until it lands.
+  const listWeek = meta?.week ?? null;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the read is async; its answer is the only thing that sets state
+    if (week !== null && listWeek !== null && week !== listWeek) void fetchPage(1, true);
+  }, [week, listWeek, fetchPage]);
+
+  const nextPage = meta ? nextFreeAgentPage(items.length, meta.total, meta.page_size) : null;
+  const closed = commandsClosed((home.data?.ok ? (home.data.league as { commands_close_at?: string | null }).commands_close_at : null), now);
+  const full = meta ? rosterFullNote(meta.roster) : null;
+  const claimWeek = meta?.week ?? week ?? 1;
+
+  const claim = async () => {
+    if (!target) return;
+    const out = await cmd.run({ kind: "claim", add: target.id, drop }, claimWeek);
+    if (!out) return;
+    if (out.kind === "done") {
+      toast.say(claimedMessage(target.name, drop ? (meta?.roster.drop_candidates.find((p) => p.id === drop)?.name ?? null) : null), "success");
+      setTarget(null);
+      setDrop(null);
+      void fetchPage(1, true);
+    } else {
+      toast.say(out.message, "error");
+      if (out.kind === "week_moved" || out.kind === "closed") {
+        setTarget(null);
+        home.reload();
+      }
+    }
+  };
+
+  if (phase === "off" || home.state === "off") return <main className="page-shell"><EmptyState title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} centered /></main>;
+  const ai = home.data?.ok && !home.data.lobby ? (home.data as LeagueDayResponse).you.mode === "autopilot" : false;
+
+  return (
+    <main className="page-shell page-shell-desk flex flex-col gap-4">
+      <h1 className="text-xl font-extrabold">Players</h1>
+      <Input value={text} type="search" placeholder="Search by name or team" aria-label="Search free agents" autoComplete="off" onChange={(e) => setText(e.target.value)} />
+      <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Position">
+        {FA_POSITIONS.map((p) => <Chip key={p.key || "all"} selected={pos === p.key} onPress={() => setPos(p.key)}>{p.label}</Chip>)}
+      </div>
+      {closed ? <p className="text-sm" role="status" style={muted}>{CLOSED}</p> : null}
+      {ai ? <p className="text-sm" role="status" style={muted}>An AI GM is running your team. A claim puts you back in control.</p> : null}
+      {phase === "loading" ? (
+        <SkeletonCard lines={6} />
+      ) : phase === "error" ? (
+        <ErrorState compact message={error || "Could not load players. Try again."} onRetry={() => { setPhase("loading"); void fetchPage(1, true); }} />
+      ) : items.length === 0 ? (
+        <EmptyState title="No players match" subtitle="Try a different name or position." />
+      ) : (
+        <>
+          <SectionHeading note={`${meta?.total ?? items.length} free agents, best grade first`}>Free agents</SectionHeading>
+          <Surface padding="none">
+            {items.map((p) => (
+              <LeaguePlayerRow
+                key={p.id}
+                player={p}
+                trailing={p.claim_queued ? <Tag label="Claim in" tone="accent" /> : <Button size="sm" variant="secondary" disabled={closed || cmd.busy} aria-label={`Claim ${p.name}`} onClick={() => { setTarget(p); setDrop(null); }}>Claim</Button>}
+              />
+            ))}
+          </Surface>
+          {nextPage === null ? null : moreFailed && !loadingMore ? (
+            <ErrorState compact message={error || "Could not load more."} onRetry={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
+          ) : (
+            <Button variant="ghost" loading={loadingMore} onClick={() => { setLoadingMore(true); void fetchPage(nextPage, false); }}>Show more</Button>
+          )}
+        </>
+      )}
+      <ButtonLink href={`/sim-leagues/${id}/lineup`} variant="secondary" fullWidth>Back to lineup</ButtonLink>
+      <Sheet
+        open={target !== null}
+        onClose={() => setTarget(null)}
+        title={target ? `Claim ${target.name}` : "Claim"}
+        description="Claims settle at game time. You can drop a player with the claim."
+        size="sm"
+        footer={<Button fullWidth loading={cmd.busy} disabled={closed} disabledReason={closed ? CLOSED : undefined} onClick={claim}>{drop ? "Claim and drop" : "Claim"}</Button>}
+      >
+        <div className="flex flex-col gap-3">
+          {target ? <LeaguePlayerRow player={target} /> : null}
+          {full ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{full}</p> : null}
+          <SectionHeading note="Optional">Drop a player</SectionHeading>
+          <Surface padding="none">
+            <button type="button" className="w-full p-3 text-left text-sm font-semibold" aria-pressed={drop === null} onClick={() => setDrop(null)}>{drop === null ? "Keep everyone (selected)" : "Keep everyone"}</button>
+            {(meta?.roster.drop_candidates ?? []).filter((p) => !p.being_dropped).map((p) => (
+              <LeaguePlayerRow key={p.id} player={p} subtitle={p.starting ? `${p.team} · Starting` : p.team} trailing={drop === p.id ? <Tag label="Drop" tone="accent" /> : undefined} onPress={() => setDrop(p.id)} />
+            ))}
+          </Surface>
+        </div>
+      </Sheet>
+      {toast.node}
+    </main>
+  );
+}

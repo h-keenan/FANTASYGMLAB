@@ -62,6 +62,7 @@ import { MotionIn } from '../components/Motion';
 import { DifficultyTiles, SetupCard, SetupChoiceRow, SetupField, SetupNote, SetupStepper, SetupStickyBar, SetupSummaryCard, SetupToggleGroup, SetupToggleRow, useSetupBarStacked } from '../components/SimSetupParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
+import { leaguesEntryVisible } from '../lib/simLeagues';
 import { setPillBarPresent } from '../lib/bottomPillStore.ts';
 import { useOrbClearance } from '../lib/orbLayout';
 import { usePillState } from '../lib/useBottomPillContext.ts';
@@ -211,6 +212,18 @@ export default function GmGameScreen({ navigation, route }: Props) {
       .then(() => api.getSimLobbyOptions())
       .then((res) => !cancelled && setLobbiesOn(Boolean(res && res.ok)))
       .catch(() => !cancelled && setLobbiesOn(false));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  // "Ranked leagues" shows only when the server answers its options call cleanly: a 404 (flag off), missing tables or a failure show nothing, asked once.
+  const [rankedOn, setRankedOn] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => api.getLeagueOptions())
+      .then((res) => !cancelled && setRankedOn(leaguesEntryVisible(res)))
+      .catch(() => !cancelled && setRankedOn(false));
     return () => {
       cancelled = true;
     };
@@ -886,6 +899,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
         creating={creating}
         onManage={() => setManaging(true)}
         onGoPro={goPaywall}
+        onRankedLeagues={rankedOn ? () => navigation.navigate('SimLeagues') : undefined}
         onPlayWithFriends={lobbiesOn ? () => navigation.navigate('SimLobby') : undefined}
         onOpen={(id) => void openGame(id)}
         onDelete={deleteSaved}

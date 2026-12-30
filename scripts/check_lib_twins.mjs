@@ -104,6 +104,7 @@ export const IDENTICAL = [
   "todayDismiss.ts",
   "referralCopy.ts",
   "simLobby.ts",
+  "simLeagues.ts",
   "friendLeagues.ts",
   "beginnerLessons.ts",
   "friendGlyphs.ts",
