@@ -5,7 +5,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Tag } from "@/components/ui/Tag";
 import { LargeTitle } from "@/components/ui/TitleKit";
 import { BestSwapCard, MatchupSummaryHero } from "@/components/MatchupSummary";
-import { MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupSwapView, matchupWeekTag, type MatchupTab } from "@/lib/matchupView";
+import { MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupSwapView, matchupWeekTag, resolveLineupView, type MatchupTab } from "@/lib/matchupView";
 import { CaveatChip, WeatherNoteLine } from "@/components/ui/CaveatChip";
 import { edgeCountsLine, imputedCaveat, lineupBasisLine, weatherNote } from "@/lib/computedSurface";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
@@ -865,11 +865,12 @@ export function MatchupContent({
   const guillotineData = useGuillotine(leagueId, lens);
   const guillotine = guillotineData?.is_guillotine ? guillotineData : null;
   const ready = matchup.ok && matchup.my_team && matchup.opponent && matchup.comparison;
-  const defaultView: LineupView = matchup.my_team?.has_live_data ? "actual" : "suggested";
-  // "Fix all" (?plan=all) opens on the suggested lineup; a single swap opens on the real one (defaultView).
-  const [view, setView] = useState<LineupView>(() =>
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("plan") === "all" ? "suggested" : defaultView,
+  // "Fix all" (?plan=all) opens on the suggested lineup; a single swap opens on the real one. Until the person picks, the view
+  // follows kickoff (Suggested before, Actual once games have started), like the app.
+  const [viewChoice, setView] = useState<LineupView | null>(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("plan") === "all" ? "suggested" : null,
   );
+  const view = resolveLineupView(viewChoice, Boolean(matchup.my_team?.has_live_data));
   const [tab, setTab] = useState<MatchupTab>("compare");
   const planner = useLineupPlanner(leagueId ?? "", lens, matchup);
   const edited = planner.plan?.result;

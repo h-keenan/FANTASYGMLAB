@@ -184,3 +184,11 @@ export function matchupSwapView(move: MatchupMoveLike, slotLabel: string): Match
     locked: move.locked,
   };
 }
+
+/**
+ * Which lineup the Matchup table shows: the person's own pick when they made one, otherwise the real lineup once games have
+ * started (the page can stay open through kickoff) and the suggested one before. A pick is never overridden by a kickoff.
+ */
+export function resolveLineupView(choice: "suggested" | "actual" | null, hasLiveData: boolean): "suggested" | "actual" {
+  return choice ?? (hasLiveData ? "actual" : "suggested");
+}

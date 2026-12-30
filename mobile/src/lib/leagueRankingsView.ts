@@ -160,7 +160,7 @@ export function rankingsRowView(team: RankingsTeamLike, view: RankingsView, tota
     rankText: rankText(rank, standings ? false : team.power_rank_tied),
     name: team.team_name || "Team",
     sub,
-    metric: standings ? team.record_label || "0-0" : wholeNumber(team.power_score),
+    metric: standings ? team.record_label || "N/A" : wholeNumber(team.power_score),
     metricLabel: standings ? RANKINGS_COPY.record : RANKINGS_COPY.powerScoreLabel,
     tone: rankTone(rank, total),
     mine: Boolean(myRosterId) && team.roster_id === myRosterId,

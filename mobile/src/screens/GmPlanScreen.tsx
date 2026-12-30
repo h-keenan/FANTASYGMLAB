@@ -1030,7 +1030,7 @@ function FocusAreaBody({ focusArea }: { focusArea: GmPlanFocusArea }) {
                   key={`${focusArea.key}-${index}`}
                   icon="ribbon-outline"
                   color={colors.accent}
-                  headline={`Record: ${item.wins ?? 0}-${item.losses ?? 0}${item.ties ? `-${item.ties}` : ''}`}
+                  headline={item.wins == null || item.losses == null ? 'Record not available' : `Record: ${item.wins}-${item.losses}${item.ties ? `-${item.ties}` : ''}`}
                   last={last}
                 />
               );

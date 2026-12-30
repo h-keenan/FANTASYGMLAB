@@ -206,7 +206,7 @@ function PlayoffOddsRow({ team, rankLabel, myRosterId }: { team: PlayoffOddsTeam
       toneColor={percentColorVar(team.playoff_probability)}
       isCurrent={team.roster_id === myRosterId}
       firstPlace={rankLabel === "#1"}
-      secondary={[`Proj ${team.median_final_wins}-${team.median_final_losses}`, `Seed #${team.median_seed}`, team.record_label || "0-0"]}
+      secondary={[`Proj ${team.median_final_wins}-${team.median_final_losses}`, `Seed #${team.median_seed}`, team.record_label].filter(Boolean) as string[]}
       badges={statusBadge ? [statusBadge] : undefined}
     />
   );
