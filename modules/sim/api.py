@@ -260,6 +260,13 @@ def build_router(deps: SimApiDeps) -> APIRouter:
                               free_season_used=lobby_free_season_used, backend_factory=lobby_backend,
                               new_game=new_lobby_game)
 
+    # Friends leagues are not on this server yet. The app and the website ask about every invite link (and for the options) and expect
+    # this plain "not available" answer, not a bare 404 that reads as a lost connection. The real routes replace this one.
+    @router.api_route("/friend-leagues", methods=["GET", "POST"])
+    @router.api_route("/friend-leagues/{rest:path}", methods=["GET", "POST", "DELETE"])
+    def friend_leagues_unavailable(rest: str = ""):
+        return {"ok": False, "reason": "friend_leagues_unavailable"}
+
     @router.get("/forecast")
     def get_forecast(league_id: str = "", roster_id: str = "", user: dict[str, Any] = Depends(deps.require_user)):
         """One-tap rest-of-season forecast for a real league: no strategy, no setup, no storage.
