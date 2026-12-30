@@ -109,6 +109,10 @@ def present_changes(rows: list[dict[str, Any]], members: list[Mapping[str, Any]]
             if pay.get("tid") is not None and "{team}" in entry["summary"]:
                 holder = by_tid.get(str(pay["tid"]))
                 entry["summary"] = entry["summary"].replace("{team}", (_name(holder, viewer) if holder else None) or str(pay.get("team_name") or "a team"))
+            for slot in ("a", "b"):  # a trade line names two teams
+                if pay.get(f"tid_{slot}") is not None and f"{{team_{slot}}}" in entry["summary"]:
+                    holder = by_tid.get(str(pay[f"tid_{slot}"]))
+                    entry["summary"] = entry["summary"].replace(f"{{team_{slot}}}", (_name(holder, viewer) if holder else None) or str(pay.get(f"team_name_{slot}") or "a team"))
         out.append(entry)
     return out
 
@@ -149,6 +153,8 @@ def edit_settings(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
     if str(row["host_user_id"]) != user_id:
         return reply("not_host")
     require_log(leagues)
+    if any(k in body for k in ("trade_deadline", "trade_review")) and not trades_ready(leagues):
+        return reply("not_available", message="Trades between people are not open yet, so there is no trade deadline or review to set.")
     sent = body.get("settings")
     if sent is not None and not isinstance(sent, Mapping):
         raise ValueError("settings must be an object.")
@@ -180,12 +186,19 @@ def edit_settings(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
     return reply("busy")
 
 
+def trades_ready(leagues: LeagueStore) -> bool:
+    from modules.sim import friend_trades  # late: it reads this module
+
+    return friend_trades.table_ready(leagues)
+
+
 def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: Mapping[str, Any], teams: int) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """The league rules the host may change until the start (friend_rules.py): playoff field and draft order. Returns the rules the lobby will
     hold and what changed, in words. A playoff field that does not fit a new team count goes back to that size's default (and says so)."""
 
     old = friend_rules.stored(row)
-    new = {"playoff_teams": old["playoff_teams"], "draft_order": dict(old["draft_order"])}
+    new = {"playoff_teams": old["playoff_teams"], "draft_order": dict(old["draft_order"]), "trade_deadline": old["trade_deadline"],
+           "trade_review": old["trade_review"]}
     refs = [friend_rules.member_ref(str(row["id"]), str(m["user_id"])) for m in members]
     if "playoff_teams" in body:
         new["playoff_teams"] = friend_rules.parse_playoff_teams(body["playoff_teams"], teams)
@@ -195,6 +208,12 @@ def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: 
         new["draft_order"] = friend_rules.parse_draft_order(body["draft_order"], refs)
     elif new["draft_order"]["mode"] == "set":
         new["draft_order"]["order"] = [r for r in new["draft_order"]["order"] if r in refs]  # somebody left the lobby: the rest keep their places
+    if "trade_deadline" in body:
+        new["trade_deadline"] = friend_rules.parse_trade_deadline(body["trade_deadline"], teams)
+    elif new["trade_deadline"] not in friend_rules.trade_deadline_choices(teams):
+        new["trade_deadline"] = friend_rules.default_trade_deadline(teams)
+    if "trade_review" in body:
+        new["trade_review"] = friend_rules.parse_trade_review(body["trade_review"])
     changes = []
     if new["playoff_teams"] != old["playoff_teams"]:
         changes.append({"field": "playoff_teams", "label": "Playoff teams", "from_text": friend_rules.say("playoff_teams", old["playoff_teams"]),
@@ -203,6 +222,9 @@ def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: 
     if new["draft_order"]["mode"] != old["draft_order"]["mode"] or new["draft_order"]["order"] != live:
         changes.append({"field": "draft_order", "label": "Draft order", "from_text": friend_rules.say("draft_order", old["draft_order"]),
                         "to_text": friend_rules.say("draft_order", new["draft_order"])})
+    for key, label in (("trade_deadline", "Trade deadline"), ("trade_review", "Trade review")):
+        if new[key] != old[key]:
+            changes.append({"field": key, "label": label, "from_text": friend_rules.say(key, old[key]), "to_text": friend_rules.say(key, new[key])})
     return new, changes
 
 
@@ -361,6 +383,10 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
         "draft_order": {"current": rules["draft_order"]["mode"], "text": friend_rules.say("draft_order", rules["draft_order"]),
                         "order": [r for r in rules["draft_order"]["order"] if r in names], "editable": editable,
                         "choices": friend_rules.options(t["teams"])["draft_order"]["choices"]},
+        "trade_deadline": {"current": rules["trade_deadline"], "text": friend_rules.say("trade_deadline", rules["trade_deadline"]), "editable": editable,
+                           "choices": friend_rules.options(t["teams"])["trade_deadline"]["choices"]},
+        "trade_review": {"current": rules["trade_review"], "text": friend_rules.say("trade_review", rules["trade_review"]), "editable": editable,
+                         "choices": friend_rules.options(t["teams"])["trade_review"]["choices"]},
         "locked": bool(view["started"]),
     }
     if not row.get("started_at"):  # an opaque id per person, so a page can order people before the seats exist
@@ -419,7 +445,9 @@ def _open_seats(leagues: LeagueStore, league_id: str, open_ids: list[Any], leagu
 def rules_view(league: Mapping[str, Any]) -> dict[str, Any]:
     r = friend_rules.stored(league)
     return {"playoff_teams": {"current": r["playoff_teams"], "text": friend_rules.say("playoff_teams", r["playoff_teams"]), "locked": True},
-            "draft_order": {"current": r["draft_order"]["mode"], "text": friend_rules.say("draft_order", r["draft_order"]), "locked": True}}
+            "draft_order": {"current": r["draft_order"]["mode"], "text": friend_rules.say("draft_order", r["draft_order"]), "locked": True},
+            "trade_deadline": {"current": r["trade_deadline"], "text": friend_rules.say("trade_deadline", r["trade_deadline"]), "locked": True},
+            "trade_review": {"current": r["trade_review"], "text": friend_rules.say("trade_review", r["trade_review"]), "locked": True}}
 
 
 def league_extras(league: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str, leagues: LeagueStore, *, snap: Any = None,
@@ -441,7 +469,7 @@ def league_extras(league: Mapping[str, Any], members: list[Mapping[str, Any]], u
     if snap is not None and state is not None and now is not None:
         from modules.sim import friend_commissioner  # late: it reads this module
 
-        out["commissioner"] = friend_commissioner.block(league, members, user_id, snap, state, names or {}, now)
+        out["commissioner"] = friend_commissioner.block(league, members, user_id, snap, state, names or {}, now, trades_on=trades_ready(leagues))
     return out
 
 
