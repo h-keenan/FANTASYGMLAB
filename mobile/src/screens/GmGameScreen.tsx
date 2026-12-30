@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -616,6 +616,32 @@ export default function GmGameScreen({ navigation, route }: Props) {
     setGameState(null);
     void refreshList();
   };
+  // Android back steps back one level at a time (an open pop-up closes itself first): a sub-page of the game goes to its Home,
+  // Home goes to the game list, setup goes back to the list, and only the list lets go of the screen.
+  const backRef = useRef<() => boolean>(() => false);
+  backRef.current = () => {
+    if (!navigation.isFocused()) return false;
+    if (flow.view === 'setup') {
+      setSetupSeed(null);
+      dispatch({ type: 'hub' });
+      return true;
+    }
+    if (flow.view !== 'game' || !game) return false;
+    if (simToResult) {
+      closeSimToResult();
+      return true;
+    }
+    if (flow.tab !== 'home') {
+      dispatch({ type: 'tab', tab: 'home' });
+      return true;
+    }
+    goHub();
+    return true;
+  };
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => backRef.current());
+    return () => sub.remove();
+  }, []);
   const orbNode = game ? (
             <SimGameOrb
               tab={flow.tab}
