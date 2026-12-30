@@ -3510,7 +3510,14 @@ a {
 .pe-sheet {
   display: flex;
   flex-direction: column;
-  max-height: 92vh;
+}
+/* Wider than a phone only: on a phone the shared bottom-sheet height (80dvh, see .pqv-modal) applies, which a later 92vh used to override
+   and which ignores the iOS toolbar. */
+@media (min-width: 481px) {
+  .pe-sheet {
+    max-height: 92vh;
+    max-height: 92dvh;
+  }
 }
 .pe-body {
   position: relative;
@@ -6427,4 +6434,19 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .onboarding-sport-soon-tag {
   flex: 0 0 auto; font-size: var(--font-size-caption); color: var(--color-text-secondary);
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-button); padding: 2px var(--space-sm);
+}
+
+/* Reduced motion, ONE shared rule for every looping decorative animation (field drift, beam sweep, aurora, glow, shimmer).
+   Anything new that loops forever must be listed here or in an earlier reduce block: lib/reducedMotionGuard.test.ts fails otherwise. */
+@media (prefers-reduced-motion: reduce) {
+  .gm-orb-sheet-field,
+  .gm-orb-sheet-sweep,
+  .pqv-field,
+  .pqv-sweep,
+  .onboarding-field,
+  .onboarding-sweep,
+  .fd-landing-dark .onboarding-field,
+  .fd-landing-dark .onboarding-sweep {
+    animation: none;
+  }
 }
