@@ -884,6 +884,24 @@ def _log_user_ref(user_id: Any) -> str:
     return "u_" + hashlib.sha256(f"log:{text}".encode("utf-8")).hexdigest()[:10]
 
 
+GM_TARGETS_UNAVAILABLE_MESSAGE = "We couldn't read your protected players, so trade ideas are paused. Try again."
+
+
+class GmTargetsUnavailable(Exception):
+    """The caller's protected/watch list could not be read.
+
+    A failed read is not "no protected players": anything that could offer the
+    person's players in a trade must stop here, and the client shows its shared
+    error state with Try again (a retryable 503, see the handler below). Raised
+    from the compute step, so the single-flight cache never stores it.
+    """
+
+    status_code = 503
+
+    def __init__(self) -> None:
+        super().__init__(GM_TARGETS_UNAVAILABLE_MESSAGE)
+
+
 @app.exception_handler(HTTPException)
 async def _http_exception_handler(request: Request, exc: HTTPException):
     detail = exc.detail if isinstance(exc.detail, str) else "Request failed."
@@ -955,6 +973,16 @@ async def _keeper_pricing_unavailable_handler(request: Request, exc: model_statu
             "error": "Your keeper settings could not be loaded. Try again in a moment.",
             "degraded_reason": "keeper_settings_failed",
         },
+        headers={"Retry-After": "5"},
+    )
+
+
+@app.exception_handler(GmTargetsUnavailable)
+async def _gm_targets_unavailable_handler(request: Request, exc: GmTargetsUnavailable):
+    # The protected list is unknown, so nothing that could offer the person's players is built. Retryable, never cached.
+    return JSONResponse(
+        status_code=503,
+        content={"ok": False, "error": GM_TARGETS_UNAVAILABLE_MESSAGE, "degraded_reason": "gm_targets_unavailable"},
         headers={"Retry-After": "5"},
     )
 
@@ -10613,6 +10641,11 @@ def _project_trade_outcome(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# A failed read of the trade table is not "no trades": same ok/outcomes shape older clients already understand (they show
+# nothing), plus an explicit flag the current clients turn into their error state with Try again.
+_TRADE_OUTCOMES_UNREAD: dict[str, Any] = {"ok": True, "outcomes": [], "could_not_read": True}
+
+
 @app.get("/v1/trade-outcomes/pending")
 def get_pending_trade_outcomes(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
     """Shared trades old enough to ask "did this happen?" about — powers
@@ -10638,15 +10671,15 @@ def get_pending_trade_outcomes(user: dict[str, Any] = Depends(require_user)) -> 
     try:
         response = supabase_http.get(url, headers=auth_supabase.auth_headers(config, access_token), timeout=15)
     except Exception:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     if response.status_code >= 400:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     try:
         rows = response.json()
     except Exception:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     if not isinstance(rows, list):
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     return {"ok": True, "outcomes": [_project_trade_outcome(row) for row in rows if isinstance(row, dict)]}
 
 
@@ -10746,15 +10779,15 @@ def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> d
     try:
         response = supabase_http.get(url, headers=auth_supabase.auth_headers(config, access_token), timeout=15)
     except Exception:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     if response.status_code >= 400:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     try:
         rows = response.json()
     except Exception:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     if not isinstance(rows, list):
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     return {"ok": True, "outcomes": [_project_trade_outcome_history(row) for row in rows if isinstance(row, dict)]}
 
 
@@ -10798,23 +10831,36 @@ def record_decision(body: RecordDecisionRequest, user: dict[str, Any] = Depends(
     return {"ok": True, "reason": ""}
 
 
-def _rest_rows(config: dict, table: str, query: str, access_token: str) -> list[dict[str, Any]]:
+def _rest_rows_checked(
+    config: dict, table: str, query: str, access_token: str, *, missing_table_ok: bool = False
+) -> tuple[list[dict[str, Any]], bool]:
+    """(rows, read_ok). A failed read is ([], False), never confused with a table that has no rows.
+    `missing_table_ok` counts a 404 (the table's SQL not applied yet) as an empty table."""
+
     try:
         response = supabase_http.get(
             auth_supabase.rest_api_url(config, table, query),
             headers=auth_supabase.auth_headers(config, access_token),
             timeout=15,
         )
-        rows = response.json() if response.status_code < 400 else []
+        if response.status_code == 404 and missing_table_ok:
+            return [], True
+        if response.status_code >= 400:
+            return [], False
+        rows = response.json()
     except Exception:
-        return []
-    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+        return [], False
+    if not isinstance(rows, list):
+        return [], False
+    return [r for r in rows if isinstance(r, dict)], True
 
 
 @app.get("/v1/decisions/track-record")
 def get_track_record(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
     """Your track record: basic trade outcome history is free; the advanced
-    analytics (advice vs your own calls, calibration) are Pro. Fails soft."""
+    analytics (advice vs your own calls, calibration) are Pro. A failed read of
+    the trades or the decisions says so (`could_not_read`) instead of reading as
+    an empty record."""
 
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
@@ -10823,23 +10869,28 @@ def get_track_record(user: dict[str, Any] = Depends(require_user)) -> dict[str, 
         return decision_log.build_track_record([], [], is_pro=False)
     profile = _fetch_profile_fields(config, user_id, token)
     is_pro = _profile_is_pro(profile)
-    trades = _rest_rows(
+    trades, trades_ok = _rest_rows_checked(
         config,
         TRADE_OUTCOMES_TABLE,
         f"user_id=eq.{user_id}&outcome=eq.yes&select=outcome,trade_summary,result_summary&limit=200",
         token,
     )
-    decisions = (
-        _rest_rows(
+    decisions, decisions_ok = (
+        _rest_rows_checked(
             config,
             decision_log.DECISION_LOG_TABLE,
             f"user_id=eq.{user_id}&graded_at=not.is.null&select=kind,action,confidence,result&limit=500",
             token,
+            missing_table_ok=True,
         )
         if is_pro
-        else []
+        else ([], True)
     )
-    return decision_log.build_track_record(trades, decisions, is_pro=is_pro)
+    record = decision_log.build_track_record(trades, decisions, is_pro=is_pro)
+    if not (trades_ok and decisions_ok):
+        # Older clients ignore this key; current ones show an error with Try again instead of a zeroed record.
+        record = {**record, "could_not_read": True}
+    return record
 
 
 # ---------------------------------------------------------------------------
@@ -13142,6 +13193,28 @@ def _fetch_gm_target_rows(
 
 
 _GM_TARGET_PLAYER_IDS_TTL_SECONDS = 15
+_GM_TARGETS_VERSION_TTL_SECONDS = 24 * 60 * 60
+def _gm_targets_version_key(user_id: str, league_id: str) -> str:
+    return redis_cache.build_cache_key("gm_targets_version", user_id, league_id)
+
+
+def bump_gm_targets_version(user_id: str, league_id: str) -> None:
+    """Drop this user's cached protected-player ids in every worker process.
+
+    The cache key carries a counter held in Redis, so one increment makes every
+    process miss at once (an in-process clear would only reach one worker). If
+    Redis is unreachable the cache is unreachable too (reads fall back to a live
+    read), so there is nothing stale to clear. Never raises."""
+
+    if not user_id:
+        return
+    try:
+        client = redis_cache.get_redis_client()
+        key = _gm_targets_version_key(user_id, league_id)
+        client.incr(key)
+        client.expire(key, _GM_TARGETS_VERSION_TTL_SECONDS)
+    except Exception:
+        logger.warning("Could not bump the protected-players version for league %s.", league_id, exc_info=True)
 
 
 def _fetch_gm_target_player_ids(
@@ -13149,12 +13222,14 @@ def _fetch_gm_target_player_ids(
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """(all target player_ids, untouchable-only player_ids) for trade idea generation.
 
-    Fails soft to (empty, empty) — a GM Targets outage must never block Trade
-    Hub or the Dashboard trade tile from generating ideas.
+    Raises GmTargetsUnavailable (HTTP 503) when the list cannot be read. An
+    unread list is never returned as an empty one, and never cached: callers
+    that generate or send trade ideas must not offer a protected player.
 
     Read-only hot path (8 call sites across Trade Hub/Trade Finder/Dashboard
-    trade-idea generation) — cached the same way as saved_leagues/
-    profile_fields/team_stance in this audit. Deliberately NOT applied to
+    trade-idea generation) -- cached the same way as saved_leagues/
+    profile_fields/team_stance in this audit, under a key that carries a
+    Redis-held version the writers bump. Deliberately NOT applied to
     `_fetch_gm_target_rows` itself, which add_gm_target/set_gm_target_untouchable
     also call as a pre-write existence/cap check that must always see the
     latest row state.
@@ -13162,13 +13237,22 @@ def _fetch_gm_target_player_ids(
 
     if not user_id:
         return (), ()
-    cache_key = redis_cache.build_cache_key("gm_target_player_ids", user_id, league_id)
+    try:
+        client = redis_cache.get_redis_client()
+        raw_version = client.get(_gm_targets_version_key(user_id, league_id))
+        version = raw_version.decode("utf-8") if isinstance(raw_version, bytes) else str(raw_version or "0")
+    except Exception:
+        # Redis down: no shared cache, so read live (a live read is always current).
+        return _fetch_gm_target_player_ids_uncached(config, user_id, access_token, league_id)
+    cache_key = redis_cache.build_cache_key("gm_target_player_ids", user_id, league_id, version)
     try:
         return redis_cache.redis_single_flight_cache(
             cache_key=cache_key,
             ttl_seconds=_GM_TARGET_PLAYER_IDS_TTL_SECONDS,
             compute=lambda: _fetch_gm_target_player_ids_uncached(config, user_id, access_token, league_id),
         )
+    except GmTargetsUnavailable:
+        raise
     except Exception:
         return _fetch_gm_target_player_ids_uncached(config, user_id, access_token, league_id)
 
@@ -13180,7 +13264,7 @@ def _fetch_gm_target_player_ids_uncached(
         config, user_id, access_token, league_id, select="player_id,untouchable"
     )
     if error:
-        return (), ()
+        raise GmTargetsUnavailable()
     all_ids = tuple(
         sorted({gm_targets.normalize_player_id(row.get("player_id")) for row in rows if row.get("player_id")})
     )
@@ -13202,8 +13286,8 @@ def get_gm_targets(league_id: str = Depends(resolve_league_path_id), user: dict[
     docs/experimental-gm-targets-contract.md) — never stores name, rank, or
     valuation here; the mobile client enriches display info client-side via
     /v1/players and /v1/leagues/{id}/rankings, same separation the web app
-    keeps. Fails soft to an empty list if the table isn't reachable rather
-    than erroring the whole screen.
+    keeps. A failed read is a 503, never an empty list: "no protected players"
+    is a real answer and must not be mistaken for an outage.
     """
 
     config = auth_supabase.get_supabase_config()
@@ -13220,7 +13304,7 @@ def get_gm_targets(league_id: str = Depends(resolve_league_path_id), user: dict[
         select="player_id,source_surface,created_at,untouchable",
     )
     if error:
-        return {"ok": True, "targets": []}
+        raise GmTargetsUnavailable()
     # The plan's cap, so clients can say "Free: 2 of 3" without carrying a
     # copy of the number (same limit add_gm_target enforces below).
     profile = _fetch_profile_fields(config, user_id, access_token)
@@ -13289,6 +13373,7 @@ def add_gm_target(
     if not ok:
         return {"ok": False, "reason": "not_available"}
     dashboard_swr.bump_version(user_id, league_id)  # drop this user's cached dashboard briefings for the league
+    bump_gm_targets_version(user_id, league_id)  # and the cached protected-player ids, in every worker
     return {"ok": True, "reason": ""}
 
 
@@ -13314,6 +13399,7 @@ def remove_gm_target(
     if not ok:
         return {"ok": False, "reason": "not_available"}
     dashboard_swr.bump_version(user_id, league_id)  # drop this user's cached dashboard briefings for the league
+    bump_gm_targets_version(user_id, league_id)  # and the cached protected-player ids, in every worker
     return {"ok": True, "reason": ""}
 
 
@@ -13372,6 +13458,7 @@ def set_gm_target_untouchable(
     if not ok:
         return {"ok": False, "reason": "not_available"}
     dashboard_swr.bump_version(user_id, league_id)  # drop this user's cached dashboard briefings for the league
+    bump_gm_targets_version(user_id, league_id)  # and the cached protected-player ids, in every worker
     return {"ok": True, "reason": ""}
 
 
@@ -13568,6 +13655,7 @@ def submit_scouting_report(
         ok, _error = account_store.upsert_row(*upsert_args, payload, on_conflict="user_id,prospect_id")
     if not ok:
         return {"ok": False, "reason": "not_available"}
+    college_scouting.bump_reports_version()  # the crowd average on the next read includes this grade, in every worker
     return {"ok": True, "reason": ""}
 
 
@@ -13592,6 +13680,7 @@ def delete_scouting_report(
     )
     if not ok:
         return {"ok": False, "reason": "not_available"}
+    college_scouting.bump_reports_version()  # a deleted grade stops counting on the next read, in every worker
     return {"ok": True, "reason": ""}
 
 

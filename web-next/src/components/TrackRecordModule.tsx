@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { ButtonLink } from "@/components/Button";
 import { CompactModule } from "@/components/ui/CompactModule";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { ToneBadge } from "@/components/ToneBadge";
 import { api, type TrackRecordResponse } from "@/lib/api";
 import {
@@ -70,12 +71,10 @@ export function TrackRecordView({ record }: { record: TrackRecordResponse }) {
   );
 }
 
-export function TrackRecordError() {
+export function TrackRecordError({ onRetry }: { onRetry: () => void }) {
   return (
     <CompactModule id="track-record" title="Your track record" parts={[{ key: "err", text: "Could not load right now", strong: true }]} testId="track-record-error">
-      <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        Your track record could not load. Pull to refresh or try again in a moment.
-      </p>
+      <RefreshFailedStrip text="Couldn't read your track record." onRetry={onRetry} />
     </CompactModule>
   );
 }
@@ -83,13 +82,21 @@ export function TrackRecordError() {
 export function TrackRecordModule() {
   const [record, setRecord] = useState<TrackRecordResponse | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     api
       .getTrackRecord()
       .then((body) => {
-        if (!cancelled) setRecord(body);
+        if (cancelled) return;
+        // The server says so when it could not read the trades: zeros then are not a record.
+        if (body.could_not_read) {
+          setFailed(true);
+          return;
+        }
+        setRecord(body);
+        setFailed(false);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -97,9 +104,9 @@ export function TrackRecordModule() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
-  // The module stays visible when the read fails: a short error line, never a blank where it used to be.
-  if (failed) return <TrackRecordError />;
+  // The module stays visible when the read fails: a short error line with Try again, never a blank where it used to be.
+  if (failed) return <TrackRecordError onRetry={() => setAttempt((n) => n + 1)} />;
   return record ? <TrackRecordView record={record} /> : null;
 }

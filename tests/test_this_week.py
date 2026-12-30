@@ -182,3 +182,15 @@ def test_doubtful_starter_is_named_as_doubtful_not_out():
     rows = _rows()
     rows["2"]["injury_status"] = "Doubtful"
     assert _by_key(_build(roster_rows=rows))["lineup"]["headline"] == "Check Matchup: S. RB is doubtful"
+
+
+def test_desk_lineup_row_never_flags_a_starter_whose_game_has_started():
+    # Audit 9 #10: the row the Desk ranks as a Move is built with the started games locked, so a starter who is out but whose
+    # game already kicked off is not a "Fix your lineup" move. Only a starter who can still be swapped is.
+    rows = _rows()
+    rows["2"]["injury_status"] = "Out"
+    locked = this_week._lineup_row(IN_SEASON, {"starters": ["1", "2"]}, rows, [], 7, ["2"])
+    assert locked["tone"] == "positive"
+    assert "problems" not in locked
+    open_ = this_week._lineup_row(IN_SEASON, {"starters": ["1", "2"]}, rows, [], 7, [])
+    assert open_["tone"] == "risk"

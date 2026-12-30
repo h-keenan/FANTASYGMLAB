@@ -36,4 +36,15 @@ describe("TrackRecordModule", () => {
     render(<TrackRecordModule />);
     expect(await screen.findByTestId("track-record-error")).toHaveTextContent("Your track record");
   });
+
+  it("treats could_not_read as an error, not a zeroed record, and Try again reads it again", async () => {
+    vi.mocked(api.getTrackRecord)
+      .mockResolvedValueOnce({ ok: true, is_pro: false, basic, advanced: null, could_not_read: true })
+      .mockResolvedValueOnce({ ok: true, is_pro: false, basic, advanced: null });
+    render(<TrackRecordModule />);
+    expect(await screen.findByTestId("track-record-error")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
+    expect(await screen.findByTestId("track-record")).toBeInTheDocument();
+    expect(screen.queryByTestId("track-record-error")).not.toBeInTheDocument();
+  });
 });

@@ -107,6 +107,12 @@ export default function TradeHistoryScreen({ navigation, route }: Props) {
       .catch(() => {});
     try {
       const result = await api.getTradeOutcomeHistory();
+      // The server says so when it could not read the table: an empty list then is not "no trades yet".
+      if (result.could_not_read) {
+        if (outcomesRef.current === null) setError("Couldn't read your trade history.");
+        else setRefreshFailed(true);
+        return;
+      }
       setOutcomes(result.outcomes);
       loadedAt.current = Date.now();
       if (mode === 'pull') await sharedRead;
