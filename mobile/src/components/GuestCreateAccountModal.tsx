@@ -97,6 +97,17 @@ export default function GuestCreateAccountModal({
     await signOut();
   };
 
+  // After an email sign-up the form is done: one clear "check your email" state with a single Done, so a second tap cannot re-submit.
+  if (notice) {
+    return (
+      <ModalFormCard visible={visible} onClose={close}>
+        <ModalFormTitle>Check your email</ModalFormTitle>
+        <AppText style={styles.notice} testID="guest-create-account-done">{notice}</AppText>
+        <Button label="Done" onPress={close} testID="guest-create-account-done-button" />
+      </ModalFormCard>
+    );
+  }
+
   return (
     <ModalFormCard visible={visible} onClose={close}>
       <ModalFormTitle>Create account</ModalFormTitle>
@@ -140,7 +151,6 @@ export default function GuestCreateAccountModal({
       {failure === 'email-exists' || failure === 'identity-exists' ? (
         <Button label="Sign in instead" variant="ghost" onPress={() => void signInInstead()} />
       ) : null}
-      {notice ? <AppText style={styles.notice}>{notice}</AppText> : null}
       <ModalFormActions
         onCancel={close}
         cancelDisabled={submitting}
@@ -157,6 +167,6 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     input: { marginBottom: spacing.sm },
     error: { fontSize: FS.label, color: colors.danger, marginTop: spacing.xs, lineHeight: 18 },
-    notice: { fontSize: FS.label, color: colors.success, marginTop: spacing.xs, lineHeight: 18 },
+    notice: { fontSize: FS.body, color: colors.textPrimary, marginBottom: spacing.md, lineHeight: 22 },
   });
 }
