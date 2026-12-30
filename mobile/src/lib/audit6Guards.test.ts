@@ -26,3 +26,53 @@ test("1: screens that keep the plan in their own state follow the plan version",
     assert.match(read(name), /usePlanVersion\(\)/, name);
   }
 });
+
+test("2/7: Draft & Watch derives its page from the game, reads the history, and never stops silently", () => {
+  const src = read("components/SimWatch.tsx");
+  assert.match(src, /simWatchStarted\(ctx\.game/);
+  assert.match(src, /simWatchHistoryLines\(/);
+  assert.match(src, /simWatchProgress\(lines, ctx\.game\.settings, running, ctx\.game\.week\)/);
+  assert.match(src, /setStopped\(true\)/);
+});
+
+test("5: the friend league home refreshes on return and on a pull, and a finished lesson goes back to it", () => {
+  const home = read("components/friends/FriendLeagueHome.tsx");
+  assert.match(home, /useIsFocused\(\)/);
+  assert.match(home, /<FriendScroll onRefresh=\{load\}>/);
+  assert.match(read("screens/LessonScreen.tsx"), /lessonFinishAction\(/);
+});
+
+test("6: the News roster digest reports a failed read with the shared strip", () => {
+  const src = read("screens/NewsScreen.tsx");
+  assert.match(src, /RefreshFailedStrip text="Couldn't load news on your players\."/);
+  assert.doesNotMatch(src, /the digest just has no roster section/);
+});
+
+test("8: the Paywall buy button waits for a known plan", () => {
+  const src = read("screens/PaywallScreen.tsx");
+  assert.match(src, /paywallBuyState\(/);
+  assert.match(src, /followUp \|\| !canBuy \? null/);
+});
+
+test("9: the trial offer flag lives in the per-account store, not plain AsyncStorage", () => {
+  const src = read("context/OnboardingContext.tsx");
+  assert.doesNotMatch(src, /AsyncStorage\.(get|set|remove)Item\(TRIAL_OFFER_KEY/);
+  assert.match(src, /userStorage\s*\.get\(TRIAL_OFFER_KEY\)/);
+});
+
+test("10: a Community report hides the trade only after the server took it", () => {
+  const src = read("components/SharedTradesFeed.tsx");
+  assert.match(src, /COMMUNITY_REPORT_FAILED/);
+  assert.doesNotMatch(src, /setReported\(\(prev\) => new Set\(prev\)\.add\(trade\.id\)\);\s*onReport/);
+  assert.doesNotMatch(read("screens/CommunityScreen.tsx"), /reportSharedCommunityTrade\(id\)\.catch\(\(\) => \{\}\)/);
+});
+
+test("11: the onboarding back paths never land on the welcome card", () => {
+  const src = read("screens/OnboardingScreen.tsx");
+  assert.match(src, /onboardingBackTarget\(index, startIndex\)/);
+  assert.match(src, /Math\.max\(startIndex, /);
+});
+
+test("12: the Sim conflict notice follows the reload", () => {
+  assert.match(read("screens/GmGameScreen.tsx"), /simConflictNotice\(reloaded\)/);
+});

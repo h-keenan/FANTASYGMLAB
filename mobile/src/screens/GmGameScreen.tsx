@@ -21,6 +21,7 @@ import SegmentedTabBar from '../components/SegmentedTabBar';
 import BottomPill from '../components/BottomPill';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { usePlanVersion } from '../lib/planChange';
+import { simConflictNotice } from '../lib/simConflict';
 import { requestSimPlayerSearchFocus } from '../lib/simSearchFocus';
 import { barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { simHubPresets } from '../lib/simHubPresets';
@@ -232,8 +233,9 @@ export default function GmGameScreen({ navigation, route }: Props) {
   );
 
   const gameId = flow.gameId;
-  const fetchGame = useCallback(async () => {
-    if (!gameId) return;
+  // Resolves true when the game was read and applied (or there is nothing to read), false when the read failed.
+  const fetchGame = useCallback(async (): Promise<boolean> => {
+    if (!gameId) return true;
     try {
       const body = await api.getSimGame(gameId);
       if (body.game) {
@@ -242,8 +244,9 @@ export default function GmGameScreen({ navigation, route }: Props) {
         if (body.preview !== undefined) setPreview(body.preview ?? null);
         if (body.is_premium === true) dispatch({ type: 'dismiss_paywall' });
       }
+      return true;
     } catch {
-      /* the next action reports the failure */
+      return false; // the caller decides whether to say so (a background reconcile stays quiet; the next action reports it)
     }
   }, [gameId]);
 
@@ -275,9 +278,10 @@ export default function GmGameScreen({ navigation, route }: Props) {
     (message) => notify(message, 'danger'),
     () => {
       // 409: the game changed somewhere else. Reload it, then the user retries.
-      notify('The game changed somewhere else. We reloaded it. Try again.', 'warning');
-      void fetchGame();
-      setTick((n) => n + 1);
+      void fetchGame().then((reloaded) => {
+        notify(simConflictNotice(reloaded), 'warning');
+        setTick((n) => n + 1);
+      });
     },
     onDelta,
     () => {
