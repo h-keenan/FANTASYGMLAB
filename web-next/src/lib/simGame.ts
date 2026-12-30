@@ -676,6 +676,8 @@ export interface SimGamePlayersResponse extends SimGameEnvelope {
   total?: number;
   page?: number;
   page_size?: number;
+  /** The claims queued this week (absent on an older server: that is unknown, not none). */
+  queued_claims?: SimWaiverClaim[];
 }
 
 export interface SimPlayerWeek {

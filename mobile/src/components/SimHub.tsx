@@ -74,7 +74,7 @@ export default function SimHub({
           <AppText style={styles.pageTitle} accessibilityRole="header">Be the GM</AppText>
           <AppText style={styles.body}>Draft a team and play a full season.</AppText>
         </View>
-        <Button label="New game" disabled={Boolean(block)} onPress={() => setSheetOpen(true)} />
+        <Button label={creating ? 'Starting...' : 'New game'} loading={creating} disabled={Boolean(block) || creating} onPress={() => setSheetOpen(true)} />
         {onPlayWithFriends ? <Button label="Play with friends" variant="ghost" onPress={onPlayWithFriends} /> : null}
       </GlassCard>
       {block ? (

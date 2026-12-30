@@ -642,3 +642,26 @@ def test_auto_manage_is_on_for_new_games_and_switchable():
     other_id = other["game"]["id"] if "game" in other else other["id"]
     finish_draft(client, other_id)
     assert client.get(f"/v1/sim/games/{other_id}/lineup", headers=hdr()).json()["auto_manage"] is False
+
+
+def test_players_read_carries_the_queued_claims(season):
+    client, _, gid = season
+    fa = client.get(f"/v1/sim/games/{gid}/players?status=available&pos=RB&page_size=5", headers=hdr()).json()["items"]
+    first = client.get(f"/v1/sim/games/{gid}/players?status=available&page_size=1", headers=hdr()).json()
+    assert first["queued_claims"] == [] and first["items"]
+    claim = client.post(f"/v1/sim/games/{gid}/waivers", json={"add": fa[0]["id"], "start_slot": "RB"}, headers=hdr()).json()["claim"]
+    # the read a reopened client makes lists the claim, with the same shape the add answer had, on any filter
+    for query in ("status=available&page_size=1", "status=mine", "q=zzzz-no-such-player"):
+        got = client.get(f"/v1/sim/games/{gid}/players?{query}", headers=hdr()).json()["queued_claims"]
+        assert [c["id"] for c in got] == [claim["id"]] and got[0]["add"]["id"] == fa[0]["id"] and got[0]["start_slot"] == "RB"
+    client.delete(f"/v1/sim/games/{gid}/waivers/{claim['id']}", headers=hdr())
+    assert client.get(f"/v1/sim/games/{gid}/players?status=available&page_size=1", headers=hdr()).json()["queued_claims"] == []
+    # resetting the week takes a queued claim back out of the read
+    client.post(f"/v1/sim/games/{gid}/waivers", json={"add": fa[1]["id"]}, headers=hdr())
+    assert len(client.get(f"/v1/sim/games/{gid}/players?page_size=1", headers=hdr()).json()["queued_claims"]) == 1
+    assert client.post(f"/v1/sim/games/{gid}/revert-week", headers=hdr()).status_code == 200
+    assert client.get(f"/v1/sim/games/{gid}/players?page_size=1", headers=hdr()).json()["queued_claims"] == []
+    # playing the week resolves every claim, so none is left queued
+    client.post(f"/v1/sim/games/{gid}/waivers", json={"add": fa[2]["id"]}, headers=hdr())
+    assert client.post(f"/v1/sim/games/{gid}/advance", json={"week": 1}, headers=hdr()).status_code == 200
+    assert client.get(f"/v1/sim/games/{gid}/players?page_size=1", headers=hdr()).json()["queued_claims"] == []

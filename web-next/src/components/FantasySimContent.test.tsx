@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FantasySimContent } from "./FantasySimContent";
@@ -85,6 +85,21 @@ describe("FantasySimContent (Season Forecast forecast)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Refresh forecast" }));
     await screen.findByLabelText("Playoff odds 62%");
     expect(api.getSimForecast).toHaveBeenCalledTimes(2);
+  });
+
+  it("Refresh forecast spins while the slow read runs, keeps the forecast on screen, and a second tap does not start another read", async () => {
+    vi.mocked(api.getSimForecast).mockResolvedValueOnce(ok);
+    render(<FantasySimContent leagueId="9" leagueName="Test League" />);
+    const button = await screen.findByRole("button", { name: "Refresh forecast" });
+    let finish!: (v: typeof ok) => void;
+    vi.mocked(api.getSimForecast).mockReturnValueOnce(new Promise((resolve) => { finish = resolve as never; }) as never);
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Refresh forecast" })).toHaveAttribute("aria-busy", "true"));
+    expect(screen.getByLabelText("Playoff odds 62%")).toBeInTheDocument();
+    expect(api.getSimForecast).toHaveBeenCalledTimes(2);
+    await act(async () => { finish(ok); });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Refresh forecast" })).not.toHaveAttribute("aria-busy", "true"));
   });
 });
 

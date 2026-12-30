@@ -2,6 +2,7 @@ import type { PublicBoard, PublicPlayer } from "./publicValues";
 import { playersAt, PLAYER_PAGE_LIMIT } from "./publicValues";
 import { tierTextLabel } from "../playerTier";
 import { POSITION_NAMES, parsePosition } from "./site";
+import { assignSlugs } from "./slug";
 
 /** A rankings page needs at least this many players to be worth indexing. */
 export const MIN_RANKINGS_PLAYERS = 10;
@@ -88,6 +89,26 @@ export function isPlayerPageIndexable(player: PublicPlayer, board: PublicBoard, 
   if (!player.name || !player.position || !parsePosition(player.position)) return false;
   if (!(player.score > 0)) return false;
   return playerFacts(player, board, superflex).length >= MIN_PLAYER_FACTS;
+}
+
+/**
+ * The player pages that really exist, as player id -> slug. A player page 404s unless it passes isPlayerPageIndexable, so
+ * every list that links to one (the sitemap, rankings rows, the chart, the nearby-player links) takes its slug from here
+ * and never points at a missing page. Slugs are assigned over every eligible player (so a name collision keeps the same
+ * slug whether or not the other page is indexable). Without the Superflex board the check cannot run, as the page itself
+ * cannot load: no slugs, so no links.
+ */
+export function indexablePlayerSlugs(oneQb: PublicBoard, superflex: PublicBoard | null): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!superflex) return out;
+  const eligible = oneQb.players.filter(isPageEligible);
+  const slugs = assignSlugs(eligible);
+  const sfById = new Map(superflex.players.map((p) => [p.player_id, p]));
+  for (const player of eligible) {
+    const slug = slugs.get(player.player_id);
+    if (slug && isPlayerPageIndexable(player, oneQb, sfById.get(player.player_id) ?? null)) out.set(player.player_id, slug);
+  }
+  return out;
 }
 
 export function isRankingsIndexable(players: readonly PublicPlayer[]): boolean {

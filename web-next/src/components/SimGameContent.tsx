@@ -66,6 +66,8 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { DifficultyTiles, SetupCard, SetupField, SetupNote, SetupStepper, SetupStickyBar, SetupSummaryCard, SetupToggleGroup, SetupToggleRow } from "@/components/SimSetupParts";
 import { MotionIn } from "@/components/Motion";
 import { simHubPresets } from "@/lib/simHubPresets";
+import { addressHistoryState, simGameAddressStep } from "@/lib/simGameAddress";
+import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from "@/lib/simQueuedClaims";
 import { SIM_DIFFICULTY_FOOTNOTE, SIM_SETUP_STEPS, SIM_SETUP_TABS, simSetupCardSummaries, simSetupChips, simSetupHeadline, type SimSetupTab } from "@/lib/simSetupView";
 import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { overlayStack } from "@/lib/overlayStack";
@@ -173,7 +175,13 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   const [sheetTeam, setSheetTeam] = useState<string | null>(null);
   const [sheetPick, setSheetPick] = useState<PickTapRef | null>(null);
   const [draftRecap, setDraftRecap] = useState<{ recap: SimDraftRecap | null } | null>(null);
-  const [claims, setClaims] = useState<SimWaiverClaim[]>([]);
+  // Queued claims come from the game's own players read (lib/simQueuedClaims.ts), so a refresh or reopened game still lists them.
+  const claimsGameId = game && (game.status === "in_season" || game.status === "playoffs") ? game.id : "";
+  const [claims, setClaims] = useSimQueuedClaims(
+    useCallback((signal: AbortSignal) => api.getSimGamePlayers(claimsGameId, SIM_QUEUED_CLAIMS_QUERY, signal), [claimsGameId]),
+    claimsGameId,
+    tick,
+  );
   const [tradeSeed, setTradeSeed] = useState<SimTradeSeed | null>(null);
   const [advancing, setAdvancing] = useState(false);
   // A second Advance / Sim to tap before the first answers must do nothing (state alone is stale inside the same tick).
@@ -183,6 +191,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   const [simToRequest, setSimToRequest] = useState<SimToRequest | null>(null);
   const [simToBusy, setSimToBusy] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const creatingRef = useRef(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
   // "Play with friends" shows only when the server answers the lobby options call cleanly (a missing or switched-off feature hides it).
@@ -365,7 +374,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         dispatch({ type: "open", game: body.game });
       }
     },
-    [call, games],
+    [call, games, setClaims],
   );
 
   /** Funnel: `firstWeek` is the first week played, `weeks` how many were played; season_finished once per game. */
@@ -376,9 +385,13 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
     if (finished) trackSimSeasonFinishedOnce(game.id, lastPlayed);
   }
 
+  // One start at a time: a second tap in the same frame must not create a second saved game.
   async function createGame(body: SimGameCreateBody) {
+    if (creatingRef.current) return;
+    creatingRef.current = true;
     setCreating(true);
     const res = await call(() => api.createSimGame(body));
+    creatingRef.current = false;
     setCreating(false);
     if (res?.game) {
       setGameState(res.game);
@@ -505,13 +518,56 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quickStart, flow.view, options, games]);
 
-  // Deep link /gm-game?game=<id> (a started friend league): open that save once the hub has loaded.
-  const deepOpened = useRef(false);
+  // The open game lives in the address (?game=<id>): a refresh reopens it and the browser's Back from a game goes to the hub
+  // (lib/simGameAddress.ts is the rule). Opening a game from the hub pushes ONE entry; leaving it with the page's own buttons
+  // pops that entry (never pushes another), so Back and Forward never loop. A link that arrives with ?game= opens that save once
+  // the hub has loaded (a started friend league), and Back from it goes to where the link came from.
+  const openId = flow.view === "game" ? flow.gameId ?? "" : "";
+  const prevOpenId = useRef("");
+  const prevAddressGame = useRef(openGameId);
+  const pushedEntry = useRef(false);
+  const openedFor = useRef("");
   useEffect(() => {
-    if (!openGameId || deepOpened.current || flow.view !== "hub") return;
-    deepOpened.current = true;
+    const prev = prevOpenId.current;
+    prevOpenId.current = openId;
+    if (typeof window === "undefined") return;
+    const step = simGameAddressStep({ prevOpen: prev, open: openId, address: window.location.href, pushedByUs: pushedEntry.current, overlayEntries: Boolean((window.history.state as { fgOverlay?: number } | null)?.fgOverlay) });
+    if (step.kind === "push") {
+      window.history.pushState(addressHistoryState(window.history.state), "", step.url);
+      pushedEntry.current = true;
+    } else if (step.kind === "replace") {
+      window.history.replaceState(addressHistoryState(window.history.state), "", step.url);
+      if (step.clearsPushed) pushedEntry.current = false;
+    } else if (step.kind === "back") {
+      pushedEntry.current = false;
+      window.history.back();
+    }
+  }, [openId]);
+  useEffect(() => {
+    const before = prevAddressGame.current;
+    prevAddressGame.current = openGameId;
+    if (!openGameId) {
+      openedFor.current = "";
+      // The address lost its game while one is open: the browser's Back. Go to the hub.
+      if (before && openId) {
+        pushedEntry.current = false;
+        dispatch({ type: "hub" });
+        setGameState(null);
+        void refreshList();
+      }
+      return;
+    }
+    if (openGameId === openId) {
+      // This address has been honored. Leaving the game pops the entry a moment later: until then the hub still sees the old
+      // address and must not open the game again.
+      openedFor.current = openGameId;
+      return;
+    }
+    if (openedFor.current === openGameId || flow.view !== "hub") return;
+    openedFor.current = openGameId;
     void openGame(openGameId);
-  }, [openGameId, flow.view, openGame]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openGameId, flow.view, openId, openGame]);
 
   // ----------------------------------------------------------------- views
   if (flow.view === "loading") {

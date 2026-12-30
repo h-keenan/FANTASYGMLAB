@@ -3,11 +3,10 @@ import Link from "next/link";
 
 import { AppCta, SeoPageShell } from "@/components/seo/SeoChrome";
 import { ValueTable, type ValueRow } from "@/components/seo/ValueTable";
-import { isPageEligible } from "@/lib/seo/content";
+import { indexablePlayerSlugs } from "@/lib/seo/content";
 import { itemListLd, webPageLd } from "@/lib/seo/jsonld";
 import { fetchBoard, formatUpdated } from "@/lib/seo/publicValues";
 import { absoluteUrl, OG_IMAGE, PLAYER_PATH } from "@/lib/seo/site";
-import { assignSlugs } from "@/lib/seo/slug";
 import { MIN_ROOKIES, rookieRows } from "@/lib/seo/rookies";
 import { ROOKIE_RANKINGS_PATH, rookieContentInSeason, seasonMoment } from "@/lib/seasonalLanding";
 
@@ -19,12 +18,12 @@ export const dynamic = "force-dynamic";
 
 async function load() {
   const moment = seasonMoment();
-  if (!rookieContentInSeason(moment)) return { moment, oneQb: null, rookies: [], live: false as const };
+  if (!rookieContentInSeason(moment)) return { moment, oneQb: null, superflex: null, rookies: [], live: false as const };
   // In season, a failed board read throws (like the sibling ranking routes): a wrong "opens after the draft" page is never served as
   // an answer, marked noindex, or remembered. Only a board that was read and truly has no class yet renders the notice.
   const [oneQb, superflex] = await Promise.all([fetchBoard("1qb"), fetchBoard("superflex")]);
   const rookies = rookieRows(oneQb, superflex);
-  return { moment, oneQb, rookies, live: rookies.length >= MIN_ROOKIES };
+  return { moment, oneQb, superflex, rookies, live: rookies.length >= MIN_ROOKIES };
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -44,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function DynastyRookieRankingsPage() {
-  const { moment, oneQb, rookies, live } = await load();
+  const { moment, oneQb, superflex, rookies, live } = await load();
   const year = moment.season + 1;
   const title = `Dynasty Rookie Rankings ${year}`;
   const crumbs = [
@@ -75,11 +74,11 @@ export default async function DynastyRookieRankingsPage() {
     );
   }
 
-  const slugs = assignSlugs(oneQb.players.filter(isPageEligible));
+  const slugs = indexablePlayerSlugs(oneQb, superflex);
   const rows: ValueRow[] = rookies.map((r, i) => ({
     rank: i + 1,
     player: r.player,
-    slug: isPageEligible(r.player) ? (slugs.get(r.player.player_id) ?? null) : null,
+    slug: slugs.get(r.player.player_id) ?? null,
     extra: r.superflex ? { value: r.superflex.score, rank: r.superflex.overall_rank } : null,
   }));
   const description = "The incoming rookie class ranked by dynasty value in 1QB and Superflex leagues.";

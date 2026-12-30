@@ -169,6 +169,67 @@ describe("SimGameContent", () => {
     expect(await screen.findByRole("tab", { name: /Trades/ })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("the open game is kept in the address, and the browser's Back (the address losing it) goes to the hub without reopening", async () => {
+    window.history.replaceState(null, "", "/gm-game");
+    mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
+    mocked.getSimInbox.mockResolvedValue({ ok: true, reason: "", items: [] });
+    mocked.getSimLeague.mockResolvedValue({ ok: true, reason: "", teams: [], standings: [] });
+    mocked.getSimGameTeam.mockResolvedValue({ ok: true, reason: "", players: [] });
+    const view = render(<SimGameContent openGameId="" />);
+    await openFirstGame();
+    expect(await screen.findByTestId("sim-home")).toBeInTheDocument();
+    expect(window.location.search).toBe("?game=g1");
+    // The page's search params catch up with the address: still the same open game, no second open.
+    view.rerender(<SimGameContent openGameId="g1" />);
+    expect(screen.getByTestId("sim-home")).toBeInTheDocument();
+    expect(mocked.getSimGame).toHaveBeenCalledTimes(1);
+    // Browser Back: the address loses the game.
+    window.history.replaceState(null, "", "/gm-game");
+    view.rerender(<SimGameContent openGameId="" />);
+    expect(await screen.findByRole("button", { name: /Open game/ })).toBeInTheDocument();
+    expect(screen.queryByTestId("sim-home")).toBeNull();
+    expect(mocked.getSimGame).toHaveBeenCalledTimes(1);
+    // Forward: the address names the game again and it reopens once.
+    window.history.replaceState(null, "", "/gm-game?game=g1");
+    view.rerender(<SimGameContent openGameId="g1" />);
+    expect(await screen.findByTestId("sim-home")).toBeInTheDocument();
+    expect(mocked.getSimGame).toHaveBeenCalledTimes(2);
+  });
+
+  it("with Next's real history rule, the page hears about the address, and leaving a game never reopens it", async () => {
+    mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
+    mocked.getSimInbox.mockResolvedValue({ ok: true, reason: "", items: [] });
+    mocked.getSimLeague.mockResolvedValue({ ok: true, reason: "", teams: [], standings: [] });
+    mocked.getSimGameTeam.mockResolvedValue({ ok: true, reason: "", players: [] });
+    // app-router.js: a state carrying __NA is taken for Next's own call and the search params are NOT updated.
+    window.history.replaceState({ __NA: true }, "", "/gm-game");
+    let seen = "";
+    const push = window.history.pushState.bind(window.history);
+    const spy = vi.spyOn(window.history, "pushState").mockImplementation((data, unused, url) => {
+      if (!(data as { __NA?: boolean } | null)?.__NA) seen = new URL(String(url), window.location.href).searchParams.get("game") ?? "";
+      push(data, unused, url);
+    });
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
+    try {
+      const view = render(<SimGameContent openGameId="" />);
+      await openFirstGame();
+      await screen.findByTestId("sim-home");
+      expect(seen).toBe("g1");
+      view.rerender(<SimGameContent openGameId={seen} />);
+      fireEvent.click(screen.getAllByRole("button", { name: /All games|Back to games|Fantasy Sim home/ })[0]);
+      // history.back() lands later: the hub shows while the address still names the game.
+      expect(await screen.findByRole("button", { name: /Open game/ })).toBeInTheDocument();
+      expect(back).toHaveBeenCalledTimes(1);
+      view.rerender(<SimGameContent openGameId="g1" />);
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.queryByTestId("sim-home")).toBeNull();
+      expect(mocked.getSimGame).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+      back.mockRestore();
+    }
+  });
+
   it("Make an offer never shows an empty partner list: a failed or reasoned league load says why and retries", async () => {
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
     mocked.getSimInbox.mockResolvedValue({ ok: true, reason: "", items: [] });
@@ -641,6 +702,9 @@ describe("SimGameContent", () => {
       expect(screen.getByRole("region", { name: "Best available" })).toBeInTheDocument();
       expect(screen.getByRole("region", { name: "Your queue" })).toBeInTheDocument();
       expect(screen.queryByRole("tab", { name: "Recap" })).toBeNull();
+      // The phone's Recap content (your roster, the full pick log) is on the wide board too.
+      expect(screen.getByRole("region", { name: "Pick log" })).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Your roster" })).toBeInTheDocument();
     } finally {
       window.matchMedia = original;
     }

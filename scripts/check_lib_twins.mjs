@@ -34,6 +34,8 @@ export const IDENTICAL = [
   "draftQueueSaver.ts",
   "simOfferButtons.ts",
   "simProjection.ts",
+  "simQueuedClaims.ts",
+  "simDraftBest.ts",
   "simSetupDraft.ts",
   "simErrorText.ts",
   "transportError.ts",

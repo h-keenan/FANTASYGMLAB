@@ -314,6 +314,20 @@ export function simAdvanceState(
   };
 }
 
+/**
+ * The advance state when the lineup could not be read: a failed read is never "no empty slots". Advance stays possible (a
+ * blip must not lock the week) but asks first, like an empty slot does. A cut that blocks Advance, or a problem already
+ * found, wins unchanged.
+ */
+export function simAdvanceWhenLineupUnread(state: SimAdvanceState): SimAdvanceState {
+  if (state.blocked || state.confirm) return state;
+  return {
+    ...state,
+    warning: "We could not check your lineup for empty slots.",
+    confirm: "We could not check your lineup, so an empty slot may go unnoticed. Advance anyway?",
+  };
+}
+
 /** Bottom clearance (rem) page content needs so the fixed bar and the floating GM orb never cover the last row. */
 export const SIM_BOTTOM_CLEARANCE_BAR_REM = 8.5;
 export const SIM_BOTTOM_CLEARANCE_ORB_REM = 6;

@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { PlayerName } from "@/components/PlayerName";
 import { PositionBadge } from "@/components/PositionBadge";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { simToneColor } from "@/components/SimGameParts";
 import { api } from "@/lib/api";
+import { simBestChipLabel, simDraftBestChips, type SimBestRead } from "@/lib/simDraftBest";
 import {
-  simDraftBestByPosition,
   simDraftNeedPills,
   simDraftProgress,
   simDraftTeamEmblem,
@@ -64,7 +64,10 @@ export function SimDraftHero({
   const onClock = Boolean(draft.on_the_clock?.is_you) && draft.status === "in_progress";
   const accent = onClock ? "var(--color-action)" : "var(--color-accent)";
   const needs = simDraftNeedPills(draft.your_roster, slots);
-  const [best, setBest] = useState<Record<string, SimGamePlayer | null>>({});
+  // A failed read is its own state ("Try again"); "none left" is only said when a read worked and found nobody.
+  const [best, setBest] = useState<Record<string, SimBestRead>>({});
+  const [retryAt, setRetryAt] = useState(0);
+  const drafted = useMemo(() => new Set((draft.picks ?? []).map((pick) => pick.player.id)), [draft.picks]);
   const pickCount = draft.picks?.length ?? 0;
   const done = draft.status === "complete";
 
@@ -74,23 +77,20 @@ export function SimDraftHero({
     Promise.all(
       positions.map((pos) =>
         Promise.resolve(api.getSimGamePlayers(gameId, `pos=${pos}&status=available&sort=adp&page=1&page_size=1`))
-          .then((body) => [pos, body?.items?.[0] ?? null] as const)
-          .catch(() => [pos, null] as const),
+          .then((body) => [pos, { kind: "ok", player: body?.items?.[0] ?? null }] as const)
+          .catch(() => [pos, { kind: "failed" }] as const),
       ),
     ).then((entries) => {
-      if (!cancelled) setBest(Object.fromEntries(entries));
+      if (!cancelled) setBest(Object.fromEntries(entries) as Record<string, SimBestRead>);
     });
     return () => {
       cancelled = true;
     };
     // positions is derived from settings and stable per game.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameId, tick, pickCount, done]);
+  }, [gameId, tick, pickCount, done, retryAt]);
 
-  const strip = simDraftBestByPosition(
-    positions.map((pos) => best[pos]).filter((p): p is SimGamePlayer => Boolean(p)),
-    positions,
-  );
+  const strip = simDraftBestChips(best, drafted, positions);
 
   return (
     <div className="flex flex-col gap-3" data-testid="draft-hero">
@@ -112,25 +112,30 @@ export function SimDraftHero({
         <div className="flex flex-col gap-1">
           <span className="text-caption font-extrabold " style={LABEL_STYLE}>Best available</span>
           <ul className="flex gap-2 overflow-x-auto" style={{ minHeight: 44 }} aria-label="Best available by position">
-            {strip.map(({ pos, player }) => (
-              <li key={pos} className="shrink-0">
-                <button
-                  type="button"
-                  disabled={!player}
-                  onClick={() => player && onOpen(player)}
-                  className="flex items-center gap-1.5 px-2 text-left"
-                  style={{ height: 44, minWidth: 128, borderRadius: "var(--radius-control)", background: "var(--color-surface-muted)", opacity: player ? 1 : 0.5 }}
-                  aria-label={player ? `Best available ${pos}: ${player.name}` : `No ${pos} left`}
-                >
-                  {player ? <PlayerAvatarSlot player={simPlayerAnatomyRef(player)} tier="dense" nonInteractive="the pick button around it opens the player" /> : null}
-                  <PositionBadge position={pos} />
-                  <span className="flex min-w-0 flex-col leading-tight">
-                    {player ? <PlayerName name={player.name} className="text-xs font-bold" /> : <span className="text-xs font-bold">-</span>}
-                    <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>ADP {simFmtValue(player?.adp)}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
+            {strip.map((chip) => {
+              const { pos, player, status } = chip;
+              return (
+                <li key={pos} className="shrink-0">
+                  <button
+                    type="button"
+                    disabled={status !== "ready" && status !== "failed"}
+                    onClick={() => (player ? onOpen(player) : status === "failed" ? setRetryAt((n) => n + 1) : undefined)}
+                    className="flex items-center gap-1.5 px-2 text-left"
+                    style={{ height: 44, minWidth: 128, borderRadius: "var(--radius-control)", background: "var(--color-surface-muted)", opacity: player || status === "failed" ? 1 : 0.5 }}
+                    aria-label={simBestChipLabel(chip)}
+                  >
+                    {player ? <PlayerAvatarSlot player={simPlayerAnatomyRef(player)} tier="dense" nonInteractive="the pick button around it opens the player" /> : null}
+                    <PositionBadge position={pos} />
+                    <span className="flex min-w-0 flex-col leading-tight">
+                      {player ? <PlayerName name={player.name} className="text-xs font-bold" /> : <span className="text-xs font-bold">-</span>}
+                      <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>
+                        {status === "failed" ? "Try again" : status === "none" ? "None left" : status === "loading" ? "Updating" : `ADP ${simFmtValue(player?.adp)}`}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       ) : null}

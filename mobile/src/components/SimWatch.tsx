@@ -102,7 +102,11 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
     };
   }, []);
 
+  // One playback loop at a time: a second tap in the same frame (state is stale there) must not start another.
+  const playing = useRef(false);
   async function play() {
+    if (playing.current) return;
+    playing.current = true;
     paused.current = false;
     setPausing(false);
     setRunning(true);
@@ -110,7 +114,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
     for (let i = 0; i < MAX_WEEKS && !paused.current && mounted.current; i += 1) {
       const res = await ctx.call(() => api.advanceSimGame(game.id, game.week));
       // Left the page (or the game) while a week was playing: stop, and never write that game's answer over whatever is open now.
-      if (!mounted.current) return;
+      if (!mounted.current) { playing.current = false; return; }
       if (!res?.recap || !res.game) break;
       const recaps = [res.recap, ...(res.also_played ?? [])];
       const added = recaps.map(simWatchPlaybackLine).filter((l): l is SimWatchLine => l !== null);
@@ -126,6 +130,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
       const pause = SPEEDS.find((sp) => sp.value === speedRef.current)?.pause ?? 650;
       if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
     }
+    playing.current = false;
     if (mounted.current) {
       setRunning(false);
       setPausing(false);

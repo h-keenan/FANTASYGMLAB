@@ -14,7 +14,7 @@ import { posAccentStyle } from "@/lib/playerPresentation";
 import { AppCta, SeoPageShell } from "@/components/seo/SeoChrome";
 import { heroSubline, peakRatingTile, playerSections, valueTile, vsTradeTile, workloadTile, type PlayerTile } from "@/lib/playerPage";
 import { tierTextLabel } from "@/lib/playerTier";
-import { isPlayerPageIndexable, neighbors, playerDescription, playerFactEntries, trendLabel } from "@/lib/seo/content";
+import { indexablePlayerSlugs, isPlayerPageIndexable, neighbors, playerDescription, playerFactEntries, trendLabel } from "@/lib/seo/content";
 import { webPageLd } from "@/lib/seo/jsonld";
 import { fetchBoard, fetchPublicRatingHistory, formatUpdated, PLAYER_PAGE_LIMIT } from "@/lib/seo/publicValues";
 import {
@@ -25,7 +25,7 @@ import {
   RANKINGS_PATH,
   OG_IMAGE,
 } from "@/lib/seo/site";
-import { assignSlugs, findPlayerBySlug } from "@/lib/seo/slug";
+import { findPlayerBySlug } from "@/lib/seo/slug";
 
 // Top ~300 players by dynasty value. Generated on first request, cached daily
 // (ISR); an unknown slug, a player outside the top 300, or a player without
@@ -45,7 +45,7 @@ async function load(slug: string) {
   if (!player) return null;
   const sf = superflex?.players.find((p) => p.player_id === player.player_id) ?? null;
   if (!isPlayerPageIndexable(player, oneQb, sf)) return null;
-  return { oneQb, player, sf, slugs: assignSlugs(eligible) };
+  return { oneQb, player, sf, slugs: indexablePlayerSlugs(oneQb, superflex) };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -128,7 +128,8 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
   // Nearby players: each peer's real value gap to this player (peer.score - player.score), drawn as the shared Delta.
   const peerLink = (label: string, peer: typeof above) => {
     if (!peer) return null;
-    const peerSlug = peer.overall_rank <= PLAYER_PAGE_LIMIT ? slugs.get(peer.player_id) : null;
+    // Only a peer whose page exists is linked (a thin one 404s).
+    const peerSlug = slugs.get(peer.player_id) ?? null;
     return (
       <li key={label} className="pos-accent flex items-center gap-2" style={posAccentStyle(peer.position)} data-testid="nearby-player">
         <PlayerAvatarSlot player={{ id: peer.player_id, name: peer.name, position: peer.position, team: peer.team }} tier="dense" nonInteractive="the name beside it is the link" />

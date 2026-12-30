@@ -1,6 +1,7 @@
 "use client";
 
 import { OverlayPortal } from "@/components/ui/OverlayPortal";
+import { useOverlay } from "@/lib/useOverlay";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { trapTabKey } from "@/lib/focusTrap";
 
@@ -394,6 +395,10 @@ function LegacySeasonWrapped({ deck, itemId, onClose, startIndex = 0, lastFooter
   const [index, setIndex] = useState(Math.max(0, Math.min(deck.cards.length - 1, startIndex)));
   const last = deck.cards.length - 1;
   const go = useCallback((delta: number) => setIndex((i) => Math.max(0, Math.min(last, i + delta))), [last]);
+  // On THE overlay stack (lib/overlayStack.ts) like every pop-up: it owns the scroll lock and the history entry, so the phone's Back
+  // gesture closes the story (instead of leaving the page), and a player card opened over it returns to the same card.
+  const title = `${deck.partial ? "Season so far" : "Season wrapped"}`;
+  const overlay = useOverlay({ title, onClose });
   // Focus moves into the story when it opens, stays inside it (Tab trap), and goes back to what opened it on close.
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -407,7 +412,7 @@ function LegacySeasonWrapped({ deck, itemId, onClose, startIndex = 0, lastFooter
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") {
       e.stopPropagation();
-      onClose();
+      overlay.back();
     } else if (e.key === "ArrowRight") go(1);
     else if (e.key === "ArrowLeft") go(-1);
     else trapTabKey(e, dialogRef.current);
@@ -415,16 +420,17 @@ function LegacySeasonWrapped({ deck, itemId, onClose, startIndex = 0, lastFooter
   const card = deck.cards[index];
   const locked = card.locked || !card.data;
   return (
-    <OverlayPortal lockScroll>
+    <OverlayPortal>
     <div
       role="dialog"
+      hidden={overlay.hidden}
       aria-modal="true"
       ref={dialogRef}
       tabIndex={-1}
       onKeyDown={onKeyDown}
       aria-label={`${deck.partial ? "Season so far" : "Season wrapped"}, card ${index + 1} of ${deck.cards.length}`}
-      className="fixed inset-0 z-[80] flex flex-col outline-none"
-      style={{ background: "radial-gradient(120% 60% at 50% 0%, rgba(34, 211, 238, 0.14), transparent 60%), var(--color-bg)" }}
+      className="fixed inset-0 flex flex-col outline-none"
+      style={{ zIndex: overlay.zIndex, background: "radial-gradient(120% 60% at 50% 0%, rgba(34, 211, 238, 0.14), transparent 60%), var(--color-bg)" }}
       data-testid="season-wrapped"
     >
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pb-4 pt-3" style={{ minHeight: 0 }}>
@@ -434,7 +440,7 @@ function LegacySeasonWrapped({ deck, itemId, onClose, startIndex = 0, lastFooter
               <span key={c.id} className="h-1 flex-1 rounded-full" style={{ background: i <= index ? "var(--color-accent)" : "var(--color-surface-raised)" }} />
             ))}
           </div>
-          <SheetCloseButton label="Close" onClose={onClose} placement="inline" />
+          <SheetCloseButton label="Close" onClose={overlay.closeAll} placement="inline" />
         </div>
         <div className="relative flex flex-1 flex-col gap-5 overflow-y-auto pt-6" style={{ minHeight: 0 }}>
           {/* The side tap zones sit under the card: text and empty space let a tap through to them, but the card's own buttons and links

@@ -2,6 +2,7 @@
 
 import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createLatestGate } from "@/lib/latestRequest";
 
 import { createSingleFlight } from "@/lib/latestRequest";
 
@@ -97,27 +98,34 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
     await ctx.reloadGame();
   }, [ctx]);
 
+  // Lineup saves can overlap (two quick swaps, Auto-set during a save) and their answers can arrive out of order: only the newest
+  // save's answer (or its rollback) is applied, so an older answer landing last never puts an old lineup back on screen.
+  const [saves] = useState(() => createLatestGate());
   async function save(slots: NonNullable<SimLineupResponse["slots"]>, bench: SimGamePlayer[]) {
     const previous = lineup;
+    const isNewest = saves.begin();
     setLineup((l) => (l ? { ...l, slots, bench } : l));
     setSaving(true);
     const body = await call(() => api.putSimLineup(gameId, simLineupPayload(slots)));
-    setSaving(false);
+    const newest = isNewest();
+    if (newest) setSaving(false);
     if (body) {
-      setLineup(body);
+      if (newest) setLineup(body);
       ctx.bump();
       await refreshGame();
-    } else {
+    } else if (newest) {
       setLineup(previous);
     }
   }
 
   async function auto() {
+    const isNewest = saves.begin();
     setSaving(true);
     const body = await call(() => api.autoSimLineup(gameId));
-    setSaving(false);
+    const newest = isNewest();
+    if (newest) setSaving(false);
     if (body) {
-      setLineup(body);
+      if (newest) setLineup(body);
       ctx.bump();
       await refreshGame();
     }
@@ -475,7 +483,8 @@ export function SimPlayersTab({
   // Same guard as the home screen's Claim: the roster is read when Add is tapped, and a failed read is never an empty roster
   // (that would queue a claim on a full roster with nobody to drop): stop and let them tap Add again.
   async function startClaim(player: SimGamePlayer) {
-    if (claimLoading.current) return;
+    // One claim per player: a player already queued (the list is the server's) is not queued a second time.
+    if (claimLoading.current || claims.some((c) => c.add.id === player.id)) return;
     let roster: SimGamePlayer[] = [];
     if (teamId) {
       claimLoading.current = true;

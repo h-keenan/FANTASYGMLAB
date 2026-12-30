@@ -3,6 +3,10 @@ import Link from "next/link";
 
 import { AppCta, SeoPageShell } from "@/components/seo/SeoChrome";
 import { itemListLd, webPageLd } from "@/lib/seo/jsonld";
+import { fetchBoard } from "@/lib/seo/publicValues";
+import { fetchPlayoffSos, hasUsableSos } from "@/lib/seo/playoffSos";
+import { MIN_ROOKIES, rookieRows } from "@/lib/seo/rookies";
+import { playoffSosInSeason, PLAYOFF_SOS_PATH, ROOKIE_RANKINGS_PATH, rookieContentInSeason, seasonMoment } from "@/lib/seasonalLanding";
 import { absoluteUrl, CHART_PATH, HUB_PATH, POSITION_NAMES, RANKINGS_PATH, SEO_POSITIONS, OG_IMAGE, TRADE_ANALYZER_PUBLIC_PATH } from "@/lib/seo/site";
 
 export const revalidate = 86400; // daily ISR (segment config must be a literal)
@@ -19,7 +23,9 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE.url] },
 };
 
-const TOOLS = [
+type Tool = { href: string; name: string; blurb: string };
+
+const BASE_TOOLS: Tool[] = [
   {
     href: TRADE_ANALYZER_PUBLIC_PATH,
     name: "Fantasy football trade analyzer",
@@ -42,7 +48,37 @@ const TOOLS = [
   },
 ];
 
-export default function DynastyToolsHub() {
+/**
+ * The season-gated pages, linked from the hub only while they have something real to show (the same rule the sitemap uses), so the
+ * hub never sends a visitor (or a crawler) to an "opens after the draft" placeholder. A failed read simply leaves the link out.
+ */
+async function seasonalTools(): Promise<Tool[]> {
+  const moment = seasonMoment();
+  const out: Tool[] = [];
+  if (rookieContentInSeason(moment)) {
+    try {
+      const [oneQb, superflex] = await Promise.all([fetchBoard("1qb"), fetchBoard("superflex").catch(() => null)]);
+      if (rookieRows(oneQb, superflex).length >= MIN_ROOKIES) {
+        out.push({ href: ROOKIE_RANKINGS_PATH, name: "Dynasty rookie rankings", blurb: "The incoming rookie class ranked by dynasty value in 1QB and Superflex leagues." });
+      }
+    } catch {
+      // Value API unavailable: leave the link out.
+    }
+  }
+  if (playoffSosInSeason(moment)) {
+    try {
+      if (hasUsableSos(await fetchPlayoffSos())) {
+        out.push({ href: PLAYOFF_SOS_PATH, name: "Fantasy playoff schedule strength", blurb: "Which NFL teams have the easiest fantasy playoff schedules at QB, RB, WR and TE, ranked by points allowed to each position." });
+      }
+    } catch {
+      // Leave the link out.
+    }
+  }
+  return out;
+}
+
+export default async function DynastyToolsHub() {
+  const TOOLS = [...BASE_TOOLS.slice(0, -1), ...(await seasonalTools()), BASE_TOOLS[BASE_TOOLS.length - 1]];
   return (
     <SeoPageShell
       crumbs={[

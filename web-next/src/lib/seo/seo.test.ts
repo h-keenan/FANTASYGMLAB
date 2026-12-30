@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  indexablePlayerSlugs,
   isPageEligible,
   isPlayerPageIndexable,
   isRankingsIndexable,
@@ -102,6 +103,25 @@ describe("noindex / 404 gating on missing data", () => {
   it("a complete player is indexable", () => {
     const p = player();
     expect(isPlayerPageIndexable(p, board([p]), null)).toBe(true);
+  });
+});
+
+describe("indexablePlayerSlugs (every link to a player page points at a page that exists)", () => {
+  const full = player({ player_id: "1", name: "Full Page" });
+  const thin = player({ player_id: "2", name: "Thin Page", overall_rank: 6, years_exp: 0, tier: null, trend: null, age: null, status: "Active" });
+  const deep = player({ player_id: "3", name: "Deep Cut", overall_rank: 450 });
+  const oneQb = board([full, thin, deep]);
+  const sf = board([full, thin, deep].map((p) => ({ ...p })));
+
+  it("lists only players whose page would render, never a thin or out-of-range one", () => {
+    expect(isPlayerPageIndexable(thin, oneQb, sf.players[1])).toBe(false);
+    const slugs = indexablePlayerSlugs(oneQb, sf);
+    expect([...slugs.keys()]).toEqual(["1"]);
+    expect(slugs.get("1")).toBe("full-page");
+  });
+
+  it("without the Superflex board nothing can be checked, so nothing is linked", () => {
+    expect(indexablePlayerSlugs(oneQb, null).size).toBe(0);
   });
 });
 

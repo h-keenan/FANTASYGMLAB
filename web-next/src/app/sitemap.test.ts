@@ -13,7 +13,9 @@ describe("sitemap SEO entries", () => {
 
   it("lists hub, rankings, chart and top-300 player pages when values load", async () => {
     const players = [
-      { player_id: "1", name: "Top Guy", position: "RB", score: 9000, overall_rank: 1, position_rank: 1 },
+      { player_id: "1", name: "Top Guy", position: "RB", score: 9000, overall_rank: 1, position_rank: 1, years_exp: 5 },
+      // In the top 300 but too thin for a page (no experience, tier or trend: fewer than four facts): the page 404s, so it is not listed.
+      { player_id: "3", name: "Thin Page", position: "WR", score: 8000, overall_rank: 2, position_rank: 1 },
       { player_id: "2", name: "Deep Cut", position: "WR", score: 1000, overall_rank: 450, position_rank: 70 },
     ];
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
@@ -25,6 +27,16 @@ describe("sitemap SEO entries", () => {
     expect(urls).toContain(`${BASE}/dynasty-trade-value-chart`);
     expect(urls).toContain(`${BASE}/dynasty-players/top-guy`);
     expect(urls).not.toContain(`${BASE}/dynasty-players/deep-cut`);
+    expect(urls).not.toContain(`${BASE}/dynasty-players/thin-page`);
+  });
+
+  it("keeps the player pages when only the Superflex read fails", async () => {
+    const players = [{ player_id: "1", name: "Top Guy", position: "RB", score: 9000, overall_rank: 1, position_rank: 1, years_exp: 5 }];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (String(input).includes("superflex")) throw new Error("offline");
+      return jsonResponse({ format: "1qb", players, source_updated_at: "2026-10-25T00:00:00Z" });
+    });
+    expect((await sitemap()).map((e) => e.url)).toContain(`${BASE}/dynasty-players/top-guy`);
   });
 
   it("omits data-backed URLs (never placeholders) when the API is down", async () => {

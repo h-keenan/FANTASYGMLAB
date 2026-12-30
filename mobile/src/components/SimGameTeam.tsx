@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createLatestGate } from '../lib/latestRequest';
 import { StyleSheet, View } from 'react-native';
 
 import AccentCard from './AccentCard';
@@ -118,27 +119,34 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
     await ctx.reloadGame();
   }, [ctx]);
 
+  // Lineup saves can overlap (two quick swaps, Auto-set during a save) and their answers can arrive out of order: only the newest
+  // save's answer (or its rollback) is applied, so an older answer landing last never puts an old lineup back on screen.
+  const [saves] = useState(() => createLatestGate());
   async function save(slots: NonNullable<SimLineupResponse['slots']>, bench: SimGamePlayer[]) {
     const previous = lineup;
+    const isNewest = saves.begin();
     setLineup((l) => (l ? { ...l, slots, bench } : l));
     setSaving(true);
     const body = await call(() => api.putSimLineup(gameId, simLineupPayload(slots)));
-    setSaving(false);
+    const newest = isNewest();
+    if (newest) setSaving(false);
     if (body) {
-      setLineup(body);
+      if (newest) setLineup(body);
       ctx.bump();
       await refreshGame();
-    } else {
+    } else if (newest) {
       setLineup(previous);
     }
   }
 
   async function auto() {
+    const isNewest = saves.begin();
     setSaving(true);
     const body = await call(() => api.autoSimLineup(gameId));
-    setSaving(false);
+    const newest = isNewest();
+    if (newest) setSaving(false);
     if (body) {
-      setLineup(body);
+      if (newest) setLineup(body);
       ctx.bump();
       await refreshGame();
     }

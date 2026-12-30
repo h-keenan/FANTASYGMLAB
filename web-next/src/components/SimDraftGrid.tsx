@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
 import { SimDraftEmblem } from "@/components/SimDraftHero";
 import { positionColorVar } from "@/lib/playerPresentation";
-import { simDraftBoardGrid } from "@/lib/simDraft";
+import { simDraftBoardGrid, simDraftGridFocus } from "@/lib/simDraft";
 import { simPlayerAnatomyRef, type SimDraftState, type SimGamePlayer } from "@/lib/simGame";
 import { PlayerName } from "@/components/PlayerName";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
@@ -19,10 +19,29 @@ const COL = 112;
  */
 export function SimDraftGrid({ draft, teams, onOpen }: { draft: SimDraftState; teams: number; onOpen: (player: SimGamePlayer) => void }) {
   const grid = useMemo(() => simDraftBoardGrid(draft, teams), [draft, teams]);
+  const box = useRef<HTMLDivElement>(null);
+  // The pick on the clock is scrolled into view (as the app's grid does): across to its column, down to its round, whenever
+  // the clock moves. A 1384px grid in a 590px box otherwise opens with the clock cell and your column off screen.
+  const focus = useMemo(() => (draft.status === "in_progress" ? simDraftGridFocus(grid, draft.pick_no) : null), [grid, draft.pick_no, draft.status]);
+  const focusKey = focus ? `${focus.row}:${focus.col}` : "";
+  useEffect(() => {
+    const scroller = box.current;
+    const cell = scroller?.querySelector<HTMLElement>("[data-clock-cell]");
+    if (!scroller || !cell) return;
+    const a = scroller.getBoundingClientRect();
+    const b = cell.getBoundingClientRect();
+    const left = Math.max(0, scroller.scrollLeft + (b.left - a.left) - 40 - COL / 2);
+    const top = Math.max(0, scroller.scrollTop + (b.top - a.top) - 60);
+    if (typeof scroller.scrollTo === "function") scroller.scrollTo({ left, top });
+    else {
+      scroller.scrollLeft = left;
+      scroller.scrollTop = top;
+    }
+  }, [focusKey]);
   if (grid.teams.length === 0) return <EmptyState title="No board yet" subtitle="The draft grid shows up once teams are set." />;
   return (
     <section className="flex flex-col gap-2" aria-label="Draft board grid">
-      <div className="overflow-auto" style={{ maxHeight: "70vh", borderRadius: "var(--radius-control)", border: "var(--border-width-default) solid var(--color-border)" }} data-testid="draft-grid-scroll">
+      <div ref={box} className="overflow-auto" style={{ maxHeight: "70vh", borderRadius: "var(--radius-control)", border: "var(--border-width-default) solid var(--color-border)" }} data-testid="draft-grid-scroll">
         <table className="border-collapse" style={{ minWidth: 40 + grid.teams.length * COL }}>
           <thead>
             <tr>
@@ -47,7 +66,7 @@ export function SimDraftGrid({ draft, teams, onOpen }: { draft: SimDraftState; t
                   const clock = !cell.pick && cell.pickNo === draft.pick_no && draft.status === "in_progress";
                   const tint = colorVar ? `var(${colorVar})` : null;
                   return (
-                    <td key={cell.teamId} className="p-0.5" style={{ width: COL, background: you ? "var(--color-accent-soft)" : undefined }}>
+                    <td key={cell.teamId} data-clock-cell={clock ? "true" : undefined} className="p-0.5" style={{ width: COL, background: you ? "var(--color-accent-soft)" : undefined }}>
                       {cell.pick ? (
                         <button
                           type="button"
