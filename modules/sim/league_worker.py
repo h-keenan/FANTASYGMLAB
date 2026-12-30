@@ -1,0 +1,63 @@
+"""The shared-league clock: ``python -m modules.sim.league_worker`` runs ONE pass and exits.
+
+A timer on the server runs it every minute (no in-process thread, no GitHub cron). A pass opens this week's public league when it
+is missing, starts leagues whose sign-up closed and plays one sim week for every league that is due. It is idempotent and safe to
+overlap: leagues are leased, a lease that lapses (a killed pass) is simply picked up again, and a league moves at most one step per
+pass. With ``SIM_LEAGUES_ENABLED`` off it does nothing and touches no database. Needs ``SUPABASE_URL`` and
+``SUPABASE_SERVICE_ROLE_KEY`` in the environment (the same service role the API already uses).
+
+Exit code 0 when the pass ran (or the flag is off), 1 when the league tables are not available or any league errored, so a timer
+unit can alert on it.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from typing import Any, Callable, Mapping
+from urllib.parse import urlparse
+
+from modules.sim import league_core as core
+from modules.sim.league_store import LeagueStore, ServiceRoleLeagueBackend
+from modules.sim.store import SimStoreError
+
+
+def real_pool_loader() -> core.PoolLoader:
+    from modules.sim import game_api
+    from modules.sim.inputs import RealSimInputs
+
+    inputs = RealSimInputs()
+    return lambda settings: game_api._pool_for(inputs, settings.scoring_settings)
+
+
+def real_store(environ: Mapping[str, str]) -> LeagueStore:
+    parsed = urlparse(environ.get("SUPABASE_URL", "").strip())  # a pasted .../rest/v1 URL reduces to the project origin
+    url = f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme and parsed.netloc else ""
+    key = environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+    if not url or not key:
+        raise SimStoreError("Supabase tables are not set up yet.")
+    return LeagueStore(ServiceRoleLeagueBackend(url, key))
+
+
+def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = None, store: LeagueStore | None = None,
+         pool_loader: core.PoolLoader | None = None, now: Callable[[], datetime] | None = None, out: Any = None) -> int:
+    env = environ if environ is not None else os.environ
+    out = out or sys.stdout
+    if not core.leagues_enabled(env):
+        print(json.dumps({"enabled": False}), file=out)
+        return 0
+    try:
+        league_store = store or real_store(env)
+        league_store.ready()
+        result = core.run_pass(league_store, (now or (lambda: datetime.now(timezone.utc)))(), pool_loader or real_pool_loader())
+    except SimStoreError:
+        print(json.dumps({"enabled": True, "error": "league tables are not available yet"}), file=out)
+        return 1
+    print(json.dumps({"enabled": True, **result}), file=out)
+    return 1 if result["errors"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

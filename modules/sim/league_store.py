@@ -1,0 +1,369 @@
+"""Storage for shared Fantasy Sim leagues (docs/supabase_sim_leagues.sql).
+
+One league is one append-only event log everybody plays into, so unlike the per-user ``sim_*`` tables these tables
+are read and written only by the API and the tick runner with the service role: ``LeagueBackend`` is the
+service-role backend in production and ``InMemoryLeagueBackend`` is its twin in tests. A table that was never created
+reads as ``SimStoreError`` ("not available yet"), never as an empty league list.
+"""
+
+from __future__ import annotations
+
+import copy
+import threading
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Any, Mapping, Sequence
+
+from modules.sim.backend import ServiceRoleLobbyBackend, _session
+from modules.sim.game_state import GameState
+from modules.sim.game_store import GameConflict
+from modules.sim.game_types import GameSnapshot
+from modules.sim.store import CONFLICT, SimStoreError
+
+LEAGUES = "sim_leagues"
+MEMBERS = "sim_league_members"
+EVENTS = "sim_league_events"
+TICKS = "sim_league_ticks"
+CHECKPOINTS = "sim_league_checkpoints"
+SNAPSHOTS = "sim_league_snapshots"
+ALL_TABLES = (LEAGUES, MEMBERS, EVENTS, TICKS, CHECKPOINTS, SNAPSHOTS)
+
+EVENT_PAGE = 1000
+EPOCH = "1970-01-01T00:00:00Z"
+NOT_READY = "Sim leagues are not available yet."
+_OPS = ("lte.", "lt.", "gte.", "gt.")
+
+
+def iso(moment: datetime) -> str:
+    """The one timestamp format the tables use (UTC, whole seconds, a ``Z``): it sorts as text and is URL safe."""
+
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_time(text: Any) -> datetime:
+    return datetime.strptime(str(text), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def _is_id(text: str) -> bool:
+    """League ids arrive in the address and go into a storage filter: anything but a real id is simply not a league."""
+
+    try:
+        return str(uuid.UUID(text)) == text.lower()
+    except ValueError:
+        return False
+
+
+def _match(row_value: Any, expr: Any) -> bool:
+    text = str(expr)
+    if text == "is.null":
+        return row_value is None
+    if text.startswith("in.(") and text.endswith(")"):
+        return str(row_value) in {p for p in text[4:-1].split(",") if p}
+    for op in _OPS:
+        if text.startswith(op):
+            if row_value is None:
+                return False
+            left, right = str(row_value), text[len(op):]
+            try:
+                left_n, right_n = int(left), int(right)
+                left, right = left_n, right_n  # type: ignore[assignment]
+            except ValueError:
+                pass
+            return {"lte.": left <= right, "lt.": left < right, "gte.": left >= right, "gt.": left > right}[op]  # type: ignore[operator]
+    if isinstance(row_value, bool):
+        row_value = str(row_value).lower()
+    return str(row_value) == text
+
+
+class InMemoryLeagueBackend:
+    """Test/dev backend with the contract of ``ServiceRoleLeagueBackend``. ``missing`` names tables that do not exist."""
+
+    KEYS = {LEAGUES: ("id",), MEMBERS: ("league_id", "user_id"), EVENTS: ("league_id", "seq"), TICKS: ("league_id", "tick_no"),
+            CHECKPOINTS: ("league_id", "week"), SNAPSHOTS: ("league_id",)}
+    UNIQUE = {LEAGUES: (("slot_key",),), MEMBERS: (("league_id", "tid"),), EVENTS: (("league_id", "command_id"),)}
+
+    def __init__(self, *, missing: Sequence[str] = (), fail: bool = False) -> None:
+        self.tables: dict[str, list[dict[str, Any]]] = {}
+        self.missing = set(missing)
+        self.fail = fail
+        self._lock = threading.RLock()
+
+    def _gate(self, table: str) -> str:
+        if self.fail or table in self.missing:
+            return "Supabase tables are not set up yet. (404)"
+        return ""
+
+    def select(self, table, *, filters=None, order="", limit=0):
+        with self._lock:
+            err = self._gate(table)
+            if err:
+                return [], err
+            rows = [r for r in self.tables.get(table, []) if all(_match(r.get(k), v) for k, v in (filters or {}).items())]
+            if order:
+                name, _, direction = order.partition(".")
+                rows.sort(key=lambda r: (r.get(name) is None, r.get(name)), reverse=direction == "desc")
+            if limit:
+                rows = rows[:limit]
+            return copy.deepcopy(rows), ""
+
+    def _clash(self, table: str, rows: list[dict[str, Any]], row: Mapping[str, Any]) -> bool:
+        for keys in (self.KEYS.get(table, ()), *self.UNIQUE.get(table, ())):
+            if not keys or any(row.get(k) is None for k in keys):
+                continue
+            if any(all(r.get(k) == row.get(k) for k in keys) for r in rows):
+                return True
+        return False
+
+    def insert(self, table, row):
+        return self.insert_many(table, [row])
+
+    def insert_many(self, table, rows):
+        with self._lock:
+            err = self._gate(table)
+            if err:
+                return False, err
+            existing = self.tables.setdefault(table, [])
+            staged: list[dict[str, Any]] = []
+            for row in rows:
+                if self._clash(table, existing + staged, row):
+                    return False, CONFLICT
+                staged.append(copy.deepcopy(dict(row)))
+            existing.extend(staged)
+            return True, ""
+
+    def update(self, table, *, filters, values):
+        with self._lock:
+            err = self._gate(table)
+            if err:
+                return [], err
+            hit = [r for r in self.tables.get(table, []) if all(_match(r.get(k), v) for k, v in filters.items())]
+            for r in hit:
+                r.update(copy.deepcopy(dict(values)))
+            return copy.deepcopy(hit), ""
+
+    def delete(self, table, *, filters):
+        with self._lock:
+            err = self._gate(table)
+            if err:
+                return False, err
+            self.tables[table] = [r for r in self.tables.get(table, []) if not all(_match(r.get(k), v) for k, v in filters.items())]
+            return True, ""
+
+
+class ServiceRoleLeagueBackend(ServiceRoleLobbyBackend):
+    """PostgREST with the service role key. Adds range filters (``lte.``) and one atomic batched insert."""
+
+    def _query(self, filters):
+        return [f"{k}={v if str(v).startswith(('in.(', 'is.') + _OPS) else 'eq.' + str(v)}" for k, v in (filters or {}).items()]
+
+    def insert_many(self, table, rows):
+        rows = [dict(r) for r in rows]
+        if not rows:
+            return True, ""
+        try:
+            res = (self.session or _session()).post(
+                f"{self.base}/rest/v1/{table}", headers={**self.headers, "Prefer": "return=minimal"}, json=rows, timeout=30)
+        except Exception:  # noqa: BLE001 - any transport failure is "storage unavailable"
+            return False, "Could not reach Supabase table storage."
+        if res.status_code == 409:
+            return False, CONFLICT
+        return (True, "") if res.status_code < 400 else (False, f"Supabase insert failed. ({res.status_code})")
+
+
+class LeagueStore:
+    def __init__(self, backend: Any) -> None:
+        self.b = backend
+
+    def _rows(self, table: str, **kw: Any) -> list[dict[str, Any]]:
+        rows, err = self.b.select(table, **kw)
+        if err:
+            raise SimStoreError(err)
+        return rows
+
+    def ready(self) -> None:
+        """Raise ``SimStoreError`` unless every league table can be read."""
+
+        for table in ALL_TABLES:
+            self._rows(table, limit=1)
+
+    # -------------------------------------------------------------- leagues
+
+    def create_league(self, row: Mapping[str, Any]) -> bool:
+        """True when inserted; False when the slot already has its league (a second creator lost the race)."""
+
+        ok, err = self.b.insert(LEAGUES, row)
+        if ok:
+            return True
+        if err == CONFLICT:
+            return False
+        raise SimStoreError(err)
+
+    def get(self, league_id: str) -> dict[str, Any] | None:
+        if not _is_id(league_id):
+            return None
+        rows = self._rows(LEAGUES, filters={"id": league_id}, limit=1)
+        return rows[0] if rows else None
+
+    def by_ids(self, ids: Sequence[str]) -> list[dict[str, Any]]:
+        return self._rows(LEAGUES, filters={"id": f"in.({','.join(ids)})"}, order="created_at.desc") if ids else []
+
+    def open_ranked(self) -> list[dict[str, Any]]:
+        return self._rows(LEAGUES, filters={"status": "open", "ranked": "true"}, order="starts_at.asc", limit=50)
+
+    def with_slot(self, slot_key: str) -> dict[str, Any] | None:
+        rows = self._rows(LEAGUES, filters={"slot_key": slot_key}, limit=1)
+        return rows[0] if rows else None
+
+    def set_league(self, league_id: str, values: Mapping[str, Any], *, where: Mapping[str, str] | None = None) -> bool:
+        rows, err = self.b.update(LEAGUES, filters={"id": league_id, **(where or {})}, values=values)
+        if err:
+            raise SimStoreError(err)
+        return bool(rows)
+
+    def claim_due(self, now: datetime, lease_seconds: int) -> list[dict[str, Any]]:
+        """Lease every open or playing league whose next step is due and whose lease has lapsed. One atomic update, so a second
+        runner (or an overlapping timer) gets none of the rows the first took; a crashed runner's lease simply expires."""
+
+        rows, err = self.b.update(
+            LEAGUES,
+            filters={"status": "in.(open,playing)", "next_due_at": f"lte.{iso(now)}", "locked_until": f"lt.{iso(now)}"},
+            values={"locked_until": iso(now + timedelta(seconds=lease_seconds))},
+        )
+        if err:
+            raise SimStoreError(err)
+        return sorted(rows, key=lambda r: (str(r.get("next_due_at")), str(r["id"])))
+
+    # -------------------------------------------------------------- members
+
+    def members(self, league_ids: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
+        out: dict[str, list[dict[str, Any]]] = {i: [] for i in league_ids}
+        if not league_ids:
+            return out
+        for row in self._rows(MEMBERS, filters={"league_id": f"in.({','.join(league_ids)})"}, order="joined_at.asc"):
+            out.setdefault(str(row["league_id"]), []).append(row)
+        return out
+
+    def memberships(self, user_id: str) -> list[dict[str, Any]]:
+        return self._rows(MEMBERS, filters={"user_id": user_id})
+
+    def member(self, league_id: str, user_id: str) -> dict[str, Any] | None:
+        if not _is_id(league_id):
+            return None
+        rows = self._rows(MEMBERS, filters={"league_id": league_id, "user_id": user_id}, limit=1)
+        return rows[0] if rows else None
+
+    def add_member(self, row: Mapping[str, Any]) -> bool:
+        ok, err = self.b.insert(MEMBERS, row)
+        if ok:
+            return True
+        if err == CONFLICT:
+            return False
+        raise SimStoreError(err)
+
+    def remove_member(self, league_id: str, user_id: str) -> None:
+        ok, err = self.b.delete(MEMBERS, filters={"league_id": league_id, "user_id": user_id})
+        if not ok:
+            raise SimStoreError(err)
+
+    def set_member(self, league_id: str, user_id: str, values: Mapping[str, Any]) -> None:
+        _, err = self.b.update(MEMBERS, filters={"league_id": league_id, "user_id": user_id}, values=values)
+        if err:
+            raise SimStoreError(err)
+
+    # --------------------------------------------------------------- events
+
+    def append_events(self, league_id: str, events: Sequence[Mapping[str, Any]], *, command_id: str | None = None) -> None:
+        """Insert-only and atomic (all rows or none). A duplicate ``(league_id, seq)`` is a lost race: ``GameConflict``.
+        ``command_id`` rides on the first event, so a replayed command can be found and answered without running twice."""
+
+        if not events:
+            return
+        stamp = iso(datetime.now(timezone.utc))
+        rows = [{"league_id": league_id, "seq": int(e["seq"]), "week": int(e["week"]), "actor": str(e["actor"]),
+                 "type": str(e["type"]), "payload": e["payload"], "command_id": command_id if i == 0 else None,
+                 "created_at": stamp} for i, e in enumerate(events)]
+        ok, err = self.b.insert_many(EVENTS, rows)
+        if ok:
+            return
+        if err == CONFLICT:
+            raise GameConflict()
+        raise SimStoreError(err or "event write failed")
+
+    def load_events(self, league_id: str, from_seq: int = 0) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        cursor = from_seq
+        while True:
+            rows = self._rows(EVENTS, filters={"league_id": league_id, "seq": f"gte.{cursor}"}, order="seq.asc", limit=EVENT_PAGE)
+            out.extend({k: r[k] for k in ("seq", "week", "actor", "type", "payload")} for r in rows)
+            if len(rows) < EVENT_PAGE:
+                return out
+            cursor = int(rows[-1]["seq"]) + 1
+
+    def find_command(self, league_id: str, command_id: str) -> dict[str, Any] | None:
+        rows = self._rows(EVENTS, filters={"league_id": league_id, "command_id": command_id}, limit=1)
+        return rows[0] if rows else None
+
+    # ----------------------------------------------------- snapshot, state
+
+    def put_snapshot(self, league_id: str, snapshot: GameSnapshot) -> None:
+        ok, err = self.b.insert(SNAPSHOTS, {"league_id": league_id, "snapshot": snapshot.to_dict()})
+        if not ok and err != CONFLICT:  # a retry after a crash finds the one it wrote
+            raise SimStoreError(err)
+
+    def get_snapshot(self, league_id: str) -> GameSnapshot | None:
+        rows = self._rows(SNAPSHOTS, filters={"league_id": league_id}, limit=1)
+        return GameSnapshot.from_dict(rows[0]["snapshot"]) if rows else None
+
+    def save_checkpoint(self, league_id: str, state: GameState, week: int) -> None:
+        row = {"league_id": league_id, "week": week, "event_seq": state.seq, "state": state.to_dict()}
+        ok, err = self.b.insert(CHECKPOINTS, row)
+        if not ok:
+            if err != CONFLICT:
+                raise SimStoreError(err)
+            _, err = self.b.update(CHECKPOINTS, filters={"league_id": league_id, "week": str(week)},
+                                   values={"event_seq": state.seq, "state": row["state"]})
+            if err:
+                raise SimStoreError(err)
+        self.b.delete(CHECKPOINTS, filters={"league_id": league_id, "week": f"lt.{week - 2}"})  # best effort: a rebuildable cache
+
+    def latest_checkpoint(self, league_id: str) -> dict[str, Any] | None:
+        rows = self._rows(CHECKPOINTS, filters={"league_id": league_id}, order="week.desc", limit=1)
+        return rows[0] if rows else None
+
+    def load_state(self, league_id: str, snapshot: GameSnapshot) -> GameState:
+        """The latest checkpoint plus the events after it (every event from the start without one)."""
+
+        from modules.sim.game_state import fold
+
+        cp = self.latest_checkpoint(league_id)
+        if cp is not None:
+            state = GameState.from_dict(snapshot, cp["state"])
+            from_seq = int(cp["event_seq"])
+            if state.seq != from_seq:
+                raise SimStoreError("checkpoint is inconsistent")
+        else:
+            state, from_seq = GameState(snapshot), 0
+        events = self.load_events(league_id, from_seq)
+        if events and int(events[0]["seq"]) != from_seq:
+            raise SimStoreError("event log has a gap")
+        fold(snapshot, events, state)
+        return state
+
+    # ---------------------------------------------------------------- ticks
+
+    def add_tick(self, row: Mapping[str, Any]) -> bool:
+        ok, err = self.b.insert(TICKS, row)
+        if ok:
+            return True
+        if err == CONFLICT:
+            return False
+        raise SimStoreError(err)
+
+    def ticks(self, league_id: str) -> list[dict[str, Any]]:
+        return self._rows(TICKS, filters={"league_id": league_id}, order="tick_no.asc")
+
+
+__all__ = [
+    "LeagueStore", "InMemoryLeagueBackend", "ServiceRoleLeagueBackend", "iso", "parse_time", "EPOCH", "NOT_READY", "ALL_TABLES",
+    "LEAGUES", "MEMBERS", "EVENTS", "TICKS", "CHECKPOINTS", "SNAPSHOTS",
+]
