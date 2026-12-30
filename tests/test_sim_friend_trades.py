@@ -540,8 +540,9 @@ def test_an_accept_and_the_weekly_tick_at_the_same_moment_the_accept_first():
     state = state_of(env, lid)
     assert state.week == 2 and holder(env, lid, give[0]) == b and holder(env, lid, get[0]) == a
     events = env.store.load_events(lid, 0)
-    seqs = [e["seq"] for e in events if e["type"] in ("trade", "week_advanced")]
-    assert [e["type"] for e in events if e["type"] in ("trade", "week_advanced")] == ["trade", "week_advanced"] and seqs == sorted(seqs)
+    theirs, advanced = people_trades(env, lid), [e for e in events if e["type"] == "week_advanced"]  # AI GMs may trade among themselves the same night
+    assert len(theirs) == 1 and len(advanced) == 1 and theirs[0]["seq"] < advanced[0]["seq"]
+    assert [e["seq"] for e in events] == sorted(e["seq"] for e in events)
     assert fold(core.get_snapshot(env.store, lid), events).digest() == state.digest() == env.store.ticks(lid)[-1]["digest"]
 
 
