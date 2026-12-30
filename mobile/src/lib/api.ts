@@ -1,4 +1,4 @@
-import type { DeskLive, DeskMoves } from './deskTypes';
+import type { DeskLive, DeskMoves, GameKeyPlayers } from './deskTypes';
 import { createBasketballClient } from './basketball';
 import { BAD_RESPONSE_MESSAGE, friendlyStatusMessage, isRetryableSessionLookupError } from './badDayCopy';
 import type { WaiverBoard } from './waiverBoard';
@@ -5125,6 +5125,8 @@ export const api = {
   setDeskMoveDone: (moveId: string, done: boolean) =>
     authorizedPost<{ ok: boolean; done?: Record<string, number> }>('/v1/desk/moves/done', { move_id: moveId, done }),
   getDeskLive: () => authorizedFetch<DeskLive>('/v1/desk/live'),
+  /** One NFL game's best performers on both teams (names to watch before kickoff). 404 on an older server: the page hides the section. */
+  getGameKeyPlayers: (gameId: string) => authorizedFetch<GameKeyPlayers>(`/v1/nfl/games/${encodeURIComponent(gameId)}/key-players`),
   /** `strategy='auto'` lets the server resolve the declared team stance
    * (same mapping as GET /team-stance), so no stance round trip is needed. */
   getTradeHubIdeas: (
