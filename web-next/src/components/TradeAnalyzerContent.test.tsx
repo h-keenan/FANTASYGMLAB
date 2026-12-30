@@ -759,6 +759,24 @@ describe("TradeAnalyzerContent", () => {
       expect(screen.getByText("Add from any team")).toBeInTheDocument();
     });
 
+    it("says so, with the app's words, when the player is ranked but on no roster in this league", () => {
+      render(
+        <TradeAnalyzerContent
+          leagueId="league-1"
+          leagueName="Dynasty Overlords"
+          myRoster={MY_ROSTER}
+          rankings={[...RANKINGS, { ...RANKINGS[0], player_id: "free-agent-1", name: "Free Agent" }]}
+          picks={[]}
+          rosters={ROSTERS}
+          teamProfiles={TEAM_PROFILES}
+          quickAddPlayerId="free-agent-1"
+        />,
+      );
+
+      expect(screen.getByTestId("quick-add-missed")).toHaveTextContent("That player is not on a team in this league, so they were not added to the trade.");
+      expect(screen.queryByRole("button", { name: /Remove/ })).not.toBeInTheDocument();
+    });
+
     it("fails open to the plain builder when the player id is missing/stale or on no roster in this league", () => {
       render(
         <TradeAnalyzerContent
