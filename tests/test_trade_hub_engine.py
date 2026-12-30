@@ -16,6 +16,7 @@ import time
 from unittest.mock import patch
 
 import pandas as pd
+import pytest
 
 from modules import league_value_settings, player_eligibility, rankings, sleeper, trade_hub_engine
 
@@ -702,10 +703,43 @@ def test_generate_trade_idea_records_applies_keeper_surplus_and_skips_unknown_co
         assert adj[pid] == base[pid]
 
 
-def test_keeper_context_failure_falls_back_silently():
+def test_keeper_context_failure_is_a_retryable_error_not_silent_pricing():
+    from modules import model_status
+
     with patch("modules.keepers.keeper_adjusted_values", side_effect=RuntimeError("boom")):
-        out = _run_with_keeper_context({"num_teams": 2, "current_picks": [], "previous_picks": []})
-    assert out.to_dict() == _run_with_keeper_context(None).to_dict()
+        with pytest.raises(model_status.KeeperPricingUnavailable):
+            _run_with_keeper_context({"num_teams": 2, "current_picks": [], "previous_picks": []})
+
+
+def test_keeper_picks_read_failure_is_a_retryable_error():
+    from modules import model_status
+
+    league = {"league_id": "L"}
+    with patch("modules.sleeper.get_league_drafts", side_effect=RuntimeError("down")):
+        with pytest.raises(model_status.KeeperPricingUnavailable):
+            trade_hub_engine.keeper_context_for_pricing(league, "L", {"_keeper_mode": True}, 1)
+    # Not a keeper league: nothing to read, nothing to fail.
+    assert trade_hub_engine.keeper_context_for_pricing(league, "L", {"_keeper_mode": False}, 1) is None
+
+
+def test_finder_and_offers_price_with_the_same_keeper_context_as_the_hub():
+    ctx = {"num_teams": 12, "round_penalty": 2}
+    seen = {}
+    with patch("modules.sleeper.get_league", return_value={"league_id": "L"}), patch(
+        "modules.sleeper.get_rosters", return_value=_rosters()
+    ), patch(
+        "modules.league_value_settings.detect_league_value_settings_from_payload", return_value={"_keeper_mode": True}
+    ), patch(
+        "modules.league_value_settings.build_valued_players_frame_cached", return_value=_keeper_players_df()
+    ), patch.object(trade_hub_engine, "_keeper_context_for_league", return_value=ctx) as read, patch.object(
+        trade_hub_engine, "generate_trade_idea_records", side_effect=lambda **k: seen.update(k) or []
+    ), patch("modules.partner_context.team_profiles_for_surface", return_value=None):
+        trade_hub_engine.generate_trade_finder_records(
+            league_id="L", roster_id=1, strategy="retool", lens="Dynasty", players_db_path="x.db",
+            trade_block_player_ids=("my-rb",), keeper_round_penalty=2,
+        )
+    assert seen["keeper_context"] == ctx
+    read.assert_called_once_with({"league_id": "L"}, "L", 2)
 
 
 def test_cached_ideas_only_pass_keeper_context_for_keeper_leagues():
