@@ -26,6 +26,7 @@ import {
 import { shareLinkWithUtm } from "@/lib/seo/tradeShare";
 import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
 import { SkeletonList } from "@/components/Skeleton";
+import { bandColorVar } from "@/lib/verdictToneCss";
 import { Icon } from "@/components/ui/Icon";
 
 const FEATURE = "public_trade_analyzer";
@@ -385,6 +386,8 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
   const [idsB, setIdsB] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [copied, setCopied] = useState(false);
+  // When the browser refuses the clipboard, the link is shown to copy by hand (never a dead click).
+  const [manualLink, setManualLink] = useState<string | null>(null);
   const viewedRef = useRef(false);
   const restoredRef = useRef(false);
 
@@ -473,18 +476,21 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
   };
 
   const copyLink = async () => {
+    const link = shareLinkWithUtm(window.location.href);
     try {
-      await navigator.clipboard.writeText(shareLinkWithUtm(window.location.href));
+      await navigator.clipboard.writeText(link);
+      setManualLink(null);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
       track("share_copied", effective);
     } catch {
       setCopied(false);
+      setManualLink(link);
     }
   };
 
-  const toneColor =
-    evaluation.winner === "b" ? "var(--color-success)" : evaluation.winner === "a" ? "var(--color-danger)" : "var(--color-text-primary)";
+  // The shared verdict tone (lib/verdictTone.ts): a trade that loses value reads grey, never red (red is for injuries and Delete).
+  const toneColor = evaluation.winner === "b" ? bandColorVar("good") : evaluation.winner === "a" ? bandColorVar("bad") : "var(--color-text-primary)";
 
   return (
     <div className="flex flex-col gap-4" data-testid="public-trade-analyzer">
@@ -598,6 +604,21 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
                 <Button variant="secondary" size="sm" onClick={copyLink}>
                   {copied ? "Link copied" : "Copy share link"}
                 </Button>
+                {manualLink ? (
+                  <div className="flex flex-col gap-1" role="status">
+                    <label htmlFor="trade-share-link" className="text-xs" style={{ color: "var(--color-warning)" }}>
+                      Your browser would not copy it. Select the link below and copy it by hand.
+                    </label>
+                    <input
+                      id="trade-share-link"
+                      readOnly
+                      value={manualLink}
+                      onFocus={(e) => e.currentTarget.select()}
+                      className="w-full px-2 text-xs"
+                      style={{ minHeight: "var(--touch-target-min)", background: "var(--color-surface-muted)", borderRadius: "var(--radius-control)" }}
+                    />
+                  </div>
+                ) : null}
               </>
             ) : (
               <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>

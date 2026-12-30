@@ -96,6 +96,21 @@ describe("PublicTradeAnalyzer", () => {
     expect(String(writeText.mock.calls[0][0])).toContain("utm_source=share&utm_medium=copy_link&utm_campaign=public_trade_analyzer");
   });
 
+  it("a trade that loses value is never drawn red, and a refused copy shows the link to copy by hand", async () => {
+    mockFetch();
+    await renderLoaded();
+    addPlayer("You send", "chase", "Ja'Marr Chase");
+    addPlayer("You get", "jacobs", "Josh Jacobs");
+    const result = screen.getByTestId("trade-result");
+    expect(result.innerHTML).not.toContain("--color-danger");
+    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    fireEvent.click(screen.getByRole("button", { name: "Copy share link" }));
+    const box = (await screen.findByLabelText(/would not copy it/)) as HTMLInputElement;
+    expect(box.value).toContain("utm_campaign=public_trade_analyzer");
+    expect(screen.getByRole("button", { name: "Copy share link" })).toBeInTheDocument();
+  });
+
   it("does not store the trade when the visitor takes the sample league instead", async () => {
     mockFetch();
     window.localStorage.clear();
