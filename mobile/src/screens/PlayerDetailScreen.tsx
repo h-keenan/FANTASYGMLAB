@@ -1,3 +1,4 @@
+import { WATCHLIST_FULL_TITLE, watchlistFullText } from '../lib/watchlistFull';
 import type { TabIconName } from '../lib/tabIcons';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { usePullRefresh } from '../lib/usePullRefresh';
@@ -1190,7 +1191,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         if (result.ok) {
           setWatching(true);
         } else if (result.reason === 'at_cap') {
-          notify.alert('Watchlist is full', `You've hit the cap for this league (${result.cap ?? 'limit reached'}). Remove a target before adding another.`);
+          notify.alert(WATCHLIST_FULL_TITLE, watchlistFullText(result.cap, 'adding'));
         } else {
           notify.alert('Could not update Watchlist', 'Please try again in a moment.');
         }

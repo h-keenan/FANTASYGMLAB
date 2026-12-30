@@ -1,5 +1,6 @@
 "use client";
 
+import { watchlistFullText } from "@/lib/watchlistFull";
 import { useEffect, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/ui/kit";
@@ -126,9 +127,7 @@ export function PlayerLeagueActions({
         if (result.ok) {
           setWatching(true);
         } else if (result.reason === "at_cap") {
-          setWatchMessage(
-            `Watchlist is full (${result.cap ?? "limit reached"}). Remove a target before adding another.`,
-          );
+          setWatchMessage(watchlistFullText(result.cap, "adding"));
         } else {
           setWatchMessage("Could not update Watchlist. Please try again in a moment.");
         }

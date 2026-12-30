@@ -1,5 +1,6 @@
 "use client";
 
+import { watchlistFullText } from "@/lib/watchlistFull";
 import Link from "next/link";
 import { SurfaceChipPill } from "@/components/ui/SurfaceChips";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
@@ -602,7 +603,7 @@ export function GmPlanContent({
         // Same words as the Watchlist star on a player card: a full Watchlist is a reason, not a mystery.
         setSaveNote(
           err instanceof ProtectAddError && err.reason === "at_cap"
-            ? `Watchlist is full (${err.cap ?? "limit reached"}). Remove a target before protecting another player.`
+            ? watchlistFullText(err.cap, "protecting")
             : "Could not update protected players. It was put back. Please try again.",
         );
       } finally {
