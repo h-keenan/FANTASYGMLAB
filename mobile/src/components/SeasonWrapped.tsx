@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -343,6 +344,9 @@ function LegacySeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wra
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [index, setIndex] = useState(0);
   const [sharing, setSharing] = useState(false);
+  const insets = useSafeAreaInsets();
+  // The tap zones stop where the footer starts (its height changes with the last card's actions), so they never cover a button.
+  const [footerH, setFooterH] = useState(90);
   const shareRef = useRef<View>(null);
   const last = deck.cards.length - 1;
   const card = deck.cards[Math.min(index, last)];
@@ -369,7 +373,7 @@ function LegacySeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wra
   };
   return (
     <SheetModal visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent overlayTitle="Season Wrapped">
-      <View style={styles.screen} testID="season-wrapped">
+      <View style={[styles.screen, { paddingTop: insets.top + spacing.sm }]} testID="season-wrapped">
         <View style={styles.top}>
           <View style={styles.segments}>
             {deck.cards.map((c, i) => (
@@ -388,9 +392,9 @@ function LegacySeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wra
             <CardBody card={card} colors={colors} styles={styles} onUnlock={onUnlock} />
           </View>
         </ScrollView>
-        <Pressable style={[styles.tap, { left: 0 }]} onPress={() => go(-1)} accessibilityLabel="Previous card" />
-        <Pressable style={[styles.tap, { right: 0 }]} onPress={() => go(1)} accessibilityLabel="Next card" />
-        <View style={styles.footer}>
+        <Pressable style={[styles.tap, { left: 0, top: insets.top + 56, bottom: footerH }]} onPress={() => go(-1)} accessibilityLabel="Previous card" />
+        <Pressable style={[styles.tap, { right: 0, top: insets.top + 56, bottom: footerH }]} onPress={() => go(1)} accessibilityLabel="Next card" />
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]} onLayout={(e) => setFooterH(e.nativeEvent.layout.height)}>
           {index === last && lastFooter ? <View style={{ gap: spacing.sm, marginBottom: spacing.sm }}>{lastFooter}</View> : null}
           {locked ? null : <Button label="Share this card" variant="secondary" onPress={onShare} loading={sharing} />}
         </View>
@@ -442,7 +446,7 @@ export function SeasonWrappedLauncher({ label, load, variant = 'secondary' }: { 
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: colors.background, paddingTop: 54 },
+    screen: { flex: 1, backgroundColor: colors.background },
     top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg },
     segments: { flex: 1, flexDirection: 'row', gap: 4 },
     segment: { flex: 1, height: 4, borderRadius: radii.pill },
@@ -450,8 +454,8 @@ function createStyles(colors: ThemeColors) {
     eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1.2, color: colors.textTertiary },
     title: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary, lineHeight: 40 },
     sub: { fontSize: FS.bodySm, color: colors.textSecondary },
-    tap: { position: 'absolute', top: 110, bottom: 90, width: '25%' },
-    footer: { padding: spacing.lg, paddingBottom: 34 },
+    tap: { position: 'absolute', width: '25%' },
+    footer: { padding: spacing.lg },
     panel: { backgroundColor: colors.sheetBacking, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.md },
     locked: { alignItems: 'center', borderColor: colors.premium },
     lockDisc: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', },
