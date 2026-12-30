@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
@@ -241,6 +241,27 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [confirmStart, setConfirmStart] = useState(false);
+  const busyRef = useRef(false);
+  busyRef.current = busy;
+
+  // Fresh when the tab comes back to the front, and while the lobby is still filling up a light refresh that pauses when the tab is hidden.
+  const waiting = Boolean(lobby && !lobby.started);
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = () => {
+      if (busyRef.current || document.visibilityState !== "visible") return;
+      api.getSimLobby(code).then((res) => { if (!cancelled && res.lobby) setLobby(res.lobby); }).catch(() => undefined);
+    };
+    const onVisible = () => refresh();
+    document.addEventListener("visibilitychange", onVisible);
+    const id = waiting ? window.setInterval(refresh, 15000) : null;
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      if (id) window.clearInterval(id);
+    };
+  }, [code, waiting]);
 
   useEffect(() => {
     let cancelled = false;
@@ -387,12 +408,27 @@ export function SimLobbyDetail({ code }: { code: string }) {
         </>
       ) : lobby.is_host ? (
         <>
-          <Button fullWidth loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage("not_enough_members")}
-            onClick={() => openDraft(() => api.startSimLobby(lobby.code))}>{LOBBY_START_LABEL}</Button>
+          {confirmStart ? (
+            <Surface>
+              <p className="text-sm" role="alert">Start now? {lobbyStatusNote(lobby)} Nobody else can join after this.</p>
+              <div className="mt-3 flex gap-2">
+                <Button fullWidth loading={busy} onClick={() => { setConfirmStart(false); openDraft(() => api.startSimLobby(lobby.code)); }}>Start the league</Button>
+                <Button fullWidth variant="ghost" onClick={() => setConfirmStart(false)}>Keep waiting</Button>
+              </div>
+            </Surface>
+          ) : (
+            <Button fullWidth loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage("not_enough_members")}
+              onClick={() => setConfirmStart(true)}>{LOBBY_START_LABEL}</Button>
+          )}
           {deleteControl}
         </>
       ) : (
-        <Button variant="secondary" loading={busy} onClick={() => act(() => api.leaveSimLobby(lobby.code), () => router.replace("/sim-lobby"))}>Leave league</Button>
+        <ConfirmInPlace variant="button" label="Leave league" mode="ask" prompt="Leave this league? Your team is removed and your seat opens up." confirmLabel="Leave" keepLabel="Stay" errorText="Could not leave the league."
+          onConfirm={async () => {
+            const res = await api.leaveSimLobby(lobby.code);
+            if (!res.ok) return false;
+            router.replace("/sim-lobby");
+          }} />
       )}
     </main>
   );
