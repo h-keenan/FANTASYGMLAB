@@ -621,8 +621,24 @@ export interface SimDraftState {
   order?: { pick_no: number; round: number; team_id: string }[];
   picks?: SimDraftPick[];
   queue: string[];
+  /** The pick clock the server saved for your turn, in seconds on its own clock (null: not your turn, or an older save with no stamp). */
+  clock?: SimDraftClock | null;
+  /** The Auto draft choice saved with the game. */
+  auto_draft?: SimDraftAutoSetting;
   your_roster: SimGamePlayer[];
   teams?: SimDraftTeam[];
+}
+
+export interface SimDraftClock {
+  seconds_left: number;
+  total: number;
+  /** The time ran out while you were away, so you get a fresh full clock instead of a pick made for you. */
+  away: boolean;
+}
+
+export interface SimDraftAutoSetting {
+  on: boolean;
+  mode: "team" | "value";
 }
 
 export interface SimDraftAvailable {

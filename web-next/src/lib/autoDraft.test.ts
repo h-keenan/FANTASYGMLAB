@@ -7,6 +7,7 @@ import {
   clockExpired,
   clockSecondsLeft,
   clockStartAfterReturn,
+  clockStartFromServer,
   SIM_RETURN_GRACE_SECONDS,
   clockText,
   livePreviewPick,
@@ -125,5 +126,24 @@ describe("clockStartAfterReturn", () => {
     expect(clockStartAfterReturn(0, 10_000)).toBe(0);
     expect(clockSecondsLeft(clockStartAfterReturn(0, 200_000), 200_000)).toBe(SIM_RETURN_GRACE_SECONDS);
     expect(clockSecondsLeft(clockStartAfterReturn(0, 80_000), 80_000)).toBe(SIM_RETURN_GRACE_SECONDS);
+  });
+});
+
+describe("clockStartFromServer", () => {
+  it("shows the seconds the server says are left, whatever the device clock reads", () => {
+    for (const now of [0, 1_700_000_000_000, 5_000_000_000_000]) {
+      const start = clockStartFromServer({ seconds_left: 42, total: 90 }, now);
+      expect(start).not.toBeNull();
+      expect(clockSecondsLeft(start as number, now)).toBe(42);
+    }
+  });
+  it("a fresh full clock for a person who was away, and no stamp means the caller starts its own", () => {
+    expect(clockSecondsLeft(clockStartFromServer({ seconds_left: 90, total: 90 }, 5_000) as number, 5_000)).toBe(90);
+    expect(clockStartFromServer(null, 5_000)).toBeNull();
+    expect(clockStartFromServer(undefined, 5_000)).toBeNull();
+  });
+  it("never shows more than the full clock or less than none", () => {
+    expect(clockSecondsLeft(clockStartFromServer({ seconds_left: 500, total: 90 }, 9_000) as number, 9_000)).toBe(90);
+    expect(clockSecondsLeft(clockStartFromServer({ seconds_left: -5, total: 90 }, 9_000) as number, 9_000)).toBe(0);
   });
 });

@@ -14,7 +14,7 @@ from modules.sim.injuries import out_label
 from modules.sim.game_actions import lineup_warnings
 from modules.sim.game_state import auto_manage_on
 from modules.sim.game_ai import trade_window
-from modules.sim.game_draft import DraftContext, advice_reason, best_for_user, hint_reason
+from modules.sim.game_draft import DraftContext, advice_reason, auto_draft_view, best_for_user, clock_view, hint_reason
 from modules.sim.game_engine import rank_teams, standing_rows
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_state import GameState
@@ -496,7 +496,7 @@ def game_view(
 
 def draft_view(
     snap: GameSnapshot, state: GameState, ctx: DraftContext, seed: int, *, page: int = 1, page_size: int = 40,
-    pos: str = "", q: str = "", full: bool = True,
+    pos: str = "", q: str = "", full: bool = True, now: float | None = None,
 ) -> dict[str, Any]:
     ev = ctx.ev
     owners = state.owner_map()
@@ -513,6 +513,9 @@ def draft_view(
         "your_pick_numbers": mine,
         "picks_until_you": (upcoming[0] - 1 - state.pick_index) if upcoming else None,
         "queue": list(state.queue),
+        # The saved pick clock (seconds left on the server's own clock, see game_draft.clock_view) and the saved Auto draft choice.
+        "clock": clock_view(ctx, now) if now is not None else None,
+        "auto_draft": auto_draft_view(state),
         "your_roster": [player_row(snap, state, ev, p, owners) for p in state.rosters[user]],
     }
     if full:

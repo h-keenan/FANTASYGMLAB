@@ -93,6 +93,11 @@ class GameState:
         # hand-set lineup (0 = none). Inert (and out of the digest) at their defaults, so every older save fingerprints as before.
         self.auto_manage: bool | None = None
         self.manual_lineup_week = 0
+        # Solo draft pick clock and Auto draft choice, saved with the game so leaving and reopening keeps them. ``draft_clock`` is
+        # {"n": pick index, "at": epoch seconds} for the pick that last went on the user's clock (None = never stamped, an older
+        # save); ``auto_draft`` is {"on": bool, "mode": "team" | "value"} (None = never set). Display state, left out of the digest.
+        self.draft_clock: dict[str, Any] | None = None
+        self.auto_draft: dict[str, Any] | None = None
         # wrapped_v 1+: the projection shown going into each week, {pid: {"week": proj}}. Inert (and out of the digest) while empty.
         self.proj_hist: dict[str, dict[str, float]] = {}
         # Phase-2 history (display only, never part of the digest, absent in an old checkpoint = empty): the weekly awards,
@@ -192,6 +197,8 @@ class GameState:
             del raw[key]
         if raw["auto_manage"] is None:
             del raw["auto_manage"]
+        for key in ("draft_clock", "auto_draft"):  # wall-clock stamp and a UI choice: never part of the fingerprint
+            del raw[key]
         if not raw["manual_lineup_week"]:
             del raw["manual_lineup_week"]
         if raw["season_no"] == 1:
@@ -350,6 +357,14 @@ def _draft_complete(state, snap, week, p):
     state.week = 1
     state.queue = []
     state.boundary_seq = state.seq + 1
+
+
+def _draft_clock(state, snap, week, p):
+    state.draft_clock = {"n": int(p["n"]), "at": p["at"]}  # a number the API stamped (stamp_clock)
+
+
+def _draft_auto_set(state, snap, week, p):
+    state.auto_draft = {"on": bool(p["on"]), "mode": str(p["mode"])}
 
 
 def _lineup_set(state, snap, week, p):
@@ -717,7 +732,7 @@ def _week_advanced(state, snap, week, p):
 
 
 _HANDLERS = {
-    "draft_pick": _draft_pick, "draft_queue": _draft_queue, "draft_complete": _draft_complete,
+    "draft_pick": _draft_pick, "draft_queue": _draft_queue, "draft_clock": _draft_clock, "draft_auto_set": _draft_auto_set, "draft_complete": _draft_complete,
     "league_rosters": _league_rosters, "league_start": _draft_complete,
     "league_midseason": _league_midseason, "midseason_start": _midseason_start,
     "lineup_set": _lineup_set, "auto_manage_set": _auto_manage_set, "waiver_claim": _waiver_claim, "waiver_cancel": _waiver_cancel,

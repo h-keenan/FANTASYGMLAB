@@ -11,6 +11,7 @@ import {
   clockExpired,
   clockSecondsLeft,
   clockStartAfterReturn,
+  clockStartFromServer,
   SIM_RETURN_GRACE_SECONDS,
   clockText,
   livePreviewPick,
@@ -95,4 +96,23 @@ test('coming back from the background leaves a fair grace on the pick clock', ()
   assert.equal(clockStartAfterReturn(0, 10_000), 0);
   assert.equal(clockSecondsLeft(clockStartAfterReturn(0, 200_000), 200_000), SIM_RETURN_GRACE_SECONDS);
   assert.equal(clockSecondsLeft(clockStartAfterReturn(0, 80_000), 80_000), SIM_RETURN_GRACE_SECONDS);
+});
+
+test('the pick clock shows the seconds the server says are left, whatever the device clock reads', () => {
+  for (const now of [0, 1_700_000_000_000, 5_000_000_000_000]) {
+    const start = clockStartFromServer({ seconds_left: 42, total: 90 }, now);
+    assert.notEqual(start, null);
+    assert.equal(clockSecondsLeft(start as number, now), 42);
+  }
+});
+
+test('a person who was away gets a fresh full clock; no stamp means the caller starts its own', () => {
+  assert.equal(clockSecondsLeft(clockStartFromServer({ seconds_left: 90, total: 90 }, 5_000) as number, 5_000), 90);
+  assert.equal(clockStartFromServer(null, 5_000), null);
+  assert.equal(clockStartFromServer(undefined, 5_000), null);
+});
+
+test('the server clock is clamped between none and the full clock', () => {
+  assert.equal(clockSecondsLeft(clockStartFromServer({ seconds_left: 500, total: 90 }, 9_000) as number, 9_000), 90);
+  assert.equal(clockSecondsLeft(clockStartFromServer({ seconds_left: -5, total: 90 }, 9_000) as number, 9_000), 0);
 });
