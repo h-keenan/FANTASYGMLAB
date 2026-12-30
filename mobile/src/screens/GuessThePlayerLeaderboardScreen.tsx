@@ -1,4 +1,6 @@
 import { PAGE_TITLES } from '../lib/pageCopy';
+import { useNotice } from '../components/NoticeToast';
+import { shareReferralInvite } from '../lib/referralInvite';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -48,6 +50,15 @@ export default function GuessThePlayerLeaderboardScreen({ route, navigation }: P
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>('stat_line');
   const [tick, setTick] = useState(0);
+  const notify = useNotice();
+  // "Invite leaguemates" opens the share sheet with the person's own invite link (the same one the Account page shares).
+  const onInvite = useCallback(() => {
+    shareReferralInvite()
+      .then((shared) => {
+        if (!shared) notify.alert('Invite link not ready', 'Try again in a moment.');
+      })
+      .catch(() => notify.alert('Invite link not ready', 'Try again in a moment.'));
+  }, [notify]);
 
   useScreenHeaderTitle(navigation, PAGE_TITLES.leagueLeaderboard, leagueName);
 
@@ -115,7 +126,7 @@ export default function GuessThePlayerLeaderboardScreen({ route, navigation }: P
             title="No leaguemates here yet"
             subtitle="Nobody else in this league has a FantasyDesk account yet. Invite your leaguemates to start a leaderboard."
             actionLabel="Invite leaguemates"
-            onPressAction={() => navigation.navigate('More')}
+            onPressAction={onInvite}
           />
         ) : (
           <AnimatedCard style={styles.listCard}>
