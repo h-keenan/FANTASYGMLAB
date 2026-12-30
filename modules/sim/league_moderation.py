@@ -4,6 +4,13 @@
     python -m modules.sim.league_moderation hide <league id> <team id>
     python -m modules.sim.league_moderation keep <league id> <team id>
 
+    python -m modules.sim.league_moderation username list
+    python -m modules.sim.league_moderation username hide <name>
+    python -m modules.sim.league_moderation username keep <name>
+
+Usernames work the same way: ``hide`` shows the name as "Player" to everybody and the owner must pick another (outside the 30 day limit);
+``keep`` puts it back and later reports no longer hide it.
+
 Daily Season names are listed too, as league ``daily:<day>`` and team ``<public id>``; hide and keep take those two values the same way.
 
 ``hide`` replaces the name for everyone; ``keep`` puts it back and further reports no longer hide it.
@@ -55,6 +62,16 @@ def decide(store: LeagueStore, league_id: str, tid: str, action: str) -> bool:
 
 def main(argv: list[str] | None = None, *, store: LeagueStore | None = None, out: Any = None) -> int:
     args, out = list(sys.argv[1:] if argv is None else argv), out or sys.stdout
+    if args[:1] == ["username"]:  # usernames: ``username list|hide <name>|keep <name>`` (modules/sim/usernames.py)
+        from datetime import datetime, timezone
+
+        from modules.sim import usernames
+
+        try:
+            return usernames.cli(args[1:], store or real_store(os.environ), out, datetime.now(timezone.utc))
+        except SimStoreError:
+            print("The league tables are not available.", file=out)
+            return 1
     if not (args == ["list"] or (len(args) == 3 and args[0] in REVIEW)):
         print(__doc__, file=out)
         return 2

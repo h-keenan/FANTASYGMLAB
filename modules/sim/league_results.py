@@ -24,6 +24,7 @@ from modules.sim.game_engine import standing_rows
 from modules.sim.game_state import GameState, apply_event
 from modules.sim.league_store import LeagueStore, iso, parse_time
 from modules.sim.daily_store import DailyStore
+from modules.sim import usernames
 from modules.sim.name_flags import load_flags
 from modules.sim.store import SimStoreError
 
@@ -380,9 +381,13 @@ def leaderboard(store: LeagueStore, user_id: str, scope: str, page: int, page_si
     shown = [e for e in chunk if e["user_id"] in profiles]
     you = _entry_view(board, mine, names, profiles, user_id) if mine and mine["user_id"] in profiles else None
     live = board.live
-    return {"scope": scope, "season": _season_info(live, closed=board.closed(live), counted=0) if live is not None and scope == "season" else None,
-            "page": page, "page_size": page_size, "pages": pages, "total": len(top), "ranked_people": len(entries),
-            "entries": [_entry_view(board, e, names, profiles, user_id) for e in shown], "you": you}
+    out = {"scope": scope, "season": _season_info(live, closed=board.closed(live), counted=0) if live is not None and scope == "season" else None,
+           "page": page, "page_size": page_size, "pages": pages, "total": len(top), "ranked_people": len(entries),
+           "entries": [_entry_view(board, e, names, profiles, user_id) for e in shown], "you": you}
+    if usernames.enabled():  # one read for the whole page; without it (flag off, or the read fails) the answer is exactly as it was
+        found = usernames.lookup(store, user_id, wanted)
+        usernames.stamp(found, [*((e["user_id"], v) for e, v in zip(shown, out["entries"])), *(((mine["user_id"], you),) if you else ())])
+    return out
 
 
 def _source_name(row: Mapping[str, Any]) -> str:
@@ -451,7 +456,7 @@ def public_profile(store: LeagueStore, viewer: str, public_id: str, now: datetim
         latest = _latest_row(board, user_id)
         already = (user_id, str(latest["team_name"])) in load_flags(store, viewer).reported if latest else False
         report = {"already_reported": already}
-    return {
+    out = {
         "public_id": public_id, "team_name": name, "name_hidden": hidden, "is_you": user_id == viewer,
         "member_since": min(str(r["joined_at"] or r["finished_at"]) for r in [*rows, *dailies])[:7], "leagues_finished": len(rows),
         "titles": board.titles(user_id), "daily_finished": len(dailies), "daily_titles": board.daily_titles(user_id),
@@ -460,6 +465,9 @@ def public_profile(store: LeagueStore, viewer: str, public_id: str, now: datetim
         "peak_rank": ranks.rank_of(fold["peak"]), "badges": _badges(board, user_id),
         "report": report,
     }
+    if usernames.enabled():
+        usernames.stamp(usernames.lookup(store, viewer, [user_id]), [(user_id, out)])
+    return out
 
 
 def report_profile_name(store: LeagueStore, viewer: str, public_id: str, reason: str, now: datetime) -> dict[str, Any]:

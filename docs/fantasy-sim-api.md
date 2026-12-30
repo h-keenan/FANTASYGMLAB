@@ -1382,6 +1382,48 @@ the list. `GET /v1/sim/leagues/{id}/reactions` answers `{ok, reason, reactions}`
 Web and app twins: `lib/simReactions.ts` (byte-identical, in `scripts/check_lib_twins.mjs`), `components/SimReactions.tsx`, drawn by the league
 day page (`SimLeaguesContent.tsx`, `SimLeagueViews.tsx`).
 
+## Usernames (`USERNAMES_ENABLED`, default off; `docs/supabase_usernames.sql`, NOT RUN anywhere yet)
+
+`modules/sim/usernames.py`, `username_rules.py` (routes in `league_api.py`). Server side only: no page asks for one yet. Off (the default): the routes
+below answer 404 and no existing answer changes by a byte. With the tables missing, the routes answer `unavailable` and every other answer is served
+without the field.
+
+Rules: one per account, unique ignoring case, 3 to 15 characters (ASCII letters, digits, `_`), starts with a letter, no double or trailing `_`.
+Shown with an `@` and in the capitals the person typed (the fields carry the name without the `@`; `handle` in `/usernames/me` has it). Chosen by the
+person, never made from an email, a Sleeper name or a team name. Never in an answer: an email or an account id.
+
+Only multiplayer and social actions should ask for one (joining or creating a league with other people, chat). Call `usernames.needs_username(user, store)`
+there; it is False with the flag off, without storage, or when storage fails, so nothing is ever blocked by an outage. Single-player answers never change.
+This slice blocks nothing yet.
+
+| Route | What |
+| --- | --- |
+| `GET /v1/sim/usernames/me` | `username`, `handle`, `hidden`, `needs_username`, `can_change`, `can_change_at`, `free_correction_until`, `rules` |
+| `GET /v1/sim/usernames/check?name=` | `available` true, or `reason` and a plain `message`. A taken name never says by whom and carries up to 3 free `suggestions` |
+| `GET /v1/sim/usernames/suggestions` | up to 3 free names (two short neutral words joined by `_`, lower case, at most 15 characters), checked in one read |
+| `POST /v1/sim/usernames/me` `{username}` | choose, change, correct or take an old name back; answers like `/me` |
+| `POST /v1/sim/usernames/report` `{public_id}` or `{league_id, team_id}`, `reason` | report a username (reasons as for team names) |
+
+Reasons: `too_short`, `too_long`, `bad_characters`, `bad_start`, `bad_underscore`, `not_allowed` (the name filter or the reserved list, also for look-alikes
+such as `adm1n` or `fantasy_desk`; it never says which), `taken`, `unchanged`, `too_soon` (with `can_change_at`), `rate_limited`, `busy`, `unavailable`.
+
+Changes: once every 30 days (the clock starts at a change, not at the first choice); a first choice can be corrected free for 24 hours (3 times, the clock
+does not start). A hidden name can always be changed. The old name stays reserved 90 days; only its owner can take it back (that is a change like any other).
+Only the capitals of the same name can be changed at any time.
+
+Storage: one row per name (`sim_usernames`, primary key the name without capitals), so two people at once means exactly one insert wins; a reserved name is
+claimed with one conditional update. Rate limits (20 tries a minute, 300 a day for check, suggestions and set; 10 reports an hour) are rows with a unique
+slot key, so several API processes share one count. Account deletion: `user_id` is `on delete set null` and a trigger turns the row into a 90 day reservation
+with no `user_id`, no `reserved_for`, no capitals and no dates, so it cannot be linked to the person; nobody can take the name at once.
+
+Reports: one reporter hides the name for themselves (it reads `Player`); 3 different reporters hide it for everybody until a founder decides. Founders:
+`python -m modules.sim.league_moderation username list|hide <name>|keep <name>`. `keep` stops reports from hiding that name again.
+
+Where `username` appears (only with the flag on, and only for people who have one; a hidden or reported name reads `Player`): the public profile, the ranked
+leaderboard (entries and `you`), the lobby seats, the standings and the commissioner seat list of a league, the Daily board rows and the Gauntlet night board
+rows. One read of `sim_usernames` serves a whole answer (plus one small read of the viewer's own reports), whatever the number of people; if it fails the
+answer is served without usernames. Chat can use `usernames.lookup(store, viewer, user_ids)` the same way.
+
 ## The Gauntlet (`SIM_GAUNTLET_ENABLED`, default off; `docs/supabase_sim_gauntlet.sql`, NOT RUN anywhere yet)
 
 The pages are built (web `/sim-gauntlet`, `/sim-gauntlet/night/N`; app screens `SimGauntlet`, `SimGauntletNight`; twin lib `lib/simGauntlet.ts`, fixtures `lib/simGauntletFixtures.ts`). One giant FREE tournament per rank season (`league_ranks.season_of`): nothing is sold, there is no cash or prize
