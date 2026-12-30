@@ -139,7 +139,7 @@ def test_the_lobby_offers_a_trade_deadline_and_a_review_and_the_league_keeps_the
     out = edit(env, code, trade_deadline="none", trade_review="commissioner")
     assert [c["field"] for c in out["changed"]] == ["trade_deadline", "trade_review"] and all(no_dashes(c["to_text"]) for c in out["changed"])
     lines = [c["summary"] for c in env.client.get(f"/v1/sim/lobbies/{code}", headers=hdr("ann")).json()["lobby"]["changes"]]
-    assert lines[-1].startswith("The host changed Trade deadline from After week 10 to No deadline until the playoffs; Trade review from")
+    assert lines[-1].startswith("The commissioner changed Trade deadline from After week 10 to No deadline until the playoffs; Trade review from")
     for bad in ({"trade_deadline": 7}, {"trade_deadline": True}, {"trade_deadline": "never"}, {"trade_review": "everyone"}, {"trade_review": 1}):
         assert env.client.post(f"/v1/sim/lobbies/{code}/settings", json=bad, headers=hdr("host")).status_code == 422, bad
     lid = start(env, code)["lobby"]["league_id"]
@@ -1025,3 +1025,15 @@ def test_a_crash_after_the_timer_wrote_a_waiting_trade_is_healed_from_the_log(mo
     assert [c["kind"] for c in home(env, lid, "ann")["friend"]["changes"]].count("trade_auto_approved") == 1
     run_pass(env, parse_time(env.store.get(lid)["next_due_at"]))
     assert len(people_trades(env, lid)) == 1
+
+
+def test_new_offers_show_however_many_finished_ones_a_league_has():
+    env, _, lid = league()
+    assert offer(env, lid, "ann", "ben")["ok"]
+    first = env.store._rows(TRADES, limit=1)[0]
+    for i in range(1200):  # a long, busy season: more finished offers than one read returns, all older than the live one
+        env.store.b.insert(TRADES, {**first, "id": f"00000000-0000-4000-8000-{i:012d}", "status": "declined", "closed_reason": "declined",
+                                    "created_at": iso(parse_time(first["created_at"]) - timedelta(days=30) + timedelta(seconds=i)), "created_command": f"old{i:08d}"})
+    ann, ben = centre(env, "ann", lid), centre(env, "ben", lid)
+    assert [o["id"] for o in ann["outgoing"]] == [first["id"]] == [o["id"] for o in ben["incoming"]]
+    assert [o["id"] for o in ben["recent"]] == [f"00000000-0000-4000-8000-{i:012d}" for i in range(1199, 1184, -1)] == [o["id"] for o in ann["recent"]]

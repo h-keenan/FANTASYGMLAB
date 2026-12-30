@@ -157,8 +157,7 @@ def centre(leagues: LeagueStore, league_id: str, viewer: str, partner: str, now:
     reported = {str(r["tid"]) for r in leagues.reports(ctx.lid, reporter_id=viewer)}
     names = league_views.team_names(snap, ctx.members, viewer, reported)
     mine = str(me["tid"]) if me.get("tid") else ""
-    rows = ft.rows_of(leagues, ctx.lid)
-    live = [r for r in rows if r["status"] in ft.LIVE]
+    live = ft.rows_of(leagues, ctx.lid, statuses=ft.LIVE)
     closed = ft.phase_closed(snap, state, ctx.rules) if ctx.league["status"] == "playing" else ("league_complete" if ctx.league["status"] == "complete" else "league_not_playing")
     out: dict[str, Any] = {
         "week": state.week, "open": closed is None, "closed": closed, "closed_text": ft.MESSAGES.get(closed or "", "") if closed else "",
@@ -187,14 +186,19 @@ def centre(leagues: LeagueStore, league_id: str, viewer: str, partner: str, now:
     def view(r: Mapping[str, Any]) -> dict[str, Any]:
         return offer_view(ctx, state, ev, r, viewer, names, now, closed_reason=r.get("closed_reason") if r["status"] in ft.DONE else None)
 
-    mine_rows = [r for r in rows if viewer in (str(r.get("from_user") or ""), str(r.get("to_user") or ""))]
+    mine_rows = [r for r in live if viewer in (str(r.get("from_user") or ""), str(r.get("to_user") or ""))]
     out["incoming"] = [view(r) for r in mine_rows if r["status"] == ft.OPEN and str(r.get("to_user") or "") == viewer]
     out["outgoing"] = [view(r) for r in mine_rows if r["status"] == ft.OPEN and str(r.get("from_user") or "") == viewer]
     waiting = [r for r in live if r["status"] in (ft.REVIEW, ft.APPLYING) and (r["id"] in {m["id"] for m in mine_rows} or ctx.host == viewer)]
     out["waiting"] = [view(r) for r in waiting]
-    out["recent"] = [view(r) for r in reversed([r for r in mine_rows if r["status"] in ft.DONE])][:RECENT]
-    agreed = [r for r in rows if r["status"] == "accepted" or r["status"] in (ft.REVIEW, ft.APPLYING)]
-    out["league"] = [view(r) for r in reversed(agreed)][:LEAGUE_FEED]
+
+    def newest_first(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return sorted(rows, key=lambda r: (str(r["created_at"]), str(r["id"])), reverse=True)
+
+    done = [*ft.rows_of(leagues, ctx.lid, statuses=ft.DONE, user=viewer, newest=RECENT), *ft.rows_of(leagues, ctx.lid, statuses=ft.DONE, to_user=viewer, newest=RECENT)]
+    out["recent"] = [view(r) for r in newest_first(done)[:RECENT]]
+    agreed = [*(r for r in live if r["status"] in (ft.REVIEW, ft.APPLYING)), *ft.rows_of(leagues, ctx.lid, statuses=("accepted",), newest=LEAGUE_FEED)]
+    out["league"] = [view(r) for r in newest_first(agreed)[:LEAGUE_FEED]]
     out["counters"] = counters(live, ctx.league, viewer, ctx.host)
     return ft.say(**out)
 

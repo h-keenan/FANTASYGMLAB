@@ -215,13 +215,18 @@ def gate(leagues: LeagueStore, league_id: str, user_id: str, *, playing: bool = 
 # --------------------------------------------------------------------- the table
 
 
-def rows_of(leagues: LeagueStore, lid: str, *, statuses: Sequence[str] | None = None, user: str = "") -> list[dict[str, Any]]:
+def rows_of(leagues: LeagueStore, lid: str, *, statuses: Sequence[str] | None = None, user: str = "", to_user: str = "", newest: int = 0) -> list[dict[str, Any]]:
+    """Rows of one league, oldest first (``user`` made the offer, ``to_user`` got it). ``newest`` reads that many from the end, newest first:
+    finished offers pile up all season, so a page asks for the ones it shows and never for the whole history."""
+
     filters: dict[str, str] = {"league_id": lid}
     if statuses:
         filters["status"] = f"in.({','.join(statuses)})"
     if user:
         filters["from_user"] = user
-    return leagues._rows(TRADES, filters=filters, order="created_at.asc", limit=EVENT_PAGE)
+    if to_user:
+        filters["to_user"] = to_user
+    return leagues._rows(TRADES, filters=filters, order="created_at.desc,id.desc" if newest else "created_at.asc", limit=newest or EVENT_PAGE)
 
 
 def row_of(leagues: LeagueStore, lid: str, trade_id: str) -> dict[str, Any] | None:
@@ -665,7 +670,9 @@ def sweep(leagues: LeagueStore, now: datetime) -> int:
 
     n = 0
     try:
-        live = leagues._rows(TRADES, filters={"status": "in.(open,review,applying)"}, limit=EVENT_PAGE)
+        # Trades with a clock of their own (a review that is due, a claim to finish) are read apart, so many open offers never crowd them out.
+        live = [r for statuses in ("review,applying", "open")
+                for r in leagues._rows(TRADES, filters={"status": f"in.({statuses})"}, order="created_at.asc", limit=EVENT_PAGE)]
     except SimStoreError:
         return 0
     for lid in sorted({str(r["league_id"]) for r in live}):
