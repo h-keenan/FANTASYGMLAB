@@ -16,6 +16,7 @@ from modules.sim.store import SimStoreError
 from test_sim_leagues import (FORBIDDEN_KEYS, MONDAY, ROWS, START, cmd, hdr, keys_of, loader, make_client, new_league, night, started,
                               state_of)
 
+DASH = chr(0x2014)
 NOW = night(30)  # 2027-02-09: rank season 2
 LIVE = night(5)  # 2027-01-15: still rank season 1
 
@@ -123,7 +124,7 @@ def test_seasons_are_three_mondays_fixed_by_the_date():
 def test_grade_rows_and_the_trades_row_only_when_trades_happened():
     g = ranks.season_grade(wins=12, losses=2, ties=0, standing_rank=1, playoff_result="champion", draft_rank=1, teams=12, trades=0)
     assert g["letter"] == "A+" and [r["key"] for r in g["rows"]] == ["record", "playoffs", "draft"]
-    assert all(r["text"] and "—" not in r["text"] for r in g["rows"])
+    assert all(r["text"] and DASH not in r["text"] for r in g["rows"])
     t = ranks.season_grade(wins=2, losses=12, ties=0, standing_rank=12, playoff_result="missed", draft_rank=12, teams=12, trades=2)
     assert t["letter"] == "F" and [r["key"] for r in t["rows"]] == ["record", "playoffs", "draft", "trades"]
     assert t["rows"][3]["letter"] is None and "2 trades" in t["rows"][3]["text"]
@@ -474,4 +475,4 @@ def test_the_rank_files_have_no_em_dashes():
     from pathlib import Path
 
     for name in ("league_ranks.py", "league_results.py"):
-        assert "—" not in (Path(results.__file__).parent / name).read_text()
+        assert DASH not in (Path(results.__file__).parent / name).read_text()
