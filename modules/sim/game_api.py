@@ -1732,6 +1732,12 @@ def add_lobby_routes(
             raise ValueError("week_hours must be 24, 48 or 72.")
         uid, s = str(user.get("id") or ""), store()
         rows = s.public_open(week_hours or None)
+        # A public league the caller already sits in stays listed after it starts (the list is also where they find it).
+        listed = {str(r["id"]) for r in rows}
+        rows += [
+            r for r in s.by_ids([str(m["lobby_id"]) for m in s.memberships(uid)])
+            if r["visibility"] == "public" and str(r["id"]) not in listed and (not week_hours or int(r["week_hours"]) == week_hours)
+        ]
         mem = s.members([str(r["id"]) for r in rows])
         views = [view_of(r, mem[str(r["id"])], uid) for r in rows]
         return lobby.reply(lobbies=[v for v in views if (v["seats_open"] > 0 and not v["started"]) or v["is_member"]])

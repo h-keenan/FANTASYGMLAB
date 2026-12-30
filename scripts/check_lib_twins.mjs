@@ -29,6 +29,7 @@ import { fileURLToPath } from "node:url";
 // Byte-identical in both trees (generated files and imports-free pure modules).
 export const IDENTICAL = [
   "autoDraft.ts",
+  "draftCenterReason.ts",
   "loadState.ts",
   "heldAssets.ts",
   "draftQueueSaver.ts",
@@ -111,6 +112,9 @@ export const IDENTICAL = [
   "simLeagueRanks.ts",
   "simFriendLeague.ts",
   "simFriendFixtures.ts",
+  "simFriendCommissioner.ts",
+  "simFriendCommissionerFixtures.ts",
+  "simFriendRules.ts",
   "simDaily.ts",
   "simDailyFixtures.ts",
   "friendLeagues.ts",

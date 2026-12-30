@@ -393,16 +393,20 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
             return "shifted"
         em = Emitter(state, snap)
         start_seq = state.seq
+        trades: list[dict[str, Any]] = []
         if league.get("variant") == "private":
-            from modules.sim import friend_clock  # late: it reads this module
+            from modules.sim import friend_clock, friend_trades  # late: they read this module
 
             friend_clock.heal_seats(store, lid, em, state)  # a seat nobody holds any more plays on autopilot before this week
+            trades = friend_trades.before_week(store, league, em, state, now)  # trades waiting for the commissioner go through in this week's own write
         lock_in(em, state)
         run_week(em, snap, state, int(league["seed"]))
         try:
             store.append_events(lid, em.events)
         except GameConflict:  # a member's command landed first: replay the tick from the fresh log
             continue
+        if trades:
+            friend_trades.after_week(store, league, trades, state, now)
         _bookkeep(store, league, state, scheduled, now, tick_no + 1, start_seq, 0)
         return "ran"
     return "busy"

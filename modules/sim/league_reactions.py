@@ -181,7 +181,7 @@ def block(store: LeagueStore, league_id: str, members: list[Mapping[str, Any]], 
         if you:
             opp = _opponent(game, mine)
             own, theirs = given.get((week, mine)), given.get((week, opp))
-            entry["mine"] = _shown(own["reaction_id"]) if own else None
+            entry["mine"] = _shown(own["reaction_id"]) if own and str(own.get("user_id") or "") == viewer else None  # not the last manager's
             entry["theirs"] = {**_shown(theirs["reaction_id"]), "from": names[opp]} if theirs else None
         out["matchups"].append(entry)
     return out
@@ -239,7 +239,7 @@ def react(store: LeagueStore, league_id: str, viewer: str, week: Any, reaction_i
     existing = _rows(store, REACTIONS, filters={"league_id": league_id, "week": week, "tid": tid}, limit=1)
     if existing:
         row0 = existing[0]
-        if row0.get("reaction_id") == reaction_id:
+        if row0.get("reaction_id") == reaction_id and (reaction_id is None or str(row0.get("user_id") or "") == viewer):
             return say(reactions=block(store, league_id, members, viewer, snap, state, names))  # the same answer again: nothing to do
         if int(row0.get("changes") or 0) >= MAX_CHANGES:
             return say("too_many_changes")

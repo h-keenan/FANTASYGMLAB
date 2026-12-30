@@ -16,3 +16,11 @@ export async function shareInvite(text: string): Promise<ShareInviteResult> {
     return e instanceof DOMException && e.name === "AbortError" ? "cancelled" : "failed";
   }
 }
+
+export const INVITE_COPIED_NOTE = "Link copied. Paste it into a message to invite people.";
+
+/** What to tell the person after a share: a note when the link was only copied (no share sheet here) or could not be shared, else nothing. */
+export function inviteShareNote(result: ShareInviteResult, failedText: string): string | null {
+  if (result === "copied") return INVITE_COPIED_NOTE;
+  return result === "failed" ? failedText : null;
+}

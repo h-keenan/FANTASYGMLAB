@@ -235,3 +235,16 @@ def test_a_league_that_has_not_started_has_no_reactions_to_give():
     client = make_client(backend, [MONDAY])
     assert "reactions" not in home(client, lid, "ann")
     assert post(client, lid, "ann", 1, "good_luck").json()["reason"] == "league_not_playing"
+
+
+def test_a_person_who_takes_over_a_seat_does_not_see_the_last_managers_reaction_as_their_own():
+    backend, store, lid, clock, client = league_with(("ann", "Ann FC"), ("ben", "Ben FC"))
+    advance_until(store, client, clock, lid, versus_person)
+    week = home(client, lid, "ann")["league"]["week"]
+    assert post(client, lid, "ann", week, "good_luck").json()["ok"]
+    backend.tables[REACTIONS][0]["user_id"] = None  # the person who sent it is gone; the seat now belongs to somebody else
+    got = entry(home(client, lid, "ann"), week)
+    assert got["mine"] is None and got["count"] == 1
+    assert entry(home(client, lid, "ben"), week)["theirs"]["id"] == "good_luck"  # it stays under the team's name
+    clock[0] += timedelta(seconds=5)
+    assert entry(post(client, lid, "ann", week, "good_luck").json(), week)["mine"]["id"] == "good_luck"  # the same pick is now theirs

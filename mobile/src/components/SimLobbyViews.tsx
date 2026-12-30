@@ -15,6 +15,7 @@ import Input from './Input';
 import LeagueCrest from './LeagueCrest';
 import RefreshFailedStrip from './RefreshFailedStrip';
 import SectionHeading from './SectionHeading';
+import { FriendOpenSeats } from './SimFriendSeats';
 import { FriendDraftList } from './SimFriendDraftList';
 import { FriendDrafting } from './SimFriendLeagueParts';
 import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary } from './SimFriendSettings';
@@ -39,6 +40,7 @@ import {
   lobbyJoinLink,
   lobbyMembersShown,
   lobbyNormalizeCode,
+  lobbyActionAnswer,
   lobbyOpenSeatsLine,
   lobbyGoneCopy,
   lobbyReasonMessage,
@@ -60,6 +62,7 @@ import {
   type SimLobbyVisibility,
 } from '../lib/simLobby';
 import { simErrorText } from '../lib/simErrorText';
+import { useLatestGate } from '../lib/useLatestGate';
 import {
   FRIEND_CREATE_NOTE,
   FRIEND_DRAFT_POLL_MS,
@@ -83,6 +86,7 @@ import {
   type FriendRefusal,
   type FriendValue,
 } from '../lib/simFriendLeague';
+import { ruleLines, seatJoinBody, visitorSeatStage } from '../lib/simFriendRules';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { spacing, type ThemeColors, FS } from '../theme';
 
@@ -332,6 +336,9 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   const focused = useIsFocused();
   const busyRef = useRef(false);
   busyRef.current = busy;
+  // A refresh still on its way when a join / start / leave begins (or a newer refresh starts) is ignored, so an older answer
+  // never lands on top of the lobby that action just returned.
+  const refreshGate = useLatestGate();
 
   // Fresh on every return to this page, and while the lobby is still filling up, a light refresh that stops when the page is not in front.
   const stage = lobby ? friendStage(lobby) : 'own_copy';
@@ -342,10 +349,11 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
     let cancelled = false;
     const refresh = () => {
       if (busyRef.current) return;
+      const current = refreshGate.begin();
       api
         .getSimLobby(code)
         .then((res) => {
-          if (cancelled) return;
+          if (cancelled || !current() || busyRef.current) return;
           if (res.lobby) setLobby(res.lobby);
           // The host deleted it while it was open: say so now, not when the next action fails.
           else if (res.reason === 'lobby_not_found') setNotFound('deleted');
@@ -358,7 +366,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
       cancelled = true;
       if (id) clearInterval(id);
     };
-  }, [code, focused, waiting, pollMs]);
+  }, [code, focused, waiting, pollMs, refreshGate]);
 
   // The shared league is playing: its own pages take over (home, lineup, free agents, standings).
   const leagueId = lobby?.league_id ?? null;
@@ -391,9 +399,10 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   const act = useCallback(async (run: () => Promise<SimLobbyEnvelope>, done: (res: SimLobbyEnvelope) => void) => {
     setBusy(true);
     setError(null);
+    refreshGate.cancel();
     setUpsell(null);
     try {
-      const res = await run();
+      const res = await lobbyActionAnswer(await run(), () => api.getSimLobby(code));
       if (res.reason === 'lobby_not_found') setNotFound('deleted');
       else if (res.ok || res.reason === 'already_joined') done(res);
       else {
@@ -405,7 +414,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
       setError(failureText(e));
     }
     setBusy(false);
-  }, []);
+  }, [refreshGate, code]);
 
   // Start (host) or re-open (member): both answer with the lobby carrying the caller's own save, which is the draft.
   const openDraft = (run: () => Promise<SimLobbyEnvelope>) =>
@@ -438,6 +447,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   }
   if (stage === 'open') return <LobbyScroll><AppText style={styles.body} accessibilityLiveRegion="polite">{FRIEND_OPENING}</AppText></LobbyScroll>;
   const friendLobby = stage === 'before' || stage === 'drafting';
+  const visitor = friendLobby ? visitorSeatStage(lobby) : null;
   const startEdit = async () => {
     setEditError(null);
     setEditing('loading');
@@ -463,7 +473,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
         onGone();
       }} />
   );
-  const drafting = stage === 'drafting';
+  const drafting = stage === 'drafting' && !visitor;
   // A commissioner's lobby: Share link is the main button until a second person is in, then Start (one main button on screen).
   const mainIsStart = friendLobby && friendMainAction(lobby) === 'start';
   const startNode = confirmStart ? (
@@ -491,6 +501,10 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
           </View>
         </Surface>
   );
+  // Somebody with the code of a started league sees the open teams first, in the join card's place.
+  const seatsNode = visitor ? (
+    <FriendOpenSeats stage={visitor} seats={lobby.open_seats ?? []} busy={busy} onTake={(teamId) => act(() => api.joinSimLobby(lobby.code, '', seatJoinBody(teamId).seat), (res) => res.lobby && setLobby(res.lobby))} />
+  ) : null;
   const startInSeats = friendLobby && lobby.is_host && lobby.is_member && !lobby.started;
   return (
     <LobbyScroll>
@@ -502,7 +516,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
         </View>
       </View>
       {drafting ? <FriendDrafting /> : null}
-      {visiting ? joinNode : null}
+      {visiting ? (seatsNode ?? joinNode) : null}
       {visiting ? errorNode : null}
       {drafting || visiting ? null : (
         <Surface open variant="primary">
@@ -561,7 +575,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
               onSaved={(next) => { if (next) setLobby(next); else void reloadLobby(); setEditing('closed'); }}
               onStale={(message) => { setEditing('closed'); setEditError(message); void reloadLobby(); }} />
           ) : (
-            <FriendSettingsSummary view={lobby.settings}
+            <FriendSettingsSummary view={lobby.settings} rules={ruleLines(lobby.rules, lobby.members)}
               action={lobby.is_host && stage === 'before' && lobby.settings.editable ? <Button label={FRIEND_SETTINGS_EDIT} size="sm" variant="secondary" loading={editing === 'loading'} onPress={() => void startEdit()} /> : undefined} />
           )}
           {editError ? <AppText style={styles.body} accessibilityLiveRegion="polite">{editError}</AppText> : null}

@@ -21,7 +21,7 @@ import Tag from './Tag';
 import { useNotice } from './NoticeToast';
 import { LeagueScroll, NotOpen, ReportReasonChips, useLeagueStyles } from './SimLeagueChrome';
 import { SeasonResult, SimRankCard } from './SimLeagueRankViews';
-import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl } from './SimFriendLeagueParts';
+import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner } from './SimFriendLeagueParts';
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
 import { ReactionRow, useReactions } from './SimReactions';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -321,7 +321,7 @@ function LeagueList({ leagues, now, onOpen }: { leagues: LeagueSummary[]; now: n
 
 // ------------------------------------------------------------------------------------------------- one league
 
-export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLeague }: { id: string; onLeft: () => void; onLineup: () => void; onPlayers: () => void; onOpenLeague: (id: string) => void }) {
+export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLeague, onCommissioner }: { id: string; onLeft: () => void; onLineup: () => void; onPlayers: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void }) {
   const res = useLeagueLoad(
     useCallback(() => api.getLeagueHome(id), [id]),
     (d) => (d.league as { next_due_at?: string | null } | undefined)?.next_due_at ?? (d.league as { starts_at?: string | null } | undefined)?.starts_at ?? null,
@@ -342,14 +342,14 @@ export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLea
   const strip = res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null;
   const lobby = asLobby(res.data);
   const friend = res.data.friend ?? null;
-  if (lobby && friend) return <LeagueScroll onRefresh={res.reload}>{strip}<FriendDraftingView data={lobby} friend={friend} reload={res.reload} /></LeagueScroll>;
+  if (lobby && friend) return <LeagueScroll onRefresh={res.reload}>{strip}<FriendDraftingView data={lobby} friend={friend} reload={res.reload} onCommissioner={onCommissioner} /></LeagueScroll>;
   if (lobby) return <LeagueScroll onRefresh={res.reload}>{strip}<LobbyView id={id} data={lobby} cancelled={screen === 'cancelled'} reload={res.reload} onLeft={onLeft} /></LeagueScroll>;
   const day = asDay(res.data);
   if (day) {
     return (
       <LeagueScroll onRefresh={res.reload}>
         {strip}
-        {screen === 'final' ? <FinalView id={id} day={day} friend={friend} result={res.data.result} reload={res.reload} onLeft={onLeft} onOpenLeague={onOpenLeague} /> : <DayView id={id} day={day} friend={friend} reload={res.reload} onLineup={onLineup} onPlayers={onPlayers} onLeft={onLeft} />}
+        {screen === 'final' ? <FinalView id={id} day={day} friend={friend} result={res.data.result} reload={res.reload} onLeft={onLeft} onOpenLeague={onOpenLeague} onCommissioner={onCommissioner} /> : <DayView id={id} day={day} friend={friend} reload={res.reload} onLineup={onLineup} onPlayers={onPlayers} onLeft={onLeft} onCommissioner={onCommissioner} />}
       </LeagueScroll>
     );
   }
@@ -357,7 +357,7 @@ export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLea
 }
 
 /** A friend league whose draft has not finished: the draft runs by itself, so this page only waits (and reads again on its own while it is in front). */
-function FriendDraftingView({ data, friend, reload }: { data: LeagueLobbyResponse; friend: FriendLeagueExtras; reload: () => void }) {
+function FriendDraftingView({ data, friend, reload, onCommissioner }: { data: LeagueLobbyResponse; friend: FriendLeagueExtras; reload: () => void; onCommissioner: () => void }) {
   const styles = useLeagueStyles();
   const { league, lobby } = data;
   const reloadRef = useRef(reload);
@@ -370,7 +370,7 @@ function FriendDraftingView({ data, friend, reload }: { data: LeagueLobbyRespons
     <>
       <AppText style={styles.pageTitle} accessibilityRole="header">{league.name}</AppText>
       <FriendDrafting detail={mixLine({ people: lobby.people, ai_seats: lobby.ai_seats })} />
-      <FriendLeagueInfo friend={friend} />
+      <FriendLeagueInfo friend={friend} onCommissioner={onCommissioner} />
       <SectionHeading title="Who is in" caption={seatsLine({ people: lobby.people, teams: league.teams })} />
       <Surface padding="none">
         {lobby.seats.map((seat) =>
@@ -485,7 +485,7 @@ function AiSeatMark() {
   );
 }
 
-function DayView({ id, day, friend, reload, onLineup, onPlayers, onLeft }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; reload: () => void; onLineup: () => void; onPlayers: () => void; onLeft: () => void }) {
+function DayView({ id, day, friend, reload, onLineup, onPlayers, onLeft, onCommissioner }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; reload: () => void; onLineup: () => void; onPlayers: () => void; onLeft: () => void; onCommissioner: () => void }) {
   const styles = useLeagueStyles();
   const now = useNow();
   const notify = useNotice();
@@ -516,11 +516,12 @@ function DayView({ id, day, friend, reload, onLineup, onPlayers, onLeft }: { id:
       <View style={styles.wrap} testID="day-chips">
         {(mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? 'accent' : 'neutral'} />)}
       </View>
+      <FriendPausedBanner league={day.league} friend={friend} />
       <Surface primary>
         <View style={styles.stack} testID="tonight-card">
           <View style={styles.between}>
             <AppText style={styles.eyebrow}>{mates ? friendThisWeekTitle(day.league) : `Tonight, day ${day.league.day}`}</AppText>
-            {day.tonight?.kind === 'game' ? <Tag label={gameTimeLabel(day.league.next_due_at, now)} tone="accent" /> : null}
+            {day.tonight?.kind === 'game' && day.league.next_due_at ? <Tag label={gameTimeLabel(day.league.next_due_at, now)} tone="accent" /> : null}
           </View>
           {day.tonight?.kind === 'game' && opp ? (
             <View style={styles.versus}>
@@ -565,14 +566,14 @@ function DayView({ id, day, friend, reload, onLineup, onPlayers, onLeft }: { id:
       ) : null}
       <SectionHeading title="Standings" caption={standingsNote(day)} />
       <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
-      {friend ? <FriendLeagueInfo friend={friend} /> : null}
+      {friend ? <FriendLeagueInfo friend={friend} onCommissioner={onCommissioner} /> : null}
       {friend ? <FriendLeaveControl leagueId={id} onLeft={onLeft} /> : null}
       <ReportNameSheet leagueId={id} rows={day.standings} open={reporting} onClose={() => setReporting(false)} onSent={() => reload()} />
     </>
   );
 }
 
-function FinalView({ id, day, friend, result, reload, onLeft, onOpenLeague }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; result: LeagueResult | null | undefined; reload: () => void; onLeft: () => void; onOpenLeague: (id: string) => void }) {
+function FinalView({ id, day, friend, result, reload, onLeft, onOpenLeague, onCommissioner }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; result: LeagueResult | null | undefined; reload: () => void; onLeft: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void }) {
   const styles = useLeagueStyles();
   const mates = friend !== null || isFriendLeague(day.league);
   const [reporting, setReporting] = useState(false);
@@ -592,7 +593,7 @@ function FinalView({ id, day, friend, result, reload, onLeft, onOpenLeague }: { 
           <Button label={mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE} variant="secondary" onPress={onLeft} />
         </View>
       </Surface>
-      {friend ? <FriendLeagueInfo friend={friend} /> : null}
+      {friend ? <FriendLeagueInfo friend={friend} onCommissioner={onCommissioner} /> : null}
       <SectionHeading title="Final table" />
       <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
       <ReportNameSheet leagueId={id} rows={day.standings} open={reporting} onClose={() => setReporting(false)} onSent={() => reload()} />

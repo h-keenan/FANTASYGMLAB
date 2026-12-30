@@ -40,6 +40,21 @@ import {
   type FriendSettingsView,
   type FriendValue,
 } from "@/lib/simFriendLeague";
+import {
+  RULES_AFTER_TEAMS,
+  RULES_ORDER_LABEL,
+  RULES_ORDER_LOT,
+  RULES_ORDER_LOT_NOTE,
+  RULES_ORDER_SET,
+  RULES_ORDER_SET_NOTE,
+  RULES_PLAYOFF_LABEL,
+  draftOrderStart,
+  moveRef,
+  refName,
+  rulesBody,
+  type DraftOrderMode,
+  type RefMember,
+} from "@/lib/simFriendRules";
 import type { SimLobby } from "@/lib/simLobby";
 
 /**
@@ -191,7 +206,7 @@ export function FriendSettingsBlock({
 }
 
 /** The settings anyone with the code can read: one headline, the full list one tap away. */
-export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, action }: { view: FriendSettingsView; title?: string; action?: ReactNode }) {
+export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, action, rules }: { view: FriendSettingsView; title?: string; action?: ReactNode; rules?: { key: string; label: string; text: string }[] }) {
   return (
     <Surface>
       <div className="flex flex-col gap-2" data-testid="friend-settings-summary">
@@ -200,6 +215,11 @@ export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, act
           {action}
         </div>
         <p className="text-sm" style={muted}>{view.headline}</p>
+        {rules?.length ? (
+          <ul className="flex flex-col gap-1 text-sm" style={muted} data-testid="friend-rules">
+            {rules.map((r) => <li key={r.key}>{r.label}: {r.text}</li>)}
+          </ul>
+        ) : null}
         <ul className="m-0 flex list-none flex-col p-0">
           <ExpandRow title="All settings" label="All settings" testId="friend-all-settings">
             <dl className="flex flex-col gap-2 text-sm">
@@ -213,6 +233,28 @@ export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, act
           </ExpandRow>
         </ul>
       </div>
+    </Surface>
+  );
+}
+
+/** Who picks first: each person with an Up and a Down, the first pick at the top. */
+function DraftOrderList({ order, members, onMove }: { order: string[]; members: RefMember[]; onMove: (index: number, step: -1 | 1) => void }) {
+  return (
+    <Surface padding="none">
+      <ol data-testid="friend-draft-order">
+        {order.map((ref, i) => {
+          const name = refName(ref, members);
+          return (
+            <li key={ref} className="flex items-center justify-between gap-3 p-3" style={i ? { borderTop: "1px solid var(--color-border)" } : undefined}>
+              <span className="text-sm font-semibold">{i + 1}. {name}</span>
+              <span className="flex gap-6">
+                <Button size="sm" variant="ghost" disabled={i === 0} aria-label={`Move ${name} up`} onClick={() => onMove(i, -1)}>Up</Button>
+                <Button size="sm" variant="ghost" disabled={i === order.length - 1} aria-label={`Move ${name} down`} onClick={() => onMove(i, 1)}>Down</Button>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
     </Surface>
   );
 }
@@ -239,7 +281,15 @@ export function FriendSettingsEditor({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const body = friendEditBody(options, lobby, values, teams, hours);
+  const rules = lobby.rules;
+  const refMembers: RefMember[] = lobby.members;
+  const canSetOrder = lobby.members.length > 0 && lobby.members.every((m) => m.ref);
+  const [playoff, setPlayoff] = useState(rules?.playoff_teams.current ?? 0);
+  const [mode, setMode] = useState<DraftOrderMode>(rules?.draft_order.current === "set" && canSetOrder ? "set" : "lot");
+  const [order, setOrder] = useState(() => draftOrderStart(rules, refMembers));
+  const teamsChanged = teams !== lobby.teams;
+  const playoffNote = rules?.playoff_teams.choices.find((c) => c.id === playoff)?.text ?? "";
+  const body = { ...friendEditBody(options, lobby, values, teams, hours), ...rulesBody(rules, refMembers, { playoff, mode, order }, teamsChanged) };
   const nothing = Object.keys(body).length === 0;
 
   const save = async () => {
@@ -274,6 +324,25 @@ export function FriendSettingsEditor({
         <SetupField label="Week length">
           <PillRow ariaLabel="Week length" variant="fill" options={options.week_hours.map((w) => ({ label: `${w.hours}h ${w.label}`, value: String(w.hours) }))} active={String(hours)} onSelect={(k) => setHours(Number(k))} />
         </SetupField>
+        {rules?.playoff_teams.editable ? (
+          <SetupField label={RULES_PLAYOFF_LABEL}>
+            {teamsChanged ? (
+              <p className="text-sm" style={muted}>{RULES_AFTER_TEAMS}</p>
+            ) : (
+              <>
+                <PillRow ariaLabel={RULES_PLAYOFF_LABEL} variant="fill" options={rules.playoff_teams.choices.map((c) => ({ label: String(c.id), value: String(c.id) }))} active={String(playoff)} onSelect={(k) => setPlayoff(Number(k))} />
+                {playoffNote ? <p className="text-sm" style={muted} data-testid="friend-note-playoff_teams">{playoffNote}</p> : null}
+              </>
+            )}
+          </SetupField>
+        ) : null}
+        {rules?.draft_order.editable && canSetOrder ? (
+          <SetupField label={RULES_ORDER_LABEL}>
+            <PillRow ariaLabel={RULES_ORDER_LABEL} variant="fill" options={[{ label: RULES_ORDER_LOT, value: "lot" }, { label: RULES_ORDER_SET, value: "set" }]} active={mode} onSelect={(k) => setMode(k === "set" ? "set" : "lot")} />
+            <p className="text-sm" style={muted}>{mode === "set" ? RULES_ORDER_SET_NOTE : RULES_ORDER_LOT_NOTE}</p>
+            {mode === "set" ? <DraftOrderList order={order} members={refMembers} onMove={(i, step) => setOrder((cur) => moveRef(cur, i, step))} /> : null}
+          </SetupField>
+        ) : null}
         <FriendSettingsFields options={options} values={values} errors={errors} onChange={(k, v) => setValues((cur) => ({ ...cur, [k]: v }))} />
         <Problem text={message} />
         <Button fullWidth loading={busy} disabled={nothing} disabledReason={nothing ? "Change something to save." : undefined} onClick={save}>{FRIEND_SETTINGS_SAVE}</Button>

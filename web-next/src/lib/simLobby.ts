@@ -12,6 +12,9 @@ export interface SimLobbyMember {
   team_name: string;
   is_host: boolean;
   is_you: boolean;
+  /** Before the start: an opaque id the host's draft order uses. After the start: this person's team. */
+  ref?: string;
+  team_id?: string | null;
 }
 
 export interface SimLobby {
@@ -44,6 +47,9 @@ export interface SimLobby {
   changes?: FriendLobbyExtras["changes"];
   season_weeks?: number;
   left?: boolean;
+  rules?: FriendLobbyExtras["rules"];
+  open_seats?: FriendLobbyExtras["open_seats"];
+  removed?: boolean;
 }
 
 export interface SimLobbyUpsell {
@@ -60,6 +66,15 @@ export interface SimLobbyEnvelope {
   upsell?: SimLobbyUpsell | null;
   lobby?: SimLobby;
   lobbies?: SimLobby[];
+}
+
+/**
+ * The answer a join / start / leave settles on. "Already joined" can come back without the lobby (a stale screen tapped Join):
+ * read the lobby once so the person lands in the league they already have a seat in, the same way on the website and the app.
+ */
+export async function lobbyActionAnswer(res: SimLobbyEnvelope, read: () => Promise<SimLobbyEnvelope>): Promise<SimLobbyEnvelope> {
+  if (res.reason === "already_joined" && !res.lobby) return { ...res, lobby: (await read()).lobby ?? undefined };
+  return res;
 }
 
 export interface SimLobbyOptions extends SimLobbyEnvelope {
@@ -214,6 +229,9 @@ const REASONS: Record<string, string> = {
   setting_not_available: "That setting is not available in a friend league.",
   teams_below_members: "More people are in than that many teams. Pick a larger number of teams.",
   busy: "Someone changed the league at the same moment. Look at the new settings and try again.",
+  seat_taken: "Someone else took that team first. Pick another.",
+  no_open_seats: "This league has no open teams.",
+  removed_from_league: "You were removed from this league. The commissioner can invite you back.",
 };
 
 export function lobbyReasonMessage(reason: string): string {

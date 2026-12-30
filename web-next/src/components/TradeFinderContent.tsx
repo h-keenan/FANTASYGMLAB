@@ -15,6 +15,7 @@ import {
   type TradeFinderSearch,
 } from "@/lib/api";
 import { PillRow } from "@/components/PillRow";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
@@ -223,6 +224,9 @@ export function TradeFinderContent({
     autoSearchPlayerId ? new Set([autoSearchPlayerId]) : new Set(),
   );
   const [ownedPicks, setOwnedPicks] = useState<DraftPickAsset[]>([]);
+  // The picks read failed: the page says so with Try again (player-only search still works) instead of hiding the picks.
+  const [picksFailed, setPicksFailed] = useState(false);
+  const [picksAttempt, setPicksAttempt] = useState(0);
   const [selectedPickIds, setSelectedPickIds] = useState<Set<string>>(new Set());
   const [returnScope, setReturnScope] = useState<"any" | "picks" | "players">("any");
   const [searching, setSearching] = useState(false);
@@ -329,18 +333,20 @@ export function TradeFinderContent({
       .getLeagueDraftPicks(leagueId, lens)
       .then((result) => {
         if (cancelled) return;
+        setPicksFailed(false);
         const mine = (result.picks ?? [])
           .filter((pick) => String(pick.owner_roster_id) === myRosterId)
           .sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.round ?? 0) - (b.round ?? 0));
         setOwnedPicks(mine);
       })
       .catch(() => {
-        // No pick list is never fatal — player-only search still works.
+        // Never fatal (player-only search still works), but never silent either.
+        if (!cancelled) setPicksFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [leagueId, lens, myTeam.roster_id]);
+  }, [leagueId, lens, myTeam.roster_id, picksAttempt]);
 
   const selectionCount = selectedIds.size + selectedPickIds.size;
   // Selection mode: with a selection the footer's primary IS the submit ("3 selected · Find trades"), so no second sticky bar.
@@ -439,6 +445,9 @@ export function TradeFinderContent({
           }
           side={
           <>
+          {picksFailed ? (
+            <RefreshFailedStrip text="Couldn't load your picks." onRetry={() => { setPicksFailed(false); setPicksAttempt((n) => n + 1); }} testId="trade-finder-picks-failed" />
+          ) : null}
           {ownedPicks.length > 0 ? (
             <CompactModule
               id="trade-finder.picks"

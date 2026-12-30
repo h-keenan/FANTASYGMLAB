@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { shareInvite } from "./shareInvite";
+import { INVITE_COPIED_NOTE, inviteShareNote, shareInvite } from "./shareInvite";
 
 describe("shareInvite", () => {
   afterEach(() => {
@@ -27,5 +27,12 @@ describe("shareInvite", () => {
     expect(writeText).toHaveBeenCalledWith("copy me");
     writeText.mockRejectedValueOnce(new Error("denied"));
     expect(await shareInvite("copy me")).toBe("failed");
+  });
+
+  it("says so when the link was only copied or could not be shared, and stays quiet otherwise", () => {
+    expect(inviteShareNote("copied", "no")).toBe(INVITE_COPIED_NOTE);
+    expect(inviteShareNote("failed", "no")).toBe("no");
+    expect(inviteShareNote("shared", "no")).toBeNull();
+    expect(inviteShareNote("cancelled", "no")).toBeNull();
   });
 });
