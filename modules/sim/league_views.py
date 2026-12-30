@@ -63,9 +63,12 @@ def _friend_summary(row: Mapping[str, Any]) -> dict[str, Any]:
 
 def _player(snap: GameSnapshot, state: GameState, pid: str) -> dict[str, Any]:
     p = snap.players[pid]
-    status = "out" if pid in state.out else "bye" if snap.bye_of(pid) == state.week else "healthy"
-    return {"id": pid, "headshot_id": headshot_id(pid), "name": p.name, "pos": p.pos, "team": p.nfl_team, "status": status,
-            **({"weeks_out": state.out[pid]} if pid in state.out else {}), **game_grades.grade_fields(snap, pid, state.view_no)}
+    real = bool(state.real_teams or state.real_out or state.real_opened)  # a real league: today's team and the public injury list, from the log
+    team = state.real_teams.get(pid) or p.nfl_team
+    status = ("out" if pid in state.out or pid in state.real_out else "bye" if int(snap.bye_weeks.get(team, 0)) == state.week else "healthy") if real \
+        else "out" if pid in state.out else "bye" if snap.bye_of(pid) == state.week else "healthy"
+    return {"id": pid, "headshot_id": headshot_id(pid), "name": p.name, "pos": p.pos, "team": team, "status": status,
+            **({"weeks_out": state.out[pid]} if pid in state.out else {}), **({"injury": state.real_out[pid]} if pid in state.real_out else {}), **game_grades.grade_fields(snap, pid, state.view_no)}
 
 
 def _phase(snap: GameSnapshot, state: GameState) -> str:

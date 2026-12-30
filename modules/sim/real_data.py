@@ -9,13 +9,14 @@ week that already settled never reads it again (the settled week carries the fin
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Mapping, Protocol, Sequence
 
 from modules import fantasy_stats_source as fss
 from modules.fantasy_stats_source import PlayerWeekStats, WeekSnapshot
 from modules.sim import real_clock
-from modules.sim.league_store import NFL_GAMES, NFL_WEEK_STATS
+from modules.sim.league_store import NFL_GAMES, NFL_PLAYER_STATUS, NFL_ROSTERS, NFL_WEEK_STATS
 from modules.sim.store import CONFLICT, SimStoreError
 
 SOURCE_NAME = fss.SOURCE_NAME
@@ -31,6 +32,27 @@ class RealDataSource(Protocol):
 
 def _now_text() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+@dataclass(frozen=True)
+class PublicInfo:
+    """What is public today about the players: ``teams`` (gsis id to the NFL team on the newest roster row) and ``out`` (gsis id to "Out",
+    "Doubtful" or "Reserve", for the week asked). ``ok`` is False when the rosters could not be read (the log's last known teams are used then)."""
+
+    teams: Mapping[str, str]
+    out: Mapping[str, str]
+    ok: bool = True
+
+
+TEAM_STATUSES = ("ACT", "RES", "INA", "DEV")  # roster rows that say which team a player is on
+OUT_STATUSES = ("Out", "Doubtful")  # the injury report words an automatic lineup trusts; "Questionable" is a coin flip and is not used
+
+
+def public_from_rows(rosters: Sequence[Mapping[str, Any]], status_rows: Sequence[Mapping[str, Any]]) -> PublicInfo:
+    teams = {str(r["gsis_id"]): str(r["team"]) for r in rosters if r.get("team") and r.get("status") in TEAM_STATUSES}
+    out = {str(r["gsis_id"]): "Reserve" for r in rosters if r.get("status") == "RES"}
+    out.update({str(r["gsis_id"]): str(r["status"]) for r in status_rows if r.get("status") in OUT_STATUSES})
+    return PublicInfo(teams, out)
 
 
 class FileSource:
@@ -97,6 +119,22 @@ class TableSource:
 
     def games(self, season: int) -> list[dict[str, Any]]:
         return sorted(self._select(NFL_GAMES, filters={"season": str(season)}), key=lambda g: (int(g["week"]), str(g.get("kickoff_at")), str(g["game_id"])))
+
+    def _all(self, table: str, key: str, filters: Mapping[str, str]) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        cursor = ""
+        while True:
+            rows = self._select(table, filters={**filters, **({key: f"gt.{cursor}"} if cursor else {})}, order=f"{key}.asc", limit=900)
+            out.extend(rows)
+            if len(rows) < 900:
+                return out
+            cursor = str(rows[-1][key])
+
+    def public_info(self, season: int, week: int) -> PublicInfo:
+        """Today's teams and the injury list for ``week``: two reads, however many leagues or players there are."""
+
+        return public_from_rows(self._all(NFL_ROSTERS, "gsis_id", {"season": str(season)}),
+                                self._all(NFL_PLAYER_STATUS, "gsis_id", {"season": str(season), "week": str(week)}))
 
     def week_snapshot(self, season: int, week: int) -> WeekSnapshot | None:
         rows = self._select(NFL_WEEK_STATS, filters={"season": str(season), "week": str(week), "final": "true"}, order="retrieved_at.desc,fingerprint.asc", limit=1)

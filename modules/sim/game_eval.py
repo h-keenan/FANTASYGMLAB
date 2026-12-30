@@ -399,10 +399,14 @@ class Evaluator:
         """Is the player injured (out) in ``week``? Only meaningful for weeks
         from the current one on."""
 
+        if week == self.state.week and pid in self.state.real_out:  # a real league: the public injury list the log carries (Out, Doubtful, reserve)
+            return True
         weeks = self.state.out.get(pid, 0)
         return weeks > 0 and 0 <= week - max(self.state.week, 1) < weeks
 
     def on_bye(self, pid: str, week: int) -> bool:
+        if self.state.real_teams:  # a real league: the team he is on now, recorded in the log
+            return int(self.snap.bye_weeks.get(self.state.real_teams.get(pid) or self.snap.players[pid].nfl_team, 0)) == week
         return self.snap.bye_of(pid) == week
 
     def status(self, pid: str, week: int) -> str:

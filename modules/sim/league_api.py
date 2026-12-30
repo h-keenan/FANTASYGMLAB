@@ -166,7 +166,7 @@ def add_league_routes(
         out = views.lineup(snap, state, str(member["tid"]))
         row = s.get(league_id)
         if real_locks.is_real(row):  # real leagues: each player's kickoff and whether he is locked now, from one read of the week's games
-            real_locks.annotate(out, real_locks.load(s, row, state.week, now()), snap)
+            real_locks.annotate(out, real_locks.load(s, row, state.week, now(), state=state, pids=state.rosters[str(member["tid"])]), snap)
         return core.reply(**out)
 
     @router.get("/leagues/{league_id}/free-agents")
@@ -184,7 +184,7 @@ def add_league_routes(
         out = views.free_agents(snap, state, str(member["tid"]), q=q, pos=pos, page=page, page_size=page_size)
         row = s.get(league_id)
         if real_locks.is_real(row):
-            real_locks.annotate(out["roster"], real_locks.load(s, row, state.week, now()), snap)
+            real_locks.annotate(out["roster"], real_locks.load(s, row, state.week, now(), state=state, pids=state.rosters[str(member["tid"])]), snap)
         return core.reply(**out)
 
     @router.get("/leagues/{league_id}/transactions")

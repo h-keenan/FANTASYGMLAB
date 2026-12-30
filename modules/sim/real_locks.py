@@ -11,16 +11,17 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Mapping, Sequence
 
 from modules.sim import real_clock
+from modules.sim.real_data import PublicInfo, public_from_rows
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_state import Emitter, GameState
 from modules.sim.game_store import GameConflict
 from modules.sim.game_types import GameError, GameSnapshot, slot_positions
-from modules.sim.league_store import LEAGUES, NFL_GAMES, LeagueStore
+from modules.sim.league_store import LEAGUES, NFL_GAMES, NFL_ROSTERS, LeagueStore
 from modules.sim.store import SimStoreError
 
 WINDOW_MINUTES = 10  # the automatic lineup is looked at again in this long before each kickoff
@@ -37,14 +38,20 @@ def is_real(league: Mapping[str, Any] | None) -> bool:
 
 @dataclass(frozen=True)
 class Locks:
-    """Which NFL teams are locked at ``now`` and when each kicks off. ``kickoffs`` has an entry (maybe None) for every team with a live game."""
+    """Which NFL teams are locked at ``now`` and when each kicks off. ``kickoffs`` has an entry (maybe None) for every team with a live game.
+
+    A player who changed teams is locked when EITHER team he is judged by has kicked off: the team he had when the week opened (``opened_team``,
+    from the log) or the team he is on now (``now_team``). A player in neither map is judged by the snapshot's team."""
 
     week: int
     started: frozenset[str]
     kickoffs: Mapping[str, str | None]
+    now_team: Mapping[str, str] = field(default_factory=dict)
+    opened_team: Mapping[str, str] = field(default_factory=dict)
 
     @classmethod
-    def from_games(cls, games: Sequence[Mapping[str, Any]], week: int, now: datetime) -> "Locks":
+    def from_games(cls, games: Sequence[Mapping[str, Any]], week: int, now: datetime, now_team: Mapping[str, str] | None = None,
+                   opened_team: Mapping[str, str] | None = None) -> "Locks":
         started: set[str] = set()
         kicks: dict[str, str | None] = {}
         for g in games:
@@ -56,18 +63,41 @@ class Locks:
                 kicks[team] = g.get("kickoff_at") or None
                 if began:
                     started.add(team)
-        return cls(week, frozenset(started), dict(sorted(kicks.items())))
+        return cls(week, frozenset(started), dict(sorted(kicks.items())), dict(now_team or {}), dict(opened_team or {}))
 
     def team_locked(self, team: str) -> bool:
         return team in self.started
 
-    def player_locked(self, snap: GameSnapshot, pid: str) -> bool:
+    def teams_of(self, snap: GameSnapshot, pid: str) -> tuple[str, str]:
+        """(team he had when the week opened, team he is on now)."""
+
         p = snap.players.get(pid)
-        return p is not None and p.nfl_team in self.started
+        base = p.nfl_team if p is not None else ""
+        now = self.now_team.get(pid) or base
+        return self.opened_team.get(pid) or base, now
+
+    def player_locked(self, snap: GameSnapshot, pid: str) -> bool:
+        return snap.players.get(pid) is not None and any(t in self.started for t in self.teams_of(snap, pid))
 
     def kickoff_of(self, snap: GameSnapshot, pid: str) -> str | None:
-        p = snap.players.get(pid)
-        return self.kickoffs.get(p.nfl_team) if p is not None else None
+        """The kickoff of the game he is in now (the lock flag also counts the team he had when the week opened)."""
+
+        return self.kickoffs.get(self.teams_of(snap, pid)[1]) if snap.players.get(pid) is not None else None
+
+
+def current_teams(store: LeagueStore, season: int, pids: Sequence[str]) -> dict[str, str] | None:
+    """Who is on which team right now, from the newest ``nfl_rosters`` rows: ONE read for the whole list. None when it cannot be read."""
+
+    ids = sorted({p for p in pids if p and not p.startswith("DEF:")})
+    if not ids:
+        return {}
+    out: dict[str, str] = {}
+    for i in range(0, len(ids), 150):  # a long list is read in a few pieces, never one read per player
+        rows, err = store.b.select(NFL_ROSTERS, filters={"season": str(season), "gsis_id": "in.(" + ",".join(ids[i:i + 150]) + ")"})
+        if err:
+            return None
+        out.update(public_from_rows(rows, []).teams)
+    return out
 
 
 def week_rows(store: LeagueStore, season: int, week: int) -> list[dict[str, Any]]:
@@ -77,10 +107,15 @@ def week_rows(store: LeagueStore, season: int, week: int) -> list[dict[str, Any]
     return rows
 
 
-def load(store: LeagueStore, league: Mapping[str, Any], week: int, now: datetime) -> Locks:
-    """The locks at ``now`` from the schedule table (one read, however many players are asked about)."""
+def load(store: LeagueStore, league: Mapping[str, Any], week: int, now: datetime, *, state: GameState | None = None, pids: Sequence[str] = ()) -> Locks:
+    """The locks at ``now``: one read of the schedule and, for ``pids``, one read of today's teams. With the league's ``state`` a player is judged by the
+    team he had when the week opened and the team he is on now; if the roster cannot be read, by the last team the log knows."""
 
-    return Locks.from_games(week_rows(store, int(league["real_season"]), week), week, now)
+    rows = week_rows(store, int(league["real_season"]), week)
+    if state is None:
+        return Locks.from_games(rows, week, now)
+    fresh = current_teams(store, int(league["real_season"]), pids) or {}  # unreadable: fall back to the last known team (the log's)
+    return Locks.from_games(rows, week, now, {**state.real_teams, **fresh}, state.real_opened)
 
 
 # ------------------------------------------------------------------ commands
@@ -111,6 +146,18 @@ def lineup_moves(state: GameState, tid: str, slots: Any) -> list[str]:
     return list(dict.fromkeys(moved))
 
 
+def command_pids(kind: str, state: GameState, tid: str, body: Mapping[str, Any]) -> list[str]:
+    """The players a member command would touch (what ``check_command`` judges)."""
+
+    if kind == "lineup":
+        return lineup_moves(state, tid, body.get("slots"))
+    if kind == "cut":
+        return [str(body.get("player") or "")]
+    if kind == "trade_offer":
+        return [str(p) for p in [*(body.get("give") or []), *(body.get("get") or [])] if isinstance(p, str)]
+    return []
+
+
 def check_command(kind: str, locks: Locks, snap: GameSnapshot, state: GameState, tid: str, body: Mapping[str, Any]) -> None:
     """Raise ``GameError('player_locked')`` when this member command would move a player whose game has started."""
 
@@ -135,8 +182,26 @@ def trade_locked(store: LeagueStore, league: Mapping[str, Any], snap: GameSnapsh
 
     if not is_real(league) or not pids:
         return []
-    locks = load(store, league, state.week, now)
+    locks = load(store, league, state.week, now, state=state, pids=list(pids))
     return [p for p in dict.fromkeys(pids) if locks.player_locked(snap, p)]
+
+
+def announce(em: Emitter, snap: GameSnapshot, state: GameState, public: PublicInfo | None, games: Sequence[Mapping[str, Any]] | None, now: datetime | None,
+             week: int) -> set[str]:
+    """Write what is public at a week opening into the log (``real_teams``) and return the players whose game of ``week`` had already started.
+
+    The log carries every fact an engine decision uses (today's teams, the injury list, who was locked), so a replay never looks anything up.
+    Unreadable rosters (``public.ok`` False): the teams the log already has stay."""
+
+    teams = {**state.real_teams, **{p: t for p, t in (public.teams if public is not None and public.ok else {}).items() if p in snap.players}}
+    teams = {p: t for p, t in teams.items() if p in state.real_teams or t != snap.players[p].nfl_team}  # only the players whose team moved
+    locks = Locks.from_games(list(games or ()), week, now, teams, teams) if games and now is not None else None
+    locked = {p for p in snap.players if locks is not None and locks.player_locked(snap, p)}
+    payload: dict[str, Any] = {"now": teams, "opened": True, "locked": sorted(locked)}
+    if public is not None and public.ok:
+        payload["out"] = {p: v for p, v in public.out.items() if p in snap.players}
+    em.emit(week, "engine", "real_teams", **payload)
+    return locked
 
 
 # --------------------------------------------------------------- the league answer
@@ -207,23 +272,26 @@ def in_window(games: Sequence[Mapping[str, Any]], week: int, now: datetime) -> b
     return False
 
 
-def recheck_league(store: LeagueStore, league: Mapping[str, Any], now: datetime, source: Any) -> list[str]:
-    """Look at one real league's automatic lineups if ``now`` is right before a kickoff. Returns the teams changed."""
+def recheck_league(store: LeagueStore, league: Mapping[str, Any], now: datetime, games: Sequence[Mapping[str, Any]], public: PublicInfo | None) -> list[str]:
+    """Look at one real league's automatic lineups; ``games`` is this week's schedule (read once for the pass) and the caller has checked that
+    ``now`` is right before a kickoff. ``public`` is today's teams and injury list (read once for the pass). Returns the teams changed."""
 
     from modules.sim import league_core as core  # late: it reads this module
 
-    season, week = int(league["real_season"]), int(league.get("current_week") or 0)
-    games = [g for g in source.games(season) if int(g["week"]) == week]
-    if not games or not in_window(games, week, now):
-        return []
+    week = int(league.get("current_week") or 0)
     lid = str(league["id"])
     snap = core.get_snapshot(store, lid)
-    locks = Locks.from_games(games, week, now)
     for _ in range(MAX_RETRIES):
         state = store.load_state(lid, snap)
         if state.week != week or state.status not in ("in_season", "playoffs"):
             return []
         em = Emitter(state, snap)
+        if public is not None and public.ok:  # what is public now goes into the log first, so the decision below replays
+            teams = {p: t for p, t in public.teams.items() if p in snap.players and t != (state.real_teams.get(p) or snap.players[p].nfl_team)}
+            out = {p: v for p, v in public.out.items() if p in snap.players}
+            if teams or out != state.real_out:
+                em.emit(week, "engine", "real_teams", now=teams, out=out)
+        locks = Locks.from_games(games, week, now, state.real_teams, state.real_opened)
         changed = refresh_lineups(em, snap, state, locks, week)
         if not em.events:
             return []
@@ -236,17 +304,33 @@ def recheck_league(store: LeagueStore, league: Mapping[str, Any], now: datetime,
 
 
 def recheck_pass(store: LeagueStore, now: datetime, source: Any) -> dict[str, Any]:
-    """The timer's step: every playing real league gets its pre-kickoff look. A failure in one never stops the others."""
+    """The timer's step: every playing real league gets its pre-kickoff look, but only in the ``WINDOW_MINUTES`` before a kickoff. The season's
+    schedule is read once per pass (per season), the rosters and injury list once and only when some league is in its window; outside the windows a
+    league costs no read at all. A failure in one never stops the others."""
 
     rows, err = store.b.select(LEAGUES, filters={"status": "playing"})
     if err:
         raise SimStoreError(err)
     out: dict[str, Any] = {"changed": {}, "errors": []}
+    schedule: dict[int, list[Mapping[str, Any]]] = {}
+    public: list[PublicInfo | None] = []
     for league in rows:
         if not is_real(league):
             continue
         try:
-            done = recheck_league(store, league, now, source)
+            season, week = int(league["real_season"]), int(league.get("current_week") or 0)
+            if season not in schedule:
+                schedule[season] = source.games(season)
+            games = [g for g in schedule[season] if int(g["week"]) == week]
+            if not games or not in_window(games, week, now):
+                continue
+            if not public:
+                try:
+                    info = getattr(source, "public_info", None)
+                    public.append(info(season, week) if info else None)
+                except Exception:  # noqa: BLE001 - unreadable: the log's last known teams stay
+                    public.append(PublicInfo({}, {}, ok=False))
+            done = recheck_league(store, league, now, games, public[0])
         except Exception as exc:  # noqa: BLE001 - the next minute looks again
             out["errors"].append({"league": str(league["id"]), "error": type(exc).__name__})
             continue
@@ -256,4 +340,4 @@ def recheck_pass(store: LeagueStore, now: datetime, source: Any) -> dict[str, An
 
 
 __all__ = ["WINDOW_MINUTES", "NFL_CALENDAR", "TOOLS_THAT_APPLY", "TOOLS_THAT_DO_NOT", "Locks", "is_real", "load", "week_rows", "check_command", "trade_locked",
-           "locked_error", "lineup_moves", "annotate", "refresh_lineups", "in_window", "recheck_league", "recheck_pass"]
+           "locked_error", "lineup_moves", "annotate", "refresh_lineups", "in_window", "recheck_league", "recheck_pass", "announce", "command_pids", "current_teams", "PublicInfo"]

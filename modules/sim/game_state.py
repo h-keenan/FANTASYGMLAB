@@ -90,6 +90,13 @@ class GameState:
         self.rules: list[dict[str, Any]] = []
         # posture_v 1+: each AI team's buy / sell posture, {tid: {"stance": "buy" | "sell" | "", "week": n, "odds": p}}. Inert (and out of the digest) while empty; cleared each season.
         self.posture: dict[str, dict[str, Any]] = {}
+        # Real NFL leagues only (real_week.py), all written by ``real_teams`` events so a replay never looks anything up: the team a player is on NOW when it
+        # differs from the snapshot's, the team he had when the week opened, the players whose game had already started when the week opened, and the
+        # public injury list ({pid: "Out" | "Doubtful" | "Reserve"}). Inert (and out of the digest) while empty.
+        self.real_teams: dict[str, str] = {}
+        self.real_opened: dict[str, str] = {}
+        self.real_locked: list[str] = []
+        self.real_out: dict[str, str] = {}
         # Auto-manage lineup: the user's runtime switch (None = follow ``settings.auto_lineup``) and the week of their last
         # hand-set lineup (0 = none). Inert (and out of the digest) at their defaults, so every older save fingerprints as before.
         self.auto_manage: bool | None = None
@@ -199,7 +206,7 @@ class GameState:
         for key in ("ir", "taxi"):
             if not any(raw[key].values()):
                 del raw[key]
-        for key in ("pick_owner", "created_picks", "spent_picks", "seasons", "rookie_log", "retired", "role_hist", "proj_hist", "block", "rules", "out_kind", "posture"):
+        for key in ("pick_owner", "created_picks", "spent_picks", "seasons", "rookie_log", "retired", "role_hist", "proj_hist", "block", "rules", "out_kind", "posture", "real_teams", "real_opened", "real_locked", "real_out"):
             if not raw[key]:
                 del raw[key]
         for key in ("awards", "h2h_user", "h2h_since"):  # display history: left out always, so a save keeps its fingerprint whether or not it has any
@@ -767,6 +774,33 @@ def _lock_in(state, snap, week, p):
             seat["mode"] = "autopilot"
 
 
+def _real_teams(state, snap, week, p):
+    """Real NFL leagues: what the public data said at this moment (the event carries it, so a replay reads nothing). ``now`` maps a player to his
+    team today, ``opened`` says this is a week opening (the teams then are the teams the week opened with), ``locked`` lists the players whose game had
+    already started and ``out`` the public injury list. ``locked`` and ``out`` replace the old lists."""
+
+    state.real_teams.update({str(k): str(v) for k, v in (p.get("now") or {}).items()})
+    if p.get("opened"):
+        state.real_opened = dict(state.real_teams)
+        state.real_locked = sorted(str(x) for x in (p.get("locked") or ()))
+    if "out" in p:
+        state.real_out = {str(k): str(v) for k, v in p["out"].items()}
+
+
+def real_hold(state, snap, week, p):
+    """Marker only: a claim or trade that could not go through because a player's game had started, and why (``reason`` is plain words)."""
+
+
+def team_of(state, snap, pid: str) -> str:
+    """The NFL team a player is on now: the newest team a real league recorded, else the snapshot's."""
+
+    return state.real_teams.get(pid) or snap.players[pid].nfl_team
+
+
+def bye_week_of(state, snap, pid: str) -> int:
+    return int(snap.bye_weeks.get(team_of(state, snap, pid), 0))
+
+
 def _clock_shift(state, snap, week, p):
     """Marker only: a shared league's week was extended (the server missed its tick). The wall clock lives in the league row, never in the fold."""
 
@@ -803,7 +837,7 @@ _HANDLERS = {
     "inbox_response": _inbox_response, "injury": _injury, "week_scored": _week_scored,
     "playoff_seeded": _playoff_seeded, "season_complete": _season_complete,
     "week_advanced": _week_advanced, "advance": _advance_requested,
-    "clock_shift": _clock_shift, "seat_join": _seat_join, "seat_set": _seat_set, "lock_in": _lock_in,
+    "clock_shift": _clock_shift, "real_teams": _real_teams, "real_hold": real_hold, "seat_join": _seat_join, "seat_set": _seat_set, "lock_in": _lock_in,
     "slot_move": _slot_move, "block_set": _block_set, "realism_upgrade": _realism_upgrade, "posture": _posture, "rookie_draft_started": _rookie_draft_started, "rookie_pick": _rookie_pick,
     "rookie_draft_complete": _rookie_draft_complete, "season_started": _season_started, "depth_chart": _depth_chart,
 }

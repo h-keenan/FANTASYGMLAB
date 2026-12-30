@@ -625,7 +625,7 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
             from modules.sim import real_locks  # late: it reads this module
 
             try:
-                locks = locks if locks is not None and locks.week == state.week else real_locks.load(store, league, state.week, now)
+                locks = real_locks.load(store, league, state.week, now, state=state, pids=real_locks.command_pids(kind, state, tid, body))
                 real_locks.check_command(kind, locks, view, state, tid, body)
             except GameError as err:
                 return reply(err.code, message=str(err), **err.detail)
