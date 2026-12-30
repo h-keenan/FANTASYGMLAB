@@ -7,6 +7,7 @@ import { normalizeProspectProfile, type ProspectLastSeason, type ProspectProfile
 import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normalizeCommissionerIntegrity, normalizeCommunityTrades, normalizeLeagueRosters, normalizeLeagueTeamProfiles, normalizeSharedCommunityTrades } from "./apiDefaults";
 import type { SimNotificationsResponse } from "@/lib/simNotifications";
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from "@/lib/simLobby";
+import type { FriendEditResponse, FriendPoolResponse, FriendQueueResponse, FriendSettingsEditBody } from "@/lib/simFriendLeague";
 import type { LeagueCommandResponse, LeagueEnvelope, LeagueFreeAgentsResponse, LeagueHomeResponse, LeagueJoinResponse, LeagueLineupResponse, LeagueListResponse, LeagueOptions } from "./simLeagues";
 import type { BoardScope, LeaderboardResponse, MyRankResponse, ProfileResponse } from "./simLeagueRanks";
 import { previewAnswer } from "@/lib/friendLeagues";
@@ -5573,6 +5574,20 @@ export const api = {
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/enter`, { method: "POST", jsonBody: {} }),
   deleteSimLobby: (code: string) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`, { method: "DELETE" }),
+  // Friend leagues on the shared engine (SIM_FRIEND_SHARED_ENABLED): the host's settings, your own draft list, your lobbies and the public player pool.
+  listMySimLobbies: () => authorizedRequest<SimLobbyEnvelope>("/v1/sim/lobbies/mine"),
+  editSimLobbySettings: (code: string, body: FriendSettingsEditBody) =>
+    authorizedRequest<FriendEditResponse>(`/v1/sim/lobbies/${encodeURIComponent(code)}/settings`, { method: "POST", jsonBody: body }),
+  getSimLobbyDraftQueue: (code: string) => authorizedRequest<FriendQueueResponse>(`/v1/sim/lobbies/${encodeURIComponent(code)}/draft-queue`),
+  putSimLobbyDraftQueue: (code: string, pids: string[]) =>
+    authorizedRequest<FriendQueueResponse>(`/v1/sim/lobbies/${encodeURIComponent(code)}/draft-queue`, { method: "POST", jsonBody: { pids } }),
+  getSimPoolPlayers: (params: { q?: string; pos?: string; scoring?: string; ids?: string[]; page?: number; pageSize?: number }) => {
+    const qs = new URLSearchParams({ sort: "adp", page: String(params.page ?? 1), page_size: String(params.pageSize ?? 25), scoring: params.scoring ?? "ppr" });
+    if (params.q) qs.set("q", params.q);
+    if (params.pos) qs.set("pos", params.pos);
+    if (params.ids?.length) qs.set("ids", params.ids.join(","));
+    return authorizedRequest<FriendPoolResponse>(`/v1/sim/preview/players?${qs.toString()}`);
+  },
   // Shared ("ranked") Fantasy Sim leagues: modules/sim/league_api.py. Off (404) unless SIM_LEAGUES_ENABLED; every other answer is 200 with `ok` and a `reason`.
   getLeagueOptions: () => authorizedRequest<LeagueOptions>("/v1/sim/leagues/options"),
   listMyLeagues: () => authorizedRequest<LeagueListResponse>("/v1/sim/leagues/mine"),
