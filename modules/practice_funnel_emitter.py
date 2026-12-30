@@ -23,7 +23,11 @@ from modules import launch_analytics as la
 _log = logging.getLogger(__name__)
 
 
-def _emit(user_id: str, game_id: str, action: str, week: int | None, once: str) -> None:
+# The only extra fields a Daily Season event may carry: the day, its mode and the result. Never a name or an id.
+DAILY_PROPS = ("day", "mode", "finish", "wins", "losses", "minutes")
+
+
+def _emit(user_id: str, game_id: str, action: str, week: int | None, once: str, props: dict[str, Any] | None = None) -> None:
     try:
         acct = la.hash_account_id(user_id)
         if not acct:
@@ -33,6 +37,7 @@ def _emit(user_id: str, game_id: str, action: str, week: int | None, once: str) 
         extra: dict[str, Any] = {"feature": "sim_game", "action": action, "result": "server"}
         if week is not None:
             extra["week"] = int(week)
+        extra.update({f"daily_{k}": v for k, v in (props or {}).items() if k in DAILY_PROPS})
         la.track_event(
             "feature_use",
             props=la.build_context_props(state, source_surface="sim_game", extra=extra),
@@ -43,10 +48,10 @@ def _emit(user_id: str, game_id: str, action: str, week: int | None, once: str) 
         _log.warning("sim funnel event failed", exc_info=True)
 
 
-def emit(user_id: str, game_id: str, action: str, week: int | None, once: str) -> None:
+def emit(user_id: str, game_id: str, action: str, week: int | None, once: str, props: dict[str, Any] | None = None) -> None:
     """Fire-and-forget; never raises."""
 
-    _spawn(user_id, game_id, action, week, once)
+    _spawn(user_id, game_id, action, week, once, props)
 
 
 def _spawn(*args: Any) -> None:

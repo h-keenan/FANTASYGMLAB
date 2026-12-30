@@ -257,6 +257,14 @@ ALLOWED_PROP_KEYS: frozenset[str] = frozenset(
         # Fantasy Sim funnel (feature_use feature=sim_game started/week_advanced/
         # season_finished): the week number just played / reached (small int).
         "week",
+        # Fantasy Sim Daily Season (feature_use feature=sim_game daily_started / daily_finished): the UTC day,
+        # its mode, and for a finish how far it went, the record and minutes from start to finish. No names.
+        "daily_day",
+        "daily_mode",
+        "daily_finish",
+        "daily_wins",
+        "daily_losses",
+        "daily_minutes",
         # Push pre-prompt outcome (feature_use push_permission prompt_accepted):
         # granted | denied | undetermined only.
         "os_result",

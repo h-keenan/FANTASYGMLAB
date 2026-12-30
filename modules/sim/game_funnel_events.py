@@ -23,6 +23,20 @@ def _call(emit: Emit | None, *args: Any) -> None:
         _log.warning("sim funnel event failed", exc_info=True)
 
 
+def daily_started(emit: Emit | None, user_id: str, game_id: str, day_key: str, mode: str) -> None:
+    """A person started a Daily Season (once per person per day). Carries the day key and mode only: no name, no id beyond the usual."""
+
+    _call(emit, user_id, game_id, "daily_started", None, f"daily_started:{day_key}", {"day": day_key, "mode": mode})
+
+
+def daily_finished(emit: Emit | None, user_id: str, game_id: str, day_key: str, mode: str, finish: str, wins: int, losses: int,
+                   minutes: int) -> None:
+    """A Daily Season finished (once per person per day): how far it got, the record, and minutes from start to finish."""
+
+    _call(emit, user_id, game_id, "daily_finished", None, f"daily_finished:{day_key}",
+          {"day": day_key, "mode": mode, "finish": finish, "wins": int(wins), "losses": int(losses), "minutes": int(minutes)})
+
+
 def game_started(emit: Emit | None, user_id: str, game_id: str) -> None:
     _call(emit, user_id, game_id, "started", None, "started")
 
