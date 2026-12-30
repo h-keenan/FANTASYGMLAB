@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { DraftSignalRow } from "@/lib/draftSignals";
 import { DraftCenterContent } from "./DraftCenterContent";
@@ -127,6 +127,19 @@ describe("DraftCenterContent", () => {
     expect(screen.getByText("2027 1st")).toBeInTheDocument();
     expect(screen.getByText("2027 1st (Rival)")).toBeInTheDocument();
     expect(screen.getByText(/Rival Squad/)).toBeInTheDocument();
+  });
+
+  it("when finding your team failed, My Picks says so with Retry instead of quietly showing the whole league", () => {
+    const retry = vi.fn();
+    render(<DraftCenterContent leagueName="Test League" data={BASE_RESPONSE} picks={PICKS} myRosterId="" rosterFailed onRetryRoster={retry} initialTab="picks" />);
+    expandAll();
+    expect(screen.getByTestId("picks-roster-failed")).toBeInTheDocument();
+    expect(screen.queryByText("2027 1st (Rival)")).toBeNull();
+    fireEvent.click(screen.getByTestId("picks-roster-failed-retry"));
+    expect(retry).toHaveBeenCalled();
+    // The League view is still one tap away.
+    fireEvent.click(screen.getByText("League"));
+    expect(screen.getByText("2027 1st (Rival)")).toBeInTheDocument();
   });
 
   it("never says there are no picks while they are loading or when the read failed", () => {

@@ -3,7 +3,6 @@ import { AppState, Share, View } from 'react-native';
 
 import AppText from '../AppText';
 import Button from '../Button';
-import EmptyState from '../EmptyState';
 import ErrorState from '../ErrorState';
 import { SkeletonCard } from '../Skeleton';
 import { Surface } from '../kit';
@@ -24,17 +23,17 @@ import {
   type FriendLeague,
 } from '../../lib/friendLeagues';
 import { MemberRows, ReportPanel, type ReportTarget } from './FriendMembers';
-import { FriendScroll, PracticeNote, failureText, useFriendStyles } from './FriendParts';
+import { FriendLeagueGone, FriendScroll, PracticeNote, failureText, goneReason, useFriendStyles, type FriendGoneReason } from './FriendParts';
 
 const REFRESH_MS = 15_000;
 
 /** Step 5: the link, who has joined, and the practice note. The app opens its share sheet (web copies the link). Web twin: FriendLeagueInvite.tsx. */
-export function FriendLeagueInvite({ code, onHome }: { code: string; onHome: () => void }) {
+export function FriendLeagueInvite({ code, onHome, onBack, onJoin }: { code: string; onHome: () => void; onBack: () => void; onJoin: () => void }) {
   const styles = useFriendStyles();
   const { colors } = useThemeMode();
   const [league, setLeague] = useState<FriendLeague | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [gone, setGone] = useState(false);
+  const [gone, setGone] = useState<FriendGoneReason | null>(null);
   const [report, setReport] = useState<ReportTarget | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -48,7 +47,7 @@ export function FriendLeagueInvite({ code, onHome }: { code: string; onHome: () 
           if (res.league) {
             setLeague(res.league);
             setError(null);
-          } else if (friendsUnavailable(res) || res.reason === 'league_not_found' || res.reason === 'not_member') setGone(true);
+          } else if (friendsUnavailable(res) || res.reason === 'league_not_found' || res.reason === 'not_member') setGone(goneReason(res.reason));
           else setError(friendReasonMessage(res.reason));
         })
         .catch((e) => !cancelled && setError(failureText(e)));
@@ -62,7 +61,7 @@ export function FriendLeagueInvite({ code, onHome }: { code: string; onHome: () 
     };
   }, [code, attempt]);
 
-  if (gone) return <FriendScroll><EmptyState icon="people-outline" title="League not found" subtitle={friendReasonMessage('league_not_found')} /></FriendScroll>;
+  if (gone) return <FriendLeagueGone reason={gone} onBack={onBack} onOpenInvite={onJoin} />;
   if (error && !league) return <FriendScroll><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></FriendScroll>;
   if (!league) return <FriendScroll><SkeletonCard /></FriendScroll>;
 

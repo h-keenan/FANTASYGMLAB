@@ -37,11 +37,13 @@ export function generateStaticParams() {
 }
 
 async function load(slug: string) {
-  const [oneQb, superflex] = await Promise.all([fetchBoard("1qb"), fetchBoard("superflex")]);
+  // The 1QB board is the page itself (its failure throws, so ISR keeps the last good page). The superflex board only adds a
+  // comparison: if just that one fails the page still renders without it, instead of every player page failing together.
+  const [oneQb, superflex] = await Promise.all([fetchBoard("1qb"), fetchBoard("superflex").catch(() => null)]);
   const eligible = oneQb.players.filter((p) => p.overall_rank <= PLAYER_PAGE_LIMIT);
   const player = findPlayerBySlug(eligible, slug);
   if (!player) return null;
-  const sf = superflex.players.find((p) => p.player_id === player.player_id) ?? null;
+  const sf = superflex?.players.find((p) => p.player_id === player.player_id) ?? null;
   if (!isPlayerPageIndexable(player, oneQb, sf)) return null;
   return { oneQb, player, sf, slugs: indexablePlayerSlugs(oneQb, superflex) };
 }

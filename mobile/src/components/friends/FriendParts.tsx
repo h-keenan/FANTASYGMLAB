@@ -1,3 +1,4 @@
+import EmptyState from '../EmptyState';
 import React, { useMemo, useState } from 'react';
 import KeyboardAvoid from '../KeyboardAvoid';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -182,4 +183,26 @@ function createStyles(colors: ThemeColors) {
     plus: { width: 36, height: 36, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.hairline, alignItems: 'center', justifyContent: 'center' },
     score: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary },
   });
+}
+
+/** Why a league page has nothing to show. Each one says what happened and offers the next step (never a dead end). Web twin: FriendLeagueGone in FriendParts.tsx. */
+export type FriendGoneReason = 'league_not_found' | 'not_member' | 'friend_leagues_unavailable';
+
+export function goneReason(reason: string | undefined): FriendGoneReason {
+  return reason === 'not_member' ? 'not_member' : reason === 'league_not_found' ? 'league_not_found' : 'friend_leagues_unavailable';
+}
+
+export function FriendLeagueGone({ reason, onBack, onOpenInvite }: { reason: FriendGoneReason; onBack: () => void; onOpenInvite: () => void }) {
+  const notMember = reason === 'not_member';
+  return (
+    <FriendScroll>
+      <EmptyState
+        icon="people-outline"
+        title={notMember ? 'You are not in this league' : reason === 'league_not_found' ? 'League not found' : 'Friends leagues are not here yet'}
+        subtitle={reason === 'league_not_found' ? 'This league is gone. The commissioner may have closed it, or the code may be wrong.' : friendReasonMessage(reason)}
+        actionLabel={notMember ? 'Open the invite' : 'Back to my leagues'}
+        onPressAction={notMember ? onOpenInvite : onBack}
+      />
+    </FriendScroll>
+  );
 }

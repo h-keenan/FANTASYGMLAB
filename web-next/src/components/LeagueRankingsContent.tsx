@@ -41,6 +41,7 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { NextSteps } from "@/components/NextSteps";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { EmptyState } from "@/components/EmptyState";
+import { ErrorState } from "@/components/ErrorState";
 import { rankBoardAnchor } from "@/lib/insightLinks";
 import { PageTitle } from "@/components/PageTitle";
 import { SkeletonText } from "@/components/Skeleton";
@@ -259,9 +260,7 @@ function PlayoffOddsSection({ leagueId, leagueName, myRosterId, myTeam }: { leag
         <SkeletonText label="simulated outcomes" lines={2} />
       ) : null}
       {state === "error" ? (
-        <p className="text-sm" role="alert" style={{ color: "var(--color-warning)" }}>
-          {error}
-        </p>
+        <ErrorState compact message={error ?? "Couldn't calculate playoff odds. Try again."} onRetry={calculate} />
       ) : null}
       {lockedUp ? (
         <PremiumUpsellCard
@@ -410,10 +409,10 @@ export function LeagueRankingsContent({
       {leagueId ? <PageTabBar family="league" active="rankings" leagueId={leagueId} leagueName={leagueName} /> : null}
       <PageTitle page="League Rankings" leagueName={leagueName} info={pageHelp} hideHeading />
       {/* ONE header row: the large title left, the Standings / Roster power switch right (the hero is the first module). */}
-      <div className="flex items-center justify-between gap-3" data-testid="rankings-title-row">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2" data-testid="rankings-title-row">
         <LargeTitle>{RANKINGS_COPY.title}</LargeTitle>
         {notReady ? null : (
-          <div className="w-48 shrink-0">
+          <div className="w-48 max-w-full min-w-0">
             <SegmentedControl<RankingsView>
               ariaLabel="Rankings view"
               options={[

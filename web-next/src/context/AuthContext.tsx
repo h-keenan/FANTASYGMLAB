@@ -23,7 +23,7 @@ import {
 } from "@/lib/guestUpgrade";
 import { claimSignup, detectAccountEvent } from "@/lib/signupTracking";
 import { clearPortfolioSnapshots } from "@/lib/portfolioSnapshot";
-import { storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
+import { noteExplicitSignOut, noteSessionStarted, storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
 import { clearSessionEnded, isForcedSignOut, markSessionEnded, readSessionEnded } from "@/lib/sessionEnded";
 import { supabase } from "@/lib/supabase";
 import { resetSavedLeaguesCache } from "@/lib/savedLeaguesShare";
@@ -248,6 +248,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         storeCurrentPathForReturnAfterSignIn();
         setSessionEnded(true);
       } else if (nextSession) {
+        noteSessionStarted();
         clearSessionEnded(safeSessionStorage());
         setSessionEnded(false);
       }
@@ -388,6 +389,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       signOut: async () => {
         userSignOutRef.current = true;
+        noteExplicitSignOut();
         setRecoveryPending(false);
         // The cached Portfolio is one person's leagues: gone with the session.
         clearPortfolioSnapshots(safeLocalStorage());
@@ -408,6 +410,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return { error: toUserErrorMessage(e, "Could not delete the account.") };
         }
         userSignOutRef.current = true;
+        noteExplicitSignOut();
         applySessionUser(null);
         await supabase.auth.signOut();
         return { error: null };

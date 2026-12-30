@@ -61,4 +61,4 @@ def test_intentional_brand_cyan_and_light_mark_contrast_are_retained():
     assert "--color-success: #25cc61;" in DESIGN_TOKEN_CSS
     assert "--color-warning: #f59e0b;" in DESIGN_TOKEN_CSS
     assert "--color-danger: #ff9090;" in DESIGN_TOKEN_CSS
-    assert "--color-diagnostic: #8b93ff;" in DESIGN_TOKEN_CSS
+    assert "--color-diagnostic: #a0a7ff;" in DESIGN_TOKEN_CSS

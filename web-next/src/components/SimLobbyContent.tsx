@@ -1,5 +1,6 @@
 "use client";
 
+import { shareInvite } from "@/lib/shareInvite";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLatestGate } from "@/lib/useLatestGate";
@@ -238,7 +239,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const router = useRouter();
   const [lobby, setLobby] = useState<SimLobby | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notFound, setNotFound] = useState(false);
+  const [notFound, setNotFound] = useState<"never_found" | "deleted" | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [teamName, setTeamName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -262,7 +263,15 @@ export function SimLobbyDetail({ code }: { code: string }) {
     const refresh = () => {
       if (busyRef.current || document.visibilityState !== "visible") return;
       const current = refreshGate.begin();
-      api.getSimLobby(code).then((res) => { if (!cancelled && current() && !busyRef.current && res.lobby) setLobby(res.lobby); }).catch(() => undefined);
+      api
+        .getSimLobby(code)
+        .then((res) => {
+          if (cancelled || !current() || busyRef.current) return;
+          if (res.lobby) setLobby(res.lobby);
+          // The host deleted it while it was open: say so now, not when the next action fails.
+          else if (res.reason === "lobby_not_found") setNotFound("deleted");
+        })
+        .catch(() => undefined);
     };
     const onVisible = () => refresh();
     document.addEventListener("visibilitychange", onVisible);
@@ -281,7 +290,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
       .then((res) => {
         if (cancelled) return;
         if (res.lobby) setLobby(res.lobby);
-        else if (res.reason === "lobby_not_found") setNotFound(true);
+        else if (res.reason === "lobby_not_found") setNotFound("never_found");
         else setError(lobbyReasonMessage(res.reason));
       })
       .catch((e) => !cancelled && setError(failureText(e)));
@@ -295,8 +304,11 @@ export function SimLobbyDetail({ code }: { code: string }) {
     setError(null);
     refreshGate.cancel();
     try {
-      const res = await run();
-      if (res.ok || res.reason === "already_joined") done(res);
+      let res = await run();
+      // "Already joined" with no lobby in the answer: open the league they already have a seat in.
+      if (res.reason === "already_joined" && !res.lobby) res = { ...res, lobby: (await api.getSimLobby(code)).lobby ?? undefined };
+      if (res.reason === "lobby_not_found") setNotFound("deleted");
+      else if (res.ok || res.reason === "already_joined") done(res);
       else if (res.lobby) {
         setLobby(res.lobby);
         setError(lobbyReasonMessage(res.reason));
@@ -306,7 +318,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
     } finally {
       setBusy(false);
     }
-  }, [refreshGate]);
+  }, [refreshGate, code]);
 
   // Start (host) or re-open (member) the league: both answer with the lobby carrying the caller's own save, which is the draft.
   const openDraft = (run: () => Promise<SimLobbyEnvelope>) =>
@@ -318,14 +330,8 @@ export function SimLobbyDetail({ code }: { code: string }) {
 
   const share = async () => {
     if (!lobby) return;
-    const text = lobbyShareMessage(lobby);
-    try {
-      if (typeof navigator.share === "function") await navigator.share({ text });
-      else await navigator.clipboard.writeText(text);
-    } catch (e) {
-      // Closing the share sheet is not a failure; anything else says so (the code and link are on screen).
-      if (!(e instanceof DOMException && e.name === "AbortError")) setError("Couldn't share the link. The code is on screen to share by hand.");
-    }
+    // Closing the share sheet is not a failure; anything else says so (the code and link are on screen).
+    if ((await shareInvite(lobbyShareMessage(lobby))) === "failed") setError("Couldn't share the link. The code is on screen to share by hand.");
   };
 
   const copy = async () => {
@@ -343,7 +349,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   if (notFound) {
     return (
       <main className="page-shell">
-        <EmptyState title="League not found" subtitle={lobbyReasonMessage("lobby_not_found")} actionLabel="Public leagues" onAction={() => router.push("/sim-lobby")} centered />
+        <EmptyState title={notFound === "deleted" ? "This league was deleted" : "League not found"} subtitle={notFound === "deleted" ? "The host deleted this league, so it is gone for everyone." : lobbyReasonMessage("lobby_not_found")} actionLabel="Public leagues" onAction={() => router.push("/sim-lobby")} centered />
       </main>
     );
   }

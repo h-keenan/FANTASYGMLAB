@@ -16,7 +16,7 @@ import { trackFeatureUse, trackUse } from "@/lib/analytics";
 import { setLandingPending, setLandingSignedIn } from "@/lib/landingPending";
 import { leagueHomePath } from "@/lib/leaguePlatform";
 import { analyzerBridgePath, bridgePickerPath, consumePendingBridge, pathAfterLeagueChosen } from "@/lib/tradeBridge";
-import { consumeProtectedReturnPath } from "@/lib/protectedRouteReturn";
+import { consumeProtectedReturnPath, consumeProtectedReturnPathForNewAccount } from "@/lib/protectedRouteReturn";
 import { api } from "@/lib/api";
 import { hasPendingLandingOverride, readLastLeague } from "@/lib/lastLeagueHint";
 import { supabase } from "@/lib/supabase";
@@ -218,6 +218,12 @@ export function LandingAuthIsland() {
           const last = await api.getDevicePreferences().then((p) => p.last_league, () => null);
           const match = last ? leagues.find((row) => row.league_id === last.league_id) : undefined;
           router.replace(match ? leagueHomePath(match.league_id, match.league_name || match.league_id) : "/leagues");
+          return;
+        }
+        // No league of their own yet, but they came from an invite: open it now, setup can wait.
+        const invitePath = consumeProtectedReturnPathForNewAccount();
+        if (invitePath) {
+          router.replace(invitePath);
           return;
         }
         savedLeaguesCheck.current = "resolved";

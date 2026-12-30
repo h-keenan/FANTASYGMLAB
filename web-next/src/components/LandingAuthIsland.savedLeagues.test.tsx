@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LandingAuthIsland } from "@/components/LandingAuthIsland";
 import { useAuth } from "@/context/AuthContext";
+import { rememberReturnPath } from "@/lib/landingEntry";
 
 const replace = vi.fn();
 let reads: Array<{ data: unknown; error: unknown }> = [];
@@ -57,5 +58,21 @@ describe("LandingAuthIsland saved-leagues read", () => {
     expect(landingRenders).not.toHaveBeenCalled();
     await waitFor(() => expect(replace).toHaveBeenCalled());
     expect(landingRenders).not.toHaveBeenCalled();
+  });
+
+  it("a new account that came from an invite goes to the invite, not the connect flow", async () => {
+    rememberReturnPath("/sim-lobby/ABC123");
+    reads = [{ data: [], error: null }];
+    render(<LandingAuthIsland />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/sim-lobby/ABC123"));
+    expect(screen.queryByText("SleeperImportForm")).toBeNull();
+  });
+
+  it("a new account that came from a page that needs a league sets up its league first", async () => {
+    rememberReturnPath("/matchup/abc");
+    reads = [{ data: [], error: null }];
+    render(<LandingAuthIsland />);
+    await screen.findByText("OnboardingCards");
+    expect(replace).not.toHaveBeenCalled();
   });
 });

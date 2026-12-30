@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
-import { optionsReady, type FriendOptions } from "@/lib/friendLeagues";
+import { friendsUnavailable, optionsReady, type FriendOptions } from "@/lib/friendLeagues";
 
-export type FriendOptionsState = { status: "loading" } | { status: "unavailable" } | { status: "ready"; options: FriendOptions };
+export type FriendOptionsState = { status: "loading" } | { status: "unavailable" } | { status: "error" } | { status: "ready"; options: FriendOptions };
 
 /**
- * Is the friends league feature switched on for this person? Asks the server once. Anything but a clean answer (signed out,
- * offline, `friend_leagues_unavailable` as production answers today) is "unavailable", and every caller then shows exactly what
- * it showed before this feature existed.
+ * Is the friends league feature switched on for this person? Asks the server once. `friend_leagues_unavailable` (as production answers while the feature is off) is
+ * "unavailable", and every caller then shows exactly what it showed before this feature existed. A read that failed (offline,
+ * a server error, any other refusal) is "error": that is a bad moment, not a missing feature, so callers offer Retry (`reload`).
  */
 export function useFriendOptions(enabled = true): FriendOptionsState & { reload: () => void } {
   const [state, setState] = useState<FriendOptionsState>({ status: "loading" });
@@ -23,14 +23,18 @@ export function useFriendOptions(enabled = true): FriendOptionsState & { reload:
       .then(() => api.getFriendOptions())
       .then((res) => {
         if (cancelled) return;
-        setState(optionsReady(res) ? { status: "ready", options: res } : { status: "unavailable" });
+        if (optionsReady(res)) setState({ status: "ready", options: res });
+        else setState({ status: friendsUnavailable(res) ? "unavailable" : "error" });
       })
-      .catch(() => !cancelled && setState({ status: "unavailable" }));
+      .catch(() => !cancelled && setState({ status: "error" }));
     return () => {
       cancelled = true;
     };
   }, [enabled, attempt]);
 
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const reload = useCallback(() => {
+    setState((cur) => (cur.status === "error" ? { status: "loading" } : cur));
+    setAttempt((n) => n + 1);
+  }, []);
   return { ...state, reload };
 }

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OfferCard, TradeOfferContent } from "./TradeOfferContent";
-import { api, ApiError, type TradeTargetOffer, type TradeTargetResponse } from "@/lib/api";
+import { ApiError, api, type TradeTargetOffer, type TradeTargetResponse } from "@/lib/api";
 
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
@@ -106,14 +106,20 @@ describe("TradeOfferContent", () => {
   });
 
   it("retries after a failed request", async () => {
-    vi.mocked(api.getTradeTargetOffers).mockRejectedValueOnce(new ApiError(503, "down"));
+    vi.mocked(api.getTradeTargetOffers).mockRejectedValueOnce(new ApiError(503, "Offers are down for a minute."));
     await renderContent();
-    expect(screen.getByText("down")).toBeInTheDocument();
+    expect(screen.getByText("Offers are down for a minute.")).toBeInTheDocument();
     respond({ offers: [OFFER] });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     });
     expect(screen.getAllByTestId("offer-card")).toHaveLength(1);
+  });
+
+  it("never shows a raw error string; an unknown failure gets the plain fallback", async () => {
+    vi.mocked(api.getTradeTargetOffers).mockRejectedValueOnce(new Error("x.offers is not iterable"));
+    await renderContent();
+    expect(screen.queryByText(/not iterable/)).toBeNull();
   });
 
   it("does not call the API without a target", async () => {

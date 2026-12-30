@@ -25,12 +25,12 @@ def test_semantic_tokens_match_the_design_system_specification():
         "--color-border": "#2a2e35",
         "--color-accent": "#67e8f9",
         "--color-success": "#25cc61",
-        "--color-opportunity": "#14b8a6",
+        "--color-opportunity": "#15c3b0",
         "--color-action": "#facc15",
         "--color-warning": "#f59e0b",
         "--color-danger": "#ff9090",
         "--color-premium": "#facc15",
-        "--color-experimental": "#8b93ff",
+        "--color-experimental": "#a0a7ff",
         "--space-xs": "4px",
         "--space-sm": "8px",
         "--space-md": "12px",
@@ -76,3 +76,21 @@ def test_dark_danger_and_success_text_clear_aa_on_the_raised_surface():
     for token in ("--color-danger", "--color-success"):
         fg = _luminance(DESIGN_TOKEN_HEX[token])
         assert (fg + 0.05) / (raised + 0.05) >= 4.5, token
+
+
+def test_dark_text_tokens_clear_aa_on_every_dark_surface():
+    # The meaning colors painted as text (diagnostic, opportunity, experimental, position, prestige) clear 4.5:1 on the lightest dark surface
+    # (surface-raised), and so on every darker one. prestige depth/development are the two lowest ladder rungs and are not painted as text.
+    from modules.design_tokens import DESIGN_TOKEN_HEX
+
+    surfaces = [_luminance(DESIGN_TOKEN_HEX[name]) for name in ("--color-bg", "--color-surface-primary", "--color-surface-raised")]
+    text_tokens = [
+        name
+        for name in DESIGN_TOKEN_HEX
+        if re.match(r"--color-(position|prestige)-", name) and name not in ("--color-prestige-depth", "--color-prestige-development")
+    ] + ["--color-diagnostic", "--color-opportunity", "--color-experimental"]
+    assert len(text_tokens) >= 12
+    for token in text_tokens:
+        fg = _luminance(DESIGN_TOKEN_HEX[token])
+        for surface in surfaces:
+            assert (fg + 0.05) / (surface + 0.05) >= 4.5, token

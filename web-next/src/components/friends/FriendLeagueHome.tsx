@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/Button";
-import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SkeletonCard } from "@/components/Skeleton";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { Icon } from "@/components/ui/Icon";
@@ -33,7 +33,7 @@ import {
   type FriendLeague,
 } from "@/lib/friendLeagues";
 import { MemberRows, ReportPanel, type ReportTarget } from "./FriendMembers";
-import { MemberAvatar, PracticeNote, failureText, muted } from "./FriendParts";
+import { FriendLeagueGone, MemberAvatar, PracticeNote, failureText, goneReason, muted, type FriendGoneReason } from "./FriendParts";
 
 function Ring({ progress, value, unit, label }: { progress: number; value: string; unit: string; label: string }) {
   const r = 30;
@@ -67,8 +67,9 @@ export function FriendLeagueHome({ code }: { code: string }) {
   const router = useRouter();
   const [league, setLeague] = useState<FriendLeague | null>(null);
   const [done, setDone] = useState<string[]>([]);
+  const [learnFailed, setLearnFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [gone, setGone] = useState(false);
+  const [gone, setGone] = useState<FriendGoneReason | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -85,26 +86,25 @@ export function FriendLeagueHome({ code }: { code: string }) {
       .then((res) => {
         if (cancelled) return;
         if (res.league) setLeague(res.league);
-        else if (friendsUnavailable(res) || res.reason === "league_not_found" || res.reason === "not_member") setGone(true);
+        else if (friendsUnavailable(res) || res.reason === "league_not_found" || res.reason === "not_member") setGone(goneReason(res.reason));
         else setError(friendReasonMessage(res.reason));
       })
       .catch((e) => !cancelled && setError(failureText(e)));
     api
       .getLearnProgress()
-      .then((res) => !cancelled && res.ok && setDone(res.done ?? []))
-      .catch(() => undefined);
+      .then((res) => {
+        if (cancelled) return;
+        // A failed read is not "no lessons done": keep what we had and say so, with Retry.
+        if (res.ok) setDone(res.done ?? []);
+        setLearnFailed(!res.ok);
+      })
+      .catch(() => !cancelled && setLearnFailed(true));
     return () => {
       cancelled = true;
     };
   }, [code, attempt]);
 
-  if (gone) {
-    return (
-      <main className="page-shell">
-        <EmptyState title="League not found" subtitle={friendReasonMessage("league_not_found")} centered />
-      </main>
-    );
-  }
+  if (gone) return <FriendLeagueGone code={code} reason={gone} />;
   if (error && !league) return <main className="page-shell"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
   if (!league) return <main className="page-shell"><SkeletonCard lines={8} /></main>;
 
@@ -199,8 +199,9 @@ export function FriendLeagueHome({ code }: { code: string }) {
 
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-bold">{HOME_LEARN_LABEL}</h2>
-        <span className="text-sm font-semibold" style={muted}>{lessonsDoneLine(done)}</span>
+        {learnFailed ? null : <span className="text-sm font-semibold" style={muted}>{lessonsDoneLine(done)}</span>}
       </div>
+      {learnFailed ? <RefreshFailedStrip text="Couldn't load your lesson progress." onRetry={() => { setLearnFailed(false); setAttempt((n) => n + 1); }} testId="learn-progress-failed" /> : null}
       <Surface padding="none">
         {LESSONS.map((l) => (
           <ListRow

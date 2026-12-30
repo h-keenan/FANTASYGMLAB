@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -77,10 +77,25 @@ export function MemberRows({ league, onLeague, onReport, onError }: { league: Fr
   );
 }
 
-/** Pick why, then it is sent. Not destructive, so no confirmation, just a plain thank you. */
-export function ReportPanel({ code, target, onClose }: { code: string; target: ReportTarget; onClose: () => void }) {
+/**
+ * Pick why, then it is sent. Not destructive, so no confirmation, just a plain thank you. The panel's state (picking, sending,
+ * sent) belongs to the member it was opened for: another member gets a fresh panel, so "sent" never carries over to someone nothing
+ * was sent about. It opens in view and takes focus, so choosing Report from a row menu visibly does something.
+ */
+export function ReportPanel(props: { code: string; target: ReportTarget; onClose: () => void }) {
+  return <ReportPanelBody key={`${props.target.kind}-${props.target.seat ?? "league"}`} {...props} />;
+}
+
+function ReportPanelBody({ code, target, onClose }: { code: string; target: ReportTarget; onClose: () => void }) {
   const [state, setState] = useState<"pick" | "sending" | "sent" | "error">("pick");
   const [message, setMessage] = useState("");
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const heading = headingRef.current;
+    if (!heading) return;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView?.({ block: "center" });
+  }, []);
 
   const send = async (reason: FriendReportBody["reason"]) => {
     setState("sending");
@@ -100,7 +115,7 @@ export function ReportPanel({ code, target, onClose }: { code: string; target: R
   return (
     <Surface testId="report-panel">
       <div className="flex flex-col gap-3" role="group" aria-label={`Report ${target.label}`}>
-        <h2 className="text-base font-bold">{REPORT_COPY.label}: {target.label}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="text-base font-bold outline-none">{REPORT_COPY.label}: {target.label}</h2>
         {state === "sent" ? (
           <p className="text-sm" role="status" style={{ color: "var(--color-success)" }}>{REPORT_COPY.sent}</p>
         ) : (

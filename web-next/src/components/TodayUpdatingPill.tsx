@@ -35,7 +35,7 @@ export function TodayUpdatingPill({ failed, onRetry }: { failed: boolean; onRetr
   }
   return (
     <div role="status" aria-live="polite" className={className} style={style} data-testid="today-updating" data-state="updating">
-      <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full animate-pulse" style={{ background: "var(--color-accent, currentColor)" }} />
+      <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full motion-safe:animate-pulse" style={{ background: "var(--color-accent, currentColor)" }} />
       Updating
     </div>
   );

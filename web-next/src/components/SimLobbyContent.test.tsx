@@ -154,6 +154,26 @@ describe("lobby detail", () => {
     expect(screen.getByText("Team 9")).toBeInTheDocument();
   });
 
+  it("a lobby the host deleted says so when the background refresh finds it gone", async () => {
+    apiMock.getSimLobby.mockResolvedValueOnce({ ok: true, reason: "", lobby: lobby({ is_host: false, is_member: true, started: true }) });
+    render(<SimLobbyDetail code="K7QX2M" />);
+    await screen.findByText("Sunday Scaries");
+    apiMock.getSimLobby.mockResolvedValue({ ok: false, reason: "lobby_not_found" });
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(await screen.findByText("This league was deleted")).toBeInTheDocument();
+  });
+
+  it("an already-joined answer with no lobby in it opens the league they already have a seat in", async () => {
+    apiMock.getSimLobby.mockResolvedValue({ ok: true, reason: "", lobby: lobby({ is_host: false, is_member: false }) });
+    apiMock.joinSimLobby.mockResolvedValue({ ok: false, reason: "already_joined" });
+    render(<SimLobbyDetail code="K7QX2M" />);
+    fireEvent.change(await screen.findByPlaceholderText("Your Team"), { target: { value: "Late Joiner" } });
+    apiMock.getSimLobby.mockResolvedValue({ ok: true, reason: "", lobby: lobby({ is_host: false, is_member: true, seats_filled: 2 }) });
+    fireEvent.click(screen.getByRole("button", { name: "Join league" }));
+    expect(await screen.findByRole("button", { name: "Leave league" })).toBeInTheDocument();
+  });
+
   it("shows a not found state for an unknown code", async () => {
     apiMock.getSimLobby.mockResolvedValue({ ok: false, reason: "lobby_not_found" });
     render(<SimLobbyDetail code="ABCDEF" />);

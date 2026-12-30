@@ -641,7 +641,7 @@
 }
 .ui-fs-active button {
   min-width: var(--touch-target-min);
-  min-height: 36px;
+  min-height: var(--touch-target-min);
   background: none;
   border: 0;
   color: inherit;

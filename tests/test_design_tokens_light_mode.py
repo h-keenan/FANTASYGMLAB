@@ -75,10 +75,10 @@ def test_every_dark_leaf_color_token_has_an_independent_light_value():
 
 def test_position_table_matches_mobiles_already_audited_light_colors():
     # Ported verbatim for cross-platform identity — see mobile/src/theme.ts positionColorsLight.
-    assert LIGHT_MODE_TOKENS["--color-position-qb"] == "#687A1F"
-    assert LIGHT_MODE_TOKENS["--color-position-rb"] == "#15803D"
-    assert LIGHT_MODE_TOKENS["--color-position-wr"] == "#0369A1"
-    assert LIGHT_MODE_TOKENS["--color-position-te"] == "#C2410C"
+    assert LIGHT_MODE_TOKENS["--color-position-qb"] == "#546219"
+    assert LIGHT_MODE_TOKENS["--color-position-rb"] == "#116A33"
+    assert LIGHT_MODE_TOKENS["--color-position-wr"] == "#036195"
+    assert LIGHT_MODE_TOKENS["--color-position-te"] == "#A5370A"
     assert LIGHT_MODE_TOKENS["--color-position-k"] == "#6D28D9"
     assert LIGHT_MODE_TOKENS["--color-position-dst"] == "#3F3F46"
 
@@ -118,11 +118,8 @@ def test_position_tokens_clear_a_large_text_floor_matching_mobiles_own_table():
     # Ported verbatim from mobile's own already-shipped positionColorsLight
     # (cross-platform identity — see test above) rather than re-derived, so
     # this checks against mobile's own precedent rather than re-deriving a
-    # stricter bar: --color-position-rb (#15803d, from mobile) clears 4.24:1
-    # worst-case here, just under the 4.5:1 body-text AA floor but well clear
-    # of WCAG's 3:1 large-text/UI-component floor — acceptable for a
-    # chip/badge label, and changing it would break the byte-identical
-    # cross-platform position table both READMEs call out by name.
+    # stricter bar. 2026-12-30: the table was re-tuned together on every
+    # platform so position text clears the full 4.5:1 body-text floor.
     position_tokens = [
         "--color-position-qb",
         "--color-position-rb",
@@ -134,7 +131,7 @@ def test_position_tokens_clear_a_large_text_floor_matching_mobiles_own_table():
     for name in position_tokens:
         hex_value = DESIGN_TOKEN_HEX_LIGHT[name]
         worst = min(_contrast(hex_value, surface) for surface in _TIGHT_SURFACES)
-        assert worst >= 4.0, f"{name} ({hex_value}) only clears {worst:.2f}:1"
+        assert worst >= 4.5, f"{name} ({hex_value}) only clears {worst:.2f}:1"
 
 
 def test_light_border_strong_clears_the_wcag_non_text_contrast_floor():

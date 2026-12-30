@@ -66,7 +66,7 @@
   --color-accent-soft: rgba(103, 232, 249, 0.14);
   --color-success: #25cc61;
   --color-money: #4ade80;
-  --color-opportunity: #14b8a6;
+  --color-opportunity: #15c3b0;
   --color-action: #facc15;
   --color-warning: #f59e0b;
   --color-danger: #ff9090;
@@ -74,7 +74,7 @@
   --color-on-danger: #ffffff;
   --segment-track: rgba(255, 255, 255, 0.07);
   --segment-selected: rgba(103, 232, 249, 0.14);
-  --color-diagnostic: #8b93ff;
+  --color-diagnostic: #a0a7ff;
   --color-muted: rgba(229, 231, 235, 0.52);
   /* information/experimental/premium are the same brand hue as
      accent/diagnostic/action respectively in BOTH themes (verified against
@@ -102,10 +102,10 @@
   /* Player prestige */
   --color-prestige-elite: #d8b85a;
   --color-prestige-starter: #d7dbe2;
-  --color-prestige-contributor: #9da4ae;
+  --color-prestige-contributor: #a9afb8;
   --color-prestige-development: #79818c;
   --color-prestige-depth: #626a75;
-  --color-prestige-replacement: #ef6a6a;
+  --color-prestige-replacement: #f49494;
 
   /* Player tier ladder (src/lib/playerTier.ts): one-hue ice ramp, mirrors mobile PLAYER_TIER_LADDER. */
   /* Colour with meaning (owner-approved 2026-12-04): tier = one-hue ice ramp (gem pips are the non-colour cue); grade = green to slate, never red;
@@ -115,33 +115,33 @@
   --color-tier-impact-starter: #86b8e6;
   --color-tier-starter: #a3b6cf;
   --color-tier-contributor: #aab4c2;
-  --color-tier-committee-role: #9aa4b4;
-  --color-tier-depth-developmental: #8793a3;
+  --color-tier-committee-role: #a7b0be;
+  --color-tier-depth-developmental: #a6afba;
   --color-grade-a: #4ade80;
   --color-grade-b: #7fd6a0;
   --color-grade-c: #a9bbd0;
-  --color-grade-d: #93a0b2;
-  --color-grade-f: #8793a3;
+  --color-grade-d: #a5b0bf;
+  --color-grade-f: #a6afba;
   --color-delta-up: #4ade80;
   --color-delta-down: #f59e0b;
-  --color-delta-flat: #94a3b8;
+  --color-delta-flat: #a2afc1;
   --color-cat-lineup: #5bb8f5;
   --color-cat-waivers: #2dd4bf;
-  --color-cat-trades: #b09cff;
-  --color-cat-news: #e08cf0;
+  --color-cat-trades: #b4a1ff;
+  --color-cat-news: #e190f0;
   --color-cat-playoffs: #aebfd6;
-  --color-cat-next-week: #7f8cf5;
+  --color-cat-next-week: #9fa9f8;
 
   /* Position identity */
   --color-position-qb: #d8f34a;
   --color-position-rb: #4ade80;
   --color-position-wr: #38bdf8;
-  --color-position-te: #fb923c;
-  --color-position-k: #a78bfa;
+  --color-position-te: #fb9541;
+  --color-position-k: #b7a0fb;
   --color-position-dst: #d4d4d8;
-  --color-position-dl: #f472b6;
+  --color-position-dl: #f68cc3;
   --color-position-lb: #2dd4bf;
-  --color-position-db: #818cf8;
+  --color-position-db: #a0a8fa;
   --color-position-flex: #d4d4d8;
 
   /* Semantic soft surfaces */
@@ -374,44 +374,44 @@
     --color-injury-q-soft: rgba(160, 110, 0, 0.2);
     --color-experimental: var(--color-diagnostic);
 
-    --color-prestige-elite: #7d5b07;
+    --color-prestige-elite: #785707;
     --color-prestige-starter: #34404c;
     --color-prestige-contributor: #48545f;
-    --color-prestige-development: #56626e;
-    --color-prestige-depth: #5c6874;
-    --color-prestige-replacement: #b0393d;
+    --color-prestige-development: #525e69;
+    --color-prestige-depth: #535e69;
+    --color-prestige-replacement: #a43539;
 
     /* Player tier ladder — byte-for-byte port of mobile's TIER_COLOR_LIGHT. */
-    --color-tier-generational: #0c7d6e;
-    --color-tier-elite: #0b6a85;
+    --color-tier-generational: #0a685b;
+    --color-tier-elite: #0a647d;
     --color-tier-impact-starter: #245d8f;
     --color-tier-starter: #3f5a78;
     --color-tier-contributor: #475569;
     --color-tier-committee-role: #4d5967;
     --color-tier-depth-developmental: #52525b;
-    --color-grade-a: #15803d;
-    --color-grade-b: #2d7a52;
-    --color-grade-c: #4b6179;
-    --color-grade-d: #566274;
-    --color-grade-f: #5f6877;
-    --color-delta-up: #15803d;
+    --color-grade-a: #116a33;
+    --color-grade-b: #266846;
+    --color-grade-c: #455a72;
+    --color-grade-d: #505b6c;
+    --color-grade-f: #555d6b;
+    --color-delta-up: #116a33;
     --color-delta-down: #8f4200;
     --color-delta-flat: #475569;
-    --color-cat-lineup: #1d5fa8;
-    --color-cat-waivers: #0f766e;
-    --color-cat-trades: #6d3fd1;
-    --color-cat-news: #9a2fb0;
+    --color-cat-lineup: #1c5da5;
+    --color-cat-waivers: #0d6861;
+    --color-cat-trades: #6a3cd0;
+    --color-cat-news: #922da7;
     --color-cat-playoffs: #4a5d78;
     --color-cat-next-week: #4338ca;
 
-    --color-position-qb: #687a1f;
-    --color-position-rb: #15803d;
-    --color-position-wr: #0369a1;
-    --color-position-te: #c2410c;
+    --color-position-qb: #546219;
+    --color-position-rb: #116a33;
+    --color-position-wr: #036195;
+    --color-position-te: #a5370a;
     --color-position-k: #6d28d9;
     --color-position-dst: #3f3f46;
-    --color-position-dl: #be185d;
-    --color-position-lb: #0f766e;
+    --color-position-dl: #b21757;
+    --color-position-lb: #0d6861;
     --color-position-db: #4338ca;
     --color-position-flex: #3f3f46;
 
@@ -501,44 +501,44 @@
   --color-injury-q-soft: rgba(160, 110, 0, 0.2);
   --color-experimental: var(--color-diagnostic);
 
-  --color-prestige-elite: #7d5b07;
+  --color-prestige-elite: #785707;
   --color-prestige-starter: #34404c;
   --color-prestige-contributor: #48545f;
-  --color-prestige-development: #56626e;
-  --color-prestige-depth: #5c6874;
-  --color-prestige-replacement: #b0393d;
+  --color-prestige-development: #525e69;
+  --color-prestige-depth: #535e69;
+  --color-prestige-replacement: #a43539;
 
   /* Player tier ladder — byte-for-byte port of mobile's TIER_COLOR_LIGHT. */
-  --color-tier-generational: #0c7d6e;
-  --color-tier-elite: #0b6a85;
+  --color-tier-generational: #0a685b;
+  --color-tier-elite: #0a647d;
   --color-tier-impact-starter: #245d8f;
   --color-tier-starter: #3f5a78;
   --color-tier-contributor: #475569;
   --color-tier-committee-role: #4d5967;
   --color-tier-depth-developmental: #52525b;
-  --color-grade-a: #15803d;
-  --color-grade-b: #2d7a52;
-  --color-grade-c: #4b6179;
-  --color-grade-d: #566274;
-  --color-grade-f: #5f6877;
-  --color-delta-up: #15803d;
+  --color-grade-a: #116a33;
+  --color-grade-b: #266846;
+  --color-grade-c: #455a72;
+  --color-grade-d: #505b6c;
+  --color-grade-f: #555d6b;
+  --color-delta-up: #116a33;
   --color-delta-down: #8f4200;
   --color-delta-flat: #475569;
-  --color-cat-lineup: #1d5fa8;
-  --color-cat-waivers: #0f766e;
-  --color-cat-trades: #6d3fd1;
-  --color-cat-news: #9a2fb0;
+  --color-cat-lineup: #1c5da5;
+  --color-cat-waivers: #0d6861;
+  --color-cat-trades: #6a3cd0;
+  --color-cat-news: #922da7;
   --color-cat-playoffs: #4a5d78;
   --color-cat-next-week: #4338ca;
 
-  --color-position-qb: #687a1f;
-  --color-position-rb: #15803d;
-  --color-position-wr: #0369a1;
-  --color-position-te: #c2410c;
+  --color-position-qb: #546219;
+  --color-position-rb: #116a33;
+  --color-position-wr: #036195;
+  --color-position-te: #a5370a;
   --color-position-k: #6d28d9;
   --color-position-dst: #3f3f46;
-  --color-position-dl: #be185d;
-  --color-position-lb: #0f766e;
+  --color-position-dl: #b21757;
+  --color-position-lb: #0d6861;
   --color-position-db: #4338ca;
   --color-position-flex: #3f3f46;
 
@@ -3510,7 +3510,14 @@ a {
 .pe-sheet {
   display: flex;
   flex-direction: column;
-  max-height: 92vh;
+}
+/* Wider than a phone only: on a phone the shared bottom-sheet height (80dvh, see .pqv-modal) applies, which a later 92vh used to override
+   and which ignores the iOS toolbar. */
+@media (min-width: 481px) {
+  .pe-sheet {
+    max-height: 92vh;
+    max-height: 92dvh;
+  }
 }
 .pe-body {
   position: relative;
@@ -6428,4 +6435,19 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .onboarding-sport-soon-tag {
   flex: 0 0 auto; font-size: var(--font-size-caption); color: var(--color-text-secondary);
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-button); padding: 2px var(--space-sm);
+}
+
+/* Reduced motion, ONE shared rule for every looping decorative animation (field drift, beam sweep, aurora, glow, shimmer).
+   Anything new that loops forever must be listed here or in an earlier reduce block: lib/reducedMotionGuard.test.ts fails otherwise. */
+@media (prefers-reduced-motion: reduce) {
+  .gm-orb-sheet-field,
+  .gm-orb-sheet-sweep,
+  .pqv-field,
+  .pqv-sweep,
+  .onboarding-field,
+  .onboarding-sweep,
+  .fd-landing-dark .onboarding-field,
+  .fd-landing-dark .onboarding-sweep {
+    animation: none;
+  }
 }

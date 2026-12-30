@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { useLatestGate } from "@/lib/useLatestGate";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 import { ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
@@ -19,7 +20,6 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { api, type TradeTargetOffer, type TradeTargetResponse } from "@/lib/api";
 import { trackFeatureUse } from "@/lib/analytics";
 import { offerAnalyzerHref } from "@/lib/tradeOffer";
-import { toUserErrorMessage } from "@/lib/errorMessages";
 
 const ACCEPT_COLOR: Record<TradeTargetOffer["acceptance"]["label"], string> = {
   Likely: bandColorVar("good"),
