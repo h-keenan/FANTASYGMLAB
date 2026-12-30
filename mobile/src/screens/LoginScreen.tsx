@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
   Pressable,
@@ -101,15 +101,22 @@ export default function LoginScreen() {
   const shownError = error ?? google.error;
   const [appleBusy, setAppleBusy] = useState(false);
 
+  // A ref as well as state: the keyboard's Return can fire twice before the re-render that disables the button.
+  const submittingRef = useRef(false);
   const submit = async () => {
     setError(null);
     setNotice(null);
-    if (submitting) return;
+    if (submitting || submittingRef.current) return;
+    if (!email.trim() || !password) return;
+    submittingRef.current = true;
     setSubmitting(true);
     // A thrown network failure must end in a message, never a spinner that stays on.
     const outcome = await continueWithEmail({ email, password, signIn, signUp })
       .catch((): Awaited<ReturnType<typeof continueWithEmail>> => ({ kind: 'error', message: 'We could not reach the server. Check your connection and try again.' }))
-      .finally(() => setSubmitting(false));
+      .finally(() => {
+        submittingRef.current = false;
+        setSubmitting(false);
+      });
     trackUse('auth', outcome.kind === 'check-email' ? 'sign_up' : 'sign_in', { props: { result: outcome.kind === 'error' ? 'error' : 'ok' } });
     if (outcome.kind === 'error') {
       setError(outcome.message);
@@ -145,14 +152,19 @@ export default function LoginScreen() {
     return () => sub.remove();
   }, [ageVerified, welcome, resetMode, step, legalPageKey]);
 
+  const resetRef = useRef(false);
   const onResetPasswordPress = async () => {
     setError(null);
     setNotice(null);
-    if (resetSubmitting) return;
+    if (resetSubmitting || resetRef.current || !email.trim()) return;
+    resetRef.current = true;
     setResetSubmitting(true);
     const result: { error: string | null } = await resetPassword(email)
       .catch(() => ({ error: 'We could not reach the server. Check your connection and try again.' }))
-      .finally(() => setResetSubmitting(false));
+      .finally(() => {
+        resetRef.current = false;
+        setResetSubmitting(false);
+      });
     if (result.error) {
       setError(result.error);
       return;
@@ -288,6 +300,8 @@ export default function LoginScreen() {
               keyboardType="email-address"
               textContentType="username"
               autoComplete="email"
+              returnKeyType="send"
+              onSubmitEditing={() => void onResetPasswordPress()}
               value={email}
               onChangeText={setEmail}
             />
@@ -343,6 +357,10 @@ export default function LoginScreen() {
               // of a credential pair, so saved-password autofill can misfire.
               textContentType="username"
               autoComplete="email"
+              returnKeyType="next"
+              onSubmitEditing={() => {
+                if (email.trim()) setStep('password');
+              }}
               value={email}
               onChangeText={setEmail}
             />
@@ -377,6 +395,8 @@ export default function LoginScreen() {
               secureTextEntry
               textContentType="password"
               autoComplete="password"
+              returnKeyType="go"
+              onSubmitEditing={() => void submit()}
               value={password}
               onChangeText={setPassword}
             />
