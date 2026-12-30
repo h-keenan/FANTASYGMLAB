@@ -12,6 +12,7 @@ from datetime import timedelta
 from typing import Any, Mapping
 
 from modules.sim import game_grades
+from modules.sim import league_twists
 from modules.sim.game_engine import standing_rows
 from modules.sim.game_state import GameState
 from modules.sim.game_types import GameSnapshot, headshot_id
@@ -32,8 +33,15 @@ def summary(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: s
         "is_member": mine is not None, "team_name": mine["team_name"] if mine else None,
         "name_hidden": bool(mine and mine.get("name_review") == "hidden"),
         "day": int(row.get("tick_no") or 0), "next_due_at": row.get("next_due_at"),
-        **_friend_summary(row),
+        **_friend_summary(row), **_twist_part(row),
     }
+
+
+def _twist_part(row: Mapping[str, Any]) -> dict[str, Any]:
+    """A ranked league frozen with a season twist says which one (id, name, one sentence). No twist, no key: every other answer is unchanged."""
+
+    found = league_twists.view(row)
+    return {"twist": found} if found else {}
 
 
 def _game_time(row: Mapping[str, Any]) -> str:
@@ -126,7 +134,7 @@ def home(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str,
     return {
         "league": {"id": row["id"], "name": row["name"], "status": row["status"], "ranked": bool(row.get("ranked")),
                    "season_days": season_days, "day": min(season_days, max(1, state.week)), "week": state.week, "phase": _phase(snap, state),
-                   **_friend_summary(row), **({"cadence_hours": int(row["cadence_hours"]), "playoff_teams": int(snap.settings.playoff_teams)} if row.get("variant") == "private" else {}),
+                   **_friend_summary(row), **_twist_part(row), **({"cadence_hours": int(row["cadence_hours"]), "playoff_teams": int(snap.settings.playoff_teams)} if row.get("variant") == "private" else {}),
                    "game_time_utc": _game_time(row), "next_due_at": due,
                    "commands_close_at": iso(parse_time(due) - timedelta(minutes=CUTOFF_MINUTES)) if due else None,
                    "champion": names[state.champion] if state.champion else None, "champion_team_id": state.champion or None},

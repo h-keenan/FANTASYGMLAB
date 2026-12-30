@@ -50,7 +50,9 @@ export function useOverlay({ title, onClose, kind = "sheet", enabled = true }: {
     backTitle: enabled ? (overlayStack.previousSheet(id)?.title ?? null) : null,
     back: dismiss,
     closeAll: () => {
-      overlayStack.closeAll();
+      // The stack learns about this overlay in an effect, just after its first paint. An X pressed before that finds nothing to
+      // close, so this overlay always closes itself too.
+      if (!overlayStack.closeAll().includes(id)) dismiss();
     },
     zIndex: overlayStack.layer(id),
   };
