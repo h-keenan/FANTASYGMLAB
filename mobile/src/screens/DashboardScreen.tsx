@@ -11,7 +11,7 @@ import ValueStat from '../components/ValueStat';
 import EmptyState from '../components/EmptyState';
 import { CommonActions, useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { HeaderBackButton, useHeaderHeight } from '@react-navigation/elements';
+import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -27,6 +27,7 @@ import { setTodayShownAt } from '../lib/offlineToday';
 import FreshnessLabel from '../components/FreshnessLabel';
 import PushPermissionPrompt from '../components/PushPermissionPrompt';
 import CollegeFootballInterestPrompt from '../components/CollegeFootballInterestPrompt';
+import { HeaderBack } from '../components/AppHeader';
 import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import { clearLastLeague } from '../lib/lastLeague';
 import { isEspnLeagueId } from '../lib/leaguePlatform';
@@ -446,7 +447,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
   }, [cameFrom, navigation]);
   useEffect(() => {
     if (!cameFrom || cameFrom.length === 0) return;
-    navigation.setOptions({ headerLeft: (props) => <HeaderBackButton {...props} displayMode="minimal" onPress={() => void backToTrail()} /> });
+    navigation.setOptions({ headerLeft: () => <HeaderBack onPress={() => void backToTrail()} /> });
     return navigation.addListener('beforeRemove', (event) => {
       const type = event.data.action.type;
       if (type !== 'GO_BACK' && type !== 'POP') return;

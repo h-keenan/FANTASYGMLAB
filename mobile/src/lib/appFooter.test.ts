@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FOOTER_MAX_WIDTH, footerActiveTab, footerClearance, footerEnabled, footerFamilyTarget, familyTabKeysAfterFooter, footerLeagueOf, footerRouteAllowed, footerTabTarget, footerTabs, teamStripTabKey, tradesPaneTabKey } from './appFooter.ts';
+import { FOOTER_MAX_WIDTH, footerActiveTab, footerClearance, footerEnabled, footerFamilyTarget, familyTabKeysAfterFooter, footerLeagueOf, footerPageContext, footerRouteAllowed, footerTabTarget, footerTabs, teamStripTabKey, tradesPaneTabKey } from './appFooter.ts';
 import { BAR_PILL_HEIGHT, barPillBottomOffset } from './bottomBarMetrics.ts';
 
 const L = { leagueId: '123', leagueName: 'The League' };
@@ -81,4 +81,30 @@ test('Team strip: Roster, Players, Waivers and Matchup all switch tabs in place'
   assert.equal(footerTabTarget('players', L)?.name, 'Players');
   assert.equal(footerTabTarget('waivers', L)?.name, 'Waivers');
   assert.equal(footerTabTarget('league', L)?.name, 'Teams');
+});
+
+test('the smart bar shows the page family\'s own tabs, with the page lit, and nothing on pages outside a family', () => {
+  const league = { leagueId: '1001', leagueName: 'Sunday Regulars' };
+  const picked: string[] = [];
+  const at = (route: string, params?: object, pane: string | null = null) => footerPageContext(route, params, league, pane, (family, key) => picked.push(`${family}:${key}`));
+  for (const [route, tab] of [['MyTeam', 'roster'], ['Players', 'players'], ['Waivers', 'waivers'], ['Matchup', 'matchup']] as const) {
+    const ctx = at(route);
+    assert.equal(ctx?.id, 'family:team');
+    assert.deepEqual(ctx?.tabs.map((t) => t.key), ['roster', 'players', 'waivers', 'matchup']);
+    assert.equal(ctx?.activeKey, tab);
+  }
+  assert.equal(at('Trades')?.activeKey, 'trade_hub');
+  assert.equal(at('Trades', { initialTab: 'make' })?.activeKey, 'trade_analyzer');
+  assert.equal(at('Trades', { initialTab: 'make' }, 'search')?.activeKey, 'trade_finder', 'the pane on screen wins over the one it opened on');
+  assert.equal(at('TradeHistory')?.activeKey, 'trade_history');
+  assert.equal(at('Games')?.activeKey, 'games');
+  for (const route of ['Dashboard', 'PlayerDetail', 'News', 'More', undefined]) assert.equal(at(route as string), null);
+  assert.equal(footerPageContext('MyTeam', {}, null, null, () => undefined), null, 'no league, no page tabs');
+  at('Players')?.onSelect('waivers');
+  assert.deepEqual(picked, ['team:waivers']);
+});
+
+test('an imported league only gets page tabs it can open', () => {
+  const ctx = footerPageContext('Trades', {}, { leagueId: 'espn:55', leagueName: 'Office' }, 'make', () => undefined);
+  if (ctx) assert.ok(!ctx.tabs.some((t) => t.key === 'trade_hub' || t.key === 'trade_finder'));
 });
