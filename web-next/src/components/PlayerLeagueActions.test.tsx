@@ -198,7 +198,7 @@ describe("PlayerLeagueActions", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "☆ Add to Watchlist" }));
     });
-    expect(screen.getByRole("status")).toHaveTextContent("Watchlist is full. You've hit the cap for this league (25). Remove a target before adding another.");
+    expect(screen.getByRole("status")).toHaveTextContent("Watchlist is full (25). Remove a target before adding another.");
     expect(screen.getByRole("button", { name: "☆ Add to Watchlist" })).toBeInTheDocument();
   });
 
