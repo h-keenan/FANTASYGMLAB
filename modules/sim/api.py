@@ -28,7 +28,10 @@ from modules.sim.analysis import run_world
 from modules.sim.forecast import build_forecast
 from modules.sim import backend as sim_backend
 from modules.sim import game_api
+from modules.sim import league_core
 from modules.sim.game_store import GameStore
+from modules.sim.league_api import add_league_routes
+from modules.sim.league_store import ServiceRoleLeagueBackend
 from modules.sim.version import ENGINE_VERSION
 from modules.sim.inputs import MODES, RealSimInputs, SimInputs
 from modules.sim.personas import PERSONAS
@@ -170,6 +173,10 @@ class SimApiDeps:
     # (never read here: this package imports no real config module). ``lobby_backend`` overrides it (tests).
     lobby_service_role: Callable[[], dict] | None = None
     lobby_backend: Callable[[], Any] | None = None
+    # Shared leagues (SIM_LEAGUES_ENABLED, default off) use the same service role. ``league_backend`` overrides it (tests).
+    league_backend: Callable[[], Any] | None = None
+    leagues_enabled: Callable[[], bool] | None = None
+    league_now: Callable[[], Any] | None = None  # the clock the league routes read (tests)
 
 
 class CreateWorldRequest(BaseModel):
@@ -266,6 +273,18 @@ def build_router(deps: SimApiDeps) -> APIRouter:
     @router.api_route("/friend-leagues/{rest:path}", methods=["GET", "POST", "DELETE"])
     def friend_leagues_unavailable(rest: str = ""):
         return {"ok": False, "reason": "friend_leagues_unavailable"}
+
+    if (deps.leagues_enabled or league_core.leagues_enabled)():
+        def league_backend():
+            if deps.league_backend is not None:
+                return deps.league_backend()
+            config = deps.lobby_service_role() if deps.lobby_service_role else {}
+            if not config.get("url") or not config.get("service_role_key"):
+                raise SimStoreError("Supabase tables are not set up yet.")
+            return ServiceRoleLeagueBackend(str(config["url"]), str(config["service_role_key"]))
+
+        add_league_routes(router, require_user=deps.require_user, backend_factory=league_backend,
+                          **({"now": deps.league_now} if deps.league_now else {}))
 
     @router.get("/forecast")
     def get_forecast(league_id: str = "", roster_id: str = "", user: dict[str, Any] = Depends(deps.require_user)):
