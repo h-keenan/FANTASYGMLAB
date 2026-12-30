@@ -269,8 +269,8 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
       setAllTradesStarted(true);
       void loadAllTrades({ reset: true });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allTradesStarted]);
+    // loadAllTrades is a dependency: it closes over the current lens and stance, and a stale copy loaded All Trades for the old lens.
+  }, [allTradesStarted, loadAllTrades]);
 
   // Strategy/lens changed while All Trades has already been viewed once —
   // start over from the first page rather than silently keep stale ideas

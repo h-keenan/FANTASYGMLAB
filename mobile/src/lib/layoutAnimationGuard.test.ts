@@ -43,3 +43,13 @@ test('arming sites skip a change that is not one', () => {
   assert.match(readFileSync(join(SRC, 'components/TradeScale.tsx'), 'utf8'), /if \(v === tweaking\) return;/);
   assert.match(readFileSync(join(SRC, 'components/PlayerQuickViewSheet.tsx'), 'utf8'), /if \(next === snap\) return;/);
 });
+
+// Callbacks that start a load must not keep a stale copy of the lens and stance they close over (All Trades loaded for the old lens).
+test('Trade Hub All Trades callback depends on its loader', () => {
+  assert.match(readFileSync(join(SRC, 'screens/TradeHubScreen.tsx'), 'utf8'), /\[allTradesStarted, loadAllTrades\]\);/);
+});
+
+// Two meters (label, bar, value) side by side overflow a phone: the idea card footer wraps them.
+test('the idea card footer wraps its meters', () => {
+  assert.match(readFileSync(join(SRC, 'screens/TradeFinderScreen.tsx'), 'utf8'), /flexWrap: 'wrap',\n\s*columnGap: spacing\.lg/);
+});
