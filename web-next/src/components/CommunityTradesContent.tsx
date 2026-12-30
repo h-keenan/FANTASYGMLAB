@@ -139,7 +139,7 @@ function CommunityTradeCard({
         />
       ) : null}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-1">
+      <div className="desk-stack grid grid-cols-1 sm:grid-cols-2 gap-4 mt-1">
         <ExchangeSide label={COMMUNITY_SIDE_SENT} dotColor="var(--color-text-muted)" assets={toCommunityTradeAssets(item.send)} />
         <ExchangeSide
           label={COMMUNITY_SIDE_RECEIVED}

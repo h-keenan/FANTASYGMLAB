@@ -607,12 +607,7 @@ export function PlayerCompareContent({
             </>
           }
           side={
-            !playerB ? (
-              <>
-            <OpponentChips label="Suggested" players={suggested} onPick={(p) => choose({ ...p })} />
-            <OpponentChips label="Recent" players={recent} onPick={(p) => choose({ ...p })} />
-              </>
-            ) : (
+            !playerB ? null : (
               <>
             {hasMore ? (
               <section className="flex flex-col gap-3">
@@ -663,8 +658,17 @@ export function PlayerCompareContent({
               </section>
             ) : null}
 
-            <OpponentChips label="Try another" players={suggested.slice(0, 4)} onPick={(p) => choose({ ...p })} />
               </>
+            )
+          }
+          foot={
+            !playerB ? (
+              <>
+            <OpponentChips label="Suggested" players={suggested} onPick={(p) => choose({ ...p })} />
+            <OpponentChips label="Recent" players={recent} onPick={(p) => choose({ ...p })} />
+              </>
+            ) : (
+            <OpponentChips label="Try another" players={suggested.slice(0, 4)} onPick={(p) => choose({ ...p })} />
             )
           }
         />

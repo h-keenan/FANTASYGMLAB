@@ -488,14 +488,14 @@ export function RecapWeekView({ leagueId, leagueName, initial, onOpenHistory }: 
           {recap.empty_reason || "Not enough historical data for a recap this week."}
         </p>
       ) : (
-        // From 1440 the opened first section sits left and the collapsed rest stack beside it (DOM order kept); below that it is one column.
+        // From 1440 the sections split into two balanced columns, the first half left and the rest right (DOM order kept); below that it is one column.
         <DeskColumns
           sideSize="half"
-          main={page.sections.slice(0, 1).map((section, index) => (
+          main={page.sections.slice(0, Math.ceil(page.sections.length / 2)).map((section, index) => (
             <SectionModule key={section.key} section={section} index={index} identities={identities} myRosterId={myRosterId} openTeam={openTeam} onOpenHistory={onOpenHistory} />
           ))}
-          side={page.sections.slice(1).map((section, index) => (
-            <SectionModule key={section.key} section={section} index={index + 1} identities={identities} myRosterId={myRosterId} openTeam={openTeam} onOpenHistory={onOpenHistory} />
+          side={page.sections.slice(Math.ceil(page.sections.length / 2)).map((section, index) => (
+            <SectionModule key={section.key} section={section} index={index + Math.ceil(page.sections.length / 2)} identities={identities} myRosterId={myRosterId} openTeam={openTeam} onOpenHistory={onOpenHistory} />
           ))}
         />
       )}

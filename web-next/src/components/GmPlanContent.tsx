@@ -849,6 +849,10 @@ export function GmPlanContent({
             />
           ) : null}
 
+        </>
+          }
+          side={
+        <>
           {planGate ? (
             <CompactModule id="gmplan.overview.trades" title="Trade ideas" icon="trades" value={tradeItems.length > 0 ? String(tradeItems.length) : undefined} parts={tradeIdeasParts(tradeItems, true)} defaultOpen>
               {planGate}
@@ -890,10 +894,6 @@ export function GmPlanContent({
             />
           )}
 
-        </>
-          }
-          side={
-        <>
           {!planGate ? <NeedsRoomsModule model={needsModel} /> : null}
 
           {myTeam && leagueId && !noRoster ? (

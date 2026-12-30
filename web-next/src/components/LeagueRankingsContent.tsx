@@ -1,6 +1,6 @@
 "use client";
 
-import { DeskColumns, DeskGrid } from "@/components/ui/DeskColumns";
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { percentColorVar } from "@/lib/verdictToneCss";
@@ -461,15 +461,15 @@ export function LeagueRankingsContent({
                 )}
               </>
             }
-            side={<PlayoffOddsSection key={`${leagueId}|${lens}`} leagueId={leagueId} leagueName={leagueName} lens={lens} myRosterId={myRosterId} myTeam={data.teams.find((team) => team.roster_id === myRosterId)} />}
-            foot={
-              <DeskGrid className="gap-[var(--page-gap)]">
+            side={
+              <>
+                <PlayoffOddsSection key={`${leagueId}|${lens}`} leagueId={leagueId} leagueName={leagueName} lens={lens} myRosterId={myRosterId} myTeam={data.teams.find((team) => team.roster_id === myRosterId)} />
                 <RankBoardSection board="franchise" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
                 <RankBoardSection board="draft_capital" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
                 <RankBoardSection board="starter" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
                 <RankBoardSection board="bench" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
                 <RankBoardSection board="age" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
-              </DeskGrid>
+              </>
             }
           />
         </>

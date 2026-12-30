@@ -5766,7 +5766,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
     overscroll-behavior: contain;
   }
   .desk-foot { display: flex; flex-direction: column; gap: var(--page-gap); grid-column: 1 / -1; min-width: 0; }
-  .desk-side .desk-stack { grid-template-columns: minmax(0, 1fr); }
+  .desk-side .desk-stack, .desk-grid .desk-stack { grid-template-columns: minmax(0, 1fr); }
   .desk-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: calc(var(--page-gap) * 1.5) var(--page-gap); align-items: start; }
   .desk-tiles > * { min-width: 0; }
   .desk-tiles:empty { display: none; }

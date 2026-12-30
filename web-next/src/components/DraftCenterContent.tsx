@@ -1,6 +1,6 @@
 "use client";
 
-import { DeskColumns } from "@/components/ui/DeskColumns";
+import { DeskGrid } from "@/components/ui/DeskColumns";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SkeletonList } from "@/components/Skeleton";
 import { useMemo, useState, type ReactNode } from "react";
@@ -174,9 +174,7 @@ export function DraftCenterContent({
       />
 
       {tab === "overview" ? (
-        <DeskColumns
-          sideSize="half"
-          main={
+        <DeskGrid className="gap-[var(--page-gap)]">
 <TopProspectsAtPick
           myPicks={myPicks}
           needPositions={needGroups ? needPositionsFrom(needGroups) : null}
@@ -185,9 +183,6 @@ export function DraftCenterContent({
             onTabChange?.("prospects");
           }}
         />
-          }
-          side={
-            <>
 {tab === "overview" && proLock ? (
         <PremiumUpsellCard
           bare
@@ -278,9 +273,14 @@ export function DraftCenterContent({
         )}
       </CompactModule>
       ) : null}
+          {!proLock ? (
+            <>
+              <RookieAdpBoard board={data.rookie_adp_board} />
+              <DraftCardSection id="decision-signals-heading" title="League Draft Decision Signals" cards={decisionCards} myRosterId={myRosterId} leagueId={leagueId} />
+              <DraftCardSection id="partner-discovery-heading" title="Draft Partner Discovery" cards={partnerCards} myRosterId={myRosterId} leagueId={leagueId} />
             </>
-          }
-        />
+          ) : null}
+        </DeskGrid>
       ) : null}
 
       {tab === "prospects" ? <div className="desk-prose mx-auto w-full"><ProspectsTab leagueId={leagueId} lens={lens} /></div> : null}
@@ -336,19 +336,6 @@ export function DraftCenterContent({
           )}
         </CompactModule>
         </div>
-      ) : null}
-
-      {tab === "overview" && !proLock ? (
-        <DeskColumns
-          sideSize="half"
-          main={<RookieAdpBoard board={data.rookie_adp_board} />}
-          side={
-            <>
-              <DraftCardSection id="decision-signals-heading" title="League Draft Decision Signals" cards={decisionCards} myRosterId={myRosterId} leagueId={leagueId} />
-              <DraftCardSection id="partner-discovery-heading" title="Draft Partner Discovery" cards={partnerCards} myRosterId={myRosterId} leagueId={leagueId} />
-            </>
-          }
-        />
       ) : null}
 
       {tab === "live" && liveDiscovery && leagueId ? <LiveDraftRoom leagueId={leagueId} leagueName={leagueName} discovery={liveDiscovery} lens={lens} /> : null}
