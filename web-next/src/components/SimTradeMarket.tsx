@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { SimFace } from "@/components/SimHomeParts";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SimTeamLink, simToneColor, type SimCtx } from "@/components/SimGameParts";
 import { ToneBadge } from "@/components/ToneBadge";
 import { api } from "@/lib/api";
@@ -17,6 +18,8 @@ const EYEBROW = { letterSpacing: "var(--letter-spacing-badge)" } as const;
  */
 export function SimTradeMarket({ ctx, teams, onOffer }: { ctx: SimCtx; teams: SimLeagueRosterTeam[] | undefined; onOffer: (partner: string, get?: string, give?: string) => void }) {
   const [blocks, setBlocks] = useState<SimTeamBlock[]>([]);
+  const [blockFailed, setBlockFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const hasBlock = (ctx.game.settings.block_v ?? 0) >= 1;
   const { gameId, tick } = ctx;
   useEffect(() => {
@@ -24,13 +27,21 @@ export function SimTradeMarket({ ctx, teams, onOffer }: { ctx: SimCtx; teams: Si
     let cancelled = false;
     Promise.resolve(api.getSimBlock(gameId))
       .then((body) => {
-        if (!cancelled && body && !body.reason) setBlocks(body.league ?? []);
+        if (cancelled) return;
+        if (body && !body.reason) {
+          setBlocks(body.league ?? []);
+          setBlockFailed(false);
+        } else {
+          setBlockFailed(true);
+        }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setBlockFailed(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [gameId, tick, hasBlock]);
+  }, [gameId, tick, hasBlock, attempt]);
   // Without a trade block (an older game) the rosters still say who needs what: their needs stand in for the block.
   const shoppers = useMemo(() => {
     const fromBlock = simShoppers(blocks);
@@ -41,9 +52,10 @@ export function SimTradeMarket({ ctx, teams, onOffer }: { ctx: SimCtx; teams: Si
     return simShoppers(synthetic);
   }, [blocks, teams]);
   const fits = useMemo(() => simBestFits(teams), [teams]);
-  if (shoppers.length === 0 && fits.length === 0) return null;
+  if (shoppers.length === 0 && fits.length === 0 && !blockFailed) return null;
   return (
     <div className="flex flex-col gap-3" data-testid="sim-trade-market">
+      {blockFailed ? <RefreshFailedStrip text="Couldn't read the trade block. These chips come from the rosters." onRetry={() => { setBlockFailed(false); setAttempt((n) => n + 1); }} testId="sim-block-read-failed" /> : null}
       {shoppers.length > 0 ? (
         <section className="flex flex-col gap-2" aria-label="Who is shopping">
           <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>Who is shopping</span>

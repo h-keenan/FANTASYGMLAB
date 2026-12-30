@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import GlassCard from './GlassCard';
 import { SimFace } from './SimHomeParts';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { SimTeamLink, simToneColor, type SimCtx } from './SimGameParts';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -20,6 +21,8 @@ export function SimTradeMarket({ ctx, teams, onOffer }: { ctx: SimCtx; teams: Si
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [blocks, setBlocks] = useState<SimTeamBlock[]>([]);
+  const [blockFailed, setBlockFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const hasBlock = (ctx.game.settings.block_v ?? 0) >= 1;
   const { gameId, tick } = ctx;
   useEffect(() => {
@@ -27,13 +30,21 @@ export function SimTradeMarket({ ctx, teams, onOffer }: { ctx: SimCtx; teams: Si
     let cancelled = false;
     Promise.resolve(api.getSimBlock(gameId))
       .then((body) => {
-        if (!cancelled && body && !body.reason) setBlocks(body.league ?? []);
+        if (cancelled) return;
+        if (body && !body.reason) {
+          setBlocks(body.league ?? []);
+          setBlockFailed(false);
+        } else {
+          setBlockFailed(true);
+        }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setBlockFailed(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [gameId, tick, hasBlock]);
+  }, [gameId, tick, hasBlock, attempt]);
   const shoppers = useMemo(() => {
     const fromBlock = simShoppers(blocks);
     if (fromBlock.length > 0) return fromBlock;
@@ -43,9 +54,10 @@ export function SimTradeMarket({ ctx, teams, onOffer }: { ctx: SimCtx; teams: Si
     return simShoppers(synthetic);
   }, [blocks, teams]);
   const fits = useMemo(() => simBestFits(teams), [teams]);
-  if (shoppers.length === 0 && fits.length === 0) return null;
+  if (shoppers.length === 0 && fits.length === 0 && !blockFailed) return null;
   return (
     <View style={styles.stack} testID="sim-trade-market">
+      {blockFailed ? <RefreshFailedStrip text="Couldn't read the trade block. These chips come from the rosters." onRetry={() => { setBlockFailed(false); setAttempt((n) => n + 1); }} testID="sim-block-read-failed" /> : null}
       {shoppers.length > 0 ? (
         <View style={styles.stack}>
           <AppText style={[styles.eyebrow, { color: colors.textTertiary }]}>Who is shopping</AppText>
