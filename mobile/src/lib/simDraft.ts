@@ -233,6 +233,16 @@ export function simDraftBoardGrid(draft: Pick<SimDraftState, "order" | "picks" |
   return { teams, rows };
 }
 
+/** Row and column of a pick number on the grid (the pick on the clock, to scroll into view), or null when it is not on it. */
+export function simDraftGridFocus(grid: Pick<SimDraftGrid, "rows">, pickNo: number | null | undefined): { row: number; col: number } | null {
+  if (pickNo == null) return null;
+  for (let row = 0; row < grid.rows.length; row += 1) {
+    const col = grid.rows[row].findIndex((cell) => cell.pickNo === pickNo);
+    if (col >= 0) return { row, col };
+  }
+  return null;
+}
+
 /** "need RB/WR": the positions still short of their starter count, biggest hole first (at most three). Null when none. */
 export function simDraftNeedLabel(needs: readonly SimDraftNeed[], max = 3): string | null {
   const short = needs
