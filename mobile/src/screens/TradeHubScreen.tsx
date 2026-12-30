@@ -13,6 +13,8 @@ import Button from '../components/Button';
 import AnimatedCard from '../components/AnimatedCard';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
+import NotReadyState from '../components/NotReadyState';
+import { tradeHubReasonMessage } from '../lib/notReadyPages';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import MeterRow, { CONFIDENCE_LEVELS } from '../components/ConfidenceMeter';
 import DraftPickAssetRow from '../components/DraftPickAssetRow';
@@ -117,16 +119,7 @@ interface Props {
 const IDEAS_FRESH_MS = 3 * 60_000;
 
 
-const NOT_READY_MESSAGES: Record<string, string> = {
-  no_sleeper_username_linked:
-    "Link your Sleeper username on the web app first. Trade Hub needs to know which roster is yours.",
-  sleeper_user_not_found: "Couldn't find that Sleeper account. Double-check the linked username on the web app.",
-  not_a_member_of_league: "You don't appear to own a team in this league.",
-  empty_roster: "This roster doesn't have any players yet.",
-  no_player_data: "Player data isn't available right now.",
-  // modules/league_calendar.py's TRADE_DEADLINE_PASSED_MESSAGE.
-  trade_deadline_passed: 'Trade deadline has passed; trades reopen after the season.',
-};
+const DEADLINE_PASSED_MESSAGE = 'Trade deadline has passed; trades reopen after the season.';
 
 export default function TradeHubScreen({ leagueId, leagueName, navigation, highlightPlayerId }: Props) {
   const orbClearance = useOrbClearance();
@@ -502,7 +495,15 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
             />
           ) : null}
           {showNotReady && !(hold && notReadyReason === 'trade_deadline_passed') ? (
-            <EmptyState icon="time-outline" title="Not ready yet" subtitle={NOT_READY_MESSAGES[notReadyReason ?? ""] ?? "Couldn't build Trade Hub ideas for this league."} />
+            notReadyReason === 'trade_deadline_passed' ? (
+              <EmptyState icon="time-outline" title="Not ready yet" subtitle={DEADLINE_PASSED_MESSAGE} />
+            ) : (
+              <NotReadyState
+                reason={notReadyReason ?? ''}
+                message={tradeHubReasonMessage(notReadyReason ?? '') ?? "Couldn't build Trade Hub ideas for this league."}
+                onRetry={() => void load('auto', adUnlocks, lens)}
+              />
+            )
           ) : null}
         </View>
       }
@@ -520,10 +521,17 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
               icon="filter-outline"
               title={`No ${impactFilter ? impactTagConfig(colors)[impactFilter]?.label ?? 'matching' : positionFilter} ideas`}
               subtitle="Clear the filter above to see every trade idea for this strategy."
+              actionLabel="Show all"
+              onPressAction={() => {
+                setImpactFilter(null);
+                setPositionFilter(null);
+              }}
             />
           ) : (
             <EmptyState
               icon="shuffle-outline"
+              actionLabel={isForYou ? 'Build your own in Trade Finder' : undefined}
+              onPressAction={isForYou ? () => navigation.navigate('Trades', { leagueId, leagueName, initialTab: 'search' }) : undefined}
               title={isForYou ? EMPTY_COPY.tradeIdeasNone : 'No trades yet'}
               subtitle={
                 isForYou

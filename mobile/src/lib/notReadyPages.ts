@@ -46,3 +46,9 @@ export function rankingsReasonMessage(reason: string): string {
   if (reason === 'no_rankings_data') return "We don't have enough roster data to build League Rankings for this league yet.";
   return "League Rankings aren't available for this league right now.";
 }
+
+export const tradeHubReasonMessage = (reason: string): string | null =>
+  notReadyReasonMessage(reason, {
+    linkAccount: 'Link your Sleeper account and join this league to see trade ideas.',
+    emptyRoster: "This roster doesn't have any players yet.",
+  });
