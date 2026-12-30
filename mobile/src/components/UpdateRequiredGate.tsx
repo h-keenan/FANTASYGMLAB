@@ -32,11 +32,14 @@ export default function UpdateRequiredGate({ children }: { children: React.React
     return (
       <StandaloneNoticeScreen
         title="Update required"
-        body="This version of FantasyDesk is no longer supported. Update to the latest version to keep using the app."
-        actionLabel="Update now"
-        onAction={() => {
-          if (gate.storeUrl) void Linking.openURL(gate.storeUrl).catch(() => undefined);
-        }}
+        body={
+          gate.storeUrl
+            ? 'This version of FantasyDesk is no longer supported. Update to the latest version to keep using the app.'
+            : 'This version of FantasyDesk is no longer supported. Open the App Store, search for FantasyDesk and update it to keep using the app.'
+        }
+        // Never a button that cannot act: with no store link there is only the instruction above.
+        actionLabel={gate.storeUrl ? 'Update now' : undefined}
+        onAction={gate.storeUrl ? () => void Linking.openURL(gate.storeUrl).catch(() => undefined) : undefined}
       />
     );
   }

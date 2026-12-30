@@ -10,6 +10,16 @@ export interface AppConfigResponse {
   store_urls?: { ios?: string; android?: string };
 }
 
+/**
+ * Where "Update now" goes when the server sends no store link. Android's listing is addressed by package id (no id guess).
+ * iOS has none: the App Store listing id is not in the repo and is never guessed, so iPhone shows plain instructions instead
+ * of a button that cannot act. A server-sent link always wins.
+ */
+export const FALLBACK_STORE_URLS: Record<'ios' | 'android', string> = {
+  ios: '',
+  android: 'https://play.google.com/store/apps/details?id=com.fantasygmlab.app',
+};
+
 export interface GateDecision {
   updateRequired: boolean;
   storeUrl: string;
@@ -41,7 +51,7 @@ export function decideGate(
   const key = platform === 'ios' ? 'ios' : platform === 'android' ? 'android' : null;
   if (!key || !config) return { updateRequired: false, storeUrl: '' };
   const min = config.min_app_version?.[key] ?? '';
-  const storeUrl = config.store_urls?.[key] ?? '';
+  const storeUrl = config.store_urls?.[key] || FALLBACK_STORE_URLS[key];
   const cmp = min ? compareVersions(currentVersion, min) : null;
   return { updateRequired: cmp !== null && cmp < 0, storeUrl };
 }
