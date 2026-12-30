@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
 import { Input, Select } from "@/components/Input";
 import { PillRow } from "@/components/PillRow";
 import { SimDraftGlyph } from "@/components/SimDraftGlyphs";
-import { SimPager, SimPlayerLine, useSimDebounced, useSimWide } from "@/components/SimGameParts";
+import { SimPlayerLine, useSimDebounced, useSimWide } from "@/components/SimGameParts";
 import { SkeletonRows } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { PLAYER_SEARCH_DEBOUNCE_MS } from "@/lib/leaguePlayerSearch";
@@ -134,7 +134,8 @@ export function SimDraftBoard({
   const [attempt, setAttempt] = useState(0);
   const wide = useSimWide();
   // A new page or filter starts at the top window again (the window is keyed to the filter).
-  const windowKey = [filter.page, filter.pos, filter.sort, filter.q, filter.status].join("|");
+  // One "Show more" control: it reveals rows already loaded, then loads the next page and appends it.
+  const windowKey = [filter.pos, filter.sort, filter.q, filter.status].join("|");
   const [win, setWin] = useState({ key: windowKey, n: SIM_WINDOW_STEP });
   const visible = win.key === windowKey ? win.n : SIM_WINDOW_STEP;
   const setVisible = (update: (n: number) => number) => setWin({ key: windowKey, n: update(visible) });
@@ -145,16 +146,29 @@ export function SimDraftBoard({
 
   const query = useMemo(() => simFilterQuery({ ...filter, status: "available" }), [filter]);
 
+  const lastRefresh = useRef(`${refreshKey}|${attempt}`);
   useEffect(() => {
     const controller = new AbortController();
+    const refreshed = lastRefresh.current !== `${refreshKey}|${attempt}`;
+    lastRefresh.current = `${refreshKey}|${attempt}`;
+    if (refreshed && filter.page > 1) {
+      // A pick / add / retry: start again from the first page so the rows already shown are not stale.
+      dispatch({ type: "page", value: 1 });
+      return undefined;
+    }
     api
       .getSimGamePlayers(gameId, query, controller.signal)
       .then((body) => {
         if (controller.signal.aborted) return;
-        setItems(body.items ?? []);
+        const got = body.items ?? [];
+        setItems((prev) => {
+          if (filter.page <= 1) return got;
+          const seen = new Set(prev.map((p) => p.id));
+          return [...prev, ...got.filter((p) => !seen.has(p.id))];
+        });
         setTotal(body.total ?? 0);
         setState("ready");
-        onItems?.(body.items ?? []);
+        onItems?.(got);
       })
       .catch(() => {
         if (!controller.signal.aborted) setState("error");
@@ -215,19 +229,21 @@ export function SimDraftBoard({
           {rows.shown.map((player) => (
             <SimDraftRow key={player.id} player={player} suppressBadges={suppressed} onOpen={onOpen} week={week} drafted={draftedIds?.includes(player.id)} actions={actions ? actions(player) : null} chipsExtra={chipsExtra ? chipsExtra(player) : undefined} />
           ))}
-          {rows.remaining > 0 ? (
+          {rows.remaining > 0 || filter.page < simPageCount(total, SIM_PAGE_SIZE) ? (
             <button
               type="button"
               className="tap-link self-center text-sm font-bold"
               style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
-              onClick={() => setVisible((n) => n + SIM_WINDOW_STEP)}
+              onClick={() => {
+                if (rows.remaining <= 0) dispatch({ type: "page", value: filter.page + 1 });
+                setVisible((n) => n + SIM_WINDOW_STEP);
+              }}
             >
-              Show {Math.min(SIM_WINDOW_STEP, rows.remaining)} more on this page ({rows.remaining} left)
+              {`Show more (${Math.max(0, total - Math.min(wide ? items.length : visible, items.length))} left)`}
             </button>
           ) : null}
         </div>
       )}
-      <SimPager page={filter.page} pages={simPageCount(total, SIM_PAGE_SIZE)} onPage={(page) => dispatch({ type: "page", value: page })} />
     </section>
   );
 }
