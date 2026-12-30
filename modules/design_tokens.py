@@ -70,23 +70,23 @@ DESIGN_TOKEN_CSS = """
     --color-accent-soft: rgba(103, 232, 249, 0.14);
     --color-success: #25cc61;
     --color-money: #4ade80;
-    --color-opportunity: #14b8a6;
+    --color-opportunity: #15c3b0;
     --color-action: #facc15;
     --color-warning: #f59e0b;
     --color-danger: #ff9090;
     --color-information: #67e8f9;
-    --color-diagnostic: #8b93ff;
+    --color-diagnostic: #a0a7ff;
     --color-premium: #facc15;
-    --color-experimental: #8b93ff;
+    --color-experimental: #a0a7ff;
     --color-muted: rgba(229, 231, 235, 0.52);
 
     /* Player prestige: consistent everywhere, independent of page context */
     --color-prestige-elite: #d8b85a;
     --color-prestige-starter: #d7dbe2;
-    --color-prestige-contributor: #9da4ae;
+    --color-prestige-contributor: #a9afb8;
     --color-prestige-development: #79818c;
     --color-prestige-depth: #626a75;
-    --color-prestige-replacement: #ef6a6a;
+    --color-prestige-replacement: #f49494;
 
     /* Position identity (chip/accent only — never recolor the player card).
        Matched to Sleeper's own position colors (saturated, not pastel) —
@@ -96,8 +96,8 @@ DESIGN_TOKEN_CSS = """
     --color-position-qb: #d8f34a;
     --color-position-rb: #4ade80;
     --color-position-wr: #38bdf8;
-    --color-position-te: #fb923c;
-    --color-position-k: #a78bfa;
+    --color-position-te: #fb9541;
+    --color-position-k: #b7a0fb;
     --color-position-dst: #d4d4d8;
 
     /* Semantic soft surfaces */
@@ -325,23 +325,23 @@ LIGHT_MODE_TOKENS: dict[str, str] = {
     # worst-case, so the tier ladder stays legible as *text* (it's used as
     # `color:`, not just a fill, in football_asset_styles.py) instead of
     # trailing off into a decorative-only low-contrast smear.
-    "--color-prestige-elite": "#7D5B07",  # gold family, same treatment as --color-premium; 5.26:1
+    "--color-prestige-elite": "#785707",  # gold family, same treatment as --color-premium; 5.61:1 (web page bg #d9e3ea: 4.57:1)
     "--color-prestige-starter": "#34404C",  # 8.95:1 — highest non-elite tier, darkest/strongest
     "--color-prestige-contributor": "#48545F",  # 6.55:1
-    "--color-prestige-development": "#56626E",  # 5.27:1
-    "--color-prestige-depth": "#5C6874",  # 4.81:1 — lowest tier, still clears AA
-    "--color-prestige-replacement": "#B0393D",  # 5.07:1 — distinct shade from --color-danger, same as dark's #ef6a6a vs #ef4444 split
+    "--color-prestige-development": "#525E69",  # 5.61:1
+    "--color-prestige-depth": "#535E69",  # 5.59:1 — lowest tier, still clears AA (a hair lighter than development, so the ladder still steps)
+    "--color-prestige-replacement": "#A43539",  # 5.64:1 — distinct shade from --color-danger, same as dark's #ef6a6a vs #ef4444 split
 
-    # Position identity. Ported verbatim from mobile's already-audited
-    # positionColorsLight (mobile/src/theme.ts, color-system audit
-    # 2026-09-25) rather than re-derived — same cross-platform identity
+    # Position identity. Byte-identical to mobile's positionColorsLight
+    # (mobile/src/theme.ts; 2026-12-30 re-tuned so QB/RB/WR/TE text clears 4.5:1 on every web surface, darkest #cbd8e1)
+    # rather than re-derived — same cross-platform identity
     # mobile's own comment documents for the *dark* position table
     # ("byte-identical... matched to Sleeper's own position colors"), so the
     # light table stays byte-identical to mobile's for the same reason.
-    "--color-position-qb": "#687A1F",
-    "--color-position-rb": "#15803D",
-    "--color-position-wr": "#0369A1",
-    "--color-position-te": "#C2410C",
+    "--color-position-qb": "#546219",
+    "--color-position-rb": "#116A33",
+    "--color-position-wr": "#036195",
+    "--color-position-te": "#A5370A",
     "--color-position-k": "#6D28D9",
     "--color-position-dst": "#3F3F46",
 

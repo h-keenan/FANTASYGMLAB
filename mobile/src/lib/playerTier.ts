@@ -22,14 +22,14 @@ export const PLAYER_TIER_LADDER: PlayerTierIdentity[] = [
   { tierId: 'impact_starter', semanticLabel: 'Impact Starter', shortLabel: 'IMPACT STARTER', abbrLabel: 'IMPACT', rankOrder: 3, color: '#86B8E6' },
   { tierId: 'starter', semanticLabel: 'Starter', shortLabel: 'STARTER', abbrLabel: 'STR', rankOrder: 4, color: '#A3B6CF' },
   { tierId: 'contributor', semanticLabel: 'Contributor', shortLabel: 'CONTRIBUTOR', abbrLabel: 'CONTRIB', rankOrder: 5, color: '#AAB4C2' },
-  { tierId: 'committee_role', semanticLabel: 'Committee / Role', shortLabel: 'COMMITTEE/ROLE', abbrLabel: 'COMMITTEE', rankOrder: 6, color: '#9AA4B4' },
-  { tierId: 'depth_developmental', semanticLabel: 'Depth / Developmental', shortLabel: 'DEPTH/DEV', abbrLabel: 'DEPTH', rankOrder: 7, color: '#8793A3' },
+  { tierId: 'committee_role', semanticLabel: 'Committee / Role', shortLabel: 'COMMITTEE/ROLE', abbrLabel: 'COMMITTEE', rankOrder: 6, color: '#A7B0BE' },
+  { tierId: 'depth_developmental', semanticLabel: 'Depth / Developmental', shortLabel: 'DEPTH/DEV', abbrLabel: 'DEPTH', rankOrder: 7, color: '#A6AFBA' },
 ];
 
 // Light-mode values: same ice hue ramp, darkened to clear AA on a light card. Keyed by tierId.
 const TIER_COLOR_LIGHT: Record<string, string> = {
-  generational: '#0C7D6E',
-  elite: '#0B6A85',
+  generational: '#0A685B',
+  elite: '#0A647D',
   impact_starter: '#245D8F',
   starter: '#3F5A78',
   contributor: '#475569',
