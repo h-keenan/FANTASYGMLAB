@@ -21,7 +21,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { EASE, MOTION_MS } from '../lib/motion';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
-import { wrappedShareModel, wrappedShareText, wrappedShortName, type WrappedDeck, type WrappedPlayer, type WrappedTone } from '../lib/wrapped';
+import { wrappedShareModel, wrappedMoreLabel, wrappedShareText, wrappedShortName, type WrappedDeck, type WrappedPlayer, type WrappedTone } from '../lib/wrapped';
 import {
   chartX,
   chartYRank,
@@ -263,6 +263,7 @@ function MovesSlide({ body, colors, styles }: { body: Body<'moves'>; colors: The
                     <AppText style={styles.nameSmall}>{wrappedShortName(pl.name)}</AppText>
                   </View>
                 ))}
+                {wrappedMoreLabel(body.trade.got.length, 2) ? <AppText style={styles.nameSmall} testID="wrapped-trade-more-got">{wrappedMoreLabel(body.trade.got.length, 2)}</AppText> : null}
                 <View style={[styles.chip, { borderColor: colors.success }]}><AppText style={[styles.chipText, { color: colors.success }]}>{WRAPPED_COPY.got}</AppText></View>
               </View>
               <View style={styles.swapMid}><Icon name="swap" size="md" color={colors.accent} /></View>
@@ -273,6 +274,7 @@ function MovesSlide({ body, colors, styles }: { body: Body<'moves'>; colors: The
                     <AppText style={styles.nameSmall}>{wrappedShortName(pl.name)}</AppText>
                   </View>
                 ))}
+                {wrappedMoreLabel(body.trade.sent.length, 2) ? <AppText style={styles.nameSmall} testID="wrapped-trade-more-sent">{wrappedMoreLabel(body.trade.sent.length, 2)}</AppText> : null}
                 <View style={styles.chip}><AppText style={styles.chipText}>{WRAPPED_COPY.gave}</AppText></View>
               </View>
             </View>

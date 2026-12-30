@@ -98,6 +98,12 @@ export function wrappedShortName(name: string | null | undefined): string {
   return `${parts[0][0].toUpperCase()}. ${last}`;
 }
 
+/** "+1 more" for the players a slide has no room to show (a trade of three or more), null when all are shown. */
+export function wrappedMoreLabel(total: number, shown: number): string | null {
+  const extra = Math.floor(total) - Math.floor(shown);
+  return extra > 0 ? `+${extra} more` : null;
+}
+
 export function wrappedNum(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }

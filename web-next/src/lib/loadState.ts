@@ -40,4 +40,4 @@ export function loadData<T>(state: LoadState<T>): T | null {
 
 /** The copy on the inline strip, one wording for every screen. */
 export const REFRESH_FAILED_TEXT = "Couldn't refresh. Showing what we last loaded.";
-export const REFRESH_FAILED_RETRY = 'Retry';
+export const REFRESH_FAILED_RETRY = 'Try again';

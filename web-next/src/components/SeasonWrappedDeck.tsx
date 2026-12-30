@@ -10,7 +10,7 @@ import { Surface } from "@/components/ui/Surface";
 import { RecapDraftSlide, RecapPersonaSlide, RecapTradesSlide, RecapWaiverSlide } from "@/components/WrappedRecapSlides";
 import { shareCardCacheKey } from "@/lib/shareCard/cacheKey";
 import { useShareImage } from "@/lib/useShareImage";
-import { wrappedShareModel, wrappedShareText, wrappedShortName, type WrappedDeck, type WrappedPlayer, type WrappedTone } from "@/lib/wrapped";
+import { wrappedShareModel, wrappedMoreLabel, wrappedShareText, wrappedShortName, type WrappedDeck, type WrappedPlayer, type WrappedTone } from "@/lib/wrapped";
 import {
   chartX,
   chartYRank,
@@ -213,6 +213,7 @@ function MovesSlide({ body }: { body: Body<"moves"> }) {
                   <span className="text-label font-bold">{wrappedShortName(p.name)}</span>
                 </div>
               ))}
+              {wrappedMoreLabel(body.trade.got.length, 2) ? <span className="text-label font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="wrapped-trade-more-got">{wrappedMoreLabel(body.trade.got.length, 2)}</span> : null}
               <span className="wrapped-chip" data-tone="good">{WRAPPED_COPY.got}</span>
             </div>
             <span className="wrapped-swap-mid" aria-hidden><Icon name="swap" size="md" /></span>
@@ -223,6 +224,7 @@ function MovesSlide({ body }: { body: Body<"moves"> }) {
                   <span className="text-label font-bold">{wrappedShortName(p.name)}</span>
                 </div>
               ))}
+              {wrappedMoreLabel(body.trade.sent.length, 2) ? <span className="text-label font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="wrapped-trade-more-sent">{wrappedMoreLabel(body.trade.sent.length, 2)}</span> : null}
               <span className="wrapped-chip">{WRAPPED_COPY.gave}</span>
             </div>
           </div>
