@@ -53,8 +53,12 @@ export function ShareTradeButton({
   leagueId,
   strategy = "retool",
   lens = "Dynasty",
+  cardImage = true,
 }: {
   idea: TradeIdea;
+  /** False for an idea that is not on the caller's Trade Hub board (Trade Finder results, All Trades): the branded card is drawn
+   * only for a board idea, so these share as text instead of offering a picture that cannot be made. */
+  cardImage?: boolean;
   /** Needed to fetch the branded share-card PNG — omitted (e.g. in an
    * older caller) simply skips straight to the text-only share path. */
   leagueId?: string;
@@ -63,7 +67,7 @@ export function ShareTradeButton({
 }) {
   const [copied, setCopied] = useState(false);
   const recommendationId = idea.recommendation_id;
-  const canBuild = Boolean(leagueId && recommendationId);
+  const canBuild = Boolean(cardImage && leagueId && recommendationId);
 
   // Records the share for the later "Did this trade happen?" prompt, same
   // as mobile's TradeSharePreviewModal.recordShare: fire-and-forget, once
@@ -175,8 +179,11 @@ export function TradeIdeaCardView({
   strategy,
   lens,
   highlighted = false,
+  cardImage = true,
 }: {
   idea: TradeIdea;
+  /** See ShareTradeButton: false when the idea is not on the Trade Hub board. */
+  cardImage?: boolean;
   leagueId?: string;
   strategy?: string;
   lens?: string;
@@ -346,7 +353,7 @@ export function TradeIdeaCardView({
       ) : null}
 
       <div className="flex gap-2">
-        <ShareTradeButton idea={idea} leagueId={leagueId} strategy={strategy} lens={lens} />
+        <ShareTradeButton idea={idea} leagueId={leagueId} strategy={strategy} lens={lens} cardImage={cardImage} />
       </div>
 
       <div className="flex flex-col gap-3 pt-2" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }}>

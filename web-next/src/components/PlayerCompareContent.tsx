@@ -34,7 +34,7 @@ import {
 } from "@/lib/playerComparePresentation";
 import { itemKey, type SheetItem } from "@/lib/tradeSheetPicker";
 import { conditionsFor } from "@/lib/tradeSheetPicker";
-import { mergeSearchMatches, useLeaguePlayerSearch } from "@/lib/leaguePlayerSearch";
+import { mergeSearchMatches, useAccumulatedPlayerSearch } from "@/lib/leaguePlayerSearch";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { PageTitle } from "@/components/PageTitle";
 import { PlayerName } from "@/components/PlayerName";
@@ -361,8 +361,13 @@ export function PlayerCompareContent({
 }) {
   usePreloadWeeklyPointsChart();
   const { openPlayer } = usePlayerQuickView();
-  const [playerA, setPlayerA] = useState<RankedPlayer>(initialPlayerA);
-  const [playerB, setPlayerB] = useState<RankedPlayer | null>(initialPlayerB);
+  // The pair is the person's choice (held as picked); what is shown is that same pair read from the current pool by id, so a new
+  // read (another value view) shows the same players with the new values and never the old read's numbers.
+  const [pickedA, setPlayerA] = useState<RankedPlayer>(initialPlayerA);
+  const [pickedB, setPlayerB] = useState<RankedPlayer | null>(initialPlayerB);
+  const playerA = useMemo(() => pool.find((p) => p.player_id === pickedA.player_id) ?? pickedA, [pool, pickedA]);
+  const playerB = useMemo(() => (pickedB ? (pool.find((p) => p.player_id === pickedB.player_id) ?? pickedB) : null), [pool, pickedB]);
+  const playerBId = playerB?.player_id ?? null;
   const [picking, setPicking] = useState<"a" | "b" | null>(null);
   const [pickSearch, setPickSearch] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
@@ -388,9 +393,9 @@ export function PlayerCompareContent({
   }, [leagueId]);
 
   useEffect(() => {
-    if (!playerB) return;
+    if (!playerBId) return;
     let cancelled = false;
-    Promise.all([api.getPlayerQuickView(playerA.player_id), api.getPlayerQuickView(playerB.player_id)])
+    Promise.all([api.getPlayerQuickView(playerA.player_id), api.getPlayerQuickView(playerBId)])
       .then(([a, b]) => {
         if (cancelled) return;
         setModelA(a.model);
@@ -403,17 +408,17 @@ export function PlayerCompareContent({
         }
       })
       .finally(() => {
-        if (!cancelled) setModelsLoadedFor(`${playerA.player_id}|${playerB.player_id}`);
+        if (!cancelled) setModelsLoadedFor(`${playerA.player_id}|${playerBId}`);
       });
     return () => {
       cancelled = true;
     };
-  }, [playerA.player_id, playerB]);
+  }, [playerA.player_id, playerBId]);
 
   useEffect(() => {
-    if (!playerB) return;
+    if (!playerBId) return;
     let cancelled = false;
-    Promise.all([api.getPlayerWeeklyStats(playerA.player_id), api.getPlayerWeeklyStats(playerB.player_id)])
+    Promise.all([api.getPlayerWeeklyStats(playerA.player_id), api.getPlayerWeeklyStats(playerBId)])
       .then(([a, b]) => {
         if (cancelled) return;
         setWeeksA(a.weeks);
@@ -428,17 +433,17 @@ export function PlayerCompareContent({
         }
       })
       .finally(() => {
-        if (!cancelled) setWeeklyLoadedFor(`${playerA.player_id}|${playerB.player_id}`);
+        if (!cancelled) setWeeklyLoadedFor(`${playerA.player_id}|${playerBId}`);
       });
     return () => {
       cancelled = true;
     };
-  }, [playerA.player_id, playerB]);
+  }, [playerA.player_id, playerBId]);
 
   useEffect(() => {
-    if (!playerB) return;
+    if (!playerBId) return;
     let cancelled = false;
-    Promise.all([api.getPlayerSchedule(playerA.player_id), api.getPlayerSchedule(playerB.player_id)])
+    Promise.all([api.getPlayerSchedule(playerA.player_id), api.getPlayerSchedule(playerBId)])
       .then(([a, b]) => {
         if (cancelled) return;
         setScheduleA(a.weeks ?? []);
@@ -451,16 +456,16 @@ export function PlayerCompareContent({
         }
       })
       .finally(() => {
-        if (!cancelled) setScheduleLoadedFor(`${playerA.player_id}|${playerB.player_id}`);
+        if (!cancelled) setScheduleLoadedFor(`${playerA.player_id}|${playerBId}`);
       });
     return () => {
       cancelled = true;
     };
-  }, [playerA.player_id, playerB]);
+  }, [playerA.player_id, playerBId]);
 
   // Typed searches also ask the server, so players below the loaded rankings window are found.
-  const searchMatches = useLeaguePlayerSearch(leagueId, lens, picking ? pickSearch : "");
-  const searchPool = useMemo(() => mergeSearchMatches(pool, searchMatches), [pool, searchMatches]);
+  const pickerSearch = useAccumulatedPlayerSearch(leagueId, lens, pickSearch, picking !== null);
+  const searchPool = useMemo(() => mergeSearchMatches(pool, pickerSearch.players), [pool, pickerSearch.players]);
   const sheetItems = useMemo(() => {
     if (!picking) return [];
     const skip = new Set(picking === "a" ? [playerB?.player_id] : [playerA.player_id]);
@@ -481,6 +486,17 @@ export function PlayerCompareContent({
   function choose(player: RankedPlayer) {
     if (picking === "a") setPlayerA(player);
     else setPlayerB(player);
+    // The pair lives in the address, so a refresh or Back keeps it and a shared link opens both players.
+    const nextA = picking === "a" ? player.player_id : playerA.player_id;
+    const nextB = picking === "a" ? playerB?.player_id : player.player_id;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("a", nextA);
+      if (nextB) url.searchParams.set("b", nextB);
+      window.history.replaceState(window.history.state, "", url);
+    } catch {
+      // The address is only a convenience; the comparison itself already updated.
+    }
     setRecentIds(rememberOpponent(leagueId, player.player_id));
     setPicking(null);
   }
@@ -628,6 +644,8 @@ export function PlayerCompareContent({
           }}
           onClose={() => setPicking(null)}
           onSearch={setPickSearch}
+          searching={pickerSearch.pending}
+          searchFailed={pickerSearch.failed}
           onInfo={(item) => openPlayer({ ...(item.ref as RankedPlayer), leagueId, leagueName, sourceLabel: "Player Compare" })}
         />
       ) : null}
