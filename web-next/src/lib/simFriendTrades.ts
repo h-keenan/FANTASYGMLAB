@@ -210,6 +210,8 @@ export const TRADE_SECTION_TITLES: Record<TradeSectionKey, string> = {
 
 const REASON_TEXT: Record<string, string> = {
   league_not_found: "We could not find that league.",
+  removed_from_league: "You were removed from this league. The commissioner can invite you back.",
+  left_league: "You are not in this league now. An AI GM runs your old team.",
   friend_leagues_unavailable: "Friend leagues are not available right now. Try again later.",
   not_available: "Trades between people are not open yet.",
   people_trades_not_available: "Trades between people are only in friend leagues.",
@@ -513,6 +515,7 @@ export function acceptLines(offer: TradeOffer, dropped: TradePlayer[]): string[]
 export function tradesBlocked(res: { ok?: boolean; reason?: string; message?: string }): { title: string; subtitle: string; gone: boolean } | null {
   if (res.ok) return null;
   if (res.reason === "league_not_found") return { title: "League not found", subtitle: tradeReasonMessage("league_not_found"), gone: true };
+  if (res.reason === "removed_from_league" || res.reason === "left_league") return { title: "You are not in this league", subtitle: tradeReasonMessage(res.reason, res.message), gone: true };
   if (res.reason === "not_available" || res.reason === "friend_leagues_unavailable" || res.reason === "people_trades_not_available") {
     return { ...TRADES_NOT_AVAILABLE, gone: false };
   }
@@ -687,6 +690,8 @@ const FIX_STEP: Record<string, TradeStep> = {
 /** Closed for good: nothing on the maker can fix it. */
 const ENDS = new Set([
   "league_not_found",
+  "removed_from_league",
+  "left_league",
   "friend_leagues_unavailable",
   "not_available",
   "people_trades_not_available",

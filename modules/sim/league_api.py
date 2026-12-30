@@ -42,11 +42,27 @@ def add_league_routes(
             raise SimStoreError(NOT_READY)
         return LeagueStore(backend_factory())
 
+    def told_if_out(league_id: str, uid: str, out: dict[str, Any]) -> dict[str, Any]:
+        """Somebody the commissioner removed, or whose seat went to an AI GM, is told so on every league screen, not "not found". Anybody else
+        (a stranger, a member of other leagues) still gets the one answer a league that does not exist gets, so a private league is never revealed."""
+
+        s = store()
+        row = s.get(league_id)
+        if row is None or row.get("variant") != "private":
+            return out
+        mine = next((m for m in s.members([league_id])[league_id] if str(m["user_id"]) == uid and m.get("status") in GONE), None)
+        if mine is None:
+            return out
+        return commissioner.say("removed_from_league" if mine.get("status") == "removed" else "left_league")
+
     def guarded(fn: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(fn)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             try:
-                return fn(*args, **kwargs)
+                out = fn(*args, **kwargs)
+                if isinstance(out, dict) and out.get("reason") in ("league_not_found", "not_member") and kwargs.get("league_id") and kwargs.get("user"):
+                    return told_if_out(kwargs["league_id"], str(kwargs["user"].get("id") or ""), out)
+                return out
             except SimStoreError as exc:
                 raise_if_busy(exc)
                 return core.reply("sim_storage_unavailable", message=NOT_READY)
