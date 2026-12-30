@@ -140,6 +140,7 @@ const PARENT_SEGMENT: Record<string, string> = {
 /** The Fantasy Sim league pages belong to the Sim, not to the open real league: each goes back to the page above it. */
 function simParent(parts: string[]): { label: string; href: string } | null {
   const [root, id, sub] = parts;
+  if (root === "sim-daily" && id === "profile" && sub) return { label: "Leaderboard", href: "/sim-daily/leaderboard" };
   if (root === "sim-daily") return { label: TERMS.fantasySim, href: "/gm-game" };
   if (root !== "sim-leagues" && root !== "sim-lobby") return null;
   if (!id) return { label: TERMS.fantasySim, href: "/gm-game" };

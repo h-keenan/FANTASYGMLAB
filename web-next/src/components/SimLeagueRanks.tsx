@@ -503,7 +503,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
   );
 }
 
-export function SimLeagueProfile({ publicId }: { publicId: string }) {
+export function SimLeagueProfile({ publicId, boardHref = "/sim-leagues/leaderboard" }: { publicId: string; boardHref?: string }) {
   const res = useLeagueLoad(useCallback(() => api.getLeagueProfile(publicId), [publicId]), () => null, PROFILE_LOAD_ERROR, publicId);
   if (res.state === "off") return <NotOpen />;
   if (res.state === "loading") return <Shell><SkeletonCard lines={4} /><SkeletonCard lines={4} /></Shell>;
@@ -512,7 +512,7 @@ export function SimLeagueProfile({ publicId }: { publicId: string }) {
     return (
       <Shell>
         <EmptyState title={PROFILE_GONE.title} subtitle={PROFILE_GONE.subtitle} centered>
-          <ButtonLink href="/sim-leagues/leaderboard" variant="secondary">{BOARD_TITLE}</ButtonLink>
+          <ButtonLink href={boardHref} variant="secondary">{BOARD_TITLE}</ButtonLink>
         </EmptyState>
       </Shell>
     );

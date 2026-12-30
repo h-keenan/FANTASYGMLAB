@@ -78,7 +78,7 @@ import {
   type DailyWhich,
   type DailyYou,
 } from "@/lib/simDaily";
-import { moveLine, profileHref } from "@/lib/simLeagueRanks";
+import { moveLine } from "@/lib/simLeagueRanks";
 import { isLeaguesOff } from "@/lib/simLeagues";
 import { simErrorText } from "@/lib/simErrorText";
 import { useLatestGate } from "@/lib/useLatestGate";
@@ -90,6 +90,7 @@ import { useLatestGate } from "@/lib/useLatestGate";
  */
 const eyebrow = { color: "var(--color-text-secondary)" } as const;
 export const DAILY_BOARD_PATH = "/sim-daily/leaderboard";
+export const dailyProfileHref = (publicId: string) => `/sim-daily/profile/${encodeURIComponent(publicId)}`;
 
 // ------------------------------------------------------------------------------------------------------ the result
 
@@ -364,7 +365,7 @@ export function SimDailyLeaderboard() {
   const nextPage = meta ? nextDailyPage(meta) : null;
   // Your own place comes first unless you are on the first page, so it never jumps while more rows load.
   const pinned = pinnedDailyYou(items.slice(0, DAILY_BOARD_PAGE_SIZE), meta?.you);
-  const open = (publicId: string) => router.push(profileHref(publicId));
+  const open = (publicId: string) => router.push(dailyProfileHref(publicId));
   const closes = meta ? boardClosesLine(meta.closes_at, now) : "";
 
   return (

@@ -311,7 +311,7 @@ describe("the daily leaderboard", () => {
     render(<SimDailyLeaderboard />);
     const rows = await screen.findAllByTestId("daily-row");
     fireEvent.click(rows[0]);
-    expect(push).toHaveBeenCalledWith("/sim-leagues/profile/pub-1");
+    expect(push).toHaveBeenCalledWith("/sim-daily/profile/pub-1");
     push.mockClear();
     fireEvent.click(rows[1]);
     expect(push).not.toHaveBeenCalled();
