@@ -96,7 +96,7 @@ def add_league_routes(
         if row is None or not any(str(m["user_id"]) == uid for m in members) and row["status"] != "open":
             return core.reply("league_not_found")
         if row["status"] in ("open", "cancelled"):
-            return core.reply(league=views.summary(row, members, uid))
+            return core.reply(league=views.summary(row, members, uid), lobby=views.lobby(row, members, uid))
         snap = core.get_snapshot(s, league_id)
         reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
         return core.reply(**views.home(row, members, uid, snap, s.load_state(league_id, snap), reported))
@@ -112,6 +112,19 @@ def add_league_routes(
             return core.reply("league_not_playing")
         snap = core.get_snapshot(s, league_id)
         return core.reply(**views.lineup(snap, s.load_state(league_id, snap), str(member["tid"])))
+
+    @router.get("/leagues/{league_id}/free-agents")
+    @guarded
+    def league_free_agents(league_id: str, q: str = "", pos: str = "", page: int = 1, page_size: int = 25,
+                           user: dict[str, Any] = Depends(require_user)):
+        uid, s = uid_of(user), store()
+        member = s.member(league_id, uid)
+        if member is None:
+            return core.reply("not_member")
+        if not member.get("tid"):
+            return core.reply("league_not_playing")
+        snap = core.get_snapshot(s, league_id)
+        return core.reply(**views.free_agents(snap, s.load_state(league_id, snap), str(member["tid"]), q=q, pos=pos, page=page, page_size=page_size))
 
     @router.post("/leagues/{league_id}/report-name")
     @guarded

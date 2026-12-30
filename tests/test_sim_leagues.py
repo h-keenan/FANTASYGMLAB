@@ -564,3 +564,90 @@ def test_ids_from_the_outside_cannot_reach_the_storage_query_and_the_log_names_n
     assert store.get("x&status=eq.open") is None and store.get("") is None
     assert cmd(store, lid, "ann-account", "check_in", now, 1, "fine-0001")["ok"]
     assert "ann-account" not in json.dumps(store.b.tables["sim_league_events"])
+
+
+# ------------------------------------------------- the lobby and the free agents (read-only views)
+
+
+def test_the_lobby_lists_people_then_open_ai_seats_and_never_ids_or_queues():
+    backend = InMemoryLeagueBackend()
+    store, lid = new_league(("ann", "Ann FC"), ("ben", "Ben FC"), backend=backend)
+    client = make_client(backend, [MONDAY])
+    assert client.post(f"/v1/sim/leagues/{lid}/commands", json={"kind": "draft_queue", "pids": [ROWS[0]["pid"]]}, headers=hdr("ben")).json()["ok"]
+    out = client.get(f"/v1/sim/leagues/{lid}", headers=hdr("ann")).json()
+    assert out["ok"] and out["league"]["status"] == "open"
+    seats = out["lobby"]["seats"]
+    assert [s["kind"] for s in seats] == ["person", "person"] + ["ai"] * 10 and out["lobby"]["people"] == 2 and out["lobby"]["ai_seats"] == 10
+    assert [s["name"] for s in seats[:2]] == ["Ann FC", "Ben FC"] and [s["is_you"] for s in seats[:2]] == [True, False]
+    assert all(s["name"] is None for s in seats[2:])
+    text = json.dumps(out)
+    assert not (set(keys_of(out)) & FORBIDDEN_KEYS) and '"ann"' not in text and '"ben"' not in text and ROWS[0]["pid"] not in text
+    # someone who is not in the league can look at an open one (it is public) and sees the same names
+    assert [s["name"] for s in client.get(f"/v1/sim/leagues/{lid}", headers=hdr("zed")).json()["lobby"]["seats"][:2]] == ["Ann FC", "Ben FC"]
+
+
+def test_a_hidden_name_shows_as_team_n_in_the_lobby_and_the_lists_but_its_owner_is_told():
+    backend = InMemoryLeagueBackend()
+    store, lid = new_league(("ann", "Ann FC"), ("ben", "Ben FC"), backend=backend)
+    store.set_member(lid, "ben", {"name_review": "hidden"})
+    client = make_client(backend, [MONDAY])
+    for_ann = client.get(f"/v1/sim/leagues/{lid}", headers=hdr("ann")).json()["lobby"]["seats"][1]
+    assert for_ann["name"] == "Team 2" and not for_ann["name_hidden"]
+    for_ben = client.get(f"/v1/sim/leagues/{lid}", headers=hdr("ben")).json()["lobby"]["seats"][1]
+    assert for_ben["name"] == "Ben FC" and for_ben["name_hidden"] is True and for_ben["is_you"]
+    assert client.get("/v1/sim/leagues/mine", headers=hdr("ben")).json()["leagues"][0]["name_hidden"] is True
+    assert client.get("/v1/sim/leagues/mine", headers=hdr("ann")).json()["leagues"][0]["name_hidden"] is False
+    assert "Ben FC" not in json.dumps(client.get("/v1/sim/leagues/mine", headers=hdr("ann")).json())
+    assert "Ben FC" not in json.dumps(client.get(f"/v1/sim/leagues/{lid}", headers=hdr("ann")).json())
+
+
+def test_free_agents_are_unowned_players_with_letter_grades_paged_and_without_other_peoples_claims():
+    backend = InMemoryLeagueBackend()
+    store, lid = new_league(("ann", "Ann FC"), ("ben", "Ben FC"), backend=backend, seed=555111222)
+    clock = [MONDAY]
+    client = make_client(backend, clock)
+    clock[0] = START
+    core.run_pass(store, START, loader)
+    clock[0] = night(1) - timedelta(hours=1)
+    snap, state = core.get_snapshot(store, lid), state_of(store, lid)
+    target = free_agent(state, snap, "TE")
+    mine_add = free_agent(state, snap, "WR")
+    body = {"kind": "claim", "command_id": "ben-claim-2", "expected_week": 1, "add": target}
+    assert client.post(f"/v1/sim/leagues/{lid}/commands", json=body, headers=hdr("ben")).json()["ok"]
+    assert client.post(f"/v1/sim/leagues/{lid}/commands", json={**body, "command_id": "ann-claim-2", "add": mine_add}, headers=hdr("ann")).json()["ok"]
+    url = f"/v1/sim/leagues/{lid}/free-agents"
+    page1 = client.get(url, params={"page_size": 10}, headers=hdr("ann")).json()
+    assert page1["ok"] and len(page1["items"]) == 10 and page1["total"] == len(state.free_agents(snap)) and page1["page"] == 1
+    page2 = client.get(url, params={"page_size": 10, "page": 2}, headers=hdr("ann")).json()
+    assert not ({p["id"] for p in page1["items"]} & {p["id"] for p in page2["items"]})
+    owned = state.owner_map()
+    assert all(p["id"] not in owned for p in page1["items"] + page2["items"])
+    assert all(set(p) <= {"id", "name", "pos", "team", "status", "weeks_out", "grade", "grade_range", "grade_uncertain", "claim_queued"} for p in page1["items"])
+    only_te = client.get(url, params={"pos": "te", "page_size": 50}, headers=hdr("ann")).json()
+    assert only_te["items"] and {p["pos"] for p in only_te["items"]} == {"TE"}
+    named = client.get(url, params={"q": snap.players[mine_add].name[:6]}, headers=hdr("ann")).json()
+    assert [p["claim_queued"] for p in named["items"] if p["id"] == mine_add] == [True]
+    every = client.get(url, params={"pos": "TE", "page_size": 50}, headers=hdr("ann")).json()["items"]
+    assert [p["claim_queued"] for p in every if p["id"] == target] == [False]  # ben's claim is not marked for ann
+    roster = page1["roster"]
+    assert roster["size"] == len(state.rosters["1"]) and roster["limit"] == snap.settings.roster_limit
+    assert {p["id"] for p in roster["drop_candidates"]} == set(state.rosters["1"])
+    seen = {"a": page1, "b": only_te}
+    text = json.dumps(seen)
+    assert not (set(keys_of(seen)) & FORBIDDEN_KEYS), set(keys_of(seen)) & FORBIDDEN_KEYS
+    assert "555111222" not in text and '"ben"' not in text and '"ann"' not in text
+    assert not any(f'"id": "{p}"' in text for p in state.rosters["2"])  # nothing of ben's roster
+    assert client.get(url, params={"pos": "XX"}, headers=hdr("ann")).status_code == 422
+    assert client.get(url, headers=hdr("mallory")).json()["reason"] == "not_member"
+
+
+def test_free_agents_before_the_start_and_with_tables_missing_answer_plainly():
+    backend = InMemoryLeagueBackend()
+    store, lid = new_league(("ann", "Ann FC"), backend=backend)
+    client = make_client(backend, [MONDAY])
+    assert client.get(f"/v1/sim/leagues/{lid}/free-agents", headers=hdr("ann")).json()["reason"] == "league_not_playing"
+    gone = make_client(InMemoryLeagueBackend(missing=ALL_TABLES), [MONDAY])
+    out = gone.get(f"/v1/sim/leagues/{lid}/free-agents", headers=hdr("ann")).json()
+    assert out["ok"] is False and out["reason"] == "sim_storage_unavailable"
+    off = make_client(backend, [MONDAY], enabled=False)
+    assert off.get(f"/v1/sim/leagues/{lid}/free-agents", headers=hdr("ann")).status_code == 404
