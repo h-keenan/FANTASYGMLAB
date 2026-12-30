@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams as useNextSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 const noopSubscribe = () => () => {};
 
@@ -31,7 +31,16 @@ const NewsLeagueTab = dynamic(() => import("@/components/NewsLeagueTab").then((m
 // general, non-roster-scoped feed for anyone (see that endpoint's own docstring
 // in services/mobile_api_service.py). The roster-first digest on top comes from
 // the account's default league's alerts (the roster-matched feed), when it has one.
+/** /news is prerendered, so the part that reads the address needs its own boundary (Next fails the build without one). */
 export default function NewsPage() {
+  return (
+    <Suspense fallback={<LoadingScreen />}>
+      <NewsPageBody />
+    </Suspense>
+  );
+}
+
+function NewsPageBody() {
   const router = useRouter();
   const { session, loading: authLoading } = useAuth();
 
