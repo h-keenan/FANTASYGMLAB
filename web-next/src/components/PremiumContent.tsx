@@ -32,6 +32,9 @@ const TIER_LABELS: Record<BillingPlan["tier"], string> = {
   front_office: "Front Office",
 };
 
+/** The plans offered on this page. Front Office is not for sale, so it stays hidden even if the server lists it; add it here when it is. The app never shows it either. */
+const TIERS_ON_SALE: ReadonlySet<BillingPlan["tier"]> = new Set<BillingPlan["tier"]>(["pro"]);
+
 /**
  * One plan at a time: price, the per-month equivalent for yearly, a full-width
  * CTA, and the cancel reassurance (web has no free trial; an existing trial still shows its end date). All billing logic (checkout start,
@@ -183,8 +186,8 @@ export function PremiumContent({
     trackFeatureUse("premium_viewed", { props: { tier: isPro ? "pro" : "free" } });
   }, [isPro]);
   const rows = comparison ?? FALLBACK_PREMIUM_COMPARISON;
-  const tiers = Array.from(new Set(plans.map((p) => p.tier)));
-  // A subscriber is never offered a second Pro checkout: only plans of OTHER tiers (Front Office) stay purchasable.
+  const tiers = Array.from(new Set(plans.map((p) => p.tier))).filter((tier) => TIERS_ON_SALE.has(tier));
+  // A subscriber is never offered a second Pro checkout: only plans of OTHER tiers on sale stay purchasable (none today).
   const sellable = isPro ? tiers.filter((t) => t !== "pro") : tiers;
   return (
     <main className="page-shell page-shell-app premium-page">
