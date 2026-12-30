@@ -111,6 +111,7 @@ import Button from '../components/Button';
 import { useDialog } from '../components/DialogHost';
 import { GUEST_SIGN_OUT } from '../lib/guestSignOutCopy';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import { navigationRef } from '../navigation/navigationRef';
 import { connectSummary, type ConnectOutcome, type ConnectResult } from '../lib/connectResults';
 import { leagueCapMessage } from '../lib/leagueCap';
 import Input from '../components/Input';
@@ -684,8 +685,10 @@ export default function HomeScreen({ navigation, route }: Props) {
       // auto-navigates on load, with no race between two effects over which
       // fires first.
       const lapseExpiration = await lapsedTrialExpiration();
-      if (lapseExpiration && (await getShownTrialLapseExpiration()) !== lapseExpiration) {
-        await setShownTrialLapseExpiration(lapseExpiration);
+      const showLapse = Boolean(lapseExpiration && (await getShownTrialLapseExpiration()) !== lapseExpiration);
+      if (lapseExpiration && showLapse) await setShownTrialLapseExpiration(lapseExpiration);
+      // Opened on purpose from the menu: the interstitial opens over this list and closes back to it.
+      if (showLapse && navigation.canGoBack()) {
         navigation.navigate('TrialLapsed');
         return;
       }
@@ -703,7 +706,11 @@ export default function HomeScreen({ navigation, route }: Props) {
       if (target) {
         void setLastLeague({ leagueId: target.league_id, leagueName: target.league_name || 'League' });
         navigation.replace('Dashboard', { leagueId: target.league_id, leagueName: target.league_name || 'League' });
+        // The league first, the interstitial over it: "Not now" (and the paywall's close) then land on the league, not on this list.
+        if (showLapse) setTimeout(() => navigationRef.isReady() && navigationRef.navigate('TrialLapsed' as never), 0);
+        return;
       }
+      if (showLapse) navigation.navigate('TrialLapsed');
     })();
   }, [leagues, navigation]);
 
