@@ -17,7 +17,10 @@ test('the Analyzer never clears a verdict on its own', () => {
   assert.equal((app.match(/setVerdict\(null\)/g) ?? []).length, 1, 'only clearVerdict itself may call setVerdict(null)');
   const web = readFileSync(join(import.meta.dirname, '..', '..', '..', 'web-next', 'src', 'components', 'TradeAnalyzerContent.tsx'), 'utf8');
   assert.equal((web.match(/setVerdict\(null\)/g) ?? []).length, 1, 'web: only clearVerdict itself may call setVerdict(null)');
-  assert.match(web, /function clearVerdict\(\) \{[^}]*setRoleNotes\(\[\]\);[^}]*setRoleNotesLocked\(false\);[^}]*setPlanningNote/);
+  const webBody = web.slice(web.indexOf('function clearVerdict()'), web.indexOf('}', web.indexOf('function clearVerdict()')));
+  for (const setter of ['setVerdict(null)', 'setPlanningNote("")', 'setRoleNotes([])', 'setRoleNotesLocked(false)', 'setAssumptions(null)', 'setRosterOverflow(null)']) {
+    assert.ok(webBody.includes(setter), `web clearVerdict must reset ${setter}`);
+  }
   const body = app.slice(app.indexOf('const clearVerdict = useCallback'), app.indexOf('}, []);', app.indexOf('const clearVerdict = useCallback')));
   for (const setter of ['setVerdict(null)', "setPlanningNote('')", 'setRoleNotes([])', 'setRoleNotesLocked(false)', 'setAssumptions(null)', 'setRosterOverflow(null)']) {
     assert.ok(body.includes(setter), `clearVerdict must reset ${setter}`);

@@ -163,6 +163,15 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
     };
   }, [leagueId, retryTick]);
 
+  // A different value lens (or league) is a different board: the misses counted and the "out of date" note belong to the old one,
+  // and a rank "movement" against another lens's ranks would be false.
+  useEffect(() => {
+    misses.current = 0;
+    setPollStale(false);
+    prevRanks.current = {};
+    prevTeamRanks.current = {};
+  }, [leagueId, lens]);
+
   const fetchSnapshot = useCallback(async () => {
     if (!selectedDraftId) return;
     const isCurrent = pollGate.begin();

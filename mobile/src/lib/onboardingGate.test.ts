@@ -31,3 +31,24 @@ test('the per-account flag differs per user and survives sign-out purge', () => 
   assert.notEqual(a, b);
   assert.equal(isAccountPurgeKey(a as string), false);
 });
+
+import { completeWhenLeagueCheckUnknown, interpretSavedLeaguesCheck, withinDeadline } from './onboardingGate.ts';
+
+test('a failed or timed-out saved leagues read is unknown, never "none"', () => {
+  assert.equal(interpretSavedLeaguesCheck('timeout'), 'unknown');
+  assert.equal(interpretSavedLeaguesCheck({ data: null, error: { message: 'slow' } }), 'unknown');
+  assert.equal(interpretSavedLeaguesCheck({ data: null }), 'unknown');
+  assert.equal(interpretSavedLeaguesCheck({ data: [] }), 'none');
+  assert.equal(interpretSavedLeaguesCheck({ data: [{ id: 1 }] }), 'has_leagues');
+});
+
+test('when the check cannot be answered, a new account keeps the first run and an older one skips it', () => {
+  assert.equal(completeWhenLeagueCheckUnknown(hoursAgo(1), now), false);
+  assert.equal(completeWhenLeagueCheckUnknown(hoursAgo(500), now), true);
+  assert.equal(completeWhenLeagueCheckUnknown(undefined, now), true);
+});
+
+test('withinDeadline answers with the value or with timeout', async () => {
+  assert.equal(await withinDeadline(Promise.resolve(5), 50), 5);
+  assert.equal(await withinDeadline(new Promise<number>(() => {}), 10), 'timeout');
+});
