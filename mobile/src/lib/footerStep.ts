@@ -13,4 +13,3 @@ export function stepFooterScroll(prev: FooterScrollState, y: number): FooterScro
   const hidden = moved >= FOOTER_HIDE_THRESHOLD_PX ? true : moved <= -FOOTER_HIDE_THRESHOLD_PX ? false : prev.hidden;
   return { hidden, lastY: y, anchorY, dir };
 }
-

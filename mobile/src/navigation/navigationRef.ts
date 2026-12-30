@@ -38,7 +38,7 @@ export function navigateInOpenTab(name: string, params?: object): void {
     navigationRef.dispatch({ ...CommonActions.navigate({ name, params: params as object | undefined }), target });
     return;
   }
-   
+
   (navigationRef.navigate as any)(name, params);
 }
 

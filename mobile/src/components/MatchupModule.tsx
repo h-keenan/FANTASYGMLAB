@@ -120,7 +120,7 @@ function LeftRow({ p }: { p: PlayerLeft }) {
         <PlayerAvatar playerId={p.playerId ?? ''} tier={p.tier} size={32} name={p.name} position={p.position} team={p.team} />
         <View style={styles.swingText}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-            <AppText style={styles.swingNameText} numberOfLines={1}>{playerSurname(p.name) || p.name}</AppText>
+            <AppText style={styles.swingNameText}>{playerSurname(p.name) || p.name}</AppText>
             {p.position ? <PositionBadge position={p.position} /> : null}
           </View>
           <AppText style={[styles.detail, live && { color: colors.success }]} numberOfLines={1}>{p.clock ?? 'Not started'}</AppText>

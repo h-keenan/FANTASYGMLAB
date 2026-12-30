@@ -16,10 +16,10 @@ import type { RootRouteName } from './routeTable';
 // session opens one or two of them. Home, Login and Loading stay eager (first
 // frame); the top destinations are warmed at idle time below (see
 // `preloadTopScreens`). See docs/performance-audit-client-2026-11.md.
- 
+
 function lazyScreen(load: () => { default: React.ComponentType<any> }): React.ComponentType<any> & { loader: LazyLoader<React.ComponentType<any>> } {
   const loader = createLazyLoader(() => load().default);
-   
+
   function LazyScreen(props: any) {
     const Screen = loader.get();
     return <Screen {...props} />;
@@ -86,9 +86,9 @@ const GuessThePlayerLeaderboardScreen = lazyScreen(() => require('../screens/Gue
  * league instead of loading a Sleeper-only screen. One check here instead
  * of a copy per screen; Sleeper leagues render the screen unchanged.
  */
- 
+
 function withEspnGate(Screen: React.ComponentType<any>): React.ComponentType<any> {
-   
+
   function EspnGatedScreen(props: any) {
     const params = (props.route?.params ?? {}) as { leagueId?: string; leagueName?: string };
     if (isEspnLeagueId(params.leagueId)) {
@@ -127,9 +127,9 @@ const EspnGuessLeaderboardScreen = withEspnGate(GuessThePlayerLeaderboardScreen)
  * contentStyle is the solid colour) and draws the same picture itself, so a push slides a complete page in and the
  * look is unchanged. AppBackground is a still image shared through the image cache, so this costs one view per screen.
  */
- 
+
 function withScreenBackground(Screen: React.ComponentType<any>): React.ComponentType<any> {
-   
+
   function ScreenWithBackground(props: any) {
     return (
       <View style={styles.fill}>
@@ -145,7 +145,7 @@ const MemoBackground = React.memo(AppBackground);
 const styles = StyleSheet.create({ fill: { flex: 1 } });
 
 /** The component behind every route name. A route with no entry here fails the type check (and routeTable.test.ts). */
- 
+
 export const SCREEN_COMPONENTS: Record<RootRouteName, React.ComponentType<any>> = {
   Onboarding: withScreenBackground(OnboardingScreen),
   Home: withScreenBackground(HomeScreen),

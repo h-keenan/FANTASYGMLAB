@@ -108,10 +108,10 @@ export default function PlayoffOddsSection({ leagueId, leagueName, myRosterId }:
                   <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={team.roster_id} name={team.team_name} avatarId={team.avatar_url} showAvatar avatarSize={36} fill>
                     <View style={styles.name}>
                       <View style={styles.nameRow}>
-                        <AppText style={styles.team} numberOfLines={1}>{team.team_name}</AppText>
+                        <AppText style={styles.team}>{team.team_name}</AppText>
                         {mine ? <ToneBadge label="You" color={colors.accent} textColor={colors.onAccent} solid /> : null}
                       </View>
-                      <AppText style={styles.meta} numberOfLines={1}>{`${team.record_label ? `${team.record_label} · ` : ''}Proj. ${team.median_final_wins}-${team.median_final_losses} · Seed #${team.median_seed}`}</AppText>
+                      <AppText style={styles.meta}>{`${team.record_label ? `${team.record_label} · ` : ''}Proj. ${team.median_final_wins}-${team.median_final_losses} · Seed #${team.median_seed}`}</AppText>
                       {status ? <AppText style={[styles.meta, { color }]}>{status}</AppText> : null}
                     </View>
                   </TeamNameLink>
@@ -136,7 +136,7 @@ function createStyles(colors: ThemeColors) {
     rowMine: { borderLeftWidth: 3, borderLeftColor: colors.accent, backgroundColor: colors.badgeBackground },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     name: { flex: 1, minWidth: 0 },
-    team: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary },
+    team: { flexShrink: 1, fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary },
     meta: { fontSize: FS.caption, color: colors.textSecondary },
     odds: { fontSize: FS.title, fontWeight: '700', fontVariant: ['tabular-nums'], minWidth: 56, textAlign: 'right' },
   });

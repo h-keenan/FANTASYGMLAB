@@ -5,7 +5,7 @@ import { ICON_PATHS } from "./iconPaths";
 
 describe("icon vocabulary", () => {
   it("has the 22 reviewed variants with no duplicates", () => {
-    expect(ICON_NAMES.length).toBe(21);
+    expect(ICON_NAMES.length).toBe(22);
     expect(new Set(ICON_NAMES).size).toBe(ICON_NAMES.length);
   });
   it("gives every name path data and a default label, and nothing extra", () => {

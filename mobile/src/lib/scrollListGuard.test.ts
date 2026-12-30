@@ -123,4 +123,3 @@ test('no new long list drawn with map() inside a vertical ScrollView, and the ba
   assert.deepEqual(grew, [], 'Use a FlatList / SectionList for long lists instead of map() inside a ScrollView');
   assert.deepEqual(shrank, [], 'Good: fewer map() lists in ScrollViews. Lower BASELINE in src/lib/scrollListGuard.test.ts to the new counts.');
 });
-
