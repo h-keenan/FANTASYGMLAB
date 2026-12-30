@@ -30,6 +30,8 @@ REPORTS = "sim_league_name_reports"
 ALL_TABLES = (LEAGUES, MEMBERS, EVENTS, TICKS, CHECKPOINTS, SNAPSHOTS, REPORTS)
 CHANGES = "sim_league_changes"  # friend leagues only (friend_league.py): deliberately not in ALL_TABLES, so a missing one never stops a ranked tick
 GONE = ("left", "removed")  # member statuses that no longer count as being in the league
+REACTIONS = "sim_league_reactions"  # quick reactions (league_reactions.py): not in ALL_TABLES, a missing one only hides the feature
+REACTION_PREFS = "sim_reaction_prefs"
 RESULTS = "sim_rank_results"
 PROFILES = "sim_rank_profiles"
 RANK_TABLES = (RESULTS, PROFILES)  # kept apart from ALL_TABLES: a worker without them still plays the leagues
@@ -87,6 +89,7 @@ class InMemoryLeagueBackend:
     KEYS = {LEAGUES: ("id",), MEMBERS: ("league_id", "user_id"), EVENTS: ("league_id", "seq"), TICKS: ("league_id", "tick_no"),
             CHECKPOINTS: ("league_id", "week"), SNAPSHOTS: ("league_id",),
             REPORTS: ("league_id", "reporter_id", "tid"), CHANGES: ("league_id", "seq"),
+            REACTIONS: ("league_id", "week", "tid"), REACTION_PREFS: ("user_id",),
             RESULTS: ("kind", "source_key", "user_id"), PROFILES: ("user_id",)}
     UNIQUE = {LEAGUES: (("slot_key",),), EVENTS: (("league_id", "command_id"),), PROFILES: (("public_id",),)}
     # ``create unique index ... where tid is not null and status = 'active'`` (docs/supabase_sim_commissioner.sql): a seat has one ACTIVE

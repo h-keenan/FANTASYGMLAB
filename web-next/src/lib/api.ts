@@ -9,6 +9,7 @@ import type { SimNotificationsResponse } from "@/lib/simNotifications";
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from "@/lib/simLobby";
 import type { FriendEditResponse, FriendPoolResponse, FriendQueueResponse, FriendSettingsEditBody } from "@/lib/simFriendLeague";
 import type { LeagueCommandResponse, LeagueEnvelope, LeagueFreeAgentsResponse, LeagueHomeResponse, LeagueJoinResponse, LeagueLineupResponse, LeagueListResponse, LeagueOptions } from "./simLeagues";
+import type { ReactionsResponse } from "./simReactions";
 import type { BoardScope, LeaderboardResponse, MyRankResponse, ProfileResponse } from "./simLeagueRanks";
 import type { DailyBoardResponse, DailyTodayResponse, DailyWhich } from "./simDaily";
 import { previewAnswer } from "@/lib/friendLeagues";
@@ -5610,6 +5611,11 @@ export const api = {
     authorizedRequest<LeagueCommandResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/commands`, { method: "POST", jsonBody: body }),
   reportLeagueName: (id: string, teamId: string, reason: string) =>
     authorizedRequest<LeagueEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/report-name`, { method: "POST", jsonBody: { team_id: teamId, reason } }),
+  // Quick reactions (modules/sim/league_api.py): a 404 means the feature is off. `reactionId` null takes the reaction back.
+  sendLeagueReaction: (id: string, week: number, reactionId: string | null) =>
+    authorizedRequest<ReactionsResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/reactions`, { method: "POST", jsonBody: { week, reaction_id: reactionId } }),
+  setLeagueReactionsMuted: (muted: boolean) =>
+    authorizedRequest<ReactionsResponse>("/v1/sim/leagues/reactions/mute", { method: "POST", jsonBody: { muted } }),
   // Daily Season (modules/sim/daily_api.py): a 404 means the feature is off; start is safe to repeat (the same game comes back).
   getDaily: () => authorizedRequest<DailyTodayResponse>("/v1/sim/daily"),
   startDaily: (teamName: string) => authorizedRequest<DailyTodayResponse>("/v1/sim/daily/start", { method: "POST", jsonBody: teamName ? { team_name: teamName } : {} }),

@@ -1183,3 +1183,69 @@ Events (existing funnel path, `feature_use` `sim_game`): `daily_started` and `da
 `daily_mode` (finish adds `daily_finish`, `daily_wins`, `daily_losses`, `daily_minutes`). Admin metrics: `daily_play.metrics(store, first, last, today)`
 (per mode starts, finishes, finish rate, median minutes, next-day return rate, each rate beside its sample size); no route.
 `daily_play.yield_finished_daily_result` returns each finished `DailyResult(day_key, user_id, finish, wins, losses)` exactly once.
+
+## Quick reactions in shared leagues (`SIM_REACTIONS_ENABLED`, default off)
+
+`modules/sim/league_reactions.py` (routes in `league_api.py`), `docs/supabase_sim_reactions.sql` (NOT RUN anywhere yet). Ranked and friend leagues.
+A person picks ONE short, fixed reaction for the matchup they are in. No free text, no emoji, no account id in any answer.
+
+Off (the default): the three routes below answer 404, `GET /leagues/{id}` has no `reactions` field and the apps draw nothing. Reactions are
+display data only: they are never events in the league log, never enter a digest, a result or a rank, so every ranked answer is the same with
+the flag on or off (`tests/test_sim_reactions.py` checks the log tables are untouched and the home answer differs only by the added field).
+Missing tables (`sim_league_reactions`, `sim_reaction_prefs`) hide the feature: the league page still answers without the field, and the routes
+answer `reactions_unavailable`.
+
+The list is owned by the server (ids are stable; send the id, never the text). Each has a part of the week it is for:
+
+| id | text | when |
+|---|---|---|
+| `good_luck` | Good luck | before the game |
+| `lets_go` | Let's go | before |
+| `good_game` | Good game | after |
+| `nice_win` | Nice win | after |
+| `ouch` | Ouch | after |
+| `lucky` | Lucky | after |
+| `rematch` | Rematch? | after |
+
+Where: your own game this week ("before") and last week's finished games ("after"). You react to the person you play; both of you see what
+each sent (`mine`, `theirs` with the other seat's team name as the viewer reads it, so a hidden name stays "Team N"). Everybody in the league
+gets `count` on every game of last week (how many of its two people reacted), nothing more. The apps show your game's two tags and one small
+React control, and one "N reactions in the league" tag for last week.
+
+One reaction per person per matchup: a row per (league, week, seat). Sending another id replaces it, `reaction_id: null` takes it back (the row
+stays so the change counter does). Sending the same id again is a no-op that answers ok (a double tap sends once). The seat owns the row: it
+stays under the seat's team name after the person leaves or their account is deleted (`user_id` is set null). Both seats must belong to people
+still in the league: AI GMs never react and cannot be reacted to (`opponent_is_ai`), and the apps draw no control for them. Rate limit: a
+different answer inside 2 seconds is `slow_down`, and a matchup accepts at most 12 changes (`too_many_changes`).
+
+`POST /v1/sim/leagues/reactions/mute` with `{"muted": true|false}` hides reactions for the caller: they see none (the block comes back with
+`muted: true` and no matchups) and cannot send (`reactions_off`). It is one row in `sim_reaction_prefs`, not part of the account settings blob.
+
+### `GET /v1/sim/leagues/{id}` (adds `reactions`)
+
+```json
+"reactions": {
+  "options": [{"id": "good_luck", "text": "Good luck", "when": "before"}, "..."],
+  "muted": false,
+  "matchups": [
+    {"week": 9, "when": "before", "home": "3", "away": "8", "count": 0, "you": true, "can_react": true,
+     "choices": ["good_luck", "lets_go"], "mine": null, "theirs": null},
+    {"week": 8, "when": "after", "home": "3", "away": "5", "count": 2, "you": true, "can_react": true,
+     "choices": ["good_game", "nice_win", "ouch", "lucky", "rematch"],
+     "mine": {"id": "good_game", "text": "Good game"}, "theirs": {"id": "nice_win", "text": "Nice win", "from": "Pike Street Owls"}},
+    {"week": 8, "when": "after", "home": "1", "away": "2", "count": 1, "you": false, "can_react": false}
+  ]
+}
+```
+
+A game with no reactions and nothing to send (an AI GM across the table, a bye) is simply not listed.
+
+### `POST /v1/sim/leagues/{id}/reactions`
+
+Body `{"week": 9, "reaction_id": "good_luck"}` (`reaction_id` null takes it back). 200 with `{ok, reason, reactions}` (the new block above), or
+`reason` one of `not_member`, `league_not_playing`, `reactions_off`, `no_matchup`, `opponent_is_ai`, `not_now` (an id for the other part of the
+week), `slow_down`, `too_many_changes`, `reactions_unavailable`. 422 for a week that is not a whole number from 1 to 60 or an id that is not in
+the list. `GET /v1/sim/leagues/{id}/reactions` answers `{ok, reason, reactions}` for a refresh (`league_not_found` for a non-member).
+
+Web and app twins: `lib/simReactions.ts` (byte-identical, in `scripts/check_lib_twins.mjs`), `components/SimReactions.tsx`, drawn by the league
+day page (`SimLeaguesContent.tsx`, `SimLeagueViews.tsx`).
