@@ -1,6 +1,6 @@
 import { TERMS } from '../lib/terms';
 import NotReadyState from '../components/NotReadyState';
-import { myTeamReasonMessage } from '../lib/notReadyMessages';
+import { myTeamReasonMessage } from '../lib/notReadyPages';
 import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { matchupReasonMessage } from '../lib/notReadyMessages';
+import { matchupReasonMessage } from '../lib/notReadyPages';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { CaveatChip, WeatherNoteLine } from '../components/CaveatChip';
 import { edgeCountsLine, imputedCaveat, lineupBasisLine, weatherNote } from '../lib/computedSurface';

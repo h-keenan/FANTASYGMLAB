@@ -1,6 +1,6 @@
 import { TERMS } from '../lib/terms';
 import NotReadyState from '../components/NotReadyState';
-import { todayReasonMessage } from '../lib/notReadyMessages';
+import { todayReasonMessage } from '../lib/notReadyPages';
 import FirstValueOfferCard from '../components/FirstValueOfferCard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InteractionManager, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';

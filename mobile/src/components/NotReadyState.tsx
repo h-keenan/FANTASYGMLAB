@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigation } from '@react-navigation/native';
 
 import EmptyState from './EmptyState';
-import { notReadyAction } from '../lib/notReadyMessages';
+import { notReadyAction } from '../lib/notReadyPages';
 
 /**
  * The one "not ready yet" note for a league page: the page's own sentence (lib/notReadyMessages.ts) plus one working button.

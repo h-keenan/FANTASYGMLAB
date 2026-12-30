@@ -1,6 +1,6 @@
 import { EMPTY_COPY } from '../lib/pageCopy';
 import NotReadyState from '../components/NotReadyState';
-import { waiversReasonMessage } from '../lib/notReadyMessages';
+import { waiversReasonMessage } from '../lib/notReadyPages';
 import { TERMS } from '../lib/terms';
 import type { TabIconName } from '../lib/tabIcons';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';

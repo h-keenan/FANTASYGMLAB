@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { matchupReasonMessage, myTeamReasonMessage, notReadyAction, notReadyReasonMessage, todayReasonMessage, waiversReasonMessage } from './notReadyMessages.ts';
+import { notReadyReasonMessage } from './notReadyMessages.ts';
+import { matchupReasonMessage, myTeamReasonMessage, notReadyAction, todayReasonMessage, waiversReasonMessage } from './notReadyPages.ts';
 
 test('the three link reasons share one sentence per page, and the pages use their own words', () => {
   for (const reason of ['no_sleeper_username_linked', 'sleeper_user_not_found', 'not_a_member_of_league']) {
