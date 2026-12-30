@@ -21,6 +21,7 @@ import { NOT_READY_MESSAGES } from '../components/AlertsSection';
 import LeagueRecapPanel from '../components/LeagueRecapPanel';
 import FilterDropdownButton from '../components/FilterDropdownButton';
 import { getLastLeague, type LastLeague } from '../lib/lastLeague';
+import { leaguePlatformName, leagueRecapAvailable, notAvailableMessage } from '../lib/leaguePlatform';
 import { useNavigation } from '@react-navigation/native';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { api, type AlertsResponse, type NewsItem, type NewsResponse } from '../lib/api';
@@ -244,6 +245,21 @@ function MyLeagueNews({ params, section }: { params: NewsParams; section: React.
           icon="newspaper-outline"
           title="Pick a league"
           subtitle="Your league's weekly recap, stories and lineup roundup show up here once you open a league."
+          actionLabel="Choose a league"
+          onPressAction={() => navigation.navigate('Home')}
+        />
+      </View>
+    );
+  }
+  // Imported leagues (ESPN, Yahoo, MFL, Fleaflicker) have no weekly recap: say so in the platform's own words, never an error.
+  if (!leagueRecapAvailable(league.leagueId)) {
+    return (
+      <View style={styles.prompt}>
+        {sectionRow}
+        <EmptyState
+          icon="newspaper-outline"
+          title={notAvailableMessage(league.leagueId)}
+          subtitle={`${league.leagueName} is a ${leaguePlatformName(league.leagueId)} league. The weekly recap, stories and roundup need data FantasyDesk can only read from Sleeper leagues so far.`}
           actionLabel="Choose a league"
           onPressAction={() => navigation.navigate('Home')}
         />

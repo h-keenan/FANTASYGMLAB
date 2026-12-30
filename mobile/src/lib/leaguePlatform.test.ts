@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, espnCredentialFailureMessage, espnRouteSupported, importedPlatformLabel, isEspnLeagueId, leagueHomeRoute, leaguePlatformName, leaguePlatformUrl, notAvailableMessage } from './leaguePlatform.ts';
+import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, espnCredentialFailureMessage, espnRouteSupported, importedPlatformLabel, isEspnLeagueId, leagueHomeRoute, leagueRecapAvailable, leaguePlatformName, leaguePlatformUrl, notAvailableMessage } from './leaguePlatform.ts';
 import { glanceEspnNote, glanceFailedNote } from './leaguesGlance.ts';
 
 test('recognises ESPN league ids by their prefix', () => {
@@ -71,4 +71,17 @@ test("league platform name and link: Sleeper by default, the imported platform o
   assert.equal(leaguePlatformUrl("123"), "https://sleeper.com/leagues/123");
   assert.equal(leaguePlatformUrl("espn:1:2026"), null);
   assert.equal(leaguePlatformUrl(null), null);
+});
+
+test("the weekly recap exists for Sleeper leagues only; every imported platform has none", () => {
+  assert.equal(leagueRecapAvailable("123"), true);
+  for (const id of ["espn:1:2026", "yahoo:1:2026", "mfl:1:2026", "fleaflicker:1:2026"]) assert.equal(leagueRecapAvailable(id), false, id);
+  assert.equal(leagueRecapAvailable(null), true);
+});
+
+test("every place that asks for a league recap goes through the one helper", () => {
+  const root = join(import.meta.dirname, "..");
+  for (const name of ["screens/DashboardScreen.tsx", "components/GmOrb.tsx", "lib/useRosterAlerts.ts", "screens/NewsScreen.tsx"]) {
+    assert.match(readFileSync(join(root, name), "utf8"), /leagueRecapAvailable\(/, name);
+  }
 });

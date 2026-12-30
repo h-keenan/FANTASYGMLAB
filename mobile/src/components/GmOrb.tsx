@@ -38,7 +38,7 @@ import { currentLeagueContext, navigationRef, switchLeagueKeepingScreen } from '
 import { useUnreadAlerts } from '../lib/useUnreadAlerts';
 import { api, type DashboardResponse, type RankedPlayer } from '../lib/api';
 import { getLastLeague, setLastLeague } from '../lib/lastLeague';
-import { isEspnLeagueId } from '../lib/leaguePlatform';
+import { isEspnLeagueId, leagueRecapAvailable } from '../lib/leaguePlatform';
 import { accentColor } from '../lib/destinationAccent';
 import { ACCENT_BY_DESTINATION } from '../lib/destinationAccents.generated';
 import { queryKeys } from '../lib/queryKeys';
@@ -454,7 +454,7 @@ export default function GmOrb() {
     queryFn: () => api.getLeagueRecap(league!.leagueId),
     // ESPN leagues have no recap/alerts/Trade Hub yet (lib/leaguePlatform.ts);
     // the API would refuse these, so don't ask.
-    enabled: !isRestoring && open && Boolean(league?.leagueId) && !isEspnLeagueId(league?.leagueId),
+    enabled: !isRestoring && open && Boolean(league?.leagueId) && leagueRecapAvailable(league?.leagueId),
   });
   const recapReady = Boolean(recapQuery.data?.recap && !recapQuery.data.recap.incomplete);
   // Plan for the gold PRO tags: only a confirmed Free plan shows them (an

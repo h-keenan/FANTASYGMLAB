@@ -1,3 +1,4 @@
+import { leagueRecapAvailable } from './leaguePlatform';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -27,7 +28,7 @@ export function useRosterAlerts(leagueId: string, options: { enabled?: boolean }
   const recapQuery = useQuery({
     queryKey: queryKeys.recap(leagueId),
     queryFn: () => api.getLeagueRecap(leagueId),
-    enabled: !isRestoring && enabled,
+    enabled: !isRestoring && enabled && leagueRecapAvailable(leagueId),
   });
   const recapReadyWeek = recapQuery.data?.recap && !recapQuery.data.recap.incomplete ? recapQuery.data.recap.week : null;
 
