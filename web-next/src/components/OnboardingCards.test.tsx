@@ -78,6 +78,21 @@ describe("OnboardingCards", () => {
     expect(heading()).toBe(ONBOARDING_CARDS.level.title);
   });
 
+  it("moves focus into the tour, Escape skips it, and focus goes back to what opened it", () => {
+    const opener = document.createElement("button");
+    document.body.appendChild(opener);
+    opener.focus();
+    const onDone = vi.fn();
+    const { unmount } = render(<OnboardingCards onDone={onDone} />);
+    const region = screen.getByRole("region", { name: "Welcome tour" });
+    expect(document.activeElement).toBe(region);
+    fireEvent.keyDown(region, { key: "Escape" });
+    expect(onDone).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
   it("sports: only Football is shown, as plain information (no fake checkbox); no unfinished sport or soon wording", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     next();

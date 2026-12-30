@@ -1,5 +1,6 @@
 "use client";
 
+import { useFullScreenOverlay } from "@/lib/useFullScreenOverlay";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -55,9 +56,10 @@ export function OnboardingCarousel({ onDone }: { onDone: () => void; replay?: bo
     else if (dx >= SWIPE_THRESHOLD_PX) back();
   };
 
+  const overlay = useFullScreenOverlay<HTMLDivElement>(onDone, Boolean(portalRoot));
   if (!portalRoot) return null;
   return createPortal(
-    <div className="onboarding-shell" role="region" aria-label="Welcome tour">
+    <div ref={overlay.ref} tabIndex={-1} style={{ outline: "none" }} onKeyDown={overlay.onKeyDown} className="onboarding-shell" role="region" aria-label="Welcome tour">
 
       <div
         className="onboarding-content"

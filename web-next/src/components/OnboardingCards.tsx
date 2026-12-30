@@ -1,5 +1,6 @@
 "use client";
 
+import { useFullScreenOverlay } from "@/lib/useFullScreenOverlay";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -194,6 +195,7 @@ export function OnboardingCards({
     else if (dx >= SWIPE_THRESHOLD_PX) go(step - 1);
   };
 
+  const overlay = useFullScreenOverlay<HTMLDivElement>(skip, Boolean(portalRoot));
   if (!portalRoot) return null;
 
   const card = modeCard ? { ...ONBOARDING_CARDS[key], title: MODE_TITLE, body: MODE_BODY } : ONBOARDING_CARDS[key];
@@ -202,7 +204,15 @@ export function OnboardingCards({
   const welcome = key === "welcome";
 
   return createPortal(
-    <div className={`onboarding-shell${friendsOn && !welcome ? " onboarding-shell--friends" : ""}`} role="region" aria-label="Welcome tour">
+    <div
+      ref={overlay.ref}
+      tabIndex={-1}
+      style={{ outline: "none" }}
+      onKeyDown={overlay.onKeyDown}
+      className={`onboarding-shell${friendsOn && !welcome ? " onboarding-shell--friends" : ""}`}
+      role="region"
+      aria-label="Welcome tour"
+    >
       <div
         className={`onboarding-content${welcome ? " onboarding-content--hero" : ""}`}
         onTouchStart={(e) => {

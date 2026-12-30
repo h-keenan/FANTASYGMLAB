@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { useAuth } from "@/context/AuthContext";
+import { LoadingScreen } from "@/components/LoadingScreen";
 import { PublicPricingContent } from "@/components/PublicPricingContent";
 
 /**
@@ -16,5 +17,7 @@ export function PricingEntry() {
   useEffect(() => {
     if (!loading && session) router.replace("/premium");
   }, [loading, session, router]);
+  // A signed-in visitor never sees the public "Create your account" page while the redirect runs (a tap on it went to "/").
+  if (!loading && session) return <LoadingScreen label="Pro" layout="detail" />;
   return <PublicPricingContent />;
 }

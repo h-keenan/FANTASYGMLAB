@@ -219,7 +219,7 @@ export function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooL
         type="button"
         onClick={() => setConfirmDisconnect(true)}
         disabled={busy}
-        className="text-xs font-bold self-start"
+        className="text-xs font-bold self-start inline-flex items-center min-h-[var(--touch-target-min)]"
         style={{ color: "var(--color-text-muted)" }}
       >
         Disconnect Yahoo
