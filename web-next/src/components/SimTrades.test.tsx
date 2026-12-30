@@ -59,6 +59,7 @@ const apiMock = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
 
+import { localDayTimeText } from "@/lib/simLeagues";
 import { FriendTradesRow } from "./SimFriendLeagueParts";
 import { SimLeagueDetail } from "./SimLeaguesContent";
 import { SimLobbyDetail } from "./SimLobbyContent";
@@ -201,7 +202,8 @@ describe("the trade page", () => {
     const section = await screen.findByTestId("trades-section-waiting");
     expect(section).toHaveTextContent("Waiting for the commissioner");
     expect(section).toHaveTextContent("Goes through by itself");
-    expect(section.textContent).not.toMatch(/UTC/);
+    const at = CENTRE_REVIEW_MEMBER.waiting.flatMap((o) => o.review?.auto_at ?? [])[0];
+    expect(section).toHaveTextContent(localDayTimeText(at)); // the reader's own zone
     fireEvent.click(within(section).getAllByRole("button")[0]);
     expect(within(dialog()).getByTestId("trades-review-line")).toHaveTextContent("Waiting for the commissioner.");
     expect(within(dialog()).queryByRole("button", { name: "Approve trade" })).toBeNull();
@@ -290,7 +292,7 @@ describe("an offer sent to you", () => {
     fireEvent.click(within(dialog()).getAllByRole("button", { name: "Accept trade" })[0]);
     const done = await within(dialog()).findByTestId("trades-done");
     expect(done).toHaveTextContent("You both agreed. The trade now waits for the commissioner.");
-    expect(done.textContent).not.toMatch(/UTC/);
+    expect(done).toHaveTextContent(localDayTimeText(RES_ACCEPTED_REVIEW.auto_at)); // the reader's own zone
   });
 
   it("the confirm tells the person the commissioner looks first, or that nobody does when the commissioner is in it", async () => {
