@@ -1096,11 +1096,6 @@ function SuggestedMoves({ matchup, leagueId, leagueName }: { matchup: MatchupRes
       parts={movesParts(moves ? moves.map((m) => ({ startName: m.start.name ?? 'player', gain: m.gain ?? null })) : null)}
     >
       <View style={{ gap: spacing.sm }}>
-      {hasMore ? (
-        <PressableScale onPress={() => setExpanded((value) => !value)} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
-          <AppText style={styles.viewAll}>{expanded ? 'Show fewer' : `View all (${moves!.length})`}</AppText>
-        </PressableScale>
-      ) : null}
       {moves === null ? (
         <AppText style={styles.emptyNote}>Suggested moves appear once Sleeper has your lineup for this week.</AppText>
       ) : moves.length === 0 ? (
@@ -1118,6 +1113,11 @@ function SuggestedMoves({ matchup, leagueId, leagueName }: { matchup: MatchupRes
           ))}
         </View>
       )}
+      {hasMore ? (
+        <PressableScale onPress={() => setExpanded((value) => !value)} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+          <AppText style={styles.viewAll}>{expanded ? 'Show fewer' : `View all (${moves!.length})`}</AppText>
+        </PressableScale>
+      ) : null}
       <AppText style={styles.footnote}>{RANGE_CAPTION} Weather shows only when it changes a projection.</AppText>
       <AppText style={styles.footnote}>
         The suggested lineup ranks by this week’s projected points (season-long value only breaks ties or fills in where a projection is missing); gains are projected points. FantasyDesk can’t
@@ -1218,15 +1218,14 @@ function createStyles(colors: ThemeColors) {
     totalLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4, color: colors.textTertiary },
     totalValue: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     viewAll: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
-    moveList: { gap: spacing.sm },
+    moveList: { gap: 0 },
     moveTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    // A divider list inside the module (no card in a card).
     moveCard: {
       gap: spacing.sm,
-      padding: spacing.sm,
-      borderRadius: radii.md,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      backgroundColor: colors.glass,
+      paddingVertical: spacing.sm,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
     },
     moveSlot: { minWidth: 40, alignItems: 'center' },
     moveBody: { flex: 1, gap: 1, minWidth: 0 },

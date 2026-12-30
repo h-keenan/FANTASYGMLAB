@@ -935,7 +935,7 @@ function FocusAreaBody({ focusArea }: { focusArea: GmPlanFocusArea }) {
       {focusArea.framing ? <AppText style={styles.caption}>{focusArea.framing}</AppText> : null}
 
       {focusArea.status === 'no_signal' ? (
-        <AnimatedCard style={styles.listCard}>
+        <View style={styles.listBare}>
           <InsightRow
             icon="information-circle-outline"
             color={colors.textSecondary}
@@ -943,9 +943,9 @@ function FocusAreaBody({ focusArea }: { focusArea: GmPlanFocusArea }) {
             detail={focusArea.watch_for}
             last
           />
-        </AnimatedCard>
+        </View>
       ) : (
-        <AnimatedCard style={styles.listCard}>
+        <View style={styles.listBare}>
           {focusArea.items.map((item, index) => {
             const last = index === focusArea.items.length - 1;
             if ('outlook_topic' in item) return <OutlookRow key={`${focusArea.key}-${index}`} item={item} />;
@@ -1002,7 +1002,7 @@ function FocusAreaBody({ focusArea }: { focusArea: GmPlanFocusArea }) {
             }
             return null;
           })}
-        </AnimatedCard>
+        </View>
       )}
     </>
   );
@@ -1086,6 +1086,8 @@ function createStyles(colors: ThemeColors) {
     tradeFooter: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
     section: { marginBottom: spacing.lg },
     listCard: { paddingVertical: spacing.xs, marginBottom: spacing.sm },
+    // A plain list inside a module (the module is the card).
+    listBare: { marginBottom: spacing.xs },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     identity: { flex: 1 },

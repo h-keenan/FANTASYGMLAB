@@ -957,11 +957,11 @@ function createStyles(colors: ThemeColors) {
     height: 18,
     borderRadius: 9,
     paddingHorizontal: spacing.xs,
-    backgroundColor: colors.danger,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.xs,
   },
-  unreadCountBadgeText: { fontSize: FS.caption, fontWeight: '700', color: '#fff' },
+  unreadCountBadgeText: { fontSize: FS.caption, fontWeight: '700', color: colors.onAccent },
   });
 }
