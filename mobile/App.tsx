@@ -69,7 +69,8 @@ export default function App() {
 }
 
 function AppContent() {
-  const [fontsLoaded] = useFonts({
+  // A font that fails to load must not keep the splash up forever: the app goes on with the system font (an unregistered family falls back to it).
+  const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
@@ -77,11 +78,12 @@ function AppContent() {
     Inter_800ExtraBold,
   });
 
+  const fontsSettled = fontsLoaded || fontError != null;
   const onLayoutRootView = useCallback(async () => {
-    if (fontsLoaded) {
+    if (fontsSettled) {
       await SplashScreen.hideAsync();
     }
-  }, [fontsLoaded]);
+  }, [fontsSettled]);
 
   useEffect(() => {
     scheduleRevenueCatConfigure(); // after the first frame; readers in lib/revenuecat wait for it
@@ -97,7 +99,7 @@ function AppContent() {
     };
   }, []);
 
-  if (!fontsLoaded) {
+  if (!fontsSettled) {
     return null;
   }
 
