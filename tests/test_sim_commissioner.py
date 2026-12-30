@@ -1,0 +1,475 @@
+"""Commissioner tools for friend leagues: rules before the draft, the clock, members and seats, privacy, races with the league timer."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import threading
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from modules.sim import friend_clock as clock
+from modules.sim import friend_commissioner as fc
+from modules.sim import friend_league, league_views, league_worker
+from modules.sim import friend_rules
+from modules.sim import league_core as core
+from modules.sim.game_state import GameState, fold
+from modules.sim.inputs import PlayerPool
+from modules.sim.league_store import CHANGES, EPOCH, InMemoryLeagueBackend, LeagueStore, iso, parse_time
+from tests.test_sim_friend_leagues import (
+    BYES, FORBIDDEN_KEYS, ROWS, T0, code_of, create, edit, hdr, join, keys_of, leave, loader, make_app, run_pass, start, started, state_of, tid_of, view,
+)
+
+H = timedelta(hours=1)
+
+
+def post(env, user, lid, path, **body):
+    return env.client.post(f"/v1/sim/leagues/{lid}/commissioner/{path}", json=body, headers=hdr(user)).json()
+
+
+def home(env, lid, user="host"):
+    return env.client.get(f"/v1/sim/leagues/{lid}", headers=hdr(user)).json()
+
+
+def log(env, lid, user="host"):
+    return [c["summary"] for c in home(env, lid, user)["friend"]["changes"]]
+
+
+def due(env, lid):
+    return parse_time(env.store.get(lid)["next_due_at"])
+
+
+def cmd(env, user, lid, kind="check_in", **extra):
+    week = state_of(env, lid).week
+    return env.client.post(f"/v1/sim/leagues/{lid}/commands", json={"kind": kind, "command_id": f"c{abs(hash((user, kind, str(extra), env.clock[0]))):x}"[:30].ljust(8, "0"),
+                                                                     "expected_week": week, **extra}, headers=hdr(user)).json()
+
+
+def no_dashes(text):
+    return "\u2014" not in text and "\u2013" not in text
+
+
+def play_out(env, lid, limit=40):
+    """Run the league timer at every due time until the season is over. Returns the ticks played."""
+
+    n = 0
+    while env.store.get(lid)["status"] == "playing" and n < limit:
+        due = parse_time(env.store.get(lid)["next_due_at"])
+        env.clock[0] = due
+        got = run_pass(env, due)
+        assert got["errors"] == [], got
+        n += 1
+    return n
+
+
+@pytest.mark.parametrize("teams,count", [(t, c) for t, cs in friend_rules.PLAYOFF_CHOICES.items() for c in cs])
+def test_every_offered_playoff_field_plays_through_to_a_champion(teams, count):
+    env = make_app()
+    code = create(env, week_hours=24, teams=teams)["lobby"]["code"]
+    join(env, code)
+    assert edit(env, code, playoff_teams=count)["ok"]
+    out = start(env, code)
+    lid = out["lobby"]["league_id"]
+    run_pass(env, T0)
+    snap = core.get_snapshot(env.store, lid)
+    assert snap.settings.playoff_teams == count
+    assert env.store.get(lid)["season_days"] == snap.settings.total_weeks == friend_rules.season_weeks(teams, count)
+    assert play_out(env, lid) == snap.settings.total_weeks
+    state = state_of(env, lid)
+    assert state.status == "complete" and state.champion
+    assert len(state.playoff["seeds"]) == count
+
+
+# ------------------------------------------------------------------ rules before the draft
+
+
+def refs_of(env, code, user="host"):
+    return {m["team_name"]: m["ref"] for m in view(env, code, user)["lobby"]["members"]}
+
+
+def test_playoff_field_and_draft_order_are_set_in_the_lobby_and_fixed_at_the_draft():
+    env = make_app()
+    code = code_of(env, teams=8)
+    join(env, code, "ann", "Ann FC")
+    join(env, code, "ben", "Ben FC")
+    lob = view(env, code)["lobby"]
+    assert lob["rules"]["playoff_teams"]["current"] == 4 and lob["rules"]["draft_order"]["current"] == "lot"
+    assert [c["id"] for c in lob["rules"]["playoff_teams"]["choices"]] == [4, 6] and lob["rules"]["playoff_teams"]["editable"] is True
+    assert view(env, code, "ann")["lobby"]["rules"]["playoff_teams"]["editable"] is False
+    refs = refs_of(env, code)
+    assert len(set(refs.values())) == 3 and "user" not in json.dumps(refs)
+    out = edit(env, code, playoff_teams=6, draft_order={"mode": "set", "order": [refs["Ben FC"], refs["Host FC"], refs["Ann FC"]]})
+    assert out["ok"] and {c["field"] for c in out["changed"]} == {"playoff_teams", "draft_order"}, out
+    assert out["lobby"]["season_weeks"] == 17 and out["lobby"]["rules"]["draft_order"]["order"][0] == refs["Ben FC"]
+    assert edit(env, code, playoff_teams=6)["changed"] == []
+    for bad in ({"playoff_teams": 5}, {"playoff_teams": 8}, {"playoff_teams": True}, {"draft_order": {"mode": "random"}},
+                {"draft_order": {"mode": "set", "order": [refs["Ann FC"]]}}, {"draft_order": {"mode": "set", "order": [refs["Ann FC"], refs["Ann FC"], refs["Ben FC"]]}}):
+        assert env.client.post(f"/v1/sim/lobbies/{code}/settings", json=bad, headers=hdr("host")).status_code == 422, bad
+    line = view(env, code, "ann")["lobby"]["changes"][-1]["summary"]
+    assert line.startswith("The host changed Playoff teams from 4 teams to 6 teams; Draft order from Drawn by lot") and no_dashes(line)
+    out = start(env, code)
+    lid = out["lobby"]["league_id"]
+    run_pass(env, T0)
+    snap = core.get_snapshot(env.store, lid)
+    assert snap.settings.playoff_teams == 6 and env.store.get(lid)["season_days"] == snap.settings.total_weeks == 17
+    assert [tid_of(env, lid, u) for u in ("ben", "host", "ann")] == ["1", "2", "3"]  # the order the commissioner set: first pick first
+    assert edit(env, code, playoff_teams=4)["reason"] == "lobby_started"
+    rules = home(env, lid)["friend"]["rules"]
+    assert rules["playoff_teams"] == {"current": 6, "text": "6 teams", "locked": True} and rules["draft_order"]["locked"] is True
+    locked = home(env, lid)["friend"]["commissioner"]["locked"]
+    assert locked["scoring_and_lineup"]["locked"] and locked["playoff_teams"]["locked"] and locked["draft_order"]["locked"]
+
+
+def test_a_draft_order_left_by_lot_is_the_same_as_before_and_a_late_joiner_goes_behind_a_set_order():
+    env = make_app()
+    code = code_of(env, teams=8)
+    join(env, code, "ann", "Ann FC")
+    refs = refs_of(env, code)
+    assert edit(env, code, draft_order={"mode": "set", "order": [refs["Ann FC"], refs["Host FC"]]})["ok"]
+    join(env, code, "ben", "Ben FC")  # joined after the order was set: not on the list
+    lid = start(env, code)["lobby"]["league_id"]
+    run_pass(env, T0)
+    assert [tid_of(env, lid, u) for u in ("ann", "host", "ben")] == ["1", "2", "3"]
+    env2 = make_app()
+    code2 = code_of(env2, teams=8)
+    join(env2, code2, "ann", "Ann FC")
+    join(env2, code2, "ben", "Ben FC")
+    assert edit(env2, code2, draft_order={"mode": "lot"})["changed"] == []
+    assert "rules" not in env2.lobby.tables["sim_lobbies"][0]  # nothing is stored for a lobby that never set a rule
+    lid2 = start(env2, code2)["lobby"]["league_id"]
+    run_pass(env2, T0)
+    assert env2.store.get(lid2)["rules"] is None
+
+
+def test_changing_the_team_count_keeps_a_playoff_field_that_still_fits_and_resets_one_that_does_not():
+    env = make_app()
+    code = code_of(env, teams=12)
+    join(env, code)
+    assert edit(env, code, playoff_teams=8)["ok"]
+    out = edit(env, code, teams=10)
+    assert out["lobby"]["rules"]["playoff_teams"]["current"] == 8 and not any(c["field"] == "playoff_teams" for c in out["changed"])
+    out = edit(env, code, teams=8)
+    assert out["lobby"]["rules"]["playoff_teams"]["current"] == 4 and [c["field"] for c in out["changed"]] == ["teams", "playoff_teams"]
+
+
+# -------------------------------------------------------------- ranked leagues do not change
+
+RANKED_GOLDEN = "30392be3366f731f73b2d385c9b91ff4bb1ae3d8bd66e454c4afa0f3e0eabf7b"
+
+
+def test_a_ranked_league_draws_digests_and_answers_are_exactly_what_they_were_before_the_commissioner_tools():
+    """The whole season of a ranked league (seats, every tick digest, every league page, a command answer, the list summary), hashed. The golden
+    was produced by the same scenario run on the code from before this change (git archive of its parent), not by this code."""
+
+    lid = "11111111-1111-4111-8111-111111111111"
+    store = LeagueStore(InMemoryLeagueBackend())
+    t0 = datetime(2027, 1, 4, tzinfo=timezone.utc)
+    starts = t0 + timedelta(days=6, hours=1)
+    store.create_league({"id": lid, "slot_key": "public-ranked-2027-01-04", "name": "Ranked Jan 4", "variant": "public", "ranked": True, "status": "open",
+                         "cadence_hours": 24, "teams": 12, "season_days": 17, "opens_at": iso(t0), "starts_at": iso(starts), "next_due_at": iso(starts),
+                         "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": 4242, "created_at": iso(t0)})
+    for i in range(5):
+        core.join_league(store, lid, f"u{i}", f"Team {i}", t0 + timedelta(hours=i))
+    out = {"ticks": [], "answers": []}
+    for n in range(25):
+        row = store.get(lid)
+        if row["status"] == "complete":
+            break
+        now = parse_time(row["next_due_at"])
+        res = core.run_pass(store, now, loader, open_weekly=False)
+        assert not res["errors"], res
+        row = store.get(lid)
+        out["ticks"].append([row["status"], row["tick_no"], row["next_due_at"], row.get("current_week")])
+        if row["status"] == "playing" and n >= 1:
+            snap = core.get_snapshot(store, lid)
+            state = store.load_state(lid, snap)
+            home_view = league_views.home(row, store.members([lid])[lid], "u0", snap, state)
+            out["answers"].append(hashlib.sha256(json.dumps(home_view, sort_keys=True, default=str).encode()).hexdigest()[:16])
+            if n == 2:
+                out["cmd"] = core.run_command(store, lid, "u0", {"kind": "check_in", "command_id": "abcdefgh12", "expected_week": state.week}, now - timedelta(hours=3))
+    out["digests"] = [t["digest"] for t in store.ticks(lid)]
+    out["summary"] = league_views.summary(store.get(lid), store.members([lid])[lid], "u0")
+    assert hashlib.sha256(json.dumps(out, sort_keys=True, default=str).encode()).hexdigest() == RANKED_GOLDEN
+    row = store.get(lid)
+    assert row["paused_at"] is None and row["game_time"] is None and row["open_seats"] == [] and row["rules"] is None and row["host_rev"] == 0
+    assert "paused" not in out["summary"] and "kind" not in out["summary"]
+
+
+def test_the_ranked_routes_refuse_every_commissioner_tool_as_not_found():
+    env = make_app()
+    env.store.create_league({"id": "22222222-2222-4222-8222-222222222222", "name": "Ranked", "variant": "public", "ranked": True, "status": "playing",
+                            "cadence_hours": 24, "teams": 12, "season_days": 17, "opens_at": iso(T0), "starts_at": iso(T0), "next_due_at": iso(T0 + 24 * H),
+                            "locked_until": EPOCH, "tick_no": 0, "current_week": 1, "seed": 1, "created_at": iso(T0)})
+    env.store.add_member({"league_id": "22222222-2222-4222-8222-222222222222", "user_id": "host", "team_name": "T", "tid": "1", "status": "active",
+                          "draft_queue": [], "name_review": "none", "joined_at": iso(T0)})
+    for path, body in (("rename", {"name": "X"}), ("pause", {}), ("week-length", {"week_hours": 48}), ("teams/1/remove", {})):
+        out = post(env, "host", "22222222-2222-4222-8222-222222222222", path, **body)
+        assert out["reason"] == "league_not_found", (path, out)
+
+
+# ---------------------------------------------------------------------- the clock
+
+
+def test_nobody_but_the_commissioner_can_use_a_tool_and_a_stranger_cannot_tell_the_league_exists():
+    env, code, lid = started()
+    for path, body in (("rename", {"name": "X"}), ("pause", {}), ("resume", {}), ("week-length", {"week_hours": 72}), ("game-time", {"game_hour": 3}),
+                       ("extend", {"hours": 24, "expected_next_due_at": "x"}), ("teams/1/remove", {}), ("teams/1/open", {}), ("teams/1/make-commissioner", {})):
+        assert post(env, "ann", lid, path, **body)["reason"] == "not_host", path
+        stranger = post(env, "nobody", lid, path, **body)
+        assert stranger["reason"] == "league_not_found" and stranger["message"] == "That league was not found.", path
+    missing = post(env, "nobody", "00000000-0000-4000-8000-000000000000", "pause")
+    assert missing == post(env, "nobody", lid, "pause") and env.store.get(lid)["host_rev"] == 0
+
+
+def test_the_week_length_moves_the_next_game_by_the_difference_and_is_logged_for_everyone():
+    env, code, lid = started()
+    d0 = due(env, lid)
+    assert d0 == T0 + 48 * H
+    out = post(env, "host", lid, "week-length", week_hours=72)
+    assert out["ok"] and out["changed"] and out["moved"] and parse_time(out["next_due_at"]) == d0 + 24 * H and out["note"] == ""
+    row = env.store.get(lid)
+    assert row["cadence_hours"] == 72 and due(env, lid) == d0 + 24 * H and row["host_rev"] == 1
+    assert post(env, "host", lid, "week-length", week_hours=72)["changed"] is False and env.store.get(lid)["host_rev"] == 1  # a repeat changes nothing
+    for who in ("host", "ann", "ben"):
+        assert log(env, lid, who)[-1] == "The commissioner changed the week length from 48 hours (Standard) to 72 hours (Slow)."
+    assert home(env, lid, "ann")["league"]["cadence_hours"] == 72 and home(env, lid, "ann")["league"]["week_label"] == "Slow"
+    for bad in (0, 36, True, "48", None):
+        assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/week-length", json={"week_hours": bad}, headers=hdr("host")).status_code == 422
+    # and the following game uses it
+    env.clock[0] = due(env, lid)
+    assert run_pass(env, env.clock[0])["ticked"][0]["result"] == "ran"
+    assert due(env, lid) == d0 + 24 * H + 72 * H
+
+
+def test_a_shorter_week_never_moves_a_game_earlier_than_members_were_told_without_a_days_notice():
+    env, code, lid = started()
+    d0 = due(env, lid)
+    out = post(env, "host", lid, "week-length", week_hours=24)  # 36 hours from now at T0: the game moves 24 hours earlier, still a day away
+    assert out["moved"] and parse_time(out["next_due_at"]) == d0 - 24 * H
+    env, code, lid = started()
+    env.clock[0] = T0 + 25 * H  # the game is 23 hours away: moving it earlier would be less than a day's notice
+    out = post(env, "host", lid, "week-length", week_hours=24)
+    assert out["changed"] and not out["moved"] and parse_time(out["next_due_at"]) == d0 and "24 hours' notice" in out["note"] and no_dashes(out["note"])
+    assert env.store.get(lid)["cadence_hours"] == 24
+    assert log(env, lid)[-1].endswith(out["note"])
+    env.clock[0] = d0
+    run_pass(env, d0)
+    assert due(env, lid) == d0 + 24 * H  # the new length starts with the game after
+
+
+def test_a_game_inside_its_cutoff_does_not_move_and_the_change_applies_after_it():
+    env, code, lid = started()
+    d0 = due(env, lid)
+    env.clock[0] = d0 - timedelta(minutes=2)
+    out = post(env, "host", lid, "week-length", week_hours=72)
+    assert out["changed"] and not out["moved"] and parse_time(out["next_due_at"]) == d0
+    assert post(env, "host", lid, "extend", hours=24, expected_next_due_at=iso(d0))["reason"] == "too_late"
+    out = post(env, "host", lid, "game-time", game_hour=20)
+    assert out["changed"] and not out["moved"] and due(env, lid) == d0
+    env.clock[0] = d0
+    run_pass(env, d0)
+    assert due(env, lid) == (d0 + 72 * H).replace(hour=20)  # a week length and a game time, both from the game after
+
+
+def test_the_game_time_moves_the_next_game_to_the_new_hour_and_never_earlier_than_told_without_a_days_notice():
+    env, code, lid = started()
+    d0 = due(env, lid)
+    assert home(env, lid)["league"]["game_time_utc"] == "12:00"
+    out = post(env, "host", lid, "game-time", game_hour=20)
+    assert out["moved"] and parse_time(out["next_due_at"]) == d0.replace(hour=20) and home(env, lid)["league"]["game_time_utc"] == "20:00"
+    assert log(env, lid)[-1] == "The commissioner moved game time from 12:00 to 20:00 UTC."
+    out = post(env, "host", lid, "game-time", game_hour=6)  # earlier on the same day, but a day and a half away: allowed
+    assert parse_time(out["next_due_at"]) == d0.replace(hour=6)
+    env.clock[0] = d0 - 10 * H  # now 02:00 on game day: 06:00 is 4 hours away, so the game goes to 06:00 the next day (later, never earlier)
+    out = post(env, "host", lid, "game-time", game_hour=5)
+    assert out["moved"] and parse_time(out["next_due_at"]) == (d0 + 24 * H).replace(hour=5) and "24 hours' notice" in out["note"]
+    for bad in (24, -1, True, "5", 5.5):
+        assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/game-time", json={"game_hour": bad}, headers=hdr("host")).status_code == 422
+    # the league keeps playing at that hour
+    env.clock[0] = due(env, lid)
+    run_pass(env, env.clock[0])
+    assert due(env, lid).hour == 5
+
+
+def test_everyone_gets_more_time_a_day_or_two_at_a_time_and_only_for_the_game_they_are_looking_at():
+    env, code, lid = started()
+    d0 = due(env, lid)
+    body = {"hours": 24, "expected_next_due_at": iso(d0)}
+    out = post(env, "host", lid, "extend", **body)
+    assert out["ok"] and parse_time(out["next_due_at"]) == d0 + 24 * H and out["extended_hours"] == 24
+    assert post(env, "host", lid, "extend", **body)["reason"] == "stale"  # a double tap, or a second device, cannot push the game twice
+    assert due(env, lid) == d0 + 24 * H
+    assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/extend", json={"hours": 24}, headers=hdr("host")).status_code == 422
+    assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/extend", json={"hours": 12, "expected_next_due_at": "x"}, headers=hdr("host")).status_code == 422
+    assert post(env, "host", lid, "extend", hours=48, expected_next_due_at=iso(d0 + 24 * H))["reason"] == "limit_reached"  # 72 hours in all is too much
+    assert post(env, "host", lid, "extend", hours=24, expected_next_due_at=iso(d0 + 24 * H))["extended_hours"] == 48
+    assert post(env, "host", lid, "extend", hours=24, expected_next_due_at=iso(d0 + 48 * H))["reason"] == "limit_reached"
+    assert log(env, lid)[-1] == "The commissioner gave everyone 24 more hours before the next game."
+    tool = home(env, lid)["friend"]["commissioner"]["tools"]["extend"]
+    assert tool["available"] is False and tool["reason"] == "limit_reached" and tool["message"]
+    env.clock[0] = due(env, lid)
+    run_pass(env, env.clock[0])
+    assert env.store.get(lid)["extended_hours"] == 0  # a push back belongs to the game it was for
+    assert home(env, lid)["friend"]["commissioner"]["tools"]["extend"]["available"] is True
+
+
+def test_a_pause_freezes_the_clock_exactly_and_resuming_gives_back_exactly_what_was_left():
+    env, code, lid = started()
+    d0 = due(env, lid)
+    env.clock[0] = T0 + 10 * H
+    out = post(env, "host", lid, "pause")
+    assert out["ok"] and out["changed"] and out["paused"] and out["resumes_by"] == iso(env.clock[0] + timedelta(hours=168))
+    row = env.store.get(lid)
+    assert row["next_due_at"] is None and row["paused_at"] == iso(env.clock[0]) and row["pause_remaining_s"] == int((d0 - env.clock[0]).total_seconds())
+    assert post(env, "host", lid, "pause")["changed"] is False and env.store.get(lid)["host_rev"] == row["host_rev"]
+    assert log(env, lid)[-1] == "The commissioner paused the league. It starts again by itself after 7 days."
+    page = home(env, lid, "ann")
+    assert page["league"]["paused"] is True and page["league"]["next_due_at"] is None and page["league"]["commands_close_at"] is None
+    assert page["friend"]["commissioner"]["pause"]["paused"] and page["friend"]["commissioner"]["pause"]["remaining_seconds"] == 38 * 3600
+    # the clock does not move, whatever the time: no game, no tick
+    for days in (3, 6):
+        assert run_pass(env, d0 + timedelta(days=days)) ["ticked"] == []
+    assert state_of(env, lid).week == 1
+    for path, body in (("week-length", {"week_hours": 72}), ("game-time", {"game_hour": 3}), ("extend", {"hours": 24, "expected_next_due_at": iso(d0)})):
+        assert post(env, "host", lid, path, **body)["reason"] == "paused", path
+    assert cmd(env, "ann", lid)["ok"]  # members can still set lineups and claims while the clock is stopped
+    env.clock[0] = T0 + 130 * H
+    out = post(env, "host", lid, "resume")
+    assert out["ok"] and parse_time(out["next_due_at"]) == env.clock[0] + 38 * H
+    assert due(env, lid) == env.clock[0] + 38 * H and env.store.get(lid)["paused_at"] is None
+    assert log(env, lid)[-1] == "The commissioner started the league again." and post(env, "host", lid, "resume")["reason"] == "not_paused"
+    assert home(env, lid, "ann")["league"]["paused"] is False
+    run_pass(env, due(env, lid))
+    assert state_of(env, lid).week == 2
+
+
+def test_a_pause_ends_by_itself_after_a_week_so_a_vanished_host_cannot_strand_the_league():
+    env, code, lid = started()
+    env.clock[0] = T0 + 10 * H
+    post(env, "host", lid, "pause")
+    paused_at = env.clock[0]
+    env.league  # the worker, as the server runs it
+    env_vars = {"SIM_FRIEND_SHARED_ENABLED": "1"}
+    just_before = paused_at + timedelta(hours=167, minutes=59)
+    assert league_worker.main(environ=env_vars, store=env.store, pool_loader=loader, now=lambda: just_before) == 0
+    assert env.store.get(lid)["paused_at"] is not None
+    after = paused_at + timedelta(hours=168)
+    import io
+    buf = io.StringIO()
+    assert league_worker.main(environ=env_vars, store=env.store, pool_loader=loader, now=lambda: after, out=buf) == 0
+    assert json.loads(buf.getvalue())["pauses_ended"] == 1
+    row = env.store.get(lid)
+    assert row["paused_at"] is None and parse_time(row["next_due_at"]) == after + 38 * H
+    assert log(env, lid)[-1] == "The pause ended by itself after 7 days." and no_dashes(log(env, lid)[-1])
+    assert league_worker.main(environ=env_vars, store=env.store, pool_loader=loader, now=lambda: after, out=io.StringIO()) == 0
+    assert len([s for s in log(env, lid) if "ended by itself" in s]) == 1  # two timers at once resume it once
+
+
+def test_pause_and_a_game_at_the_same_moment_one_wins_and_the_league_is_never_left_in_between():
+    env, code, lid = started()
+    d0 = due(env, lid)
+    env.clock[0] = d0
+    leased = env.store.claim_due(d0, 120)  # the timer has the league and is about to play the week
+    assert [r["id"] for r in leased] == [lid]
+    out = post(env, "host", lid, "pause")
+    assert out["reason"] == "busy" and out["message"] == "A game is being played right now. Try again in a minute."
+    assert env.store.get(lid)["paused_at"] is None
+    for path, body in (("week-length", {"week_hours": 72}), ("game-time", {"game_hour": 3})):
+        assert post(env, "host", lid, path, **body)["reason"] in ("busy", "too_late"), path
+    assert core.run_tick(env.store, leased[0], d0) == "ran"
+    assert post(env, "host", lid, "pause")["ok"] and state_of(env, lid).week == 2
+
+
+def test_a_pause_that_lands_while_a_week_is_being_played_keeps_the_clock_still_after_it(monkeypatch):
+    """The timer's lease lapsed mid-week (a slow tick), so the pause is allowed; the week still plays once and the next game stays frozen."""
+
+    env, code, lid = started()
+    d0 = due(env, lid)
+    env.clock[0] = d0
+    real = core.run_week
+    calls = []
+
+    def week_with_a_pause(*a, **kw):
+        if not calls:
+            calls.append(1)
+            env.store.set_league(lid, {"locked_until": EPOCH})  # the lease lapsed while the week was being played
+            env.clock[0] = d0 + timedelta(minutes=3)
+            assert post(env, "host", lid, "pause")["ok"]
+        return real(*a, **kw)
+
+    monkeypatch.setattr(core, "run_week", week_with_a_pause)
+    got = run_pass(env, d0)
+    assert got["errors"] == [] and got["ticked"][0]["result"] == "ran"
+    row = env.store.get(lid)
+    assert row["tick_no"] == 1 and row["paused_at"] == iso(d0 + timedelta(minutes=3)) and row["next_due_at"] is None
+    assert row["pause_remaining_s"] == 48 * 3600 - 180  # the next game was 48 hours after this one; 3 minutes of it had gone
+    assert state_of(env, lid).week == 2
+    assert env.store.ticks(lid)[0]["tick_no"] == 1 and len(env.store.ticks(lid)) == 1
+
+
+def test_a_week_length_change_that_lands_while_a_week_is_being_played_is_used_for_the_game_after_it(monkeypatch):
+    env, code, lid = started()
+    d0 = due(env, lid)
+    env.clock[0] = d0
+    real = core.run_week
+    done = []
+
+    def week_with_a_change(*a, **kw):
+        if not done:
+            done.append(1)
+            env.store.set_league(lid, {"locked_until": EPOCH})
+            assert post(env, "host", lid, "week-length", week_hours=72)["ok"]
+        return real(*a, **kw)
+
+    monkeypatch.setattr(core, "run_week", week_with_a_change)
+    assert run_pass(env, d0)["ticked"][0]["result"] == "ran"
+    assert env.store.get(lid)["cadence_hours"] == 72 and due(env, lid) == d0 + 72 * H and env.store.get(lid)["tick_no"] == 1
+
+
+def test_a_late_tick_that_loses_to_a_commissioner_change_writes_nothing_and_leaves_the_lease_to_lapse():
+    env, code, lid = started()
+    d0 = due(env, lid)
+    late = d0 + timedelta(minutes=30)
+    leased = env.store.claim_due(late, 120)[0]
+    env.store.set_league(lid, {"host_rev": 5})  # a commissioner write landed after the timer read the row
+    before = env.store.get(lid)
+    assert core.run_tick(env.store, leased, late) == "busy"
+    assert env.store.get(lid)["next_due_at"] == before["next_due_at"]
+
+
+def test_the_tools_say_what_works_now_and_why_not():
+    env, code, lid = started()
+    tools = home(env, lid)["friend"]["commissioner"]["tools"]
+    assert set(tools) == {"rename", "week_length", "game_time", "extend", "pause", "resume", "remove_member", "hand_to_ai", "open_seat", "close_seat",
+                          "invite_back", "transfer"}
+    assert tools["pause"]["available"] and tools["resume"] == {"available": False, "reason": "not_paused", "message": "The league is not paused."}
+    assert tools["week_length"]["choices"] == [{"hours": 24, "label": "Fast"}, {"hours": 48, "label": "Standard"}, {"hours": 72, "label": "Slow"}]
+    assert tools["week_length"]["current"] == 48 and tools["game_time"]["current"] == "12:00" and len(tools["game_time"]["choices"]) == 24
+    assert tools["extend"]["choices"] == [24, 48] and tools["close_seat"]["reason"] == "seat_not_found" and len(tools["remove_member"]["teams"]) == 2
+    assert tools["open_seat"]["available"] and len(tools["open_seat"]["teams"]) == 5  # eight teams, three of them people
+    for t in tools.values():
+        assert no_dashes(t["message"])
+    assert home(env, lid, "ann")["friend"]["commissioner"]["tools"] is None and home(env, lid, "ann")["friend"]["commissioner"]["is_commissioner"] is False
+    post(env, "host", lid, "pause")
+    tools = home(env, lid)["friend"]["commissioner"]["tools"]
+    assert tools["pause"]["reason"] == "paused" and tools["resume"]["available"] and tools["week_length"]["reason"] == "paused"
+    env.clock[0] = T0
+    off = started()
+    env2, _, lid2 = off
+    state = env2.store.get(lid2)
+    env2.store.set_league(lid2, {"status": "complete", "next_due_at": None})
+    done = home(env2, lid2)["friend"]["commissioner"]["tools"]
+    assert done["pause"]["reason"] == "league_complete" and done["rename"]["available"] is True and done["remove_member"]["reason"] == "league_complete"
+    assert post(env2, "host", lid2, "pause")["reason"] == "league_complete" and post(env2, "host", lid2, "rename", name="Done")["ok"]
+    assert state["status"] == "playing"
+
+
+def test_a_league_that_is_still_drafting_has_no_tools_yet():
+    env = make_app()
+    code = code_of(env)
+    join(env, code)
+    lid = start(env, code)["lobby"]["league_id"]
+    assert env.store.get(lid)["status"] == "open"
+    assert post(env, "host", lid, "pause")["reason"] == "not_started" and post(env, "host", lid, "teams/1/remove")["reason"] == "not_started"
+    assert "commissioner" not in home(env, lid)["friend"]

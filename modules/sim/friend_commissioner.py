@@ -44,6 +44,7 @@ MESSAGES = {
     "paused": "The league is paused. Resume it first.",
     "not_paused": "The league is not paused.",
     "too_late": "The next game is about to run. Try again after it.",
+    "stale": "The league changed since you last looked. Check the new time and try again.",
     "busy": "A game is being played right now. Try again in a minute.",
     "limit_reached": "The next game was already pushed back as far as it can go.",
     "seat_not_found": "There is no one on that team.",
@@ -244,6 +245,9 @@ def extend(leagues: LeagueStore, league_id: str, user_id: str, body: Mapping[str
     hours = body.get("hours")
     if isinstance(hours, bool) or hours not in clock.EXTEND_CHOICES:
         raise ValueError("hours must be 24 or 48.")
+    expected = body.get("expected_next_due_at")
+    if not isinstance(expected, str) or not expected:
+        raise ValueError("expected_next_due_at is required: the next game time you are looking at. A second tap, or a second device, then cannot push the game twice.")
     league, _, err = _gate(leagues, league_id, user_id)
     if err:
         return err
@@ -252,6 +256,8 @@ def extend(leagues: LeagueStore, league_id: str, user_id: str, body: Mapping[str
         league = _fresh(leagues, league_id) or league
         if (off := _clock_ready(league)) is not None:
             return off
+        if str(league["next_due_at"]) != expected:
+            return say("stale", next_due_at=league["next_due_at"])
         due = parse_time(league["next_due_at"])
         if now >= due - clock.core_cutoff():
             return say("too_late")

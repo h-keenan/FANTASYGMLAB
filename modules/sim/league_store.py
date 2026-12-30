@@ -93,7 +93,7 @@ class InMemoryLeagueBackend:
     # holder, while people who left or were removed keep their old seat number on their row until somebody takes the seat over.
     UNIQUE_ACTIVE_TID = {MEMBERS: ("league_id", "tid")}
     # Column defaults, so a row written before a column existed answers the way the database does.
-    DEFAULTS = {LEAGUES: {"host_rev": 0, "extended_hours": 0}}
+    DEFAULTS = {LEAGUES: {"host_rev": 0, "extended_hours": 0, "paused_at": None, "pause_remaining_s": None, "game_time": None, "open_seats": [], "rules": None}}
     AUTO_ID = (RESULTS,)  # ``id bigint generated always as identity`` in the SQL
 
     def __init__(self, *, missing: Sequence[str] = (), fail: bool = False) -> None:
@@ -170,7 +170,7 @@ class InMemoryLeagueBackend:
                     return [], CONFLICT  # the database's unique index, on an update
             for r in hit:
                 r.update(copy.deepcopy(dict(values)))
-            return copy.deepcopy(hit), ""
+            return [{**self.DEFAULTS.get(table, {}), **r} for r in copy.deepcopy(hit)], ""  # the database returns every column, defaults included
 
     def delete(self, table, *, filters):
         with self._lock:
