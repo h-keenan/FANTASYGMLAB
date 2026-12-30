@@ -320,6 +320,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const busyNow = busy !== null;
   // The clock ran out: the queue first, then your mode.
   useEffect(() => {
+    if (game.daily) return; // a Daily draft has no pick clock: it waits for you, and leaving it resumes where you were
     if (!clockExpired({ secondsLeft, onClock: turnNow, complete: completeNow, busy: busyNow })) return;
     const id = setTimeout(() => void autoPickOnce(), 0);
     return () => clearTimeout(id);
@@ -531,7 +532,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       {panel === 'clock' ? (
       <CompactModule
         id="draft.clock"
-        title={draft.status === 'complete' ? 'Draft' : 'Draft clock'}
+        title={draft.status === 'complete' ? 'Draft' : game.daily ? 'Draft day' : 'Draft clock'}
         testID="draft-clock-module"
         tone="accent"
         persist={false}
@@ -542,8 +543,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
               {draft.status !== 'complete' && barPlayer ? <SimDraftBar model={simDraftBarModel(barPlayer, needPills)} onOpen={() => ctx.openPlayer(barPlayer)} grade={simGradeOf(barPlayer)} action={onClock && hint ? <Button size="sm" label={`Draft ${hintLast}`} loading={busy === 'pick'} onPress={() => pick(hint.player)} /> : null} /> : null}
               {draft.status !== 'complete' ? (
                 <View style={styles.autoRow} testID="auto-draft-bar">
-                  <AppText style={[common.small, { color: onClock && secondsLeft <= 10 ? colors.warning : colors.accent, fontWeight: '800' }]} testID="pick-clock">
-                    {onClock ? `On the clock ${clockText(secondsLeft)}` : AUTO_DRAFT_COPY.title}
+                  <AppText style={[common.small, { color: onClock && !game.daily && secondsLeft <= 10 ? colors.warning : colors.accent, fontWeight: '800' }]} testID="pick-clock">
+                    {onClock ? (game.daily ? 'Your pick' : `On the clock ${clockText(secondsLeft)}`) : AUTO_DRAFT_COPY.title}
                   </AppText>
                   <View style={styles.autoRow}>
                     <AppText style={common.small}>{onClock ? `${AUTO_DRAFT_COPY.title} ${autoOn ? 'on' : 'off'}` : autoOn ? 'On' : 'Off'}</AppText>

@@ -900,3 +900,204 @@ def test_messages_carry_no_timestamps_but_the_machine_fields_stay():
     texts = [m for p in payloads for m in messages(p)]
     assert texts and not [t for t in texts if stamp.search(t)]
     assert payloads[0]["scoring"]["counts_until"].endswith("Z") and payloads[1]["closes_at"].endswith("Z")
+
+
+# ------------------------------------------------------------------ Draft day
+
+from datetime import date  # noqa: E402
+
+DRAFT_DAY = core.DRAFT_FIRST_DAY.isoformat()
+
+
+def _original_letter(day: date) -> tuple[str, str]:
+    days = (day - core.CYCLE_EPOCH).days
+    return core._TIERS[core.ROTATION[(days // 7) % len(core.ROTATION)][days % 7]]
+
+
+def test_draft_day_comes_once_a_week_on_a_different_weekday_and_never_before_its_first_day():
+    first = core.DRAFT_FIRST_DAY
+    assert first.isoformat() == "2027-01-06" and core.mode_for(DRAFT_DAY) == ("draft", "draft")
+    # every day before the first one is exactly what the table always gave
+    for i in range(1, 400):
+        day = first - timedelta(days=i)
+        assert core.mode_for(day.isoformat()) == _original_letter(day) and not core.is_draft_day(day)
+    drafts = [first + timedelta(days=i) for i in range(7 * 30) if core.is_draft_day(first + timedelta(days=i))]
+    assert drafts[0] == first
+    by_week = {}
+    for d in drafts:
+        by_week.setdefault((d - timedelta(days=d.weekday())), []).append(d)
+    assert len(by_week) == len(drafts) >= 30 and all(len(v) == 1 for v in by_week.values())  # one a week
+    weekdays = [d.weekday() for d in drafts]
+    assert all(a != b for a, b in zip(weekdays, weekdays[1:]))  # a different weekday every week
+    assert all(set(weekdays[i:i + 7]) == set(range(7)) for i in range(0, len(weekdays) - 7))  # all seven in seven weeks
+    assert all((b - a).days in (3, 10) for a, b in zip(drafts, drafts[1:]))
+    # the other modes keep their share on the other days
+    modes = [core.mode_for((first + timedelta(days=i)).isoformat())[0] for i in range(7 * 28)]
+    assert modes.count("draft") == 28 and modes.count("rescue") >= 24 and modes.count("takeover") >= 90
+
+
+def test_a_stored_day_is_never_changed_by_the_draft_day_table(monkeypatch):
+    rig = Rig(day=TAKEOVER_DAY)
+    assert rig.start("a")["mode"]["key"] == "takeover"
+    monkeypatch.setattr(core, "DRAFT_FIRST_DAY", date(2020, 1, 1))
+    assert rig.get("/daily").json()["mode"]["key"] == "takeover"
+    assert rig.store.get_def(TAKEOVER_DAY)["mode"] == "takeover"
+
+
+def _draft_picks(rig, gid, user="a") -> list[str]:
+    return [p["player"]["id"] for p in rig.get(f"/games/{gid}/draft", user).json()["draft"]["picks"]]
+
+
+def draft_it(rig, gid, user="a", *, stop_after: int | None = None) -> dict:
+    """Pick the best available player each turn until the draft is over (or ``stop_after`` of my own picks)."""
+
+    mine = 0
+    body = rig.get(f"/games/{gid}/draft", user).json()
+    while body["draft"]["status"] != "complete":
+        assert body["draft"]["on_the_clock"]["is_you"]
+        pid = body["available"]["items"][0]["id"]
+        body = rig.post(f"/games/{gid}/draft/pick", user, player_id=pid, pick_no=body["draft"]["pick_no"]).json()
+        assert body["ok"], body
+        mine += 1
+        if stop_after is not None and mine >= stop_after:
+            return body
+        body = rig.get(f"/games/{gid}/draft", user).json() if body["draft"]["status"] != "complete" else body
+    return body
+
+
+def test_draft_day_preview_shows_the_seat_and_rounds_not_a_strength():
+    rig = Rig(day=DRAFT_DAY)
+    today = rig.get("/daily").json()
+    seat = core.seat_for(DRAFT_DAY)
+    assert today["mode"] == {"key": "draft", "label": "Draft day", "blurb": core.MODES["draft"]["blurb"]}
+    theme = today["theme"]
+    assert theme["tier"] == "draft" and theme["title"] in core.DRAFT_TITLES and "strength" not in theme
+    assert theme["seat"] == {"pick": seat, "teams": 12, "rounds": 14} and 1 <= seat <= 12
+    assert "strong" not in json.dumps(theme).lower() and "weak" not in json.dumps(theme).lower() and "\u2014" not in json.dumps(theme, ensure_ascii=False)
+    assert today["you"]["status"] == "not_started" and rig.get("/daily/leaderboard").json()["ok"]
+
+
+def test_draft_day_everyone_gets_the_same_seat_pool_and_bots_and_no_pick_clock():
+    rig = Rig(day=DRAFT_DAY)
+    a, b = rig.start("a", team_name="Alpha"), rig.start("b", team_name="Beta")
+    assert a["created"] and b["created"] and a["you"]["status"] == "playing" and a["you"]["game_id"] != b["you"]["game_id"]
+    snaps = {u: GameSnapshot.from_dict(next(r for r in rig.daily.tables[D_GAMES] if r["user_id"] == u)["snapshot"]) for u in ("a", "b")}
+    sa, sb = snaps["a"], snaps["b"]
+    seat = core.seat_for(DRAFT_DAY)
+    assert sa.settings.user_slot == sb.settings.user_slot == seat == int(sa.user_team.tid) and not sa.start_rosters
+    assert sa.players == sb.players and sa.schedule == sb.schedule and sa.bye_weeks == sb.bye_weeks and sa.settings == sb.settings
+    assert [t.name for t in sa.teams if not t.is_user] == [t.name for t in sb.teams if not t.is_user]
+    assert sa.user_team.name == "Alpha" and sb.user_team.name == "Beta"
+    da, db = (rig.get(f"/games/{u['you']['game_id']}/draft", n).json() for u, n in ((a, "a"), (b, "b")))
+    assert da["draft"]["pick_no"] == db["draft"]["pick_no"] == seat and da["draft"]["on_the_clock"]["is_you"]
+    assert da["draft"]["picks"] == db["draft"]["picks"] and len(da["draft"]["picks"]) == seat - 1  # the bots ahead of the seat already picked
+    assert da["draft"]["clock"] is None and db["draft"]["clock"] is None
+    game = rig.get(f"/games/{a['you']['game_id']}", "a").json()["game"]
+    assert game["daily"] is True and game["status"] == "drafting" and game["seed"] is None
+    assert not [e for e in rig.daily.tables["sim_daily_events"] if e["type"] == "draft_clock"]
+    assert rig.pool.calls == 1
+    assert [e for e in rig.events if e[2] == "daily_started" and e[5]["mode"] == "draft"].__len__() == 2
+
+
+def test_the_same_picks_make_the_identical_draft_league_and_season():
+    rig = Rig(day=DRAFT_DAY)
+    ga, gb = rig.start("a", team_name="Alpha")["you"]["game_id"], rig.start("b", team_name="Beta")["you"]["game_id"]
+    ra, rb = draft_it(rig, ga, "a"), draft_it(rig, gb, "b")
+    assert ra["completed"] and rb["completed"] and len(_draft_picks(rig, ga, "a")) == 12 * 14
+    assert _draft_picks(rig, ga, "a") == _draft_picks(rig, gb, "b")  # every bot made the same pick from the same board
+    assert [t["grade"] for t in ra["recap"]["teams"]] == [t["grade"] for t in rb["recap"]["teams"]]
+    la, lb = (rig.get(f"/games/{g}/league/rosters", n).json() for g, n in ((ga, "a"), (gb, "b")))
+    assert json.dumps(la, sort_keys=True).replace("Alpha", "X") == json.dumps(lb, sort_keys=True).replace("Beta", "X")
+    ya, yb = rig.play_out(ga, "a")["game"]["you"], rig.play_out(gb, "b")["game"]["you"]
+    assert (ya["wins"], ya["losses"], ya["pf"]) == (yb["wins"], yb["losses"], yb["pf"])
+    # a different pick changes what the bots do after it: the board so far is all they see
+    other = rig.start("c")["you"]["game_id"]
+    body = rig.get(f"/games/{other}/draft", "c").json()
+    pick = body["available"]["items"][5]["id"]
+    rig.post(f"/games/{other}/draft/pick", "c", player_id=pick, pick_no=body["draft"]["pick_no"])
+    assert _draft_picks(rig, other, "c")[:core.seat_for(DRAFT_DAY) - 1] == _draft_picks(rig, ga, "a")[:core.seat_for(DRAFT_DAY) - 1]
+    assert _draft_picks(rig, other, "c") != _draft_picks(rig, ga, "a")[:len(_draft_picks(rig, other, "c"))]
+
+
+def test_leaving_mid_draft_resumes_where_they_were_and_the_try_stays_used():
+    rig = Rig(day=DRAFT_DAY)
+    first = rig.start("a")
+    gid = first["you"]["game_id"]
+    draft_it(rig, gid, "a", stop_after=3)
+    before = rig.get(f"/games/{gid}/draft", "a").json()
+    again = rig.start("a")
+    assert not again["created"] and again["you"]["game_id"] == gid and again["you"]["status"] == "playing"
+    after = rig.get(f"/games/{gid}/draft", "a").json()
+    assert after["draft"]["pick_no"] == before["draft"]["pick_no"] and _draft_picks(rig, gid) == _draft_picks(rig, gid) and len(_draft_picks(rig, gid)) >= 3
+    assert len(rig.daily.tables[D_GAMES]) == 1 and len([e for e in rig.events if e[2] == "daily_started"]) == 1
+    assert rig.get("/daily").json()["you"]["status"] == "playing"
+    body = draft_it(rig, gid, "a")
+    assert body["completed"] and rig.get(f"/games/{gid}", "a").json()["game"]["status"] == "in_season"
+
+
+def test_a_daily_draft_cannot_be_undone_restarted_or_rerolled():
+    rig = Rig(day=DRAFT_DAY, pro=("pro",))
+    for user in ("free", "pro"):
+        gid = rig.start(user)["you"]["game_id"]
+        body = rig.get(f"/games/{gid}/draft", user).json()
+        pid = body["available"]["items"][0]["id"]
+        assert rig.post(f"/games/{gid}/draft/pick", user, player_id=pid).json()["ok"]
+        assert rig.post(f"/games/{gid}/revert-week", user).json()["reason"] == "not_in_daily_season"
+        assert rig.post(f"/games/{gid}/undo-sim", user, from_seq=1).json()["reason"] == "not_in_daily_season"
+        assert rig.post(f"/games/{gid}/realism-upgrade", user).json()["reason"] == "not_in_daily_season"
+        again = rig.post(f"/games/{gid}/draft/pick", user, player_id=pid)  # the same player twice, or a stale pick number
+        assert again.json()["reason"] == "player_taken" and len(_draft_picks(rig, gid, user)) == len(set(_draft_picks(rig, gid, user)))
+        assert rig.start(user)["you"]["game_id"] == gid  # no second try
+        assert len(_draft_picks(rig, gid, user)) >= core.seat_for(DRAFT_DAY)
+    # deleting the game does not give a new draft: the day's try stays used
+    gid = rig.get("/daily", "free").json()["you"]["game_id"]
+    assert rig.client.delete(f"/v1/sim/games/{gid}", headers=hdr("free")).status_code == 200
+    out = rig.start("free")
+    assert out["you"]["status"] == "abandoned" and out["scoring"]["reason"] == "game_deleted" and not out["created"]
+
+
+def test_a_free_daily_draft_neither_uses_the_free_season_nor_is_blocked_by_it():
+    rig = Rig(day=DRAFT_DAY, pro=())
+    gid = rig.start("free")["you"]["game_id"]
+    draft_it(rig, gid, "free")
+    assert not rig.backend.tables.get("sim_free_season_claims") and not rig.backend.tables.get("sim_games")
+    assert rig.get("/games/options", "free").json()["free_season_used"] is False
+    assert rig.post("/games", "free", user_slot=3).json()["reason"] == ""  # the one free season is still there
+    rig2 = Rig(day=DRAFT_DAY, pro=())
+    first = rig2.post("/games", "u").json()
+    assert rig2.client.delete(f"/v1/sim/games/{first['game']['id']}", headers=hdr("u")).status_code == 200
+    assert rig2.post("/games", "u").json()["reason"] == "premium_required"
+    started = rig2.start("u")
+    assert started["reason"] == "" and rig2.post(f"/games/{started['you']['game_id']}/draft/auto", "u").json()["ok"]  # finish the draft for me
+
+
+def test_a_draft_day_season_finishes_ranks_and_reads_on_the_board_and_in_the_metrics():
+    rig = Rig(day=DRAFT_DAY)
+    gid = rig.start("a", team_name="Alpha")["you"]["game_id"]
+    assert rig.post(f"/games/{gid}/draft/auto", "a").json()["completed"]
+    done = rig.play_out(gid, "a")
+    assert done["game"]["status"] == "complete"
+    row = rig.store.attempt(DRAFT_DAY, "a")
+    assert row["mode"] == "draft" and row["status"] == "finished" and row["counts"] is True and row["wins"] + row["losses"] + row["ties"] == 14
+    today = rig.get("/daily").json()
+    assert today["mode"]["key"] == "draft" and today["you"]["result"]["finish"] == row["finish"] and today["scoring"]["reason"] == "counts"
+    assert today["you"]["result"]["points_change"] == max(0, ranks.DAILY_POINTS[row["finish"]])
+    board = rig.get("/daily/leaderboard").json()
+    assert board["total"] == 1 and board["rows"][0]["name"] == "Alpha" and board["rows"][0]["is_you"]
+    assert [e[5]["mode"] for e in rig.events if e[2] == "daily_finished"] == ["draft"]
+    out = play.metrics(rig.store, DRAFT_DAY, DRAFT_DAY, core.shift_day(DRAFT_DAY, 1))
+    assert out["draft"]["starts"] == 1 and out["draft"]["finishes"] == 1 and out["draft"]["finish_rate"] == 1.0
+    mine = results.my_rank(LeagueStore(rig.daily), "a", rig.now)
+    assert mine["daily_finished"] == 1 and mine["last_daily"]["finish"] == row["finish"]
+
+
+def test_a_second_device_opening_a_half_made_draft_start_changes_nothing():
+    rig = Rig(day=DRAFT_DAY)
+    gid = rig.start("a")["you"]["game_id"]
+    draft_it(rig, gid, "a", stop_after=2)
+    picks = _draft_picks(rig, gid)
+    attempt = rig.store.attempt(DRAFT_DAY, "a")
+    rig.store.set_attempt(DRAFT_DAY, "a", {"status": "pending"})  # a start that crashed before it was marked playing
+    again = rig.start("a")
+    assert again["you"]["game_id"] == gid and again["you"]["status"] == "playing" and attempt["game_id"] == gid
+    assert _draft_picks(rig, gid) == picks

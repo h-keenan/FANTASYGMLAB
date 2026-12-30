@@ -3,7 +3,7 @@
 // The Daily Season: the response types of /v1/sim/daily, /daily/start and /daily/leaderboard, and the words and view helpers the card on
 // the Fantasy Sim start page, the finished result and the daily leaderboard use. Pure, no React. Backend: modules/sim/daily_play.py,
 // daily_core.py, daily_api.py. Nothing here names a person: the answers carry no usernames or emails.
-import { cleanTeamName, isLeaguesOff, localDayTimeText, parseWhen, recordText, type LeagueEnvelope } from "./simLeagues.ts";
+import { cleanTeamName, isLeaguesOff, localDayTimeText, ordinal, parseWhen, recordText, type LeagueEnvelope } from "./simLeagues.ts";
 import { simErrorText } from "./simErrorText.ts";
 import type { RankInfo } from "./simLeagueRanks.ts";
 
@@ -20,15 +20,24 @@ export interface DailyDay {
 }
 
 export interface DailyMode {
-  key: "takeover" | "rescue" | string;
+  key: "takeover" | "rescue" | "draft" | string;
   label: string;
   blurb: string;
+}
+
+/** Draft day: your seat in the draft (1 = first pick), the number of teams and the number of rounds. */
+export interface DailySeat {
+  pick: number;
+  teams: number;
+  rounds: number;
 }
 
 export interface DailyTheme {
   title: string;
   description: string;
   tier: string;
+  /** A Draft day carries `seat` instead of `strength`: nobody is handed a team, so there is no strength to show. */
+  seat?: DailySeat;
   strength?: { rank: number; teams: number; points_per_week: number; league_average: number; points_vs_average: number };
 }
 
@@ -128,6 +137,11 @@ export const DAILY_FREE_LINE = "Free. One try a day. The same ready-made team fo
 export const DAILY_START_TITLE = "Today's season";
 export const DAILY_START_NOTE = "One try. Finish within 48 hours of the day's start to be ranked.";
 export const DAILY_START_BUTTON = "Start the season";
+export const DAILY_PLAY_DRAFT = "Start today's draft";
+export const DAILY_START_TITLE_DRAFT = "Today's draft";
+export const DAILY_FREE_LINE_DRAFT = "Free. One try a day. The same pool and the same seat for everyone.";
+export const DAILY_START_NOTE_DRAFT = "One try. Picks cannot be undone, and you can leave and come back. Finish the season within 48 hours of the day's start to be ranked.";
+export const DAILY_START_BUTTON_DRAFT = "Start the draft";
 export const DAILY_NAME_LABEL = "Team name (optional)";
 export const DAILY_NAME_HINT = "Your Team";
 export const DAILY_NAME_MAX = 40;
@@ -197,9 +211,32 @@ export function dailyCardKind(you: Pick<DailyYou, "status">): DailyCardKind {
   return "start";
 }
 
+/** True on a Draft day: the try starts with a draft, from the same pool, seat and AI GMs for everyone. */
+export function isDraftDay(mode: Pick<DailyMode, "key"> | null | undefined): boolean {
+  return mode?.key === "draft";
+}
+
+/** "You pick 5th of 12". Empty when the day has no seat. */
+export function draftSeatText(seat: DailySeat | null | undefined): string {
+  return seat ? `You pick ${ordinal(seat.pick)} of ${seat.teams}` : "";
+}
+
+/** The Draft day preview line under the sentence: the seat and the number of rounds ("You pick 5th of 12 · 14 rounds"). */
+export function draftPreviewLine(theme: Pick<DailyTheme, "seat">): string {
+  const seat = theme.seat;
+  return seat ? `${draftSeatText(seat)} · ${seat.rounds} rounds` : "";
+}
+
+/** The words of the start sheet for the day's mode. */
+export function dailyStartWords(mode: Pick<DailyMode, "key"> | null | undefined): { title: string; free: string; note: string; button: string } {
+  return isDraftDay(mode)
+    ? { title: DAILY_START_TITLE_DRAFT, free: DAILY_FREE_LINE_DRAFT, note: DAILY_START_NOTE_DRAFT, button: DAILY_START_BUTTON_DRAFT }
+    : { title: DAILY_START_TITLE, free: DAILY_FREE_LINE, note: DAILY_START_NOTE, button: DAILY_START_BUTTON };
+}
+
 /** The one main button's words. Null when there is nothing to press (a used try). */
-export function dailyMainLabel(kind: DailyCardKind): string | null {
-  if (kind === "start") return DAILY_PLAY;
+export function dailyMainLabel(kind: DailyCardKind, mode?: Pick<DailyMode, "key"> | null): string | null {
+  if (kind === "start") return isDraftDay(mode) ? DAILY_PLAY_DRAFT : DAILY_PLAY;
   if (kind === "continue") return DAILY_CONTINUE;
   if (kind === "finished") return DAILY_BOARD_BUTTON;
   return null;

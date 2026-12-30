@@ -528,7 +528,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
     def game_json(row, snap, state, pro):
         return view.game_view(row, snap, state, is_pro=pro)
 
-    def heal_draft(store, uid, game_id, snap, state, seed) -> GameState:
+    def heal_draft(store, uid, game_id, snap, state, seed, daily: bool = False) -> GameState:
         """A draft left with an AI team on the clock (a create interrupted after
         the game row was written) resumes on the next read. Returns the state to use: the
         given (shared, read-only) one when nothing needed doing, else a healed copy."""
@@ -550,7 +550,8 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
             if state.pick_index >= dctx.total:
                 finish_draft(em, snap, state, seed)
             else:
-                draft.stamp_clock(dctx, em, time.time())  # the user's turn just began (this heals an interrupted create)
+                if not daily:  # a Daily draft has no pick clock
+                    draft.stamp_clock(dctx, em, time.time())  # the user's turn just began (this heals an interrupted create)
             commit(store, uid, game_id, snap, state, em, checkpoint=state.status != "drafting")
         return state
 
@@ -818,7 +819,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         pro = ctx.is_pro(user)
         gid = _gid(game_id)
         store, uid, row, snap, state = load(user, gid)
-        state = heal_draft(store, uid, gid, snap, state, seedof(row, state))
+        state = heal_draft(store, uid, gid, snap, state, seedof(row, state), bool(row.get("daily")))
         return {**_env(pro, state), "game": game_json(row, snap, state, pro)}
 
     @router.delete("/games/{game_id}")
@@ -840,10 +841,10 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         gid = _gid(game_id)
         store, uid, row, snap, state = load(user, gid)
         seed = seedof(row, state)
-        state = heal_draft(store, uid, gid, snap, state, seed)
+        state = heal_draft(store, uid, gid, snap, state, seed, bool(row.get("daily")))
         dctx = draft.DraftContext(snap, state)
         return {**_env(pro, state), **view.draft_view(snap, state, dctx, seed, page=page, page_size=page_size,
-                                                      pos=pos.upper(), q=q, now=time.time())}
+                                                      pos=pos.upper(), q=q, now=None if row.get("daily") else time.time())}
 
     def _finish_response(pro, row, snap, state, dctx, em, made, completed, recap, seed):
         owners = state.owner_map()
@@ -851,7 +852,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         return {
             **_env(pro, state),
             "picks": [view.pick_row(snap, state, ev, owners, p) for p in made],
-            "draft": view.draft_view(snap, state, dctx, seed, full=False, page_size=1, now=time.time())["draft"],
+            "draft": view.draft_view(snap, state, dctx, seed, full=False, page_size=1, now=None if row.get("daily") else time.time())["draft"],
             "completed": completed, "recap": recap, "game": game_json(row, snap, state, pro),
         }
 
@@ -868,7 +869,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
             if expect_pick_no is not None and state.status == "drafting" and expect_pick_no != state.pick_index + 1:
                 return _already_picked(state)
             seed = seedof(row, state)
-            state = heal_draft(store, uid, gid, snap, state, seed)
+            state = heal_draft(store, uid, gid, snap, state, seed, bool(row.get("daily")))
             dctx = draft.DraftContext(snap, state)
             em = Emitter(state, snap)
             with ctx.compute() as ok:
@@ -878,7 +879,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                 recap = None
                 if state.pick_index >= dctx.total and state.status == "drafting":
                     recap = finish_draft(em, snap, state, seed)
-                else:
+                elif not row.get("daily"):  # a Daily draft has no pick clock
                     draft.stamp_clock(dctx, em, time.time())  # the next pick of the user's is on the clock from now
             pending = commit(store, uid, gid, snap, state, em, checkpoint=recap is not None, defer=True)
             row = {**row, "status": state.status}

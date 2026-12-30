@@ -324,6 +324,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const busyNow = busy !== null;
   // The clock ran out: the queue first, then your mode.
   useEffect(() => {
+    if (game.daily) return; // a Daily draft has no pick clock: it waits for you, and leaving it resumes where you were
     if (!clockExpired({ secondsLeft, onClock: turnNow, complete: completeNow, busy: busyNow })) return;
     const id = window.setTimeout(() => void autoPickOnce(), 0);
     return () => window.clearTimeout(id);
@@ -546,7 +547,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const header = (
     <CompactModule
       id="draft.clock"
-      title={draft.status === "complete" ? "Draft" : "Draft clock"}
+      title={draft.status === "complete" ? "Draft" : game.daily ? "Draft day" : "Draft clock"}
       testId="draft-clock-module"
       tone="accent"
       glow={onClock}
@@ -559,8 +560,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
             {draft.status !== "complete" ? (
               <div className="flex items-center justify-between gap-2" data-testid="auto-draft-bar">
                 {onClock ? (
-                  <span className="text-sm font-bold" data-testid="pick-clock" style={{ color: secondsLeft <= 10 ? "var(--color-warning)" : "var(--color-accent)" }}>
-                    On the clock {clockText(secondsLeft)}
+                  <span className="text-sm font-bold" data-testid="pick-clock" style={{ color: !game.daily && secondsLeft <= 10 ? "var(--color-warning)" : "var(--color-accent)" }}>
+                    {game.daily ? "Your pick" : `On the clock ${clockText(secondsLeft)}`}
                   </span>
                 ) : (
                   <span className="text-sm font-bold">{AUTO_DRAFT_COPY.title}</span>

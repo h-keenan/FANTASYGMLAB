@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
 from modules.sim import daily_core as core
+from modules.sim import game_draft as draft
 from modules.sim import game_funnel_events as funnel
 from modules.sim import league_core
 from modules.sim import league_results as rank_results
@@ -165,13 +166,26 @@ def _complete_create(ctx: DailyCtx, attempt: Mapping[str, Any], definition: Mapp
     games = ctx.store.game_store()
     snap = core.snapshot_for_player(definition, str(attempt["team_name"]))
     seed = int(definition["seed"])
-    if games.get_game(uid, gid) is None:
+    row = games.get_game(uid, gid)
+    if row is None:
         games.create_game(uid, snapshot=snap, seed=seed, status="drafting", game_id=gid)
+    elif definition["mode"] == "draft" and int(row.get("event_count") or 0) > 0:
+        # A draft already under way (a second device, or a retry after the person picked): its events and count are theirs. Opening
+        # the draft again must never write a shorter log over them.
+        if ctx.store.move_attempt(day, uid, {"status": "playing"}, only_if={"status": "pending"}):
+            funnel.daily_started(ctx.on_event, uid, gid, day, str(attempt["mode"]))
+        return
     state = GameState(snap)
     em = Emitter(state, snap)
-    start_from_league(em, snap, state, seed)
+    if definition["mode"] == "draft":
+        # Draft day: the bots pick until the person's seat is on the clock, and the draft waits there (no pick clock is stamped). A
+        # second device, or a retry after the person already picked, finds those events written and changes nothing.
+        draft.run_ai_picks(draft.DraftContext(snap, state), em, seed)
+    else:
+        start_from_league(em, snap, state, seed)
     try:
-        games.commit(uid, gid, state, em.events, checkpoint_week=(state.season_no - 1) * 100 + state.week).finish()
+        if em.events:
+            games.commit(uid, gid, state, em.events, checkpoint_week=None if definition["mode"] == "draft" else (state.season_no - 1) * 100 + state.week).finish()
     except GameConflict:
         pass  # the other device wrote the same opening first
     if ctx.store.move_attempt(day, uid, {"status": "playing"}, only_if={"status": "pending"}):
@@ -293,7 +307,8 @@ def today_view(ctx: DailyCtx, user_id: str, day: str, *, definition: Mapping[str
     streak = core.streak_of(ctx.store.finished_days(user_id), day)
     return reply(
         day=core.window(day), mode={"key": mode, "label": core.MODES[mode]["label"], "blurb": core.MODES[mode]["blurb"]},
-        theme={"title": theme["title"], "description": theme["description"], "tier": theme["tier"], "strength": theme["strength"]},
+        theme={"title": theme["title"], "description": theme["description"], "tier": theme["tier"],
+               **{k: theme[k] for k in ("strength", "seat") if k in theme}},  # a ready-made team has its strength, a Draft day its seat
         you=you_view(attempt, _rank_of(ctx, attempt)), scoring=scoring_view(day, attempt), streak=streak,
         # Yesterday's season, while it can still be finished and ranked (None when you did not start one).
         yesterday=None if prev is None else {"day": core.window(prev_day), "you": you_view(prev, _rank_of(ctx, prev)), "scoring": scoring_view(prev_day, prev)},

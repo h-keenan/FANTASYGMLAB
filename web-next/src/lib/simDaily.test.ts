@@ -8,6 +8,10 @@ import {
   boardClosesLine,
   cardTimeLeft,
   dailyAction,
+  dailyStartWords,
+  draftPreviewLine,
+  draftSeatText,
+  isDraftDay,
   dailyBoardIsEmpty,
   dailyCardKind,
   dailyDueAt,
@@ -43,6 +47,10 @@ import {
   dailyBoardPageOne,
   dailyBoardPageTwo,
   dailyBoardYesterday,
+  dailyDraftDay,
+  dailyDraftFinished,
+  dailyDraftPlaying,
+  dailyDraftRoom,
   dailyFinished,
   dailyFinishedLate,
   dailyFinishedLoss,
@@ -255,5 +263,44 @@ describe('the words', () => {
     const lib = await import("./simDaily.ts");
     const text = Object.values(lib as Record<string, unknown>).filter((v) => typeof v === 'string').join(' ');
     assert.ok(!text.includes('—'));
+  });
+});
+
+describe('Draft day', () => {
+  it('shows the seat and the rounds instead of a strength, and says it is a draft', () => {
+    const today = must(dailyDraftDay);
+    assert.equal(isDraftDay(today.mode), true);
+    assert.equal(isDraftDay(must(dailyNotStarted).mode), false);
+    assert.equal(draftSeatText(today.theme.seat), 'You pick 5th of 12');
+    assert.equal(draftPreviewLine(today.theme), 'You pick 5th of 12 \u00b7 14 rounds');
+    assert.equal(draftSeatText(undefined), '');
+    assert.equal(draftPreviewLine(must(dailyNotStarted).theme), '');
+    assert.equal(today.theme.strength, undefined);
+    assert.ok(!/strong|weak/i.test(`${today.theme.title} ${today.theme.description}`));
+    assert.deepEqual([1, 2, 3, 11, 12].map((n) => draftSeatText({ pick: n, teams: 12, rounds: 14 })), ['You pick 1st of 12', 'You pick 2nd of 12', 'You pick 3rd of 12', 'You pick 11th of 12', 'You pick 12th of 12']);
+  });
+  it('has its own words on the button and the start sheet, and the others keep theirs', () => {
+    assert.equal(dailyMainLabel('start', must(dailyDraftDay).mode), "Start today's draft");
+    assert.equal(dailyMainLabel('continue', must(dailyDraftPlaying).mode), 'Continue');
+    assert.equal(dailyMainLabel('finished', must(dailyDraftFinished).mode), 'See the leaderboard');
+    assert.equal(dailyMainLabel('start', must(dailyRescue).mode), "Play today's season");
+    assert.equal(dailyMainLabel('start'), "Play today's season");
+    assert.equal(dailyStartWords(must(dailyDraftDay).mode).button, 'Start the draft');
+    assert.equal(dailyStartWords(must(dailyNotStarted).mode).button, 'Start the season');
+    assert.ok(dailyStartWords(must(dailyDraftDay).mode).note.includes('cannot be undone'));
+  });
+  it('plays through the same card, start and result helpers as every mode', () => {
+    assert.equal(dailyCardKind(must(dailyDraftPlaying).you), 'continue');
+    assert.equal(dailyResultState(must(dailyDraftFinished).you, must(dailyDraftFinished).scoring), 'ready');
+    assert.equal(dailyResultLine(must(dailyDraftFinished).you.result!), '9-5, Semifinal');
+    assert.equal(dailyBoardIsEmpty(dailyBoard()), false);
+  });
+  it('the draft room fixture is a Daily game with no pick clock and your seat on the clock', () => {
+    const room = dailyDraftRoom;
+    assert.equal(room.game?.daily, true);
+    assert.equal(room.draft?.clock, null);
+    assert.equal(room.draft?.on_the_clock?.is_you, true);
+    assert.equal(room.draft?.pick_no, must(dailyDraftDay).theme.seat?.pick);
+    assert.equal(room.draft?.picks?.length, (room.draft?.pick_no ?? 0) - 1);
   });
 });
