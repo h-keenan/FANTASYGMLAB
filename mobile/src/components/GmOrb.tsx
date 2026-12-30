@@ -714,6 +714,7 @@ export default function GmOrb() {
           <Pressable
             style={styles.sheetHandleRow}
             onPress={closeSheet}
+            hitSlop={{ top: 12, bottom: 12 }}
             accessibilityRole="button"
             accessibilityLabel="Close menu"
           >

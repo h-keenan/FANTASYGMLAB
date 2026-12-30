@@ -15,6 +15,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import AnimatedCard from '../components/AnimatedCard';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import ErrorState from '../components/ErrorState';
 import FreshnessLabel from '../components/FreshnessLabel';
 import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
@@ -156,7 +157,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
           void queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
         }
       }
-    }, [queryClient, leagueId]),
+    }, [queryClient, leagueId, lens]),
   );
 
   // Pull down re-reads the roster and the league ranking behind it.
@@ -172,7 +173,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
     } finally {
       setPullRefreshing(false);
     }
-  }, [queryClient, leagueId]);
+  }, [queryClient, leagueId, lens]);
 
   const myTeamData = myTeamQuery.data;
   // Best ball: Sleeper sets the lineup itself, so the suggested
@@ -324,6 +325,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
       <GridBackground />
       <Animated.ScrollView onScroll={footerScroll} scrollEventThrottle={16} ref={scrollRef as any} refreshControl={<RefreshControl refreshing={pullRefreshing} onRefresh={() => void refreshTeam()} />} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
         <PageFamilyTabs family="team" active="roster" leagueId={leagueId} leagueName={leagueName} padded={false} />
+        {myTeamQuery.isRefetchError && myTeamData ? <RefreshFailedStrip onRetry={() => void refreshTeam()} /> : null}
         {myTeamData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeamData.sleeper_data_as_of} /> : null}
 
         {/* ONE header row: the large title left, the Roster / Needs switch right. */}

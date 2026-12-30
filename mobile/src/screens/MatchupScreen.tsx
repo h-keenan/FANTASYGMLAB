@@ -93,7 +93,8 @@ import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { matchupByeMessage } from '../lib/playoffBracket';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
@@ -200,7 +201,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
         : false,
     refetchIntervalInBackground: false,
   });
-  const pull = usePullRefresh(() => matchupQuery.refetch());
+  const pull = usePullRefresh(() => Promise.all([matchupQuery.refetch(), guillotineQuery.refetch()]));
   const [nowMs, setNowMs] = useState(() => Date.now());
   // The tab stays mounted while another tab is open: a hidden Matchup keeps no clock and no foreground refetch (the focus effect below
   // refreshes it when it comes back).
@@ -295,6 +296,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
           ref={scrollRef}
           style={styles.container}
           contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
+          refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
         >
         <PageFamilyTabs family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} padded={false} />
           <PageStatusLine context={guillotine.week != null ? <AppText style={styles.weekLabel}>Week {guillotine.week}</AppText> : null} testID="matchup-status-line" />
@@ -305,6 +307,8 @@ export default function MatchupScreen({ route, navigation }: Props) {
   }
 
   if (!matchup || !matchup.my_team || !matchup.opponent || !matchup.comparison) {
+    // A guillotine league has no head-to-head, so this empty state is only true once the guillotine read has said it is not one.
+    if (guillotineQuery.isPending) return <SkeletonPage label="Matchup" layout="detail" family="team" topInset={headerHeight} />;
     const reason = matchup?.reason ?? '';
     const next = matchupNextAction(reason);
     const onNext = () => {
@@ -385,6 +389,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
         }
       >
         <PageFamilyTabs family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} padded={false} />
+        {matchupQuery.isRefetchError ? <RefreshFailedStrip onRetry={pull.onRefresh} /> : null}
         {matchup.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={matchup.sleeper_data_as_of} /> : null}
         <View style={styles.titleRow} testID="matchup-title-row">
           <LargeTitle>{MATCHUP_COPY.title}</LargeTitle>
@@ -1055,7 +1060,7 @@ function MoveCard({ move, slotLabel, leagueId, leagueName }: { move: MatchupSugg
           {move.range.lean.why}
         </AppText>
       ) : null}
-      <PressableScale onPress={() => setShowRange((open) => !open)} accessibilityRole="button" accessibilityState={{ expanded: showRange }}>
+      <PressableScale onPress={() => setShowRange((open) => !open)} hitSlop={LINK_HIT_SLOP} accessibilityRole="button" accessibilityState={{ expanded: showRange }}>
         <AppText style={styles.rangeToggle}>{showRange ? 'Hide weekly range' : 'Weekly range'}</AppText>
       </PressableScale>
       {showRange ? (
@@ -1117,7 +1122,7 @@ function SuggestedMoves({ matchup, leagueId, leagueName }: { matchup: MatchupRes
         </View>
       )}
       {hasMore ? (
-        <PressableScale onPress={() => setExpanded((value) => !value)} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+        <PressableScale onPress={() => setExpanded((value) => !value)} hitSlop={LINK_HIT_SLOP} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
           <AppText style={styles.viewAll}>{expanded ? 'Show fewer' : `View all (${moves!.length})`}</AppText>
         </PressableScale>
       ) : null}
