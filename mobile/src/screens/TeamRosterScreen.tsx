@@ -3,6 +3,7 @@ import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
+import { fetchMissingPlayersById, mergeSearchMatches } from '../lib/leaguePlayerSearch';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import ValueStat from '../components/ValueStat';
@@ -161,15 +162,28 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
         // The skeleton is for the first load only; a later refresh keeps the rows already shown.
         if (!loadedAt.current || loadedAt.current.base !== baseKey) setLoading(true);
         try {
+          // The roster is read again by its id (a trade or claim since the card was tapped changes it); the tapped list is the fallback.
+          const liveIds = await api
+            .getLeagueRosters(leagueId)
+            .then((res) => {
+              const mine = res.rosters.find((r) => String(r.roster_id) === String(rosterId));
+              return mine && Array.isArray(mine.players) && mine.players.length > 0 ? mine.players.map(String) : null;
+            })
+            .catch(() => null);
+          if (cancelled) return;
+          const ids = liveIds ?? playerIds;
           const [rankingsResult, summariesById, teamRankingsResult] = await Promise.all([
             api.getLeagueRankings(leagueId, { lens, limit: 300 }),
-            api.getPlayers(playerIds),
+            api.getPlayers(ids),
             api.getLeagueTeamRankings(leagueId, { lens }).catch(() => ({ ok: true as const, teams: [], reason: 'unavailable' })),
           ]);
           if (cancelled) return;
 
-          const rankedById = new Map(rankingsResult.players.map((p) => [p.player_id, p]));
-          const rows = playerIds
+          // Deep-bench players rank below the top-300 window: resolve them by id so their value and tier show, never a dash.
+          const extras = await fetchMissingPlayersById(leagueId, lens, ids, rankingsResult.players);
+          if (cancelled) return;
+          const rankedById = new Map(mergeSearchMatches(rankingsResult.players, extras).map((p) => [p.player_id, p]));
+          const rows = ids
             .map((playerId) => rankedById.get(playerId) ?? toRankedPlayer(playerId, summariesById[playerId]))
             .filter((row) => row.name !== null || rankedById.has(row.player_id))
             .sort((a, b) => positionSortKey(a.position) - positionSortKey(b.position));

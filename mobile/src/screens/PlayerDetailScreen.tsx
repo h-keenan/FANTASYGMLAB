@@ -54,6 +54,8 @@ import PlayerTrendsPanel from '../components/PlayerTrendsPanel';
 import { injuryTone } from '../lib/injuryDisplay';
 import { showWatchToggle } from '../lib/playerWatchVisibility';
 import { rookieBadge, tierOpportunityMismatchCaption } from '../lib/playerQuickViewPresentation';
+import { useRefreshableLoad } from '../lib/useRefreshableLoad';
+import { loadData } from '../lib/loadState';
 import { isResolvingPlayer, resolvePlayer } from '../lib/resolvedPlayer';
 import { percentileColor, overallRatingColor, percentileLabel, percentileTrendIcon } from '../lib/percentile';
 import { playerSubRatings } from '../lib/subRatings';
@@ -514,24 +516,14 @@ function CareerSeasonCard({
 function CareerSection({ playerId }: { playerId: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [seasons, setSeasons] = useState<CareerSeason[] | null>(null);
   const [expandedIndex, setExpandedIndex] = useState(0);
+  // A failed read is an error with Retry (lib/loadState.ts), never "no history".
+  const { state, retry } = useRefreshableLoad(() => api.getPlayerCareer(playerId).then((r) => r.seasons), playerId, 0, "Couldn't load this player's career.");
+  const seasons = loadData(state);
 
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .getPlayerCareer(playerId)
-      .then((result) => {
-        if (!cancelled) setSeasons(result.seasons);
-      })
-      .catch(() => {
-        if (!cancelled) setSeasons([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [playerId]);
-
+  if (state.status === 'error') {
+    return <ErrorState title="Couldn't load the career" message={state.message} onRetry={retry} compact />;
+  }
   if (seasons === null) {
     // Shaped like the two most recent CareerSeasonCard entries (header +
     // stat-tile grid) rather than a bare spinner floating above an
@@ -669,23 +661,12 @@ function ScheduleRow({ week }: { week: ScheduleWeek }) {
 function ScheduleSection({ playerId }: { playerId: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [weeks, setWeeks] = useState<ScheduleWeek[] | null>(null);
+  const { state, retry } = useRefreshableLoad(() => api.getPlayerSchedule(playerId).then((r) => r.weeks), playerId, 0, "Couldn't load this player's schedule.");
+  const weeks = loadData(state);
 
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .getPlayerSchedule(playerId)
-      .then((result) => {
-        if (!cancelled) setWeeks(result.weeks);
-      })
-      .catch(() => {
-        if (!cancelled) setWeeks([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [playerId]);
-
+  if (state.status === 'error') {
+    return <ErrorState title="Couldn't load the schedule" message={state.message} onRetry={retry} compact />;
+  }
   if (weeks === null) {
     // Row-shaped — matches ScheduleRow's own avatar-less row layout better
     // than a lone centered spinner over empty space.

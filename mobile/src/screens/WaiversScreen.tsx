@@ -37,6 +37,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import AnimatedCard from '../components/AnimatedCard';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import { SkeletonRows, SkeletonList } from '../components/Skeleton';
 import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import Chip from '../components/Chip';
@@ -308,11 +309,40 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const targetIdsRef = useRef<string[] | null>(null);
   targetIdsRef.current = targetIds;
 
+  // A watched player who is a free agent but ranks below the loaded top 300 is resolved by id and checked against every roster in
+  // the league (free agent = on no roster), so the Watchlist never claims "none are free agents" for someone who is.
+  const [deepWatch, setDeepWatch] = useState<WaiverPlayer[]>([]);
+  const missingWatchKey = useMemo(() => {
+    if (!freeAgents || !targetIds) return '';
+    const have = new Set([...freeAgents, ...idpAgents].map((p) => p.player_id));
+    return targetIds.filter((id) => !have.has(id)).sort().join(',');
+  }, [freeAgents, idpAgents, targetIds]);
+  useEffect(() => {
+    if (!missingWatchKey || !lensReady) {
+      setDeepWatch([]);
+      return undefined;
+    }
+    let cancelled = false;
+    const ids = missingWatchKey.split(',');
+    Promise.all([api.getLeaguePlayersByIds(leagueId, ids.slice(0, 25), { lens }), api.getLeagueRosters(leagueId)])
+      .then(([found, rosters]) => {
+        if (cancelled) return;
+        const rostered = new Set<string>();
+        for (const roster of rosters.rosters) for (const id of Array.isArray(roster.players) ? roster.players : []) rostered.add(String(id));
+        setDeepWatch(found.players.filter((p) => !rostered.has(p.player_id)).map(waiverPlayerFromRankedPlayer));
+      })
+      .catch(() => {
+        if (!cancelled) setDeepWatch([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [missingWatchKey, leagueId, lens, lensReady]);
   const watchlistPlayers = useMemo(() => {
     if (!freeAgents || !targetIds) return [];
     const ids = new Set(targetIds);
-    return freeAgents.filter((p) => ids.has(p.player_id));
-  }, [freeAgents, targetIds]);
+    return [...freeAgents.filter((p) => ids.has(p.player_id)), ...deepWatch.filter((p) => ids.has(p.player_id))];
+  }, [freeAgents, targetIds, deepWatch]);
 
   // `playerId` route param (web: ?playerId=): pick the tab that holds the
   // player, highlight their card briefly, scroll to it. Runs once per id, after
@@ -595,6 +625,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
           ListHeaderComponent={
             <>
             {pageHead}
+            {error && freeAgents && !loading ? <RefreshFailedStrip onRetry={() => setReloadToken((n) => n + 1)} /> : null}
             {loading ? (
               <SkeletonRows count={6} style={styles.loading} />
             ) : error && !freeAgents ? (
