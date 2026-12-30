@@ -6,6 +6,7 @@ import { useOpenExternal } from '../components/useOpenExternal';
 import { useDialog } from '../components/DialogHost';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -67,11 +68,10 @@ import { supportMailto } from '../lib/support';
 import { PUBLIC_PAGES } from '../lib/publicSite';
 import ModalFormCard, { ModalFormActions, ModalFormHint, ModalFormTitle } from '../components/ModalFormCard';
 import {
-  APP_STORE_SUBSCRIPTIONS_URL,
-  DELETE_ACCOUNT_APP_STORE_NOTE,
   DELETE_ACCOUNT_FAILED,
   DELETE_ACCOUNT_STRIPE_NOTE,
   DELETE_ACCOUNT_SUMMARY,
+  storeSubscriptionCopy,
 } from '../lib/accountDeletionCopy';
 import Icon from '../components/Icon';
 import ReportProblemSheet from '../components/ReportProblemSheet';
@@ -475,15 +475,18 @@ export default function MoreScreen({ navigation, route }: Props) {
   };
 
   const onDeleteAccount = () => {
+    const storeCopy = storeSubscriptionCopy(Platform.OS);
     dialog.confirm({
       title: 'Delete account?',
-      message: `${DELETE_ACCOUNT_SUMMARY}\n\n${DELETE_ACCOUNT_STRIPE_NOTE}\n\n${DELETE_ACCOUNT_APP_STORE_NOTE}`,
+      message: `${DELETE_ACCOUNT_SUMMARY}\n\n${DELETE_ACCOUNT_STRIPE_NOTE}\n\n${storeCopy.note}`,
       actions: [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Open Subscriptions',
+          text: storeCopy.buttonLabel,
+          // The store's own page for this phone (App Store on iOS, Google Play on Android); the dialog stays open behind it.
+          keepOpen: true,
           onPress: () => {
-            openExternal(APP_STORE_SUBSCRIPTIONS_URL);
+            openStoreSubscriptionSettings();
           },
         },
         {

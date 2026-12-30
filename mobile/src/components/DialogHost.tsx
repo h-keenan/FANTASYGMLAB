@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import AppText from './AppText';
 import FrostedBackdrop from './FrostedBackdrop';
@@ -13,7 +13,8 @@ import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
  * `const dialog = useDialog(); dialog.confirm({ title, message, actions })`. One dialog at a time; a newer one replaces the
  * current. Failures and confirmations that need no button go through `notify` (NoticeToast) instead.
  */
-export type DialogAction = { text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void };
+/** `keepOpen`: the button does its job (e.g. opens a store page) and the dialog stays, so the person can still decide. */
+export type DialogAction = { text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void; keepOpen?: boolean };
 export type DialogOptions = { title: string; message?: string; actions: DialogAction[] };
 type Dialog = { confirm: (options: DialogOptions) => void };
 
@@ -38,14 +39,18 @@ export function useDialog(): Dialog {
 
 function DialogView({ options, onClose }: { options: DialogOptions | null; onClose: () => void }) {
   const { colors } = useThemeMode();
+  const { height } = useWindowDimensions();
   const styles = useMemo(() => createStyles(colors), [colors]);
   if (!options) return null;
   const cancel = options.actions.find((a) => a.style === 'cancel');
   const others = options.actions.filter((a) => a.style !== 'cancel');
   const run = (a: DialogAction) => {
-    onClose();
+    if (!a.keepOpen) onClose();
     a.onPress?.();
   };
+  // A decision with a destructive button: the safe buttons are not louder than each other, and the cyan primary look is not used
+  // for a side action that would outrank Cancel.
+  const hasDestructive = others.some((a) => a.style === 'destructive');
   return (
     <Modal visible transparent animationType="fade" onRequestClose={() => (cancel ? run(cancel) : onClose())} statusBarTranslucent>
       <View style={styles.backdrop}>
@@ -53,10 +58,15 @@ function DialogView({ options, onClose }: { options: DialogOptions | null; onClo
         <View style={styles.card} accessibilityViewIsModal accessibilityRole="alert" testID="dialog">
           <FrostedBackdrop radius={radii.lg} />
           <AppText style={styles.title}>{options.title}</AppText>
-          {options.message ? <AppText style={styles.message}>{options.message}</AppText> : null}
+          {/* A long message (or a big text size) scrolls inside the card, so the buttons below are always reachable. */}
+          {options.message ? (
+            <ScrollView style={{ maxHeight: Math.round(height * 0.45), flexGrow: 0 }} showsVerticalScrollIndicator>
+              <AppText style={styles.message}>{options.message}</AppText>
+            </ScrollView>
+          ) : null}
           <View style={styles.actions}>
             {others.map((a) => (
-              <Button key={a.text} label={a.text} variant={a.style === 'destructive' ? 'danger' : 'primary'} onPress={() => run(a)} />
+              <Button key={a.text} label={a.text} variant={a.style === 'destructive' ? 'danger' : hasDestructive ? 'secondary' : 'primary'} onPress={() => run(a)} />
             ))}
             {cancel ? <Button label={cancel.text} variant="secondary" onPress={() => run(cancel)} /> : null}
           </View>
