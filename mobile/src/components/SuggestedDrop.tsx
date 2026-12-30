@@ -493,9 +493,9 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: spacing.sm,
       paddingVertical: 2,
       borderRadius: radii.pill,
-      backgroundColor: colors.accentSoft,
+      backgroundColor: colors.accentMuted,
     },
-    reasonChipText: { flexShrink: 1, fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
+    reasonChipText: { flexShrink: 1, fontSize: FS.label, fontWeight: '600', color: colors.textPrimary },
     altChip: {
       flexDirection: 'row',
       alignItems: 'center',

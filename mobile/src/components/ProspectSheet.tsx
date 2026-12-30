@@ -206,7 +206,7 @@ export default function ProspectSheet({
         <View style={styles.lock} testID="prospect-scout-lock">
           <ToneBadge label="Pro" color={colors.premium} />
           <AppText style={styles.lockText}>Grading prospects and following them is part of Pro.</AppText>
-          <Button label="See Pro" variant="primary" size="sm" onPress={() => navigation.navigate('Paywall')} />
+          <Button label="See Pro" variant="primary" size="sm" onPress={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} />
         </View>
       )}
     </View>
@@ -277,7 +277,7 @@ export default function ProspectSheet({
           <View style={styles.lock} testID="prospect-advanced-lock">
             <ToneBadge label="Pro" color={colors.premium} />
             <AppText style={styles.lockText}>Advanced metrics: PPA and usage</AppText>
-            <Button label="See Pro" variant="primary" size="sm" onPress={() => navigation.navigate('Paywall')} />
+            <Button label="See Pro" variant="primary" size="sm" onPress={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} />
           </View>
         ) : null}
         {series ? (

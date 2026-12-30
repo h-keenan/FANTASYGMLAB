@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -71,7 +72,7 @@ export default function PremiumLock({ title, description, feature, previewKey, l
         variant="primary"
         onPress={() => {
           trackUse(gateFeature, 'upsell_tapped', { tier: 'free' });
-          navigation.navigate('Paywall');
+          closeOverlaysThen(() => navigation.navigate('Paywall'));
         }}
         style={styles.button}
       />

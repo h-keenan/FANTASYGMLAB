@@ -747,35 +747,6 @@ export function SimSeeAll({ hidden, expanded, onToggle, noun }: { hidden: number
   );
 }
 
-/** A 40pt icon-only control for dense rows (queue, draft, change). The label is the accessible name. */
-export function SimIconButton({ label, onPress, pressed, primary = false, disabled = false, glyph }: { label: string; onPress: () => void; pressed?: boolean; primary?: boolean; disabled?: boolean; glyph: SimGlyphName }) {
-  const { colors } = useThemeMode();
-  const on = primary || pressed;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: pressed, disabled }}
-      hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
-      style={{
-        width: 40,
-        height: 36,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: radii.md,
-        borderWidth: 1,
-        borderColor: on ? colors.accent : colors.borderStrong ?? colors.border,
-        backgroundColor: primary || pressed ? colors.accentSoft ?? 'transparent' : 'transparent',
-        opacity: disabled ? 0.5 : 1,
-      }}
-    >
-      <SimGlyph name={glyph} color={on ? colors.accent : colors.textSecondary} size={16} />
-    </Pressable>
-  );
-}
-
 /** Green up / red down text for a points change. */
 export function SimTrend({ delta, suffix = '' }: { delta: number | null | undefined; suffix?: string }) {
   const { colors } = useThemeMode();
