@@ -105,6 +105,8 @@ export interface LeagueDayInfo {
   kind?: "friends";
   cadence_hours?: number;
   week_label?: string;
+  /** How many teams make the playoffs (the server's number; never counted from seeds). */
+  playoff_teams?: number;
 }
 
 export interface LeagueTonight {
@@ -356,7 +358,9 @@ export function dayLine(info: Pick<LeagueDayInfo, "day" | "season_days">): strin
 
 /** What the table is about: how many teams go on while the regular season runs, else the phase. */
 export function standingsNote(day: Pick<LeagueDayResponse, "league" | "standings">): string {
-  const seeded = day.standings.filter((r) => r.playoff_seed !== null).length;
+  const real = day.league.playoff_teams;
+  // A friend league only ever says the server's number; a ranked answer from an older server falls back to the seeds it lists.
+  const seeded = typeof real === "number" && real > 0 ? real : day.league.kind === "friends" ? 0 : day.standings.filter((r) => r.playoff_seed !== null).length;
   return day.league.phase === "regular" && seeded > 0 ? `Top ${seeded} make the playoffs` : phaseLabel(day.league.phase);
 }
 

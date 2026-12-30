@@ -120,6 +120,7 @@ def home(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str,
     return {
         "league": {"id": row["id"], "name": row["name"], "status": row["status"], "ranked": bool(row.get("ranked")),
                    "season_days": season_days, "day": min(season_days, max(1, state.week)), "week": state.week, "phase": _phase(snap, state),
+                   "playoff_teams": int(snap.settings.playoff_teams),
                    **_friend_summary(row), **({"cadence_hours": int(row["cadence_hours"])} if row.get("variant") == "private" else {}),
                    "game_time_utc": parse_time(row["starts_at"]).strftime("%H:%M"), "next_due_at": due,
                    "commands_close_at": iso(parse_time(due) - timedelta(minutes=CUTOFF_MINUTES)) if due else None,

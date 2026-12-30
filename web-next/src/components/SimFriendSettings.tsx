@@ -6,6 +6,8 @@ import { Button } from "@/components/Button";
 import { PillRow } from "@/components/PillRow";
 import { SetupField, SetupToggleGroup, SetupToggleRow } from "@/components/SimSetupParts";
 import { SectionHeading } from "@/components/SectionHeading";
+import { Sheet } from "@/components/ui/Sheet";
+import { ExpandRow } from "@/components/ui/ExpandRow";
 import { Surface } from "@/components/ui/Surface";
 import { api } from "@/lib/api";
 import { simErrorText } from "@/lib/simErrorText";
@@ -19,7 +21,9 @@ import {
   FRIEND_SETTINGS_SHOW,
   FRIEND_SETTINGS_TITLE,
   friendChangeLines,
+  friendChangesShown,
   friendChoiceText,
+  friendChosenNote,
   friendControl,
   friendEditBody,
   friendEditOutcome,
@@ -85,21 +89,52 @@ export function FriendSettingsFields({
       continue;
     }
     flush();
+    const note = friendChosenNote(f, values[f.key] ?? f.default);
     rows.push(
       <SetupField key={f.key} label={f.label}>
-        <PillRow
-          ariaLabel={f.label}
-          variant={f.choices ? "fill" : "scroll"}
-          options={friendFieldOptions(f).map((o) => ({ label: o.label, value: o.key }))}
-          active={String(values[f.key] ?? f.default)}
-          onSelect={(key) => onChange(f.key, friendParseValue(f, key))}
-        />
+        {friendControl(f) === "picker" ? (
+          <FriendPicker field={f} value={values[f.key] ?? f.default} onChange={(v) => onChange(f.key, v)} />
+        ) : (
+          <PillRow
+            ariaLabel={f.label}
+            variant="fill"
+            options={friendFieldOptions(f).map((o) => ({ label: o.label, value: o.key }))}
+            active={String(values[f.key] ?? f.default)}
+            onSelect={(key) => onChange(f.key, friendParseValue(f, key))}
+          />
+        )}
+        {note ? <p className="text-sm" style={muted} data-testid={`friend-note-${f.key}`}>{note}</p> : null}
         <Problem text={errors[f.key]} />
       </SetupField>,
     );
   }
   flush();
   return <div className="flex flex-col gap-4" data-testid="friend-settings-fields">{rows}</div>;
+}
+
+/** A choice whose words would not fit a phone: one row that opens the list in a sheet. */
+function FriendPicker({ field, value, onChange }: { field: FriendField; value: FriendValue; onChange: (v: FriendValue) => void }) {
+  const [open, setOpen] = useState(false);
+  const options = friendFieldOptions(field);
+  const current = options.find((o) => o.key === String(value))?.label ?? "";
+  return (
+    <>
+      <Button variant="secondary" fullWidth aria-haspopup="dialog" onClick={() => setOpen(true)}>{current || field.label}</Button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={field.label} size="sm">
+        <ul className="m-0 flex list-none flex-col p-0" role="radiogroup" aria-label={field.label}>
+          {options.map((o) => (
+            <li key={o.key}>
+              <button type="button" role="radio" aria-checked={String(value) === o.key} className="flex w-full items-center justify-between gap-3 text-left text-base"
+                style={{ minHeight: 48, color: "inherit" }} onClick={() => { onChange(friendParseValue(field, o.key)); setOpen(false); }}>
+                <span>{o.label}</span>
+                {String(value) === o.key ? <span className="text-sm font-semibold" style={muted}>Chosen</span> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
+    </>
+  );
 }
 
 /** What a friend league cannot do, each with its reason, so the host is told instead of left to look for it. */
@@ -164,17 +199,18 @@ export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, act
           {action}
         </div>
         <p className="text-sm" style={muted}>{view.headline}</p>
-        <details className="text-sm">
-          <summary className="cursor-pointer font-semibold" style={{ minHeight: 44, display: "flex", alignItems: "center" }}>All settings</summary>
-          <dl className="mt-1 flex flex-col gap-2">
-            {view.items.map((i) => (
-              <div key={i.key} className="flex flex-col">
-                <dt className="text-label font-semibold" style={muted}>{i.label}</dt>
-                <dd>{i.text}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
+        <ul className="m-0 flex list-none flex-col p-0">
+          <ExpandRow title="All settings" label="All settings" testId="friend-all-settings">
+            <dl className="flex flex-col gap-2 text-sm">
+              {view.items.map((i) => (
+                <div key={i.key} className="flex flex-col">
+                  <dt className="text-label font-semibold" style={muted}>{i.label}</dt>
+                  <dd>{i.text}</dd>
+                </div>
+              ))}
+            </dl>
+          </ExpandRow>
+        </ul>
       </div>
     </Surface>
   );
@@ -248,7 +284,9 @@ export function FriendSettingsEditor({
 
 /** Who changed what, and when in your own time zone. Members only (the server sends nobody else the list). */
 export function FriendChanges({ changes }: { changes: FriendChange[] | undefined }) {
-  const lines = friendChangeLines(changes);
+  const [all, setAll] = useState(false);
+  const { shown, hidden } = friendChangesShown(friendChangeLines(changes), all);
+  const lines = shown;
   return (
     <section className="flex flex-col gap-2" aria-label={FRIEND_CHANGES_TITLE} data-testid="friend-changes">
       <SectionHeading>{FRIEND_CHANGES_TITLE}</SectionHeading>
@@ -257,8 +295,8 @@ export function FriendChanges({ changes }: { changes: FriendChange[] | undefined
           <p className="p-4 text-sm" style={muted}>{FRIEND_CHANGES_EMPTY}</p>
         ) : (
           <ul>
-            {lines.map((l) => (
-              <li key={l.key} className="flex flex-col gap-1 p-4" style={{ borderTop: "1px solid var(--color-border)" }}>
+            {lines.map((l, i) => (
+              <li key={l.key} className="flex flex-col gap-1 p-4" style={i > 0 ? { borderTop: "1px solid var(--color-border)" } : undefined}>
                 <span className="text-sm">{l.text}</span>
                 <span className="text-caption" style={muted}>{l.when}</span>
               </li>
@@ -266,6 +304,7 @@ export function FriendChanges({ changes }: { changes: FriendChange[] | undefined
           </ul>
         )}
       </Surface>
+      {hidden > 0 || all ? <Button variant="ghost" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `Show all ${lines.length + hidden}`}</Button> : null}
     </section>
   );
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import {
-  FRIEND_CREATE_NOTE, FRIEND_DRAFTING_BODY, FRIEND_DRAFT_LIST_NOTE, FRIEND_DRAFT_LOCKED, FRIEND_DRAFT_RULE, FRIEND_LEAVE_PROMPT, FRIEND_LEFT_BODY, FRIEND_NOT_RANKED, FRIEND_UNAVAILABLE,
+  FRIEND_CREATE_NOTE, FRIEND_HOST_YOU, FRIEND_PILL_MAX_EACH, FRIEND_PILL_MAX_TOTAL, friendChangesShown, friendChosenNote, friendMainAction, friendStatusNote, type FriendField, FRIEND_DRAFTING_BODY, FRIEND_DRAFT_LIST_NOTE, FRIEND_DRAFT_LOCKED, FRIEND_DRAFT_RULE, FRIEND_LEAVE_PROMPT, FRIEND_LEFT_BODY, FRIEND_NOT_RANKED, FRIEND_UNAVAILABLE,
   friendChangeLines, friendChangedValues, friendChipLines, friendChoiceText, friendControl, friendEditBody, friendEditOutcome, friendFieldOptions, friendHostLine, friendInitialValues,
   friendIsStale, friendLastText, friendLeaguePath, friendLineupStatus, friendLineupTitle, friendListLine, friendListTag, friendLobbyWeekNote, friendOptionsOn, friendParseValue,
   friendPlayerLine, friendPoolScoring, friendReasonMessage, friendRefusal, friendStage, friendSummaryLine, friendThisWeekTitle, friendTonightText, friendWeekLine, isFriendLeague,
@@ -10,6 +12,7 @@ import {
 import {
   FRIEND_CHANGES, FRIEND_LOBBY_OPTIONS, FRIEND_OPTIONS, FRIEND_SETTINGS_VIEW, LEAGUE_HOME_PLAYING, LOBBY_AS_HOST, LOBBY_AS_VISITOR, LOBBY_DRAFTING, LOBBY_OWN_COPY, LOBBY_PLAYING,
 } from "./simFriendFixtures";
+import { standingsNote } from "./simLeagues";
 import { lobbyReasonMessage } from "./simLobby";
 
 const T = it;
@@ -18,6 +21,7 @@ const OK = (v: unknown, msg?: string) => expect(Boolean(v), msg).toBe(true);
 
 describe("simFriendLeague", () => {
 
+const SERVER_OPTIONS = JSON.parse(readFileSync(join(process.cwd(), "..", "tests", "fixtures", "friend_settings_options.json"), "utf8"));
 const MEMBER_CODE = [{ code: "K7QX2M", league_id: "L1" }, { code: "ZZZZZZ", league_id: null }];
 
 T("a lobby is a friend lobby only when the server sent settings", () => {
@@ -147,7 +151,7 @@ T("a friend league reads weeks from the response, never nights", () => {
   EQ(friendWeekLine(day.league), "Week 3 of 17");
   EQ(friendChipLines(day), ["Week 3 of 17", "Regular season", "48-hour weeks, standard", "2nd, 2-0"]);
   EQ(friendChipLines({ ...day, league: { ...day.league, day: 5, season_days: 14, cadence_hours: 72, week_label: "Slow" } })[0], "Week 5 of 14");
-  EQ(friendThisWeekTitle(day.league), "This week, week 3");
+  EQ(friendThisWeekTitle(day.league), "Week 3");
   EQ(friendTonightText(day.tonight), { title: "vs Blitz Bros", note: "" });
   EQ(friendTonightText({ kind: "bye", opponent: null }).title, "Bye week");
   EQ(friendTonightText(null).title, "No game this week");
@@ -161,8 +165,8 @@ T("league lists say friends and weeks, not ranked", () => {
   EQ(friendListLine({ status: "playing", day: 2, season_days: 17 }), "Week 3 of 17");
   EQ(friendListLine({ status: "open", day: 0, season_days: 17 }), "Drafting");
   EQ(friendListTag({ status: "open" }), "Drafting");
-  EQ(friendHostLine({ is_host: true, host_team: "X" }), "You are the host");
-  EQ(friendHostLine({ is_host: false, host_team: "Sunday Crew" }), "Host: Sunday Crew");
+  EQ(friendHostLine({ is_host: true, host_team: "X" }), "You are the commissioner");
+  EQ(friendHostLine({ is_host: false, host_team: "Sunday Crew" }), "Commissioner: Sunday Crew");
   EQ(friendHostLine({ is_host: false, host_team: null }), "");
   EQ(isFriendLeague({ kind: "friends" }), true);
   EQ(isFriendLeague({}), false);
@@ -180,5 +184,67 @@ T("no added line has a dash or an emoji", () => {
   const all = [FRIEND_DRAFT_RULE, FRIEND_DRAFT_LIST_NOTE, FRIEND_DRAFTING_BODY, FRIEND_LEAVE_PROMPT, FRIEND_CREATE_NOTE, FRIEND_NOT_RANKED, FRIEND_UNAVAILABLE, FRIEND_DRAFT_LOCKED, FRIEND_LEFT_BODY].join("\n");
   OK(!/[–—]/.test(all));
   OK(!/\p{Extended_Pictographic}/u.test(all));
+});
+
+T("every choice of every friend setting has a short pill word that fits a 360 point phone, or the field is drawn as a picker", () => {
+  const fields = (SERVER_OPTIONS.fields as unknown) as FriendField[];
+  OK(fields.length >= 10);
+  for (const f of fields) {
+    for (const o of friendFieldOptions(f)) {
+      OK(o.label.length > 0);
+      if (f.choices && typeof f.choices[0].id !== "boolean") OK(o.label !== f.choices.find((c) => String(c.id) === o.key)?.text || o.label.length <= 14, `${f.key} ${o.key} has no short word`);
+    }
+    const kind = friendControl(f);
+    if (kind === "choices") {
+      const words = friendFieldOptions(f).map((o) => o.label);
+      OK(words.every((w) => w.length <= FRIEND_PILL_MAX_EACH) && words.join("").length <= FRIEND_PILL_MAX_TOTAL, `${f.key} would clip`);
+    }
+    if (f.choices && typeof f.choices[0].id !== "boolean") EQ(kind, "choices"); // today every word choice has short words, so none falls to the picker
+  }
+});
+
+T("a new choice with no short word falls back to the server text and moves the row to the picker", () => {
+  const f: FriendField = { key: "brand_new", label: "New", choices: [{ id: "a", text: "A long sentence about the first way" }, { id: "b", text: "Another long sentence" }] } as FriendField;
+  EQ(friendFieldOptions(f)[0].label, "A long sentence about the first way");
+  EQ(friendControl(f), "picker");
+});
+
+T("the line under the pills is the chosen choice in the server's words", () => {
+  const f = (SERVER_OPTIONS.fields as unknown as FriendField[]).find((x) => x.key === "scoring") as FriendField;
+  EQ(friendChosenNote(f, "half"), "Half PPR (half a point per catch)");
+  EQ(friendChosenNote({ key: "bench", label: "Bench", min: 4, max: 10 } as FriendField, 6), "");
+});
+
+T("the commissioner is named as the commissioner in every line a person reads", () => {
+  const all = [FRIEND_DRAFT_RULE, FRIEND_DRAFT_LIST_NOTE, FRIEND_CREATE_NOTE, FRIEND_HOST_YOU, friendHostLine({ is_host: false, host_team: "X" }), friendStatusNote({ is_host: false, can_start: false, ai_seats: 3 }), friendReasonMessage("not_host") ?? "", ...FRIEND_CHANGES.map((c) => c.summary)].join("\n");
+  OK(!/\bhost\b/i.test(all), all);
+  OK(/commissioner/i.test(all));
+});
+
+T("Share link is the main button until a second person is in, then Start", () => {
+  EQ(friendMainAction({ can_start: false }), "share");
+  EQ(friendMainAction({ can_start: true }), "start");
+});
+
+T("the changes show the newest three and the rest behind Show all", () => {
+  const five = [1, 2, 3, 4, 5];
+  EQ(friendChangesShown(five, false), { shown: [1, 2, 3], hidden: 2 });
+  EQ(friendChangesShown(five, true), { shown: five, hidden: 0 });
+  EQ(friendChangesShown([1, 2, 3], false), { shown: [1, 2, 3], hidden: 0 });
+});
+
+T("the one status line of a friend lobby is short", () => {
+  EQ(friendStatusNote({ is_host: true, can_start: false, ai_seats: 11 }), "Starting needs 2 teams. Share the link.");
+  EQ(friendStatusNote({ is_host: true, can_start: true, ai_seats: 9 }), "AI GMs hold the 9 empty seats.");
+  EQ(friendStatusNote({ is_host: true, can_start: true, ai_seats: 0 }), "Every seat has a manager.");
+});
+
+
+T("the playoff count comes from the server's number, never from counting seeds in the table", () => {
+  const rows = [{ playoff_seed: 1 }, { playoff_seed: 2 }, { playoff_seed: 3 }, { playoff_seed: null }];
+  const mk = (league: Record<string, unknown>) => ({ league: { phase: "regular", ...league }, standings: rows }) as unknown as Parameters<typeof standingsNote>[0];
+  EQ(standingsNote(mk({ kind: "friends", playoff_teams: 6 })), "Top 6 make the playoffs");
+  EQ(standingsNote(mk({ kind: "friends" })), "Regular season"); // no number: say nothing about it
+  EQ(standingsNote(mk({ playoff_teams: 4 })), "Top 4 make the playoffs");
 });
 });

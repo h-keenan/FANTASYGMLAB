@@ -173,9 +173,9 @@ export function FriendDraftList({ code, scoring, locked }: { code: string; scori
                 <Button size="sm" variant="secondary" onClick={() => saver.current?.retry()}>Try again</Button>
               </div>
             ) : null}
-            <p className="text-label font-semibold" style={muted}>{friendQueueNote(queue.ids.length, SIM_QUEUE_MAX)}</p>
+            {queued.length === 0 ? null : <p className="text-label font-semibold" style={muted}>{friendQueueNote(queue.ids.length, SIM_QUEUE_MAX)}</p>}
             {queued.length === 0 ? (
-              <EmptyState title="Nobody on your list" subtitle={FRIEND_DRAFT_LIST_EMPTY} />
+              <p className="text-sm" style={muted} data-testid="friend-draft-empty">{FRIEND_DRAFT_LIST_EMPTY}</p>
             ) : (
               <Surface padding="none">
                 {queued.map((p, i) => (
