@@ -5,17 +5,22 @@ import {
   CARD_LOOKS,
   CARD_STYLE_LOAD_ERROR,
   CARD_STYLE_SAVE_ERROR,
+  RIM_WIDTH,
   GAUNTLET_PRIZE_LINE,
   cardLook,
   cardStylesFailed,
   chosenName,
   hasAccent,
+  metalStops,
+  orderStyles,
   pickerStyles,
+  proMark,
   saveFailureText,
   tileCaption,
   tileLabel,
   tileMark,
   tileTappable,
+  washedSurface,
   type CardStylesResponse,
 } from './simCardStyles.ts';
 import {
@@ -31,7 +36,6 @@ import {
   STYLES_SOME_EARNED,
   STYLES_UNAVAILABLE,
 } from './simCardStylesFixtures.ts';
-import { mixHex } from './simLeagueRanks.ts';
 import { leaguesUnavailable } from './simLeagues.ts';
 
 const EM_DASH = String.fromCharCode(0x2014);
@@ -59,13 +63,36 @@ describe('the looks', () => {
     assert.deepEqual(Object.values(CARD_LOOKS).filter((l) => l.rim === 'double').map((l) => l.id).sort(), ['daily_champion', 'gauntlet_champion']);
   });
 
-  it('keeps every rim at 3 to 1 or better against the card surface in light and dark (text always uses theme colours)', () => {
+  it('keeps text at 4.5 to 1 or better on the washed card face in light and dark, from the real colours', () => {
+    const themes = [{ name: 'dark', surface: '#1f2226', text: '#f7f8fa', muted: '#e5e7eb' }, { name: 'light', surface: '#f8fbfd', text: '#101820', muted: '#34424d' }];
     for (const look of Object.values(CARD_LOOKS)) {
-      const dark = contrast(mixHex(look.base, '#f7f8fa', 0.3), '#1f2226');
-      const light = contrast(mixHex(look.base, '#101820', 0.3), '#f8fbfd');
-      assert.ok(dark >= 3, `${look.id} dark ${dark.toFixed(2)}`);
-      assert.ok(light >= 3, `${look.id} light ${light.toFixed(2)}`);
+      for (const t of themes) {
+        const face = washedSurface(look, t.surface);
+        assert.ok(contrast(t.text, face) >= 4.5, `${look.id} ${t.name} primary ${contrast(t.text, face).toFixed(2)}`);
+        assert.ok(contrast(t.muted, face) >= 4.5, `${look.id} ${t.name} muted ${contrast(t.muted, face).toFixed(2)}`);
+      }
     }
+  });
+
+  it('draws a metal rim: light, dark, light, 3 points wide, and the foil clearly apart from the gold edge', () => {
+    assert.equal(RIM_WIDTH, 3);
+    for (const look of Object.values(CARD_LOOKS)) {
+      const [a, b, c] = metalStops(look);
+      assert.ok(luminance(a) > luminance(b) && a === c, look.id);
+    }
+    assert.notEqual(CARD_LOOKS.gold_foil.base, CARD_LOOKS.gold_edge.base);
+    assert.equal(CARD_LOOKS.gold_foil.sheen, 'strong');
+    assert.equal(CARD_LOOKS.gold_edge.sheen, 'none');
+    assert.ok(contrast(metalStops(CARD_LOOKS.gold_foil)[0], metalStops(CARD_LOOKS.gold_edge)[0]) >= 1 && luminance(metalStops(CARD_LOOKS.gold_foil)[1]) !== luminance(metalStops(CARD_LOOKS.gold_edge)[1]));
+  });
+
+  it('orders the tiles: in use first, open best first, locked easiest first, and the same answer always gives the same order', () => {
+    const ids = (r: CardStylesResponse) => orderStyles(r.styles ?? []).map((s) => s.id);
+    assert.deepEqual(ids(STYLES_SOME_EARNED), ['steel', 'bronze', 'starter', 'gold_foil', 'daily_champion', 'gold_edge', 'platinum', 'diamond', 'gauntlet_champion']);
+    assert.deepEqual(ids(STYLES_GAUNTLET_CHAMPION).slice(0, 3), ['gauntlet_champion', 'gold_edge', 'steel']);
+    assert.deepEqual(ids(STYLES_SOME_EARNED), ids({ ...STYLES_SOME_EARNED }));
+    assert.equal(proMark(STYLES_SOME_EARNED.styles!.find((s) => s.id === 'gold_foil')!), 'PRO');
+    assert.equal(proMark(STYLES_SOME_EARNED.styles!.find((s) => s.id === 'bronze')!), '');
   });
 
   it('shows an accent only for a real style that is not the plain starter', () => {

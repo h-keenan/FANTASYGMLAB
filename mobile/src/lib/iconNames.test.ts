@@ -8,8 +8,8 @@ import { ICON_DEFAULT_LABEL, ICON_NAMES, ICON_SIZES, iconA11y, resolveIconSize }
 import { ICON_PATHS } from "./iconPaths.ts";
 
 describe("icon vocabulary (app twin)", () => {
-  it("has the 23 reviewed variants with no duplicates", () => {
-    assert.equal(ICON_NAMES.length, 23);
+  it("has the 24 reviewed variants with no duplicates", () => {
+    assert.equal(ICON_NAMES.length, 24);
     assert.equal(new Set(ICON_NAMES).size, ICON_NAMES.length);
   });
   it("gives every name path data and a default label, and nothing extra", () => {

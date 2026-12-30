@@ -12,7 +12,7 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { ReportReasonChips, muted } from "@/components/SimLeagueParts";
 import { useLeagueLoad, useNow } from "@/components/SimLeagueHooks";
 import { GradeRing, MoveChip, RankBar, RankShield } from "@/components/SimRankParts";
-import { CardNameTag, CardRing, CardStylePicker, cardFrameStyle } from "@/components/SimCardStyles";
+import { CardNameTag, CardRing, CardSkin, CardStylePicker } from "@/components/SimCardStyles";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { DeskColumns } from "@/components/ui/DeskColumns";
 import { Icon } from "@/components/ui/Icon";
@@ -457,8 +457,9 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
       sideSize="wide"
       main={
         <>
-          <Surface variant="primary" style={hasAccent(profile.card) ? cardFrameStyle(cardLook(profile.card!.id)) : undefined}>
-            <div className="flex flex-col gap-4" data-testid="profile-card" data-card-style={profile.card?.id}>
+          <Surface variant="primary" style={{ position: "relative" }}>
+            {hasAccent(profile.card) ? <CardSkin look={cardLook(profile.card!.id)} radius="var(--radius-panel)" /> : null}
+            <div className="relative flex flex-col gap-4" data-testid="profile-card" data-card-style={profile.card?.id}>
               <div className="flex items-center gap-3">
                 <SimTeamLogo name={profile.team_name} size="hero" />
                 <div className="flex min-w-0 flex-1 flex-col">
