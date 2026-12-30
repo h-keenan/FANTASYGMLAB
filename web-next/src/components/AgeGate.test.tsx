@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AgeGate } from "./AgeGate";
 
@@ -11,6 +11,8 @@ function fillAndSubmit(month: string, day: string, year: string) {
 }
 
 describe("AgeGate", () => {
+  beforeEach(() => window.localStorage.clear());
+
   it("calls onConfirmed for a valid adult date of birth", () => {
     const onConfirmed = vi.fn();
     render(<AgeGate onConfirmed={onConfirmed} />);
@@ -29,6 +31,22 @@ describe("AgeGate", () => {
 
     expect(onConfirmed).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(/must be at least/i);
+  });
+
+  it("still blocks after a reload, keeps no date of birth, and asks again a day later", () => {
+    const first = render(<AgeGate onConfirmed={vi.fn()} />);
+    fillAndSubmit("1", "1", String(new Date().getFullYear() - 10));
+    first.unmount();
+
+    const reload = render(<AgeGate onConfirmed={vi.fn()} />);
+    expect(screen.queryByLabelText("Birth year")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(/must be at least/i);
+    reload.unmount();
+
+    expect(Object.keys(window.localStorage)).toEqual(["fgl:age-gate-blocked-at"]);
+    window.localStorage.setItem("fgl:age-gate-blocked-at", String(Date.now() - 25 * 60 * 60 * 1000));
+    render(<AgeGate onConfirmed={vi.fn()} />);
+    expect(screen.getByLabelText("Birth year")).toBeInTheDocument();
   });
 
   // The real bug: SignInForm nests this inside its own <form> during
