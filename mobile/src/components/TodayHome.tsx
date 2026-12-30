@@ -9,6 +9,7 @@ import Icon from './Icon';
 import OvrGauge from './OvrGauge';
 import PercentileBar from './PercentileBar';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import PressableScale from './PressableScale';
 import SectionHeading from './SectionHeading';
 import TierGems from './TierGems';
@@ -175,21 +176,26 @@ export function TodayLineupMeters({ rows, week, onSeeAll }: { rows: ReadonlyArra
           const caption = projectionCaption(r);
           const fillColor = r.onPace === false ? colors.warning : colors.success;
           return (
-            <View key={r.key} style={[styles.lineupRow, i > 0 && styles.divider]} testID="today-lineup-row">
-              <PlayerAvatarSlot player={{ id: r.playerId, name: r.name, position: r.position, team: r.team, tier: null }} tier="row" />
-              <View style={styles.lineupText}>
-                <AppText style={styles.lineupName}>{shortPlayerName(r.name)}</AppText>
-                <AppText style={styles.muted} numberOfLines={1}>{[r.slot, r.team, r.injury, r.sub].filter(Boolean).join(' · ')}</AppText>
-              </View>
-              <View style={styles.lineupValue}>
-                {r.value != null ? <AppText style={[styles.lineupPoints, { color: r.valueKind === 'points' ? (r.onPace === false ? colors.textPrimary : colors.successBright) : colors.textPrimary }]}>{r.value}</AppText> : null}
-                {r.fill != null ? (
-                  <View style={styles.meter} accessibilityRole="progressbar" accessibilityLabel={caption ?? 'projected'} accessibilityValue={{ min: 0, max: 100, now: Math.round(r.fill * 100) }}>
-                    <View style={[styles.meterFill, { width: `${Math.round(r.fill * 100)}%`, backgroundColor: fillColor }]} />
+            <View key={r.key} style={i > 0 && styles.divider} testID="today-lineup-row">
+              {/* The whole row opens the player, not just his photo. */}
+              <PlayerTap player={{ id: r.playerId, name: r.name, position: r.position, team: r.team, tier: null }}>
+                <View style={styles.lineupRow}>
+                  <PlayerAvatarSlot player={{ id: r.playerId, name: r.name, position: r.position, team: r.team, tier: null }} tier="row" />
+                  <View style={styles.lineupText}>
+                    <AppText style={styles.lineupName}>{shortPlayerName(r.name)}</AppText>
+                    <AppText style={styles.muted} numberOfLines={1}>{[r.slot, r.team, r.injury, r.sub].filter(Boolean).join(' · ')}</AppText>
                   </View>
-                ) : null}
-                {caption ? <AppText style={styles.muted}>{caption}</AppText> : null}
-              </View>
+                  <View style={styles.lineupValue}>
+                    {r.value != null ? <AppText style={[styles.lineupPoints, { color: r.valueKind === 'points' ? (r.onPace === false ? colors.textPrimary : colors.successBright) : colors.textPrimary }]}>{r.value}</AppText> : null}
+                    {r.fill != null ? (
+                      <View style={styles.meter} accessibilityRole="progressbar" accessibilityLabel={caption ?? 'projected'} accessibilityValue={{ min: 0, max: 100, now: Math.round(r.fill * 100) }}>
+                        <View style={[styles.meterFill, { width: `${Math.round(r.fill * 100)}%`, backgroundColor: fillColor }]} />
+                      </View>
+                    ) : null}
+                    {caption ? <AppText style={styles.muted}>{caption}</AppText> : null}
+                  </View>
+                </View>
+              </PlayerTap>
             </View>
           );
         })}
