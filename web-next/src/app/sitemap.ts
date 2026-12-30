@@ -1,11 +1,10 @@
 import type { MetadataRoute } from "next";
 
 import legalContent from "@/data/legalContent.json";
-import { isPageEligible } from "@/lib/seo/content";
+import { indexablePlayerSlugs } from "@/lib/seo/content";
 import { fetchBoard } from "@/lib/seo/publicValues";
 import { GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
 import { CHART_PATH, HUB_PATH, PLAYER_PATH, RANKINGS_PATH, SEO_POSITIONS, SITE_URL, TRADE_ANALYZER_PUBLIC_PATH } from "@/lib/seo/site";
-import { assignSlugs } from "@/lib/seo/slug";
 import { fetchPlayoffSos, hasUsableSos } from "@/lib/seo/playoffSos";
 import { MIN_ROOKIES, rookieRows } from "@/lib/seo/rookies";
 import { playoffSosInSeason, PLAYOFF_SOS_PATH, ROOKIE_RANKINGS_PATH, rookieContentInSeason, seasonMoment } from "@/lib/seasonalLanding";
@@ -46,15 +45,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       entries.push({ url: `${BASE_URL}${RANKINGS_PATH(position)}`, lastModified: stamp });
     }
     entries.push({ url: `${BASE_URL}${CHART_PATH}`, lastModified: stamp });
-    const eligible = board.players.filter(isPageEligible);
-    const slugs = assignSlugs(eligible);
-    for (const player of eligible) {
-      const slug = slugs.get(player.player_id);
-      if (slug) entries.push({ url: `${BASE_URL}${PLAYER_PATH(slug)}`, lastModified: stamp });
+    // Only players whose page exists (the page 404s a thin one), so the sitemap never lists a missing URL.
+    const superflex = await fetchBoard("superflex").catch(() => null);
+    for (const slug of indexablePlayerSlugs(board, superflex).values()) {
+      entries.push({ url: `${BASE_URL}${PLAYER_PATH(slug)}`, lastModified: stamp });
     }
     // Season-gated rookie page: listed only after the draft and only when the board has a real rookie class.
     if (rookieContentInSeason(seasonMoment())) {
-      const superflex = await fetchBoard("superflex").catch(() => null);
       if (rookieRows(board, superflex).length >= MIN_ROOKIES) entries.push({ url: `${BASE_URL}${ROOKIE_RANKINGS_PATH}`, lastModified: stamp });
     }
   } catch {

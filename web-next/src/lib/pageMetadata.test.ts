@@ -9,6 +9,11 @@ describe("pageMetadata", () => {
     expect(pageMetadata("league-rankings").title).toBe("League Rankings · FantasyDesk");
   });
 
+  it("a signed-in-only page asks search engines not to index it", () => {
+    expect(pageMetadata("gm-game", { signedInOnly: true }).robots).toEqual({ index: false, follow: false });
+    expect(pageMetadata("gm-game").robots).toBeUndefined();
+  });
+
   it("falls back to the brand for an unknown segment", () => {
     expect(pageMetadata("nope").title).toBe("FantasyDesk");
   });
