@@ -1,4 +1,5 @@
 import { bandColor } from '../lib/verdictToneTheme';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -78,7 +79,7 @@ export default function TradeOddsEffect({
   if (!response) return null;
   if (response.reason === 'premium_required') {
     return (
-      <PressableScale onPress={() => navigation.navigate('Paywall')} testID="trade-odds-upsell">
+      <PressableScale onPress={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} testID="trade-odds-upsell">
         <AppText style={styles.caption}>
           {response.upsell?.title ?? 'See how a trade moves your odds'}. <AppText style={styles.upgrade}>Pro</AppText> <Icon name="arrow-right" size="sm" color={colors.premium} />
         </AppText>

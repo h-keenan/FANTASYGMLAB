@@ -1,4 +1,5 @@
 import HelpLink from '../components/HelpLink';
+import { keepSelectedPackage } from '../lib/paywallSelection';
 import { PAYWALL_TRIAL_REASSURANCE, annualSavingsPercent } from '../lib/paywallCopy';
 import { PRO_PAGE_COPY, haveRows, planNote, proGroups, savingBadge } from '../lib/proPageView';
 import { planOf } from '../lib/plan';
@@ -172,7 +173,8 @@ export default function PaywallScreen({ navigation, route }: Props) {
         current?.availablePackages.find((p) => p.identifier === 'annual') ??
         current?.availablePackages[0] ??
         null;
-      setSelectedId(preferred?.identifier ?? null);
+      // A refresh keeps the plan the person picked while it still exists; only a missing or first pick falls back to the default.
+      setSelectedId((picked) => keepSelectedPackage(picked, current?.availablePackages ?? [], preferred?.identifier ?? null));
       setLoadError(null);
     } catch {
       if (!mountedRef.current) return;

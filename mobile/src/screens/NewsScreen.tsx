@@ -153,9 +153,11 @@ export default function NewsScreen({ route }: { route?: { params?: NewsParams } 
   const requestedTab = params?.initialTab;
   const [tab, setTab] = useState<NewsTab>(resolveNewsTab(requestedTab, playerId ? null : params?.leagueId));
   // Picked from the GM orb, a roundup push or an old Recaps link while News is already open.
+  // Every navigation to News is a new request, even with an equal tab (the orb's "My League" while News already sits on it after a local switch): the effect keys on the params object,
+  // which each navigate replaces; a re-render keeps the same object, so a local tab switch is never overridden (same rule as TradesScreen).
   useEffect(() => {
     if (requestedTab) setTab(requestedTab);
-  }, [requestedTab]);
+  }, [params]);
   // Both panes stay mounted once opened and the other is hidden, so switching back keeps the NFL list, its scroll and its filter.
   const [leagueVisited, setLeagueVisited] = useState(tab === 'league');
   useEffect(() => {
@@ -316,6 +318,8 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
   const [alerts, setAlerts] = useState<AlertsResponse | null>(null);
   const rosterLeagueId = lastLeague?.leagueId ?? null;
   useEffect(() => {
+    // Another league's roster alerts never stay under this one: a failed read leaves none, not the old league's.
+    setAlerts(null);
     if (playerId || !rosterLeagueId) return;
     let cancelled = false;
     api
@@ -340,7 +344,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
             title="Player news"
             info={<InfoMark label="player news" lines={[`Recent injury, role, transaction, and off-field items that mention ${playerName || 'this player'}.`]} />}
           />
-          <Button label="All news" variant="ghost" onPress={() => navigation.setParams({ playerId: undefined, playerName: undefined })} testID="news-all" />
+          <Button label="All news" variant="ghost" onPress={() => navigation.setParams({ playerId: undefined, playerName: undefined, initialTab: undefined })} testID="news-all" />
         </>
       ) : (
         <View style={styles.controls} testID="news-controls">

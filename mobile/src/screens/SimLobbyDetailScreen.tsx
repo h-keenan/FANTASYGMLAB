@@ -9,8 +9,8 @@ export default function SimLobbyDetailScreen({ navigation, route }: NativeStackS
   return (
     <SimLobbyDetailView
       code={lobbyNormalizeCode(route.params.code)}
-      onGone={() => navigation.replace('SimLobby')}
-      onOpenHub={() => navigation.replace('SimLobby')}
+      onGone={() => navigation.popTo('SimLobby')}
+      onOpenHub={() => navigation.popTo('SimLobby')}
       onOpenDraft={(gameId) => navigation.navigate('GmGame', { gameId })}
     />
   );

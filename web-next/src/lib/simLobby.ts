@@ -158,6 +158,21 @@ export function lobbyPremiumNote(): string {
   return "Joining is free. You get 1 free sim season to try it, then Pro to keep creating.";
 }
 
+/**
+ * What the "create" card says, true for the plan the person is on (the server's `can_create`: Pro, or a Free account whose one
+ * free sim season is still unused). Only a Free account that has used it is told creating needs Pro and shown the Pro tag and button.
+ */
+export function lobbyCreateCard(options: Pick<SimLobbyOptions, "is_premium" | "free_season_used" | "can_create"> | null): {
+  title: string;
+  note: string;
+  line: string | null;
+  needsPro: boolean;
+} {
+  if (options?.is_premium) return { title: "Create a league", note: "Included with Pro. Joining is free for everyone.", line: null, needsPro: false };
+  if (options?.can_create) return { title: "Create a league", note: lobbyPremiumNote(), line: lobbyFreeSeasonLine(options), needsPro: false };
+  return { title: "Creating a league needs Pro", note: "Joining is free. Your free sim season is used, so creating another league needs Pro.", line: lobbyFreeSeasonLine(options), needsPro: true };
+}
+
 /** The first rows of the member list, and how many are folded behind "Show all". */
 export function lobbyMembersShown(members: SimLobbyMember[], expanded: boolean): { shown: SimLobbyMember[]; hidden: number } {
   if (expanded || members.length <= LOBBY_MEMBERS_SHOWN) return { shown: members, hidden: 0 };

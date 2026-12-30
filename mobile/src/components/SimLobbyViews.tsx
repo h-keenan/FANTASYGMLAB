@@ -13,6 +13,7 @@ import ErrorState from './ErrorState';
 import GridBackground from './GridBackground';
 import Input from './Input';
 import LeagueCrest from './LeagueCrest';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import SectionHeading from './SectionHeading';
 import { SkeletonCard } from './Skeleton';
 import Tag from './Tag';
@@ -30,12 +31,11 @@ import {
   lobbyCodeReady,
   lobbyCreateBlock,
   lobbyEmptyCopy,
-  lobbyFreeSeasonLine,
+  lobbyCreateCard,
   lobbyJoinLink,
   lobbyMembersShown,
   lobbyNormalizeCode,
   lobbyOpenSeatsLine,
-  lobbyPremiumNote,
   lobbyReasonMessage,
   lobbySeatsFilled,
   lobbySeatsLine,
@@ -93,8 +93,12 @@ export function SimLobbyHubView({ onOpen, onCreate }: { onOpen: (code: string) =
   const [error, setError] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [attempt, setAttempt] = useState(0);
+  // The list is read again every time the page comes back into view (after Back from a league that was left or deleted, or a new one
+  // was created), keeping what is on screen until the new answer lands.
+  const focused = useIsFocused();
 
   useEffect(() => {
+    if (!focused) return undefined;
     let cancelled = false;
     api
       .listSimLobbies(lobbyTabHours(tab))
@@ -110,7 +114,7 @@ export function SimLobbyHubView({ onOpen, onCreate }: { onOpen: (code: string) =
     return () => {
       cancelled = true;
     };
-  }, [tab, attempt]);
+  }, [tab, attempt, focused]);
 
   const empty = lobbyEmptyCopy(tab);
   return (
@@ -127,7 +131,8 @@ export function SimLobbyHubView({ onOpen, onCreate }: { onOpen: (code: string) =
         </View>
       </Surface>
       <SegmentedControl options={LOBBY_TABS} active={tab} onChange={(key) => { setLobbies(null); setError(null); setTab(key); }} />
-      {error ? (
+      {error && lobbies !== null ? <RefreshFailedStrip onRetry={() => setAttempt((n) => n + 1)} /> : null}
+      {error && lobbies === null ? (
         <ErrorState compact message={error} onRetry={() => { setError(null); setLobbies(null); setAttempt((n) => n + 1); }} />
       ) : lobbies === null ? (
         <SkeletonCard />
@@ -235,15 +240,20 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
           </View>
         </View>
       </Surface>
-      <Surface open>
-        <View style={styles.titleRow}>
-          <AppText style={styles.cardTitle}>Creating a league needs Pro</AppText>
-          <Tag label="Pro" tone="caution" />
-        </View>
-        <AppText style={styles.body}>{lobbyPremiumNote()}</AppText>
-        <AppText style={styles.strong}>{lobbyFreeSeasonLine(options)}</AppText>
-        {options.can_create ? null : <Button label="See Pro" variant="secondary" onPress={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} />}
-      </Surface>
+      {(() => {
+        const card = lobbyCreateCard(options);
+        return (
+          <Surface open>
+            <View style={styles.titleRow}>
+              <AppText style={styles.cardTitle}>{card.title}</AppText>
+              {card.needsPro ? <Tag label="Pro" tone="caution" /> : null}
+            </View>
+            <AppText style={styles.body}>{card.note}</AppText>
+            {card.line ? <AppText style={styles.strong}>{card.line}</AppText> : null}
+            {card.needsPro ? <Button label="See Pro" variant="secondary" onPress={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} /> : null}
+          </Surface>
+        );
+      })()}
       {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
       <Button label="Create league" loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onPress={() => void create()} />
     </LobbyScroll>
@@ -380,9 +390,9 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
       </Surface>
       <SectionHeading title="Who is in" />
       <Surface open padding="none">
-        {shown.map((m) => (
+        {shown.map((m, i) => (
           <ListRow
-            key={`${m.team_name}-${m.is_host}-${m.is_you}`}
+            key={`${i}-${m.team_name}`}
             avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
             title={m.team_name}
             subtitle={m.is_you ? (m.is_host ? 'You, commissioner' : 'You') : m.is_host ? 'Commissioner' : undefined}

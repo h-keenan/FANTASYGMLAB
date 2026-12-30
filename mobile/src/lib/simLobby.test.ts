@@ -5,6 +5,7 @@ import {
   LOBBY_TABS,
   lobbyCodeReady,
   lobbyCreateBlock,
+  lobbyCreateCard,
   lobbyJoinLink,
   lobbyMembersShown,
   lobbyNormalizeCode,
@@ -62,4 +63,18 @@ test('waiting vs started copy and the start reasons', () => {
     assert.notEqual(lobbyReasonMessage(r), lobbyReasonMessage('nope'));
     assert.doesNotMatch(lobbyReasonMessage(r), /—|…/u);
   }
+});
+
+test('the create card tells the truth for Free with a free season, Free without, and Pro', () => {
+  const free = lobbyCreateCard({ is_premium: false, free_season_used: false, can_create: true });
+  assert.equal(free.needsPro, false);
+  assert.doesNotMatch(free.title, /needs Pro/);
+  assert.equal(free.line, 'Free season: unused');
+  const spent = lobbyCreateCard({ is_premium: false, free_season_used: true, can_create: false });
+  assert.equal(spent.needsPro, true);
+  assert.match(spent.title, /needs Pro/);
+  const pro = lobbyCreateCard({ is_premium: true, free_season_used: true, can_create: true });
+  assert.equal(pro.needsPro, false);
+  assert.equal(pro.line, null);
+  for (const c of [free, spent, pro]) assert.doesNotMatch(`${c.title} ${c.note}`, /—|…/u);
 });
