@@ -649,7 +649,7 @@ function ScheduleRow({ week }: { week: ScheduleWeek }) {
         </View>
       ) : projection.note ? (
         <View style={styles.scheduleProjectionCol}>
-          <AppText style={styles.scheduleProjectionMuted} numberOfLines={2}>
+          <AppText style={styles.scheduleProjectionMuted}>
             {projection.note}
           </AppText>
         </View>
@@ -1601,7 +1601,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     content.push(...overview);
   }
 
-  if (loading) {
+  // Only the Overview and Stats bodies wait for the quick view; Schedule, Career, News and Trends have their own reads and show at once.
+  if (loading && (activeTab === 'overview' || activeTab === 'stats')) {
     // Card shapes stand in for the tab's body, so the page reads as "content is coming" under tabs that are already in place.
     content.push(
       <View key="loading" style={styles.statsSkeletonWrap}>
@@ -2047,7 +2048,7 @@ function createStyles(colors: ThemeColors) {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  scheduleWeekCol: { width: 52 },
+  scheduleWeekCol: { minWidth: 52 },
   scheduleWeekLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
   scheduleOpponentCol: { flex: 1 },
   scheduleOpponent: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
@@ -2057,7 +2058,7 @@ function createStyles(colors: ThemeColors) {
   // Far-right projection slot — a supporting figure, sized/weighted well
   // below scheduleOpponent (the row's one dominant identity) so it never
   // reads as a second competing number.
-  scheduleProjectionCol: { width: 64, alignItems: 'flex-end', marginLeft: spacing.sm },
+  scheduleProjectionCol: { minWidth: 64, maxWidth: '40%', alignItems: 'flex-end', marginLeft: spacing.sm },
   scheduleProjectionLabel: {
     fontSize: FS.caption,
     fontWeight: '700',

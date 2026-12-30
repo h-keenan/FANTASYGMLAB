@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { usePullRefresh } from '../lib/usePullRefresh';
 import { Linking, RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
@@ -532,7 +533,13 @@ export function NewsRow({
         </AppText>
       ) : null}
       {alsoReportedLine(item) ? <AppText style={styles.footerMeta}>{alsoReportedLine(item)}</AppText> : null}
-      {footerBits.length > 0 ? <AppText style={styles.footerMeta}>{footerBits.join(' · ')}</AppText> : null}
+      {footerBits.length > 0 || item.link ? (
+        <View style={styles.footerRow}>
+          <AppText style={[styles.footerMeta, styles.footerGrow]}>{footerBits.join(' · ')}</AppText>
+          {/* An arrow only when the row opens the article, like the website. */}
+          {item.link ? <Ionicons name="arrow-forward" size={14} color={colors.textTertiary} /> : null}
+        </View>
+      ) : null}
     </PressableScale>
   );
 }
@@ -549,6 +556,8 @@ function createRowStyles(colors: ThemeColors) {
     titleHero: { fontSize: FS.titleSm, fontWeight: fontWeights.bold },
     summary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
     footerMeta: { fontSize: FS.caption, color: colors.textTertiary, marginTop: spacing.xs },
+    footerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    footerGrow: { flex: 1 },
   });
 }
 

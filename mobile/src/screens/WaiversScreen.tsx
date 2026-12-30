@@ -1204,7 +1204,8 @@ function createStyles(colors: ThemeColors) {
     borderBottomRightRadius: radii.md,
   },
   freeAgentDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  freeAgentStale: { opacity: 0.55 },
+  // Dim, but not so far that secondary text drops under 3:1 contrast in light mode.
+  freeAgentStale: { opacity: 0.75 },
   freeAgentIdentity: { alignSelf: 'stretch' },
   freeAgentTrailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: spacing.xs, paddingBottom: spacing.xs },
   freeAgentValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.accent },
