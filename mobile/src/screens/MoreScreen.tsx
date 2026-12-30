@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useValuationLens } from '../context/ValuationLensContext';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import { useNotice } from '../components/NoticeToast';
 import { useOpenExternal } from '../components/useOpenExternal';
@@ -126,10 +127,12 @@ const PUSH_CATEGORY_LABELS: Array<{ value: PushCategory; label: string; descript
 function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; leagueName?: string }) {
   const [data, setData] = useState<GuillotineResponse | null>(null);
   const [nonce, setNonce] = useState(0);
+  const { lens, lensReady } = useValuationLens(leagueId);
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
     api
-      .getLeagueGuillotine(leagueId)
+      .getLeagueGuillotine(leagueId, { lens })
       .then((res) => {
         if (!cancelled) setData(res);
       })
@@ -137,7 +140,7 @@ function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; lea
     return () => {
       cancelled = true;
     };
-  }, [leagueId, nonce]);
+  }, [leagueId, lens, lensReady, nonce]);
   if (!data?.ok || data.league_type_override === undefined) return null;
   return (
     <View style={{ gap: 8, marginBottom: spacing.lg }} testID="league-settings">

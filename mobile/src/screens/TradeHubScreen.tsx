@@ -139,7 +139,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
   // already counted, never re-requests or re-ranks anything.
   const [impactFilter, setImpactFilter] = useState<ImpactTagKey | null>(null);
   const [positionFilter, setPositionFilter] = useState<string | null>(null);
-  const { lens } = useValuationLens(leagueId);
+  const { lens, lensReady } = useValuationLens(leagueId);
 
   // "All Trades" — the concept sheet's second Trade Hub tab: browse ideas
   // across every roster in the league, not just the caller's own. Kept as
@@ -204,6 +204,8 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
   const lastSettledStrategy = useRef<TeamStrategy | null>(null);
   const hasRequested = useRef(false);
   useEffect(() => {
+    // Ideas are read under the league's own lens; wait until it is known so a redraft league never shows Dynasty ideas first.
+    if (!lensReady) return;
     const previous = lastSettledStrategy.current;
     lastSettledStrategy.current = settledStrategy;
     const isInitialSettle = hasRequested.current && previous === null && settledStrategy !== null;
@@ -212,7 +214,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
     setAdUnlocks(0);
     setImpactFilter(null);
     void load('auto', 0, lens);
-  }, [load, settledStrategy, lens]);
+  }, [load, settledStrategy, lens, lensReady]);
 
   const onWatchAd = useCallback(async () => {
     if (watchingAd) return;

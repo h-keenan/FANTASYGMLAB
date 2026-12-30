@@ -405,7 +405,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { strategy } = useGmStance(leagueId);
-  const { lens } = useValuationLens(leagueId);
+  const { lens, lensReady } = useValuationLens(leagueId);
 
   const [roster, setRoster] = useState<LineupPlayer[]>([]);
   const [loadingRoster, setLoadingRoster] = useState(true);
@@ -427,6 +427,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
 
   useFocusEffect(
     useCallback(() => {
+      if (!lensReady) return undefined;
       let cancelled = false;
       setRosterError(null);
       setRosterNotice(null);
@@ -463,7 +464,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
       return () => {
         cancelled = true;
       };
-    }, [leagueId, lens, rosterReloadToken]),
+    }, [leagueId, lens, lensReady, rosterReloadToken]),
   );
 
   // An answer only applies to the exact package it was asked about: editing the package or the return scope, or switching league, retires

@@ -1,4 +1,5 @@
 import type { TabIconName } from '../lib/tabIcons';
+import { useValuationLens } from '../context/ValuationLensContext';
 import { usePullRefresh } from '../lib/usePullRefresh';
 import { useNotice } from '../components/NoticeToast';
 import { ProjectionWeatherChip } from '../components/WeatherReasonChip';
@@ -960,6 +961,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { player, leagueId, leagueName } = route.params;
+  // The same Value view as the screen this player was opened from (one lens per league, shared by every screen).
+  const { lens, lensReady } = useValuationLens(leagueId);
   // Gates this query until the persisted AsyncStorage cache has finished
   // hydrating back into the in-memory QueryClient — same guard
   // Dashboard/Matchup/Teams/MyTeam use, so it never fires before last
@@ -1093,9 +1096,10 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     // player shape with no rank fields to pass in route params, so this
     // screen always fetches the real league-adjusted rank itself instead of
     // trusting whatever (if anything) the tapped-from screen supplied.
+    if (!lensReady) return undefined;
     let cancelled = false;
     api
-      .getPlayerRankInLeague(leagueId, player.player_id)
+      .getPlayerRankInLeague(leagueId, player.player_id, { lens })
       .then((result) => {
         if (cancelled) return;
         if (!result.player) {
@@ -1126,7 +1130,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, player.player_id]);
+  }, [leagueId, lens, lensReady, player.player_id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1144,9 +1148,10 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   }, [player.player_id]);
 
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
     api
-      .getLeagueMyTeam(leagueId)
+      .getLeagueMyTeam(leagueId, { lens })
       .then((result) => {
         if (cancelled || result.reason) return;
         setRosterRec(findRosterRecommendation(result.starters, result.bench, player.player_id));
@@ -1158,7 +1163,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, player.player_id]);
+  }, [leagueId, lens, lensReady, player.player_id]);
 
   useEffect(() => {
     let cancelled = false;

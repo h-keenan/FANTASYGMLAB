@@ -1,4 +1,5 @@
 import { TERMS } from '../lib/terms';
+import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import AfterFirstPaint from '../components/AfterFirstPaint';
@@ -112,36 +113,39 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const queryClient = useQueryClient();
   // Gates the queries below until the persisted AsyncStorage cache has
   // finished hydrating back into the in-memory QueryClient.
-  const isRestoring = useIsRestoring();
+  const isRestoringCache = useIsRestoring();
+  // The league's valuation lens: every read here sends it and carries it in its cache key, and none starts until it is known (no Dynasty flash in a redraft league).
+  const { lens, lensReady } = useValuationLens(leagueId);
+  const isRestoring = isRestoringCache || !lensReady;
 
   const myTeamQuery = useQuery({
-    queryKey: queryKeys.myTeam(leagueId),
-    queryFn: () => api.getLeagueMyTeam(leagueId),
+    queryKey: queryKeys.myTeam(leagueId, lens),
+    queryFn: () => api.getLeagueMyTeam(leagueId, { lens }),
     enabled: !isRestoring,
   });
   // Best-effort enrichment (Team Snapshot's rank/archetype); shares the cache
   // entry Dashboard and Teams use.
   const teamRankingsQuery = useQuery({
-    queryKey: queryKeys.teamRankings(leagueId),
-    queryFn: () => api.getLeagueTeamRankings(leagueId),
+    queryKey: queryKeys.teamRankings(leagueId, lens),
+    queryFn: () => api.getLeagueTeamRankings(leagueId, { lens }),
     enabled: !isRestoring,
   });
   // Best-effort: per-position room statuses for the position tiles.
   const needsQuery = useQuery({
-    queryKey: queryKeys.myTeamNeeds(leagueId),
-    queryFn: () => api.getLeagueMyTeamNeeds(leagueId),
+    queryKey: queryKeys.myTeamNeeds(leagueId, lens),
+    queryFn: () => api.getLeagueMyTeamNeeds(leagueId, { lens }),
     enabled: !isRestoring,
   });
   // Best-effort: only keeper leagues return tags/candidates.
   // League settings (moved here from Today's More): the league-type override.
   const guillotineQuery = useQuery({
-    queryKey: queryKeys.guillotine(leagueId),
-    queryFn: () => api.getLeagueGuillotine(leagueId),
+    queryKey: queryKeys.guillotine(leagueId, lens),
+    queryFn: () => api.getLeagueGuillotine(leagueId, { lens }),
     enabled: !isRestoring,
   });
   const keepersQuery = useQuery({
-    queryKey: queryKeys.keepers(leagueId),
-    queryFn: () => api.getLeagueKeepers(leagueId),
+    queryKey: queryKeys.keepers(leagueId, lens),
+    queryFn: () => api.getLeagueKeepers(leagueId, { lens }),
     enabled: !isRestoring,
   });
   const keepers = keepersQuery.data?.is_keeper_league ? keepersQuery.data : null;
@@ -163,7 +167,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
       // Only what is older than its freshness window (or was invalidated by an edit): this tab stays mounted, so a plain
       // invalidate here would refetch both requests on every return to it.
       const now = Date.now();
-      for (const queryKey of [queryKeys.myTeam(leagueId), queryKeys.teamRankings(leagueId)]) {
+      for (const queryKey of [queryKeys.myTeam(leagueId, lens), queryKeys.teamRankings(leagueId, lens)]) {
         if (shouldRefetchOnFocus(queryClient.getQueryState(queryKey), now, STALE_TIME_MS)) {
           void queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
         }
@@ -177,9 +181,9 @@ export default function MyTeamScreen({ route, navigation }: Props) {
     setPullRefreshing(true);
     try {
       await Promise.allSettled([
-        queryClient.refetchQueries({ queryKey: queryKeys.myTeam(leagueId), exact: true }),
-        queryClient.refetchQueries({ queryKey: queryKeys.teamRankings(leagueId), exact: true }),
-        queryClient.refetchQueries({ queryKey: queryKeys.myTeamNeeds(leagueId), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.myTeam(leagueId, lens), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.teamRankings(leagueId, lens), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.myTeamNeeds(leagueId, lens), exact: true }),
       ]);
     } finally {
       setPullRefreshing(false);
@@ -447,16 +451,17 @@ function KeeperCandidatesRow({ keepers, leagueId }: { keepers: KeepersResponse; 
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const queryClient = useQueryClient();
+  const { lens } = useValuationLens(leagueId);
   const onPenalty = useCallback(
     (key: string) => {
       const penalty = Number(key);
-      queryClient.setQueryData<KeepersResponse>(queryKeys.keepers(leagueId), (prev) =>
+      queryClient.setQueryData<KeepersResponse>(queryKeys.keepers(leagueId, lens), (prev) =>
         prev ? { ...prev, round_penalty: penalty } : prev,
       );
-      const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.keepers(leagueId) });
+      const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.keepers(leagueId, lens) });
       api.setKeeperRoundPenalty(leagueId, penalty).then(refresh).catch(refresh);
     },
-    [leagueId, queryClient],
+    [leagueId, lens, queryClient],
   );
   const candidates = keepers.candidates ?? [];
   return (

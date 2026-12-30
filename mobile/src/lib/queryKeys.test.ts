@@ -8,14 +8,14 @@ import { queryKeys } from './queryKeys.ts';
 
 test('queryKeys: two different users requesting the same league id get different keys', () => {
   setCurrentAuthScopeUserId('user-a');
-  const aliceKey = queryKeys.dashboard('league-123');
+  const aliceKey = queryKeys.dashboard('league-123', 'Dynasty');
 
   setCurrentAuthScopeUserId('user-b');
-  const bobKey = queryKeys.dashboard('league-123');
+  const bobKey = queryKeys.dashboard('league-123', 'Dynasty');
 
   assert.notDeepEqual(aliceKey, bobKey);
-  assert.deepEqual(aliceKey, ['user', 'user-a', 'league', 'league-123', 'dashboard']);
-  assert.deepEqual(bobKey, ['user', 'user-b', 'league', 'league-123', 'dashboard']);
+  assert.deepEqual(aliceKey, ['user', 'user-a', 'league', 'league-123', 'dashboard', 'Dynasty']);
+  assert.deepEqual(bobKey, ['user', 'user-b', 'league', 'league-123', 'dashboard', 'Dynasty']);
 
   setCurrentAuthScopeUserId(null);
 });
@@ -24,14 +24,14 @@ test('queryKeys: user A -> user B cannot read back user A\'s cached server data 
   const client = new QueryClient();
 
   setCurrentAuthScopeUserId('user-a');
-  client.setQueryData(queryKeys.dashboard('league-123'), { headline: "Alice's private dashboard data" });
-  assert.deepEqual(client.getQueryData(queryKeys.dashboard('league-123')), {
+  client.setQueryData(queryKeys.dashboard('league-123', 'Dynasty'), { headline: "Alice's private dashboard data" });
+  assert.deepEqual(client.getQueryData(queryKeys.dashboard('league-123', 'Dynasty')), {
     headline: "Alice's private dashboard data",
   });
 
   setCurrentAuthScopeUserId('user-b');
   // Same league id, different (now-current) user — must not see Alice's data.
-  assert.equal(client.getQueryData(queryKeys.dashboard('league-123')), undefined);
+  assert.equal(client.getQueryData(queryKeys.dashboard('league-123', 'Dynasty')), undefined);
 
   setCurrentAuthScopeUserId(null);
   client.clear();
@@ -39,8 +39,8 @@ test('queryKeys: user A -> user B cannot read back user A\'s cached server data 
 
 test('queryKeys: same user, same league id -> same key (cache-first behavior preserved)', () => {
   setCurrentAuthScopeUserId('user-a');
-  const first = queryKeys.myTeam('league-456');
-  const second = queryKeys.myTeam('league-456');
+  const first = queryKeys.myTeam('league-456', 'Dynasty');
+  const second = queryKeys.myTeam('league-456', 'Dynasty');
   assert.deepEqual(first, second);
   setCurrentAuthScopeUserId(null);
 });

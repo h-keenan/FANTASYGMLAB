@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useValuationLens } from '../context/ValuationLensContext';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
@@ -191,7 +192,10 @@ function RankingsPanel({
   // finished hydrating back into the in-memory QueryClient — same guard
   // Dashboard/Matchup use, so a query here never fires before last session's
   // cached response is restored.
-  const isRestoring = useIsRestoring();
+  const isRestoringCache = useIsRestoring();
+  // The league's valuation lens: every read here sends it and carries it in its cache key, and none starts until it is known (no Dynasty flash in a redraft league).
+  const { lens, lensReady } = useValuationLens(leagueId);
+  const isRestoring = isRestoringCache || !lensReady;
 
   const teamProfilesQuery = useQuery({
     queryKey: queryKeys.teamProfiles(leagueId),
@@ -210,11 +214,11 @@ function RankingsPanel({
   });
   // Same endpoint Dashboard's League Pulse section and MyTeamScreen's Team
   // Snapshot both fetch — shares one cache entry under
-  // queryKeys.teamRankings(leagueId) instead of each screen hitting it
+  // queryKeys.teamRankings(leagueId, lens) instead of each screen hitting it
   // independently.
   const teamRankingsQuery = useQuery({
-    queryKey: queryKeys.teamRankings(leagueId),
-    queryFn: () => api.getLeagueTeamRankings(leagueId),
+    queryKey: queryKeys.teamRankings(leagueId, lens),
+    queryFn: () => api.getLeagueTeamRankings(leagueId, { lens }),
     enabled: !isRestoring,
   });
 
@@ -255,8 +259,8 @@ function RankingsPanel({
       void queryClient.invalidateQueries({ queryKey: queryKeys.teamProfiles(leagueId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.leagueRosters(leagueId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.myRoster(leagueId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.teamRankings(leagueId) });
-    }, [queryClient, leagueId]),
+      void queryClient.invalidateQueries({ queryKey: queryKeys.teamRankings(leagueId, lens) });
+    }, [queryClient, leagueId, lens]),
   );
 
   // Metric-independent roster data, derived from the four queries above —

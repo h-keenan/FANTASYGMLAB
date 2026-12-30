@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useValuationLens } from '../context/ValuationLensContext';
 import { CaveatChip, WeatherNoteLine } from '../components/CaveatChip';
 import { edgeCountsLine, imputedCaveat, lineupBasisLine, weatherNote } from '../lib/computedSurface';
 import { AppState, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -28,6 +29,7 @@ import GuillotineCard from '../components/GuillotineCard';
 import GridBackground from '../components/GridBackground';
 import { ComparisonHeader, SlotList } from '../components/MatchupLineup';
 import { PlayerCard } from '../components/PlayerCardKit';
+import { shouldRefetchOnFocus } from '../lib/focusRefetch';
 import { usePullRefresh } from '../lib/usePullRefresh';
 import { feedKey, liveFeedStore } from '../lib/liveFeed';
 import { playerCardFromStarter } from '../lib/playerCard';
@@ -161,7 +163,10 @@ export default function MatchupScreen({ route, navigation }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName } = route.params;
   const queryClient = useQueryClient();
-  const isRestoring = useIsRestoring();
+  const isRestoringCache = useIsRestoring();
+  // The league's valuation lens: every read here sends it and carries it in its cache key, and none starts until it is known (no Dynasty flash in a redraft league).
+  const { lens, lensReady } = useValuationLens(leagueId);
+  const isRestoring = isRestoringCache || !lensReady;
   // Shares its cache entry with DashboardScreen's own matchup fetch.
   // Live scores: while the server says games are live (`live`/`poll_after_seconds`) and
   // this screen is focused + the app foregrounded, refetch every 30-60 s (React Query also
@@ -175,10 +180,10 @@ export default function MatchupScreen({ route, navigation }: Props) {
   const failures = useRef(0);
   const retryAfter = useRef<number | undefined>(undefined);
   const matchupQuery = useQuery({
-    queryKey: queryKeys.matchup(leagueId),
+    queryKey: queryKeys.matchup(leagueId, lens),
     queryFn: async () => {
       try {
-        const result = await api.getLeagueMatchup(leagueId);
+        const result = await api.getLeagueMatchup(leagueId, { lens });
         // Derive Live feed events from consecutive polls (in-memory, per matchup).
         liveFeedStore.ingest(feedKey(leagueId, result.week), result, Date.now());
         failures.current = 0;
@@ -207,16 +212,16 @@ export default function MatchupScreen({ route, navigation }: Props) {
     setNowMs(Date.now());
     const tick = setInterval(() => setNowMs(Date.now()), 5000);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void queryClient.invalidateQueries({ queryKey: queryKeys.matchup(leagueId) });
+      if (state === 'active') void queryClient.invalidateQueries({ queryKey: queryKeys.matchup(leagueId, lens) });
     });
     return () => {
       clearInterval(tick);
       sub.remove();
     };
-  }, [queryClient, leagueId, isFocused]);
+  }, [queryClient, leagueId, lens, isFocused]);
   const guillotineQuery = useQuery({
-    queryKey: queryKeys.guillotine(leagueId),
-    queryFn: () => api.getLeagueGuillotine(leagueId),
+    queryKey: queryKeys.guillotine(leagueId, lens),
+    queryFn: () => api.getLeagueGuillotine(leagueId, { lens }),
     enabled: !isRestoring,
   });
   const guillotine = guillotineQuery.data?.is_guillotine ? guillotineQuery.data : null;
@@ -262,8 +267,14 @@ export default function MatchupScreen({ route, navigation }: Props) {
 
   useFocusEffect(
     useCallback(() => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.matchup(leagueId) });
-    }, [queryClient, leagueId]),
+      // Only what is past its freshness window (30 s, none while live), invalidated, or failed: a plain invalidate refired the read on every tab return.
+      if (!lensReady) return;
+      const queryKey = queryKeys.matchup(leagueId, lens);
+      const live = queryClient.getQueryData<{ live?: boolean }>(queryKey)?.live === true;
+      if (shouldRefetchOnFocus(queryClient.getQueryState(queryKey), Date.now(), live ? 0 : 30_000)) {
+        void queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
+      }
+    }, [queryClient, leagueId, lens, lensReady]),
   );
 
   if (loading) {

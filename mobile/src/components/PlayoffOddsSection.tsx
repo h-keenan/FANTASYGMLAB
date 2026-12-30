@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useValuationLens } from '../context/ValuationLensContext';
 import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
@@ -35,6 +36,7 @@ const REASONS: Record<string, string> = {
 export default function PlayoffOddsSection({ leagueId, leagueName, myRosterId }: { leagueId: string; leagueName: string; myRosterId: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { lens } = useValuationLens(leagueId);
   const [state, setState] = useState<'idle' | 'loading' | 'error' | 'ready'>('idle');
   const [teams, setTeams] = useState<PlayoffOddsTeam[]>([]);
   const [asOf, setAsOf] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export default function PlayoffOddsSection({ leagueId, leagueName, myRosterId }:
     setState('loading');
     setNote(null);
     api
-      .getLeaguePlayoffOdds(leagueId)
+      .getLeaguePlayoffOdds(leagueId, { lens })
       .then((res) => {
         if (res.is_premium === false) setLocked(res.upsell ?? { title: '', body: '' });
         setTeams(res.teams ?? []);

@@ -1,4 +1,5 @@
 import { TERMS } from '../lib/terms';
+import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
@@ -121,6 +122,7 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
   const { showExplanations } = useDensity();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { ownerName, playerIds, leagueId, leagueName, rosterId } = route.params;
+  const { lens, lensReady } = useValuationLens(leagueId);
   const [players, setPlayers] = useState<RankedPlayer[]>([]);
   const [ranking, setRanking] = useState<TeamRanking | null>(null);
   const [leagueSize, setLeagueSize] = useState(0);
@@ -140,6 +142,7 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
 
   useFocusEffect(
     useCallback(() => {
+      if (!lensReady) return undefined;
       let cancelled = false;
 
       async function load() {
@@ -147,9 +150,9 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
         setLoading(true);
         try {
           const [rankingsResult, summariesById, teamRankingsResult] = await Promise.all([
-            api.getLeagueRankings(leagueId, { limit: 300 }),
+            api.getLeagueRankings(leagueId, { lens, limit: 300 }),
             api.getPlayers(playerIds),
-            api.getLeagueTeamRankings(leagueId).catch(() => ({ ok: true as const, teams: [], reason: 'unavailable' })),
+            api.getLeagueTeamRankings(leagueId, { lens }).catch(() => ({ ok: true as const, teams: [], reason: 'unavailable' })),
           ]);
           if (cancelled) return;
 
@@ -176,7 +179,7 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
       return () => {
         cancelled = true;
       };
-    }, [leagueId, playerIds, rosterId, reloadToken]),
+    }, [leagueId, lens, lensReady, playerIds, rosterId, reloadToken]),
   );
 
   const sections = useMemo<RosterSection[]>(() => {

@@ -10,10 +10,10 @@ const ok = { status: 'success' };
 test('persists the Today-critical keys for a signed-in user', () => {
   setCurrentAuthScopeUserId('u1');
   for (const queryKey of [
-    queryKeys.dashboard('L1'),
-    queryKeys.teamRankings('L1'),
-    queryKeys.matchup('L1'),
-    queryKeys.seasonSim('L1'),
+    queryKeys.dashboard('L1', 'Dynasty'),
+    queryKeys.teamRankings('L1', 'Dynasty'),
+    queryKeys.matchup('L1', 'Dynasty'),
+    queryKeys.seasonSim('L1', 'Dynasty'),
     queryKeys.mePlan(),
   ]) {
     assert.equal(shouldPersistQuery({ queryKey, state: ok }), true, JSON.stringify(queryKey));
@@ -24,10 +24,10 @@ test('persists the Today-critical keys for a signed-in user', () => {
 test('excludes large / rarely-needed queries', () => {
   setCurrentAuthScopeUserId('u1');
   for (const queryKey of [
-    queryKeys.myTeam('L1'),
+    queryKeys.myTeam('L1', 'Dynasty'),
     queryKeys.leagueRankings('L1'),
     queryKeys.leagueRosters('L1'),
-    queryKeys.waivers('L1'),
+    queryKeys.waivers('L1', 'Dynasty'),
     queryKeys.recap('L1'),
     queryKeys.portfolio(),
     queryKeys.playerQuickView('p1'),
@@ -41,22 +41,22 @@ test('excludes large / rarely-needed queries', () => {
 test('excludes loading and error state even for allowed keys', () => {
   setCurrentAuthScopeUserId('u1');
   for (const status of ['pending', 'error']) {
-    assert.equal(shouldPersistQuery({ queryKey: queryKeys.dashboard('L1'), state: { status } }), false);
+    assert.equal(shouldPersistQuery({ queryKey: queryKeys.dashboard('L1', 'Dynasty'), state: { status } }), false);
   }
   setCurrentAuthScopeUserId(null);
 });
 
 test('excludes the anonymous scope and non-user-rooted keys', () => {
   setCurrentAuthScopeUserId(null);
-  assert.equal(shouldPersistQuery({ queryKey: queryKeys.dashboard('L1'), state: ok }), false);
+  assert.equal(shouldPersistQuery({ queryKey: queryKeys.dashboard('L1', 'Dynasty'), state: ok }), false);
   assert.equal(shouldPersistQuery({ queryKey: ['league', 'L1', 'dashboard'], state: ok }), false);
 });
 
 test('persisted keys stay per-user: two users produce different persisted keys', () => {
   setCurrentAuthScopeUserId('a');
-  const a = queryKeys.dashboard('L1');
+  const a = queryKeys.dashboard('L1', 'Dynasty');
   setCurrentAuthScopeUserId('b');
-  const b = queryKeys.dashboard('L1');
+  const b = queryKeys.dashboard('L1', 'Dynasty');
   assert.notDeepEqual(a, b);
   assert.equal(shouldPersistQuery({ queryKey: a, state: ok }), true);
   assert.equal(shouldPersistQuery({ queryKey: b, state: ok }), true);
@@ -65,4 +65,15 @@ test('persisted keys stay per-user: two users produce different persisted keys',
 
 test('cache version was bumped past the unfiltered-blob version', () => {
   assert.ok(Number(PERSISTED_QUERY_CACHE_VERSION) > 2);
+});
+
+test('a lens is part of the persisted entry: Dynasty and Non-Dynasty are different keys, both persisted', () => {
+  setCurrentAuthScopeUserId('u1');
+  const dynasty = queryKeys.dashboard('L1', 'Dynasty');
+  const redraft = queryKeys.dashboard('L1', 'Non-Dynasty');
+  assert.notDeepEqual(dynasty, redraft);
+  assert.equal(shouldPersistQuery({ queryKey: redraft, state: ok }), true);
+  // The pre-lens 5-segment shape is no longer written.
+  assert.equal(shouldPersistQuery({ queryKey: ['user', 'u1', 'league', 'L1', 'dashboard'], state: ok }), false);
+  setCurrentAuthScopeUserId(null);
 });

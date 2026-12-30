@@ -1,4 +1,5 @@
 import StructuredRow, { StructuredRowList } from '../components/StructuredRow';
+import { useValuationLens } from '../context/ValuationLensContext';
 import TeamNameLink from '../components/TeamNameLink';
 import TeamAvatar from '../components/TeamAvatar';
 import { cardRows, signalPills, signalSpokenLabel, strategyTone } from '../lib/draftSignals';
@@ -78,6 +79,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName } = route.params;
+  const { lens, lensReady } = useValuationLens(leagueId);
   // The "Live room" tab exists only while a Sleeper draft is in progress or paused (best-effort discovery;
   // null until known, so a requested 'live' tab shows Overview first and switches once a live draft is found).
   const [liveDraft, setLiveDraft] = useState(false);
@@ -123,61 +125,65 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
+      // The page waits only for the Draft Center read itself. Picks, your roster, the live-draft check and your needs are
+      // best-effort extras: each fills in when it arrives and none can blank or delay the cards already painted.
+      if (!lensReady) return undefined;
       (async () => {
         try {
-          // Picks and the caller's own roster are additive to the screen —
-          // neither should be able to blank out the posture/insight cards
-          // that were already here, so both degrade to "no pick browser"
-          // rather than surfacing an error.
-          const [result, picksResult, myRoster, discovery] = await Promise.all([
-            api.getLeagueDraftCenter(leagueId),
-            api
-              .getLeagueDraftPicks(leagueId)
-              .catch(() => ({ ok: true as const, picks: [] as DraftPickAsset[], reason: 'unavailable' })),
-            api.getMyRoster(leagueId).catch(() => null),
-            // Best-effort: decides whether the Live room tab is shown.
-            api.getLiveDraftDiscovery(leagueId).catch(() => null),
-          ]);
+          const result = await api.getLeagueDraftCenter(leagueId, { lens });
           if (cancelled) return;
           setError(null);
           // Free callers: the Prospects tab and the pick module stay free, so keep loading what they need.
           const isLocked = result.is_premium === false;
           setLocked(isLocked ? (result.upsell ?? { title: '', body: '' }) : null);
-          setLiveDraft(hasLiveDraft(discovery?.drafts));
-          // Best-effort roster needs for the Top prospects module's fit tags; no needs just means no tags.
-          void api
-            .getLeagueMyTeamNeeds(leagueId)
-            .then((r) => {
-              if (!cancelled && r?.position_groups) setNeedPositions(needPositionsFrom(r.position_groups));
-            })
-            .catch(() => {});
-          if (isLocked) {
-            setPicks(picksResult.picks);
-            setMyRosterId(String(myRoster?.roster?.roster_id ?? ''));
-            return;
+          if (!isLocked) {
+            setPosture(result.posture);
+            setPostureReason(result.posture_reason);
+            setDecisionCards(result.decision_cards);
+            setRookieBoard(result.rookie_adp_board);
+            setPartnerCards(result.partner_cards);
+            setReason(result.reason);
           }
-          setPosture(result.posture);
-          setPostureReason(result.posture_reason);
-          setDecisionCards(result.decision_cards);
-          setRookieBoard(result.rookie_adp_board);
-          setPartnerCards(result.partner_cards);
-          setReason(result.reason);
+          setLoading(false);
+        } catch (err) {
+          if (!cancelled) {
+            setError(toUserErrorMessage(err, 'Failed to load Draft Center.'));
+            setLoading(false);
+          }
+          return;
+        }
+        // Neither the pick browser nor the roster may blank the posture/insight cards, so each degrades to "no pick browser".
+        const picksRead = api
+          .getLeagueDraftPicks(leagueId, { lens })
+          .catch(() => ({ ok: true as const, picks: [] as DraftPickAsset[], reason: 'unavailable' }));
+        const rosterRead = api.getMyRoster(leagueId).catch(() => null);
+        void Promise.all([picksRead, rosterRead]).then(([picksResult, myRoster]) => {
+          if (cancelled) return;
           setPicks(picksResult.picks);
           const resolvedRosterId = String(myRoster?.roster?.roster_id ?? '');
           setMyRosterId(resolvedRosterId);
-          // Nothing to scope to without a resolved roster — don't strand the
-          // user on an empty "My Picks" tab they can't fill.
+          // Nothing to scope to without a resolved roster: don't strand the user on an empty "My Picks" tab they can't fill.
           if (!resolvedRosterId) setPickScope('league');
-        } catch (err) {
-          if (!cancelled) setError(toUserErrorMessage(err, 'Failed to load Draft Center.'));
-        } finally {
-          if (!cancelled) setLoading(false);
-        }
+        });
+        // Best-effort: decides whether the Live room tab is shown.
+        void api
+          .getLiveDraftDiscovery(leagueId)
+          .catch(() => null)
+          .then((discovery) => {
+            if (!cancelled) setLiveDraft(hasLiveDraft(discovery?.drafts));
+          });
+        // Best-effort roster needs for the Top prospects module's fit tags; no needs just means no tags.
+        void api
+          .getLeagueMyTeamNeeds(leagueId, { lens })
+          .then((r) => {
+            if (!cancelled && r?.position_groups) setNeedPositions(needPositionsFrom(r.position_groups));
+          })
+          .catch(() => {});
       })();
       return () => {
         cancelled = true;
       };
-    }, [leagueId, reloadToken]),
+    }, [leagueId, lens, lensReady, reloadToken]),
   );
   const retry = useCallback(() => {
     setError(null);
@@ -227,13 +233,8 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
     );
   }
 
-  if (reason && !locked) {
-    return (
-      <View style={[styles.center, { paddingTop: headerHeight }]}>
-        <EmptyState icon="time-outline" title="Draft Center isn't ready yet" subtitle="Try again in a bit." actionLabel="Check again" onPressAction={retry} />
-      </View>
-    );
-  }
+  // Not ready (the draft read has no board yet): the tabs stay, so Prospects and Picks remain reachable; Overview carries the note.
+  const notReady = Boolean(reason) && !locked;
 
   return (
     <View style={styles.root}>
@@ -281,7 +282,13 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
           </View>
         ) : null}
 
-        {tab === 'overview' && !locked ? (
+        {tab === 'overview' && notReady ? (
+          <View style={styles.center}>
+            <EmptyState icon="time-outline" title="Draft Center isn't ready yet" subtitle="Try again in a bit." actionLabel="Check again" onPressAction={retry} />
+          </View>
+        ) : null}
+
+        {tab === 'overview' && !locked && !notReady ? (
           <>
         {posture ? (
           <CompactModule

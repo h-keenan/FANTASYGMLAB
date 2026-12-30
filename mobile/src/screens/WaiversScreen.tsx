@@ -157,7 +157,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const [openRowId, setOpenRowId] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [deepLinkMissing, setDeepLinkMissing] = useState(false);
-  const { lens } = useValuationLens(leagueId);
+  const { lens, lensReady } = useValuationLens(leagueId);
   const [staleAsOf, setStaleAsOf] = useState<string | null>(null);
   const [freeAgents, setFreeAgents] = useState<WaiverPlayer[] | null>(null);
   // IDP leagues only; empty otherwise.
@@ -214,6 +214,8 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const loadedAt = useRef<{ key: string; at: number } | null>(null);
   useFocusEffect(
     useCallback(() => {
+      // No read until the league's lens is known (web: lensReady), so a redraft league never paints Dynasty numbers first.
+      if (!lensReady) return undefined;
       let cancelled = false;
       const loadKey = `${leagueId}|${lens}|${reloadToken}`;
       if (loadedAt.current && loadedAt.current.key === loadKey && Date.now() - loadedAt.current.at < WAIVERS_FOCUS_FRESH_MS) return undefined;
@@ -256,7 +258,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
       return () => {
         cancelled = true;
       };
-    }, [leagueId, lens, reloadToken]),
+    }, [leagueId, lens, lensReady, reloadToken]),
   );
 
   // The loaded wire is the top 300 free agents; a typed search also asks the

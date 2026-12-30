@@ -274,16 +274,16 @@ export default function PlayersScreen({ route, navigation }: Props) {
   useEffect(() => {
     if (requestedTab) setTab(requestedTab);
   }, [requestedTab]);
-  const { lens } = useValuationLens(leagueId);
+  const { lens, lensReady } = useValuationLens(leagueId);
   // Prospects' "For my league" overlay (needs + your pick slots), loaded the first time the tab opens; best-effort.
   const [scoutingLens, setScoutingLens] = useState<ScoutingLens | null>(null);
   useEffect(() => {
-    if (tab !== 'prospects' || scoutingLens) return;
+    if (tab !== 'prospects' || scoutingLens || !lensReady) return;
     let cancelled = false;
     Promise.all([
-      api.getLeagueDraftPicks(leagueId).then((r) => r.picks, () => [] as DraftPickAsset[]),
+      api.getLeagueDraftPicks(leagueId, { lens }).then((r) => r.picks, () => [] as DraftPickAsset[]),
       api.getMyRoster(leagueId).then((r) => String(r?.roster?.roster_id ?? ''), () => ''),
-      api.getLeagueMyTeamNeeds(leagueId).then((r) => r?.position_groups ?? null, () => null),
+      api.getLeagueMyTeamNeeds(leagueId, { lens }).then((r) => r?.position_groups ?? null, () => null),
     ]).then(([picks, rosterId, needs]) => {
       if (cancelled) return;
       const myPicks = rosterId ? picks.filter((pick) => pick.owner_roster_id === rosterId) : [];
@@ -292,7 +292,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [tab, leagueId, scoutingLens]);
+  }, [tab, leagueId, lens, lensReady, scoutingLens]);
   const [position, setPosition] = useState('ALL');
   const [ageFilter, setAgeFilter] = useState<PlayersAgeFilter>('ALL');
   const [statusFilter, setStatusFilter] = useState<PlayersStatusFilter>('ALL');
@@ -313,13 +313,14 @@ export default function PlayersScreen({ route, navigation }: Props) {
   const rosteredPlayerIds = ownership?.rosteredPlayerIds;
   const rosterOwnershipKnown = Boolean(rosteredPlayerIds && rosteredPlayerIds.size > 0);
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
-    api.getLeagueDraftPicks(leagueId).then(
+    api.getLeagueDraftPicks(leagueId, { lens }).then(
       (r) => { if (!cancelled) setPicks(r.picks); },
       () => { if (!cancelled) setPicks([]); },
     );
     return () => { cancelled = true; };
-  }, [leagueId]);
+  }, [leagueId, lens, lensReady]);
   const accordion = usePlayerAccordion();
   const { openId: accordionOpenId, toggle: toggleAccordionRow } = accordion;
   const onNavigateTrades = useCallback(
@@ -339,6 +340,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
   }, [navigation, leagueId, styles]);
 
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -358,7 +360,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, lens, reloadToken]);
+  }, [leagueId, lens, lensReady, reloadToken]);
 
   // Defenders only form the pool under a DL/LB/DB chip, so offensive ranks
   // never mix with the model-value scale.

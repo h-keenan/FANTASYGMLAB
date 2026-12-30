@@ -55,6 +55,7 @@ import { noteRealLeagueConnected } from '../lib/bridgeOfferDevice';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
 import { clearLastLeague, getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { prefetchLastLeagueDashboard } from '../lib/dashboardLoad';
+import { readStoredLens } from '../lib/lensStore';
 import { queryClient } from '../lib/queryClient';
 import { queryKeys } from '../lib/queryKeys';
 import { groupLeagueOptionsBySeason } from '../lib/leagueSeasonGroups';
@@ -593,7 +594,10 @@ export default function HomeScreen({ navigation, route }: Props) {
   const isRestoring = useIsRestoring();
   useEffect(() => {
     if (isRestoring) return;
-    void getLastLeague().then((last) => prefetchLastLeagueDashboard(queryClient, api.getLeagueDashboard, last?.leagueId));
+    // The league's remembered lens (lib/lensStore.ts) rides along; with none yet, the warm-up is skipped instead of guessing Dynasty.
+    void getLastLeague().then(async (last) =>
+      prefetchLastLeagueDashboard(queryClient, api.getLeagueDashboard, last?.leagueId, last ? await readStoredLens(last.leagueId) : null),
+    );
   }, [isRestoring]);
 
   // Premium launch warm-up for "All leagues at a glance": restore the saved copy and start the (slow) server read, but only

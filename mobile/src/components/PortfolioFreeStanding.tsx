@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { resolveLeagueLens } from '../lib/lensStore';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StyleSheet, View } from 'react-native';
@@ -42,7 +43,7 @@ export default function PortfolioFreeStanding() {
           setNoLeague(true);
           return;
         }
-        const dashboard = await api.getLeagueDashboard(last.leagueId);
+        const dashboard = await api.getLeagueDashboard(last.leagueId, { lens: await resolveLeagueLens(last.leagueId) });
         if (cancelled) return;
         setLeague(last);
         setSnapshot(dashboard.team_snapshot ?? null);

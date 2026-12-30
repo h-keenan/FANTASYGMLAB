@@ -1,4 +1,5 @@
 import { percentColor, toneColor as sharedToneColor } from '../lib/verdictToneTheme';
+import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
@@ -126,12 +127,14 @@ function SeasonSim({ leagueId, colors, styles, navigation }: Shared) {
   const [data, setData] = useState<GamesSeasonSimResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const { lens, lensReady } = useValuationLens(leagueId);
 
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
     setError(null);
     api
-      .getGamesSeasonSim(leagueId)
+      .getGamesSeasonSim(leagueId, { lens })
       .then((result) => {
         if (!cancelled) setData(result);
       })
@@ -141,7 +144,7 @@ function SeasonSim({ leagueId, colors, styles, navigation }: Shared) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, reloadToken]);
+  }, [leagueId, lens, lensReady, reloadToken]);
 
   if (error) return <ErrorState title="Couldn't load the simulator" message={error} onRetry={() => setReloadToken((n) => n + 1)} />;
   if (!data) return <SkeletonPage label="Games" layout="cards" family="league" />;
