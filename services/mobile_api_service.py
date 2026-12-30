@@ -1503,8 +1503,6 @@ async def _gate_plan_unverified_handler(request: Request, _exc: _GatePlanUnverif
     )
 
 
-
-
 def _referral_comp_active(config: dict, user_id: str, access_token: str) -> bool:
     """True when this account holds a live referral comp window (own-row read, fails closed)."""
 
