@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskGrid } from "@/components/ui/DeskColumns";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { toneColorVar } from "@/lib/verdictToneCss";
 import { useEffect, useState } from "react";
@@ -421,11 +422,11 @@ export function HistoryTab({
           {emptyFilterNote(filter)}
         </p>
       ) : (
-        <div className="flex flex-col gap-3">
+        <DeskGrid className="gap-3">
           {visible.map((transaction) => (
             <HistoryItemCard key={transaction.transaction_id} transaction={transaction} leagueId={selectedSeasonLeagueId === leagueId ? leagueId : undefined} />
           ))}
-        </div>
+        </DeskGrid>
       )}
     </div>
   );

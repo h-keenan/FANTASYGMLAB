@@ -311,7 +311,7 @@ export function NewsContent({
   );
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       <PageTitle page={playerName ? `News: ${playerName}` : "News"} hideHeading={!playerName} />
       {playerName ? (
         <header className="flex flex-col gap-1">
@@ -336,7 +336,7 @@ export function NewsContent({
       {!playerName && tab === "league" ? (
         leagueTab
       ) : playerName ? (
-        sections.length === 0 ? emptyCopy : <FeedSections items={data.items} />
+        sections.length === 0 ? emptyCopy : <div className="desk-prose"><FeedSections items={data.items} /></div>
       ) : (
         <NewsDigest
           alerts={alerts?.items ?? []}

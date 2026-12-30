@@ -115,7 +115,7 @@ function NewsPageBody() {
 
   if (authLoading || feed.state.status === "loading") {
     return (
-      <LoadingScreen label="News" layout="list" />
+      <LoadingScreen label="News" layout="list" wide />
     );
   }
 

@@ -269,4 +269,20 @@ describe("LeagueRankingsContent", () => {
     render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
     expect(screen.getByRole("button", { name: "Calculate playoff odds" })).toBeInTheDocument();
   });
+
+  it("lays out for desktop as the hero and list left with the odds and rank boards in the side column, in DOM order", () => {
+    render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
+    const main = screen.getByRole("main");
+    expect(main).toHaveClass("page-shell-desk");
+    const desk = main.querySelector(".desk") as HTMLElement;
+    expect(desk.querySelector(":scope > .desk-main")).not.toBeNull();
+    const side = desk.querySelector(":scope > .desk-side") as HTMLElement;
+    expect(Array.from(side.querySelectorAll("[data-testid^='rank-board-']")).map((el) => el.getAttribute("data-testid"))).toEqual([
+      "rank-board-franchise",
+      "rank-board-draft_capital",
+      "rank-board-starter",
+      "rank-board-bench",
+      "rank-board-age",
+    ]);
+  });
 });

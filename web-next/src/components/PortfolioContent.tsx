@@ -499,11 +499,11 @@ function PortfolioHeader({ title }: { title: string }) {
  * height, painted before the saved-leagues index arrives. */
 export function PortfolioShell() {
   return (
-    <main className="page-shell" data-portfolio-shell="">
+    <main className="page-shell page-shell-desk" data-portfolio-shell="">
       <PortfolioHeader title="Your leagues" />
 
       <FriendLeaguesSection />
-      <div className="flex flex-col gap-4">
+      <div className="desk-grid flex flex-col gap-4">
         {Array.from({ length: PORTFOLIO_SHELL_SKELETON_COUNT }, (_, index) => (
           <PortfolioLeagueSkeleton key={index} />
         ))}
@@ -700,7 +700,7 @@ export function PortfolioContent({
   }
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       {refreshStrip}
       {/* The Leagues / Exposure control leads the page, above the title (Apple pass). */}
       <SegmentedControl
@@ -738,10 +738,10 @@ export function PortfolioContent({
           None of your saved leagues could be loaded right now. Try again in a moment.
         </p>
       ) : activeCards.length > 0 || pendingCards.length > 0 ? (
-        <div className="flex flex-col gap-4">
-          {activeCards.length >= 2 ? <ContinueInHero league={firstLoadedLeague(activeCards, order)} /> : null}
-          <SectionTitle>{LEAGUE_ROW_COPY.allLeagues}</SectionTitle>
-          <div className="flex items-center">
+        <div className="desk-grid flex flex-col gap-4">
+          {activeCards.length >= 2 ? <div className="desk-span"><ContinueInHero league={firstLoadedLeague(activeCards, order)} /></div> : null}
+          <div className="desk-span"><SectionTitle>{LEAGUE_ROW_COPY.allLeagues}</SectionTitle></div>
+          <div className="desk-span flex items-center">
             <span className="text-xs font-semibold" style={{ color: "var(--color-text-muted)" }}>
               Roster Power
             </span>
@@ -801,7 +801,7 @@ function NearEndSentinel({ onNearEnd }: { onNearEnd: () => void }) {
     observer.observe(node);
     return () => observer.disconnect();
   }, [onNearEnd]);
-  return <div ref={ref} aria-hidden="true" data-portfolio-sentinel="" style={{ height: 0, marginTop: "-1rem" }} />;
+  return <div ref={ref} aria-hidden="true" className="desk-span" data-portfolio-sentinel="" style={{ height: 0, marginTop: "-1rem" }} />;
 }
 
 type CardSlot = { kind: "league"; league: PortfolioLeague } | { kind: "pending"; league: PortfolioSavedLeague };

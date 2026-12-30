@@ -115,7 +115,7 @@ export default function CommunityPage() {
   }, [read]);
 
   if (authLoading || feed.state.status === "loading") {
-    return <LoadingScreen label="Community feed" layout="list" />;
+    return <LoadingScreen label="Community feed" layout="list" wide />;
   }
 
   if (feed.state.status === "error" || !data) {
