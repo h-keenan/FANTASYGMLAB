@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { useLatestGate } from "@/lib/useLatestGate";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 import { ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
@@ -66,7 +67,7 @@ export function TradeOfferContent({
         if (isCurrent()) setResult(value);
       })
       .catch((err) => {
-        if (isCurrent()) setError(err instanceof Error ? err.message : "Could not build an offer.");
+        if (isCurrent()) setError(toUserErrorMessage(err, "Could not build an offer."));
       });
   }, [gate, leagueId, playerId, lens]);
 
