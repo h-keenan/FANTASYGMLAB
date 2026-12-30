@@ -19,6 +19,9 @@ import { prospectFit, rankByFit, type ScoutingLens } from '../lib/scoutingLens';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors, FS } from '../theme';
 import ErrorState from './ErrorState';
+import RefreshFailedStrip from './RefreshFailedStrip';
+import { useNotice } from './NoticeToast';
+import { PROSPECT_OWN_LISTS_DOWN, prospectFollowFailedMessage } from '../lib/collegeScoutingCopy';
 import ProspectSheet from './ProspectSheet';
 import { draftFromProspect, type ReportDraft, type ReportFlash } from './ProspectReportForm';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
@@ -70,6 +73,9 @@ export default function CollegeScoutingPanel({
   const [loadingRows, setLoadingRows] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [catalogAvailable, setCatalogAvailable] = useState(true);
+  // The person's own followed list and grades could not be read: an empty star or a blank grade then means "unknown".
+  const [ownListsOk, setOwnListsOk] = useState(true);
+  const notify = useNotice();
   const { openPlayer } = usePlayerQuickView();
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, ReportDraft>>({});
@@ -151,6 +157,7 @@ export default function CollegeScoutingPanel({
       setLocked(null);
       setIsPremium(result.is_premium !== false);
       setCatalogAvailable(result.catalog_available);
+      setOwnListsOk(result.own_lists_available !== false);
       setProspects(result.prospects);
       setTotal(result.total ?? result.prospects.length);
     } catch (err) {
@@ -198,13 +205,17 @@ export default function CollegeScoutingPanel({
       const result = next
         ? await api.addProspectToWatchlist(prospect.id)
         : await api.removeProspectFromWatchlist(prospect.id);
-      if (!result.ok) set(!next);
+      if (!result.ok) {
+        set(!next);
+        notify(prospectFollowFailedMessage(result.reason, !next), 'error');
+      }
     } catch {
       set(!next);
+      notify(prospectFollowFailedMessage(undefined, !next), 'error');
     } finally {
       watchBusy.current.delete(prospect.id);
     }
-  }, []);
+  }, [notify]);
 
   const leagueView = Boolean(lens) && view === 'league';
   const visible = useMemo(() => (lens && leagueView ? rankByFit(prospects, lens) : prospects), [prospects, lens, leagueView]);
@@ -263,6 +274,7 @@ export default function CollegeScoutingPanel({
           flash={flashes[openProspect.id] ?? null}
           busy={busyId === openProspect.id}
           canScout={isPremium}
+          scoutPaused={!ownListsOk}
           onDraftChange={(next) => setDrafts((prev) => ({ ...prev, [openProspect.id]: next }))}
           onSubmit={() => void submitReport(openProspect)}
           onRemove={() => removeReport(openProspect)}
@@ -298,11 +310,12 @@ export default function CollegeScoutingPanel({
       {leagueView ? (
         <AppText style={styles.lensNote}>Prospects that fit a position you need or a round you hold are listed first and tagged. Same prospects and grades as Best available.</AppText>
       ) : null}
+      {!ownListsOk && !error ? <RefreshFailedStrip text={PROSPECT_OWN_LISTS_DOWN} onRetry={() => void load()} /> : null}
       {error ? <ErrorState compact title="Couldn't load prospects" message={error} onRetry={() => void load()} /> : null}
       <AppText style={styles.muted} testID="prospect-showing" accessibilityLiveRegion="polite">
         {loadingRows && visible.length === 0 ? "Loading prospects and last season's stats" : prospectShowingLine(visible.length, total, sort)}
       </AppText>
-      {visible.length === 0 && !loadingRows && !error ? (
+      {visible.length === 0 && !loadingRows && !error && !(filter === 'watchlist' && !ownListsOk) ? (
         <EmptyState
           icon={filter === 'watchlist' ? 'star-outline' : 'search-outline'}
           title={filter === 'watchlist' ? 'No prospects followed yet' : 'No prospects match'}
@@ -314,7 +327,7 @@ export default function CollegeScoutingPanel({
             <ProspectListRow
               key={item.id}
               prospect={item}
-              canFollow={isPremium}
+              canFollow={isPremium && ownListsOk}
               fit={lens && leagueView ? prospectFit(item, lens) : null}
               onOpen={() => onOpenProspect(item)}
               onToggleWatchlist={() => void toggleWatchlist(item)}

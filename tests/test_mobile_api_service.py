@@ -7600,6 +7600,39 @@ def test_get_scouting_prospects_reflects_shared_aggregate_and_my_report(monkeypa
     assert prospect["aggregate"] == {"avg_grade": 3.0, "scout_count": 2, "avg_round_projection": 2.0}
     assert prospect["my_report"] == {"grade": 4, "round_projection": 1, "note": "sleeper", "anonymous": True}
     assert prospect["on_watchlist"] is True
+    assert body["own_lists_available"] is True
+
+
+def test_get_scouting_prospects_says_when_the_own_followed_list_could_not_be_read(monkeypatch):
+    client = _client(monkeypatch)
+    monkeypatch.setattr(
+        "services.mobile_api_service._fetch_profile_fields",
+        lambda *a, **k: {"entitlement": "premium", "sleeper_username": "gm_dynasty", "status": "ok"},
+    )
+
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    prospects_response = Mock(status_code=200)
+    prospects_response.json.return_value = [
+        {"id": "p1", "name": "Test Prospect", "position": "QB", "school": "Test U", "draft_year": 2026},
+    ]
+    reports_response = Mock(status_code=200)
+    reports_response.json.return_value = []
+    watchlist_failed = Mock(status_code=500)
+    watchlist_failed.json.return_value = {"message": "boom"}
+    my_reports_response = Mock(status_code=200)
+    my_reports_response.json.return_value = []
+
+    with patch_http("get",
+        side_effect=[auth_user_response, prospects_response, reports_response, watchlist_failed, my_reports_response],
+    ):
+        response = client.get("/v1/scouting/prospects", headers={"Authorization": "Bearer good-token"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["catalog_available"] is True
+    assert body["own_lists_available"] is False
+    assert [row["id"] for row in body["prospects"]] == ["p1"]
 
 
 def test_submit_scouting_report_rejects_invalid_grade(monkeypatch):

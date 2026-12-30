@@ -13392,15 +13392,17 @@ def get_scouting_prospects(
     prospects, prospects_error = college_scouting.get_cached_all_prospects(config, access_token)
     aggregate, reports_error = college_scouting.get_cached_scouting_aggregate(config, access_token)
     watchlist_ids: list[str] = []
+    watchlist_error = ""
+    my_reports_error = ""
     if user_id:
-        watchlist_rows, _watchlist_error = account_store.fetch_rows(
+        watchlist_rows, watchlist_error = account_store.fetch_rows(
             config, access_token, college_scouting.WATCHLIST_TABLE, user_id=user_id
         )
         watchlist_ids = [str(row.get("prospect_id")) for row in watchlist_rows if row.get("prospect_id")]
 
     my_report_rows: list[dict[str, Any]] = []
     if user_id:
-        my_report_rows, _my_reports_error = account_store.fetch_rows(
+        my_report_rows, my_reports_error = account_store.fetch_rows(
             config, access_token, college_scouting.SCOUTING_REPORTS_TABLE, user_id=user_id
         )
     stats_by_prospect, _stats_error = college_scouting.get_cached_all_prospect_stats(config, access_token)
@@ -13432,6 +13434,9 @@ def get_scouting_prospects(
         "total_all": len(rows),
         "catalog_available": not bool(prospects_error),
         "reason": "scouting_reports_not_available" if reports_error else "",
+        # False when the person's own followed list or own grades could not be read: an empty star or a blank grade then
+        # means "unknown", not "none", so the clients pause following and grading until a re-read works.
+        "own_lists_available": not (watchlist_error or my_reports_error),
         "is_premium": is_pro,
         "upsell": None if is_pro else _COLLEGE_SCOUTING_UPSELL,
     }
