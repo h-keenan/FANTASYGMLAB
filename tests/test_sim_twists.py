@@ -13,7 +13,8 @@ from modules.sim import league_twists as tw
 from modules.sim import league_views as views
 from modules.sim.game_types import slot_positions
 from modules.sim.inputs import PlayerPool
-from modules.sim.league_store import InMemoryLeagueBackend, LeagueStore
+from modules.sim.league_store import LEAGUES, InMemoryLeagueBackend, LeagueStore
+from modules.sim.store import SimStoreError
 from modules.sim.synthetic import build_synthetic_pool
 
 ROWS, BYES = build_synthetic_pool(7)
@@ -124,12 +125,32 @@ def test_a_database_without_the_rules_column_opens_the_league_without_a_twist(mo
 
     class NoRules(InMemoryLeagueBackend):
         def insert(self, table, row):
-            if "rules" in row:
-                return False, "Could not find the 'rules' column"
+            assert "rules" not in row
             return super().insert(table, row)
 
+        def select(self, table, **kw):
+            return ([], "Supabase read failed. (400)") if "rules" in (kw.get("filters") or {}) else super().select(table, **kw)
+
     store, lid, _ = open_league(2, backend=NoRules())
-    assert store.get(lid)["rules"] is None and store.get(lid)["status"] == "open"
+    assert not store.get(lid).get("rules") and store.get(lid)["status"] == "open"
+
+
+def test_a_short_outage_never_opens_a_league_without_the_twist_the_others_got(monkeypatch):
+    monkeypatch.setenv(tw.ENV_FLAG, "1")
+
+    class Flaky(InMemoryLeagueBackend):
+        broken = True
+
+        def insert(self, table, row):
+            return (False, "Could not reach Supabase table storage.") if self.broken else super().insert(table, row)
+
+    backend = Flaky()
+    with pytest.raises(SimStoreError):
+        open_league(2, backend=backend)
+    assert not backend.tables.get(LEAGUES)
+    backend.broken = False
+    store, lid, _ = open_league(2, backend=backend)
+    assert store.get(lid)["rules"]["twist"]["id"]
 
 
 # ---------------------------------------------------------- old and unknown twists
@@ -148,7 +169,7 @@ def test_an_unknown_twist_id_still_renders_from_what_the_row_stored_and_an_empty
 
 def test_damaged_twist_settings_play_classic_instead_of_stopping_the_league():
     row = {"ranked": True, "variant": "public", "rules": {"twist": {"id": "x", "name": "n", "text": "t", "settings": {"wr_slots": 9, "teams": 4}}}}
-    assert tw.settings_of(row) == {}
+    assert tw.settings_of(row) == {} and tw.view(row) is None  # it plays Classic, so no page announces a rule that is not in force
     row["rules"]["twist"]["settings"] = {"wr_slots": 3, "teams": 4, "user_slot": 7}  # only the allowed keys ever reach the engine
     assert tw.settings_of(row) == {"wr_slots": 3}
 

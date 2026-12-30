@@ -160,12 +160,9 @@ def ensure_weekly_league(store: LeagueStore, now: datetime) -> dict[str, Any] | 
         "tick_no": 0, "current_week": 0, "seed": secrets.randbits(62), "created_at": iso(now),
     }
     rules = twists.row_rules(opens)  # None with SIM_TWISTS_ENABLED off and in a Classic season: the row is then exactly what it always was
-    if rules is None:
-        return row if store.create_league(row) else None
-    try:
-        return row if store.create_league({**row, "rules": rules}) else None
-    except SimStoreError:  # a database without the ``rules`` column (docs/supabase_sim_twists.sql not applied): the league opens without a twist
-        return row if store.create_league(row) else None
+    if rules is not None and store.has_rules_column():  # a failed write below raises and the next pass tries again: never a league without the twist the others got
+        row["rules"] = rules
+    return row if store.create_league(row) else None
 
 
 # --------------------------------------------------------------- membership

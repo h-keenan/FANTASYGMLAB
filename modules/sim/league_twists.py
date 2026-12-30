@@ -102,7 +102,7 @@ def view(row: Mapping[str, Any]) -> dict[str, str] | None:
     """What a page shows for a league's twist: id, name, one sentence. Falls back to the catalog by id, then to nothing."""
 
     raw = stored(row)
-    if raw is None:
+    if raw is None or (raw.get("settings") and not settings_of(row)):  # settings the league cannot play: it plays Classic, so nothing is announced
         return None
     known = TWISTS.get(str(raw["id"])) or {}
     name, text = str(raw.get("name") or known.get("name") or ""), str(raw.get("text") or known.get("text") or "")
