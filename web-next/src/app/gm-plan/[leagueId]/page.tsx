@@ -71,8 +71,8 @@ interface GmPlanData {
 function GmPlanLoader({ leagueId, leagueName, lens, tabParam }: { leagueId: string; leagueName: string; lens: string; tabParam: string | null }) {
   // The league is the subject and the lens a "read again": the plan stays on screen while the new values load.
   // The person's own choices (team direction, watchlist) keep their last good read for this league: a re-read that fails never shows
-  // them as "nothing chosen".
-  const lastOwn = useRef<{ leagueId: string; teamStance: TeamStanceResponse | null; targets: GmTargetsResponse | null } | null>(null);
+  // them as "nothing chosen", and the player list that names the watchlist rows keeps its last good read the same way.
+  const lastOwn = useRef<{ leagueId: string; teamStance: TeamStanceResponse | null; targets: GmTargetsResponse | null; rankings: LeagueRankingsResponse | null } | null>(null);
   const load = useRefreshableLoad<GmPlanData>(
     async () => {
       // Revision 20 (2026-10-18): GM Plan absorbed Team Situation (stance + Protected Players) and Watchlist (the Watching list)
@@ -89,14 +89,14 @@ function GmPlanLoader({ leagueId, leagueName, lens, tabParam }: { leagueId: stri
         api.getLeaguePlayoffOdds(leagueId, lens).catch(() => null),
       ]);
       const before = lastOwn.current?.leagueId === leagueId ? lastOwn.current : null;
-      const own = { leagueId, teamStance: teamStance ?? before?.teamStance ?? null, targets: targets ?? before?.targets ?? null };
+      const own = { leagueId, teamStance: teamStance ?? before?.teamStance ?? null, targets: targets ?? before?.targets ?? null, rankings: rankings ?? before?.rankings ?? null };
       lastOwn.current = own;
       return {
         gmPlan,
         myTeam,
         teamStance: own.teamStance,
         targets: own.targets,
-        rankings,
+        rankings: own.rankings,
         teamRankings: teamRankings?.teams ?? null,
         oddsTeams: odds?.teams ?? null,
         needsModel: needs?.needs_model ?? null,
@@ -126,9 +126,8 @@ function GmPlanLoader({ leagueId, leagueName, lens, tabParam }: { leagueId: stri
           <RefreshFailedStrip onRetry={load.retry} text={load.state.refreshFailed ? undefined : "Couldn't load your team direction or watchlist."} />
         </div>
       ) : null}
-      {/* Remounts once the person's choices do load, because the page edits its own copy of them. */}
+      {/* The page edits its own copy of the person's choices and takes them from here once they first load, so Retry keeps the open tab. */}
       <GmPlanContent
-        key={ownUnread ? "partial" : "full"}
         snapshot={snapshot}
         initialTab={isGmPlanTab(tabParam) ? tabParam : undefined}
         leagueId={leagueId}
@@ -139,6 +138,7 @@ function GmPlanLoader({ leagueId, leagueName, lens, tabParam }: { leagueId: stri
         targets={targets?.targets}
         targetsLimit={targets ? { freeLimit: targets.free_limit, isPremium: targets.is_premium } : undefined}
         rankings={rankings ?? undefined}
+        onRetryRankings={load.retry}
         needsModel={needsModel}
       />
     </>

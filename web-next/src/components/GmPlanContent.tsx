@@ -7,7 +7,7 @@ import { planPhaseChips } from "@/lib/computedSurface";
 import { TERMS } from "@/lib/terms";
 import { ModuleMore } from "@/components/ui/ModuleMore";
 import { FreeLimitNote } from "@/components/FreeLimitNote";
-import { ButtonLink } from "@/components/Button";
+import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { AccentCard } from "@/components/AccentCard";
 import { CompactModule } from "@/components/ui/CompactModule";
@@ -464,6 +464,7 @@ export function GmPlanContent({
   myTeam,
   targets,
   rankings,
+  onRetryRankings,
   snapshot,
   initialTab,
   targetsLimit,
@@ -479,6 +480,8 @@ export function GmPlanContent({
   myTeam?: MyTeamResponse;
   targets?: GmTarget[];
   rankings?: LeagueRankingsResponse;
+  /** Read the plan again (the player list for the watchlist did not load). */
+  onRetryRankings?: () => void;
   /** Plan Snapshot tiles (lib/gmPlanSnapshot); omitted tiles never render. */
   snapshot?: PlanSnapshotTile[];
   initialTab?: GmPlanTab;
@@ -499,6 +502,14 @@ export function GmPlanContent({
   const [showRoster, setShowRoster] = useState(false);
   const [stance, setStanceState] = useState<TeamStance | "">(teamStance?.stance ?? "");
   const [trackedRows, setTrackedRows] = useState<GmTarget[]>(targets ?? []);
+  // The person's choices may load after the page first shows (a failed first read, then Retry): they are taken in once, when they
+  // first arrive, so the open tab and the rows opened under "More" stay put. After that this page's own edits are the truth.
+  const [seenChoices, setSeenChoices] = useState({ teamStance: Boolean(teamStance), targets: Boolean(targets) });
+  if ((teamStance && !seenChoices.teamStance) || (targets && !seenChoices.targets)) {
+    setSeenChoices({ teamStance: Boolean(teamStance), targets: Boolean(targets) });
+    if (teamStance && !seenChoices.teamStance) setStanceState(teamStance.stance ?? "");
+    if (targets && !seenChoices.targets) setTrackedRows(targets);
+  }
   const [busyPlayerId, setBusyPlayerId] = useState<string | null>(null);
   // A change that did not save is put back AND said: nothing reverts silently.
   const [saveNote, setSaveNote] = useState("");
@@ -975,7 +986,18 @@ export function GmPlanContent({
         <section className="flex flex-col gap-2">
           <SectionHeading note="Considering or monitoring; not trade-protected.">{TERMS.watchlist}</SectionHeading>
           {targetsNote}
-          {!rankings || !leagueId ? null : watching.length === 0 ? (
+          {!leagueId ? null : !rankings && trackedRows.length > 0 ? (
+            <div className="flex items-center justify-between gap-2" role="alert" data-testid="watchlist-names-unread">
+              <p className="m-0 min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+                Couldn&apos;t load the player details for your watchlist.
+              </p>
+              {onRetryRankings ? (
+                <Button type="button" variant="ghost" size="sm" onClick={onRetryRankings}>
+                  Retry
+                </Button>
+              ) : null}
+            </div>
+          ) : (rankings ? watching.length === 0 : true) ? (
             <EmptyState
               title="Nothing here yet."
               subtitle="Add players you're considering from a player's profile."

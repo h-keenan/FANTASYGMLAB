@@ -25,6 +25,7 @@ export default function TradeOutcomePrompt() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [queue, setQueue] = useState<PendingTradeOutcome[]>([]);
   const [answering, setAnswering] = useState(false);
+  const [answerFailed, setAnswerFailed] = useState(false);
   const checking = useRef(false);
   // Shared rules (lib/autoPopup.ts): a connected league, not the first session, one auto pop-up per app open, closed once = quiet today.
   const popup = useAutoPopup('trade-outcome', queue.length > 0);
@@ -55,6 +56,7 @@ export default function TradeOutcomePrompt() {
   const answer = async (outcome: TradeOutcomeAnswer) => {
     if (!current || answering) return;
     setAnswering(true);
+    setAnswerFailed(false);
     try {
       await api.answerTradeOutcome(current.id, outcome);
       trackUse('trade_outcome_prompt', 'answered', { props: { result: outcome } });
@@ -62,7 +64,8 @@ export default function TradeOutcomePrompt() {
       // A final answer changes Trade History: tell an open one to re-read (a snooze changes nothing).
       if (outcome !== 'still_pending') emitTradeOutcomeAnswered();
     } catch {
-      // Leave it in the queue — they'll be asked again next foreground check.
+      // Leave it in the queue (asked again next foreground check) and say so, so a tap that did nothing is never silent.
+      setAnswerFailed(true);
     } finally {
       setAnswering(false);
     }
@@ -100,6 +103,11 @@ export default function TradeOutcomePrompt() {
             ))}
           </View>
 
+          {answerFailed && !answering ? (
+            <AppText style={styles.subtitle} accessibilityRole="alert" testID="trade-outcome-failed">
+              Could not save your answer. Try again.
+            </AppText>
+          ) : null}
           {answering ? (
             <ActivityIndicator color={colors.accent} style={styles.spinner} />
           ) : (
