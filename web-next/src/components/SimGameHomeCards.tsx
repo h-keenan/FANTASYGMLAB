@@ -314,7 +314,7 @@ export function SimLeagueMovesCard({ ctx, league, names, onTab }: { ctx: SimCtx;
     </div>
   ) : null;
   return (
-    <SimFold id="home.league" glyph="league" tone="accent" title="Around the league" openOnPhone={Boolean(spot)} parts={[spot ? { key: "spot", text: "Trade to know", tone: "accent", strong: true } : null, { key: "mv", text: compactCount(league.recent.length, "move"), tone: "muted" }]}>
+    <SimFold id="home.leaguemoves" glyph="league" tone="accent" title="Around the league" openOnPhone={Boolean(spot)} parts={[spot ? { key: "spot", text: "Trade to know", tone: "accent", strong: true } : null, { key: "mv", text: compactCount(league.recent.length, "move"), tone: "muted" }]}>
       {spot && spotRow ? (
         <div data-testid="trade-spotlight">
           <ListRow
