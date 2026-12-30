@@ -66,6 +66,15 @@ describe("create a league", () => {
     expect(screen.queryByRole("button", { name: /create league/i })).toBeNull();
   });
 
+  it("a failed options read is an error with Try again, never 'not here yet', and recovers", async () => {
+    mocks.getFriendOptions.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(options());
+    render(<FriendLeagueCreate />);
+    expect(await screen.findByText(/couldn't check friends leagues/i)).toBeInTheDocument();
+    expect(screen.queryByText(/not here yet/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+    expect(await screen.findByRole("button", { name: /create league/i })).toBeInTheDocument();
+  });
+
   it("sends the approved choices and moves to the invite screen", async () => {
     mocks.getFriendOptions.mockResolvedValue(options());
     mocks.createFriendLeague.mockResolvedValue({ ok: true, reason: "", league: league() });
@@ -227,6 +236,45 @@ describe("league home", () => {
     expect(mocks.leaveFriendLeague).toHaveBeenCalledTimes(1);
     resolveLeave({ ok: false, reason: "network" });
     expect(await screen.findByTestId("league-menu-error")).toBeInTheDocument();
+  });
+
+  it("a missing league and a league you are not in each say so and offer a next step", async () => {
+    mocks.getFriendLeague.mockResolvedValue({ ok: false, reason: "league_not_found" });
+    const first = render(<FriendLeagueHome code="K7M2QX" />);
+    expect(await screen.findByText("League not found")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back to my leagues" }));
+    expect(push).toHaveBeenCalledWith("/leagues");
+    first.unmount();
+    mocks.getFriendLeague.mockResolvedValue({ ok: false, reason: "not_member" });
+    render(<FriendLeagueHome code="K7M2QX" />);
+    expect(await screen.findByText("You are not in this league")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open the invite" }));
+    expect(push).toHaveBeenCalledWith("/join/K7M2QX");
+  });
+
+  it("a report belongs to the member it was opened for: a late answer for one never shows as sent for another", async () => {
+    const three = league({
+      members: [
+        { seat: 1, is_you: false, is_commissioner: true, blocked: false, team_name: "Alex", practice_done: false },
+        { seat: 2, is_you: true, is_commissioner: false, blocked: false, team_name: "Maya", practice_done: false },
+        { seat: 3, is_you: false, is_commissioner: false, blocked: false, team_name: "Cara", practice_done: false },
+      ],
+    });
+    mocks.getFriendLeague.mockResolvedValue({ ok: true, reason: "", league: three });
+    let answer: (v: { ok: boolean; reason: string }) => void = () => {};
+    mocks.reportFriendLeague.mockReturnValueOnce(new Promise((r) => { answer = r; }));
+    render(<FriendLeagueHome code="K7M2QX" />);
+    fireEvent.click(await screen.findByTestId("friends-toggle"));
+    fireEvent.click(screen.getByRole("button", { name: "Options for Alex" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Report" }));
+    fireEvent.click(screen.getByRole("button", { name: "Spam" }));
+    // Still waiting on Alex's report when Cara's panel is opened.
+    fireEvent.click(screen.getByRole("button", { name: "Options for Cara" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Report" }));
+    answer({ ok: true, reason: "" });
+    await waitFor(() => expect(screen.getByRole("group", { name: "Report Cara" })).toBeInTheDocument());
+    expect(screen.queryByText(/we will take a look/i)).toBeNull();
+    expect(screen.getByText(/why are you reporting this/i)).toBeInTheDocument();
   });
 
   it("lets the commissioner remove a member only after a second tap", async () => {
