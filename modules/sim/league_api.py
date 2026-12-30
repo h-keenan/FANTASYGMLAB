@@ -15,6 +15,8 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 
 from modules.sim import friend_commissioner as commissioner
 from modules.sim import friend_league
+from modules.sim import friend_trades as trades
+from modules.sim import friend_trades_view as trades_view
 from modules.sim import league_core as core
 from modules.sim import league_results as results
 from modules.sim import league_views as views
@@ -133,6 +135,10 @@ def add_league_routes(
         extras = ({"friend": friend_league.league_extras(row, members, uid, s, snap=snap, state=state, now=now(),
                                                          names=views.team_names(snap, members, uid, reported))} if private else {})
         out = views.home(row, members, uid, snap, state, reported)
+        if private and friend_on():  # additive, friend leagues only, and only once the trades table exists
+            counters = trades_view.home_counters(s, row, members, uid, snap, state)
+            if counters is not None:
+                out["trades"] = counters
         try:
             out["result"] = results.league_result(s, row, uid)
         except SimStoreError:  # the rank tables are not set up: the league page still works, it just has no result yet
@@ -249,3 +255,54 @@ def add_league_routes(
     @guarded
     def commissioner_transfer(league_id: str, team_id: str, user: dict[str, Any] = Depends(require_user)):
         return tool(lambda s: commissioner.transfer(s, league_id, uid_of(user), team_id, now()))
+
+
+    # ---------------------------------------------------------------- trades between people
+    # Friend leagues only (modules/sim/friend_trades.py). Same answer shape as every route here: 200 with ``{ok, reason, message?, ...}``, 422 for a
+    # malformed body. Every change takes a ``command_id`` (a double tap answers ``duplicate: true``); a league without the trades table answers
+    # ``not_available`` and a ranked league ``people_trades_not_available``.
+
+    def trade_call(call: Callable[[LeagueStore], dict[str, Any]]) -> dict[str, Any]:
+        if not friend_on():
+            return commissioner.say("friend_leagues_unavailable")
+        return call(store())
+
+    @router.get("/leagues/{league_id}/trades")
+    @guarded
+    def trade_centre(league_id: str, partner: str = "", user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades_view.centre(s, league_id, uid_of(user), partner, now()))
+
+    @router.post("/leagues/{league_id}/trades/offer")
+    @guarded
+    def trade_offer(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades.make_offer(s, league_id, uid_of(user), body, now()))
+
+    @router.post("/leagues/{league_id}/trades/{trade_id}/accept")
+    @guarded
+    def trade_accept(league_id: str, trade_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades.accept(s, league_id, uid_of(user), trade_id, body, now()))
+
+    @router.post("/leagues/{league_id}/trades/{trade_id}/decline")
+    @guarded
+    def trade_decline(league_id: str, trade_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades.decline(s, league_id, uid_of(user), trade_id, body, now()))
+
+    @router.post("/leagues/{league_id}/trades/{trade_id}/cancel")
+    @guarded
+    def trade_cancel(league_id: str, trade_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades.cancel(s, league_id, uid_of(user), trade_id, body, now()))
+
+    @router.post("/leagues/{league_id}/trades/{trade_id}/counter")
+    @guarded
+    def trade_counter(league_id: str, trade_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades.counter(s, league_id, uid_of(user), trade_id, body, now()))
+
+    @router.post("/leagues/{league_id}/trades/{trade_id}/approve")
+    @guarded
+    def trade_approve(league_id: str, trade_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades.approve(s, league_id, uid_of(user), trade_id, body, now()))
+
+    @router.post("/leagues/{league_id}/trades/{trade_id}/veto")
+    @guarded
+    def trade_veto(league_id: str, trade_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades.veto(s, league_id, uid_of(user), trade_id, body, now()))
