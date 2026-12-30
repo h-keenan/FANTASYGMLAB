@@ -140,11 +140,11 @@ function AppContent() {
                           <BannerSlotContext.Provider value={SimBannerLayer}>
                           <DialogProvider>
                           <NoticeProvider>
-                            <GmStanceSaveNotice />
                             <OfflineBanner>
                               <RootNavigator />
                             </OfflineBanner>
                             <ServerUnreachableScreen />
+                            <GmStanceSaveNotice />
                             <SimBannerLayer who="root" />
                           </NoticeProvider>
                           </DialogProvider>
