@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { asOfLabel, classifyErrorMessage, friendlyStatusMessage, SERVER_ERROR_MESSAGE, SERVICE_BUSY_MESSAGE, staleNote } from './badDayCopy.ts';
+import { asOfLabel, classifyErrorMessage, friendlyStatusMessage, LOGIN_NEEDED_COPY, loginNeededFor, SERVER_ERROR_MESSAGE, SERVICE_BUSY_MESSAGE, staleNote } from './badDayCopy.ts';
 import { looksOffline, isOffline, reportRequestOutcome, resetConnectivityForTests, subscribeConnectivity } from './connectivity.ts';
 
 test('a bare 5xx status becomes a sentence, a server detail is kept', () => {
@@ -65,4 +65,15 @@ test('unreachable copy is plain: no em-dashes, no jargon', async () => {
   const all = [copy.UNREACHABLE_TITLE, copy.UNREACHABLE_BODY, copy.UNREACHABLE_STILL_DOWN, copy.UNREACHABLE_AUTO_NOTE, copy.OFFLINE_BANNER_RETRY_LABEL].join(' ');
   assert.doesNotMatch(all, /[—–]/);
   assert.doesNotMatch(all, /\b(error|exception|timeout|502|530|tunnel|cloudflare)\b/i);
+});
+
+test('login needed: the server messages for an ended Yahoo or ESPN login map to their platform', () => {
+  assert.equal(loginNeededFor('Your Yahoo connection expired. Tap Connect Yahoo to sign in again.'), 'yahoo');
+  assert.equal(loginNeededFor('Connect your Yahoo account first.'), 'yahoo');
+  assert.equal(loginNeededFor('This ESPN league is private. Connect your ESPN login so FantasyDesk can read it.'), 'espn');
+  assert.equal(loginNeededFor("ESPN didn't accept your saved login, or that account can't see this league."), 'espn');
+  assert.equal(loginNeededFor("Yahoo didn't respond. Please try again in a moment."), null);
+  assert.equal(loginNeededFor('League not found.'), null);
+  assert.equal(LOGIN_NEEDED_COPY.yahoo.action, 'Reconnect Yahoo');
+  assert.equal(LOGIN_NEEDED_COPY.espn.action, 'Sign in to ESPN');
 });

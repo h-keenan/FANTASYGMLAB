@@ -69,6 +69,20 @@ def get_league_snapshot(league_key: str, *, refresh: bool = False) -> dict[str, 
     return module.get_league_snapshot(league_key, refresh=refresh) if module else None
 
 
+def diagnose_login_failure(league_key: str):
+    """After an empty read of a saved Yahoo / private ESPN league: the typed 409 error saying the login is missing or refused,
+    else None. Reads only what this request's own snapshot read noted (no network, never another user's state)."""
+
+    from modules import provider_errors
+
+    if not provider_errors.typed_errors_enabled():
+        return None
+    platform = platform_of(league_key)
+    module = {espn_leagues.ESPN_PLATFORM: espn_leagues, yahoo_leagues.YAHOO_PLATFORM: yahoo_leagues}.get(platform)
+    found = module.login_failure(league_key) if module else None
+    return provider_errors.LoginNeededError(*found) if found else None
+
+
 def league_payload(league_key: str) -> dict[str, Any]:
     snapshot = get_league_snapshot(league_key)
     return dict(snapshot["league"]) if snapshot else {}

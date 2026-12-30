@@ -133,7 +133,7 @@ export function EspnLoginStatus({ saved, onRemoved }: { saved: boolean; onRemove
         variant="row"
         mode="ask"
         label="Remove ESPN login"
-        prompt="Remove your ESPN login?"
+        prompt="Remove your ESPN login? Your private ESPN leagues stop loading until you connect again."
         confirmLabel="Remove"
         errorText="Could not remove it. Try again."
         disabled={busy}

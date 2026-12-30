@@ -567,12 +567,20 @@ def _week_state(yahoo_key: str, access_token: str, league_meta: dict[str, Any]) 
 
 class RequestLogin:
     """The caller's Yahoo access, resolved lazily so requests that never touch
-    Yahoo pay nothing. ``resolve`` returns ``(user_id, access_token)`` or None."""
+    Yahoo pay nothing. ``resolve`` returns ``(user_id, access_token)`` or None.
 
-    def __init__(self, resolver: Callable[[], tuple[str, str] | None]):
+    ``reason`` (optional) says why resolve gave nothing: ``not_connected``, ``reconnect_needed`` or another code
+    (an outage is not a login problem). ``failures`` notes, per league key, a login problem seen while reading it
+    during this request only, so it can never reach another user."""
+
+    def __init__(self, resolver: Callable[[], tuple[str, str] | None], reason: Callable[[], str | None] | None = None,
+                 forget: Callable[[], Any] | None = None):
         self._resolver = resolver
+        self._forget = forget
+        self._reason = reason
         self._done = False
         self._value: tuple[str, str] | None = None
+        self.failures: dict[str, str] = {}
 
     def resolve(self) -> tuple[str, str] | None:
         if not self._done:
@@ -582,6 +590,34 @@ class RequestLogin:
                 self._value = None
             self._done = True
         return self._value
+
+    def note_refused(self, league_key: str, reason: str) -> None:
+        """The platform refused the saved login. Drop the remembered one too, so a new login works on the very next request."""
+
+        self.failures[league_key] = reason
+        if self._forget:
+            self._forget()
+
+    def note_missing(self, league_key: str) -> None:
+        """No login for this read. Only "never connected / refused" is a login problem; an outage is not."""
+
+        try:
+            reason = self._reason() if self._reason else None
+        except Exception:
+            reason = None
+        if reason is None or reason in LOGIN_REASONS:
+            self.failures[league_key] = "reconnect_needed"
+
+
+LOGIN_REASONS = ("not_connected", "reconnect_needed")
+
+
+def login_failure(league_key: str) -> tuple[str, str] | None:
+    """``(reason, message)`` when this request's read of ``league_key`` failed for want of a working Yahoo login. No network."""
+
+    login = _REQUEST_LOGIN.get()
+    reason = login.failures.get(league_key) if login else None
+    return (reason, ERROR_MESSAGES[reason]) if reason else None
 
 
 _REQUEST_LOGIN: contextvars.ContextVar[RequestLogin | None] = contextvars.ContextVar("yahoo_request_login", default=None)
@@ -612,13 +648,20 @@ def get_league_snapshot(league_key: str, *, refresh: bool = False) -> dict[str, 
     login = _REQUEST_LOGIN.get()
     resolved = login.resolve() if login else None
     if not resolved:
+        if login:
+            login.note_missing(league_key)
         return None
     user_id, access_token = resolved
-    return _cache.get(
-        _user_key(league_key, user_id),
-        lambda _key: load_league_snapshot(league_key, access_token, owner_user_id=user_id),
-        refresh=refresh,
-    )
+
+    def load(_key: str) -> dict[str, Any]:
+        try:
+            return load_league_snapshot(league_key, access_token, owner_user_id=user_id)
+        except ExternalLeagueError as exc:
+            if exc.reason == "reconnect_needed" and login:
+                login.note_refused(league_key, "reconnect_needed")
+            raise
+
+    return _cache.get(_user_key(league_key, user_id), load, refresh=refresh)
 
 
 def store_snapshot(league_key: str, snapshot: dict[str, Any]) -> None:

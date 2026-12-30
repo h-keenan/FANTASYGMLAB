@@ -56,7 +56,7 @@ def add_league_routes(
     def league_options(user: dict[str, Any] = Depends(require_user)):
         return core.reply(season_days=core.SEASON_DAYS, cadence_hours=core.CADENCE_HOURS, teams=core.TEAMS,
                           game_time_utc=f"{core.GAME_HOUR_UTC:02d}:00", commands_close_minutes=core.CUTOFF_MINUTES,
-                          team_name_max=core.TEAM_NAME_MAX, free=True)
+                          team_name_max=core.TEAM_NAME_MAX, report_reasons=list(core.REPORT_REASONS), free=True)
 
     @router.get("/leagues/mine")
     @guarded
@@ -98,7 +98,8 @@ def add_league_routes(
         if row["status"] in ("open", "cancelled"):
             return core.reply(league=views.summary(row, members, uid))
         snap = core.get_snapshot(s, league_id)
-        return core.reply(**views.home(row, members, uid, snap, s.load_state(league_id, snap)))
+        reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
+        return core.reply(**views.home(row, members, uid, snap, s.load_state(league_id, snap), reported))
 
     @router.get("/leagues/{league_id}/lineup")
     @guarded
@@ -111,6 +112,11 @@ def add_league_routes(
             return core.reply("league_not_playing")
         snap = core.get_snapshot(s, league_id)
         return core.reply(**views.lineup(snap, s.load_state(league_id, snap), str(member["tid"])))
+
+    @router.post("/leagues/{league_id}/report-name")
+    @guarded
+    def report_name(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return core.report_name(store(), league_id, uid_of(user), str(body.get("team_id") or ""), str(body.get("reason") or ""), now())
 
     @router.post("/leagues/{league_id}/commands")
     @guarded

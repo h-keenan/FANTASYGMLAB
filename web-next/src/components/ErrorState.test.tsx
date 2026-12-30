@@ -59,3 +59,31 @@ describe("ErrorState compact", () => {
     expect(screen.queryByTestId("error-state-compact")).toBeNull();
   });
 });
+
+describe("ErrorState login needed", () => {
+  const YAHOO = "Your Yahoo connection expired. Tap Connect Yahoo to sign in again.";
+  const ESPN = "This ESPN league is private. Connect your ESPN login so FantasyDesk can read it, or ask your league manager to make it viewable.";
+
+  it("offers Reconnect Yahoo, not only Try again", () => {
+    const onRetry = vi.fn();
+    render(<ErrorState message={YAHOO} onRetry={onRetry} />);
+    expect(screen.getByTestId("error-state-login-yahoo")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reconnect Yahoo" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("stops loading until you connect Yahoo again");
+  });
+
+  it("offers Sign in to ESPN for a private league and a rejected login", () => {
+    const { unmount } = render(<ErrorState message={ESPN} onRetry={() => undefined} />);
+    expect(screen.getByRole("button", { name: "Sign in to ESPN" })).toBeTruthy();
+    unmount();
+    render(<ErrorState message="ESPN didn't accept your saved login, or that account can't see this league." />);
+    expect(screen.getByRole("button", { name: "Sign in to ESPN" })).toBeTruthy();
+  });
+
+  it("does not turn other errors into a login prompt", () => {
+    render(<ErrorState message="Yahoo didn't respond. Please try again in a moment." onRetry={() => undefined} />);
+    expect(screen.queryByTestId("error-state-login-yahoo")).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+});

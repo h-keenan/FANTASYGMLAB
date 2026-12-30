@@ -36,6 +36,7 @@ create table if not exists public.sim_league_members (
     team_name text not null check (char_length(team_name) between 1 and 40),
     status text not null default 'active' check (status in ('active', 'left', 'removed')),
     draft_queue jsonb not null default '[]'::jsonb,   -- sealed: only the owner's own queue is ever read back to them
+    name_review text not null default 'none' check (name_review in ('none', 'hidden', 'ok')),  -- 'hidden': replaced for everyone; 'ok': a founder kept it
     joined_at text not null,
     primary key (league_id, user_id)
 );
@@ -81,15 +82,27 @@ create table if not exists public.sim_league_snapshots (
     snapshot jsonb not null
 );
 
+create table if not exists public.sim_league_name_reports (
+    league_id uuid not null references public.sim_leagues(id) on delete cascade,
+    reporter_id uuid not null references auth.users(id) on delete cascade,
+    tid text not null,
+    reason text not null check (reason in ('offensive', 'sexual', 'hate', 'harassment', 'impersonation', 'spam', 'other')),
+    team_name text not null,                   -- the name as it was when reported
+    created_at text not null,
+    primary key (league_id, reporter_id, tid)  -- one report per person per team
+);
+
 alter table public.sim_leagues enable row level security;
 alter table public.sim_league_members enable row level security;
 alter table public.sim_league_events enable row level security;
 alter table public.sim_league_ticks enable row level security;
 alter table public.sim_league_checkpoints enable row level security;
 alter table public.sim_league_snapshots enable row level security;
+alter table public.sim_league_name_reports enable row level security;
 revoke all on public.sim_leagues from anon, authenticated;
 revoke all on public.sim_league_members from anon, authenticated;
 revoke all on public.sim_league_events from anon, authenticated;
 revoke all on public.sim_league_ticks from anon, authenticated;
 revoke all on public.sim_league_checkpoints from anon, authenticated;
 revoke all on public.sim_league_snapshots from anon, authenticated;
+revoke all on public.sim_league_name_reports from anon, authenticated;
