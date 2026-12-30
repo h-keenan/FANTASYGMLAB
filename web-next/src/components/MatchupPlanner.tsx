@@ -11,6 +11,8 @@ import {
   type MatchupWhatIfSlot,
 } from "@/lib/api";
 import { trackUse } from "@/lib/analytics";
+import { toUserErrorMessage } from "@/lib/errorMessages";
+import { leaguePlatformName, leaguePlatformUrl } from "@/lib/leaguePlatform";
 import { Button } from "@/components/Button";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { PlayerRow } from "@/components/PlayerRow";
@@ -23,7 +25,6 @@ import {
   blockedLabel,
   plannerBase,
   slotsWithSwap,
-  sleeperLeagueUrl,
   winPercent,
   type PlannerSource,
 } from "@/lib/matchupPlanner";
@@ -93,7 +94,7 @@ export function useLineupPlanner(leagueId: string, lens: string, matchup: Matchu
         if (ticket !== counter.current) return;
         setPlan((current) =>
           current
-            ? { ...current, busy: false, error: err instanceof Error ? err.message : "Couldn't update the lineup." }
+            ? { ...current, busy: false, error: toUserErrorMessage(err, "Couldn't update the lineup. Try again.") }
             : current,
         );
       }
@@ -156,7 +157,10 @@ export function useLineupPlanner(leagueId: string, lens: string, matchup: Matchu
           current && current.index === index ? { index, data: result.candidates ?? null, error: null } : current,
         );
       } catch (err) {
-        setSheet({ index, data: null, error: err instanceof Error ? err.message : "Couldn't load options." });
+        // Only the sheet still open on this slot hears about the failure: one the user closed (or moved to another slot) stays closed.
+        setSheet((current) =>
+          current && current.index === index ? { index, data: null, error: toUserErrorMessage(err, "Couldn't load options. Try again.") } : current,
+        );
       }
     },
     [plan, leagueId, lens],
@@ -178,7 +182,7 @@ export function useLineupPlanner(leagueId: string, lens: string, matchup: Matchu
 
 const TONE_COLOR = {
   pro: "var(--color-success)",
-  con: "var(--color-danger)",
+  con: "var(--color-warning)",
   neutral: "var(--color-text-muted)",
 } as const;
 
@@ -206,7 +210,7 @@ function CandidateRow({ candidate, onPick }: { candidate: MatchupWhatIfCandidate
       <span
         className="text-base font-extrabold tabular-nums"
         style={{
-          color: Math.abs(delta) < 0.05 ? "var(--color-text-muted)" : delta > 0 ? "var(--color-success)" : "var(--color-danger)",
+          color: Math.abs(delta) < 0.05 ? "var(--color-text-muted)" : delta > 0 ? "var(--color-success)" : "var(--color-warning)",
         }}
       >
         {delta > 0 ? "+" : delta < 0 ? "−" : ""}
@@ -295,7 +299,7 @@ export function SwapSheet({
             {slotDisplayLabel(slot)} options
           </h2>
           {sheet.error ? (
-            <p className="text-sm" style={{ color: "var(--color-danger)" }}>
+            <p className="text-sm" style={{ color: "var(--color-warning)" }} role="alert">
               {sheet.error}
             </p>
           ) : !sheet.data ? (
@@ -315,7 +319,7 @@ export function SwapSheet({
                 const startsGroup = candidate.selectable && !!candidate.currently_starting
                   && (!previous || !previous.currently_starting || !previous.selectable);
                 return (
-                  <Fragment key={candidate.player.player_id}>
+                  <Fragment key={candidate.player.player_id || `${candidate.player.name}-${index}`}>
                     {startsGroup && index > 0 ? (
                       <li
                         className="pt-3 pb-1 text-xs font-bold "
@@ -366,25 +370,28 @@ export function PlannerBar({
     );
   }
   const changed = baselinePct != null && currentPct != null && baselinePct !== currentPct;
+  const platformUrl = leaguePlatformUrl(leagueId);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2 flex-wrap">
         <ConfirmInPlace label="Reset to suggested" buttonVariant="secondary" size="sm" disabled={busy} onConfirm={onReset} />
-        <a
-          href={sleeperLeagueUrl(leagueId)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="px-3 py-1.5 text-xs font-bold"
-          style={{ color: "var(--color-accent)" }}
-        >
-          Open in Sleeper
-        </a>
+        {platformUrl ? (
+          <a
+            href={platformUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center px-3 text-xs font-bold"
+            style={{ color: "var(--color-accent)" }}
+          >
+            Open in {leaguePlatformName(leagueId)}
+          </a>
+        ) : null}
         <Button variant="ghost" size="sm" onClick={onDone} className="ml-auto">
           Done
         </Button>
       </div>
       {error ? (
-        <p className="text-xs" style={{ color: "var(--color-danger)" }} role="alert">
+        <p className="text-xs" style={{ color: "var(--color-warning)" }} role="alert">
           {error}
         </p>
       ) : changed ? (

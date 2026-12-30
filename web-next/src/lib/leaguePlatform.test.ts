@@ -72,3 +72,16 @@ describe("ESPN login copy", () => {
     expect(espnCredentialFailureMessage(null)).toMatch(/Check both values/);
   });
 });
+
+describe("league platform wording and link", () => {
+  it("names Sleeper for Sleeper ids and the imported platform otherwise, linking only Sleeper", async () => {
+    const { leaguePlatformName, leaguePlatformUrl } = await import("./leaguePlatform");
+    expect(leaguePlatformName("123")).toBe("Sleeper");
+    expect(leaguePlatformName(undefined)).toBe("Sleeper");
+    expect(leaguePlatformName("espn:1:2026")).toBe("ESPN");
+    expect(leaguePlatformName("mfl:1:2026")).toBe("MFL");
+    expect(leaguePlatformUrl("123")).toBe("https://sleeper.com/leagues/123");
+    expect(leaguePlatformUrl("espn:1:2026")).toBeNull();
+    expect(leaguePlatformUrl(null)).toBeNull();
+  });
+});

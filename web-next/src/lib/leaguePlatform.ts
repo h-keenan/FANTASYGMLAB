@@ -27,6 +27,20 @@ export function importedPlatformLabel(leagueId: string | null | undefined): stri
   return leagueId.includes(":") ? (IMPORTED_PLATFORM_LABELS[prefix] ?? "") : "";
 }
 
+/**
+ * The one place a screen asks "which platform is this league on". Wording ("place the claim in Sleeper") and links
+ * ("Open in Sleeper") come only from here, so an imported league never shows Sleeper's name or a dead sleeper.com link.
+ */
+export function leaguePlatformName(leagueId: string | null | undefined): string {
+  return importedPlatformLabel(leagueId) || "Sleeper";
+}
+
+/** Where to open this league on its own platform, or null when we have no link (every imported league). */
+export function leaguePlatformUrl(leagueId: string | null | undefined): string | null {
+  if (!leagueId || importedPlatformLabel(leagueId)) return null;
+  return `https://sleeper.com/leagues/${encodeURIComponent(leagueId)}`;
+}
+
 export function isEspnLeagueId(leagueId: string | null | undefined): boolean {
   return importedPlatformLabel(leagueId) !== "";
 }

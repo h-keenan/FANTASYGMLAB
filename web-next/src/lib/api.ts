@@ -5168,9 +5168,10 @@ export const api = {
       jsonBody: body,
     }),
 
-  getGamesSeasonSim: (leagueId: string, lens: string = "Dynasty") =>
+  getGamesSeasonSim: (leagueId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<GamesSeasonSimResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/games/season-sim?lens=${encodeURIComponent(lens)}`,
+      { signal },
     ),
   postGamesWhatIf: (leagueId: string, body: { add: string[]; drop: string[] }, lens: string = "Dynasty") =>
     authorizedRequest<GamesWhatIfResponse>(
@@ -5182,9 +5183,10 @@ export const api = {
       method: "POST",
       jsonBody: { packages, lens },
     }),
-  getGamesPickem: (leagueId: string, week?: number) =>
+  getGamesPickem: (leagueId: string, week?: number, signal?: AbortSignal) =>
     authorizedRequest<GamesPickemResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/games/pickem${week ? `?week=${week}` : ""}`,
+      { signal },
     ),
   postGamesPick: (leagueId: string, body: { week: number; matchup_id: string; roster_id: string }) =>
     authorizedRequest<GamesPickResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/games/pickem/pick`, {
@@ -5276,9 +5278,10 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/trade-finder?player_ids=${encodeURIComponent(playerIds.join(","))}&strategy=${encodeURIComponent(strategy)}&lens=${encodeURIComponent(lens)}${options.pickIds && options.pickIds.length > 0 ? `&pick_ids=${encodeURIComponent(options.pickIds.join(","))}` : ""}${options.returnPicks ? "&return_picks=true" : ""}${options.returnPlayers ? "&return_players=true" : ""}`,
     ),
 
-  getLeagueWaivers: (leagueId: string, lens: string = "Dynasty", limit: number = 150) =>
+  getLeagueWaivers: (leagueId: string, lens: string = "Dynasty", limit: number = 150, signal?: AbortSignal) =>
     authorizedRequest<WaiversResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/waivers?lens=${encodeURIComponent(lens)}&limit=${limit}`,
+      { signal },
     ),
 
   getLeagueMatchup: (leagueId: string, lens: string = "Dynasty", options?: { fresh?: boolean }) =>
@@ -5908,9 +5911,10 @@ export const api = {
   // Live Draft (Revision 21) — see LiveDraftStateResponse's own comment.
   getLiveDraftDiscovery: (leagueId: string) =>
     authorizedRequest<LiveDraftDiscoveryResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/live-draft`),
-  getLiveDraftState: (leagueId: string, draftId: string, lens: string = "Dynasty") =>
+  getLiveDraftState: (leagueId: string, draftId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<LiveDraftStateResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/live-draft/${encodeURIComponent(draftId)}?lens=${encodeURIComponent(lens)}`,
+      { signal },
     ),
 
   // Hypothetical mid-draft Trade Evaluator — the remaining-pick options to
