@@ -149,3 +149,16 @@ def test_route_returns_performers(monkeypatch):
     body = res.json()
     assert res.status_code == 200 and body["mode"] == "performers" and body["players"][0]["name"] == "Bo Beta"
     assert body["state"] == "live" and body["poll_hint_seconds"] == 30
+
+
+def test_touchdown_by_a_lineman_or_defender_counts_and_none_is_ever_dropped():
+    players = {**PLAYERS, "50": _p("Big Blocker", "WAS", "OT"), "51": _p("Quick Corner", "JAC", "CB"), "52": _p("Quiet Corner", "JAC", "CB")}
+    line = {"rec": 1, "rec_yd": 2, "rec_td": 1, "pts_ppr": 7.2}
+    payload = {str(i): dict(line) for i in range(1, 7)}
+    payload |= {str(i): dict(line) for i in range(60, 66)}
+    players |= {str(i): _p(f"Deep Bench{i}", "WAS", "WR") for i in range(60, 66)}
+    payload |= {"50": dict(line), "51": {"def_td": 1, "pts_ppr": 0}, "52": {"idp_tkl": 9, "pts_ppr": 0}}
+    rows = {r["player_id"]: r for r in gkp.top_performers(payload, players, ("WAS", "JAX"))}
+    assert {str(i) for i in range(60, 66)} | {"50", "51"} <= rows.keys()
+    assert rows["51"]["stat_line"] == "1 TD"
+    assert "52" not in rows

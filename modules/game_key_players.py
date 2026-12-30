@@ -18,7 +18,6 @@ from modules import fantasy_scoring_engine
 from modules.nfl_teams import canonical_team
 
 PER_TEAM_TOP = 4
-PER_TEAM_CAP = 8
 WATCH_PER_TEAM = 3
 SKILL_POSITIONS = ("QB", "RB", "WR", "TE")
 SCORING_POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
@@ -49,7 +48,7 @@ def _num(value: Any) -> float:
 def td_count(row: Mapping[str, Any]) -> int:
     """Touchdowns that are the player's own to show (rushing, receiving, defense, return, fumble recovery)."""
 
-    return int(round(sum(_num(row.get(k)) for k in ("rush_td", "rec_td", "def_td", "st_td", "fum_rec_td", "def_st_td"))))
+    return int(round(sum(_num(row.get(k)) for k in ("rush_td", "rec_td", "def_td", "fum_rec_td")) + max(_num(row.get("st_td")), _num(row.get("def_st_td")))))
 
 
 def points_ppr(row: Mapping[str, Any]) -> float | None:
@@ -141,9 +140,12 @@ def top_performers(
         if not isinstance(raw, dict):
             continue
         team, position = _team_of(str(pid), players.get(str(pid)))
-        if team not in by_team or position not in SCORING_POSITIONS:
+        if team not in by_team or not position:
             continue
         tds = td_count(raw)
+        # Defenders and linemen have no fantasy line of their own, but a touchdown by one of them still belongs in the story of the game.
+        if position not in SCORING_POSITIONS and not tds:
+            continue
         pts = points_ppr(raw)
         if pts is None or (pts <= 0 and not tds):
             continue
@@ -159,7 +161,7 @@ def top_performers(
         rows.sort(key=lambda r: (-r["points"], r["name"]))
         keep = rows[:PER_TEAM_TOP]
         keep += [r for r in rows[PER_TEAM_TOP:] if r["touchdowns"]]
-        out.extend(keep[:PER_TEAM_CAP])
+        out.extend(keep)
     out.sort(key=lambda r: (-r["points"], r["name"]))
     return out
 
