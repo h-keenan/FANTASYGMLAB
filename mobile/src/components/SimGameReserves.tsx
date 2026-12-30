@@ -95,7 +95,7 @@ export function useSimRosterMoves({
     } catch (error) {
       const status = (error as { status?: number } | null)?.status;
       if (status === 409 || status === 503 || status === 404) await ctx.call(async () => Promise.reject(error));
-      else setRefusal({ id: player.id, message: say(error instanceof Error && error.message ? error.message : 'Could not move him. Try again.') });
+      else setRefusal({ id: player.id, message: say(error instanceof Error && error.message ? error.message : 'Could not move this player. Try again.') });
     }
     return false;
   }

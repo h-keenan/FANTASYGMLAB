@@ -2,7 +2,7 @@ import TeamNameLink from '../components/TeamNameLink';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHeaderHeight } from '@react-navigation/elements';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
@@ -101,7 +101,8 @@ export default function CommissionerScreen({ route, navigation }: Props) {
     enabled: ruleReady,
     staleTime: 5 * 60 * 1000,
     // Changing the rule keeps the page (and its scroll and the control just tapped) up while the new read runs.
-    placeholderData: keepPreviousData,
+    // Only this league's own earlier read may stand in: another league's teams are never shown under this one.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey.includes(leagueId) ? previous : undefined),
   });
   const data = query.data;
   // True while `data` is the previous rule's read: it stays visible but dimmed and unpressable, never passed off as the new rule's.

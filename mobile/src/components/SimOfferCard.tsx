@@ -48,7 +48,7 @@ function Side({ label, tone, assets, onOpenPlayer, styles }: { label: string; to
 }
 
 /** One AI offer: who is asking, their note, both sides with faces, the chips for what it does to your roster, Accept / Counter / Decline; compact by default, tap to expand. Mirrors web SimOfferCard. */
-export function SimOfferCard({ item, week, me, partner, busy, busyAction = null, canTrade, closedReason = null, roomSpots = 0, onRespond, onCounter, onOpenPlayer, defaultOpen = false }: { item: SimInboxItem; week: number; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam; busy: boolean; /** Which button was tapped, so only that one spins; every button is blocked while `busy`. */ busyAction?: 'accept' | 'decline' | null; canTrade: boolean; /** Why trades are closed, shown above the buttons when Accept is disabled for that reason. */ closedReason?: string | null; roomSpots?: number; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; onCounter: (item: SimInboxItem) => void; onOpenPlayer: (p: SimGamePlayer) => void; defaultOpen?: boolean }) {
+export function SimOfferCard({ item, week, me, partner, busy, busyAction = null, canTrade, roomSpots = 0, onRespond, onCounter, onOpenPlayer, defaultOpen = false }: { item: SimInboxItem; week: number; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam; busy: boolean; /** Which button was tapped, so only that one spins; every button is blocked while `busy`. */ busyAction?: 'accept' | 'decline' | null; canTrade: boolean; /** Why trades are closed, shown above the buttons when Accept is disabled for that reason. */ roomSpots?: number; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; onCounter: (item: SimInboxItem) => void; onOpenPlayer: (p: SimGamePlayer) => void; defaultOpen?: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [open, setOpen] = useState(defaultOpen);
@@ -91,11 +91,6 @@ export function SimOfferCard({ item, week, me, partner, busy, busyAction = null,
       {roomSpots > 0 ? (
         <AppText style={[styles.roomWarn, { color: colors.warning }]} testID="sim-offer-room">
           {roomSpots === 1 ? 'Your roster is full. Accepting means cutting or moving one player.' : `Accepting needs ${roomSpots} open roster spots. Cut or move ${roomSpots} players first.`}
-        </AppText>
-      ) : null}
-      {!canTrade && closedReason ? (
-        <AppText style={[styles.roomWarn, { color: colors.textSecondary }]} testID="sim-offer-closed">
-          {closedReason}
         </AppText>
       ) : null}
       <View style={styles.buttons}>
