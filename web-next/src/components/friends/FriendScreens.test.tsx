@@ -108,7 +108,10 @@ describe("create a league", () => {
     fireEvent.click(screen.getByRole("button", { name: /continue/i }));
     await waitFor(() => expect(mocks.postAgeCheck).toHaveBeenCalledWith({ birth_month: 5, birth_year: 1990 }));
     await waitFor(() => expect(mocks.createFriendLeague).toHaveBeenCalled());
-    expect(JSON.stringify(window.localStorage) + JSON.stringify(window.sessionStorage)).not.toContain("1990");
+    // Everything the browser keeps, except the two random analytics ids: those are digits by chance and once held "1990" themselves.
+    const random = new Set(["dynastygm_analytics_anon_id", "dynastygm_analytics_session_id"]);
+    const kept = [window.localStorage, window.sessionStorage].flatMap((store) => Object.entries({ ...store }).filter(([key]) => !random.has(key)));
+    expect(JSON.stringify(kept)).not.toContain("1990");
   });
 
   it("blocks someone under 13 with a plain message", async () => {

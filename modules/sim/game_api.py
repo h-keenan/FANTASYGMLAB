@@ -21,6 +21,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 from typing import Any, Callable, ContextManager, Literal, Mapping
 
 from fastapi import APIRouter, Body, Depends, HTTPException
@@ -35,7 +36,8 @@ from modules.sim import game_block as blockmod
 from modules.sim import game_history as hist
 from modules.sim import game_story as story
 from modules.sim import game_simto as simto
-from modules.sim import lobby
+from modules.sim import friend_league, lobby
+from modules.sim import friend_settings
 from modules.sim import game_funnel_events as funnel_events
 from modules.sim import game_achievements as ach
 from modules.sim import game_home as home
@@ -102,6 +104,7 @@ from modules.sim.game_types import (
 from modules.sim.personas import PERSONAS
 from modules.sim.rng import WorldRng
 from modules.sim.names import clean_name
+from modules.sim.league_store import LeagueStore
 from modules.sim.store import SimStoreError
 from modules.sim.team_roles import PROJ_CEIL, week_one_roles
 from modules.sim.team_roles import soft_ceiling as tr_soft_ceiling
@@ -1647,10 +1650,27 @@ def _draft_for_review(snap, events, state):
 def add_lobby_routes(
     router: APIRouter, *, require_user: Callable[..., dict[str, Any]], is_pro: Callable[[dict[str, Any]], bool],
     free_season_used: Callable[[dict[str, Any]], bool], backend_factory: Callable[[], lobby.LobbyBackend] | None = None,
-    new_game: Callable[..., dict[str, Any]] | None = None,
+    new_game: Callable[..., dict[str, Any]] | None = None, friend_enabled: Callable[[], bool] | None = None,
+    league_backend_factory: Callable[[], Any] | None = None, game_store: Callable[[dict[str, Any]], Any] | None = None,
+    now: Callable[[], datetime] | None = None,
 ) -> None:
     """``/v1/sim/lobbies*`` (modules/sim/lobby.py holds the rules and storage). Without a ``backend_factory`` (no service role
-    configured) every endpoint answers ``sim_storage_unavailable``."""
+    configured) every endpoint answers ``sim_storage_unavailable``. With ``friend_enabled`` (SIM_FRIEND_SHARED_ENABLED) a started
+    lobby becomes one shared league (modules/sim/friend_league.py); without it nothing here changes."""
+
+    friend_on = friend_enabled or friend_league.enabled
+    clock = now or (lambda: datetime.now(timezone.utc))
+
+    def leagues() -> LeagueStore:
+        if league_backend_factory is None:
+            raise SimStoreError("Supabase tables are not set up yet.")
+        return LeagueStore(league_backend_factory())
+
+    def view_of(row: dict[str, Any], members: list[dict[str, Any]], uid: str) -> dict[str, Any]:
+        out = lobby.lobby_view(row, members, uid)
+        if not friend_on():
+            return out
+        return friend_league.decorate(out, row, members, uid, leagues() if league_backend_factory is not None else None)
 
     def store() -> lobby.LobbyStore:
         if backend_factory is None:
@@ -1673,7 +1693,7 @@ def add_lobby_routes(
 
     def one(s: lobby.LobbyStore, code: str, uid: str) -> dict[str, Any] | None:
         row = s.by_code(code)
-        return None if row is None else lobby.lobby_view(row, s.members([str(row["id"])])[str(row["id"])], uid)
+        return None if row is None else view_of(row, s.members([str(row["id"])])[str(row["id"])], uid)
 
     @router.get("/lobbies/options")
     @guarded
@@ -1684,7 +1704,8 @@ def add_lobby_routes(
                 "can_create": pro or not used, "upsell": None if pro or not used else lobby.UPSELL_HOST,
                 "week_hours": [{"hours": h, "label": lobby.WEEK_LABELS[h], "season_days": lobby.season_days(h)} for h in lobby.WEEK_HOURS],
                 "default_week_hours": lobby.DEFAULT_WEEK_HOURS, "team_counts": list(TEAM_COUNTS), "default_teams": lobby.DEFAULT_TEAMS,
-                "name_max": lobby.NAME_MAX, "team_name_max": lobby.TEAM_NAME_MAX}
+                "name_max": lobby.NAME_MAX, "team_name_max": lobby.TEAM_NAME_MAX,
+                **({"friend_settings": friend_settings.options()} if friend_on() else {})}
 
     @router.get("/lobbies/mine")
     @guarded
@@ -1692,7 +1713,8 @@ def add_lobby_routes(
         uid, s = str(user.get("id") or ""), store()
         rows = s.by_ids([str(m["lobby_id"]) for m in s.memberships(uid)])
         mem = s.members([str(r["id"]) for r in rows])
-        return lobby.reply(lobbies=[lobby.lobby_view(r, mem[str(r["id"])], uid) for r in rows])
+        views = [view_of(r, mem[str(r["id"])], uid) for r in rows]
+        return lobby.reply(lobbies=[v for v in views if not v.get("left")])  # a started shared league you left is no longer yours
 
     @router.get("/lobbies")
     @guarded
@@ -1702,7 +1724,7 @@ def add_lobby_routes(
         uid, s = str(user.get("id") or ""), store()
         rows = s.public_open(week_hours or None)
         mem = s.members([str(r["id"]) for r in rows])
-        views = [lobby.lobby_view(r, mem[str(r["id"])], uid) for r in rows]
+        views = [view_of(r, mem[str(r["id"])], uid) for r in rows]
         return lobby.reply(lobbies=[v for v in views if (v["seats_open"] > 0 and not v["started"]) or v["is_member"]])
 
     @router.post("/lobbies")
@@ -1723,13 +1745,19 @@ def add_lobby_routes(
         if isinstance(teams, bool) or teams not in TEAM_COUNTS:
             raise ValueError("teams must be one of: " + ", ".join(str(t) for t in TEAM_COUNTS))
         team_name = clean_name(raw.get("team_name"), lobby.TEAM_NAME_MAX, default="Your Team", field="team_name")
+        host_settings = None
+        if friend_on():  # the host's league settings, checked by the same GameSettings.parse a solo season uses
+            try:
+                host_settings = friend_league.parse_create(raw, teams)
+            except friend_settings.SettingNotAvailable as exc:
+                return lobby.reply("setting_not_available", message=exc.reason, fields=exc.fields)
         pro = bool(is_pro(user))
         if not pro and free_season_used(user):
             return lobby.reply("premium_required", is_premium=False, upsell=lobby.UPSELL_HOST)
         s = store()
         if s.hosted_count(uid) >= (lobby.MAX_HOSTED_PRO if pro else lobby.MAX_HOSTED_FREE):
             return lobby.reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST)
-        row = s.create(uid, name=name, visibility=visibility, week_hours=hours, teams=teams, team_name=team_name)
+        row = s.create(uid, name=name, visibility=visibility, week_hours=hours, teams=teams, team_name=team_name, settings=host_settings)
         return lobby.reply(lobby=one(s, row["code"], uid), is_premium=pro)
 
     @router.get("/lobbies/{code}")
@@ -1750,18 +1778,24 @@ def add_lobby_routes(
         lid = str(row["id"])
         existing = s.members([lid])[lid]
         if any(str(m["user_id"]) == uid for m in existing):
-            return lobby.reply("already_joined", lobby=lobby.lobby_view(row, existing, uid))
+            return lobby.reply("already_joined", lobby=view_of(row, existing, uid))
         if row.get("started_at"):
-            return lobby.reply("lobby_started", lobby=lobby.lobby_view(row, existing, uid))
+            return lobby.reply("lobby_started", lobby=view_of(row, existing, uid))
         if len(existing) >= int(row["teams"]):
-            return lobby.reply("lobby_full", lobby=lobby.lobby_view(row, existing, uid))
+            return lobby.reply("lobby_full", lobby=view_of(row, existing, uid))
         team_name = clean_name((body or {}).get("team_name"), lobby.TEAM_NAME_MAX, default="Your Team", field="team_name")
-        s.add_member(lid, uid, team_name)
+        try:
+            s.add_member(lid, uid, team_name)
+        except SimStoreError:
+            fresh = s.by_code(clean)  # a shared lobby's seats freeze at the start: a join that lost that race is "started", not an outage
+            if fresh is not None and fresh.get("started_at"):
+                return lobby.reply("lobby_started", lobby=view_of(fresh, existing, uid))
+            raise
         after = s.members([lid])[lid]
         if len(after) > int(row["teams"]):  # lost a race for the last seat: give it back
             s.remove_member(lid, uid)
-            return lobby.reply("lobby_full", lobby=lobby.lobby_view(row, [m for m in after if str(m["user_id"]) != uid], uid))
-        return lobby.reply(lobby=lobby.lobby_view(row, after, uid))
+            return lobby.reply("lobby_full", lobby=view_of(row, [m for m in after if str(m["user_id"]) != uid], uid))
+        return lobby.reply(lobby=view_of(row, after, uid))
 
     @router.post("/lobbies/{code}/leave")
     @guarded
@@ -1771,11 +1805,15 @@ def add_lobby_routes(
         row = s.by_code(clean) if clean else None
         if row is None:
             return lobby.reply("lobby_not_found")
+        if row.get("started_at") and friend_league.is_shared(row):  # after the start: an AI GM takes the seat, the league goes on
+            return friend_league.leave_started(leagues(), str(row["id"]), uid, clock()) if friend_on() else lobby.reply("friend_leagues_unavailable")
         if str(row["host_user_id"]) == uid:
             return lobby.reply("host_cannot_leave")
         if row.get("started_at"):
             return lobby.reply("lobby_started")
         s.remove_member(str(row["id"]), uid)
+        if friend_on() and (fresh := s.by_code(clean)) is not None and friend_league.is_shared(fresh) and fresh.get("started_at"):
+            return friend_league.leave_started(leagues(), str(row["id"]), uid, clock())  # the start landed while this left: leave the league too
         return lobby.reply()
 
     @router.delete("/lobbies/{code}")
@@ -1788,6 +1826,8 @@ def add_lobby_routes(
             return lobby.reply("lobby_not_found")
         if str(row["host_user_id"]) != uid:
             return lobby.reply("not_host")
+        if row.get("started_at") and friend_league.is_shared(row):
+            return lobby.reply("lobby_started")  # the league is shared now: it is left, never deleted from under the others
         s.delete_lobby(str(row["id"]))
         return lobby.reply()
 
@@ -1809,7 +1849,7 @@ def add_lobby_routes(
             if seat is None:
                 return lobby.reply("not_member")
             if members[seat].get("game_id"):
-                return lobby.reply(lobby=lobby.lobby_view(row, members, uid))
+                return lobby.reply(lobby=view_of(row, members, uid))
             if new_game is None:
                 raise SimStoreError("Sim games are not available.")
             made = new_game(user, seed=int(row["seed"]), teams=int(row["teams"]), user_slot=seat + 1,
@@ -1819,7 +1859,7 @@ def add_lobby_routes(
                 return lobby.reply(made["reason"], is_premium=is_pro(user),
                                    upsell=lobby.UPSELL_HOST if made["reason"] == "premium_required" else None)
             s.set_member_game(lid, uid, made["game_id"])
-            return lobby.reply(lobby=lobby.lobby_view(row, s.members([lid])[lid], uid))
+            return lobby.reply(lobby=view_of(row, s.members([lid])[lid], uid))
 
     @router.post("/lobbies/{code}/start")
     @guarded
@@ -1836,9 +1876,20 @@ def add_lobby_routes(
             return lobby.reply("not_host")
         lid = str(row["id"])
         members = s.members([lid])[lid]
+        if friend_league.is_shared(row) and not friend_on():
+            return lobby.reply("friend_leagues_unavailable")
+        if friend_on() and (friend_league.is_shared(row) or not row.get("started_at")):
+            if game_store is None:
+                raise SimStoreError("Sim games are not available.")
+            pro = bool(is_pro(user))
+            out = friend_league.start(s, leagues(), row, uid, pro=pro, game_store=game_store(user), now=clock())
+            if out.get("reason"):
+                extra = {k: out[k] for k in ("is_premium", "upsell") if k in out}
+                return lobby.reply(out["reason"], lobby=view_of(row, members, uid), **extra)
+            return lobby.reply(lobby=view_of(out["row"], s.members([lid])[lid], uid))
         if not row.get("started_at"):
             if len(members) < lobby.MIN_START_MEMBERS:
-                return lobby.reply("not_enough_members", lobby=lobby.lobby_view(row, members, uid))
+                return lobby.reply("not_enough_members", lobby=view_of(row, members, uid))
             if s.claim_start(lid, secrets.randbits(62)):
                 row = s.by_code(clean) or row
             else:  # a parallel call won the flip: fall through as the repeat
@@ -1857,4 +1908,43 @@ def add_lobby_routes(
             return lobby.reply("lobby_not_found")
         if not row.get("started_at"):
             return lobby.reply("lobby_not_started")
+        if friend_league.is_shared(row):  # one shared league: nothing to build, the lobby view carries its league id
+            if not friend_on():
+                return lobby.reply("friend_leagues_unavailable")
+            members = s.members([str(row["id"])])[str(row["id"])]
+            view = view_of(row, members, uid)
+            return lobby.reply(lobby=view) if view["is_member"] else lobby.reply("not_member")
         return ensure_game(s, row, user)
+
+    @router.post("/lobbies/{code}/settings")
+    @guarded
+    def edit_lobby_settings(code: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        """Host only, until the lobby starts. Body: any of ``settings`` (the host choices), ``teams``, ``week_hours``; only what is sent changes."""
+
+        if not friend_on():
+            return {"ok": False, "reason": "friend_leagues_unavailable"}
+        uid, s = str(user.get("id") or ""), store()
+        clean = lobby.normalize_code(code)
+        row = s.by_code(clean) if clean else None
+        if row is None:
+            return lobby.reply("lobby_not_found")
+        try:
+            out = friend_league.edit_settings(s, leagues(), row, uid, body, clock())
+        except friend_settings.SettingNotAvailable as exc:
+            return lobby.reply("setting_not_available", message=exc.reason, fields=exc.fields)
+        fresh = out.pop("row", None) or row
+        return {**out, "lobby": view_of(fresh, s.members([str(fresh["id"])])[str(fresh["id"])], uid)}
+
+    @router.post("/lobbies/{code}/draft-queue")
+    @guarded
+    def lobby_draft_queue(code: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        """A member's saved draft queue for the shared draft (``pids``: up to 60 player ids). Before the start only."""
+
+        if not friend_on():
+            return {"ok": False, "reason": "friend_leagues_unavailable"}
+        s = store()
+        clean = lobby.normalize_code(code)
+        row = s.by_code(clean) if clean else None
+        if row is None:
+            return lobby.reply("lobby_not_found")
+        return friend_league.set_queue(s, row, str(user.get("id") or ""), body.get("pids"))

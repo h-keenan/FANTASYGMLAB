@@ -77,12 +77,17 @@ class InMemoryLobbyBackend:
 
     _KEYS = {LOBBIES: ("id",), MEMBERS: ("lobby_id", "user_id")}
     _UNIQUE = {LOBBIES: ("code",)}
+    _DEFAULTS = {LOBBIES: {"settings_rev": 0}}  # a column default, so a row written before the column existed still answers it
+
+    def _hits(self, table, filters):
+        defaults = self._DEFAULTS.get(table, {})
+        return [r for r in self.tables.get(table, []) if all(_match(r.get(k, defaults.get(k)), v) for k, v in (filters or {}).items())]
 
     def select(self, table, *, filters=None, order="", limit=0):
         with self._lock:
             if self.fail:
                 return [], "Supabase tables are not set up yet."
-            rows = [r for r in self.tables.get(table, []) if all(_match(r.get(k), v) for k, v in (filters or {}).items())]
+            rows = self._hits(table, filters)
             if order:
                 name, _, direction = order.partition(".")
                 rows.sort(key=lambda r: str(r.get(name)), reverse=direction == "desc")
@@ -95,6 +100,9 @@ class InMemoryLobbyBackend:
             if self.fail:
                 return False, "Supabase tables are not set up yet."
             rows = self.tables.setdefault(table, [])
+            if table == MEMBERS and any(  # the twin of the trigger in docs/supabase_sim_lobby.sql: a shared lobby's seats freeze at the start
+                    r["id"] == row.get("lobby_id") and r.get("started_at") and r.get("engine") == "shared" for r in self.tables.get(LOBBIES, [])):
+                return False, "lobby_started"
             for keys in (self._KEYS.get(table, ()), self._UNIQUE.get(table, ())):
                 if keys and any(all(r.get(k) == row.get(k) for k in keys) for r in rows):
                     return False, CONFLICT
@@ -105,7 +113,7 @@ class InMemoryLobbyBackend:
         with self._lock:
             if self.fail:
                 return [], "Supabase tables are not set up yet."
-            hit = [r for r in self.tables.get(table, []) if all(_match(r.get(k), v) for k, v in filters.items())]
+            hit = self._hits(table, filters)
             for r in hit:
                 r.update(copy.deepcopy(dict(values)))
             return copy.deepcopy(hit), ""
@@ -164,11 +172,15 @@ class LobbyStore:
     def hosted_count(self, user_id: str) -> int:
         return len(self._rows(LOBBIES, filters={"host_user_id": user_id}))
 
-    def create(self, host_id: str, *, name: str, visibility: str, week_hours: int, teams: int, team_name: str) -> dict[str, Any]:
+    def create(self, host_id: str, *, name: str, visibility: str, week_hours: int, teams: int, team_name: str,
+               settings: Mapping[str, Any] | None = None) -> dict[str, Any]:
         for _ in range(8):
             row = {"id": str(uuid.uuid4()), "code": new_code(), "host_user_id": host_id, "name": name,
                    "visibility": visibility, "week_hours": week_hours, "teams": teams,
                    "created_at": datetime.now(timezone.utc).isoformat()}
+            if settings is not None:  # the host's league settings (friend_league.py); absent on every lobby made without them
+                row["settings"] = dict(settings)
+                row["settings_rev"] = 0
             ok, err = self.b.insert(LOBBIES, row)
             if ok:
                 self.add_member(row["id"], host_id, team_name)
@@ -194,15 +206,40 @@ class LobbyStore:
         if not ok:
             raise SimStoreError(err)
 
-    def claim_start(self, lobby_id: str, seed: int) -> bool:
+    def claim_start(self, lobby_id: str, seed: int, engine: str | None = None) -> bool:
         """Lock the lobby and fix the league's seed. True only for the one caller that flips it, so a double tap
-        (or two hosts' devices) can never start the league twice."""
+        (or two hosts' devices) can never start the league twice. ``engine`` ("shared") is written in the same flip."""
 
         rows, err = self.b.update(LOBBIES, filters={"id": lobby_id, "started_at": "is.null"},
-                                  values={"started_at": datetime.now(timezone.utc).isoformat(), "seed": seed})
+                                  values={"started_at": datetime.now(timezone.utc).isoformat(), "seed": seed,
+                                          **({"engine": engine} if engine else {})})
         if err:
             raise SimStoreError(err)
         return bool(rows)
+
+    def by_id(self, lobby_id: str) -> dict[str, Any] | None:
+        rows = self._rows(LOBBIES, filters={"id": lobby_id}, limit=1)
+        return rows[0] if rows else None
+
+    def update_settings(self, lobby_id: str, expected_rev: int, values: Mapping[str, Any]) -> bool:
+        """Change the host's settings of a lobby that has not started, only if nobody changed them since ``expected_rev`` was read.
+        The ``started_at`` and revision conditions are in the one update, so an edit can never land after the start."""
+
+        rows, err = self.b.update(LOBBIES, filters={"id": lobby_id, "started_at": "is.null", "settings_rev": str(expected_rev)},
+                                  values={**values, "settings_rev": expected_rev + 1})
+        if err:
+            raise SimStoreError(err)
+        return bool(rows)
+
+    def set_league(self, lobby_id: str, league_id: str) -> None:
+        _, err = self.b.update(LOBBIES, filters={"id": lobby_id}, values={"league_id": league_id})
+        if err:
+            raise SimStoreError(err)
+
+    def set_member_queue(self, lobby_id: str, user_id: str, pids: list[str]) -> None:
+        _, err = self.b.update(MEMBERS, filters={"lobby_id": lobby_id, "user_id": user_id}, values={"draft_queue": pids})
+        if err:
+            raise SimStoreError(err)
 
     def set_member_game(self, lobby_id: str, user_id: str, game_id: str) -> None:
         _, err = self.b.update(MEMBERS, filters={"lobby_id": lobby_id, "user_id": user_id}, values={"game_id": game_id})
