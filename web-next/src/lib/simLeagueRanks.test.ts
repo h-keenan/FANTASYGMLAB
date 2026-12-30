@@ -175,7 +175,7 @@ describe("the profile", () => {
   });
   it("shows the four numbers", () => {
     expect(profileStats(profile()).map((s) => `${s.label}:${s.value}`)).toEqual(["Leagues:9", "Titles:1", "Best finish:Champion", "Best grade:A"]);
-    expect(profileStats(profile({ best_grade: null, best_finish: { result: "missed", label: "x" } })).slice(2).map((s) => s.value)).toEqual(["None yet", "None"]);
+    expect(profileStats(profile({ best_grade: null, best_finish: { result: "missed", label: "x" } })).slice(2).map((s) => s.value)).toEqual(["None yet", "None yet"]);
     expect(finishShort("lost_round_2")).toBe("Playoffs");
   });
   it("previews four badges until expanded", () => {

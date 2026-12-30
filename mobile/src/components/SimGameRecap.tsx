@@ -23,6 +23,10 @@ import { SimPlayerChip, SimPlayerLine, SimPopIn, SimStat, SimToneBadge, createSi
 import { SeasonReviewSections, ReviewDeltaText, ReviewGlyphChip, REVIEW_ICON } from './SeasonReviewSections';
 import { SeasonWrappedLauncher } from './SeasonWrapped';
 import SimReviewShareModal from './SimReviewShareModal';
+import { SimDailyFinal } from './SimDailyViews';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import {
@@ -238,6 +242,12 @@ export function SimWeekRecapView({
   );
 }
 
+/** The finished Daily Season's result (and the one button to its board) above the review. */
+function DailyFinalSlot({ gameId }: { gameId: string }) {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  return <SimDailyFinal gameId={gameId} onOpenBoard={() => navigation.navigate('SimDailyBoard')} />;
+}
+
 /** Final screen: champion, record, grade and the decisions that mattered. */
 export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame: () => void; onHub: () => void }) {
   const { gameId, game } = ctx;
@@ -319,6 +329,7 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
   });
   return (
     <View style={common.stack} testID="final-result">
+      {game.daily ? <DailyFinalSlot gameId={gameId} /> : null}
       {dynasty ? <SimDynastyResult summary={result.dynasty} onNewGame={onNewGame} onHub={onHub} /> : (
       <AccentCard accent={toneColor}>
         <AppText style={styles.kicker}>Season in review</AppText>
@@ -343,8 +354,8 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
           </View>
         </SimPopIn>
         {view.summaryText ? <AppText style={common.body}>{view.summaryText}</AppText> : null}
-        {/* One primary action: Play again, on its own row. Everything else is secondary and sits below it. */}
-        <Button label="Play again" onPress={onNewGame} style={{ alignSelf: 'stretch' }} />
+        {/* One primary action: Play again, on its own row. Everything else is secondary and sits below it. A Daily Season has no second season: its card above holds the main button. */}
+        {game.daily ? null : <Button label="Play again" onPress={onNewGame} style={{ alignSelf: 'stretch' }} />}
         <View style={common.wrapRow}>
           <Button label="All games" variant="secondary" onPress={onHub} />
           <Button label="Share your season" variant="secondary" onPress={() => setSharing(true)} />

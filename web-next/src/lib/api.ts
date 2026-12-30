@@ -9,6 +9,7 @@ import type { SimNotificationsResponse } from "@/lib/simNotifications";
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from "@/lib/simLobby";
 import type { LeagueCommandResponse, LeagueEnvelope, LeagueFreeAgentsResponse, LeagueHomeResponse, LeagueJoinResponse, LeagueLineupResponse, LeagueListResponse, LeagueOptions } from "./simLeagues";
 import type { BoardScope, LeaderboardResponse, MyRankResponse, ProfileResponse } from "./simLeagueRanks";
+import type { DailyBoardResponse, DailyTodayResponse, DailyWhich } from "./simDaily";
 import { previewAnswer } from "@/lib/friendLeagues";
 import type { AgeCheckEnvelope, FriendCreateBody, FriendEnvelope, FriendOptions, FriendPreview, FriendReportBody, LearnProgressEnvelope } from "@/lib/friendLeagues";
 import { env } from "./env";
@@ -5594,6 +5595,10 @@ export const api = {
     authorizedRequest<LeagueCommandResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/commands`, { method: "POST", jsonBody: body }),
   reportLeagueName: (id: string, teamId: string, reason: string) =>
     authorizedRequest<LeagueEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/report-name`, { method: "POST", jsonBody: { team_id: teamId, reason } }),
+  // Daily Season (modules/sim/daily_api.py): a 404 means the feature is off; start is safe to repeat (the same game comes back).
+  getDaily: () => authorizedRequest<DailyTodayResponse>("/v1/sim/daily"),
+  startDaily: (teamName: string) => authorizedRequest<DailyTodayResponse>("/v1/sim/daily/start", { method: "POST", jsonBody: teamName ? { team_name: teamName } : {} }),
+  getDailyBoard: (which: DailyWhich, page = 1) => authorizedRequest<DailyBoardResponse>(`/v1/sim/daily/leaderboard?which=${which}&page=${page}`),
   getLeagueRank: () => authorizedRequest<MyRankResponse>("/v1/sim/leagues/rank"),
   getLeagueLeaderboard: (scope: BoardScope, page = 1, pageSize = 25) =>
     authorizedRequest<LeaderboardResponse>(`/v1/sim/leagues/leaderboard?scope=${scope}&page=${page}&page_size=${pageSize}`),

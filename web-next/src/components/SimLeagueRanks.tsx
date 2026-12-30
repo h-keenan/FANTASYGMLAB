@@ -63,6 +63,7 @@ import {
   pinnedYou,
   placeLine,
   pointParts,
+  profileDailyStats,
   profileHref,
   profileStats,
   rankFromLabel,
@@ -437,6 +438,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
   const [reporting, setReporting] = useState(false);
   const shown = visibleBadges(profile.badges, expanded);
   const stats = profileStats(profile);
+  const dailyStats = profileDailyStats(profile);
   return (
     <>
     <DeskColumns
@@ -462,6 +464,16 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
                   </div>
                 ))}
               </div>
+              {dailyStats.length > 0 ? (
+                <div className="grid grid-cols-2 gap-2 text-center" style={{ borderTop: "1px solid var(--color-border)", paddingTop: 12 }}>
+                  {dailyStats.map((s) => (
+                    <div key={s.key} className="flex flex-col items-center gap-1" data-testid={`stat-${s.key}`}>
+                      <span className="text-base font-extrabold tabular-nums">{s.value}</span>
+                      <span className="text-caption" style={muted}>{s.label}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           </Surface>
           {canReportProfile(profile) ? <Button variant="ghost" size="sm" onClick={() => setReporting(true)}>{PROFILE_REPORT_OPEN}</Button> : null}
@@ -491,7 +503,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
   );
 }
 
-export function SimLeagueProfile({ publicId }: { publicId: string }) {
+export function SimLeagueProfile({ publicId, boardHref = "/sim-leagues/leaderboard" }: { publicId: string; boardHref?: string }) {
   const res = useLeagueLoad(useCallback(() => api.getLeagueProfile(publicId), [publicId]), () => null, PROFILE_LOAD_ERROR, publicId);
   if (res.state === "off") return <NotOpen />;
   if (res.state === "loading") return <Shell><SkeletonCard lines={4} /><SkeletonCard lines={4} /></Shell>;
@@ -500,7 +512,7 @@ export function SimLeagueProfile({ publicId }: { publicId: string }) {
     return (
       <Shell>
         <EmptyState title={PROFILE_GONE.title} subtitle={PROFILE_GONE.subtitle} centered>
-          <ButtonLink href="/sim-leagues/leaderboard" variant="secondary">{BOARD_TITLE}</ButtonLink>
+          <ButtonLink href={boardHref} variant="secondary">{BOARD_TITLE}</ButtonLink>
         </EmptyState>
       </Shell>
     );

@@ -13,6 +13,7 @@ from typing import Any, Callable
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 
+from modules.sim import friend_commissioner as commissioner
 from modules.sim import friend_league
 from modules.sim import league_core as core
 from modules.sim import league_results as results
@@ -27,8 +28,9 @@ def _now() -> datetime:
 
 def add_league_routes(
     router: APIRouter, *, require_user: Callable[..., dict[str, Any]], backend_factory: Callable[[], Any] | None = None,
-    now: Callable[[], datetime] = _now,
+    now: Callable[[], datetime] = _now, friend_enabled: Callable[[], bool] | None = None, lobby_backend_factory: Callable[[], Any] | None = None,
 ) -> None:
+    friend_on = friend_enabled or friend_league.enabled
     def store() -> LeagueStore:
         if backend_factory is None:
             raise SimStoreError(NOT_READY)
@@ -122,12 +124,15 @@ def add_league_routes(
         private = row is not None and row.get("variant") == "private"  # a friend league is only ever shown to its members, one answer otherwise
         if row is None or not inside and (row["status"] != "open" or private):
             return core.reply("league_not_found")
-        extras = {"friend": friend_league.league_extras(row, members, uid, s)} if private else {}
         if row["status"] in ("open", "cancelled"):
+            extras = {"friend": friend_league.league_extras(row, members, uid, s)} if private else {}
             return core.reply(league=views.summary(row, members, uid), lobby=views.lobby(row, members, uid), **extras)
         snap = core.get_snapshot(s, league_id)
+        state = s.load_state(league_id, snap)
         reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
-        out = views.home(row, members, uid, snap, s.load_state(league_id, snap), reported)
+        extras = ({"friend": friend_league.league_extras(row, members, uid, s, snap=snap, state=state, now=now(),
+                                                         names=views.team_names(snap, members, uid, reported))} if private else {})
+        out = views.home(row, members, uid, snap, state, reported)
         try:
             out["result"] = results.league_result(s, row, uid)
         except SimStoreError:  # the rank tables are not set up: the league page still works, it just has no result yet
@@ -168,3 +173,79 @@ def add_league_routes(
     @guarded
     def league_command(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
         return core.run_command(store(), league_id, uid_of(user), body, now())
+
+
+    # ---------------------------------------------------------- commissioner tools
+    # One route family for the host of a started friend league (modules/sim/friend_commissioner.py). Same answer shape as every route here:
+    # 200 with ``{ok, reason, message?, ...}``; 422 for a malformed body. A person who is not in the league gets ``league_not_found``.
+
+    def lobbies():
+        try:
+            return lobby_backend_factory() if lobby_backend_factory is not None else None
+        except SimStoreError:
+            return None  # the lobby's copy of the name is a courtesy; the league is the truth
+
+    def tool(call: Callable[[LeagueStore], dict[str, Any]]) -> dict[str, Any]:
+        if not friend_on():
+            return commissioner.say("friend_leagues_unavailable")
+        return call(store())
+
+    @router.post("/leagues/{league_id}/commissioner/rename")
+    @guarded
+    def commissioner_rename(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return tool(lambda s: commissioner.rename(s, lobbies(), league_id, uid_of(user), body, now()))
+
+    @router.post("/leagues/{league_id}/commissioner/week-length")
+    @guarded
+    def commissioner_week_length(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return tool(lambda s: commissioner.week_length(s, league_id, uid_of(user), body, now()))
+
+    @router.post("/leagues/{league_id}/commissioner/game-time")
+    @guarded
+    def commissioner_game_time(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return tool(lambda s: commissioner.game_time(s, league_id, uid_of(user), body, now()))
+
+    @router.post("/leagues/{league_id}/commissioner/extend")
+    @guarded
+    def commissioner_extend(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return tool(lambda s: commissioner.extend(s, league_id, uid_of(user), body, now()))
+
+    @router.post("/leagues/{league_id}/commissioner/pause")
+    @guarded
+    def commissioner_pause(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        return tool(lambda s: commissioner.pause(s, league_id, uid_of(user), now()))
+
+    @router.post("/leagues/{league_id}/commissioner/resume")
+    @guarded
+    def commissioner_resume(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        return tool(lambda s: commissioner.resume(s, league_id, uid_of(user), now()))
+
+    @router.post("/leagues/{league_id}/commissioner/teams/{team_id}/remove")
+    @guarded
+    def commissioner_remove(league_id: str, team_id: str, user: dict[str, Any] = Depends(require_user)):
+        return tool(lambda s: commissioner.release_member(s, league_id, uid_of(user), team_id, now(), bar=True))
+
+    @router.post("/leagues/{league_id}/commissioner/teams/{team_id}/hand-to-ai")
+    @guarded
+    def commissioner_hand_to_ai(league_id: str, team_id: str, user: dict[str, Any] = Depends(require_user)):
+        return tool(lambda s: commissioner.release_member(s, league_id, uid_of(user), team_id, now(), bar=False))
+
+    @router.post("/leagues/{league_id}/commissioner/teams/{team_id}/open")
+    @guarded
+    def commissioner_open_seat(league_id: str, team_id: str, user: dict[str, Any] = Depends(require_user)):
+        return tool(lambda s: commissioner.open_seat(s, league_id, uid_of(user), team_id, now()))
+
+    @router.post("/leagues/{league_id}/commissioner/teams/{team_id}/close")
+    @guarded
+    def commissioner_close_seat(league_id: str, team_id: str, user: dict[str, Any] = Depends(require_user)):
+        return tool(lambda s: commissioner.close_seat(s, league_id, uid_of(user), team_id, now()))
+
+    @router.post("/leagues/{league_id}/commissioner/teams/{team_id}/invite-back")
+    @guarded
+    def commissioner_invite_back(league_id: str, team_id: str, user: dict[str, Any] = Depends(require_user)):
+        return tool(lambda s: commissioner.invite_back(s, league_id, uid_of(user), team_id, now()))
+
+    @router.post("/leagues/{league_id}/commissioner/teams/{team_id}/make-commissioner")
+    @guarded
+    def commissioner_transfer(league_id: str, team_id: str, user: dict[str, Any] = Depends(require_user)):
+        return tool(lambda s: commissioner.transfer(s, league_id, uid_of(user), team_id, now()))
