@@ -1,5 +1,7 @@
 import React, { useMemo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PixelRatio, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { setupBarStacks } from '../lib/setupBarLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
@@ -165,14 +167,21 @@ export function SetupChoiceRow({ label, avatarName, selected, onPress }: { label
   );
 }
 
+/** True on a very narrow phone or with large text: the bar then wraps (the start button takes its own row) instead of clipping. */
+export function useSetupBarStacked(): boolean {
+  const { width } = useWindowDimensions();
+  return setupBarStacks(width, PixelRatio.getFontScale());
+}
+
 /** Pinned above the home indicator while the form scrolls. */
 export function SetupStickyBar({ children, warning }: { children: ReactNode; warning?: string | null }) {
   const { styles } = useStyles();
   const insets = useSafeAreaInsets();
+  const stacked = useSetupBarStacked();
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]} testID="sim-setup-bar">
       {warning ? <AppText style={styles.warning}>{warning}</AppText> : null}
-      <View style={styles.barRow}>{children}</View>
+      <View style={[styles.barRow, stacked ? styles.barRowStacked : null]}>{children}</View>
     </View>
   );
 }
@@ -214,6 +223,7 @@ function createStyles(colors: ThemeColors) {
     chipText: { fontSize: FS.label, fontWeight: '700', color: colors.accentOnTint },
     bar: { paddingTop: spacing.md, paddingHorizontal: spacing.lg, gap: spacing.sm, backgroundColor: colors.backgroundElevated, borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopColor: colors.glassDivider },
     barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    barRowStacked: { flexWrap: 'wrap' },
     warning: { fontSize: FS.label, color: colors.warning },
   });
 }

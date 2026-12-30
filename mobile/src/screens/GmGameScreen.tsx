@@ -56,7 +56,7 @@ import { SimPlayersTab, SimTeamTab } from '../components/SimGameTeam';
 import { SimTradesTab } from '../components/SimGameTrades';
 import GlassCard from '../components/GlassCard';
 import { MotionIn } from '../components/Motion';
-import { DifficultyTiles, SetupCard, SetupChoiceRow, SetupField, SetupNote, SetupStepper, SetupStickyBar, SetupSummaryCard, SetupToggleGroup, SetupToggleRow } from '../components/SimSetupParts';
+import { DifficultyTiles, SetupCard, SetupChoiceRow, SetupField, SetupNote, SetupStepper, SetupStickyBar, SetupSummaryCard, SetupToggleGroup, SetupToggleRow, useSetupBarStacked } from '../components/SimSetupParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import { setPillBarPresent } from '../lib/bottomPillStore.ts';
@@ -919,6 +919,7 @@ function SetupForm({
   // Three steps, one choice each (Team, Difficulty, League rules). Quick start stays one tap: Start is always in the bar.
   const [step, setStep] = useState(0);
   const lastStep = SIM_SETUP_STEPS.length - 1;
+  const barStacked = useSetupBarStacked();
   return (
     <View style={styles.root}>
       <GridBackground />
@@ -1161,8 +1162,8 @@ function SetupForm({
       </KeyboardAvoid>
       <SetupStickyBar warning={block}>
         <Button variant="ghost" label="Back" onPress={step > 0 ? () => setStep(step - 1) : onBack} />
-        {step < lastStep ? <Button variant="secondary" label={`Next: ${SIM_SETUP_STEPS[step + 1].title}`} onPress={() => setStep(step + 1)} /> : null}
-        <View style={styles.grow}>
+        {step < lastStep ? <Button variant="secondary" label={`Next: ${SIM_SETUP_STEPS[step + 1].title}`} onPress={() => setStep(step + 1)} style={barStacked ? styles.grow : undefined} /> : null}
+        <View style={barStacked ? styles.barFull : styles.grow}>
           <Button label={league ? 'Start the season' : 'Start the draft'} loading={creating} disabled={Boolean(block)} onPress={() => onCreate(simSetupBody(state))} />
         </View>
       </SetupStickyBar>
@@ -1398,6 +1399,7 @@ function createStyles(colors: ThemeColors) {
     wrapRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
     rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
     grow: { flex: 1, minWidth: 0 },
+    barFull: { flexBasis: '100%', minWidth: 0 },
     bottomStack: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.md, gap: spacing.sm },
     start: { alignSelf: 'flex-start' },
     kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
