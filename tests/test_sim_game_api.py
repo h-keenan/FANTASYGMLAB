@@ -552,6 +552,11 @@ def test_signed_out_preview_players_needs_no_auth_or_pro():
     assert client.get("/v1/sim/preview/players?pos=XX").status_code == 422
     assert client.get("/v1/sim/preview/players?scoring=zzz").status_code == 422
     assert client.get("/v1/sim/preview/players?q=guy&page=2&page_size=3").json()["page"] == 2
+    first = client.get("/v1/sim/preview/players?page_size=3").json()["players"]
+    ids = ",".join(p["id"] for p in first[:2])
+    named = client.get(f"/v1/sim/preview/players?ids={ids}").json()
+    assert {p["id"] for p in named["players"]} == {p["id"] for p in first[:2]} and named["total"] == 2
+    assert client.get("/v1/sim/preview/players?ids=" + ",".join(f"p{i}" for i in range(61))).status_code == 422
 
 
 def test_concurrent_write_race_is_a_409_and_changes_nothing():

@@ -232,6 +232,16 @@ def set_queue(lobbies: LobbyStore, row: Mapping[str, Any], user_id: str, pids: A
     return reply(queued=len(set(pids)))
 
 
+def read_queue(lobbies: LobbyStore, row: Mapping[str, Any], user_id: str) -> dict[str, Any]:
+    """The caller's own saved draft queue, in order. A person can read only their own; nobody else's is ever sent."""
+
+    lid = str(row["id"])
+    mine = next((m for m in lobbies.members([lid])[lid] if str(m["user_id"]) == user_id), None)
+    if mine is None:
+        return reply("not_member")
+    return reply(pids=[str(p) for p in (mine.get("draft_queue") or [])], locked=bool(row.get("started_at")))
+
+
 # ---------------------------------------------------------------------- leaving
 
 
@@ -361,4 +371,4 @@ def league_extras(league: Mapping[str, Any], members: list[Mapping[str, Any]], u
 
 
 __all__ = ["enabled", "is_shared", "start", "edit_settings", "leave_started", "decorate", "league_extras", "settle_host", "settle_hosts",
-           "set_queue", "parse_create", "append_change", "read_changes", "require_log", "ENGINE", "ENV_FLAG"]
+           "set_queue", "read_queue", "parse_create", "append_change", "read_changes", "require_log", "ENGINE", "ENV_FLAG"]
