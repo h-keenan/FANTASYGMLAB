@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,7 +24,16 @@ export default function YourPlayersScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = usePanel();
   const state = useDeskState();
-  useDeskRefresh(['glance'], { poll: true });
+  const refresh = useDeskRefresh(['glance'], { poll: true });
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refresh]);
   const glance = state.snapshot.glance;
   const players = useMemo(() => playerViews(glance?.leagues ?? [], Date.now()), [glance]);
   return (
@@ -33,6 +42,7 @@ export default function YourPlayersScreen() {
       keyExtractor={(p) => p.id}
       contentContainerStyle={{ paddingTop: headerHeight + spacing.md, paddingBottom: footerClearance(insets.bottom, spacing.xl), paddingHorizontal: spacing.lg }}
       ItemSeparatorComponent={RowGap}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textSecondary} />}
       ListHeaderComponent={
         <AppText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
           Your players

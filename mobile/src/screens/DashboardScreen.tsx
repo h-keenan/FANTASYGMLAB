@@ -1,7 +1,7 @@
 import { TERMS } from '../lib/terms';
 import FirstValueOfferCard from '../components/FirstValueOfferCard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { InteractionManager, ScrollView, StyleSheet, View } from 'react-native';
+import { InteractionManager, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import AfterFirstPaint from '../components/AfterFirstPaint';
 import AppText from '../components/AppText';
 import ValueStat from '../components/ValueStat';
@@ -456,6 +456,23 @@ export default function DashboardScreen({ route, navigation }: Props) {
     }, [queryClient, leagueId]),
   );
 
+  // Pull down (or "Check again" on the not-ready note) re-reads the same five reads the focus refetch above keeps current.
+  const [pullRefreshing, setPullRefreshing] = useState(false);
+  const refreshToday = useCallback(async () => {
+    setPullRefreshing(true);
+    try {
+      await Promise.allSettled([
+        queryClient.refetchQueries({ queryKey: queryKeys.dashboard(leagueId), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.teamRankings(leagueId), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.matchup(leagueId), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.recap(leagueId), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.waivers(leagueId), exact: true }),
+      ]);
+    } finally {
+      setPullRefreshing(false);
+    }
+  }, [queryClient, leagueId]);
+
   if (loading) {
     // Height-reserving skeleton in the loaded screen's order (stat strip,
     // Today card, watchlist rows, activity cards) so nothing jumps on load.
@@ -499,7 +516,13 @@ export default function DashboardScreen({ route, navigation }: Props) {
   if (notReadyReason) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
-        <EmptyState icon="time-outline" title="Not ready yet" subtitle={NOT_READY_MESSAGES[notReadyReason] ?? "Couldn't build Today for this league."} />
+        <EmptyState
+          icon="time-outline"
+          title="Not ready yet"
+          subtitle={NOT_READY_MESSAGES[notReadyReason] ?? "Couldn't build Today for this league."}
+          actionLabel="Check again"
+          onPressAction={() => void refreshToday()}
+        />
         <TodayHero
           thisWeek={dashboardData?.this_week}
           leagueId={leagueId}
@@ -660,7 +683,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <Animated.ScrollView onScroll={footerScroll} scrollEventThrottle={16} ref={scrollRef as any} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+      <Animated.ScrollView onScroll={footerScroll} scrollEventThrottle={16} ref={scrollRef as any} refreshControl={<RefreshControl refreshing={pullRefreshing} onRefresh={() => void refreshToday()} />} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
       {/* Module order: lib/dashboardLayout.ts DASHBOARD_MODULE_ORDER (same on web). */}
       {/* The title and its freshness lines are ONE head group (rhythm.title between them); the content container's gap (rhythm.stack) spaces every module under it. Web twin: data-testid="today-head". */}
       <View style={styles.head} testID="today-head">

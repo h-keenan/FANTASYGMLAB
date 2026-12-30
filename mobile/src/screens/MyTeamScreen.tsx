@@ -1,6 +1,6 @@
 import { TERMS } from '../lib/terms';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import AfterFirstPaint from '../components/AfterFirstPaint';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
@@ -171,6 +171,21 @@ export default function MyTeamScreen({ route, navigation }: Props) {
     }, [queryClient, leagueId]),
   );
 
+  // Pull down re-reads the roster and the league ranking behind it.
+  const [pullRefreshing, setPullRefreshing] = useState(false);
+  const refreshTeam = useCallback(async () => {
+    setPullRefreshing(true);
+    try {
+      await Promise.allSettled([
+        queryClient.refetchQueries({ queryKey: queryKeys.myTeam(leagueId), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.teamRankings(leagueId), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.myTeamNeeds(leagueId), exact: true }),
+      ]);
+    } finally {
+      setPullRefreshing(false);
+    }
+  }, [queryClient, leagueId]);
+
   const myTeamData = myTeamQuery.data;
   // Best ball: Sleeper sets the lineup itself, so the suggested
   // starters/bench split is one roster list (suggested slot labels stripped).
@@ -319,7 +334,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <Animated.ScrollView onScroll={footerScroll} scrollEventThrottle={16} ref={scrollRef as any} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+      <Animated.ScrollView onScroll={footerScroll} scrollEventThrottle={16} ref={scrollRef as any} refreshControl={<RefreshControl refreshing={pullRefreshing} onRefresh={() => void refreshTeam()} />} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
         <PageFamilyTabs family="team" active="roster" leagueId={leagueId} leagueName={leagueName} padded={false} />
         {myTeamData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeamData.sleeper_data_as_of} /> : null}
 

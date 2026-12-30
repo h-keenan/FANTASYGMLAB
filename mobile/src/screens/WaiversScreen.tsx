@@ -7,6 +7,7 @@ import {
   Linking,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -192,6 +193,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [position, setPosition] = useState('ALL');
   const [search, setSearch] = useState('');
@@ -247,6 +249,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
         } catch (err) {
           if (!cancelled) setError(toUserErrorMessage(err, 'Failed to load waivers.'));
         } finally {
+          setPullRefreshing(false);
           if (!cancelled) setLoading(false);
         }
       })();
@@ -563,6 +566,16 @@ export default function WaiversScreen({ route, navigation }: Props) {
         <View ref={listWrapRef} collapsable={false} style={styles.listWrap}>
         <FlatList
           ref={listRef}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={pullRefreshing}
+              onRefresh={() => {
+                setPullRefreshing(true);
+                setReloadToken((n) => n + 1);
+              }}
+            />
+          }
           onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
             scrollY.current = e.nativeEvent.contentOffset.y;
             reportFooterScroll(e);

@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,7 +32,16 @@ export default function GameDetailScreen() {
   const insets = useSafeAreaInsets();
   const { colors, live } = usePanel();
   const state = useDeskState();
-  useDeskRefresh(['live', 'glance'], { poll: true });
+  const refresh = useDeskRefresh(['live', 'glance'], { poll: true });
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refresh]);
   const params = route.params?.game as DeskGame;
   const now = Date.now();
   // The freshest copy of this game (the Desk keeps polling while it is open), else the one that was tapped.
@@ -42,7 +51,7 @@ export default function GameDetailScreen() {
   const title = `${nickname(g.away)} at ${nickname(g.home)}`;
   return (
     <View style={{ flex: 1 }} testID="game-detail-screen">
-      <ScrollView contentContainerStyle={{ paddingTop: headerHeight + spacing.md, paddingBottom: footerClearance(insets.bottom, spacing.xl), paddingHorizontal: spacing.lg, gap: spacing.lg }}>
+      <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textSecondary} />} contentContainerStyle={{ paddingTop: headerHeight + spacing.md, paddingBottom: footerClearance(insets.bottom, spacing.xl), paddingHorizontal: spacing.lg, gap: spacing.lg }}>
         <View>
           <AppText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
             {title}

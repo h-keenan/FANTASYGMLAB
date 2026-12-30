@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import ToneBadge from '../components/ToneBadge';
@@ -393,6 +393,17 @@ function RankingsPanel({
     [lastTeamIndex, rankedTeamCount, config.pillLabel, colors, styles, openTeamProfile, openTeamRoster],
   );
 
+  // Pull down re-reads the league's teams, rosters and standings.
+  const [pullRefreshing, setPullRefreshing] = useState(false);
+  const refreshTeams = useCallback(async () => {
+    setPullRefreshing(true);
+    try {
+      await Promise.allSettled([teamProfilesQuery.refetch(), rostersQuery.refetch(), myRosterQuery.refetch(), teamRankingsQuery.refetch()]);
+    } finally {
+      setPullRefreshing(false);
+    }
+  }, [teamProfilesQuery, rostersQuery, myRosterQuery, teamRankingsQuery]);
+
   if (loading) {
     return <SkeletonPage label="your team" layout="list" family="team" />;
   }
@@ -418,6 +429,7 @@ function RankingsPanel({
       <ReSettle changeKey={`${rankingsView}:${teams.slice(0, 24).map((t) => t.rosterId).join(',')}`}>
       <FlatList {...FOOTER_SCROLL}
         ref={listRef}
+        refreshControl={<RefreshControl refreshing={pullRefreshing} onRefresh={() => void refreshTeams()} />}
         ListFooterComponent={
           <View onLayout={(e) => { footerY.current = e.nativeEvent.layout.y; scrollToTarget(); }}>
             {showPlayoffOdds ? (
