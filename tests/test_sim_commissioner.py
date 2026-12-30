@@ -844,8 +844,9 @@ def test_without_the_commissioner_sql_the_tools_say_so_and_the_league_keeps_play
 
 def test_a_missing_change_log_table_stops_a_tool_before_it_changes_anything():
     env, code, lid = started()
+    seat = next(m["tid"] for m in env.store.members([lid])[lid] if m["user_id"] == "ann")  # the draw is random: team 1 may be the host's own
     env.league.missing.add(CHANGES)
-    for path, body in (("pause", {}), ("week-length", {"week_hours": 72}), ("rename", {"name": "Nope"}), ("teams/1/remove", {})):
+    for path, body in (("pause", {}), ("week-length", {"week_hours": 72}), ("rename", {"name": "Nope"}), (f"teams/{seat}/remove", {})):
         out = post(env, "host", lid, path, **body)
         assert out["reason"] == "sim_storage_unavailable", (path, out)
     row = env.store.get(lid)
