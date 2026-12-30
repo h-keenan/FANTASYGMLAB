@@ -149,7 +149,18 @@ export default function GmPlanScreen({ route, navigation }: Props) {
   const [ranked, setRanked] = useState<Map<string, RankedPlayer>>(new Map());
   const [targetsFailed, setTargetsFailed] = useState(false);
   const loadedAt = useRef(0);
-  const [busyPlayerId, setBusyPlayerId] = useState<string | null>(null);
+  // One busy flag per row: a second protect toggle never frees the first row while its request is still in flight.
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
+  const markBusy = useCallback((id: string, on: boolean) => {
+    setBusyIds((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  // Targets removed and still inside the Undo window (or being committed): a reload from the server must not bring them back.
+  const pendingRemovals = useRef<Set<string>>(new Set());
   const [tradeWindow, setTradeWindow] = useState<GmPlanResponse['trade_window']>(undefined);
   const [needsModel, setNeedsModel] = useState<NeedsModel | null>(null);
 
@@ -191,7 +202,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
         );
         setTargetsFailed(targetsResult === null);
         if (targetsResult) {
-          setTargets(targetsResult.targets);
+          setTargets(targetsResult.targets.filter((t) => !pendingRemovals.current.has(t.player_id)));
           setTargetsMeta({ freeLimit: targetsResult.free_limit, isPremium: targetsResult.is_premium });
         }
         if (rankings) setRanked(new Map(rankings.players.map((p) => [p.player_id, p])));
@@ -253,9 +264,9 @@ export default function GmPlanScreen({ route, navigation }: Props) {
 
   const onToggleProtect = useCallback(
     async (playerId: string, next: boolean) => {
-      setBusyPlayerId(playerId);
-      const previous = targets;
-      const tracked = targets.some((t) => t.player_id === playerId);
+      markBusy(playerId, true);
+      const previousRow = targets.find((t) => t.player_id === playerId) ?? null;
+      const tracked = previousRow !== null;
       setTargets((prev) =>
         tracked
           ? prev.map((t) => (t.player_id === playerId ? { ...t, untouchable: next } : t))
@@ -271,18 +282,22 @@ export default function GmPlanScreen({ route, navigation }: Props) {
           if (!result.ok) throw new Error(result.reason || 'not_available');
         }
       } catch {
-        setTargets(previous);
+        // Undo only this row: another row's change made meanwhile stays.
+        setTargets((prev) => (previousRow ? prev.map((t) => (t.player_id === playerId ? previousRow : t)) : prev.filter((t) => t.player_id !== playerId)));
       } finally {
-        setBusyPlayerId(null);
+        markBusy(playerId, false);
       }
     },
-    [leagueId, targets],
+    [leagueId, targets, markBusy],
   );
 
   // Removing a target is trivial to put back, so it is instant with an Undo
   // toast; the server call only runs once the undo window closes.
   const restoreTarget = useCallback(
-    (row: GmTarget) => setTargets((prev) => (prev.some((t) => t.player_id === row.player_id) ? prev : [row, ...prev])),
+    (row: GmTarget) => {
+      pendingRemovals.current.delete(row.player_id);
+      setTargets((prev) => (prev.some((t) => t.player_id === row.player_id) ? prev : [row, ...prev]));
+    },
     [],
   );
   const { schedule: scheduleRemoval, toast: undoToast } = useUndoableRemoval<GmTarget>({
@@ -290,6 +305,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
     commit: async (row) => {
       try {
         await api.removeGmTarget(leagueId, row.player_id);
+        pendingRemovals.current.delete(row.player_id);
       } catch {
         restoreTarget(row);
       }
@@ -300,6 +316,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
     (playerId: string) => {
       const row = targets.find((t) => t.player_id === playerId);
       if (!row) return;
+      pendingRemovals.current.add(playerId);
       setTargets((prev) => prev.filter((t) => t.player_id !== playerId));
       scheduleRemoval(row);
     },
@@ -457,10 +474,10 @@ export default function GmPlanScreen({ route, navigation }: Props) {
       <PressableScale accessibilityRole="button"
         style={[styles.tag, protectedIds.has(player.player_id) && styles.tagActive]}
         onPress={() => onToggleProtect(player.player_id, !protectedIds.has(player.player_id))}
-        disabled={busyPlayerId === player.player_id}
+        disabled={busyIds.has(player.player_id)}
         accessibilityLabel={protectedIds.has(player.player_id) ? 'Remove protected flag' : 'Mark protected'}
       >
-        {busyPlayerId === player.player_id ? (
+        {busyIds.has(player.player_id) ? (
           <ActivityIndicator size="small" color={colors.textSecondary} />
         ) : (
           <AppText style={[styles.tagText, protectedIds.has(player.player_id) && styles.tagTextActive]}>
