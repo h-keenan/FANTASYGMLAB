@@ -425,19 +425,13 @@ export default function OnboardingScreen({ navigation, route }: Props) {
               {header}
               <View style={styles.sportCards} testID="onboarding-sports-cards">
                 {SPORTS_SHOWN.map((sport) => (
-                  <Surface
-                    key={sport.key}
-                    open
-                    variant="primary"
-                    accessibilityLabel={`${sport.title}, selected`}
-                  >
+                  <Surface key={sport.key} open variant="primary" accessibilityLabel={sport.body ? `${sport.title}. ${sport.body}` : sport.title}>
                     <View style={styles.sportCardRow}>
                       <GlyphWell name={SPORT_GLYPH[sport.key] ?? 'football'} tone="accent" />
                       <View style={{ flex: 1, gap: 2 }}>
                         <AppText style={styles.sportCardTitle}>{sport.title}</AppText>
                         {sport.body ? <AppText style={styles.sportCardBody}>{sport.body}</AppText> : null}
                       </View>
-                      <View style={styles.sportCardTick}><Icon name="check" size="sm" color={colors.onAccent} /></View>
                     </View>
                   </Surface>
                 ))}
@@ -451,17 +445,8 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             <View style={styles.list}>
 <CardFrost radius={radii.lg} />
               {SPORTS_SHOWN.map((sport, i) => (
-                <View
-                  key={sport.key}
-                  accessible
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: true }}
-                  accessibilityLabel={`${sport.title}, selected`}
-                >
-                  {listRow(sport.key, sport.title, sport.body, {
-                    last: i === SPORTS_SHOWN.length - 1,
-                    end: <Icon name="check" size="sm" color={colors.accent} />,
-                  })}
+                <View key={sport.key} accessible accessibilityLabel={sport.body ? `${sport.title}. ${sport.body}` : sport.title}>
+                  {listRow(sport.key, sport.title, sport.body, { last: i === SPORTS_SHOWN.length - 1 })}
                 </View>
               ))}
             </View>
@@ -760,7 +745,6 @@ function createStyles(colors: ThemeColors) {
     sportCardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
     sportCardTitle: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
     sportCardBody: { fontSize: FS.body, color: colors.textSecondary },
-    sportCardTick: { width: 28, height: 28, borderRadius: radii.pill, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
     segment: { flex: 1, height: 4, borderRadius: radii.pill, backgroundColor: colors.border },
     segmentOn: { backgroundColor: colors.accent },
     scroll: { flex: 1 },

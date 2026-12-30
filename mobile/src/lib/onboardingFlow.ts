@@ -76,7 +76,8 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   },
   sports: {
     eyebrow: "Your sports",
-    title: "Pick your sports",
+    // Football is the only live sport, so this card is information, not a choice (see the guard in onboardingFlow.test).
+    title: "Football is ready",
     body: "Fantasy football, the NFL game.",
   },
   level: {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const trackUse = vi.hoisted(() => vi.fn());
@@ -78,10 +78,11 @@ describe("OnboardingCards", () => {
     expect(heading()).toBe(ONBOARDING_CARDS.level.title);
   });
 
-  it("sports: only Football is shown, checked; no unfinished sport or soon wording", () => {
+  it("sports: only Football is shown, as plain information (no fake checkbox); no unfinished sport or soon wording", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     next();
-    expect(screen.getByRole("checkbox", { name: "Football, selected" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(within(screen.getByRole("list", { name: "Sports" })).getByText("Football")).toBeInTheDocument();
 
     expect(screen.queryByText(/coming soon|more sports/i)).toBeNull();
     expect(screen.getByText("Fantasy football, the NFL game.")).toBeInTheDocument();

@@ -51,6 +51,9 @@ describe("onboardingFlow (shared by web and mobile)", () => {
     expect(SPORT_CHOICES.filter((c) => c.live).map((c) => c.key)).toEqual(["football"]);
     expect(SPORT_CHOICES.length).toBeGreaterThan(1);
     expect(SPORTS_SHOWN.map((c) => c.key)).toEqual(["football"]);
+    // The sports card is plain information while one sport is live. Adding a second live sport needs a real choice there
+    // (and a title that says "pick"), so this fails until that is built.
+    expect(SPORTS_SHOWN).toHaveLength(1);
     expect(ONBOARDING_CARDS.sports.body).toBe("Fantasy football, the NFL game.");
   });
 
