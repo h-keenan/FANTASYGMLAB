@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from '../components/AppText';
 import PhotoCard from '../components/desk/PhotoCard';
-import { DeskNote, TeamLogo, usePanel } from '../components/desk/DeskParts';
+import TeamHelmet from '../components/TeamHelmet';
+import { DeskNote, usePanel } from '../components/desk/DeskParts';
 import { footerClearance } from '../lib/appFooter';
 import { gameViews, playerViews } from '../lib/deskView';
 import type { DeskGame } from '../lib/deskTypes';
@@ -111,7 +112,7 @@ function TeamSide({ code, score, name }: { code: string; score: string | null; n
   const { colors } = usePanel();
   return (
     <View style={styles.side}>
-      <TeamLogo team={code} size={64} />
+      <TeamHelmet team={code} size={64} />
       {score != null ? (
         <AppText style={[styles.score, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.2}>
           {score}

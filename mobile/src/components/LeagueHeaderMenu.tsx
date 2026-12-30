@@ -1,19 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useMemo, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 
-import PressableScale from './PressableScale';
+import HeaderActions from './HeaderActions';
 import EvaluationLensHeaderButton, { LENS_LABELS } from './EvaluationLensHeaderButton';
 import GmStanceHeaderButton from './GmStanceHeaderButton';
 import { LeagueSwitcher } from './LeagueSwitcherHeaderButton';
 import { useGmStance } from '../context/GmStanceContext';
-import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { TEAM_STANCE_OPTIONS } from '../lib/api';
 import { headerContextFor, sportHasLens } from '../lib/headerContext.model';
-import { requestOrbMenu, type OrbMenuRow } from '../lib/orbEvents';
-import { radii, type ThemeColors } from '../theme';
-import Icon from './Icon';
+import type { OrbMenuRow } from '../lib/orbEvents';
+import { setPageMenuRows } from '../lib/pageMenuRows';
 
 type Panel = 'switch' | 'lens' | 'stance' | null;
 
@@ -26,9 +24,9 @@ export interface LeagueMenuExtra {
 }
 
 /**
- * ONE header button for every league page (founder: "too many buttons close together"). It opens the app's one menu (GmOrb's
- * sheet) with this league's own rows first: Value view and Team direction with their current values, plus the page's extras
- * (Alerts, Trade History). Nothing was removed: the pickers are the same sheets, driven from the menu row.
+ * The header actions of every league page (search and alerts, components/HeaderActions.tsx), plus this league's own rows for the app's one
+ * menu: Switch league, Value view, Team direction with their current values, and the page's extras (Trade History). The bar's More opens
+ * the menu with these rows on top while this page is the one on screen. The pickers they open live here.
  */
 export default function LeagueHeaderMenu({
   leagueId,
@@ -44,8 +42,6 @@ export default function LeagueHeaderMenu({
   /** Page-specific extras (Alerts, Trade History) that used to sit beside the group. */
   extras?: LeagueMenuExtra[];
 }) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
   const { stance, isSet } = useGmStance(leagueId);
   const { lens } = useValuationLens(leagueId);
   const [panel, setPanel] = useState<Panel>(null);
@@ -55,47 +51,32 @@ export default function LeagueHeaderMenu({
   const stanceLabel = isSet ? TEAM_STANCE_OPTIONS.find((o) => o.value === stance)?.label ?? 'Balanced' : 'Balanced';
   const close = useCallback(() => setPanel(null), []);
 
-  // The menu itself is the app's one sheet (GmOrb): switch league, all leagues, every page, Moves, Play, news, account. This
-  // button adds this league's own rows at the top of it. Each opens its existing picker (still two taps at most).
-  const open = () => {
-    const rows: OrbMenuRow[] = [{ key: 'switch', title: 'Switch league or add one', iconName: 'swap-vertical', onPress: () => setPanel('switch') }];
-    if (hasLens) rows.push({ key: 'lens', title: 'Value view', value: lensLabel, iconName: 'options-outline', onPress: () => setPanel('lens') });
-    if (!hideStance) rows.push({ key: 'stance', title: 'Team direction', value: stanceLabel, iconName: 'compass-outline', onPress: () => setPanel('stance') });
-    for (const extra of extras ?? []) rows.push({ key: extra.key, title: extra.title, iconName: extra.iconName, onPress: extra.onPress });
-    requestOrbMenu(rows);
+  const rows = (): OrbMenuRow[] => {
+    const out: OrbMenuRow[] = [{ key: 'switch', title: 'Switch league or add one', iconName: 'swap-vertical', onPress: () => setPanel('switch') }];
+    if (hasLens) out.push({ key: 'lens', title: 'Value view', value: lensLabel, iconName: 'options-outline', onPress: () => setPanel('lens') });
+    if (!hideStance) out.push({ key: 'stance', title: 'Team direction', value: stanceLabel, iconName: 'compass-outline', onPress: () => setPanel('stance') });
+    for (const extra of extras ?? []) out.push({ key: extra.key, title: extra.title, iconName: extra.iconName, onPress: extra.onPress });
+    return out;
   };
+  // Registered while this page is on screen; read when the menu opens, so the values shown are the current ones.
+  const latest = useRef(rows);
+  useEffect(() => {
+    latest.current = rows;
+  });
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!focused) return;
+    const me = {};
+    setPageMenuRows(me, () => latest.current());
+    return () => setPageMenuRows(me, null);
+  }, [focused]);
 
   return (
     <>
-      <PressableScale
-        style={styles.button}
-        hitSlop={4}
-        accessibilityRole="button"
-        accessibilityLabel="Menu"
-        accessibilityHint="Switch league, all pages, value view and team direction"
-        testID="header-league-menu"
-        onPress={open}
-      >
-        <Icon name="more" size="md" color={colors.textPrimary} />
-      </PressableScale>
+      <HeaderActions leagueId={leagueId} leagueName={leagueName} />
       <LeagueSwitcher leagueId={leagueId} leagueName={leagueName} controlled={{ open: panel === 'switch', onClose: close }} />
       <EvaluationLensHeaderButton leagueId={leagueId} sport={sport} controlled={{ open: panel === 'lens', onClose: close }} />
       {hideStance ? null : <GmStanceHeaderButton leagueId={leagueId} controlled={{ open: panel === 'stance', onClose: close }} />}
     </>
   );
-}
-
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    button: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      borderRadius: radii.pill,
-      width: 44,
-      height: 44,
-    },
-  });
 }

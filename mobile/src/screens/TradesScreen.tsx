@@ -10,11 +10,12 @@ import TradeFinderScreen from './TradeFinderScreen';
 import TradeHubScreen from './TradeHubScreen';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { importedTradesNotice, tabForNavigation, type TradesTab } from '../lib/tradesTabs';
-import { setShowingTradesPane } from '../lib/tradeShortcuts';
+import { setShowingTradesPane, setTradesPaneSelect } from '../lib/tradeShortcuts';
 import { importedPlatformLabel, isEspnLeagueId } from '../lib/leaguePlatform';
 import AppText from '../components/AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { FS, spacing, type ThemeColors } from '../theme';
+import { useAppFooterOwnsOrb } from '../lib/appFooterChrome';
+import { FS, PAGE_TOP_GAP, spacing, type ThemeColors } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Trades'>;
@@ -56,6 +57,24 @@ export default function TradesScreen({ route, navigation }: Props) {
     setActiveTab(tab);
     setVisitedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
   }, []);
+  // The bottom bar and the strip switch panes in place, so every pane keeps its state.
+  const selectFamilyTab = useCallback(
+    (key: string) => {
+      const tab = (Object.keys(TRADES_FAMILY_KEY) as TradesTab[]).find((t) => TRADES_FAMILY_KEY[t] === key);
+      if (!tab) return false;
+      onChangeTab(tab);
+      return true;
+    },
+    [onChangeTab],
+  );
+  useEffect(() => {
+    setTradesPaneSelect(selectFamilyTab);
+    return () => setTradesPaneSelect(null);
+  }, [selectFamilyTab]);
+  // With the tabs in the bottom bar nothing sits between the header and the Ideas list, so the list scrolls under the header like every page.
+  const barHasTabs = useAppFooterOwnsOrb();
+  const hubInset = barHasTabs && !hiddenTabNotice ? headerHeight + PAGE_TOP_GAP : 0;
+  const hubUnderHeader = hubInset > 0 && activeTab === 'block';
   // The quick view reads which pane is showing (not the one the route opened on) to decide whether "Add to Trade" is redundant.
   useEffect(() => {
     setShowingTradesPane(activeTab);
@@ -84,18 +103,14 @@ export default function TradesScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.topSection, { paddingTop: headerHeight }]}>
+      {hubUnderHeader ? null : <View style={[styles.topSection, { paddingTop: headerHeight }]}>
         <PageFamilyTabs
           family="trades"
           active={TRADES_FAMILY_KEY[activeTab]}
           leagueId={leagueId}
           leagueName={leagueName}
           onLocalSelect={(key) => {
-            const tab = (Object.keys(TRADES_FAMILY_KEY) as TradesTab[]).find((t) => TRADES_FAMILY_KEY[t] === key);
-            if (tab) {
-              onChangeTab(tab);
-              return true;
-            }
+            if (selectFamilyTab(key)) return true;
             if (key === 'trade_history') {
               navigation.navigate('TradeHistory');
               return true;
@@ -103,7 +118,7 @@ export default function TradesScreen({ route, navigation }: Props) {
             return false;
           }}
         />
-      </View>
+      </View>}
       {hiddenTabNotice ? (
         <View style={styles.noticeWrap} testID="trades-imported-notice">
           <AppText style={styles.noticeText}>{hiddenTabNotice}</AppText>
@@ -112,7 +127,7 @@ export default function TradesScreen({ route, navigation }: Props) {
       <View style={styles.contentArea}>
         {visitedTabs.has('block') ? (
           <View style={[styles.tabPane, activeTab !== 'block' && styles.tabPaneHidden]}>
-            <TradeHubScreen leagueId={leagueId} leagueName={leagueName} navigation={navigation} highlightPlayerId={highlightPlayerId} presetToken={route.params} />
+            <TradeHubScreen topInset={hubInset} leagueId={leagueId} leagueName={leagueName} navigation={navigation} highlightPlayerId={highlightPlayerId} presetToken={route.params} />
           </View>
         ) : null}
         {visitedTabs.has('search') ? (

@@ -131,8 +131,25 @@ export function quickAddPlacement(
 /** The Trades host's tab that is showing right now (it keeps its tabs mounted and switches locally, so the route's `initialTab`
  * only says which tab it was OPENED on). Set by the host, read by the quick view; null when the host is not open. */
 let showingTradesPane: string | null = null;
+const paneListeners = new Set<() => void>();
 export function setShowingTradesPane(pane: string | null): void {
+  if (pane === showingTradesPane) return;
   showingTradesPane = pane;
+  paneListeners.forEach((l) => l());
+}
+/** The bottom bar lights the pane that is showing, so it listens. */
+export function subscribeTradesPane(listener: () => void): () => void {
+  paneListeners.add(listener);
+  return () => void paneListeners.delete(listener);
+}
+/** The open Trades host's own tab switch (it keeps its panes mounted); null when it is not mounted. */
+let paneSelect: ((familyKey: string) => boolean) | null = null;
+export function setTradesPaneSelect(select: ((familyKey: string) => boolean) | null): void {
+  paneSelect = select;
+}
+/** Switches the open Trades host in place. False when it is not mounted or the tab is not one of its panes. */
+export function selectTradesPane(familyKey: string): boolean {
+  return paneSelect?.(familyKey) ?? false;
 }
 export function getShowingTradesPane(): string | null {
   return showingTradesPane;

@@ -55,6 +55,7 @@ export const IDENTICAL = [
   "look.ts",
   "scoreboardSample.ts",
   "teamBlockColors.ts",
+  "teamHelmet.ts",
   "todayDay.ts",
   "teamColors.ts",
   "waiverHeroView.ts",

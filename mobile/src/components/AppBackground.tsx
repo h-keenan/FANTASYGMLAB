@@ -92,12 +92,15 @@ function Backdrop({ dark }: { dark: boolean }) {
   const sweepStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: (-0.6 + 2.2 * sweep.value) * width }, { rotate: '18deg' }],
   }));
+  const padX = width * 0.08;
+  const padY = height * 0.08;
   const sweepColor = dark ? '255,255,255' : '16,40,70';
 
   return (
     <View {...hidden} style={[StyleSheet.absoluteFill, { backgroundColor: recipe.base }]} testID="app-background">
       <Animated.View style={[StyleSheet.absoluteFill, auroraStyle]} renderToHardwareTextureAndroid>
-        <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+        {/* Drawn wider than the screen: the layer drifts, so a screen-sized picture would leave a bare strip at the edges. */}
+        <Svg width={width + 2 * padX} height={height + 2 * padY} viewBox={`${-padX} ${-padY} ${width + 2 * padX} ${height + 2 * padY}`} style={{ position: 'absolute', left: -padX, top: -padY }}>
           <Defs>
             {recipe.aurora.map((b, i) => (
               <RadialGradient key={i} id={`a${i}`} cx="50%" cy="50%" rx="50%" ry="50%" fx="50%" fy="50%">
@@ -112,7 +115,7 @@ function Backdrop({ dark }: { dark: boolean }) {
         </Svg>
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: recipe.fieldOpacity }, fieldStyle]} renderToHardwareTextureAndroid>
-        <Svg width={width} height={height}>
+        <Svg width={width + FIELD_PERIOD} height={height} viewBox={`${-FIELD_PERIOD} 0 ${width + FIELD_PERIOD} ${height}`} style={{ position: 'absolute', left: -FIELD_PERIOD, top: 0 }}>
           <Path d={fine} stroke={recipe.fineColor} strokeOpacity={recipe.fineAlpha} strokeWidth={1.5} />
           <Path d={coarse} stroke={recipe.lineColor} strokeOpacity={recipe.lineAlpha} strokeWidth={3} />
         </Svg>

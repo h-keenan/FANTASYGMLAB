@@ -42,9 +42,14 @@ export const TEAM_BLOCK_COLORS: Readonly<Record<string, string>> = {
 
 const ALIASES: Readonly<Record<string, string>> = { JAC: "JAX", LA: "LAR", WSH: "WAS", ARZ: "ARI", OAK: "LV", SD: "LAC", STL: "LAR" };
 
-export function teamBlockColor(code: string | null | undefined): string | null {
+/** One spelling per team ("JAC" and "JAX" are both JAX); an unknown code comes back as typed, in capitals. */
+export function canonicalTeamCode(code: string | null | undefined): string {
   const c = (code ?? "").trim().toUpperCase();
-  return TEAM_BLOCK_COLORS[ALIASES[c] ?? c] ?? null;
+  return ALIASES[c] ?? c;
+}
+
+export function teamBlockColor(code: string | null | undefined): string | null {
+  return TEAM_BLOCK_COLORS[canonicalTeamCode(code)] ?? null;
 }
 
 function channel(v: number): number {

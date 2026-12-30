@@ -5,7 +5,7 @@ import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-na
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import FreshnessLabel from '../components/FreshnessLabel';
-import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
+import { useFocusEffect, useRoute, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -37,6 +37,7 @@ import TradeHubHoldCard from '../components/TradeHubHoldCard';
 import MultiTeamIdeasSection from '../components/MultiTeamIdeasSection';
 import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { useLatestGate } from '../lib/useLatestGate';
+import { useHeaderContext } from '../lib/headerChips';
 import { usePullRefresh } from '../lib/usePullRefresh';
 import { tradeIdeaInvolvesPlayer } from '../lib/tradeIdeaTarget';
 import { TRADE_HUB_UPGRADE_LABEL, tradeHubGateBody, tradeHubGateTitle } from '../lib/tradeHubGate';
@@ -112,6 +113,8 @@ interface Props {
   highlightPlayerId?: string;
   /** The navigation that opened the tab: a repeat open of the same idea scrolls to it again. */
   presetToken?: unknown;
+  /** Space the first row leaves for the header when the list scrolls under it (0 when something else already does). */
+  topInset?: number;
 }
 
 /**
@@ -123,8 +126,9 @@ const IDEAS_FRESH_MS = 3 * 60_000;
 
 const DEADLINE_PASSED_MESSAGE = 'Trade deadline has passed; trades reopen after the season.';
 
-export default function TradeHubScreen({ leagueId, leagueName, navigation, highlightPlayerId, presetToken }: Props) {
+export default function TradeHubScreen({ leagueId, leagueName, navigation, highlightPlayerId, presetToken, topInset = 0 }: Props) {
   const orbClearance = useOrbClearance();
+  const routeKey = useRoute().key;
 
   const { colors } = useThemeMode();
   const copy = useExperienceCopy();
@@ -311,6 +315,9 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
 
   // Pull to refresh re-asks for whichever view is showing; coming back to the Hub re-asks only once the ideas are older than the
   // freshness window (the Trades tabs stay mounted, so a traded or dropped player would otherwise stay in a card).
+  // The header's quick fact, the same one as web's: how many ideas are waiting.
+  const ideaCount = ideas?.length ?? 0;
+  useHeaderContext(routeKey, ideaCount > 0 ? [{ key: 'ideas', text: `${ideaCount} trade ${ideaCount === 1 ? 'idea' : 'ideas'}` }] : []);
   const pull = usePullRefresh(() => (viewMode === 'for_you' ? load('auto', adUnlocks, lens, true) : loadAllTrades({ reset: true })));
   useFocusEffect(
     useCallback(() => {
@@ -410,7 +417,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
       <Animated.FlatList
       onScroll={footerScroll}
       scrollEventThrottle={16}
-      refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textSecondary} />}
+      refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} progressViewOffset={topInset} tintColor={colors.textSecondary} />}
       ref={listRef as any}
       style={styles.container}
       data={activeData}
@@ -421,7 +428,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
       initialNumToRender={3}
       maxToRenderPerBatch={3}
       windowSize={7}
-      contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}
+      contentContainerStyle={[styles.content, { paddingBottom: orbClearance }, topInset > 0 && { paddingTop: topInset }]}
       ListHeaderComponent={
         <View>
           <View style={styles.viewModeRow}>

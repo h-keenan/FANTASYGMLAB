@@ -204,7 +204,7 @@ export default function CompactModule({
       {preview ? <View testID="compact-preview">{preview}</View> : null}
       {expandIn === 'inline' ? (
         <Collapse open={open && hasBody}>
-          <ExpandPanel><ModuleErrorBoundary name={name}>{children}</ModuleErrorBoundary></ExpandPanel>
+          <ExpandPanel tone={tone}><ModuleErrorBoundary name={name}>{children}</ModuleErrorBoundary></ExpandPanel>
         </Collapse>
       ) : (
         <Sheet open={open} onClose={() => setOpen(false)} title={name}>

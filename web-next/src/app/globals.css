@@ -691,6 +691,7 @@ body {
   /* Nested rows/chips sit INSIDE a glass card: a lighter tint, a catch-light, and no blur of their own. */
   --glass-nested-bg: rgba(255, 255, 255, 0.07);
   --glass-nested-border: rgba(255, 255, 255, 0.12);
+  --helmet-rim: rgba(255, 255, 255, 0.42);
   --glass-nested-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
   /* The ONE accent glow: only the primary module of a page (.glass-surface--primary). */
   /* Liquid Glass phase 1 (static): one value set, mirrored in mobile/src/lib/glass.ts (asserted by mobile webTokenSync.test.ts). */
@@ -721,6 +722,7 @@ body {
     --glass-input-border: rgba(10, 30, 45, 0.38);
     --glass-nested-bg: rgba(10, 30, 45, 0.05);
     --glass-nested-border: rgba(10, 30, 45, 0.16);
+    --helmet-rim: rgba(10, 30, 45, 0.3);
     --glass-nested-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
     --glass-specular: rgba(255, 255, 255, 0.9);
     --glass-shade: rgba(10, 30, 45, 0.12);
@@ -751,6 +753,7 @@ body {
   --glass-input-border: rgba(10, 30, 45, 0.38);
   --glass-nested-bg: rgba(10, 30, 45, 0.05);
   --glass-nested-border: rgba(10, 30, 45, 0.16);
+  --helmet-rim: rgba(10, 30, 45, 0.3);
   --glass-nested-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
   --glass-specular: rgba(255, 255, 255, 0.9);
   --glass-shade: rgba(10, 30, 45, 0.12);
@@ -3276,16 +3279,6 @@ a {
   height: 2.1rem;
   max-width: none;
   object-fit: contain;
-}
-.onboarding-team-fallback {
-  width: 2.1rem;
-  height: 2.1rem;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  font-size: var(--font-size-caption);
-  font-weight: 700;
 }
 .onboarding-team {
   position: relative;

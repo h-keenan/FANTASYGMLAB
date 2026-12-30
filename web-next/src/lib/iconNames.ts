@@ -26,6 +26,7 @@ export const ICON_NAMES = [
   "search",
   "sort",
   "share",
+  "bell",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -78,6 +79,7 @@ export const ICON_DEFAULT_LABEL: Record<IconName, string> = {
   search: "Search",
   sort: "Sort",
   share: "Share",
+  bell: "Alerts",
 };
 
 export type IconA11y = { hidden: true } | { hidden: false; label: string };

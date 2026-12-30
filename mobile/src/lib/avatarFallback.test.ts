@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { avatarChain, avatarMonogram, pickAvatarSource, teamLogoUrl } from './avatarFallback.ts';
+import { avatarChain, avatarMonogram, pickAvatarSource } from './avatarFallback.ts';
 
 test('real player: headshot, then monogram after a load error', () => {
   const input = { playerId: '4046', name: 'Patrick Mahomes', position: 'QB' };
@@ -13,11 +13,11 @@ test('real player: headshot, then monogram after a load error', () => {
   assert.equal(after.kind === 'monogram' && after.label, 'PM');
 });
 
-test('team defense: logo (never a headshot), then monogram', () => {
+test('team defense: our own helmet, never a headshot or an NFL logo, then monogram', () => {
   const input = { playerId: 'SF', name: '49ers D/ST', position: 'DEF', team: 'SF' };
   const first = pickAvatarSource(input, []);
-  assert.equal(first.kind, 'teamLogo');
-  assert.equal(first.kind === 'teamLogo' && first.url, 'https://sleepercdn.com/images/team_logos/nfl/sf.png');
+  assert.equal(first.kind, 'helmet');
+  assert.equal(first.kind === 'helmet' && first.team, 'SF');
   assert.equal(pickAvatarSource(input, [first.key]).kind, 'monogram');
 });
 
@@ -40,7 +40,6 @@ test('monogram is never empty', () => {
   assert.equal(pickAvatarSource({}, ['anything']).kind, 'monogram');
 });
 
-test('rejects non-team codes for logos', () => {
-  assert.equal(teamLogoUrl(''), null);
-  assert.equal(teamLogoUrl('12'), null);
+test('a defense with an unknown team goes straight to the monogram', () => {
+  assert.deepEqual(avatarChain({ playerId: '12', position: 'DEF', team: '12' }).map((s) => s.kind), ['monogram']);
 });

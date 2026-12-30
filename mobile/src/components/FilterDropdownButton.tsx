@@ -1,13 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, } from 'react-native';
+import { StyleSheet } from 'react-native';
 import PressableScale from './PressableScale';
-import { Ionicons } from '@expo/vector-icons';
 import Icon from './Icon';
+import PickerSheet from './PickerSheet';
 import AppText from './AppText';
 
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
-import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * One labeled categorical filter — a compact pill that opens a bottom sheet
@@ -18,12 +17,7 @@ import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
  * this is ridiculous and if they show up anywhere else it needs to be
  * changed this way as well."
  *
- * Structurally the same pill-button + Modal/backdrop/sheet language
- * EvaluationLensHeaderButton/GmStanceHeaderButton/LeagueSwitcherHeaderButton
- * already use for header pickers, promoted into one reusable, generically
- * typed component instead of a 4th screen-local reimplementation — any
- * player-list filter dimension (today's four; future ones) shares this one
- * control instead of drifting into its own pill row again.
+ * Opens the shared drop-down (PickerSheet), like Value view and Team direction.
  */
 export default function FilterDropdownButton<T extends string>({
   label,
@@ -66,29 +60,7 @@ export default function FilterDropdownButton<T extends string>({
         </AppText>
         <Icon name="chevron-down" size="sm" color={isActive ? colors.accentOnTint : colors.textTertiary} />
       </PressableScale>
-      <SheetModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <SwipeDismissCard style={styles.sheet} onDismiss={() => setOpen(false)}>
-            <AppText style={styles.title}>{label}</AppText>
-            {options.map((option) => {
-              const active = option === value;
-              return (
-                <PressableScale
-                  key={option}
-                  style={styles.optionRow}
-                  onPress={() => {
-                    onChange(option);
-                    setOpen(false);
-                  }}
-                >
-                  <AppText style={[styles.optionText, active && styles.optionTextActive]}>{option}</AppText>
-                  {active ? <Ionicons name="checkmark-circle" size={18} color={colors.accent} /> : null}
-                </PressableScale>
-              );
-            })}
-          </SwipeDismissCard>
-        </Pressable>
-      </SheetModal>
+      <PickerSheet open={open} onClose={() => setOpen(false)} title={label} options={options.map((option) => ({ value: option, label: option }))} value={value} onPick={onChange} />
     </>
   );
 }
@@ -111,29 +83,5 @@ function createStyles(colors: ThemeColors) {
     buttonActive: { backgroundColor: colors.accentMuted, borderColor: colors.accent, borderWidth: 1.5 },
     buttonText: { fontSize: FS.label, fontWeight: '600', letterSpacing: -0.2, color: colors.textSecondary, flexShrink: 1 },
     buttonTextActive: { color: colors.accentOnTint, fontWeight: '700' },
-    backdrop: {
-      flex: 1,
-      backgroundColor: scrim,
-      justifyContent: 'flex-end',
-    },
-    sheet: {
-      backgroundColor: colors.backgroundElevated,
-      borderTopLeftRadius: radii.lg,
-      borderTopRightRadius: radii.lg,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: spacing.lg,
-    },
-    title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
-    optionRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: spacing.sm + 2,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
-    },
-    optionText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary },
-    optionTextActive: { color: colors.accent },
   });
 }

@@ -1688,7 +1688,6 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .today-strip-game { display: flex; flex: 1 0 auto; min-width: 8.5rem; flex-direction: column; gap: var(--space-xs); scroll-snap-align: start; padding: var(--space-sm) var(--space-md); border-right: 1px solid var(--glass-divider, var(--color-border)); }
 .today-strip-game:last-child { border-right: 0; }
 .today-strip-team { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-body-sm); font-weight: var(--font-weight-semibold); color: var(--color-text-primary); }
-.today-strip-logo { flex: none; width: 20px; height: 20px; object-fit: contain; }
 .today-strip-code { flex: 1 1 auto; }
 .today-strip-score { font-variant-numeric: tabular-nums; }
 .today-strip-status { font-size: var(--text-caption); color: var(--color-text-secondary); }
