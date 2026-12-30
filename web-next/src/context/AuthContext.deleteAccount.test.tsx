@@ -7,6 +7,8 @@ vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn() }));
 const getSession = vi.fn();
 const signOut = vi.fn();
 vi.mock("@/lib/supabase", () => ({
+  readStoredSession: () => null,
+  signOutHere: () => signOut(),
   supabase: {
     auth: {
       getSession: (...a: unknown[]) => getSession(...a),

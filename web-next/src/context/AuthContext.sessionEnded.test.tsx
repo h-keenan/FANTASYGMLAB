@@ -7,7 +7,11 @@ const getSession = vi.fn();
 const signOut = vi.fn();
 let authCallback: ((event: string, session: unknown) => void) | null = null;
 
+const readStoredSession = vi.fn();
+
 vi.mock("@/lib/supabase", () => ({
+  readStoredSession: () => readStoredSession(),
+  signOutHere: (...a: unknown[]) => signOut(...a),
   supabase: {
     auth: {
       getSession: (...a: unknown[]) => getSession(...a),
@@ -38,6 +42,7 @@ describe("AuthContext forced sign-out", () => {
     window.localStorage.clear();
     window.history.replaceState({}, "", "/trade-analyzer/L1?name=Mine");
     getSession.mockReset().mockResolvedValue({ data: { session } });
+    readStoredSession.mockReset().mockReturnValue(null);
     signOut.mockReset().mockResolvedValue({ error: null });
   });
 
@@ -83,5 +88,23 @@ describe("AuthContext forced sign-out", () => {
     window.sessionStorage.setItem("fd_session_ended_at", String(Date.now()));
     await mount();
     expect(value?.sessionEnded).toBe(true);
+  });
+
+  it("a sign-in that cannot be renewed right now is not a sign-out", async () => {
+    getSession.mockResolvedValue({ data: { session: null }, error: { name: "AuthRetryableFetchError" } });
+    readStoredSession.mockReturnValue(session);
+    await mount();
+    expect(value?.session?.user.id).toBe("u1");
+    act(() => authCallback?.("INITIAL_SESSION", null));
+    expect(value?.session?.user.id).toBe("u1");
+    act(() => authCallback?.("SIGNED_OUT", null));
+    expect(value?.session).toBeNull();
+  });
+
+  it("an auth client that failed to download is not a sign-out", async () => {
+    getSession.mockRejectedValue(new Error("Failed to load chunk"));
+    readStoredSession.mockReturnValue(session);
+    await mount();
+    expect(value?.session?.user.id).toBe("u1");
   });
 });
