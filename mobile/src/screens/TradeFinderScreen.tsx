@@ -57,6 +57,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { valueEdgeBandColor } from '../lib/valueBandColor';
 import ErrorState from '../components/ErrorState';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 // Prop-driven now (TradesScreen owns the single `Trades` route and hosts
