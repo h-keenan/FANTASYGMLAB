@@ -99,17 +99,25 @@ export function FactRow({ label, color, summary, children, testID }: { label: st
   const hasBody = children != null && children !== false;
   return (
     <View style={styles.fact} testID={testID}>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel={`${label}: ${summary}`}
-        accessibilityState={hasBody ? { expanded: open } : undefined}
-        onPress={() => hasBody && setOpen((v) => !v)}
-        style={styles.factHead}
-      >
-        <AppText style={[styles.factLabel, { color }]}>{label}</AppText>
-        <AppText style={styles.factText} numberOfLines={open ? undefined : 3}>{summary}</AppText>
-        {hasBody ? <Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.textTertiary} /> : null}
-      </PressableScale>
+      {hasBody ? (
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={`${label}: ${summary}`}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen((v) => !v)}
+          style={styles.factHead}
+        >
+          <AppText style={[styles.factLabel, { color }]}>{label}</AppText>
+          <AppText style={styles.factText} numberOfLines={open ? undefined : 3}>{summary}</AppText>
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.textTertiary} />
+        </PressableScale>
+      ) : (
+        // Nothing to open: plain text (never an inert button), and the whole summary shows.
+        <View style={styles.factHead} accessible accessibilityLabel={`${label}: ${summary}`}>
+          <AppText style={[styles.factLabel, { color }]}>{label}</AppText>
+          <AppText style={styles.factText}>{summary}</AppText>
+        </View>
+      )}
       {hasBody ? (
         <Collapse open={open}>
           <View style={styles.factBody}>{children}</View>

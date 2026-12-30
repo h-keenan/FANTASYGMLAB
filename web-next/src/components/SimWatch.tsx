@@ -201,7 +201,7 @@ function WhatIf({ item }: { item: SimWatchWhatIf }) {
   const [open, setOpen] = useState(false);
   return (
     <AccentCard accent="var(--color-accent)" compact as="div">
-      <button type="button" className="flex w-full items-center justify-between gap-2 text-left" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button type="button" className="flex w-full items-center justify-between gap-2 text-left" style={{ minHeight: "var(--touch-target-min)" }} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <span className="text-sm font-bold">{item.title}</span>
         <SimToneBadge label={`+${item.delta.toFixed(1)} pts`} tone="success" />
       </button>

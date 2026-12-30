@@ -553,7 +553,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
                     aria-checked={on}
                     aria-label={`${on ? "Remove" : "Add"} ${player.name}`}
                     disabled={blocked}
-                    className="tps-check"
+                    className="tps-check relative after:absolute after:-inset-[4px] after:content-['']"
                     data-on={on ? "true" : "false"}
                     style={{ width: "2.25rem", height: "2.25rem", opacity: blocked ? 0.45 : undefined }}
                     onClick={toggle}

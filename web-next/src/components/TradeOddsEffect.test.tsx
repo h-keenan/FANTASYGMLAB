@@ -92,4 +92,29 @@ describe("oddsStripItems", () => {
     expect(oddsStripItems({ ...base, reason: "offseason" })).toBeNull();
     expect(oddsStripItems(null)).toBeNull();
   });
+
+  it("never shows the old trade's odds under a new trade, even when the new answer is late or fails", async () => {
+    const withOdds = (before: number, after: number) =>
+      ok({
+        baseline: { playoff_probability: before, title_probability: 5, median_final_wins: 7, median_final_losses: 6, median_seed: 6, clinched: false, eliminated: false },
+        scenario: { playoff_probability: after, title_probability: 8, median_final_wins: 8, median_final_losses: 5, median_seed: 4, clinched: false, eliminated: false },
+        change: { playoff_probability: after - before, title_probability: 3, median_final_wins: 1, median_seed: -2, within_noise: false, title_within_noise: false },
+        margin_points: 2.5,
+        trials: 3000,
+        slope_fitted: true,
+        weeks_remaining: 6,
+      });
+    let rejectSecond!: (error: Error) => void;
+    vi.spyOn(api, "postTradeOddsEffect")
+      .mockResolvedValueOnce(withOdds(40, 52))
+      .mockImplementationOnce(() => new Promise((_, reject) => { rejectSecond = reject; }));
+    const { rerender } = render(<TradeOddsEffect leagueId="L9" send={[player("11")]} receive={[player("12")]} />);
+    await waitFor(() => expect(screen.getByText("Playoff odds 40% to 52% (+12.0 pts)")).toBeTruthy());
+    rerender(<TradeOddsEffect leagueId="L9" send={[player("13")]} receive={[player("12")]} />);
+    // The new answer has not arrived: nothing of the first trade is on screen.
+    expect(screen.queryByTestId("trade-odds-effect")).toBeNull();
+    rejectSecond(new Error("late failure"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByTestId("trade-odds-effect")).toBeNull();
+  });
 });
