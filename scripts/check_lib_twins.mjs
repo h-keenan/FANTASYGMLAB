@@ -201,6 +201,8 @@ export const IDENTICAL = [
   "weeklyProjection.ts",
   "simReview.ts",
   "simDraft.ts",
+  "simFetchOnce.ts",
+  "simSearchFocus.ts",
   "simManagerLabel.ts",
   "simGrade.ts",
   "colorMeaning.ts",

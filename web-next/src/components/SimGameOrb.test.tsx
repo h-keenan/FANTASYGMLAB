@@ -35,7 +35,7 @@ describe("SimGameOrb", () => {
     render(<SimGameOrb {...base} onMore={onMore} onHub={onHub} />);
     fireEvent.click(screen.getByTestId("sim-game-orb"));
     expect(screen.getByRole("link", { name: /Back to FantasyDesk home/ })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("button", { name: /Search players and pages/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Search players/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /All games/ }));
     expect(onHub).toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("sim-game-orb"));
