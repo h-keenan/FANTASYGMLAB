@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { simGameAddressStep } from "./simGameAddress";
+import { addressHistoryState, simGameAddressStep } from "./simGameAddress";
 
 const base = { prevOpen: "", open: "", address: "https://x.test/gm-game", pushedByUs: false, overlayEntries: false };
 
@@ -28,5 +28,13 @@ describe("simGameAddressStep", () => {
   });
   it("keeps other parameters", () => {
     expect(simGameAddressStep({ ...base, open: "g1", address: "https://x.test/gm-game?ref=a" })).toEqual({ kind: "push", url: "/gm-game?ref=a&game=g1" });
+  });
+});
+
+describe("addressHistoryState", () => {
+  it("drops Next's own keys, so Next applies the new address, and keeps the pop-ups' marker", () => {
+    expect(addressHistoryState({ __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: { tree: [] } })).toBeNull();
+    expect(addressHistoryState({ __NA: true, fgOverlay: 2 })).toEqual({ fgOverlay: 2 });
+    expect(addressHistoryState(null)).toBeNull();
   });
 });

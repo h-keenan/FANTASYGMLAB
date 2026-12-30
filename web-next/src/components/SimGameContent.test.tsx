@@ -196,6 +196,40 @@ describe("SimGameContent", () => {
     expect(mocked.getSimGame).toHaveBeenCalledTimes(2);
   });
 
+  it("with Next's real history rule, the page hears about the address, and leaving a game never reopens it", async () => {
+    mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
+    mocked.getSimInbox.mockResolvedValue({ ok: true, reason: "", items: [] });
+    mocked.getSimLeague.mockResolvedValue({ ok: true, reason: "", teams: [], standings: [] });
+    mocked.getSimGameTeam.mockResolvedValue({ ok: true, reason: "", players: [] });
+    // app-router.js: a state carrying __NA is taken for Next's own call and the search params are NOT updated.
+    window.history.replaceState({ __NA: true }, "", "/gm-game");
+    let seen = "";
+    const push = window.history.pushState.bind(window.history);
+    const spy = vi.spyOn(window.history, "pushState").mockImplementation((data, unused, url) => {
+      if (!(data as { __NA?: boolean } | null)?.__NA) seen = new URL(String(url), window.location.href).searchParams.get("game") ?? "";
+      push(data, unused, url);
+    });
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
+    try {
+      const view = render(<SimGameContent openGameId="" />);
+      await openFirstGame();
+      await screen.findByTestId("sim-home");
+      expect(seen).toBe("g1");
+      view.rerender(<SimGameContent openGameId={seen} />);
+      fireEvent.click(screen.getAllByRole("button", { name: /All games|Back to games|Fantasy Sim home/ })[0]);
+      // history.back() lands later: the hub shows while the address still names the game.
+      expect(await screen.findByRole("button", { name: /Open game/ })).toBeInTheDocument();
+      expect(back).toHaveBeenCalledTimes(1);
+      view.rerender(<SimGameContent openGameId="g1" />);
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.queryByTestId("sim-home")).toBeNull();
+      expect(mocked.getSimGame).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+      back.mockRestore();
+    }
+  });
+
   it("Make an offer never shows an empty partner list: a failed or reasoned league load says why and retries", async () => {
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
     mocked.getSimInbox.mockResolvedValue({ ok: true, reason: "", items: [] });

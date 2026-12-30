@@ -42,3 +42,15 @@ export function simGameAddressStep(input: {
   url.searchParams.delete("game");
   return { kind: "replace", url: relative(url), clearsPushed: true };
 }
+
+/**
+ * The history state to hand to pushState / replaceState when the address changes. Next.js marks its own entries with `__NA` and,
+ * when it sees that marker in the state it is given, treats the call as its own and does NOT update useSearchParams. Passing the
+ * current state through as it is would therefore leave the page believing the old address. Without the marker Next applies the
+ * address and puts its own keys back; anything else on the entry (the pop-ups' marker) is kept.
+ */
+export function addressHistoryState(state: unknown): Record<string, unknown> | null {
+  if (!state || typeof state !== "object") return null;
+  const custom = Object.fromEntries(Object.entries(state).filter(([key]) => key !== "_N" && !key.startsWith("__")));
+  return Object.keys(custom).length > 0 ? custom : null;
+}

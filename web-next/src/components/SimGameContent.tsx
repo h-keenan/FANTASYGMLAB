@@ -66,7 +66,7 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { DifficultyTiles, SetupCard, SetupField, SetupNote, SetupStepper, SetupStickyBar, SetupSummaryCard, SetupToggleGroup, SetupToggleRow } from "@/components/SimSetupParts";
 import { MotionIn } from "@/components/Motion";
 import { simHubPresets } from "@/lib/simHubPresets";
-import { simGameAddressStep } from "@/lib/simGameAddress";
+import { addressHistoryState, simGameAddressStep } from "@/lib/simGameAddress";
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from "@/lib/simQueuedClaims";
 import { SIM_DIFFICULTY_FOOTNOTE, SIM_SETUP_STEPS, SIM_SETUP_TABS, simSetupCardSummaries, simSetupChips, simSetupHeadline, type SimSetupTab } from "@/lib/simSetupView";
 import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
@@ -533,10 +533,10 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
     if (typeof window === "undefined") return;
     const step = simGameAddressStep({ prevOpen: prev, open: openId, address: window.location.href, pushedByUs: pushedEntry.current, overlayEntries: Boolean((window.history.state as { fgOverlay?: number } | null)?.fgOverlay) });
     if (step.kind === "push") {
-      window.history.pushState(window.history.state, "", step.url);
+      window.history.pushState(addressHistoryState(window.history.state), "", step.url);
       pushedEntry.current = true;
     } else if (step.kind === "replace") {
-      window.history.replaceState(window.history.state, "", step.url);
+      window.history.replaceState(addressHistoryState(window.history.state), "", step.url);
       if (step.clearsPushed) pushedEntry.current = false;
     } else if (step.kind === "back") {
       pushedEntry.current = false;
@@ -557,7 +557,13 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
       }
       return;
     }
-    if (openGameId === openId || openedFor.current === openGameId || flow.view !== "hub") return;
+    if (openGameId === openId) {
+      // This address has been honored. Leaving the game pops the entry a moment later: until then the hub still sees the old
+      // address and must not open the game again.
+      openedFor.current = openGameId;
+      return;
+    }
+    if (openedFor.current === openGameId || flow.view !== "hub") return;
     openedFor.current = openGameId;
     void openGame(openGameId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
