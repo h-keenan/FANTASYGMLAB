@@ -15,7 +15,7 @@ Engine events: ``waiver_result``, ``trade`` (source ``ai_ai``), ``drop``,
 
 from __future__ import annotations
 
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from modules.sim import depth_incumbency
 from modules.sim import game_dynasty as dyn
@@ -697,29 +697,12 @@ def _starter_injuries(ev: Evaluator, hurt: Sequence[Sequence], W: int) -> list[d
     return out
 
 
-def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> dict[str, Any]:
-    """Resolve the week ``state.week`` and return its recap. Always ends with a
-    ``week_advanced`` event."""
+def _week_moves(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, W: int, people: set[str], shared: bool):
+    """Steps shared by a nightly sim week and a real NFL week: posture, waivers, AI trades, then the lineups (AI sets its own, the people's are filled).
+    Returns ``(waiver rows, AI trades, the evaluator after those moves, the user's auto-filled slots)``."""
 
     S = snap.settings
-    W = state.week
     user = snap.user_team.tid
-    people = managed_tids(snap, state)
-    shared = bool(state.seats)  # a shared league: who is away was settled before this call (league_core.lock_in)
-    kind = "regular" if W <= S.regular_weeks else "playoff"
-    rnd = None if kind == "regular" else W - S.regular_weeks
-
-    # 1. the user's optional autopilot lineup
-    # Auto-manage keeps the best healthy lineup each week, but a lineup the user set by hand THIS week is theirs.
-    if not shared and auto_manage_on(snap, state) and state.lineups[user] and state.manual_lineup_week != W:
-        ev0 = Evaluator(snap, state)
-        slots, _ = ev0.best_lineup(state.rosters[user], W)
-        em.emit(W, "engine", "lineup_set", team=user, slots=slots, auto=True)
-
-    # 1a. watch_v 1 (Draft & Watch): the user's waiver claims and trade acceptances, played from the sliders chosen before the season
-    if S.watch_v and state.status == "in_season" and not shared:
-        watch.manage(em, snap, state, seed, W)
-
     # 1b. posture_v 1: every AI team re-reads its standing and playoff odds (buy / sell / hold, with hysteresis) before it shops
     update_posture(em, snap, state, W)
 
@@ -752,38 +735,21 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
     else:
         auto_filled = fill_empty_slots(em, ev, user, W)
 
-    # 5. scoring
-    session = session_for(snap, seed)
-    played: dict[str, PlayerWeek] = {}
-    hurt: list[list] = []
-    kinds: dict[str, str] = {}  # injury_v 1+: what each new injury is
-    world = bool(S.world_v and ev.roles_on and ev.additive)  # world_v 1+: bench QBs sit, a team's RB/WR/TE group cannot run far past its baseline
-    cut: dict[str, float] = {}
-    if world:
-        cut = group_factors(
-            ev.book, snap.players, lambda p: ev.status(p, W) == "healthy", lambda p: ev.role_param(p, W, matchup=False), lambda p, role: session.expected(p, W, role),
-        )
-    for pid in snap.pids:
-        if ev.status(pid, W) != "healthy":
-            continue
-        role = ev.role_param(pid, W) if ev.roles_on else None
-        if world:
-            r = ev.role(pid, W)
-            if r is not None and r.kind == "backup":  # a healthy quarterback behind the one who plays does not play
-                continue
-            f = cut.get(pid)
-            if f is not None and role is not None:
-                role = (role[0] * f, role[1] * f)
-        res = session.week(pid, W, role, no_injury=True) if S.cover_v and snap.players[pid].pos == "DEF" else session.week(pid, W, role)
-        if not res.active:
-            continue
-        played[pid] = PlayerWeek(round(max(0.0, res.points), 2), res.stats, True, res.newly_injured)
-        if res.newly_injured:
-            weeks_out = session.weeks_out(pid, W, res)
-            if weeks_out > 0:  # hurt in the last game of the season: nothing left to miss
-                hurt.append([pid, weeks_out])
-                if S.injury_v:
-                    kinds[pid] = draw_injury_type(snap.players[pid].pos, weeks_out, float(session.rng.stream(W, "ginjtype", snap.index[pid]).random()))
+    return waiver_rows, ai_trades, ev, auto_filled
+
+
+def _close_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, ev: Evaluator, played: dict[str, PlayerWeek],
+                hurt: list[list], kinds: dict[str, str], auto_filled: list[str], waiver_rows: list[dict[str, Any]], ai_trades: list[dict[str, Any]],
+                extra_payload: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Everything after the points are known, shared by a nightly sim week and a real NFL week: the games or the bracket, the box score, the
+    ``week_scored`` event (``extra_payload`` rides on it), injuries, the playoff seeding, the champion, the recap, awards and ``week_advanced``."""
+
+    S = snap.settings
+    W = state.week
+    user = snap.user_team.tid
+    kind = "regular" if W <= S.regular_weeks else "playoff"
+    rnd = None if kind == "regular" else W - S.regular_weeks
+
     pts = {pid: pw.points for pid, pw in played.items()}
     status_of = {pid: ev.status(pid, W) for pid in snap.pids}
     ros_before = {pid: ev.ros_mean(pid) for pid in state.rosters[user]}
@@ -836,6 +802,8 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
     depth: list[dict[str, Any]] = []
     if S.incumbent_v and ev.roles_on and kind == "regular":  # incumbent_v 1+: starters hurt / back are depth chart changes in the story
         depth = _starter_returns(ev, state, W)
+    if extra_payload:
+        extra.update(extra_payload)
     em.emit(W, "engine", "week_scored", kind=kind, round=rnd, games=games,
             points={pid: v for pid, v in pts.items()}, alive_next=alive_next, eliminated=eliminated, **extra)
     if hurt:
@@ -910,6 +878,64 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
         recap["awards"] = awards  # the week's awards ride with its recap (and, below, into the state's accumulating history)
     em.emit(W, "engine", "week_advanced", week=W, next_week=W + 1, recap=recap, **({"awards": awards} if awards else {}))
     return recap
+
+
+def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> dict[str, Any]:
+    """Resolve the week ``state.week`` and return its recap. Always ends with a
+    ``week_advanced`` event."""
+
+    S = snap.settings
+    W = state.week
+    user = snap.user_team.tid
+    people = managed_tids(snap, state)
+    shared = bool(state.seats)  # a shared league: who is away was settled before this call (league_core.lock_in)
+
+    # 1. the user's optional autopilot lineup
+    # Auto-manage keeps the best healthy lineup each week, but a lineup the user set by hand THIS week is theirs.
+    if not shared and auto_manage_on(snap, state) and state.lineups[user] and state.manual_lineup_week != W:
+        ev0 = Evaluator(snap, state)
+        slots, _ = ev0.best_lineup(state.rosters[user], W)
+        em.emit(W, "engine", "lineup_set", team=user, slots=slots, auto=True)
+
+    # 1a. watch_v 1 (Draft & Watch): the user's waiver claims and trade acceptances, played from the sliders chosen before the season
+    if S.watch_v and state.status == "in_season" and not shared:
+        watch.manage(em, snap, state, seed, W)
+
+    waiver_rows, ai_trades, ev, auto_filled = _week_moves(em, snap, state, seed, W, people, shared)
+
+    # 5. scoring
+    session = session_for(snap, seed)
+    played: dict[str, PlayerWeek] = {}
+    hurt: list[list] = []
+    kinds: dict[str, str] = {}  # injury_v 1+: what each new injury is
+    world = bool(S.world_v and ev.roles_on and ev.additive)  # world_v 1+: bench QBs sit, a team's RB/WR/TE group cannot run far past its baseline
+    cut: dict[str, float] = {}
+    if world:
+        cut = group_factors(
+            ev.book, snap.players, lambda p: ev.status(p, W) == "healthy", lambda p: ev.role_param(p, W, matchup=False), lambda p, role: session.expected(p, W, role),
+        )
+    for pid in snap.pids:
+        if ev.status(pid, W) != "healthy":
+            continue
+        role = ev.role_param(pid, W) if ev.roles_on else None
+        if world:
+            r = ev.role(pid, W)
+            if r is not None and r.kind == "backup":  # a healthy quarterback behind the one who plays does not play
+                continue
+            f = cut.get(pid)
+            if f is not None and role is not None:
+                role = (role[0] * f, role[1] * f)
+        res = session.week(pid, W, role, no_injury=True) if S.cover_v and snap.players[pid].pos == "DEF" else session.week(pid, W, role)
+        if not res.active:
+            continue
+        played[pid] = PlayerWeek(round(max(0.0, res.points), 2), res.stats, True, res.newly_injured)
+        if res.newly_injured:
+            weeks_out = session.weeks_out(pid, W, res)
+            if weeks_out > 0:  # hurt in the last game of the season: nothing left to miss
+                hurt.append([pid, weeks_out])
+                if S.injury_v:
+                    kinds[pid] = draw_injury_type(snap.players[pid].pos, weeks_out, float(session.rng.stream(W, "ginjtype", snap.index[pid]).random()))
+    return _close_week(em, snap, state, seed, ev, played, hurt, kinds, auto_filled, waiver_rows, ai_trades)
 
 
 def advance(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> list[dict[str, Any]]:
