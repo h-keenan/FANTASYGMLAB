@@ -69,7 +69,8 @@ export function TradeOutcomePrompt() {
       api
         .getPendingTradeOutcomes()
         .then((result) => {
-          if (cancelled) return;
+          // A table the server could not read says nothing about what is pending: keep what is known, ask again later.
+          if (cancelled || result?.could_not_read) return;
           setPending({ userId, queue: Array.isArray(result?.outcomes) ? result.outcomes : [] });
         })
         .catch(() => {

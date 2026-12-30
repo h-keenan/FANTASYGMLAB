@@ -488,6 +488,49 @@ describe("GmPlanContent", () => {
       expect(trackFeatureUse).not.toHaveBeenCalledWith("gm_target_added", expect.anything());
     });
 
+    it("says the protected list could not be loaded instead of 'No protected players yet'", () => {
+      const retry = vi.fn();
+      render(
+        <GmPlanContent
+          initialTab="core"
+          leagueId="league-1"
+          leagueName="Dynasty Overlords"
+          data={BASE_RESPONSE}
+          teamStance={STANCE}
+          myTeam={MY_TEAM}
+          rankings={{ ok: true, players: [] }}
+          onRetryRankings={retry}
+        />,
+      );
+      expect(screen.getByTestId("protected-unread")).toHaveTextContent("Couldn't load your protected players");
+      expect(screen.queryByText(/No protected players yet/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
+      expect(retry).toHaveBeenCalled();
+    });
+
+    it("keeps the saved half as a watch target when the protect step fails after the add", async () => {
+      vi.mocked(api.setGmTargetUntouchable).mockResolvedValueOnce({ ok: false, reason: "not_available" });
+      render(
+        <GmPlanContent
+          initialTab="core"
+          leagueId="league-1"
+          leagueName="Dynasty Overlords"
+          data={BASE_RESPONSE}
+          teamStance={STANCE}
+          myTeam={MY_TEAM}
+          targets={[]}
+          rankings={{ ok: true, players: [] }}
+        />,
+      );
+
+      fireEvent.click(screen.getByText(/more players? on your roster/));
+      fireEvent.click(screen.getAllByRole("button", { name: "Protect" })[0]);
+
+      expect(await screen.findByText(/Added to your watchlist, but could not protect/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Protected" })).not.toBeInTheDocument();
+      expect(api.removeGmTarget).not.toHaveBeenCalled();
+    });
+
     it("says the Watchlist is full when Protect cannot add the player", async () => {
       vi.mocked(api.addGmTarget).mockResolvedValueOnce({ ok: false, reason: "at_cap", cap: 5 } as never);
       render(

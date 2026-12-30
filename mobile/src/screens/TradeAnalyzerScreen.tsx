@@ -52,7 +52,7 @@ import TradeValueBar from '../components/TradeValueBar';
 import VerdictTrust from '../components/VerdictTrust';
 import type { VerdictAssumptions } from '../lib/verdictTrust';
 import type { RosterOverflow } from '../lib/api';
-import { fetchMissingPlayersById, mergeSearchMatches, useLeaguePlayerSearch } from '../lib/leaguePlayerSearch';
+import { fetchMissingPlayersById, mergeSearchMatches, useLeaguePlayerSearchState } from '../lib/leaguePlayerSearch';
 import { RosterOverflowNote } from '../components/SuggestedDrop';
 import { TradeVerdictHero, ImpactTiles, FactRow } from '../components/TradeVerdictHero';
 import {
@@ -468,7 +468,9 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
 
   // `rankings` is the top-300 window; a rostered player ranked below it must still
   // be tradeable, so the sheet's search also asks the server.
-  const searchMatches = useLeaguePlayerSearch(leagueId, lens, sheetSearch);
+  const [sheetSearchAttempt, setSheetSearchAttempt] = useState(0);
+  const sheetSearchState = useLeaguePlayerSearchState(leagueId, lens, sheetSearch, { attempt: sheetSearchAttempt });
+  const searchMatches = sheetSearchState.players;
   const pool = useMemo(() => mergeSearchMatches(rankings, searchMatches), [rankings, searchMatches]);
 
   // Items for the open sheet: the side's own pool (your roster, or the partner's / everyone else's), plus whatever
@@ -963,6 +965,9 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
           onApply={applySheet}
           onClose={() => setSheetSide(null)}
           onSearch={setSheetSearch}
+          searching={sheetSearchState.pending}
+          searchFailed={sheetSearchState.failed}
+          onRetrySearch={() => setSheetSearchAttempt((n) => n + 1)}
           hideOnInfo
           onInfo={(item, restore) =>
             openQuickView(item.ref as RankedPlayer, { leagueId, leagueName, sourceLabel: 'Trade Analyzer', onClosed: restore })

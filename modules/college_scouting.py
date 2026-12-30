@@ -33,7 +33,7 @@ import time
 from collections import defaultdict
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Sequence, Tuple
 
-from modules import supabase_http
+from modules import redis_cache, supabase_http
 from urllib.parse import quote
 
 from modules import auth_supabase, prospect_rating
@@ -485,6 +485,49 @@ def fetch_all_scouting_reports(
 # class as the Player Detail News blocking-RSS-fetch fix (#958) and the
 # NFL-schedule CSV re-parse fix (#960).
 CACHE_TTL_SECONDS = 600.0
+
+# The crowd numbers are cached per process, but a grade written (or deleted) on any worker must show on the next read in
+# every worker. Writers bump a counter held in Redis; each cache entry remembers the counter it was built under and is
+# dropped when it differs. With Redis unreachable the counter is unknown, so entries live only a short while instead.
+_VERSION_KEY = "scouting_reports_version"
+_VERSION_TTL_SECONDS = 24 * 60 * 60
+_UNVERSIONED_TTL_SECONDS = 30.0
+
+
+def _shared_version() -> str | None:
+    try:
+        raw = redis_cache.get_redis_client().get(_VERSION_KEY)
+    except Exception:
+        return None
+    if raw is None:
+        return "0"
+    return raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
+
+
+def bump_reports_version() -> None:
+    """Call after a scouting grade is written or deleted: every worker drops its cached crowd numbers on its next read.
+    Also clears this process's caches now. Never raises."""
+
+    try:
+        client = redis_cache.get_redis_client()
+        client.incr(_VERSION_KEY)
+        client.expire(_VERSION_KEY, _VERSION_TTL_SECONDS)
+    except Exception:
+        pass
+    for cache in (_reports_cache, _aggregate_cache):
+        cache["data"] = None
+        cache["fetched_at"] = 0.0
+
+
+def _fresh(cache: Dict[str, Any], current_time: float, version: str | None) -> bool:
+    """True when `cache` holds an answer built under this version and still inside its TTL."""
+
+    if cache.get("data") is None:
+        return False
+    age = current_time - float(cache.get("fetched_at") or 0.0)
+    if version is None:
+        return age < _UNVERSIONED_TTL_SECONDS
+    return cache.get("version") == version and age < CACHE_TTL_SECONDS
 _prospects_cache: Dict[str, Any] = {"data": None, "fetched_at": 0.0}
 _reports_cache: Dict[str, Any] = {"data": None, "fetched_at": 0.0}
 
@@ -529,16 +572,16 @@ def get_cached_all_scouting_reports(
     callers/users."""
 
     current_time = time.time() if now is None else now
-    cached = _reports_cache.get("data")
-    fetched_at = float(_reports_cache.get("fetched_at") or 0.0)
-    if cached is not None and (current_time - fetched_at) < CACHE_TTL_SECONDS:
-        return cached, ""
+    version = _shared_version()
+    if _fresh(_reports_cache, current_time, version):
+        return _reports_cache["data"], ""
 
     reports, error = fetch_all_scouting_reports(config, access_token)
     if error:
         return reports, error
     _reports_cache["data"] = reports
     _reports_cache["fetched_at"] = current_time
+    _reports_cache["version"] = version
     return reports, error
 
 
@@ -614,15 +657,15 @@ def get_cached_scouting_aggregate(
     Only a successful RPC is cached here (the fallback has its own cache)."""
 
     current_time = time.time() if now is None else now
-    cached = _aggregate_cache.get("data")
-    fetched_at = float(_aggregate_cache.get("fetched_at") or 0.0)
-    if cached is not None and (current_time - fetched_at) < CACHE_TTL_SECONDS:
-        return cached, ""
+    version = _shared_version()
+    if _fresh(_aggregate_cache, current_time, version):
+        return _aggregate_cache["data"], ""
 
     aggregate, rpc_error = fetch_scouting_aggregates_rpc(config, access_token)
     if aggregate is not None:
         _aggregate_cache["data"] = aggregate
         _aggregate_cache["fetched_at"] = current_time
+        _aggregate_cache["version"] = version
         return aggregate, ""
 
     reports, error = get_cached_all_scouting_reports(config, access_token, now=now)

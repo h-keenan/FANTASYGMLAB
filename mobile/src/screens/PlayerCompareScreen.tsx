@@ -25,7 +25,7 @@ import PositionBadge from '../components/PositionBadge';
 import PlayerTrendsPanel from '../components/PlayerTrendsPanel';
 import ValuesCredit from '../components/ValuesCredit';
 import { api, type RankedPlayer, type ScheduleWeek, type WeeklyStatPoint } from '../lib/api';
-import { mergeSearchMatches, useLeaguePlayerSearch } from '../lib/leaguePlayerSearch';
+import { mergeSearchMatches, useLeaguePlayerSearchState } from '../lib/leaguePlayerSearch';
 import { readRecentOpponents, rememberOpponent } from '../lib/compareRecents';
 import {
   NO_EXTRAS,
@@ -425,7 +425,9 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   );
 
   // Typed searches also ask the server, so players below the loaded rankings window are found.
-  const searchMatches = useLeaguePlayerSearch(leagueId, lens, picking ? pickSearch : '');
+  const [pickSearchAttempt, setPickSearchAttempt] = useState(0);
+  const pickSearchState = useLeaguePlayerSearchState(leagueId, lens, picking ? pickSearch : '', { attempt: pickSearchAttempt });
+  const searchMatches = pickSearchState.players;
   const searchPool = useMemo(() => mergeSearchMatches(candidates, searchMatches), [candidates, searchMatches]);
   const sheetItems = useMemo(() => {
     if (!picking) return [];
@@ -596,6 +598,9 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
           }}
           onClose={() => setPicking(null)}
           onSearch={setPickSearch}
+          searching={pickSearchState.pending}
+          searchFailed={pickSearchState.failed}
+          onRetrySearch={() => setPickSearchAttempt((n) => n + 1)}
           hideOnInfo
           onInfo={(item, restore) => openQuickView(item.ref as RankedPlayer, { leagueId, leagueName, sourceLabel: 'Player Compare', onClosed: restore })}
         />

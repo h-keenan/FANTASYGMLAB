@@ -876,6 +876,36 @@ def test_league_briefing_push_items_defaults_to_no_untouchable_ids():
     assert mock_compose.call_args.kwargs["untouchable_player_ids"] == ()
 
 
+def test_fetch_gm_targets_untouchable_ids_is_none_when_the_read_fails():
+    # A failed read is not "nobody protected anyone": the sweep must be able to tell the two apart.
+    failed = Mock(status_code=503)
+    with patch("requests.get", return_value=failed):
+        assert push_triggers.fetch_gm_targets_untouchable_ids(_config(), ["u1"]) is None
+    with patch("requests.get", side_effect=RuntimeError("down")):
+        assert push_triggers.fetch_gm_targets_untouchable_ids(_config(), ["u1"]) is None
+
+
+def test_league_briefing_push_items_sends_no_trade_idea_when_the_protected_list_is_unknown():
+    players_df = pd.DataFrame([{"player_id": "p1", "position": "RB", "dynasty_score": 90}])
+    fake_briefing = Mock(items=[])
+    with patch("modules.sleeper.get_league", return_value={"name": "Test League"}):
+        with patch(
+            "modules.sleeper.get_rosters",
+            return_value=[{"roster_id": 1, "owner_id": "sleeper-user-1", "players": ["p1"]}],
+        ):
+            with patch(
+                "modules.dashboard_engine.compose_next_move_briefing", return_value=fake_briefing
+            ) as mock_compose:
+                push_triggers.league_briefing_push_items(
+                    league_id="league-1",
+                    sleeper_user_id="sleeper-user-1",
+                    players_df=players_df,
+                    score_field="dynasty_score",
+                    trade_ideas_allowed=False,
+                )
+    assert mock_compose.call_args.kwargs["trade_idea_records"] == []
+
+
 def test_gm_stance_reminder_push_item_fires_when_league_has_no_stance():
     item = push_triggers.gm_stance_reminder_push_item(
         league_id="league-1", league_name="Test League", leagues_with_stance=set()
