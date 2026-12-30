@@ -35,6 +35,7 @@ import {
   tileCaption,
   tileLabel,
   tileTappable,
+  wornCard,
   type CardLook,
   type CardStyleOption,
   type CardStyleRef,
@@ -183,7 +184,7 @@ const tileStyles = StyleSheet.create({
  * Hidden when the server says card styles are not there (table missing or the feature off); a failed read says so with Try again and
  * never reads as "nothing earned". Web twin: CardStylePicker in SimCardStyles.tsx.
  */
-export function CardStylePicker({ teamName }: { teamName: string }) {
+export function CardStylePicker({ teamName, onWorn }: { teamName: string; onWorn?: (card: CardStyleRef) => void }) {
   const { colors } = useThemeMode();
   const res = useLeagueLoad<CardStylesResponse>(useCallback(() => api.getCardStyles(), []), () => null, CARD_STYLE_LOAD_ERROR, 'card-styles');
   const [saved, setSaved] = useState<CardStylesResponse | null>(null);
@@ -196,8 +197,11 @@ export function CardStylePicker({ teamName }: { teamName: string }) {
     setError('');
     try {
       const out = await api.setCardStyle(id);
-      if (out.ok && pickerStyles(out)) setSaved(out);
-      else setError(saveFailureText(out));
+      if (out.ok && pickerStyles(out)) {
+        setSaved(out);
+        const worn = wornCard(out);
+        if (worn) onWorn?.(worn);
+      } else setError(saveFailureText(out));
     } catch (e) {
       setError(simErrorText(e, CARD_STYLE_SAVE_ERROR));
     } finally {

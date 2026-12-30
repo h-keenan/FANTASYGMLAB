@@ -179,6 +179,23 @@ describe("the profile", () => {
     expect(apiMock.getCardStyles).toHaveBeenCalledTimes(1);
   });
 
+  it("wears a style on your card the moment it is saved, and keeps the old one when the save is refused", async () => {
+    apiMock.getLeagueProfile.mockResolvedValue(wrap(MY_PROFILE));
+    apiMock.getCardStyles.mockResolvedValue(STYLES_SOME_EARNED);
+    apiMock.setCardStyle
+      .mockResolvedValueOnce(STYLES_LOCKED_REFUSAL)
+      .mockResolvedValueOnce({ ...STYLES_SOME_EARNED, chosen: "bronze", saved: "bronze", styles: STYLES_SOME_EARNED.styles!.map((s) => ({ ...s, state: s.id === "bronze" ? "chosen" : s.id === "steel" ? "unlocked" : s.state })) });
+    render(<SimLeagueProfile publicId="Xk3mPq9aZt2L" />);
+    await screen.findByTestId("card-style-section");
+    expect(screen.getByTestId("profile-card")).toHaveAttribute("data-card-style", "steel");
+    fireEvent.click(tile("bronze"));
+    await screen.findByRole("alert");
+    expect(screen.getByTestId("profile-card")).toHaveAttribute("data-card-style", "steel");
+    fireEvent.click(tile("bronze"));
+    await waitFor(() => expect(screen.getByTestId("profile-card")).toHaveAttribute("data-card-style", "bronze"));
+    expect(screen.getByTestId("profile-card")).toHaveTextContent("Bronze card");
+  });
+
   it("shows no picker and no tag when the server sent no card (flag off or table missing)", async () => {
     apiMock.getLeagueProfile.mockResolvedValue(wrap({ ...MY_PROFILE, card: undefined }));
     render(<SimLeagueProfile publicId="Xk3mPq9aZt2L" />);

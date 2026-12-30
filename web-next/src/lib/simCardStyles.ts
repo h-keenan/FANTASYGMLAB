@@ -141,6 +141,12 @@ export function saveFailureText(res: CardStylesResponse | null | undefined): str
   return (res && res.ok === false && res.message) || CARD_STYLE_SAVE_ERROR;
 }
 
+/** The style in use in a picker answer, as a profile card carries it (null when the answer names none). */
+export function wornCard(res: CardStylesResponse | null | undefined): CardStyleRef | null {
+  const hit = res?.styles?.find((s) => s.state === "chosen");
+  return hit ? { id: hit.id, name: hit.name } : null;
+}
+
 /** The answer after a successful choice, as the picker state (the same shape as the read). */
 export function chosenName(res: CardStylesResponse | null | undefined): string {
   const hit = res?.styles?.find((s) => s.state === "chosen");

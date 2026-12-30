@@ -21,6 +21,7 @@ import { CardNameTag, CardRing, CardStylePicker, StyledCard } from './SimCardSty
 import { GradeRing, MoveChip, RankBar, RankShield } from './SimRankParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
+import type { CardStyleRef } from '../lib/simCardStyles';
 import { simErrorText } from '../lib/simErrorText';
 import type { SimGradeInput } from '../lib/simGrade';
 import { useLatestGate } from '../lib/useLatestGate';
@@ -443,11 +444,14 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
   const { colors } = useThemeMode();
   const [expanded, setExpanded] = useState(false);
   const [reporting, setReporting] = useState(false);
+  // A style picked below shows on the card at once. It is tied to this profile answer, so a newer one from the server wins.
+  const [picked, setPicked] = useState<{ from: PublicProfile; card: CardStyleRef } | null>(null);
+  const card = picked?.from === profile ? picked.card : profile.card;
   const shown = visibleBadges(profile.badges, expanded);
   const dailyStats = profileDailyStats(profile);
   return (
     <>
-      <StyledCard card={profile.card}>
+      <StyledCard card={card}>
         <View style={styles.stack} testID="profile-card">
           <View style={styles.row}>
             <SimTeamLogo name={profile.team_name} size="hero" />
@@ -455,7 +459,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
               {/* team-tap-exempt: a made-up Fantasy Sim team, it has no team sheet to open */}
               <AppText style={styles.cardTitle}>{profile.team_name}</AppText>
               <AppText style={styles.body}>{[profile.rank.label, sinceText(profile.member_since)].filter(Boolean).join(' · ')}</AppText>
-              <CardNameTag card={profile.card} />
+              <CardNameTag card={card} />
             </View>
             <RankShield rank={profile.rank} size={44} />
           </View>
@@ -492,7 +496,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
         </Surface>
       )}
       {profile.badges.length > BADGE_PREVIEW ? <Button label={expanded ? 'Show fewer' : `Show all ${profile.badges.length}`} size="sm" variant="ghost" onPress={() => setExpanded((v) => !v)} /> : null}
-      {profile.is_you && profile.card ? <CardStylePicker teamName={profile.team_name} /> : null}
+      {profile.is_you && profile.card ? <CardStylePicker teamName={profile.team_name} onWorn={(worn) => setPicked({ from: profile, card: worn })} /> : null}
       <ReportProfileSheet publicId={profile.public_id} open={reporting} onClose={() => setReporting(false)} onSent={reload} />
     </>
   );
