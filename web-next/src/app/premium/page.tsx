@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import { useAuth } from "@/context/AuthContext";
 import { api, type BillingPlansResponse, type MeResponse } from "@/lib/api";
 import { planOf } from "@/lib/plan";
 import { PremiumContent } from "@/components/PremiumContent";
 import { PublicPricingContent } from "@/components/PublicPricingContent";
-import { ErrorState, reloadPage } from "@/components/ErrorState";
+import { ErrorState } from "@/components/ErrorState";
+import { loadData } from "@/lib/loadState";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { normalizePremiumComparison } from "@/lib/premiumComparison";
 import { LoadingScreen } from "@/components/LoadingScreen";
 
@@ -19,29 +19,15 @@ import { LoadingScreen } from "@/components/LoadingScreen";
 export default function PremiumPage() {
   const { session, loading: authLoading } = useAuth();
 
-  const [me, setMe] = useState<MeResponse | null>(null);
-  const [plans, setPlans] = useState<BillingPlansResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (authLoading || !session) return;
-    let cancelled = false;
-
-    Promise.all([api.getMe(), api.getBillingPlans()])
-      .then(([meResult, plansResult]) => {
-        if (!cancelled) {
-          setMe(meResult);
-          setPlans(plansResult);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load Pro.");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, session]);
+  const ready = !authLoading && Boolean(session);
+  // Both reads are one load with its own Try again (no page reload).
+  const load = useRefreshableLoad<{ me: MeResponse; plans: BillingPlansResponse }>(
+    () => (ready ? Promise.all([api.getMe(), api.getBillingPlans()]).then(([me, plans]) => ({ me, plans })) : new Promise(() => {})),
+    ready ? "pro" : "waiting",
+    0,
+    (err) => (err instanceof Error && err.message) || "Could not load Pro.",
+  );
+  const loaded = loadData(load.state);
 
   if (authLoading) {
     return <LoadingScreen label="Pro" layout="detail" />;
@@ -56,20 +42,19 @@ export default function PremiumPage() {
     return <PublicPricingContent />;
   }
 
-  if (!me && !plans && !error) {
+  if (load.state.status === "loading") {
     return <LoadingScreen label="Pro" layout="detail" />;
   }
 
-  if (error || !me || !plans) {
-    return (
-      <ErrorState message={error || "Could not load Pro."} onRetry={reloadPage} />
-    );
+  if (load.state.status === "error" || !loaded) {
+    return <ErrorState message={load.state.status === "error" ? load.state.message : "Could not load Pro."} onRetry={load.retry} />;
   }
+  const { me, plans } = loaded;
 
   // A failed profile read is not a Free verdict: never offer a second checkout to someone who may already be Pro.
   const plan = planOf(me.user);
   if (plan === "unknown") {
-    return <ErrorState message="We could not confirm your plan right now. Nothing about your subscription has changed." onRetry={reloadPage} />;
+    return <ErrorState message="We could not confirm your plan right now. Nothing about your subscription has changed." onRetry={load.retry} />;
   }
 
   return <PremiumContent entitlement={plan === "pro" ? "premium" : "free"} plans={plans.plans} publishableKey={plans.stripe_publishable_key} trialEndsAt={me.user.trial_ends_at} billingSource={me.user.billing_source} comparison={normalizePremiumComparison(me.premium_comparison)} />;

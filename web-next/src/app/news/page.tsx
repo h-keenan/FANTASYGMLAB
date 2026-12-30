@@ -14,7 +14,9 @@ import { NewsContent } from "@/components/NewsContent";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { newsHref, resolveNewsTab, type NewsTab } from "@/lib/newsLinks";
 import { parseRecapsTab, parseRoundupWeek } from "@/lib/pageTabs";
-import { ErrorState, reloadPage } from "@/components/ErrorState";
+import { ErrorState } from "@/components/ErrorState";
+import { loadData } from "@/lib/loadState";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { SkeletonCard } from "@/components/Skeleton";
 
@@ -32,8 +34,6 @@ export default function NewsPage() {
   const router = useRouter();
   const { session, loading: authLoading } = useAuth();
 
-  const [data, setData] = useState<NewsResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [alerts, setAlerts] = useState<AlertsResponse | null>(null);
   const defaultLeague = useDefaultLeague();
   // /news?player=<id>&name=<name> (from the quick view's "See all news").
@@ -77,27 +77,23 @@ export default function NewsPage() {
 
   useEffect(() => {
     if (authLoading || filter === undefined) return;
-    if (!session) {
-      router.replace("/");
-      return;
-    }
-    let cancelled = false;
-
-    const request: Promise<NewsResponse> = filter
-      ? api.getPlayerNews(filter.playerId, 10, { groupDuplicates: true }).then((result) => ({ ok: result.ok, items: result.items }))
-      : api.getNews();
-    request
-      .then((result) => {
-        if (!cancelled) setData(result);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load News.");
-      });
-
-    return () => {
-      cancelled = true;
-    };
+    if (!session) router.replace("/");
   }, [authLoading, session, router, filter]);
+
+  // One read with its own Try again (no page reload, so the tab and filter in the address stay put).
+  const ready = !authLoading && filter !== undefined && Boolean(session);
+  const feed = useRefreshableLoad<NewsResponse>(
+    () => {
+      if (!ready) return new Promise<NewsResponse>(() => {});
+      return filter
+        ? api.getPlayerNews(filter.playerId, 10, { groupDuplicates: true }).then((result) => ({ ok: result.ok, items: result.items }))
+        : api.getNews();
+    },
+    ready ? (filter ? `player:${filter.playerId}` : "all") : "waiting",
+    0,
+    (err) => (err instanceof Error && err.message) || "Could not load News.",
+  );
+  const data = loadData(feed.state);
 
   useEffect(() => {
     if (!session || !rosterLeagueId) return;
@@ -117,15 +113,15 @@ export default function NewsPage() {
     };
   }, [session, rosterLeagueId]);
 
-  if (authLoading || (!data && !error)) {
+  if (authLoading || feed.state.status === "loading") {
     return (
       <LoadingScreen label="News" layout="list" />
     );
   }
 
-  if (error || !data) {
+  if (feed.state.status === "error" || !data) {
     return (
-      <ErrorState message={error || "Could not load News."} onRetry={reloadPage} />
+      <ErrorState message={feed.state.status === "error" ? feed.state.message : "Could not load News."} onRetry={feed.retry} />
     );
   }
 
