@@ -1572,7 +1572,7 @@ def add_preview_route(router: APIRouter, ctx: GameApiCtx) -> None:
     @router.get("/preview/players")
     def preview_players(
         q: str = "", pos: str = "", sort: str = "projection", page: int = 1, page_size: int = 25,
-        scoring: str = "ppr",
+        scoring: str = "ppr", ids: str = "",
     ):
         if scoring not in SCORING_NAMES:
             raise HTTPException(status_code=422, detail="scoring must be one of: " + ", ".join(SCORING_NAMES))
@@ -1592,7 +1592,10 @@ def add_preview_route(router: APIRouter, ctx: GameApiCtx) -> None:
             except SimInputsError as exc:
                 return {"ok": True, "reason": exc.code, "players": [], "total": 0, "page": 1, "page_size": 0, "scoring": scoring}
         needle = q.strip().lower()
-        rows = [p for p in players.values() if (not pos or p.pos == pos) and (not needle or needle in p.name.lower())]
+        wanted = {i for i in ids.split(",") if i.strip()}  # a few known players by id (a saved draft list), at most 60
+        if len(wanted) > 60:
+            raise HTTPException(status_code=422, detail="ids must name at most 60 players.")
+        rows = [p for p in players.values() if (not pos or p.pos == pos) and (not needle or needle in p.name.lower()) and (not wanted or p.pid in wanted)]
         # Team roles (what new games use): one fill-in per injured starter, other backups at their baseline.
         roles = week_one_roles(players)
         shown = {
@@ -1951,6 +1954,20 @@ def add_lobby_routes(
             return lobby.reply("setting_not_available", message=exc.reason, fields=exc.fields)
         fresh = out.pop("row", None) or row
         return {**out, "lobby": view_of(fresh, s.members([str(fresh["id"])])[str(fresh["id"])], uid)}
+
+    @router.get("/lobbies/{code}/draft-queue")
+    @guarded
+    def read_lobby_draft_queue(code: str, user: dict[str, Any] = Depends(require_user)):
+        """The caller's own saved queue (``pids``), so the page can show the list they saved. Members only."""
+
+        if not friend_on():
+            return {"ok": False, "reason": "friend_leagues_unavailable"}
+        s = store()
+        clean = lobby.normalize_code(code)
+        row = s.by_code(clean) if clean else None
+        if row is None:
+            return lobby.reply("lobby_not_found")
+        return friend_league.read_queue(s, row, str(user.get("id") or ""))
 
     @router.post("/lobbies/{code}/draft-queue")
     @guarded

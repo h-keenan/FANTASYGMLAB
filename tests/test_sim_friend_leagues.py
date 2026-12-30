@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -206,6 +207,7 @@ def test_the_host_edits_until_the_start_and_everyone_sees_when_and_what():
     assert out["lobby"]["week_hours"] == 24 and out["lobby"]["settings"]["current"]["bench"] == 6
     seen = view(env, code, "ann")["lobby"]["changes"]
     assert len(seen) == 1 and seen[0]["by"] == "Host FC" and seen[0]["by_you"] is False and seen[0]["at"] == "2027-01-04T12:05:00Z"
+    assert seen[0]["summary"].startswith("The commissioner changed ") and "host" not in seen[0]["summary"].lower()
     assert "Scoring from Half PPR" in seen[0]["summary"] and seen[0]["changes"][1] == {
         "field": "scoring", "label": "Scoring", "from_text": fs.say("scoring", "half"), "to_text": fs.say("scoring", "ppr")}
     assert edit(env, code, settings={"scoring": "ppr"})["changed"] == []  # nothing new: no log line
@@ -278,6 +280,30 @@ def test_the_draft_uses_each_persons_queue_then_a_public_pick():
     owner = {p: t for t, ps in state.rosters.items() for p in ps}
     assert owner.get(top) == tid_of(env, lid, "ann") or top in owner  # taken by someone: first choice of whoever picked it first
     assert all(len(state.rosters[t]) > 0 for t in state.seats)
+
+
+def test_a_member_reads_back_only_their_own_saved_queue_and_it_locks_at_the_start():
+    env = make_app()
+    code = code_of(env)
+    join(env, code)
+    top = ROWS[0]["pid"]
+    url = f"/v1/sim/lobbies/{code}/draft-queue"
+    assert env.client.get(url, headers=hdr("ann")).json()["pids"] == []
+    env.client.post(url, json={"pids": [top, ROWS[1]["pid"]]}, headers=hdr("ann"))
+    got = env.client.get(url, headers=hdr("ann")).json()
+    assert got["ok"] and got["pids"] == [top, ROWS[1]["pid"]] and got["locked"] is False
+    assert env.client.get(url, headers=hdr("host")).json()["pids"] == []  # nobody reads another person's list
+    assert env.client.get(url, headers=hdr("mallory")).json()["reason"] == "not_member"
+    assert env.client.get("/v1/sim/lobbies/ZZZZZZ/draft-queue", headers=hdr("ann")).json()["reason"] == "lobby_not_found"
+    start(env, code)
+    assert env.client.get(url, headers=hdr("ann")).json()["locked"] is True
+    assert env.client.post(url, json={"pids": [top]}, headers=hdr("ann")).json()["reason"] == "lobby_started"
+
+
+def test_reading_the_queue_with_the_flag_off_answers_plainly():
+    env = make_app(friend=False)
+    code = code_of(env)
+    assert env.client.get(f"/v1/sim/lobbies/{code}/draft-queue", headers=hdr("host")).json()["reason"] == "friend_leagues_unavailable"
 
 
 def test_the_seats_are_drawn_by_lot_and_the_same_every_time():
@@ -554,7 +580,7 @@ def test_the_host_leaving_passes_the_role_to_the_longest_standing_member_and_log
     home = env.client.get(f"/v1/sim/leagues/{lid}", headers=hdr("ann")).json()
     assert home["friend"]["is_host"] is True and home["friend"]["host_team"] == "Ann FC"
     last = home["friend"]["changes"][-1]
-    assert last["kind"] == "host_changed" and last["summary"] == "Ann FC is now the host." and last["reason"] == "host_left"
+    assert last["kind"] == "host_changed" and last["summary"] == "Ann FC is now the commissioner." and last["reason"] == "host_left"
     assert leave(env, code, "ann")["ok"] and env.store.get(lid)["host_user_id"] == "ben"
 
 
@@ -742,3 +768,19 @@ def test_the_worker_with_only_the_friend_flag_does_not_open_a_ranked_league():
     assert league_worker.main([], environ={}, store=store, pool_loader=loader, now=lambda: T0, out=out) == 0
     assert json.loads(out.getvalue()) == {"enabled": False}
     assert friend_league.enabled({"SIM_FRIEND_SHARED_ENABLED": "on"}) and not friend_league.enabled({}) and not friend_league.enabled({"SIM_FRIEND_SHARED_ENABLED": "0"})
+
+
+def test_the_league_home_names_how_many_teams_make_the_playoffs_so_no_page_has_to_count_seeds():
+    env, code, lid = started()
+    home = env.client.get(f"/v1/sim/leagues/{lid}", headers=hdr("ann")).json()
+    snap = core.get_snapshot(env.store, lid)
+    assert home["league"]["playoff_teams"] == snap.settings.playoff_teams == 4  # an 8 team league
+    ranked = create_open(env)  # a lobby, not a league: no change to its answer
+    assert ranked
+
+
+def test_the_friend_setting_options_match_the_snapshot_the_pages_check_their_short_labels_against():
+    """tests/fixtures/friend_settings_options.json is read by the web and app tests (lib/simFriendLeague.test.ts), which fail when a
+    choice has no short pill label. Add an option here and this test tells you to refresh the file."""
+    path = Path(__file__).parent / "fixtures" / "friend_settings_options.json"
+    assert json.loads(path.read_text()) == json.loads(json.dumps(fs.options())), "rewrite it from friend_settings.options() and add short labels in lib/simFriendLeague.ts"

@@ -19,6 +19,7 @@ import { Surface } from "@/components/ui/Surface";
 import { Tag } from "@/components/ui/Tag";
 import { PositionBadge } from "@/components/PositionBadge";
 import { api } from "@/lib/api";
+import { friendLineupTitle } from "@/lib/simFriendLeague";
 import {
   CLAIMS_NOTE,
   LEAGUES_NOT_OPEN,
@@ -96,7 +97,7 @@ export function SimLeagueLineup({ id }: { id: string }) {
 
   return (
     <main className="page-shell page-shell-desk flex flex-col gap-4">
-      <h1 className="text-xl font-extrabold">Lineup{day ? `, day ${day.league.day}` : ""}</h1>
+      <h1 className="text-xl font-extrabold">{day && day.league.kind === "friends" ? friendLineupTitle(day) : `Lineup${day ? `, day ${day.league.day}` : ""}`}</h1>
       {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}
       {ai ? (
         <Surface>

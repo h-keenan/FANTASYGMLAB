@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
@@ -13,6 +13,7 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { AiSeatMark, LeagueStandings, ReportNameSheet, muted } from "@/components/SimLeagueParts";
 import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
 import { SimRankCard, SeasonResult } from "@/components/SimLeagueRanks";
+import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl } from "@/components/SimFriendLeagueParts";
 import { SimTeamIdentity, SimTeamLogo } from "@/components/SimTeamIdentity";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { DeskColumns } from "@/components/ui/DeskColumns";
@@ -21,6 +22,21 @@ import { Surface } from "@/components/ui/Surface";
 import { Tag } from "@/components/ui/Tag";
 import { api } from "@/lib/api";
 import { simErrorText } from "@/lib/simErrorText";
+import {
+  FRIEND_BACK_LABEL,
+  FRIEND_DRAFT_POLL_MS,
+  FRIEND_KIND_TAG,
+  FRIEND_NOT_RANKED,
+  friendChipLines,
+  friendLastText,
+  friendLineupStatus,
+  friendListLine,
+  friendListTag,
+  friendThisWeekTitle,
+  friendTonightText,
+  isFriendLeague,
+  type FriendLeagueExtras,
+} from "@/lib/simFriendLeague";
 import {
   LEAGUES_NOT_OPEN,
   LEAGUES_TITLE,
@@ -176,6 +192,11 @@ export function SimLeaguesHome() {
   );
 }
 
+/** One line under a league in a list: a friend league plays by the week and never says "night" or "day". */
+function lineOf(l: LeagueSummary, now: number): string {
+  return isFriendLeague(l) ? `${FRIEND_KIND_TAG}, ${friendListLine(l)}` : summaryLine(l, now);
+}
+
 function LeagueList({ leagues, now }: { leagues: LeagueSummary[]; now: number }) {
   const router = useRouter();
   return (
@@ -185,10 +206,10 @@ function LeagueList({ leagues, now }: { leagues: LeagueSummary[]; now: number })
           key={l.id}
           avatar={<SimTeamLogo name={l.team_name ?? l.name} size="row" />}
           title={l.name}
-          subtitle={l.team_name ? `${l.team_name} · ${summaryLine(l, now)}` : summaryLine(l, now)}
-          trailing={l.name_hidden ? <Tag label="Name hidden" tone="caution" /> : <Tag label={l.status === "playing" ? "Playing" : l.status === "open" ? "Lobby" : l.status === "complete" ? "Final" : "Cancelled"} tone={l.status === "playing" ? "accent" : "neutral"} />}
+          subtitle={l.team_name ? `${l.team_name} · ${lineOf(l, now)}` : lineOf(l, now)}
+          trailing={l.name_hidden ? <Tag label="Name hidden" tone="caution" /> : isFriendLeague(l) ? <Tag label={friendListTag(l)} tone={l.status === "playing" ? "accent" : "neutral"} /> : <Tag label={l.status === "playing" ? "Playing" : l.status === "open" ? "Lobby" : l.status === "complete" ? "Final" : "Cancelled"} tone={l.status === "playing" ? "accent" : "neutral"} />}
           onPress={() => router.push(`/sim-leagues/${l.id}`)}
-          ariaLabel={`${l.name}, ${summaryLine(l, now)}`}
+          ariaLabel={`${l.name}, ${lineOf(l, now)}`}
         />
       ))}
     </Surface>
@@ -219,10 +240,51 @@ export function SimLeagueDetail({ id }: { id: string }) {
   }
   const strip = res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null;
   const lobby = asLobby(res.data);
+  const friend = res.data.friend ?? null;
+  if (lobby && friend) return <Shell>{strip}<FriendDraftingView data={lobby} friend={friend} reload={res.reload} /></Shell>;
   if (lobby) return <Shell>{strip}<LobbyView id={id} data={lobby} cancelled={screen === "cancelled"} reload={res.reload} /></Shell>;
   const day = asDay(res.data);
-  if (day) return <Shell>{strip}{screen === "final" ? <FinalView id={id} day={day} result={res.data.result} reload={res.reload} /> : <DayView id={id} day={day} reload={res.reload} />}</Shell>;
+  if (day) return <Shell>{strip}{screen === "final" ? <FinalView id={id} day={day} friend={friend} result={res.data.result} reload={res.reload} /> : <DayView id={id} day={day} friend={friend} reload={res.reload} />}</Shell>;
   return <Shell><ErrorState compact message={LEAGUE_LOAD_ERROR} onRetry={res.reload} /></Shell>;
+}
+
+/** A friend league whose draft has not finished: the draft runs by itself, so this page only waits (and reads again on its own while it is in front). */
+function FriendDraftingView({ data, friend, reload }: { data: LeagueLobbyResponse; friend: FriendLeagueExtras; reload: () => void }) {
+  const { league, lobby } = data;
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") reload();
+    }, FRIEND_DRAFT_POLL_MS);
+    return () => window.clearInterval(id);
+  }, [reload]);
+  return (
+    <>
+      <h1 className="text-xl font-extrabold">{league.name}</h1>
+      <DeskColumns
+        sideSize="wide"
+        main={
+          <>
+            <FriendDrafting detail={mixLine({ people: lobby.people, ai_seats: lobby.ai_seats })} />
+            <FriendLeagueInfo friend={friend} />
+          </>
+        }
+        side={
+          <>
+            <SectionHeading note={seatsLine({ people: lobby.people, teams: league.teams })}>Who is in</SectionHeading>
+            <Surface padding="none">
+              {lobby.seats.map((seat) =>
+                seat.kind === "person" ? (
+                  <ListRow key={seat.seat} avatar={<SimTeamLogo name={seat.name ?? `Team ${seat.seat}`} size="row" />} title={seat.name ?? `Team ${seat.seat}`} subtitle={seat.is_you ? "You" : undefined} />
+                ) : (
+                  <ListRow key={seat.seat} avatar={<AiSeatMark />} title="AI GM" subtitle="Holds an empty seat" />
+                ),
+              )}
+            </Surface>
+          </>
+        }
+      />
+    </>
+  );
 }
 
 function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLobbyResponse; cancelled: boolean; reload: () => void }) {
@@ -327,14 +389,16 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
   );
 }
 
-function DayView({ id, day, reload }: { id: string; day: LeagueDayResponse; reload: () => void }) {
+function DayView({ id, day, friend, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; reload: () => void }) {
+  const router = useRouter();
   const now = useNow();
   const toast = useLeagueToast();
   const cmd = useLeagueCommand(id);
   const [reporting, setReporting] = useState(false);
   const closed = commandsClosed(day.league.commands_close_at, now);
-  const tonight = tonightText(day.tonight);
-  const last = lastNightText(day.last_result);
+  const mates = friend !== null || isFriendLeague(day.league);
+  const tonight = mates ? friendTonightText(day.tonight) : tonightText(day.tonight);
+  const last = mates ? friendLastText(day.last_result) : lastNightText(day.last_result);
   const opp = day.tonight?.opponent ?? null;
   const you = day.you;
   const ai = you.mode === "autopilot";
@@ -351,7 +415,7 @@ function DayView({ id, day, reload }: { id: string; day: LeagueDayResponse; relo
     <>
       <h1 className="text-xl font-extrabold">{day.league.name}</h1>
       <div className="flex flex-wrap gap-2" data-testid="day-chips">
-        {chipLines(day).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? "accent" : "neutral"} />)}
+        {(mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? "accent" : "neutral"} />)}
       </div>
       <DeskColumns
         sideSize="wide"
@@ -360,7 +424,7 @@ function DayView({ id, day, reload }: { id: string; day: LeagueDayResponse; relo
             <Surface variant="primary">
               <div className="flex flex-col gap-3" data-testid="tonight-card">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-label font-semibold" style={muted}>Tonight, day {day.league.day}</span>
+                  <span className="text-label font-semibold" style={muted}>{mates ? friendThisWeekTitle(day.league) : `Tonight, day ${day.league.day}`}</span>
                   {day.tonight?.kind === "game" ? <Tag label={gameTimeLabel(day.league.next_due_at, now)} tone="accent" /> : null}
                 </div>
                 {day.tonight?.kind === "game" && opp ? (
@@ -382,7 +446,7 @@ function DayView({ id, day, reload }: { id: string; day: LeagueDayResponse; relo
                     <Button fullWidth loading={cmd.busy} disabled={closed} disabledReason={closed ? "Moves are closed until game time passes." : undefined} onClick={takeBack}>{LEAGUE_TAKE_BACK}</Button>
                   </div>
                 ) : (
-                  <p className="text-sm" style={muted} role={closed ? "status" : undefined}>{lineupStatusLine(day, closed)}</p>
+                  <p className="text-sm" style={muted} role={closed ? "status" : undefined}>{mates ? friendLineupStatus(false, closed) : lineupStatusLine(day, closed)}</p>
                 )}
                 <ButtonLink href={`/sim-leagues/${id}/lineup`} variant={ai ? "secondary" : "primary"} fullWidth>{LEAGUE_REVIEW_LINEUP}</ButtonLink>
                 {ai ? null : <ButtonLink href={`/sim-leagues/${id}/players`} variant="secondary" fullWidth>{LEAGUE_FIND_PLAYERS}</ButtonLink>}
@@ -405,6 +469,8 @@ function DayView({ id, day, reload }: { id: string; day: LeagueDayResponse; relo
           <>
             <SectionHeading note={standingsNote(day)}>Standings</SectionHeading>
             <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
+            {friend ? <FriendLeagueInfo friend={friend} /> : null}
+            {friend ? <FriendLeaveControl leagueId={id} onLeft={() => router.replace("/sim-leagues")} /> : null}
           </>
         }
       />
@@ -414,7 +480,8 @@ function DayView({ id, day, reload }: { id: string; day: LeagueDayResponse; relo
   );
 }
 
-function FinalView({ id, day, result, reload }: { id: string; day: LeagueDayResponse; result: LeagueResult | null | undefined; reload: () => void }) {
+function FinalView({ id, day, friend, result, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; result: LeagueResult | null | undefined; reload: () => void }) {
+  const mates = friend !== null || isFriendLeague(day.league);
   const [reporting, setReporting] = useState(false);
   const champ = day.standings.find((r) => r.team_id === day.league.champion_team_id) ?? null;
   return (
@@ -424,7 +491,7 @@ function FinalView({ id, day, result, reload }: { id: string; day: LeagueDayResp
         sideSize="wide"
         main={
           <>
-          <SeasonResult result={result} teamName={day.you.team_name ?? "Your team"} />
+          {mates ? null : <SeasonResult result={result} teamName={day.you.team_name ?? "Your team"} />}
           <Surface variant="primary">
             <div className="flex flex-col items-center gap-3 text-center" data-testid="final-card">
               <span className="text-label font-semibold" style={muted}>Season complete</span>
@@ -432,9 +499,11 @@ function FinalView({ id, day, result, reload }: { id: string; day: LeagueDayResp
               <p className="text-lg font-bold">{championLine(day)}</p>
               <p className="text-base" data-testid="your-finish">{finishLine(day)}</p>
               {day.you.name_hidden ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{LEAGUE_NAME_HIDDEN_NOTE}</p> : null}
-              <ButtonLink href="/sim-leagues" variant="secondary" fullWidth>{LEAGUES_TITLE}</ButtonLink>
+              {mates ? <p className="text-sm" style={muted}>{FRIEND_NOT_RANKED}</p> : null}
+              <ButtonLink href="/sim-leagues" variant="secondary" fullWidth>{mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE}</ButtonLink>
             </div>
           </Surface>
+          {friend ? <FriendLeagueInfo friend={friend} /> : null}
           </>
         }
         side={

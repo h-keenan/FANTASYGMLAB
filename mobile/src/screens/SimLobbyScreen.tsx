@@ -5,5 +5,5 @@ import { SimLobbyHubView } from '../components/SimLobbyViews';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 export default function SimLobbyScreen({ navigation }: NativeStackScreenProps<RootStackParamList, 'SimLobby'>) {
-  return <SimLobbyHubView onOpen={(code) => navigation.navigate('SimLobbyDetail', { code })} onCreate={() => navigation.navigate('SimLobbyCreate')} />;
+  return <SimLobbyHubView onOpen={(code) => navigation.navigate('SimLobbyDetail', { code })} onCreate={() => navigation.navigate('SimLobbyCreate')} onOpenLeague={(id) => navigation.navigate('SimLeagueDetail', { id })} />;
 }
