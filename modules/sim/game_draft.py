@@ -486,6 +486,56 @@ def auto_for_user(ctx: DraftContext, em: Emitter, seed: int, mode: str = "team",
     return made
 
 
+PICK_CLOCK_SECONDS = 90  # the same 90 seconds the clients count down (lib/autoDraft.ts SIM_PICK_CLOCK_SECONDS)
+
+
+def stamp_clock(ctx: DraftContext, em: Emitter, now: float) -> None:
+    """Record, with the game, the moment the user's pick went on the clock. Called by the API after every command that can change
+    whose turn it is (create, a pick, auto picks), never by a read, and a no-op when it is not the user's turn or already stamped."""
+
+    state = ctx.state
+    if state.status != "drafting" or ctx.on_clock() != ctx.snap.user_team.tid:
+        return
+    if state.draft_clock and state.draft_clock.get("n") == state.pick_index:
+        return
+    em.emit(0, "user", "draft_clock", n=state.pick_index, at=float(now))
+
+
+def clock_view(ctx: DraftContext, now: float) -> dict[str, Any] | None:
+    """The user's pick clock for the payload, as seconds (safe against a wrong device clock; only the server clock is compared).
+    None when it is not the user's turn or the save predates the stamp (the client then runs its own clock, as before).
+
+    Away rule: this is a solo draft with nobody waiting. A clock that ran out while the person was away is not honoured, and
+    opening the page never drafts for them: they get a fresh full clock (``away`` true). Reading does not re-stamp, so the
+    same full clock is offered on every reopen until they pick. The client keeps its own rule while the page is open: at zero it
+    makes one auto pick (queue first, then the chosen mode)."""
+
+    state = ctx.state
+    clock = state.draft_clock
+    if state.status != "drafting" or ctx.on_clock() != ctx.snap.user_team.tid or not clock or clock.get("n") != state.pick_index:
+        return None
+    elapsed = now - float(clock["at"])
+    if elapsed < 0 or elapsed >= PICK_CLOCK_SECONDS:  # a server clock step back, or time ran out while away
+        return {"seconds_left": PICK_CLOCK_SECONDS, "total": PICK_CLOCK_SECONDS, "away": elapsed >= PICK_CLOCK_SECONDS}
+    return {"seconds_left": max(1, PICK_CLOCK_SECONDS - int(elapsed)), "total": PICK_CLOCK_SECONDS, "away": False}
+
+
+def auto_draft_view(state: GameState) -> dict[str, Any]:
+    return dict(state.auto_draft) if state.auto_draft else {"on": False, "mode": "team"}
+
+
+def set_auto_draft(ctx: DraftContext, em: Emitter, on: bool, mode: str) -> None:
+    """Save the Auto draft switch with the game. Validates the mode; a repeat of the saved value emits nothing (safe on a double tap)."""
+
+    if mode not in AUTO_MODES:
+        raise ValueError("mode must be team or value.")
+    if ctx.state.status != "drafting":
+        raise GameError("wrong_phase", "The draft is over.", phase=ctx.state.status)
+    if auto_draft_view(ctx.state) == {"on": bool(on), "mode": mode}:
+        return
+    em.emit(0, "user", "draft_auto_set", on=bool(on), mode=mode)
+
+
 def set_queue(ctx: DraftContext, em: Emitter, pids: list[str]) -> None:
     if len(pids) > QUEUE_MAX:
         raise ValueError(f"queue holds at most {QUEUE_MAX} players")

@@ -117,6 +117,22 @@ export function clockStartAfterReturn(startedAt: number, now: number, grace: num
   return now - (total - grace) * 1000;
 }
 
+/**
+ * When the pick on the clock started, on THIS device's clock, from the seconds the server says are left. The server clock is never
+ * compared with the device clock, so a wrong device clock cannot shorten or stretch the pick clock. Null (no server clock: your
+ * turn has no stamp, an older save) means the caller starts a fresh clock now, as before.
+ */
+export function clockStartFromServer(
+  clock: { seconds_left: number; total?: number } | null | undefined,
+  now: number,
+  total: number = SIM_PICK_CLOCK_SECONDS,
+): number | null {
+  if (!clock || !Number.isFinite(clock.seconds_left)) return null;
+  const whole = clock.total && clock.total > 0 ? clock.total : total;
+  const left = Math.min(whole, Math.max(0, clock.seconds_left));
+  return now - (whole - left) * 1000;
+}
+
 /** "01:12" for a clock reading. */
 export function clockText(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));

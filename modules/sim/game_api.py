@@ -171,6 +171,12 @@ class AutoBody(BaseModel):
     pick_no: int | None = None
 
 
+class AutoDraftBody(BaseModel):
+    # The saved AUTO DRAFT choice: the switch and its mode (the values the clients use).
+    on: bool
+    mode: Literal["team", "value"] = "team"
+
+
 class QueueBody(BaseModel):
     player_ids: list[str] = Field(max_length=60)
 
@@ -521,6 +527,8 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
             draft.run_ai_picks(dctx, em, seed)
             if state.pick_index >= dctx.total:
                 finish_draft(em, snap, state, seed)
+            else:
+                draft.stamp_clock(dctx, em, time.time())  # the user's turn just began (this heals an interrupted create)
             commit(store, uid, game_id, snap, state, em, checkpoint=state.status != "drafting")
         return state
 
@@ -726,11 +734,13 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
             return {**_env(pro, state), "game": game_json(row, snap, state, pro)}
         dctx = draft.DraftContext(snap, state)
         draft.run_ai_picks(dctx, em, seed)
+        now = time.time()
+        draft.stamp_clock(dctx, em, now)
         commit(store, uid, row["id"], snap, state, em)
         funnel_events.game_started(ctx.on_event, uid, row["id"])
         row = {**row, "status": state.status}
         return {**_env(pro, state), "game": game_json(row, snap, state, pro),
-                **view.draft_view(snap, state, dctx, seed)}
+                **view.draft_view(snap, state, dctx, seed, now=now)}
 
     def new_lobby_game(user: dict[str, Any], *, seed: int, teams: int, user_slot: int, team_name: str,
                        claim_free_season: bool) -> dict[str, Any]:
@@ -767,6 +777,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         em = Emitter(state, snap)
         dctx = draft.DraftContext(snap, state)
         draft.run_ai_picks(dctx, em, seed)
+        draft.stamp_clock(dctx, em, time.time())
         commit(store, uid, row["id"], snap, state, em)
         funnel_events.game_started(ctx.on_event, uid, row["id"])
         return {"game_id": row["id"]}
@@ -810,7 +821,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         state = heal_draft(store, uid, gid, snap, state, seed)
         dctx = draft.DraftContext(snap, state)
         return {**_env(pro, state), **view.draft_view(snap, state, dctx, seed, page=page, page_size=page_size,
-                                                      pos=pos.upper(), q=q)}
+                                                      pos=pos.upper(), q=q, now=time.time())}
 
     def _finish_response(pro, row, snap, state, dctx, em, made, completed, recap, seed):
         owners = state.owner_map()
@@ -818,7 +829,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         return {
             **_env(pro, state),
             "picks": [view.pick_row(snap, state, ev, owners, p) for p in made],
-            "draft": view.draft_view(snap, state, dctx, seed, full=False, page_size=1)["draft"],
+            "draft": view.draft_view(snap, state, dctx, seed, full=False, page_size=1, now=time.time())["draft"],
             "completed": completed, "recap": recap, "game": game_json(row, snap, state, pro),
         }
 
@@ -845,6 +856,8 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                 recap = None
                 if state.pick_index >= dctx.total and state.status == "drafting":
                     recap = finish_draft(em, snap, state, seed)
+                else:
+                    draft.stamp_clock(dctx, em, time.time())  # the next pick of the user's is on the clock from now
             pending = commit(store, uid, gid, snap, state, em, checkpoint=recap is not None, defer=True)
             row = {**row, "status": state.status}
             out = _finish_response(pro, row, snap, state, dctx, em, made, recap is not None, recap, seed)
@@ -865,6 +878,21 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         body = body or AutoBody()
         return _run_draft_command(user, game_id, lambda dctx, em, seed: draft.auto_for_user(dctx, em, seed, body.mode, body.once),
                                   expect_pick_no=body.pick_no)
+
+    @router.put("/games/{game_id}/draft/auto-draft")
+    @guarded
+    def draft_auto_setting(game_id: str, body: AutoDraftBody, user: dict[str, Any] = Depends(require_user)):
+        """Save the Auto draft switch (on/off and its mode) with the game; the same value twice changes nothing."""
+
+        pro = ctx.is_pro(user)
+        gid = _gid(game_id)
+        with _lock_for(gid):
+            store, uid, row, snap, state = load(user, gid, write=True)
+            em = Emitter(state, snap)
+            draft.set_auto_draft(draft.DraftContext(snap, state), em, body.on, body.mode)
+            if em.events:
+                commit(store, uid, gid, snap, state, em)
+            return {**_env(pro, state), "auto_draft": draft.auto_draft_view(state)}
 
     @router.put("/games/{game_id}/draft/queue")
     @guarded
