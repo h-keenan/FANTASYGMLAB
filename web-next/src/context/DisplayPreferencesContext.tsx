@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useAuth } from "@/context/AuthContext";
+import { registerAccountCacheReset } from "@/lib/accountCaches";
 import { api } from "@/lib/api";
 import {
   COLLEGE_INTEREST_STORAGE_KEY,
@@ -117,6 +118,15 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
     if (storedCollege) setCollegeInterestState(storedCollege);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
+
+  // A choice made while another account was signed in must not hide this account's saved preferences (no reload on a switch).
+  useEffect(
+    () =>
+      registerAccountCacheReset(() => {
+        chosen.current = { density: false, theme: false };
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!userId) return;

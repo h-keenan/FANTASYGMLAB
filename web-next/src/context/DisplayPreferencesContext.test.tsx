@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DisplayPreferencesProvider, useDisplayPreferences } from "./DisplayPreferencesContext";
 import { OptionRadioGroup } from "@/components/OptionRadioGroup";
+import { resetAccountCaches } from "@/lib/accountCaches";
 import { api } from "@/lib/api";
 import {
   DENSITY_OPTIONS,
@@ -20,8 +21,9 @@ import {
 } from "@/lib/displayPreferences";
 import { OLED_GLOW_SCALE } from "@/lib/oledBlackCopy";
 
+const authUser = vi.hoisted(() => ({ id: "user-1" }));
 vi.mock("@/context/AuthContext", () => ({
-  useAuth: () => ({ session: { user: { id: "user-1" } } }),
+  useAuth: () => ({ session: { user: { id: authUser.id } } }),
 }));
 
 vi.mock("@/lib/api", async () => {
@@ -163,6 +165,34 @@ describe("DisplayPreferencesProvider", () => {
     expect(api.updateDevicePreferences).toHaveBeenCalledWith({ ui_density: "compact" });
     expect(window.localStorage.getItem(DENSITY_STORAGE_KEY)).toBe("compact");
     expect(screen.getByTestId("state").textContent).toBe("compact|false|auto|on");
+  });
+});
+
+describe("account switch", () => {
+  it("a choice made by one account does not hide the next account's saved preferences", async () => {
+    window.localStorage.clear();
+    authUser.id = "user-1";
+    vi.mocked(api.updateDevicePreferences).mockReset().mockResolvedValue(prefs());
+    vi.mocked(api.getDevicePreferences).mockReset().mockResolvedValue(prefs({ ui_density: "guided" }));
+    const view = render(
+      <DisplayPreferencesProvider>
+        <Probe />
+      </DisplayPreferencesProvider>,
+    );
+    await waitFor(() => expect(api.getDevicePreferences).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByText("compact"));
+    expect(screen.getByTestId("state").textContent).toMatch(/^compact/);
+    // The other account signs in (the app purges per-account state first, then the user id changes).
+    vi.mocked(api.getDevicePreferences).mockResolvedValue(prefs({ ui_density: "guided" }));
+    act(() => resetAccountCaches());
+    authUser.id = "user-2";
+    view.rerender(
+      <DisplayPreferencesProvider>
+        <Probe />
+      </DisplayPreferencesProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("state").textContent).toMatch(/^guided/));
+    authUser.id = "user-1";
   });
 });
 

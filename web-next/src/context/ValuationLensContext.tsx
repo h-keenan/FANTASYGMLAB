@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { registerAccountCacheReset } from "@/lib/accountCaches";
 import { api } from "@/lib/api";
 import { DEFAULT_LENS, VALUATION_LENS_OPTIONS, type ValuationLens } from "@/lib/valuationLens";
 
@@ -86,6 +87,8 @@ export function ValuationLensProvider({ children }: { children: ReactNode }) {
   const [detectedDefaults, setDetectedDefaults] = useState<Record<string, ValuationLens>>({});
   const [settled, setSettled] = useState<Record<string, true>>({});
   const attempted = useRef<Set<string>>(new Set());
+  // A lens one account chose is not the next account's choice (an account switch needs no reload): drop the picks, keep what was detected.
+  useEffect(() => registerAccountCacheReset(() => setLenses({})), []);
   const mounted = useRef(true);
   const retryTimers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   useEffect(() => {
