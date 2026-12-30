@@ -16,6 +16,7 @@ import { TradeAssetCard, type TradeCardAsset } from './TradeCompactCard';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { simIsPick, simPickShortLabel, simPickViaLine, type SimGamePlayer, type SimInboxItem, type SimLeagueRosterTeam, type SimPickAsset, type SimTradeAsset } from '../lib/simGame';
 import { simFaceMeta, simOfferChips, simOfferExpiry, simOfferSideLine } from '../lib/simHomeView';
+import { simOfferButtonState } from '../lib/simOfferButtons';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
 /** A pick keeps the shared pick row. The label is the short "2027 Round 1 · Early" so it never clips; "via" goes on the detail line. */
@@ -47,10 +48,11 @@ function Side({ label, tone, assets, onOpenPlayer, styles }: { label: string; to
 }
 
 /** One AI offer: who is asking, their note, both sides with faces, the chips for what it does to your roster, Accept / Counter / Decline; compact by default, tap to expand. Mirrors web SimOfferCard. */
-export function SimOfferCard({ item, week, me, partner, busy, canTrade, roomSpots = 0, onRespond, onCounter, onOpenPlayer, defaultOpen = false }: { item: SimInboxItem; week: number; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam; busy: boolean; canTrade: boolean; roomSpots?: number; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; onCounter: (item: SimInboxItem) => void; onOpenPlayer: (p: SimGamePlayer) => void; defaultOpen?: boolean }) {
+export function SimOfferCard({ item, week, me, partner, busy, busyAction = null, canTrade, roomSpots = 0, onRespond, onCounter, onOpenPlayer, defaultOpen = false }: { item: SimInboxItem; week: number; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam; busy: boolean; /** Which button was tapped, so only that one spins; every button is blocked while `busy`. */ busyAction?: 'accept' | 'decline' | null; canTrade: boolean; /** Why trades are closed, shown above the buttons when Accept is disabled for that reason. */ roomSpots?: number; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; onCounter: (item: SimInboxItem) => void; onOpenPlayer: (p: SimGamePlayer) => void; defaultOpen?: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [open, setOpen] = useState(defaultOpen);
+  const btn = simOfferButtonState(busy, busyAction, canTrade);
   const chips = simOfferChips(item, me, partner);
   const meta = partner ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(' · ') : null;
   return (
@@ -92,9 +94,9 @@ export function SimOfferCard({ item, week, me, partner, busy, canTrade, roomSpot
         </AppText>
       ) : null}
       <View style={styles.buttons}>
-        <View style={styles.grow}><Button size="sm" label="Accept" loading={busy} disabled={!canTrade} onPress={() => onRespond(item, 'accept')} /></View>
-        <View style={styles.grow}><Button size="sm" variant="secondary" label="Counter" disabled={busy || !canTrade} onPress={() => onCounter(item)} /></View>
-        <View style={styles.grow}><Button size="sm" variant="secondary" label="Decline" disabled={busy} onPress={() => onRespond(item, 'decline')} /></View>
+        <View style={styles.grow}><Button size="sm" label="Accept" loading={btn.acceptLoading} disabled={btn.acceptDisabled} onPress={() => onRespond(item, 'accept')} /></View>
+        <View style={styles.grow}><Button size="sm" variant="secondary" label="Counter" disabled={btn.counterDisabled} onPress={() => onCounter(item)} /></View>
+        <View style={styles.grow}><Button size="sm" variant="secondary" label="Decline" loading={btn.declineLoading} disabled={btn.declineDisabled} onPress={() => onRespond(item, 'decline')} /></View>
       </View>
     </GlassCard>
   );

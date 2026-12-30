@@ -163,3 +163,27 @@ test('compareRowWinner returns null on a tie or when either side is missing', ()
   assert.equal(compareRowWinner({ label: 'Age', a: 25, b: null }), null);
   assert.equal(compareRowWinner({ label: 'Age', a: null, b: null }), null);
 });
+
+import { comparePairKey, heldFor, mergeHeld } from './playerCompare.ts';
+
+test('held compare data only shows for its own pair and value view', () => {
+  const k1 = comparePairKey('a', 'b', 'dynasty');
+  const k2 = comparePairKey('a', 'c', 'dynasty');
+  assert.notEqual(k1, k2);
+  assert.notEqual(k1, comparePairKey('a', 'b', 'redraft'));
+  const held = { key: k1, failed: false };
+  assert.equal(heldFor(held, k1), held);
+  assert.equal(heldFor(held, k2), null);
+  assert.equal(heldFor(held, null), null);
+});
+
+type Held = { key: string; failed?: boolean };
+
+test('a late read for an earlier pair is not merged into the current pair', () => {
+  const k1 = comparePairKey('a', 'b', 'dynasty');
+  const k2 = comparePairKey('a', 'c', 'dynasty');
+  const now: Held = { key: k2 };
+  assert.equal(mergeHeld<Held>(now, k1, { failed: true }), now);
+  assert.deepEqual(mergeHeld<Held>(now, k2, { failed: true }), { key: k2, failed: true });
+  assert.equal(mergeHeld<Held>(null, k1, { failed: true }), null);
+});

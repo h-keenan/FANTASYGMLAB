@@ -177,6 +177,9 @@ export default function MoreScreen({ navigation, route }: Props) {
   const effects = useEffectsPrefs();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [pushCategories, setPushCategories] = useState<Record<PushCategory, boolean> | null>(null);
+  // A failed preferences read is its own state with a Retry row, not a section that quietly is not there.
+  const [pushReadFailed, setPushReadFailed] = useState(false);
+  const [pushReadAttempt, setPushReadAttempt] = useState(0);
   const [updatingCategory, setUpdatingCategory] = useState<PushCategory | null>(null);
   const { deleteAccount, session, isGuest, signOut } = useAuth();
   const [trialEnd, setTrialEnd] = useState<string | null>(null);
@@ -369,13 +372,21 @@ export default function MoreScreen({ navigation, route }: Props) {
     api
       .getPushPreferences()
       .then((result) => {
-        if (!cancelled && result.ok) setPushCategories(result.categories);
+        if (cancelled) return;
+        if (result.ok) {
+          setPushCategories(result.categories);
+          setPushReadFailed(false);
+        } else {
+          setPushReadFailed(true);
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setPushReadFailed(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [pushReadAttempt]);
 
   // The phone's own notification permission. When it is denied no toggle here can deliver anything, so say so and open Settings.
   const [pushPermission, setPushPermission] = useState<PushPermissionState | null>(null);
@@ -402,9 +413,11 @@ export default function MoreScreen({ navigation, route }: Props) {
         setPushCategories(result.categories);
       } else {
         setPushCategories(previous);
+        notify.alert('Could not save that setting', 'It was put back. Please try again.');
       }
     } catch {
       setPushCategories(previous);
+      notify.alert('Could not save that setting', 'It was put back. Please try again.');
     } finally {
       setUpdatingCategory(null);
     }
@@ -855,6 +868,19 @@ export default function MoreScreen({ navigation, route }: Props) {
                   ))
                 : null}
             </>
+          ) : pushReadFailed ? (
+            <SettingsRow
+              icon="notifications-outline"
+              iconColor={colors.accent}
+              label="Push notifications"
+              description="Could not load your notification settings."
+              value="Retry"
+              onPress={() => {
+                setPushReadFailed(false);
+                setPushReadAttempt((n) => n + 1);
+              }}
+              showDivider
+            />
           ) : null}
           <SettingsRow
             icon="paper-plane-outline"
