@@ -23,6 +23,9 @@ import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import ErrorState from './ErrorState';
 import { Collapse } from './Presence';
 import Icon from './Icon';
+import ProgressiveRows from './ProgressiveRows';
+import { SAVED_LEAGUES_UNAVAILABLE_COPY, SavedLeaguesUnreadableError, exposureLeagueKey, exposureSkippedNote, requireReadableSavedLeagues } from '../lib/portfolioUnreadable';
+import { toUserErrorMessage } from '../lib/errorMessages';
 
 type SortKey = ExposureSortKey;
 
@@ -47,7 +50,7 @@ export default function PortfolioExposurePanel() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [sort, setSort] = useState<SortKey>('leagues');
   const [expanded, setExpanded] = useState<string | null>(null);
-  const query = useQuery({ queryKey: queryKeys.portfolioExposure(), queryFn: () => api.getPortfolioExposure() });
+  const query = useQuery({ queryKey: queryKeys.portfolioExposure(), queryFn: async () => requireReadableSavedLeagues(await api.getPortfolioExposure()) });
   const data = query.data ?? null;
   const players = useMemo(() => sortExposurePlayers(data?.exposure?.players ?? [], sort), [data, sort]);
   const exposureTier = data ? (data.is_premium ? 'pro' : 'free') : null;
@@ -56,7 +59,14 @@ export default function PortfolioExposurePanel() {
   }, [exposureTier]);
 
   if (query.isError && !data) {
-    return <ErrorState compact title="Couldn't load exposure" onRetry={() => void query.refetch()} />;
+    return (
+      <ErrorState
+        compact
+        title="Couldn't load exposure"
+        message={query.error instanceof SavedLeaguesUnreadableError ? SAVED_LEAGUES_UNAVAILABLE_COPY.message : toUserErrorMessage(query.error, 'Try again in a moment.')}
+        onRetry={() => void query.refetch()}
+      />
+    );
   }
   if (!data) {
     return (
@@ -101,16 +111,15 @@ export default function PortfolioExposurePanel() {
         ]}
       />
       {positions ? <AppText style={styles.muted}>{`By value: ${positions}`}</AppText> : null}
-      {skipped.length > 0 ? (
-        <AppText style={styles.muted}>
-          {`Not included: ${skipped.map((l) => l.league_name).join(', ')}${
-            skipped.some((l) => l.reason === 'espn_not_supported') ? " (ESPN leagues aren't supported yet)" : ''
-          }`}
-        </AppText>
-      ) : null}
+      {skipped.length > 0 ? <AppText style={styles.muted}>{exposureSkippedNote(skipped)}</AppText> : null}
       <SegmentedTabBar options={SORT_OPTIONS} active={sort} onChange={setSort} />
       <View>
-        {players.map((player) => {
+        <ProgressiveRows
+          items={players}
+          initial={12}
+          step={12}
+          rowHeight={72}
+          renderItem={(player) => {
           const open = expanded === player.player_id;
           const firstLeague = player.leagues[0];
           return (
@@ -159,8 +168,8 @@ export default function PortfolioExposurePanel() {
               </View>
               <Collapse open={open}>
                 <View style={styles.leagueList}>
-                  {player.league_names.map((name) => (
-                    <AppText key={name} style={styles.muted}>
+                  {player.league_names.map((name, index) => (
+                    <AppText key={exposureLeagueKey(player.leagues[index] ?? {}, index)} style={styles.muted}>
                       {name}
                     </AppText>
                   ))}
@@ -168,7 +177,8 @@ export default function PortfolioExposurePanel() {
               </Collapse>
             </View>
           );
-        })}
+          }}
+        />
       </View>
     </View>
   );

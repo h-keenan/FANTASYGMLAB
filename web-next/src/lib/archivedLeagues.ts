@@ -32,6 +32,27 @@ export const ARCHIVE_COPY = {
   notReady: "Archiving is not available yet. Try again soon.",
 } as const;
 
+/**
+ * Restores one league and says so when it did not work. `restore` returns false (or throws) on a failure; the notice is the
+ * shared failed sentence, shown wherever the caller keeps its notices (the Archived section stays, so Restore is the way to
+ * try again). Used by both the Undo toast and the Restore button so neither fails silently.
+ */
+export async function restoreWithNotice(
+  restore: (leagueId: string) => Promise<boolean>,
+  leagueId: string,
+  notify: (message: string | null) => void,
+): Promise<boolean> {
+  notify(null);
+  let ok = false;
+  try {
+    ok = await restore(leagueId);
+  } catch {
+    ok = false;
+  }
+  if (!ok) notify(ARCHIVE_COPY.failed);
+  return ok;
+}
+
 export function archiveConfirmTitle(leagueName: string | null | undefined): string {
   const name = (leagueName ?? "").trim();
   return name ? `Archive ${name}?` : "Archive this league?";

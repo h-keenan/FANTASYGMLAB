@@ -164,10 +164,13 @@ export function ArchivedLeaguesSection({
   leagues,
   busyLeagueId,
   onRestore,
+  notice,
 }: {
   leagues: ReadonlyArray<{ league_id: string; league_name: string }>;
   busyLeagueId?: string | null;
   onRestore: (leagueId: string) => void | Promise<void>;
+  /** A restore that did not work; Restore stays on the row to try again. */
+  notice?: string | null;
 }) {
   if (!showArchivedSection(leagues.length)) return null;
   return (
@@ -199,6 +202,11 @@ export function ArchivedLeaguesSection({
             </Button>
           </div>
         ))}
+        {notice ? (
+          <p role="alert" className="text-sm mt-2" style={{ color: "var(--color-text-secondary)" }}>
+            {notice}
+          </p>
+        ) : null}
         <p className="text-sm mt-2" style={{ color: "var(--color-text-muted)" }}>
           {archivedFootnote(leagues.map((league) => league.league_id))}
         </p>

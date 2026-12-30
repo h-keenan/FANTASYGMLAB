@@ -5342,8 +5342,8 @@ export const api = {
   getPortfolioIndex: (lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<PortfolioIndexResponse>(`/v1/portfolio/leagues?lens=${encodeURIComponent(lens)}&include_archived=1`, { signal }),
 
-  getPortfolioExposure: (lens: string = "Dynasty") =>
-    authorizedRequest<PortfolioExposureResponse>(`/v1/portfolio/exposure?lens=${encodeURIComponent(lens)}`),
+  getPortfolioExposure: (lens: string = "Dynasty", signal?: AbortSignal) =>
+    authorizedRequest<PortfolioExposureResponse>(`/v1/portfolio/exposure?lens=${encodeURIComponent(lens)}`, { signal }),
 
   // `deferSignals` asks for the headline-first row (no trade-idea search); the
   // server answers complete anyway when the full row is already cached.
