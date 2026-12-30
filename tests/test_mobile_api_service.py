@@ -2324,6 +2324,47 @@ def test_live_draft_trade_evaluator_returns_a_real_verdict_for_a_lopsided_packag
     assert body["verdict"] == "Favorable"
 
 
+def test_live_draft_trade_evaluator_never_scores_a_package_with_an_unknown_player(monkeypatch):
+    """One selected player the valued frame does not know makes the whole answer assets_not_found (no partial verdict)."""
+
+    client = _client(monkeypatch)
+    monkeypatch.setattr("services.mobile_api_service._manager_tendencies_gate", lambda user: True)
+    league, rosters, _users, profiles = _fake_live_draft_trade_eval_context()
+    fake_pool = _fake_live_draft_player_pool()
+
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+
+    with patch_http("get", return_value=auth_user_response):
+        with patch("modules.sleeper.get_league", return_value=league):
+            with patch("modules.sleeper.get_draft", return_value=_fake_live_draft()):
+                with patch(
+                    "modules.live_draft.fetch_sleeper_draft_picks",
+                    return_value=([{"pick_no": 1, "round": 1, "player_id": "wr0"}], ""),
+                ):
+                    with patch("modules.sleeper.get_rosters", return_value=rosters):
+                        with patch("modules.sleeper.get_league_roster_profiles", return_value=profiles):
+                            with patch("modules.rankings.load_players", return_value=fake_pool):
+                                with patch(
+                                    "modules.player_eligibility.filter_current_fantasy_players",
+                                    side_effect=lambda df, **kwargs: df,
+                                ):
+                                    response = client.post(
+                                        "/v1/leagues/abc/live-draft/draft-live/trade-evaluator",
+                                        json={
+                                            "send_player_ids": ["not-a-real-player"],
+                                            "receive_player_ids": ["wr0"],
+                                        },
+                                        headers={"Authorization": "Bearer good-token"},
+                                    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["reason"] == "assets_not_found"
+    assert body["unresolved"] == ["not-a-real-player"]
+    assert "verdict" not in body
+
+
 def test_live_draft_trade_evaluator_prices_a_remaining_pick_through_the_real_engine(monkeypatch):
     """A not-yet-made pick on one side must be valued through the real
     modules.trade_ideas.list_draft_pick_assets pipeline (never an invented

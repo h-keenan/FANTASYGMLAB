@@ -6552,30 +6552,37 @@ def post_live_draft_trade_evaluator(
                 league_id, pick_summary, league_settings=settings
             )
 
+    unresolved: list[str] = []
+
     def build_assets(pick_keys: list[str], player_ids: list[str]) -> list[dict[str, Any]]:
         assets: list[dict[str, Any]] = []
-        for key in pick_keys:
+        for key in dict.fromkeys(pick_keys):
             option = option_by_key.get(key)
             if option is None:
+                unresolved.append(str(key))
                 continue
             assets.append(
                 live_draft_trade_evaluator.pick_asset_for_option(
                     option, season=season, draft_pick_assets=draft_pick_assets
                 )
             )
-        if player_ids and players_df is not None and not players_df.empty:
-            for player_id in player_ids:
+        for player_id in dict.fromkeys(player_ids):
+            asset = None
+            if players_df is not None and not players_df.empty:
                 asset = live_draft_trade_evaluator.drafted_player_asset(
                     player_id, df_players=players_df, score_field=score_field
                 )
-                if asset is not None:
-                    assets.append(asset)
+            if asset is None:
+                unresolved.append(str(player_id))
+            else:
+                assets.append(asset)
         return assets
 
     send_assets = build_assets(body.send_pick_keys, body.send_player_ids)
     receive_assets = build_assets(body.receive_pick_keys, body.receive_player_ids)
-    if not send_assets and not receive_assets:
-        return {"ok": True, "reason": "assets_not_found", "stale_pick_keys": []}
+    # Never score a partial package: one asset that cannot be valued makes the whole answer "not found".
+    if unresolved or (not send_assets and not receive_assets):
+        return {"ok": True, "reason": "assets_not_found", "stale_pick_keys": [], "unresolved": unresolved}
 
     result = live_draft_trade_evaluator.evaluate_trade(send_assets=send_assets, receive_assets=receive_assets)
 
