@@ -641,6 +641,9 @@ describe("SimGameContent", () => {
       expect(screen.getByRole("region", { name: "Best available" })).toBeInTheDocument();
       expect(screen.getByRole("region", { name: "Your queue" })).toBeInTheDocument();
       expect(screen.queryByRole("tab", { name: "Recap" })).toBeNull();
+      // The phone's Recap content (your roster, the full pick log) is on the wide board too.
+      expect(screen.getByRole("region", { name: "Pick log" })).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Your roster" })).toBeInTheDocument();
     } finally {
       window.matchMedia = original;
     }

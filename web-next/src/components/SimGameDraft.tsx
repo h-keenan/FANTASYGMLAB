@@ -582,6 +582,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
               cards={recentCards}
               onOpenPlayer={(card) => { const found = players[card.player.id]; if (found) ctx.openPlayer(found); }}
             />
+            {/* What the phone's Recap tab has: your roster, then the full pick log with steal / reach and the Auto-picked marker. */}
+            {side("recap")}
           </div>
         </div>
         {banner.queue.length ? <SimPickBanner queue={banner.queue} board={banner.board} onQueue={(queue) => setBanner((b) => ({ ...b, queue }))} /> : null}
