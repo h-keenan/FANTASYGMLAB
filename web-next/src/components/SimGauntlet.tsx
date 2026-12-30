@@ -48,7 +48,6 @@ import {
   championText,
   cutLineText,
   enterGauntlet,
-  fieldLine,
   finishDetail,
   finishTitle,
   firstNightLine,
@@ -59,6 +58,7 @@ import {
   gauntletMain,
   gauntletNightPath,
   gauntletReasonMessage,
+  headerCount,
   lastCutLine,
   ladderPills,
   leaveGauntlet,
@@ -74,7 +74,6 @@ import {
   placeAgainstLine,
   putOffText,
   signupTimeLines,
-  stillInLine,
   tonightNumber,
   waitingKind,
   youLine,
@@ -137,7 +136,7 @@ export function SimGauntletCard() {
 /** The picture's card: eyebrow, headline, pool tag, the ladder, the rule. */
 function Header({ g }: { g: Gauntlet }) {
   const pills = ladderPills(g.ladder);
-  const line = g.stage === "knockout" ? stillInLine(g.field) : fieldLine(g.field);
+  const line = headerCount(g);
   const count = line === gauntletHeadline(g) ? "" : line;
   const pool = g.you?.pool && !g.you.left ? `Pool ${g.you.pool.pool_no}` : "";
   return (
@@ -154,7 +153,7 @@ function Header({ g }: { g: Gauntlet }) {
           <ol className="flex items-start justify-between gap-2" aria-label="The ladder" data-testid="gauntlet-ladder">
             {pills.map((p) => (
               <li key={p.key} className="flex min-w-0 flex-1 flex-col items-center gap-1" aria-label={p.aria} data-status={p.status}>
-                <Tag label={p.count} tone={p.status === "current" ? "accent" : p.status === "done" ? "positive" : "neutral"} />
+                <Tag label={p.count} tone={p.status === "current" ? "accent" : p.status === "done" ? "positive" : "neutral"} style={{ alignSelf: "center" }} />
                 <span className="text-caption" style={eyebrow}>{p.label}</span>
               </li>
             ))}

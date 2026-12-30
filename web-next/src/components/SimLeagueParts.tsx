@@ -90,11 +90,9 @@ export function LeaguePlayerRow({ player, trailing, subtitle, onPress }: { playe
 /** A dashed line across a list with a small label on it: the cut line of a Gauntlet pool table or night board ("Top 2 advance"). */
 export function CutLine({ label, testId = "cut-line" }: { label: string; testId?: string }) {
   return (
-    <div role="separator" aria-label={label} data-testid={testId} className="relative flex items-center justify-end px-3 py-2">
-      <span aria-hidden className="absolute inset-x-0 top-1/2" style={{ borderTop: "1px dashed var(--color-accent)" }} />
-      <span className="relative">
-        <Tag label={label} tone="accent" />
-      </span>
+    <div role="separator" aria-label={label} data-testid={testId} className="flex items-center gap-2 py-2 pr-3">
+      <span aria-hidden className="min-w-0 flex-1" style={{ borderTop: "1px dashed var(--color-accent)" }} />
+      <Tag label={label} tone="accent" />
     </div>
   );
 }

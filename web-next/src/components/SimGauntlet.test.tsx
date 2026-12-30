@@ -426,7 +426,7 @@ describe("knockout", () => {
 
   it("you are out: your finish, no lineup button, no leave, the board is still one tap away", async () => {
     await page(gauntletKnockoutOut);
-    expect(await screen.findByTestId("gauntlet-finish")).toHaveTextContent("Knockout night 1");
+    expect(await screen.findByTestId("gauntlet-finish")).toHaveTextContent("Out on knockout night 1");
     expect(screen.getByTestId("gauntlet-finish")).toHaveTextContent("88th of 200");
     expect(screen.queryByRole("link", { name: "Review lineup" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Leave The Gauntlet" })).toBeNull();

@@ -63,7 +63,7 @@ export function CutLine({ label, testID = 'cut-line' }: { label: string; testID?
   const styles = useLeagueStyles();
   return (
     <View accessible accessibilityLabel={label} testID={testID} style={styles.cutRow}>
-      <View style={styles.cutRule} />
+      <View style={styles.cutClip}><View style={styles.cutRule} /></View>
       <Tag label={label} tone="accent" />
     </View>
   );
@@ -118,8 +118,11 @@ function createStyles(colors: ThemeColors) {
     strong: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     ladder: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
     ladderCell: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.xs },
-    cutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-    cutRule: { position: 'absolute', left: 0, right: 0, top: '50%', borderTopWidth: 1, borderStyle: 'dashed', borderColor: colors.accent },
+    cutRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingRight: spacing.md, paddingVertical: spacing.sm },
+    // iPhone draws dashes only when all four sides have one, so a two point box is clipped to its top edge.
+    cutClip: { flex: 1, height: 1, overflow: 'hidden' },
+    cutRule: { height: 2, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.accent },
+    centered: { alignSelf: 'center' },
     youWash: { backgroundColor: colors.accentMuted },
   });
 }

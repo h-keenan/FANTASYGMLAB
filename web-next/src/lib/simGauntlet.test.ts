@@ -14,6 +14,7 @@ import {
   fieldLine,
   finishDetail,
   finishTitle,
+  headerCount,
   firstNightLine,
   gauntletCardView,
   gauntletDueAt,
@@ -269,7 +270,9 @@ describe("about you", () => {
     assert.equal(finishTitle(champ), "You won The Gauntlet");
     assert.equal(finishDetail(champ), "1st of 10");
     const out = gauntletKnockoutOut.you!.finish!;
-    assert.equal(finishTitle(out), "Knockout night 1");
+    assert.equal(finishTitle(out), "Out on knockout night 1");
+    assert.equal(headerCount(must(gauntletFinished)), "");
+    assert.equal(headerCount(must(gauntletKnockout)), "50 teams still in: 41 people, 9 AI GMs");
     assert.equal(finishDetail(out), "88th of 200");
     assert.equal(finishDetail({ finish: "pool", place: 5, of: 10, pool_no: 12 }), "5th of 10 in Pool 12");
     assert.equal(finishDetail({ finish: "pool", place: null, of: null, pool_no: 12 }), "");

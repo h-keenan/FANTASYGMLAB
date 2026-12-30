@@ -53,7 +53,6 @@ import {
   cutAfter,
   cutLineText,
   enterGauntlet,
-  fieldLine,
   finishDetail,
   finishTitle,
   firstNightLine,
@@ -63,6 +62,7 @@ import {
   gauntletHeadline,
   gauntletMain,
   gauntletReasonMessage,
+  headerCount,
   lastCutLine,
   ladderPills,
   leaveGauntlet,
@@ -85,7 +85,6 @@ import {
   placeAgainstLine,
   putOffText,
   signupTimeLines,
-  stillInLine,
   tonightNumber,
   waitingKind,
   youLine,
@@ -144,7 +143,7 @@ export function SimGauntletCard({ onOpen }: { onOpen: () => void }) {
 function Header({ g }: { g: Gauntlet }) {
   const styles = useLeagueStyles();
   const pills = ladderPills(g.ladder);
-  const line = g.stage === 'knockout' ? stillInLine(g.field) : fieldLine(g.field);
+  const line = headerCount(g);
   const count = line === gauntletHeadline(g) ? '' : line;
   const pool = g.you?.pool && !g.you.left ? `Pool ${g.you.pool.pool_no}` : '';
   return (
@@ -161,7 +160,7 @@ function Header({ g }: { g: Gauntlet }) {
           <View style={styles.ladder} testID="gauntlet-ladder">
             {pills.map((p) => (
               <View key={p.key} style={styles.ladderCell} accessible accessibilityLabel={p.aria}>
-                <Tag label={p.count} tone={p.status === 'current' ? 'accent' : p.status === 'done' ? 'positive' : 'neutral'} />
+                <Tag label={p.count} tone={p.status === 'current' ? 'accent' : p.status === 'done' ? 'positive' : 'neutral'} style={styles.centered} />
                 <AppText style={styles.caption}>{p.label}</AppText>
               </View>
             ))}

@@ -343,6 +343,12 @@ export function stillInLine(field: GauntletField | null | undefined): string {
   return `${teams} still in: ${num(field.people)} ${field.people === 1 ? "person" : "people"}, ${plural(field.ai_gms, "AI GM", "AI GMs")}`;
 }
 
+/** The count under the ladder: who is still in during the knockout, who took part before it, nothing once a champion stands alone. */
+export function headerCount(g: Pick<Gauntlet, "stage" | "field">): string {
+  if (g.stage === "finished") return "";
+  return g.stage === "knockout" ? stillInLine(g.field) : fieldLine(g.field);
+}
+
 /** "150 people, 50 AI GMs" for one step of the ladder, once it has been counted. */
 export function stepSplit(step: Pick<GauntletStep, "people" | "ai_gms">): string {
   if (step.people === null || step.ai_gms === null) return "";
@@ -446,9 +452,10 @@ export function finishDetail(f: Pick<GauntletFinish, "place" | "of" | "finish" |
   return f.finish === "pool" && f.pool_no ? `${base} in Pool ${f.pool_no}` : base;
 }
 
-/** The headline of the reader's finish: "You won The Gauntlet", else the stored label ("Final 10", "Knockout night 2"). */
+/** The headline of the reader's finish: "You won The Gauntlet", "Out on knockout night 2", else the stored label ("Final 10"). */
 export function finishTitle(f: Pick<GauntletFinish, "finish" | "label">): string {
-  return f.finish === "champion" ? "You won The Gauntlet" : f.label;
+  if (f.finish === "champion") return "You won The Gauntlet";
+  return f.finish === "night_1" || f.finish === "night_2" ? `Out on ${f.label.charAt(0).toLowerCase()}${f.label.slice(1)}` : f.label;
 }
 
 /** The champion as one line. A bot is never "a person": an AI GM champion says so only when the server did (is_person false). */
