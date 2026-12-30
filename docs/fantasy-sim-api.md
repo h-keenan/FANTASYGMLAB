@@ -1097,8 +1097,10 @@ missing: checked before anything changes). Rename works in every state; every ot
 - `extend` pushes the next game back 24 or 48 hours, 48 in total for one game (the timer resets it). Send the `next_due_at` you are looking at as
   `expected_next_due_at`: a double tap or a second device then answers `stale` instead of pushing twice.
 - `pause` freezes the clock exactly: the seconds left are stored, `next_due_at` becomes null, no game runs. Members can still set lineups and claims.
-  `resume` restarts it with exactly the stored seconds. A pause longer than 7 days ends by itself (the league timer, `friend_clock.resume_due`; a line is
-  logged). Week length, game time and extend answer `paused` while paused. Pause is refused (`busy`) while the timer holds the league.
+  `resume` restarts it with exactly the stored seconds. A pause ends by itself after 7 days, and a league has 14 days of pause in all per season (`pause_used_s` on the row, counted at
+  resume; the last pause is capped at what is left). A spent budget answers `limit_reached`; the pause tool shows `days_left` and `longest_days`, `friend.commissioner.pause`
+  shows `budget_hours` and `days_left`. The league timer (`friend_clock.resume_due`) ends pauses on every pass, whichever flag is on, and logs a line.
+  Before each week the timer also puts any seat nobody holds (a removal that stopped halfway, a deleted account) on autopilot, as events in the week's own write. Week length, game time and extend answer `paused` while paused. Pause is refused (`busy`) while the timer holds the league.
 - Races: every clock write is one conditional update (the row's `host_rev`, the game it was read for, and "no timer lease"), and the timer's own write
   after a week is conditional on `host_rev` too: a change that lands while a week is being played is used for the game after it.
 
