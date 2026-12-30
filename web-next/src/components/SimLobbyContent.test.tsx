@@ -214,7 +214,7 @@ describe("start league", () => {
     render(<SimLobbyDetail code="K7QX2M" />);
     fireEvent.click(await screen.findByRole("button", { name: "Start league" }));
     fireEvent.click(await screen.findByRole("button", { name: "Start the league" }));
-    expect(await screen.findByText("Only the host can do that.")).toBeInTheDocument();
+    expect(await screen.findByText("Only the commissioner can do that.")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
   });
 

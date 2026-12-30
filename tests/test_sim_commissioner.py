@@ -496,7 +496,7 @@ def test_removing_a_manager_hands_the_team_to_an_ai_gm_and_they_cannot_come_back
     assert env.store.members([lid])[lid][1]["user_id"] == "ann" and env.store.members([lid])[lid][1]["status"] == "removed"
     state = state_of(env, lid)
     assert state.seats[ann]["mode"] == "autopilot" and list(state.rosters[ann]) == roster  # the team stays as it is
-    assert home(env, lid, "ann")["reason"] == "league_not_found"  # to them it is gone, like a league that never existed
+    assert home(env, lid, "ann")["reason"] == "removed_from_league"  # told plainly; every command still answers as if the league were gone
     assert cmd(env, "ann", lid)["reason"] == "league_not_found"
     for who in ("host", "ben"):
         assert log(env, lid, who)[-1] == "The commissioner removed the manager of Ann FC. An AI GM runs it now."
@@ -570,7 +570,7 @@ def test_a_new_person_joins_an_open_seat_with_the_code_and_takes_the_team_over_a
     assert lid in [l["id"] for l in env.client.get("/v1/sim/leagues/mine", headers=hdr("cal")).json()["leagues"]]
     assert code in [l["code"] for l in env.client.get("/v1/sim/lobbies/mine", headers=hdr("cal")).json()["lobbies"]]
     assert env.client.post(f"/v1/sim/lobbies/{code}/join", json={}, headers=hdr("cal")).json()["reason"] == "already_joined"
-    assert home(env, lid, "ann")["reason"] == "league_not_found"
+    assert home(env, lid, "ann")["reason"] == "removed_from_league"  # a new manager has the team; the old one is out
     env.clock[0] = due(env, lid)
     assert run_pass(env, env.clock[0])["errors"] == [] and state_of(env, lid).week == 3
 
