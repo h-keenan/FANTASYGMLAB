@@ -1,6 +1,6 @@
 import TeamNameLink from '../components/TeamNameLink';
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -313,7 +313,6 @@ function IntegrityBody({
         />
         {updating ? (
           <View style={styles.updatingRow} accessibilityLiveRegion="polite">
-            <ActivityIndicator size="small" color={colors.textTertiary} />
             <AppText style={styles.updatingText}>Updating for {DRAFT_ORDER_OPTIONS.find((o) => o.value === draftOrder)?.label ?? 'this rule'}</AppText>
           </View>
         ) : null}

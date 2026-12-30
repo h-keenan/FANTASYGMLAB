@@ -50,7 +50,7 @@ export default function SampleLeagueScreen({ navigation, route }: Props) {
   const orbClearance = useOrbClearance();
   const [tab, setTabState] = useState<SampleTab>(route.params?.tab ?? 'dashboard');
   // A different tab is a different page: start it at the top so a short one never opens scrolled past its content.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const setTab = (next: SampleTab) => {
     setTabState(next);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
