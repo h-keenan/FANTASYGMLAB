@@ -354,6 +354,8 @@ export interface OverviewTradeInput {
   idea: TodayTradeIdea | null;
   /** The first Dashboard pass left the trade search out; the ideas are still loading. */
   ideasLoading: boolean;
+  /** The full pass that finds trade ideas failed: say so rather than "Looking" forever or a false "Nothing worth sending". */
+  ideasFailed?: boolean;
   tradeWindow: DecisionTradeWindow | null | undefined;
 }
 
@@ -371,6 +373,7 @@ function tradeRow(input: OverviewTradeInput): OverviewRow {
   if (input.tradeWindow?.trade_deadline_passed) return row("trades", "Trades", "muted", "Trade deadline passed");
   const idea = input.idea;
   if (!idea) {
+    if (input.ideasFailed) return row("trades", "Trades", "muted", "Couldn't check trade ideas", { note: deadline });
     if (input.ideasLoading) return row("trades", "Trades", "muted", "Looking for trade ideas", { note: deadline });
     return row("trades", "Trades", "ok", "Nothing worth sending", { note: deadline, caption: deadline });
   }

@@ -19,8 +19,7 @@ import Button from '../components/Button';
 import AppText from '../components/AppText';
 import FreshnessLabel from '../components/FreshnessLabel';
 import PlayerName from '../components/PlayerName';
-import { isEspnLeagueId } from '../lib/leaguePlatform';
-import { sleeperLeagueUrl } from '../lib/matchupPlanner';
+import { isEspnLeagueId, leaguePlatformUrl } from '../lib/leaguePlatform';
 import GlassCard from '../components/GlassCard';
 import Input from '../components/Input';
 import { sharedBidNote, sharedDropCandidate } from '../lib/waiverGroups';
@@ -426,7 +425,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
           <WaiverRecommendationCard
             player={player}
             variant="compact"
-            addNowUrl={!isEspnLeagueId(leagueId) ? sleeperLeagueUrl(leagueId) : null}
+            addNowUrl={leaguePlatformUrl(leagueId)}
             rank={index + (topPriority ? 2 : 1)}
             showDivider={!(lastIsEnd && i === rows.length - 1)}
             onPress={() => openPlayer(player)}
@@ -475,7 +474,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
             {/* In the body, not the header row: beside the need chip it squeezed the title to "Free...". The main card has its own Add now link. */}
             {!isEspnLeagueId(leagueId) ? (
               <PressableScale
-                onPress={() => void Linking.openURL(sleeperLeagueUrl(leagueId))}
+                onPress={() => void Linking.openURL(leaguePlatformUrl(leagueId) as string)}
                 accessibilityRole="link"
                 accessibilityLabel="Open your league in Sleeper to place a claim"
                 hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
@@ -616,7 +615,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
                       <WaiverRecommendationCard
                         player={topPriority}
                         variant="primary"
-                        addNowUrl={!isEspnLeagueId(leagueId) ? sleeperLeagueUrl(leagueId) : null}
+                        addNowUrl={leaguePlatformUrl(leagueId)}
                         onPress={() => openPlayer(topPriority)}
                       />
                     </HighlightFrame>

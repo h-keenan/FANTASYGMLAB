@@ -1,3 +1,4 @@
+import { leaguePlatformName, leaguePlatformUrl } from '../lib/leaguePlatform';
 import ConfirmInPlace from './ConfirmInPlace';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -27,7 +28,6 @@ import {
   blockedLabel,
   plannerBase,
   slotsWithSwap,
-  sleeperLeagueUrl,
   winPercent,
   type PlannerSource,
 } from '../lib/matchupPlanner';
@@ -354,19 +354,22 @@ export function PlannerBar({
     return <Button label="Edit lineup" variant="secondary" onPress={onEdit} />;
   }
   const changed = baselinePct != null && currentPct != null && baselinePct !== currentPct;
+  const platformUrl = leaguePlatformUrl(leagueId);
   return (
     <View style={styles.bar}>
       <View style={styles.barRow}>
         <ConfirmInPlace label="Reset to suggested" buttonVariant="secondary" disabled={busy} onConfirm={onReset} style={styles.barButton} />
         <Button label="Done" variant="ghost" onPress={onDone} />
       </View>
-      <PressableScale
-        onPress={() => void Linking.openURL(sleeperLeagueUrl(leagueId))}
-        accessibilityRole="link"
-        accessibilityLabel="Open in Sleeper"
-      >
-        <AppText style={styles.link}>Open in Sleeper</AppText>
-      </PressableScale>
+      {platformUrl ? (
+        <PressableScale
+          onPress={() => void Linking.openURL(platformUrl)}
+          accessibilityRole="link"
+          accessibilityLabel={`Open in ${leaguePlatformName(leagueId)}`}
+        >
+          <AppText style={styles.link}>Open in {leaguePlatformName(leagueId)}</AppText>
+        </PressableScale>
+      ) : null}
       {error ? (
         <AppText style={[styles.barNote, { color: colors.danger }]}>{error}</AppText>
       ) : changed ? (

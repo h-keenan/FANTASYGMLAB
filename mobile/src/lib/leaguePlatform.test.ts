@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, espnCredentialFailureMessage, espnRouteSupported, importedPlatformLabel, isEspnLeagueId, leagueHomeRoute, notAvailableMessage } from './leaguePlatform.ts';
+import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, espnCredentialFailureMessage, espnRouteSupported, importedPlatformLabel, isEspnLeagueId, leagueHomeRoute, leaguePlatformName, leaguePlatformUrl, notAvailableMessage } from './leaguePlatform.ts';
 import { glanceEspnNote, glanceFailedNote } from './leaguesGlance.ts';
 
 test('recognises ESPN league ids by their prefix', () => {
@@ -63,4 +63,12 @@ test('ESPN login copy explains both cookies and prefers the server message', () 
 test("Trade Hub only mounts the multi-team module for non-ESPN leagues (web TradeHubContent has the same guard)", () => {
   const source = readFileSync(join(process.cwd(), "src/screens/TradeHubScreen.tsx"), "utf8");
   assert.match(source, /isForYou && !isEspnLeagueId\(leagueId\) \? <MultiTeamIdeasSection/);
+});
+
+test("league platform name and link: Sleeper by default, the imported platform otherwise, a link only for Sleeper", () => {
+  assert.equal(leaguePlatformName("123"), "Sleeper");
+  assert.equal(leaguePlatformName("espn:1:2026"), "ESPN");
+  assert.equal(leaguePlatformUrl("123"), "https://sleeper.com/leagues/123");
+  assert.equal(leaguePlatformUrl("espn:1:2026"), null);
+  assert.equal(leaguePlatformUrl(null), null);
 });
