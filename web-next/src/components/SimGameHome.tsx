@@ -34,6 +34,7 @@ import { useSimAutoSet } from "@/components/useSimAutoSet";
 import { ClaimSheet } from "@/components/simLazy";
 import { SimRealismBanner } from "@/components/SimRealism";
 import { SkeletonCard } from "@/components/Skeleton";
+import { simFetchOnce } from "@/lib/simFetchOnce";
 import { api } from "@/lib/api";
 import {
   simChecklistProgress,
@@ -108,7 +109,7 @@ export function SimHomeTab({
   const [league, setLeague] = useState<SimLeagueResponse | null>(null);
   useEffect(() => {
     let cancelled = false;
-    Promise.resolve(api.getSimLeague(gameId))
+    simFetchOnce(`league:${gameId}:${ctx.tick}`, () => Promise.resolve(api.getSimLeague(gameId)))
       .then((body) => {
         if (!cancelled && body && !body.reason) setLeague(body);
       })

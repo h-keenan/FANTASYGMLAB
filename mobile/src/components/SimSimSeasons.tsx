@@ -30,7 +30,7 @@ export function SimSimSeasons({ gameId, playerId }: { gameId: string; playerId: 
 
   useEffect(() => {
     let cancelled = false;
-    simFetchOnce(`phist:${gameId}:${playerId}:${attempt}`, () => api.getSimPlayerHistory(gameId, playerId)).then(
+    simFetchOnce(`phist:${gameId}:${playerId}`, () => api.getSimPlayerHistory(gameId, playerId)).then(
       (body) => {
         if (cancelled) return;
         if (body.reason) setFailed(true);

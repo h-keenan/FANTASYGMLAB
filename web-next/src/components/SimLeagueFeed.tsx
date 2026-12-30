@@ -8,6 +8,7 @@ import { ListRow, Surface } from "@/components/ui/kit";
 import { SimFeedList, SimFeedSheet } from "@/components/SimHomeParts";
 import { SimSeeAll, SimTeamLink, type SimCtx } from "@/components/SimGameParts";
 import { ToneBadge } from "@/components/ToneBadge";
+import { simFetchOnce } from "@/lib/simFetchOnce";
 import { api } from "@/lib/api";
 import type { SimGamePlayer, SimHomeInjury, SimLeagueResponse } from "@/lib/simGame";
 import { SIM_FEED_FILTERS, simFeedFilter, simFeedItems, simFeedTarget, type SimFeedFilter, type SimFeedItem } from "@/lib/simHomeView";
@@ -58,7 +59,7 @@ export function SimLeagueFeed({ ctx, league, names }: { ctx: SimCtx; league: Sim
   // Your injuries come from Home (the same cached read); best effort, the rest of the feed does not wait for it.
   useEffect(() => {
     let cancelled = false;
-    Promise.resolve(api.getSimHome(gameId))
+    simFetchOnce(`home:${gameId}:${ctx.tick}`, () => Promise.resolve(api.getSimHome(gameId)))
       .then((body) => {
         if (!cancelled && body && !body.reason) setInjuries(body.injuries ?? []);
       })

@@ -7,6 +7,7 @@ import { SimTeamLink, simToneColor, type SimCtx } from "@/components/SimGamePart
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { ToneBadge } from "@/components/ToneBadge";
 import { Delta } from "@/components/ui/Delta";
+import { simFetchOnce } from "@/lib/simFetchOnce";
 import { api } from "@/lib/api";
 import { simCrestSpec } from "@/lib/simCrest";
 import { simStreakText, simFaceMeta, simCoreScorers, simHeroModel, simRivals, simTeamIdentityCaption } from "@/lib/simHomeView";
@@ -35,8 +36,8 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
   const [league, setLeague] = useState<SimLeagueResponse | null>(null);
   useEffect(() => {
     let cancelled = false;
-    Promise.resolve(api.getSimHome(gameId)).then((b) => { if (!cancelled && b && !b.reason) setHome(b); }).catch(() => undefined);
-    Promise.resolve(api.getSimLeague(gameId)).then((b) => { if (!cancelled && b && !b.reason) setLeague(b); }).catch(() => undefined);
+    simFetchOnce(`home:${gameId}:${ctx.tick}`, () => Promise.resolve(api.getSimHome(gameId))).then((b) => { if (!cancelled && b && !b.reason) setHome(b); }).catch(() => undefined);
+    simFetchOnce(`league:${gameId}:${ctx.tick}`, () => Promise.resolve(api.getSimLeague(gameId))).then((b) => { if (!cancelled && b && !b.reason) setLeague(b); }).catch(() => undefined);
     return () => {
       cancelled = true;
     };

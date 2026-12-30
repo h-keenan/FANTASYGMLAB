@@ -7,6 +7,7 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { api } from "@/lib/api";
 import type { SimHistorySeason } from "@/lib/simGame";
+import { simFetchOnce } from "@/lib/simFetchOnce";
 import { simCareerSeasonParts, simCareerSeasonTitle } from "@/lib/simHistory";
 import { simScoreTierTone, simWeekTier } from "@/lib/simScoreTier";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
@@ -23,7 +24,7 @@ export function SimSimSeasons({ gameId, playerId }: { gameId: string; playerId: 
 
   useEffect(() => {
     let cancelled = false;
-    api.getSimPlayerHistory(gameId, playerId).then(
+    simFetchOnce(`phist:${gameId}:${playerId}`, () => api.getSimPlayerHistory(gameId, playerId)).then(
       (body) => {
         if (cancelled) return;
         if (body.reason) setFailed(true);

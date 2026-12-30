@@ -11,7 +11,7 @@ import { SimSectionTitle } from "@/components/SimGameParts";
 import { SkeletonCard } from "@/components/Skeleton";
 import { ToneBadge } from "@/components/ToneBadge";
 import { api } from "@/lib/api";
-import { simSeasonText, type SimTeamHistoryPick, simPlayerAnatomyRef, type SimTeamHistoryResponse } from "@/lib/simGame";
+import { simHistoryKindLabel, simSeasonText, type SimTeamHistoryPick, simPlayerAnatomyRef, type SimTeamHistoryResponse } from "@/lib/simGame";
 import { simDraftSlotText, simSeasonRecord, simTeamMoveText, simWhenLabel } from "@/lib/simHistory";
 import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
@@ -41,6 +41,10 @@ export function SimTeamHistory({ gameId, teamId }: { gameId: string; teamId: str
 
   useEffect(() => {
     let cancelled = false;
+    // A different team or player starts clean: never the previous one's history under the new name.
+    setData(null);
+    setFailed(false);
+    setAllMoves(false);
     api.getSimTeamHistory(gameId, teamId).then(
       (body) => {
         if (cancelled) return;
@@ -127,7 +131,7 @@ export function SimTeamHistory({ gameId, teamId }: { gameId: string; teamId: str
                 <AccentCard accent="var(--color-border-strong)" compact as="div">
                   <div className="flex items-center gap-2">
                     <ToneBadge label={simWhenLabel(m)} color="var(--color-text-secondary)" size="xs" />
-                    <ToneBadge label={m.kind} color="var(--color-premium)" size="xs" />
+                    <ToneBadge label={simHistoryKindLabel(m.kind)} color="var(--color-premium)" size="xs" />
                   </div>
                   <p className="text-sm">{simTeamMoveText(m)}</p>
                 </AccentCard>

@@ -38,7 +38,7 @@ export function SimPlayerHistory({ gameId, playerId }: { gameId: string; playerI
     // A different team or player starts clean: never the previous one's history under the new name.
     setData(null);
     setFailed(false);
-    simFetchOnce(`phist:${gameId}:${playerId}:${attempt}`, () => api.getSimPlayerHistory(gameId, playerId)).then(
+    simFetchOnce(`phist:${gameId}:${playerId}`, () => api.getSimPlayerHistory(gameId, playerId)).then(
       (body) => {
         if (cancelled) return;
         if (body.reason) setFailed(true);
