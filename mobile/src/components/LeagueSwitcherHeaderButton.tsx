@@ -23,6 +23,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissSheet';
 import { useKeyboardHeight } from '../lib/useKeyboardHeight';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 
 interface SavedLeagueRow {
   id: string;
@@ -92,11 +93,16 @@ export function LeagueSwitcher({
   // UI pass 7 (web twin: LeagueSwitcherSheet): the current league first, search from 6 leagues, names wrap (never ellipsized).
   const shownLeagues = filterLeagues(savedLeagues, query, leagueId);
 
-  const switchToLeague = (row: SavedLeagueRow) => {
+  // Close the switcher, then change the page only once its native dismissal is over (closeOverlaysThen): doing both in the same tick is what
+  // froze touches on iOS before. lib/afterOverlays.ts navigates anyway if the dismissal never reports.
+  const leaveThen = (task: () => void) => {
     setOpen(false);
+    closeOverlaysThen(task);
+  };
+  const switchToLeague = (row: SavedLeagueRow) => {
     const target = { leagueId: row.league_id, leagueName: row.league_name || 'League' };
     void setLastLeague(target);
-    switchLeagueKeepingScreen(target, leagueId);
+    leaveThen(() => switchLeagueKeepingScreen(target, leagueId));
   };
 
   return (
@@ -144,21 +150,17 @@ export function LeagueSwitcher({
                   avatar={<IconCircle name="add" color={colors.accentOnTint} size={36} iconSize={18} />}
                   title="Add a league"
                   accessibilityLabel="Add a league"
-                  onPress={() => {
-                    setOpen(false);
-                    if (navigationRef.isReady()) {
-                      navigationRef.dispatch(StackActions.popTo('Home', { openAddLeague: true }));
-                    }
-                  }}
+                  onPress={() =>
+                    leaveThen(() => {
+                      if (navigationRef.isReady()) navigationRef.dispatch(StackActions.popTo('Home', { openAddLeague: true }));
+                    })
+                  }
                 />
                 <ListRow
                   avatar={<IconCircle name="star-outline" color={colors.textSecondary} size={36} iconSize={18} />}
                   title="Try the sample league"
                   accessibilityLabel="Try the sample league"
-                  onPress={() => {
-                    setOpen(false);
-                    if (navigationRef.isReady()) navigationRef.dispatch(StackActions.push('SampleLeague'));
-                  }}
+                  onPress={() => leaveThen(() => navigationRef.isReady() && navigationRef.dispatch(StackActions.push('SampleLeague')))}
                 />
               </GlassCard>
               {/* Group 2 (lib/switcherGroups.ts): the games. Sports join the list the same way. */}
@@ -172,19 +174,13 @@ export function LeagueSwitcher({
                       title="Fantasy Sim"
                       subtitle="Play a season against the computer"
                       accessibilityLabel="Fantasy Sim games"
-                      onPress={() => {
-                        setOpen(false);
-                        if (navigationRef.isReady()) navigationRef.dispatch(StackActions.push('GmGame'));
-                      }}
+                      onPress={() => leaveThen(() => navigationRef.isReady() && navigationRef.dispatch(StackActions.push('GmGame')))}
                     />
                   </GlassCard>
                 </View>
               ))}
               <FriendLeaguesSection
-                onOpen={(code) => {
-                  setOpen(false);
-                  if (navigationRef.isReady()) navigationRef.dispatch(StackActions.push('FriendLeagueHome', { code }));
-                }}
+                onOpen={(code) => leaveThen(() => navigationRef.isReady() && navigationRef.dispatch(StackActions.push('FriendLeagueHome', { code })))}
               />
             </SheetScrollView>
           </SwipeDismissCard>

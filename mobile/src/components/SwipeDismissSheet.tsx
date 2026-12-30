@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { Dimensions, Modal, ScrollView, StyleSheet, View, type ModalProps, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Dimensions, Modal, Platform, ScrollView, StyleSheet, View, type ModalProps, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -16,7 +16,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { BACKDROP_FADE_MS, MOTION_MS, REDUCED_FADE_MS, SPRING } from '../lib/motion';
 import { createNestedLayerHost, type NestedLayerHost } from '../lib/nestedLayers';
 import { useOverlay } from '../lib/useOverlay';
-import { nativeDismissals } from '../lib/nativeDismissals';
+import { DISMISS_FALLBACK_MS, nativeDismissals } from '../lib/nativeDismissals';
 import { SheetClosingContext } from './HoldWhileClosing';
 import { SHEET_PROFILE, SHEET_SCROLL_TOP_TOLERANCE_PX, classifySheetGesture, resolveSheetRelease, sheetDragPosition, type SheetGestureProfile } from '../lib/sheetGesture';
 import { radii, spacing } from '../theme';
@@ -232,7 +232,15 @@ export function SheetModal({
   // Unmounted while shown: no JS is left to report, so the tracker's timer stands in.
   useEffect(() => {
     if (nested) return;
-    if (!visible && shown.current) nativeDismissals.begin(dismissId, true);
+    if (!visible && shown.current) {
+      nativeDismissals.begin(dismissId, true);
+      // Android never reports onDismiss: the short timer stands in (not the 1.5 s stuck-Modal wait), same as HoldWhileClosing.
+      if (Platform.OS !== 'ios') {
+        const guard = setTimeout(() => nativeDismissals.done(dismissId), DISMISS_FALLBACK_MS);
+        shown.current = visible;
+        return () => clearTimeout(guard);
+      }
+    }
     shown.current = visible;
   }, [visible, nested, dismissId]);
   useEffect(

@@ -1,5 +1,6 @@
 import { newsRouteParams } from '../lib/newsLinks';
 import { useKeyboardHeight } from '../lib/useKeyboardHeight';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import PressableScale from './PressableScale';
@@ -208,8 +209,6 @@ interface SavedLeagueRow {
 }
 
 const CLOSE_MS = 260;
-/** The same beat LeagueHeaderMenu used before: iOS drops a second modal presented while the first is still closing. */
-const PICKER_DELAY_MS = 450;
 
 /**
  * THE app menu: one destination sheet, opened by the header's one menu button (LeagueHeaderMenu on league pages,
@@ -648,7 +647,18 @@ export default function GmOrb() {
   };
 
   const go = (destination: Destination, tabParams?: Record<string, string>) => {
+    if (destination.route === MANAGE_SUBSCRIPTION_ROUTE) {
+      closeSheet();
+      openStoreSubscriptionSettings();
+      return;
+    }
+    // Close the menu and navigate only once its native dismissal is over (closeOverlaysThen): closing and changing the page in the
+    // same tick is what froze touches on iOS before. The guard in lib/afterOverlays.ts navigates anyway if it never reports.
     closeSheet();
+    closeOverlaysThen(() => navigateTo(destination, tabParams));
+  };
+
+  const navigateTo = (destination: Destination, tabParams?: Record<string, string>) => {
     if (!navigationRef.isReady()) return;
     // The orb is the app's only cross-section navigation affordance, so a
     // session hops between the same hub screens repeatedly (Home -> Waivers
@@ -659,10 +669,6 @@ export default function GmOrb() {
     // instance of the destination if one is already on the stack, or
     // replaces the current screen with it if not - the stack never grows
     // past one screen per orb hop.
-    if (destination.route === MANAGE_SUBSCRIPTION_ROUTE) {
-      openStoreSubscriptionSettings();
-      return;
-    }
     if (!destination.needsLeague) {
       // News is account-wide but still keeps the league in context: it opens on My League (or the NFL tab, if picked) for that league.
       if (destination.route === 'News' && league) {
@@ -689,7 +695,7 @@ export default function GmOrb() {
   // A page's own row opens a picker (a sheet of its own): iOS will not present it while this one is still closing, so it waits a beat.
   const runPageRow = (row: OrbMenuRow) => {
     closeSheet();
-    setTimeout(row.onPress, PICKER_DELAY_MS);
+    closeOverlaysThen(row.onPress);
   };
 
   const openPlayer = (player: RankedPlayer) => {

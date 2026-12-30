@@ -53,3 +53,21 @@ test("the season moment splash leaves through closeOverlaysThen, once", () => {
   assert.match(src, /if \(finishing\.current\) return;/);
   assert.doesNotMatch(src, /then\?\.\(\);\s*onFinished\(\);\s*\}\s*\n\n\s*const dismiss/);
 });
+
+// The GM orb menu and the league switcher close their pop-up and then change the page: that waits for the pop-up's real
+// native dismissal (closeOverlaysThen), never the same tick or a fixed delay. SheetModal reports its dismissal to the tracker,
+// with the short timer standing in on Android (no onDismiss there).
+test("the GM orb menu and league switcher navigate only after their dismissal", () => {
+  const orb = read("GmOrb.tsx");
+  assert.match(orb, /closeOverlaysThen\(\(\) => navigateTo\(destination, tabParams\)\)/);
+  assert.match(orb, /closeOverlaysThen\(row\.onPress\)/);
+  assert.doesNotMatch(orb, /setTimeout\(row\.onPress/);
+  const sw = read("LeagueSwitcherHeaderButton.tsx");
+  assert.match(sw, /const leaveThen = \(task: \(\) => void\) => \{\s*setOpen\(false\);\s*closeOverlaysThen\(task\);/);
+  // every dispatch in the switcher sits inside leaveThen(...)
+  const dispatches = sw.match(/navigationRef\.dispatch/g) ?? [];
+  const wrapped = sw.match(/leaveThen\([\s\S]*?navigationRef\.dispatch/g) ?? [];
+  assert.ok(wrapped.length === dispatches.length, "a navigation in the league switcher is not behind leaveThen");
+  const sheet = read("SwipeDismissSheet.tsx");
+  assert.match(sheet, /Platform\.OS !== 'ios'\) \{\s*const guard = setTimeout\(\(\) => nativeDismissals\.done\(dismissId\), DISMISS_FALLBACK_MS\)/);
+});
