@@ -66,4 +66,15 @@ describe("Account page loads its parts independently", () => {
     expect(await screen.findByText(/set back/i)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("switch", { name: "Show my trades in the Community Trade Feed" })).toHaveAttribute("aria-checked", "true"));
   });
+  it("a fresh read replaces an earlier optimistic toggle instead of being masked by it", async () => {
+    api.updateCommunityPreferences.mockResolvedValue({ ok: true });
+    const { rerender } = render(<AccountPage />);
+    const toggle = await screen.findByRole("switch", { name: "Show my trades in the Community Trade Feed" });
+    fireEvent.click(toggle); // shows nothing -> switch goes off, saved
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Show my trades in the Community Trade Feed" })).toHaveAttribute("aria-checked", "false"));
+    // Another sign-in reads again; the server says shown, and that is what the switch must show.
+    vi.mocked(useAuth).mockReturnValue({ session: { user: { id: "u2" } }, loading: false, signOut: vi.fn(), deleteAccount: vi.fn() } as unknown as ReturnType<typeof useAuth>);
+    rerender(<AccountPage />);
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Show my trades in the Community Trade Feed" })).toHaveAttribute("aria-checked", "true"));
+  });
 });

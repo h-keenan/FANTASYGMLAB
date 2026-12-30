@@ -41,7 +41,8 @@ import { LargeTitle } from '../components/TitleKit';
 import InfoMark from '../components/InfoMark';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { myTeamHelpLines } from '../lib/beginnerScreenHelp';
-import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, findHelpLabel, isOffseasonNeed, tradeIdeasLabel, type MyTeamTab } from '../lib/myTeamView';
+import { espnRouteSupported, isEspnLeagueId } from '../lib/leaguePlatform';
+import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, heroPrimaryAction, isOffseasonNeed, tradeIdeasLabel, type MyTeamTab } from '../lib/myTeamView';
 import { ExpandRow, ExpandRowGroup } from '../components/ExpandRow';
 import Button from '../components/Button';
 import { toUserErrorMessage } from '../lib/errorMessages';
@@ -176,6 +177,13 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   }, [queryClient, leagueId, lens]);
 
   const myTeamData = myTeamQuery.data;
+  // Retry for the quiet strip: re-reads only the reads that failed (needs and league rank).
+  const refreshSupplements = useCallback(async () => {
+    await Promise.allSettled([
+      needsQuery.isError ? needsQuery.refetch() : undefined,
+      teamRankingsQuery.isError ? teamRankingsQuery.refetch() : undefined,
+    ]);
+  }, [needsQuery, teamRankingsQuery]);
   // Best ball: Sleeper sets the lineup itself, so the suggested
   // starters/bench split is one roster list (suggested slot labels stripped).
   const bestBall = myTeamData?.best_ball === true;
@@ -294,11 +302,18 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   // ONE hero button: with a named need it finds help on the waivers board, otherwise it opens trade ideas.
   // A look-ahead headline (rebuilding, few weeks left) is not a waiver patch: it opens trade ideas for that room.
   const lookAhead = isOffseasonNeed(needs?.biggest_need);
-  const heroPrimary = lookAhead && needPosition
-    ? { label: tradeIdeasLabel(needPosition), onPress: () => navigation.navigate('Trades', { leagueId, leagueName }) }
-    : needPosition && hasNeed
-    ? { label: findHelpLabel(needPosition), onPress: () => navigation.navigate('Waivers', { leagueId, leagueName }) }
-    : { label: tradeIdeasLabel(null), onPress: () => navigation.navigate('Trades', { leagueId, leagueName }) };
+  // A page this league cannot open is never offered: an imported league has no Waivers or Trade Ideas, so its button is Grade a trade.
+  const imported = isEspnLeagueId(leagueId);
+  const heroStep = heroPrimaryAction({ lookAhead, needPosition, hasNeed, waiversOpen: !imported || espnRouteSupported('Waivers'), tradeIdeasOpen: !imported, gradeOpen: espnRouteSupported('Trades') });
+  const heroPrimary = heroStep
+    ? {
+        label: heroStep.label,
+        onPress: () =>
+          heroStep.step === 'waivers'
+            ? navigation.navigate('Waivers', { leagueId, leagueName })
+            : navigation.navigate('Trades', heroStep.step === 'grade' ? { leagueId, leagueName, initialTab: 'make' } : { leagueId, leagueName }),
+      }
+    : null;
   const roomBars = buildRoomStrength({ roster: bestBall ? starters : [...starters, ...activeBench], starters: bestBall ? [] : starters, needs: needs?.needs_model ?? null });
 
   const flaggedStarters = bestBall ? 0 : starters.filter((p) => isActionableLineupIssue(p)).length;
@@ -326,6 +341,9 @@ export default function MyTeamScreen({ route, navigation }: Props) {
       <Animated.ScrollView onScroll={footerScroll} scrollEventThrottle={16} ref={scrollRef as any} refreshControl={<RefreshControl refreshing={pullRefreshing} onRefresh={() => void refreshTeam()} />} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
         <PageFamilyTabs family="team" active="roster" leagueId={leagueId} leagueName={leagueName} padded={false} />
         {myTeamQuery.isRefetchError && myTeamData ? <RefreshFailedStrip onRetry={() => void refreshTeam()} /> : null}
+        {myTeamData && (needsQuery.isError || teamRankingsQuery.isError) ? (
+          <RefreshFailedStrip text="Couldn't load your team's needs and league rank." onRetry={() => void refreshSupplements()} testID="myteam-supplements-failed" />
+        ) : null}
         {myTeamData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeamData.sleeper_data_as_of} /> : null}
 
         {/* ONE header row: the large title left, the Roster / Needs switch right. */}
@@ -405,7 +423,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
               <PositionStrength
                 tiles={tiles}
                 need={null}
-                primary={hasNeed && needPosition ? { label: tradeIdeasLabel(needPosition), onPress: () => navigation.navigate('Trades', { leagueId, leagueName }) } : null}
+                primary={hasNeed && needPosition ? { label: imported ? 'Grade a trade' : tradeIdeasLabel(needPosition), onPress: () => navigation.navigate('Trades', imported ? { leagueId, leagueName, initialTab: 'make' } : { leagueId, leagueName }) } : null}
                 needsModel={needs?.needs_model ?? null}
                 onOpenPlayer={(p) => {
                   const full = [...rawStarters, ...rawBench].find((x) => x.player_id === p.player_id);
@@ -426,6 +444,8 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   );
 }
 
+const KEEPER_PENALTY_SAVE_FAILED = "Couldn't save the round penalty. It's back to what it was.";
+
 const KEEPER_BASIS_LABEL: Record<string, string> = {
   league_setting: 'from the league setting',
   previous_draft: "from last year's draft keepers",
@@ -438,14 +458,20 @@ function KeeperCandidatesRow({ keepers, leagueId }: { keepers: KeepersResponse; 
   const styles = useMemo(() => createStyles(colors), [colors]);
   const queryClient = useQueryClient();
   const { lens } = useValuationLens(leagueId);
+  const [penaltyError, setPenaltyError] = useState<string | null>(null);
   const onPenalty = useCallback(
     (key: string) => {
       const penalty = Number(key);
+      setPenaltyError(null);
       queryClient.setQueryData<KeepersResponse>(queryKeys.keepers(leagueId, lens), (prev) =>
         prev ? { ...prev, round_penalty: penalty } : prev,
       );
       const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.keepers(leagueId, lens) });
-      api.setKeeperRoundPenalty(leagueId, penalty).then(refresh).catch(refresh);
+      // Only a failed SAVE is reported; the refetch puts the server's value back either way.
+      api.setKeeperRoundPenalty(leagueId, penalty).then(refresh, () => {
+        setPenaltyError(KEEPER_PENALTY_SAVE_FAILED);
+        void refresh();
+      });
     },
     [leagueId, lens, queryClient],
   );
@@ -461,6 +487,11 @@ function KeeperCandidatesRow({ keepers, leagueId }: { keepers: KeepersResponse; 
         active={String(keepers.round_penalty ?? 0)}
         onChange={onPenalty}
       />
+      {penaltyError ? (
+        <AppText style={styles.disclaimer} accessibilityLiveRegion="polite" testID="keeper-penalty-save-failed">
+          {penaltyError}
+        </AppText>
+      ) : null}
       <View>
         {candidates.map((c, index) => (
           <View

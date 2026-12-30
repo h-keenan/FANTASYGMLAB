@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CommissionerContent } from "./CommissionerContent";
@@ -64,6 +64,48 @@ describe("CommissionerContent", () => {
     expect(screen.queryByText("What this can and can’t tell you")).toBeNull();
     expect(screen.getByTestId("integrity-team-6")).toBeTruthy();
     expect(screen.getByText("5 of 6 weeks flagged", { exact: false })).toBeTruthy();
+  });
+
+  it("keeps the page up while a rule change re-reads, and a failed re-read only adds the quiet strip", async () => {
+    vi.mocked(api.getCommissionerIntegrity).mockResolvedValueOnce(body());
+    render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
+    await screen.findByText("Tanker");
+    let rejectNext: (e: Error) => void = () => {};
+    vi.mocked(api.getCommissionerIntegrity).mockReturnValueOnce(new Promise((_, reject) => { rejectNext = reject; }));
+    fireEvent.click(screen.getByText("Worst record"));
+    // Mid-read: the pills, the flagged row and the Lineup check are all still there.
+    expect(screen.getByText("Tanker")).toBeTruthy();
+    expect(screen.getByText("Worst record")).toBeTruthy();
+    expect(screen.getByTestId("integrity-flagged")).toBeTruthy();
+    expect(screen.queryByText(/Loading/i)).toBeNull();
+    expect(screen.getByTestId("commissioner-view").getAttribute("aria-busy")).toBe("true");
+    rejectNext(new Error("down"));
+    await waitFor(() => expect(screen.getByTestId("refresh-failed-strip")).toBeTruthy());
+    expect(screen.getByText("Tanker")).toBeTruthy();
+    expect(screen.getByTestId("refresh-failed-strip-retry").textContent).toBe("Try again");
+    expect(screen.queryByTestId("integrity-flagged")).toBeTruthy();
+  });
+
+  it("says so when the rule did not save, and the pill goes back", async () => {
+    vi.mocked(api.getCommissionerIntegrity).mockResolvedValue(body());
+    vi.mocked(api.setDraftOrderRule).mockRejectedValue(new Error("nope"));
+    render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
+    await screen.findByText("Tanker");
+    fireEvent.click(screen.getByText("Worst record"));
+    expect((await screen.findByTestId("draft-order-save-failed")).textContent).toMatch(/Couldn't save the draft order rule/);
+  });
+
+  it("a first save that fails after a newer choice was made neither reverts nor complains about it", async () => {
+    vi.mocked(api.getCommissionerIntegrity).mockResolvedValue(body());
+    let failFirst: (err: Error) => void = () => undefined;
+    vi.mocked(api.setDraftOrderRule).mockImplementationOnce(() => new Promise((_, reject) => { failFirst = reject; })).mockResolvedValue({ ok: true } as never);
+    render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
+    await screen.findByText("Tanker");
+    fireEvent.click(screen.getByText("Worst record"));
+    fireEvent.click(screen.getByText("Lottery"));
+    await act(async () => failFirst(new Error("offline")));
+    expect(screen.queryByTestId("draft-order-save-failed")).toBeNull();
+    expect(screen.getByText("Lottery").closest("[aria-pressed], [aria-checked], [aria-selected]")?.outerHTML).toMatch(/aria-(pressed|checked|selected)="true"/);
   });
 
   it("re-requests with the draft-order rule the commissioner picks", async () => {

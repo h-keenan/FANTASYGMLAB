@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeWrappedDeck, wrappedGradeTone, wrappedShareModel, wrappedShareText, wrappedShortName, wrappedView, type WrappedCard } from "./wrapped";
+import { normalizeWrappedDeck, wrappedGradeTone, wrappedMoreLabel, wrappedShareModel, wrappedShareText, wrappedShortName, wrappedView, type WrappedCard } from "./wrapped";
 
 const P = { id: "1", headshot_id: "1", name: "Marcus Hale", pos: "RB", team: "MIA" };
 const card = (id: string, data: Record<string, unknown> | null, extra: Partial<WrappedCard> = {}): WrappedCard => ({ id, eyebrow: "E", title: "T", sub: null, pro: false, locked: false, data, ...extra });
@@ -117,5 +117,14 @@ describe("wrappedSeasonStats", () => {
     expect(old.bench?.yourPoints).toBeNull();
     expect(old.bench?.misses).toEqual([]);
     expect(wrappedSeasonStats({ team_name: "T", cards: [card("luck", { actual_wins: 5, expected_wins: 7, diff: -2 })] }).luck?.chipTone).toBe("neutral");
+  });
+});
+
+describe("wrappedMoreLabel", () => {
+  it("counts the players a slide had no room for", () => {
+    expect(wrappedMoreLabel(4, 2)).toBe("+2 more");
+    expect(wrappedMoreLabel(3, 2)).toBe("+1 more");
+    expect(wrappedMoreLabel(2, 2)).toBeNull();
+    expect(wrappedMoreLabel(1, 2)).toBeNull();
   });
 });

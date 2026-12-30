@@ -72,9 +72,25 @@ export default function AccountPage() {
   }, [authLoading, session, router]);
 
   const communityData = loadData(communityLoad.state);
-  const communityOptedOut = communityOverride ?? (communityData ? communityData.opted_out : null);
   const pushData = loadData(pushLoad.state);
-  const pushCategories: Record<PushCategory, boolean> | null = pushData ? { ...pushData.categories, ...pushOverride } : null;
+  // A fresh read replaces the optimistic override in the same render (never an effect, so the old value is never painted once):
+  // the read is the server's answer, and the override only bridges the wait for a save.
+  const [seenCommunity, setSeenCommunity] = useState(communityData);
+  const [seenPush, setSeenPush] = useState(pushData);
+  let communityNow = communityOverride;
+  let pushNow = pushOverride;
+  if (seenCommunity !== communityData) {
+    setSeenCommunity(communityData);
+    setCommunityOverride(null);
+    communityNow = null;
+  }
+  if (seenPush !== pushData) {
+    setSeenPush(pushData);
+    setPushOverride({});
+    pushNow = {};
+  }
+  const communityOptedOut = communityNow ?? (communityData ? communityData.opted_out : null);
+  const pushCategories: Record<PushCategory, boolean> | null = pushData ? { ...pushData.categories, ...pushNow } : null;
   const referral = loadData(referralLoad.state);
 
   // A failed save puts the switch back AND rejects, so the row can say it was set back (never a silent revert).

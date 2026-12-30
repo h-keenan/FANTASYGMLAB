@@ -133,6 +133,16 @@ export function BasketballContent() {
     void refresh();
   }, [refresh]);
 
+  // An open tab re-reads when it comes back to the front, like the app does on every focus: lock countdowns and pick states
+  // are the server's, so a pick that locked while the tab was in the background is not shown as changeable.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [refresh]);
+
   useEffect(() => {
     if (load.status === "ready" && !viewed.current) {
       viewed.current = true;
@@ -184,6 +194,7 @@ export function BasketballContent() {
   if (!load.data) {
     return (
       <main className="page-shell bb-scope">
+        {load.refreshFailed ? <RefreshFailedStrip onRetry={() => { setLoad((cur) => loadRetrying(cur)); void refresh(); }} /> : null}
         <EmptyState title={BB_COPY.unavailableTitle} subtitle={BB_COPY.unavailableBody} centered />
       </main>
     );

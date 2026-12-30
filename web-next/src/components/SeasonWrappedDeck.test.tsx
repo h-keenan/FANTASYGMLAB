@@ -79,4 +79,17 @@ describe("SeasonWrapped deck", () => {
     expect(screen.getByText("Dropped B. Robinson")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Share this card" })).toBeTruthy();
   });
+  it("the best trade slide says how many players it had no room for", () => {
+    const pl = (n: number) => ({ id: String(7000 + n), headshot_id: String(7000 + n), name: `Player Number${n}`, pos: "WR", team: "SEA" });
+    const trades: WrappedDeck = {
+      ...deck,
+      kind: "sim",
+      cards: [deck.cards[0], card("trades", { best: { grade: "A", week: 5, net: 31.2, got: [pl(1), pl(2), pl(3), pl(4)], sent: [pl(5), pl(6)] } })],
+    };
+    render(<SeasonWrapped deck={trades} itemId="L1" onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByTestId("wrapped-moves")).toBeTruthy();
+    expect(screen.getByTestId("wrapped-trade-more-got").textContent).toBe("+2 more");
+    expect(screen.queryByTestId("wrapped-trade-more-sent")).toBeNull();
+  });
 });

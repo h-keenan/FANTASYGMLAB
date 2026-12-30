@@ -125,10 +125,13 @@ export function ArchivedLeaguesSection({
   leagues,
   busyLeagueId,
   onRestore,
+  notice,
 }: {
   leagues: ReadonlyArray<{ league_id: string; league_name: string | null }>;
   busyLeagueId?: string | null;
   onRestore: (leagueId: string) => void | Promise<void>;
+  /** A restore that did not work; Restore stays on the row to try again. */
+  notice?: string | null;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -157,6 +160,7 @@ export function ArchivedLeaguesSection({
             />
           </View>
         ))}
+        {notice ? <AppText accessibilityRole="alert" style={styles.footnote}>{notice}</AppText> : null}
         <AppText style={styles.footnote}>{archivedFootnote(leagues.map((league) => league.league_id))}</AppText>
       </View>
     </CompactModule>

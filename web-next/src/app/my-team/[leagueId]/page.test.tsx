@@ -36,11 +36,21 @@ vi.mock("@/components/MyTeamContent", () => ({
     teamRanking,
     leagueSize,
     onRetrySupplements,
+    keepers,
+    keeperPenaltyError,
+    onKeeperRoundPenalty,
   }: {
     teamRanking: { team_name: string } | null;
     leagueSize: number;
     onRetrySupplements?: () => void;
-  }) => <div data-testid="my-team" data-rank={teamRanking?.team_name ?? "none"} data-size={leagueSize} data-failed={onRetrySupplements ? "yes" : "no"} />,
+    keepers?: { round_penalty?: number } | null;
+    keeperPenaltyError?: string | null;
+    onKeeperRoundPenalty?: (penalty: number) => void;
+  }) => (
+    <div data-testid="my-team" data-rank={teamRanking?.team_name ?? "none"} data-size={leagueSize} data-failed={onRetrySupplements ? "yes" : "no"} data-penalty={String(keepers?.round_penalty ?? "")} data-penalty-error={keeperPenaltyError ?? ""}>
+      <button type="button" onClick={() => onKeeperRoundPenalty?.(2)}>Pick 2</button>
+    </div>
+  ),
 }));
 
 const myTeam = { roster_id: 7 } as unknown as MyTeamResponse;
@@ -116,5 +126,39 @@ describe("MyTeamPage fetch order", () => {
     renderWithLens(<MyTeamPage />);
     const content = await screen.findByTestId("my-team");
     await waitFor(() => expect(content).toHaveAttribute("data-failed", "yes"));
+  });
+  it("a saved keeper round penalty is never reported as failed because the re-read failed", async () => {
+    mockLeagueType(2);
+    vi.mocked(api.getMyTeam).mockResolvedValue(myTeam);
+    vi.mocked(api.getMyTeamNeeds).mockResolvedValue({} as never);
+    vi.mocked(api.getKeepers).mockResolvedValueOnce({ round_penalty: 0 } as never).mockRejectedValue(new Error("down"));
+    vi.mocked(api.getTeamRankings).mockResolvedValue({ ok: true, teams: [] } as never);
+    vi.spyOn(api, "setKeeperRoundPenalty").mockResolvedValue({ ok: true } as never);
+    renderWithLens(<MyTeamPage />);
+    const content = await screen.findByTestId("my-team");
+    await waitFor(() => expect(content).toHaveAttribute("data-penalty", "0"));
+    await act(async () => {
+      screen.getByRole("button", { name: "Pick 2" }).click();
+    });
+    await waitFor(() => expect(api.getKeepers).toHaveBeenCalledTimes(2));
+    expect(content).toHaveAttribute("data-penalty", "2");
+    expect(content).toHaveAttribute("data-penalty-error", "");
+  });
+
+  it("a keeper round penalty that did not save goes back and says so", async () => {
+    mockLeagueType(2);
+    vi.mocked(api.getMyTeam).mockResolvedValue(myTeam);
+    vi.mocked(api.getMyTeamNeeds).mockResolvedValue({} as never);
+    vi.mocked(api.getKeepers).mockResolvedValue({ round_penalty: 0 } as never);
+    vi.mocked(api.getTeamRankings).mockResolvedValue({ ok: true, teams: [] } as never);
+    vi.spyOn(api, "setKeeperRoundPenalty").mockRejectedValue(new Error("nope"));
+    renderWithLens(<MyTeamPage />);
+    const content = await screen.findByTestId("my-team");
+    await waitFor(() => expect(content).toHaveAttribute("data-penalty", "0"));
+    await act(async () => {
+      screen.getByRole("button", { name: "Pick 2" }).click();
+    });
+    await waitFor(() => expect(content).toHaveAttribute("data-penalty", "0"));
+    expect(content.getAttribute("data-penalty-error")).toMatch(/back to what it was/);
   });
 });

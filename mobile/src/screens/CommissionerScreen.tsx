@@ -1,5 +1,5 @@
 import TeamNameLink from '../components/TeamNameLink';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,6 +15,7 @@ import AppText from '../components/AppText';
 import { SkeletonList } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import GridBackground from '../components/GridBackground';
 import LineupCheck from '../components/LineupCheck';
 import IconRow, { type IconRowIcon } from '../components/IconRow';
@@ -32,6 +33,7 @@ import {
   bandTone,
   CONFIDENCE_LABEL,
   DRAFT_ORDER_OPTIONS,
+  DRAFT_ORDER_SAVE_FAILED,
   INTERPRETATION_LABEL,
   calendarLines,
   calendarNow,
@@ -50,6 +52,7 @@ import {
   type IntegrityTeam,
 } from '../lib/commissionerIntegrity';
 import { toUserErrorMessage } from '../lib/errorMessages';
+import { useLastGood } from '../lib/lastGood';
 import { useOrbClearance } from '../lib/orbLayout';
 import { queryKeys } from '../lib/queryKeys';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
@@ -82,12 +85,18 @@ export default function CommissionerScreen({ route, navigation }: Props) {
   });
   const ruleReady = ruleQuery.isSuccess || ruleQuery.isError;
   const draftOrder: DraftOrderRule = ruleQuery.data ?? 'unknown';
+  const [saveFailed, setSaveFailed] = useState(false);
   // Changing it saves server-side and re-keys the integrity read (a refetch with the new rule).
+  const latestSave = useRef(0);
   const setDraftOrder = (value: DraftOrderRule) => {
+    const mine = ++latestSave.current;
     const previous = queryClient.getQueryData<DraftOrderRule>(queryKeys.draftOrderRule(leagueId));
+    setSaveFailed(false);
     queryClient.setQueryData(queryKeys.draftOrderRule(leagueId), value);
     // A failed save must not leave the screen showing a rule the server never stored.
     api.setDraftOrderRule(leagueId, value).catch(() => {
+      if (mine !== latestSave.current) return; // a newer choice took over: nothing on screen went back
+      setSaveFailed(true);
       if (queryClient.getQueryData(queryKeys.draftOrderRule(leagueId)) === value) {
         queryClient.setQueryData(queryKeys.draftOrderRule(leagueId), previous ?? 'unknown');
       }
@@ -104,7 +113,8 @@ export default function CommissionerScreen({ route, navigation }: Props) {
     // Only this league's own earlier read may stand in: another league's teams are never shown under this one.
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey.includes(leagueId) ? previous : undefined),
   });
-  const data = query.data;
+  // A failed read for a new rule keeps this league's last good page up (the quiet strip says so) instead of replacing it with an error.
+  const { data, heldBack } = useLastGood(leagueId, query.data, query.isPlaceholderData);
   // True while `data` is the previous rule's read: it stays visible but dimmed and unpressable, never passed off as the new rule's.
   const updating = query.isPlaceholderData;
 
@@ -116,7 +126,7 @@ export default function CommissionerScreen({ route, navigation }: Props) {
   let body: React.ReactNode;
   if (!ruleReady || query.isLoading) {
     body = <SkeletonList label="league integrity" count={5} />;
-  } else if (query.error || !data) {
+  } else if (!data) {
     body = <ErrorState title="Couldn't load League integrity" message={toUserErrorMessage(query.error, 'Failed to load League integrity.')} onRetry={() => void query.refetch()} />;
   } else if (data.is_premium === false) {
     body = (
@@ -135,13 +145,14 @@ export default function CommissionerScreen({ route, navigation }: Props) {
       </View>
     );
   } else {
-    body = <IntegrityBody leagueId={leagueId} leagueName={leagueName} data={data} draftOrder={draftOrder} updating={updating} onDraftOrder={setDraftOrder} toneColor={toneColor} styles={styles} />;
+    body = <IntegrityBody leagueId={leagueId} leagueName={leagueName} data={data} draftOrder={draftOrder} updating={updating} saveFailed={saveFailed} onDraftOrder={setDraftOrder} toneColor={toneColor} styles={styles} />;
   }
 
   return (
     <View style={[styles.root, { paddingTop: headerHeight }]}>
       <GridBackground />
       <ScrollView {...FOOTER_SCROLL} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}>
+        {heldBack ? <RefreshFailedStrip onRetry={() => void query.refetch()} /> : null}
         {body}
         {data && !query.isLoading && data.is_premium !== false ? <LineupCheck leagueId={leagueId} leagueName={leagueName} lens={lens} /> : null}
         {data && !query.isLoading && data.is_premium !== false ? <VetoCalculator leagueId={leagueId} lens={lens} /> : null}
@@ -276,6 +287,7 @@ function IntegrityBody({
   data,
   draftOrder,
   updating,
+  saveFailed,
   onDraftOrder,
   toneColor,
   styles,
@@ -285,6 +297,7 @@ function IntegrityBody({
   data: CommissionerIntegrityResponse;
   draftOrder: DraftOrderRule;
   updating: boolean;
+  saveFailed: boolean;
   onDraftOrder: (value: DraftOrderRule) => void;
   toneColor: (band: IntegrityBand) => string;
   styles: ReturnType<typeof createStyles>;
@@ -312,6 +325,11 @@ function IntegrityBody({
           active={draftOrder}
           onChange={onDraftOrder}
         />
+        {saveFailed ? (
+          <AppText style={styles.updatingText} accessibilityLiveRegion="polite" testID="draft-order-save-failed">
+            {DRAFT_ORDER_SAVE_FAILED}
+          </AppText>
+        ) : null}
         {updating ? (
           <View style={styles.updatingRow} accessibilityLiveRegion="polite">
             <AppText style={styles.updatingText}>Updating for {DRAFT_ORDER_OPTIONS.find((o) => o.value === draftOrder)?.label ?? 'this rule'}</AppText>

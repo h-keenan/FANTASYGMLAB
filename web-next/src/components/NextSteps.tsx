@@ -24,8 +24,10 @@ const STEPS: Record<NextStepKey, { label: string; segment: string; hash?: string
   "gm-plan": { label: "Open your GM Plan", segment: "gm-plan" },
 };
 
-export function nextStepHref(step: NextStepKey, leagueId: string, leagueName: string): string {
+/** The step's link, or null when this league cannot open that page (an imported league has no Trade Ideas, Finder, Waivers or GM Plan). */
+export function nextStepHref(step: NextStepKey, leagueId: string, leagueName: string): string | null {
   const { segment, hash } = STEPS[step];
+  if (!leaguePageAvailable(segment, leagueId)) return null;
   return `/${segment}/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}${hash ? `#${hash}` : ""}`;
 }
 
@@ -42,14 +44,17 @@ export function NextSteps({
 }) {
   if (!leagueId) return null;
   // Never offer a page this league cannot open (an imported league has no Trade Ideas, Finder, Waivers or GM Plan).
-  const open = steps.filter((step) => leaguePageAvailable(STEPS[step].segment, leagueId));
+  const open = steps.flatMap((step) => {
+    const href = nextStepHref(step, leagueId, leagueName);
+    return href ? [{ step, href }] : [];
+  });
   if (open.length === 0) return null;
   return (
     <section className="flex flex-col gap-2" aria-labelledby="next-steps-title" data-testid="next-steps">
       <SectionHeading id="next-steps-title">{title}</SectionHeading>
       <div className="flex flex-wrap gap-2">
-        {open.map((step) => (
-          <ButtonLink key={step} variant="secondary" size="sm" href={nextStepHref(step, leagueId, leagueName)}>
+        {open.map(({ step, href }) => (
+          <ButtonLink key={step} variant="secondary" size="sm" href={href}>
             {STEPS[step].label} <Icon name="arrow-right" size="sm" />
           </ButtonLink>
         ))}

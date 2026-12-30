@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
+import { ErrorState } from "@/components/ErrorState";
 import { PillRow } from "@/components/PillRow";
 import { SimPickLine, useSimPicks } from "@/components/SimGameDynastyParts";
 import { SimPlayerLine, SimSectionTitle, SimTeamLink, type SimCtx } from "@/components/SimGameParts";
@@ -30,6 +31,8 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [roster, setRoster] = useState<SimGamePlayer[]>([]);
+  const [rosterFailed, setRosterFailed] = useState(false);
+  const [rosterTry, setRosterTry] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const picks = useSimPicks(ctx);
@@ -60,12 +63,16 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
     let cancelled = false;
     api
       .getSimGameTeam(ctx.gameId, teamId)
-      .then((b) => !cancelled && setRoster([...(b.players ?? []), ...(b.ir ?? []), ...(b.taxi ?? [])]))
-      .catch(() => {});
+      .then((b) => {
+        if (cancelled) return;
+        setRoster([...(b.players ?? []), ...(b.ir ?? []), ...(b.taxi ?? [])]);
+        setRosterFailed(false);
+      })
+      .catch(() => !cancelled && setRosterFailed(true));
     return () => {
       cancelled = true;
     };
-  }, [ctx.gameId, teamId, ctx.tick]);
+  }, [ctx.gameId, teamId, ctx.tick, rosterTry]);
 
   const toggle = useCallback(
     async (assetId: string, on: boolean, hint: Hint = "any") => {
@@ -119,6 +126,7 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
             ))}
           </ul>
         )}
+        {rosterFailed && roster.length === 0 ? <ErrorState compact message="Your roster did not load" onRetry={() => { setRosterFailed(false); setRosterTry((n) => n + 1); }} /> : null}
         <SimSectionTitle glyph="team" tone="muted" note={full ? "Your block is full. Remove one to add another." : undefined}>Add to your block</SimSectionTitle>
         <ul className="flex flex-col" aria-label="Add to your block">
           {(showAll ? candidates : candidates.slice(0, 8)).map((p) => (

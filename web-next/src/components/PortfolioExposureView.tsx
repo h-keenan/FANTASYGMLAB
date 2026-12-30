@@ -3,6 +3,22 @@
 import { exposureTotalValue } from "@/lib/computedSurface";
 import { useEffect, useMemo, useState } from "react";
 
+import { ErrorState } from "@/components/ErrorState";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { Button } from "@/components/Button";
+import { loadData } from "@/lib/loadState";
+import { toUserErrorMessage } from "@/lib/errorMessages";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
+import {
+  EXPOSURE_PAGE_SIZE,
+  SAVED_LEAGUES_UNAVAILABLE_COPY,
+  SavedLeaguesUnreadableError,
+  exposureLeagueKey,
+  exposureSkippedNote,
+  exposureVisibleCount,
+  requireReadableSavedLeagues,
+} from "@/lib/portfolioUnreadable";
+
 import {
   api,
   type PortfolioExposureResponse,
@@ -91,8 +107,8 @@ function ExposureRow({
               "var(--border-width-default) solid var(--color-border)",
           }}
         >
-          {player.league_names.map((name) => (
-            <li key={name}>{name}</li>
+          {player.league_names.map((name, index) => (
+            <li key={exposureLeagueKey(player.leagues[index] ?? {}, index)}>{name}</li>
           ))}
         </ul>
       </Collapse>
@@ -107,24 +123,19 @@ function ExposureRow({
  * the leagues that own him; this view only sorts and presents it.
  */
 export function PortfolioExposureView({ lens = "Dynasty" }: { lens?: string }) {
-  const [data, setData] = useState<PortfolioExposureResponse | null>(null);
-  const [error, setError] = useState(false);
+  // A new league type is a new read (the old error and rows are dropped); a failed re-read keeps the rows and says so.
+  const { state, retry } = useRefreshableLoad(
+    async (signal) => {
+      // The server answered, but could not read the saved leagues: a failed read, not an empty account.
+      return requireReadableSavedLeagues(await api.getPortfolioExposure(lens, signal));
+    },
+    lens,
+    0,
+    (err) => (err instanceof SavedLeaguesUnreadableError ? SAVED_LEAGUES_UNAVAILABLE_COPY.message : toUserErrorMessage(err, "Could not load exposure.")),
+  );
+  const data: PortfolioExposureResponse | null = loadData(state);
   const [sort, setSort] = useState<SortKey>("leagues");
-
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .getPortfolioExposure(lens)
-      .then((result) => {
-        if (!cancelled) setData(result);
-      })
-      .catch(() => {
-        if (!cancelled) setError(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [lens]);
+  const [pages, setPages] = useState(0);
 
   const players = useMemo(
     () => sortExposurePlayers(data?.exposure?.players ?? [], sort),
@@ -136,12 +147,8 @@ export function PortfolioExposureView({ lens = "Dynasty" }: { lens?: string }) {
     if (exposureTier) trackUse("player_exposure", "viewed", { tier: exposureTier });
   }, [exposureTier]);
 
-  if (error) {
-    return (
-      <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-        Could not load exposure. Try again in a moment.
-      </p>
-    );
+  if (state.status === "error") {
+    return <ErrorState compact message={state.message} onRetry={retry} />;
   }
   if (!data) {
     return (
@@ -173,6 +180,7 @@ export function PortfolioExposureView({ lens = "Dynasty" }: { lens?: string }) {
   }
 
   const { exposure } = data;
+  const shownCount = exposureVisibleCount(players.length, pages);
   const totalValue = exposureTotalValue(exposure.total_value);
   const positions = exposure.by_position
     .filter((p) => p.share_of_value >= 0.01)
@@ -181,6 +189,7 @@ export function PortfolioExposureView({ lens = "Dynasty" }: { lens?: string }) {
 
   return (
     <section className="flex flex-col gap-4">
+      {state.status === "ready" && state.refreshFailed ? <RefreshFailedStrip onRetry={retry} /> : null}
       <StatStrip
         columns={totalValue ? 4 : 3}
         items={[
@@ -209,20 +218,19 @@ export function PortfolioExposureView({ lens = "Dynasty" }: { lens?: string }) {
       ) : null}
       {data.skipped_leagues.length > 0 ? (
         <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-          Not included:{" "}
-          {data.skipped_leagues.map((l) => l.league_name).join(", ")}
-          {data.skipped_leagues.some((l) => l.reason === "espn_not_supported")
-            ? " (ESPN leagues aren't supported yet)"
-            : ""}
+          {exposureSkippedNote(data.skipped_leagues)}
         </p>
       ) : null}
       <PillRow
         options={SORT_OPTIONS}
         active={sort}
-        onSelect={(value) => setSort(value as SortKey)}
+        onSelect={(value) => {
+          setSort(value as SortKey);
+          setPages(0);
+        }}
       />
       <div className="flex flex-col">
-        {players.map((player) => (
+        {players.slice(0, shownCount).map((player) => (
           <ExposureRow
             key={player.player_id}
             player={player}
@@ -230,6 +238,11 @@ export function PortfolioExposureView({ lens = "Dynasty" }: { lens?: string }) {
           />
         ))}
       </div>
+      {shownCount < players.length ? (
+        <Button variant="secondary" size="sm" onClick={() => setPages((n) => n + 1)}>
+          {`Show more (${Math.min(EXPOSURE_PAGE_SIZE, players.length - shownCount)} of ${players.length - shownCount} left)`}
+        </Button>
+      ) : null}
     </section>
   );
 }

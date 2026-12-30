@@ -167,6 +167,30 @@ export function tradeIdeasLabel(position: string | null): string {
   return position ? `See trade ideas for ${position}` : "See trade ideas";
 }
 
+/** Where the My Team hero button goes. "grade" is the Trade Analyzer, the one trades page an imported league can open. */
+export type HeroStep = "waivers" | "trade-ideas" | "grade";
+
+/**
+ * The ONE hero button. With a named need it finds help on the waivers board; without one, or on a look-ahead headline
+ * (rebuilding, few weeks left), it opens trade ideas. A page the league cannot open is never offered: an imported league
+ * (no Waivers, no Trade Ideas) gets "Grade a trade" instead.
+ */
+export function heroPrimaryAction(input: {
+  lookAhead: boolean;
+  needPosition: string | null;
+  hasNeed: boolean;
+  waiversOpen: boolean;
+  tradeIdeasOpen: boolean;
+  gradeOpen: boolean;
+}): { step: HeroStep; label: string } | null {
+  const { lookAhead, needPosition, hasNeed, waiversOpen, tradeIdeasOpen, gradeOpen } = input;
+  const wantsWaivers = Boolean(needPosition) && hasNeed && !lookAhead;
+  if (wantsWaivers && waiversOpen && needPosition) return { step: "waivers", label: findHelpLabel(needPosition) };
+  if (tradeIdeasOpen) return { step: "trade-ideas", label: tradeIdeasLabel(lookAhead && needPosition ? needPosition : null) };
+  if (gradeOpen) return { step: "grade", label: "Grade a trade" };
+  return null;
+}
+
 const STATUS_WORDS: Record<string, string> = {
   Q: "Questionable",
   D: "Doubtful",

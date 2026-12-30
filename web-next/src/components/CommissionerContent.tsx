@@ -3,10 +3,12 @@
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { PageTitle } from "@/components/PageTitle";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { ModuleErrorBoundary } from "@/components/ModuleErrorBoundary";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { PillRow } from "@/components/PillRow";
@@ -27,6 +29,7 @@ import {
   bandTone,
   CONFIDENCE_LABEL,
   DRAFT_ORDER_OPTIONS,
+  DRAFT_ORDER_SAVE_FAILED,
   INTERPRETATION_LABEL,
   integrityReasonMessage,
   calendarLines,
@@ -294,16 +297,22 @@ export function CommissionerView({
   draftOrder,
   onDraftOrder,
   leagueId,
+  updating = false,
+  saveFailed = false,
 }: {
   leagueId?: string;
   data: CommissionerIntegrityResponse;
   draftOrder: DraftOrderRule;
   onDraftOrder: (value: DraftOrderRule) => void;
+  /** The data shown is the previous rule's read while the new one loads. */
+  updating?: boolean;
+  /** The last rule change did not save and the control went back. */
+  saveFailed?: boolean;
 }) {
   const { flagged, rest } = splitTeams(data.teams);
   const [showRest, setShowRest] = useState(false);
   return (
-    <>
+    <div className="flex flex-col" style={{ gap: "var(--page-gap)", opacity: updating ? 0.6 : 1 }} aria-busy={updating} data-testid="commissioner-view">
       <div className="flex items-center">
         <p className="text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="integrity-summary">
           {integritySummaryLine(data)}
@@ -328,6 +337,11 @@ export function CommissionerView({
           variant="fill"
           ariaLabel="Draft order rule"
         />
+        {saveFailed ? (
+          <p role="alert" className="text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="draft-order-save-failed">
+            {DRAFT_ORDER_SAVE_FAILED}
+          </p>
+        ) : null}
       </div>
 
       {flagged.length ? (
@@ -398,7 +412,7 @@ export function CommissionerView({
           </Collapse>
         </section>
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -406,6 +420,7 @@ export function CommissionerContent({ leagueId, leagueName, lens }: { leagueId: 
   // The saved rule (per user + league, server-side), stored with the league it belongs to: null until it loads for THIS league,
   // so the first integrity request already uses it and a league switch never reuses the last league's rule.
   const [saved, setSaved] = useState<{ leagueId: string; rule: DraftOrderRule } | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const draftOrder: DraftOrderRule | null = saved && saved.leagueId === leagueId ? saved.rule : null;
   useEffect(() => {
     let cancelled = false;
@@ -421,52 +436,77 @@ export function CommissionerContent({ leagueId, leagueName, lens }: { leagueId: 
       cancelled = true;
     };
   }, [leagueId]);
-  // Changing it saves server-side and refetches the integrity data (the key below changes).
+  // Changing it saves server-side and re-reads the integrity data for the new rule while the page stays up.
+  const latestSave = useRef(0);
   const setDraftOrder = (value: DraftOrderRule) => {
     const previous = saved;
+    const mine = ++latestSave.current;
     setSaved({ leagueId, rule: value });
-    // A failed save must not leave the screen showing a rule the server never stored.
+    setSaveFailed(false);
+    // A failed save must not leave the screen showing a rule the server never stored, and it says so.
     api.setDraftOrderRule(leagueId, value).catch(() => {
+      if (mine !== latestSave.current) return; // a newer choice took over: nothing on screen went back
       setSaved((current) => (current && current.leagueId === leagueId && current.rule === value ? previous : current));
+      setSaveFailed(true);
     });
   };
-  const [state, setState] = useState<{ key: string; data: CommissionerIntegrityResponse | null; error: string | null }>({
-    key: "",
-    data: null,
-    error: null,
-  });
-  const key = `${leagueId}|${draftOrder}`;
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    if (draftOrder === null) return;
-    let cancelled = false;
-    api
-      .getCommissionerIntegrity(leagueId, draftOrder)
-      .then((data) => {
-        if (!cancelled) setState({ key, data, error: null });
-      })
-      .catch((err) => {
-        if (!cancelled) setState({ key, data: null, error: toUserErrorMessage(err, "Could not load League integrity.") });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [leagueId, draftOrder, key, attempt]);
-
-  const ready = draftOrder !== null && state.key === key;
-  const data = ready ? state.data : null;
 
   return (
     <main className="page-shell">
       <header className="flex flex-col gap-1">
         <PageTitle page="Commissioner" leagueName={leagueName} />
       </header>
-      {!ready ? (
+      {draftOrder === null ? (
         <LoadingScreen label="league lineups" layout="list" />
-      ) : state.error || !data ? (
-        <ErrorState message={state.error || "Could not load League integrity."} onRetry={() => { setState({ key: "", data: null, error: null }); setAttempt((n) => n + 1); }} />
-      ) : data.is_premium === false ? (
+      ) : (
+        <CommissionerBody
+          leagueId={leagueId}
+          leagueName={leagueName}
+          lens={lens}
+          draftOrder={draftOrder}
+          onDraftOrder={setDraftOrder}
+          saveFailed={saveFailed}
+        />
+      )}
+    </main>
+  );
+}
+
+/**
+ * The integrity read for one league. A new rule is a new tick of the same read (lib/loadState.ts): the last good page stays up
+ * (dimmed while it is the previous rule's answer), a failed re-read only adds the quiet strip, and the Lineup check and Veto
+ * calculator below never unmount.
+ */
+function CommissionerBody({
+  leagueId,
+  leagueName,
+  lens,
+  draftOrder,
+  onDraftOrder,
+  saveFailed,
+}: {
+  leagueId: string;
+  leagueName: string;
+  lens: string;
+  draftOrder: DraftOrderRule;
+  onDraftOrder: (value: DraftOrderRule) => void;
+  saveFailed: boolean;
+}) {
+  const load = useRefreshableLoad(
+    async () => ({ rule: draftOrder, data: await api.getCommissionerIntegrity(leagueId, draftOrder) }),
+    leagueId,
+    draftOrder,
+    (err) => toUserErrorMessage(err, "Could not load League integrity."),
+  );
+  if (load.state.status === "loading") return <LoadingScreen label="league lineups" layout="list" />;
+  if (load.state.status === "error") return <ErrorState bare message={load.state.message} onRetry={load.retry} />;
+  const { data, rule } = load.state.data;
+  // True while `data` is the previous rule's read: it stays visible but dimmed, never passed off as the new rule's.
+  const updating = rule !== draftOrder;
+  return (
+    <>
+      {load.state.refreshFailed ? <RefreshFailedStrip onRetry={load.retry} /> : null}
+      {data.is_premium === false ? (
         <PremiumUpsellCard
           kicker="League integrity"
           leagueName={leagueName}
@@ -482,11 +522,18 @@ export function CommissionerContent({ leagueId, leagueName, lens }: { leagueId: 
         </>
       ) : (
         <ModuleErrorBoundary name="commissioner_integrity">
-          <CommissionerView leagueId={leagueId} data={data} draftOrder={draftOrder ?? "unknown"} onDraftOrder={setDraftOrder} />
+          <CommissionerView
+            leagueId={leagueId}
+            data={data}
+            draftOrder={draftOrder}
+            onDraftOrder={onDraftOrder}
+            updating={updating}
+            saveFailed={saveFailed}
+          />
         </ModuleErrorBoundary>
       )}
-      {ready && data && data.is_premium !== false ? <LineupCheck leagueId={leagueId} leagueName={leagueName} lens={lens} /> : null}
-      {ready && data && data.is_premium !== false ? <VetoCalculator leagueId={leagueId} lens={lens} /> : null}
-    </main>
+      {data.is_premium !== false ? <LineupCheck leagueId={leagueId} leagueName={leagueName} lens={lens} /> : null}
+      {data.is_premium !== false ? <VetoCalculator leagueId={leagueId} lens={lens} /> : null}
+    </>
   );
 }

@@ -73,6 +73,16 @@ describe("Trades > My block", () => {
     expect(onMakeOffer).toHaveBeenCalledWith("7", "v1");
   });
 
+  it("a failed roster read says so with Try again, and the retry loads the players", async () => {
+    mocked.getSimBlock.mockResolvedValue(block());
+    mocked.getSimGameTeam.mockRejectedValueOnce(new Error("down"));
+    render(<SimBlockView ctx={ctx()} onMakeOffer={vi.fn()} />);
+    expect(await screen.findByText("Your roster did not load")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Put Candidate Cal on the block" })).toBeInTheDocument();
+    expect(screen.queryByText("Your roster did not load")).toBeNull();
+  });
+
   it("a game from before the block says so instead of showing an empty tool", async () => {
     mocked.getSimBlock.mockResolvedValue({ ok: true, reason: "", enabled: false, mine: [], league: [] });
     render(<SimBlockView ctx={ctx()} onMakeOffer={vi.fn()} />);

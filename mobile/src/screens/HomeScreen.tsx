@@ -84,7 +84,7 @@ import { RowEnter } from '../components/Enter';
 import LeagueCrest from '../components/LeagueCrest';
 import { ArchivedLeaguesSection, LeagueArchiveMenu, type ArchiveResult } from '../components/LeagueArchive';
 import { useUndoableRemoval } from '../components/UndoToast';
-import { ARCHIVE_COPY, activeLeagues, archivedLeagues as pickArchivedLeagues, readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
+import { ARCHIVE_COPY, restoreWithNotice, activeLeagues, archivedLeagues as pickArchivedLeagues, readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import PhotoRow from '../components/PhotoRow';
 import { LargeTitle, SectionTitle } from '../components/TitleKit';
 import { glanceCache } from '../lib/glanceStore';
@@ -379,6 +379,8 @@ export default function HomeScreen({ navigation, route }: Props) {
 
   // Archive hides a saved league from Today, lists and the switcher; it keeps its history, still counts toward the plan cap,
   // and never touches the provider account. The list updates at once; Undo (the toast) restores it.
+  // A restore (Undo or the Restore button) that did not work: said in the Archived section, where Restore stays to try again.
+  const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
   const restoreLeague = async (leagueId: string): Promise<boolean> => {
     try {
       const result = await api.restoreSavedLeague(leagueId);
@@ -395,7 +397,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     message: () => ARCHIVE_COPY.toast,
     // The archive is already saved when the toast appears; Undo restores it.
     commit: () => {},
-    restore: (leagueId) => void restoreLeague(leagueId),
+    restore: (leagueId) => void restoreWithNotice(restoreLeague, leagueId, setRestoreNotice),
   });
 
   const archiveLeague = async (leagueId: string): Promise<ArchiveResult> => {
@@ -418,7 +420,7 @@ export default function HomeScreen({ navigation, route }: Props) {
   const handleRestore = async (leagueId: string) => {
     setRestoringId(leagueId);
     try {
-      await restoreLeague(leagueId);
+      await restoreWithNotice(restoreLeague, leagueId, setRestoreNotice);
     } finally {
       setRestoringId(null);
     }
@@ -861,7 +863,7 @@ export default function HomeScreen({ navigation, route }: Props) {
                 }}
               />
             )}
-            <ArchivedLeaguesSection leagues={archivedLeagues} busyLeagueId={restoringId} onRestore={handleRestore} />
+            <ArchivedLeaguesSection leagues={archivedLeagues} busyLeagueId={restoringId} onRestore={handleRestore} notice={restoreNotice} />
             <FriendLeaguesSection onOpen={(code) => navigation.navigate('FriendLeagueHome', { code })} />
             {/* Portfolio, folded into Home (2026-11-16 nav consolidation): standing, exposure and free standing,
                 Pro-gated exactly as the page was. Only for people with leagues to compare. */}

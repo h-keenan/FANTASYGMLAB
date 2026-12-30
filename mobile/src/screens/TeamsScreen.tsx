@@ -33,6 +33,8 @@ import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { useOrbClearance } from '../lib/orbLayout';
 import { rankingsReasonMessage } from '../lib/notReadyPages';
 import { queryKeys } from '../lib/queryKeys';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
+import { leagueRecapAvailable } from '../lib/leaguePlatform';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors } from '../theme';
@@ -264,6 +266,7 @@ function RankingsPanel({
           </View>
           {notReady || !rankings ? null : (
             <>
+              {myRosterQuery.isError ? <RefreshFailedStrip text="Couldn't find your team, so your row and summary are hidden." onRetry={() => void myRosterQuery.refetch()} testID="teams-roster-failed" /> : null}
               <RankingsHero
                 teams={rankings.teams}
                 myRosterId={myRosterId}
@@ -298,7 +301,7 @@ function RankingsPanel({
                 onSectionLayout={(board, y) => { sectionY.current[board] = y; scrollToTarget(); }}
               />
             ) : null}
-            <LeagueMore teams={rankings?.teams} leagueId={leagueId} leagueName={leagueName} onOpenRecap={() => navigation.navigate('News', { leagueId, leagueName, initialTab: 'league' })} />
+            <LeagueMore teams={rankings?.teams} leagueId={leagueId} leagueName={leagueName} onOpenRecap={leagueRecapAvailable(leagueId) ? () => navigation.navigate('News', { leagueId, leagueName, initialTab: 'league' }) : undefined} />
             <NextSteps title="Make a move" steps={['trade-hub', 'matchup']} leagueId={leagueId} leagueName={leagueName} />
           </View>
         )}

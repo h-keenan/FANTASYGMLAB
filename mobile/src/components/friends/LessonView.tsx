@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -13,6 +13,7 @@ import { ListRow, Surface } from '../kit';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import { radii } from '../../theme';
 import { api } from '../../lib/api';
+import { createLessonSaver, LESSON_SAVE_FAILED } from '../../lib/lessonProgress';
 import {
   EXAMPLE_LABEL,
   TRY_IT_LABEL,
@@ -115,12 +116,15 @@ export function LessonView({ lessonKey, onOpenLesson, onFinish }: { lessonKey: s
   const { colors } = useThemeMode();
   const lesson = lessonByKey(lessonKey);
   const [picked, setPicked] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  // One saver per lesson: the first pick saves, a failed save is tried again on the next pick.
+  const saver = useMemo(() => createLessonSaver(() => api.putLearnProgress(lessonKey), setSaveFailed), [lessonKey]);
   if (!lesson) return <FriendScroll><EmptyState icon="book-outline" title="Lesson not found" subtitle="Pick a lesson from your league." /></FriendScroll>;
   const answer = picked ? lessonAnswer(lesson, picked) : null;
   const next = nextLessonKey(lesson.key);
 
   const choose = (key: string) => {
-    if (picked === null) void api.putLearnProgress(lesson.key).catch(() => undefined);
+    saver.onPick();
     setPicked(key);
   };
 
@@ -147,6 +151,7 @@ export function LessonView({ lessonKey, onOpenLesson, onFinish }: { lessonKey: s
             ) : lesson.tryIt.hint ? (
               <AppText style={styles.body}>{lesson.tryIt.hint}</AppText>
             ) : null}
+            {saveFailed ? <AppText style={styles.body} accessibilityLiveRegion="polite" testID="lesson-save-failed">{LESSON_SAVE_FAILED}</AppText> : null}
           </View>
         </Surface>
       </View>

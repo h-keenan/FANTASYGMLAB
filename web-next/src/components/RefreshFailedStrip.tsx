@@ -11,7 +11,7 @@ export function RefreshFailedStrip({ onRetry, text = REFRESH_FAILED_TEXT, testId
   return (
     <div role="alert" className="flex items-center justify-between gap-2" data-testid={testId}>
       <p className="m-0 min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>{text}</p>
-      <Button type="button" variant="ghost" size="sm" onClick={onRetry} aria-label={`${REFRESH_FAILED_RETRY}, refresh again`} data-testid={`${testId}-retry`}>
+      <Button type="button" variant="ghost" size="sm" onClick={onRetry} aria-label={`${REFRESH_FAILED_RETRY}, refresh this`} data-testid={`${testId}-retry`}>
         {REFRESH_FAILED_RETRY}
       </Button>
     </div>

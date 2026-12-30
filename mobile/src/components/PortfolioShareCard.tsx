@@ -18,8 +18,8 @@ const MAX_LEAGUES = 5;
 const AVATAR_READY_TIMEOUT_MS = 4000;
 
 function recordLabel(league: PortfolioLeague): string {
-  if (league.wins == null && league.losses == null) return '';
-  const base = `${league.wins ?? 0}-${league.losses ?? 0}`;
+  if (league.wins == null || league.losses == null) return '';
+  const base = `${league.wins}-${league.losses}`;
   return league.ties ? `${base}-${league.ties}` : base;
 }
 

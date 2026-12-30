@@ -51,6 +51,18 @@ describe("BasketballContent", () => {
     expect(document.body.textContent).not.toMatch(/proj/i);
   });
 
+  it("re-reads when the tab comes back to the front, and says so when the unavailable state's refresh fails", async () => {
+    bb().getWeek.mockResolvedValueOnce({ ok: false, reason: "not_available" });
+    render(<BasketballContent />);
+    await screen.findByText("Basketball is not available yet");
+    expect(bb().getWeek).toHaveBeenCalledTimes(1);
+    bb().getWeek.mockRejectedValueOnce(new Error("offline"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => expect(bb().getWeek).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId("refresh-failed-strip")).toBeInTheDocument();
+    expect(screen.getByText("Basketball is not available yet")).toBeInTheDocument();
+  });
+
   it("advanced users also see the Auto tag", async () => {
     level.value = "advanced";
     bb().getWeek.mockResolvedValue(sample());

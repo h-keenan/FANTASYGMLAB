@@ -134,8 +134,9 @@ export function SimThisWeekCard({
       </section>
     );
   }
-  const pct = model.winProb == null ? 50 : Math.round(model.winProb * 100);
-  const band = bandSimNoRedTone(percentBand(pct));
+  // No projection from the server: no win bar and no percentage (the neutral tone only colours the header dot).
+  const pct = model.winProb == null ? null : Math.round(model.winProb * 100);
+  const band = bandSimNoRedTone(percentBand(pct ?? 50));
   const tone = band;
   return (
     <section className={CARD} data-testid="sim-this-week" aria-label="This week">
@@ -163,7 +164,7 @@ export function SimThisWeekCard({
         </div>
       </div>
       {model.winLabel ? <div className="flex justify-center"><ToneBadge label={model.winLabel} color={simToneColor(tone)} size="sm" testId="sim-this-week-win" /></div> : null}
-      <SimProgressBar done={pct} total={100} tone={tone} label={`${pct}% win chance`} />
+      {pct == null ? null : <SimProgressBar done={pct} total={100} tone={tone} label={`${pct}% win chance`} />}
       {model.faces.length > 0 ? (
         <div className="flex items-center gap-1" data-testid="sim-this-week-faces">
           {model.faces.map((p) => <SimFace key={p.id} player={p} size={40} onOpen={onOpenPlayer} />)}

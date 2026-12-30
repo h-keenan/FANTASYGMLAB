@@ -154,14 +154,16 @@ function MyTeamLoaded({ leagueId, leagueName, lens, lensReady, highlightPlayerId
         const previous = keepers?.round_penalty ?? 0;
         setKeeperPenaltyError(null);
         setKeepers((prev) => (prev ? { ...prev, round_penalty: penalty } : prev));
-        api
-          .setKeeperRoundPenalty(leagueId, penalty)
-          .then(() => api.getKeepers(leagueId, lens))
-          .then(setKeepers)
-          .catch(() => {
+        api.setKeeperRoundPenalty(leagueId, penalty).then(
+          () => {
+            // Saved. A failed re-read only means the keeper numbers are not refreshed; the saved choice stays on the pill.
+            api.getKeepers(leagueId, lens).then(setKeepers, () => undefined);
+          },
+          () => {
             setKeepers((prev) => (prev ? { ...prev, round_penalty: previous } : prev));
             setKeeperPenaltyError("Couldn't save the round penalty. It's back to what it was.");
-          });
+          },
+        );
       }}
       highlightPlayerId={highlightPlayerId}
     />

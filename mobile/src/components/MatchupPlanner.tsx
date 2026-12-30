@@ -35,6 +35,7 @@ import {
 } from '../lib/matchupPlanner';
 import { slotDisplayLabel } from '../lib/matchupPresentation';
 import { trackUse } from '../lib/analytics';
+import { toUserErrorMessage } from '../lib/errorMessages';
 import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
 import ErrorState from './ErrorState';
 import { SkeletonText } from './Skeleton';
@@ -109,7 +110,7 @@ export function useLineupPlanner(leagueId: string, lens: ValuationLens, matchup:
         if (ticket !== counter.current) return;
         setPlan((current) =>
           current && current.lens === lens
-            ? { ...current, busy: false, error: err instanceof Error ? err.message : 'Couldn’t update the lineup.' }
+            ? { ...current, busy: false, error: toUserErrorMessage(err, 'Couldn’t update the lineup. Try again.') }
             : current,
         );
       }
@@ -158,7 +159,7 @@ export function useLineupPlanner(leagueId: string, lens: ValuationLens, matchup:
         );
       } catch (err) {
         // Only the sheet still open on this slot hears about the failure: one the user closed (or moved to another slot) stays closed.
-        setSheet((current) => (current && current.lens === lens && current.index === index ? { lens, index, data: null, error: err instanceof Error ? err.message : 'Couldn’t load options.' } : current));
+        setSheet((current) => (current && current.lens === lens && current.index === index ? { lens, index, data: null, error: toUserErrorMessage(err, 'Couldn’t load options. Try again.') } : current));
       }
     },
     [plan, leagueId, lens],
