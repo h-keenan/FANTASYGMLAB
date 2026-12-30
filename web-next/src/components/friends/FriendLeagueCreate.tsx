@@ -51,6 +51,7 @@ export function FriendLeagueCreate() {
   const [ageBlocked, setAgeBlocked] = useState(false);
 
   if (state.status === "loading") return <main className="page-shell"><SkeletonCard lines={6} /></main>;
+  if (state.status === "error") return <main className="page-shell"><ErrorState compact message="Couldn't check friends leagues. Check your connection and try again." onRetry={state.reload} /></main>;
   if (state.status === "unavailable") {
     return (
       <main className="page-shell">

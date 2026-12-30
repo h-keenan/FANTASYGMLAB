@@ -1,9 +1,11 @@
 "use client";
 
 import { simErrorText } from "@/lib/simErrorText";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
 import { Input } from "@/components/Input";
 import { LeagueCrest } from "@/components/LeagueCrest";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
@@ -136,4 +138,31 @@ export function BirthdayCheck({ onPassed, onBlocked }: { onPassed: () => void; o
 
 export function envelopeError(res: FriendEnvelope): string {
   return friendReasonMessage(res.reason, res.field);
+}
+
+/** Why a league page has nothing to show. Each one says what happened and offers the next step (never a dead end). */
+export type FriendGoneReason = "league_not_found" | "not_member" | "friend_leagues_unavailable";
+
+export function FriendLeagueGone({ code, reason }: { code: string; reason: FriendGoneReason }) {
+  const router = useRouter();
+  const notMember = reason === "not_member";
+  return (
+    <main className="page-shell">
+      <EmptyState
+        title={notMember ? "You are not in this league" : reason === "league_not_found" ? "League not found" : "Friends leagues are not here yet"}
+        subtitle={
+          reason === "league_not_found"
+            ? "This league is gone. The commissioner may have closed it, or the code may be wrong."
+            : friendReasonMessage(reason)
+        }
+        centered
+        actionLabel={notMember ? "Open the invite" : "Back to my leagues"}
+        onAction={() => router.push(notMember ? `/join/${encodeURIComponent(code)}` : "/leagues")}
+      />
+    </main>
+  );
+}
+
+export function goneReason(reason: string | undefined): FriendGoneReason {
+  return reason === "not_member" ? "not_member" : reason === "league_not_found" ? "league_not_found" : "friend_leagues_unavailable";
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { shareInvite } from "@/lib/shareInvite";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLatestGate } from "@/lib/useLatestGate";
@@ -318,14 +319,8 @@ export function SimLobbyDetail({ code }: { code: string }) {
 
   const share = async () => {
     if (!lobby) return;
-    const text = lobbyShareMessage(lobby);
-    try {
-      if (typeof navigator.share === "function") await navigator.share({ text });
-      else await navigator.clipboard.writeText(text);
-    } catch (e) {
-      // Closing the share sheet is not a failure; anything else says so (the code and link are on screen).
-      if (!(e instanceof DOMException && e.name === "AbortError")) setError("Couldn't share the link. The code is on screen to share by hand.");
-    }
+    // Closing the share sheet is not a failure; anything else says so (the code and link are on screen).
+    if ((await shareInvite(lobbyShareMessage(lobby))) === "failed") setError("Couldn't share the link. The code is on screen to share by hand.");
   };
 
   const copy = async () => {
