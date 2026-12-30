@@ -50,6 +50,8 @@ export interface DayGame {
   /** "Q4 2:11", "Final" or a kickoff time ("4:25 PM"); null when the server sent none of them. */
   status: string | null;
   state: "live" | "final" | "upcoming";
+  /** The kickoff instant as the server sent it; null when it sent none. */
+  kickoffAt?: string | null;
   /** Made-up teams (the sample league): no crest is drawn for them. */
   fictional?: boolean;
 }
@@ -91,6 +93,7 @@ export function todayGames(matchup: DayMatchupInput | null | undefined): DayGame
       home: p.game_is_home ? { ...mine, score: scored ? mine.score : null } : { ...theirs, score: scored ? theirs.score : null },
       status,
       state,
+      kickoffAt: p.game_kickoff_at ?? null,
       kickoff: Number.isFinite(kickoff) ? kickoff : Number.POSITIVE_INFINITY,
     });
   }
