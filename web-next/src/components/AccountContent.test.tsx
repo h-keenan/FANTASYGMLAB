@@ -111,6 +111,15 @@ describe("AccountContent", () => {
     expect(screen.getByText(/could not tell where you subscribed/)).toBeInTheDocument();
   });
 
+  it("an unreadable plan offers Try again, which reads the account again", () => {
+    const onRetryUser = vi.fn();
+    renderContent({ user: user({ profile_status: "error" }), onRetryUser });
+    expect(screen.getByText("We could not confirm your plan. Nothing has changed.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Upgrade to Pro" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetryUser).toHaveBeenCalledTimes(1);
+  });
+
   it("offers density, theme and college football settings like the app", () => {
     renderContent({});
     expect(screen.getByRole("radiogroup", { name: "Density" })).toBeInTheDocument();

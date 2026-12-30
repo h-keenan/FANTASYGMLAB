@@ -406,11 +406,14 @@ function PlanRow({
   trialEndsAt,
   billingSource,
   onOpenBillingPortal,
+  onRetry,
 }: {
   plan: Plan;
   trialEndsAt?: string;
   billingSource?: string;
   onOpenBillingPortal: () => Promise<void>;
+  /** Read the account again when the plan could not be confirmed. */
+  onRetry?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -454,6 +457,10 @@ function PlanRow({
           <ButtonLink href="/premium" variant="primary" size="sm">
             Upgrade to Pro
           </ButtonLink>
+        ) : onRetry ? (
+          <Button variant="secondary" size="sm" type="button" onClick={onRetry}>
+            Try again
+          </Button>
         ) : null}
       </SettingsRow>
       {plan === "pro" && manage.note ? (
@@ -749,7 +756,7 @@ export function AccountContent({
                 <SettingsRow key="sleeper" icon="user" label="Sleeper username" value={sleeperUsername ? undefined : "Not linked"}>
                   <SleeperUsernameRelink current={sleeperUsername} onLinked={setLinkedUsername} />
                 </SettingsRow>,
-                <PlanRow key="plan" plan={planOf(user)} trialEndsAt={user.trial_ends_at} billingSource={user.billing_source} onOpenBillingPortal={onOpenBillingPortal} />,
+                <PlanRow key="plan" plan={planOf(user)} trialEndsAt={user.trial_ends_at} billingSource={user.billing_source} onOpenBillingPortal={onOpenBillingPortal} onRetry={onRetryUser} />,
               ]}
             </RowList>
           </SettingsGroup>
