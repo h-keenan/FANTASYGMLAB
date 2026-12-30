@@ -426,6 +426,8 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   );
 }
 
+const KEEPER_PENALTY_SAVE_FAILED = "Couldn't save the round penalty. It's back to what it was.";
+
 const KEEPER_BASIS_LABEL: Record<string, string> = {
   league_setting: 'from the league setting',
   previous_draft: "from last year's draft keepers",
@@ -438,14 +440,20 @@ function KeeperCandidatesRow({ keepers, leagueId }: { keepers: KeepersResponse; 
   const styles = useMemo(() => createStyles(colors), [colors]);
   const queryClient = useQueryClient();
   const { lens } = useValuationLens(leagueId);
+  const [penaltyError, setPenaltyError] = useState<string | null>(null);
   const onPenalty = useCallback(
     (key: string) => {
       const penalty = Number(key);
+      setPenaltyError(null);
       queryClient.setQueryData<KeepersResponse>(queryKeys.keepers(leagueId, lens), (prev) =>
         prev ? { ...prev, round_penalty: penalty } : prev,
       );
       const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.keepers(leagueId, lens) });
-      api.setKeeperRoundPenalty(leagueId, penalty).then(refresh).catch(refresh);
+      // Only a failed SAVE is reported; the refetch puts the server's value back either way.
+      api.setKeeperRoundPenalty(leagueId, penalty).then(refresh, () => {
+        setPenaltyError(KEEPER_PENALTY_SAVE_FAILED);
+        void refresh();
+      });
     },
     [leagueId, lens, queryClient],
   );
@@ -461,6 +469,11 @@ function KeeperCandidatesRow({ keepers, leagueId }: { keepers: KeepersResponse; 
         active={String(keepers.round_penalty ?? 0)}
         onChange={onPenalty}
       />
+      {penaltyError ? (
+        <AppText style={styles.disclaimer} accessibilityLiveRegion="polite" testID="keeper-penalty-save-failed">
+          {penaltyError}
+        </AppText>
+      ) : null}
       <View>
         {candidates.map((c, index) => (
           <View
