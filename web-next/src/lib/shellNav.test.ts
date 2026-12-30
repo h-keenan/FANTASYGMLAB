@@ -40,6 +40,14 @@ describe("shellTabs", () => {
     expect(tabs[0].href).toBe("/dashboard/L1?name=My%20League");
     expect(tabs[4].href).toBeUndefined();
   });
+  it("Trades opens Grade a trade for an imported league, never the 'Not available' page", () => {
+    const ctx = { leagueId: "mfl:10015:2025", leagueName: "L" };
+    expect(shellTabs(ctx).find((t) => t.key === "trades")?.href).toBe("/trade-analyzer/mfl%3A10015%3A2025?name=L");
+    expect(shellTabs({ leagueId: "L1", leagueName: "L" }).find((t) => t.key === "trades")?.href).toBe("/trade-hub/L1?name=L");
+    // It is that league's Trades root, so it has no Back into a closed page.
+    expect(shellParent("/trade-analyzer/mfl%3A10015%3A2025", ctx)).toBeNull();
+    expect(shellParent("/trade-history", ctx)?.href).toBe("/trade-analyzer/mfl%3A10015%3A2025?name=L");
+  });
   it("is Home / Fantasy Sim / News / More outside a league", () => {
     expect(shellTabs({ leagueId: null, leagueName: "" }).map((t) => t.label)).toEqual(["Your leagues", "Fantasy Sim", "News", "More"]);
   });

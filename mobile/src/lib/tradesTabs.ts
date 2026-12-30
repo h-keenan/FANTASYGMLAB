@@ -40,10 +40,11 @@ export function handoffApplied(prev: { token: unknown; id: string }, next: { tok
 }
 
 /**
- * The note shown above Grade a trade when an imported league is opened on Ideas or Finder (a deep link, the orb, the
- * footer): those tabs are not offered for it, so say why instead of silently showing another tab. Null for Sleeper.
+ * The note shown above Grade a trade when an imported league is opened on Ideas or Finder (a deep link, a
+ * highlighted player): those tabs are not offered for it, so say why instead of silently showing another tab. Null for
+ * Sleeper, and null when nothing was asked for (simply opening Trades is not a request for a missing tab).
  */
 export function importedTradesNotice(platformLabel: string, requested: TradesTab | null | undefined): string | null {
-  if (!platformLabel) return null;
+  if (!platformLabel || !requested) return null;
   return requested === 'make' ? null : importedTradesTabNotice(platformLabel);
 }

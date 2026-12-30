@@ -47,7 +47,7 @@ export default function TradesScreen({ route, navigation }: Props) {
   // Imported leagues (lib/leaguePlatform.ts) only have Trade Analyzer: Ideas and Finder need Sleeper-only league data, so
   // the strip does not offer them (the shared list in lib/pageFamilies.ts) and a request for one is explained below.
   const espn = isEspnLeagueId(leagueId);
-  const hiddenTabNotice = importedTradesNotice(importedPlatformLabel(leagueId), tabForNavigation(route.params) ?? 'block');
+  const hiddenTabNotice = importedTradesNotice(importedPlatformLabel(leagueId), tabForNavigation(route.params));
   const firstTab: TradesTab = espn ? 'make' : (initialTab ?? 'block');
   const [activeTab, setActiveTab] = useState<TradesTab>(firstTab);
   const [visitedTabs, setVisitedTabs] = useState<Set<TradesTab>>(() => new Set<TradesTab>([firstTab]));

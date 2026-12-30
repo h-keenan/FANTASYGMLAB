@@ -23,6 +23,14 @@ describe("NextSteps", () => {
     expect(screen.getByRole("link", { name: /See news on your players/ })).toHaveAttribute("href", "/dashboard/9?name=L#alerts");
   });
 
+  it("never offers an imported league a page it cannot open", () => {
+    const { container, rerender } = render(<NextSteps steps={["waivers", "trade-hub", "my-team"]} leagueId="espn:1:2026" leagueName="L" />);
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /Review your roster/ })).toBeInTheDocument();
+    rerender(<NextSteps steps={["trade-finder", "trade-hub"]} leagueId="espn:1:2026" leagueName="L" />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("builds the roster link", () => {
     expect(nextStepHref("my-team", "9", "A B")).toBe("/my-team/9?name=A%20B");
   });

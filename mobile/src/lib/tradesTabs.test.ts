@@ -53,10 +53,17 @@ test('an imported league opened on Ideas or Finder is told why Grade a trade is 
   assert.match(String(importedTradesNotice('MFL', 'search')), /Grade a trade works/);
   assert.equal(importedTradesNotice('ESPN', 'make'), null);
   assert.equal(importedTradesNotice('', 'block'), null);
+  assert.equal(importedTradesNotice('ESPN', null), null);
 });
 
 test('the Trades host shows the notice and no longer carries an unused tab list', () => {
   const src = readFileSync(join(import.meta.dirname, '../screens/TradesScreen.tsx'), 'utf8');
   assert.match(src, /importedTradesNotice\(/);
   assert.doesNotMatch(src, /const tabOptions/);
+});
+
+test('next-step buttons never offer an imported league a page it cannot open', () => {
+  const src = readFileSync(join(import.meta.dirname, '../components/NextSteps.tsx'), 'utf8');
+  assert.match(src, /espnRouteSupported\(NEXT_STEPS\[step\]\.route\) && step !== 'trade-hub' && step !== 'trade-finder'/);
+  assert.match(src, /open\.map\(\(step\)/);
 });
