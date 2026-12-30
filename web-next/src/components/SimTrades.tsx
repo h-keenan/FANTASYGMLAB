@@ -428,15 +428,16 @@ function MakerSheet({ id, centre, runner, start, onClose }: { id: string; centre
 
 // ------------------------------------------------------------------------------------------------------------ the page
 
-function OfferRow({ offer, onOpen }: { offer: TradeOffer; onOpen: (o: TradeOffer) => void }) {
-  const tag = offerTag(offer);
+/** `showState`: the folded lists mix finished offers, so each row says how it ended; the open sections already say it in their title. */
+function OfferRow({ offer, showState, onOpen }: { offer: TradeOffer; showState: boolean; onOpen: (o: TradeOffer) => void }) {
+  const tag = showState ? offerTag(offer) : "";
   const other = offer.direction === "league" ? offer.from_team.name : offerSides(offer).other.name;
   return (
     <ListRow
       avatar={<SimTeamLogo name={other} size="row" />}
       title={offerTitle(offer)}
       subtitle={offerRowLine(offer)}
-      trailing={tag ? <Tag label={tag} tone={offer.status === "open" && offer.direction === "incoming" ? "accent" : "neutral"} /> : undefined}
+      trailing={tag ? <Tag label={tag} /> : undefined}
       onPress={() => onOpen(offer)}
       ariaLabel={`${offerTitle(offer)}, ${offerRowLine(offer)}`}
       testId={`trade-offer-${offer.id}`}
@@ -469,13 +470,13 @@ function TradesContent({ id, centre, reload }: { id: string; centre: TradeCentre
         s.collapsed ? (
           <ul key={s.key} className="m-0 flex list-none flex-col p-0">
             <ExpandRow title={s.title} label={s.title} value={String(s.offers.length)} testId={`trades-section-${s.key}`}>
-              <div className="flex flex-col">{s.offers.map((o) => <OfferRow key={o.id} offer={o} onOpen={(x) => setOpen(x.id)} />)}</div>
+              <div className="flex flex-col">{s.offers.map((o) => <OfferRow key={o.id} offer={o} showState={s.collapsed} onOpen={(x) => setOpen(x.id)} />)}</div>
             </ExpandRow>
           </ul>
         ) : (
           <section key={s.key} className="flex flex-col gap-2" data-testid={`trades-section-${s.key}`}>
             <SectionHeading>{s.title}</SectionHeading>
-            <Surface padding="none">{s.offers.map((o) => <OfferRow key={o.id} offer={o} onOpen={(x) => setOpen(x.id)} />)}</Surface>
+            <Surface padding="none">{s.offers.map((o) => <OfferRow key={o.id} offer={o} showState={s.collapsed} onOpen={(x) => setOpen(x.id)} />)}</Surface>
           </section>
         ),
       )}

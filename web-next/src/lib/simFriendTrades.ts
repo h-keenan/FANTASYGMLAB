@@ -435,9 +435,11 @@ export function offerSideLists(offer: TradeOffer): { title: string; players: Tra
   return [{ title: TRADES_YOU_SEND, players: s.send }, { title: TRADES_YOU_GET, players: s.get }];
 }
 
-/** The rules in one line: deadline and who reviews. */
+/** The rules in two short sentences: until when, and who reviews. */
 export function tradeRulesLine(centre: Pick<TradeCentre, "rules">): string {
-  return `${TRADES_DEADLINE_LABEL}: ${centre.rules.deadline.text}. ${TRADES_REVIEW_LABEL}: ${centre.rules.review.text}.`;
+  const until = centre.rules.deadline.text;
+  const first = /^After /.test(until) ? `The trade deadline is after ${until.slice(6)}` : until;
+  return `${first}. ${centre.rules.review.text}.`;
 }
 
 /** The short tag on a row: what state the offer is in. */

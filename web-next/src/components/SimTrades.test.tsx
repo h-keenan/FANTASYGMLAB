@@ -59,7 +59,7 @@ const apiMock = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
 
-import { FriendLeagueInfo } from "./SimFriendLeagueParts";
+import { FriendTradesRow } from "./SimFriendLeagueParts";
 import { SimLeagueDetail } from "./SimLeaguesContent";
 import { SimLobbyDetail } from "./SimLobbyContent";
 import { SimLeagueTrades } from "./SimTrades";
@@ -111,15 +111,33 @@ describe("the entry on the league home", () => {
     expect(rules).toHaveTextContent("Trade review: The commissioner can approve or veto every trade");
   });
 
-  it("shows the Trades row above the commissioner row, and either alone", () => {
-    const base = { friend: { ...FRIEND_EXTRAS, is_host: true } };
-    render(<FriendLeagueInfo {...base} leagueId="L1" trades={COUNTERS_NORMAL} />);
+  it("stands above the table, so an offer that waits is seen first, and tags the number waiting", async () => {
+    apiMock.getLeagueHome.mockResolvedValue(HOME_WITH_TRADES);
+    render(<SimLeagueDetail id={ID} />);
+    const entry = await screen.findByTestId("trades-entry");
+    expect(entry.compareDocumentPosition(screen.getByText("Standings")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(entry).getByText("2")).toBeInTheDocument();
+  });
+
+  it("draws nothing by itself without a trades block", () => {
+    const friend = { ...FRIEND_EXTRAS, is_host: true };
+    const { container, rerender } = render(<FriendTradesRow friend={friend} leagueId="L1" trades={null} />);
+    expect(container).toBeEmptyDOMElement();
+    rerender(<FriendTradesRow friend={friend} leagueId="L1" trades={COUNTERS_NORMAL} />);
     expect(screen.getByTestId("trades-entry")).toBeInTheDocument();
-    expect(screen.queryByTestId("commissioner-entry")).toBeNull();
   });
 });
 
 describe("the trade page", () => {
+  it("open sections say the state once, in their title; folded ones tag each row with how it ended", async () => {
+    centres(CENTRE_NORMAL);
+    render(<SimLeagueTrades id={ID} />);
+    expect(within(await screen.findByTestId("trades-section-incoming")).queryByText("Your answer")).toBeNull();
+    expect(within(screen.getByTestId("trades-section-outgoing")).queryByText("Sent")).toBeNull();
+    fireEvent.click(screen.getByTestId("trades-section-league-toggle"));
+    expect(await screen.findByText("Done")).toBeInTheDocument();
+  });
+
   it("orders what waits for you, what waits for the commissioner, then your open offers, and folds the rest", async () => {
     centres({ ...CENTRE_NORMAL, waiting: [{ ...OFFER_OUTGOING, id: "w1", direction: "league", status: "review", can: { ...OFFER_OUTGOING.can, cancel: false }, review: { waiting: true, auto_at: "2027-01-13T14:00:00Z", paused: false, text: "" } }] });
     render(<SimLeagueTrades id={ID} />);

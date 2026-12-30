@@ -21,7 +21,7 @@ import Tag from './Tag';
 import { useNotice } from './NoticeToast';
 import { LeagueScroll, NotOpen, ReportReasonChips, useLeagueStyles } from './SimLeagueChrome';
 import { SeasonResult, SimRankCard } from './SimLeagueRankViews';
-import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner } from './SimFriendLeagueParts';
+import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner, FriendTradesRow } from './SimFriendLeagueParts';
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
@@ -112,7 +112,7 @@ export function LeaguePlayerRow({ player, action, subtitle, onPress, divider }: 
     <ListRow
       avatar={<LeaguePlayerPhoto player={player} />}
       title={player.name}
-      subtitle={status ? `${sub} · ${status}` : sub}
+      subtitle={sub}
       trailing={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           <PositionBadge position={player.pos} />
@@ -124,7 +124,7 @@ export function LeaguePlayerRow({ player, action, subtitle, onPress, divider }: 
       chevron={false}
       onPress={onPress}
       divider={divider}
-      accessibilityLabel={`${player.name}, ${player.pos}, ${sub}`}
+      accessibilityLabel={[player.name, player.pos, sub, status].filter(Boolean).join(', ')}
     />
   );
 }
@@ -555,9 +555,10 @@ function DayView({ id, day, friend, trades, reload, onLineup, onPlayers, onLeft,
           </View>
         </Surface>
       ) : null}
+      {friend ? <FriendTradesRow friend={friend} trades={trades} onTrades={onTrades} /> : null}
       <SectionHeading title="Standings" caption={standingsNote(day)} />
       <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
-      {friend ? <FriendLeagueInfo friend={friend} onCommissioner={onCommissioner} trades={trades} onTrades={onTrades} /> : null}
+      {friend ? <FriendLeagueInfo friend={friend} onCommissioner={onCommissioner} /> : null}
       {friend ? <FriendLeaveControl leagueId={id} onLeft={onLeft} /> : null}
       <ReportNameSheet leagueId={id} rows={day.standings} open={reporting} onClose={() => setReporting(false)} onSent={() => reload()} />
     </>
@@ -584,7 +585,8 @@ function FinalView({ id, day, friend, trades, result, reload, onLeft, onOpenLeag
           <Button label={mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE} variant="secondary" onPress={onLeft} />
         </View>
       </Surface>
-      {friend ? <FriendLeagueInfo friend={friend} onCommissioner={onCommissioner} trades={trades} onTrades={onTrades} /> : null}
+      {friend ? <FriendTradesRow friend={friend} trades={trades} onTrades={onTrades} /> : null}
+      {friend ? <FriendLeagueInfo friend={friend} onCommissioner={onCommissioner} /> : null}
       <SectionHeading title="Final table" />
       <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
       <ReportNameSheet leagueId={id} rows={day.standings} open={reporting} onClose={() => setReporting(false)} onSent={() => reload()} />

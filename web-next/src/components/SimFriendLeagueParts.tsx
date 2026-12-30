@@ -51,25 +51,25 @@ export function FriendPausedBanner({ league, friend }: { league: { paused?: bool
   );
 }
 
+/** The way to the trade page, with the offers that wait for you first. Draws nothing when trades are off. */
+export function FriendTradesRow({ friend, leagueId, trades }: { friend: FriendLeagueExtras; leagueId: string; trades?: TradeCounters | null }) {
+  if (!trades || !tradesEntryShown(trades)) return null;
+  const badge = tradesEntryBadge(trades);
+  return (
+    <Surface padding="none">
+      <ListRow title={TRADES_TITLE} subtitle={tradesEntryLine(trades, friend.is_host)} trailing={badge ? <Tag label={badge} tone="accent" /> : undefined} href={tradesPath(leagueId)} testId="trades-entry" />
+    </Surface>
+  );
+}
+
 /** Host, settings in words and the change list: what a member of a friend league sees on the league's home. */
-export function FriendLeagueInfo({ friend, leagueId, trades }: { friend: FriendLeagueExtras; leagueId?: string; trades?: TradeCounters | null }) {
+export function FriendLeagueInfo({ friend, leagueId }: { friend: FriendLeagueExtras; leagueId?: string }) {
   const host = friendHostLine(friend);
-  const showCommissioner = Boolean(leagueId && commissionerEntryShown(friend));
-  const showTrades = Boolean(leagueId && trades && tradesEntryShown(trades));
   return (
     <>
-      {leagueId && (showCommissioner || showTrades) ? (
+      {leagueId && commissionerEntryShown(friend) ? (
         <Surface padding="none">
-          {showTrades && trades ? (
-            <ListRow
-              title={TRADES_TITLE}
-              subtitle={tradesEntryLine(trades, friend.is_host)}
-              trailing={tradesEntryBadge(trades) ? <Tag label={tradesEntryBadge(trades)} tone="accent" /> : undefined}
-              href={tradesPath(leagueId)}
-              testId="trades-entry"
-            />
-          ) : null}
-          {showCommissioner ? <ListRow title={COMMISSIONER_TITLE} subtitle={COMMISSIONER_ENTRY_NOTE} href={commissionerPath(leagueId)} testId="commissioner-entry" /> : null}
+          <ListRow title={COMMISSIONER_TITLE} subtitle={COMMISSIONER_ENTRY_NOTE} href={commissionerPath(leagueId)} testId="commissioner-entry" />
         </Surface>
       ) : null}
       <FriendSettingsSummary view={friend.settings} rules={ruleLines(friend.rules)} action={host ? <span className="text-caption" style={muted} data-testid="friend-host">{host}</span> : undefined} />

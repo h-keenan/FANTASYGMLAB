@@ -417,15 +417,16 @@ function MakerSheet({ id, centre, runner, start, onClose }: { id: string; centre
 
 // ------------------------------------------------------------------------------------------------------------ the page
 
-function OfferRow({ offer, onOpen, divider }: { offer: TradeOffer; onOpen: (o: TradeOffer) => void; divider: boolean }) {
-  const tag = offerTag(offer);
+/** `showState`: the folded lists mix finished offers, so each row says how it ended; the open sections already say it in their title. */
+function OfferRow({ offer, showState, onOpen, divider }: { offer: TradeOffer; showState: boolean; onOpen: (o: TradeOffer) => void; divider: boolean }) {
+  const tag = showState ? offerTag(offer) : '';
   const other = offer.direction === 'league' ? offer.from_team.name : offerSides(offer).other.name;
   return (
     <ListRow
       avatar={<SimTeamLogo name={other} size="row" />}
       title={offerTitle(offer)}
       subtitle={offerRowLine(offer)}
-      trailing={tag ? <Tag label={tag} tone={offer.status === 'open' && offer.direction === 'incoming' ? 'accent' : 'neutral'} /> : undefined}
+      trailing={tag ? <Tag label={tag} /> : undefined}
       onPress={() => onOpen(offer)}
       accessibilityLabel={`${offerTitle(offer)}, ${offerRowLine(offer)}`}
       divider={divider}
@@ -434,8 +435,8 @@ function OfferRow({ offer, onOpen, divider }: { offer: TradeOffer; onOpen: (o: T
   );
 }
 
-function OfferRows({ offers, onOpen }: { offers: TradeOffer[]; onOpen: (o: TradeOffer) => void }) {
-  return <>{offers.map((o, i) => <OfferRow key={o.id} offer={o} onOpen={onOpen} divider={listRowDivider(i, offers.length)} />)}</>;
+function OfferRows({ offers, showState = false, onOpen }: { offers: TradeOffer[]; showState?: boolean; onOpen: (o: TradeOffer) => void }) {
+  return <>{offers.map((o, i) => <OfferRow key={o.id} offer={o} showState={showState} onOpen={onOpen} divider={listRowDivider(i, offers.length)} />)}</>;
 }
 
 function TradesContent({ id, centre, reload }: { id: string; centre: TradeCentre; reload: () => void }) {
@@ -463,7 +464,7 @@ function TradesContent({ id, centre, reload }: { id: string; centre: TradeCentre
       {sections.map((s) =>
         s.collapsed ? (
           <ExpandRow key={s.key} title={s.title} label={s.title} value={String(s.offers.length)} testID={`trades-section-${s.key}`}>
-            <OfferRows offers={s.offers} onOpen={(x) => setOpen(x.id)} />
+            <OfferRows offers={s.offers} showState onOpen={(x) => setOpen(x.id)} />
           </ExpandRow>
         ) : (
           <View key={s.key} style={styles.tight} testID={`trades-section-${s.key}`}>

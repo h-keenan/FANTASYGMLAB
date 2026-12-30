@@ -13,7 +13,7 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { AiSeatMark, LeagueStandings, ReportNameSheet, muted } from "@/components/SimLeagueParts";
 import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
 import { SimRankCard, SeasonResult } from "@/components/SimLeagueRanks";
-import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner } from "@/components/SimFriendLeagueParts";
+import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner, FriendTradesRow } from "@/components/SimFriendLeagueParts";
 import { SimTeamIdentity, SimTeamLogo } from "@/components/SimTeamIdentity";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { DeskColumns } from "@/components/ui/DeskColumns";
@@ -469,9 +469,10 @@ function DayView({ id, day, friend, trades, reload }: { id: string; day: LeagueD
         }
         side={
           <>
+            {friend ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} /> : null}
             <SectionHeading note={standingsNote(day)}>Standings</SectionHeading>
             <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
-            {friend ? <FriendLeagueInfo friend={friend} leagueId={id} trades={trades} /> : null}
+            {friend ? <FriendLeagueInfo friend={friend} leagueId={id} /> : null}
             {friend ? <FriendLeaveControl leagueId={id} onLeft={() => router.replace("/sim-leagues")} /> : null}
           </>
         }
@@ -505,7 +506,8 @@ function FinalView({ id, day, friend, trades, result, reload }: { id: string; da
               <ButtonLink href="/sim-leagues" variant="secondary" fullWidth>{mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE}</ButtonLink>
             </div>
           </Surface>
-          {friend ? <FriendLeagueInfo friend={friend} leagueId={id} trades={trades} /> : null}
+          {friend ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} /> : null}
+          {friend ? <FriendLeagueInfo friend={friend} leagueId={id} /> : null}
           </>
         }
         side={

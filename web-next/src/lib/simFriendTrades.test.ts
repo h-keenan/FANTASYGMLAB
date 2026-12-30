@@ -141,7 +141,7 @@ describe("simFriendTrades", () => {
   });
 
   T("the rules read in one line", () => {
-    EQ(tradeRulesLine(CENTRE_NORMAL), "Trade deadline: After week 10. Trade review: Trades go through when both managers agree.");
+    EQ(tradeRulesLine(CENTRE_NORMAL), "The trade deadline is after week 10. Trades go through when both managers agree.");
   });
 
   T("sums and names", () => {

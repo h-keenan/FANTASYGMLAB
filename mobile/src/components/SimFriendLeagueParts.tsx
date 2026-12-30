@@ -53,26 +53,25 @@ export function FriendPausedBanner({ league, friend }: { league: { paused?: bool
   );
 }
 
-export function FriendLeagueInfo({ friend, onCommissioner, trades, onTrades }: { friend: FriendLeagueExtras; onCommissioner?: () => void; trades?: TradeCounters | null; onTrades?: () => void }) {
+/** The way to the trade screen, with the offers that wait for you first. Draws nothing when trades are off. */
+export function FriendTradesRow({ friend, trades, onTrades }: { friend: FriendLeagueExtras; trades?: TradeCounters | null; onTrades: () => void }) {
+  if (!trades || !tradesEntryShown(trades)) return null;
+  const badge = tradesEntryBadge(trades);
+  return (
+    <Surface padding="none">
+      <ListRow title={TRADES_TITLE} subtitle={tradesEntryLine(trades, friend.is_host)} trailing={badge ? <Tag label={badge} tone="accent" /> : undefined} onPress={onTrades} divider={false} testID="trades-entry" />
+    </Surface>
+  );
+}
+
+export function FriendLeagueInfo({ friend, onCommissioner }: { friend: FriendLeagueExtras; onCommissioner?: () => void }) {
   const styles = useFriendStyles();
   const host = friendHostLine(friend);
-  const showCommissioner = Boolean(onCommissioner && commissionerEntryShown(friend));
-  const showTrades = Boolean(onTrades && trades && tradesEntryShown(trades));
   return (
     <>
-      {showCommissioner || showTrades ? (
+      {onCommissioner && commissionerEntryShown(friend) ? (
         <Surface padding="none">
-          {showTrades && trades ? (
-            <ListRow
-              title={TRADES_TITLE}
-              subtitle={tradesEntryLine(trades, friend.is_host)}
-              trailing={tradesEntryBadge(trades) ? <Tag label={tradesEntryBadge(trades)} tone="accent" /> : undefined}
-              onPress={onTrades}
-              divider={showCommissioner}
-              testID="trades-entry"
-            />
-          ) : null}
-          {showCommissioner ? <ListRow title={COMMISSIONER_TITLE} subtitle={COMMISSIONER_ENTRY_NOTE} onPress={onCommissioner} divider={false} testID="commissioner-entry" /> : null}
+          <ListRow title={COMMISSIONER_TITLE} subtitle={COMMISSIONER_ENTRY_NOTE} onPress={onCommissioner} divider={false} testID="commissioner-entry" />
         </Surface>
       ) : null}
       <FriendSettingsSummary view={friend.settings} rules={ruleLines(friend.rules)} action={host ? <AppText style={styles.caption} testID="friend-host">{host}</AppText> : undefined} />
