@@ -172,7 +172,13 @@ export default function BasketballScreen() {
   if (load.status === 'loading') return shell(<SkeletonRows />);
   if (load.status === 'error') return shell(<ErrorState message={load.message} onRetry={() => { setLoad(LOAD_LOADING); void refresh(); }} />);
   if (!load.data) {
-    return shell(<EmptyState icon="basketball-outline" title={BB_COPY.unavailableTitle} subtitle={BB_COPY.unavailableBody} />);
+    // "Unavailable" is a stored answer; a later failed refresh keeps it but says the refresh failed, so offline never reads as unavailable alone.
+    return shell(
+      <>
+        {load.refreshFailed ? <RefreshFailedStrip onRetry={() => { setLoad((cur) => loadRetrying(cur)); void refresh(); }} /> : null}
+        <EmptyState icon="basketball-outline" title={BB_COPY.unavailableTitle} subtitle={BB_COPY.unavailableBody} />
+      </>,
+    );
   }
 
   const week = load.data;

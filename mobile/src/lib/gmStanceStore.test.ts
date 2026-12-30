@@ -1,6 +1,8 @@
 // Run with: node --experimental-strip-types --test src/lib/gmStanceStore.test.ts
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { createStanceStore, RETRY_AFTER_MS } from './gmStanceStore.ts';
 
@@ -114,4 +116,21 @@ test('a failed first save with nothing cached removes the optimistic entry', asy
   store.set('a', 'contend');
   await new Promise((r) => setImmediate(r));
   assert.equal(store.getEntry('a'), undefined);
+});
+
+test('a failed save made before the first read landed leaves the stance unknown and failed, so the retry offer shows', async () => {
+  const { store } = setup(async () => ({ stance: '' }), async () => {
+    throw new Error('nope');
+  });
+  store.set('a', 'rebuild');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(store.getEntry('a'), undefined);
+  assert.equal(store.hasLoadFailed('a'), true);
+});
+
+test('the Analyzer and Finder offer the retry when the team direction could not be read', async () => {
+  for (const file of ['TradeAnalyzerScreen', 'TradeFinderScreen']) {
+    const src = readFileSync(join(import.meta.dirname, `../screens/${file}.tsx`), 'utf8');
+    assert.match(src, /<StanceUnreadStrip leagueId=\{leagueId\} \/>/, file);
+  }
 });

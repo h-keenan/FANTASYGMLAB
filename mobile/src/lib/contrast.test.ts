@@ -43,6 +43,9 @@ for (const name of ['darkColors', 'lightColors'] as const) {
       assert.ok(contrastRatio(rgb(c.accentSoft), rgb(c.backgroundElevated)) >= 4.5);
     });
   }
+  test(`${name}: the soft accent text variant clears 4.5:1 on the page and the card`, () => {
+    for (const s of ['background', 'surface']) assert.ok(contrastRatio(rgb(c.accentSoft), rgb(c[s])) >= 4.5, `accentSoft on ${s}`);
+  });
   test(`${name}: ink on a filled accent button clears 4.5:1`, () => {
     assert.ok(contrastRatio(rgb(c.onAccent), rgb(c.accentStrong)) >= 4.5);
   });

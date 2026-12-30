@@ -9,7 +9,7 @@ import TradeAnalyzerScreen from './TradeAnalyzerScreen';
 import TradeFinderScreen from './TradeFinderScreen';
 import TradeHubScreen from './TradeHubScreen';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
-import { TRADES_TAB_OPTIONS, type TradesTab } from '../lib/tradesTabs';
+import { TRADES_TAB_OPTIONS, tabForNavigation, type TradesTab } from '../lib/tradesTabs';
 import { setShowingTradesPane } from '../lib/tradeShortcuts';
 import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -62,10 +62,13 @@ export default function TradesScreen({ route, navigation }: Props) {
     setShowingTradesPane(activeTab);
     return () => setShowingTradesPane(null);
   }, [activeTab]);
-  // Picked from the GM orb while Trades is already open.
+  // Every navigation to Trades is a new request, even with equal params (the GM orb, Today, a trade idea): the effect keys on the params object, which each navigate replaces, so a repeat tap re-opens its tab. A re-render keeps the same object, so a local tab switch is never overridden.
+  const params = route.params;
   useEffect(() => {
-    if (initialTab && !espn) onChangeTab(initialTab);
-  }, [initialTab, espn, onChangeTab]);
+    if (espn) return;
+    const target = tabForNavigation(params);
+    if (target) onChangeTab(target);
+  }, [params, espn, onChangeTab]);
 
   useScreenHeaderTitle(navigation, 'Trade Hub', leagueName);
 
@@ -105,7 +108,7 @@ export default function TradesScreen({ route, navigation }: Props) {
       <View style={styles.contentArea}>
         {visitedTabs.has('block') ? (
           <View style={[styles.tabPane, activeTab !== 'block' && styles.tabPaneHidden]}>
-            <TradeHubScreen leagueId={leagueId} leagueName={leagueName} navigation={navigation} highlightPlayerId={highlightPlayerId} />
+            <TradeHubScreen leagueId={leagueId} leagueName={leagueName} navigation={navigation} highlightPlayerId={highlightPlayerId} presetToken={route.params} />
           </View>
         ) : null}
         {visitedTabs.has('search') ? (
@@ -127,6 +130,7 @@ export default function TradesScreen({ route, navigation }: Props) {
               leagueName={leagueName}
               navigation={navigation}
               active={activeTab === 'make'}
+              presetToken={route.params}
               quickAddPlayer={initialTab === 'make' ? tradePlayer : undefined}
               offerPrefill={initialTab === 'make' ? offerPrefill : undefined}
               multiPrefill={initialTab === 'make' ? multiPrefill : undefined}

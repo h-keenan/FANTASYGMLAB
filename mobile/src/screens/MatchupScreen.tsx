@@ -112,13 +112,13 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Matchup'>;
  */
 
 // Reasons that are specific to the matchup read; the link, empty roster and no player data reasons come from lib/notReadyMessages.ts.
-const MATCHUP_ONLY_MESSAGES: Record<string, string> = {
+const matchupOnlyMessages = (platform: string): Record<string, string> => ({
   no_current_week: "This league hasn't started a week yet.",
-  no_matchup_data: "Sleeper doesn't have matchups posted for this week yet.",
+  no_matchup_data: `${platform} doesn't have matchups posted for this week yet.`,
   roster_not_in_matchups: "Your roster isn't in this week's matchup list.",
   bye_week: "You're not paired against anyone this week.",
   opponent_roster_missing: "Couldn't load your opponent's roster right now. Try again in a bit.",
-};
+});
 
 const MOVES_PREVIEW_COUNT = 3;
 
@@ -319,7 +319,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
           title={
             reason === 'bye_week'
               ? matchupByeMessage(matchup?.playoff_bracket)
-              : (matchupReasonMessage(reason) ?? MATCHUP_ONLY_MESSAGES[reason] ?? "Couldn't build this week's matchup for this league yet.")
+              : (matchupReasonMessage(reason) ?? matchupOnlyMessages(leaguePlatformName(leagueId))[reason] ?? "Couldn't build this week's matchup for this league yet.")
           }
           subtitle={next.subtitle}
           actionLabel={matchupActionLabel(next.action)}
