@@ -109,6 +109,7 @@ export default function TradesScreen({ route, navigation }: Props) {
               leagueName={leagueName}
               navigation={navigation}
               presetPlayerId={initialTab === 'search' ? tradePlayer?.player_id : undefined}
+              presetToken={route.params}
             />
           </View>
         ) : null}

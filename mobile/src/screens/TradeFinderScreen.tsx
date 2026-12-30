@@ -73,6 +73,8 @@ interface Props {
   /** PlayerDetail / Players "Find trades" (tap-depth audit #2): pre-selects
    * this player of yours once the roster loads and runs the search. */
   presetPlayerId?: string;
+  /** Changes on every "Find trades" tap (the route's params object), so the same player applies again each time. */
+  presetToken?: unknown;
 }
 
 const CONFIDENCE_LEVELS: Record<string, number> = { high: 3, medium: 2, low: 1 };
@@ -398,7 +400,7 @@ function ResultCard({
  * modules.trade_hub_engine.generate_trade_finder_records), just restricted
  * to whatever the caller picks here instead of the unrestricted pool.
  */
-export default function TradeFinderScreen({ leagueId, leagueName, navigation, presetPlayerId }: Props) {
+export default function TradeFinderScreen({ leagueId, leagueName, navigation, presetPlayerId, presetToken }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
 
@@ -443,7 +445,8 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
             // for in-season trades (GET .../my-team's additive trade_window).
             setRosterNotice(result.trade_window.message || 'Trade deadline has passed; trades reopen after the season.');
           } else {
-            setRoster([...result.starters, ...result.bench]);
+            // Most valuable first, like the website: the players worth offering lead.
+            setRoster([...result.starters, ...result.bench].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)));
             // Your own picks to offer — GET .../draft-picks already reflects
             // Sleeper's traded-picks ownership. Never fatal: a failed pick
             // fetch just leaves player-only search.
@@ -545,17 +548,19 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   useEffect(() => {
     if (ideas !== null && !searching) listRef.current?.scrollToOffset({ offset: Math.max(0, resultsY.current - spacing.sm), animated: true });
   }, [ideas, searching]);
-  const appliedPresetId = useRef<string | null>(null);
+  // One apply per tap: keyed on the tap's token, not the player id, so tapping Find trades for the same player again applies again.
+  const appliedPreset = useRef<unknown>(null);
   useEffect(() => {
-    if (loadingRoster || !presetPlayerId || appliedPresetId.current === presetPlayerId) return;
-    appliedPresetId.current = presetPlayerId;
+    const token = presetToken ?? presetPlayerId;
+    if (loadingRoster || !presetPlayerId || appliedPreset.current === token) return;
+    appliedPreset.current = token;
     if (!roster.some((p) => p.player_id === presetPlayerId)) return;
     setSelectedIds(new Set([presetPlayerId]));
     setSelectedPickIds(new Set());
     void search([presetPlayerId]);
     // `search` is recreated every render; the ref guard makes this one-shot.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadingRoster, presetPlayerId, roster]);
+  }, [loadingRoster, presetPlayerId, presetToken, roster]);
 
   const openPlayer = (asset: PresentationAsset) =>
     openQuickView(assetToRankedPlayer(asset), { leagueId, leagueName });
@@ -600,7 +605,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
     );
   }
 
-  if (rosterError) {
+  if (rosterError && roster.length === 0) {
     return (
       <View style={[styles.center]}>
         <ErrorState title="Couldn't load your roster" message={rosterError} onRetry={() => setRosterReloadToken((n) => n + 1)} />
@@ -625,6 +630,8 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
         // The page is a stack of modules (the website's order), not one long list: the roster rows mount in steps inside their module.
         ListHeaderComponent={
           <View>
+        {rosterError ? <RefreshFailedStrip onRetry={() => setRosterReloadToken((n) => n + 1)} /> : null}
+        {roster.length > 0 && selectionCount === 0 ? <AppText style={styles.hint}>Select players or picks to start.</AppText> : null}
         {roster.length === 0 ? (
           <EmptyState icon="people-outline" title="No roster found" subtitle={EMPTY_COPY.tradeFinderNoRoster} />
         ) : (
@@ -730,7 +737,6 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
         ) : ideas !== null ? (
           <View style={styles.resultsSection}>
             <SectionHeading title={searching ? 'Searching…' : `${ideas.length} plausible trade${ideas.length === 1 ? '' : 's'} found`} topGap={12} />
-            {searchError ? <AppText style={styles.error}>{searchError}</AppText> : null}
             {!searching ? <TradeFinderSummary search={noResults.search} /> : null}
             {ideas.map((idea, index) => (
               <View key={`${idea.partner_team_name}-${index}`}>
@@ -754,8 +760,6 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
               />
             ) : null}
           </View>
-        ) : searchError ? (
-          <AppText style={styles.error}>{searchError}</AppText>
         ) : null}
         </View>
         <ValuesCredit />
@@ -764,6 +768,8 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
       />
 
       {/* Selection mode: ONE sticky submit below the list ("3 selected · Find trades"), clear of the orb. */}
+      {/* The search error sits right above the button it belongs to, never out of sight up the page. */}
+      {searchError && selectionCount > 0 ? <AppText style={styles.error} accessibilityRole="alert" testID="finder-search-error">{searchError}</AppText> : null}
       <SelectionActionBar count={selectionCount} verb="Find trades" busy={searching} onPress={() => search()} />
     </View>
   );
@@ -906,6 +912,8 @@ function createStyles(colors: ThemeColors) {
     meterSegments: { flexDirection: 'row', gap: 3 },
     meterSegment: { width: 14, height: 4, borderRadius: 2 },
     meterValue: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
-    error: { color: colors.danger, textAlign: 'center', marginBottom: spacing.sm },
+    // A failed search is a notice, not an injury or a loss: amber, never red.
+    error: { color: colors.warning, textAlign: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+    hint: { fontSize: FS.bodySm, color: colors.textSecondary, marginBottom: spacing.sm },
   });
 }
