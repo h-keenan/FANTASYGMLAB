@@ -790,7 +790,7 @@ def test_the_sql_file_is_idempotent_private_and_cleans_up_with_the_account():
     assert not re.search(r"create table (?!if not exists)|create index (?!if not exists)|drop |delete from|truncate", sql, re.I)
     for t in tables:
         assert f"alter table public.{t} enable row level security" in sql and f"revoke all on public.{t} from anon, authenticated" in sql, t
-    assert "create policy" not in sql.lower() and "—" not in sql
+    assert "create policy" not in sql.lower() and "\u2014" not in sql
     for line in sql.splitlines():
         if "auth.users" in line and "by_user_id" not in line:
             assert "on delete cascade" in line, line
