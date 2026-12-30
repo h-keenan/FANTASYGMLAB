@@ -523,9 +523,8 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
                     ) : null}
                     {hasWeeklyPoints ? (
                       <AnalyticsSection title="Points By Week" icon="trending-up-outline">
-                        {sides.map((side) => (
-                          <PlayerTrendsPanel key={side.player.player_id} playerId={side.player.player_id} yearsInLeague={null} heading={side.player.name ?? undefined} />
-                        ))}
+                        <PlayerTrendsPanel playerId={sides[0].player.player_id} yearsInLeague={null} heading={sides[0].player.name ?? undefined} />
+                        <PlayerTrendsPanel playerId={sides[1].player.player_id} yearsInLeague={null} heading={sides[1].player.name ?? undefined} />
                       </AnalyticsSection>
                     ) : null}
                   </>

@@ -649,7 +649,7 @@ export default function MoreScreen({ navigation, route }: Props) {
                 iconColor={plan === 'pro' ? colors.premium : colors.textSecondary}
                 label="Plan"
                 description={plan === 'unknown' ? 'We could not confirm your plan. Nothing has changed.' : plan === 'pro' && manage.note ? manage.note : trialEndLabel(trialEnd) || undefined}
-                value={`${planName} · ${plan === 'unknown' ? 'Retry' : plan === 'free' ? 'Upgrade' : plan === 'pro' && manage.action === 'web_account' ? manage.label : 'Manage'}`}
+                value={`${planName} · ${plan === 'unknown' ? 'Try again' : plan === 'free' ? 'Upgrade' : plan === 'pro' && manage.action === 'web_account' ? manage.label : 'Manage'}`}
                 onPress={onManageSubscription}
                 showDivider={false}
               />
