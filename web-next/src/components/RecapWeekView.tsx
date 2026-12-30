@@ -474,6 +474,7 @@ export function RecapWeekView({ leagueId, leagueName, initial, onOpenHistory }: 
 
   const recap = data.recap;
   const page = buildRecapPage(recap, myRosterId);
+  const sectionCut = Math.max(1, Math.floor(page.sections.length / 2));
   const openTeam: OpenTeam = (rosterId, fallbackName) => setProfile({ rosterId, teamName: identities[rosterId]?.name || fallbackName });
   const chips = recapWeekChips(data.max_completed_week);
 
@@ -488,14 +489,14 @@ export function RecapWeekView({ leagueId, leagueName, initial, onOpenHistory }: 
           {recap.empty_reason || "Not enough historical data for a recap this week."}
         </p>
       ) : (
-        // From 1440 the sections split into two balanced columns, the first half left and the rest right (DOM order kept); below that it is one column.
+        // From 1440 the sections split into two balanced columns (DOM order kept); below that it is one column. The first section is open and tall, so the left column takes the smaller half.
         <DeskColumns
           sideSize="half"
-          main={page.sections.slice(0, Math.ceil(page.sections.length / 2)).map((section, index) => (
+          main={page.sections.slice(0, sectionCut).map((section, index) => (
             <SectionModule key={section.key} section={section} index={index} identities={identities} myRosterId={myRosterId} openTeam={openTeam} onOpenHistory={onOpenHistory} />
           ))}
-          side={page.sections.slice(Math.ceil(page.sections.length / 2)).map((section, index) => (
-            <SectionModule key={section.key} section={section} index={index + Math.ceil(page.sections.length / 2)} identities={identities} myRosterId={myRosterId} openTeam={openTeam} onOpenHistory={onOpenHistory} />
+          side={page.sections.slice(sectionCut).map((section, index) => (
+            <SectionModule key={section.key} section={section} index={index + sectionCut} identities={identities} myRosterId={myRosterId} openTeam={openTeam} onOpenHistory={onOpenHistory} />
           ))}
         />
       )}

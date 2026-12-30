@@ -174,8 +174,8 @@ export function DraftCenterContent({
       />
 
       {tab === "overview" ? (
-        <DeskGrid className="gap-[var(--page-gap)]">
-<TopProspectsAtPick
+        <DeskGrid className="desk-fill gap-[var(--page-gap)]">
+          <TopProspectsAtPick
           myPicks={myPicks}
           needPositions={needGroups ? needPositionsFrom(needGroups) : null}
           onSeeAll={() => {
@@ -183,7 +183,7 @@ export function DraftCenterContent({
             onTabChange?.("prospects");
           }}
         />
-{tab === "overview" && proLock ? (
+          {proLock ? (
         <PremiumUpsellCard
           bare
           kicker="Draft"
@@ -193,7 +193,8 @@ export function DraftCenterContent({
           fallbackBody="Your draft stance, league-wide pick decision signals, pick values and the best trade partners for your picks are Pro. Go Pro to unlock them."
         />
       ) : null}
-{tab === "overview" && !proLock ? (
+          {!proLock ? (
+      <div className="desk-tall">
       <CompactModule
         id="draft.posture"
         title="Your draft stance"
@@ -224,7 +225,7 @@ export function DraftCenterContent({
             <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
               {posture.note}
             </p>
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-[repeat(3,minmax(min-content,1fr))] gap-2">
               <CapitalCell
                 insight="draft_capital"
                 league={league}
@@ -272,6 +273,7 @@ export function DraftCenterContent({
           <EmptyState title={POSTURE_REASON_MESSAGE[postureReason] ?? "Your draft stance isn't available right now."} />
         )}
       </CompactModule>
+      </div>
       ) : null}
           {!proLock ? (
             <>

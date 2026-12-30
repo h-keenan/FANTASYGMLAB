@@ -277,7 +277,7 @@ function Stat({ label, value, color }: { label: string; value: string; color?: s
 function SwapsSection({ roundup, isPremium }: { roundup: WeeklyRoundup; isPremium: boolean }) {
   if (roundup.swaps.length === 0) {
     return (
-      <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
+      <p className="desk-span text-sm" style={{ color: "var(--color-text-muted)" }}>
         No swaps would have gained meaningful points this week.
       </p>
     );

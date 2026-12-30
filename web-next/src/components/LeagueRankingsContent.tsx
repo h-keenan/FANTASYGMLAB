@@ -429,7 +429,7 @@ export function LeagueRankingsContent({
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2" data-testid="rankings-title-row">
         <LargeTitle>{RANKINGS_COPY.title}</LargeTitle>
         {notReady ? null : (
-          <div className="w-48 max-w-full min-w-0">
+          <div className="w-48 max-w-full min-w-0 lg:w-60">
             <SegmentedControl<RankingsView>
               ariaLabel="Rankings view"
               options={[

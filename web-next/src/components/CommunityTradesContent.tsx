@@ -189,7 +189,7 @@ export function CommunityTradesContent({
             <p>{COMMUNITY_FEED_INFO}</p>
           }
         />
-        <AccentCard accent="var(--color-information)" compact className="desk-prose mt-1">
+        <AccentCard accent="var(--color-information)" compact className="mt-1">
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-2 text-xs" style={{ color: "var(--color-text-secondary)" }}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0" style={{ color: "var(--color-information)" }}>
