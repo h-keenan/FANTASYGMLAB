@@ -537,6 +537,7 @@ export default function MoreScreen({ navigation, route }: Props) {
     <View style={styles.root}>
       <GridBackground />
       <ScrollView {...FOOTER_SCROLL}
+        keyboardShouldPersistTaps="handled"
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance }]}
       >
