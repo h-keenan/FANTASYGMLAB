@@ -1,4 +1,5 @@
 import type { TabIconName } from '../lib/tabIcons';
+import { usePullRefresh } from '../lib/usePullRefresh';
 import { useNotice } from '../components/NoticeToast';
 import { ProjectionWeatherChip } from '../components/WeatherReasonChip';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -988,6 +989,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     queryFn: () => api.getPlayerSchedule(player.player_id),
     enabled: !isRestoring,
   });
+  const pull = usePullRefresh(() => Promise.all([quickViewQuery.refetch(), trendQuery.refetch(), scheduleQuery.refetch()]));
   const stats: QuickViewStats | null = quickViewQuery.data?.stats ?? null;
   const model: QuickViewModel | null = quickViewQuery.data?.model ?? null;
   const bio: QuickViewBio | null = quickViewQuery.data?.bio ?? null;
@@ -1731,12 +1733,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       stickyHeaderIndices={[tabBarIndex]}
       refreshControl={
         <RefreshControl
-          refreshing={quickViewQuery.isRefetching}
-          onRefresh={() => {
-            void quickViewQuery.refetch();
-            void trendQuery.refetch();
-            void scheduleQuery.refetch();
-          }}
+          refreshing={pull.refreshing}
+          onRefresh={pull.onRefresh}
         />
       }
     >
