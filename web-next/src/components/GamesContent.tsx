@@ -512,6 +512,11 @@ function PickemPanel({ leagueId }: { leagueId: string }) {
   const week = data.week;
   const phase = data.phase;
   // Moving to another week is in flight until its answer lands: the buttons wait, so two taps never race.
+  // Asking again for the week that just failed is still a new ask, so the button always does something.
+  const goToWeek = (next: number) => {
+    setRequestedWeek(next);
+    if (next === requestedWeek) retry();
+  };
   const navigating = requestedWeek !== undefined && requestedWeek !== week && !state.refreshFailed;
   const pick = (matchup: GamesPickemMatchup, rosterId: string) => {
     if (phase !== "open") return;
@@ -542,7 +547,7 @@ function PickemPanel({ leagueId }: { leagueId: string }) {
           Week {week}
         </SectionHeading>
         <div className="flex items-center justify-between gap-3">
-          <Button size="sm" variant="secondary" disabled={index <= 0 || navigating} onClick={() => setRequestedWeek(weeks[index - 1])}>
+          <Button size="sm" variant="secondary" disabled={index <= 0 || navigating} onClick={() => goToWeek(weeks[index - 1])}>
             Prev
           </Button>
           <div className="flex items-center gap-2">
@@ -551,7 +556,7 @@ function PickemPanel({ leagueId }: { leagueId: string }) {
               Your picks {recordLabel(data.season_record)}
             </span>
           </div>
-          <Button size="sm" variant="secondary" disabled={index < 0 || index >= weeks.length - 1 || navigating} onClick={() => setRequestedWeek(weeks[index + 1])}>
+          <Button size="sm" variant="secondary" disabled={index < 0 || index >= weeks.length - 1 || navigating} onClick={() => goToWeek(weeks[index + 1])}>
             Next
           </Button>
         </div>

@@ -206,15 +206,29 @@ async function authorizedRequest<T>(
       clearRequestCache();
     }
   }
-  if (init?.signal) return performRequest<T>(path, init, accessToken, userId);
+  const signal = init?.signal;
+  // Only a read nobody else shares (a search, a poll) is really cancelled. A tab or reference read is held for other pages, so a
+  // caller that leaves only lets go of it: cancelling it would throw away the copy the next tab opens from.
+  if (signal && !isTabPath(path) && !isCacheablePath(path)) return performRequest<T>(path, init, accessToken, userId);
   // Same user + same privacy view + same path: one request, however many callers (see requestCache.ts).
-  return coalesceRead<T>(
+  const shared = coalesceRead<T>(
     `${accessToken}|${isPrivacyMode() ? "p" : "-"}|${path}`,
     isCacheablePath(path),
-    () => performRequest<T>(path, init, accessToken, userId),
+    () => performRequest<T>(path, signal ? { ...init, signal: undefined } : init, accessToken, userId),
     Date.now,
     { enabled: isTabPath(path), fresh: init?.fresh },
   );
+  return signal ? letGoOnAbort(shared, signal) : shared;
+}
+
+/** The shared read goes on; this caller's promise rejects like a cancelled fetch as soon as its signal aborts. */
+function letGoOnAbort<T>(shared: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(new DOMException("Aborted", "AbortError"));
+    if (signal.aborted) abort();
+    signal.addEventListener("abort", abort, { once: true });
+    shared.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
 }
 
 export type LeagueTab = "dashboard" | "my-team" | "matchup" | "waivers";
