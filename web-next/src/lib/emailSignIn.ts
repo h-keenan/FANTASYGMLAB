@@ -13,6 +13,13 @@ export function normalizeEmail(email: string): string {
   return String(email ?? '').trim();
 }
 
+/** The auth client reports a lost connection as an ordinary error whose text is technical; the person gets this instead. */
+export const AUTH_OFFLINE_MESSAGE = 'We could not reach the server. Check your connection and try again.';
+
+export function isConnectionError(message: string): boolean {
+  return /network request failed|failed to fetch|load failed|networkerror|timed? ?out|abort/i.test(message);
+}
+
 export type EmailAuthOutcome = { kind: 'signed-in' } | { kind: 'check-email' } | { kind: 'error'; message: string };
 
 export async function continueWithEmail(args: {
@@ -24,10 +31,13 @@ export async function continueWithEmail(args: {
   const email = normalizeEmail(args.email);
   const signedIn = await args.signIn(email, args.password);
   if (!signedIn.error) return { kind: 'signed-in' };
+  // Offline says nothing about the account: never go on to create one.
+  if (isConnectionError(signedIn.error)) return { kind: 'error', message: AUTH_OFFLINE_MESSAGE };
   // Either no account yet or a wrong password: the sign-up reply tells them apart (an "already exists" answer means the
   // earlier failure was the password).
   const created = await args.signUp(email, args.password);
   if (created.error) {
+    if (isConnectionError(created.error)) return { kind: 'error', message: AUTH_OFFLINE_MESSAGE };
     return { kind: 'error', message: created.error.toLowerCase().includes('already exists') ? WRONG_PASSWORD_MESSAGE : created.error };
   }
   return created.signedIn === false ? { kind: 'check-email' } : { kind: 'signed-in' };
