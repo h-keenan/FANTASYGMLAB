@@ -180,6 +180,9 @@ export function RecapDraftSlide({ body, colors, styles, Rise }: { body: RecapDra
 }
 
 const RADAR = { size: 280, cx: 140, cy: 140, r: 92 };
+// Side room so the axis names at the left and right never run off the drawing.
+const RADAR_PAD = 50;
+const RADAR_WIDTH = RADAR.size + RADAR_PAD * 2;
 
 export function RecapPersonaSlide({ body, colors, styles, Rise }: { body: RecapPersonaBody; colors: ThemeColors; styles: Styles; Rise: RiseComponent }) {
   const n = body.axes.length;
@@ -190,8 +193,8 @@ export function RecapPersonaSlide({ body, colors, styles, Rise }: { body: RecapP
     <RecapPage styles={styles}>
       <View style={styles.slide} testID="wrapped-recap-persona">
         {draw ? (
-          <View style={{ alignSelf: 'center', width: '100%', maxWidth: RADAR.size, aspectRatio: 1 }} accessible accessibilityRole="image" accessibilityLabel={`${RECAP_COPY.radarLabel}: ${summary}`}>
-            <Svg width="100%" height="100%" viewBox={`0 0 ${RADAR.size} ${RADAR.size}`}>
+          <View style={{ alignSelf: 'center', width: '100%', maxWidth: RADAR_WIDTH, aspectRatio: RADAR_WIDTH / RADAR.size }} accessible accessibilityRole="image" accessibilityLabel={`${RECAP_COPY.radarLabel}: ${summary}`}>
+            <Svg width="100%" height="100%" viewBox={`${-RADAR_PAD} 0 ${RADAR_WIDTH} ${RADAR.size}`}>
               {[0.33, 0.66, 1].map((k) => (
                 <Path key={k} d={radarPath(Array.from({ length: n }, (_, i) => radarPoint(RADAR.cx, RADAR.cy, RADAR.r * k, i, n)))} fill="none" stroke={colors.border} strokeWidth={1} />
               ))}

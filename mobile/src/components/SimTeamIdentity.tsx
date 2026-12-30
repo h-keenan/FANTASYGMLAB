@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import SimCrest from './SimCrest';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { FS } from '../theme';
 import { SIM_TEAM_SIZES, simTeamNameFit, type SimTeamSize } from '../lib/simTeamIdentity';
 
 /**
@@ -26,7 +27,7 @@ export function SimTeamIdentity({
   suffix,
   bold = true,
   hideName = false,
-  fontSize = 15,
+  fontSize = FS.body,
 }: {
   name: string;
   size?: SimTeamSize;
