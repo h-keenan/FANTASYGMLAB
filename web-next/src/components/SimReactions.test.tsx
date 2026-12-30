@@ -34,15 +34,15 @@ describe("quick reactions on the league day", () => {
     expect(screen.queryByTestId("reactions-before")).toBeNull();
   });
 
-  it("shows the last game's reactions both ways and a count for the league, and one React control per game", async () => {
+  it("shows the last game's reactions both ways, and one quiet control per game", async () => {
     apiMock.getLeagueHome.mockResolvedValue(withPerson(reactionsBlock()));
     render(<SimLeagueDetail id={ID} />);
     await screen.findByText("Day 9 of 17");
     const after = within(screen.getByTestId("reactions-after"));
     expect(after.getByText("Pike Street Owls: Nice win")).toBeInTheDocument();
     expect(after.getByText("You: Good game")).toBeInTheDocument();
-    expect(screen.getByText("3 reactions in the league")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "React" })).toHaveLength(2);
+    expect(after.getByRole("button", { name: "Change reaction" })).toBeInTheDocument(); // one was sent already
+    expect(screen.getAllByRole("button", { name: "React" })).toHaveLength(1);
   });
 
   it("sends once on a double tap, draws the answer and closes", async () => {
@@ -82,7 +82,7 @@ describe("quick reactions on the league day", () => {
     apiMock.sendLeagueReaction.mockResolvedValue({ ok: true, reason: "", reactions: reactionsBlock({}, [{}, { mine: null }]) });
     render(<SimLeagueDetail id={ID} />);
     await screen.findByText("Day 9 of 17");
-    fireEvent.click(within(screen.getByTestId("reactions-after")).getByRole("button", { name: "React" }));
+    fireEvent.click(within(screen.getByTestId("reactions-after")).getByRole("button", { name: "Change reaction" }));
     fireEvent.click(await screen.findByRole("button", { name: "Take it back" }));
     await waitFor(() => expect(apiMock.sendLeagueReaction).toHaveBeenCalledWith(ID, 8, null));
     await waitFor(() => expect(within(screen.getByTestId("reactions-after")).queryByText("You: Good game")).toBeNull());

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { choicesFor, currentBlock, myMatchup, reactionOutcome, reactionTags, showsControl, weekCountText, type ReactionsBlock } from './simReactions.ts';
+import { choicesFor, currentBlock, myMatchup, reactionOutcome, reactionTags, showsControl, type ReactionsBlock } from './simReactions.ts';
 
 const block = (): ReactionsBlock => ({
   options: [
@@ -29,8 +29,6 @@ describe('reactions words and rules', () => {
 
   it('counts a finished week for everybody and draws no control for a muted person', () => {
     const b = block();
-    assert.equal(weekCountText(b, 8), '3 reactions');
-    assert.equal(weekCountText(b, 9), '');
     assert.equal(showsControl(b, myMatchup(b, 9, 'before')), true);
     assert.equal(showsControl({ ...b, muted: true }, myMatchup(b, 9, 'before')), false);
   });

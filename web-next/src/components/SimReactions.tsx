@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { createSingleFlight } from "@/lib/latestRequest";
 import { simErrorText } from "@/lib/simErrorText";
 import {
-  REACT_DONE,
+  REACT_CHANGE,
   REACT_ERROR,
   REACT_HIDDEN_NOTE,
   REACT_HIDE,
@@ -128,7 +128,7 @@ export function ReactionRow({ rx, week, when, opponent, opponentIsPerson }: { rx
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid={`reactions-${when}`}>
       {tags.map((t) => <Tag key={t} label={t} tone={t.startsWith("You:") ? "accent" : "neutral"} style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis" }} />)}
-      {can ? <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>{REACT_LABEL}</Button> : null}
+      {can ? <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>{mine ? REACT_CHANGE : REACT_LABEL}</Button> : null}
       {can ? (
         <Sheet
           open={open}
@@ -136,7 +136,7 @@ export function ReactionRow({ rx, week, when, opponent, opponentIsPerson }: { rx
           title={REACT_TITLE}
           description={`To ${opponent}`}
           size="sm"
-          footer={mine ? <Button variant="secondary" fullWidth loading={rx.busy} onClick={() => void takeBack()}>{REACT_TAKE_BACK}</Button> : <Button fullWidth variant="secondary" onClick={close}>{REACT_DONE}</Button>}
+          footer={mine ? <Button variant="secondary" fullWidth loading={rx.busy} onClick={() => void takeBack()}>{REACT_TAKE_BACK}</Button> : undefined}
         >
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Pick a reaction">

@@ -11,7 +11,7 @@ import { api } from '../lib/api';
 import { createSingleFlight } from '../lib/latestRequest';
 import { simErrorText } from '../lib/simErrorText';
 import {
-  REACT_DONE,
+  REACT_CHANGE,
   REACT_ERROR,
   REACT_HIDDEN_NOTE,
   REACT_HIDE,
@@ -128,14 +128,14 @@ export function ReactionRow({ rx, week, when, opponent, opponentIsPerson }: { rx
   return (
     <View style={styles.wrap} testID={`reactions-${when}`}>
       {tags.map((t) => <Tag key={t} label={t} tone={t.startsWith('You:') ? 'accent' : 'neutral'} style={{ maxWidth: '100%' }} />)}
-      {can ? <Button label={REACT_LABEL} variant="secondary" size="sm" onPress={() => setOpen(true)} /> : null}
+      {can ? <Button label={mine ? REACT_CHANGE : REACT_LABEL} variant="ghost" size="sm" onPress={() => setOpen(true)} /> : null}
       {can ? (
         <Sheet
           open={open}
           onClose={close}
           title={REACT_TITLE}
           description={`To ${opponent}`}
-          footer={mine ? <Button label={REACT_TAKE_BACK} variant="secondary" loading={rx.busy} onPress={() => void takeBack()} /> : <Button label={REACT_DONE} variant="secondary" onPress={close} />}
+          footer={mine ? <Button label={REACT_TAKE_BACK} variant="secondary" loading={rx.busy} onPress={() => void takeBack()} /> : undefined}
         >
           <View style={styles.stack}>
             <View style={styles.wrap}>

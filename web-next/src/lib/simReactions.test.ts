@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { MUTED_BLOCK, reactionsBlock } from "./simReactionsFixtures";
-import { choicesFor, currentBlock, myMatchup, reactionOutcome, reactionTags, showsControl, weekCountText } from "./simReactions";
+import { choicesFor, currentBlock, myMatchup, reactionOutcome, reactionTags, showsControl } from "./simReactions";
 
 describe("reactions words and rules", () => {
   it("finds your game by week and part of the week", () => {
@@ -27,10 +27,6 @@ describe("reactions words and rules", () => {
   });
 
   it("counts a finished week for everybody and says nothing for none", () => {
-    expect(weekCountText(reactionsBlock(), 8)).toBe("3 reactions");
-    expect(weekCountText(reactionsBlock(), 9)).toBe("");
-    expect(weekCountText(reactionsBlock({}, [{}, { count: 0 }, { count: 1 }]), 8)).toBe("1 reaction");
-    expect(weekCountText(undefined, 8)).toBe("");
   });
 
   it("draws no control for a muted person or a game without one", () => {

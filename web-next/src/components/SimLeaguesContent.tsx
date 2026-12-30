@@ -79,7 +79,6 @@ import {
   type LeagueSummary,
 } from "@/lib/simLeagues";
 import type { LeagueResult } from "@/lib/simLeagueRanks";
-import { weekCountText } from "@/lib/simReactions";
 
 /**
  * Shared ("ranked") Fantasy Sim leagues: the home, then one league as a lobby, a league day or a final page. Mobile twin:
@@ -406,7 +405,6 @@ function DayView({ id, day, friend, reload }: { id: string; day: LeagueDayRespon
   const ai = you.mode === "autopilot";
   const rx = useReactions(id, day.reactions, reload);
   const lastWeek = day.last_result?.week ?? null;
-  const crowd = weekCountText(rx.block, lastWeek);
 
   const takeBack = async () => {
     const out = await cmd.run({ kind: "check_in" }, day.league.week);
@@ -454,9 +452,9 @@ function DayView({ id, day, friend, reload }: { id: string; day: LeagueDayRespon
                 ) : (
                   <p className="text-sm" style={muted} role={closed ? "status" : undefined}>{mates ? friendLineupStatus(false, closed) : lineupStatusLine(day, closed)}</p>
                 )}
-                {day.tonight?.kind === "game" && opp ? <ReactionRow rx={rx} week={day.league.week} when="before" opponent={opp.name} opponentIsPerson={opp.is_person} /> : null}
                 <ButtonLink href={`/sim-leagues/${id}/lineup`} variant={ai ? "secondary" : "primary"} fullWidth>{LEAGUE_REVIEW_LINEUP}</ButtonLink>
                 {ai ? null : <ButtonLink href={`/sim-leagues/${id}/players`} variant="secondary" fullWidth>{LEAGUE_FIND_PLAYERS}</ButtonLink>}
+                {day.tonight?.kind === "game" && opp ? <ReactionRow rx={rx} week={day.league.week} when="before" opponent={opp.name} opponentIsPerson={opp.is_person} /> : null}
               </div>
             </Surface>
             {last ? (
@@ -470,7 +468,6 @@ function DayView({ id, day, friend, reload }: { id: string; day: LeagueDayRespon
                     </div>
                   </div>
                   <ReactionRow rx={rx} week={lastWeek} when="after" opponent={day.last_result?.you?.opponent ?? "your opponent"} opponentIsPerson />
-                  {crowd ? <Tag label={`${crowd} in the league`} /> : null}
                 </div>
               </Surface>
             ) : null}

@@ -90,7 +90,6 @@ import {
   type LeagueStanding,
   type LeagueSummary,
 } from '../lib/simLeagues';
-import { weekCountText } from '../lib/simReactions';
 import type { LeagueResult } from '../lib/simLeagueRanks';
 import { radii, spacing, FS } from '../theme';
 
@@ -500,7 +499,6 @@ function DayView({ id, day, friend, reload, onLineup, onPlayers, onLeft, onCommi
   const ai = you.mode === 'autopilot';
   const rx = useReactions(id, day.reactions, reload);
   const lastWeek = day.last_result?.week ?? null;
-  const crowd = weekCountText(rx.block, lastWeek);
 
   const takeBack = async () => {
     const out = await cmd.run({ kind: 'check_in' }, day.league.week);
@@ -544,9 +542,9 @@ function DayView({ id, day, friend, reload, onLineup, onPlayers, onLeft, onCommi
           ) : (
             <AppText style={styles.body}>{mates ? friendLineupStatus(false, closed) : lineupStatusLine(day, closed)}</AppText>
           )}
-          {day.tonight?.kind === 'game' && opp ? <ReactionRow rx={rx} week={day.league.week} when="before" opponent={opp.name} opponentIsPerson={opp.is_person} /> : null}
           <Button label={LEAGUE_REVIEW_LINEUP} variant={ai ? 'secondary' : 'primary'} onPress={onLineup} />
           {ai ? null : <Button label={LEAGUE_FIND_PLAYERS} variant="secondary" onPress={onPlayers} />}
+          {day.tonight?.kind === 'game' && opp ? <ReactionRow rx={rx} week={day.league.week} when="before" opponent={opp.name} opponentIsPerson={opp.is_person} /> : null}
         </View>
       </Surface>
       {last ? (
@@ -560,7 +558,6 @@ function DayView({ id, day, friend, reload, onLineup, onPlayers, onLeft, onCommi
               </View>
             </View>
             <ReactionRow rx={rx} week={lastWeek} when="after" opponent={day.last_result?.you?.opponent ?? 'your opponent'} opponentIsPerson />
-            {crowd ? <Tag label={`${crowd} in the league`} /> : null}
           </View>
         </Surface>
       ) : null}

@@ -44,6 +44,7 @@ export interface ReactionsResponse {
 }
 
 export const REACT_LABEL = "React";
+export const REACT_CHANGE = "Change reaction";
 export const REACT_TITLE = "React";
 export const REACT_TAKE_BACK = "Take it back";
 export const REACT_HIDE = "Hide reactions";
@@ -51,7 +52,6 @@ export const REACT_SHOW = "Show reactions";
 export const REACT_HIDDEN_NOTE = "Reactions are hidden for you.";
 export const REACT_ERROR = "Could not send that. Try again.";
 export const REACT_MUTE_ERROR = "Could not change that. Try again.";
-export const REACT_DONE = "Done";
 
 const REASONS: Record<string, string> = {
   reactions_off: "Reactions are hidden for you. Show them first.",
@@ -84,13 +84,6 @@ export function choicesFor(block: ReactionsBlock, m: ReactionMatchup): ReactionO
 /** The two short tags on a game: what the other person sent, and what you sent. */
 export function reactionTags(m: ReactionMatchup): string[] {
   return [m.theirs ? `${m.theirs.from}: ${m.theirs.text}` : "", m.mine ? `You: ${m.mine.text}` : ""].filter(Boolean);
-}
-
-/** Everyone's count for one finished week, as a few words ("3 reactions"); empty when there were none. */
-export function weekCountText(block: ReactionsBlock | null | undefined, week: number | null | undefined): string {
-  if (!block || week == null) return "";
-  const n = block.matchups.filter((m) => m.week === week && m.when === "after").reduce((sum, m) => sum + m.count, 0);
-  return n === 0 ? "" : n === 1 ? "1 reaction" : `${n} reactions`;
 }
 
 export function showsControl(block: ReactionsBlock | null | undefined, m: ReactionMatchup | null): boolean {
