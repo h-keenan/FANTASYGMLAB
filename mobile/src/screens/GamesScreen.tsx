@@ -37,7 +37,7 @@ import {
   type RankedPlayer,
 } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
-import { PLAYER_SEARCH_MAX_RESULTS, useLeaguePlayerSearch } from '../lib/leaguePlayerSearch';
+import { PLAYER_SEARCH_MAX_RESULTS, useLeaguePlayerSearchState } from '../lib/leaguePlayerSearch';
 import {
   formatDelta,
   formatOdds,
@@ -249,7 +249,9 @@ function WhatIf({ leagueId, lens, data, colors, styles }: Omit<Shared, 'refreshR
   const rosterIds = useMemo(() => new Set(data.roster.map((p) => p.player_id)), [data.roster]);
 
   // Server-side search over the whole league pool, not the top-300 rankings window.
-  const searchMatches = useLeaguePlayerSearch(leagueId, lens, search);
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const searchState = useLeaguePlayerSearchState(leagueId, lens, search, { attempt: searchAttempt });
+  const searchMatches = searchState.players;
   const matches = useMemo(() => {
     const taken = new Set(adds.map((p) => p.player_id));
     return searchMatches
@@ -342,6 +344,10 @@ function WhatIf({ leagueId, lens, data, colors, styles }: Omit<Shared, 'refreshR
               onChangeText={setSearch}
               autoCorrect={false}
             />
+            {searchState.pending ? <AppText style={styles.muted}>Searching...</AppText> : null}
+            {searchState.failed ? (
+              <RefreshFailedStrip text="Couldn't search every player." onRetry={() => setSearchAttempt((n) => n + 1)} testID="games-search-failed" />
+            ) : null}
             {matches.map((player) => (
               <PlayerIdentityRow
                 key={player.player_id}

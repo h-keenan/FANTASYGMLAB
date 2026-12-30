@@ -22,6 +22,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 
 import EmptyState from '../components/EmptyState';
 import { SkeletonList } from '../components/Skeleton';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import FilterSheet from '../components/FilterSheet';
 import { singleValue, valuesFromSingles, type FilterGroup, type FilterValues } from '../lib/filterSheet';
 import GridBackground from '../components/GridBackground';
@@ -33,7 +34,7 @@ import { badgeFromInjury } from '../lib/playerBadges';
 import UsageTrendPill from '../components/UsageTrendPill';
 import ValuesCredit from '../components/ValuesCredit';
 import { waiverInjuryDisplay } from '../components/WaiverRecommendationCard';
-import { mergeSearchMatches, useLeaguePlayerSearch } from '../lib/leaguePlayerSearch';
+import { mergeSearchMatches, useLeaguePlayerSearchState } from '../lib/leaguePlayerSearch';
 import {
   OVERALL_RATING_SORT_KEY,
   PLAYERS_AGE_FILTERS,
@@ -417,7 +418,9 @@ export default function PlayersScreen({ route, navigation }: Props) {
 
   // The rankings window is the top 300; search also asks the server so a lower-ranked
   // player (e.g. a rookie backup) is found instead of silently absent.
-  const searchMatches = useLeaguePlayerSearch(leagueId, lens, search);
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const searchState = useLeaguePlayerSearchState(leagueId, lens, search, { attempt: searchAttempt });
+  const searchMatches = searchState.players;
 
   const offensePool = useMemo(
     () => (players ? mergeSearchMatches(players, searchMatches) : null),
@@ -625,6 +628,12 @@ export default function PlayersScreen({ route, navigation }: Props) {
             </>
           }
           ListEmptyComponent={
+            // Ranked below the loaded window: the server search is still running or failed, which is not "no match".
+            search.trim() && searchState.pending ? (
+              <SkeletonList label="matching players" count={3} />
+            ) : search.trim() && searchState.failed ? (
+              <RefreshFailedStrip text="Couldn't search every player." onRetry={() => setSearchAttempt((n) => n + 1)} testID="players-search-failed" />
+            ) : (
             <EmptyState
               icon="search-outline"
               title="No players match"
@@ -639,6 +648,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
                 setRosterFilter('ALL');
               }}
             />
+            )
           }
         />
         </ReSettle>
