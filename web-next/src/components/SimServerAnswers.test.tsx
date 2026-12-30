@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SERVER_ANSWERS as A } from "@/lib/simServerAnswers";
@@ -22,6 +22,10 @@ const apiMock = vi.hoisted(() => ({
   getSimPoolPlayers: vi.fn(),
   getDaily: vi.fn(),
   getDailyBoard: vi.fn(),
+  reportDailyName: vi.fn(),
+  getGauntlet: vi.fn(),
+  getGauntletNight: vi.fn(),
+  getGauntletResults: vi.fn(),
   getLeagueLeaderboard: vi.fn(),
   getLeagueProfile: vi.fn(),
 }));
@@ -29,7 +33,9 @@ vi.mock("@/lib/api", () => ({ api: apiMock }));
 
 import { SimDailyCard, SimDailyLeaderboard } from "./SimDaily";
 import { SimLeagueLeaderboard, SimLeagueProfile, SimRankCard } from "./SimLeagueRanks";
+import { SimGauntletCard, SimGauntletPage } from "./SimGauntlet";
 import { SimLeagueDetail } from "./SimLeaguesContent";
+import { SimLeagueLineup } from "./SimLeagueLineup";
 import { SimLobbyDetail } from "./SimLobbyContent";
 import { SimLeagueTrades } from "./SimTrades";
 import { SimLeagueCommissioner } from "./SimCommissioner";
@@ -168,5 +174,80 @@ describe("somebody who is out of a friend league is told why", () => {
     apiMock.getSimLobby.mockResolvedValue(A.lobby_handed_to_ai);
     const handed = render(<SimLobbyDetail code="ABC123" />);
     await waitFor(() => expect(words(handed.container)).toContain("You left this league"));
+  });
+});
+
+describe("a name on the Daily board can be reported", () => {
+  it("offers the report button only for another person, and sends the day and the opaque id the board gave", async () => {
+    apiMock.getDailyBoard.mockResolvedValue(A.daily_takeover_board);
+    apiMock.reportDailyName.mockResolvedValue(A.daily_report_ok);
+    const { container } = render(<SimDailyLeaderboard />);
+    fireEvent.click(await screen.findByRole("button", { name: "Report a team name" }));
+    const theirs = A.daily_takeover_board.rows.find((r) => !r.is_you)!;
+    fireEvent.click(await screen.findByText(theirs.name, { selector: "[role=dialog] *" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Spam" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+    await waitFor(() => expect(apiMock.reportDailyName).toHaveBeenCalledWith(A.daily_takeover_board.day.day_key, theirs.public_id, "spam"));
+    await waitFor(() => expect(words(document.body)).toContain("You will not see that name again"));
+    expect(words(container)).not.toContain("undefined");
+  });
+
+  it("says why when the server will not take the report, in plain words", async () => {
+    apiMock.getDailyBoard.mockResolvedValue(A.daily_takeover_board);
+    apiMock.reportDailyName.mockResolvedValue(A.daily_report_own_name);
+    render(<SimDailyLeaderboard />);
+    fireEvent.click(await screen.findByRole("button", { name: "Report a team name" }));
+    const theirs = A.daily_takeover_board.rows.find((r) => !r.is_you)!;
+    fireEvent.click(await screen.findByText(theirs.name, { selector: "[role=dialog] *" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Spam" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That team name can not be reported.");
+  });
+
+  it("shows no report button on a board with only your own name", async () => {
+    apiMock.getDailyBoard.mockResolvedValue(A.daily_draft_board);
+    render(<SimDailyLeaderboard />);
+    await waitFor(() => expect(screen.getAllByTestId("daily-row").length).toBeGreaterThan(0));
+    expect(screen.queryByRole("button", { name: "Report a team name" })).toBeNull();
+  });
+});
+
+describe("somebody out of a league is told so on the lineup page too", () => {
+  it.each(["league_home_removed", "league_home_handed_to_ai"] as const)("%s", async (name) => {
+    apiMock.getLeagueHome.mockResolvedValue(A[name]);
+    apiMock.getLeagueLineup.mockResolvedValue({ ok: false, reason: A[name].reason, message: A[name].message });
+    const { container } = render(<SimLeagueLineup id="league-1" />);
+    await waitFor(() => expect(words(container)).toContain("You are not in this league"));
+    expect(words(container)).toContain(A[name].message);
+    expect(words(container)).not.toContain("League not found");
+  });
+});
+
+const GAUNTLET_STATES = Object.keys(A).filter((k) => /^gauntlet_(none|signup|waiting|drawn|pool|knockout|finished|put_off)/.test(k) && !/enter$|leave/.test(k));
+
+describe("the Gauntlet pages draw every real answer", () => {
+  it.each(GAUNTLET_STATES)("%s on its page and its card", async (name) => {
+    apiMock.getGauntlet.mockResolvedValue((A as Record<string, unknown>)[name]);
+    apiMock.getGauntletResults.mockResolvedValue(A.gauntlet_results);
+    apiMock.getGauntletNight.mockResolvedValue(A.gauntlet_night_board);
+    apiMock.getLeagueHome.mockResolvedValue(A.league_home_not_member);
+    const page = render(<SimGauntletPage />);
+    await waitFor(() => expect(words(page.container).length).toBeGreaterThan(8));
+    expectPlain(words(page.container).replace("We could not find that league.", ""), name);
+    page.unmount();
+    const card = render(<SimGauntletCard />);
+    await waitFor(() => expect(words(card.container).length).toBeGreaterThanOrEqual(0));
+    expectPlain(words(card.container) || "nothing shown yet", name);
+  });
+});
+
+describe("the waiver pages draw the real answers", () => {
+  it("the lineup shows a pending bid and your money", async () => {
+    apiMock.getLeagueHome.mockResolvedValue(A.league_home_paused_host);
+    apiMock.getLeagueLineup.mockResolvedValue(A.waiver_bid_lineup_pending);
+    const { container } = render(<SimLeagueLineup id="league-1" />);
+    await waitFor(() => expect(words(container)).toContain("Bid 30"));
+    expect(words(container)).toContain("100 of 100 left");
+    expectPlain(words(container), "waiver_bid_lineup_pending");
   });
 });

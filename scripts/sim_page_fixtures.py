@@ -27,7 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(1, str(ROOT / "tests"))  # the journeys reuse the test builders, which import each other by bare name
 
-FLAGS = ("SIM_ENABLED", "SIM_LEAGUES_ENABLED", "SIM_FRIEND_SHARED_ENABLED", "SIM_DAILY_ENABLED", "SIM_REACTIONS_ENABLED", "SIM_TWISTS_ENABLED")
+FLAGS = ("SIM_ENABLED", "SIM_LEAGUES_ENABLED", "SIM_FRIEND_SHARED_ENABLED", "SIM_DAILY_ENABLED", "SIM_GAUNTLET_ENABLED", "SIM_REACTIONS_ENABLED",
+         "SIM_TWISTS_ENABLED")
 TARGETS = (ROOT / "web-next/src/lib/simServerAnswers.ts", ROOT / "mobile/src/lib/simServerAnswers.ts")
 
 # name of a type -> the file (inside src/lib, without extension) it is exported from
@@ -37,10 +38,27 @@ TYPES = {
     "LeagueHomeResponse": "simLeagues", "LeagueListResponse": "simLeagues", "LeagueOptions": "simLeagues", "LeagueJoinResponse": "simLeagues",
     "LeagueEnvelope": "simLeagues", "LeagueLineupResponse": "simLeagues", "LeagueFreeAgentsResponse": "simLeagues", "LeagueCommandResponse": "simLeagues",
     "MyRankResponse": "simLeagueRanks", "LeaderboardResponse": "simLeagueRanks", "ProfileResponse": "simLeagueRanks",
+    "WaiverLog": "simFriendWaivers", "GauntletStateResponse": "simGauntlet", "GauntletEnterResponse": "simGauntlet",
+    "GauntletLeaveResponse": "simGauntlet", "GauntletNightResponse": "simGauntlet", "GauntletResultsResponse": "simGauntlet",
     "ReactionsResponse": "simReactions", "SimDraftResponse": "simGame", "DailyTodayResponse": "simDaily", "DailyBoardResponse": "simDaily",
 }
 
-ENVELOPE_WHEN_REFUSED = frozenset({"LeagueLineupResponse", "LeagueFreeAgentsResponse", "TradeCentre", "MyRankResponse", "LeaderboardResponse"})
+ENVELOPE_WHEN_REFUSED = frozenset({"LeagueLineupResponse", "LeagueFreeAgentsResponse", "TradeCentre", "MyRankResponse", "LeaderboardResponse", "WaiverLog"})
+
+
+# Every journey still runs these calls (their effects are part of the story); the answer is just not kept, because another one shows the
+# same state and the file is read on every test run. Keep this file small: it is for tests only (tests/test_sim_page_fixtures.py).
+REPEATS = frozenset({
+    "lobby_created_host", "lobby_join_ann", "lobby_join_again", "lobby_member", "lobby_edit_ok", "lobby_start_not_host", "lobby_join_removed",
+    "lobby_join_back", "lobby_edit_not_host", "league_home_week1_ann", "league_home_after_two_games", "league_home_paused_member",
+    "league_home_new_commissioner", "trades_none", "trades_out", "league_list_removed", "league_lineup_complete", "ranked_leaderboard_all_time",
+    "daily_takeover_board_other", "daily_rescue_board_other", "daily_draft_board_other", "daily_takeover_board_empty", "daily_rescue_board_empty",
+    "daily_draft_board_empty", "league_home_host_tools", "league_home_with_trades", "trades_complete", "lobby_edit_after_start", "lobby_mine",
+    "lobby_visitor", "lobby_start_too_few", "daily_rescue_started", "daily_draft_started", "daily_rescue_start_again", "daily_draft_start_again",
+    "daily_rescue_playing", "daily_rescue_board", "league_claim_again", "commissioner_extend_stale", "commissioner_pause_again",
+    "waiver_lobby_rolling", "waiver_rolling_lineup", "waiver_bid_lineup_after", "league_home_playoffs", "trades_paused", "lobby_drafting_member",
+    "trades_in", "league_home_week1_host", "ranked_home_day1",
+})
 
 
 class Cases:
@@ -49,6 +67,8 @@ class Cases:
 
     def add(self, name: str, ts_type: str, value: object) -> object:
         assert ts_type in TYPES, ts_type
+        if name in REPEATS:
+            return value
         assert isinstance(value, dict) and "ok" in value, f"{name}: not an answer a page reads ({value})"  # an HTTP error has no `ok`
         if value["ok"] is False and ts_type in ENVELOPE_WHEN_REFUSED:
             ts_type = "LeagueEnvelope"  # a refusal carries no lineup, no list: the page reads `ok` first
@@ -153,7 +173,7 @@ def friend_league(cases: Cases) -> None:
     add("league_home_not_member", "LeagueHomeResponse", home(env, lid, "zed"))
     add("league_list_mine", "LeagueListResponse", get(env, "/v1/sim/leagues/mine", "ann"))
     add("league_lineup", "LeagueLineupResponse", get(env, f"/v1/sim/leagues/{lid}/lineup", "ann"))
-    fa = get(env, f"/v1/sim/leagues/{lid}/free-agents", "ann")
+    fa = get(env, f"/v1/sim/leagues/{lid}/free-agents?page_size=4", "ann")
     add("league_free_agents", "LeagueFreeAgentsResponse", fa)
     # a claim waiting for the next game, and the lineup that shows it
     free = fa["items"][0]["id"]
@@ -327,15 +347,24 @@ def daily_season(cases: Cases) -> None:
         gid = started["you"]["game_id"]
         add(f"daily_{label}_start_again", "DailyTodayResponse", rig.start("a", team_name="Other FC"))
         if label == "draft":
-            add("daily_draft_pick_screen", "SimDraftResponse", rig.get(f"/games/{gid}/draft", "a").json())
+            add("daily_draft_pick_screen", "SimDraftResponse", rig.get(f"/games/{gid}/draft?page_size=3", "a").json())
             draft_it(rig, gid, "a", stop_after=2)
             add("daily_draft_left_and_back", "DailyTodayResponse", rig.start("a"))
             draft_it(rig, gid, "a")
         add(f"daily_{label}_playing", "DailyTodayResponse", rig.get("/daily").json())
         rig.play_out(gid, "a")
         add(f"daily_{label}_finished", "DailyTodayResponse", rig.get("/daily").json())
-        rig.start("b", team_name="Bravo FC")
+        other = rig.start("b", team_name="Bravo FC")
+        if label == "takeover":  # a second person finishes too, so the board has a name that is not yours
+            rig.play_out(other["you"]["game_id"], "b")
         add(f"daily_{label}_board", "DailyBoardResponse", rig.get("/daily/leaderboard").json())
+        if label == "takeover":
+            board = rig.get("/daily/leaderboard").json()
+            day_key = board["day"]["day_key"]
+            theirs = next(r for r in board["rows"] if not r["is_you"])
+            report = lambda pid, reason="spam", who="a": rig.post("/daily/report-name", who, day_key=day_key, public_id=pid, reason=reason).json()
+            add("daily_report_ok", "LeagueEnvelope", report(theirs["public_id"]))
+            add("daily_report_own_name", "LeagueEnvelope", report(next(r for r in board["rows"] if r["is_you"])["public_id"]))
         add(f"daily_{label}_board_other", "DailyBoardResponse", rig.get("/daily/leaderboard", "zed").json())
         if label == "takeover":
             add("daily_signed_in_nothing", "DailyTodayResponse", rig.get("/daily", "zed").json())
@@ -344,11 +373,123 @@ def daily_season(cases: Cases) -> None:
             add("daily_board_yesterday", "DailyBoardResponse", rig.get("/daily/leaderboard?which=yesterday").json())
 
 
+def waivers(cases: Cases) -> None:
+    """The three waiver rules as a person meets them: the rule chosen in the lobby, a claim or a bid, the night, and who may see what."""
+
+    from tests.test_sim_commissioner import cmd
+    from tests.test_sim_friend_leagues import code_of, edit, hdr, join, make_app, run_pass, start, view
+    from tests.test_sim_friend_waivers import tick
+    from modules.sim import league_core as core
+
+    add = cases.add
+    core.clear_caches()
+
+    def get(env, path, user):
+        return env.client.get(f"/v1/sim/leagues/{path}", headers=hdr(user)).json()
+
+    def league(mode, budget=None):
+        env = make_app()
+        code = code_of(env, week_hours=24, teams=8, team_name="Dana FC")
+        for user, team in (("ann", "Ann FC"), ("ben", "Ben FC")):
+            join(env, code, user, team)
+        body = {"waiver_mode": mode, **({"waiver_budget": budget} if budget else {})}
+        assert edit(env, code, **body)["ok"]
+        add(f"waiver_lobby_{mode}", "SimLobbyEnvelope", view(env, code, "ann"))
+        lid = start(env, code)["lobby"]["league_id"]
+        assert run_pass(env, env.clock[0])["errors"] == []
+        return env, lid
+
+    def last_free(env, lid):  # from the bottom of the list, where no AI GM shops
+        first = get(env, f"{lid}/free-agents?page_size=4", "ann")
+        return get(env, f"{lid}/free-agents?page_size=4&page={(first['total'] - 1) // 4 + 1}", "ann")["items"]
+
+    env, lid = league("rolling")
+    add("waiver_rolling_free_agents", "LeagueFreeAgentsResponse", get(env, f"{lid}/free-agents?page_size=4", "ann"))
+    pid = last_free(env, lid)[0]["id"]
+    add("waiver_rolling_claim_ok", "LeagueCommandResponse", cmd(env, "ann", lid, "claim", add=pid))
+    add("waiver_rolling_lineup", "LeagueLineupResponse", get(env, f"{lid}/lineup", "ann"))
+
+    env, lid = league("bidding", 100)
+    pid = last_free(env, lid)[0]["id"]
+    add("waiver_bid_free_agents", "LeagueFreeAgentsResponse", get(env, f"{lid}/free-agents?page_size=4", "ann"))
+    add("waiver_bid_missing", "LeagueCommandResponse", cmd(env, "ann", lid, "claim", add=pid))
+    add("waiver_bid_too_high", "LeagueCommandResponse", cmd(env, "ann", lid, "claim", add=pid, bid=101))
+    add("waiver_bid_ann_ok", "LeagueCommandResponse", cmd(env, "ann", lid, "claim", add=pid, bid=30))
+    add("waiver_bid_ben_ok", "LeagueCommandResponse", cmd(env, "ben", lid, "claim", add=pid, bid=31))
+    add("waiver_bid_lineup_pending", "LeagueLineupResponse", get(env, f"{lid}/lineup", "ann"))
+    add("waiver_log_before", "WaiverLog", get(env, f"{lid}/transactions", "ann"))
+    tick(env, lid)
+    add("waiver_log_loser", "WaiverLog", get(env, f"{lid}/transactions", "ann"))  # her 30 lost: only she sees it
+    add("waiver_log_winner", "WaiverLog", get(env, f"{lid}/transactions", "ben"))
+    add("waiver_log_host", "WaiverLog", get(env, f"{lid}/transactions", "host"))  # the winning bid shows, the losing one never
+    add("waiver_log_stranger", "WaiverLog", get(env, f"{lid}/transactions", "stranger"))
+    add("waiver_bid_lineup_after", "LeagueLineupResponse", get(env, f"{lid}/lineup", "ann"))
+
+
+def gauntlet(cases: Cases) -> None:
+    """The Gauntlet from sign-up to the champion, for people in it and for people who are not, and the week it is put off."""
+
+    from test_sim_gauntlet import CLOSES, OPEN, STARTS, at, new_rig, rules, user
+    from test_sim_leagues import hdr, make_client
+    from modules.sim import league_core as core
+
+    add = cases.add
+    core.clear_caches()
+    rig = new_rig(rules.MIN_ENTRANTS)
+    clock = [OPEN + timedelta(hours=1)]
+    client = make_client(rig.backend, clock)
+
+    def get(path, who):
+        return client.get(f"/v1/sim/gauntlet{path}", headers=hdr(who)).json()
+
+    def post(path, who, body=None):
+        return client.post(f"/v1/sim/gauntlet{path}", json=body or {}, headers=hdr(who)).json()
+
+    empty = make_client(type(rig.backend)(), [OPEN - timedelta(days=3)])
+    add("gauntlet_none", "GauntletStateResponse", empty.get("/v1/sim/gauntlet", headers=hdr("zed")).json())
+    add("gauntlet_signup_not_in", "GauntletStateResponse", get("", "newcomer"))
+    add("gauntlet_signup_in", "GauntletStateResponse", get("", user(0)))
+    add("gauntlet_enter_ok", "GauntletEnterResponse", post("/enter", "newcomer", {"team_name": "Newcomer FC"}))
+    add("gauntlet_leave_ok", "GauntletLeaveResponse", post("/leave", "newcomer"))
+    add("gauntlet_leave_again", "GauntletLeaveResponse", post("/leave", "newcomer"))
+    clock[0] = CLOSES + timedelta(minutes=1)
+    add("gauntlet_enter_closed", "GauntletEnterResponse", post("/enter", "late", {"team_name": "Late FC"}))
+    add("gauntlet_waiting_for_draw", "GauntletStateResponse", get("", user(0)))
+    rig.go(CLOSES)
+    clock[0] = CLOSES + timedelta(minutes=2)
+    add("gauntlet_drawn", "GauntletStateResponse", get("", user(0)))
+    rig.go(STARTS)
+    for k in range(1, 8):
+        rig.go(at(k))
+    clock[0] = at(7) + timedelta(hours=2)
+    add("gauntlet_pool_stage", "GauntletStateResponse", get("", user(0)))
+    for k in range(8, 15):
+        rig.go(at(k))
+    clock[0] = at(14) + timedelta(hours=2)
+    add("gauntlet_knockout", "GauntletStateResponse", get("", user(0)))
+    add("gauntlet_night_board", "GauntletNightResponse", get("/night/1", user(0)))
+    add("gauntlet_night_not_ready", "GauntletNightResponse", get("/night/3", user(0)))
+    add("gauntlet_night_unknown", "GauntletNightResponse", get("/night/9", user(0)))
+    for k in range(15, 18):
+        rig.go(at(k))
+    clock[0] = at(17) + timedelta(hours=2)
+    add("gauntlet_finished", "GauntletStateResponse", get("", user(0)))
+    add("gauntlet_finished_stranger", "GauntletStateResponse", get("", "stranger"))
+    add("gauntlet_results", "GauntletResultsResponse", get("/results", user(0)))
+    short = new_rig(rules.MIN_ENTRANTS - 1)
+    short.go(CLOSES)
+    small = make_client(short.backend, [CLOSES + timedelta(minutes=5)])
+    add("gauntlet_put_off", "GauntletStateResponse", small.get("/v1/sim/gauntlet", headers=hdr(user(0))).json())
+    add("gauntlet_put_off_enter", "GauntletEnterResponse", small.post("/v1/sim/gauntlet/enter", json={"team_name": "Late FC"}, headers=hdr("late")).json())
+
+
 def build() -> Cases:
     cases = Cases()
     friend_league(cases)
     ranked_league(cases)
     daily_season(cases)
+    waivers(cases)
+    gauntlet(cases)
     return cases
 
 
@@ -374,12 +515,12 @@ def render(cases: Cases, real_day: str) -> str:
         lines.append(f'import type {{ {", ".join(sorted(by_file[f]))} }} from "./{f}.ts";')
     lines.append("")
     lines.append("type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };")
+    lines.append("// `as const` keeps every literal exact; the call is not a fresh object, so a field the page does not know is fine and a missing or wrong one fails.")
+    lines.append("const m = <V,>(v: V): Mutable<V> => v as Mutable<V>;")
     lines.append("")
     for name, t, value in cases.items:
-        body = json.dumps(steady_times(value, real_day), indent=2, sort_keys=False, ensure_ascii=False)
-        lines.append(f"const {name}_raw = {body} as const;")
-        lines.append(f"export const {name}: {t} = {name}_raw as Mutable<typeof {name}_raw>;")
-        lines.append("")
+        body = json.dumps(steady_times(value, real_day), separators=(",", ":"), ensure_ascii=False)
+        lines.append(f"export const {name}: {t} = m({body} as const);")
     lines.append("export const SERVER_ANSWERS = {")
     for name, _, _ in cases.items:
         lines.append(f"  {name},")

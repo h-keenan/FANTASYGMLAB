@@ -144,3 +144,26 @@ def test_the_gauntlet_count_is_right_on_every_read_and_waiting_does_not_say_pool
     rig.go(CLOSES)
     drawn = views.state(rig.store, user(0), CLOSES + timedelta(minutes=2))
     assert drawn["state"] == "waiting" and drawn["message"].startswith("Pools are set")
+
+
+def test_a_removed_person_is_told_so_on_every_league_screen_and_a_stranger_is_not():
+    env = tapp()
+    code = code_of(env)
+    for who, team in (("ann", "Ann FC"), ("ben", "Ben FC"), ("cal", "Cal FC")):
+        assert join(env, code, who, team)["ok"]
+    lid = start(env, code)["lobby"]["league_id"]
+    run_pass(env, env.clock[0])
+    ann, ben = tid_of(env, lid, "ann"), tid_of(env, lid, "ben")
+    assert post(env, "host", lid, f"teams/{ann}/remove")["ok"]
+    assert post(env, "host", lid, f"teams/{ben}/hand-to-ai")["ok"]
+    get = lambda path, who: env.client.get(f"/v1/sim/leagues/{lid}{path}", headers=hdr(who)).json()
+    send = lambda path, who, body: env.client.post(f"/v1/sim/leagues/{lid}{path}", json=body, headers=hdr(who)).json()
+    for path in ("", "/lineup", "/free-agents", "/transactions", "/trades"):
+        assert get(path, "ann")["reason"] == "removed_from_league" and "removed" in get(path, "ann")["message"], path
+        assert get(path, "ben")["reason"] == "left_league", path
+        assert get(path, "stranger")["reason"] in ("league_not_found", "not_member"), path
+        assert get(path, "stranger")["reason"] != get(path, "ann")["reason"]
+    assert send("/commands", "ann", {"kind": "check_in", "command_id": "again-1234", "expected_week": 1})["reason"] == "removed_from_league"
+    assert send("/commissioner/pause", "ann", {})["reason"] == "removed_from_league"
+    assert send("/commissioner/pause", "stranger", {})["reason"] == "league_not_found"
+    assert get("/trades", "host")["ok"]  # the people still in the league are untouched
