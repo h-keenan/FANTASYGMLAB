@@ -26,9 +26,6 @@ describe("reactions words and rules", () => {
     expect(reactionTags(myMatchup(b, 9, "before")!)).toEqual([]);
   });
 
-  it("counts a finished week for everybody and says nothing for none", () => {
-  });
-
   it("draws no control for a muted person or a game without one", () => {
     const b = reactionsBlock();
     expect(showsControl(b, myMatchup(b, 9, "before"))).toBe(true);
