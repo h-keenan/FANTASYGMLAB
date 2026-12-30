@@ -100,6 +100,7 @@ export function SimLeaguePlayers({ id }: { id: string }) {
   // The week moved on while the list was open: read the first page again, keeping what is on screen until it lands.
   const listWeek = meta?.week ?? null;
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the read is async; its answer is the only thing that sets state
     if (week !== null && listWeek !== null && week !== listWeek) void fetchPage(1, true);
   }, [week, listWeek, fetchPage]);
 
