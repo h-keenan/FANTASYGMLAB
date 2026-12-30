@@ -42,5 +42,9 @@ export const ICON_PATHS: Record<IconName, IconElement[]> = {
     { tag: "path", attrs: { d: "M20 20l-4.2-4.2" } },
   ],
   share: [{ tag: "path", attrs: { d: "M12 15V4M8 8l4-4 4 4M6 11H5v9h14v-9h-1" } }],
+  bell: [
+    { tag: "path", attrs: { d: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" } },
+    { tag: "path", attrs: { d: "M10.3 21a1.94 1.94 0 0 0 3.4 0" } },
+  ],
   sort: [{ tag: "path", attrs: { d: "M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" } }],
 };

@@ -18,7 +18,8 @@ import { PAGE_TOP_GAP, spacing } from '../theme';
  * (`replace`, so the back stack does not grow one entry per tab), except tabs the host handles itself (`onLocalSelect`
  * returns true), e.g. the Trades host's Hub / Finder / Analyzer panes.
  *
- * The bottom bar is always the same five items (Today, Team, Trades, League, More). The Team strip lists all four Team tabs (Roster,
+ * Where the bottom bar shows, the bar itself carries these tabs (the website's smart bar) and this draws only the gap under the header.
+ * On screens without the bar the Team strip lists all four Team tabs (Roster,
  * Players, Waivers, Matchup); the first three are kept-alive tabs it switches to in place. A strip with one tab left draws nothing.
  */
 export default function PageFamilyTabs({
@@ -62,6 +63,8 @@ export default function PageFamilyTabs({
     },
     [active, onLocalSelect, def, family, leagueId, leagueName, navigation],
   );
+  // The bottom bar carries these tabs (lib/appFooter.ts footerPageContext); this strip is for screens without the bar (tablets).
+  if (footerShown) return <View style={styles.gap} />;
   if (options.length < 2) return null;
   return (
     <View style={padded ? styles.wrap : styles.inline} accessibilityLabel={def.label}>
@@ -77,6 +80,7 @@ export default function PageFamilyTabs({
 }
 
 const styles = StyleSheet.create({
+  gap: { height: PAGE_TOP_GAP },
   inline: { paddingBottom: PAGE_TOP_GAP },
   wrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: PAGE_TOP_GAP },
 });

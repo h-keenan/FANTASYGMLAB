@@ -1,6 +1,7 @@
 import React from 'react';
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 
+import { renderAppHeader } from '../components/AppHeader';
 import BrandMark from '../components/BrandMark';
 import HeaderBackdrop from '../components/HeaderBackdrop';
 import MenuHeaderButton from '../components/MenuHeaderButton';
@@ -24,6 +25,8 @@ export function stackScreenOptions(colors: ThemeColors, reduceMotion: boolean): 
   return {
     // "minimal" keeps just the chevron (the default repeats the previous page's title as a redundant pill).
     headerBackButtonDisplayMode: 'minimal',
+    // One header for every page, the website's (components/AppHeader.tsx); modals keep the platform's own.
+    header: renderAppHeader,
     headerTransparent: true,
     headerStyle: { backgroundColor: 'transparent' },
     headerBackground: renderHeaderBackdrop,
@@ -93,7 +96,7 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
     case 'FounderAnalytics':
       return { title: 'Founder Analytics' };
     case 'Paywall':
-      return { presentation: 'modal', title: 'Pro', animation: 'default', contentStyle: { backgroundColor: colors.background } };
+      return { header: undefined, presentation: 'modal', title: 'Pro', animation: 'default', contentStyle: { backgroundColor: colors.background } };
     case 'TrialLapsed':
       return { presentation: 'modal', headerShown: false, animation: 'default', contentStyle: { backgroundColor: colors.background } };
     default:

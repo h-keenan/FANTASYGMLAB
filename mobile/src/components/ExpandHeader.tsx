@@ -1,11 +1,13 @@
-import React, { useMemo, type ReactNode } from 'react';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import AppText from './AppText';
+import Icon from './Icon';
 import TabIcon from './TabIcon';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { CompactTone } from '../lib/compactModule';
+import { EASE, MOTION_MS } from '../lib/motion';
 import type { TabIconName } from '../lib/tabIcons';
 import type { ThemeColors } from '../theme';
 
@@ -90,15 +92,33 @@ export function ExpandHeaderFace({
         {summary ? (typeof summary === 'string' ? <AppText style={styles.summary} numberOfLines={1} testID="compact-summary">{summary}</AppText> : <View testID="compact-summary">{summary}</View>) : null}
       </View>
       {value != null && value !== '' ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}
-      {showChevron ? <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textTertiary} /> : null}
+      {showChevron ? <ExpandChevron open={open} /> : null}
     </>
   );
 }
 
 /** The expanded content's panel: a subtly tinted surface under the row, never another card. */
-export function ExpandPanel({ children }: { children: ReactNode }) {
+export function ExpandPanel({ tone = 'accent', children }: { tone?: CompactTone; children: ReactNode }) {
   const { colors } = useThemeMode();
-  return <View testID="expand-panel" style={{ gap: spacing.sm, padding: spacing.sm + 2, borderRadius: radii.md, backgroundColor: colors.glassInset }}>{children}</View>;
+  const color = expandToneColor(tone, colors);
+  const fill = /^#[0-9a-fA-F]{6}$/.test(color) ? `${color}0D` : colors.glassInset;
+  return <View testID="expand-panel" style={{ gap: spacing.md, padding: spacing.md, borderRadius: radii.md, backgroundColor: fill }}>{children}</View>;
+}
+
+/** The row's chevron: it turns as the row opens (web's ExpandChevron), at once under Reduce Motion. */
+export function ExpandChevron({ open }: { open: boolean }) {
+  const { colors } = useThemeMode();
+  const reduced = useReducedMotion();
+  const turn = useSharedValue(open ? 1 : 0);
+  useEffect(() => {
+    turn.value = withTiming(open ? 1 : 0, { duration: reduced ? 0 : MOTION_MS.fast, easing: Easing.bezier(...EASE.out) });
+  }, [open, reduced, turn]);
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 180}deg` }] }));
+  return (
+    <Animated.View style={style}>
+      <Icon name="chevron-down" size="sm" color={colors.textTertiary} />
+    </Animated.View>
+  );
 }
 
 function createStyles(colors: ThemeColors) {

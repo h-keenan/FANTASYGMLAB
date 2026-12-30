@@ -7,10 +7,10 @@
  * already lives in the twin modules this builds on (bottomNav, pageFamilies, bottomBarMetrics, tabIcons).
  * No react-native imports, so it runs under node:test.
  */
-import type { BottomTab } from './bottomNav.ts';
+import type { BottomTab, PillContext } from './bottomNav.ts';
 import { espnRouteSupported, isEspnLeagueId, leagueHomeRoute } from './leaguePlatform.ts';
 import { pageTabFamily, type PageTabFamilyKey } from './pageFamilies.ts';
-import { familyRoute } from './pageFamilyRoutes.ts';
+import { familyRoute, familyTabOptions } from './pageFamilyRoutes.ts';
 import { barPillBottomOffset, BAR_PILL_HEIGHT } from './bottomBarMetrics.ts';
 
 /** The footer is a phone control: from this window width up (tablets) the orb keeps floating. Web's shell breaks at 1024. */
@@ -118,6 +118,38 @@ export function footerTabTarget(key: string, league: FooterLeague | null): Foote
 const TRADES_PANE_TAB: Record<string, string> = { block: 'trade_hub', search: 'trade_finder', make: 'trade_analyzer' };
 export function tradesPaneTabKey(initialTab: unknown): string {
   return typeof initialTab === 'string' ? (TRADES_PANE_TAB[initialTab] ?? 'trade_hub') : 'trade_hub';
+}
+
+/** The page family and lit tab a route shows, web's lib/pageFamilyPill.ts routeFamilyPillContext by route name. */
+const ROUTE_FAMILY: Record<string, { family: PageTabFamilyKey; tab: string }> = {
+  MyTeam: { family: 'team', tab: 'roster' },
+  Players: { family: 'team', tab: 'players' },
+  Waivers: { family: 'team', tab: 'waivers' },
+  Matchup: { family: 'team', tab: 'matchup' },
+  Trades: { family: 'trades', tab: 'trade_hub' },
+  TradeHistory: { family: 'trades', tab: 'trade_history' },
+  Teams: { family: 'league', tab: 'rankings' },
+  Games: { family: 'league', tab: 'games' },
+};
+
+/**
+ * The smart bar's page segment: on a family page (Team, Trades, League) the bar shows that family's own tabs and the round button
+ * brings the five sections back. Null on every other page, and when the family has a single tab for this league (nothing to switch).
+ * `tradesPane` is the Trades pane showing now (lib/tradeShortcuts.ts), which can differ from the one the route opened on.
+ */
+export function footerPageContext(routeName: string | null | undefined, params: object | null | undefined, league: FooterLeague | null, tradesPane: string | null, onSelect: (family: PageTabFamilyKey, key: string) => void): PillContext | null {
+  const hit = routeName ? ROUTE_FAMILY[routeName] : undefined;
+  if (!hit || !league) return null;
+  const tabs = familyTabOptions(hit.family, league.leagueId);
+  if (tabs.length < 2) return null;
+  const activeKey = routeName === 'Trades' ? tradesPaneTabKey(tradesPane ?? (params as { initialTab?: unknown } | null | undefined)?.initialTab) : hit.tab;
+  return {
+    id: `family:${hit.family}`,
+    label: pageTabFamily(hit.family).label,
+    tabs: tabs.map((t) => ({ key: t.key, label: t.label, short: t.short, glyph: t.glyph, pro: t.pro })),
+    activeKey,
+    onSelect: (key) => onSelect(hit.family, key),
+  };
 }
 
 /** Family tab opened by a footer family tab key (the same screens PageFamilyTabs opens). */

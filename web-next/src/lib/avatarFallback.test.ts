@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isRealHeadshotId, avatarChain, avatarMonogram, pickAvatarSource, teamLogoUrl } from "./avatarFallback";
+import { isRealHeadshotId, avatarChain, avatarMonogram, pickAvatarSource } from "./avatarFallback";
 
 describe("avatar fallback chain", () => {
   it("real player: headshot, then monogram", () => {
@@ -10,10 +10,10 @@ describe("avatar fallback chain", () => {
     expect(pickAvatarSource(input, ["headshot:4046"])).toMatchObject({ kind: "monogram", label: "PM", position: "QB" });
   });
 
-  it("team defense: logo, never a headshot, then monogram", () => {
+  it("team defense: our own helmet, never a headshot or an NFL logo, then monogram", () => {
     const input = { playerId: "SF", name: "49ers D/ST", position: "DEF", team: "SF" };
     const first = pickAvatarSource(input, []);
-    expect(first).toMatchObject({ kind: "teamLogo", url: "https://sleepercdn.com/images/team_logos/nfl/sf.png" });
+    expect(first).toMatchObject({ kind: "helmet", team: "SF" });
     expect(pickAvatarSource(input, [first.key]).kind).toBe("monogram");
   });
 
@@ -34,9 +34,8 @@ describe("avatar fallback chain", () => {
     expect(pickAvatarSource({}, ["anything"]).kind).toBe("monogram");
   });
 
-  it("rejects non-team codes for logos", () => {
-    expect(teamLogoUrl("")).toBeNull();
-    expect(teamLogoUrl("12")).toBeNull();
+  it("a defense with an unknown team goes straight to the monogram", () => {
+    expect(avatarChain({ playerId: "12", position: "DEF", team: "12" }).map((s) => s.kind)).toEqual(["monogram"]);
   });
 });
 

@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CommonActions } from '@react-navigation/native';
 
 import AppText from './AppText';
 import BottomPill from './BottomPill';
+import FooterOrb from './FooterOrb';
 import PressableScale from './PressableScale';
 import TabIcon from './TabIcon';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -12,7 +14,7 @@ import { navigationRef } from '../navigation/navigationRef';
 import { goToFooterTab } from '../navigation/footerNavigation';
 import { tabsLeague } from '../navigation/tabsHandle';
 import { appFooterChrome } from '../lib/appFooterChrome';
-import { footerActiveTab, footerEnabled, footerLeagueOf, footerTabs, footerTabTarget, type FooterLeague } from '../lib/appFooter';
+import { footerActiveTab, footerEnabled, footerFamilyTarget, footerLeagueOf, footerPageContext, footerTabs, footerTabTarget, teamStripTabKey, type FooterLeague } from '../lib/appFooter';
 import { bottomTabAriaLabel } from '../lib/bottomNav';
 import { BAR_METRICS, BAR_PILL_HEIGHT, barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { setPillBarPresent } from '../lib/bottomPillStore';
@@ -20,6 +22,9 @@ import { footerScrollStore, setFooterMirror } from '../lib/footerScrollStore';
 import { footerHiddenSV, resetFooterScrollUI, setFooterHiddenFromJS } from '../lib/footerScrollUI';
 import { haptic } from '../lib/haptic';
 import { requestOrbMenu } from '../lib/orbEvents';
+import { pageMenuRows } from '../lib/pageMenuRows';
+import type { PageTabFamilyKey } from '../lib/pageFamilies';
+import { getShowingTradesPane, selectTradesPane, subscribeTradesPane } from '../lib/tradeShortcuts';
 import { EASE, MOTION_MS } from '../lib/motion';
 import { useSimGameOwnsOrb } from '../lib/simGameChrome';
 import { usePresence } from '../lib/usePresence';
@@ -28,8 +33,10 @@ import { useShowProTags } from '../lib/useShowProTags';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
 /**
- * The app's one bottom bar (twin of web's AppShellBar), mounted ONCE at the root and driven by the current route. The same five
- * items on every page, as on the website: Today, Team, Trades, League, More, each with its icon and label, the lit one in an accent capsule.
+ * The app's one bottom bar (twin of web's AppShellBar), mounted ONCE at the root and driven by the current route. The five sections are
+ * the website's: Today, Team, Trades, League, More, each with its icon and label, the lit one in an accent capsule. On a page that belongs
+ * to a family (Team, Trades, League) the bar shows that family's own tabs instead, led by the round button that brings the sections back
+ * (lib/appFooter.ts footerPageContext), so a page needs no tab row of its own at the top.
  * Drawn as the approved floating rounded pill: side margins of BAR_METRICS.sideInset, lifted by the safe-area offset (footerClearance keeps the content clear of it).
  * They go to the league the page shows, else the last league opened; with no league at all there is no bar. Everything else
  * (switch league, all leagues, Moves, Play, news, account...) is in the header's one menu button, never down here.
@@ -130,18 +137,74 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
     lastTap.current = at;
     haptic('select');
     // More is the app's one menu (web opens its nav sheet); every other item is a page.
-    if (key === 'more') requestOrbMenu();
+    setSectionsFor(null);
+    if (key === 'more') requestOrbMenu(pageMenuRows());
     else goToFooterTab(key, target);
   };
 
+  // The page's own tabs. `sectionsFor` is the page the sections were unfolded on, so moving to another page folds them again.
+  const tradesPane = useSyncExternalStore(subscribeTradesPane, getShowingTradesPane, getShowingTradesPane);
+  const [sectionsFor, setSectionsFor] = useState<string | null>(null);
+  const selectPageTab = (family: PageTabFamilyKey, key: string) => {
+    if (!league || !navigationRef.isReady()) return;
+    // The lit tab again goes to its top, like a section does.
+    if (key === pageTabs?.activeKey) {
+      const own = family === 'team' ? teamStripTabKey(key) : lit;
+      const target = own ? footerTabTarget(own, league) : null;
+      if (own && target && (family === 'team' || routeName === 'Trades' || routeName === 'Teams')) goToFooterTab(own, target);
+      return;
+    }
+    // Roster, Players, Waivers and Matchup are kept-alive tabs; the open Trades page switches its own panes.
+    const kept = family === 'team' ? teamStripTabKey(key) : null;
+    const keptTarget = kept ? footerTabTarget(kept, league) : null;
+    if (kept && keptTarget) return goToFooterTab(kept, keptTarget);
+    if (routeName === 'Trades' && selectTradesPane(key)) return;
+    const target = footerFamilyTarget(family, key, league);
+    if (!target) return;
+    // A section's own page (Trades, Rankings) is switched to like its bar item, keeping its place; its other pages (History, Games) open above it.
+    const section = target.name === 'Trades' ? 'trades' : target.name === 'Teams' ? 'league' : null;
+    if (!section) navigationRef.dispatch(CommonActions.navigate(target.name, target.params));
+    else {
+      goToFooterTab(section, target);
+      selectTradesPane(key);
+    }
+  };
+  const pageTabs = footerPageContext(routeName, routeParams, league, tradesPane, selectPageTab);
+  const pageKey = pageTabs ? `${routeName}:${pageTabs.id}` : null;
+  const sectionsOpen = pageKey !== null && sectionsFor === pageKey;
+  useEffect(() => {
+    if (!sectionsOpen) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSectionsFor(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [sectionsOpen]);
+
   if (!presence.mounted) return null;
   return (
+    <>
+    {sectionsOpen ? <Pressable style={styles.away} onPress={() => setSectionsFor(null)} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /> : null}
     <Animated.View
       style={[styles.dock, { left: BAR_METRICS.sideInset, right: BAR_METRICS.sideInset, bottom: bottomOffset }, dockStyle]}
       animatedProps={dockProps}
       testID="app-footer"
     >
-      <BottomPill showPro={showPro}>
+      <BottomPill
+        showPro={showPro}
+        segment={sectionsOpen ? null : pageTabs}
+        orb={
+          pageKey ? (
+            <FooterOrb
+              open={sectionsOpen}
+              onPress={() => {
+                haptic('select');
+                setSectionsFor(sectionsOpen ? null : pageKey);
+              }}
+            />
+          ) : null
+        }
+      >
         <View style={styles.row} accessibilityRole="tablist" accessibilityLabel="Sections">
           {tabs.map((tab) => {
             const on = tab.key === lit;
@@ -165,11 +228,13 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
         </View>
       </BottomPill>
     </Animated.View>
+    </>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+    away: { ...StyleSheet.absoluteFillObject, zIndex: 5 },
     dock: { position: 'absolute', zIndex: 6 },
     row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 2 },
     tabText: { fontSize: FS.caption, fontWeight: '800', color: colors.accentOnTint },

@@ -1,16 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
-import { Ionicons } from '@expo/vector-icons';
 import Icon from './Icon';
+import PickerSheet from './PickerSheet';
 
 import type { ValuationLens } from '../lib/api';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { headerContextFor, sportHasLens } from '../lib/headerContext.model';
-import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
-import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 const LENS_OPTIONS: { value: ValuationLens; label: string; hint: string }[] = [
   { value: 'Dynasty', label: 'Dynasty', hint: 'Values future upside alongside this year.' },
@@ -70,35 +69,15 @@ export default function EvaluationLensHeaderButton({
           <Icon name="chevron-down" size="sm" color={colors.accent} />
         </PressableScale>
       )}
-      <SheetModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <SwipeDismissCard style={styles.sheet} onDismiss={() => setOpen(false)}>
-            <AppText style={styles.title}>Value view</AppText>
-            <AppText style={styles.subtitle}>
-              How we put a value on players in trade ideas and grades. It is separate from your team direction.
-            </AppText>
-            {LENS_OPTIONS.map((option) => {
-              const active = option.value === lens;
-              return (
-                <PressableScale
-                  key={option.value}
-                  style={styles.optionRow}
-                  onPress={() => {
-                    setLens(option.value);
-                    setOpen(false);
-                  }}
-                >
-                  <View style={styles.optionTextGroup}>
-                    <AppText style={[styles.optionText, active && styles.optionTextActive]}>{option.label}</AppText>
-                    <AppText style={styles.optionHint}>{option.hint}</AppText>
-                  </View>
-                  {active ? <Ionicons name="checkmark-circle" size={18} color={colors.accent} /> : null}
-                </PressableScale>
-              );
-            })}
-          </SwipeDismissCard>
-        </Pressable>
-      </SheetModal>
+      <PickerSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Value view"
+        description="How we put a value on players in trade ideas and grades. It is separate from your team direction."
+        options={LENS_OPTIONS}
+        value={lens}
+        onPick={setLens}
+      />
     </>
   );
 }
@@ -118,32 +97,5 @@ function createStyles(colors: ThemeColors) {
     maxWidth: 110,
   },
   buttonText: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary, flexShrink: 1 },
-  backdrop: {
-    flex: 1,
-    backgroundColor: scrim,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.backgroundElevated,
-    borderTopLeftRadius: radii.lg,
-    borderTopRightRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-  },
-  title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
-  subtitle: { fontSize: FS.bodySm, color: colors.textSecondary, marginTop: 2, marginBottom: spacing.md },
-  optionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  optionTextGroup: { flexShrink: 1, paddingRight: spacing.sm },
-  optionText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary },
-  optionTextActive: { color: colors.accent },
-  optionHint: { fontSize: FS.label, color: colors.textTertiary, marginTop: 2 },
   });
 }

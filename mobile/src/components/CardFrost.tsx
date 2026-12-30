@@ -8,6 +8,9 @@ import { useReduceTransparency } from '../lib/useReduceTransparency';
 
 const InsideFrost = createContext(false);
 
+/** True inside another card. */
+export const useInsideCard = () => useContext(InsideFrost);
+
 /** Wrap a frosted card's children: a card inside it then skips its own blur (one blur per spot on screen). */
 export function FrostScope({ children }: { children: React.ReactNode }) {
   return <InsideFrost.Provider value>{children}</InsideFrost.Provider>;

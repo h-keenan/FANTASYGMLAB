@@ -244,7 +244,7 @@ describe("OnboardingCards", () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it("team picker shows all 32 teams, remembers the pick locally, and falls back to the abbreviation", () => {
+  it("team picker shows all 32 teams, remembers the pick locally, and draws our own helmets", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     chooseNew();
     expect(heading()).toBe("Pick a team you like");
@@ -262,11 +262,9 @@ describe("OnboardingCards", () => {
     expect(screen.getByRole("button", { name: "Continue with Chiefs" })).toBeInTheDocument();
     expect(calls().find((c) => c.action === "team_selected")).toEqual({ feature: "onboarding", action: "team_selected", step: "team", step_index: 3 });
 
-    // A failed logo shows the abbreviation text instead of a broken image.
-    const img = chiefs.querySelector("img") as HTMLImageElement;
-    fireEvent.error(img);
-    expect(chiefs.querySelector("img")).toBeNull();
-    expect(chiefs.querySelectorAll("span")[0]).toHaveTextContent("KC");
+    // Our own helmet for every team: no NFL logo is ever loaded.
+    expect(grid.querySelectorAll("[data-testid=team-helmet]")).toHaveLength(32);
+    expect(grid.querySelector("img")).toBeNull();
 
     next();
     expect(screen.getByText(/shown for the Kansas City Chiefs/)).toBeInTheDocument();

@@ -9,7 +9,8 @@ import AppText from '../components/AppText';
 import GlassCard from '../components/GlassCard';
 import GameKeyPlayers from '../components/desk/GameKeyPlayers';
 import PhotoCard from '../components/desk/PhotoCard';
-import { DeskNote, TeamLogo, usePanel } from '../components/desk/DeskParts';
+import TeamHelmet from '../components/TeamHelmet';
+import { DeskNote, usePanel } from '../components/desk/DeskParts';
 import { footerClearance } from '../lib/appFooter';
 import { gameViews, playerViews } from '../lib/deskView';
 import type { DeskGame } from '../lib/deskTypes';
@@ -141,7 +142,7 @@ function TeamSide({ code, name }: { code: string; name: string }) {
   const { colors } = usePanel();
   return (
     <View style={styles.side}>
-      <TeamLogo team={code} size={40} />
+      <TeamHelmet team={code} size={48} />
       <AppText style={[styles.sub, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>
         {name}
       </AppText>
