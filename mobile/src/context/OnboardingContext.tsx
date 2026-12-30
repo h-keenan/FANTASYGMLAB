@@ -46,6 +46,10 @@ interface OnboardingContextValue {
   completeOnboardingToAddLeague: () => void;
   /** One-shot: true the first time Home asks after `completeOnboardingToAddLeague`, false after. */
   consumeAddLeagueAfterOnboarding: () => boolean;
+  /** The signed-out sample's "Connect": remember it, so Home opens the Add League sheet once the person has signed in. */
+  requestAddLeagueAfterSignIn: () => void;
+  /** True while that request is waiting (the sign-in screen says why it is asking). */
+  addLeagueRequested: () => boolean;
   /**
    * One-shot consume: true (and clears the signal) the first time this is
    * called after a genuine-first-run `completeOnboardingViaGetStarted`;
@@ -155,6 +159,11 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     completeOnboardingViaGetStarted();
   };
 
+  const requestAddLeagueAfterSignIn = () => {
+    addLeagueAfterRef.current = true;
+  };
+  const addLeagueRequested = () => addLeagueAfterRef.current;
+
   const consumeAddLeagueAfterOnboarding = () => {
     if (!addLeagueAfterRef.current) return false;
     addLeagueAfterRef.current = false;
@@ -186,6 +195,8 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       completeOnboardingViaGetStarted,
       completeOnboardingToAddLeague,
       consumeAddLeagueAfterOnboarding,
+      requestAddLeagueAfterSignIn,
+      addLeagueRequested,
       consumeFirstLeagueTeamStanceRouting,
       trialOfferArmed,
       resolveTrialOffer,

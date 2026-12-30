@@ -11,7 +11,8 @@ import AppText from '../components/AppText';
 import Button from '../components/Button';
 import KeyboardAvoid from '../components/KeyboardAvoid';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useOnboarding } from '../context/OnboardingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AgeGate from '../components/AgeGate';
@@ -80,6 +81,13 @@ export default function LoginScreen() {
   const [ageVerified, setAgeVerified] = useState<boolean | null>(null);
   const [legalPageKey, setLegalPageKey] = useState<string | null>(null);
   const google = useGoogleSignIn();
+  const { addLeagueRequested } = useOnboarding();
+  // Back from the signed-out sample's "Connect": say why the sign-in is being asked.
+  useFocusEffect(
+    React.useCallback(() => {
+      if (addLeagueRequested()) setNotice('Sign in or create an account to connect your league.');
+    }, [addLeagueRequested]),
+  );
 
   useEffect(() => {
     void isAppleAuthAvailable().then(setAppleAvailable);

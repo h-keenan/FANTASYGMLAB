@@ -33,6 +33,7 @@ import {
 import { useOrbClearance } from '../lib/orbLayout';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { spacing, type ThemeColors, FS } from '../theme';
+import { useOnboarding } from '../context/OnboardingContext';
 import TextWithArrow from '../components/TextWithArrow';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SampleLeague'>;
@@ -50,9 +51,17 @@ export default function SampleLeagueScreen({ navigation, route }: Props) {
   const [tab, setTab] = useState<SampleTab>(route.params?.tab ?? 'dashboard');
 
   // Home hosts the Add League sheet; openAddLeague opens it on arrival.
-  // Signed out (reached from the sign-in screen) there is no Home yet: go back to sign in instead.
-  const connect = () =>
-    navigation.getState().routeNames.includes('Home') ? navigation.navigate('Home', { openAddLeague: true }) : navigation.goBack();
+  // Signed out (reached from the sign-in screen) there is no Home yet: remember the ask, go back to sign in, and Home opens
+  // the Add League sheet once the person has an account.
+  const { requestAddLeagueAfterSignIn } = useOnboarding();
+  const connect = () => {
+    if (navigation.getState().routeNames.includes('Home')) {
+      navigation.navigate('Home', { openAddLeague: true });
+      return;
+    }
+    requestAddLeagueAfterSignIn();
+    navigation.goBack();
+  };
 
   const acc = usePlayerAccordion();
   // Fictional players have no photo: id null keeps the shared avatar slot on initials.
