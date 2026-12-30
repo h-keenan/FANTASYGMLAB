@@ -24,7 +24,7 @@ import { useLiveActivitySync } from './src/lib/useLiveActivitySync';
 import { CollegeInterestProvider } from './src/context/CollegeInterestContext';
 import { DensityProvider } from './src/context/DensityContext';
 import { ExperienceLevelProvider } from './src/context/ExperienceLevelContext';
-import { GmStanceProvider } from './src/context/GmStanceContext';
+import { GmStanceProvider, GmStanceSaveNotice } from './src/context/GmStanceContext';
 import { OnboardingProvider } from './src/context/OnboardingContext';
 import { ValuationLensProvider } from './src/context/ValuationLensContext';
 import { ShowcaseModeProvider } from './src/context/ShowcaseModeContext';
@@ -140,6 +140,7 @@ function AppContent() {
                           <BannerSlotContext.Provider value={SimBannerLayer}>
                           <DialogProvider>
                           <NoticeProvider>
+                            <GmStanceSaveNotice />
                             <OfflineBanner>
                               <RootNavigator />
                             </OfflineBanner>
