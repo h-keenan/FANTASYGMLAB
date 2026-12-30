@@ -86,3 +86,13 @@ test('a refresh whose values did not move is not a change', () => {
   assert.equal(result.changed, false);
   assert.equal(result.held.send[0], same, 'still re-mapped to the new object');
 });
+
+test('a partner change takes out receive assets the new partner does not have', async () => {
+  const { dropAssetsNotOnPartner, partnerChangeLine } = await import('./heldAssets.ts');
+  const held = { send: [player('s', 1)], receive: [player('x', 1), player('y', 1)], sendPicks: [], receivePicks: [pick('k1', '2'), pick('k2', '3')] };
+  const r = dropAssetsNotOnPartner(held, '2', new Set(['x']));
+  assert.deepEqual(r.held.receive.map((p) => p.player_id), ['x']);
+  assert.deepEqual(r.held.receivePicks.map((k) => k.pick_id), ['k1']);
+  assert.equal(partnerChangeLine(r.dropped, 'Team Two'), "Taken out of this trade because they are not on Team Two's roster: Py, Pick k2.");
+  assert.equal(dropAssetsNotOnPartner(held, '', new Set()).held, held);
+});

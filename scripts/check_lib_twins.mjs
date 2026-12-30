@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 export const IDENTICAL = [
   "autoDraft.ts",
   "loadState.ts",
+  "heldAssets.ts",
   "simSetupDraft.ts",
   "simErrorText.ts",
   "transportError.ts",

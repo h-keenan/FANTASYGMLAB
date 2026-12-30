@@ -88,3 +88,24 @@ export function useLeaguePlayerSearchState(
 export function useLeaguePlayerSearch(leagueId: string, lens: string, query: string): RankedPlayer[] {
   return useLeaguePlayerSearchState(leagueId, lens, query).players;
 }
+
+/**
+ * Server search for a picker sheet that keeps every match it has found while the sheet is open (`active`). A player found
+ * by search and picked stays available after the search text changes or is cleared, so applying the selection never loses
+ * him; the sheet's own text filter decides which of them show. Closing the sheet (or a new league or lens) starts over.
+ */
+export function useAccumulatedPlayerSearch(
+  leagueId: string,
+  lens: string,
+  query: string,
+  active: boolean,
+): { players: RankedPlayer[]; pending: boolean; failed: boolean } {
+  const state = useLeaguePlayerSearchState(leagueId, lens, active ? query : "");
+  const scope = `${leagueId}|${lens}|${active ? "open" : "closed"}`;
+  const [held, setHeld] = useState<{ scope: string; source: RankedPlayer[]; players: RankedPlayer[] }>({ scope, source: state.players, players: EMPTY });
+  let current = held;
+  if (held.scope !== scope) current = { scope, source: state.players, players: EMPTY };
+  else if (held.source !== state.players) current = { scope, source: state.players, players: mergeSearchMatches(held.players, state.players) };
+  if (current !== held) setHeld(current);
+  return { players: current.players, pending: state.pending, failed: state.failed };
+}

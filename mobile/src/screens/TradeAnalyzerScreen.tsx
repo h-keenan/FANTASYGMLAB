@@ -1,6 +1,6 @@
 import NotReadyState from '../components/NotReadyState';
 import { tradeAnalyzerReasonMessage } from '../lib/notReadyPages';
-import { heldAssetsLine, remapHeldAssets, type HeldAssets } from '../lib/heldAssets';
+import { dropAssetsNotOnPartner, heldAssetsLine, partnerChangeLine, remapHeldAssets, type HeldAssets } from '../lib/heldAssets';
 import { bandColor } from '../lib/verdictToneTheme';
 import { TRADE_SIDE_LABEL } from '../lib/tradeSideLabels';
 import ExchangeSide from '../components/ExchangeSide';
@@ -250,6 +250,18 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   useEffect(() => {
     clearVerdict();
   }, [selectedTeamId, clearVerdict]);
+
+  // Another partner: what you receive must come from him, so a player or pick he does not have is taken out, and said so.
+  const choosePartner = (rosterId: string) => {
+    setSelectedTeamId(rosterId);
+    const team = otherTeams.find((t) => t.rosterId === rosterId);
+    const change = dropAssetsNotOnPartner(heldRef.current, team ? rosterId : '', team?.playerIds ?? new Set<string>());
+    if (change.dropped.length > 0) {
+      setReceiveIds(change.held.receive);
+      setReceivePicks(change.held.receivePicks);
+    }
+    setHeldNote(partnerChangeLine(change.dropped, team?.teamName ?? ''));
+  };
 
   // Entering Quick Compare must never leave an ambiguous state: force
   // players-only (picks never entered Trade Calculator's pool), drop any
@@ -698,7 +710,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
               accessibilityRole="button"
               accessibilityState={{ selected: selectedTeamId === ALL_TEAMS_ID }}
               style={[styles.pill, selectedTeamId === ALL_TEAMS_ID && styles.pillActive]}
-              onPress={() => setSelectedTeamId(ALL_TEAMS_ID)}
+              onPress={() => choosePartner(ALL_TEAMS_ID)}
             >
               <AppText style={[styles.pillText, selectedTeamId === ALL_TEAMS_ID && styles.pillTextActive]}>Any team</AppText>
             </PressableScale>
@@ -708,7 +720,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
                 accessibilityState={{ selected: selectedTeamId === team.rosterId }}
                 key={team.rosterId}
                 style={[styles.teamPill, selectedTeamId === team.rosterId && styles.pillActive]}
-                onPress={() => setSelectedTeamId(team.rosterId)}
+                onPress={() => choosePartner(team.rosterId)}
               >
                 {/* team-tap-exempt: a partner picker pill, tapping selects the trade partner (picker rule); the selected team's sheet opens from the link below */}
                 <TeamAvatar avatarId={team.avatarId} name={team.ownerName} size={16} />

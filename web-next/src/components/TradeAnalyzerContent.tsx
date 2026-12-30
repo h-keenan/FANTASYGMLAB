@@ -1,5 +1,7 @@
 import { bandColorVar } from "@/lib/verdictToneCss";
-import { mergeSearchMatches, useLeaguePlayerSearch } from "@/lib/leaguePlayerSearch";
+import { mergeSearchMatches, useAccumulatedPlayerSearch } from "@/lib/leaguePlayerSearch";
+import { dropAssetsNotOnPartner, heldAssetsLine, partnerChangeLine, remapHeldAssets } from "@/lib/heldAssets";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import type { OfferPrefill } from "@/lib/tradeOffer";
 import { bridgeNotice, resolveBridgeTrade, type BridgeTrade } from "@/lib/tradeBridge";
 import { VerdictTrust } from "@/components/VerdictTrust";
@@ -580,6 +582,8 @@ export function TradeAnalyzerContent({
   lens = "Dynasty",
   offerPrefill,
   multiPrefill,
+  picksUnread = false,
+  refreshNotice,
 }: {
   leagueId: string;
   leagueName: string;
@@ -602,6 +606,10 @@ export function TradeAnalyzerContent({
   offerPrefill?: OfferPrefill | null;
   /** A 3-team trade (a Trade Hub idea, `?multi=`): opens the multi-team builder with it loaded and graded. */
   multiPrefill?: MultiTransfer[] | null;
+  /** The picks could not be read this time (so a held pick keeps its old value instead of being dropped). */
+  picksUnread?: boolean;
+  /** The "could not refresh" strip the page shows while the last good read stays on screen. */
+  refreshNotice?: ReactNode;
 }) {
   const reasonMessage = myRoster.reason ? tradeAnalyzerReasonMessage(myRoster.reason) : null;
   const myRosterId = String((myRoster.roster?.roster_id as string | number | undefined) ?? "");
@@ -656,6 +664,35 @@ export function TradeAnalyzerContent({
     setAssumptions(null);
     setRosterOverflow(null);
   }
+  // Said when a re-read of the rosters or a partner change took something out of the trade (cleared by the person's next edit).
+  const [heldNote, setHeldNote] = useState("");
+
+  // A read lands for another lens, or the rosters moved: what the trade holds takes the new read's values by id (the person's own
+  // selection survives a lens change), anything no longer where the trade needs it is taken out and said so, and a verdict graded
+  // on the old values is retired. Applied at render, like the quick-add below, so there is no frame of old values under new ones.
+  const [seenRead, setSeenRead] = useState({ rankings, picks, lens });
+  if (seenRead.rankings !== rankings || seenRead.picks !== picks || seenRead.lens !== lens) {
+    setSeenRead({ rankings, picks, lens });
+    const otherIds = new Set(otherTeams.flatMap((team) => [...team.playerIds]));
+    const remap = remapHeldAssets(
+      { send: sendPlayers, receive: receivePlayers, sendPicks, receivePicks },
+      { players: rankings, picks: picksUnread ? null : picks, myPlayerIds: myRosterIds, otherPlayerIds: otherIds, myRosterId },
+      (a, b) => {
+        const x = a as RankedPlayer & DraftPickAsset;
+        const y = b as RankedPlayer & DraftPickAsset;
+        return x.score === y.score && x.overall_rating === y.overall_rating;
+      },
+    );
+    if (remap.changed) {
+      setSendPlayers(remap.held.send);
+      setReceivePlayers(remap.held.receive);
+      setSendPicks(remap.held.sendPicks);
+      setReceivePicks(remap.held.receivePicks);
+    }
+    if (remap.changed || seenRead.lens !== lens) clearVerdict();
+    setHeldNote(heldAssetsLine(remap));
+  }
+
   // Two teams (this builder) or a 3 to 6 team trade (MultiTeamTradeContent).
   // Imported (ESPN, MFL, ...) leagues only get the two team Analyzer.
   const [tradeMode, setTradeMode] = useState<TradeMode>(multiPrefill?.length ? "multi" : "two");
@@ -677,7 +714,10 @@ export function TradeAnalyzerContent({
 
   // The rankings prop is the top-300 window; a rostered player ranked below it
   // (rookie backup, etc.) must still be tradeable, so the sheet's search also asks the server.
-  const searchMatches = useLeaguePlayerSearch(leagueId, lens, sheetSearch);
+  // Every match found while the sheet is open stays in the pool, so a player found by search and picked is still there when the
+  // search text changes or clears and Apply reads the selection.
+  const sheetSearchState = useAccumulatedPlayerSearch(leagueId, lens, sheetSearch, sheetSide !== null);
+  const searchMatches = sheetSearchState.players;
   const pool = useMemo(() => mergeSearchMatches(rankings, searchMatches), [rankings, searchMatches]);
 
   // Items for the open sheet: the side's own pool (your roster, or the partner's / everyone else's), plus whatever
@@ -726,6 +766,7 @@ export function TradeAnalyzerContent({
     }
     clearVerdict();
     setAnalyzeError(null);
+    setHeldNote("");
     setSheetSide(null);
   }
 
@@ -746,10 +787,11 @@ export function TradeAnalyzerContent({
   // PlayerCompareContent.tsx's modelsLoadedFor comment already documents
   // working around elsewhere in this app.
   const [appliedQuickAddPlayerId, setAppliedQuickAddPlayerId] = useState<string | null>(null);
-  if (quickAddPlayerId && quickAddPlayerId !== appliedQuickAddPlayerId) {
+  // Waits for the player to be in the read (the page asks for URL ids by id, so one ranked below the top window arrives with it).
+  const quickAddPlayer = quickAddPlayerId ? rankings.find((p) => p.player_id === quickAddPlayerId) : undefined;
+  if (quickAddPlayerId && quickAddPlayer && quickAddPlayerId !== appliedQuickAddPlayerId) {
     setAppliedQuickAddPlayerId(quickAddPlayerId);
-    const quickAddPlayer = rankings.find((p) => p.player_id === quickAddPlayerId);
-    if (quickAddPlayer) {
+    {
       if (myRosterIds.has(quickAddPlayerId)) {
         // On the user's own roster: "receive" would be nonsensical.
         setSendPlayers((prev) =>
@@ -808,12 +850,14 @@ export function TradeAnalyzerContent({
     if (side === "send") setSendPlayers((prev) => prev.filter((p) => p.player_id !== playerId));
     else setReceivePlayers((prev) => prev.filter((p) => p.player_id !== playerId));
     clearVerdict();
+    setHeldNote("");
   }
 
   function removePick(side: "send" | "receive", pickId: string) {
     if (side === "send") setSendPicks((prev) => prev.filter((p) => p.pick_id !== pickId));
     else setReceivePicks((prev) => prev.filter((p) => p.pick_id !== pickId));
     clearVerdict();
+    setHeldNote("");
   }
 
   // An answer only applies to the exact trade it was asked about: any edit to the assets or the partner retires the
@@ -844,6 +888,8 @@ export function TradeAnalyzerContent({
         receivePlayerIds: receivePlayers.map((p) => p.player_id),
         sendPickIds: sendPicks.map((p) => p.pick_id),
         receivePickIds: receivePicks.map((p) => p.pick_id),
+        // Graded under the lens the values on screen were read under, so what is shared says what it was graded on.
+        lens,
         partnerRosterId: selectedTeamId === ALL_TEAMS_ID ? "" : selectedTeamId,
       });
       if (!isCurrent()) return;
@@ -861,7 +907,7 @@ export function TradeAnalyzerContent({
         else setAnalyzeError(analyzeFailureMessage(result.reason));
       }
     } catch (err) {
-      if (isCurrent()) setAnalyzeError(err instanceof Error ? err.message : "Could not analyze this trade.");
+      if (isCurrent()) setAnalyzeError(toUserErrorMessage(err, "Could not analyze this trade."));
     } finally {
       if (isCurrent()) setAnalyzing(false);
     }
@@ -975,6 +1021,13 @@ export function TradeAnalyzerContent({
         </p>
       ) : null}
 
+      {refreshNotice}
+      {heldNote ? (
+        <p className="m-0 text-sm" role="status" data-testid="held-note" style={{ color: "var(--color-text-secondary)" }}>
+          {heldNote}
+        </p>
+      ) : null}
+
       {otherTeams.length > 0 ? (
         <label className="flex flex-col gap-1">
           <span className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
@@ -984,9 +1037,21 @@ export function TradeAnalyzerContent({
             aria-label="Trading with"
             value={selectedTeamId}
             onChange={(event) => {
-              setSelectedTeamId(event.target.value);
-              // A verdict graded for one partner never sits under another.
+              const nextId = event.target.value;
+              setSelectedTeamId(nextId);
+              // A verdict graded for one partner never sits under another, and what you receive must come from the new partner.
               clearVerdict();
+              const partner = otherTeams.find((team) => team.rosterId === nextId);
+              const change = dropAssetsNotOnPartner(
+                { send: sendPlayers, receive: receivePlayers, sendPicks, receivePicks },
+                partner ? nextId : "",
+                partner?.playerIds ?? new Set<string>(),
+              );
+              if (change.dropped.length > 0) {
+                setReceivePlayers(change.held.receive);
+                setReceivePicks(change.held.receivePicks);
+              }
+              setHeldNote(partnerChangeLine(change.dropped, partner?.label ?? ""));
             }}
           >
             <option value={ALL_TEAMS_ID}>Any team</option>
@@ -1164,6 +1229,8 @@ export function TradeAnalyzerContent({
           onApply={applySheet}
           onClose={() => setSheetSide(null)}
           onSearch={setSheetSearch}
+          searching={sheetSearchState.pending}
+          searchFailed={sheetSearchState.failed}
           onInfo={(item) => {
             const player = item.ref as RankedPlayer;
             openPlayer({ ...player, leagueId, leagueName, sourceLabel: "Trade Analyzer" });

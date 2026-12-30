@@ -2,10 +2,10 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 
 import { useAuth } from "@/context/AuthContext";
-import { useValuationLens } from "@/context/ValuationLensContext";
+import { useValuationLens, type ValuationLens } from "@/context/ValuationLensContext";
 import { trackFeatureUse } from "@/lib/analytics";
 import {
   api,
@@ -16,7 +16,10 @@ import {
 } from "@/lib/api";
 import { idpTradePoolPlayers } from "@/lib/idpPresentation";
 import { TradeAnalyzerContent } from "@/components/TradeAnalyzerContent";
-import { ErrorState, reloadPage } from "@/components/ErrorState";
+import { ErrorState } from "@/components/ErrorState";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { fetchMissingPlayersById, mergeSearchMatches } from "@/lib/leaguePlayerSearch";
 import { bridgeTradeFromSearch } from "@/lib/tradeBridge";
 import { offerPrefillFromSearch } from "@/lib/tradeOffer";
@@ -25,6 +28,9 @@ import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 
 interface LoadedData {
+  /** The lens this read was made under: the builder grades, labels and shares under it, never the live selection. */
+  lens: ValuationLens;
+  picksUnread: boolean;
   myRoster: MyRosterResponse;
   rankings: RankedPlayer[];
   picks: DraftPickAsset[];
@@ -63,9 +69,6 @@ export default function TradeAnalyzerPage() {
   ].join(",");
   const urlPlayerIds = useMemo(() => urlPlayerIdsKey.split(",").filter(Boolean), [urlPlayerIdsKey]);
 
-  const [data, setData] = useState<LoadedData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
   // Audit finding, 2026-10-20: Trade Analyzer was the one core surface with
   // zero analytics wiring at all (trade_hub_opened/my_team_opened/
   // waivers_opened/draft_center_opened/live_draft_opened all already fire
@@ -78,76 +81,104 @@ export default function TradeAnalyzerPage() {
   }, [session, leagueId]);
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!session) {
-      router.replace("/");
-      return;
-    }
-    // Hold the first fetch until the league type is known (see ValuationLensContext), so a redraft
-    // league is requested once as Non-Dynasty, not once as Dynasty and again after detection.
-    if (!lensReady) return;
-    let cancelled = false;
+    if (!authLoading && !session) router.replace("/");
+  }, [authLoading, session, router]);
 
-    Promise.all([
-      api.getMyRoster(leagueId),
-      api.getLeagueRankings(leagueId, lens),
-      // Picks/rosters/team-profiles can legitimately 404/empty for a league
-      // with no draft-capital data yet (startup drafts, degraded ESPN
-      // imports) — same graceful-empty fallback mobile's own screen uses,
-      // so a roster-browse list with no picks never blocks the page.
-      api.getLeagueDraftPicks(leagueId, lens).catch(() => ({ ok: true as const, picks: [], reason: "unavailable" })),
-      api.getLeagueRosters(leagueId).catch(() => ({ ok: true as const, rosters: [] })),
-      api.getLeagueTeamProfiles(leagueId).catch(() => ({ ok: true as const, profiles: {} })),
-      // IDP leagues only (`idp: false` otherwise); a failure leaves offense untouched.
-      api.getLeagueIdpValues(leagueId, { includeBelow: true }).catch(() => null),
-    ])
-      .then(async ([myRoster, rankingsResult, picksResult, rostersResult, teamProfilesResult, idpResult]) => {
-        // Ids that arrive via URL (quick-add, bridge, offer prefill) may be ranked below the window.
-        const extras = await fetchMissingPlayersById(leagueId, lens, urlPlayerIds, rankingsResult.players);
-        if (cancelled) return;
-        setData({
-          myRoster,
-          rankings: [...mergeSearchMatches(rankingsResult.players, extras), ...idpTradePoolPlayers(idpResult)],
-          picks: picksResult.picks,
-          rosters: rostersResult.rosters,
-          teamProfiles: teamProfilesResult.profiles,
-        });
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load Trade Analyzer.");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, session, leagueId, lens, lensReady, urlPlayerIds, router]);
-
-  if (authLoading || (!data && !error)) {
-    return (
-      <LoadingScreen label="Trade Analyzer" layout="detail" family="trades" />
-    );
+  // Hold the first fetch until the league type is known (see ValuationLensContext), so a redraft
+  // league is requested once as Non-Dynasty, not once as Dynasty and again after detection.
+  if (authLoading || !session || !lensReady) {
+    return <LoadingScreen label="Trade Analyzer" layout="detail" family="trades" />;
   }
-
-  if (error || !data) {
-    return (
-      <ErrorState message={error || "Could not load Trade Analyzer."} onRetry={reloadPage} />
-    );
-  }
-
   return (
-    <TradeAnalyzerContent
+    <TradeAnalyzerLoader
       leagueId={leagueId}
       leagueName={leagueName}
-      myRoster={data.myRoster}
-      rankings={data.rankings}
-      picks={data.picks}
-      rosters={data.rosters}
-      teamProfiles={data.teamProfiles}
+      lens={lens}
+      urlPlayerIds={urlPlayerIds}
       quickAddPlayerId={quickAddPlayerId}
       bridgeTrade={bridgeTrade}
       offerPrefill={offerPrefill}
       multiPrefill={multiPrefill}
-          lens={lens}
     />
+  );
+}
+
+function TradeAnalyzerLoader({
+  leagueId,
+  leagueName,
+  lens,
+  urlPlayerIds,
+  quickAddPlayerId,
+  bridgeTrade,
+  offerPrefill,
+  multiPrefill,
+}: {
+  leagueId: string;
+  leagueName: string;
+  lens: ValuationLens;
+  urlPlayerIds: string[];
+  quickAddPlayerId?: string;
+  bridgeTrade: ReturnType<typeof bridgeTradeFromSearch>;
+  offerPrefill: ReturnType<typeof offerPrefillFromSearch>;
+  multiPrefill: ReturnType<typeof decodePrefill>;
+}) {
+  // The subject is the league: a lens change is a "read again" (tick), so the trade being built stays on screen while the values
+  // are read again. The loaded data says which lens it was read under, and the builder re-maps what it holds by id when it lands.
+  const load = useRefreshableLoad<LoadedData>(
+    async (signal) => {
+      const [myRoster, rankingsResult, picksResult, rostersResult, teamProfilesResult, idpResult] = await Promise.all([
+        api.getMyRoster(leagueId, signal),
+        api.getLeagueRankings(leagueId, lens),
+        // Picks/rosters/team-profiles can legitimately 404/empty for a league
+        // with no draft-capital data yet (startup drafts, degraded ESPN
+        // imports) - same graceful-empty fallback mobile's own screen uses,
+        // so a roster-browse list with no picks never blocks the page.
+        api.getLeagueDraftPicks(leagueId, lens, signal).catch(() => ({ ok: true as const, picks: [], reason: "unavailable" })),
+        api.getLeagueRosters(leagueId).catch(() => ({ ok: true as const, rosters: [] })),
+        api.getLeagueTeamProfiles(leagueId).catch(() => ({ ok: true as const, profiles: {} })),
+        // IDP leagues only (`idp: false` otherwise); a failure leaves offense untouched.
+        api.getLeagueIdpValues(leagueId, { includeBelow: true }).catch(() => null),
+      ]);
+      // Ids that arrive via URL (quick-add, bridge, offer prefill) may be ranked below the window.
+      const extras = await fetchMissingPlayersById(leagueId, lens, urlPlayerIds, rankingsResult.players);
+      return {
+        lens,
+        myRoster,
+        rankings: [...mergeSearchMatches(rankingsResult.players, extras), ...idpTradePoolPlayers(idpResult)],
+        picks: picksResult.picks,
+        picksUnread: Boolean(picksResult.reason),
+        rosters: rostersResult.rosters,
+        teamProfiles: teamProfilesResult.profiles,
+      };
+    },
+    leagueId,
+    `${lens}|${urlPlayerIds.join(",")}`,
+    (err) => toUserErrorMessage(err, "Couldn't load Trade Analyzer."),
+  );
+
+  if (load.state.status === "loading") {
+    return <LoadingScreen label="Trade Analyzer" layout="detail" family="trades" />;
+  }
+  if (load.state.status === "error") {
+    return <ErrorState message={load.state.message} onRetry={load.retry} />;
+  }
+  const data = load.state.data;
+  return (
+    <TradeAnalyzerContent
+        leagueId={leagueId}
+        leagueName={leagueName}
+        myRoster={data.myRoster}
+        rankings={data.rankings}
+        picks={data.picks}
+        picksUnread={data.picksUnread}
+        rosters={data.rosters}
+        teamProfiles={data.teamProfiles}
+        quickAddPlayerId={quickAddPlayerId}
+        bridgeTrade={bridgeTrade}
+        offerPrefill={offerPrefill}
+        multiPrefill={multiPrefill}
+        lens={data.lens}
+        refreshNotice={load.state.refreshFailed ? <RefreshFailedStrip onRetry={load.retry} /> : null}
+      />
   );
 }

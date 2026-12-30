@@ -115,3 +115,40 @@ export function heldAssetsLine({ dropped, unread }: { dropped: readonly string[]
   if (unread.length > 0) lines.push(`Couldn't refresh the value of: ${nameList(unread)}. It may be out of date.`);
   return lines.join(' ');
 }
+
+export interface PartnerChange<P extends HeldPlayer, K extends HeldPick & { owner_roster_id?: string }> {
+  held: HeldAssets<P, K>;
+  /** Display names of what the new partner cannot give. */
+  dropped: string[];
+}
+
+/**
+ * The partner changed: what you receive must come from the new partner, so a player not on his roster and a pick he does not own
+ * are taken out (what you send is yours either way). "Any team" (`partnerRosterId` empty) keeps everything.
+ */
+export function dropAssetsNotOnPartner<P extends HeldPlayer, K extends HeldPick & { owner_roster_id?: string }>(
+  held: HeldAssets<P, K>,
+  partnerRosterId: string,
+  partnerPlayerIds: ReadonlySet<string>,
+): PartnerChange<P, K> {
+  if (!partnerRosterId) return { held, dropped: [] };
+  const dropped: string[] = [];
+  const receive = held.receive.filter((p) => {
+    if (partnerPlayerIds.has(p.player_id)) return true;
+    dropped.push(p.name || 'A player');
+    return false;
+  });
+  const receivePicks = held.receivePicks.filter((k) => {
+    if (k.owner_roster_id === partnerRosterId) return true;
+    dropped.push(k.label || 'A pick');
+    return false;
+  });
+  if (dropped.length === 0) return { held, dropped };
+  return { held: { ...held, receive, receivePicks }, dropped };
+}
+
+/** Said when a partner change took assets out of the trade, or '' when nothing was taken out. */
+export function partnerChangeLine(dropped: readonly string[], partnerName: string): string {
+  if (dropped.length === 0) return '';
+  return `Taken out of this trade because they are not on ${partnerName || 'that team'}'s roster: ${nameList(dropped)}.`;
+}
