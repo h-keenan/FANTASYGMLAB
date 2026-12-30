@@ -9,7 +9,7 @@ const src = readFileSync(join(import.meta.dirname, '../screens/DashboardScreen.t
 
 test('Today passes the trade read state, so a failed read never says nothing is worth sending', () => {
   assert.match(src, /ideasLoading: tradeIdeasLoading, ideasFailed: tradeIdeasFailed/);
-  assert.match(src, /tradeIdeasDeferred && dashboardQuery\.fetchStatus !== 'idle'/);
+  assert.match(src, /tradeIdeasDeferred && dashboardQuery\.fetchStatus === 'fetching'/);
 });
 
 test('the overview row says it could not check when the trade read failed', () => {

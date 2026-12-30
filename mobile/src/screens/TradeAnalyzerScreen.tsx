@@ -273,6 +273,9 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   const prefillIdsRef = useRef<string[]>([]);
   // What the trade holds right now, for the re-read to re-map by id (and to fetch held players ranked below the window).
   const heldRef = useRef<HeldAssets<RankedPlayer, DraftPickAsset>>({ send: [], receive: [], sendPicks: [], receivePicks: [] });
+  // Whether a grade is on screen when a re-read lands: "the earlier grade was cleared" is only said when there was one.
+  const gradedRef = useRef(false);
+  gradedRef.current = verdict !== null;
   heldRef.current = { send: sendIds, receive: receiveIds, sendPicks, receivePicks };
   prefillIdsRef.current = [
     quickAddPlayer?.player_id ?? '',
@@ -363,6 +366,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
             const y = b as RankedPlayer & DraftPickAsset;
             return x.pick_id !== undefined ? x.score === y.score : playerScore(x) === playerScore(y) && x.overall_rating === y.overall_rating;
           });
+          const clearedGrade = remap.repriced && gradedRef.current;
           if (remap.changed) {
             setSendIds(remap.held.send);
             setReceiveIds(remap.held.receive);
@@ -370,7 +374,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
             setReceivePicks(remap.held.receivePicks);
             clearVerdict();
           }
-          setHeldNote(heldAssetsLine(remap));
+          setHeldNote(heldAssetsLine({ ...remap, repriced: clearedGrade }));
         }
         loadedAt.current = Date.now();
         loadedFor.current = `${leagueId}:${lens}`;

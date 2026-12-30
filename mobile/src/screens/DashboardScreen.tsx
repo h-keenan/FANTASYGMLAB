@@ -616,7 +616,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // The first pass leaves the trade search out (trade_ideas_deferred): while the full pass is out the ideas are loading; once it has
   // settled and the data on screen is still the first pass, that read failed. Never reads as "Nothing worth sending". Web twin: tradeIdeasFailed.
   const tradeIdeasDeferred = Boolean(dashboardData?.trade_ideas_deferred);
-  const tradeIdeasLoading = tradeIdeasDeferred && dashboardQuery.fetchStatus !== 'idle';
+  const tradeIdeasLoading = tradeIdeasDeferred && dashboardQuery.fetchStatus === 'fetching';
   const tradeIdeasFailed = tradeIdeasDeferred && !tradeIdeasLoading;
   const bestMove = todayMatchupMove(queue.all.find((d) => d.kind === 'lineup')?.swaps);
   const watchItems = [...grouped.watch, ...grouped.opportunity];
