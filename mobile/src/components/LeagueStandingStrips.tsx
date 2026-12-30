@@ -119,6 +119,7 @@ export default function LeagueStandingStrips({
           </View>
           <AppText style={styles.stripValue}>{playerIds.length}</AppText>
           <AppText style={styles.stripValueLabel}>PLAYERS</AppText>
+          <Icon name="chevron-right" size="md" color={colors.textTertiary} />
         </AnimatedCard>
       ) : null}
 

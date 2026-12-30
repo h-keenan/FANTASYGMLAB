@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCollegeInterest } from '../context/CollegeInterestContext';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { ReSettle } from '../components/Motion';
 import PressableScale from '../components/PressableScale';
@@ -471,7 +472,10 @@ export default function PlayersScreen({ route, navigation }: Props) {
     }).length;
   };
 
-  const viewSelect = (
+  // College football turned off in Settings: the Prospects view is not offered (it stays reachable if this screen was opened on it).
+  const { status: collegeInterest } = useCollegeInterest();
+  const showViewSelect = collegeInterest !== 'no' || tab === 'prospects';
+  const viewSelect = !showViewSelect ? null : (
     <ViewTabs<(typeof PLAYERS_VIEWS)[number]>
       options={PLAYERS_VIEWS}
       value={tab === 'prospects' ? 'Prospects' : 'Players'}

@@ -350,6 +350,12 @@ export default function PlayerQuickViewSheet({
     leaveQuickView(() => navigateInOpenTab('PlayerDetail', target));
   };
 
+  // Same destination as web's "Compare this player": the compare page with this player on one side.
+  const openCompare = () => {
+    if (!target) return;
+    leaveQuickView(() => navigateInOpenTab('PlayerCompare', target));
+  };
+
   const shownBio = bio ? pqvBioForContext(bio, isSim) : null;
   const bioRowList = shownBio ? bioRows(shownBio) : [];
 
@@ -656,6 +662,7 @@ export default function PlayerQuickViewSheet({
                   <Button label="View on Waivers" variant="secondary" onPress={openWaivers} style={styles.actionButton} />
                 ) : null}
                 {target && remote ? <Button label="Open Full Profile" variant="secondary" onPress={openFullProfile} style={styles.actionButton} /> : null}
+                {target && remote ? <Button label="Compare this player" variant="secondary" onPress={openCompare} style={styles.actionButton} /> : null}
               </View>
             </View>
             {customSections ? null : <ValuesCredit freshness={['values', 'injuries']} />}
