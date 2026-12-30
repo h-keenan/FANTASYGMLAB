@@ -1,6 +1,6 @@
 import { EMPTY_COPY } from '../lib/pageCopy';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import SectionHeading from '../components/SectionHeading';
@@ -413,6 +413,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   // Not a failure: Trade Finder is closed past the trade deadline.
   const [rosterNotice, setRosterNotice] = useState<string | null>(null);
   const [rosterReloadToken, setRosterReloadToken] = useState(0);
+  const [pulling, setPulling] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [ownedPicks, setOwnedPicks] = useState<DraftPickAsset[]>([]);
   const [selectedPickIds, setSelectedPickIds] = useState<Set<string>>(new Set());
@@ -458,7 +459,10 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
         } catch (err) {
           if (!cancelled) setRosterError(toUserErrorMessage(err, 'Failed to load your roster.'));
         } finally {
-          if (!cancelled) setLoadingRoster(false);
+          if (!cancelled) {
+            setLoadingRoster(false);
+            setPulling(false);
+          }
         }
       })();
       return () => {
@@ -610,6 +614,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
       <FlatList
         {...FOOTER_SCROLL}
         ref={listRef}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); setRosterReloadToken((n) => n + 1); }} tintColor={colors.textSecondary} />}
         data={NO_ROWS}
         renderItem={null}
         keyExtractor={(_, index) => String(index)}
