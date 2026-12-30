@@ -1,5 +1,5 @@
 import { bandColor, verdictColor } from '../lib/verdictToneTheme';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -48,7 +48,13 @@ export default function SampleLeagueScreen({ navigation, route }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const headerHeight = useHeaderHeight();
   const orbClearance = useOrbClearance();
-  const [tab, setTab] = useState<SampleTab>(route.params?.tab ?? 'dashboard');
+  const [tab, setTabState] = useState<SampleTab>(route.params?.tab ?? 'dashboard');
+  // A different tab is a different page: start it at the top so a short one never opens scrolled past its content.
+  const scrollRef = useRef<ScrollView>(null);
+  const setTab = (next: SampleTab) => {
+    setTabState(next);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  };
 
   // Home hosts the Add League sheet; openAddLeague opens it on arrival.
   // Signed out (reached from the sign-in screen) there is no Home yet: remember the ask, go back to sign in, and Home opens
@@ -107,6 +113,7 @@ export default function SampleLeagueScreen({ navigation, route }: Props) {
     <>
       <GridBackground />
       <ScrollView
+        ref={scrollRef}
         style={styles.container}
         // The tab strip (child 2) stays pinned while the page scrolls, like a real league's tab strip.
         stickyHeaderIndices={[2]}
