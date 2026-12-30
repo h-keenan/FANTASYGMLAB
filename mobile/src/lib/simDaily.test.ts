@@ -252,7 +252,7 @@ describe('the profile of a person with only Daily Seasons', () => {
 describe('the words', () => {
   it('has no em dash', async () => {
     const lib = await import('./simDaily.ts');
-    const text = Object.values(lib).filter((v): v is string => typeof v === 'string').join(' ');
+    const text = Object.values(lib as Record<string, unknown>).filter((v) => typeof v === 'string').join(' ');
     assert.ok(!text.includes('—'));
   });
 });
