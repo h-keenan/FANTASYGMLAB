@@ -390,7 +390,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: colors.background },
+    root: { flex: 1, backgroundColor: 'transparent' }, // the page background (navigation/screens.tsx) shows through
     container: { flex: 1, backgroundColor: 'transparent' },
     content: { paddingHorizontal: spacing.lg, gap: spacing.md },
     flex: { flex: 1 },

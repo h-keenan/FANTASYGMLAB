@@ -25,3 +25,9 @@ test('a solid ToneBadge has its own horizontal inset', () => {
   assert.match(styleBlock(badge, 'solid'), /paddingHorizontal/);
   assert.match(badge, /styles\.solid/);
 });
+
+test('page roots that sit on the screen background do not paint an opaque fill over it', () => {
+  for (const rel of ['screens/GamesScreen.tsx', 'components/SimLobbyViews.tsx', 'screens/GuessThePlayerLeaderboardScreen.tsx', 'components/friends/FriendParts.tsx']) {
+    assert.ok(!/colors\.background\b/.test(styleBlock(read(rel), 'root')), `${rel} root must be transparent`);
+  }
+});

@@ -521,7 +521,7 @@ function Pickem({ leagueId, colors, styles, navigation }: Shared) {
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: colors.background },
+    root: { flex: 1, backgroundColor: 'transparent' }, // the page background (navigation/screens.tsx) shows through
     content: { paddingHorizontal: spacing.lg, paddingTop: PAGE_TOP_GAP, paddingBottom: spacing.lg },
     note: { fontSize: FS.caption, color: colors.textTertiary },
     section: { gap: spacing.md },
