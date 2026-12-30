@@ -33,6 +33,7 @@ from modules.sim.game_state import Emitter, GameState
 from modules.sim.game_store import GameConflict
 from modules.sim.game_types import GameError, GameSettings, GameSnapshot
 from modules.sim.league_store import EPOCH, LeagueStore, iso, parse_time
+from modules.sim.names import clean_name
 from modules.sim.store import SimStoreError
 
 ENV_FLAG = "SIM_LEAGUES_ENABLED"
@@ -49,6 +50,8 @@ SHIFT_STEP_MINUTES = 15
 MAX_RETRIES = 3
 TEAM_NAME_MAX = 40
 MIN_START_HUMANS = 1
+REPORT_REASONS = ("offensive", "sexual", "hate", "harassment", "impersonation", "spam", "other")
+REPORTS_TO_HIDE = 3  # this many different people hide a name for everyone until a founder looks at it (league_moderation)
 DISABLED_COMMANDS = ("advance", "sim_to", "undo", "revert", "realism_upgrade")
 COMMANDS = ("check_in", "lineup", "claim", "cancel_claim", "cut", "trade_offer", "draft_queue")
 COMMAND_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")  # it goes into a storage filter: nothing that could change the query
@@ -63,10 +66,6 @@ def leagues_enabled(environ: Mapping[str, str] | None = None) -> bool:
 
 def reply(reason: str = "", **extra: Any) -> dict[str, Any]:
     return {"ok": not reason, "reason": reason, **extra}
-
-
-def clean_text(value: Any, limit: int) -> str:
-    return " ".join(str(value or "").split())[:limit]
 
 
 # ------------------------------------------------------------------ caches
@@ -184,11 +183,9 @@ def join_league(store: LeagueStore, league_id: str, user_id: str, team_name: str
         return reply("league_started", league=row)
     if len(existing) >= int(row["teams"]):
         return reply("league_full", league=row)
-    name = clean_text(team_name, TEAM_NAME_MAX + 1) or "Your Team"
-    if len(name) > TEAM_NAME_MAX:
-        raise ValueError(f"team_name must be at most {TEAM_NAME_MAX} characters.")
+    name = clean_name(team_name, TEAM_NAME_MAX, default="Your Team", field="team_name")
     added = store.add_member({"league_id": league_id, "user_id": user_id, "team_name": name, "tid": None, "status": "active",
-                              "draft_queue": [], "joined_at": iso(now)})
+                              "draft_queue": [], "name_review": "none", "joined_at": iso(now)})
     if not added:
         return reply("already_joined", league=row)
     seated = signup_order(store.members([league_id])[league_id])[:int(row["teams"])]
@@ -207,6 +204,26 @@ def leave_league(store: LeagueStore, league_id: str, user_id: str, now: datetime
     if signup_closed(row, now):
         return reply("league_started")
     store.remove_member(league_id, user_id)
+    return reply()
+
+
+def report_name(store: LeagueStore, league_id: str, user_id: str, tid: str, reason: str, now: datetime) -> dict[str, Any]:
+    """Report another person's team name. The reporter stops seeing it at once; ``REPORTS_TO_HIDE`` different people hide it for everyone."""
+
+    if reason not in REPORT_REASONS:
+        raise ValueError("Pick a reason.")
+    if store.get(league_id) is None:
+        return reply("league_not_found")
+    members = store.members([league_id])[league_id]
+    if not any(str(m["user_id"]) == user_id for m in members):
+        return reply("not_member")
+    target = next((m for m in members if m.get("tid") and str(m["tid"]) == tid), None)
+    if target is None or str(target["user_id"]) == user_id:
+        return reply("not_reportable")  # an AI GM's name comes from us, and your own is yours
+    store.add_report({"league_id": league_id, "reporter_id": user_id, "tid": tid, "reason": reason, "team_name": target["team_name"],
+                      "created_at": iso(now)})
+    if target.get("name_review") == "none" and len(store.reports(league_id, tid=tid)) >= REPORTS_TO_HIDE:
+        store.set_member(league_id, str(target["user_id"]), {"name_review": "hidden"})
     return reply()
 
 

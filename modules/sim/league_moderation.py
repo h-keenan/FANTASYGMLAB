@@ -1,0 +1,69 @@
+"""Look at reported team names in shared leagues (run on the server, needs the same environment as the league timer).
+
+    python -m modules.sim.league_moderation list
+    python -m modules.sim.league_moderation hide <league id> <team id>
+    python -m modules.sim.league_moderation keep <league id> <team id>
+
+``hide`` replaces the name for everyone; ``keep`` puts it back and further reports no longer hide it.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from collections import Counter
+from typing import Any
+
+from modules.sim.league_store import LeagueStore
+from modules.sim.league_worker import real_store
+from modules.sim.store import SimStoreError
+
+REVIEW = {"hide": "hidden", "keep": "ok"}
+
+
+def rows(store: LeagueStore) -> list[dict[str, Any]]:
+    """One row per reported team, the ones nobody has decided on first, then the most reported."""
+
+    found = store.reports()
+    members = store.members(sorted({str(r["league_id"]) for r in found}))
+    out = []
+    for (lid, tid), count in Counter((str(r["league_id"]), str(r["tid"])) for r in found).items():
+        mine = [r for r in found if (str(r["league_id"]), str(r["tid"])) == (lid, tid)]
+        review = next((str(m.get("name_review") or "none") for m in members.get(lid, []) if str(m.get("tid")) == tid), "left")
+        out.append({"league": lid, "team": tid, "name": mine[0]["team_name"], "reports": count, "status": review,
+                    "reasons": sorted({str(r["reason"]) for r in mine}), "first": min(str(r["created_at"]) for r in mine)})
+    return sorted(out, key=lambda r: (r["status"] == "ok", -r["reports"], r["first"]))
+
+
+def decide(store: LeagueStore, league_id: str, tid: str, action: str) -> bool:
+    member = next((m for m in store.members([league_id])[league_id] if str(m.get("tid")) == tid), None)
+    if member is None:
+        return False
+    store.set_member(league_id, str(member["user_id"]), {"name_review": REVIEW[action]})
+    return True
+
+
+def main(argv: list[str] | None = None, *, store: LeagueStore | None = None, out: Any = None) -> int:
+    args, out = list(sys.argv[1:] if argv is None else argv), out or sys.stdout
+    if not (args == ["list"] or (len(args) == 3 and args[0] in REVIEW)):
+        print(__doc__, file=out)
+        return 2
+    try:
+        league_store = store or real_store(os.environ)
+        if args == ["list"]:
+            found = rows(league_store)
+            for r in found:
+                print(f"{r['league']}  team {r['team']}  {r['name']!r}  {r['reports']} reports ({', '.join(r['reasons'])})  {r['status']}", file=out)
+            if not found:
+                print("No reported names.", file=out)
+            return 0
+        ok = decide(league_store, args[1], args[2], args[0])
+    except SimStoreError:
+        print("The league tables are not available.", file=out)
+        return 1
+    print("Done." if ok else "No such team.", file=out)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

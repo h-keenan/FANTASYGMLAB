@@ -26,7 +26,8 @@ EVENTS = "sim_league_events"
 TICKS = "sim_league_ticks"
 CHECKPOINTS = "sim_league_checkpoints"
 SNAPSHOTS = "sim_league_snapshots"
-ALL_TABLES = (LEAGUES, MEMBERS, EVENTS, TICKS, CHECKPOINTS, SNAPSHOTS)
+REPORTS = "sim_league_name_reports"
+ALL_TABLES = (LEAGUES, MEMBERS, EVENTS, TICKS, CHECKPOINTS, SNAPSHOTS, REPORTS)
 
 EVENT_PAGE = 1000
 EPOCH = "1970-01-01T00:00:00Z"
@@ -79,7 +80,8 @@ class InMemoryLeagueBackend:
     """Test/dev backend with the contract of ``ServiceRoleLeagueBackend``. ``missing`` names tables that do not exist."""
 
     KEYS = {LEAGUES: ("id",), MEMBERS: ("league_id", "user_id"), EVENTS: ("league_id", "seq"), TICKS: ("league_id", "tick_no"),
-            CHECKPOINTS: ("league_id", "week"), SNAPSHOTS: ("league_id",)}
+            CHECKPOINTS: ("league_id", "week"), SNAPSHOTS: ("league_id",),
+            REPORTS: ("league_id", "reporter_id", "tid")}
     UNIQUE = {LEAGUES: (("slot_key",),), MEMBERS: (("league_id", "tid"),), EVENTS: (("league_id", "command_id"),)}
 
     def __init__(self, *, missing: Sequence[str] = (), fail: bool = False) -> None:
@@ -270,6 +272,22 @@ class LeagueStore:
         if err:
             raise SimStoreError(err)
 
+    # --------------------------------------------------------- name reports
+
+    def add_report(self, row: Mapping[str, Any]) -> bool:
+        """False when this person already reported this team (one report each)."""
+
+        ok, err = self.b.insert(REPORTS, row)
+        if ok:
+            return True
+        if err == CONFLICT:
+            return False
+        raise SimStoreError(err)
+
+    def reports(self, league_id: str = "", *, tid: str = "", reporter_id: str = "") -> list[dict[str, Any]]:
+        filters = {k: v for k, v in (("league_id", league_id), ("tid", tid), ("reporter_id", reporter_id)) if v}
+        return self._rows(REPORTS, filters=filters, order="created_at.desc", limit=EVENT_PAGE)
+
     # --------------------------------------------------------------- events
 
     def append_events(self, league_id: str, events: Sequence[Mapping[str, Any]], *, command_id: str | None = None) -> None:
@@ -365,5 +383,5 @@ class LeagueStore:
 
 __all__ = [
     "LeagueStore", "InMemoryLeagueBackend", "ServiceRoleLeagueBackend", "iso", "parse_time", "EPOCH", "NOT_READY", "ALL_TABLES",
-    "LEAGUES", "MEMBERS", "EVENTS", "TICKS", "CHECKPOINTS", "SNAPSHOTS",
+    "LEAGUES", "MEMBERS", "EVENTS", "TICKS", "CHECKPOINTS", "SNAPSHOTS", "REPORTS",
 ]
