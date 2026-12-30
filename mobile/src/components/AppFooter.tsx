@@ -3,6 +3,7 @@ import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, View, useWindow
 import Animated, { Easing, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
+import { StackActions } from '@react-navigation/routers';
 
 import AppText from './AppText';
 import BottomPill from './BottomPill';
@@ -12,9 +13,9 @@ import TabIcon from './TabIcon';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { navigationRef } from '../navigation/navigationRef';
 import { goToFooterTab } from '../navigation/footerNavigation';
-import { tabsLeague } from '../navigation/tabsHandle';
+import { focusedTabKey, tabsLeague } from '../navigation/tabsHandle';
 import { appFooterChrome } from '../lib/appFooterChrome';
-import { footerActiveTab, footerEnabled, footerFamilyTarget, footerLeagueOf, footerPageContext, footerTabs, footerTabTarget, teamStripTabKey, type FooterLeague } from '../lib/appFooter';
+import { footerActiveTab, footerEnabled, footerFamilyTarget, footerLeagueOf, footerOutsideTarget, footerPageContext, footerTabs, footerTabTarget, teamStripTabKey, type FooterLeague } from '../lib/appFooter';
 import { bottomTabAriaLabel } from '../lib/bottomNav';
 import { BAR_METRICS, BAR_PILL_HEIGHT, barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { setPillBarPresent } from '../lib/bottomPillStore';
@@ -38,7 +39,7 @@ import { FS, radii, spacing, type ThemeColors } from '../theme';
  * to a family (Team, Trades, League) the bar shows that family's own tabs instead, led by the round button that brings the sections back
  * (lib/appFooter.ts footerPageContext), so a page needs no tab row of its own at the top.
  * Drawn as the approved floating rounded pill: side margins of BAR_METRICS.sideInset, lifted by the safe-area offset (footerClearance keeps the content clear of it).
- * They go to the league the page shows, else the last league opened; with no league at all there is no bar. Everything else
+ * They go to the league the page shows, else the last league opened; with no league at all the bar is the website's four: Your leagues, Fantasy Sim, News, More. Everything else
  * (switch league, all leagues, Moves, Play, news, account...) is in the header's one menu button, never down here.
  * It slides and fades with the motion tokens (a crossfade only under Reduce Motion), hides while scrolling down and returns
  * scrolling up (lib/footerScrollStore.ts, instant under Reduce Motion), and hides while the keyboard is open.
@@ -75,7 +76,7 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   // The league the open tabs show comes before the remembered one: the footer must never send you to a league the pages are not on.
   const league = routeLeague ?? tabsLeague() ?? storedLeague;
 
-  const enabled = footerEnabled({ routeName, windowWidth: width, simOwnsChrome: simOwns, hideChrome, hasLeague: Boolean(league) });
+  const enabled = footerEnabled({ routeName, windowWidth: width, simOwnsChrome: simOwns, hideChrome });
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardOpen(true));
@@ -127,11 +128,12 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   // Taps pass through the footer while scrolling has hidden it (read on the UI thread, like the hide itself).
   const dockProps = useAnimatedProps(() => ({ pointerEvents: footerHiddenSV.value === 1 || gone.value > 0.5 ? ('none' as const) : ('box-none' as const) }));
 
-  const tabs = footerTabs();
-  const lit = footerActiveTab(routeName);
+  const tabs = footerTabs(Boolean(league));
+  // A page the table does not know keeps lit the tab it was opened from: the focused tab of the Tabs host under it.
+  const lit = footerActiveTab(routeName, Boolean(league), focusedTabKey());
   const lastTap = useRef(0);
   const go = (key: string) => {
-    const target = key === 'more' ? { name: 'More' } : footerTabTarget(key, league);
+    const target = key === 'more' ? { name: 'More' } : league ? footerTabTarget(key, league) : footerOutsideTarget(key);
     if (!target || !navigationRef.isReady()) return;
     // One tap, one move: a second tap inside a transition is dropped instead of queueing a second navigation.
     const at = Date.now();
@@ -141,6 +143,7 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
     // More is the app's one menu (web opens its nav sheet); every other item is a page.
     setSectionsFor(null);
     if (key === 'more') requestOrbMenu(pageMenuRows());
+    else if (!league) navigationRef.dispatch(StackActions.popTo(target.name as never, target.params as never));
     else goToFooterTab(key, target);
   };
 

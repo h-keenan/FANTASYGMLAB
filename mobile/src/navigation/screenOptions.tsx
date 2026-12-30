@@ -48,7 +48,7 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
     case 'YourPlayers':
       return { title: '', headerRight: renderMenuButton };
     case 'GameDetail':
-      return { title: '', headerRight: renderMenuButton };
+      return { title: 'Game', headerRight: renderMenuButton };
     case 'Play':
       return { title: '', headerRight: renderMenuButton };
     case 'Home':
