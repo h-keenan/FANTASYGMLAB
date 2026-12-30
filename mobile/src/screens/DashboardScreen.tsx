@@ -86,6 +86,7 @@ import BriefingItemPlayers from '../components/BriefingItemPlayers';
 import TodayHero from '../components/TodayHero';
 import StartHereCard from '../components/StartHereCard';
 import BeginnerWeeklyCard from '../components/BeginnerWeeklyCard';
+import TodayHealthModule from '../components/TodayHealthModule';
 import SwitchToFullToolsPrompt from '../components/SwitchToFullToolsPrompt';
 import { buildBeginnerWeekly } from '../lib/beginnerWeekly';
 import { useAuth } from '../context/AuthContext';
@@ -758,6 +759,9 @@ export default function DashboardScreen({ route, navigation }: Props) {
         }}
       />
 
+
+      {/* Injury impact: same module and place as web's TodayHealthModule (above the switch prompt and the checklist). */}
+      <TodayHealthModule snapshot={teamSnapshot} leagueId={leagueId} leagueName={leagueName} />
 
       <SwitchToFullToolsPrompt />
 
