@@ -9,7 +9,7 @@ const replace = vi.fn();
 let reads: Array<{ data: unknown; error: unknown }> = [];
 
 vi.mock("@/context/AuthContext", () => ({ useAuth: vi.fn() }));
-vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn(), trackUse: vi.fn() }));
+vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn(), trackUse: vi.fn(), trackClientError: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({
   supabase: { from: () => ({ select: () => Promise.resolve(reads.shift() ?? { data: [], error: null }) }) },
 }));
