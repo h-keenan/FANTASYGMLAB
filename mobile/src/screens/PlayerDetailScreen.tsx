@@ -4,6 +4,7 @@ import { ProjectionWeatherChip } from '../components/WeatherReasonChip';
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Linking,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -37,6 +38,8 @@ import PlayerTags, { type PlayerTagSpec } from '../components/PlayerTags';
 import SectionHeading from '../components/SectionHeading';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import SkeletonBlock, { SkeletonCard, SkeletonRow } from '../components/Skeleton';
+import ErrorState from '../components/ErrorState';
+import { toUserErrorMessage } from '../lib/errorMessages';
 import SubRatingRow from '../components/SubRatingRow';
 import UsageBlock from '../components/UsageBlock';
 import SeasonStatsRows from '../components/SeasonStatsRows';
@@ -1701,7 +1704,17 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         </View>,
       );
     }
-    if (!season && !model && !stats?.college_available && !bio && awards.length === 0) {
+    if (quickViewQuery.isError && !quickViewQuery.data) {
+      // The player's main read failed and nothing was cached: say so with a way to retry, not "no stats yet".
+      content.push(
+        <ErrorState
+          key="load-error"
+          title="Couldn't load this player"
+          message={toUserErrorMessage(quickViewQuery.error, 'Try again in a moment.')}
+          onRetry={() => void quickViewQuery.refetch()}
+        />,
+      );
+    } else if (!season && !model && !stats?.college_available && !bio && awards.length === 0) {
       content.push(
         <AppText key="empty-notice" style={styles.notice}>
           No additional stats available for this player yet.
@@ -1731,6 +1744,16 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       style={[styles.container, { marginTop: headerHeight }]}
       contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}
       stickyHeaderIndices={tabBarIndex !== null ? [tabBarIndex] : undefined}
+      refreshControl={
+        <RefreshControl
+          refreshing={quickViewQuery.isRefetching}
+          onRefresh={() => {
+            void quickViewQuery.refetch();
+            void trendQuery.refetch();
+            void scheduleQuery.refetch();
+          }}
+        />
+      }
     >
       {content}
     </ScrollView>
