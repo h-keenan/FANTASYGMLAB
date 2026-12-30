@@ -15,6 +15,7 @@ import re
 from typing import Any, Mapping
 
 from modules import fantasy_scoring_engine
+from modules.coerce import float_nan_to_default
 from modules.nfl_teams import canonical_team
 
 PER_TEAM_TOP = 4
@@ -37,18 +38,10 @@ def parse_game_id(game_id: str) -> tuple[int, int, str, str] | None:
     return season, week, away, home
 
 
-def _num(value: Any) -> float:
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return 0.0
-    return number if number == number else 0.0
-
-
 def td_count(row: Mapping[str, Any]) -> int:
     """Touchdowns that are the player's own to show (rushing, receiving, defense, return, fumble recovery)."""
 
-    return int(round(sum(_num(row.get(k)) for k in ("rush_td", "rec_td", "def_td", "fum_rec_td")) + max(_num(row.get("st_td")), _num(row.get("def_st_td")))))
+    return int(round(sum(float_nan_to_default(row.get(k)) for k in ("rush_td", "rec_td", "def_td", "fum_rec_td")) + max(float_nan_to_default(row.get("st_td")), float_nan_to_default(row.get("def_st_td")))))
 
 
 def points_ppr(row: Mapping[str, Any]) -> float | None:
@@ -78,7 +71,7 @@ def stat_line_text(row: Mapping[str, Any], position: str | None) -> str:
     """A short plain stat line such as ``6 catches, 84 yards, 1 TD``."""
 
     pos = (position or "").upper()
-    g = lambda k: _num(row.get(k))  # noqa: E731
+    g = lambda k: float_nan_to_default(row.get(k))  # noqa: E731
     parts: list[str] = []
     if pos == "DEF":
         for key, one, many in (("sack", "sack", "sacks"), ("int", "interception", "interceptions"), ("fum_rec", "fumble recovery", "fumble recoveries"), ("safe", "safety", "safeties"), ("blk_kick", "blocked kick", "blocked kicks")):
