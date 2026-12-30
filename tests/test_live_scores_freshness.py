@@ -64,6 +64,12 @@ def _resp(points):
     return r
 
 
+def _reads(get, lid):
+    """Upstream reads of this league only: the patch is process-wide, so a background thread left by another test also lands on it."""
+
+    return [c for c in get.call_args_list if lid in str(c)]
+
+
 def test_live_matchups_single_flight_one_upstream_call_per_interval():
     lid = _id("L")
     calls = []
@@ -104,7 +110,7 @@ def test_idle_week_keeps_long_ttl():
         sleeper.get_matchups(lid, 3)
         time.sleep(0.12)  # longer than a live TTL, far inside the idle TTL
         sleeper.get_matchups(lid, 3)
-    assert get.call_count == 1
+    assert len(_reads(get, lid)) == 1
 
 
 def test_live_read_not_deferred_by_free_tier_budget():

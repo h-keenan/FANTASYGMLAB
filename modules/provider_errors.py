@@ -63,6 +63,19 @@ class LeagueNotFoundError(ProviderError):
     default_message = "League not found."
 
 
+class LoginNeededError(ProviderError):
+    """A saved Yahoo / private ESPN league whose login is missing, expired or refused. ``reason`` is the platform's own stable
+    code (reconnect_needed, private_league, espn_login_rejected); 409 and not retryable, so nothing retries it by itself and
+    the client offers the connect step instead of "Try again"."""
+
+    status_code = 409
+    retryable = False
+
+    def __init__(self, reason: str, message: str):
+        super().__init__(message, detail=reason)
+        self.reason = reason
+
+
 def error_for_failure(kind: str | None) -> ProviderError:
     """Map a recorded failure kind (modules.sleeper._request_json) to a typed error. Unknown means unavailable (retryable)."""
 

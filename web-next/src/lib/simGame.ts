@@ -2922,7 +2922,26 @@ export function simNewGameBlock(
   if (gameCount < maxGames) return null;
   const count = simSavedGamesCount(gameCount, maxGames);
   if (isPremium === false) return `${count}. Free includes 1 season in 1 saved game. Go Pro for more seasons and up to 3 games.`;
+  // Only a Pro account frees room by deleting. With the plan not loaded, do not promise that.
+  if (isPremium === undefined) return `${count}. That is the most allowed on your plan.`;
   return `${count}. That is the most allowed, so delete one to start another.`;
+}
+
+/** Deleting a game frees a slot only for Pro. For Free the free season is used up for good, so offer no "delete one". */
+export function simCanManageGames(isPremium: boolean | undefined): boolean {
+  return isPremium === true;
+}
+
+/** Confirm text for the trash can on a saved game. Free accounts are told plainly that a delete gives no new free season. */
+export function simGameDeletePrompt(isPremium: boolean | undefined, freeSeasonUsed?: boolean): string {
+  const base = "Delete this game? It can't be undone.";
+  if (isPremium === true) return base;
+  if (isPremium === false) {
+    return freeSeasonUsed === false ? base : `${base} Deleting it does not give you another free season.`;
+  }
+  // Plan not loaded yet: the server only reports a used free season for Free accounts.
+  if (freeSeasonUsed === true) return `${base} Deleting it does not give you another free season.`;
+  return `${base} If you are on Free, deleting it does not give you another free season.`;
 }
 
 /** Names a saved game in the delete confirm (the list has no team name): stage, grade, league shape. */

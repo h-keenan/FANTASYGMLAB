@@ -668,11 +668,14 @@ export default function HomeScreen({ navigation, route }: Props) {
   useEffect(() => {
     if (!openAddLeague || !leagues) return;
     autoNavigated.current = true;
-    navigation.setParams({ openAddLeague: undefined });
+    navigation.setParams({ openAddLeague: undefined, connectPlatform: undefined });
     setAddLeagueFromOnboarding(false);
-    if (atLeagueCap) return;
+    // Reconnecting a saved league is not adding one, so the Free league cap does not apply (the server re-checks on save).
+    const connectPlatform = route.params?.connectPlatform;
+    if (atLeagueCap && !connectPlatform) return;
     setAddQuery(me?.sleeper_username ?? '');
     setAddOpen(true);
+    if (connectPlatform) choosePlatform(connectPlatform);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot per param
   }, [openAddLeague, leagues]);
 
