@@ -245,20 +245,20 @@ def test_an_ai_gm_that_ran_most_nights_earns_no_positive_points_and_says_why():
     assert ben["autopilot"] and ben["ai_nights"] * 2 > ben["nights"] and ben["points"] <= 0
     assert ben["record_pts"] <= 0 and ben["playoff_pts"] == 0 and ben["draft_pts"] == 0
     assert not ann["autopilot"]
-    view = results.league_result(store, store.get(lid), "ben", NOW)
+    view = results.league_result(store, store.get(lid), "ben")
     assert view["points"]["autopilot"] and view["points"]["reason"] == "ai_gm_ran_seat"
     assert "AI GM" in view["grade"]["rows"][0]["text"]
 
 
 def test_the_result_of_a_league_shows_grade_parts_and_the_new_rank():
     store, lid = finished(("ann", "Ann FC"), ("ben", "Ben FC"))
-    view = results.league_result(store, store.get(lid), "ann", NOW)
+    view = results.league_result(store, store.get(lid), "ann")
     assert view["ready"] and view["grade"]["letter"] in ranks.LETTER_ORDER
     p = view["points"]
     assert p["total"] == p["record"] + p["playoffs"] + p["draft"] and view["rank"]["before"]["points"] == 0
     assert view["rank"]["after"]["points"] == max(0, p["total"]) and view["rank"]["points_change"] == max(0, p["total"])
-    assert results.league_result(store, {**store.get(lid), "ranked": False}, "ann", NOW) is None
-    assert results.league_result(store, store.get(lid), "nobody", NOW) == {"ready": False}
+    assert results.league_result(store, {**store.get(lid), "ranked": False}, "ann") is None
+    assert results.league_result(store, store.get(lid), "nobody") == {"ready": False}
 
 
 # --------------------------------------------------- seasons, badges, boards
@@ -400,18 +400,42 @@ def test_a_name_that_no_longer_passes_the_filter_is_hidden_too(monkeypatch):
     assert names == [ranks.HIDDEN_NAME, "Good Name"]
 
 
-def test_the_profile_offers_the_existing_name_report_only_for_a_league_you_share():
+def test_anybody_who_sees_a_public_name_can_report_it_and_it_stays_hidden_for_them():
     backend = InMemoryLeagueBackend()
     store, lid = new_league(("ann", "Ann FC"), ("ben", "Ben FC"), backend=backend)
     core.run_pass(store, START, loader)
     put_result(store, "ben", points=100, source=lid, tid="2", name="Ben FC")
-    put_result(store, "dan", points=100, source="OTHER", tid="4", name="Dan FC")
-    out = results.public_profile(store, "ann", store.profile_of("ben")["public_id"], NOW)
-    assert out["report"] == {"league_id": lid, "team_id": "2", "already_reported": False}
-    assert core.report_name(store, out["report"]["league_id"], "ann", out["report"]["team_id"], "spam", START)["ok"]
-    assert results.public_profile(store, "ann", store.profile_of("ben")["public_id"], NOW)["report"]["already_reported"]
-    assert results.public_profile(store, "ann", store.profile_of("dan")["public_id"], NOW)["report"] is None  # never shared a league: no way to report
-    assert results.public_profile(store, "ben", store.profile_of("ben")["public_id"], NOW)["report"] is None
+    pid = store.profile_of("ben")["public_id"]
+    report = lambda who, reason="spam": results.report_profile_name(store, who, pid, reason, NOW)  # noqa: E731
+
+    assert results.public_profile(store, "zed", pid, NOW)["report"] == {"already_reported": False}  # zed never shared a league with ben
+    assert core.report_name(store, lid, "zed", "2", "spam", NOW)["reason"] == "not_member"  # the league itself stays members only
+    assert report("zed")["ok"]
+    seen = results.public_profile(store, "zed", pid, NOW)
+    assert seen["team_name"] == ranks.HIDDEN_NAME and seen["report"]["already_reported"]
+    assert results.public_profile(store, "ann", pid, NOW)["team_name"] == "Ben FC"
+
+    # a later league under the same name is still hidden for the person who reported it
+    put_result(store, "ben", points=10, source="LATER", tid="9", name="Ben FC", finished_at="2027-02-08T01:00:00Z")
+    assert results.public_profile(store, "zed", pid, NOW)["team_name"] == ranks.HIDDEN_NAME
+
+    assert report("ben")["reason"] in ("not_reportable", "league_not_found")  # your own name
+    assert results.public_profile(store, "ben", pid, NOW)["report"] is None
+    assert results.report_profile_name(store, "zed", "unknownunknown", "spam", NOW)["reason"] == "profile_not_found"
+    with pytest.raises(ValueError):
+        core.report_name(store, lid, "ann", "2", "nonsense", NOW)
+
+
+def test_public_reports_by_enough_people_hide_the_name_for_everyone():
+    store, lid = new_league(("ann", "Ann FC"), ("ben", "Ben FC"), backend=InMemoryLeagueBackend())
+    core.run_pass(store, START, loader)
+    put_result(store, "ben", points=100, source=lid, tid="2", name="Ben FC")
+    pid = store.profile_of("ben")["public_id"]
+    for who in ("p1", "p1", "p2"):  # the same person twice counts once
+        assert results.report_profile_name(store, who, pid, "spam", NOW)["ok"]
+    assert results.public_profile(store, "ann", pid, NOW)["team_name"] == "Ben FC"
+    assert results.report_profile_name(store, "p3", pid, "spam", NOW)["ok"]
+    assert results.public_profile(store, "ann", pid, NOW)["team_name"] == ranks.HIDDEN_NAME
 
 
 # ------------------------------------------------------------------ routes
@@ -429,7 +453,9 @@ def test_routes_my_rank_leaderboard_profile_and_the_finished_league_home():
     assert board["ok"] and board["total"] == 2 and len(board["entries"]) == 1 and board["you"]["is_you"] and board["pages"] == 2
     assert client.get("/v1/sim/leagues/leaderboard", params={"scope": "nope"}, headers=hdr("ben")).status_code == 422
     prof = client.get(f"/v1/sim/leagues/profile/{mine['public_id']}", headers=hdr("ben")).json()
-    assert prof["ok"] and prof["profile"]["team_name"] == "Ann FC" and prof["profile"]["report"]["league_id"] == lid
+    assert prof["ok"] and prof["profile"]["team_name"] == "Ann FC" and prof["profile"]["report"] == {"already_reported": False}
+    assert client.post(f"/v1/sim/leagues/profile/{mine['public_id']}/report-name", json={"reason": "spam"}, headers=hdr("ben")).json()["ok"]
+    assert client.post(f"/v1/sim/leagues/profile/{mine['public_id']}/report-name", json={"reason": "nope"}, headers=hdr("ben")).status_code == 422
     assert client.get("/v1/sim/leagues/profile/unknownunknown", headers=hdr("ben")).json()["reason"] == "profile_not_found"
     home = client.get(f"/v1/sim/leagues/{lid}", headers=hdr("ann")).json()
     assert home["result"]["ready"] and set(home["result"]) == {"ready", "grade", "points", "rank", "finish", "record"}

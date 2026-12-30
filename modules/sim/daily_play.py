@@ -334,29 +334,34 @@ def board_view(ctx: DailyCtx, user_id: str, which: str, page: int) -> dict[str, 
                  scoring=scoring_view(day, mine) if mine is not None else None, **board)
 
 
+def report_attempt(store: DailyStore, day_key: str, user_id: str, reporter_id: str, reason: str, now: datetime) -> dict[str, Any]:
+    """File one report on the team name of a finished, counting Daily Season. The reporter stops seeing that name at once;
+    ``REPORTS_TO_HIDE`` different people hide it for everyone until a founder looks (``league_moderation``)."""
+
+    if reason not in league_core.REPORT_REASONS:
+        raise ValueError("Pick a reason.")
+    target = store.attempt(day_key, user_id)
+    if target is None or target["status"] != "finished" or not target.get("counts") or user_id == reporter_id:
+        return reply("not_reportable")  # your own name is yours
+    added = store.add_report({"day_key": day_key, "user_id": user_id, "reporter_id": reporter_id, "reason": reason,
+                              "team_name": str(target["team_name"]), "created_at": iso(now)})
+    if target.get("name_review") == "none" and len(store.reports(day_key=day_key, user_id=user_id)) >= league_core.REPORTS_TO_HIDE:
+        store.set_attempt(day_key, user_id, {"name_review": "hidden"})
+    return reply(already_reported=not added)
+
+
 def report_name(ctx: DailyCtx, reporter_id: str, day_key: str, public_id: str, reason: str) -> dict[str, Any]:
-    """Report another person's team name on a daily board, by the opaque public id the board gave. The reporter stops seeing that name at
-    once; ``REPORTS_TO_HIDE`` different people hide it for everyone until a founder looks (``league_moderation``). Only somebody who
-    played that day can report on it. Raises ValueError for a bad reason or day (HTTP 422)."""
+    """Report another person's team name on a daily board, by the opaque public id the board gave. Anybody who can see the board can
+    report a name on it. Raises ValueError for a bad reason, day or id (HTTP 422)."""
 
     if reason not in league_core.REPORT_REASONS:
         raise ValueError("Pick a reason.")
     if not core.valid_day_key(day_key) or not rank_results.PUBLIC_ID.fullmatch(public_id or ""):
         raise ValueError("Unknown name.")
-    league = LeagueStore(ctx.store.b)
-    profile = league.profile_by_public(public_id)
-    target = ctx.store.attempt(day_key, str(profile["user_id"])) if profile else None
-    if target is None or target["status"] != "finished" or not target.get("counts"):
+    profile = LeagueStore(ctx.store.b).profile_by_public(public_id)
+    if profile is None:
         return reply("not_reportable")
-    if str(target["user_id"]) == reporter_id:
-        return reply("not_reportable")  # your own name is yours
-    if ctx.store.attempt(day_key, reporter_id) is None:
-        return reply("not_player")  # only somebody who played that day can report on its board
-    added = ctx.store.add_report({"day_key": day_key, "user_id": str(target["user_id"]), "reporter_id": reporter_id, "reason": reason,
-                                  "team_name": str(target["team_name"]), "created_at": iso(ctx.now())})
-    if target.get("name_review") == "none" and len(ctx.store.reports(day_key=day_key, user_id=str(target["user_id"]))) >= league_core.REPORTS_TO_HIDE:
-        ctx.store.set_attempt(day_key, str(target["user_id"]), {"name_review": "hidden"})
-    return reply(already_reported=not added)
+    return report_attempt(ctx.store, day_key, str(profile["user_id"]), reporter_id, reason, ctx.now())
 
 
 def moderation_rows(store: DailyStore) -> list[dict[str, Any]]:
@@ -398,5 +403,5 @@ def metrics(store: DailyStore, first_day: str, last_day: str, today: str) -> dic
     return core.metrics_by_mode(store.attempts_between(first_day, last_day), today)
 
 
-__all__ = ["DailyCtx", "board_view", "report_name", "settle", "sweep_ledger", "ensure_definition", "finish_hook", "metrics", "reply", "start_daily", "streak_view",
+__all__ = ["DailyCtx", "board_view", "report_attempt", "report_name", "settle", "sweep_ledger", "ensure_definition", "finish_hook", "metrics", "reply", "start_daily", "streak_view",
            "today_view", "unavailable", "yield_finished_daily_result"]

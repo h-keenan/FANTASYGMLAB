@@ -1068,7 +1068,7 @@ ranks leaderboard and profile alike, for the same person and name, whichever pla
 Missing tables answer 200 `{reason: "sim_storage_unavailable"}`. Messages carry no timestamps; use `counts_until` / `closes_at`.
 
 `POST /daily/report-name` `{day_key, public_id, reason}` (same reasons as leagues; three different people hide a name until a founder keeps
-it): `{ok, reason: ""|not_reportable|not_player, already_reported}`. You cannot report yourself, and only somebody who played that day can report.
+it): `{ok, reason: ""|not_reportable, already_reported}`. You cannot report yourself; anybody who can see the board can report a name on it.
 Founders: `python -m modules.sim.league_moderation list|hide|keep` lists daily names as league `daily:<day>` and team `<public id>`.
 
 Rank points: a season that COUNTS writes one `sim_rank_results` row (`kind='daily'`, `source_key=day_key`, season = the rank season of the
@@ -1078,7 +1078,7 @@ missing rank tables never fail a finish. `you.result` and `yesterday.you.result`
 written). "This season" on the ranks leaderboard is decided by league results exactly as before; daily rows of a newer season fold into
 each person's total (with the one reset per season boundary) but do not move "this season" early. `GET /leagues/rank` adds `daily_finished`,
 `daily_titles` and `last_daily {day_key, finish, points_change, rank}`; `last_result` and the league counts stay league only. The public profile
-adds `daily_finished`, `daily_titles`, `daily_report`; `best_finish` and `best_grade` are null for a person with no league yet.
+adds `daily_finished`, `daily_titles` (its `report` covers names from leagues and Daily Seasons alike); `best_finish` and `best_grade` are null for a person with no league yet.
 
 Events (existing funnel path, `feature_use` `sim_game`): `daily_started` and `daily_finished`, once per person per day, with `daily_day`,
 `daily_mode` (finish adds `daily_finish`, `daily_wins`, `daily_losses`, `daily_minutes`). Admin metrics: `daily_play.metrics(store, first, last, today)`

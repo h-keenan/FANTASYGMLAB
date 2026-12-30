@@ -683,7 +683,14 @@ def test_a_person_with_only_daily_results_has_a_name_a_board_row_and_a_profile()
     assert (profile["leagues_finished"], profile["titles"], profile["daily_finished"], profile["daily_titles"]) == (0, 0, 1, 1)
     assert profile["best_finish"] is None and profile["best_grade"] is None
     assert not [b for b in profile["badges"] if b["kind"] in ("first_league", "champion", "best_draft")]
-    assert profile["daily_report"] == {"day_key": TAKEOVER_DAY, "already_reported": False}
+    assert profile["report"] == {"already_reported": False}
+    # somebody known only from Daily Seasons can be reported from their public page, once per person, and is hidden for the reporter
+    assert results.report_profile_name(league, "stranger", pid, "spam", rig.now)["already_reported"] is False
+    assert results.report_profile_name(league, "stranger", pid, "spam", rig.now)["already_reported"] is True
+    after = results.public_profile(league, "stranger", pid, rig.now)
+    assert (after["team_name"], after["report"]) == ("Hidden name", {"already_reported": True})
+    assert results.report_profile_name(league, "solo", pid, "spam", rig.now)["reason"] == "not_reportable"
+    assert len(rig.daily.tables[D_REPORTS]) == 1
     mine = results.my_rank(league, "solo", rig.now)
     assert (mine["has_rank"], mine["leagues_finished"], mine["titles"], mine["daily_finished"], mine["daily_titles"]) == (True, 0, 0, 1, 1)
     assert mine["last_result"] is None and mine["last_daily"]["finish"] == "champion" and mine["last_daily"]["points_change"] == 10
@@ -793,7 +800,7 @@ def test_report_rules():
     pid = public_ids(rig, "t")["t"]
     post = lambda who, **kw: rig.client.post("/v1/sim/daily/report-name", json={"day_key": TAKEOVER_DAY, "public_id": pid, "reason": "spam", **kw}, headers=hdr(who))  # noqa: E731
     assert post("t").json()["reason"] == "not_reportable"  # not your own
-    assert post("stranger").json()["reason"] == "not_player"  # you must have played that day
+    assert post("stranger").json()["ok"] is True  # anybody who can see the board can report a name on it
     assert post("p", reason="bogus").status_code == 422
     assert post("p", public_id="short").status_code == 422
     assert post("p", day_key="nope").status_code == 422
@@ -834,7 +841,7 @@ def test_my_own_report_in_either_place_hides_that_person_and_name_everywhere_for
     l = LeagueStore(rig.daily)
     entry = next(e for e in results.leaderboard(l, "v", "season", 1, 25, rig.now)["entries"] if e["public_id"] == pid)
     assert entry["team_name"] == "Hidden name"
-    assert results.public_profile(l, "v", pid, rig.now)["daily_report"]["already_reported"] is True
+    assert results.public_profile(l, "v", pid, rig.now)["report"]["already_reported"] is True
     other = next(e for e in results.leaderboard(l, "t", "season", 1, 25, rig.now)["entries"] if e["public_id"] == pid)
     assert other["team_name"] == "Annoying"
     # a league report by the viewer of the same person and name reads the same way on the daily board

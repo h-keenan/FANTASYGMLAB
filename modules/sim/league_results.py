@@ -270,7 +270,7 @@ def _result_view(entry: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def league_result(store: LeagueStore, league: Mapping[str, Any], user_id: str, now: datetime) -> dict[str, Any] | None:
+def league_result(store: LeagueStore, league: Mapping[str, Any], user_id: str) -> dict[str, Any] | None:
     """The viewer's result for a finished ranked league: None when it does not count, ``{"ready": False}`` until it is written."""
 
     if not league.get("ranked") or league.get("status") != "complete":
@@ -278,8 +278,8 @@ def league_result(store: LeagueStore, league: Mapping[str, Any], user_id: str, n
     lid = str(league["id"])
     if not any(str(r["user_id"]) == user_id for r in store.results_for(KIND_LEAGUE, lid)):
         return {"ready": False}
-    board = Board(store, now)
-    entry = next(e for e in board.fold[user_id]["rows"] if e["row"]["kind"] == KIND_LEAGUE and str(e["row"]["source_key"]) == lid)
+    fold = ranks.fold_user(store.results_of(user_id), 0, set())  # before and after come from this person's own rows alone
+    entry = next(e for e in fold["rows"] if e["row"]["kind"] == KIND_LEAGUE and str(e["row"]["source_key"]) == lid)
     return {"ready": True, **_result_view(entry)}
 
 
@@ -444,19 +444,10 @@ def public_profile(store: LeagueStore, viewer: str, public_id: str, now: datetim
     for r in rows:
         grade = ranks.better_letter(grade, r.get("letter"))
     report = None
-    daily_report = None
     if user_id != viewer:
-        mine = {str(m["league_id"]) for m in store.memberships(viewer)}
-        shared = [r for r in rows if str(r["source_key"]) in mine]
-        if shared:
-            target = max(shared, key=ranks.row_key)
-            reported = {(str(r["league_id"]), str(r["tid"])) for r in store.reports(reporter_id=viewer)}
-            report = {"league_id": str(target["source_key"]), "team_id": str(target["tid"]),
-                      "already_reported": (str(target["source_key"]), str(target["tid"])) in reported}
-        if dailies:
-            latest = max(dailies, key=ranks.row_key)
-            done = {(str(r["day_key"]), str(r["user_id"])) for r in DailyStore(store.b).reports(reporter_id=viewer)}
-            daily_report = {"day_key": str(latest["source_key"]), "already_reported": (str(latest["source_key"]), user_id) in done}
+        latest = _latest_row(board, user_id)
+        already = (user_id, str(latest["team_name"])) in load_flags(store, viewer).reported if latest else False
+        report = {"already_reported": already}
     return {
         "public_id": public_id, "team_name": name, "name_hidden": hidden, "is_you": user_id == viewer,
         "member_since": min(str(r["joined_at"] or r["finished_at"]) for r in [*rows, *dailies])[:7], "leagues_finished": len(rows),
@@ -464,5 +455,21 @@ def public_profile(store: LeagueStore, viewer: str, public_id: str, now: datetim
         "best_finish": {"result": str(best["playoff_result"]), "label": _finish_label(str(best["playoff_result"]))} if best else None,
         "best_grade": grade, "rank": ranks.rank_of(fold["points"]),
         "peak_rank": ranks.rank_of(fold["peak"]), "badges": _badges(board, user_id),
-        "report": report, "daily_report": daily_report,
+        "report": report,
     }
+
+
+def report_profile_name(store: LeagueStore, viewer: str, public_id: str, reason: str, now: datetime) -> dict[str, Any]:
+    """Report the team name on a public page. Anybody who can see the name can report it: the report lands on the result that name comes
+    from (the person's latest league or Daily Season), in the same list and with the same rules as a report made there."""
+
+    profile = store.profile_by_public(public_id) if PUBLIC_ID.fullmatch(public_id or "") else None
+    rows = store.results_of(str(profile["user_id"])) if profile else []
+    if not rows:
+        return core.reply("profile_not_found")
+    latest = max(rows, key=ranks.row_key)
+    if latest["kind"] == KIND_DAILY:
+        from modules.sim import daily_play  # late: daily_play reads the ranks through this module
+
+        return daily_play.report_attempt(DailyStore(store.b), str(latest["source_key"]), str(latest["user_id"]), viewer, reason, now)
+    return core.report_name(store, str(latest["source_key"]), viewer, str(latest["tid"]), reason, now, members_only=False)

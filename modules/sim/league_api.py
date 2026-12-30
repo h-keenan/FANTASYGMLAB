@@ -91,6 +91,11 @@ def add_league_routes(
         found = results.public_profile(store(), uid_of(user), public_id, now())
         return core.reply("profile_not_found") if found is None else core.reply(profile=found)
 
+    @router.post("/leagues/profile/{public_id}/report-name")
+    @guarded
+    def report_profile_name(public_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return results.report_profile_name(store(), uid_of(user), public_id, str(body.get("reason") or ""), now())
+
     @router.post("/leagues/{league_id}/join")
     @guarded
     def join(league_id: str, body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):
@@ -118,7 +123,7 @@ def add_league_routes(
         reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
         out = views.home(row, members, uid, snap, s.load_state(league_id, snap), reported)
         try:
-            out["result"] = results.league_result(s, row, uid, now())
+            out["result"] = results.league_result(s, row, uid)
         except SimStoreError:  # the rank tables are not set up: the league page still works, it just has no result yet
             out["result"] = None
         return core.reply(**out)
