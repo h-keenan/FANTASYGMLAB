@@ -177,6 +177,8 @@ export type RootStackParamList = {
   // Fantasy Sim friend lobbies: the public list, the create form and one lobby by its six letter code.
   SimLeagues: undefined;
   SimLeagueDetail: { id: string };
+  SimLeaderboard: undefined;
+  SimProfile: { publicId: string };
   SimLeagueLineup: { id: string };
   SimLeaguePlayers: { id: string };
   SimLobby: undefined;

@@ -99,6 +99,8 @@ export const ROOT_ONLY_PAGES = [
   'GmGame',
   'SimLeagues',
   'SimLeagueDetail',
+  'SimLeaderboard',
+  'SimProfile',
   'SimLeagueLineup',
   'SimLeaguePlayers',
   'SimLobby',

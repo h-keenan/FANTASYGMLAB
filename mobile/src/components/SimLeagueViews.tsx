@@ -1,16 +1,12 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { useHeaderHeight } from '@react-navigation/elements';
+import React, { useCallback, useState } from 'react';
+import { View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
-import Chip from './Chip';
 import ConfirmInPlace from './ConfirmInPlace';
 import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
-import GridBackground from './GridBackground';
 import Input from './Input';
-import KeyboardAvoid from './KeyboardAvoid';
 import { LetterGrade } from './LetterGrade';
 import ListRow from './ListRow';
 import PlayerAvatar from './PlayerAvatar';
@@ -23,15 +19,13 @@ import { SimTeamIdentity, SimTeamLogo } from './SimTeamIdentity';
 import Surface from './GlassCard';
 import Tag from './Tag';
 import { useNotice } from './NoticeToast';
+import { LeagueScroll, NotOpen, ReportReasonChips, useLeagueStyles } from './SimLeagueChrome';
+import { SeasonResult, SimRankCard } from './SimLeagueRankViews';
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
-import { FOOTER_SCROLL } from '../lib/footerScroll';
-import { useOrbClearance } from '../lib/orbLayout';
-import { usePullRefresh } from '../lib/usePullRefresh';
 import { simErrorText } from '../lib/simErrorText';
 import {
-  LEAGUES_NOT_OPEN,
   LEAGUES_TITLE,
   LEAGUE_AI_RUNNING,
   LEAGUE_FIND_PLAYERS,
@@ -48,8 +42,6 @@ import {
   REPORT_DONE,
   REPORT_OPEN,
   REPORT_PICK_TEAM,
-  REPORT_REASON_LABELS,
-  REPORT_REASON_ORDER,
   asDay,
   asLobby,
   canReportRow,
@@ -81,50 +73,15 @@ import {
   type LeagueStanding,
   type LeagueSummary,
 } from '../lib/simLeagues';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import type { LeagueResult } from '../lib/simLeagueRanks';
+import { radii, spacing, FS } from '../theme';
+
+export { LeagueScroll, NotOpen, ReportReasonChips, useLeagueStyles };
 
 /**
  * Shared ("ranked") Fantasy Sim leagues, app side: the home, then one league as a lobby, a league day or a final page. Web twin:
- * web-next/src/components/SimLeaguesContent.tsx. Words, state mapping and command ids: lib/simLeagues.ts. Nothing about rank, points,
- * twists or leaderboards is drawn: the server has none yet.
+ * web-next/src/components/SimLeaguesContent.tsx. Words, state mapping and command ids: lib/simLeagues.ts. Nothing about twists is drawn: the server has none yet. Ranks, the leaderboard and profiles: SimLeagueRankViews.tsx.
  */
-export function useLeagueStyles() {
-  const { colors } = useThemeMode();
-  return useMemo(() => createStyles(colors), [colors]);
-}
-
-/** The scroll page every league screen shares: transparent root, clear of the header and the bottom bar, keyboard safe, pull to read again. */
-export function LeagueScroll({ children, onRefresh }: { children: React.ReactNode; onRefresh?: () => void }) {
-  const styles = useLeagueStyles();
-  const orbClearance = useOrbClearance();
-  const headerHeight = useHeaderHeight();
-  const { refreshing, onRefresh: pull } = usePullRefresh(() => onRefresh?.());
-  return (
-    <View style={styles.root}>
-      <GridBackground />
-      <KeyboardAvoid style={{ flex: 1 }}>
-        <ScrollView
-          {...FOOTER_SCROLL}
-          style={styles.container}
-          contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight + spacing.md }]}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={pull} /> : undefined}
-        >
-          {children}
-        </ScrollView>
-      </KeyboardAvoid>
-    </View>
-  );
-}
-
-function NotOpen() {
-  return (
-    <LeagueScroll>
-      <EmptyState icon="trophy-outline" title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} />
-    </LeagueScroll>
-  );
-}
-
 /** A Sim league player's photo (initials when there is none). League pages use this so a player looks the same in every list. */
 export function LeaguePlayerPhoto({ player }: { player: LeaguePlayer }) {
   return <PlayerAvatar playerId={leagueHeadshotId(player)} name={player.name} position={player.pos} team={player.team} size={36} />;
@@ -226,7 +183,7 @@ export function ReportNameSheet({ leagueId, rows, open, onClose, onSent }: { lea
       ) : (
         <View style={styles.stack}>
           <View style={styles.wrap}>
-            {REPORT_REASON_ORDER.map((key) => <Chip key={key} label={REPORT_REASON_LABELS[key]} selected={reason === key} onPress={() => setReason(key)} />)}
+            <ReportReasonChips reason={reason} onPick={setReason} />
           </View>
           {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
         </View>
@@ -237,7 +194,7 @@ export function ReportNameSheet({ leagueId, rows, open, onClose, onSent }: { lea
 
 // ---------------------------------------------------------------------------------------------------------- home
 
-export function SimLeaguesHomeView({ onOpen }: { onOpen: (id: string) => void }) {
+export function SimLeaguesHomeView({ onOpen, onLeaderboard }: { onOpen: (id: string) => void; onLeaderboard: () => void }) {
   const styles = useLeagueStyles();
   const now = useNow();
   const [name, setName] = useState('');
@@ -280,6 +237,7 @@ export function SimLeaguesHomeView({ onOpen }: { onOpen: (id: string) => void })
     <LeagueScroll onRefresh={res.reload}>
       <AppText style={styles.pageTitle} accessibilityRole="header">{LEAGUES_TITLE}</AppText>
       {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}
+      <SimRankCard onOpen={onLeaderboard} />
       {week ? (
         <Surface primary>
           <View style={styles.stack} testID="open-league">
@@ -340,7 +298,7 @@ function LeagueList({ leagues, now, onOpen }: { leagues: LeagueSummary[]; now: n
 
 // ------------------------------------------------------------------------------------------------- one league
 
-export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers }: { id: string; onLeft: () => void; onLineup: () => void; onPlayers: () => void }) {
+export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLeague }: { id: string; onLeft: () => void; onLineup: () => void; onPlayers: () => void; onOpenLeague: (id: string) => void }) {
   const res = useLeagueLoad(
     useCallback(() => api.getLeagueHome(id), [id]),
     (d) => (d.league as { next_due_at?: string | null } | undefined)?.next_due_at ?? (d.league as { starts_at?: string | null } | undefined)?.starts_at ?? null,
@@ -366,7 +324,7 @@ export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers }: { id: s
     return (
       <LeagueScroll onRefresh={res.reload}>
         {strip}
-        {screen === 'final' ? <FinalView id={id} day={day} reload={res.reload} onLeft={onLeft} /> : <DayView id={id} day={day} reload={res.reload} onLineup={onLineup} onPlayers={onPlayers} />}
+        {screen === 'final' ? <FinalView id={id} day={day} result={res.data.result} reload={res.reload} onLeft={onLeft} onOpenLeague={onOpenLeague} /> : <DayView id={id} day={day} reload={res.reload} onLineup={onLineup} onPlayers={onPlayers} />}
       </LeagueScroll>
     );
   }
@@ -549,13 +507,14 @@ function DayView({ id, day, reload, onLineup, onPlayers }: { id: string; day: Le
   );
 }
 
-function FinalView({ id, day, reload, onLeft }: { id: string; day: LeagueDayResponse; reload: () => void; onLeft: () => void }) {
+function FinalView({ id, day, result, reload, onLeft, onOpenLeague }: { id: string; day: LeagueDayResponse; result: LeagueResult | null | undefined; reload: () => void; onLeft: () => void; onOpenLeague: (id: string) => void }) {
   const styles = useLeagueStyles();
   const [reporting, setReporting] = useState(false);
   const champ = day.standings.find((r) => r.team_id === day.league.champion_team_id) ?? null;
   return (
     <>
       <AppText style={styles.pageTitle} accessibilityRole="header">{day.league.name}</AppText>
+      <SeasonResult result={result} teamName={day.you.team_name ?? 'Your team'} onJoin={onOpenLeague} />
       <Surface primary>
         <View style={[styles.stack, styles.centerItems]} testID="final-card">
           <AppText style={styles.eyebrow}>Season complete</AppText>
@@ -573,28 +532,3 @@ function FinalView({ id, day, reload, onLeft }: { id: string; day: LeagueDayResp
   );
 }
 
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    root: { flex: 1, backgroundColor: 'transparent' }, // the page background (navigation/screens.tsx) shows through
-    container: { flex: 1, backgroundColor: 'transparent' },
-    content: { paddingHorizontal: spacing.lg, gap: spacing.md },
-    flex: { flex: 1 },
-    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-    between: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.sm },
-    wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    versus: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-around', gap: spacing.sm },
-    stack: { gap: spacing.md },
-    tight: { gap: spacing.xs },
-    centerItems: { alignItems: 'center' },
-    centerText: { textAlign: 'center' },
-    pageTitle: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
-    cardTitle: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
-    eyebrow: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
-    label: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
-    caption: { fontSize: FS.caption, color: colors.textSecondary },
-    big: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary },
-    body: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
-    warn: { fontSize: FS.bodySm, color: colors.warning, lineHeight: 20 },
-    strong: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
-  });
-}

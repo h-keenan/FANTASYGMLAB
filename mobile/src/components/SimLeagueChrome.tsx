@@ -1,0 +1,88 @@
+import React, { useMemo } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useHeaderHeight } from '@react-navigation/elements';
+
+import Chip from './Chip';
+import EmptyState from './EmptyState';
+import GridBackground from './GridBackground';
+import KeyboardAvoid from './KeyboardAvoid';
+import { useThemeMode } from '../context/ThemeModeContext';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
+import { useOrbClearance } from '../lib/orbLayout';
+import { usePullRefresh } from '../lib/usePullRefresh';
+import { LEAGUES_NOT_OPEN, REPORT_REASON_LABELS, REPORT_REASON_ORDER } from '../lib/simLeagues';
+import { spacing, type ThemeColors, FS } from '../theme';
+
+/** What every ranked league screen shares (the page scroll, the styles, the "not open" page, the report reasons). Used by SimLeagueViews and SimLeagueRankViews. */
+export function useLeagueStyles() {
+  const { colors } = useThemeMode();
+  return useMemo(() => createStyles(colors), [colors]);
+}
+
+/** The scroll page every league screen shares: transparent root, clear of the header and the bottom bar, keyboard safe, pull to read again. */
+export function LeagueScroll({ children, onRefresh }: { children: React.ReactNode; onRefresh?: () => void }) {
+  const styles = useLeagueStyles();
+  const orbClearance = useOrbClearance();
+  const headerHeight = useHeaderHeight();
+  const { refreshing, onRefresh: pull } = usePullRefresh(() => onRefresh?.());
+  return (
+    <View style={styles.root}>
+      <GridBackground />
+      <KeyboardAvoid style={{ flex: 1 }}>
+        <ScrollView
+          {...FOOTER_SCROLL}
+          style={styles.container}
+          contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight + spacing.md }]}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={pull} /> : undefined}
+        >
+          {children}
+        </ScrollView>
+      </KeyboardAvoid>
+    </View>
+  );
+}
+
+export function NotOpen() {
+  return (
+    <LeagueScroll>
+      <EmptyState icon="trophy-outline" title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} />
+    </LeagueScroll>
+  );
+}
+
+/** The reasons a team name can be reported for, one tap to pick (the same list in every report sheet). Lays itself out as a wrapping row. */
+export function ReportReasonChips({ reason, onPick }: { reason: string; onPick: (key: string) => void }) {
+  return (
+    <>
+      {REPORT_REASON_ORDER.map((key) => <Chip key={key} label={REPORT_REASON_LABELS[key]} selected={reason === key} onPress={() => onPick(key)} />)}
+    </>
+  );
+}
+
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    root: { flex: 1, backgroundColor: 'transparent' }, // the page background (navigation/screens.tsx) shows through
+    container: { flex: 1, backgroundColor: 'transparent' },
+    content: { paddingHorizontal: spacing.lg, gap: spacing.md },
+    flex: { flex: 1 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    between: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.sm },
+    wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+    versus: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-around', gap: spacing.sm },
+    stack: { gap: spacing.md },
+    tight: { gap: spacing.xs },
+    centerItems: { alignItems: 'center' },
+    endCol: { alignItems: 'flex-end', gap: spacing.xs },
+    centerText: { textAlign: 'center' },
+    pageTitle: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    cardTitle: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
+    eyebrow: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
+    label: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
+    caption: { fontSize: FS.caption, color: colors.textSecondary },
+    big: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary },
+    body: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
+    warn: { fontSize: FS.bodySm, color: colors.warning, lineHeight: 20 },
+    strong: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+  });
+}
