@@ -11,9 +11,10 @@ league timer running at the same moment cannot corrupt the league, move a game t
   (docs/supabase_sim_commissioner.sql), so two people racing for a seat cannot both get it.
 * every tool writes one plain line to the change log (``append_change``, its own ``kind``, ``payload.summary``) that all members can read.
 
-What the engine cannot do, and so is not here: trades between two people (``league_core._cmd_trade_offer`` refuses a partner who is a person), and
-waiver rules (the engine has one waiver mode, worst record first, with no budget and no choice). Scoring and lineup settings, the playoff field and
-the draft order are fixed at the draft: they are set in the lobby (modules/sim/friend_league.py) and listed here as locked.
+What the engine cannot do, and so is not here: waiver rules (the engine has one waiver mode, worst record first, with no budget and no choice). Scoring and lineup settings, the playoff field and
+the draft order are fixed at the draft: they are set in the lobby (modules/sim/friend_league.py) and listed here as locked. Trades between two people
+(modules/sim/friend_trades.py) have their own routes; their deadline and review are lobby rules too, and ``not_available`` lists trades only until
+``docs/supabase_sim_trades.sql`` is applied.
 """
 
 from __future__ import annotations
@@ -642,8 +643,10 @@ NOT_AVAILABLE = {
 }
 
 
-def block(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: str, snap: Any, state: Any, names: Mapping[str, str], now: datetime) -> dict[str, Any]:
-    """The ``friend`` block's part for the commissioner tools: seats, clock, pause and (for the commissioner only) which tools work now."""
+def block(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: str, snap: Any, state: Any, names: Mapping[str, str], now: datetime,
+          *, trades_on: bool = False) -> dict[str, Any]:
+    """The ``friend`` block's part for the commissioner tools: seats, clock, pause and (for the commissioner only) which tools work now.
+    ``trades_on`` (the trades table exists, docs/supabase_sim_trades.sql) takes trades off the list of things the engine cannot do."""
 
     rows = seats(league, members, viewer, snap, state, names)
     host = str(league.get("host_user_id") or "") == viewer
@@ -657,5 +660,5 @@ def block(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
                   "max_hours": clock.PAUSE_MAX_HOURS, "budget_hours": clock.PAUSE_BUDGET_HOURS,
                   "days_left": round(clock.pause_left_s(league) / 86400, 1), "remaining_seconds": clock.pause_remaining(league) if paused else None},
         "tools": tools(league, members, viewer, rows, now) if host and clock.available(league) else None,
-        "locked": LOCKED, "not_available": NOT_AVAILABLE,
+        "locked": LOCKED, "not_available": {k: v for k, v in NOT_AVAILABLE.items() if not (trades_on and k == "trades")},
     }

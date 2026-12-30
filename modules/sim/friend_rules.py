@@ -1,12 +1,15 @@
-"""League rules a host sets BEFORE the draft: how many teams make the playoffs, and who picks first.
+"""League rules a host sets BEFORE the draft: how many teams make the playoffs, who picks first, the trade deadline and trade review.
 
 They sit next to the host's settings (modules/sim/friend_settings.py) but are kept apart on purpose: ``friend_settings.HOST_KEYS`` is the set
 of choices ``GameSettings.parse`` checks (scoring and lineup), and those stay exactly as they were. These two are read when the league is
 started (``league_core.league_snapshot`` and ``league_core.seat_order``), so they can only change while the lobby has not started: the
 snapshot of players, schedule and teams is frozen at the draft and a rule that changed it afterwards would rewrite weeks already played.
 
-Stored as ``{"playoff_teams": 6, "draft_order": {"mode": "lot"}}`` on the lobby and copied to the league. A lobby or league without it
-plays what it always did (the engine's default playoff size, seats drawn by lot).
+Stored as ``{"playoff_teams": 6, "draft_order": {"mode": "lot"}, "trade_deadline": 10, "trade_review": "none"}`` on the lobby and copied to the league.
+A lobby or league without it plays what it always did (the engine's default playoff size, seats drawn by lot). The two trade rules
+(modules/sim/friend_trades.py) are read at every trade, never by the simulation, so they cannot rewrite a played week; they are still
+fixed at the draft, with the other rules, so nobody agrees to a trade under one rule and finds another later. A lobby or league that never
+stored them plays the defaults: the engine's own deadline week and no review.
 """
 
 from __future__ import annotations
@@ -21,6 +24,10 @@ DRAFT_ORDERS = ("lot", "set")
 # (``game_engine.bracket_slots``), and every size below was played through to a champion in tests/test_sim_commissioner.py.
 PLAYOFF_CHOICES: dict[int, tuple[int, ...]] = {8: (4, 6), 10: (4, 6, 8), 12: (4, 6, 8), 14: (4, 6, 8)}
 _ORDER_TEXT = {"lot": "Drawn by lot when the league starts", "set": "Set by the commissioner"}
+TRADE_REVIEWS = ("none", "commissioner")
+TRADE_DEADLINE_WEEKS = (6, 8, 10, 12)  # regular season weeks; "none" keeps trading open until the playoffs start
+NO_DEADLINE = "none"
+_REVIEW_TEXT = {"none": "Trades go through when both managers agree", "commissioner": "The commissioner can approve or veto every trade"}
 
 
 def default_playoff_teams(teams: int) -> int:
@@ -29,6 +36,17 @@ def default_playoff_teams(teams: int) -> int:
 
 def playoff_choices(teams: int) -> tuple[int, ...]:
     return PLAYOFF_CHOICES.get(int(teams), (default_playoff_teams(int(teams)),))
+
+
+def default_trade_deadline(teams: int) -> int:
+    return GameSettings.parse({"teams": teams}).trade_deadline_week
+
+
+def trade_deadline_choices(teams: int) -> list[Any]:
+    """The deadline weeks a league may pick: a few weeks inside the regular season, or none until the playoffs."""
+
+    regular = GameSettings.parse({"teams": teams}).regular_weeks
+    return [w for w in TRADE_DEADLINE_WEEKS if w < regular] + [NO_DEADLINE]
 
 
 def member_ref(league_id: str, user_id: str) -> str:
@@ -52,13 +70,20 @@ def stored(row: Mapping[str, Any]) -> dict[str, Any]:
     pt = raw.get("playoff_teams")
     order = raw.get("draft_order") or {}
     mode = order.get("mode") if order.get("mode") in DRAFT_ORDERS else "lot"
+    deadline = raw.get("trade_deadline")
     return {"playoff_teams": int(pt) if pt in playoff_choices(teams) else default_playoff_teams(teams),
-            "draft_order": {"mode": mode, "order": [str(r) for r in order.get("order") or []] if mode == "set" else []}}
+            "draft_order": {"mode": mode, "order": [str(r) for r in order.get("order") or []] if mode == "set" else []},
+            "trade_deadline": deadline if deadline in trade_deadline_choices(teams) and not isinstance(deadline, bool) else default_trade_deadline(teams),
+            "trade_review": raw.get("trade_review") if raw.get("trade_review") in TRADE_REVIEWS else "none"}
 
 
 def say(key: str, value: Any, *, names: Mapping[str, str] | None = None) -> str:
     if key == "playoff_teams":
         return f"{value} teams"
+    if key == "trade_deadline":
+        return "No deadline until the playoffs" if value == NO_DEADLINE else f"After week {value}"
+    if key == "trade_review":
+        return _REVIEW_TEXT[value]
     mode = value.get("mode", "lot")
     if mode == "set" and names:
         return "Set by the commissioner: " + ", ".join(names.get(r, "a manager") for r in value.get("order") or []) + "."
@@ -69,6 +94,18 @@ def parse_playoff_teams(value: Any, teams: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value not in playoff_choices(teams):
         raise ValueError("playoff_teams must be one of: " + ", ".join(str(n) for n in playoff_choices(teams)) + ".")
     return int(value)
+
+
+def parse_trade_deadline(value: Any, teams: int) -> Any:
+    if isinstance(value, bool) or value not in trade_deadline_choices(teams):
+        raise ValueError("trade_deadline must be one of: " + ", ".join(str(c) for c in trade_deadline_choices(teams)) + ".")
+    return value
+
+
+def parse_trade_review(value: Any) -> str:
+    if value not in TRADE_REVIEWS:
+        raise ValueError("trade_review must be none or commissioner.")
+    return str(value)
 
 
 def parse_draft_order(value: Any, refs: list[str]) -> dict[str, Any]:
@@ -89,8 +126,12 @@ def parse_draft_order(value: Any, refs: list[str]) -> dict[str, Any]:
 def options(teams: int) -> dict[str, Any]:
     return {"playoff_teams": {"choices": [{"id": n, "text": say("playoff_teams", n)} for n in playoff_choices(teams)],
                               "default": default_playoff_teams(teams)},
-            "draft_order": {"choices": [{"id": m, "text": _ORDER_TEXT[m]} for m in DRAFT_ORDERS], "default": "lot"}}
+            "draft_order": {"choices": [{"id": m, "text": _ORDER_TEXT[m]} for m in DRAFT_ORDERS], "default": "lot"},
+            "trade_deadline": {"choices": [{"id": c, "text": say("trade_deadline", c)} for c in trade_deadline_choices(teams)],
+                               "default": default_trade_deadline(teams)},
+            "trade_review": {"choices": [{"id": m, "text": _REVIEW_TEXT[m]} for m in TRADE_REVIEWS], "default": "none"}}
 
 
 __all__ = ["DRAFT_ORDERS", "PLAYOFF_CHOICES", "TEAM_COUNTS", "default_playoff_teams", "playoff_choices", "member_ref", "season_weeks", "stored",
-           "say", "parse_playoff_teams", "parse_draft_order", "options"]
+           "say", "parse_playoff_teams", "parse_draft_order", "options", "default_trade_deadline", "trade_deadline_choices", "parse_trade_deadline",
+           "parse_trade_review", "TRADE_REVIEWS", "NO_DEADLINE"]
