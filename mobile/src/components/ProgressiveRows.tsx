@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { InteractionManager, View } from 'react-native';
 
+import { progressiveNext, progressiveShown } from '../lib/progressiveRows';
+
 /**
  * A long run of rows inside a card that is part of a scrolling page, mounted in small steps instead of all at once.
  *
@@ -25,17 +27,18 @@ export default function ProgressiveRows<T>({
   const total = items.length;
   const [count, setCount] = useState(Math.min(initial, total));
   useEffect(() => {
-    if (count >= total) return undefined;
+    if (Math.max(count, initial) >= total) return undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const task = InteractionManager.runAfterInteractions(() => {
-      timer = setTimeout(() => setCount((c) => Math.min(total, c + step)), 30);
+      timer = setTimeout(() => setCount((c) => progressiveNext(c, initial, step, total)), 30);
     });
     return () => {
       task.cancel();
       if (timer) clearTimeout(timer);
     };
-  }, [count, total, step]);
-  const shown = Math.min(count, total);
+  }, [count, total, step, initial]);
+  // `count` was set when the list was still empty (rows arrive after a load): the first `initial` rows still show at once, never a bare spacer.
+  const shown = progressiveShown(count, initial, total);
   return (
     <>
       {items.slice(0, shown).map(renderItem)}
