@@ -77,6 +77,12 @@ describe("simFlowReducer", () => {
     expect(simFlowReducer(failed, { type: "loading" })).toMatchObject({ view: "loading", message: "", gameId: null });
   });
 
+  it("a busy answer inside an open game keeps the game", () => {
+    const open = simFlowReducer(hub, { type: "open", game: game("in_season") });
+    expect(simFlowReducer(open, { type: "gate", gate: { kind: "unavailable", cause: "busy" } })).toBe(open);
+    expect(simFlowReducer(hub, { type: "gate", gate: { kind: "unavailable", cause: "busy" } }).view).toBe("unavailable");
+  });
+
   it("setup, deleted and tab are simple", () => {
     expect(simFlowReducer(hub, { type: "setup" }).view).toBe("setup");
     const open = simFlowReducer(hub, { type: "open", game: game("in_season") });

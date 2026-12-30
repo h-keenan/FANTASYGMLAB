@@ -100,6 +100,9 @@ export function simFlowReducer(state: SimFlowState, action: SimFlowAction): SimF
         // game yet it is the whole screen's gate.
         return { ...state, paywall: { upsell: gate.upsell, preview: gate.preview } };
       }
+      // A busy or storage answer to an ACTION inside an open game keeps the game on screen (the screen shows a short message);
+      // only the first load, with no game open, becomes the full-page unavailable state.
+      if (gate.kind === "unavailable" && state.gameId) return state;
       if (gate.kind === "unavailable") return { ...state, view: "unavailable", cause: gate.cause, message: "" };
       if (gate.kind === "conflict") return state;
       if (gate.kind === "blocked") return { ...state, message: gate.message };

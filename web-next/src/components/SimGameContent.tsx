@@ -131,6 +131,7 @@ import {
   simSeasonText,
   simGatePreview,
   simPreviewBannerVisible,
+  simActionFailureMessage,
 } from "@/lib/simGame";
 import { useSimScrollKeeper } from "@/lib/useSimScrollKeeper";
 import { retargetLockedScroll } from "@/lib/scrollLock";
@@ -216,7 +217,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
       dispatch({ type: "gate", gate });
       if (gate.kind === "premium") setPreview(simGatePreview(gate));
       if (gate.kind === "blocked") notify(gate.message, "warning");
-      if (gate.kind === "unavailable" && gate.cause === "busy") notify("The simulator is busy right now. Try again in a few seconds.", "warning");
+      if (gate.kind === "unavailable") notify(simActionFailureMessage(null, gate), "warning");
     },
     [notify],
   );
