@@ -32,19 +32,35 @@ export default function SimOffseasonBar({ ctx, onTab, orb, tab }: { ctx: SimCtx;
   const [off, setOff] = useState<SimOffseason | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmAuto, setConfirmAuto] = useState(false);
+  // The bar (game menu, page tabs, action) always stays. A slow or failed offseason read shows inside it with a retry; it never removes the bar.
+  const [loadState, setLoadState] = useState<'loading' | 'failed' | 'ready'>('loading');
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     api
       .getSimOffseason(gameId, '')
       .then((body) => {
-        if (!cancelled && body.offseason) setOff(body.offseason);
+        if (cancelled) return;
+        if (body.offseason) {
+          setOff(body.offseason);
+          setLoadState('ready');
+        } else {
+          setLoadState((prev) => (prev === 'ready' ? prev : 'failed'));
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setLoadState((prev) => (prev === 'ready' ? prev : 'failed'));
+      });
     return () => {
       cancelled = true;
     };
-  }, [gameId, ctx.tick]);
+  }, [gameId, ctx.tick, retryKey]);
+
+  const retry = useCallback(() => {
+    setLoadState('loading');
+    setRetryKey((n) => n + 1);
+  }, []);
 
   const run = useCallback(
     async (fn: () => Promise<SimOffseasonResponse>, message?: (body: SimOffseasonResponse) => string, action?: SimStageAction) => {
@@ -63,11 +79,14 @@ export default function SimOffseasonBar({ ctx, onTab, orb, tab }: { ctx: SimCtx;
     [call, ctx, onTab],
   );
 
-  if (!off) return null;
-  const cta = simOffseasonCta(off);
+  const cta = off ? simOffseasonCta(off) : { label: loadState === 'failed' ? 'Retry' : 'Loading', blocked: null, note: null };
+  const pending = !off;
 
   function press() {
-    if (!off) return;
+    if (!off) {
+      if (loadState === 'failed') retry();
+      return;
+    }
     if (off.stage === 'review') {
       void run(() => api.startSimRookieDraft(gameId), (b) => ((b.made?.length ?? 0) > 0 ? `${b.made?.length} AI picks made. You are up.` : ''), 'start_rookie_draft');
     } else if (off.stage === 'rookie_draft') {
@@ -85,14 +104,14 @@ export default function SimOffseasonBar({ ctx, onTab, orb, tab }: { ctx: SimCtx;
         tabs: simFooterTabs({ offseason: true, chipLabel: cta.label }),
         activeKey: tab ?? 'home',
         onSelect: (key) => onTab?.(key as SimTab),
-        primary: { key: 'stage', label: cta.label, busy: busy && !confirmAuto, disabled: Boolean(cta.blocked) || confirmAuto, onPress: press },
+        primary: { key: 'stage', label: cta.label, busy: (busy && !confirmAuto) || (pending && loadState === 'loading'), disabled: Boolean(cta.blocked) || confirmAuto || (pending && loadState === 'loading'), onPress: press },
       }
     : null;
 
   return (
     <View style={styles.bar} testID="sim-offseason-bar">
       <FrostedBackdrop radius={28} />
-      {off.stage === 'rookie_draft' && confirmAuto ? (
+      {off && off.stage === 'rookie_draft' && confirmAuto ? (
         <View style={{ gap: spacing.sm }}>
           <AppText style={styles.confirm} accessibilityRole="alert">
             Auto-draft makes every one of your remaining picks for you, best available by your needs.
@@ -111,6 +130,11 @@ export default function SimOffseasonBar({ ctx, onTab, orb, tab }: { ctx: SimCtx;
           </View>
         </View>
       ) : null}
+      {pending && loadState === 'failed' ? (
+        <AppText style={styles.reason} accessibilityRole="alert" testID="offseason-load-failed">
+          Could not load the offseason. Tap Retry.
+        </AppText>
+      ) : null}
       {cta.note ? (
         <AppText style={styles.reason} testID="offseason-over-note">
           {cta.note}
@@ -124,7 +148,7 @@ export default function SimOffseasonBar({ ctx, onTab, orb, tab }: { ctx: SimCtx;
       <BottomPill bare segment={phoneSegment ?? simPillPlan({ context: pill.barPresent ? pill.ctx : null, simToAvailable: false }).segment} orb={orb}>
         <View style={styles.row}>
         <View style={[styles.cta, cta.blocked ? styles.ctaBlocked : null]}>
-          <Button label={cta.label} loading={busy && !confirmAuto} disabled={Boolean(cta.blocked) || confirmAuto} onPress={press} />
+          <Button label={cta.label} loading={(busy && !confirmAuto) || (pending && loadState === 'loading')} disabled={Boolean(cta.blocked) || confirmAuto} onPress={press} />
         </View>
         </View>
       </BottomPill>
