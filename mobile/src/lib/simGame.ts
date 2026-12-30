@@ -15,6 +15,7 @@ import { bandSimNoRedTone, probabilityBand } from "./verdictTone.ts";
 import { SIM_WATCH_DEFAULTS } from "./simWatch.ts";
 import { gradeBand } from "./colorMeaning.ts";
 import { simErrorText } from "./simErrorText.ts";
+import { simStartsPlayoffs } from "./simLayout.ts";
 import type { SimAttributeGrade, SimGradeLetter } from "./simGrade";
 import type { SimAchievementsPayload, SimRecapAchievements } from "./simAchievements";
 import type { ReviewGlyph } from "./simReview";
@@ -1648,6 +1649,7 @@ export function simAdvanceLabel(game: Pick<SimGame, "phase" | "week" | "settings
   if (game.phase === "playoffs") return `Play playoff week ${game.week}`;
   if (game.phase === "complete") return "Season complete";
   if (game.phase === "offseason") return "Offseason";
+  if (simStartsPlayoffs(game)) return "Start the playoffs";
   return `Advance to week ${game.week + 1}`;
 }
 
@@ -2167,7 +2169,12 @@ export function simTradeDecisionLabel(decision: SimTradeDecision): string {
 /** Can the user send the offer right now (deadline, phase)? Returns the reason when not. */
 export function simTradeClosedReason(game: Pick<SimGame, "can_trade" | "phase" | "trade_deadline_week">): string | null {
   if (game.can_trade) return null;
+  // The words follow the real reason: the playoffs, the draft, the offseason and a finished season each close trades for their own
+  // reason; only a regular-season game past the deadline says "the deadline has passed".
   if (game.phase === "playoffs") return simGameReasonMessage("trades_closed");
+  if (game.phase === "draft") return "Trades open once the draft is done.";
+  if (game.phase === "offseason") return "Trades are closed until the next season starts.";
+  if (game.phase === "complete") return "This season is over, so trades are closed.";
   return simGameReasonMessage("trade_deadline_passed");
 }
 

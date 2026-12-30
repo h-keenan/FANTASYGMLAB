@@ -263,6 +263,19 @@ export function simLineupIssues(
   return { empty: simEmptySlotLabels(slots), zero };
 }
 
+/** True when advancing from this week ends the regular season: the next step is the playoffs, not another plain week. */
+export function simStartsPlayoffs(game: { phase?: string; week: number; settings?: { regular_weeks?: number } | null }): boolean {
+  const weeks = game.settings?.regular_weeks;
+  return game.phase === "regular_season" && typeof weeks === "number" && weeks > 0 && game.week >= weeks;
+}
+
+/** The visible label on the Advance button; its screen-reader label is simAdvanceLabel in simGame.ts (both read simStartsPlayoffs). */
+export function simAdvanceButtonLabel(game: { phase?: string; week: number; settings?: { regular_weeks?: number } | null }): string {
+  if (game.phase === "playoffs") return "Play round";
+  if (simStartsPlayoffs(game)) return "Start playoffs";
+  return `Advance Wk ${game.week} \u2192 ${game.week + 1}`;
+}
+
 /**
  * Whether the bar's Advance button is available. An empty starting slot is a
  * warning, never a block: claims are resolved at the START of Advance (before

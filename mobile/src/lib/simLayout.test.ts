@@ -122,3 +122,23 @@ test('scoreboard label never duplicates the week; matchup status and margin', ()
   assert.equal(simMatchupMargin({ home: 'a', away: 'b', home_pts: 90, away_pts: 90 }, names), 'Tie');
   assert.equal(simMatchupMargin({ home: 'a', away: 'b', home_pts: null, away_pts: null }, names), 'Not played yet');
 });
+
+test('the last regular week says the playoffs start, in the visible and the screen-reader label', async () => {
+  const { simAdvanceButtonLabel, simStartsPlayoffs } = await import('./simLayout.ts');
+  const { simAdvanceLabel, simTradeClosedReason } = await import('./simGame.ts');
+  const last = { phase: 'regular_season', week: 14, settings: { regular_weeks: 14 } } as never;
+  const mid = { phase: 'regular_season', week: 6, settings: { regular_weeks: 14 } } as never;
+  assert.equal(simStartsPlayoffs(last), true);
+  assert.equal(simStartsPlayoffs(mid), false);
+  assert.equal(simAdvanceButtonLabel(last), 'Start playoffs');
+  assert.equal(simAdvanceLabel(last), 'Start the playoffs');
+  assert.equal(simAdvanceButtonLabel(mid), 'Advance Wk 6 → 7');
+  assert.equal(simAdvanceLabel(mid), 'Advance to week 7');
+  assert.equal(simAdvanceButtonLabel({ phase: 'playoffs', week: 15 }), 'Play round');
+  const closed = (phase: string) => simTradeClosedReason({ can_trade: false, phase, trade_deadline_week: 9 } as never);
+  assert.match(closed('draft') ?? '', /once the draft is done/);
+  assert.match(closed('offseason') ?? '', /next season starts/);
+  assert.match(closed('complete') ?? '', /season is over/);
+  assert.match(closed('playoffs') ?? '', /playoffs/);
+  assert.match(closed('regular_season') ?? '', /deadline has passed/);
+});

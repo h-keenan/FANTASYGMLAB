@@ -15,7 +15,7 @@ import { isSelectionAction, simAdvanceChip, simFooterTabs, simPillPlan, type Pil
 import type { SimTab } from '../lib/simGameFlow';
 import { shortPlayerName } from '../lib/playerNameDisplay';
 import { simAdvanceLabel } from '../lib/simGame';
-import { simAdvanceState, simLineupIssues, type SimZeroStarter } from '../lib/simLayout';
+import { simAdvanceButtonLabel, simAdvanceState, simLineupIssues, type SimZeroStarter } from '../lib/simLayout';
 import { BAR_METRICS } from '../lib/bottomBarMetrics';
 import { useDialog } from './DialogHost';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -108,7 +108,7 @@ export default function SimActionBar({ ctx, paywalled, advancing, onAdvance, onS
             <Button label="Go Pro to continue" variant="primary" size="sm" onPress={onGoPro} />
           ) : (
             <Button
-              label={game.phase === 'playoffs' ? 'Play round' : `Advance ${state.label}`}
+              label={simAdvanceButtonLabel(game)}
               loading={advancing}
               disabled={state.blocked}
               onPress={tapAdvance}
