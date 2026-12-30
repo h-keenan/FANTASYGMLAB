@@ -39,6 +39,7 @@ import { injuryChipView, injuryPanelView } from "@/lib/injuryChip";
 import type { DepthChartData, InjuryRecordData } from "@/lib/playerDepthInjury";
 import { Tabs } from "@/components/Tabs";
 import { ButtonLink, ListRow, Surface } from "@/components/ui/kit";
+import { Button } from "@/components/Button";
 import { bioRows } from "@/lib/playerHeroView";
 import { pqvBioForContext, pqvRealWorld } from "@/lib/pqvContext";
 import { rowsAsOf, simAsOfSeason } from "@/lib/simAsOf";
@@ -244,6 +245,8 @@ export function PlayerQuickView({
   // One pop-up at a time (lib/overlayStack.ts): opened from another pop-up this replaces it on screen and gets "‹ Back".
   const overlay = useOverlay({ title: identity.name || "Player", onClose });
   const [loadError, setLoadError] = useState(false);
+  // Retry after a failed detail read: bumping it runs the fetch again (the sheet would otherwise have to be closed and reopened).
+  const [detailAttempt, setDetailAttempt] = useState(0);
 
   // Fetch detail/awards for this player. The provider mounts one
   // PlayerQuickView per player_id (key={identity.player_id} — see
@@ -285,7 +288,7 @@ export function PlayerQuickView({
     return () => {
       cancelled = true;
     };
-  }, [identity.player_id, remote]);
+  }, [identity.player_id, remote, detailAttempt]);
 
   useEffect(() => {
     if (!remote || !realWorld.fetchNews) return;
@@ -394,7 +397,21 @@ export function PlayerQuickView({
   const bodyGate: ReactNode | null = loading ? (
     <PqvBodySkeleton />
   ) : !remote || (loadError && isSim) ? null : loadError ? ( // a sim player's own tabs stand alone: the real record is a bonus there
-    <p className="pqv-status-text">Couldn&apos;t load this player&apos;s detail right now.</p>
+    <div className="flex flex-col items-start gap-2" role="alert" data-testid="pqv-detail-failed">
+      <p className="pqv-status-text">Couldn&apos;t load this player&apos;s detail right now.</p>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={() => {
+          setLoadError(false);
+          setLoading(true);
+          setDetailAttempt((n) => n + 1);
+        }}
+      >
+        Retry
+      </Button>
+    </div>
   ) : null;
 
   return (
@@ -848,8 +865,8 @@ export function AwardsStrip({ awards }: { awards: PlayerAward[] }) {
     <section className="pqv-awards" aria-label="Player awards">
       <h3>Awards</h3>
       <div className="pqv-awards-row">
-        {awards.map((award) => (
-          <span key={award.badge_id} className={`pqv-award pqv-award--${awardTierTone(award.tier)}`} title={award.description}>
+        {awards.map((award, index) => (
+          <span key={`${award.badge_id}-${award.season ?? index}`} className={`pqv-award pqv-award--${awardTierTone(award.tier)}`} title={award.description}>
             {award.short_label}
             {award.season ? ` · ${award.season}` : ""}
           </span>

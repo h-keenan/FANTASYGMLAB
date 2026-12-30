@@ -3,6 +3,7 @@
 import { PAGE_TITLES } from "@/lib/pageCopy";
 import { useEffect, useMemo, useState } from "react";
 
+import { Button } from "@/components/Button";
 import { TradePickerSheet } from "@/components/TradePickerSheet";
 import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -385,6 +386,9 @@ export function PlayerCompareContent({
   const [scheduleA, setScheduleA] = useState<ScheduleWeek[]>([]);
   const [scheduleB, setScheduleB] = useState<ScheduleWeek[]>([]);
   const [scheduleLoadedFor, setScheduleLoadedFor] = useState<string | null>(null);
+  // The pair a read failed for (compared with the pair on screen, so a failure never carries over to a new pair), and the Retry counter.
+  const [failedFor, setFailedFor] = useState<{ models: string | null; weekly: string | null; schedule: string | null }>({ models: null, weekly: null, schedule: null });
+  const [readAttempt, setReadAttempt] = useState(0);
 
   // Recents live in localStorage, so read them after mount.
   useEffect(() => {
@@ -400,11 +404,13 @@ export function PlayerCompareContent({
         if (cancelled) return;
         setModelA(a.model);
         setModelB(b.model);
+        setFailedFor((f) => ({ ...f, models: null }));
       })
       .catch(() => {
         if (!cancelled) {
           setModelA(null);
           setModelB(null);
+          setFailedFor((f) => ({ ...f, models: `${playerA.player_id}|${playerBId}` }));
         }
       })
       .finally(() => {
@@ -413,7 +419,7 @@ export function PlayerCompareContent({
     return () => {
       cancelled = true;
     };
-  }, [playerA.player_id, playerBId]);
+  }, [playerA.player_id, playerBId, readAttempt]);
 
   useEffect(() => {
     if (!playerBId) return;
@@ -424,12 +430,14 @@ export function PlayerCompareContent({
         setWeeksA(a.weeks);
         setWeeksB(b.weeks);
         setWeeklySeason(a.season);
+        setFailedFor((f) => ({ ...f, weekly: null }));
       })
       .catch(() => {
         if (!cancelled) {
           setWeeksA([]);
           setWeeksB([]);
           setWeeklySeason(null);
+          setFailedFor((f) => ({ ...f, weekly: `${playerA.player_id}|${playerBId}` }));
         }
       })
       .finally(() => {
@@ -438,7 +446,7 @@ export function PlayerCompareContent({
     return () => {
       cancelled = true;
     };
-  }, [playerA.player_id, playerBId]);
+  }, [playerA.player_id, playerBId, readAttempt]);
 
   useEffect(() => {
     if (!playerBId) return;
@@ -448,11 +456,13 @@ export function PlayerCompareContent({
         if (cancelled) return;
         setScheduleA(a.weeks ?? []);
         setScheduleB(b.weeks ?? []);
+        setFailedFor((f) => ({ ...f, schedule: null }));
       })
       .catch(() => {
         if (!cancelled) {
           setScheduleA([]);
           setScheduleB([]);
+          setFailedFor((f) => ({ ...f, schedule: `${playerA.player_id}|${playerBId}` }));
         }
       })
       .finally(() => {
@@ -461,7 +471,7 @@ export function PlayerCompareContent({
     return () => {
       cancelled = true;
     };
-  }, [playerA.player_id, playerBId]);
+  }, [playerA.player_id, playerBId, readAttempt]);
 
   // Typed searches also ask the server, so players below the loaded rankings window are found.
   const pickerSearch = useAccumulatedPlayerSearch(leagueId, lens, pickSearch, picking !== null);
@@ -503,6 +513,11 @@ export function PlayerCompareContent({
 
   const loaded = (key: string | null, done: string | null) => key !== null && done === key;
   const loadingModels = pairKey !== null && !loaded(pairKey, modelsLoadedFor);
+  // Nothing of the previous pair shows under the new names: what was read for another pair is not used until this pair's answer lands.
+  const modelsReady = loaded(pairKey, modelsLoadedFor);
+  const shownModelA = modelsReady ? modelA : null;
+  const shownModelB = modelsReady ? modelB : null;
+  const readFailed = pairKey !== null && (failedFor.models === pairKey || failedFor.weekly === pairKey || failedFor.schedule === pairKey);
   const scheduleReady = loaded(pairKey, scheduleLoadedFor);
   const weeklyReady = loaded(pairKey, weeklyLoadedFor);
   const extrasA: CompareExtras = playerB
@@ -517,12 +532,12 @@ export function PlayerCompareContent({
     weeklySeason !== null &&
     (weeksA.some((week) => week.fantasy_points_ppr != null) || weeksB.some((week) => week.fantasy_points_ppr != null));
   const headlineRows = playerB ? buildHeadlineRows(playerA, playerB, extrasA, extrasB) : [];
-  const headlineTextRows = playerB ? buildHeadlineTextRows(modelA, modelB, extrasA, extrasB) : [];
-  const modelRows = playerB ? buildModelRows(modelA, modelB) : [];
+  const headlineTextRows = playerB ? buildHeadlineTextRows(shownModelA, shownModelB, extrasA, extrasB) : [];
+  const modelRows = playerB ? buildModelRows(shownModelA, shownModelB) : [];
   const showModelRows = playerB !== null && hasAnyValue(modelRows);
-  const roleRows = playerB ? buildTrendRows(modelA, modelB).filter((row) => row.label === "Role Trend") : [];
+  const roleRows = playerB ? buildTrendRows(shownModelA, shownModelB).filter((row) => row.label === "Role Trend") : [];
   const showRoleRows = playerB !== null && hasAnyTextValue(roleRows);
-  const narrative = playerB ? buildNarrativePair(modelA, modelB) : null;
+  const narrative = playerB ? buildNarrativePair(shownModelA, shownModelB) : null;
   const hasMore = showModelRows || showRoleRows || Boolean(narrative) || showWeeklyPoints;
 
   return (
@@ -549,6 +564,27 @@ export function PlayerCompareContent({
           <>
             {loadingModels ? (
               <SkeletonText label="the full breakdown" lines={3} />
+            ) : null}
+            {readFailed ? (
+              <div className="flex items-center justify-between gap-2" role="alert" data-testid="compare-read-failed">
+                <p className="m-0 min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+                  Some of this comparison could not be loaded, so some rows may be missing.
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setFailedFor({ models: null, weekly: null, schedule: null });
+                    setModelsLoadedFor(null);
+                    setWeeklyLoadedFor(null);
+                    setScheduleLoadedFor(null);
+                    setReadAttempt((n) => n + 1);
+                  }}
+                >
+                  Retry
+                </Button>
+              </div>
             ) : null}
 
             <section className="flex flex-col gap-2" aria-label="Head-to-head">
