@@ -19,15 +19,28 @@ REAL_NAMES = (
     "dick butkus", "dick lebeau", "dick vermeil", "dick nolan", "dick jauron", "dick bass", "dick macpherson", "dick bruna", "dick van dyke", "van dyke",
     "coon rapids", "dyke marsh", "negro leagues", "negro league", "sussex", "essex", "cock robin", "cockburn", "dickens", "dickinson",
 )
-_EMAIL = re.compile(r"\w\s?@\s?\w+\s?\.\s?\w|\b(?:gmail|yahoo|hotmail|outlook|icloud|protonmail)\b|\b(?:dot|d0t)\s*(?:com|net|org|gg|io)\b", re.I)
-_APPS = re.compile(r"\b(?:whatsapp|telegram|snapchat|kik)\b", re.I)
-_PLAIN = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
+_PROVIDERS = r"(?:gmail|yahoo|hotmail|outlook|icloud|protonmail|aol)"
+# An address, not a word that is also a company: "@gmail", "gmail dot com", "bob at gmail.com", never "I used to play on Yahoo".
+_EMAIL = re.compile(rf"\w\s?@\s?\w+\s?\.\s?\w|@\s?{_PROVIDERS}\b|\b{_PROVIDERS}\s*(?:dot|d0t|\.)\s*(?:com|net|org)\b|\b(?:dot|d0t)\s*(?:com|net|org|gg|io)\b")
+_APPS = re.compile(r"\b(?:whatsapp|telegram|snapchat|kik|discord|instagram)\b")
+# Asking to be found somewhere else: "add me on ...", "my insta is ...", "bob#1234", "@bob".
+_FIND_ME = re.compile(r"\b(?:add|dm|follow|text|ping)\s+me\b|\bmy\s+(?:insta|ig|tiktok|snap|number|email|e-mail|handle|username|gamertag)\b|\w#\d{3,5}\b")
+# A phone shape, not a list of scores: ten or eleven digits in the usual groups, a run of single digits, or digits said in words.
+_DIGITS_WORDS = r"(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)"
+_PHONE = re.compile(r"(?:\+?\d[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b|\b\d{10,}\b|(?:\b\d\b[\s.,()-]*){10,}"
+                    rf"|(?:\b{_DIGITS_WORDS}\b[\s,.-]*){{7,}}")
+# Telling a person to hurt themselves, in the usual spellings (read after look-alike letters are folded).
+_SELF_HARM = re.compile(r"\bkys\b|\b(?:kill|hang|neck|unalive)\s*(?:your|ur|yo|you)\s*self\b|\bgo\s+(?:die|kill\s+(?:your|ur)self)\b|\bhope\s+you\s+die\b|\bdie\s+in\s+a\s+(?:fire|hole)\b")
+# Mild swearing: refused, but with its own plain reason (the same for everybody).
+_SWEAR = re.compile(r"\b\w*(?:bull)?shit\w*|\b\w*fuck\w*|\bbitch\w*|\bass-?hole\w*|\bjackass\w*|\bcrap\b")
+_PLAIN = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
 
 REASONS = {
     "empty": "Write something first.",
     "too_long": f"A message can be at most {MAX_CHARS} characters.",
     "no_links": "Links can't be sent in chat.",
     "no_contact": "Phone numbers, emails and other contact details can't be sent in chat.",
+    "swearing": "Keep it clean: swearing can't be sent.",
     "not_allowed": "That message can't be sent.",
 }
 
@@ -49,13 +62,18 @@ def check(value: object) -> tuple[str, str]:
         return "", "empty"
     if len(text) > MAX_CHARS:
         return "", "too_long"
-    lowered = text.casefold()
-    if names.has_phone(text) or _EMAIL.search(lowered) or _APPS.search(lowered):
+    plain = names.plain_text(text)
+    unleet = names.unleet(plain)
+    if any(_PHONE.search(form) or _EMAIL.search(form) or _APPS.search(form) or _FIND_ME.search(form) for form in (plain, text.casefold())):
         return "", "no_contact"
     if names.has_link(text):
         return "", "no_links"
-    if not names.name_allowed(text, fine=REAL_NAMES):
+    joined = re.sub(r"\b(?:[a-z]\s+){2,}[a-z]\b", lambda m: m.group(0).replace(" ", ""), plain)  # "k i l l" is one word
+    if any(_SELF_HARM.search(form) for form in (plain, unleet, joined)):
         return "", "not_allowed"
+    if not names.name_allowed(text, fine=REAL_NAMES, contact=False):
+        stripped = _SWEAR.sub(" ", unleet) if _SWEAR.search(unleet) else ""
+        return "", ("swearing" if stripped and names.name_allowed(stripped, fine=REAL_NAMES, contact=False) else "not_allowed")
     return text, ""
 
 

@@ -107,10 +107,10 @@ def test_ordinary_football_talk_is_sent(text):
 
 @pytest.mark.parametrize("text,reason", [
     ("see https://example.com", "no_links"), ("www.example.org", "no_links"), ("check my site foo.com", "no_links"), ("message me @someone", "no_links"),
-    ("mail me a.b@example.com", "no_contact"), ("a at gmail", "no_contact"), ("my number is 555 123 4567", "no_contact"), ("call 5-5-5 1 2 3 4 5 6 7", "no_contact"),
+    ("mail me a.b@example.com", "no_contact"), ("a at gmail dot com", "no_contact"), ("my number is 555 123 4567", "no_contact"), ("call 5-5-5 1 2 3 4 5 6 7", "no_contact"),
     ("whatsapp me", "no_contact"), ("foo dot com", "no_contact"),
-    ("you are a f u c k e r", "not_allowed"), ("fuuuuck you", "not_allowed"), ("f.u.c.k", "not_allowed"), ("sh1t team", "not_allowed"),
-    ("ѕhit", "not_allowed"), ("what a b!tch", "not_allowed"), ("kys", "not_allowed"), ("Heil Hitler", "not_allowed"), ("n1gger", "not_allowed"),
+    ("you are a f u c k e r", "not_allowed"), ("fuuuuck you", "not_allowed"), ("f.u.c.k", "not_allowed"), ("sh1t team", "swearing"),
+    ("ѕhit", "swearing"), ("what a b!tch", "swearing"), ("kys", "not_allowed"), ("Heil Hitler", "not_allowed"), ("n1gger", "not_allowed"),
     ("", "empty"), ("   \n\t ", "empty"), ("x" * 301, "too_long"),
 ])
 def test_links_contact_details_and_abuse_are_refused_with_a_plain_reason_that_names_no_word(text, reason):
@@ -882,3 +882,166 @@ def test_a_missing_chat_table_hides_the_feature_with_a_plain_answer():
     out = call(env, "get", f"/leagues/{lid}/chat", "ann").json()
     assert out["ok"] is False and out["reason"] == "chat_unavailable"
     assert call(env, "get", f"/leagues/{lid}", "ann").status_code == 200
+
+
+# ------------------------------------------------------------------ polls: gone, late commits; the commissioner; races; founders' line
+
+
+def raw_row(backend, mid, user="ann", tid="2", body="late"):
+    backend.tables.setdefault(CHAT_MESSAGES, []).append({"id": mid, "league_id": LID, "user_id": user, "tid": tid, "team_name": "Ann FC", "command_id": f"raw-{mid:08d}",
+                                                          "body": body, "created_at": "2027-03-01T12:00:00Z", "deleted_at": None, "deleted_by": None,
+                                                          "review": None, "purged_at": None})
+
+
+def test_a_poll_says_which_messages_it_already_showed_must_go():
+    backend, store = ready()
+    ids = [say(store, "ann", f"m{i}", at(i * 3))["message"]["id"] for i in range(5)]
+    first = page(store, "ben")
+    assert first["gone"] == []
+    # deleted by its author
+    chat.delete_message(store, LID, "ann", ids[0], at(30))
+    poll = page(store, "ben", since=first["latest"])
+    assert poll["unchanged"] is True and poll["messages"] == [] and poll["gone"] == [ids[0]]
+    # hidden by three reporters, for everyone
+    for who in ("ben", "cy", "dee"):
+        chat.report(store, LID, who, ids[1], "spam", at(31))
+    assert page(store, "host", since=first["latest"])["gone"] == [ids[0], ids[1]]
+    # one reporter alone: gone for that reporter only
+    chat.report(store, LID, "host", ids[2], "spam", at(32))
+    assert ids[2] in page(store, "host", since=first["latest"])["gone"] and ids[2] not in page(store, "ann", since=first["latest"])["gone"]
+    # a block made after the message was shown
+    mine = say(store, "cy", "from cy", at(40))["message"]["id"]
+    latest = page(store, "ann")["latest"]
+    chat.block(store, LID, "ann", mine, at(41))
+    assert mine in page(store, "ann", since=latest)["gone"] and mine not in page(store, "host", since=latest)["gone"]
+    assert mine not in page(store, "cy", since=latest)["gone"]  # cy's own words never go from cy's screen
+
+
+def test_gone_is_on_every_read_and_only_looks_at_the_newest_fifty():
+    backend, store = ready()
+    for i in range(1, 56):
+        raw_row(backend, i, body=f"m{i}")
+    chat.delete_message(store, LID, "ann", 1, T0)  # outside the newest 50
+    chat.delete_message(store, LID, "ann", 55, T0)
+    chat.delete_message(store, LID, "ann", 6, T0)
+    out = page(store, "ben")
+    assert out["gone"] == [6, 55] and "recent" not in out
+    assert page(store, "ben", before=40)["gone"] == [6, 55]
+    assert page(store, "ben", since=50)["gone"] == [6, 55]
+
+
+def test_a_message_that_commits_late_with_a_lower_id_is_not_missed_by_a_poll():
+    backend, store = ready()
+    for i in (1, 2, 3):
+        raw_row(backend, i, body=f"m{i}")
+    seen = page(store, "ben")
+    assert seen["latest"] == 3
+    raw_row(backend, 5, body="five")  # committed first
+    first_poll = page(store, "ben", since=3)
+    assert [m["text"] for m in first_poll["messages"]] == ["five"] and first_poll["latest"] == 5
+    raw_row(backend, 4, body="four")  # id 4 was taken before 5 but committed after the client read up to 5
+    poll = page(store, "ben", since=5)
+    assert poll["unchanged"] is True and poll["messages"] == []  # nothing newer than 5 ...
+    assert [m["text"] for m in poll["recent"]] == ["m1", "m2", "m3", "four", "five"]  # ... but the tail has it, oldest first, to merge by id
+
+
+def test_polls_read_a_constant_number_of_times_calm_or_not():
+    counts = []
+    for members, messages in ((2, 3), (30, 90)):
+        people = tuple((f"u{i}", f"Team {i} FC") for i in range(members))
+        backend, store = ready(*[p for p, _ in people], people=people, host="u0")
+        for i in range(messages):
+            raw_row(backend, i + 1, user=f"u{i % members}", tid=str(i % members + 1))
+        latest = page(store, "u1")["latest"]
+        probe = count_reads(backend)
+        calm = page(store, "u1", since=latest)
+        calm_n, probe.n = probe.n, 0
+        raw_row(backend, messages + 1, user="u0", tid="1")
+        busy = page(store, "u1", since=latest)
+        counts.append((calm_n, probe.n))
+        probe.stop()
+        assert calm["unchanged"] and len(busy["messages"]) == 1
+    assert counts[0] == counts[1] and counts[0][0] < counts[0][1]
+
+
+def test_the_commissioner_still_sees_people_who_blocked_them_and_can_delete_and_mute_them():
+    backend, store = ready()
+    mid = say(store, "host", "from the commissioner", at(0))["message"]["id"]
+    abuse = say(store, "ben", "abuse", at(0))["message"]["id"]
+    assert chat.block(store, LID, "ben", mid, T0)["ok"]  # ben blocked the commissioner
+    assert texts(page(store, "ben")) == ["abuse"]  # ben no longer sees the commissioner's words
+    assert texts(page(store, "host")) == ["from the commissioner", "abuse"]  # the commissioner still sees ben's
+    assert texts(page(store, "ann")) == ["from the commissioner", "abuse"]
+    assert abuse not in page(store, "host", since=1)["gone"]
+    assert chat.delete_message(store, LID, "host", abuse, at(5))["ok"]
+    assert chat.mute(store, LID, "host", {"team_id": "3"}, at(5))["muted"] is True
+    # what the commissioner blocked themselves stays hidden from them
+    assert chat.block(store, LID, "host", say(store, "cy", "from cy", at(9))["message"]["id"], at(9))["ok"]
+    assert "from cy" not in texts(page(store, "host")) and "from cy" in texts(page(store, "ann"))
+    assert chat.hidden_users(store, "host", commissioner=True) == {"cy"} and chat.hidden_users(store, "host") == {"cy", "ben"}
+
+
+def test_a_ranked_leagues_host_is_not_a_commissioner_for_blocks(monkeypatch):
+    monkeypatch.setitem(chat.KIND_ON, "ranked", True)
+    backend, store = ready(variant="public")
+    mid = say(store, "host", "hello", at(0))["message"]["id"]
+    chat.block(store, LID, "ben", mid, T0)
+    assert texts(page(store, "host")) == ["hello"] and texts(page(store, "ben")) == []
+    say(store, "ben", "from ben", at(5))
+    assert "from ben" not in texts(page(store, "host"))
+
+
+def test_the_loser_of_a_same_command_race_gets_the_stored_message_not_slow_down(monkeypatch):
+    backend, store = ready("ann")
+    real = chat._take_slot
+
+    def other_process_wins(st, user, now):
+        monkeypatch.setattr(chat, "_take_slot", real)
+        chat.send(LeagueStore(backend), LID, user, {"text": "hello", "command_id": "race-cmd-0001"}, now)  # the winner stores it first
+        return real(st, user, now)  # ... so this one is judged against the winner's row and gets slow_down from the rate limit
+
+    monkeypatch.setattr(chat, "_take_slot", other_process_wins)
+    out = chat.send(store, LID, "ann", {"text": "hello", "command_id": "race-cmd-0001"}, T0)
+    assert out["ok"] and out["duplicate"] is True and out["message"]["text"] == "hello" and len(rows_of(backend)) == 1
+
+
+def test_many_same_command_sends_at_once_all_answer_the_one_message():
+    backend, store = ready("ann")
+    stores, gate, out = [LeagueStore(backend) for _ in range(10)], threading.Barrier(10), []
+
+    def go(s):
+        gate.wait()
+        out.append(chat.send(s, LID, "ann", {"text": "same", "command_id": "same-cmd-race"}, T0))
+
+    ts = [threading.Thread(target=go, args=(s,)) for s in stores]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert len(rows_of(backend)) == 1 and all(o["ok"] for o in out), [o["reason"] for o in out]
+    assert len({o["message"]["id"] for o in out}) == 1
+
+
+def test_the_worker_prints_one_line_of_report_counts_with_chat_on_only(monkeypatch):
+    backend, store = ready()
+    a, b = say(store, "ann", "one", at(0))["message"]["id"], say(store, "ben", "two", at(0))["message"]["id"]
+    c = say(store, "cy", "three", at(0))["message"]["id"]
+    chat.report(store, LID, "ben", a, "spam", at(0))
+    chat.report(store, LID, "cy", a, "spam", at(3600))
+    chat.report(store, LID, "ann", b, "hate", at(7200))
+    chat.report(store, LID, "ann", c, "hate", at(10))
+    modchat.decide(store, c, "keep", at(20))  # decided: not waiting
+    env, late = {"SIM_FRIEND_SHARED_ENABLED": "1"}, T0 + timedelta(hours=30)
+    out = io.StringIO()
+    league_worker.main([], environ=env, store=store, now=lambda: late, out=out, pool_loader=lambda s: None)
+    assert json.loads(out.getvalue())["chat_reports"] == {"open": 3, "oldest_hours": 30.0}
+    modchat.decide(store, a, "remove", late)
+    assert chat.open_reports(store, late) == {"open": 1, "oldest_hours": 28.0}
+    assert chat.open_reports(LeagueStore(InMemoryLeagueBackend()), late) == {"open": 0, "oldest_hours": 0.0}
+    monkeypatch.delenv(chat.ENV_FLAG)
+    out = io.StringIO()
+    league_worker.main([], environ=env, store=store, now=lambda: late, out=out, pool_loader=lambda s: None)
+    assert "chat_reports" not in json.loads(out.getvalue())
+
+
+def test_the_api_doc_says_a_report_is_handled_within_24_hours():
+    doc = Path(__file__).resolve().parents[1].joinpath("docs", "fantasy-sim-api.md").read_text()
+    assert "within 24 hours" in doc and "chat_reports" in doc and "`gone`" in doc

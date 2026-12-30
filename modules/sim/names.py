@@ -51,11 +51,24 @@ def has_phone(text: str) -> bool:
     return bool(_PHONE.search(_plain(text)))
 
 
-def name_allowed(text: str, *, fine: tuple[str, ...] = ()) -> bool:
-    """``fine``: extra lower-case phrases that contain a refused word but are fine (a longer text, such as a chat message, meets more real names)."""
+def plain_text(text: str) -> str:
+    """Case, accents and look-alike letters folded: how the filter reads a text."""
+
+    return _plain(text)
+
+
+def unleet(text: str) -> str:
+    """Digits and symbols read as the letters they stand for ("sh1t" is "shit")."""
+
+    return text.translate(_DIGITS)
+
+
+def name_allowed(text: str, *, fine: tuple[str, ...] = (), contact: bool = True) -> bool:
+    """``fine``: extra lower-case phrases that contain a refused word but are fine (a longer text, such as a chat message, meets more real names).
+    ``contact=False``: do not judge links and phone shapes here (chat judges those itself, with rules that suit sentences). Names keep the default."""
 
     plain = _plain(text)
-    if _LINK.search(plain) or _PHONE.search(plain):
+    if contact and (_LINK.search(plain) or _PHONE.search(plain)):
         return False
     for phrase in (*_FINE, *fine):
         plain = plain.replace(phrase, " ")
@@ -85,4 +98,4 @@ def clean_name(value: object, limit: int, *, default: str = "", field: str = "na
     return text
 
 
-__all__ = ["REFUSED", "clean_name", "has_link", "has_phone", "name_allowed"]
+__all__ = ["REFUSED", "clean_name", "has_link", "has_phone", "name_allowed", "plain_text", "unleet"]

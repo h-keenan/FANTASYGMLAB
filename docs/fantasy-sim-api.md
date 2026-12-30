@@ -1894,3 +1894,12 @@ A deleted message keeps its text in the table for 30 days for moderation, then t
 Account deletion removes the person's messages, reports, blocks, terms, read points, switches and rate row (`on delete cascade`, see the SQL file). Founders:
 `python -m modules.sim.league_moderation chat list|keep <id>|remove <id>|mute <league> <team>|unmute <league> <team>`.
 Reads are a constant number whatever the number of members or messages. Message text never appears in a log, an error or an event.
+
+Polling: every read answers `gone`, the ids among the newest 50 messages the viewer must no longer show (deleted, hidden by reports, or by a block), and a poll
+(`since`) also answers `recent`, the newest 10 shown messages again. Clients merge `messages` and `recent` by id and drop every id in `gone`: removed abuse leaves
+the screen without a reload, and a message that committed late with a lower id than one already read is picked up. The calm answer stays `{unchanged: true, messages: []}`.
+In a friend league the commissioner still sees messages from people who blocked them (only their own blocks hide people from them), and can delete and mute them.
+A message that a person sends with a `command_id` another request already stored answers that message with `duplicate: true`, never `slow_down`.
+
+Founders: with chat on, the worker's printed result has `chat_reports: {open, oldest_hours}` (reports on messages nobody has kept or removed, and how long the oldest has
+waited). A report must be handled within 24 hours (`chat list`, then `keep` or `remove`); no outside call is made, so someone has to read that line.

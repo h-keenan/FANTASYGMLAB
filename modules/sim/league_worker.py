@@ -76,6 +76,11 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
         purged = 0
     if purged or league_chat.enabled():
         result["chat_purged"] = purged
+    if league_chat.enabled():  # one line of counts so reports do not wait unseen: a report is to be handled within 24 hours (docs/fantasy-sim-api.md)
+        try:
+            result["chat_reports"] = league_chat.open_reports(league_store, moment)
+        except SimStoreError:
+            result["chat_reports"] = {"open": 0, "oldest_hours": 0.0}
     print(json.dumps({"enabled": True, **result}), file=out)
     return 1 if result["errors"] else 0
 

@@ -28,7 +28,7 @@ from typing import Any, Mapping
 
 from modules.sim import chat_text
 from modules.sim.league_store import (
-    CHAT_BLOCKS, CHAT_MESSAGES, CHAT_MUTES, CHAT_PREFS, CHAT_RATE, CHAT_REPORTS, CHAT_STATE, GONE, MEMBERS, LeagueStore, _is_id, iso,
+    CHAT_BLOCKS, CHAT_MESSAGES, CHAT_MUTES, CHAT_PREFS, CHAT_RATE, CHAT_REPORTS, CHAT_STATE, GONE, MEMBERS, LeagueStore, _is_id, iso, parse_time,
 )
 from modules.sim.name_flags import HIDDEN_NAME
 from modules.sim.names import name_allowed
@@ -151,10 +151,14 @@ def _mute_row(store: LeagueStore, league_id: str, user_id: str) -> dict[str, Any
     return rows[0] if rows else None
 
 
-def hidden_users(store: LeagueStore, viewer: str) -> set[str]:
-    """People whose words the viewer does not see: those they blocked and those who blocked them. Two reads."""
+def hidden_users(store: LeagueStore, viewer: str, *, commissioner: bool = False) -> set[str]:
+    """People whose words the viewer does not see: those they blocked and those who blocked them. Two reads.
+    The commissioner of a friend league still sees people who blocked THEM in that league (a block must not hide abuse from the person who
+    moderates it): for them only their own blocks count, one read."""
 
     mine = _rows(store, CHAT_BLOCKS, filters={"blocker_id": viewer}, limit=500)
+    if commissioner:
+        return {str(r["blocked_id"]) for r in mine}
     theirs = _rows(store, CHAT_BLOCKS, filters={"blocked_id": viewer}, limit=500)
     return {str(r["blocked_id"]) for r in mine} | {str(r["blocker_id"]) for r in theirs}
 
@@ -290,9 +294,18 @@ def _count(value: Any, default: int, low: int, high: int) -> int:
     return max(low, min(high, value))
 
 
+WINDOW = 50  # the newest messages every read looks at again, so it can say which ones to take off the screen
+RECENT = 10  # and, for a poll, the newest few it repeats so a message that committed late is not missed
+
+
 def read(store: LeagueStore, league_id: str, viewer: str, *, before: Any = None, since: Any = None, limit: Any = None) -> dict[str, Any]:
-    """The newest page (``before`` pages back with the cursor it gave), or what is new after ``since`` (a cheap poll: nothing new reads
-    nothing else). Messages come oldest first within the page. A person who turned chat off, or has not accepted the terms, gets none."""
+    """The newest page (``before`` pages back with the cursor it gave), or what is new after ``since`` (a cheap poll). Messages come oldest first
+    within the page. A person who turned chat off, or has not accepted the terms, gets none.
+
+    Every answer also carries ``gone``: the ids among the newest ``WINDOW`` messages that this viewer must no longer show (deleted, hidden by
+    reports, or by a block), and a poll carries ``recent``: the newest few shown messages again. Clients merge ``messages`` and ``recent`` by id
+    and drop every id in ``gone``, so a message that committed late with a lower id than one already read is picked up and removed abuse leaves
+    the screen without a reload."""
 
     league, members, _, err = _gate(store, league_id, viewer)
     if err:
@@ -304,15 +317,14 @@ def read(store: LeagueStore, league_id: str, viewer: str, *, before: Any = None,
     base = {"can_send": can_chat(league, prefs, state, muted=mute is not None, sending=True) == "", "muted": mute is not None, "off": why == "chat_off",
             "max_chars": chat_text.MAX_CHARS}
     if why == "chat_off":
-        return say(messages=[], unread=0, unread_more=False, has_more=False, next_before=None, latest=0, **base)
+        return say(messages=[], gone=[], recent=[], unread=0, unread_more=False, has_more=False, next_before=None, latest=0, **base)
     page = _count(limit, PAGE, 1, MAX_PAGE)
     after = since if isinstance(since, int) and not isinstance(since, bool) and since >= 0 else None
+    window = _rows(store, CHAT_MESSAGES, filters={"league_id": league_id}, order="id.desc", limit=WINDOW)
     if after is not None:
         raw = _rows(store, CHAT_MESSAGES, filters={"league_id": league_id, "id": f"gt.{after}"}, order="id.asc", limit=page + 1)
-        if not raw:
-            return say(messages=[], unchanged=True, has_more=False, next_before=None, latest=after, **base)
         has_more, raw = len(raw) > page, raw[:page]
-        latest, cursor = int(raw[-1]["id"]), None
+        latest, cursor = (int(raw[-1]["id"]) if raw else after), None
     else:
         filters: dict[str, Any] = {"league_id": league_id}
         if isinstance(before, int) and not isinstance(before, bool) and before > 0:
@@ -322,12 +334,21 @@ def read(store: LeagueStore, league_id: str, viewer: str, *, before: Any = None,
         raw.reverse()
         latest = int(raw[-1]["id"]) if raw else 0
         cursor = int(raw[0]["id"]) if raw and has_more else None
-    blocked = hidden_users(store, viewer)
-    reports = _rows(store, CHAT_REPORTS, filters={"message_id": _in([r["id"] for r in raw])}, limit=1000) if raw else []
-    reported_tids = {str(r["tid"]) for r in store.reports(league_id, reporter_id=viewer)}
+    seen = {int(r["id"]): r for r in [*window, *raw]}
+    blocked = hidden_users(store, viewer, commissioner=_is_commissioner(league, viewer))
+    reports = _rows(store, CHAT_REPORTS, filters={"message_id": _in(sorted(seen))}, limit=2000) if seen else []
+    reported_tids = {str(r["tid"]) for r in store.reports(league_id, reporter_id=viewer)} if (raw or window) else set()
+    live = {int(m["id"]) for m in _shown(window, viewer, blocked, reports, members, reported_tids) if not m["deleted"]}
+    gone = sorted(int(r["id"]) for r in window if int(r["id"]) not in live)
+    out = dict(gone=gone, has_more=has_more, next_before=cursor, latest=latest, **base)
+    if after is not None:
+        tail = sorted(window, key=lambda r: int(r["id"]))[-RECENT:]
+        out["recent"] = [m for m in _shown(tail, viewer, blocked, reports, members, reported_tids) if not m["deleted"]]
+        if not raw:
+            return say(messages=[], unchanged=True, **out)
     shown = _shown(raw, viewer, blocked, reports, members, reported_tids)
     unread, more = _unread(store, league_id, viewer, state, blocked, members, reported_tids)
-    return say(messages=shown, unread=unread, unread_more=more, has_more=has_more, next_before=cursor, latest=latest, **base)
+    return say(messages=shown, unread=unread, unread_more=more, **out)
 
 
 def _unread(store: LeagueStore, league_id: str, viewer: str, state: Mapping[str, Any], blocked: set[str], members: list[Mapping[str, Any]],
@@ -418,6 +439,8 @@ def send(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str, An
     if why:
         return say(why)
     if why := _take_slot(store, user_id, now):
+        if (again := _one(store, league_id, user_id, command_id)) is not None:  # the same command from another process won the place and stored it
+            return say(message=_mine(again, me), duplicate=True)
         return say(why)
     ok, err = store.b.insert(CHAT_MESSAGES, {"league_id": league_id, "user_id": user_id, "tid": me.get("tid"), "team_name": str(me.get("team_name") or "")[:40],
                                              "command_id": command_id, "body": text, "created_at": iso(now), "deleted_at": None, "deleted_by": None,
@@ -563,6 +586,24 @@ def unblock(store: LeagueStore, user_id: str, block_id: Any) -> dict[str, Any]:
     if not ok:
         raise SimStoreError(err)
     return say(unblocked=True)
+
+
+# ------------------------------------------------------------------ what founders have waiting
+
+
+def open_reports(store: LeagueStore, now: datetime) -> dict[str, Any]:
+    """Reports on messages nobody has decided on (not deleted, not kept): how many, and how many hours the oldest has waited. For the worker's line."""
+
+    reports = _rows(store, CHAT_REPORTS, order="created_at.asc", limit=2000)
+    ids = sorted({int(r["message_id"]) for r in reports})
+    undecided: set[int] = set()
+    for i in range(0, len(ids), 100):
+        for m in _rows(store, CHAT_MESSAGES, filters={"id": _in(ids[i:i + 100])}, limit=100):
+            if not m.get("deleted_at") and m.get("review") is None:
+                undecided.add(int(m["id"]))
+    waiting = [r for r in reports if int(r["message_id"]) in undecided]
+    oldest = round((now - parse_time(waiting[0]["created_at"])).total_seconds() / 3600, 1) if waiting else 0.0
+    return {"open": len(waiting), "oldest_hours": max(oldest, 0.0)}
 
 
 # ------------------------------------------------------------------ retention
