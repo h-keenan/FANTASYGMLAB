@@ -13655,6 +13655,7 @@ def submit_scouting_report(
         ok, _error = account_store.upsert_row(*upsert_args, payload, on_conflict="user_id,prospect_id")
     if not ok:
         return {"ok": False, "reason": "not_available"}
+    college_scouting.bump_reports_version()  # the crowd average on the next read includes this grade, in every worker
     return {"ok": True, "reason": ""}
 
 
@@ -13679,6 +13680,7 @@ def delete_scouting_report(
     )
     if not ok:
         return {"ok": False, "reason": "not_available"}
+    college_scouting.bump_reports_version()  # a deleted grade stops counting on the next read, in every worker
     return {"ok": True, "reason": ""}
 
 

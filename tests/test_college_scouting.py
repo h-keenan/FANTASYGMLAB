@@ -304,6 +304,48 @@ def test_get_cached_all_scouting_reports_does_not_refetch_within_the_ttl_window(
     cs._reset_cache_for_tests()
 
 
+def test_a_grade_written_on_another_worker_drops_this_workers_cached_crowd_numbers(monkeypatch):
+    cs._reset_cache_for_tests()
+    monkeypatch.setattr(cs.auth_supabase, "is_configured", lambda config: True)
+    calls = {"n": 0}
+
+    def _get(*args, **kwargs):
+        calls["n"] += 1
+        return _fake_response([{"user_id": "u1", "prospect_id": "p1", "grade": 4}])
+
+    monkeypatch.setattr(cs.supabase_http, "get", _get)
+    cs.get_cached_all_scouting_reports({}, "token", now=2000.0)
+    cs.get_cached_all_scouting_reports({}, "token", now=2001.0)
+    assert calls["n"] == 1
+    # Another worker's write only reaches this one through the shared counter (its own local dicts are untouched).
+    cs.redis_cache.get_redis_client().incr(cs._VERSION_KEY)
+    cs.get_cached_all_scouting_reports({}, "token", now=2002.0)
+    assert calls["n"] == 2
+    # The writing worker also clears its own right away.
+    cs.bump_reports_version()
+    assert cs._reports_cache["data"] is None
+    cs._reset_cache_for_tests()
+
+
+def test_without_redis_cached_crowd_numbers_only_live_a_short_while(monkeypatch):
+    cs._reset_cache_for_tests()
+    monkeypatch.setattr(cs.auth_supabase, "is_configured", lambda config: True)
+    monkeypatch.setattr(cs, "_shared_version", lambda: None)
+    calls = {"n": 0}
+
+    def _get(*args, **kwargs):
+        calls["n"] += 1
+        return _fake_response([{"user_id": "u1", "prospect_id": "p1", "grade": 4}])
+
+    monkeypatch.setattr(cs.supabase_http, "get", _get)
+    cs.get_cached_all_scouting_reports({}, "token", now=2000.0)
+    cs.get_cached_all_scouting_reports({}, "token", now=2000.0 + cs._UNVERSIONED_TTL_SECONDS - 1)
+    assert calls["n"] == 1
+    cs.get_cached_all_scouting_reports({}, "token", now=2000.0 + cs._UNVERSIONED_TTL_SECONDS + 1)
+    assert calls["n"] == 2
+    cs._reset_cache_for_tests()
+
+
 # ---------------------------------------------------------------------------
 # Prospect detail sheet (stats + profile)
 # ---------------------------------------------------------------------------
