@@ -25,6 +25,7 @@ import { SimActionBar } from "@/components/SimActionBar";
 import { SimGameHeader, SimStatusChips } from "@/components/SimGameHeader";
 import { simGameChrome } from "@/lib/simGameChrome";
 import { SimGameOrb } from "@/components/SimGameOrb";
+import { requestSimPlayerSearchFocus } from "@/lib/simSearchFocus";
 import { SimHub } from "@/components/SimHub";
 import { Sheet } from "@/components/ui/Sheet";
 import { simAttachAchievements } from "@/lib/simAchievements";
@@ -1208,7 +1209,7 @@ function GameScreen({
     {/* Phones: a 100dvh flex column. Compact header on top, content flex-1, and the action pill + bottom tab bar as an in-flow
         sticky footer (no position:fixed, no JS placement), so iOS Safari viewport quirks cannot float it. */}
     <div className={`flex flex-auto flex-col gap-3 max-md:gap-2 dock-clear md:pb-3`}>
-      <SimGameHeader game={game} onHub={onHub} onTeam={(id) => ctx.openTeam(id)} onMore={() => setMoreOpen(true)} bell={<SimNotificationBell notif={notif} onOpenTab={onTab} />} />
+      <SimGameHeader game={game} onHub={onHub} onTeam={(id) => ctx.openTeam(id)} onMore={() => setMoreOpen(true)} onSearch={() => { requestSimPlayerSearchFocus(); onTab("players"); }} bell={<SimNotificationBell notif={notif} onOpenTab={onTab} />} />
       <div className="hidden items-center justify-between gap-2 md:flex">
         <div className="flex min-w-0 flex-col">
           <button type="button" className="tap-link text-xs font-bold self-start" style={{ color: "var(--color-accent)" }} onClick={onHub}>

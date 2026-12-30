@@ -8,7 +8,7 @@ import { PillOrb } from "@/components/ui/PillOrb";
 import { SimGlyph } from "@/components/SimGlyph";
 import { Sheet } from "@/components/ui/Sheet";
 import { bottomTabBadgeText, simGameBottomTabs, simOrbAriaLabel, activeBottomTab, SIM_NAV_META } from "@/lib/bottomNav";
-import { OPEN_SEARCH_EVENT } from "@/lib/orbSearch";
+import { requestSimPlayerSearchFocus } from "@/lib/simSearchFocus";
 import type { SimTab } from "@/lib/simGameFlow";
 
 /**
@@ -100,12 +100,12 @@ export function SimGameOrb({
               <span className="flex-1">Sim to...</span>
             </button>
           ) : null}
-          <button type="button" className="game-nav-row" onClick={() => { close(); window.setTimeout(() => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT)), 0); }}>
+          <button type="button" className="game-nav-row" onClick={() => { close(); requestSimPlayerSearchFocus(); onTab("players"); }}>
             <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="var(--color-diagnostic)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />
             </svg>
-            <span className="flex-1">Search players and pages</span>
+            <span className="flex-1">Search players</span>
           </button>
           <button type="button" className="game-nav-row" onClick={() => { close(); onHub(); }}>
             <span className="shrink-0" style={{ color: "var(--color-premium)" }}><TabGlyph name="league" size={22} /></span>

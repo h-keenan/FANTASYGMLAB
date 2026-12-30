@@ -146,9 +146,14 @@ export function SimDraftBoard({
 
   const query = useMemo(() => simFilterQuery({ ...filter, status: "available" }), [filter]);
 
+  // A new filter, sort, search or page shows the loading state (the old rows dim) instead of sitting there as if it had answered.
+  const lastQuery = useRef(query);
   const lastRefresh = useRef(`${refreshKey}|${attempt}`);
   useEffect(() => {
     const controller = new AbortController();
+    const changed = lastQuery.current !== query;
+    lastQuery.current = query;
+    if (changed) setState("loading");
     const refreshed = lastRefresh.current !== `${refreshKey}|${attempt}`;
     lastRefresh.current = `${refreshKey}|${attempt}`;
     if (refreshed && filter.page > 1) {

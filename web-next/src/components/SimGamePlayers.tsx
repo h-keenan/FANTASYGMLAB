@@ -16,6 +16,7 @@ import { Input, Select } from "@/components/Input";
 import { PillRow } from "@/components/PillRow";
 import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { SimDraftRow } from "@/components/SimDraftBoard";
+import { subscribeSimPlayerSearchFocus, takeSimPlayerSearchFocus } from "@/lib/simSearchFocus";
 import { SimToneBadge, useSimDebounced, useSimWide } from "@/components/SimGameParts";
 import { SkeletonRows } from "@/components/Skeleton";
 import { api } from "@/lib/api";
@@ -96,6 +97,9 @@ export function SimPlayerBrowser({
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
   const wide = useSimWide();
+  // "Search players" in the game header / menu lands here with the cursor in the box (lib/simSearchFocus.ts).
+  const [focusNonce, setFocusNonce] = useState(() => (takeSimPlayerSearchFocus() ? 1 : 0));
+  useEffect(() => subscribeSimPlayerSearchFocus(() => setFocusNonce((n) => n + 1)), []);
   // A new page or filter starts at the top window again (the window is keyed to the filter).
   // One "Show more" control: it reveals rows already loaded, then loads the next page and appends it.
   const windowKey = [filter.pos, filter.sort, filter.q, filter.status].join("|");
@@ -146,6 +150,8 @@ export function SimPlayerBrowser({
   return (
     <section className="flex flex-col gap-3" aria-label="Players">
       <Input
+        key={`search-${focusNonce}`}
+        autoFocus={focusNonce > 0}
         type="search"
         inputMode="search"
         placeholder="Search players or NFL teams"

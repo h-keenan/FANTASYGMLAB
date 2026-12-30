@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { SimGlyph } from "@/components/SimGlyph";
 import { simStatusChips, simCompactSeason, simCompactWeek } from "@/lib/bottomNav";
-import { OPEN_SEARCH_EVENT } from "@/lib/orbSearch";
 import { simFmtRecord, type SimGame } from "@/lib/simGame";
 import type { SimTab } from "@/lib/simGameFlow";
 
@@ -16,7 +15,7 @@ export const SIM_ICON_STYLE = { width: "var(--touch-target-min)", height: "var(-
  * to All games, your team as a tappable crest chip whose name wraps and never truncates, with the week, season and record as its second
  * line, the bell, search, the game menu). The glance chips used to be a ribbon row of their own under it; merged, the game chrome is one bar. Phones only (md:hidden); desktop keeps its own header. Mobile twin: mobile/src/components/SimGameHeader.tsx.
  */
-export function SimGameHeader({ game, onHub, onTeam, onMore, bell }: { game: SimGame; onHub: () => void; onTeam: (teamId: string) => void; onMore: () => void; bell?: ReactNode }) {
+export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: { game: SimGame; onHub: () => void; onTeam: (teamId: string) => void; onMore: () => void; /** Search finds players of THIS game (the Players tab and its search box), not the real NFL. */ onSearch: () => void; bell?: ReactNode }) {
   const you = game.you;
   const season = simCompactSeason(game.dynasty);
   const drafting = game.phase === "draft";
@@ -50,7 +49,7 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, bell }: { game: Sim
           <span className="flex-1" />
         )}
         {bell}
-        <button type="button" className={SIM_ICON_BTN} style={SIM_ICON_STYLE} onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT))} aria-label="Search players and pages">
+        <button type="button" className={SIM_ICON_BTN} style={SIM_ICON_STYLE} onClick={onSearch} aria-label="Search players in this game">
           <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
