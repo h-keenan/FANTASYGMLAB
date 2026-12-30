@@ -37,6 +37,21 @@ import {
   type FriendSettingsView,
   type FriendValue,
 } from '../lib/simFriendLeague';
+import {
+  RULES_AFTER_TEAMS,
+  RULES_ORDER_LABEL,
+  RULES_ORDER_LOT,
+  RULES_ORDER_LOT_NOTE,
+  RULES_ORDER_SET,
+  RULES_ORDER_SET_NOTE,
+  RULES_PLAYOFF_LABEL,
+  draftOrderStart,
+  moveRef,
+  refName,
+  rulesBody,
+  type DraftOrderMode,
+  type RefMember,
+} from '../lib/simFriendRules';
 import type { SimLobby } from '../lib/simLobby';
 import { spacing, type ThemeColors, FS } from '../theme';
 
@@ -127,7 +142,7 @@ export function FriendSettingsBlock({ options, values, teams, hours, errors, gen
   );
 }
 
-export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, action }: { view: FriendSettingsView; title?: string; action?: ReactNode }) {
+export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, action, rules }: { view: FriendSettingsView; title?: string; action?: ReactNode; rules?: { key: string; label: string; text: string }[] }) {
   const styles = useFriendStyles();
   const [open, setOpen] = useState(false);
   return (
@@ -138,6 +153,11 @@ export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, act
           {action}
         </View>
         <AppText style={styles.body}>{view.headline}</AppText>
+        {rules?.length ? (
+          <View style={styles.tight} testID="friend-rules">
+            {rules.map((r) => <AppText key={r.key} style={styles.body}>{r.label}: {r.text}</AppText>)}
+          </View>
+        ) : null}
         <Button label="All settings" variant="ghost" expanded={open} onPress={() => setOpen((v) => !v)} />
         {open ? view.items.map((i) => (
           <View key={i.key} style={styles.tight}>
@@ -145,6 +165,29 @@ export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, act
             <AppText style={styles.text}>{i.text}</AppText>
           </View>
         )) : null}
+      </View>
+    </Surface>
+  );
+}
+
+/** Who picks first: each person with an Up and a Down, the first pick at the top. */
+function DraftOrderList({ order, members, onMove }: { order: string[]; members: RefMember[]; onMove: (index: number, step: -1 | 1) => void }) {
+  const styles = useFriendStyles();
+  return (
+    <Surface padding="none">
+      <View testID="friend-draft-order">
+        {order.map((ref, i) => {
+          const name = refName(ref, members);
+          return (
+            <View key={ref} style={styles.orderRow}>
+              <AppText style={styles.text}>{i + 1}. {name}</AppText>
+              <View style={styles.orderButtons}>
+                <Button label="Up" size="sm" variant="ghost" disabled={i === 0} accessibilityLabel={`Move ${name} up`} onPress={() => onMove(i, -1)} />
+                <Button label="Down" size="sm" variant="ghost" disabled={i === order.length - 1} accessibilityLabel={`Move ${name} down`} onPress={() => onMove(i, 1)} />
+              </View>
+            </View>
+          );
+        })}
       </View>
     </Surface>
   );
@@ -158,7 +201,14 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const body = friendEditBody(options, lobby, values, teams, hours);
+  const rules = lobby.rules;
+  const refMembers: RefMember[] = lobby.members;
+  const canSetOrder = lobby.members.length > 0 && lobby.members.every((m) => m.ref);
+  const [playoff, setPlayoff] = useState(rules?.playoff_teams.current ?? 0);
+  const [mode, setMode] = useState<DraftOrderMode>(rules?.draft_order.current === 'set' && canSetOrder ? 'set' : 'lot');
+  const [order, setOrder] = useState(() => draftOrderStart(rules, refMembers));
+  const teamsChanged = teams !== lobby.teams;
+  const body = { ...friendEditBody(options, lobby, values, teams, hours), ...rulesBody(rules, refMembers, { playoff, mode, order }, teamsChanged) };
   const nothing = Object.keys(body).length === 0;
 
   const save = async () => {
@@ -193,6 +243,22 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
         <SetupField label="Week length">
           <SegmentedTabBar<string> options={options.week_hours.map((w) => ({ key: String(w.hours), label: `${w.hours}h ${w.label}` }))} active={String(hours)} onChange={(k) => setHours(Number(k))} />
         </SetupField>
+        {rules?.playoff_teams.editable ? (
+          <SetupField label={RULES_PLAYOFF_LABEL}>
+            {teamsChanged ? (
+              <AppText style={styles.body}>{RULES_AFTER_TEAMS}</AppText>
+            ) : (
+              <SegmentedTabBar<string> options={rules.playoff_teams.choices.map((c) => ({ key: String(c.id), label: String(c.id) }))} active={String(playoff)} onChange={(k) => setPlayoff(Number(k))} />
+            )}
+          </SetupField>
+        ) : null}
+        {rules?.draft_order.editable && canSetOrder ? (
+          <SetupField label={RULES_ORDER_LABEL}>
+            <SegmentedTabBar<string> options={[{ key: 'lot', label: RULES_ORDER_LOT }, { key: 'set', label: RULES_ORDER_SET }]} active={mode} onChange={(k) => setMode(k === 'set' ? 'set' : 'lot')} />
+            <AppText style={styles.body}>{mode === 'set' ? RULES_ORDER_SET_NOTE : RULES_ORDER_LOT_NOTE}</AppText>
+            {mode === 'set' ? <DraftOrderList order={order} members={refMembers} onMove={(i, step) => setOrder((cur) => moveRef(cur, i, step))} /> : null}
+          </SetupField>
+        ) : null}
         <FriendSettingsFields options={options} values={values} errors={errors} onChange={(k, v) => setValues((cur) => ({ ...cur, [k]: v }))} />
         <Problem text={message} />
         <Button label={FRIEND_SETTINGS_SAVE} loading={busy} disabled={nothing} disabledReason={nothing ? 'Change something to save.' : undefined} onPress={() => void save()} />
@@ -238,6 +304,8 @@ function createStyles(colors: ThemeColors) {
     label: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     caption: { fontSize: FS.caption, color: colors.textSecondary },
     warn: { fontSize: FS.bodySm, color: colors.warning, lineHeight: 20 },
+    orderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, padding: spacing.md },
+    orderButtons: { flexDirection: 'row', gap: spacing.xl },
     actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.xs, paddingHorizontal: spacing.md },
   });
 }

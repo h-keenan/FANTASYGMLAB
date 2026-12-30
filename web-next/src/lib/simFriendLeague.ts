@@ -5,6 +5,8 @@
 // shared engine"). With the server flag off none of this appears: `friend_settings` is missing from the options and a lobby view has
 // no `settings`, so every page falls back to the lobby it always showed.
 import { localDayTimeText, ordinal, type LeagueDayInfo, type LeagueTonight, type LeagueLastResult } from "./simLeagues.ts";
+import type { FriendCommissioner } from "./simFriendCommissioner.ts";
+import type { LeagueRules, LobbyOpenSeat, LobbyRules, LobbyRulesBody } from "./simFriendRules.ts";
 import type { SimLobby } from "./simLobby.ts";
 
 // ----------------------------------------------------------------------------------------------------------- types
@@ -70,6 +72,11 @@ export interface FriendLobbyExtras {
   changes?: FriendChange[];
   season_weeks?: number;
   left?: boolean;
+  /** Playoff teams and draft order (fixed at the draft). */
+  rules?: LobbyRules;
+  /** A started league's open teams, for somebody with the code. */
+  open_seats?: LobbyOpenSeat[];
+  removed?: boolean;
 }
 
 /** What GET /leagues/{id} adds for a friend league. */
@@ -79,6 +86,10 @@ export interface FriendLeagueExtras {
   host_team: string | null;
   settings: FriendSettingsView;
   changes: FriendChange[];
+  /** Playoff teams and draft order, fixed at the draft. */
+  rules?: LeagueRules;
+  /** Seats, clock and pause for every member; the tools only for the commissioner. Missing with the server flag off. */
+  commissioner?: FriendCommissioner;
 }
 
 export interface FriendPoolPlayer {
@@ -110,7 +121,7 @@ export interface FriendQueueResponse {
   queued?: number;
 }
 
-export interface FriendSettingsEditBody {
+export interface FriendSettingsEditBody extends LobbyRulesBody {
   settings?: Record<string, FriendValue>;
   teams?: number;
   week_hours?: number;

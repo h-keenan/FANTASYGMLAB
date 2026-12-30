@@ -8,6 +8,7 @@ import { ErrorState } from "@/components/ErrorState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SkeletonCard } from "@/components/Skeleton";
+import { FriendPausedBanner } from "@/components/SimFriendLeagueParts";
 import { LeaguePlayerPhoto, LeaguePlayerRow, muted } from "@/components/SimLeagueParts";
 import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
@@ -99,6 +100,7 @@ export function SimLeagueLineup({ id }: { id: string }) {
     <main className="page-shell page-shell-desk flex flex-col gap-4">
       <h1 className="text-xl font-extrabold">{day && day.league.kind === "friends" ? friendLineupTitle(day) : `Lineup${day ? `, day ${day.league.day}` : ""}`}</h1>
       {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}
+      <FriendPausedBanner league={day?.league} friend={res.data.home.friend} />
       {ai ? (
         <Surface>
           <div className="flex flex-col gap-2" data-testid="ai-seat">

@@ -18,6 +18,7 @@ import { SkeletonCard } from './Skeleton';
 import Surface from './GlassCard';
 import Tag from './Tag';
 import { useNotice } from './NoticeToast';
+import { FriendPausedBanner } from './SimFriendLeagueParts';
 import { LeaguePlayerPhoto, LeaguePlayerRow, LeagueScroll, useLeagueStyles } from './SimLeagueViews';
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
 import { api } from '../lib/api';
@@ -123,6 +124,7 @@ export function SimLeagueLineupView({ id, onPlayers }: { id: string; onPlayers: 
     <LeagueScroll onRefresh={res.reload}>
       <AppText style={styles.pageTitle} accessibilityRole="header">{day && day.league.kind === 'friends' ? friendLineupTitle(day) : `Lineup${day ? `, day ${day.league.day}` : ''}`}</AppText>
       {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}
+      <FriendPausedBanner league={day?.league} friend={res.data.home.friend} />
       {ai ? (
         <Surface>
           <View style={styles.stack} testID="ai-seat">

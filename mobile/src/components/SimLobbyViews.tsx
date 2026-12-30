@@ -15,6 +15,7 @@ import Input from './Input';
 import LeagueCrest from './LeagueCrest';
 import RefreshFailedStrip from './RefreshFailedStrip';
 import SectionHeading from './SectionHeading';
+import { FriendOpenSeats } from './SimFriendSeats';
 import { FriendDraftList } from './SimFriendDraftList';
 import { FriendDrafting } from './SimFriendLeagueParts';
 import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary } from './SimFriendSettings';
@@ -82,6 +83,7 @@ import {
   type FriendRefusal,
   type FriendValue,
 } from '../lib/simFriendLeague';
+import { ruleLines, seatJoinBody, visitorSeatStage } from '../lib/simFriendRules';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { spacing, type ThemeColors, FS } from '../theme';
 
@@ -437,6 +439,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   }
   if (stage === 'open') return <LobbyScroll><AppText style={styles.body} accessibilityLiveRegion="polite">{FRIEND_OPENING}</AppText></LobbyScroll>;
   const friendLobby = stage === 'before' || stage === 'drafting';
+  const visitor = friendLobby ? visitorSeatStage(lobby) : null;
   const startEdit = async () => {
     setEditError(null);
     setEditing('loading');
@@ -522,7 +525,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
               onSaved={(next) => { if (next) setLobby(next); else void reloadLobby(); setEditing('closed'); }}
               onStale={(message) => { setEditing('closed'); setEditError(message); void reloadLobby(); }} />
           ) : (
-            <FriendSettingsSummary view={lobby.settings}
+            <FriendSettingsSummary view={lobby.settings} rules={ruleLines(lobby.rules, lobby.members)}
               action={lobby.is_host && stage === 'before' && lobby.settings.editable ? <Button label={FRIEND_SETTINGS_EDIT} size="sm" variant="secondary" loading={editing === 'loading'} onPress={() => void startEdit()} /> : undefined} />
           )}
           {editError ? <AppText style={styles.body} accessibilityLiveRegion="polite">{editError}</AppText> : null}
@@ -530,7 +533,9 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
           {lobby.is_member ? <FriendChanges changes={lobby.changes} /> : null}
         </>
       ) : null}
-      {stage === 'drafting' ? <FriendDrafting /> : !lobby.is_member ? (
+      {visitor ? (
+        <FriendOpenSeats stage={visitor} seats={lobby.open_seats ?? []} busy={busy} onTake={(teamId) => act(() => api.joinSimLobby(lobby.code, '', seatJoinBody(teamId).seat), (res) => res.lobby && setLobby(res.lobby))} />
+      ) : stage === 'drafting' ? <FriendDrafting /> : !lobby.is_member ? (
         <Surface open>
           <View style={styles.stack}>
             <View style={styles.tight}>
