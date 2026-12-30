@@ -115,3 +115,21 @@ test('a failed first save with nothing cached removes the optimistic entry', asy
   await new Promise((r) => setImmediate(r));
   assert.equal(store.getEntry('a'), undefined);
 });
+
+test('a failed save made before the first read landed leaves the stance unknown and failed, so the retry offer shows', async () => {
+  const { store } = setup(async () => ({ stance: '' }), async () => {
+    throw new Error('nope');
+  });
+  store.set('a', 'rebuild');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(store.getEntry('a'), undefined);
+  assert.equal(store.hasLoadFailed('a'), true);
+});
+
+test('the Analyzer and Finder offer the retry when the team direction could not be read', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const file of ['TradeAnalyzerScreen', 'TradeFinderScreen']) {
+    const src = readFileSync(new URL(`../screens/${file}.tsx`, import.meta.url), 'utf8');
+    assert.match(src, /<StanceUnreadStrip leagueId=\{leagueId\} \/>/, file);
+  }
+});

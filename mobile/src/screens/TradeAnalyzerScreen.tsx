@@ -25,6 +25,7 @@ import PostureChip from '../components/PostureChip';
 import AppText from '../components/AppText';
 import ErrorState from '../components/ErrorState';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
+import StanceUnreadStrip from '../components/StanceUnreadStrip';
 import { LENS_LABELS } from '../components/EvaluationLensHeaderButton';
 import Button from '../components/Button';
 import KeyboardAvoid from '../components/KeyboardAvoid';
@@ -665,6 +666,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   const header = (
     <View>
       {refreshFailed ? <RefreshFailedStrip onRetry={reload} /> : null}
+      {quickMode ? null : <StanceUnreadStrip leagueId={leagueId} />}
       <SectionHeading
         title={quickMode ? 'Quick Compare' : 'Trade Analyzer'}
         info={
