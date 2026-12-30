@@ -129,6 +129,16 @@ describe("DraftCenterContent", () => {
     expect(screen.getByText(/Rival Squad/)).toBeInTheDocument();
   });
 
+  it("never says there are no picks while they are loading or when the read failed", () => {
+    const { rerender } = render(<DraftCenterContent leagueName="Test League" data={BASE_RESPONSE} picks={null} myRosterId="1" initialTab="picks" />);
+    expandAll();
+    expect(screen.queryByText(/No draft pick assets|don't hold any tracked picks/)).toBeNull();
+    rerender(<DraftCenterContent leagueName="Test League" data={BASE_RESPONSE} picks={null} picksFailed onRetryPicks={() => undefined} myRosterId="1" initialTab="picks" />);
+    expandAll();
+    expect(screen.getByTestId("picks-load-failed")).toBeInTheDocument();
+    expect(screen.queryByText(/No draft pick assets|don't hold any tracked picks/)).toBeNull();
+  });
+
   it("hides the My Picks/League toggle when no roster id resolves, defaulting to league scope", () => {
     render(<DraftCenterContent leagueName="Test League" data={BASE_RESPONSE} picks={PICKS} myRosterId="" initialTab="picks" />);
     expandAll();

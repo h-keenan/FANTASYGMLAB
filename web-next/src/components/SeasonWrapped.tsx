@@ -1,7 +1,8 @@
 "use client";
 
 import { OverlayPortal } from "@/components/ui/OverlayPortal";
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { trapTabKey } from "@/lib/focusTrap";
 
 import { Button, ButtonLink } from "@/components/Button";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -393,15 +394,24 @@ function LegacySeasonWrapped({ deck, itemId, onClose, startIndex = 0, lastFooter
   const [index, setIndex] = useState(Math.max(0, Math.min(deck.cards.length - 1, startIndex)));
   const last = deck.cards.length - 1;
   const go = useCallback((delta: number) => setIndex((i) => Math.max(0, Math.min(last, i + delta))), [last]);
+  // Focus moves into the story when it opens, stays inside it (Tab trap), and goes back to what opened it on close.
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowRight") go(1);
-      else if (e.key === "ArrowLeft") go(-1);
+    const opener = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener && opener.isConnected) opener.focus?.({ preventScroll: true });
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [go, onClose]);
+  }, []);
+  // Keys belong to the story only while focus is inside it, so another overlay opened on top is not closed by this one's Escape.
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      onClose();
+    } else if (e.key === "ArrowRight") go(1);
+    else if (e.key === "ArrowLeft") go(-1);
+    else trapTabKey(e, dialogRef.current);
+  };
   const card = deck.cards[index];
   const locked = card.locked || !card.data;
   return (
@@ -409,8 +419,11 @@ function LegacySeasonWrapped({ deck, itemId, onClose, startIndex = 0, lastFooter
     <div
       role="dialog"
       aria-modal="true"
+      ref={dialogRef}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
       aria-label={`${deck.partial ? "Season so far" : "Season wrapped"}, card ${index + 1} of ${deck.cards.length}`}
-      className="fixed inset-0 z-[80] flex flex-col"
+      className="fixed inset-0 z-[80] flex flex-col outline-none"
       style={{ background: "radial-gradient(120% 60% at 50% 0%, rgba(34, 211, 238, 0.14), transparent 60%), var(--color-bg)" }}
       data-testid="season-wrapped"
     >
@@ -424,8 +437,11 @@ function LegacySeasonWrapped({ deck, itemId, onClose, startIndex = 0, lastFooter
           <SheetCloseButton label="Close" onClose={onClose} placement="inline" />
         </div>
         <div className="relative flex flex-1 flex-col gap-5 overflow-y-auto pt-6" style={{ minHeight: 0 }}>
-          <button type="button" className="absolute inset-y-0 left-0 z-10 w-1/4" aria-label="Previous card" onClick={() => go(-1)} disabled={index === 0} />
-          <button type="button" className="absolute inset-y-0 right-0 z-10 w-1/4" aria-label="Next card" onClick={() => go(1)} disabled={index === last} />
+          {/* The side tap zones sit under the card: text and empty space let a tap through to them, but the card's own buttons and links
+              (Unlock with Pro, Share) take their own taps instead of paging. */}
+          <button type="button" className="absolute inset-y-0 left-0 w-1/4" aria-label="Previous card" onClick={() => go(-1)} disabled={index === 0} />
+          <button type="button" className="absolute inset-y-0 right-0 w-1/4" aria-label="Next card" onClick={() => go(1)} disabled={index === last} />
+          <div className="pointer-events-none relative flex flex-col gap-5 [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto">
           <header className="flex flex-col gap-1">
             <p className="text-caption font-extrabold " style={eyebrow}>{card.id === "intro" ? deck.season_label : card.eyebrow}</p>
             <h2 className="text-3xl font-extrabold leading-tight">{card.title}</h2>
@@ -433,6 +449,7 @@ function LegacySeasonWrapped({ deck, itemId, onClose, startIndex = 0, lastFooter
           </header>
           <div key={card.id}>
             <div className="enter-pop"><WrappedCardBody card={card} /></div>
+          </div>
           </div>
         </div>
         {index === last && lastFooter ? <div className="flex flex-col gap-2">{lastFooter}</div> : null}

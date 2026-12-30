@@ -1,5 +1,6 @@
 "use client";
 
+import { simErrorText } from "@/lib/simErrorText";
 import { useState } from "react";
 
 import { SimCollapse } from "@/components/SimGameDynastyParts";
@@ -88,7 +89,7 @@ export function useSimRosterMoves({
     } catch (error) {
       const status = (error as { status?: number } | null)?.status;
       if (status === 409 || status === 503 || status === 404) await ctx.call(async () => Promise.reject(error));
-      else setRefusal({ id: player.id, message: error instanceof Error && error.message ? error.message : "Could not move him. Try again." });
+      else setRefusal({ id: player.id, message: simErrorText(error, "Could not move him. Try again.") });
     }
     return false;
   }

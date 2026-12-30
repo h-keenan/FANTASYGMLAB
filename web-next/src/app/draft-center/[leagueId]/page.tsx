@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { useValuationLens } from "@/context/ValuationLensContext";
@@ -10,7 +10,8 @@ import { trackFeatureUse } from "@/lib/analytics";
 import { api, type DraftCenterResponse,
   type DraftPickAsset, type LiveDraftDiscoveryResponse, type PositionNeedGroup } from "@/lib/api";
 import { DraftCenterContent, parseDraftCenterTab, type DraftCenterTab } from "@/components/DraftCenterContent";
-import { ErrorState, reloadPage } from "@/components/ErrorState";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
+import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { prospectsHref } from "@/lib/retiredRoutes";
@@ -36,116 +37,68 @@ export default function DraftCenterPage() {
     trackFeatureUse("draft_center_opened", { leagueId });
   }, [session, leagueId]);
 
-  const [draftCenter, setDraftCenter] = useState<DraftCenterResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  // Picks and the caller's own roster are additive to the page — neither
-  // should be able to blank out the posture/insight cards that already
-  // loaded, so both degrade quietly instead of blocking the page, same
-  // contract mobile's DraftCenterScreen.tsx follows.
-  const [picks, setPicks] = useState<DraftPickAsset[]>([]);
-  const [needGroups, setNeedGroups] = useState<PositionNeedGroup[] | null>(null);
-  const [myRosterId, setMyRosterId] = useState<string>("");
-  // The Sleeper draft discovery decides whether the "Live room" tab exists (best-effort, never blocks the page).
-  const [liveDiscovery, setLiveDiscovery] = useState<LiveDraftDiscoveryResponse | null>(null);
-
   useEffect(() => {
-    if (authLoading) return;
-    if (!session) {
-      router.replace("/");
-      return;
-    }
-    // Hold the first fetch until the league type is known (see ValuationLensContext), so a redraft
-    // league is requested once as Non-Dynasty, not once as Dynasty and again after detection.
-    if (!lensReady) return;
-    let cancelled = false;
+    if (!authLoading && !session) router.replace("/");
+  }, [authLoading, session, router]);
 
-    api
-      .getLeagueDraftCenter(leagueId, lens)
-      .then((result) => {
-        if (!cancelled) setDraftCenter(result);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load Draft.");
-      });
-
-    api
-      .getLeagueDraftPicks(leagueId, lens)
-      .then((result) => {
-        if (!cancelled) setPicks(result.picks);
-      })
-      .catch(() => {
-        /* best-effort */
-      });
-
-    api
-      .getLiveDraftDiscovery(leagueId)
-      .then((result) => {
-        if (!cancelled) setLiveDiscovery(result);
-      })
-      .catch(() => {
-        /* best-effort: no discovery just means no Live room tab */
-      });
-
-    api
-      .getMyTeamNeeds(leagueId, lens)
-      .then((result) => {
-        if (!cancelled) setNeedGroups(result.position_groups ?? null);
-      })
-      .catch(() => {
-        /* best-effort: the league overlay just shows pick fits */
-      });
-
-    api
-      .getMyRoster(leagueId)
-      .then((result) => {
-        if (!cancelled && result.roster) {
-          setMyRosterId(String((result.roster as { roster_id?: unknown }).roster_id ?? ""));
-        }
-      })
-      .catch(() => {
-        /* best-effort */
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, session, leagueId, lens, lensReady, router]);
-
-  // Keep ?tab= in the address bar so a tab is linkable/refreshable without a navigation.
-  function syncTabToUrl(tab: DraftCenterTab) {
-    const url = new URL(window.location.href);
-    if (tab === "overview") url.searchParams.delete("tab");
-    else url.searchParams.set("tab", tab);
-    window.history.replaceState(null, "", url);
+  // Hold the first fetch until the league type is known (see ValuationLensContext), so a redraft
+  // league is requested once as Non-Dynasty, not once as Dynasty and again after detection. A retired
+  // ?tab=scouting link is only a redirect: it reads nothing.
+  if (authLoading || !session || !lensReady || wantsScouting) {
+    return <LoadingScreen label="Draft" layout="list" />;
   }
+  return <DraftCenterLoader leagueId={leagueId} leagueName={leagueName} lens={lens} initialTab={parseDraftCenterTab(searchParams.get("tab"))} />;
+}
 
-  if (authLoading || (!draftCenter && !error)) {
-    return (
-      <LoadingScreen label="Draft" layout="list" />
-    );
-  }
+// Keep ?tab= in the address bar so a tab is linkable/refreshable without a navigation.
+function syncTabToUrl(tab: DraftCenterTab) {
+  const url = new URL(window.location.href);
+  if (tab === "overview") url.searchParams.delete("tab");
+  else url.searchParams.set("tab", tab);
+  window.history.replaceState(null, "", url);
+}
 
-  if (error || !draftCenter) {
-    return (
-      <ErrorState message={error || "Could not load Draft."} onRetry={reloadPage} />
-    );
-  }
+function DraftCenterLoader({ leagueId, leagueName, lens, initialTab }: { leagueId: string; leagueName: string; lens: string; initialTab: DraftCenterTab }) {
+  const subject = `${leagueId}|${lens}`;
+  const draftCenter = useRefreshableLoad<DraftCenterResponse>((signal) => api.getLeagueDraftCenter(leagueId, lens, signal), subject, 0, "Couldn't load Draft.");
+  // Picks and the caller's own roster are additive to the page: neither can blank the posture/insight cards that already
+  // loaded. A pick read that is still running or failed is said so on the Picks tab (never "no picks").
+  const picks = useRefreshableLoad<DraftPickAsset[]>(async (signal) => (await api.getLeagueDraftPicks(leagueId, lens, signal)).picks, subject, 0, "Couldn't load the pick values.");
+  const needs = useRefreshableLoad<PositionNeedGroup[] | null>(async (signal) => (await api.getMyTeamNeeds(leagueId, lens, signal)).position_groups ?? null, subject, 0, "Couldn't load your needs.");
+  const roster = useRefreshableLoad<string>(
+    async (signal) => {
+      const result = await api.getMyRoster(leagueId, signal);
+      return result.roster ? String((result.roster as { roster_id?: unknown }).roster_id ?? "") : "";
+    },
+    leagueId,
+    0,
+    "Couldn't find your team.",
+  );
+  // The Sleeper draft discovery decides whether the "Live room" tab exists (a failed read just means no Live room tab).
+  const discovery = useRefreshableLoad<LiveDraftDiscoveryResponse>((signal) => api.getLiveDraftDiscovery(leagueId, signal), leagueId, 0, "Couldn't check for a live draft.");
+
+  if (draftCenter.state.status === "loading") return <LoadingScreen label="Draft" layout="list" />;
+  if (draftCenter.state.status === "error") return <ErrorState message={draftCenter.state.message} onRetry={draftCenter.retry} />;
+  const data = draftCenter.state.data;
 
   // Pro-only except Prospects: the server returns a locked payload (no cards, no posture) for Free callers; the page
   // still opens with the free Prospects tab and pick module, and the Pro sections show the standard locked card.
-  const proLock = draftCenter.is_premium === false ? { upsell: draftCenter.upsell ?? null } : null;
+  const proLock = data.is_premium === false ? { upsell: data.upsell ?? null } : null;
 
   return (
     <DraftCenterContent
       leagueId={leagueId}
       leagueName={leagueName}
-      data={draftCenter}
-      picks={picks}
-      myRosterId={myRosterId}
-      initialTab={parseDraftCenterTab(searchParams.get("tab"))}
+      data={data}
+      picks={picks.state.status === "ready" ? picks.state.data : null}
+      picksFailed={picks.state.status === "error"}
+      onRetryPicks={picks.retry}
+      myRosterId={roster.state.status === "ready" ? roster.state.data : ""}
+      initialTab={initialTab}
       onTabChange={syncTabToUrl}
-      needGroups={needGroups}
-      liveDiscovery={liveDiscovery}
+      needGroups={needs.state.status === "ready" ? needs.state.data : null}
+      liveDiscovery={discovery.state.status === "ready" ? discovery.state.data : null}
+      liveDiscoveryPending={discovery.state.status === "loading"}
       lens={lens}
       proLock={proLock}
     />

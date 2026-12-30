@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/Button";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
@@ -46,6 +46,7 @@ export function SeasonStatsCards({ view }: { view: SeasonStatsView }) {
                 {bench.misses.map((m, i) => (
                   <ListRow
                     key={`${m.player.id}-${i}`}
+                    avatarInteractive
                     avatar={<PlayerAvatarSlot player={{ id: m.player.id, headshotId: m.player.headshot_id, name: m.player.name, position: m.player.pos, team: m.player.team }} tier="row" />}
                     title={wrappedShortName(m.player.name)}
                     subtitle={m.line}
@@ -93,8 +94,12 @@ export function SeasonStatsLauncher({ load, label = "Season stats" }: { load: ()
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
   const [view, setView] = useState<SeasonStatsView | null>(null);
+  const loadingRef = useRef(false);
   const start = useCallback(async () => {
     setOpen(true);
+    // A tap while the read is running just keeps the sheet open: it does not start the read over (last answer wins otherwise).
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     setStatus("loading");
     try {
       const deck = normalizeWrappedDeck(await load());
@@ -103,6 +108,8 @@ export function SeasonStatsLauncher({ load, label = "Season stats" }: { load: ()
       setStatus(next && (next.bench || next.luck) ? "ready" : "empty");
     } catch {
       setStatus("error");
+    } finally {
+      loadingRef.current = false;
     }
   }, [load]);
   const body = useMemo(() => {

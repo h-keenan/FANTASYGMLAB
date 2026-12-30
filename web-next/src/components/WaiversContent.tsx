@@ -736,7 +736,7 @@ export function WaiversContent({
               <InfoMark label="how Priority Adds rank" lines={["Need fits and injury cover rank first, then value.", disclosureText(platform)]} />
             </div>
             <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-              Place claims in {platform} — we don&apos;t submit them.
+              Place claims in {platform}. We don&apos;t submit them.
             </p>
             {data.team_defense?.empty_slot ? (
               <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>

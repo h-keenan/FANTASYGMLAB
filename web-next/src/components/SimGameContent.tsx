@@ -1,5 +1,6 @@
 "use client";
 
+import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
@@ -239,9 +240,10 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         if (body.is_premium === true) dispatch({ type: "dismiss_paywall" });
       }
     } catch {
-      /* the next action reports the failure */
+      // The screen keeps the game it has; say the refresh did not land so the numbers are not silently stale.
+      notify("Couldn't refresh your game. What you see may be out of date.", SIM_NEGATIVE_TONE);
     }
-  }, [gameId]);
+  }, [gameId, notify]);
 
   // A small action's own response already carries the header slice it changed (`delta`), so right after one
   // the screen applies that and confirms with the server in the background instead of waiting on a second request.
@@ -249,7 +251,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
 
   const call = useSimGameCall(
     onGate,
-    (message) => notify(message, "danger"),
+    (message) => notify(message, SIM_NEGATIVE_TONE),
     () => {
       notify("The game changed somewhere else. We reloaded it. Try again.", "warning");
       void fetchGame();
@@ -305,9 +307,9 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
       const list = await api.listSimGames();
       setGames(list.games ?? []);
     } catch {
-      /* best effort */
+      notify("Couldn't refresh your saved games.", SIM_NEGATIVE_TONE);
     }
-  }, []);
+  }, [notify]);
 
   async function deleteSaved(id: string): Promise<boolean> {
     setDeletingId(id);
@@ -323,7 +325,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
       } else if (gate.kind === "unavailable" && gate.cause === "busy") {
         notify("The simulator is busy right now. Try again in a few seconds.", "warning");
       } else {
-        notify("Could not delete the game. Try again.", "danger");
+        notify("Could not delete the game. Try again.", SIM_NEGATIVE_TONE);
       }
     } catch (error) {
       const failure = simGameDeleteFailure(error);
@@ -403,7 +405,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
       return;
     }
     if (blockers.length) {
-      notify(blockers[0].message, "danger");
+      notify(blockers[0].message, SIM_NEGATIVE_TONE);
       dispatch({ type: "tab", tab: "team" });
       return;
     }

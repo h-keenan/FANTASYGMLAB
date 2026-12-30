@@ -1,5 +1,6 @@
 "use client";
 
+import { simErrorText } from "@/lib/simErrorText";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
@@ -27,7 +28,7 @@ import {
 export const muted = { color: "var(--color-text-secondary)" } as const;
 
 export function failureText(error: unknown): string {
-  return error instanceof Error && error.message ? error.message : "Could not reach FantasyDesk. Try again.";
+  return simErrorText(error, "Could not reach FantasyDesk. Try again.");
 }
 
 function InfoGlyph() {

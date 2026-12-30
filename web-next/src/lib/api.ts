@@ -5669,14 +5669,16 @@ export const api = {
     authorizedRequest<SimGameTypes.SimGameResponse>(simDynastyPaths(gameId).startSeason, { method: "POST", jsonBody: {} }),
   getSimDynasty: (gameId: string) => authorizedRequest<SimGameTypes.SimDynastyResponse>(simDynastyPaths(gameId).dynasty),
 
-  getLeagueDraftCenter: (leagueId: string, lens: string = "Dynasty") =>
+  getLeagueDraftCenter: (leagueId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<DraftCenterResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/draft-center?lens=${encodeURIComponent(lens)}`,
+      { signal },
     ),
 
-  getLeagueDraftPicks: (leagueId: string, lens: string = "Dynasty") =>
+  getLeagueDraftPicks: (leagueId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<DraftPicksResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/draft-picks?lens=${encodeURIComponent(lens)}`,
+      { signal },
     ),
 
   // Trade Analyzer (Revision 15) — roster-browse identity data, same three
@@ -5912,8 +5914,8 @@ export const api = {
     ),
 
   // Live Draft (Revision 21) — see LiveDraftStateResponse's own comment.
-  getLiveDraftDiscovery: (leagueId: string) =>
-    authorizedRequest<LiveDraftDiscoveryResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/live-draft`),
+  getLiveDraftDiscovery: (leagueId: string, signal?: AbortSignal) =>
+    authorizedRequest<LiveDraftDiscoveryResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/live-draft`, { signal }),
   getLiveDraftState: (leagueId: string, draftId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<LiveDraftStateResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/live-draft/${encodeURIComponent(draftId)}?lens=${encodeURIComponent(lens)}`,

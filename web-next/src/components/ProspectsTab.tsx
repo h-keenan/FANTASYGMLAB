@@ -1,5 +1,6 @@
 "use client";
 
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { useEffect, useMemo, useState } from "react";
 
 import { api, type CollegeProspectsResponse, type DraftPickAsset, type PositionNeedGroup } from "@/lib/api";
@@ -31,7 +32,7 @@ export function ProspectsTab({ leagueId, lens }: { leagueId?: string; lens: stri
         if (!cancelled) setData(result);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load College Scouting.");
+        if (!cancelled) setError(toUserErrorMessage(err, "Could not load College Scouting."));
       });
     return () => {
       cancelled = true;

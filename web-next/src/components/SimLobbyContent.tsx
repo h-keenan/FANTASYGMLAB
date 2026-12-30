@@ -295,8 +295,9 @@ export function SimLobbyDetail({ code }: { code: string }) {
       } else setError(lobbyReasonMessage(res.reason));
     } catch (e) {
       setError(failureText(e));
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }, []);
 
   // Start (host) or re-open (member) the league: both answer with the lobby carrying the caller's own save, which is the draft.
@@ -313,8 +314,9 @@ export function SimLobbyDetail({ code }: { code: string }) {
     try {
       if (typeof navigator.share === "function") await navigator.share({ text });
       else await navigator.clipboard.writeText(text);
-    } catch {
-      // Dismissed or unavailable: the code and link are on screen.
+    } catch (e) {
+      // Closing the share sheet is not a failure; anything else says so (the code and link are on screen).
+      if (!(e instanceof DOMException && e.name === "AbortError")) setError("Couldn't share the link. The code is on screen to share by hand.");
     }
   };
 
@@ -324,7 +326,8 @@ export function SimLobbyDetail({ code }: { code: string }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // No clipboard permission: the link is selectable on screen.
+      // No clipboard permission: say so, the link is selectable on screen.
+      setError("Couldn't copy the link. Select it on screen and copy it by hand.");
     }
   };
 

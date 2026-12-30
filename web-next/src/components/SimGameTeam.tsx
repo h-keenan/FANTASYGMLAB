@@ -1,5 +1,6 @@
 "use client";
 
+import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
 import { useCallback, useEffect, useState } from "react";
 
 import { createSingleFlight } from "@/lib/latestRequest";
@@ -206,9 +207,9 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
       />
 
       {overLimit ? (
-        <AccentCard accent={limitBlocks ? "var(--color-danger)" : "var(--color-warning)"} compact as="div">
+        <AccentCard accent="var(--color-warning)" compact as="div">
           <div className="flex items-start gap-2">
-            <ReviewGlyphChip glyph="injury" tone={limitBlocks ? "danger" : "warning"} size={24} />
+            <ReviewGlyphChip glyph="injury" tone="warning" size={24} />
             <p className={limitBlocks ? "text-sm font-bold flex-1 min-w-0" : "text-xs font-bold flex-1 min-w-0"} role={limitBlocks ? "alert" : "status"} data-testid="over-limit-note">
               {limitBlocks
                 ? `Roster over the limit: cut ${game.pending?.cuts_needed} player${game.pending?.cuts_needed === 1 ? "" : "s"} from your bench before you advance.`
@@ -273,7 +274,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
         title={<span className="inline-flex items-center gap-2"><SimGlyph name="bye" size={14} />Bench</span>}
         parts={simBenchParts(bench, lineup.roster_size, lineup.roster_limit)}
         wrapSummary
-        tone={overLimit ? "danger" : "muted"}
+        tone={overLimit ? SIM_NEGATIVE_TONE : "muted"}
         defaultOpen
       >
         <div className="flex min-w-0 flex-col gap-1">

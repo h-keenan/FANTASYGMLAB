@@ -155,7 +155,7 @@ describe("WaiversContent", () => {
   it("preserves the exact waiver-claim disclosure", () => {
     renderOpen(<WaiversContent leagueName="Dynasty Overlords" data={BASE_RESPONSE} />);
 
-    expect(screen.getByText("Place claims in Sleeper — we don't submit them.")).toBeInTheDocument();
+    expect(screen.getByText("Place claims in Sleeper. We don't submit them.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /How Priority Adds rank/i }));
     expect(
       screen.getByText(
@@ -172,7 +172,7 @@ describe("WaiversContent", () => {
     unmount();
     renderOpen(<WaiversContent leagueId="espn:42654852:2026" leagueName="L" data={BASE_RESPONSE} />);
     expect(screen.queryAllByRole("link").filter((link) => link.getAttribute("href")?.includes("sleeper.com"))).toHaveLength(0);
-    expect(screen.getByText("Place claims in ESPN — we don't submit them.")).toBeInTheDocument();
+    expect(screen.getByText("Place claims in ESPN. We don't submit them.")).toBeInTheDocument();
     expect(screen.queryByText(/Sleeper/)).toBeNull();
   });
 

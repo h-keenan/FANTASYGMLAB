@@ -68,7 +68,8 @@ export function FriendLeagueInvite({ code }: { code: string }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
-      // No clipboard permission: the link is selectable on screen.
+      // No clipboard permission: say so, the link is on screen to copy by hand.
+      setError("Couldn't copy the link. Select it on screen and copy it by hand.");
     }
   };
 

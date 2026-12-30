@@ -1,6 +1,7 @@
 "use client";
 
 
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { api } from "@/lib/api";
@@ -134,7 +135,7 @@ export function StorylinesTab({
         if (!cancelled) setData(response);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load league storylines.");
+        if (!cancelled) setError(toUserErrorMessage(err, "Could not load league storylines."));
       });
     return () => {
       cancelled = true;

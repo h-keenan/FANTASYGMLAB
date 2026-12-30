@@ -1,5 +1,6 @@
 "use client";
 
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { PAGE_TITLES } from "@/lib/pageCopy";
 import { PageTitle } from "@/components/PageTitle";
 import { useState } from "react";
@@ -79,7 +80,7 @@ export function GuessThePlayerLeaderboardContent({ leagueId }: { leagueId: strin
     () => api.getGuessThePlayerLeaderboard(leagueId),
     leagueId,
     0,
-    (caught) => (caught instanceof Error ? caught.message : "Could not load the leaderboard."),
+    (caught) => (toUserErrorMessage(caught, "Could not load the leaderboard.")),
   );
 
   if (load.status === "loading") {

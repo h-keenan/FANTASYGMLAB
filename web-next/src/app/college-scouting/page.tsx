@@ -1,5 +1,6 @@
 "use client";
 
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -50,7 +51,7 @@ export default function CollegeScoutingPage() {
         if (!cancelled) setData(result);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load College Scouting.");
+        if (!cancelled) setError(toUserErrorMessage(err, "Could not load College Scouting."));
       });
 
     return () => {

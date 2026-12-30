@@ -366,14 +366,14 @@ export function WaiverExploreTable({ players, board, limit = 60 }: { players: Re
         <table className="w-full text-sm" style={{ borderCollapse: "collapse", minWidth: "34rem" }}>
           <thead>
             <tr style={{ color: "var(--color-text-muted)" }}>
-              <th className="text-caption  font-bold text-left px-2 py-1">Player</th>
-              <th className={th}>Usage</th>
-              <th className={th}>PPG</th>
-              <th className={th}>Rank</th>
-              <th className={th}>Sched</th>
-              <th className={th}>Value</th>
-              <th className={th}>Gain</th>
-              <th className={th}>Fits</th>
+              <th scope="col" className="text-caption  font-bold text-left px-2 py-1">Player</th>
+              <th scope="col" className={th}>Usage</th>
+              <th scope="col" className={th}>PPG</th>
+              <th scope="col" className={th}>Rank</th>
+              <th scope="col" className={th}>Sched</th>
+              <th scope="col" className={th}>Value</th>
+              <th scope="col" className={th}>Gain</th>
+              <th scope="col" className={th}>Fits</th>
             </tr>
           </thead>
           <tbody className="enter-list">
