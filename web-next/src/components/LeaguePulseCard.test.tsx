@@ -158,7 +158,7 @@ describe("LeaguePulseCard", () => {
     vi.mocked(api.getTeamRankings).mockRejectedValue(new Error("down"));
     const { container } = render(<LeaguePulseCard lens="Dynasty" leagueId="abc" />);
     expect(container).toBeEmptyDOMElement();
-    await waitFor(() => expect(api.getTeamRankings).toHaveBeenCalledWith("abc"));
+    await waitFor(() => expect(api.getTeamRankings).toHaveBeenCalledWith("abc", "Dynasty"));
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -200,10 +200,10 @@ describe("LeaguePulseCard", () => {
   it("refetches when the leagueId prop changes", async () => {
     vi.mocked(api.getTeamRankings).mockResolvedValue(response([team({ transaction_activity_count: 5 })]));
     const { rerender } = render(<LeaguePulseCard lens="Dynasty" leagueId="abc" />);
-    await waitFor(() => expect(api.getTeamRankings).toHaveBeenCalledWith("abc"));
+    await waitFor(() => expect(api.getTeamRankings).toHaveBeenCalledWith("abc", "Dynasty"));
 
     rerender(<LeaguePulseCard lens="Dynasty" leagueId="xyz" />);
-    await waitFor(() => expect(api.getTeamRankings).toHaveBeenCalledWith("xyz"));
+    await waitFor(() => expect(api.getTeamRankings).toHaveBeenCalledWith("xyz", "Dynasty"));
     expect(api.getTeamRankings).toHaveBeenCalledTimes(2);
   });
 });

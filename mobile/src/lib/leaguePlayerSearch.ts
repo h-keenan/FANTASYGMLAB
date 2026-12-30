@@ -53,14 +53,14 @@ export function useLeaguePlayerSearchState(
   leagueId: string,
   lens: ValuationLens,
   query: string,
-  options?: { availableOnly?: boolean },
-): { players: RankedPlayer[]; pending: boolean; failed: boolean; retry: () => void } {
+  options?: { availableOnly?: boolean; /** Bumped by the caller's Try again: reads the same search once more. */ attempt?: number },
+): { players: RankedPlayer[]; pending: boolean; failed: boolean } {
   // Results are stored with the key they answer, so a short/changed query is
   // derived to [] at render time instead of calling setState inside the effect.
   const [answer, setAnswer] = useState<{ key: string; players: RankedPlayer[]; failed?: boolean }>({ key: '', players: [] });
-  const [attempt, setAttempt] = useState(0);
   const term = query.trim();
   const availableOnly = options?.availableOnly === true;
+  const attempt = options?.attempt ?? 0;
   const key = `${leagueId}|${lens}|${availableOnly}|${term}|${attempt}`;
   useEffect(() => {
     if (!leagueId || term.length < PLAYER_SEARCH_MIN_CHARS) return;
@@ -83,12 +83,7 @@ export function useLeaguePlayerSearchState(
   }, [leagueId, lens, term, key, availableOnly]);
   const active = Boolean(leagueId) && term.length >= PLAYER_SEARCH_MIN_CHARS;
   const answered = active && answer.key === key;
-  return {
-    players: answered ? answer.players : EMPTY,
-    pending: active && !answered,
-    failed: answered && Boolean(answer.failed),
-    retry: () => setAttempt((n) => n + 1),
-  };
+  return { players: answered ? answer.players : EMPTY, pending: active && !answered, failed: answered && Boolean(answer.failed) };
 }
 
 /** Players only; see useLeaguePlayerSearchState. */
@@ -96,7 +91,7 @@ export function useLeaguePlayerSearch(
   leagueId: string,
   lens: ValuationLens,
   query: string,
-  options?: { availableOnly?: boolean },
+  options?: { availableOnly?: boolean; /** Bumped by the caller's Try again: reads the same search once more. */ attempt?: number },
 ): RankedPlayer[] {
   return useLeaguePlayerSearchState(leagueId, lens, query, options).players;
 }

@@ -253,7 +253,8 @@ export default function WaiversScreen({ route, navigation }: Props) {
   // server (free agents only) so a deeper free agent is still findable. IDP
   // free agents are already loaded in full, so they need no server search.
   const idpTab = isIdpPositionFilter(position);
-  const searchState = useLeaguePlayerSearchState(idpTab ? '' : leagueId, lens, search, { availableOnly: true });
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const searchState = useLeaguePlayerSearchState(idpTab ? '' : leagueId, lens, search, { availableOnly: true, attempt: searchAttempt });
   const searchMatches = searchState.players;
   const ownRosterIds = useMemo(() => new Set((droppable?.players ?? []).map((p) => p.player_id)), [droppable]);
   const filtered = useMemo(() => {
@@ -748,7 +749,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
                   />
                 </GlassCard>
                 {searchState.failed ? (
-                  <RefreshFailedStrip text="Couldn't search every free agent." onRetry={searchState.retry} testID="waiver-search-failed" />
+                  <RefreshFailedStrip text="Couldn't search every free agent." onRetry={() => setSearchAttempt((n) => n + 1)} testID="waiver-search-failed" />
                 ) : null}
                 {waiverBoard ? (
                   <ExploreAllHeader board={waiverBoard} count={filtered.length} sort={exploreSort} onSort={setExploreSort} />
@@ -769,7 +770,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
           renderItem={renderFreeAgentItem}
           ListEmptyComponent={
             !showBody ? null : tab === 'explore' && searchState.pending ? (
-              <AppText style={styles.secondaryCaption}>Searching all free agents...</AppText>
+              <SkeletonList label="matching free agents" count={3} />
             ) : tab === 'explore' && searchState.failed ? null : tab === 'explore' ? (
               <EmptyState
                 icon="search-outline"

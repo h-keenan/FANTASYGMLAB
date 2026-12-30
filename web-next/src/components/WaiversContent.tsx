@@ -66,7 +66,7 @@ import { PlayerName } from "@/components/PlayerName";
 import { MONEY_COLOR, Money } from "@/components/Money";
 import { TickNumber } from "@/components/TickNumber";
 import { formatMoney } from "@/lib/money";
-import { SkeletonList } from "@/components/Skeleton";
+import { SkeletonList, SkeletonText } from "@/components/Skeleton";
 import { Collapse } from "@/components/ui/Presence";
 import { SurfaceChipRow } from "@/components/ui/SurfaceChips";
 import { faabConfidenceHint, rosterRoomChip, waiverContextChips } from "@/lib/computedSurface";
@@ -521,9 +521,9 @@ const BEST_AVAILABLE_POSITIONS = ["QB", "RB", "WR", "TE", "K"];
 const FREE_AGENT_LIST_PAGE_ROWS = 60;
 const FILTER_POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K"];
 
-/** The free-agent list's empty line. A search still running, or one that failed, never reads as "no players". */
+/** The free-agent list's empty line. A search still running (a loading skeleton), or one that failed (the strip above), never reads as "no players". */
 function SearchEmpty({ pending, failed }: { pending: boolean; failed: boolean }) {
-  if (pending) return <p role="status" className="m-0 text-sm" style={{ color: "var(--color-text-muted)" }}>Searching all free agents...</p>;
+  if (pending) return <SkeletonList label="matching free agents" count={3} />;
   if (failed) return null; // the failed-search strip above the list says so and offers Try again
   return <EmptyState title="No free agents match." />;
 }
@@ -631,7 +631,8 @@ export function WaiversContent({
   // The loaded wire is the top free agents; a typed search also asks the server (free agents only) so a deeper one is still
   // findable. IDP free agents are loaded in full, so they need no server search. App twin: WaiversScreen.
   const idpTab = isIdpPositionFilter(position);
-  const searchState = useLeaguePlayerSearchState(idpTab || !leagueId || !lens ? "" : leagueId, lens ?? "", search, { availableOnly: true });
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const searchState = useLeaguePlayerSearchState(idpTab || !leagueId || !lens ? "" : leagueId, lens ?? "", search, { availableOnly: true, attempt: searchAttempt });
   const ownRosterIds = useMemo(() => new Set((data.droppable_players?.players ?? []).map((p) => p.player_id)), [data.droppable_players]);
   const filteredFreeAgents = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -838,12 +839,8 @@ export function WaiversContent({
                 </Chip>
               ))}
             </div>
-            {searchState.failed ? <RefreshFailedStrip text="Couldn't search every free agent." onRetry={searchState.retry} testId="waiver-search-failed" /> : null}
-            {searchState.pending && filteredFreeAgents.length > 0 ? (
-              <p role="status" className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
-                Searching all free agents...
-              </p>
-            ) : null}
+            {searchState.failed ? <RefreshFailedStrip text="Couldn't search every free agent." onRetry={() => setSearchAttempt((n) => n + 1)} testId="waiver-search-failed" /> : null}
+            {searchState.pending && filteredFreeAgents.length > 0 ? <SkeletonText label="more free agents" lines={1} /> : null}
           </>
         ) : null}
       </div>

@@ -793,7 +793,7 @@ describe("WaiversContent surfaced computed fields", () => {
       const spy = vi.spyOn(api, "searchLeaguePlayers").mockImplementation(() => new Promise((_, r) => { reject = r; }));
       openExplore();
       fireEvent.change(screen.getByPlaceholderText("Search free agents"), { target: { value: "Zzzz" } });
-      expect(await screen.findByText("Searching all free agents...")).toBeInTheDocument();
+      expect(await screen.findByRole("status", { name: "Loading matching free agents" })).toBeInTheDocument();
       expect(screen.queryByText("No free agents match.")).not.toBeInTheDocument();
       await waitFor(() => expect(spy).toHaveBeenCalled());
       reject(new Error("offline"));
