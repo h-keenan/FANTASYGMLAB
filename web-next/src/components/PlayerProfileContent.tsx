@@ -319,7 +319,7 @@ export function PlayerProfileContent({
           />
           <PlayerStatTiles tiles={tiles} />
           <div className="pqv-actions pp-order-5" data-testid="player-actions">
-            <PlayerLeagueActions leagueId={leagueId} leagueName={leagueName} playerId={player.player_id} sourceSurface="player_profile" />
+            <PlayerLeagueActions leagueId={leagueId} leagueName={leagueName} playerId={player.player_id} sourceSurface="player_profile" showUntouchable />
             <SharePlayerButton player={player} leagueId={leagueId} lens={lens} />
             <ButtonLink
               variant="secondary"
