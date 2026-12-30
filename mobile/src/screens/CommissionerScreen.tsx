@@ -112,7 +112,7 @@ export default function CommissionerScreen({ route, navigation }: Props) {
   if (!ruleReady || query.isLoading) {
     body = <SkeletonList label="league integrity" count={5} />;
   } else if (query.error || !data) {
-    body = <ErrorState title="Couldn't load League integrity" message={toUserErrorMessage(query.error, 'Failed to load League integrity.')} />;
+    body = <ErrorState title="Couldn't load League integrity" message={toUserErrorMessage(query.error, 'Failed to load League integrity.')} onRetry={() => void query.refetch()} />;
   } else if (data.is_premium === false) {
     body = (
       <PremiumLock
@@ -136,7 +136,7 @@ export default function CommissionerScreen({ route, navigation }: Props) {
   return (
     <View style={[styles.root, { paddingTop: headerHeight }]}>
       <GridBackground />
-      <ScrollView {...FOOTER_SCROLL} contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}>
+      <ScrollView {...FOOTER_SCROLL} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}>
         {body}
         {data && !query.isLoading && data.is_premium !== false ? <LineupCheck leagueId={leagueId} leagueName={leagueName} lens={lens} /> : null}
         {data && !query.isLoading && data.is_premium !== false ? <VetoCalculator leagueId={leagueId} lens={lens} /> : null}

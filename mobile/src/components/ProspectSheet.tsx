@@ -100,6 +100,7 @@ export default function ProspectSheet({
   const { openPlayer } = usePlayerQuickView();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [state, setState] = useState<LoadState>({ profile: null, failed: false, done: false });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -113,7 +114,7 @@ export default function ProspectSheet({
     return () => {
       cancelled = true;
     };
-  }, [prospect.id]);
+  }, [prospect.id, attempt]);
 
   const { profile } = state;
   const handOffId = handOffPlayerId(prospect) ?? (profile?.prospect?.drafted ? handOffPlayerId(profile.prospect) : null);
@@ -208,7 +209,16 @@ export default function ProspectSheet({
 
   const stats = (() => {
     if (!state.done) return <SkeletonBlock height={160} />;
-    if (state.failed) return <EmptyState icon="alert-circle-outline" title="Could not load stats" subtitle="Close the sheet and open him again." />;
+    if (state.failed) return <EmptyState
+          icon="alert-circle-outline"
+          title="Could not load stats"
+          subtitle="Check your connection and try again."
+          actionLabel="Try again"
+          onPressAction={() => {
+            setState({ profile: null, failed: false, done: false });
+            setAttempt((n) => n + 1);
+          }}
+        />;
     const seasons = profile?.seasons ?? [];
     const series = prospectWeeklySeries(profile?.weekly ?? null);
     if (seasons.length === 0 && !series) {

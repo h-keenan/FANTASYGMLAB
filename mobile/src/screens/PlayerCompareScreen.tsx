@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AnalyticsSection from '../components/AnalyticsSection';
 import ValueStat from '../components/ValueStat';
 import { SkeletonText } from '../components/Skeleton';
+import ErrorState from '../components/ErrorState';
 import OvrGauge from '../components/OvrGauge';
 import CompareSharePreviewModal from '../components/CompareSharePreviewModal';
 import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
@@ -312,6 +313,8 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   const [weeks, setWeeks] = useState<[WeeklyStatPoint[], WeeklyStatPoint[]] | null>(null);
   const [schedules, setSchedules] = useState<[ScheduleWeek[], ScheduleWeek[]] | null>(null);
   const [loadingCompare, setLoadingCompare] = useState(false);
+  const [compareFailed, setCompareFailed] = useState(false);
+  const [compareAttempt, setCompareAttempt] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
 
   useScreenHeaderTitle(navigation, PAGE_TITLES.playerCompare, leagueName);
@@ -351,6 +354,7 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
     }
     let cancelled = false;
     setLoadingCompare(true);
+    setCompareFailed(false);
     Promise.all([api.getPlayerQuickView(playerA.player_id), api.getPlayerQuickView(playerB.player_id)])
       .then(([a, b]) => {
         if (cancelled) return;
@@ -360,7 +364,9 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
         ]);
       })
       .catch(() => {
-        if (!cancelled) setSides(null);
+        if (cancelled) return;
+        setSides(null);
+        setCompareFailed(true);
       })
       .finally(() => {
         if (!cancelled) setLoadingCompare(false);
@@ -375,7 +381,7 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [playerA, playerB]);
+  }, [playerA, playerB, compareAttempt]);
 
   // Typed searches also ask the server, so players below the loaded rankings window are found.
   const searchMatches = useLeaguePlayerSearch(leagueId, 'Dynasty', picking ? pickSearch : '');
@@ -466,6 +472,7 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
               </View>
             ) : null}
             {loadingCompare && !sides ? <SkeletonText label="the comparison" lines={3} /> : null}
+            {compareFailed && !sides ? <ErrorState compact title="Couldn't load this comparison" message="Check your connection and try again." onRetry={() => setCompareAttempt((n) => n + 1)} /> : null}
             <GlassCard style={styles.gridCard}>
               <View style={styles.row}>
                 <PlayerName name={playerA.name} style={styles.gridName} />

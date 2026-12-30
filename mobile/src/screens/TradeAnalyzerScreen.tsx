@@ -169,6 +169,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
   const [notReadyReason, setNotReadyReason] = useState<string | null>(null);
   const [myRosterIds, setMyRosterIds] = useState<Set<string>>(new Set());
   const [myRosterId, setMyRosterId] = useState('');
@@ -248,6 +249,9 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
 
   useEffect(() => {
     let cancelled = false;
+    // A new league lens (or "Try again" / "Check again") reads everything again: drop the last failure and the last "not ready" note first.
+    setError(null);
+    setNotReadyReason(null);
     (async () => {
       try {
         const [myRoster, rankingsResult, usersResult, rostersResult, picksResult, teamProfilesResult, idpResult] = await Promise.all([
@@ -313,7 +317,11 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     return () => {
       cancelled = true;
     };
-  }, [leagueId, lens]);
+  }, [leagueId, lens, reloadToken]);
+  const reload = () => {
+    setLoading(true);
+    setReloadToken((n) => n + 1);
+  };
 
   // "Add to Trade" quick-add — once per player id, after the first load
   // (needs myRosterIds/otherTeams to know whose player this is). Mirrors web
@@ -552,7 +560,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   if (error) {
     return (
       <View style={styles.center}>
-        <ErrorState title="Couldn't load the trade analyzer" message={error} />
+        <ErrorState title="Couldn't load the trade analyzer" message={error} onRetry={reload} />
       </View>
     );
   }
@@ -560,7 +568,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   if (notReadyReason) {
     return (
       <View style={styles.center}>
-        <EmptyState icon="time-outline" title="Not ready yet" subtitle={NOT_READY_MESSAGES[notReadyReason] ?? "Couldn't verify your roster in this league."} />
+        <EmptyState icon="time-outline" title="Not ready yet" subtitle={NOT_READY_MESSAGES[notReadyReason] ?? "Couldn't verify your roster in this league."} actionLabel="Check again" onPressAction={reload} />
       </View>
     );
   }

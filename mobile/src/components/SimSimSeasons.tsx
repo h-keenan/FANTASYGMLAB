@@ -25,6 +25,7 @@ export function SimSimSeasons({ gameId, playerId }: { gameId: string; playerId: 
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const [seasons, setSeasons] = useState<SimHistorySeason[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,9 +42,20 @@ export function SimSimSeasons({ gameId, playerId }: { gameId: string; playerId: 
     return () => {
       cancelled = true;
     };
-  }, [gameId, playerId]);
+  }, [gameId, playerId, attempt]);
 
-  if (failed) return <ErrorState title={SIM_LOAD_ERROR.simSeasons} message="Check your connection and try again." />;
+  if (failed) {
+    return (
+      <ErrorState
+        title={SIM_LOAD_ERROR.simSeasons}
+        message="Check your connection and try again."
+        onRetry={() => {
+          setFailed(false);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
   if (seasons == null) return <SkeletonCard rows={2} />;
   return (
     <PqvSection title="Sim seasons">

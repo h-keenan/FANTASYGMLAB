@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
@@ -243,11 +243,18 @@ export function SimPlayerSheet({ gameId, player, onClose, actions, startYear, se
 interface SimPlayerDetailState {
   data: SimPlayerDetailResponse | null;
   failed: boolean;
+  /** Read it again after a failure (the outlook section's "Try again"). */
+  retry?: () => void;
 }
 
 function useSimPlayerDetail(gameId: string, playerId: string): SimPlayerDetailState {
   const key = `${gameId}/${playerId}`;
   const [state, setState] = useState<SimPlayerDetailState & { key: string }>({ data: null, failed: false, key: '' });
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setState({ data: null, failed: false, key: '' });
+    setAttempt((n) => n + 1);
+  }, []);
   useEffect(() => {
     let cancelled = false;
     api
@@ -261,8 +268,8 @@ function useSimPlayerDetail(gameId: string, playerId: string): SimPlayerDetailSt
     return () => {
       cancelled = true;
     };
-  }, [gameId, playerId, key]);
-  return state.key === key ? state : { data: null, failed: false };
+  }, [gameId, playerId, key, attempt]);
+  return state.key === key ? { ...state, retry } : { data: null, failed: false };
 }
 
 /**
@@ -379,7 +386,7 @@ function SimOutlookSection({ player, detail, seasonLabel }: { player: SimGamePla
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const styles = useMemo(() => createStyles(), []);
   const body = detail.data;
-  if (detail.failed) return <EmptyState icon="alert-circle-outline" title={SIM_LOAD_ERROR.outlook} subtitle="Close the sheet and open him again." />;
+  if (detail.failed) return <EmptyState icon="alert-circle-outline" title={SIM_LOAD_ERROR.outlook} subtitle="Check your connection and try again." actionLabel={detail.retry ? 'Try again' : undefined} onPressAction={detail.retry} />;
   if (!body) return <SkeletonCard rows={2} />;
   const ros = body.ros ?? null;
   const series = simWeeklySeries(body);

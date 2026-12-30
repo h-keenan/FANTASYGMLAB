@@ -43,6 +43,7 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
   const { colors } = useThemeMode();
   const { session, signInAsGuest } = useAuth();
   const [preview, setPreview] = useState<FriendPreview | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [teamName, setTeamName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,8 +60,8 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one preview per code
-  }, [code]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one preview per code (and per "Try again")
+  }, [code, attempt]);
 
   const join = async (name = teamName) => {
     setBusy(true);
@@ -104,7 +105,28 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
   }, [session, preview]);
 
   if (!preview) return <FriendScroll><SkeletonCard /></FriendScroll>;
-  if (!preview.ok) return <FriendScroll><EmptyState icon="people-outline" title="Try again in a moment" subtitle={friendReasonMessage(preview.reason)} /></FriendScroll>;
+  if (!preview.ok) {
+    // A dropped connection can be retried right here; the other reasons (no such league, full, closed) cannot change by asking again.
+    const retryable = preview.reason === 'network';
+    return (
+      <FriendScroll>
+        <EmptyState
+          icon="people-outline"
+          title="Try again in a moment"
+          subtitle={friendReasonMessage(preview.reason)}
+          actionLabel={retryable ? 'Try again' : undefined}
+          onPressAction={
+            retryable
+              ? () => {
+                  setPreview(null);
+                  setAttempt((n) => n + 1);
+                }
+              : undefined
+          }
+        />
+      </FriendScroll>
+    );
+  }
 
   const host = (preview.host_first_name || 'A').slice(0, 1).toUpperCase();
   const leagueName = preview.league_name ?? 'the league';

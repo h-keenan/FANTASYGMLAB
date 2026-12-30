@@ -104,6 +104,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
   const [picks, setPicks] = useState<DraftPickAsset[]>([]);
   const [myRosterId, setMyRosterId] = useState('');
   const [pickScope, setPickScope] = useState<PickScope>('mine');
@@ -138,6 +139,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
             api.getLiveDraftDiscovery(leagueId).catch(() => null),
           ]);
           if (cancelled) return;
+          setError(null);
           // Free callers: the Prospects tab and the pick module stay free, so keep loading what they need.
           const isLocked = result.is_premium === false;
           setLocked(isLocked ? (result.upsell ?? { title: '', body: '' }) : null);
@@ -175,8 +177,13 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
       return () => {
         cancelled = true;
       };
-    }, [leagueId]),
+    }, [leagueId, reloadToken]),
   );
+  const retry = useCallback(() => {
+    setError(null);
+    setLoading(true);
+    setReloadToken((n) => n + 1);
+  }, []);
 
   // The Prospects tab's league overlay: your needs (when loaded) and your own pick slots.
   const prospectsLens = useMemo<ScoutingLens | null>(() => {
@@ -215,7 +222,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   if (error) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
-        <ErrorState title="Couldn't load the draft center" message={error} />
+        <ErrorState title="Couldn't load the draft center" message={error} onRetry={retry} />
       </View>
     );
   }
@@ -223,7 +230,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   if (reason && !locked) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
-        <EmptyState icon="time-outline" title="Draft Center isn't ready yet" subtitle="Try again in a bit." />
+        <EmptyState icon="time-outline" title="Draft Center isn't ready yet" subtitle="Try again in a bit." actionLabel="Check again" onPressAction={retry} />
       </View>
     );
   }
