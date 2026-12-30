@@ -59,7 +59,7 @@ import {
   type SimDraftState,
   type SimGamePlayer,
 } from '../lib/simGame';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS, radii } from '../theme';
 import { playerSurname, shortPlayerName } from '../lib/playerNameDisplay';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
@@ -589,14 +589,14 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
     autoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    queueChip: { minHeight: 24, paddingHorizontal: spacing.sm, borderRadius: 12, justifyContent: 'center', backgroundColor: colors.glassInput },
+    queueChip: { minHeight: 24, paddingHorizontal: spacing.sm, borderRadius: radii.pill, justifyContent: 'center', backgroundColor: colors.glassInput },
     queueChipText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     needs: { flexDirection: 'row', gap: spacing.sm },
     need: {
       flex: 1,
       alignItems: 'center',
       paddingVertical: spacing.sm,
-      borderRadius: 12,
+      borderRadius: radii.pill,
       backgroundColor: colors.glass,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.glassBorder,

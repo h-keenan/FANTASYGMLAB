@@ -89,7 +89,7 @@ function createStyles(colors: ThemeColors) {
     round: { width: ROUND_W, alignItems: 'center', justifyContent: 'center' },
     roundText: { fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary },
     cellWrap: { width: COL, padding: 2 },
-    cell: { height: 44, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.xs },
+    cell: { height: 44, borderRadius: radii.sm, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.xs },
     cellText: { flex: 1, minWidth: 0 },
     empty: { justifyContent: 'center', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, borderStyle: 'dashed' },
     cellName: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary },

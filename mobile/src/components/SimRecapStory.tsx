@@ -76,7 +76,7 @@ function createStyles() {
     hero: { flex: 1, minHeight: 240, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     heroCompact: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.md },
     versus: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'stretch' },
-    fact: { borderRadius: 12, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderLeftWidth: 3 },
+    fact: { borderRadius: radii.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderLeftWidth: 3 },
     standing: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: spacing.sm, borderRadius: radii.sm, borderLeftWidth: 3, borderLeftColor: 'transparent' },
     cut: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 2 },
     cutLine: { flex: 1, height: 0, borderTopWidth: 1, borderStyle: 'dashed' },

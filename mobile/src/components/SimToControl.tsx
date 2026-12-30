@@ -319,6 +319,6 @@ function createStyles() {
     bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, borderWidth: 1 },
     barPrimary: { flex: 1 },
     tiles: { flexDirection: 'row', gap: spacing.sm },
-    tile: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: 12, borderWidth: 1 },
+    tile: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: radii.sm, borderWidth: 1 },
   });
 }
