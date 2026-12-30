@@ -63,26 +63,30 @@ export function TradeOddsEffect({
   receive: TradeAsset[];
   lens?: string;
 }) {
-  const [response, setResponse] = useState<TradeOddsEffectResponse | null>(null);
+  // The answer carries the trade, lens and league it was read for: an answer for anything else (the trade or lens changed, or the
+  // new read failed) is never shown under the new one.
+  const [answered, setAnswered] = useState<{ key: string; response: TradeOddsEffectResponse } | null>(null);
   const sendSplit = splitTradeAssets(send);
   const receiveSplit = splitTradeAssets(receive);
   const sendKey = sendSplit.ids.join(",");
   const receiveKey = receiveSplit.ids.join(",");
   const hasPicks = sendSplit.hasPicks || receiveSplit.hasPicks;
+  const readKey = `${leagueId}|${lens}|${sendKey}|${receiveKey}|${hasPicks}`;
 
   useEffect(() => {
     let cancelled = false;
     if (!sendKey && !receiveKey) return;
     fetchOnce(leagueId, sendKey ? sendKey.split(",") : [], receiveKey ? receiveKey.split(",") : [], hasPicks, lens)
       .then((result) => {
-        if (!cancelled) setResponse(result);
+        if (!cancelled) setAnswered({ key: readKey, response: result });
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [leagueId, sendKey, receiveKey, hasPicks, lens]);
+  }, [leagueId, sendKey, receiveKey, hasPicks, lens, readKey]);
 
+  const response = answered && answered.key === readKey && (sendKey || receiveKey) ? answered.response : null;
   if (!response) return null;
   if (response.reason === "premium_required") {
     return (

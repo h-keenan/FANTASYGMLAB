@@ -298,7 +298,10 @@ export function PlayersContent({
     () => sortPlayers(filtered, activeSortOption.key, sortMode),
     [filtered, activeSortOption.key, sortMode],
   );
-  const [rowLimit, setRowLimit] = useState(PREVIEW_ROWS);
+  // "Show more" belongs to the list it was pressed on: a new search, filter or sort starts again at the first rows.
+  const listKey = [tab, search, position, ageFilter, statusFilter, availabilityFilter, rosterFilter, activeSortOption.key, sortMode, idpSelected].join("|");
+  const [grown, setGrown] = useState<{ key: string; limit: number }>({ key: listKey, limit: PREVIEW_ROWS });
+  const rowLimit = grown.key === listKey ? grown.limit : PREVIEW_ROWS;
   const visible = sorted.slice(0, rowLimit);
   // Re-sorting / filtering glides the top rows to their new places (only the first MAX_FLIP_ROWS are marked).
   const listRef = useRef<HTMLDivElement>(null);
@@ -441,7 +444,7 @@ export function PlayersContent({
                 Showing the top {visible.length} of {filtered.length} matching players, sorted by {activeSortOption.label}
                 {activeSortOption.supportsPercentile && sortMode === "percentile" ? " percentile" : ""}.
               </p>
-              <Button variant="secondary" size="sm" onClick={() => setRowLimit((n) => n + PREVIEW_ROWS)}>
+              <Button variant="secondary" size="sm" onClick={() => setGrown({ key: listKey, limit: rowLimit + PREVIEW_ROWS })}>
                 Show more
               </Button>
             </div>

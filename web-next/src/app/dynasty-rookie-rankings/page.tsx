@@ -20,13 +20,11 @@ export const dynamic = "force-dynamic";
 async function load() {
   const moment = seasonMoment();
   if (!rookieContentInSeason(moment)) return { moment, oneQb: null, rookies: [], live: false as const };
-  try {
-    const [oneQb, superflex] = await Promise.all([fetchBoard("1qb"), fetchBoard("superflex")]);
-    const rookies = rookieRows(oneQb, superflex);
-    return { moment, oneQb, rookies, live: rookies.length >= MIN_ROOKIES };
-  } catch {
-    return { moment, oneQb: null, rookies: [], live: false as const };
-  }
+  // In season, a failed board read throws (like the sibling ranking routes): a wrong "opens after the draft" page is never served as
+  // an answer, marked noindex, or remembered. Only a board that was read and truly has no class yet renders the notice.
+  const [oneQb, superflex] = await Promise.all([fetchBoard("1qb"), fetchBoard("superflex")]);
+  const rookies = rookieRows(oneQb, superflex);
+  return { moment, oneQb, rookies, live: rookies.length >= MIN_ROOKIES };
 }
 
 export async function generateMetadata(): Promise<Metadata> {
