@@ -198,7 +198,7 @@ def announce(em: Emitter, snap: GameSnapshot, state: GameState, public: PublicIn
     locks = Locks.from_games(list(games or ()), week, now, teams, teams) if games and now is not None else None
     locked = {p for p in snap.players if locks is not None and locks.player_locked(snap, p)}
     payload: dict[str, Any] = {"now": teams, "opened": True, "locked": sorted(locked)}
-    if public is not None and public.ok:
+    if public is not None and public.ok and (public.out or state.real_out):  # an empty list changes nothing, so it is not written (a file source and a table source then write the same log)
         payload["out"] = {p: v for p, v in public.out.items() if p in snap.players}
     em.emit(week, "engine", "real_teams", **payload)
     return locked
