@@ -28,6 +28,7 @@ import {
   type SimWatchPlayer,
   type SimWatchReport,
   type SimWatchWhatIf,
+  simWatchProgress,
 } from "@/lib/simWatch";
 import { normalizeWrappedDeck, type WrappedDeck } from "@/lib/wrapped";
 
@@ -90,6 +91,8 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
   const [speed, setSpeed] = useState("1");
   const speedRef = useRef("1");
   const paused = useRef(false);
+  // Pause answers at once: the button says "Pausing" until the week in flight lands and the loop stops.
+  const [pausing, setPausing] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -100,6 +103,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
 
   async function play() {
     paused.current = false;
+    setPausing(false);
     setRunning(true);
     let game = ctx.game;
     for (let i = 0; i < MAX_WEEKS && !paused.current && mounted.current; i += 1) {
@@ -121,23 +125,25 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
       const pause = SPEEDS.find((sp) => sp.value === speedRef.current)?.pause ?? 650;
       if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
     }
-    if (mounted.current) setRunning(false);
+    if (mounted.current) {
+      setRunning(false);
+      setPausing(false);
+    }
   }
 
   // The record comes from the same answer as each results row (the game the advance call returned), not from a re-render that may lag it.
   const you = latestYou ?? ctx.game.you;
-  const total = ctx.game.settings.regular_weeks || 14;
+  const progress = simWatchProgress(lines, ctx.game.settings, running);
   const started = lines.length > 0;
   const record = you ? `${you.wins}-${you.losses}${you.ties ? `-${you.ties}` : ""}` : "0-0";
-  const weeksPlayed = Math.min(total, lines.length);
   return (
     <section className="flex flex-col gap-3" aria-label="Draft and Watch" data-testid="watch-playback">
       <p className="text-xs font-extrabold " style={eyebrow}>{started ? "Watching the season" : "Draft & Watch"}</p>
-      <h2 className="text-2xl font-extrabold">{started ? `Week ${Math.min(total, weeksPlayed + (running ? 1 : 0))} of ${total}` : "Your draft is in"}</h2>
+      <h2 className="text-2xl font-extrabold">{started ? progress.heading : "Your draft is in"}</h2>
       <div className="glass-surface flex flex-col items-center gap-3 p-4">
         <span className="text-xs font-extrabold " style={eyebrow}>Record</span>
         <span className="text-5xl font-extrabold tabular-nums" data-testid="watch-record">{record}</span>
-        <div className="h-2 w-full rounded-full" style={{ background: "var(--color-surface-muted)" }}><div className="h-2 rounded-full" style={{ width: `${(weeksPlayed / total) * 100}%`, background: "var(--color-accent)" }} /></div>
+        <div className="h-2 w-full rounded-full" style={{ background: "var(--color-surface-muted)" }}><div className="h-2 rounded-full" style={{ width: `${progress.fraction * 100}%`, background: "var(--color-accent)" }} /></div>
         <PillRow ariaLabel="Playback speed" variant="fill" options={SPEEDS.map((sp) => ({ label: sp.label, value: sp.value }))} active={speed} onSelect={(v) => { speedRef.current = v; setSpeed(v); }} />
         {sliders ? (
           <div className="flex flex-wrap justify-center gap-2">
@@ -174,7 +180,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
         </section>
       ) : null}
       {running ? (
-        <Button variant="secondary" fullWidth onClick={() => { paused.current = true; }}>Pause</Button>
+        <Button variant="secondary" fullWidth disabled={pausing} onClick={() => { paused.current = true; setPausing(true); }}>{pausing ? "Pausing after this week" : "Pause"}</Button>
       ) : (
         <Button fullWidth onClick={() => void play()}>{started ? "Keep going" : "Sim the season"}</Button>
       )}

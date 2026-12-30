@@ -36,6 +36,7 @@ import {
   type SimWatchPlayer,
   type SimWatchReport,
   type SimWatchWhatIf,
+  simWatchProgress,
 } from '../lib/simWatch';
 import { normalizeWrappedDeck, type WrappedDeck } from '../lib/wrapped';
 
@@ -91,6 +92,8 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
   const [speed, setSpeed] = useState('1');
   const speedRef = useRef('1');
   const paused = useRef(false);
+  // Pause answers at once: the button says "Pausing" until the week in flight lands and the loop stops.
+  const [pausing, setPausing] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -101,6 +104,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
 
   async function play() {
     paused.current = false;
+    setPausing(false);
     setRunning(true);
     let game = ctx.game;
     for (let i = 0; i < MAX_WEEKS && !paused.current && mounted.current; i += 1) {
@@ -122,23 +126,25 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
       const pause = SPEEDS.find((sp) => sp.value === speedRef.current)?.pause ?? 650;
       if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
     }
-    if (mounted.current) setRunning(false);
+    if (mounted.current) {
+      setRunning(false);
+      setPausing(false);
+    }
   }
 
   // The record comes from the same answer as each results row (the game the advance call returned), not from a re-render that may lag it.
   const you = latestYou ?? ctx.game.you;
-  const total = ctx.game.settings.regular_weeks || 14;
+  const progress = simWatchProgress(lines, ctx.game.settings, running);
   const started = lines.length > 0;
   const record = you ? `${you.wins}-${you.losses}${you.ties ? `-${you.ties}` : ''}` : '0-0';
-  const weeksPlayed = Math.min(total, lines.length);
   return (
     <View style={styles.gap} testID="watch-playback">
       <AppText style={styles.label}>{started ? 'WATCHING THE SEASON' : 'DRAFT & WATCH'}</AppText>
-      <AppText style={styles.hero}>{started ? `Week ${Math.min(total, weeksPlayed + (running ? 1 : 0))} of ${total}` : 'Your draft is in'}</AppText>
+      <AppText style={styles.hero}>{started ? progress.heading : 'Your draft is in'}</AppText>
       <View style={[styles.card, styles.center]}>
         <AppText style={styles.label}>RECORD</AppText>
         <AppText style={styles.record}>{record}</AppText>
-        <View style={styles.track}><View style={{ height: 8, borderRadius: 4, width: `${(weeksPlayed / total) * 100}%`, backgroundColor: colors.accent }} /></View>
+        <View style={styles.track}><View style={{ height: 8, borderRadius: 4, width: `${progress.fraction * 100}%`, backgroundColor: colors.accent }} /></View>
         <SegmentedTabBar<string>
           options={SPEEDS.map((sp) => ({ key: sp.value, label: sp.label }))}
           active={speed}
@@ -176,7 +182,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
           ))}
         </View>
       ) : null}
-      {running ? <Button label="Pause" variant="secondary" onPress={() => { paused.current = true; }} /> : <Button label={started ? 'Keep going' : 'Sim the season'} onPress={() => void play()} />}
+      {running ? <Button label={pausing ? 'Pausing after this week' : 'Pause'} variant="secondary" disabled={pausing} onPress={() => { paused.current = true; setPausing(true); }} /> : <Button label={started ? 'Keep going' : 'Sim the season'} onPress={() => void play()} />}
     </View>
   );
 }
