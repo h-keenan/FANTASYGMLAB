@@ -1,11 +1,13 @@
 import { ModalSafeArea } from './ModalSafeArea';
-import React, { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useId, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import AppText from './AppText';
 import FrostedBackdrop from './FrostedBackdrop';
 import Button from './Button';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { bannerHosts } from '../lib/simBannerHost';
+import { popupHosts } from '../lib/popupHosts';
 import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -13,6 +15,9 @@ import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
  * decisions: themed, a short title and message, and up to three buttons stacked (the cancel last, a destructive one red).
  * `const dialog = useDialog(); dialog.confirm({ title, message, actions })`. One dialog at a time; a newer one replaces the
  * current. Failures and confirmations that need no button go through `notify` (NoticeToast) instead.
+ *
+ * One native Modal at a time (lib/nestedLayers.ts): while a pop-up is open the dialog is a LAYER of that pop-up's Modal (above its
+ * content, Android Back closes it first); it opens a Modal of its own only when no pop-up is shown.
  */
 /** `keepOpen`: the button does its job (e.g. opens a store page) and the dialog stays, so the person can still decide. */
 export type DialogAction = { text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void; keepOpen?: boolean };
@@ -42,7 +47,45 @@ function DialogView({ options, onClose }: { options: DialogOptions | null; onClo
   const { colors } = useThemeMode();
   const { height } = useWindowDimensions();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  if (!options) return null;
+  const layerId = useId();
+  const topPopup = useSyncExternalStore(bannerHosts.subscribe, bannerHosts.top, () => null);
+  const host = topPopup !== null ? popupHosts.get(topPopup) ?? null : null;
+  const cancel = options?.actions.find((a) => a.style === 'cancel');
+  const dismiss = () => {
+    if (!options) return;
+    if (cancel) {
+      if (!cancel.keepOpen) onClose();
+      cancel.onPress?.();
+    } else onClose();
+  };
+  const body = options ? (
+    <View style={styles.backdrop}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityLabel="Close" accessibilityRole="button" />
+      <DialogCard options={options} height={height} onClose={onClose} styles={styles} />
+    </View>
+  ) : null;
+  const hosted = options !== null && host !== null;
+  useLayoutEffect(() => {
+    if (!hosted || !host) return;
+    host.set({
+      id: layerId,
+      node: body,
+      close: dismiss,
+    });
+  });
+  useLayoutEffect(() => {
+    if (!hosted || !host) return;
+    return () => host.remove(layerId);
+  }, [hosted, host, layerId]);
+  if (!options || hosted) return null;
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={dismiss} statusBarTranslucent>
+      <ModalSafeArea>{body}</ModalSafeArea>
+    </Modal>
+  );
+}
+
+function DialogCard({ options, height, onClose, styles }: { options: DialogOptions; height: number; onClose: () => void; styles: ReturnType<typeof createStyles> }) {
   const cancel = options.actions.find((a) => a.style === 'cancel');
   const others = options.actions.filter((a) => a.style !== 'cancel');
   const run = (a: DialogAction) => {
@@ -53,29 +96,22 @@ function DialogView({ options, onClose }: { options: DialogOptions | null; onClo
   // for a side action that would outrank Cancel.
   const hasDestructive = others.some((a) => a.style === 'destructive');
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => (cancel ? run(cancel) : onClose())} statusBarTranslucent>
-      <ModalSafeArea>
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={() => (cancel ? run(cancel) : onClose())} accessibilityLabel="Close" accessibilityRole="button" />
-        <View style={styles.card} accessibilityViewIsModal accessibilityRole="alert" testID="dialog">
-          <FrostedBackdrop radius={radii.lg} />
-          <AppText style={styles.title}>{options.title}</AppText>
-          {/* A long message (or a big text size) scrolls inside the card, so the buttons below are always reachable. */}
-          {options.message ? (
-            <ScrollView style={{ maxHeight: Math.round(height * 0.45), flexGrow: 0 }} showsVerticalScrollIndicator>
-              <AppText style={styles.message}>{options.message}</AppText>
-            </ScrollView>
-          ) : null}
-          <View style={styles.actions}>
-            {others.map((a) => (
-              <Button key={a.text} label={a.text} variant={a.style === 'destructive' ? 'danger' : hasDestructive ? 'secondary' : 'primary'} onPress={() => run(a)} />
-            ))}
-            {cancel ? <Button label={cancel.text} variant="secondary" onPress={() => run(cancel)} /> : null}
-          </View>
-        </View>
+    <View style={styles.card} accessibilityViewIsModal accessibilityRole="alert" testID="dialog">
+      <FrostedBackdrop radius={radii.lg} />
+      <AppText style={styles.title}>{options.title}</AppText>
+      {/* A long message (or a big text size) scrolls inside the card, so the buttons below are always reachable. */}
+      {options.message ? (
+        <ScrollView style={{ maxHeight: Math.round(height * 0.45), flexGrow: 0 }} showsVerticalScrollIndicator>
+          <AppText style={styles.message}>{options.message}</AppText>
+        </ScrollView>
+      ) : null}
+      <View style={styles.actions}>
+        {others.map((a) => (
+          <Button key={a.text} label={a.text} variant={a.style === 'destructive' ? 'danger' : hasDestructive ? 'secondary' : 'primary'} onPress={() => run(a)} />
+        ))}
+        {cancel ? <Button label={cancel.text} variant="secondary" onPress={() => run(cancel)} /> : null}
       </View>
-      </ModalSafeArea>
-    </Modal>
+    </View>
   );
 }
 

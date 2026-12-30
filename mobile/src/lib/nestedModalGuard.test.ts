@@ -7,16 +7,13 @@ import test from "node:test";
 // un-hiding the parent, which remounts it...). On iOS that loop leaves a dead touch layer (the Snap Share freeze).
 const read = (path: string) => readFileSync(`src/components/${path}`, "utf8");
 
-test("the quick view opens the percentile explorer inline, not as a second Modal", () => {
+test("the percentile explorer is the shared Sheet, so inside the quick view it nests as a layer, never a second Modal", () => {
   const pqv = read("PlayerQuickViewSheet.tsx");
   const tag = pqv.match(/<PercentileExplorerSheet[\s\S]*?\/>/)?.[0] ?? "";
-  assert.match(tag, /\binline\b/);
-});
-
-test("the explorer only creates its own Modal when it is not inline", () => {
+  assert.doesNotMatch(tag, /\binline\b/);
   const src = read("PercentileExplorerSheet.tsx");
-  assert.match(src, /if \(inline\) return panel;/);
-  assert.equal((src.match(/<SheetModal/g) ?? []).length, 1);
+  assert.match(src, /<Sheet\b/);
+  assert.equal((src.match(/<SheetModal|<Modal\b/g) ?? []).length, 0);
 });
 
 test("Android back from the inline explorer closes the explorer, not the whole quick view", () => {
@@ -70,4 +67,14 @@ test("the GM orb menu and league switcher navigate only after their dismissal", 
   assert.ok(wrapped.length === dispatches.length, "a navigation in the league switcher is not behind leaveThen");
   const sheet = read("SwipeDismissSheet.tsx");
   assert.match(sheet, /Platform\.OS !== 'ios'\) \{\s*const guard = setTimeout\(\(\) => nativeDismissals\.done\(dismissId\), DISMISS_FALLBACK_MS\)/);
+});
+
+// The confirm dialog (components/DialogHost.tsx) is a layer of the topmost open pop-up; it owns a Modal only when none is open.
+test("the confirm dialog joins the open pop-up as a layer and keeps exactly one Modal of its own for the no-pop-up case", () => {
+  const src = read("DialogHost.tsx");
+  assert.match(src, /popupHosts\.get\(topPopup\)/);
+  assert.match(src, /host\.set\(/);
+  assert.match(src, /if \(!options \|\| hosted\) return null;/);
+  assert.equal((src.match(/<Modal\b/g) ?? []).length, 1);
+  assert.match(read("SwipeDismissSheet.tsx"), /popupHosts\.set\(layerId, myHost\)/);
 });

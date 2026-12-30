@@ -994,7 +994,7 @@ export default function HomeScreen({ navigation, route }: Props) {
         }}
       />
 
-      <ModalFormCard visible={addOpen} onClose={closeAddLeague} handleOnly>
+      <ModalFormCard visible={addOpen} onClose={closeAddLeague} handleOnly dirty={addPlatform !== null}>
             {warmingLeague ? (
               <LeagueWarmupProgress
                 leagueId={warmingLeague.leagueId}
@@ -1181,7 +1181,7 @@ export default function HomeScreen({ navigation, route }: Props) {
             )}
       </ModalFormCard>
 
-      <ModalFormCard visible={renamingLeague !== null} onClose={() => setRenamingLeague(null)}>
+      <ModalFormCard visible={renamingLeague !== null} onClose={() => setRenamingLeague(null)} dirty={renameText !== (renamingLeague?.league_name || '')}>
         <ModalFormTitle>Rename League</ModalFormTitle>
         <ModalFormHint>Only changes what you see here. The real league name in Sleeper stays the same.</ModalFormHint>
         <Input

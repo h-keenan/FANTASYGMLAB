@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,6 +7,8 @@ import FrostedBackdrop from './FrostedBackdrop';
 import { Presence } from './Presence';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { UNDO_TOAST_MS } from '../lib/confirmInPlace';
+import { bannerHosts } from '../lib/simBannerHost';
+import { toastDrawnInPlace, toastPortal } from '../lib/toastPortal';
 import { radii, shadows, spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -46,11 +48,21 @@ export function UndoToast({ message, onUndo, onDone, durationMs = UNDO_TOAST_MS 
  */
 export function ToastSlot({ show, children }: { show: boolean; children?: ReactNode }) {
   const insets = useSafeAreaInsets();
-  return (
+  const id = useId();
+  // While a pop-up is shown its Modal covers this slot: the topmost pop-up draws the toast instead (lib/toastPortal.ts, components/ToastOutlet.tsx).
+  const topPopup = useSyncExternalStore(bannerHosts.subscribe, bannerHosts.top, () => null);
+  const inPlace = toastDrawnInPlace(topPopup);
+  const slot = (
     <Presence show={show} variant="rise" appear style={[slotStyle, { bottom: spacing.lg + insets.bottom + 56 }]} testID="toast-slot">
       {children}
     </Presence>
   );
+  useLayoutEffect(() => {
+    if (inPlace) toastPortal.remove(id);
+    else toastPortal.set({ id, node: slot });
+  });
+  useLayoutEffect(() => () => toastPortal.remove(id), [id]);
+  return inPlace ? slot : null;
 }
 
 const slotStyle = { position: 'absolute', left: spacing.lg, right: spacing.lg, alignItems: 'center' } as const;

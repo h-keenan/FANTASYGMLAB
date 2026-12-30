@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import Button from './Button';
 import KeyboardAvoid from './KeyboardAvoid';
+import PopupBackdrop from './PopupBackdrop';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
@@ -18,12 +19,18 @@ export default function ModalFormCard({
   visible,
   onClose,
   handleOnly = false,
+  dirty = false,
   children,
 }: {
   visible: boolean;
   onClose: () => void;
   /** Only the grab bar may drag (for cards with scrolling content). */
   handleOnly?: boolean;
+  /**
+   * The person has typed or changed something here. A tap outside closes the card like it closes a Sheet, except when this is true:
+   * then it does nothing (swipe down, Back, the X and Cancel still close), so typed text is never thrown away by a stray tap.
+   */
+  dirty?: boolean;
   children: React.ReactNode;
 }) {
   const { colors } = useThemeMode();
@@ -32,6 +39,7 @@ export default function ModalFormCard({
     <SheetModal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
       {/* A Modal is not resized for the keyboard: lift the card (a form here used to sit under it). */}
       <KeyboardAvoid style={styles.backdrop}>
+        <PopupBackdrop onPress={onClose} enabled={!dirty} label="Close" />
         <SwipeDismissCard style={styles.card} onDismiss={onClose} handleOnly={handleOnly}>
           {children}
         </SwipeDismissCard>
