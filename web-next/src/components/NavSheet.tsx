@@ -15,7 +15,7 @@ import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { BRAND_NAME } from "@/lib/brand";
 import { PLAYER_SEARCH_MAX_RESULTS, PLAYER_SEARCH_MIN_CHARS, useLeaguePlayerSearchState } from "@/lib/leaguePlayerSearch";
 import { FOUNDER_DESTINATION, isFounderSession, searchNavDestinations, useNavDestinations, type NavDestination } from "@/lib/navDestinations";
-import { NAV_SHEET_NO_LEAGUE_NOTE, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMatch, navSheetSearchCopy } from "@/lib/navSheet";
+import { NAV_SHEET_NO_LEAGUE_NOTE, NAV_SHEET_SEARCH_FAILED, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMatch, navSheetSearchCopy } from "@/lib/navSheet";
 import { useIsPro } from "@/lib/useIsPro";
 
 /**
@@ -137,6 +137,10 @@ export function NavSheet({
             </>
           ) : wantsPlayers && playerSearch.pending ? (
             <SkeletonText label="players" lines={2} />
+          ) : wantsPlayers && playerSearch.failed ? (
+            <p role="alert" className="text-sm" style={{ color: "var(--color-warning)" }}>
+              {NAV_SHEET_SEARCH_FAILED}
+            </p>
           ) : (
             <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
               {navSheetNoMatch(Boolean(leagueId), query)}
