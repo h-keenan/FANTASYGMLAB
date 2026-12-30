@@ -10,6 +10,7 @@
  */
 
 import { notReadyReasonMessage } from "./notReadyMessages";
+import { MATCHUP_EMPTY_ROSTER, MATCHUP_LINK_ACCOUNT, MATCHUP_NOT_ON_TEAM } from "./notReadyCopy";
 import { PLAIN_COPY } from "./experienceCopy";
 import { matchupByeMessage } from "./playoffBracket";
 import type {
@@ -36,8 +37,8 @@ import type {
  * generic copy here preserves that distinction instead of flattening it.
  */
 const MATCHUP_REASON_MESSAGES: Record<string, string> = {
-  not_a_member_of_league: "You don't appear to own a team in this league.",
-  empty_roster: "This roster doesn't have any players yet.",
+  not_a_member_of_league: MATCHUP_NOT_ON_TEAM,
+  empty_roster: MATCHUP_EMPTY_ROSTER,
   no_current_week: "This league hasn't started a week yet.",
   no_matchup_data: "Sleeper doesn't have matchups posted for this week yet.",
   roster_not_in_matchups: "Your roster isn't in this week's matchup list.",
@@ -56,7 +57,7 @@ export function matchupReasonMessage(reason: string, playoffBracket?: unknown): 
   const specific = MATCHUP_REASON_MESSAGES[reason];
   if (specific) return specific;
   const shared = notReadyReasonMessage(reason, {
-    linkAccount: "Link your Sleeper account and join this league to see this week's matchup.",
+    linkAccount: MATCHUP_LINK_ACCOUNT,
   });
   return shared ?? DEFAULT_MATCHUP_MESSAGE;
 }

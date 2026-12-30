@@ -328,3 +328,19 @@ describe("lineup head-to-head helpers", () => {
     ).toEqual({ mine: 20, opponent: 15, margin: 5 });
   });
 });
+
+describe("matchup, trade hub and alerts not-ready copy shared with the app", () => {
+  it("uses the shared sentences", async () => {
+    const copy = await import("./notReadyCopy");
+    const { matchupReasonMessage: m } = await import("./matchupPresentation");
+    const { tradeHubReasonMessage } = await import("./tradeHubPresentation");
+    const { alertsReasonMessage } = await import("./alertsPresentation");
+    expect(m("not_a_member_of_league")).toBe(copy.MATCHUP_NOT_ON_TEAM);
+    expect(m("no_sleeper_username_linked")).toBe(copy.MATCHUP_LINK_ACCOUNT);
+    expect(tradeHubReasonMessage("no_sleeper_username_linked")).toBe(copy.TRADE_HUB_LINK_ACCOUNT);
+    expect(tradeHubReasonMessage("empty_roster")).toBe(copy.TRADE_HUB_EMPTY_ROSTER);
+    expect(alertsReasonMessage("no_sleeper_username_linked")).toBe(copy.ALERTS_LINK_ACCOUNT);
+    expect(alertsReasonMessage("sleeper_user_not_found")).toBe(copy.ALERTS_USER_NOT_FOUND);
+    for (const v of Object.values(copy)) expect(v).not.toMatch(/web app|—|…/);
+  });
+});

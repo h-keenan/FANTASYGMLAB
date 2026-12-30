@@ -1,4 +1,5 @@
 import { bandColorVar } from "@/lib/verdictToneCss";
+import { TRADE_ANALYZER_EMPTY_HINT } from "@/lib/pageCopy";
 import { mergeSearchMatches, useAccumulatedPlayerSearch } from "@/lib/leaguePlayerSearch";
 import { dropAssetsNotOnPartner, heldAssetsLine, partnerChangeLine, remapHeldAssets } from "@/lib/heldAssets";
 import { toUserErrorMessage } from "@/lib/errorMessages";
@@ -1150,7 +1151,7 @@ export function TradeAnalyzerContent({
             </p>
           </div>
         ) : (
-          <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>Add players on both sides for an instant value read.</p>
+          <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>{TRADE_ANALYZER_EMPTY_HINT}</p>
         )
       ) : null}
 

@@ -1,4 +1,4 @@
-import { EMPTY_COPY } from '../lib/pageCopy';
+import { EMPTY_COPY, WAIVER_PRO_GATE_NOTE } from '../lib/pageCopy';
 import NotReadyState from '../components/NotReadyState';
 import { waiversReasonMessage } from '../lib/notReadyPages';
 import { TERMS } from '../lib/terms';
@@ -824,7 +824,7 @@ function SecondaryWaiverBoard({
       <View style={styles.secondaryLockWrap}>
         <PremiumLock
           title="Full waiver board and FAAB shortlist"
-          description={"Priority Adds stay free: Pro adds stash candidates, watchlist depth, and a FAAB shortlist so you don't miss the next claim." + (usageGated ? ' Pro also adds usage trends and role flags to each pickup.' : '')}
+          description={WAIVER_PRO_GATE_NOTE + (usageGated ? ' Pro also adds usage trends and role flags to each pickup.' : '')}
         />
       </View>
     );

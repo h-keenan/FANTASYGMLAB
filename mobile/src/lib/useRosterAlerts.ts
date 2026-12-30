@@ -5,6 +5,7 @@ import { api, type AlertItem, type RoundupNotice } from './api';
 import { alertReadSync, currentAlertReadUserId } from './alertReads';
 import { toUserErrorMessage } from './errorMessages';
 import { queryKeys } from './queryKeys';
+import { NOT_READY_MESSAGES } from './notReadyPages';
 
 /**
  * The roster-news feed Today's News row and its "all alerts" panel share: one fetch, read state synced through
@@ -76,10 +77,4 @@ export function useRosterAlerts(leagueId: string, options: { enabled?: boolean }
   return { rostered, unread, roundupNotice, recapReadyWeek, markRead, reload: load, loading, error, notReadyReason, items: ready ? rostered : null, unavailable };
 }
 
-export const NOT_READY_MESSAGES: Record<string, string> = {
-  no_sleeper_username_linked: 'Link your Sleeper username on the web app first. Alerts needs to know which players are yours.',
-  sleeper_user_not_found: "Couldn't find that Sleeper account. Double-check the linked username on the web app.",
-  not_a_member_of_league: "You don't appear to own a team in this league.",
-  empty_roster: 'Your roster in this league is empty.',
-  no_player_data: "Couldn't load player data right now.",
-};
+export { NOT_READY_MESSAGES };

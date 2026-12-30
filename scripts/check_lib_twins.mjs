@@ -44,6 +44,7 @@ export const IDENTICAL = [
   "guessThePlayerNameMatchReveal.ts",
   "ageBlock.ts",
   "notReadyMessages.ts",
+  "notReadyCopy.ts",
   "reportProblem.ts",
   "useVerdictScorecard.ts",
   "verdictScorecard.ts",

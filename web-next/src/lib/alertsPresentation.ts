@@ -1,9 +1,11 @@
 import type { AlertItem, RosterRelationship } from "./api";
 import { notReadyReasonMessage } from "./notReadyMessages";
+import { ALERTS_LINK_ACCOUNT, ALERTS_USER_NOT_FOUND } from "./notReadyCopy";
 
 export function alertsReasonMessage(reason: string): string | null {
+  if (reason === "sleeper_user_not_found") return ALERTS_USER_NOT_FOUND;
   return notReadyReasonMessage(reason, {
-    linkAccount: "Link your Sleeper username on the web app first. Alerts needs to know which players are yours.",
+    linkAccount: ALERTS_LINK_ACCOUNT,
     emptyRoster: "Your roster in this league is empty.",
   });
 }

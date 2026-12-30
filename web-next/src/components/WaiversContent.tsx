@@ -1,4 +1,4 @@
-import { EMPTY_COPY } from "@/lib/pageCopy";
+import { EMPTY_COPY, WAIVER_PRO_GATE_NOTE } from "@/lib/pageCopy";
 import { toneColorVar, verdictColorVar } from "@/lib/verdictToneCss";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import { TERMS } from "@/lib/terms";
@@ -880,7 +880,7 @@ export function WaiversContent({
             >
               <p className="text-sm font-bold">Full waiver board and FAAB shortlist</p>
               <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-                Priority Adds stay free. Pro adds stashes, depth and FAAB.
+                {WAIVER_PRO_GATE_NOTE}
               </p>
               {data.usage_gate ? (
                 <p className="text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="waiver-usage-gate">

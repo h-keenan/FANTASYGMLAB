@@ -1,4 +1,5 @@
 import NotReadyState from '../components/NotReadyState';
+import { TRADE_ANALYZER_EMPTY_HINT } from '../lib/pageCopy';
 import { PICKS_READ_FAILED, picksUnread } from '../lib/picksRead';
 import { tradeAnalyzerReasonMessage } from '../lib/notReadyPages';
 import { dropAssetsNotOnPartner, heldAssetsLine, partnerChangeLine, remapHeldAssets, type HeldAssets } from '../lib/heldAssets';
@@ -797,7 +798,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
             // The sticky SelectionActionBar below the list carries the submit; no second button here.
             <AppText style={styles.analyzeHint}>{sendCount} for {receiveCount} ready. Analyze from the bar below.</AppText>
           ) : (
-            <AppText style={styles.analyzeHint}>Add players or picks to analyze.</AppText>
+            <AppText style={styles.analyzeHint}>{TRADE_ANALYZER_EMPTY_HINT}</AppText>
           )
         }
       />

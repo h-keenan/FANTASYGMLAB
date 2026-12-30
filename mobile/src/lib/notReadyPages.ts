@@ -3,6 +3,7 @@
  * byte-identical with web). Each page words the "link your account" and "empty roster" reasons its own way, as the web pages do.
  */
 import { notReadyReasonMessage } from './notReadyMessages.ts';
+import { ALERTS_LINK_ACCOUNT, ALERTS_USER_NOT_FOUND, MATCHUP_EMPTY_ROSTER, MATCHUP_LINK_ACCOUNT, MATCHUP_NOT_ON_TEAM, TRADE_HUB_EMPTY_ROSTER, TRADE_HUB_LINK_ACCOUNT } from './notReadyCopy.ts';
 
 const LEAGUE_LINK_REASONS = new Set(['no_sleeper_username_linked', 'sleeper_user_not_found', 'not_a_member_of_league']);
 
@@ -28,11 +29,11 @@ export const waiversReasonMessage = (reason: string): string | null =>
     emptyRoster: "Your roster in this league looks empty, so there's nothing to weigh adds against yet.",
   });
 
+/** Same as the web: a league you are not on says so, rather than asking you to link again. */
 export const matchupReasonMessage = (reason: string): string | null =>
-  notReadyReasonMessage(reason, {
-    linkAccount: "Link your Sleeper account and join this league to see this week's matchup.",
-    emptyRoster: "This roster doesn't have any players yet.",
-  });
+  reason === 'not_a_member_of_league'
+    ? MATCHUP_NOT_ON_TEAM
+    : notReadyReasonMessage(reason, { linkAccount: MATCHUP_LINK_ACCOUNT, emptyRoster: MATCHUP_EMPTY_ROSTER });
 
 export const todayReasonMessage = (reason: string): string | null =>
   notReadyReasonMessage(reason, {
@@ -49,8 +50,8 @@ export function rankingsReasonMessage(reason: string): string {
 
 export const tradeHubReasonMessage = (reason: string): string | null =>
   notReadyReasonMessage(reason, {
-    linkAccount: 'Link your Sleeper account and join this league to see trade ideas.',
-    emptyRoster: "This roster doesn't have any players yet.",
+    linkAccount: TRADE_HUB_LINK_ACCOUNT,
+    emptyRoster: TRADE_HUB_EMPTY_ROSTER,
   });
 
 export const tradeAnalyzerReasonMessage = (reason: string): string | null =>
@@ -58,3 +59,12 @@ export const tradeAnalyzerReasonMessage = (reason: string): string | null =>
     linkAccount: 'Link your Sleeper account and join this league to use the Trade Analyzer. It needs to know which roster is yours.',
     emptyRoster: "This roster doesn't have any players yet.",
   });
+
+/** Why the roster news feed is empty, by `reason` (Alerts and the News page). */
+export const NOT_READY_MESSAGES: Record<string, string> = {
+  no_sleeper_username_linked: ALERTS_LINK_ACCOUNT,
+  sleeper_user_not_found: ALERTS_USER_NOT_FOUND,
+  not_a_member_of_league: MATCHUP_NOT_ON_TEAM,
+  empty_roster: 'Your roster in this league is empty.',
+  no_player_data: "Couldn't load player data right now.",
+};
