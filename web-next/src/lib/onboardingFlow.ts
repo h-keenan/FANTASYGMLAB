@@ -223,7 +223,7 @@ export interface OnboardingTeam {
   name: string;
 }
 
-/** The 32 NFL teams, Sleeper codes (modules/nfl_teams.py NFL_TEAM_CODES). Logos come from avatarFallback teamLogoUrl. */
+/** The 32 NFL teams, Sleeper codes (modules/nfl_teams.py NFL_TEAM_CODES). The mark is our own helmet (lib/teamHelmet.ts). */
 export const NFL_TEAMS: readonly OnboardingTeam[] = [
   { code: "ARI", name: "Arizona Cardinals" },
   { code: "ATL", name: "Atlanta Falcons" },

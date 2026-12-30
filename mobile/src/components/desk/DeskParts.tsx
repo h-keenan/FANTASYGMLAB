@@ -1,13 +1,13 @@
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import CardFrost from '../CardFrost';
 import AppText from '../AppText';
 import PressableScale from '../PressableScale';
 import Skeleton from '../Skeleton';
+import TeamHelmet from '../TeamHelmet';
 import { useThemeMode } from '../../context/ThemeModeContext';
-import { teamLogoUrl } from '../../lib/avatarFallback';
 import { GAME_TINT_ALPHA, tint, type DeskGameView } from '../../lib/deskView';
 import { cardSurface } from '../GlassCard';
 import { FS, fontWeights, radii, spacing } from '../../theme';
@@ -27,33 +27,16 @@ export function usePanel() {
   );
 }
 
-/** Team logo from the shared logo source; the code in a ring when it does not load. */
-export function TeamLogo({ team, size = 22 }: { team: string; size?: number }) {
-  const { colors } = useThemeMode();
-  const uri = teamLogoUrl(team);
-  const [failed, setFailed] = React.useState(false);
-  if (!uri || failed) {
-    return (
-      <View style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.backgroundElevated }}>
-        <AppText style={{ fontSize: FS.caption, fontWeight: fontWeights.bold, color: colors.textSecondary }} maxFontSizeMultiplier={1}>
-          {team.slice(0, 2)}
-        </AppText>
-      </View>
-    );
-  }
-  return <Image source={{ uri }} style={{ width: size, height: size }} contentFit="contain" cachePolicy="disk" accessibilityIgnoresInvertColors accessible={false} onError={() => setFailed(true)} />;
-}
-
 /** This week's NFL games as one horizontal strip. With `onOpen` each card is a button that opens the game's page. */
 export function GameRail({ games, onOpen }: { games: DeskGameView[]; onOpen?: (g: DeskGameView) => void }) {
   const { live } = usePanel();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail} testID="desk-games" accessibilityLabel="This week's NFL games">
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.rail} contentContainerStyle={styles.railRow} testID="desk-games" accessibilityLabel="This week's NFL games">
       {games.map((g) => (
         <PressableScale key={g.id} onPress={onOpen ? () => onOpen(g) : undefined} disabled={!onOpen} accessibilityRole={onOpen ? 'button' : undefined} accessibilityLabel={g.label} accessibilityHint={onOpen ? 'Opens the game' : undefined} style={styles.gameCard}>
           <View style={[styles.gameFill, { backgroundColor: '#15161a' }]}>
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: tint(g.awayColor, GAME_TINT_ALPHA), height: '50%' }]} />
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: tint(g.homeColor, GAME_TINT_ALPHA), top: '50%' }]} />
+            {/* The two teams' colours melt into each other: no line through the middle of the card. */}
+            <LinearGradient pointerEvents="none" colors={[tint(g.awayColor, GAME_TINT_ALPHA), tint(g.homeColor, GAME_TINT_ALPHA)]} locations={[0.2, 0.8]} style={StyleSheet.absoluteFill} />
             <AppText style={[styles.gameStatus, { color: g.live ? live : '#d1d1d6' }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
               {g.status}
             </AppText>
@@ -69,7 +52,7 @@ export function GameRail({ games, onOpen }: { games: DeskGameView[]; onOpen?: (g
 function GameLine({ team, score }: { team: string; score: string | null }) {
   return (
     <View style={styles.gameLine}>
-      <TeamLogo team={team} size={20} />
+      <TeamHelmet team={team} />
       <AppText style={styles.gameTeam} maxFontSizeMultiplier={1.2}>
         {team}
       </AppText>
@@ -105,7 +88,7 @@ export function DeskSkeleton({ beginner }: { beginner: boolean }) {
   const { panel } = usePanel();
   return (
     <View style={{ gap: spacing.md }} testID="desk-skeleton" accessibilityLabel="Loading" accessible>
-      <View style={[styles.rail, { gap: 9 }]}>
+      <View style={styles.skeletonRail}>
         {[0, 1, 2].map((i) => (
           <Skeleton key={i} width={132} height={68} radius={14} />
         ))}
@@ -124,7 +107,10 @@ export function DeskSkeleton({ beginner }: { beginner: boolean }) {
 }
 
 export const styles = StyleSheet.create({
-  rail: { paddingHorizontal: spacing.md, gap: spacing.sm, paddingVertical: spacing.xs },
+  // Lines up with the cards above and below it (Today's page padding), and scrolls out to both screen edges.
+  rail: { marginHorizontal: -spacing.lg, flexGrow: 0 },
+  railRow: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingVertical: spacing.xs },
+  skeletonRail: { flexDirection: 'row', paddingHorizontal: spacing.md, gap: spacing.sm, paddingVertical: spacing.xs },
   gameCard: { minWidth: 132, minHeight: 68, borderRadius: radii.md, overflow: 'hidden' },
   gameFill: { flex: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: 2, justifyContent: 'center' },
   gameStatus: { fontSize: FS.caption, lineHeight: 16, fontWeight: fontWeights.semibold },

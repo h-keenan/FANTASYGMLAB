@@ -19,7 +19,7 @@ describe("PlayerAvatar", () => {
     expect(optimizedHeadshotUrl(u, 28)).toContain("&w=96&");
     expect(optimizedHeadshotUrl(u, 112)).toContain("&w=384&");
     expect(optimizedHeadshotUrl(u, 400)).toContain("&w=384&");
-    expect(optimizedHeadshotUrl("https://sleepercdn.com/images/team_logos/nfl/sf.png", 36)).toBe("https://sleepercdn.com/images/team_logos/nfl/sf.png");
+    expect(optimizedHeadshotUrl("https://example.com/a.png", 36)).toBe("https://example.com/a.png");
   });
 
   it("watches a glowing avatar so an off-screen one can pause its glow", () => {
@@ -135,11 +135,10 @@ describe("PlayerAvatar shape", () => {
     expect(disc.style.color).toContain("--color-position-qb");
   });
 
-  it("shows the team logo for a defense, then the monogram if the logo fails", () => {
+  it("shows our own helmet for a defense, never an NFL logo", () => {
     const { container } = render(<PlayerAvatar playerId="SF" name="49ers D/ST" position="DEF" team="SF" />);
-    expect(container.querySelector("img")?.getAttribute("src")).toContain("team_logos/nfl/sf.png");
-    fireEvent.error(container.querySelector("img")!);
-    expect(container.querySelector("[data-avatar-fallback]")?.textContent).toBe("4D");
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("[data-testid=team-helmet]")?.getAttribute("data-team")).toBe("SF");
   });
 
   it("gives a made-up player (no id) initials, not an empty circle", () => {

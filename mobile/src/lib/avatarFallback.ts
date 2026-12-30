@@ -1,18 +1,19 @@
-// Shared (web + mobile twin, byte-identical, import-free): the ONE fallback chain behind every player picture.
+// Shared (web + mobile twin, byte-identical): the ONE fallback chain behind every player picture.
 //
 //   1. real headshot (Sleeper id)           -- skipped for generated/made-up players (no id)
-//   2. team logo                            -- team defenses only (their Sleeper "player id" is the team code)
+//   2. our own helmet in the team's colours -- team defenses only (their Sleeper "player id" is the team code)
 //   3. monogram: initials on the position colour -- always available, never an empty or black circle
 //
 // A source that fails to load is recorded by its `key`; `pickAvatarSource` then returns the next one. The monogram can
 // not fail, so the chain always ends on something visible.
 
+import { teamHelmetColors } from "./teamHelmet.ts";
+
 export const SLEEPER_HEADSHOT_BASE = "https://sleepercdn.com/content/nfl/players";
-export const SLEEPER_TEAM_LOGO_BASE = "https://sleepercdn.com/images/team_logos/nfl";
 
 export type AvatarSource =
   | { kind: "headshot"; key: string; url: string }
-  | { kind: "teamLogo"; key: string; url: string }
+  | { kind: "helmet"; key: string; team: string }
   | { kind: "monogram"; key: string; label: string; position: string | null };
 
 export interface AvatarFallbackInput {
@@ -22,7 +23,7 @@ export interface AvatarFallbackInput {
   label?: string | null;
   position?: string | null;
   team?: string | null;
-  /** Share cards and other exported images: never draw a real photo or team logo, only the monogram. */
+  /** Share cards and other exported images: never draw a real photo or team mark, only the monogram. */
   monogramOnly?: boolean;
 }
 
@@ -57,11 +58,6 @@ export function avatarMonogram(input: AvatarFallbackInput): string {
   return "?";
 }
 
-export function teamLogoUrl(team: string | null | undefined): string | null {
-  const code = (team ?? "").trim().toLowerCase();
-  return /^[a-z]{2,4}$/.test(code) ? `${SLEEPER_TEAM_LOGO_BASE}/${code}.png` : null;
-}
-
 /** Every source this player can try, best first. Always ends with the monogram. */
 export function avatarChain(input: AvatarFallbackInput): AvatarSource[] {
   const chain: AvatarSource[] = [];
@@ -71,11 +67,11 @@ export function avatarChain(input: AvatarFallbackInput): AvatarSource[] {
   }
   const id = input.playerId?.trim() || null;
   const defense = isDefensePosition(input.position);
-  // A defense's Sleeper id is its team code, which has no headshot, so it goes straight to the logo.
+  // A defense's Sleeper id is its team code, which has no headshot, so it goes straight to the helmet.
   if (isRealHeadshotId(id) && !defense) chain.push({ kind: "headshot", key: `headshot:${id}`, url: `${SLEEPER_HEADSHOT_BASE}/${id}.jpg` });
   if (defense) {
-    const logo = teamLogoUrl(input.team ?? id);
-    if (logo) chain.push({ kind: "teamLogo", key: `logo:${logo}`, url: logo });
+    const helmet = teamHelmetColors(input.team ?? id);
+    if (helmet) chain.push({ kind: "helmet", key: `helmet:${helmet.code}`, team: helmet.code });
   }
   chain.push({ kind: "monogram", key: "monogram", label: avatarMonogram(input), position: input.position ?? null });
   return chain;

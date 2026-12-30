@@ -32,7 +32,7 @@ import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs
 import type { ConnectMode } from '../lib/connectFlow';
 import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
-import { teamLogoUrl } from '../lib/avatarFallback';
+import TeamHelmet from '../components/TeamHelmet';
 import { useAndroidKeyboardHeight } from '../lib/useKeyboardHeight';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { readFavoriteTeam, writeFavoriteTeam } from '../lib/favoriteTeam';
@@ -236,7 +236,6 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   }, [index]);
   const [path, setPath] = useState<OnboardingPath | null>(null);
   const [team, setTeam] = useState<string | null>(null);
-  const [failedLogos, setFailedLogos] = useState<readonly string[]>([]);
   const [connectMode, setConnectMode] = useState<ConnectMode>('connect');
 
   useEffect(() => {
@@ -359,7 +358,6 @@ export default function OnboardingScreen({ navigation, route }: Props) {
 
   const teamTile = (width - spacing.xl * 2 - spacing.xs * 3) / 4;
   const chosenTeam = findTeam(team);
-  const chosenLogo = chosenTeam && !failedLogos.includes(chosenTeam.code) ? teamLogoUrl(chosenTeam.code) : null;
 
   // A plain list row (no card per item): optional lead tag, title, one line of body, hairline separator.
   const listRow = (key: string, title: string, body: string, opts: { lead?: string; end?: React.ReactNode; last?: boolean } = {}) => (
@@ -494,8 +492,6 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             <View style={styles.teamGrid}>
               {NFL_TEAMS.map((t) => {
                 const selected = team === t.code;
-                const url = teamLogoUrl(t.code);
-                const showLogo = url !== null && !failedLogos.includes(t.code);
                 return (
                   <PressableScale
                     key={t.code}
@@ -505,18 +501,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                     accessibilityState={{ selected }}
                     style={[styles.teamTile, { width: teamTile }, selected ? styles.teamTileSelected : null]}
                   >
-                    {showLogo ? (
-                      <Image
-                        source={{ uri: url }}
-                        style={styles.teamLogo}
-                        resizeMode="contain"
-                        onError={() => setFailedLogos((prev) => [...prev, t.code])}
-                      />
-                    ) : (
-                      <View style={styles.teamFallback}>
-                        <AppText style={styles.teamFallbackText}>{t.code}</AppText>
-                      </View>
-                    )}
+                    <TeamHelmet team={t.code} size={38} />
                     <AppText style={styles.teamCode}>{t.code}</AppText>
                   </PressableScale>
                 );
@@ -526,15 +511,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
               <View style={styles.teamConfirm} testID="onboarding-team-confirm">
                 <PhotoRow
                   last
-                  leading={
-                    chosenLogo ? (
-                      <Image source={{ uri: chosenLogo }} style={styles.teamLogo} resizeMode="contain" />
-                    ) : (
-                      <View style={styles.teamFallback}>
-                        <AppText style={styles.teamFallbackText}>{chosenTeam.code}</AppText>
-                      </View>
-                    )
-                  }
+                  leading={<TeamHelmet team={chosenTeam.code} size={38} />}
                   title={chosenTeam.name}
                   sub="Your starting team"
                 />
@@ -833,9 +810,6 @@ function createStyles(colors: ThemeColors) {
     teamTileSelected: { borderColor: colors.accent, borderWidth: 2 },
     teamCheck: { position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     teamConfirm: { alignSelf: 'stretch', marginTop: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.lg, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
-    teamLogo: { width: 34, height: 34 },
-    teamFallback: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.border },
-    teamFallbackText: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary },
     teamCode: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
     footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
     controlsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
