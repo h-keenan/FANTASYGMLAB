@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCollegeInterest } from '../context/CollegeInterestContext';
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ReSettle } from '../components/Motion';
 import PressableScale from '../components/PressableScale';
 import CompactModule from '../components/CompactModule';
@@ -14,7 +14,8 @@ import ExpandingSearch from '../components/ExpandingSearch';
 import PageControlRow, { ViewTabs } from '../components/PageControlRow';
 import CollegeScoutingPanel from '../components/CollegeScoutingPanel';
 import { needPositionsFrom, type ScoutingLens } from '../lib/scoutingLens';
-import { useScrollToTop } from '@react-navigation/native';
+import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
+import { usePullRefresh } from '../lib/usePullRefresh';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -275,6 +276,9 @@ function PlayerRankRow({
   );
 }
 
+/** How long the loaded rankings count as fresh when the page regains focus. */
+const PLAYERS_FRESH_MS = 60_000;
+
 export default function PlayersScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
@@ -358,6 +362,24 @@ export default function PlayersScreen({ route, navigation }: Props) {
     });
   }, [navigation, leagueId, styles]);
 
+  // Pull to refresh and the return-to-page re-read keep the list on screen (no skeleton) and keep it if the read fails.
+  const loadedAt = useRef(0);
+  const quietRefresh = useCallback(async () => {
+    try {
+      const result = await api.getLeagueRankings(leagueId, { lens, limit: 300 });
+      setPlayers(result.players);
+      loadedAt.current = Date.now();
+    } catch {
+      // The list already on screen stays.
+    }
+  }, [leagueId, lens]);
+  const pull = usePullRefresh(quietRefresh);
+  useFocusEffect(
+    useCallback(() => {
+      if (lensReady && loadedAt.current > 0 && Date.now() - loadedAt.current >= PLAYERS_FRESH_MS) void quietRefresh();
+    }, [lensReady, quietRefresh]),
+  );
+
   useEffect(() => {
     if (!lensReady) return undefined;
     let cancelled = false;
@@ -366,7 +388,10 @@ export default function PlayersScreen({ route, navigation }: Props) {
     (async () => {
       try {
         const result = await api.getLeagueRankings(leagueId, { lens, limit: 300 });
-        if (!cancelled) setPlayers(result.players);
+        if (!cancelled) {
+          setPlayers(result.players);
+          loadedAt.current = Date.now();
+        }
         // Optional: non-IDP leagues get `idp: false`; a failure leaves offense untouched.
         const idpResult = await api.getLeagueIdpValues(leagueId).catch(() => null);
         if (!cancelled) setIdp(idpResult);
@@ -543,6 +568,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
         <ReSettle changeKey={`${activeSortOption.key}:${sortMode}:${sortedPlayers.slice(0, 24).map((p) => p.player_id).join(',')}`}>
         <FlatList {...FOOTER_SCROLL}
           ref={listRef}
+          refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textSecondary} />}
           keyboardShouldPersistTaps="handled"
           // Forces a clean remount on toggle — RN's FlatList explicitly does
           // not support changing `numColumns` on the fly (its own invariant

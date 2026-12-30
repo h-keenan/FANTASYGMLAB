@@ -1,7 +1,8 @@
 import { TERMS } from '../lib/terms';
 import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { showBlockingError, showRefreshFailedNote } from '../lib/failedReloadRule';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import ValueStat from '../components/ValueStat';
@@ -132,6 +133,7 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [pulling, setPulling] = useState(false);
 
   useScreenHeaderTitle(navigation, ownerName, leagueName);
 
@@ -143,20 +145,21 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
     });
   }, [navigation, leagueId, styles]);
 
-  const loadedAt = useRef<{ key: string; at: number } | null>(null);
+  const loadedAt = useRef<{ key: string; base: string; at: number } | null>(null);
   useFocusEffect(
     useCallback(() => {
       if (!lensReady) return undefined;
       let cancelled = false;
 
       // Coming back to this page within the freshness window keeps what is on screen: no skeleton, no second read.
-      const loadKey = `${leagueId}|${lens}|${rosterId}|${reloadToken}`;
+      const baseKey = `${leagueId}|${lens}|${rosterId}`;
+      const loadKey = `${baseKey}|${reloadToken}`;
       if (loadedAt.current && loadedAt.current.key === loadKey && Date.now() - loadedAt.current.at < ROSTER_FOCUS_FRESH_MS) return undefined;
 
       async function load() {
         setError(null);
         // The skeleton is for the first load only; a later refresh keeps the rows already shown.
-        if (!loadedAt.current || loadedAt.current.key !== loadKey) setLoading(true);
+        if (!loadedAt.current || loadedAt.current.base !== baseKey) setLoading(true);
         try {
           const [rankingsResult, summariesById, teamRankingsResult] = await Promise.all([
             api.getLeagueRankings(leagueId, { lens, limit: 300 }),
@@ -175,13 +178,16 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
           setLeagueSize(teamRankingsResult.teams.length);
           const matchedRanking = teamRankingsResult.teams.find((team) => team.roster_id === rosterId) ?? null;
           setRanking(matchedRanking);
-          loadedAt.current = { key: loadKey, at: Date.now() };
+          loadedAt.current = { key: loadKey, base: baseKey, at: Date.now() };
         } catch (err) {
           if (!cancelled) {
             setError(toUserErrorMessage(err, 'Failed to load roster.'));
           }
         } finally {
-          if (!cancelled) setLoading(false);
+          if (!cancelled) {
+            setLoading(false);
+            setPulling(false);
+          }
         }
       }
 
@@ -209,7 +215,7 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
     return <SkeletonPage label="your roster" layout="list" family="team" topInset={headerHeight} />;
   }
 
-  if (error) {
+  if (showBlockingError(error, players.length > 0)) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <ErrorState title="Couldn't load this roster" message={error} onRetry={() => setReloadToken((n) => n + 1)} />
@@ -223,7 +229,9 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
       <ScrollView {...FOOTER_SCROLL}
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); setReloadToken((n) => n + 1); }} tintColor={colors.textSecondary} progressViewOffset={headerHeight} />}
       >
+        {showRefreshFailedNote(error, players.length > 0) ? <AppText style={styles.refreshNote}>Couldn't refresh. Showing what loaded earlier.</AppText> : null}
         <SectionHeading
           title={`${ownerName}'s roster`}
           info={<InfoMark label="this roster" lines={[`${ownerName}'s full roster in ${leagueName}. Real value, rank, and role data for every player they own, grouped by position.`]} />}
@@ -494,5 +502,6 @@ function createStyles(colors: ThemeColors) {
   compactIdentity: { flex: 1 },
   valueColumn: { alignItems: 'flex-end', marginLeft: spacing.sm, gap: 2 },
   error: { color: colors.danger, textAlign: 'center' },
+  refreshNote: { color: colors.textSecondary, textAlign: 'center', fontSize: FS.caption },
   });
 }
