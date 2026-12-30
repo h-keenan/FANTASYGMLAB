@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { PAGE_TITLES } from "@/lib/pageCopy";
 import { useEffect, useMemo, useState } from "react";
 
@@ -541,12 +542,16 @@ export function PlayerCompareContent({
   const hasMore = showModelRows || showRoleRows || Boolean(narrative) || showWeeklyPoints;
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       <header className="flex flex-col gap-1">
         <PageTitle page={PAGE_TITLES.playerCompare} leagueName={leagueName} />
       </header>
 
-      <div className="mx-auto flex w-full flex-col gap-4" style={{ maxWidth: "52rem" }}>
+      <div className="desk-compare mx-auto flex w-full max-w-[52rem] flex-col gap-4">
+        <DeskColumns
+          sideSize="wide"
+          main={
+            <>
         <section className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-3" aria-label="Players to compare">
           <CompareSlot testId="compare-slot-a" label="Player A" player={playerA} onChoose={() => { setPickSearch(""); setPicking("a"); }} onInfo={() => openPlayer({ ...playerA, leagueId, leagueName, sourceLabel: "Player Compare" })} />
           <span className="text-center font-extrabold" style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-badge)", letterSpacing: "var(--letter-spacing-badge)" }} aria-hidden="true">
@@ -555,12 +560,7 @@ export function PlayerCompareContent({
           <CompareSlot testId="compare-slot-b" label="Player B" player={playerB} onChoose={() => { setPickSearch(""); setPicking("b"); }} onInfo={playerB ? () => openPlayer({ ...playerB, leagueId, leagueName, sourceLabel: "Player Compare" }) : undefined} />
         </section>
 
-        {!playerB ? (
-          <>
-            <OpponentChips label="Suggested" players={suggested} onPick={(p) => choose({ ...p })} />
-            <OpponentChips label="Recent" players={recent} onPick={(p) => choose({ ...p })} />
-          </>
-        ) : (
+        {!playerB ? null : (
           <>
             {loadingModels ? (
               <SkeletonText label="the full breakdown" lines={3} />
@@ -602,6 +602,18 @@ export function PlayerCompareContent({
               </p>
             </section>
 
+          </>
+        )}
+            </>
+          }
+          side={
+            !playerB ? (
+              <>
+            <OpponentChips label="Suggested" players={suggested} onPick={(p) => choose({ ...p })} />
+            <OpponentChips label="Recent" players={recent} onPick={(p) => choose({ ...p })} />
+              </>
+            ) : (
+              <>
             {hasMore ? (
               <section className="flex flex-col gap-3">
                 <button
@@ -652,8 +664,10 @@ export function PlayerCompareContent({
             ) : null}
 
             <OpponentChips label="Try another" players={suggested.slice(0, 4)} onPick={(p) => choose({ ...p })} />
-          </>
-        )}
+              </>
+            )
+          }
+        />
       </div>
 
       {picking ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns, DeskGrid } from "@/components/ui/DeskColumns";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { percentColorVar } from "@/lib/verdictToneCss";
@@ -421,7 +422,7 @@ export function LeagueRankingsContent({
   const openManager: OpenManager = (rosterId, teamName, ownerName, avatarUrl) => setProfile({ rosterId, teamName, ownerName, avatarUrl });
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       {leagueId ? <PageTabBar family="league" active="rankings" leagueId={leagueId} leagueName={leagueName} /> : null}
       <PageTitle page="League Rankings" leagueName={leagueName} info={pageHelp} hideHeading />
       {/* ONE header row: the large title left, the Standings / Roster power switch right (the hero is the first module). */}
@@ -448,18 +449,29 @@ export function LeagueRankingsContent({
         <EmptyState title="Rankings aren't ready yet" subtitle={teamRankingsReasonMessage(data.reason)} />
       ) : (
         <>
-          <RankingsHero teams={data.teams} myRosterId={myRosterId} playoffTeams={data.playoff_teams} weekLabel={data.week_label} standingsAvailable={data.standings_available} />
-          {view === "standings" && !data.standings_available ? (
-            <EmptyState title={data.standings_message || STANDINGS_EMPTY} />
-          ) : (
-            <TopAndYouList key={view} teams={data.teams} view={view} myRosterId={myRosterId} onOpenManager={openManager} />
-          )}
-          <PlayoffOddsSection key={`${leagueId}|${lens}`} leagueId={leagueId} leagueName={leagueName} lens={lens} myRosterId={myRosterId} myTeam={data.teams.find((team) => team.roster_id === myRosterId)} />
-          <RankBoardSection board="franchise" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
-          <RankBoardSection board="draft_capital" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
-          <RankBoardSection board="starter" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
-          <RankBoardSection board="bench" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
-          <RankBoardSection board="age" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
+          <DeskColumns
+            sideSize="wide"
+            main={
+              <>
+                <RankingsHero teams={data.teams} myRosterId={myRosterId} playoffTeams={data.playoff_teams} weekLabel={data.week_label} standingsAvailable={data.standings_available} />
+                {view === "standings" && !data.standings_available ? (
+                  <EmptyState title={data.standings_message || STANDINGS_EMPTY} />
+                ) : (
+                  <TopAndYouList key={view} teams={data.teams} view={view} myRosterId={myRosterId} onOpenManager={openManager} />
+                )}
+              </>
+            }
+            side={<PlayoffOddsSection key={`${leagueId}|${lens}`} leagueId={leagueId} leagueName={leagueName} lens={lens} myRosterId={myRosterId} myTeam={data.teams.find((team) => team.roster_id === myRosterId)} />}
+            foot={
+              <DeskGrid className="gap-[var(--page-gap)]">
+                <RankBoardSection board="franchise" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
+                <RankBoardSection board="draft_capital" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
+                <RankBoardSection board="starter" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
+                <RankBoardSection board="bench" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
+                <RankBoardSection board="age" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
+              </DeskGrid>
+            }
+          />
         </>
       )}
       {profile ? (

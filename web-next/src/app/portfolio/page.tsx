@@ -12,5 +12,5 @@ export default function RetiredPortfolioPage() {
   useEffect(() => {
     router.replace(PORTFOLIO_REDIRECT_TARGET);
   }, [router]);
-  return <LoadingScreen label="Your leagues" layout="dashboard" />;
+  return <LoadingScreen label="Your leagues" layout="dashboard" wide />;
 }

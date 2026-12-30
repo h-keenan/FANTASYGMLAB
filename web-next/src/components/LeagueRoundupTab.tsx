@@ -107,10 +107,10 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
   const weeks = roundupWeeks(data.max_completed_week);
   const selected = data.week;
   return (
-    <div className="flex flex-col gap-4" style={{ opacity: loading ? 0.6 : 1 }}>
-      {failedWeek != null ? <RefreshFailedStrip text={`Couldn't load week ${failedWeek}. Showing week ${data.week}.`} onRetry={() => setAttempt((n) => n + 1)} testId="roundup-week-failed" /> : null}
+    <div className="desk-grid flex flex-col gap-4" style={{ opacity: loading ? 0.6 : 1 }}>
+      {failedWeek != null ? <div className="desk-span"><RefreshFailedStrip text={`Couldn't load week ${failedWeek}. Showing week ${data.week}.`} onRetry={() => setAttempt((n) => n + 1)} testId="roundup-week-failed" /></div> : null}
       {weeks.length > 1 ? (
-        <div className="flex justify-end">
+        <div className="desk-span flex justify-end">
           {/* view-select-ok: weeks (5+ and growing) */}
           <ViewSelect
             label="Roundup week"
@@ -121,7 +121,9 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
           />
         </div>
       ) : null}
-      <RoundupSummary roundup={data.roundup} />
+      <div className="desk-span">
+        <RoundupSummary roundup={data.roundup} />
+      </div>
       {data.roundup.bench_callout ? <BenchCallout callout={data.roundup.bench_callout} /> : null}
       <DecentBenchCard items={benchCardItems(data.roundup.bench_highlights?.decent)} />
       <BeatStarterCard items={benchCardItems(data.roundup.bench_highlights?.beat_starter)} />
@@ -139,7 +141,7 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
           </ButtonLink>
         </AccentCard>
       ) : null}
-      <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="roundup-method">
+      <p className="desk-span text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="roundup-method">
         {data.method}
       </p>
     </div>

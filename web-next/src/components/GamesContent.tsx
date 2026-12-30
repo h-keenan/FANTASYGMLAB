@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import { percentColorVar } from "@/lib/verdictToneCss";
 import { PageTabBar } from "@/components/PageTabBar";
@@ -78,7 +79,7 @@ export function GamesContent({ leagueId, leagueName, initialTab }: { leagueId: s
   const [opened, setOpened] = useState<Record<Tab, boolean>>({ sim: (initialTab ?? "sim") === "sim", pickem: initialTab === "pickem" });
   if (!opened[tab]) setOpened({ ...opened, [tab]: true });
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       {leagueId ? <PageTabBar family="league" active="games" leagueId={leagueId} leagueName={leagueName} /> : null}
       <PageTitle page="Games" leagueName={leagueName} />
       <PageControlsRow testId="games-controls">
@@ -158,6 +159,10 @@ function SeasonSimView({ leagueId, lens, data }: { leagueId: string; lens: Valua
   return (
     <div className="flex flex-col gap-8">
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block text-xs" /> : null}
+      <DeskColumns
+        sideSize="wide"
+        main={
+          <>
       <section className="flex flex-col gap-3">
         <div className="glass-surface flex items-center justify-between gap-4 p-4">
           <div className="flex flex-col">
@@ -200,6 +205,9 @@ function SeasonSimView({ leagueId, lens, data }: { leagueId: string; lens: Valua
 
       <WhatIfSection leagueId={leagueId} lens={lens} data={data} />
 
+          </>
+        }
+        side={
       <CompactModule
         id="games.league-odds"
         title="League playoff odds"
@@ -238,6 +246,8 @@ function SeasonSimView({ leagueId, lens, data }: { leagueId: string; lens: Valua
           ))}
         </div>
       </CompactModule>
+        }
+      />
     </div>
   );
 }
@@ -542,6 +552,7 @@ function PickemPanel({ leagueId }: { leagueId: string }) {
     <div className="flex flex-col gap-8">
       {state.refreshFailed ? <RefreshFailedStrip onRetry={retry} /> : null}
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block text-xs" /> : null}
+      <DeskColumns sideSize="wide" main={
       <section className="flex flex-col gap-3">
         <SectionHeading kicker={`Season ${data.season ?? ""}`} note="Pick winners before the week starts. No money, just bragging rights.">
           Week {week}
@@ -575,7 +586,7 @@ function PickemPanel({ leagueId }: { leagueId: string }) {
           </div>
         )}
       </section>
-
+      } side={
       <CompactModule
         id="games.leaderboard"
         title="Pick'em leaderboard"
@@ -614,6 +625,7 @@ function PickemPanel({ leagueId }: { leagueId: string }) {
           <EmptyState title="No graded picks yet" subtitle="Standings start once a week you picked is final." />
         )}
       </CompactModule>
+      } />
     </div>
   );
 }

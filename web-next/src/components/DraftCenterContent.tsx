@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SkeletonList } from "@/components/Skeleton";
 import { useMemo, useState, type ReactNode } from "react";
@@ -149,7 +150,7 @@ export function DraftCenterContent({
   const { posture, posture_reason: postureReason, decision_cards: decisionCards, partner_cards: partnerCards } = data;
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       <header className="flex flex-col gap-1">
         <PageTitle page="Draft" leagueName={leagueName} />
       </header>
@@ -173,7 +174,10 @@ export function DraftCenterContent({
       />
 
       {tab === "overview" ? (
-        <TopProspectsAtPick
+        <DeskColumns
+          sideSize="half"
+          main={
+<TopProspectsAtPick
           myPicks={myPicks}
           needPositions={needGroups ? needPositionsFrom(needGroups) : null}
           onSeeAll={() => {
@@ -181,11 +185,10 @@ export function DraftCenterContent({
             onTabChange?.("prospects");
           }}
         />
-      ) : null}
-
-      {tab === "prospects" ? <ProspectsTab leagueId={leagueId} lens={lens} /> : null}
-
-      {tab === "overview" && proLock ? (
+          }
+          side={
+            <>
+{tab === "overview" && proLock ? (
         <PremiumUpsellCard
           bare
           kicker="Draft"
@@ -195,8 +198,7 @@ export function DraftCenterContent({
           fallbackBody="Your draft stance, league-wide pick decision signals, pick values and the best trade partners for your picks are Pro. Go Pro to unlock them."
         />
       ) : null}
-
-      {tab === "overview" && !proLock ? (
+{tab === "overview" && !proLock ? (
       <CompactModule
         id="draft.posture"
         title="Your draft stance"
@@ -276,8 +278,15 @@ export function DraftCenterContent({
         )}
       </CompactModule>
       ) : null}
+            </>
+          }
+        />
+      ) : null}
+
+      {tab === "prospects" ? <div className="desk-prose mx-auto w-full"><ProspectsTab leagueId={leagueId} lens={lens} /></div> : null}
 
       {tab === "picks" ? (
+        <div className="desk-prose mx-auto w-full">
         <CompactModule
           id="draft.pick-values"
           title="Pick Values"
@@ -326,14 +335,20 @@ export function DraftCenterContent({
             />
           )}
         </CompactModule>
+        </div>
       ) : null}
 
       {tab === "overview" && !proLock ? (
-        <>
-          <RookieAdpBoard board={data.rookie_adp_board} />
-          <DraftCardSection id="decision-signals-heading" title="League Draft Decision Signals" cards={decisionCards} myRosterId={myRosterId} leagueId={leagueId} />
-          <DraftCardSection id="partner-discovery-heading" title="Draft Partner Discovery" cards={partnerCards} myRosterId={myRosterId} leagueId={leagueId} />
-        </>
+        <DeskColumns
+          sideSize="half"
+          main={<RookieAdpBoard board={data.rookie_adp_board} />}
+          side={
+            <>
+              <DraftCardSection id="decision-signals-heading" title="League Draft Decision Signals" cards={decisionCards} myRosterId={myRosterId} leagueId={leagueId} />
+              <DraftCardSection id="partner-discovery-heading" title="Draft Partner Discovery" cards={partnerCards} myRosterId={myRosterId} leagueId={leagueId} />
+            </>
+          }
+        />
       ) : null}
 
       {tab === "live" && liveDiscovery && leagueId ? <LiveDraftRoom leagueId={leagueId} leagueName={leagueName} discovery={liveDiscovery} lens={lens} /> : null}

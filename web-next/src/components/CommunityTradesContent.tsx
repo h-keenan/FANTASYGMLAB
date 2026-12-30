@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskGrid } from "@/components/ui/DeskColumns";
 import { PageTitle } from "@/components/PageTitle";
 import { EmptyState } from "@/components/EmptyState";
 import { ModuleErrorBoundary } from "@/components/ModuleErrorBoundary";
@@ -180,7 +181,7 @@ export function CommunityTradesContent({
   const [togglingOptOut, setTogglingOptOut] = useState(false);
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       <header className="flex flex-col gap-2">
         <PageTitle
           page="Community"
@@ -188,7 +189,7 @@ export function CommunityTradesContent({
             <p>{COMMUNITY_FEED_INFO}</p>
           }
         />
-        <AccentCard accent="var(--color-information)" compact className="mt-1">
+        <AccentCard accent="var(--color-information)" compact className="desk-prose mt-1">
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-2 text-xs" style={{ color: "var(--color-text-secondary)" }}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0" style={{ color: "var(--color-information)" }}>
@@ -218,13 +219,13 @@ export function CommunityTradesContent({
           </div>
         </EmptyState>
       ) : (
-        <div className="flex flex-col gap-4">
+        <DeskGrid className="gap-4">
           {trades.map((item) => (
             <ModuleErrorBoundary key={item.id} name="community_trade">
               <CommunityTradeCard item={item} reactionEmoji={reactionEmoji} onReact={onReact} />
             </ModuleErrorBoundary>
           ))}
-        </div>
+        </DeskGrid>
       )}
       {shared ? <SharedTradesFeed {...shared} /> : null}
       <ValuesCredit />

@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { watchlistFullText } from "@/lib/watchlistFull";
 import Link from "next/link";
 import { SurfaceChipPill } from "@/components/ui/SurfaceChips";
@@ -783,7 +784,7 @@ export function GmPlanContent({
     );
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       <header className="flex flex-col gap-1">
         <PageTitle page="GM Plan" leagueName={leagueName} />
       </header>
@@ -796,6 +797,9 @@ export function GmPlanContent({
       />
 
       {tab === "overview" ? (
+        <DeskColumns
+          sideSize="wide"
+          main={
         <>
           {!planGate ? (
             <GmPlanHero
@@ -886,6 +890,10 @@ export function GmPlanContent({
             />
           )}
 
+        </>
+          }
+          side={
+        <>
           {!planGate ? <NeedsRoomsModule model={needsModel} /> : null}
 
           {myTeam && leagueId && !noRoster ? (
@@ -915,10 +923,14 @@ export function GmPlanContent({
             />
           ) : null}
         </>
+          }
+        />
       ) : null}
 
       {tab === "trades" ? (
-        <>
+        <DeskColumns
+          sideSize="half"
+          main={
           <CompactModule
             id="gmplan.trades.ideas"
             title="Trade ideas"
@@ -930,18 +942,21 @@ export function GmPlanContent({
             {tradesBlock(tradeItems)}
             {tradeHubHref ? <ModuleMore href={tradeHubHref}>View all trade ideas</ModuleMore> : null}
           </CompactModule>
-          {!planGate ? (
+          }
+          side={
+          !planGate ? (
             <div className="flex flex-col gap-6">
               {otherAreas.map((area) => (
                 <FocusAreaSection key={area.key} area={area} />
               ))}
             </div>
-          ) : null}
-        </>
+          ) : null
+          }
+        />
       ) : null}
 
       {tab === "core" ? (
-        <section className="flex flex-col gap-2">
+        <section className="desk-prose mx-auto flex w-full flex-col gap-2">
           <SectionHeading
             help={
               <InfoMark
@@ -988,7 +1003,7 @@ export function GmPlanContent({
       ) : null}
 
       {tab === "watching" ? (
-        <section className="flex flex-col gap-2">
+        <section className="desk-prose mx-auto flex w-full flex-col gap-2">
           <SectionHeading note="Considering or monitoring; not trade-protected.">{TERMS.watchlist}</SectionHeading>
           {targetsNote}
           {/* A watchlist that was never read is said by the strip on top; it is not an empty one. */}

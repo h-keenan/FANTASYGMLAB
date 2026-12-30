@@ -92,10 +92,12 @@ export function SharedTradesFeed({
 
   const visible = trades.filter((trade) => !reported.has(trade.id));
   return (
-    <section className="flex flex-col gap-3" aria-label="Shared trades">
-      <h2 style={{ font: "var(--font-card-title)" }}>Shared by users</h2>
+    <section className="desk-grid flex flex-col gap-3" aria-label="Shared trades">
+      <h2 className="desk-span" style={{ font: "var(--font-card-title)" }}>Shared by users</h2>
       {visible.length === 0 ? (
-        <EmptyState title="Nothing shared yet." />
+        <div className="desk-span">
+          <EmptyState title="Nothing shared yet." />
+        </div>
       ) : (
         visible.map((trade) => (
           <SharedTradeCard

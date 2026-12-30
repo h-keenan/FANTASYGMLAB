@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { api } from "@/lib/api";
@@ -487,9 +488,16 @@ export function RecapWeekView({ leagueId, leagueName, initial, onOpenHistory }: 
           {recap.empty_reason || "Not enough historical data for a recap this week."}
         </p>
       ) : (
-        page.sections.map((section, index) => (
-          <SectionModule key={section.key} section={section} index={index} identities={identities} myRosterId={myRosterId} openTeam={openTeam} onOpenHistory={onOpenHistory} />
-        ))
+        // From 1440 the opened first section sits left and the collapsed rest stack beside it (DOM order kept); below that it is one column.
+        <DeskColumns
+          sideSize="half"
+          main={page.sections.slice(0, 1).map((section, index) => (
+            <SectionModule key={section.key} section={section} index={index} identities={identities} myRosterId={myRosterId} openTeam={openTeam} onOpenHistory={onOpenHistory} />
+          ))}
+          side={page.sections.slice(1).map((section, index) => (
+            <SectionModule key={section.key} section={section} index={index + 1} identities={identities} myRosterId={myRosterId} openTeam={openTeam} onOpenHistory={onOpenHistory} />
+          ))}
+        />
       )}
     </StatusHeader>
   );

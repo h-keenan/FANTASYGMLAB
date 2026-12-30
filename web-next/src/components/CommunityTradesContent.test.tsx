@@ -144,4 +144,19 @@ describe("CommunityTradesContent", () => {
     expect(toggle).toHaveAttribute("aria-checked", "false");
     expect(toggle).toHaveTextContent("Off");
   });
+
+  it("lists the trades in a desktop grid (two columns from 1440, one below) in feed order", () => {
+    render(
+      <CommunityTradesContent
+        trades={[item({ id: "a" }), item({ id: "b" })]}
+        reactionEmoji={REACTION_EMOJI}
+        optedOut={false}
+        onReact={vi.fn()}
+        onToggleOptOut={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("main")).toHaveClass("page-shell-desk");
+    const grid = screen.getByRole("main").querySelector(".desk-grid") as HTMLElement;
+    expect(grid.children).toHaveLength(2);
+  });
 });

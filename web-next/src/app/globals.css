@@ -5784,6 +5784,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   /* Tile strips (Position snapshot, shortlists) wrap inside the side column instead of scrolling sideways by a tile. */
   .desk-side .desk-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
   .desk-prose { max-width: var(--prose-max); }
+  .desk-compare { max-width: none; }
   .desk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--page-gap); align-items: start; }
   .desk-grid.desk-tight { row-gap: 0; }
   .desk-grid > .desk-span { grid-column: 1 / -1; }
