@@ -5723,7 +5723,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 
 /* Matchup: from 1024 the hero + lineup comparison on the left, the live reads (players left, win odds, swing, insights) on the right. */
 .matchup-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--page-gap); }
-.matchup-desk { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--page-gap); align-items: start; }
+.matchup-desk { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: calc(var(--page-gap) * 1.5) var(--page-gap); align-items: start; }
 .matchup-desk-main, .matchup-desk-aside { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
 .players-left-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 12px 16px; }
 
@@ -5742,7 +5742,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 @media (min-width: 1440px) {
   .page-shell.page-shell-desk { max-width: var(--content-max); }
 }
-.desk, .desk-main, .desk-side, .desk-foot { display: contents; }
+.desk, .desk-main, .desk-side, .desk-foot, .desk-tiles { display: contents; }
 /* A placeholder for a side column: only loading skeletons use it, so a phone never gets the extra block. */
 .desk-only { display: none; }
 @media (min-width: 1440px) {
@@ -5765,15 +5765,24 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  .desk-foot { display: block; grid-column: 1 / -1; }
+  .desk-foot { display: flex; flex-direction: column; gap: var(--page-gap); grid-column: 1 / -1; min-width: 0; }
+  .desk-side .desk-stack { grid-template-columns: minmax(0, 1fr); }
+  .desk-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: calc(var(--page-gap) * 1.5) var(--page-gap); align-items: start; }
+  .desk-tiles > * { min-width: 0; }
+  .desk-tiles:empty { display: none; }
+  .desk-tiles .desk-wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); overflow: visible; }
   /* Nothing to put beside the main column: back to the reading width, centred. */
-  .desk > .desk-side:empty { display: none; }
-  .desk:has(> .desk-side:empty) { grid-template-columns: minmax(0, 1fr); max-width: var(--prose-max); margin-inline: auto; }
+  .desk > .desk-side:empty, .desk > .desk-main:empty { display: none; }
+  .desk:has(> .desk-main:empty):has(> .desk-side:empty):not(:has(> .desk-foot)) { display: none; }
+  .desk:has(> .desk-side:empty), .desk:has(> .desk-main:empty) { grid-template-columns: minmax(0, 1fr); max-width: var(--prose-max); margin-inline: auto; }
   .desk[data-solo="full"]:has(> .desk-side:empty) { max-width: none; }
-  .desk[data-solo="full"]:has(> .desk-side:empty) > .desk-main > :not(.desk-wide) { max-width: var(--prose-max); width: 100%; margin-inline: auto; }
+  .desk[data-solo="full"]:has(> .desk-side:empty) > .desk-main > :not(.desk-wide) { max-width: var(--prose-max); width: 100%; }
   .desk-only { display: block; }
-  .desk:not(:has(> .desk-side:empty)) .desk-single { grid-template-columns: minmax(0, 1fr); }
+  /* Tile strips (Position snapshot, shortlists) wrap inside the side column instead of scrolling sideways by a tile. */
+  .desk-side .desk-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  .desk-prose { max-width: var(--prose-max); }
   .desk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--page-gap); align-items: start; }
+  .desk-grid.desk-tight { row-gap: 0; }
   .desk-grid > .desk-span { grid-column: 1 / -1; }
 }
 

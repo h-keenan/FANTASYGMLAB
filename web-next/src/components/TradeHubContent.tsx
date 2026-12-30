@@ -134,7 +134,9 @@ export function TradeHubContent({
   return (
     <main className="page-shell page-shell-desk">
       <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_hub" />
+      {/* Row 1: the title, the view switch and the top idea on the left; the filters, the free-limit note and the deadline card on the right. */}
       <DeskColumns
+        sideSize="wide"
         main={
       <>
       <PageTitle
@@ -162,11 +164,14 @@ export function TradeHubContent({
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block text-xs" /> : null}
       {viewMode === "all_trades" ? (
         <AllTradesSection key={`${data.team_strategy}-${lens}`} leagueId={leagueId} leagueName={leagueName} strategy={data.team_strategy} lens={lens} />
-      ) : (
-      <>
-      {heroIdea ? (
+      ) : heroIdea ? (
         <TradeHeroCard key={`${heroIdea.partner_team_name}-${heroIdea.recommendation_id ?? 0}`} idea={heroIdea} leagueId={leagueId} strategy={data.team_strategy} lens={lens} highlighted={heroHighlighted} />
       ) : null}
+      </>
+        }
+        side={
+      viewMode === "all_trades" ? null : (
+      <>
       {data.ideas.length > 0 ? <TradeHubFilters ideas={data.ideas} filter={filter} onChange={setFilter} /> : null}
 
 
@@ -184,7 +189,16 @@ export function TradeHubContent({
       <DeadlineCard window={data.trade_window} strategy={data.team_strategy} />
 
       {data.hold ? <TradeHubHoldCard hold={data.hold} /> : null}
-
+      </>
+      )
+        }
+      />
+      {/* Row 2: the rest of the ideas at full width, two columns. */}
+      {viewMode === "all_trades" ? null : (
+        <DeskColumns
+          solo="full"
+          main={
+      <>
       {data.ideas.length === 0 && data.hold ? (
         <Link href={`/trade-finder/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`} className="tap-link text-sm font-bold" style={{ color: "var(--color-accent)" }}>
           Build your own in Trade Finder <Icon name="arrow-right" size="sm" />
@@ -207,9 +221,9 @@ export function TradeHubContent({
         />
       ) : (
         moreIdeas.length > 0 ? (
-        <section className="flex flex-col gap-3" aria-labelledby="more-ideas-heading">
+        <section className="desk-wide flex flex-col gap-3" aria-labelledby="more-ideas-heading">
         <SectionTitle id="more-ideas-heading">{TRADE_HUB_COPY.moreIdeas}</SectionTitle>
-        <div className="enter-list desk-single grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="enter-list grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           {moreIdeas.map((idea, index) => {
             const highlighted = ideaHighlighted(idea);
             return (
@@ -229,15 +243,17 @@ export function TradeHubContent({
       )}
 
       </>
+          }
+        />
       )}
-      </>
-        }
+      {/* Row 3: 3-team ideas beside Buy low / Sell high (and the Pro note). */}
+      <DeskColumns
+        sideSize="half"
+        main={viewMode === "all_trades" || isEspnLeagueId(leagueId) ? null : <MultiTeamIdeasSection leagueId={leagueId} leagueName={leagueName} lens={lens} />}
         side={
       <>
       {viewMode === "all_trades" ? null : (
       <>
-      {isEspnLeagueId(leagueId) ? null : <MultiTeamIdeasSection leagueId={leagueId} leagueName={leagueName} lens={lens} />}
-
       {entitlement && entitlement.hidden_count > 0 ? (
         <div
           className="p-4 flex flex-col gap-2 premium-glow-card"

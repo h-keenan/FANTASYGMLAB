@@ -39,7 +39,7 @@ describe("desk CSS", () => {
   const css = readFileSync(path.join(__dirname, "..", "..", "app", "globals.css"), "utf8");
 
   it("the wrappers are display: contents outside the 1440px media query", () => {
-    expect(css).toMatch(/\.desk, \.desk-main, \.desk-side, \.desk-foot \{ display: contents; \}/);
+    expect(css).toMatch(/\.desk, \.desk-main, \.desk-side, \.desk-foot, \.desk-tiles \{ display: contents; \}/);
     const grid = css.indexOf("display: grid;\n    grid-template-columns: minmax(0, 1fr) var(--desk-side);");
     const query = css.lastIndexOf("@media (min-width: 1440px)", grid);
     expect(query).toBeGreaterThan(css.indexOf(".desk, .desk-main"));
@@ -49,8 +49,13 @@ describe("desk CSS", () => {
     expect(css).toMatch(/@media \(min-width: 1440px\) \{\s*\.page-shell\.page-shell-desk \{ max-width: var\(--content-max\); \}\s*\}/);
   });
 
+  it("tile strips wrap inside the side column instead of scrolling sideways", () => {
+    expect(css).toContain(".desk-side .desk-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }");
+  });
+
   it("an empty side collapses and the sticky rail is capped to the window height", () => {
-    expect(css).toContain(".desk > .desk-side:empty { display: none; }");
+    expect(css).toContain(".desk > .desk-side:empty, .desk > .desk-main:empty { display: none; }");
+    expect(css).toContain(".desk:has(> .desk-side:empty), .desk:has(> .desk-main:empty) {");
     expect(css).toContain("max-height: calc(100dvh - var(--desk-top) - var(--page-gap));");
   });
 });

@@ -128,6 +128,16 @@ describe("WaiversContent", () => {
     expect(desk!.querySelector(".desk-main [data-testid='waivers-view-select']")).not.toBeNull();
   });
 
+  it("puts the Position snapshot in the side column with the droppable players, and under the board when it would be alone there", () => {
+    const premium = { ...BASE_RESPONSE, entitlement: { ...BASE_RESPONSE.entitlement, is_premium: true } };
+    const { unmount } = renderOpen(<WaiversContent leagueName="L" data={{ ...premium, droppable_players: null }} />);
+    expect(screen.getByRole("main").querySelector(".desk-main #snapshot-heading")).not.toBeNull();
+    expect(screen.getByRole("main").querySelector(".desk-side #snapshot-heading")).toBeNull();
+    unmount();
+    renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, entitlement: { ...BASE_RESPONSE.entitlement, is_premium: false } }} />);
+    expect(screen.getByRole("main").querySelector(".desk-side #snapshot-heading")).not.toBeNull();
+  });
+
   it("labels the page with its age when the API served last-known provider data", () => {
     const stale = new Date(Date.now() - 20 * 60_000).toISOString();
     renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, sleeper_data_as_of: stale }} />);

@@ -12,9 +12,9 @@ import type { ReactNode } from "react";
  * - `side="rail"` (default): a narrow right rail that sticks under the top and never grows past the window height.
  * - `side="wide"`: a broader right column for a verdict or a result panel, not sticky.
  * - `side="half"`: two equal columns, not sticky.
- * An empty side collapses: the main column goes back to the reading width, centred, so it is never left beside a hole.
- * `solo="full"` lets a data table in the main column keep the whole width while everything else stays at reading width
- * (mark that child with the `desk-wide` class). `foot` is a full-width row under both columns.
+ * An empty side collapses: the main column goes back to the reading width (centred, or left aligned with `solo="full"`), so it is never left beside a hole.
+ * `solo="full"` lets a data table in the main column keep the whole width while everything else stays at reading width,
+ * left aligned with it (mark that child with the `desk-wide` class). `foot` is a full-width row under both columns.
  */
 export function DeskColumns({
   main,

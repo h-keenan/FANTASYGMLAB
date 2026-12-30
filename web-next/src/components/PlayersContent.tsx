@@ -1,6 +1,5 @@
 "use client";
 
-import { DeskColumns } from "@/components/ui/DeskColumns";
 import { PageTabBar } from "@/components/PageTabBar";
 import { ProspectsTab } from "@/components/ProspectsTab";
 import { useDisplayPreferences } from "@/context/DisplayPreferencesContext";
@@ -352,9 +351,6 @@ export function PlayersContent({
   return (
     <main className="page-shell page-shell-desk">
       {leagueId ? <PageTabBar family="team" active="players" leagueId={leagueId} leagueName={leagueName} /> : null}
-      <DeskColumns
-        main={
-      <>
       <PageTitle page="Players" leagueName={leagueName} />
       {refreshNotice}
 
@@ -403,7 +399,9 @@ export function PlayersContent({
       </PageControlsRow>
 
       {tab === "prospects" ? (
-        <ProspectsTab leagueId={leagueId} lens={lens} />
+        <div className="desk-prose">
+          <ProspectsTab leagueId={leagueId} lens={lens} />
+        </div>
       ) : (
       <>
           {visible.length === 0 && search.trim() && searchState.pending ? (
@@ -427,7 +425,7 @@ export function PlayersContent({
               }}
             />
           ) : (
-            <div ref={listRef} className="flex flex-col">
+            <div ref={listRef} className="desk-grid desk-tight flex flex-col">
               {visible.map((player, index) => (
                 <div key={player.player_id} data-flip-key={index < MAX_FLIP_ROWS ? player.player_id : undefined}>
                 <PlayerRow
@@ -466,10 +464,7 @@ export function PlayersContent({
           )}
       </>
       )}
-      </>
-        }
-        side={
-      picks.length > 0 ? (
+      {picks.length > 0 ? (
         <CompactModule
           id="players.picks"
           title="Draft picks"
@@ -495,10 +490,8 @@ export function PlayersContent({
             </div>
           )}
         </CompactModule>
-      ) : null
-        }
-        foot={<ValuesCredit freshness={["values", "injuries"]} />}
-      />
+      ) : null}
+      <ValuesCredit freshness={["values", "injuries"]} />
     </main>
   );
 }

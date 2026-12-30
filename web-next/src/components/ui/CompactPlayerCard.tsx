@@ -39,7 +39,7 @@ export function CompactPlayerCard({ player, detail, trailing, testId = "compact-
       <span className="flex min-w-0 flex-1 basis-40 items-center gap-2">
       <PlayerAvatarSlot player={player} tier="dense" nonInteractive="the whole card is the tap target" />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-1.5 min-[1024px]:flex-wrap min-[1024px]:gap-y-0.5">
           <PlayerName name={player.name} short={shortName} className="min-w-0 text-sm font-bold" style={{ color: "var(--color-text-primary)" }} />
           <PositionBadge position={player.position} />
         </span>
