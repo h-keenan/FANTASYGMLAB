@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { EMPTY_COPY, EXPORT_DATA_LABEL, PAGE_TITLES, TRADE_ANALYZER_EMPTY_HINT, WAIVER_PRO_GATE_NOTE, watchlistFullCopy } from "./pageCopy";
+import { EMPTY_COPY, EXPORT_DATA_LABEL, PAGE_TITLES, WAIVER_PRO_GATE_NOTE, watchlistFullCopy } from "./pageCopy";
 
 const root = path.resolve(__dirname, "../../..");
 const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
@@ -12,7 +12,7 @@ describe("pageCopy", () => {
   });
 
   it("has no em-dashes", () => {
-    expect(JSON.stringify([PAGE_TITLES, EMPTY_COPY, EXPORT_DATA_LABEL, TRADE_ANALYZER_EMPTY_HINT, WAIVER_PRO_GATE_NOTE, watchlistFullCopy(3)])).not.toContain("—");
+    expect(JSON.stringify([PAGE_TITLES, EMPTY_COPY, EXPORT_DATA_LABEL, WAIVER_PRO_GATE_NOTE, watchlistFullCopy(3)])).not.toContain("—");
   });
 
   it("app Dashboard header uses the shared Today term, not a raw Dashboard string", () => {
@@ -51,8 +51,6 @@ describe("pageCopy", () => {
       ["mobile/src/screens/WaiversScreen.tsx", "WAIVER_PRO_GATE_NOTE"],
       ["web-next/src/components/AccountContent.tsx", "EXPORT_DATA_LABEL"],
       ["mobile/src/screens/MoreScreen.tsx", "EXPORT_DATA_LABEL"],
-      ["web-next/src/components/TradeAnalyzerContent.tsx", "TRADE_ANALYZER_EMPTY_HINT"],
-      ["mobile/src/screens/TradeAnalyzerScreen.tsx", "TRADE_ANALYZER_EMPTY_HINT"],
     ]) {
       expect(read(rel), rel).toContain(name);
     }

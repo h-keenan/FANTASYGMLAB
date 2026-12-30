@@ -242,7 +242,7 @@ describe("PlayerLeagueActions", () => {
 
     it("ignores a second tap while the first is saving", async () => {
       watched(false);
-      let finish: (v: { ok: boolean; reason: string }) => void = () => undefined;
+      let finish: (v: Awaited<ReturnType<typeof api.setGmTargetUntouchable>>) => void = () => undefined;
       vi.mocked(api.setGmTargetUntouchable).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
       renderActions("other-1", false, true);
       await act(async () => {});

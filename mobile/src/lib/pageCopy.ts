@@ -24,5 +24,3 @@ export const WAIVER_PRO_GATE_NOTE =
   "Priority Adds stay free. Pro adds stash candidates, watchlist depth and a FAAB shortlist so you don't miss the next claim.";
 
 export const EXPORT_DATA_LABEL = "Export my data";
-
-export const TRADE_ANALYZER_EMPTY_HINT = "Add players or picks on both sides to analyze.";
