@@ -795,6 +795,7 @@ export function TradeAnalyzerContent({
   // PlayerCompareContent.tsx's modelsLoadedFor comment already documents
   // working around elsewhere in this app.
   const [appliedQuickAddPlayerId, setAppliedQuickAddPlayerId] = useState<string | null>(null);
+  const [quickAddMissed, setQuickAddMissed] = useState(false);
   // Waits for the player to be in the read (the page asks for URL ids by id, so one ranked below the top window arrives with it).
   const quickAddPlayer = quickAddPlayerId ? rankings.find((p) => p.player_id === quickAddPlayerId) : undefined;
   if (quickAddPlayerId && quickAddPlayer && quickAddPlayerId !== appliedQuickAddPlayerId) {
@@ -813,7 +814,7 @@ export function TradeAnalyzerContent({
             prev.some((p) => p.player_id === quickAddPlayer.player_id) ? prev : [...prev, quickAddPlayer],
           );
         }
-        // else: not on any roster in this league — fail open, no crash.
+        else setQuickAddMissed(true); // not on any roster in this league: said below, no crash.
       }
     }
     // else: missing/stale id, or not in this league's pool — fail open.
@@ -1030,6 +1031,15 @@ export function TradeAnalyzerContent({
       ) : null}
 
       {refreshNotice}
+      {quickAddPlayerId && !quickAddPlayer && appliedQuickAddPlayerId !== quickAddPlayerId ? (
+        <p className="m-0 text-sm" role="status" data-testid="quick-add-missed" style={{ color: "var(--color-text-secondary)" }}>
+          Could not find that player in this league's list, so they were not added to the trade. Search for them below.
+        </p>
+      ) : quickAddMissed && appliedQuickAddPlayerId === quickAddPlayerId ? (
+        <p className="m-0 text-sm" role="status" data-testid="quick-add-missed" style={{ color: "var(--color-text-secondary)" }}>
+          That player is not on a team in this league, so they were not added to the trade.
+        </p>
+      ) : null}
       {heldNote ? (
         <p className="m-0 text-sm" role="status" data-testid="held-note" style={{ color: "var(--color-text-secondary)" }}>
           {heldNote}

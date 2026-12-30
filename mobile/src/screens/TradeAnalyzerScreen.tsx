@@ -429,7 +429,10 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     if (appliedQuickAddId.current && handoffApplied(appliedQuickAddId.current as typeof applied, applied)) return;
     appliedQuickAddId.current = applied;
     const placement = quickAddPlacement(quickAddPlayer.player_id, myRosterIds, otherTeams);
-    if (!placement) return;
+    if (!placement) {
+      setHeldNote('That player is not on a team in this league, so they were not added to the trade.');
+      return;
+    }
     const player = rankings.find((p) => p.player_id === quickAddPlayer.player_id) ?? quickAddPlayer;
     const addOnce = (prev: RankedPlayer[]) =>
       prev.some((p) => p.player_id === player.player_id) ? prev : [...prev, player];
