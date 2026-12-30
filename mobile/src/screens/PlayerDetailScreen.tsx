@@ -1353,6 +1353,10 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
               style={[styles.watchButton, watching && styles.watchButtonActive]}
               onPress={toggleWatch}
               disabled={watchBusy}
+              accessibilityRole="button"
+              accessibilityLabel={watching ? `Remove ${player.name ?? 'this player'} from your Watchlist` : `Add ${player.name ?? 'this player'} to your Watchlist`}
+              accessibilityState={{ selected: Boolean(watching), busy: watchBusy }}
+              testID="player-watch-button"
             >
               <AppText style={[styles.watchButtonText, watching && styles.watchButtonTextActive]}>
                 {watching ? '★ Watching' : '☆ Add to Watchlist'}
@@ -1364,6 +1368,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
                 hitSlop={5}
                 onPress={toggleUntouchable}
                 disabled={untouchableBusy}
+                accessibilityRole="button"
                 accessibilityLabel={untouchable ? 'Remove untouchable flag' : 'Mark untouchable'}
               >
                 <Ionicons

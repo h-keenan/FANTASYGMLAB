@@ -60,7 +60,7 @@ function TextLink({ label, onPress, block = false, accent = false }: { label: st
 
 export default function LoginScreen() {
   const { signIn, signUp, resetPassword, sessionEnded } = useAuth();
-  const { colors } = useThemeMode();
+  const { colors, isDark } = useThemeMode();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<{ navigate: (name: string) => void }>();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -253,7 +253,8 @@ export default function LoginScreen() {
             {appleAvailable ? (
               <AppleAuthentication.AppleAuthenticationButton
                 buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+                // Apple's own rule: a white button on a dark page, a black one on a light page (white on white was invisible).
+                buttonStyle={isDark ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
                 cornerRadius={radii.sm}
                 style={styles.appleButton}
                 onPress={onApplePress}
@@ -331,13 +332,13 @@ export default function LoginScreen() {
         )}
 
         <View style={styles.legalRow}>
-          <AppText style={styles.legalLink} onPress={() => setLegalPageKey('terms')}>
-            Terms of Use
-          </AppText>
+          <Pressable style={styles.legalTarget} onPress={() => setLegalPageKey('terms')} accessibilityRole="link" accessibilityLabel="Terms of Use">
+            <AppText style={styles.legalLink}>Terms of Use</AppText>
+          </Pressable>
           <AppText style={styles.legalDivider}>·</AppText>
-          <AppText style={styles.legalLink} onPress={() => setLegalPageKey('privacy')}>
-            Privacy Policy
-          </AppText>
+          <Pressable style={styles.legalTarget} onPress={() => setLegalPageKey('privacy')} accessibilityRole="link" accessibilityLabel="Privacy Policy">
+            <AppText style={styles.legalLink}>Privacy Policy</AppText>
+          </Pressable>
         </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -410,8 +411,10 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     marginTop: spacing.xl,
   },
+  // A 44pt target around each 13pt link.
+  legalTarget: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs },
   legalLink: {
-    color: colors.textTertiary,
+    color: colors.textSecondary,
     fontSize: FS.label,
     textDecorationLine: 'underline',
   },
