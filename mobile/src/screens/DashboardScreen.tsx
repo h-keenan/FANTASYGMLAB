@@ -665,7 +665,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const week = matchup?.week ?? dashboardData?.this_week?.week ?? null;
   const nowMs = Date.now();
   const liveGames = deskState.snapshot.live?.games?.length ? gameViews(deskState.snapshot.live, null, nowMs) : [];
-  const matchupGames = dayGamesToViews(todayGames(matchup));
+  const matchupGames = dayGamesToViews(todayGames(matchup), { season: deskState.snapshot.live?.season ?? null, week: matchup?.week ?? null });
   const scoreGames = liveGames.length ? liveGames : matchupGames.length ? matchupGames : gameViews(null, deskState.snapshot.glance, nowMs);
   const hasNewsFeed = rosterAlerts.rostered.length > 0 || watchItems.length > 0 || rosterAlerts.roundupNotice != null || rosterAlerts.recapReadyWeek != null;
   // With the Moves cards on screen the same actions would read twice (Also today, All clear), so they fold into the one collapsed More; the Alerts deep link keeps them in the page so it can scroll to them.

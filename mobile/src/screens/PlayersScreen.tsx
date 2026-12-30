@@ -25,7 +25,6 @@ import { SkeletonList } from '../components/Skeleton';
 import FilterSheet from '../components/FilterSheet';
 import { singleValue, valuesFromSingles, type FilterGroup, type FilterValues } from '../lib/filterSheet';
 import GridBackground from '../components/GridBackground';
-import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import OverallRatingBadge from '../components/OverallRatingBadge';
 import PlayerIdentityRow from '../components/PlayerIdentityRow';
 import PlayerAccordionRow, { usePlayerAccordion } from '../components/PlayerAccordionRow';
@@ -360,14 +359,6 @@ export default function PlayersScreen({ route, navigation }: Props) {
   );
 
   useScreenHeaderTitle(navigation, 'Players', leagueName);
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
-      ),
-    });
-  }, [navigation, leagueId, styles]);
 
   // Pull to refresh and the return-to-page re-read keep the list on screen (no skeleton) and keep it if the read fails.
   const loadedAt = useRef(0);

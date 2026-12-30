@@ -8,6 +8,7 @@
 import { ordinal } from './leaguesGlance.ts';
 import { shortPlayerName } from './playerNameDisplay.ts';
 import { TEAM_COLORS } from './teamColors.ts';
+import { canonicalTeamCode } from './teamBlockColors.ts';
 import type { DeskEvent, DeskGame, DeskLeague, DeskLegacyGame, DeskGlance, DeskLive, DeskMoves, DeskMove, DeskRecord, DeskSnapshot } from './deskTypes.ts';
 
 export type DeskMode = 'beginner' | 'advanced';
@@ -154,6 +155,24 @@ function legacyToGame(g: DeskLegacyGame): DeskGame {
     scores_available: g.away_score != null,
     has_your_starters: true,
   };
+}
+
+/** True when two games are the same pairing (away at home), whatever each feed calls the ids or spells the team codes ("JAC" and "JAX"). */
+export function sameGame(a: { away: string; home: string }, b: { away: string; home: string }): boolean {
+  return canonicalTeamCode(a.away) === canonicalTeamCode(b.away) && canonicalTeamCode(a.home) === canonicalTeamCode(b.home);
+}
+
+/** The server's id for a game: `{season}_{week:02d}_{AWAY}_{HOME}`; null when the season or week is not really known. Never guesses. */
+export function serverGameId(season: number | null | undefined, week: number | null | undefined, away: string, home: string): string | null {
+  if (!Number.isInteger(season) || !Number.isInteger(week) || (season as number) < 2000 || (week as number) < 1) return null;
+  return `${season}_${String(week).padStart(2, '0')}_${away.trim().toUpperCase()}_${home.trim().toUpperCase()}`;
+}
+
+const SERVER_GAME_ID = /^\d{4}_\d{2}_[A-Z0-9]+_[A-Z0-9]+$/;
+
+/** The id the key-players read can be asked for, or null for a made-up one (`legacy_AWAY_HOME`) that is bound to answer 404. */
+export function keyPlayersGameId(id: string | null | undefined): string | null {
+  return id && SERVER_GAME_ID.test(id) ? id : null;
 }
 
 /** This week's NFL games: the live feed's full list when the server has it, else the glance's own (games your players are in). */

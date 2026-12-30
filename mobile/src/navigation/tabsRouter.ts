@@ -90,6 +90,11 @@ export function clearParkedTabs(): void {
   parked = null;
 }
 
+/** Drops the parked tabs when they are this league's (it was archived or removed: it must not come back from the park). */
+export function clearParkedTabsFor(leagueId: string): void {
+  if (parked?.lg === leagueId) parked = null;
+}
+
 /** Router override for the root stack. Pass to `<Stack.Navigator UNSTABLE_router={rootTabsRouter}>`. */
 export function rootTabsRouter<R extends Router<NavigationState<ParamListBase>, NavigationAction>>(original: R): Partial<R> {
   return {

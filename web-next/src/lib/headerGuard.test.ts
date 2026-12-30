@@ -60,8 +60,15 @@ describe("header guard", () => {
   });
 
   it("sheet chrome (phase 4): app sheets use the shared SheetChrome close button", () => {
-    for (const f of ["Sheet", "PlayerQuickViewSheet", "SimGameParts", "TradePickerSheet", "PercentileExplorerSheet"]) {
+    for (const f of ["Sheet", "PlayerQuickViewSheet", "SimGameParts"]) {
       expect(read(APP, `components/${f}.tsx`), f).toContain("./SheetChrome");
+    }
+    // These two are built on the shared Sheet, which draws that close button for them; they must not grow one of their own.
+    for (const f of ["TradePickerSheet", "PercentileExplorerSheet"]) {
+      const src = read(APP, `components/${f}.tsx`);
+      expect(src, f).toMatch(/from '\.\/Sheet'/);
+      expect(src, f).toContain("<Sheet");
+      expect(src, f).not.toContain("SheetCloseButton");
     }
   });
 

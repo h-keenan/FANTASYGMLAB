@@ -18,7 +18,6 @@ import AnimatedCard from '../components/AnimatedCard';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import ErrorState from '../components/ErrorState';
 import FreshnessLabel from '../components/FreshnessLabel';
-import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import PageFamilyTabs from '../components/PageFamilyTabs';
 import GridBackground from '../components/GridBackground';
 import { isActionableLineupIssue } from '../lib/lineupLock';
@@ -138,14 +137,6 @@ export default function MyTeamScreen({ route, navigation }: Props) {
 
   useScreenHeaderTitle(navigation, 'My Team', leagueName);
   const copy = useExperienceCopy();
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
-      ),
-    });
-  }, [navigation, leagueId, styles]);
 
   // Re-check on regaining focus; cached data stays on screen throughout.
   useFocusEffect(

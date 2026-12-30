@@ -27,7 +27,7 @@ export function familyRoute(tab: PageTabDef, leagueId: string, leagueName: strin
     case 'trade_analyzer':
       return { name: 'Trades', params: { ...base, initialTab: TRADES_HOST_TAB[tab.key] } };
     case 'trade_history':
-      return { name: 'TradeHistory' };
+      return { name: 'TradeHistory', params: base };
     case 'roster':
       return { name: 'MyTeam', params: base };
     case 'players':

@@ -8,9 +8,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
 import HeaderBackdrop from './HeaderBackdrop';
+import LeagueHeaderMenu from './LeagueHeaderMenu';
 import Icon from './Icon';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { footerLeagueOf } from '../lib/appFooter';
 import { ribbonCollapsed, type HeaderChip, type HeaderChipTone } from '../lib/appHeader';
 import { pageScrollYSV } from '../lib/footerScrollUI';
 import { haptic } from '../lib/haptic';
@@ -27,7 +29,8 @@ export const HEADER_RIBBON_HEIGHT = 38;
  * value view: one tap switches league) or the page's title, then search and alerts, on the shared frosted fill. Under it the ribbon of
  * quick facts the page registered (lib/headerChips.ts), which folds away once the page scrolls.
  *
- * It is drawn by the stack navigator for every page (navigation/screenOptions.tsx), so a page only sets its title and actions. The
+ * It is drawn by the stack navigator for every page (navigation/screenOptions.tsx), so a page only sets its title. The right side is
+ * the default below unless a page sets its own `headerRight` (an extra menu row, no actions at all). The
  * header's measured height never changes while scrolling (the ribbon folds inside it), so content never jumps.
  */
 export default function AppHeader({ options, route, navigation }: NativeStackHeaderProps) {
@@ -80,7 +83,7 @@ export default function AppHeader({ options, route, navigation }: NativeStackHea
               </AppText>
             ) : null}
           </View>
-          {options.headerRight?.({ canGoBack: under, tintColor: tint })}
+          {options.headerRight ? options.headerRight({ canGoBack: under, tintColor: tint }) : <DefaultHeaderRight params={route.params} />}
         </View>
         {hasRibbon ? (
           <Animated.View style={[styles.ribbon, ribbonStyle]}>
@@ -91,6 +94,17 @@ export default function AppHeader({ options, route, navigation }: NativeStackHea
       {hasRibbon ? <Animated.View pointerEvents="none" style={spacerStyle} /> : null}
     </View>
   );
+}
+
+/**
+ * The right side of a page's header when the page sets none: a page that shows a league (its route has leagueId and leagueName) gets
+ * search, the alerts bell and the league's rows in the app menu (Switch league, Value view, Team direction); any other page gets nothing
+ * here and sets its own. A new league page is right without listing itself anywhere. A page with an extra menu row sets `headerRight`
+ * with LeagueHeaderMenu's `extras` itself, and one that wants no actions (the live draft room) sets `headerRight: () => null`.
+ */
+function DefaultHeaderRight({ params }: { params: object | undefined }) {
+  const league = footerLeagueOf(params);
+  return league ? <LeagueHeaderMenu leagueId={league.leagueId} leagueName={league.leagueName} /> : null;
 }
 
 /** The header's back button, for a page that has to decide itself where back goes. */
