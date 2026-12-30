@@ -109,5 +109,5 @@ export const UNREACHABLE_AUTO_NOTE = "This checks again on its own every 30 seco
 /** The slim offline banner's retry action. */
 export const OFFLINE_BANNER_RETRY_LABEL = "Retry";
 /** What the banner says while it checks, and when the check got no answer. */
-export const OFFLINE_BANNER_CHECKING = "Checking…";
+export const OFFLINE_BANNER_CHECKING = "Trying again…";
 export const OFFLINE_BANNER_STILL_OFFLINE = "Still offline. We will keep trying.";
