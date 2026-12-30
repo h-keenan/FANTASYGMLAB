@@ -38,9 +38,9 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
   if (rawContext && rawContext !== keptRaw) setKeptRaw(rawContext);
   const context = live ?? (presence.mounted ? normalizePillContext(keptRaw) : null);
   const reduced = useReducedMotion();
-  const t = useSharedValue(0); // 0 = context segment, 1 = default row
   const hasContext = Boolean(live);
   const folded = hasContext || Boolean(contextOnly);
+  const t = useSharedValue(folded ? 0 : 1); // 0 = context segment, 1 = default row
   useEffect(() => {
     t.value = withTiming(folded ? 0 : 1, { duration: reduced ? MOTION_MS.fast : MOTION_MS.base, easing: Easing.bezier(...EASE.out) });
   }, [folded, reduced, t]);
@@ -129,7 +129,7 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
           ) : null}
         </Animated.View>
       ) : null}
-      {contextOnly ? null : <Animated.View style={[styles.layer, context ? defaultStyle : null, hasContext && styles.layerOff]} pointerEvents={hasContext ? 'none' : 'auto'} accessibilityElementsHidden={hasContext} importantForAccessibility={hasContext ? 'no-hide-descendants' : 'auto'}>
+      {contextOnly ? null : <Animated.View style={[styles.layer, defaultStyle, hasContext && styles.layerOff]} pointerEvents={hasContext ? 'none' : 'auto'} accessibilityElementsHidden={hasContext} importantForAccessibility={hasContext ? 'no-hide-descendants' : 'auto'}>
         <View style={styles.fill}>{children}</View>
       </Animated.View>}
       </View>
