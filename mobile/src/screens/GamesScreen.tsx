@@ -138,7 +138,7 @@ function SeasonSim({ leagueId, colors, styles, navigation, refreshRef }: Shared)
   const { lens, lensReady } = useValuationLens(leagueId);
   // Pull to refresh re-reads quietly: the simulation on screen stays until the new answer lands (or the read fails).
   refreshRef.current = () =>
-    api.getGamesSeasonSim(leagueId, { lens }).then(setData, () => undefined);
+    api.getGamesSeasonSim(leagueId, { lens }).then((next) => { setError(null); setData(next); }, (err) => setError(toUserErrorMessage(err, 'Could not refresh the simulator.')));
 
   useEffect(() => {
     if (!lensReady) return undefined;
@@ -157,7 +157,7 @@ function SeasonSim({ leagueId, colors, styles, navigation, refreshRef }: Shared)
     };
   }, [leagueId, lens, lensReady, reloadToken]);
 
-  if (error) return <ErrorState title="Couldn't load the simulator" message={error} onRetry={() => setReloadToken((n) => n + 1)} />;
+  if (error && !data) return <ErrorState title="Couldn't load the simulator" message={error} onRetry={() => setReloadToken((n) => n + 1)} />;
   if (!data) return <SkeletonPage label="Games" layout="cards" family="league" />;
   if (data.reason || !data.my_team) return <ReasonState reason={data.reason || 'unavailable'} navigation={navigation} />;
 
@@ -166,6 +166,7 @@ function SeasonSim({ leagueId, colors, styles, navigation, refreshRef }: Shared)
   const titleAvailable = data.title_odds?.available === true && mine.title_probability != null;
   return (
     <View style={styles.section}>
+      {error ? <RefreshFailedStrip onRetry={() => setReloadToken((n) => n + 1)} /> : null}
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} /> : null}
       <GlassCard open style={styles.card}>
         <View>
@@ -241,6 +242,12 @@ function WhatIf({ leagueId, lens, data, colors, styles }: Omit<Shared, 'refreshR
       .filter((p) => !rosterIds.has(p.player_id) && !taken.has(p.player_id))
       .slice(0, PLAYER_SEARCH_MAX_RESULTS);
   }, [searchMatches, adds, rosterIds]);
+
+  // A result belongs to the exact drop/add set it was run for: any change clears it, never leaving old odds beside a new set.
+  useEffect(() => {
+    setResult(null);
+    setError(null);
+  }, [drops, adds]);
 
   if (!data.is_premium) {
     return (
