@@ -46,3 +46,28 @@ test('playoff rounds read as playoffs with the right progress, never week 15 of 
   assert.equal(inPlayoffs.fraction, 15 / 17);
   assert.equal(simWatchProgress(weeks(17), settings, false).fraction, 1);
 });
+
+test('reopening mid-season: the page comes from the game, and the history from the league read', async () => {
+  const { simWatchProgress, simWatchStarted, simWatchHistoryLines } = await import('./simWatch.ts');
+  const settings = { regular_weeks: 14, playoff_weeks: 3 };
+  // No played weeks could be listed, the game is at week 7: still "Week 7 of 14".
+  assert.deepEqual(simWatchProgress([], settings, false, 7), { heading: 'Week 6 of 14', fraction: 6 / 17, playoffs: false });
+  assert.equal(simWatchProgress([], settings, true, 7).heading, 'Week 7 of 14');
+  assert.equal(simWatchProgress([], settings, true, 16).heading, 'Playoffs, round 2 of 3');
+  assert.equal(simWatchProgress([], settings, false, 1).fraction, 0);
+  assert.equal(simWatchStarted({ week: 7, status: 'in_season' }, 0), true);
+  assert.equal(simWatchStarted({ week: 1, status: 'in_season' }, 0), false);
+  assert.equal(simWatchStarted({ week: 1, status: 'in_season' }, 1), true);
+  const league = {
+    teams: [{ team_id: 'me', name: 'Mine' }, { team_id: 'x', name: 'Harbor Hawks' }],
+    schedule: [
+      { week: 2, kind: 'regular', games: [{ home: 'x', away: 'me', home_pts: 90, away_pts: 100.5 }] },
+      { week: 1, kind: 'regular', games: [{ home: 'me', away: 'x', home_pts: 80, away_pts: 95 }, { home: 'a', away: 'b', home_pts: 1, away_pts: 2 }] },
+      { week: 3, kind: 'regular', games: [{ home: 'me', away: 'x', home_pts: null, away_pts: null }] },
+    ],
+  };
+  const lines = simWatchHistoryLines(league, 'me');
+  assert.deepEqual(lines.map((l) => [l.week, l.result]), [[1, 'L'], [2, 'W']]);
+  assert.equal(lines[1].label, 'Wk 2 vs Harbor Hawks');
+  assert.deepEqual(simWatchHistoryLines(null, 'me'), []);
+});

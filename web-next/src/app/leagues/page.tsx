@@ -168,7 +168,7 @@ export default function LeaguesHomePage() {
   const waiting = authLoading || (!index && !error);
   const showSplash = useDelayedFlag(waiting, PORTFOLIO_SPLASH_DELAY_MS);
   if (waiting) {
-    return showSplash ? <LoadingScreen label="Your leagues" layout="dashboard" /> : <PortfolioShell />;
+    return showSplash ? <LoadingScreen label="Your leagues" layout="dashboard" wide /> : <PortfolioShell />;
   }
 
   if (error || !index) {

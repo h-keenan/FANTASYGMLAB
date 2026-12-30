@@ -16,7 +16,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
-import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 
 import AccentCard from '../components/AccentCard';
 import CompactModule from '../components/CompactModule';
@@ -189,10 +188,6 @@ export default function GmPlanScreen({ route, navigation }: Props) {
   }, [requestedTab]);
 
   useScreenHeaderTitle(navigation, 'GM Plan', leagueName);
-  // The header menu every league page has (value view, team direction, the app menu).
-  useEffect(() => {
-    navigation.setOptions({ headerRight: () => <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} /> });
-  }, [navigation, leagueId, leagueName]);
 
   const gate = useLatestGate();
   const load = useCallback(

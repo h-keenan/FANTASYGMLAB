@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import { useQuery } from '@tanstack/react-query';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 
 import AppText from './AppText';
 import Icon from './Icon';
@@ -12,7 +11,7 @@ import { bottomTabBadgeText } from '../lib/bottomNav';
 import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { requestOrbMenu, requestOrbSearch } from '../lib/orbEvents';
 import { pageMenuRows } from '../lib/pageMenuRows';
-import { queryKeys } from '../lib/queryKeys';
+import { useUnreadAlerts } from '../lib/useUnreadAlerts';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
 /**
@@ -25,8 +24,9 @@ export default function HeaderActions({ leagueId, leagueName }: { leagueId?: str
   const navigation = useNavigation<{ navigate: (name: string, params?: object) => void }>();
   const barOwnsMenu = useAppFooterOwnsOrb();
   const hasAlerts = Boolean(leagueId) && !isEspnLeagueId(leagueId ?? '');
-  // Reads the count the menu already loaded; the header itself never starts a read.
-  const unread = useQuery<number>({ queryKey: queryKeys.orbAlerts(leagueId ?? ''), queryFn: () => 0, enabled: false }).data ?? 0;
+  // The one shared unread read (lib/useUnreadAlerts.ts): only the page on screen asks, so the kept-alive pages' headers start nothing.
+  const focused = useIsFocused();
+  const unread = useUnreadAlerts(leagueId, focused && hasAlerts);
   const badge = hasAlerts ? bottomTabBadgeText(unread) : null;
   return (
     <View style={styles.row}>

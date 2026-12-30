@@ -12,7 +12,7 @@ import PhotoCard from '../components/desk/PhotoCard';
 import TeamHelmet from '../components/TeamHelmet';
 import { DeskNote, usePanel } from '../components/desk/DeskParts';
 import { footerClearance } from '../lib/appFooter';
-import { gameViews, playerViews } from '../lib/deskView';
+import { gameViews, keyPlayersGameId, playerViews, sameGame } from '../lib/deskView';
 import type { DeskGame } from '../lib/deskTypes';
 import { NFL_TEAMS, teamNickname } from '../lib/onboardingFlow';
 import { shortPlayerName } from '../lib/playerNameDisplay';
@@ -47,22 +47,27 @@ export default function GameDetailScreen() {
   const params = route.params?.game as DeskGame;
   const isFocused = useIsFocused();
   const now = Date.now();
-  // The freshest copy of this game (the Desk keeps polling while it is open), else the one that was tapped.
-  const g = useMemo(() => gameViews(state.snapshot.live, state.snapshot.glance, now).find((x) => x.id === params.game_id) ?? gameViews({ games: [params] }, null, now)[0], [state.snapshot, params, now]);
+  // The freshest copy of this game (the Desk keeps polling while it is open), found by its teams because the strip's own ids are not the Desk's; else the one that was tapped, with its own state and score.
+  const tapped = useMemo(() => gameViews({ games: [params] }, null, now)[0], [params, now]);
+  const g = useMemo(() => gameViews(state.snapshot.live, state.snapshot.glance, now).find((x) => sameGame(x, params)) ?? tapped, [state.snapshot, params, tapped, now]);
+  // Only a real server id can be read; a made-up one (or an unknown season or week) sends nothing and the section stays hidden.
+  const keyId = keyPlayersGameId(g.id) ?? keyPlayersGameId(tapped.id);
   const starters = g.game.your_starters ?? [];
   const points = useMemo(() => new Map(playerViews(state.snapshot.glance?.leagues ?? [], now).map((p) => [p.id, p])), [state.snapshot.glance, now]);
   const yoursIds = useMemo(() => new Set(starters.map((x) => x.player_id)), [starters]);
   // The whole game's best performers: a light read of its own (not part of what Today polls). An older server answers 404 and the section stays hidden.
   const keyQuery = useQuery({
-    queryKey: queryKeys.gameKeyPlayers(g.id),
-    queryFn: () => api.getGameKeyPlayers(g.id),
+    queryKey: queryKeys.gameKeyPlayers(keyId ?? 'none'),
+    queryFn: () => api.getGameKeyPlayers(keyId as string),
+    enabled: keyId != null,
     retry: (count, err) => errorStatus(err) !== 404 && count < 1,
     staleTime: 10_000,
     refetchInterval: (query) => (isFocused && AppState.currentState === 'active' ? keyPlayersPollMs(query.state.data) : false),
     refetchIntervalInBackground: false,
   });
-  const keyPlan = keyPlayersPlan({ data: keyQuery.data, pending: keyQuery.isPending, error: keyQuery.error, yoursIds });
-  const refetchKey = keyQuery.refetch;
+  const keyPlan = keyPlayersPlan({ data: keyQuery.data, pending: keyId != null && keyQuery.isPending, error: keyQuery.error, yoursIds });
+  const refetchQuery = keyQuery.refetch;
+  const refetchKey = useCallback(async () => (keyId != null ? refetchQuery() : undefined), [keyId, refetchQuery]);
   // The game moved on (kickoff, halftime, final) according to the Desk's own poll: ask for the list again now, not at the next tick.
   const gameState = g.game.state ?? '';
   const seenState = useRef(gameState);

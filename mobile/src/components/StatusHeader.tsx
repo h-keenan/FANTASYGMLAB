@@ -1,4 +1,5 @@
 import React, { useMemo, useState, type ReactNode } from 'react';
+import { useRoute } from '@react-navigation/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
@@ -9,6 +10,8 @@ import CompactPlayerCard from './CompactPlayerCard';
 import PlayerAccordionRow from './PlayerAccordionRow';
 import { SkeletonRegion, SkeletonStatusHeader } from './Skeleton';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { chipsFromStatus } from '../lib/appHeader';
+import { useHeaderContext } from '../lib/headerChips';
 import {
   statusAttentionAria,
   statusHeaderModel,
@@ -172,6 +175,7 @@ export default function StatusHeader({
   onAction,
   actionLoading = false,
   testID = 'status-header',
+  headerChips = true,
   children,
 }: {
   model: StatusHeaderModel;
@@ -188,12 +192,16 @@ export default function StatusHeader({
   onAction?: (actionKey: string) => void;
   actionLoading?: boolean;
   testID?: string;
+  /** Publish the ring and mini stats to the app header ribbon (default, like web). A page whose body already shows those numbers (the weekly recap) turns it off so they appear once. */
+  headerChips?: boolean;
   /** CompactModules that follow the header. */
   children?: ReactNode;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const model = statusHeaderModel(raw);
+  // The header's ribbon (twin of web's StatusHeader): the same glanceable facts, kept in view while the page scrolls.
+  useHeaderContext(useRoute().key, headerChips ? chipsFromStatus(model) : []);
   const primary = model.primary;
   const top = (
     <>

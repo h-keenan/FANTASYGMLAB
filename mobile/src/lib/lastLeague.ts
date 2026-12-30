@@ -2,6 +2,13 @@ import { userStorage } from './userStorage';
 
 import { api } from './api';
 import { isShowcaseModeEnabled } from './showcaseMode';
+import { registerAccountCacheReset } from './accountCaches';
+import { notifyLastLeagueChanged } from './lastLeagueStore';
+
+export { lastLeagueVersion, subscribeLastLeague } from './lastLeagueStore';
+
+// A sign-out or account switch purges the per-user storage: everyone showing the last league reads it again.
+registerAccountCacheReset(notifyLastLeagueChanged);
 
 const KEY = 'fgl:last-league';
 
@@ -36,6 +43,7 @@ export async function clearLastLeague(): Promise<void> {
   } catch {
     // Best-effort.
   }
+  notifyLastLeagueChanged();
 }
 
 export async function setLastLeague(league: LastLeague): Promise<void> {
@@ -44,6 +52,7 @@ export async function setLastLeague(league: LastLeague): Promise<void> {
   } catch {
     // Best-effort — not worth surfacing to the user.
   }
+  notifyLastLeagueChanged();
   // In showcase mode the name in hand is a stand-in (lib/showcaseMode.ts),
   // so writing it durably would push a fake league name to this account's
   // other devices and the web app. Local cache only while recording.
@@ -67,4 +76,5 @@ export async function syncLastLeagueFromServer(league: LastLeague): Promise<void
   } catch {
     // Best-effort — not worth surfacing to the user.
   }
+  notifyLastLeagueChanged();
 }

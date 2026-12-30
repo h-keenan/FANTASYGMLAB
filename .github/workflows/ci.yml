@@ -299,6 +299,27 @@ jobs:
         continue-on-error: true
         run: node ../scripts/perf/check_perf_budget.mjs
 
+  web-guards:
+    # Many website tests read files under mobile/ (shared rules, twins, headers, sheets). A change to the app alone skips the web-next
+    # job, so without this a broken rule would only show up on the next website change. Runs just the tests that read the app.
+    needs: [classify]
+    if: needs.classify.outputs.mobile_app_changed == 'true' && needs.classify.outputs.web_next_changed != 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-next
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web-next/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Website tests that read the app
+        run: npx vitest run $(grep -rlE "mobile/src|\.\./mobile|\"mobile\"" src --include='*.test.ts' --include='*.test.tsx')
+
   route-overflow:
     # No main route may scroll sideways on a phone: loads every route at 390px (Chromium, mobile emulation) against the
     # dev server with the module-scan fixtures and fails when document.scrollWidth > innerWidth, naming the elements that

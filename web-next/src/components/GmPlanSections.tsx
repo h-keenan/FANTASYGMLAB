@@ -1,3 +1,4 @@
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { TERMS } from "@/lib/terms";
 import Link from "next/link";
 
@@ -209,14 +210,15 @@ export function GmPlanSkeleton({ leagueName }: { leagueName: string }) {
     <SkeletonBlock key={key} height={height} />
   );
   return (
-    <main className="page-shell" aria-busy="true">
+    <main className="page-shell page-shell-desk" aria-busy="true">
       <header className="flex flex-col gap-1">
         <PageTitle page="GM Plan" leagueName={leagueName} />
       </header>
       <span className="sr-only" role="status">
         Loading GM Plan
       </span>
-      {[block(44, "tabs"), block(190, "situation"), block(250, "snapshot"), block(330, "trades")]}
+      {block(44, "tabs")}
+      <DeskColumns sideSize="wide" main={<>{block(190, "situation")}{block(250, "snapshot")}</>} side={block(330, "trades")} />
     </main>
   );
 }

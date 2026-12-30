@@ -30,7 +30,7 @@ import CollegeFootballInterestPrompt from '../components/CollegeFootballInterest
 import { HeaderBack } from '../components/AppHeader';
 import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import { clearLastLeague } from '../lib/lastLeague';
-import { isEspnLeagueId } from '../lib/leaguePlatform';
+import { isEspnLeagueId, leagueRecapAvailable } from '../lib/leaguePlatform';
 import { isStaleLeagueError } from '../lib/launchRoute';
 import GridBackground from '../components/GridBackground';
 import InsightRow from '../components/InsightRow';
@@ -334,7 +334,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const recapQuery = useQuery({
     queryKey: queryKeys.recap(leagueId),
     queryFn: () => api.getLeagueRecap(leagueId),
-    enabled: gates.belowFold,
+    // An imported league (ESPN, Yahoo, MFL, Fleaflicker) has no weekly recap: don't ask for one (lib/leaguePlatform.ts).
+    enabled: gates.belowFold && leagueRecapAvailable(leagueId),
   });
 
   // The waivers read behind Today's "Waiver adds" row: the cut for the lead add (the add -> drop pair), the steal and the Waiver
@@ -665,7 +666,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const week = matchup?.week ?? dashboardData?.this_week?.week ?? null;
   const nowMs = Date.now();
   const liveGames = deskState.snapshot.live?.games?.length ? gameViews(deskState.snapshot.live, null, nowMs) : [];
-  const matchupGames = dayGamesToViews(todayGames(matchup));
+  const matchupGames = dayGamesToViews(todayGames(matchup), { season: deskState.snapshot.live?.season ?? null, week: matchup?.week ?? null });
   const scoreGames = liveGames.length ? liveGames : matchupGames.length ? matchupGames : gameViews(null, deskState.snapshot.glance, nowMs);
   const hasNewsFeed = rosterAlerts.rostered.length > 0 || watchItems.length > 0 || rosterAlerts.roundupNotice != null || rosterAlerts.recapReadyWeek != null;
   // With the Moves cards on screen the same actions would read twice (Also today, All clear), so they fold into the one collapsed More; the Alerts deep link keeps them in the page so it can scroll to them.

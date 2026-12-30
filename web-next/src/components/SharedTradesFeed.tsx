@@ -13,15 +13,20 @@ import {
   toSharedTradeAssets,
 } from "@/lib/communityTradesPresentation";
 import { EmptyState } from "@/components/EmptyState";
+import { COMMUNITY_REPORT_FAILED } from "@/lib/communityTrades";
 
 function SharedTradeCard({
   trade,
   onDelete,
   onReport,
+  failed,
+  sending,
 }: {
   trade: SharedCommunityTrade;
   onDelete: (id: string) => void | boolean | Promise<unknown>;
   onReport: (id: string) => void;
+  failed: boolean;
+  sending: boolean;
 }) {
   const date = formatCommunityTradeDate(trade.created_at);
   const color = sharedTradeGradeColor(trade.grade);
@@ -63,9 +68,16 @@ function SharedTradeCard({
             }}
           />
         ) : (
-          <Button variant="ghost" size="sm" onClick={() => onReport(trade.id)}>
-            Report
-          </Button>
+          <div className="flex flex-col items-end gap-1">
+            {failed ? (
+              <p className="text-sm" role="status" style={{ color: "var(--color-text-secondary)" }}>
+                {COMMUNITY_REPORT_FAILED}
+              </p>
+            ) : null}
+            <Button variant="ghost" size="sm" disabled={sending} onClick={() => onReport(trade.id)}>
+              Report
+            </Button>
+          </div>
         )}
       </div>
     </article>
@@ -85,27 +97,55 @@ export function SharedTradesFeed({
   available: boolean;
   trades: SharedCommunityTrade[];
   onDelete: (id: string) => void | boolean | Promise<unknown>;
-  onReport: (id: string) => void | Promise<unknown>;
+  /** Resolves false when the server did not take the report: the trade then stays, with a notice. */
+  onReport: (id: string) => void | boolean | Promise<unknown>;
 }) {
   const [reported, setReported] = useState<Set<string>>(new Set());
+  const [sending, setSending] = useState<Set<string>>(new Set());
+  const [failed, setFailed] = useState<Set<string>>(new Set());
   if (!available) return null;
+
+  // Hide the trade only once the server has taken the report; a failed one stays on the card with a plain notice.
+  const report = async (id: string) => {
+    if (sending.has(id)) return;
+    setSending((prev) => new Set(prev).add(id));
+    setFailed((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    let ok = false;
+    try {
+      ok = (await onReport(id)) !== false;
+    } catch {
+      ok = false;
+    }
+    setSending((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    if (ok) setReported((prev) => new Set(prev).add(id));
+    else setFailed((prev) => new Set(prev).add(id));
+  };
 
   const visible = trades.filter((trade) => !reported.has(trade.id));
   return (
-    <section className="flex flex-col gap-3" aria-label="Shared trades">
-      <h2 style={{ font: "var(--font-card-title)" }}>Shared by users</h2>
+    <section className="desk-grid flex flex-col gap-3" aria-label="Shared trades">
+      <h2 className="desk-span" style={{ font: "var(--font-card-title)" }}>Shared by users</h2>
       {visible.length === 0 ? (
-        <EmptyState title="Nothing shared yet." />
+        <div className="desk-span">
+          <EmptyState title="Nothing shared yet." />
+        </div>
       ) : (
         visible.map((trade) => (
           <SharedTradeCard
             key={trade.id}
             trade={trade}
             onDelete={onDelete}
-            onReport={(id) => {
-              setReported((prev) => new Set(prev).add(id));
-              void onReport(id);
-            }}
+            onReport={(id) => void report(id)}
+            failed={failed.has(trade.id)}
+            sending={sending.has(trade.id)}
           />
         ))
       )}

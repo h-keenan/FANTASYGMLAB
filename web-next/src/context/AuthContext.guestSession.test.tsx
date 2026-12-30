@@ -5,6 +5,8 @@ const signInAnonymously = vi.fn();
 
 vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({
+  readStoredSession: () => null,
+  signOutHere: vi.fn(),
   supabase: {
     auth: {
       getSession: (...a: unknown[]) => getSession(...a),

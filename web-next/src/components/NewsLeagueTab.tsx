@@ -9,6 +9,7 @@ import { LeagueRecapsContent } from "@/components/LeagueRecapsContent";
 import { SkeletonList } from "@/components/Skeleton";
 import { ButtonLink } from "@/components/Button";
 import { api, type RecapResponse } from "@/lib/api";
+import { leaguePlatformName, leagueRecapAvailable, notAvailableMessage } from "@/lib/leaguePlatform";
 import type { RecapsTab } from "@/lib/pageTabs";
 import { HOME_PATH } from "@/lib/retiredRoutes";
 
@@ -29,6 +30,21 @@ export function NewsLeagueTab({
   if (!league) {
     return (
       <EmptyState title="Pick a league" subtitle="My League shows the weekly recap, stories and your lineup roundup for one league.">
+        <div className="mt-2">
+          <ButtonLink href={HOME_PATH} size="sm">
+            Choose a league
+          </ButtonLink>
+        </div>
+      </EmptyState>
+    );
+  }
+  // Imported leagues (ESPN, Yahoo, MFL, Fleaflicker) have no weekly recap: say so in the platform's own words, never an error.
+  if (!leagueRecapAvailable(league.leagueId)) {
+    return (
+      <EmptyState
+        title={notAvailableMessage(league.leagueId)}
+        subtitle={`${league.leagueName} is a ${leaguePlatformName(league.leagueId)} league. The weekly recap, stories and roundup need data FantasyDesk can only read from Sleeper leagues so far.`}
+      >
         <div className="mt-2">
           <ButtonLink href={HOME_PATH} size="sm">
             Choose a league

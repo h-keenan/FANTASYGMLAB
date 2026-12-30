@@ -24,7 +24,6 @@ import IconRow from '../components/IconRow';
 import ToneBadge from '../components/ToneBadge';
 import { SkeletonPage } from '../components/Skeleton';
 import DraftPickAssetRow from '../components/DraftPickAssetRow';
-import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import PickGroupList from '../components/PickGroupList';
@@ -123,14 +122,6 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   const [needPositions, setNeedPositions] = useState<ReadonlySet<string> | null>(null);
 
   useScreenHeaderTitle(navigation, 'Draft', leagueName);
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
-      ),
-    });
-  }, [navigation, leagueId, styles]);
 
   useFocusEffect(
     useCallback(() => {

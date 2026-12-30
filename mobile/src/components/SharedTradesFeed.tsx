@@ -10,6 +10,7 @@ import ToneBadge from './ToneBadge';
 import { AnonymousTeamPair } from './TradeOutcomeHeader';
 import type { SharedCommunityTrade } from '../lib/api';
 import { assetLabel, gradeTone } from '../lib/sharedTrades';
+import { COMMUNITY_REPORT_FAILED } from '../lib/communityTrades';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors, FS } from '../theme';
 
@@ -33,12 +34,39 @@ export default function SharedTradesFeed({
   available: boolean;
   trades: SharedCommunityTrade[];
   onDelete: (id: string) => void | boolean | Promise<unknown>;
-  onReport: (id: string) => void;
+  /** Resolves false when the server did not take the report: the trade then stays, with a notice. */
+  onReport: (id: string) => Promise<boolean | void> | boolean | void;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [reported, setReported] = useState<Set<string>>(new Set());
+  const [sending, setSending] = useState<Set<string>>(new Set());
+  const [failed, setFailed] = useState<Set<string>>(new Set());
   if (!available) return null;
+
+  // Hide the trade only once the server has taken the report; a failed one stays on the card with a plain notice.
+  const report = async (id: string) => {
+    if (sending.has(id)) return;
+    setSending((prev) => new Set(prev).add(id));
+    setFailed((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    let ok = false;
+    try {
+      ok = (await onReport(id)) !== false;
+    } catch {
+      ok = false;
+    }
+    setSending((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    if (ok) setReported((prev) => new Set(prev).add(id));
+    else setFailed((prev) => new Set(prev).add(id));
+  };
 
   const visible = trades.filter((trade) => !reported.has(trade.id));
 
@@ -85,14 +113,10 @@ export default function SharedTradesFeed({
               }}
             />
           ) : (
-            <Button
-              label="Report"
-              variant="ghost"
-              onPress={() => {
-                setReported((prev) => new Set(prev).add(trade.id));
-                onReport(trade.id);
-              }}
-            />
+            <>
+              {failed.has(trade.id) ? <AppText style={styles.why} accessibilityLiveRegion="polite">{COMMUNITY_REPORT_FAILED}</AppText> : null}
+              <Button label="Report" variant="ghost" loading={sending.has(trade.id)} onPress={() => void report(trade.id)} />
+            </>
           )}
         </AccentCard>
       ))}

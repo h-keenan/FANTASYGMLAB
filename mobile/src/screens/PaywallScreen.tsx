@@ -60,6 +60,7 @@ import { GUEST_PURCHASE_CTA, GUEST_PURCHASE_HINT } from '../lib/guestConversion'
 import { leaveOnboarding } from '../lib/onboardingExit';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { PLAN_RETRY_TEXT, PLAN_UNCONFIRMED_NOTE, paywallBuyState, type PaywallPlanRead } from '../lib/paywallPlan';
 import { packagePeriodLabel, packagePriceSuffix } from '../lib/paywallPackages';
 import { freeTrialForUser, thenPriceLine, trialCtaLabel, trialStatusFor, type IntroEligibility } from '../lib/freeTrial';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
@@ -88,6 +89,9 @@ export default function PaywallScreen({ navigation, route }: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
   // The server's plan read (GET /v1/me): a confirmed Pro account sees the subscriber state, never a second purchase.
   const [isPro, setIsPro] = useState(false);
+  // Whether the plan read has answered: while it has not (or has failed) there is no buy button (lib/paywallPlan.ts).
+  const [planRead, setPlanRead] = useState<PaywallPlanRead>('pending');
+  const [failedReads, setFailedReads] = useState(0);
   const [billingSource, setBillingSource] = useState<string | undefined>(undefined);
   // Set when this is the first-run trial offer right after the intro
   // carousel (web-next's OnboardingPaywall step). Leaving it, by Skip,
@@ -99,7 +103,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
   // A purchase or restore changes the plan, so drop them or Pro would look locked for minutes.
   const queryClient = useQueryClient();
   const refreshAfterPlanChange = useCallback(() => {
-    void queryClient.invalidateQueries();
+    void queryClient.invalidateQueries(); // idempotent with the shared plan-changed step; the webhook has usually landed by Done
   }, [queryClient]);
   const exit = useCallback(() => {
     refreshAfterPlanChange(); // the webhook has usually landed by the time they tap Done
@@ -196,10 +200,19 @@ export default function PaywallScreen({ navigation, route }: Props) {
       const me = await api.getMe();
       if (!mountedRef.current) return;
       setComparison(normalizePremiumComparison(me.premium_comparison));
-      setIsPro(planOf(me.user) === 'pro');
+      const plan = planOf(me.user);
+      // The server answered but could not read the plan: that is a failed read, not a Free person.
+      if (plan === 'unknown') throw new Error('plan unreadable');
+      setIsPro(plan === 'pro');
       setBillingSource(me.user.billing_source);
+      setPlanRead('known');
+      setFailedReads(0);
     } catch {
-      // Keep the static fallback rows.
+      // Keep the static fallback rows; the plan stays unknown, so no buy button until it is read (or keeps failing).
+      if (mountedRef.current) {
+        setPlanRead('failed');
+        setFailedReads((n) => n + 1);
+      }
     }
   }, []);
 
@@ -229,6 +242,8 @@ export default function PaywallScreen({ navigation, route }: Props) {
     if (mountedRef.current) setRetrying(false);
   }, [loadOffering, loadFeatures]);
 
+  const buyState = paywallBuyState({ isGuest, read: planRead, failedReads });
+  const canBuy = buyState === 'plans' || buyState === 'plans_unconfirmed';
   const packages = offering?.availablePackages ?? [];
   // Annual first: it is the recommended plan.
   const isAnnualPack = (p: PurchasesPackage) => p.packageType === PACKAGE_TYPE.ANNUAL || p.identifier === 'annual';
@@ -471,6 +486,11 @@ export default function PaywallScreen({ navigation, route }: Props) {
 
       {loading ? (
         <SkeletonList label="plans" count={3} tier="card" />
+      ) : buyState === 'retry' && !loadError ? (
+        <View style={styles.loadErrorBlock}>
+          <AppText style={styles.error}>{PLAN_RETRY_TEXT}</AppText>
+          <Button variant="secondary" label="Try again" loading={retrying} onPress={onRetry} style={styles.retryButton} />
+        </View>
       ) : loadError ? (
         <View style={styles.loadErrorBlock}>
           <AppText style={styles.error}>{loadError}</AppText>
@@ -483,6 +503,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
         </View>
       ) : (
         <>
+          {buyState === 'plans_unconfirmed' ? <AppText style={styles.trialTerms} accessibilityLiveRegion="polite">{PLAN_UNCONFIRMED_NOTE}</AppText> : null}
           <SectionTitle>{PRO_PAGE_COPY.planTitle}</SectionTitle>
           <View style={styles.packages} accessibilityRole="radiogroup">
             {orderedPackages.map((pack) => {
@@ -628,7 +649,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
           <Button label={GUEST_PURCHASE_CTA} variant="primary" onPress={() => setCreateAccountOpen(true)} />
           <AppText style={styles.trialTerms}>{GUEST_PURCHASE_HINT}</AppText>
         </View>
-      ) : followUp ? null : (
+      ) : followUp || !canBuy ? null : (
         // Already paid and waiting on the unlock: never offer the trial or a second purchase.
         <>
       {selected ? (

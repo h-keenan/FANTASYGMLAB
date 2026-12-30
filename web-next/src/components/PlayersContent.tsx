@@ -399,7 +399,7 @@ export function PlayersContent({
       </PageControlsRow>
 
       {tab === "prospects" ? (
-        <div className="desk-prose">
+        <div className="desk-prose mx-auto w-full">
           <ProspectsTab leagueId={leagueId} lens={lens} />
         </div>
       ) : (

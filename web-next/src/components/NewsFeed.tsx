@@ -1,3 +1,4 @@
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { HeroCard } from "@/components/ui/HeroCard";
 import { PhotoRow, type PhotoRowPlayer } from "@/components/ui/PhotoRow";
 import { Surface } from "@/components/ui/kit";
@@ -47,10 +48,21 @@ function Hero({ story }: { story: NewsStoryView }) {
 }
 
 export function NewsFeed({ view }: { view: NewsFeedView }) {
-  return (
-    <div className="flex flex-col gap-6" data-testid="news-feed">
-      {view.hero ? <Hero story={view.hero} /> : null}
-      {view.sections.map((section) => (
+  // From 1440 the feed reads in two balanced columns: whole date sections, split where about half the stories have passed (DOM order kept).
+  const total = view.sections.reduce((n, section) => n + section.stories.length, 0);
+  let seen = 0;
+  let cut = view.sections.length;
+  for (let i = 0; i < view.sections.length; i += 1) {
+    if (seen >= total / 2) {
+      cut = i;
+      break;
+    }
+    seen += view.sections[i].stories.length;
+  }
+  const left = view.sections.slice(0, Math.max(cut, 1));
+  const right = view.sections.slice(Math.max(cut, 1));
+  const renderSections = (list: typeof view.sections) =>
+    list.map((section) => (
         <section key={section.label} className="flex flex-col gap-2" data-testid="news-section">
           <SectionTitle>{section.label}</SectionTitle>
           <Surface padding="none" className="enter-list px-3" testId="news-section-surface">
@@ -77,7 +89,19 @@ export function NewsFeed({ view }: { view: NewsFeedView }) {
             })}
           </Surface>
         </section>
-      ))}
+    ));
+  return (
+    <div className="flex flex-col gap-6" data-testid="news-feed">
+      <DeskColumns
+        sideSize="half"
+        main={
+          <>
+            {view.hero ? <Hero story={view.hero} /> : null}
+            {renderSections(left)}
+          </>
+        }
+        side={renderSections(right)}
+      />
     </div>
   );
 }
