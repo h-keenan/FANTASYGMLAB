@@ -171,6 +171,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
   async function respond(item: SimInboxItem, action: 'accept' | 'decline', room?: { make_room: string; make_room_to: SimMakeRoomTo }) {
     setBusyId(item.id);
     const at = Math.max(0, (items ?? []).findIndex((i) => i.id === item.id));
+    const before = items;
     if (action === 'decline') {
       setItems((prev) => (prev ? simWithout(prev, item.id) : prev)); // optimistic: a decline cannot fail the rules
       settleOffer(item, 'declined', at);
@@ -185,7 +186,9 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
       void ctx.reloadGame();
     } else {
       unsettleOffer(item.id);
-      // offer_invalid and friends: refresh the list so the stale card goes away.
+      // The offer is still open: put it back right away (offline, a decline would otherwise make it vanish), then refresh the list
+      // so a card that really went stale (offer_invalid and friends) goes away.
+      if (action === 'decline' && before) setItems(before);
       api
         .getSimInbox(gameId)
         .then((b) => setItems(b.items ?? []))
