@@ -1,5 +1,6 @@
 "use client";
 
+import { sendSignedOutVisitorToSignIn } from "@/lib/landingEntry";
 import { useParams, useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect } from "react";
@@ -38,7 +39,7 @@ export default function DraftCenterPage() {
   }, [session, leagueId]);
 
   useEffect(() => {
-    if (!authLoading && !session) router.replace("/");
+    if (!authLoading && !session) sendSignedOutVisitorToSignIn(router);
   }, [authLoading, session, router]);
 
   // Hold the first fetch until the league type is known (see ValuationLensContext), so a redraft
@@ -93,6 +94,8 @@ function DraftCenterLoader({ leagueId, leagueName, lens, initialTab }: { leagueI
       picks={picks.state.status === "ready" ? picks.state.data : null}
       picksFailed={picks.state.status === "error"}
       onRetryPicks={picks.retry}
+      rosterFailed={roster.state.status === "error"}
+      onRetryRoster={roster.retry}
       myRosterId={roster.state.status === "ready" ? roster.state.data : ""}
       initialTab={initialTab}
       onTabChange={syncTabToUrl}

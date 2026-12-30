@@ -1,5 +1,6 @@
 "use client";
 
+import { sendSignedOutVisitorToSignIn } from "@/lib/landingEntry";
 import { useParams, useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect } from "react";
@@ -24,7 +25,7 @@ export default function LeagueRankingsPage() {
   const { lens, lensReady } = useValuationLens(leagueId);
 
   useEffect(() => {
-    if (!authLoading && !session) router.replace("/");
+    if (!authLoading && !session) sendSignedOutVisitorToSignIn(router);
   }, [authLoading, session, router]);
 
   // Hold the first fetch until the league type is known (see ValuationLensContext), so a redraft

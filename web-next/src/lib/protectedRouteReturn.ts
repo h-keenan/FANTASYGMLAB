@@ -97,10 +97,21 @@ function safeLocalStorage(): Storage | null {
   }
 }
 
+// A person who chose "Sign out" is not "headed somewhere": the page they were on is not remembered for whoever signs in next.
+let explicitSignOut = false;
+export function noteExplicitSignOut(): void {
+  explicitSignOut = true;
+  clearProtectedReturnPath(safeLocalStorage());
+}
+/** A session exists again: remembering resumes. */
+export function noteSessionStarted(): void {
+  explicitSignOut = false;
+}
+
 /** Stores the current path (path + search + hash) so a protected page's
- * sign-out redirect can be undone later. No-op outside the browser. */
+ * sign-out redirect can be undone later. No-op outside the browser, and after a deliberate sign-out. */
 export function storeCurrentPathForReturnAfterSignIn(returnTo?: string): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || explicitSignOut) return;
   storeProtectedReturnPath(safeLocalStorage(), returnTo ?? window.location.pathname + window.location.search + window.location.hash);
 }
 
@@ -112,4 +123,21 @@ export function consumeProtectedReturnPath(): string | null {
   const path = readProtectedReturnPath(storage);
   clearProtectedReturnPath(storage);
   return path;
+}
+
+/** Pages a brand-new account (no leagues yet) can open as they are: an invite works without a league of your own. */
+const NEEDS_NO_LEAGUE = /^\/(join|sim-lobby|friends)(\/|\?|#|$)/;
+
+export function returnPathNeedsNoLeague(path: string | null | undefined): path is string {
+  return typeof path === "string" && NEEDS_NO_LEAGUE.test(path);
+}
+
+/**
+ * The same stored return path for an account with NO saved leagues yet (the landing's new-account branch): only an invite-style
+ * destination is honored, because every other page needs a league; anything else is dropped so it never misleads a later sign-in.
+ * Always clears. Same-site validation is the one in safeProtectedPath.
+ */
+export function consumeProtectedReturnPathForNewAccount(): string | null {
+  const path = consumeProtectedReturnPath();
+  return returnPathNeedsNoLeague(path) ? path : null;
 }

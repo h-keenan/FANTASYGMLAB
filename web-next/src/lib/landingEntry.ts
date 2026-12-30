@@ -23,3 +23,12 @@ export function landingEntryFromHash(hash: string): LandingEntry | null {
 export function rememberReturnPath(returnTo?: string): void {
   storeCurrentPathForReturnAfterSignIn(returnTo);
 }
+
+/**
+ * A page that needs a session and finds none: remember where the visitor was going (default: this page), then send them to the
+ * sign-in step. The one rule for the Sim lobby invite, Matchup, Draft, Rankings and every page that did a bare `replace("/")`.
+ */
+export function sendSignedOutVisitorToSignIn(router: { replace: (href: string) => void }, returnTo?: string): void {
+  rememberReturnPath(returnTo);
+  router.replace(LANDING_SIGNIN_PATH);
+}

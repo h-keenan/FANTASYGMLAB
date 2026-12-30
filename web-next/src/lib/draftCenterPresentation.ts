@@ -44,6 +44,22 @@ export function visibleDraftPicks(
   );
 }
 
+/**
+ * What the Picks tab may say about "your picks" given what was actually read (twin of mobile/src/lib/draftPicksView.ts). A failed
+ * read is never "you hold no picks": it is unknown, and the screen shows a retry instead.
+ */
+export type PicksReads = { picksFailed: boolean; rosterFailed: boolean; myRosterId: string };
+
+export function picksUnknown(scope: PickScope, reads: PicksReads): boolean {
+  if (reads.picksFailed) return true;
+  return scope === "mine" && reads.rosterFailed && !reads.myRosterId;
+}
+
+/** The scope toggle stays whenever it is, or may soon be, meaningful: a resolved roster or a roster read that failed. */
+export function showsScopeToggle(reads: PicksReads): boolean {
+  return Boolean(reads.myRosterId) || reads.rosterFailed;
+}
+
 /** Groups already-sorted picks by season, seasons ascending — same shape
  * as mobile's `pickSeasons` useMemo. Call with the output of
  * `visibleDraftPicks` so within-season order matches. */

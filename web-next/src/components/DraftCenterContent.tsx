@@ -29,6 +29,7 @@ import {
   POSTURE_REASON_MESSAGE,
   draftToneColor,
   leagueSizeFromPicks,
+  showsScopeToggle,
   visibleDraftPicks,
   type PickScope,
 } from "@/lib/draftCenterPresentation";
@@ -79,6 +80,8 @@ export function DraftCenterContent({
   proLock = null,
   picksFailed = false,
   onRetryPicks,
+  rosterFailed = false,
+  onRetryRoster,
   liveDiscoveryPending = false,
 }: {
   /** With it, the posture cells link to the rankings / plan that explain them. */
@@ -90,6 +93,9 @@ export function DraftCenterContent({
   /** The picks read failed: the Picks tab says so with Retry instead of "no picks". */
   picksFailed?: boolean;
   onRetryPicks?: () => void;
+  /** Reading "which team is mine" failed: My Picks says so with Retry instead of quietly showing the whole league. */
+  rosterFailed?: boolean;
+  onRetryRoster?: () => void;
   /** The live-draft discovery has not answered yet: a `?tab=live` link waits on the Live room instead of showing Overview and jumping. */
   liveDiscoveryPending?: boolean;
   myRosterId: string;
@@ -123,7 +129,8 @@ export function DraftCenterContent({
   // applies to its own initial pickScope.
   // The scope follows the roster once it lands (it can arrive after first paint); a tap on the toggle is the user's own choice and wins.
   const [pickScopeChoice, setPickScopeChoice] = useState<PickScope | null>(null);
-  const pickScope: PickScope = pickScopeChoice ?? (myRosterId ? "mine" : "league");
+  const pickScope: PickScope = pickScopeChoice ?? (myRosterId || rosterFailed ? "mine" : "league");
+  const pickReads = { picksFailed, rosterFailed, myRosterId };
   const setPickScope = setPickScopeChoice;
   const pickList = useMemo(() => picks ?? [], [picks]);
 
@@ -281,7 +288,7 @@ export function DraftCenterContent({
             { key: "scope", text: pickScope === "mine" ? "Your picks" : "Whole league", tone: "muted" },
           ]}
         >
-          {myRosterId ? (
+          {showsScopeToggle(pickReads) ? (
             <PillRow
               options={[
                 { label: "My Picks", value: "mine" },
@@ -291,7 +298,9 @@ export function DraftCenterContent({
               onSelect={(value) => setPickScope(value as PickScope)}
             />
           ) : null}
-          {visiblePicks.length > 0 ? (
+          {pickScope === "mine" && rosterFailed && !myRosterId && !picksFailed ? (
+            <RefreshFailedStrip text="Couldn't find your team, so your picks can't be shown." onRetry={onRetryRoster ?? (() => undefined)} testId="picks-roster-failed" />
+          ) : visiblePicks.length > 0 ? (
             <PickGroupList
               picks={visiblePicks}
               renderPick={(pick) => {
