@@ -21,6 +21,7 @@ import { Tag } from "@/components/ui/Tag";
 import { PositionBadge } from "@/components/PositionBadge";
 import { api } from "@/lib/api";
 import { friendLineupTitle } from "@/lib/simFriendLeague";
+import { OVER_COMMITTED_NOTE, claimSubtitle, claimsStanding, overCommitted } from "@/lib/simFriendWaivers";
 import {
   CLAIMS_NOTE,
   LEAGUES_NOT_OPEN,
@@ -30,7 +31,6 @@ import {
   LEAGUE_REFRESH_ERROR,
   LEAGUE_TAKE_BACK,
   assignSlot,
-  claimLine,
   commandsClosed,
   leagueReasonMessage,
   lineupDirty,
@@ -177,15 +177,16 @@ export function SimLeagueLineup({ id }: { id: string }) {
         side={
           <>
             <SectionHeading note={CLAIMS_NOTE}>Waiver claims</SectionHeading>
+            {claimsStanding(server.wire) ? <p className="text-sm font-semibold" data-testid="league-wire">{claimsStanding(server.wire)}</p> : null}
             {server.claims.length === 0 ? (
               <p className="text-sm" style={muted}>No claims this week.</p>
             ) : (
               <Surface padding="none">
-                {server.claims.map((c) => (
+                {server.claims.map((c, i) => (
                   <div key={c.id} className="relative">
                     <LeaguePlayerRow
                       player={c.add}
-                      subtitle={claimLine(c)}
+                      subtitle={claimSubtitle(c, i, server.claims.length, server.wire)}
                       trailing={
                         <ConfirmInPlace
                           variant="button"
@@ -212,6 +213,7 @@ export function SimLeagueLineup({ id }: { id: string }) {
                 ))}
               </Surface>
             )}
+            {overCommitted(server.claims, server.wire) ? <p className="text-sm" role="status" style={muted}>{OVER_COMMITTED_NOTE}</p> : null}
             <ButtonLink href={`/sim-leagues/${id}/players`} variant="secondary" fullWidth>{LEAGUE_FIND_PLAYERS}</ButtonLink>
           </>
         }

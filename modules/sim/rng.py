@@ -41,6 +41,7 @@ SUBSYSTEMS = {
     "gdefense": 23,  # NFL defense strengths per season (defense_v 1+)
     "ginjtype": 25,  # which injury a new injury is (injury_v 1+); a stream of its own so naming one never moves another draw
     "gnflopp": 24,  # weekly NFL opponent pairing (defense_v 1+)
+    "gbid": 26,  # an AI GM's wobble on its waiver bid (friend leagues that bid only; a stream of its own so no other draw moves)
 }
 
 

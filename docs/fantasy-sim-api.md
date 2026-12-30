@@ -659,7 +659,7 @@ Where this differs from or settles the design doc:
   (no DEF/IDP), kickers drafted only in the last three rounds.
 - Playoffs: 6 of 12 (4 of 8) with a fixed bracket (no reseed), seeds 1-2 bye.
   Week 17 is the final. No consolation bracket.
-- Waiver priority is the standings (worst first), not rolling; user claims and AI
+- Waiver priority is the standings (worst first) in solo and ranked play; a friend league can pick another rule ("Waiver rules" below). User claims and AI
   claims share it. A claim may start the player (`start_slot`).
 - Trade acceptance is `value gain + lineup need + persona noise > threshold`
   (convex value, the same idea as the season engine), then a fair-floor check
@@ -1130,8 +1130,34 @@ are in the league summary and home; `next_due_at` and `commands_close_at` are nu
 `game_time_changed`, `game_pushed_back`, `league_paused`, `league_resumed`, `member_removed`, `seat_to_ai`, `seat_opened`, `seat_closed`, `member_invited_back`,
 `seat_filled`, and the existing `host_changed` (reason `transferred`). A line that names a team stores its id and is filled in at read time, so a name hidden later stays hidden.
 
-**What the engine cannot do, so there is no setting for it.** Waiver rules: the engine has one mode, worst record first, so nothing is offered. The playoff
+**What the engine cannot do, so there is no setting for it.** The playoff
 field and draft order cannot change after the draft: the schedule, bracket and draft are built from them. Trades between two people are below.
+
+### Waiver rules (friend leagues only; no SQL, nothing new is stored outside `rules` and the event log)
+
+The commissioner picks one rule before the draft; it is fixed at the draft like the playoff field and shown to everyone before joining.
+1. `worst` (default): claims settle worst record first, exactly as before. A default league has no waiver field anywhere (rules, snapshot, state, answers), so its digests and replays are unchanged.
+2. `rolling`: the start order is the reverse of the draft order. A team that wins a claim goes to the back; a claim that fails keeps its place.
+3. `bidding`: every team has a season budget (`100` or `200`, "12 of 100 left"; it is a game number, not money). A claim carries a hidden whole-number `bid` (0 allowed). Per night, each team's claims settle in its own order
+   and the highest bid among the first live claims of the teams wins and pays its bid. Ties go to the worse record, then the stable coin from the league seed. A claim that cannot go through (taken, roster full, drop not owned,
+   bid above what is left at that moment) is written off first and costs nothing. Several claims by one team re-check money and roster each time.
+
+**Body keys** on `POST /v1/sim/lobbies/{code}/settings` (commissioner, before the draft): `waiver_mode` (`worst|rolling|bidding`), `waiver_budget` (`100|200`, only with bidding). Stored in the league row's `rules` JSON as
+`{"waiver": {"mode": "rolling"}}` or `{"waiver": {"mode": "bidding", "budget": 100}}`, and only when not the default. Frozen into the snapshot's `settings` (`waiver_mode`, `waiver_budget`, again only when non-default) when the league starts.
+`GET /lobbies/{code}` and the options answer carry `rules.waiver` = `{current, budget, text, editable, choices: [{id, text, detail}], budgets}`; a started league's `rules_view` has `{current, budget, text, locked}`.
+Change line: "The commissioner changed Waiver rule from X to Y."
+
+**State** is not stored: `GameState.wire` is folded from `waiver_result` events (`rolled: true` moves a team to the back; `paid: n` takes n off a budget; `bid` is on every bidding result). It starts from the snapshot
+(rolling: reverse of the draft order; bidding: the full budget per team) and is empty, and left out of `digest()`, in a default league. A seat taken over by a person or an AI GM keeps its place and budget, because both belong to the team id.
+`waiver_claim` events carry `bid` only in bidding leagues. A resumed tick or a replay gives the same answer.
+
+**Routes and fields.** `POST /leagues/{id}/command` `{kind: "claim", add, drop, start_slot, bid}`: 422-style reasons `no_bidding` ("This league does not take bids."), `bid_invalid`, `bid_too_high` (with `left`). `GET .../lineup` and `GET .../free-agents` add
+`wire` for non-default rules (`{mode: "rolling", place, of, text}` or `{mode: "bidding", budget_total, budget_left, text}`) and your own pending claims add `bid`. New member-only `GET /leagues/{id}/transactions` ->
+`{ok, week, mode, you: wire, last_night: {week, claims: [{add, drop, ok, text, bid?}]}, items: [{week, team_id, team_name, is_you, add, drop, bid?}]}`: the winning adds (with the paid bid) of the whole league, plus only YOUR OWN claims from the last game, won or lost.
+Nobody else's pending bid, losing bid or claim is in any answer (lineup, free agents, home, standings, results, recaps, transactions, events); a stranger gets `league_not_found` / `not_member`.
+
+**AI GMs** claim as before and, in a bidding league, bid from the claim's own gain and urgency (an emergency fill bids more than an upgrade, depth bids 0), paced by money left over weeks left, never more than a third of what is left,
+with a seeded wobble from the `gbid` stream. They never read a person's claim or bid.
 
 ### Trades between two people (`docs/supabase_sim_trades.sql`, NOT RUN anywhere yet)
 
@@ -1229,7 +1255,7 @@ the friend flag on). Account deletion: `from_user` / `to_user` are `on delete se
 
 ## Daily Season (`SIM_DAILY_ENABLED`, default off; `docs/supabase_sim_daily.sql`)
 
-Once a UTC day everyone gets the same ready-made team, schedule, bot teams and rules and plays one full season (no draft). Off: the
+Once a UTC day everyone gets the same ready-made team, schedule, bot teams and rules and plays one full season (no draft; on a Draft day the draft is part of the try, see below). Off: the
 routes below answer 404 and nothing else changes. Free for every signed-in account: it never claims or reads the free season, never
 counts against the game cap, and opens no Pro feature (dynasty and "start from my league" stay Pro). Pro keeps unlimited own seasons.
 
@@ -1239,7 +1265,9 @@ counts against the game cap, and opens no Pro feature (dynasty and "start from m
 - A season finished after `counts_until` still finishes (and keeps the streak) but is not ranked: `scoring.reason: "finished_late"`.
 - The day's definition (pool, every roster, your seat, schedule, byes, rules, theme, mode, secret seed) is stored once per day and never
   changes. The seed is in no response and no log. The mode comes from a small rotation table (`daily_core.ROTATION`) and is stored with
-  the day. Modes: `takeover` (strong or average ready-made team) and `rescue` (weak). `draft` is a seam only (not built).
+  the day. Modes: `takeover` (strong or average ready-made team), `rescue` (weak) and `draft`.
+
+**Draft day** (`draft`): about once a week, from `daily_core.DRAFT_FIRST_DAY` (2027-01-06) on, on a different weekday each week (the weekday moves on by three; `is_draft_day`). No day before that date, and no stored day, ever changes. Everybody drafts from the same pool, in the same seat (`seat_for(day)`, shown as `theme.seat {pick, teams, rounds}` instead of `theme.strength`), against the same AI GMs and seed, then plays the season with the team they drafted. The same picks give the identical draft, league and season. `POST /daily/start` opens the draft (that is when the try starts, with the same 48 hour window): the AI GMs ahead of the seat have already picked, `you.status` is `playing` and the game is in `drafting`. Leaving mid-draft resumes there. The ordinary draft routes (`/games/{id}/draft`, `draft/pick`, `draft/auto`, `draft/auto-draft`, `draft/queue`) are used; in a daily game they stamp no pick clock (`draft.clock` is null) and there is no route that undoes, restarts or re-rolls a draft (`revert-week`, `undo-sim`, `realism-upgrade` stay `not_in_daily_season`; deleting the game leaves the try used). `draft/auto` is "finish the draft for me". Free and Pro alike, no free-season claim. Results, streaks, rank points, boards and `daily_play.metrics` (mode `draft`) work as for the other modes.
 - Play with the ordinary `/v1/sim/games/{game_id}/...` routes. In a daily game `seed` is `null`, and `revert-week`, `undo-sim` and
   `realism-upgrade` answer `reason: "not_in_daily_season"` for everyone. The game view (`game`) carries `daily: true` for a daily game only (the key is absent otherwise), so screens hide those tools, a second season and Pro offers.
 - Result order: finish (`champion` > `final` > `semifinal` > `playoffs` > `missed`), then wins, then points. Equal results share a place.
@@ -1356,7 +1384,7 @@ day page (`SimLeaguesContent.tsx`, `SimLeagueViews.tsx`).
 
 ## The Gauntlet (`SIM_GAUNTLET_ENABLED`, default off; `docs/supabase_sim_gauntlet.sql`, NOT RUN anywhere yet)
 
-Server only; the pages come next. One giant FREE tournament per rank season (`league_ranks.season_of`): nothing is sold, there is no cash or prize
+The pages are built (web `/sim-gauntlet`, `/sim-gauntlet/night/N`; app screens `SimGauntlet`, `SimGauntletNight`; twin lib `lib/simGauntlet.ts`, fixtures `lib/simGauntletFixtures.ts`). One giant FREE tournament per rank season (`league_ranks.season_of`): nothing is sold, there is no cash or prize
 of value. The champion's reward is a stored result (a finish per person); badges come later and will read it through
 `gauntlet.yield_finished_result`. Code: `modules/sim/gauntlet_rules.py` (pure rules), `gauntlet.py` (worker, cuts, pool hooks),
 `gauntlet_store.py`, `gauntlet_views.py` (the answers), routes in `league_api.py`. No second league engine: every pool is a shared league.

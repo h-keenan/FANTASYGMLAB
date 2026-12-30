@@ -26,6 +26,7 @@ from modules.sim.game_ai import (
     validate_offer,
 )
 from modules.sim.game_ai_depth import cut_order
+from modules.sim import game_wire as wire
 from modules.sim.game_eval import Evaluator, team_params
 from modules.sim.game_state import Emitter, GameState
 from modules.sim.types import is_pick_id
@@ -132,7 +133,24 @@ def lineup_warnings(ev: Evaluator, lineup: Sequence[Sequence[Any]], week: int) -
 # ----------------------------------------------------------- claims and cuts
 
 
-def queue_claim(em: Emitter, add: str, drop: str | None, start_slot: str | None) -> dict[str, Any]:
+def _claim_bid(snap, state, tid: str, bid: Any) -> int | None:
+    """The bid a claim carries: None in a league that does not bid (and a bid sent anyway is refused), else a whole number from 0 to the money left."""
+
+    if snap.settings.waiver_mode != "bidding":
+        if bid is not None:
+            raise GameError("no_bidding", "This league does not take bids.")
+        return None
+    if bid is None or isinstance(bid, bool) or not isinstance(bid, int):
+        raise GameError("bid_invalid", "Put in a bid as a whole number. 0 is allowed.")
+    have = wire.left(snap, state, tid)
+    if bid < 0:
+        raise GameError("bid_invalid", "A bid cannot be below 0.")
+    if bid > have:
+        raise GameError("bid_too_high", f"You have {have} left, so a bid can be {have} at most.", left=have)
+    return bid
+
+
+def queue_claim(em: Emitter, add: str, drop: str | None, start_slot: str | None, bid: Any = None) -> dict[str, Any]:
     state, snap = em.state, em.snap
     _require_season(state)
     user = snap.user_team.tid
@@ -152,8 +170,9 @@ def queue_claim(em: Emitter, add: str, drop: str | None, start_slot: str | None)
         raise ValueError("That player is already being dropped by another claim.")
     if snap.settings.soft_limit and drop is None and over_by(snap, state, user) > 0:
         raise GameError("roster_full", over_limit_message(over_by(snap, state, user)), over_by=over_by(snap, state, user))
+    offer = _claim_bid(snap, state, user, bid)
     cid = f"c{state.seq}"
-    em.emit(state.week, "user", "waiver_claim", id=cid, team=user, add=add, drop=drop, start_slot=start_slot)
+    em.emit(state.week, "user", "waiver_claim", id=cid, team=user, add=add, drop=drop, start_slot=start_slot, **({} if offer is None else {"bid": offer}))
     return next(c for c in state.claims if c["id"] == cid)
 
 

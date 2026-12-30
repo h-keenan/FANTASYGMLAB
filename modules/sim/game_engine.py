@@ -35,6 +35,7 @@ from modules.sim.game_ai import (
 from modules.sim.game_ai_depth import ai_waiver_claims, depth_adds
 from modules.sim.game_draft import draft_recap
 from modules.sim import game_moves
+from modules.sim import game_wire as wire
 from modules.sim.game_eval import Evaluator, team_params
 from modules.sim.game_posture import update_posture
 from modules.sim.game_scoring import PlayerWeek, ScoringModel, get_model
@@ -311,6 +312,42 @@ def fill_empty_slots(em: Emitter, ev: Evaluator, tid: str, week: int) -> list[st
     return filled
 
 
+def _claim_reason(snap: GameSnapshot, state: GameState, tid: str, c: dict[str, Any]) -> str:
+    """Why a claim cannot go through right now ("" when it can)."""
+
+    roster = state.rosters[tid]
+    add, drop = c["add"], c.get("drop")
+    limit = snap.settings.roster_limit
+    if add in state.owner_map():
+        return "taken"
+    if drop is not None and drop not in roster:
+        return "drop_not_owned"
+    if len(roster) - (1 if drop else 0) + 1 > limit and not (
+            snap.settings.soft_limit and len(roster) - (1 if drop else 0) + 1 <= len(roster)):
+        return "roster_full"  # limit_v 1+: an add that does not grow an over-full roster (a swap) is fine
+    return ""
+
+
+def _settle_claim(em: Emitter, snap: GameSnapshot, state: GameState, week: int, people: set[str], tid: str, c: dict[str, Any],
+                  reason: str, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Write one claim's result and return its row for the week's recap. ``extra`` is the part only a league with its own waiver rule adds
+    (``bid`` / ``paid`` / ``rolled``); the default rule passes none, so its events are exactly what they always were."""
+
+    add, drop = c["add"], c.get("drop")
+    start = c.get("start_slot")
+    if start and snap.players[add].pos not in slot_positions(start):
+        start = None
+    em.emit(week, "user" if tid in people else "engine", "waiver_result",
+            team=tid, add=add, drop=drop, ok=not reason, reason=reason,
+            start_slot=start if not reason else None, claim_id=c.get("id"),
+            **({"why": c["why"]} if c.get("why") and not reason else {}), **(extra or {}))
+    return {
+        "team_id": tid, "name": snap.team(tid).name, "is_you": snap.team(tid).is_user,
+        "add": _brief(snap, add), "drop": _brief(snap, drop), "ok": not reason, "reason": reason,
+        **({"bid": extra["bid"]} if extra and "bid" in extra else {}),
+    }
+
+
 def _resolve_waivers(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, week: int) -> list[dict[str, Any]]:
     ev = Evaluator(snap, state)
     claims: dict[str, list[dict[str, Any]]] = {t: [] for t in snap.tids}
@@ -320,6 +357,7 @@ def _resolve_waivers(em: Emitter, snap: GameSnapshot, state: GameState, seed: in
     # Before it, the AI stepped around the user's targets, so the user won every contest whatever the priority.
     claimed = set() if snap.settings.wire_v >= 1 else {c["add"] for cs in claims.values() for c in cs}
     people = managed_tids(snap, state)
+    rule = snap.settings.waiver_mode
     for tid in waiver_order(snap, state):
         if tid in people:
             continue
@@ -332,31 +370,61 @@ def _resolve_waivers(em: Emitter, snap: GameSnapshot, state: GameState, seed: in
         if c is not None:
             claims[tid].append(c)
             claimed.add(c["add"])
-    limit = snap.settings.roster_limit
+    if rule == "rolling":
+        return _settle_rolling(em, snap, state, week, people, claims)
+    if rule == "bidding":
+        for tid in snap.tids:  # an AI GM's bid comes from its own claim and its own money, before anything about anybody else is looked at
+            for c in claims[tid]:
+                c["bid"] = int(c["bid"]) if "bid" in c else wire.ai_bid(snap, state, tid, c, week, seed)
+        return _settle_bidding(em, snap, state, week, people, claims)
     out = []
     for tid in waiver_order(snap, state):
         for c in claims[tid]:
-            roster = state.rosters[tid]
-            add, drop = c["add"], c.get("drop")
-            reason = ""
-            if add in state.owner_map():
-                reason = "taken"
-            elif drop is not None and drop not in roster:
-                reason = "drop_not_owned"
-            elif len(roster) - (1 if drop else 0) + 1 > limit and not (
-                    snap.settings.soft_limit and len(roster) - (1 if drop else 0) + 1 <= len(roster)):
-                reason = "roster_full"  # limit_v 1+: an add that does not grow an over-full roster (a swap) is fine
-            start = c.get("start_slot")
-            if start and snap.players[add].pos not in slot_positions(start):
-                start = None
-            em.emit(week, "user" if tid in people else "engine", "waiver_result",
-                    team=tid, add=add, drop=drop, ok=not reason, reason=reason,
-                    start_slot=start if not reason else None, claim_id=c.get("id"),
-                    **({"why": c["why"]} if c.get("why") and not reason else {}))
-            out.append({
-                "team_id": tid, "name": snap.team(tid).name, "is_you": snap.team(tid).is_user,
-                "add": _brief(snap, add), "drop": _brief(snap, drop), "ok": not reason, "reason": reason,
-            })
+            out.append(_settle_claim(em, snap, state, week, people, tid, c, _claim_reason(snap, state, tid, c)))
+    return out
+
+
+def _settle_rolling(em: Emitter, snap: GameSnapshot, state: GameState, week: int, people: set[str], claims: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """Rolling order: the first team in line that still has a claim waiting settles its next one; a claim that goes through sends the team
+    to the back and the order is read again."""
+
+    out = []
+    while any(claims.values()):
+        tid = next(t for t in wire.order(snap, state) if claims.get(t))
+        c = claims[tid].pop(0)
+        reason = _claim_reason(snap, state, tid, c)
+        out.append(_settle_claim(em, snap, state, week, people, tid, c, reason, {} if reason else {"rolled": True}))
+    return out
+
+
+def _bid_reason(snap: GameSnapshot, state: GameState, tid: str, c: dict[str, Any]) -> str:
+    return _claim_reason(snap, state, tid, c) or ("over_budget" if wire.left(snap, state, tid) < c["bid"] else "")
+
+
+def _best_bid(heads: list[tuple[str, dict[str, Any]]], rank: dict[str, int]) -> tuple[str, dict[str, Any]]:
+    """The claim to settle next: the highest bid, equal bids to the team that is worse in the standings."""
+
+    tid, c = min(heads, key=lambda h: (-h[1]["bid"], rank[h[0]]))
+    return tid, c
+
+
+def _settle_bidding(em: Emitter, snap: GameSnapshot, state: GameState, week: int, people: set[str], claims: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """Bidding: see modules/sim/game_wire.py. Each team's claims settle in its own order; among the claims every team has next, a claim that
+    cannot go through (the money, the roster or the player is gone) is written off first, then the highest bid wins, equal bids to the worse team."""
+
+    rank = {t: i for i, t in enumerate(waiver_order(snap, state))}
+    out = []
+    while any(claims.values()):
+        heads = [(t, cs[0]) for t, cs in claims.items() if cs]
+        failing = sorted(((rank[t], t, c, why) for t, c in heads if (why := _bid_reason(snap, state, t, c))), key=lambda r: r[:2])
+        if failing:
+            _, tid, c, why = failing[0]
+            claims[tid].pop(0)
+            out.append(_settle_claim(em, snap, state, week, people, tid, c, why, {"bid": c["bid"]}))
+            continue
+        tid, c = _best_bid(heads, rank)
+        claims[tid].pop(0)
+        out.append(_settle_claim(em, snap, state, week, people, tid, c, "", {"bid": c["bid"], "paid": c["bid"]}))
     return out
 
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -87,20 +87,42 @@ export function LeaguePlayerRow({ player, trailing, subtitle, onPress }: { playe
   );
 }
 
-/** The table: rank, team logo and name, record. One quiet button under it reports another person's team name (never an AI team or yours). */
-export function LeagueStandings({ rows, onReport }: { rows: LeagueStanding[]; onReport?: () => void }) {
+/** A dashed line across a list with a small label on it: the cut line of a Gauntlet pool table or night board ("Top 2 advance"). */
+export function CutLine({ label, testId = "cut-line" }: { label: string; testId?: string }) {
+  return (
+    <div role="separator" aria-label={label} data-testid={testId} className="flex items-center gap-2 py-2 pr-3">
+      <span aria-hidden className="min-w-0 flex-1" style={{ borderTop: "1px dashed var(--color-accent)" }} />
+      <Tag label={label} tone="accent" />
+    </div>
+  );
+}
+
+/** A row the reader owns: a soft accent wash so it is findable at a glance (used by the Gauntlet tables, with the "You" text kept for screen readers). */
+export function YouWash({ on, children }: { on: boolean; children: ReactNode }) {
+  return on ? <div data-testid="you-row" style={{ background: "var(--color-accent-soft)" }}>{children}</div> : <>{children}</>;
+}
+
+/**
+ * The table: rank, team logo and name, record. One quiet button under it reports another person's team name (never an AI team or yours).
+ * A Gauntlet pool passes `advanceAfter` (a dashed "Top 2 advance" line under that rank) and `highlightYou`.
+ */
+export function LeagueStandings({ rows, onReport, advanceAfter, advanceLabel, highlightYou = false }: { rows: LeagueStanding[]; onReport?: () => void; advanceAfter?: number; advanceLabel?: string; highlightYou?: boolean }) {
   return (
     <>
     <Surface padding="none">
       {rows.map((row) => (
-        <ListRow
-          key={row.team_id}
-          avatar={<SimTeamLogo name={row.name} size="row" />}
-          title={`${row.rank}. ${row.name}`}
-          subtitle={row.is_you ? "You" : undefined}
-          trailing={<span className="whitespace-nowrap text-sm font-bold tabular-nums">{recordText(row)}</span>}
-          chevron={false}
-        />
+        <Fragment key={row.team_id}>
+          <YouWash on={highlightYou && row.is_you}>
+            <ListRow
+              avatar={<SimTeamLogo name={row.name} size="row" />}
+              title={`${row.rank}. ${row.name}`}
+              subtitle={row.is_you ? "You" : undefined}
+              trailing={<span className="whitespace-nowrap text-sm font-bold tabular-nums">{recordText(row)}</span>}
+              chevron={false}
+            />
+          </YouWash>
+          {advanceAfter && advanceLabel && row.rank === advanceAfter ? <CutLine label={advanceLabel} /> : null}
+        </Fragment>
       ))}
     </Surface>
     {onReport && rows.some(canReportRow) ? <Button variant="ghost" size="sm" onClick={onReport}>{REPORT_OPEN}</Button> : null}

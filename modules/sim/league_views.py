@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any, Mapping
 
-from modules.sim import game_grades
+from modules.sim import game_grades, game_wire
 from modules.sim import league_twists
 from modules.sim.game_engine import standing_rows
 from modules.sim.game_state import GameState
@@ -155,6 +155,46 @@ def home(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str,
     }
 
 
+def _ordinal(n: int) -> str:
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def wire_block(snap: GameSnapshot, state: GameState, tid: str) -> dict[str, Any] | None:
+    """The viewer's own place in the waiver rule: their spot in a rolling order, or their budget left in a bidding league. None (so the key
+    is left out of the answer) in a league that plays the default, which answers exactly as it always did. Never another team's bid."""
+
+    mode = snap.settings.waiver_mode
+    if mode == "rolling":
+        order = game_wire.order(snap, state)
+        place = order.index(tid) + 1 if tid in order else 0
+        return {"mode": mode, "place": place, "of": len(order), "text": f"{_ordinal(place)} in the claim order" if place else ""}
+    if mode == "bidding":
+        total, have = snap.settings.waiver_budget, game_wire.left(snap, state, tid)
+        return {"mode": mode, "budget_total": total, "budget_left": have, "text": f"{have} of {total} left"}
+    return None
+
+
+_RESULT_TEXT = {"taken": "Another team got him first", "drop_not_owned": "The player you were dropping is gone", "roster_full": "Your roster was full",
+                "over_budget": "Your bid was more than your budget left"}
+
+
+def transactions(snap: GameSnapshot, state: GameState, tid: str, names: Mapping[str, str], *, limit: int = 40) -> dict[str, Any]:
+    """The league's waiver adds, newest first (the winning bid on each one in a bidding league), and what happened to the viewer's OWN claims
+    in the last game. A claim that lost is never shown to anyone but its team, and no pending claim or bid is in here at all."""
+
+    mode = snap.settings.waiver_mode
+    rows = [t for t in state.transactions if t.get("type") == "waiver" and t.get("team") in names][::-1][:limit]
+    items = [{"week": t["week"], "team_id": t["team"], "team_name": names[t["team"]], "is_you": t["team"] == tid,
+              "add": _player(snap, state, t["add"]), "drop": _player(snap, state, t["drop"]) if t.get("drop") else None,
+              **({"bid": t["bid"]} if mode == "bidding" and t.get("bid") is not None else {})} for t in rows]
+    last = state.recaps.get(str(state.week - 1)) or {}
+    mine = [{"add": _player(snap, state, r["add"]["id"]), "drop": _player(snap, state, r["drop"]["id"]) if r.get("drop") else None, "ok": bool(r["ok"]),
+             "text": "" if r["ok"] else _RESULT_TEXT.get(r.get("reason") or "", "It did not go through"),
+             **({"bid": r["bid"]} if mode == "bidding" and r.get("bid") is not None else {})}
+            for r in last.get("waivers") or [] if r.get("team_id") == tid and r.get("add")]
+    return {"week": state.week, "mode": mode, "you": wire_block(snap, state, tid), "last_night": {"week": state.week - 1, "claims": mine}, "items": items}
+
+
 def _gauntlet_pool(snap: GameSnapshot, state: GameState, standings: list[dict[str, Any]], names: Mapping[str, str], tid: str | None):
     """(table, phase, tonight) of a Gauntlet pool. It never plays its own playoffs: the table is the pool's regular season (frozen after night 14), the
     top 2 go on, and the engine's weeks 15 to 17 are knockout nights across all pools (gauntlet.py), so nothing here shows the pool's own bracket."""
@@ -178,9 +218,15 @@ def lineup(snap: GameSnapshot, state: GameState, tid: str) -> dict[str, Any]:
         "week": state.week, "slots": slots,
         "bench": [_player(snap, state, p) for p in state.rosters[tid] if p not in starting],
         "claims": [{"id": c["id"], "add": _player(snap, state, c["add"]), "drop": _player(snap, state, c["drop"]) if c.get("drop") else None,
-                    "start_slot": c.get("start_slot")} for c in state.claims if c.get("team") == tid],
+                    "start_slot": c.get("start_slot"), **({"bid": c["bid"]} if "bid" in c else {})} for c in state.claims if c.get("team") == tid],
         "set_by_hand": bool(state.seats.get(tid, {}).get("manual_week") == state.week),
+        **_wire(snap, state, tid),
     }
+
+
+def _wire(snap: GameSnapshot, state: GameState, tid: str) -> dict[str, Any]:
+    block = wire_block(snap, state, tid)
+    return {} if block is None else {"wire": block}
 
 
 FREE_AGENT_POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
@@ -234,4 +280,4 @@ def free_agents(snap: GameSnapshot, state: GameState, tid: str, *, q: str = "", 
     chunk = pids[(page - 1) * page_size: page * page_size]
     mine = {c["add"] for c in state.claims if c.get("team") == tid}
     return {"week": state.week, "items": [{**_player(snap, state, p), "claim_queued": p in mine} for p in chunk], "total": len(pids),
-            "page": page, "page_size": page_size, "roster": _roster_of(snap, state, tid)}
+            "page": page, "page_size": page_size, "roster": _roster_of(snap, state, tid), **_wire(snap, state, tid)}

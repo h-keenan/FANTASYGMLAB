@@ -176,6 +176,23 @@ def add_league_routes(
         snap = core.get_snapshot(s, league_id)
         return core.reply(**views.free_agents(snap, s.load_state(league_id, snap), str(member["tid"]), q=q, pos=pos, page=page, page_size=page_size))
 
+    @router.get("/leagues/{league_id}/transactions")
+    @guarded
+    def league_transactions(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        """The league's waiver adds (winning bids in a bidding league) and the viewer's own claim results. Members only, as every league read."""
+
+        uid, s = uid_of(user), store()
+        row, members = loaded(s, league_id)
+        member = s.member(league_id, uid)
+        if row is None or member is None:
+            return core.reply("not_member" if row is not None and row.get("variant") != "private" else "league_not_found")
+        if not member.get("tid"):
+            return core.reply("league_not_playing")
+        snap = core.get_snapshot(s, league_id)
+        reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
+        names = views.team_names(snap, members, uid, reported)
+        return core.reply(**views.transactions(snap, s.load_state(league_id, snap), str(member["tid"]), names))
+
     @router.post("/leagues/{league_id}/report-name")
     @guarded
     def report_name(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):

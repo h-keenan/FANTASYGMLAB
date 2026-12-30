@@ -775,12 +775,12 @@ def test_everything_is_refused_with_the_flag_off_and_a_started_lobby_is_not_join
     assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/rename", json={"name": "X"}, headers=hdr("ben")).json()["reason"] == "friend_leagues_unavailable"
 
 
-def test_trades_between_people_and_waiver_rules_are_not_faked():
+def test_trades_between_people_are_not_faked_and_no_commissioner_tool_changes_the_waiver_rule():
     env, code, lid = started()
     tools = home(env, lid)["friend"]["commissioner"]
     assert not any("trade" in k or "waiver" in k for k in tools["tools"])
     assert tools["not_available"]["trades"]["available"] is False and "Trades between people are not open yet" in tools["not_available"]["trades"]["message"]
-    assert tools["not_available"]["waivers"]["available"] is False and "worst record first" in tools["not_available"]["waivers"]["message"]
+    assert "waivers" not in tools["not_available"]  # the waiver rule is chosen in the lobby now (tests/test_sim_friend_waivers.py)
     for path in ("trade-deadline", "trade-approval", "waivers", "playoff-teams", "draft-order", "settings"):
         assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/{path}", json={}, headers=hdr("host")).status_code in (404, 405), path
     ann, ben = tid_of(env, lid, "ann"), tid_of(env, lid, "ben")

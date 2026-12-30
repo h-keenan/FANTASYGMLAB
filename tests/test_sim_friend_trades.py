@@ -159,10 +159,10 @@ def test_a_league_that_never_set_the_trade_rules_plays_the_engine_deadline_and_n
     assert centre(env, "ann", lid)["rules"]["deadline"]["text"] == "After week 10"
 
 
-def test_a_commissioner_not_available_block_lists_trades_only_until_the_table_exists():
+def test_a_commissioner_not_available_block_lists_neither_trades_nor_waivers():
     env, code, lid = league()
     assert "trades" not in home(env, lid)["friend"]["commissioner"]["not_available"]
-    assert "waivers" in home(env, lid)["friend"]["commissioner"]["not_available"]
+    assert "waivers" not in home(env, lid)["friend"]["commissioner"]["not_available"]
 
 
 # ========================================================================= the happy path
@@ -540,8 +540,9 @@ def test_an_accept_and_the_weekly_tick_at_the_same_moment_the_accept_first():
     state = state_of(env, lid)
     assert state.week == 2 and holder(env, lid, give[0]) == b and holder(env, lid, get[0]) == a
     events = env.store.load_events(lid, 0)
-    seqs = [e["seq"] for e in events if e["type"] in ("trade", "week_advanced")]
-    assert [e["type"] for e in events if e["type"] in ("trade", "week_advanced")] == ["trade", "week_advanced"] and seqs == sorted(seqs)
+    theirs, advanced = people_trades(env, lid), [e for e in events if e["type"] == "week_advanced"]  # AI GMs may trade among themselves the same night
+    assert len(theirs) == 1 and len(advanced) == 1 and theirs[0]["seq"] < advanced[0]["seq"]
+    assert [e["seq"] for e in events] == sorted(e["seq"] for e in events)
     assert fold(core.get_snapshot(env.store, lid), events).digest() == state.digest() == env.store.ticks(lid)[-1]["digest"]
 
 

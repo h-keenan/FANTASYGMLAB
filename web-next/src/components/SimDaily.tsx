@@ -32,7 +32,6 @@ import {
   DAILY_BOARD_TITLE,
   DAILY_BOARD_BUTTON,
   DAILY_FINISH_YESTERDAY,
-  DAILY_FREE_LINE,
   DAILY_LOAD_ERROR,
   DAILY_NAME_HINT,
   DAILY_NAME_LABEL,
@@ -44,9 +43,6 @@ import {
   DAILY_RANK_PENDING_NOTE,
   DAILY_RANK_PENDING_TITLE,
   DAILY_RESULT_TITLE,
-  DAILY_START_BUTTON,
-  DAILY_START_NOTE,
-  DAILY_START_TITLE,
   DAILY_TITLE,
   asDaily,
   boardClosesLine,
@@ -58,6 +54,8 @@ import {
   dailyEntryFor,
   dailyMainLabel,
   dailyRankMove,
+  dailyStartWords,
+  draftPreviewLine,
   dailyReasonMessage,
   dailyResultLine,
   dailyResultState,
@@ -73,6 +71,7 @@ import {
   yesterdayOpen,
   type DailyBoardResponse,
   type DailyBoardRow,
+  type DailyMode,
   type DailyScoring,
   type DailyTodayResponse,
   type DailyWhich,
@@ -158,23 +157,24 @@ export function SimDailyFinal({ gameId }: { gameId: string }) {
 
 // -------------------------------------------------------------------------------------------------- the start sheet
 
-function StartSheet({ open, busy, error, onClose, onStart }: { open: boolean; busy: boolean; error: string; onClose: () => void; onStart: (name: string) => void }) {
+function StartSheet({ open, busy, error, mode, onClose, onStart }: { open: boolean; busy: boolean; error: string; mode: DailyMode | undefined; onClose: () => void; onStart: (name: string) => void }) {
   const [name, setName] = useState("");
+  const words = dailyStartWords(mode);
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title={DAILY_START_TITLE}
-      description={DAILY_FREE_LINE}
+      title={words.title}
+      description={words.free}
       size="sm"
-      footer={<Button fullWidth loading={busy} onClick={() => onStart(name)}>{DAILY_START_BUTTON}</Button>}
+      footer={<Button fullWidth loading={busy} onClick={() => onStart(name)}>{words.button}</Button>}
     >
       <div className="flex flex-col gap-3" data-testid="daily-start-sheet">
         <label className="flex flex-col gap-2 text-sm font-semibold">
           {DAILY_NAME_LABEL}
           <Input value={name} maxLength={DAILY_NAME_MAX} placeholder={DAILY_NAME_HINT} autoComplete="off" onChange={(e) => setName(e.target.value)} />
         </label>
-        <p className="text-sm" style={muted}>{DAILY_START_NOTE}</p>
+        <p className="text-sm" style={muted}>{words.note}</p>
         {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
       </div>
     </Sheet>
@@ -220,14 +220,15 @@ export function SimDailyCard({ onOpenGame }: { onOpenGame: (gameId: string) => v
     } else setError(out.message);
   };
 
-  if (res.state === "off") return null;
+  if (res.state === "off" || res.quiet) return null;
   if (res.state === "loading") return <SkeletonCard lines={3} />;
   if (res.state === "error" || !res.data) return <ErrorState compact message={res.error || DAILY_LOAD_ERROR} onRetry={res.reload} />;
   if (!today) return <ErrorState compact message={dailyReasonMessage(res.data.reason, res.data.message)} onRetry={res.reload} />;
 
   const kind = dailyCardKind(today.you);
   const action = dailyAction(kind);
-  const label = dailyMainLabel(kind);
+  const label = dailyMainLabel(kind, today.mode);
+  const seatLine = draftPreviewLine(today.theme);
   const streak = streakText(today.streak.days);
   const left = cardTimeLeft(today, now);
   const yesterday = yesterdayOpen(today, now);
@@ -254,6 +255,7 @@ export function SimDailyCard({ onOpenGame }: { onOpenGame: (gameId: string) => v
           <div className="flex flex-col gap-1">
             <h3 className="text-lg font-extrabold" data-testid="daily-title">{today.theme.title}</h3>
             <p className="text-sm" style={muted} data-testid="daily-theme">{today.theme.description}</p>
+            {seatLine ? <p className="text-sm font-semibold" data-testid="daily-seat">{seatLine}</p> : null}
           </div>
           {left ? <p className="text-sm font-semibold tabular-nums" data-testid="daily-left">{left}</p> : null}
           {kind === "finished" ? <DailyResultBlock you={today.you} scoring={today.scoring} compact /> : null}
@@ -276,7 +278,7 @@ export function SimDailyCard({ onOpenGame }: { onOpenGame: (gameId: string) => v
           ) : null}
         </div>
       </Surface>
-      <StartSheet open={sheet} busy={busy} error={error} onClose={() => setSheet(false)} onStart={(n) => void run(n)} />
+      <StartSheet open={sheet} busy={busy} error={error} mode={today.mode} onClose={() => setSheet(false)} onStart={(n) => void run(n)} />
     </>
   );
 }

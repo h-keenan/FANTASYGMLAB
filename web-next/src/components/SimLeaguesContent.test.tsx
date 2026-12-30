@@ -18,6 +18,7 @@ const apiMock = vi.hoisted(() => ({
   sendLeagueCommand: vi.fn(),
   reportLeagueName: vi.fn(),
   getLeagueRank: vi.fn(),
+  getGauntlet: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
 
@@ -29,6 +30,7 @@ const ID = "11111111-1111-4111-8111-111111111111";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  apiMock.getGauntlet.mockRejectedValue({ status: 404, message: "Not Found" }); // The Gauntlet is off here: its card draws nothing
   apiMock.getLeagueRank.mockResolvedValue({ ok: true, reason: "", has_rank: false, rank: { metal: "Bronze", step: "III", label: "Bronze III", points: 0, step_floor: 0, step_ceiling: 100, to_next: 100, next_label: "Bronze II", top_step: false }, place: { season: null, all_time: null }, last_result: null });
   vi.useRealTimers();
   Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });

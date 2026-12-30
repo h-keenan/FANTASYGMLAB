@@ -5,6 +5,7 @@
 // Only what the server sends is shown. Ranks, the leaderboard and public profiles live in simLeagueRanks.ts.
 import { simGradeCompare, type SimGradeInput } from "./simGrade.ts";
 import type { FriendLeagueExtras } from "./simFriendLeague.ts";
+import type { LeagueWire } from "./simFriendWaivers.ts";
 import type { TradeCounters } from "./simFriendTrades.ts";
 import type { LeagueResult } from "./simLeagueRanks.ts";
 import type { ReactionsBlock } from "./simReactions.ts";
@@ -46,8 +47,8 @@ export interface LeagueSummary {
   name_hidden: boolean;
   day: number;
   next_due_at: string | null;
-  /** "friends" for a league made from a friend lobby; a ranked league has none of the three. */
-  kind?: "friends";
+  /** "friends" for a league made from a friend lobby, "gauntlet" for a pool of The Gauntlet; a ranked league has none of the three. */
+  kind?: "friends" | "gauntlet";
   week_label?: string;
   paused?: boolean;
   /** Ranked leagues only: this league's season twist, announced before anybody joins. Absent when the league has none. */
@@ -108,13 +109,13 @@ export interface LeagueDayInfo {
   season_days: number;
   day: number;
   week: number;
-  phase: "regular" | "playoffs" | "complete";
+  phase: "regular" | "playoffs" | "knockout" | "complete";
   game_time_utc: string;
   next_due_at: string | null;
   commands_close_at: string | null;
   champion: string | null;
   champion_team_id: string | null;
-  kind?: "friends";
+  kind?: "friends" | "gauntlet";
   cadence_hours?: number;
   week_label?: string;
   /** A friend league its commissioner paused: no game time (`next_due_at` is null) until it resumes. */
@@ -125,7 +126,7 @@ export interface LeagueDayInfo {
 }
 
 export interface LeagueTonight {
-  kind: "game" | "bye" | "eliminated";
+  kind: "game" | "bye" | "eliminated" | "knockout";
   opponent: { team_id: string; name: string; is_person: boolean } | null;
   home?: boolean;
 }
@@ -196,6 +197,8 @@ export interface LeagueClaim {
   add: LeaguePlayer;
   drop: LeaguePlayer | null;
   start_slot: string | null;
+  /** Your own hidden bid, only in a league that bids. */
+  bid?: number;
 }
 
 export interface LeagueLineupResponse extends LeagueEnvelope {
@@ -204,6 +207,8 @@ export interface LeagueLineupResponse extends LeagueEnvelope {
   bench: LeaguePlayer[];
   claims: LeagueClaim[];
   set_by_hand: boolean;
+  /** Your place in the claim order or your budget left, only in a league that plays a waiver rule other than the default. */
+  wire?: LeagueWire;
 }
 
 export interface LeagueDropCandidate extends LeaguePlayer {
@@ -228,6 +233,7 @@ export interface LeagueFreeAgentsResponse extends LeagueEnvelope {
   page: number;
   page_size: number;
   roster: { size: number; limit: number; drop_candidates: LeagueDropCandidate[] };
+  wire?: LeagueWire;
 }
 
 // ----------------------------------------------------------------------------------------------- page state mapping
@@ -240,7 +246,7 @@ export function isLeaguesOff(error: unknown): boolean {
 
 /** True when an answer says the feature or its tables are not there: the page shows nothing to do and no error. */
 export function leaguesUnavailable(res: { ok?: boolean; reason?: string } | null | undefined): boolean {
-  return !!res && res.ok === false && res.reason === "sim_storage_unavailable";
+  return !!res && res.ok === false && (res.reason === "sim_storage_unavailable" || res.reason === "gauntlet_unavailable");
 }
 
 /** The hub shows the entry point only for a clean options answer. A 404 (flag off), missing tables or any failure hide it. */
@@ -295,6 +301,8 @@ const REASONS: Record<string, string> = {
   week_mismatch: "The week moved on. Pulling the latest.",
   not_in_league: "Time in a shared league moves only on the nightly clock.",
   roster_full: "Your roster is full. Pick a player to drop with this claim.",
+  bid_invalid: "Put in a bid as a whole number. 0 is allowed.",
+  no_bidding: "This league does not take bids.",
   busy: "Busy right now. Try again.",
   sim_storage_unavailable: "Ranked leagues are not available yet.",
   not_reportable: "That team name can not be reported.",
@@ -376,8 +384,15 @@ export function dayLine(info: Pick<LeagueDayInfo, "day" | "season_days">): strin
   return `Day ${info.day} of ${info.season_days}`;
 }
 
+/** How many teams of a Gauntlet pool go on: the rows the server marked `in` (it is 2 today; never counted from seeds). */
+export function poolAdvanceCount(rows: Pick<LeagueStanding, "playoff_status">[]): number {
+  return rows.filter((r) => r.playoff_status === "in").length || 2;
+}
+
 /** What the table is about: how many teams go on while the regular season runs, else the phase. */
 export function standingsNote(day: Pick<LeagueDayResponse, "league" | "standings">): string {
+  // A Gauntlet pool never plays its own playoffs: the table is the pool stage and the server marks who goes on.
+  if (day.league.kind === "gauntlet") return `Top ${poolAdvanceCount(day.standings)} advance`;
   const real = day.league.playoff_teams;
   // A friend league only ever says the server's number; a ranked answer from an older server falls back to the seeds it lists.
   const seeded = typeof real === "number" && real > 0 ? real : day.league.kind === "friends" ? 0 : day.standings.filter((r) => r.playoff_seed !== null).length;
@@ -385,7 +400,7 @@ export function standingsNote(day: Pick<LeagueDayResponse, "league" | "standings
 }
 
 export function phaseLabel(phase: LeagueDayInfo["phase"]): string {
-  return phase === "playoffs" ? "Playoffs" : phase === "complete" ? "Season complete" : "Regular season";
+  return phase === "playoffs" ? "Playoffs" : phase === "knockout" ? "Knockout nights" : phase === "complete" ? "Season complete" : "Regular season";
 }
 
 export function ordinal(n: number): string {
@@ -407,6 +422,7 @@ export function tonightText(t: LeagueTonight | null): { title: string; note: str
   if (!t) return { title: "No game tonight", note: "" };
   if (t.kind === "bye") return { title: "Bye night", note: "Your team rests tonight." };
   if (t.kind === "eliminated") return { title: "Season over for your team", note: "You are out of the playoffs." };
+  if (t.kind === "knockout") return { title: "Knockout night", note: "Your lineup is scored against every pool tonight. The best scores go on." };
   return { title: t.opponent ? `${t.home ? "vs" : "at"} ${t.opponent.name}` : "Game night", note: "" };
 }
 
@@ -521,7 +537,7 @@ export function reportBody(teamId: string, reason: string): { team_id: string; r
 export type LeagueCommand =
   | { kind: "check_in" }
   | { kind: "lineup"; slots: [string, string | null][] }
-  | { kind: "claim"; add: string; drop?: string | null; start_slot?: string | null }
+  | { kind: "claim"; add: string; drop?: string | null; start_slot?: string | null; bid?: number }
   | { kind: "cancel_claim"; id: string }
   | { kind: "cut"; player: string };
 
@@ -561,7 +577,7 @@ export function commandBody(cmd: LeagueCommand, expectedWeek: number, commandId:
 export function commandIntent(cmd: LeagueCommand): string {
   switch (cmd.kind) {
     case "claim":
-      return `claim:${cmd.add}:${cmd.drop ?? ""}`;
+      return `claim:${cmd.add}:${cmd.drop ?? ""}:${cmd.bid ?? ""}`;
     case "cancel_claim":
       return `cancel:${cmd.id}`;
     case "cut":

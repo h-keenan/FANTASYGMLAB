@@ -320,6 +320,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const busyNow = busy !== null;
   // The clock ran out: the queue first, then your mode.
   useEffect(() => {
+    if (game.daily) return; // a Daily draft has no pick clock: it waits for you, and leaving it resumes where you were
     if (!clockExpired({ secondsLeft, onClock: turnNow, complete: completeNow, busy: busyNow })) return;
     const id = setTimeout(() => void autoPickOnce(), 0);
     return () => clearTimeout(id);
@@ -342,6 +343,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   // Phones (concept A; web twin: SimGameDraft.tsx): the panel tabs live in the bottom pill. On the clock the chip is "Draft T. Okafor"
   // (the suggested pick); otherwise it is Auto draft. Tabs: Clock, Best, Queue, Recap.
   const onClockNow = Boolean(draft?.on_the_clock?.is_you) && draft?.status === 'in_progress';
+  // The first tab is the pick itself; a Daily draft has no pick clock, so it is not called one.
+  const clockTab = game.daily ? { label: 'Draft', glyph: 'picks' as const } : { label: 'Clock', glyph: 'history' as const };
   const hintName = hint?.player.name?.trim() ?? '';
   const hintShort = hintName ? shortPlayerName(hintName) : '';
   const draftChip = onClockNow && hint && hintShort ? { key: 'draft', label: `Draft ${hintShort}`, busy: busy === 'pick', onPress: () => void pick(hint.player) } : null;
@@ -351,7 +354,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
           id: 'sim-draft',
           label: 'Draft panels',
           tabs: [
-            { key: 'clock', label: 'Clock', glyph: 'history' },
+            { key: 'clock', ...clockTab },
             { key: 'board', label: 'Best', glyph: 'players' },
             { key: 'queue', label: queue.ids.length ? `Queue ${queue.ids.length}` : 'Queue', glyph: 'queue' },
             { key: 'recap', label: 'Recap', glyph: 'recaps' },
@@ -531,7 +534,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       {panel === 'clock' ? (
       <CompactModule
         id="draft.clock"
-        title={draft.status === 'complete' ? 'Draft' : 'Draft clock'}
+        title={draft.status === 'complete' ? 'Draft' : game.daily ? 'Draft day' : 'Draft clock'}
         testID="draft-clock-module"
         tone="accent"
         persist={false}
@@ -542,8 +545,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
               {draft.status !== 'complete' && barPlayer ? <SimDraftBar model={simDraftBarModel(barPlayer, needPills)} onOpen={() => ctx.openPlayer(barPlayer)} grade={simGradeOf(barPlayer)} action={onClock && hint ? <Button size="sm" label={`Draft ${hintLast}`} loading={busy === 'pick'} onPress={() => pick(hint.player)} /> : null} /> : null}
               {draft.status !== 'complete' ? (
                 <View style={styles.autoRow} testID="auto-draft-bar">
-                  <AppText style={[common.small, { color: onClock && secondsLeft <= 10 ? colors.warning : colors.accent, fontWeight: '800' }]} testID="pick-clock">
-                    {onClock ? `On the clock ${clockText(secondsLeft)}` : AUTO_DRAFT_COPY.title}
+                  <AppText style={[common.small, { color: onClock && !game.daily && secondsLeft <= 10 ? colors.warning : colors.accent, fontWeight: '800' }]} testID="pick-clock">
+                    {onClock ? (game.daily ? 'Your pick' : `On the clock ${clockText(secondsLeft)}`) : AUTO_DRAFT_COPY.title}
                   </AppText>
                   <View style={styles.autoRow}>
                     <AppText style={common.small}>{onClock ? `${AUTO_DRAFT_COPY.title} ${autoOn ? 'on' : 'off'}` : autoOn ? 'On' : 'Off'}</AppText>
@@ -587,7 +590,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       {pillOwnsTabs ? null : (
       <SegmentedTabBar<Panel>
         options={[
-          { key: 'clock', label: 'Clock', glyph: 'history' },
+          { key: 'clock', ...clockTab },
           { key: 'board', label: 'Best', glyph: 'players' },
           { key: 'queue', label: `Queue${queue.ids.length ? ` ${queue.ids.length}` : ''}`, glyph: 'queue' },
           { key: 'recap', label: 'Recap', glyph: 'recaps' },

@@ -199,6 +199,11 @@ def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: 
     old = friend_rules.stored(row)
     new = {"playoff_teams": old["playoff_teams"], "draft_order": dict(old["draft_order"]), "trade_deadline": old["trade_deadline"],
            "trade_review": old["trade_review"]}
+    waiver_old = friend_rules.waiver_of(row)
+    waiver_new = (friend_rules.parse_waiver(body.get("waiver_mode"), body.get("waiver_budget"), waiver_old)
+                  if "waiver_mode" in body or "waiver_budget" in body else waiver_old)
+    if waiver_new["mode"] != "worst":  # stored only when chosen: a lobby that never picked a waiver rule keeps the rules it had
+        new["waiver"] = {k: v for k, v in waiver_new.items() if v is not None}
     refs = [friend_rules.member_ref(str(row["id"]), str(m["user_id"])) for m in members]
     if "playoff_teams" in body:
         new["playoff_teams"] = friend_rules.parse_playoff_teams(body["playoff_teams"], teams)
@@ -225,6 +230,9 @@ def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: 
     for key, label in (("trade_deadline", "Trade deadline"), ("trade_review", "Trade review")):
         if new[key] != old[key]:
             changes.append({"field": key, "label": label, "from_text": friend_rules.say(key, old[key]), "to_text": friend_rules.say(key, new[key])})
+    if waiver_new != waiver_old:
+        changes.append({"field": "waiver", "label": "Waiver rule", "from_text": friend_rules.waiver_text(waiver_old),
+                        "to_text": friend_rules.waiver_text(waiver_new)})
     return new, changes
 
 
@@ -397,6 +405,7 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
                            "choices": friend_rules.options(t["teams"])["trade_deadline"]["choices"]},
         "trade_review": {"current": rules["trade_review"], "text": friend_rules.say("trade_review", rules["trade_review"]), "editable": editable,
                          "choices": friend_rules.options(t["teams"])["trade_review"]["choices"]},
+        "waiver": _waiver_view(row, editable=editable),
         "locked": bool(view["started"]),
     }
     if not row.get("started_at"):  # an opaque id per person, so a page can order people before the seats exist
@@ -452,9 +461,21 @@ def _open_seats(leagues: LeagueStore, league_id: str, open_ids: list[Any], leagu
     return [{"team_id": str(t), "team_name": snap.team(str(t)).name} for t in sorted(open_ids, key=lambda t: (len(str(t)), str(t))) if str(t) in snap.tids]
 
 
+def _waiver_view(row: Mapping[str, Any], *, editable: bool | None = None) -> dict[str, Any]:
+    """The waiver rule as a page reads it: ``current`` (worst | rolling | bidding), ``budget`` (bidding only), one line of ``text`` and, in a
+    lobby, the ``choices`` and ``budgets`` the commissioner may pick from."""
+
+    w = friend_rules.waiver_of(row)
+    out = {"current": w["mode"], "budget": w["budget"], "text": friend_rules.waiver_text(w)}
+    if editable is None:
+        return {**out, "locked": True}
+    opts = friend_rules.options(int(row["teams"]))["waiver"]
+    return {**out, "editable": editable, "choices": opts["choices"], "budgets": opts["budgets"]}
+
+
 def rules_view(league: Mapping[str, Any]) -> dict[str, Any]:
     r = friend_rules.stored(league)
-    return {"playoff_teams": {"current": r["playoff_teams"], "text": friend_rules.say("playoff_teams", r["playoff_teams"]), "locked": True},
+    return {"waiver": _waiver_view(league), "playoff_teams": {"current": r["playoff_teams"], "text": friend_rules.say("playoff_teams", r["playoff_teams"]), "locked": True},
             "draft_order": {"current": r["draft_order"]["mode"], "text": friend_rules.say("draft_order", r["draft_order"]), "locked": True},
             "trade_deadline": {"current": r["trade_deadline"], "text": friend_rules.say("trade_deadline", r["trade_deadline"]), "locked": True},
             "trade_review": {"current": r["trade_review"], "text": friend_rules.say("trade_review", r["trade_review"]), "locked": True}}

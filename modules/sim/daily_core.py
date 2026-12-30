@@ -10,7 +10,8 @@ Decided shape (see docs/fantasy-sim-api.md, "Daily Season"):
   board; one finished later still finishes (and still counts toward the streak) but is not ranked.
 * The day's mode comes from ``ROTATION`` (a small table) and is written into the day's definition, so editing the table later
   never changes a day that exists. Modes now: ``takeover`` (a ready-made team) and ``rescue`` (a weak ready-made team).
-  ``draft`` (everybody drafts from the same pool, seat and bots) is a seam only: add it to ``MODES`` and ``_SHAPERS``.
+  ``draft`` (Draft day: everybody drafts from the same pool, in the same seat, against the same bots, then plays the season with the
+  team they drafted) shows up about once a week, from ``DRAFT_FIRST_DAY`` on, on a different weekday each week (``is_draft_day``).
 * The season seed lives only in the stored definition and the game rows (service role tables). No response and no log has it.
 """
 
@@ -51,6 +52,7 @@ FINISHES = {
 MODES = {
     "takeover": {"label": "Takeover", "blurb": "Take over a ready-made team and play one full season."},
     "rescue": {"label": "Rescue", "blurb": "A weak ready-made team. Turn it around and see how far it goes."},
+    "draft": {"label": "Draft day", "blurb": "Draft from the same pool as everyone else, then play one full season with your team."},
 }
 
 # One small table: week of a 4 week cycle x weekday (Monday first). S = strong takeover, A = average takeover, R = rescue.
@@ -64,11 +66,18 @@ ROTATION = (
 _TIERS = {"S": ("takeover", "strong"), "A": ("takeover", "average"), "R": ("rescue", "weak")}
 CYCLE_EPOCH = date(2026, 1, 5)  # a Monday: weekday 0 of cycle week 0
 
+# Draft day: one day in each week from this day on (a Wednesday, so no day before it, built or not, ever changes). The weekday moves
+# on by three each week, so it is a different weekday every week, all seven come round in seven weeks, and two draft days are never
+# less than three days apart (three or ten).
+DRAFT_FIRST_DAY = date(2027, 1, 6)
+DRAFT_WEEKDAY_STEP = 3
+
 TITLES = {
     "strong": ("Loaded Roster", "Top of the Board", "Contender's Keys"),
     "average": ("Middle of the Pack", "Fair Fight", "Even Ground"),
     "weak": ("Rescue Mission", "Fixer Upper", "Last Place Rebuild"),
 }
+DRAFT_TITLES = ("Draft Day", "Same Board, Your Picks", "Build It Yourself")
 CALLS = {"strong": "Do not waste it.", "average": "Every move counts.", "weak": "Make something of it."}
 
 
@@ -113,9 +122,21 @@ def counts_for(day_key: str, finished_at: datetime) -> bool:
     return finished_at < day_start(day_key) + timedelta(hours=COUNT_HOURS)
 
 
+def is_draft_day(day: date) -> bool:
+    """True for the one draft day of each week, from ``DRAFT_FIRST_DAY`` on. Never true before it."""
+
+    if day < DRAFT_FIRST_DAY:
+        return False
+    monday = DRAFT_FIRST_DAY - timedelta(days=DRAFT_FIRST_DAY.weekday())
+    week, weekday = divmod((day - monday).days, 7)
+    return weekday == (DRAFT_FIRST_DAY.weekday() + DRAFT_WEEKDAY_STEP * week) % 7
+
+
 def mode_for(day_key: str) -> tuple[str, str]:
     """(mode, tier) the table gives this day. Only used when a day's definition is first made: afterwards the stored one rules."""
 
+    if is_draft_day(day_start(day_key).date()):
+        return "draft", "draft"
     days = (day_start(day_key).date() - CYCLE_EPOCH).days
     letter = ROTATION[(days // 7) % len(ROTATION)][days % 7]
     return _TIERS[letter]
@@ -132,8 +153,14 @@ def _ordinal(n: int) -> str:
 # ------------------------------------------------------------------ definition
 
 
-def settings_for_day() -> GameSettings:
-    return GameSettings.parse({"teams": TEAMS, "user_slot": 1, "auto_lineup": True})
+def settings_for_day(user_slot: int = 1) -> GameSettings:
+    return GameSettings.parse({"teams": TEAMS, "user_slot": user_slot, "auto_lineup": True})
+
+
+def seat_for(day_key: str) -> int:
+    """The draft seat (1 = first pick) of a Draft day: the same for everybody that day."""
+
+    return 1 + _pick(day_key, "seat", TEAMS)
 
 
 def _draft_everyone(snap: GameSnapshot, seed: int) -> GameState:
@@ -183,21 +210,34 @@ def _take_team(snap: GameSnapshot, state: GameState, day_key: str, tier: str) ->
                    "points_vs_average": round(diff, 1)}
 
 
-def _theme(day_key: str, mode: str, tier: str, strength: Mapping[str, Any]) -> dict[str, Any]:
+def _theme(day_key: str, mode: str, tier: str, info: Mapping[str, Any]) -> dict[str, Any]:
+    """The day's title and plain sentence. A ready-made team carries its ``strength``; a Draft day carries its ``seat`` instead."""
+
+    if mode == "draft":
+        return {"title": DRAFT_TITLES[_pick(day_key, "title", len(DRAFT_TITLES))], "description": MODES[mode]["blurb"], "tier": tier,
+                "mode": mode, "mode_label": MODES[mode]["label"], "seat": dict(info)}
     titles = TITLES[tier]
-    diff = strength["points_vs_average"]
+    diff = info["points_vs_average"]
     gap = "right at the average" if abs(diff) < 0.5 else f"{abs(round(diff)):d} points a week {'above' if diff > 0 else 'below'} the average"
-    text = f"Your team starts {_ordinal(strength['rank'])} of {strength['teams']} on projected points, {gap}. {CALLS[tier]}"
+    text = f"Your team starts {_ordinal(info['rank'])} of {info['teams']} on projected points, {gap}. {CALLS[tier]}"
     return {"title": titles[_pick(day_key, "title", len(titles))], "description": text, "tier": tier, "mode": mode,
-            "mode_label": MODES[mode]["label"], "strength": dict(strength)}
+            "mode_label": MODES[mode]["label"], "strength": dict(info)}
 
 
-def _shape_ready_made(snap: GameSnapshot, state: GameState, day_key: str, tier: str) -> tuple[GameSnapshot, dict[str, Any]]:
-    return _take_team(snap, state, day_key, tier)
+def _shape_ready_made(snap: GameSnapshot, seed: int, day_key: str, tier: str) -> tuple[GameSnapshot, dict[str, Any]]:
+    return _take_team(snap, _draft_everyone(snap, seed), day_key, tier)
 
 
-# mode -> how the drafted league becomes this day's game. A "draft" mode would add its own shaper that keeps the draft for the player.
-_SHAPERS: dict[str, Callable[..., tuple[GameSnapshot, dict[str, Any]]]] = {"takeover": _shape_ready_made, "rescue": _shape_ready_made}
+def _shape_draft(snap: GameSnapshot, seed: int, day_key: str, tier: str) -> tuple[GameSnapshot, dict[str, Any]]:
+    """Nobody is drafted for: the pool, the seat and the bots are the day's, and the person drafts their own team in the game.
+    Returns the seat (``pick`` of ``teams``, ``rounds`` of picks)."""
+
+    return snap, {"pick": snap.settings.user_slot, "teams": snap.settings.teams, "rounds": snap.settings.rounds}
+
+
+# mode -> how the day's league becomes this day's game. A ready-made mode drafts all 12 teams here and hands one over; Draft day keeps
+# the draft for the player.
+_SHAPERS: dict[str, Callable[..., tuple[GameSnapshot, dict[str, Any]]]] = {"takeover": _shape_ready_made, "rescue": _shape_ready_made, "draft": _shape_draft}
 
 
 def build_definition(rows: Iterable[Mapping[str, Any]], bye_weeks: Mapping[str, int], day_key: str, seed: int, *,
@@ -207,11 +247,10 @@ def build_definition(rows: Iterable[Mapping[str, Any]], bye_weeks: Mapping[str, 
 
     if mode not in _SHAPERS:
         raise ValueError("Unknown daily mode.")
-    settings = settings_for_day()
+    settings = settings_for_day(seat_for(day_key) if mode == "draft" else 1)
     base = build_snapshot(list(rows), bye_weeks, settings, seed, user_team_name="Your Team", scoring_model=default_model().model_id, notes=notes)
-    state = _draft_everyone(base, seed)
-    snap, strength = _SHAPERS[mode](base, state, day_key, tier)
-    return {"day_key": day_key, "mode": mode, "tier": tier, "theme": _theme(day_key, mode, tier, strength), "snapshot": snap.to_dict(),
+    snap, info = _SHAPERS[mode](base, seed, day_key, tier)
+    return {"day_key": day_key, "mode": mode, "tier": tier, "theme": _theme(day_key, mode, tier, info), "snapshot": snap.to_dict(),
             "seed": int(seed), "user_tid": snap.user_team.tid}
 
 
@@ -346,7 +385,7 @@ def metrics_by_mode(attempts: Sequence[Mapping[str, Any]], today: str) -> dict[s
 
 
 __all__ = [
-    "ENV_FLAG", "COUNT_HOURS", "FINISHES", "MODES", "ROTATION", "DailyResult", "build_board", "build_definition", "counts_for", "daily_enabled",
-    "day_key_for", "day_start", "finish_of", "metrics_by_mode", "mode_for", "public_name", "rank_rows", "shift_day", "snapshot_for_player",
+    "ENV_FLAG", "COUNT_HOURS", "FINISHES", "MODES", "ROTATION", "DRAFT_FIRST_DAY", "DailyResult", "build_board", "build_definition", "counts_for", "daily_enabled",
+    "day_key_for", "day_start", "finish_of", "is_draft_day", "metrics_by_mode", "mode_for", "seat_for", "public_name", "rank_rows", "shift_day", "snapshot_for_player",
     "streak_of", "valid_day_key", "window",
 ]
