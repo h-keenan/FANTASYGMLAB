@@ -53,6 +53,8 @@ def _game_time(row: Mapping[str, Any]) -> str:
 def _friend_summary(row: Mapping[str, Any]) -> dict[str, Any]:
     """Friend leagues say what they are, how long a week is and whether they are paused; a ranked league's answer is unchanged."""
 
+    if row.get("variant") == "gauntlet":  # a Gauntlet pool says what it is; the pool number is the end of its name
+        return {"kind": "gauntlet"}
     if row.get("variant") != "private":
         return {}
     hours = int(row["cadence_hours"])
@@ -131,18 +133,23 @@ def home(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str,
                  for r in standing_rows(snap, state)]
     due = row.get("next_due_at")
     season_days = int(row.get("season_days") or SEASON_DAYS)  # the length of a week is data on the row (24, 48 or 72 hours), not a constant
+    if row.get("variant") == "gauntlet":
+        standings, phase, tonight = _gauntlet_pool(snap, state, standings, names, tid)
+    else:
+        phase, tonight = _phase(snap, state), _tonight(snap, state, tid, names) if tid else None
     return {
         "league": {"id": row["id"], "name": row["name"], "status": row["status"], "ranked": bool(row.get("ranked")),
-                   "season_days": season_days, "day": min(season_days, max(1, state.week)), "week": state.week, "phase": _phase(snap, state),
+                   "season_days": season_days, "day": min(season_days, max(1, state.week)), "week": state.week, "phase": phase,
                    **_friend_summary(row), **_twist_part(row), **({"cadence_hours": int(row["cadence_hours"]), "playoff_teams": int(snap.settings.playoff_teams)} if row.get("variant") == "private" else {}),
                    "game_time_utc": _game_time(row), "next_due_at": due,
                    "commands_close_at": iso(parse_time(due) - timedelta(minutes=CUTOFF_MINUTES)) if due else None,
-                   "champion": names[state.champion] if state.champion else None, "champion_team_id": state.champion or None},
+                   "champion": names[state.champion] if state.champion and row.get("variant") != "gauntlet" else None,
+                   "champion_team_id": state.champion or None if row.get("variant") != "gauntlet" else None},
         "you": {"team_id": tid, "team_name": mine["team_name"] if mine else None,
                 "name_hidden": bool(mine and mine.get("name_review") == "hidden"),
                 "mode": seat["mode"] if seat else None, "roster_size": len(state.rosters[tid]) if tid else 0,
                 "record": next((s for s in standings if s["is_you"]), None)},
-        "tonight": _tonight(snap, state, tid, names) if tid else None,
+        "tonight": tonight,
         "last_result": _last_result(state, tid, names) if tid else None,
         "standings": standings,
     }
@@ -186,6 +193,20 @@ def transactions(snap: GameSnapshot, state: GameState, tid: str, names: Mapping[
              **({"bid": r["bid"]} if mode == "bidding" and r.get("bid") is not None else {})}
             for r in last.get("waivers") or [] if r.get("team_id") == tid and r.get("add")]
     return {"week": state.week, "mode": mode, "you": wire_block(snap, state, tid), "last_night": {"week": state.week - 1, "claims": mine}, "items": items}
+
+
+def _gauntlet_pool(snap: GameSnapshot, state: GameState, standings: list[dict[str, Any]], names: Mapping[str, str], tid: str | None):
+    """(table, phase, tonight) of a Gauntlet pool. It never plays its own playoffs: the table is the pool's regular season (frozen after night 14), the
+    top 2 go on, and the engine's weeks 15 to 17 are knockout nights across all pools (gauntlet.py), so nothing here shows the pool's own bracket."""
+
+    from modules.sim.gauntlet_rules import ADVANCE_PER_POOL
+
+    rows = [{**r, "playoff_seed": None, "playoff_status": "in" if r["rank"] <= ADVANCE_PER_POOL else "out"} for r in standings]
+    knockout = state.week > snap.settings.regular_weeks
+    phase = "complete" if state.status == "complete" else "knockout" if knockout else "regular"
+    if tid is None or phase == "complete":
+        return rows, phase, None
+    return rows, phase, {"kind": "knockout", "opponent": None} if knockout else _tonight(snap, state, tid, names)
 
 
 def lineup(snap: GameSnapshot, state: GameState, tid: str) -> dict[str, Any]:

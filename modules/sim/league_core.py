@@ -207,6 +207,8 @@ def leave_league(store: LeagueStore, league_id: str, user_id: str, now: datetime
         return reply("league_not_found")
     if row.get("variant") == "private":  # a friend league is left from its lobby (friend_league.leave_started)
         return reply("league_not_found") if store.member(league_id, user_id) is None else reply("leave_from_lobby")
+    if row.get("variant") == "gauntlet":  # a Gauntlet pool is left from The Gauntlet (gauntlet_views.leave)
+        return reply("league_not_found") if store.member(league_id, user_id) is None else reply("leave_from_gauntlet", message="Leave from The Gauntlet page.")
     if store.member(league_id, user_id) is None:
         return reply("not_member")
     if signup_closed(row, now):
@@ -358,6 +360,10 @@ def _bookkeep(store: LeagueStore, league: Mapping[str, Any], state: GameState, s
     store.save_checkpoint(lid, state, state.week)
     store.add_tick({"league_id": lid, "tick_no": tick_no, "scheduled_for": iso(scheduled), "ran_at": iso(now), "week": tick_no,
                     "digest": state.digest(), "events_from": events_from, "events_to": state.seq, "late_minutes": late_minutes})
+    if league.get("variant") == "gauntlet":  # a Gauntlet pool writes its night's rows BEFORE its league row moves on (gauntlet.after_tick)
+        from modules.sim import gauntlet
+
+        gauntlet.after_tick(store, league, get_snapshot(store, lid), state, tick_no)
     done = state.status == "complete"
     values = {"tick_no": tick_no, "current_week": state.week, "status": "complete" if done else "playing", "locked_until": EPOCH}
     if league.get("variant") == "private" and not done:
@@ -408,6 +414,10 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
 
             friend_clock.heal_seats(store, lid, em, state)  # a seat nobody holds any more plays on autopilot before this week
             trades = friend_trades.before_week(store, league, em, state, now)  # trades waiting for the commissioner go through in this week's own write
+        elif league.get("variant") == "gauntlet":
+            from modules.sim import friend_clock
+
+            friend_clock.heal_seats(store, lid, em, state)  # somebody who left The Gauntlet (or deleted their account): an AI GM plays the seat from this night
         lock_in(em, state)
         run_week(em, snap, state, int(league["seed"]))
         try:
@@ -421,7 +431,7 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
     return "busy"
 
 
-def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open_weekly: bool = True) -> dict[str, Any]:
+def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open_weekly: bool = True, gauntlet_on: bool = False) -> dict[str, Any]:
     """One timer pass (the server runs it every minute): open the week's league, then for every league that is due and not leased
     start it or play one week. A league moves at most one step per pass and a failure in one never stops the others."""
 
@@ -432,12 +442,22 @@ def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open
     for league in store.claim_due(now, LEASE_SECONDS):
         lid = str(league["id"])
         try:
+            if league.get("variant") == "gauntlet":  # a Gauntlet pool: held while the feature is off, and held between nights until the cut it needs
+                held = _gauntlet_hold(store, league, gauntlet_on)
+                if held:
+                    out["ticked"].append({"league": lid, "result": held})
+                    continue
             if league["status"] == "open":
                 out["started"].append({"league": lid, "result": start_league(store, league, now, pool_loader)})
             else:
                 out["ticked"].append({"league": lid, "result": run_tick(store, league, now)})
         except Exception as exc:  # noqa: BLE001 - the lease lapses by itself and the next pass retries
             out["errors"].append({"league": lid, "error": type(exc).__name__})
+    if gauntlet_on:
+        from modules.sim import gauntlet
+
+        out["gauntlet"] = gauntlet.run_pass(store, now)
+        out["errors"].extend(out["gauntlet"]["errors"])
     from modules.sim import league_results  # late: it reads this module
 
     swept = league_results.finalize_pass(store, now)  # ranks: results of every finished ranked league, backfilling older ones
@@ -450,6 +470,22 @@ def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open
         out["daily_ledger"] = daily_play.sweep_ledger(DailyStore(store.b), now)
     out["errors"].extend(swept["errors"])
     return out
+
+
+def _gauntlet_hold(store: LeagueStore, league: Mapping[str, Any], on: bool) -> str:
+    """Why a Gauntlet pool is not played this pass, or "" when it is."""
+
+    if not on:
+        return "held"
+    if league["status"] != "playing":
+        return ""
+    from modules.sim import gauntlet  # late: it reads this module
+
+    gate = gauntlet.tick_gate(store, league)
+    if gate == "done":
+        store.set_league(str(league["id"]), {"status": "complete", "next_due_at": None, "locked_until": EPOCH})
+        return "complete"
+    return "waiting_for_cut" if gate == "wait" else ""
 
 
 # ----------------------------------------------------------------- commands
