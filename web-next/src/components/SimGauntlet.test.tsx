@@ -97,11 +97,29 @@ describe("the Gauntlet card", () => {
     expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
-  it("shows a skeleton while it loads", () => {
+  const placeholder = () => document.querySelector(".glass-surface[aria-hidden='true']");
+
+  it("holds no loading place for a feature that is switched off, so the page does not jump", async () => {
+    apiMock.getGauntlet.mockRejectedValue({ status: 404 });
+    const first = render(<SimGauntletCard />);
+    await waitFor(() => expect(apiMock.getGauntlet).toHaveBeenCalled());
+    await act(async () => {});
+    expect(first.container).toBeEmptyDOMElement();
+    first.unmount();
+    apiMock.getGauntlet.mockReturnValue(new Promise(() => {}));
+    const again = render(<SimGauntletCard />);
+    expect(again.container).toBeEmptyDOMElement();
+  });
+
+  it("holds its place while it loads once the feature has answered", async () => {
+    apiMock.getGauntlet.mockResolvedValue(gauntletPoolStage);
+    const first = render(<SimGauntletCard />);
+    expect(await screen.findByTestId("gauntlet-card")).toBeInTheDocument();
+    first.unmount();
     apiMock.getGauntlet.mockReturnValue(new Promise(() => {}));
     render(<SimGauntletCard />);
     expect(screen.queryByTestId("gauntlet-card")).toBeNull();
-    expect(document.querySelector(".glass-surface[aria-hidden='true']")).not.toBeNull();
+    expect(placeholder()).not.toBeNull();
   });
 
   it.each([

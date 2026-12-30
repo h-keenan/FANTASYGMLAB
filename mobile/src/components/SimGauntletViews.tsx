@@ -114,7 +114,7 @@ export function SimGauntletCard({ onOpen }: { onOpen: () => void }) {
   const styles = useLeagueStyles();
   const now = useNow(60_000);
   const res = useGauntlet('gauntlet-card');
-  if (res.state === 'off') return null;
+  if (res.state === 'off' || res.quiet) return null;
   if (res.state === 'loading') return <SkeletonCard />;
   if (res.state === 'error' || !res.data) return <ErrorState compact message={res.error || GAUNTLET_LOAD_ERROR} onRetry={res.reload} />;
   const g = asGauntlet(res.data);
