@@ -82,7 +82,7 @@ T("the folded one line summary says what is not standard", () => {
 });
 
 T("an edit sends only the changes, the lobby's own values being the base", () => {
-  const values = friendInitialValues(FRIEND_OPTIONS, LOBBY_AS_HOST.settings.current);
+  const values = friendInitialValues(FRIEND_OPTIONS, LOBBY_AS_HOST.settings?.current);
   EQ(friendEditBody(FRIEND_OPTIONS, LOBBY_AS_HOST, values, 12, 48), {});
   EQ(friendEditBody(FRIEND_OPTIONS, LOBBY_AS_HOST, { ...values, bench: 8 }, 10, 72), { settings: { bench: 8 }, teams: 10, week_hours: 72 });
 });
