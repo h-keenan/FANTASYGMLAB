@@ -1,0 +1,17 @@
+import React from 'react';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
+import { SimLeagueDetailView } from '../components/SimLeagueViews';
+import type { RootStackParamList } from '../navigation/RootNavigator';
+
+export default function SimLeagueDetailScreen({ navigation, route }: NativeStackScreenProps<RootStackParamList, 'SimLeagueDetail'>) {
+  const { id } = route.params;
+  return (
+    <SimLeagueDetailView
+      id={id}
+      onLeft={() => navigation.popTo('SimLeagues')}
+      onLineup={() => navigation.navigate('SimLeagueLineup', { id })}
+      onPlayers={() => navigation.navigate('SimLeaguePlayers', { id })}
+    />
+  );
+}

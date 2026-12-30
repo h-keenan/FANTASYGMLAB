@@ -270,7 +270,9 @@ function MyLeagueNews({ params, section }: { params: NewsParams; section: React.
   return (
     <View style={styles.body}>
       {sectionRow}
+      {/* Keyed by league: the picked week, tab, crests and open sheets all belong to one league, so another league starts clean. */}
       <LeagueRecapPanel
+        key={league.leagueId}
         leagueId={league.leagueId}
         leagueName={league.leagueName}
         initialTab={params?.recapsTab}

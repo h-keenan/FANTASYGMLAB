@@ -16,7 +16,7 @@ import { SimProgressBar, simToneColor } from './SimGameParts';
 import ToneBadge from './ToneBadge';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from '../lib/simGame';
+import { simCanManageGames, simGameDeletePrompt, simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from '../lib/simGame';
 import { simHubRow } from '../lib/simHub';
 import { simHubEmptyHint, simHubGameName, simHubMode, simHubPresetChips, simHubPresets, type SimPresetId } from '../lib/simHubPresets';
 import type { SimGradeInput } from '../lib/simGrade';
@@ -40,6 +40,7 @@ export default function SimHub({
   onManage,
   onGoPro,
   onPlayWithFriends,
+  onRankedLeagues,
   onOpen,
   onDelete,
   onStart,
@@ -57,6 +58,8 @@ export default function SimHub({
   onGoPro: () => void;
   /** Opens the friend lobbies (public list, join with a code, create). Left out when the server has them switched off. */
   onPlayWithFriends?: () => void;
+  /** Opens the ranked leagues. Left out unless the server answers its options call cleanly (off or tables missing shows nothing). */
+  onRankedLeagues?: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => Promise<boolean>;
   onStart: (body: SimGameCreateBody) => void;
@@ -75,6 +78,7 @@ export default function SimHub({
           <AppText style={styles.body}>Draft a team and play a full season.</AppText>
         </View>
         <Button label={creating ? 'Starting...' : 'New game'} loading={creating} disabled={Boolean(block) || creating} onPress={() => setSheetOpen(true)} />
+        {onRankedLeagues ? <Button label="Ranked leagues" variant="ghost" onPress={onRankedLeagues} /> : null}
         {onPlayWithFriends ? <Button label="Play with friends" variant="ghost" onPress={onPlayWithFriends} /> : null}
       </GlassCard>
       {block ? (
@@ -82,7 +86,7 @@ export default function SimHub({
           <AppText style={styles.body} testID="new-game-block">{block}</AppText>
           <View style={styles.wrapRow}>
             {isPremium === false ? <Button label="Go Pro" variant="primary" size="sm" onPress={onGoPro} /> : null}
-            <Button label="Manage games / delete one" variant="secondary" size="sm" onPress={onManage} />
+            {simCanManageGames(isPremium) ? <Button label="Manage games / delete one" variant="secondary" size="sm" onPress={onManage} /> : null}
           </View>
         </View>
       ) : null}
@@ -110,7 +114,7 @@ export default function SimHub({
                 key={g.id}
                 variant="icon"
                 label={`Delete game: ${simGameLiteLine(g)}`}
-                prompt="Delete this game? It can't be undone."
+                prompt={simGameDeletePrompt(isPremium, options?.free_season_used)}
                 confirmLabel="Delete"
                 keepLabel="Keep"
                 errorText="Could not delete it. Try again."

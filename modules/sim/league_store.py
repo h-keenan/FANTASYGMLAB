@@ -28,6 +28,9 @@ CHECKPOINTS = "sim_league_checkpoints"
 SNAPSHOTS = "sim_league_snapshots"
 REPORTS = "sim_league_name_reports"
 ALL_TABLES = (LEAGUES, MEMBERS, EVENTS, TICKS, CHECKPOINTS, SNAPSHOTS, REPORTS)
+RESULTS = "sim_rank_results"
+PROFILES = "sim_rank_profiles"
+RANK_TABLES = (RESULTS, PROFILES)  # kept apart from ALL_TABLES: a worker without them still plays the leagues
 
 EVENT_PAGE = 1000
 EPOCH = "1970-01-01T00:00:00Z"
@@ -81,14 +84,17 @@ class InMemoryLeagueBackend:
 
     KEYS = {LEAGUES: ("id",), MEMBERS: ("league_id", "user_id"), EVENTS: ("league_id", "seq"), TICKS: ("league_id", "tick_no"),
             CHECKPOINTS: ("league_id", "week"), SNAPSHOTS: ("league_id",),
-            REPORTS: ("league_id", "reporter_id", "tid")}
-    UNIQUE = {LEAGUES: (("slot_key",),), MEMBERS: (("league_id", "tid"),), EVENTS: (("league_id", "command_id"),)}
+            REPORTS: ("league_id", "reporter_id", "tid"), RESULTS: ("kind", "source_key", "user_id"), PROFILES: ("user_id",)}
+    UNIQUE = {LEAGUES: (("slot_key",),), MEMBERS: (("league_id", "tid"),), EVENTS: (("league_id", "command_id"),),
+              PROFILES: (("public_id",),)}
+    AUTO_ID = (RESULTS,)  # ``id bigint generated always as identity`` in the SQL
 
     def __init__(self, *, missing: Sequence[str] = (), fail: bool = False) -> None:
         self.tables: dict[str, list[dict[str, Any]]] = {}
         self.missing = set(missing)
         self.fail = fail
         self._lock = threading.RLock()
+        self._ids: dict[str, int] = {}
 
     def _gate(self, table: str) -> str:
         if self.fail or table in self.missing:
@@ -130,6 +136,10 @@ class InMemoryLeagueBackend:
                 if self._clash(table, existing + staged, row):
                     return False, CONFLICT
                 staged.append(copy.deepcopy(dict(row)))
+            if table in self.AUTO_ID:
+                for row in staged:
+                    self._ids[table] = self._ids.get(table, 0) + 1
+                    row["id"] = self._ids[table]
             existing.extend(staged)
             return True, ""
 
@@ -288,6 +298,89 @@ class LeagueStore:
         filters = {k: v for k, v in (("league_id", league_id), ("tid", tid), ("reporter_id", reporter_id)) if v}
         return self._rows(REPORTS, filters=filters, order="created_at.desc", limit=EVENT_PAGE)
 
+    # ----------------------------------------------------------- rank results
+
+    def active_ranked(self) -> list[dict[str, Any]]:
+        """Ranked leagues still open or playing (a season is not over while one of its leagues is)."""
+
+        return self._rows(LEAGUES, filters={"status": "in.(open,playing)", "ranked": "true"}, limit=EVENT_PAGE)
+
+    def unfinalised(self, limit: int = 50) -> list[dict[str, Any]]:
+        """Finished ranked leagues whose results are not (fully) written yet: oldest first."""
+
+        return self._rows(LEAGUES, filters={"status": "complete", "ranked": "true", "results_at": "is.null"}, order="created_at.asc", limit=limit)
+
+    def results_for(self, kind: str, source_key: str) -> list[dict[str, Any]]:
+        return self._rows(RESULTS, filters={"kind": kind, "source_key": source_key}, order="id.asc", limit=EVENT_PAGE)
+
+    def results_of(self, user_id: str) -> list[dict[str, Any]]:
+        return self._rows(RESULTS, filters={"user_id": user_id}, order="id.asc", limit=EVENT_PAGE)
+
+    def all_results(self) -> list[dict[str, Any]]:
+        """Every result row of every kind, oldest first, read a page at a time (the service caps one read)."""
+
+        out: list[dict[str, Any]] = []
+        cursor = 0
+        while True:
+            rows = self._rows(RESULTS, filters={"id": f"gt.{cursor}"}, order="id.asc", limit=EVENT_PAGE)
+            out.extend(rows)
+            if len(rows) < EVENT_PAGE:
+                return out
+            cursor = int(rows[-1]["id"])
+
+    def add_result(self, row: Mapping[str, Any]) -> bool:
+        """False when this person already has the result for this source (a retry or a second runner)."""
+
+        ok, err = self.b.insert(RESULTS, row)
+        if ok:
+            return True
+        if err == CONFLICT:
+            return False
+        raise SimStoreError(err)
+
+    def add_results(self, rows: Sequence[Mapping[str, Any]]) -> bool:
+        """All rows or none; False on a conflict (somebody wrote some of them first)."""
+
+        ok, err = self.b.insert_many(RESULTS, list(rows))
+        if ok:
+            return True
+        if err == CONFLICT:
+            return False
+        raise SimStoreError(err)
+
+    def profile_of(self, user_id: str) -> dict[str, Any] | None:
+        rows = self._rows(PROFILES, filters={"user_id": user_id}, limit=1)
+        return rows[0] if rows else None
+
+    def profile_by_public(self, public_id: str) -> dict[str, Any] | None:
+        rows = self._rows(PROFILES, filters={"public_id": public_id}, limit=1)
+        return rows[0] if rows else None
+
+    def profiles_of(self, user_ids: Sequence[str]) -> dict[str, dict[str, Any]]:
+        out: dict[str, dict[str, Any]] = {}
+        ids = list(user_ids)
+        for i in range(0, len(ids), 40):
+            for row in self._rows(PROFILES, filters={"user_id": f"in.({','.join(ids[i:i + 40])})"}, limit=EVENT_PAGE):
+                out[str(row["user_id"])] = row
+        return out
+
+    def add_profile(self, row: Mapping[str, Any]) -> bool:
+        ok, err = self.b.insert(PROFILES, row)
+        if ok:
+            return True
+        if err == CONFLICT:
+            return False
+        raise SimStoreError(err)
+
+    def members_of(self, league_ids: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
+        """``members`` in chunks, so a long list of leagues never makes an oversized query."""
+
+        out: dict[str, list[dict[str, Any]]] = {}
+        ids = list(dict.fromkeys(league_ids))
+        for i in range(0, len(ids), 25):
+            out.update(self.members(ids[i:i + 25]))
+        return out
+
     # --------------------------------------------------------------- events
 
     def append_events(self, league_id: str, events: Sequence[Mapping[str, Any]], *, command_id: str | None = None) -> None:
@@ -383,5 +476,5 @@ class LeagueStore:
 
 __all__ = [
     "LeagueStore", "InMemoryLeagueBackend", "ServiceRoleLeagueBackend", "iso", "parse_time", "EPOCH", "NOT_READY", "ALL_TABLES",
-    "LEAGUES", "MEMBERS", "EVENTS", "TICKS", "CHECKPOINTS", "SNAPSHOTS", "REPORTS",
+    "LEAGUES", "MEMBERS", "EVENTS", "TICKS", "CHECKPOINTS", "SNAPSHOTS", "REPORTS", "RESULTS", "PROFILES", "RANK_TABLES",
 ]

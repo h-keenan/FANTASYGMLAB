@@ -149,6 +149,7 @@ import { useSimLeagueChoices } from "@/lib/useSimLeagueChoices";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 import { simErrorText } from "@/lib/simErrorText";
 import { saveSimSetupDraft, takeSimSetupDraft } from "@/lib/simSetupDraft";
+import { leaguesEntryVisible } from "@/lib/simLeagues";
 
 const UPSELL_FALLBACK = {
   title: "Your free season is complete",
@@ -202,6 +203,16 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
       .then(() => api.getSimLobbyOptions())
       .then((res) => { if (!cancelled) setLobbiesOn(Boolean(res && res.ok)); })
       .catch(() => { if (!cancelled) setLobbiesOn(false); });
+    return () => { cancelled = true; };
+  }, []);
+  // "Ranked leagues" shows only when the server answers its options call cleanly: a 404 (flag off), missing tables or a failure show nothing, and it is asked once.
+  const [rankedOn, setRankedOn] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => api.getLeagueOptions())
+      .then((res) => { if (!cancelled) setRankedOn(leaguesEntryVisible(res)); })
+      .catch(() => { if (!cancelled) setRankedOn(false); });
     return () => { cancelled = true; };
   }, []);
   const [setupSeed, setSetupSeed] = useState<SimSetupState | null>(null);
@@ -711,6 +722,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         deletingId={deletingId}
         creating={creating}
         showFriends={lobbiesOn}
+        showRanked={rankedOn}
         onManage={() => { setManaging(true); document.getElementById("sim-saved-games")?.scrollIntoView?.({ behavior: motionSafeScrollBehavior(), block: "start" }); }}
         onOpen={(id) => void openGame(id)}
         onDelete={deleteSaved}

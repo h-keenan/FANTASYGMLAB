@@ -1,0 +1,444 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useState } from "react";
+
+import { Button, ButtonLink } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
+import { ErrorState } from "@/components/ErrorState";
+import { Input } from "@/components/Input";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { SectionHeading } from "@/components/SectionHeading";
+import { SkeletonCard } from "@/components/Skeleton";
+import { AiSeatMark, LeagueStandings, ReportNameSheet, muted } from "@/components/SimLeagueParts";
+import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
+import { SimTeamIdentity, SimTeamLogo } from "@/components/SimTeamIdentity";
+import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
+import { DeskColumns } from "@/components/ui/DeskColumns";
+import { ListRow } from "@/components/ui/ListRow";
+import { Surface } from "@/components/ui/Surface";
+import { Tag } from "@/components/ui/Tag";
+import { api } from "@/lib/api";
+import { simErrorText } from "@/lib/simErrorText";
+import {
+  LEAGUES_NOT_OPEN,
+  LEAGUES_TITLE,
+  LEAGUE_AI_RUNNING,
+  LEAGUE_FIND_PLAYERS,
+  LEAGUE_JOIN_NOTE,
+  LEAGUE_LOAD_ERROR,
+  LEAGUE_LOBBY_NOTE,
+  LEAGUE_NAME_HIDDEN_NOTE,
+  LEAGUE_REFRESH_ERROR,
+  LEAGUE_REVIEW_LINEUP,
+  LEAGUE_SIGNUP_CLOSED_NOTE,
+  LEAGUE_TAKE_BACK,
+  LEAGUE_TEAM_NAME_HINT,
+  LEAGUE_TEAM_NAME_MAX,
+  asDay,
+  asLobby,
+  chipLines,
+  championLine,
+  cleanTeamName,
+  commandsClosed,
+  countdownText,
+  finishLine,
+  gameTimeLabel,
+  groupLeagues,
+  joinBlock,
+  lastNightText,
+  leagueReasonMessage,
+  leagueScreen,
+  lineupStatusLine,
+  mixLine,
+  seatsLine,
+  signupClosed,
+  standingsNote,
+  summaryLine,
+  tonightText,
+  type LeagueDayResponse,
+  type LeagueLobbyResponse,
+  type LeagueSummary,
+} from "@/lib/simLeagues";
+
+/**
+ * Shared ("ranked") Fantasy Sim leagues: the home, then one league as a lobby, a league day or a final page. Mobile twin:
+ * mobile/src/components/SimLeagueViews.tsx. Words, state mapping and command ids: lib/simLeagues.ts. Nothing about rank, points,
+ * twists or leaderboards is drawn: the server has none yet.
+ */
+function Shell({ children }: { children: React.ReactNode }) {
+  return <main className="page-shell page-shell-desk flex flex-col gap-4">{children}</main>;
+}
+
+function NotOpen() {
+  return (
+    <Shell>
+      <EmptyState title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} centered />
+    </Shell>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------- home
+
+export function SimLeaguesHome() {
+  const router = useRouter();
+  const now = useNow();
+  const toast = useLeagueToast();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [joinError, setJoinError] = useState("");
+  const load = useCallback(async () => {
+    const [mine, open] = await Promise.all([api.listMyLeagues(), api.listOpenLeagues()]);
+    return { ok: mine.ok && open.ok, reason: mine.reason || open.reason, mine: mine.leagues ?? [], open: open.leagues ?? [] };
+  }, []);
+  const res = useLeagueLoad(load, () => null, LEAGUE_LOAD_ERROR, "home");
+
+  if (res.state === "off") return <NotOpen />;
+  if (res.state === "loading") return <Shell><SkeletonCard lines={5} /><SkeletonCard lines={3} /></Shell>;
+  if (res.state === "error" || !res.data) return <Shell><ErrorState compact message={res.error || LEAGUE_LOAD_ERROR} onRetry={res.reload} /></Shell>;
+  if (!res.data.ok) return <Shell><ErrorState compact message={leagueReasonMessage(res.data.reason)} onRetry={res.reload} /></Shell>;
+
+  const groups = groupLeagues(res.data.mine, res.data.open);
+  const week = groups.open.find((l) => l.status === "open") ?? null;
+  const block = week ? joinBlock(week, now) : null;
+
+  const join = async (league: LeagueSummary) => {
+    if (busy) return;
+    setBusy(true);
+    setJoinError("");
+    try {
+      const out = await api.joinLeague(league.id, cleanTeamName(name));
+      if (out.ok || out.reason === "already_joined") router.push(`/sim-leagues/${league.id}`);
+      else {
+        setJoinError(leagueReasonMessage(out.reason, out.message));
+        res.reload();
+      }
+    } catch (e) {
+      setJoinError(simErrorText(e, "Could not join. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Shell>
+      <h1 className="text-xl font-extrabold">{LEAGUES_TITLE}</h1>
+      {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}
+      <DeskColumns
+        main={
+          <>
+            {week ? (
+              <Surface variant="primary">
+                <div className="flex flex-col gap-3" data-testid="open-league">
+                  <span className="text-label font-semibold" style={muted}>This week</span>
+                  <h2 className="text-lg font-bold">{week.name}</h2>
+                  <div className="flex items-end justify-between gap-3">
+                    <div className="flex flex-col">
+                      <span className="text-caption" style={muted}>Starts in</span>
+                      <span className="text-headline font-extrabold tabular-nums" aria-live="off">{countdownText(week.starts_at, now) || "Soon"}</span>
+                    </div>
+                    <span className="text-sm text-right" style={muted}>{seatsLine(week)}</span>
+                  </div>
+                  <label className="flex flex-col gap-2 text-sm font-semibold">
+                    Your team name
+                    <Input value={name} maxLength={LEAGUE_TEAM_NAME_MAX} placeholder={LEAGUE_TEAM_NAME_HINT} autoComplete="off" onChange={(e) => setName(e.target.value)} />
+                  </label>
+                  {joinError ? <p role="alert" className="text-sm" style={muted}>{joinError}</p> : null}
+                  <Button fullWidth loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onClick={() => join(week)}>Join league</Button>
+                  <p className="text-center text-sm" style={muted}>{LEAGUE_JOIN_NOTE}</p>
+                </div>
+              </Surface>
+            ) : groups.current.length === 0 ? (
+              <EmptyState title="No league open right now" subtitle="A new ranked league opens for sign-up every Monday." centered />
+            ) : null}
+            {groups.current.length > 0 ? (
+              <>
+                <SectionHeading>Your leagues</SectionHeading>
+                <LeagueList leagues={groups.current} now={now} />
+              </>
+            ) : null}
+          </>
+        }
+        side={
+          groups.past.length > 0 ? (
+            <>
+              <SectionHeading>Past leagues</SectionHeading>
+              <LeagueList leagues={groups.past} now={now} />
+            </>
+          ) : null
+        }
+      />
+      {toast.node}
+    </Shell>
+  );
+}
+
+function LeagueList({ leagues, now }: { leagues: LeagueSummary[]; now: number }) {
+  const router = useRouter();
+  return (
+    <Surface padding="none">
+      {leagues.map((l) => (
+        <ListRow
+          key={l.id}
+          avatar={<SimTeamLogo name={l.team_name ?? l.name} size="row" />}
+          title={l.name}
+          subtitle={l.team_name ? `${l.team_name} · ${summaryLine(l, now)}` : summaryLine(l, now)}
+          trailing={l.name_hidden ? <Tag label="Name hidden" tone="caution" /> : <Tag label={l.status === "playing" ? "Playing" : l.status === "open" ? "Lobby" : l.status === "complete" ? "Final" : "Cancelled"} tone={l.status === "playing" ? "accent" : "neutral"} />}
+          onPress={() => router.push(`/sim-leagues/${l.id}`)}
+          ariaLabel={`${l.name}, ${summaryLine(l, now)}`}
+        />
+      ))}
+    </Surface>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------- one league
+
+export function SimLeagueDetail({ id }: { id: string }) {
+  const res = useLeagueLoad(
+    useCallback(() => api.getLeagueHome(id), [id]),
+    (d) => (d.league as { next_due_at?: string | null } | undefined)?.next_due_at ?? (d.league as { starts_at?: string | null } | undefined)?.starts_at ?? null,
+    LEAGUE_LOAD_ERROR,
+    id,
+  );
+  if (res.state === "off") return <NotOpen />;
+  if (res.state === "loading") return <Shell><SkeletonCard lines={5} /><SkeletonCard lines={6} /></Shell>;
+  if (res.state === "error" || !res.data) return <Shell><ErrorState compact message={res.error || LEAGUE_LOAD_ERROR} onRetry={res.reload} /></Shell>;
+  const screen = leagueScreen(res.data);
+  if (screen === "gone") {
+    return (
+      <Shell>
+        <EmptyState title="League not found" subtitle={leagueReasonMessage(res.data.reason || "league_not_found")} centered>
+          <ButtonLink href="/sim-leagues" variant="secondary">{LEAGUES_TITLE}</ButtonLink>
+        </EmptyState>
+      </Shell>
+    );
+  }
+  const strip = res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null;
+  const lobby = asLobby(res.data);
+  if (lobby) return <Shell>{strip}<LobbyView id={id} data={lobby} cancelled={screen === "cancelled"} reload={res.reload} /></Shell>;
+  const day = asDay(res.data);
+  if (day) return <Shell>{strip}{screen === "final" ? <FinalView id={id} day={day} reload={res.reload} /> : <DayView id={id} day={day} reload={res.reload} />}</Shell>;
+  return <Shell><ErrorState compact message={LEAGUE_LOAD_ERROR} onRetry={res.reload} /></Shell>;
+}
+
+function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLobbyResponse; cancelled: boolean; reload: () => void }) {
+  const router = useRouter();
+  const now = useNow();
+  const toast = useLeagueToast();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { league, lobby } = data;
+  const closed = signupClosed(league, now);
+  const block = joinBlock(league, now);
+  const mine = lobby.seats.find((s) => s.is_you);
+
+  const join = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const out = await api.joinLeague(id, cleanTeamName(name));
+      if (!out.ok && out.reason !== "already_joined") setError(leagueReasonMessage(out.reason, out.message));
+      reload();
+    } catch (e) {
+      setError(simErrorText(e, "Could not join. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const leave = async () => {
+    const out = await api.leaveLeague(id);
+    if (!out.ok) {
+      toast.say(leagueReasonMessage(out.reason, out.message), "error");
+      reload();
+      return false;
+    }
+    router.replace("/sim-leagues");
+    return true;
+  };
+
+  return (
+    <>
+      <h1 className="text-xl font-extrabold">{league.name}</h1>
+      {cancelled ? (
+        <EmptyState title="This league was cancelled" subtitle="Not enough people signed up. The next one opens Monday." centered>
+          <ButtonLink href="/sim-leagues" variant="secondary">{LEAGUES_TITLE}</ButtonLink>
+        </EmptyState>
+      ) : (
+        <DeskColumns
+          sideSize="wide"
+          main={
+            <>
+              <Surface variant="primary">
+                <div className="flex flex-col gap-2" data-testid="lobby-card">
+                  <span className="text-label font-semibold" style={muted}>Lobby</span>
+                  <div className="flex items-end justify-between gap-3">
+                    <div className="flex flex-col">
+                      <span className="text-caption" style={muted}>{closed ? "Sign-up closed" : "Starts in"}</span>
+                      <span className="text-headline font-extrabold tabular-nums">{closed ? "Starting" : countdownText(league.starts_at, now)}</span>
+                    </div>
+                    <span className="text-sm text-right" style={muted}>{mixLine({ people: lobby.people, ai_seats: lobby.ai_seats })}</span>
+                  </div>
+                  <p className="text-sm" style={muted}>{LEAGUE_LOBBY_NOTE}</p>
+                  {mine?.name_hidden ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{LEAGUE_NAME_HIDDEN_NOTE}</p> : null}
+                </div>
+              </Surface>
+              {!league.is_member ? (
+                <Surface>
+                  <div className="flex flex-col gap-3">
+                    <label className="flex flex-col gap-2 text-sm font-semibold">
+                      Your team name
+                      <Input value={name} maxLength={LEAGUE_TEAM_NAME_MAX} placeholder={LEAGUE_TEAM_NAME_HINT} autoComplete="off" onChange={(e) => setName(e.target.value)} />
+                    </label>
+                    {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
+                    <Button fullWidth loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onClick={join}>Join league</Button>
+                  </div>
+                </Surface>
+              ) : closed ? (
+                <p className="text-sm" style={muted}>{LEAGUE_SIGNUP_CLOSED_NOTE}</p>
+              ) : (
+                <ConfirmInPlace variant="button" label="Leave league" mode="ask" prompt="Leave this league? Your seat opens up." confirmLabel="Leave" keepLabel="Stay" errorText="Could not leave. Try again." onConfirm={leave} />
+              )}
+            </>
+          }
+          side={
+            <>
+              <SectionHeading note={seatsLine({ people: lobby.people, teams: league.teams })}>Who is in</SectionHeading>
+              <Surface padding="none">
+                {lobby.seats.map((seat) =>
+                  seat.kind === "person" ? (
+                    <ListRow key={seat.seat} avatar={<SimTeamLogo name={seat.name ?? `Team ${seat.seat}`} size="row" />} title={seat.name ?? `Team ${seat.seat}`} subtitle={seat.is_you ? "You" : undefined} trailing={seat.is_you && seat.name_hidden ? <Tag label="Name hidden" tone="caution" /> : undefined} />
+                  ) : (
+                    <ListRow key={seat.seat} avatar={<AiSeatMark />} title="Open seat" subtitle="An AI GM fills it at the start" trailing={<Tag label="AI GM" />} />
+                  ),
+                )}
+              </Surface>
+            </>
+          }
+        />
+      )}
+      {toast.node}
+    </>
+  );
+}
+
+function DayView({ id, day, reload }: { id: string; day: LeagueDayResponse; reload: () => void }) {
+  const now = useNow();
+  const toast = useLeagueToast();
+  const cmd = useLeagueCommand(id);
+  const [reporting, setReporting] = useState(false);
+  const closed = commandsClosed(day.league.commands_close_at, now);
+  const tonight = tonightText(day.tonight);
+  const last = lastNightText(day.last_result);
+  const opp = day.tonight?.opponent ?? null;
+  const you = day.you;
+  const ai = you.mode === "autopilot";
+
+  const takeBack = async () => {
+    const out = await cmd.run({ kind: "check_in" }, day.league.week);
+    if (!out) return;
+    if (out.kind === "done") toast.say("You are back in control.", "success");
+    else toast.say(out.message, "error");
+    if (out.kind !== "retry") reload();
+  };
+
+  return (
+    <>
+      <h1 className="text-xl font-extrabold">{day.league.name}</h1>
+      <div className="flex flex-wrap gap-2" data-testid="day-chips">
+        {chipLines(day).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? "accent" : "neutral"} />)}
+      </div>
+      <DeskColumns
+        sideSize="wide"
+        main={
+          <>
+            <Surface variant="primary">
+              <div className="flex flex-col gap-3" data-testid="tonight-card">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-label font-semibold" style={muted}>Tonight, day {day.league.day}</span>
+                  {day.tonight?.kind === "game" ? <Tag label={gameTimeLabel(day.league.next_due_at, now)} tone="accent" /> : null}
+                </div>
+                {day.tonight?.kind === "game" && opp ? (
+                  <div className="flex items-start justify-around gap-2">
+                    <SimTeamIdentity name={you.team_name ?? "Your team"} size="card" stacked />
+                    <span className="self-center text-sm font-bold" style={muted}>vs</span>
+                    <SimTeamIdentity name={opp.name} size="card" stacked />
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1">
+                    <h2 className="text-lg font-bold">{tonight.title}</h2>
+                    {tonight.note ? <p className="text-sm" style={muted}>{tonight.note}</p> : null}
+                  </div>
+                )}
+                {you.name_hidden ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{LEAGUE_NAME_HIDDEN_NOTE}</p> : null}
+                {ai ? (
+                  <div className="flex flex-col gap-2" data-testid="ai-seat">
+                    <p className="text-sm" role="status">{LEAGUE_AI_RUNNING}</p>
+                    <Button fullWidth loading={cmd.busy} disabled={closed} disabledReason={closed ? "Moves are closed until game time passes." : undefined} onClick={takeBack}>{LEAGUE_TAKE_BACK}</Button>
+                  </div>
+                ) : (
+                  <p className="text-sm" style={muted} role={closed ? "status" : undefined}>{lineupStatusLine(day, closed)}</p>
+                )}
+                <ButtonLink href={`/sim-leagues/${id}/lineup`} variant={ai ? "secondary" : "primary"} fullWidth>{LEAGUE_REVIEW_LINEUP}</ButtonLink>
+                {ai ? null : <ButtonLink href={`/sim-leagues/${id}/players`} variant="secondary" fullWidth>{LEAGUE_FIND_PLAYERS}</ButtonLink>}
+              </div>
+            </Surface>
+            {last ? (
+              <Surface>
+                <div className="flex items-center gap-3" data-testid="last-night">
+                  <SimTeamLogo name={you.team_name ?? "Your team"} size="card" />
+                  <div className="min-w-0">
+                    <p className="text-base font-bold">{last.title}</p>
+                    <p className="text-sm" style={muted}>{last.note}</p>
+                  </div>
+                </div>
+              </Surface>
+            ) : null}
+          </>
+        }
+        side={
+          <>
+            <SectionHeading note={standingsNote(day)}>Standings</SectionHeading>
+            <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
+          </>
+        }
+      />
+      <ReportNameSheet leagueId={id} rows={day.standings} open={reporting} onClose={() => setReporting(false)} onSent={() => reload()} />
+      {toast.node}
+    </>
+  );
+}
+
+function FinalView({ id, day, reload }: { id: string; day: LeagueDayResponse; reload: () => void }) {
+  const [reporting, setReporting] = useState(false);
+  const champ = day.standings.find((r) => r.team_id === day.league.champion_team_id) ?? null;
+  return (
+    <>
+      <h1 className="text-xl font-extrabold">{day.league.name}</h1>
+      <DeskColumns
+        sideSize="wide"
+        main={
+          <Surface variant="primary">
+            <div className="flex flex-col items-center gap-3 text-center" data-testid="final-card">
+              <span className="text-label font-semibold" style={muted}>Season complete</span>
+              {champ ? <SimTeamIdentity name={champ.name} size="hero" stacked isYou={champ.is_you} /> : null}
+              <p className="text-lg font-bold">{championLine(day)}</p>
+              <p className="text-base" data-testid="your-finish">{finishLine(day)}</p>
+              {day.you.name_hidden ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{LEAGUE_NAME_HIDDEN_NOTE}</p> : null}
+              <ButtonLink href="/sim-leagues" variant="secondary" fullWidth>{LEAGUES_TITLE}</ButtonLink>
+            </div>
+          </Surface>
+        }
+        side={
+          <>
+            <SectionHeading>Final table</SectionHeading>
+            <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
+          </>
+        }
+      />
+      <ReportNameSheet leagueId={id} rows={day.standings} open={reporting} onClose={() => setReporting(false)} onSent={() => reload()} />
+    </>
+  );
+}

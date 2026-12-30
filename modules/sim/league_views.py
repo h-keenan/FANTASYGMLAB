@@ -14,8 +14,8 @@ from typing import Any, Mapping
 from modules.sim import game_grades
 from modules.sim.game_engine import standing_rows
 from modules.sim.game_state import GameState
-from modules.sim.game_types import GameSnapshot
-from modules.sim.league_core import CUTOFF_MINUTES, SEASON_DAYS
+from modules.sim.game_types import GameSnapshot, headshot_id
+from modules.sim.league_core import CUTOFF_MINUTES, SEASON_DAYS, signup_order
 from modules.sim.league_store import iso, parse_time
 
 
@@ -30,6 +30,7 @@ def summary(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: s
         "people": len(members), "ai_seats": max(0, teams - len(members)), "seats_open": max(0, teams - len(members)),
         "opens_at": row.get("opens_at"), "starts_at": row.get("starts_at"), "game_time_utc": parse_time(row["starts_at"]).strftime("%H:%M"),
         "is_member": mine is not None, "team_name": mine["team_name"] if mine else None,
+        "name_hidden": bool(mine and mine.get("name_review") == "hidden"),
         "day": int(row.get("tick_no") or 0), "next_due_at": row.get("next_due_at"),
     }
 
@@ -37,7 +38,7 @@ def summary(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: s
 def _player(snap: GameSnapshot, state: GameState, pid: str) -> dict[str, Any]:
     p = snap.players[pid]
     status = "out" if pid in state.out else "bye" if snap.bye_of(pid) == state.week else "healthy"
-    return {"id": pid, "name": p.name, "pos": p.pos, "team": p.nfl_team, "status": status,
+    return {"id": pid, "headshot_id": headshot_id(pid), "name": p.name, "pos": p.pos, "team": p.nfl_team, "status": status,
             **({"weeks_out": state.out[pid]} if pid in state.out else {}), **game_grades.grade_fields(snap, pid, state.view_no)}
 
 
@@ -110,7 +111,7 @@ def home(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str,
                    "season_days": SEASON_DAYS, "day": min(SEASON_DAYS, max(1, state.week)), "week": state.week, "phase": _phase(snap, state),
                    "game_time_utc": parse_time(row["starts_at"]).strftime("%H:%M"), "next_due_at": due,
                    "commands_close_at": iso(parse_time(due) - timedelta(minutes=CUTOFF_MINUTES)) if due else None,
-                   "champion": names[state.champion] if state.champion else None},
+                   "champion": names[state.champion] if state.champion else None, "champion_team_id": state.champion or None},
         "you": {"team_id": tid, "team_name": mine["team_name"] if mine else None,
                 "name_hidden": bool(mine and mine.get("name_review") == "hidden"),
                 "mode": seat["mode"] if seat else None, "roster_size": len(state.rosters[tid]) if tid else 0,
@@ -133,3 +134,57 @@ def lineup(snap: GameSnapshot, state: GameState, tid: str) -> dict[str, Any]:
                     "start_slot": c.get("start_slot")} for c in state.claims if c.get("team") == tid],
         "set_by_hand": bool(state.seats.get(tid, {}).get("manual_week") == state.week),
     }
+
+
+FREE_AGENT_POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
+FREE_AGENT_PAGE_MAX = 50
+
+
+def lobby(row: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: str) -> dict[str, Any]:
+    """The seats of a league that has not started: each person in sign-up order (the order the teams are dealt), then the open seats an
+    AI GM fills. A name hidden after reports shows as "Team N" to everyone but its owner. No user ids, no draft queues."""
+
+    teams = int(row["teams"])
+    seated = signup_order([dict(m) for m in members])[:teams]
+    seats = []
+    for i, m in enumerate(seated, start=1):
+        mine = str(m["user_id"]) == viewer
+        hidden = m.get("name_review") == "hidden" and not mine
+        seats.append({"seat": i, "kind": "person", "name": f"Team {i}" if hidden else m["team_name"], "is_you": mine,
+                      "name_hidden": bool(mine and m.get("name_review") == "hidden")})
+    seats += [{"seat": i, "kind": "ai", "name": None, "is_you": False, "name_hidden": False} for i in range(len(seated) + 1, teams + 1)]
+    return {"seats": seats, "people": len(seated), "ai_seats": teams - len(seated)}
+
+
+def _roster_of(snap: GameSnapshot, state: GameState, tid: str) -> dict[str, Any]:
+    starting = {pid for _, pid in state.lineups[tid] if pid}
+    dropping = {c["drop"] for c in state.claims if c.get("team") == tid and c.get("drop")}
+    return {"size": len(state.rosters[tid]), "limit": snap.settings.roster_limit,
+            "drop_candidates": [{**_player(snap, state, p), "starting": p in starting, "being_dropped": p in dropping} for p in state.rosters[tid]]}
+
+
+def free_agents(snap: GameSnapshot, state: GameState, tid: str, *, q: str = "", pos: str = "", page: int = 1, page_size: int = 25) -> dict[str, Any]:
+    """Players nobody owns, best grade first (a coarse band, never the hidden value), with the viewer's own queued claims and
+    the players they could drop. Other people's claims are not here: a player somebody else wants is simply still free."""
+
+    pos = pos.upper()
+    if pos and pos not in FREE_AGENT_POSITIONS:
+        raise ValueError("pos must be one of " + ", ".join(FREE_AGENT_POSITIONS) + ".")
+    needle = q.strip().lower()[:40]
+    owned = state.owner_map()
+    season = state.view_no
+    pids = []
+    for pid in snap.pids:
+        p = snap.players[pid]
+        if pid in owned or (pos and p.pos != pos):
+            continue
+        if needle and needle not in p.name.lower() and needle != p.nfl_team.lower():
+            continue
+        pids.append(pid)
+    pids.sort(key=lambda pid: (-game_grades.sort_key(snap, pid, season), snap.players[pid].name.lower(), pid))
+    page_size = max(1, min(FREE_AGENT_PAGE_MAX, page_size))
+    page = max(1, page)
+    chunk = pids[(page - 1) * page_size: page * page_size]
+    mine = {c["add"] for c in state.claims if c.get("team") == tid}
+    return {"week": state.week, "items": [{**_player(snap, state, p), "claim_queued": p in mine} for p in chunk], "total": len(pids),
+            "page": page, "page_size": page_size, "roster": _roster_of(snap, state, tid)}

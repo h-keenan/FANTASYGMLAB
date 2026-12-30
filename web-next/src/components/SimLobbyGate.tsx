@@ -16,7 +16,7 @@ export function SimLobbyGate({ children }: { children: ReactNode }) {
     return (
       <main className="page-shell">
         <EmptyState title="Sign in to join a league" subtitle="Friend leagues follow your account. Sign in, then open your invite link again if you are not brought back." centered>
-          <ButtonLink href={LANDING_SIGNIN_PATH} onClick={() => rememberReturnPath()}>Sign in</ButtonLink>
+          <ButtonLink className="mt-2 self-center" href={LANDING_SIGNIN_PATH} onClick={() => rememberReturnPath()}>Sign in</ButtonLink>
         </EmptyState>
       </main>
     );

@@ -18,7 +18,9 @@ import {
   SESSION_EXPIRED_ACTION,
   SESSION_EXPIRED_BODY,
   SESSION_EXPIRED_TITLE,
+  LOGIN_NEEDED_COPY,
   classifyErrorMessage,
+  loginNeededFor,
 } from "@/lib/badDayCopy";
 
 /** True for a raw exception string (not a sentence written for the user). */
@@ -76,7 +78,8 @@ export function ErrorState({
   useEffect(() => {
     retryRef.current = onRetry;
   });
-  const retriesItself = Boolean(onRetry) && !leagueLocked && kind !== "session" && kind !== "league_gone";
+  const loginPlatform = loginNeededFor(message);
+  const retriesItself = Boolean(onRetry) && !leagueLocked && !loginPlatform && kind !== "session" && kind !== "league_gone";
   useEffect(() => {
     if (!retriesItself) return undefined;
     return onDataRefresh(() => retryRef.current?.());
@@ -89,6 +92,33 @@ export function ErrorState({
         fallbackTitle="Your Free plan includes one league"
         fallbackBody={message}
       />
+    );
+  }
+  // A saved Yahoo / private ESPN league whose login ended: "Try again" cannot fix it, so offer the connect step itself.
+  // The connect flow ends by opening the league again, which loads it fresh.
+  if (loginPlatform) {
+    const copy = LOGIN_NEEDED_COPY[loginPlatform];
+    return (
+      <Wrapper className={bare || compact ? "flex flex-col" : "flex-1 flex flex-col justify-center px-4 py-8 max-w-3xl w-full mx-auto"}>
+        <AccentCard accent="var(--color-warning)" as="div">
+          <div className="flex items-start gap-3" data-testid={`error-state-login-${loginPlatform}`}>
+            <StateIconRing accent="var(--color-warning)">
+              <EmptyStateGlyph name="alert" />
+            </StateIconRing>
+            <div className="flex min-w-0 flex-1 flex-col gap-1 items-start">
+              <p className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
+                {copy.title}
+              </p>
+              <p role="alert" className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
+                {copy.body}
+              </p>
+              <Button size="sm" onClick={() => window.location.assign(`/connect-league?platform=${loginPlatform}`)} className="mt-2">
+                {copy.action}
+              </Button>
+            </div>
+          </div>
+        </AccentCard>
+      </Wrapper>
     );
   }
   // Bad days with a better next step than "Try again": the session ended (clean re-login) or the league is gone (pick another).

@@ -1,0 +1,400 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ScrollView, View } from 'react-native';
+
+import AppText from './AppText';
+import Button from './Button';
+import Chip from './Chip';
+import ConfirmInPlace from './ConfirmInPlace';
+import EmptyState from './EmptyState';
+import ErrorState from './ErrorState';
+import Input from './Input';
+import { LetterGrade } from './LetterGrade';
+import ListRow from './ListRow';
+import PositionBadge from './PositionBadge';
+import RefreshFailedStrip from './RefreshFailedStrip';
+import SectionHeading from './SectionHeading';
+import { Sheet } from './Sheet';
+import { SkeletonCard } from './Skeleton';
+import Surface from './GlassCard';
+import Tag from './Tag';
+import { useNotice } from './NoticeToast';
+import { LeaguePlayerPhoto, LeaguePlayerRow, LeagueScroll, useLeagueStyles } from './SimLeagueViews';
+import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
+import { api } from '../lib/api';
+import { simErrorText } from '../lib/simErrorText';
+import { useLatestGate } from '../lib/useLatestGate';
+import {
+  CLAIMS_NOTE,
+  FA_POSITIONS,
+  LEAGUES_NOT_OPEN,
+  LEAGUE_AI_RUNNING,
+  LEAGUE_FA_PAGE_SIZE,
+  LEAGUE_FIND_PLAYERS,
+  LEAGUE_LOAD_ERROR,
+  LEAGUE_REFRESH_ERROR,
+  LEAGUE_TAKE_BACK,
+  assignSlot,
+  claimLine,
+  claimedMessage,
+  commandsClosed,
+  isLeaguesOff,
+  leagueReasonMessage,
+  leaguesUnavailable,
+  lineupDirty,
+  lineupPayload,
+  lineupWarnings,
+  mergeFreeAgents,
+  nextFreeAgentPage,
+  rosterFullNote,
+  slotCandidates,
+  slotNames,
+  type CommandOutcome,
+  type LeagueDayResponse,
+  type LeagueFreeAgent,
+  type LeagueFreeAgentsResponse,
+  type LeagueLineupResponse,
+  type LineupEdit,
+} from '../lib/simLeagues';
+import { spacing } from '../theme';
+
+const CLOSED = 'Moves are closed until game time passes.';
+
+function serverEdit(l: LeagueLineupResponse): LineupEdit {
+  return { slots: l.slots.map((s) => ({ ...s })), bench: [...l.bench] };
+}
+
+function NotOpen() {
+  return <LeagueScroll><EmptyState icon="trophy-outline" title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} /></LeagueScroll>;
+}
+
+/** Set your lineup by hand, see your waiver claims and cancel one, and cut a player. Web twin: SimLeagueLineup.tsx. */
+export function SimLeagueLineupView({ id, onPlayers }: { id: string; onPlayers: () => void }) {
+  const styles = useLeagueStyles();
+  const now = useNow();
+  const notify = useNotice();
+  const cmd = useLeagueCommand(id);
+  const load = useCallback(async () => {
+    const [home, lineup] = await Promise.all([api.getLeagueHome(id), api.getLeagueLineup(id)]);
+    return { ok: home.ok && lineup.ok, reason: home.reason || lineup.reason, home, lineup };
+  }, [id]);
+  const res = useLeagueLoad(load, (d) => (d.home.league as { next_due_at?: string | null } | undefined)?.next_due_at ?? null, LEAGUE_LOAD_ERROR, id);
+  const [edit, setEdit] = useState<LineupEdit | null>(null);
+  const [pick, setPick] = useState<number | null>(null);
+  const baseWeek = useRef<number | null>(null);
+  const server = res.data?.ok ? res.data.lineup : null;
+  const editRef = useRef(edit);
+  useEffect(() => {
+    editRef.current = edit;
+  });
+
+  // The server's lineup becomes the draft unless a change is waiting to be saved.
+  useEffect(() => {
+    if (!server) return;
+    const have = editRef.current;
+    const same = baseWeek.current === server.week;
+    const dirty = have !== null && same && lineupDirty(have.slots, serverEdit(server).slots);
+    baseWeek.current = server.week;
+    if (!dirty) setEdit(serverEdit(server));
+  }, [server]);
+
+  if (res.state === 'off') return <NotOpen />;
+  if (res.state === 'loading') return <LeagueScroll><SkeletonCard /><SkeletonCard /></LeagueScroll>;
+  if (res.state === 'error' || !res.data) return <LeagueScroll><ErrorState compact message={res.error || LEAGUE_LOAD_ERROR} onRetry={res.reload} /></LeagueScroll>;
+  if (!res.data.ok || !server || !edit) return <LeagueScroll><ErrorState compact message={leagueReasonMessage(res.data.reason)} onRetry={res.reload} /></LeagueScroll>;
+
+  const day = res.data.home.ok && !res.data.home.lobby ? (res.data.home as LeagueDayResponse) : null;
+  const closed = commandsClosed(day?.league.commands_close_at, now);
+  const ai = day?.you.mode === 'autopilot';
+  const locked = closed || cmd.busy;
+  const dirty = lineupDirty(edit.slots, serverEdit(server).slots);
+  const names = slotNames(edit.slots);
+  const warnings = lineupWarnings(edit.slots);
+
+  const settle = (out: CommandOutcome | null, okText: string) => {
+    if (!out) return;
+    if (out.kind === 'done') notify(okText, 'success');
+    else notify(out.message, 'error');
+    if (out.kind === 'closed' || out.kind === 'week_moved') baseWeek.current = null;
+    if (out.kind !== 'retry') res.reload();
+  };
+
+  return (
+    <LeagueScroll onRefresh={res.reload}>
+      <AppText style={styles.pageTitle} accessibilityRole="header">{`Lineup${day ? `, day ${day.league.day}` : ''}`}</AppText>
+      {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}
+      {ai ? (
+        <Surface>
+          <View style={styles.stack} testID="ai-seat">
+            <AppText style={styles.body} accessibilityLiveRegion="polite">{LEAGUE_AI_RUNNING}</AppText>
+            <Button label={LEAGUE_TAKE_BACK} loading={cmd.busy} disabled={closed} disabledReason={closed ? CLOSED : undefined} onPress={() => void cmd.run({ kind: 'check_in' }, server.week).then((o) => settle(o, 'You are back in control.'))} />
+          </View>
+        </Surface>
+      ) : null}
+      {closed ? <AppText style={styles.body} accessibilityLiveRegion="polite">{CLOSED}</AppText> : null}
+      <SectionHeading title="Starters" caption={server.set_by_hand ? 'Set by you this week' : 'Sets itself if you do nothing'} />
+      <Surface padding="none">
+        {edit.slots.map((s, i) => (
+          <ListRow
+            key={`${s.slot}-${i}`}
+            avatar={s.player ? <LeaguePlayerPhoto player={s.player} /> : <PositionBadge position={s.slot} label={names[i]} />}
+            title={s.player?.name ?? 'Empty'}
+            subtitle={s.player ? `${s.player.pos} · ${s.player.team}` : 'Tap to fill this slot'}
+            trailing={
+              s.player ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                  <PositionBadge position={s.slot} label={names[i]} />
+                  {s.player.status !== 'healthy' ? <Tag label={s.player.status === 'out' ? 'Out' : 'Bye'} tone={s.player.status === 'out' ? 'caution' : 'neutral'} /> : null}
+                  <LetterGrade grade={s.player} />
+                </View>
+              ) : undefined
+            }
+            onPress={locked ? undefined : () => setPick(i)}
+            accessibilityLabel={`${names[i]}: ${s.player?.name ?? 'empty'}. Change`}
+          />
+        ))}
+      </Surface>
+      {warnings.length > 0 ? (
+        <View testID="lineup-warnings">
+          {warnings.map((w) => <AppText key={w} style={styles.warn}>{w}</AppText>)}
+        </View>
+      ) : null}
+      <Button label="Save lineup" loading={cmd.busy} disabled={!dirty || closed} disabledReason={closed ? CLOSED : !dirty ? 'Change a slot first.' : undefined} onPress={() => void cmd.run({ kind: 'lineup', slots: lineupPayload(edit.slots) }, server.week).then((o) => settle(o, 'Lineup saved.'))} />
+      {dirty ? <Button label="Undo changes" variant="ghost" onPress={() => setEdit(serverEdit(server))} /> : null}
+      <SectionHeading title="Bench" caption={`${edit.bench.length} on the bench`} />
+      {edit.bench.length === 0 ? (
+        <AppText style={styles.body}>Nobody on the bench.</AppText>
+      ) : (
+        <Surface padding="none">
+          {edit.bench.map((p) => (
+            <LeaguePlayerRow
+              key={p.id}
+              player={p}
+              action={
+                <ConfirmInPlace
+                  label="Cut"
+                  ariaLabel={`Cut ${p.name}`}
+                  mode="ask"
+                  prompt={`Cut ${p.name}? He goes back to free agents.`}
+                  confirmLabel="Cut"
+                  keepLabel="Keep"
+                  size="sm"
+                  disabled={locked}
+                  errorText="Could not cut. Try again."
+                  onConfirm={async () => {
+                    const out = await cmd.run({ kind: 'cut', player: p.id }, server.week);
+                    if (!out) return false;
+                    settle(out, `${p.name} was cut.`);
+                    return out.kind === 'done';
+                  }}
+                />
+              }
+            />
+          ))}
+        </Surface>
+      )}
+      <SectionHeading title="Waiver claims" caption={CLAIMS_NOTE} />
+      {server.claims.length === 0 ? (
+        <AppText style={styles.body}>No claims this week.</AppText>
+      ) : (
+        <Surface padding="none">
+          {server.claims.map((c) => (
+            <LeaguePlayerRow
+              key={c.id}
+              player={c.add}
+              subtitle={claimLine(c)}
+              action={
+                <ConfirmInPlace
+                  label="Cancel claim"
+                  ariaLabel={`Cancel the claim for ${c.add.name}`}
+                  mode="ask"
+                  prompt="Cancel this claim?"
+                  confirmLabel="Cancel claim"
+                  keepLabel="Keep"
+                  size="sm"
+                  disabled={locked}
+                  errorText="Could not cancel. Try again."
+                  onConfirm={async () => {
+                    const out = await cmd.run({ kind: 'cancel_claim', id: c.id }, server.week);
+                    if (!out) return false;
+                    settle(out, 'Claim cancelled.');
+                    return out.kind === 'done';
+                  }}
+                />
+              }
+            />
+          ))}
+        </Surface>
+      )}
+      <Button label={LEAGUE_FIND_PLAYERS} variant="secondary" onPress={onPlayers} />
+      <Sheet open={pick !== null} onClose={() => setPick(null)} title={pick !== null ? `Pick for ${names[pick]}` : 'Pick a player'}>
+        {pick !== null ? (
+          <Surface padding="none">
+            {slotCandidates(edit, pick).map(({ player, from }) => (
+              <LeaguePlayerRow
+                key={player.id}
+                player={player}
+                subtitle={from === 'slot' ? 'Swap with a starter' : 'From the bench'}
+                onPress={() => {
+                  setEdit(assignSlot(edit, pick, player));
+                  setPick(null);
+                }}
+              />
+            ))}
+            {edit.slots[pick]?.player ? <ListRow title="Leave empty" chevron={false} onPress={() => { setEdit(assignSlot(edit, pick, null)); setPick(null); }} /> : null}
+            {slotCandidates(edit, pick).length === 0 ? <AppText style={[styles.body, { padding: spacing.md }]}>Nobody else can play here.</AppText> : null}
+          </Surface>
+        ) : null}
+      </Sheet>
+    </LeagueScroll>
+  );
+}
+
+/** Find free agents (search, position, more below) and claim one with an optional drop. Web twin: SimLeaguePlayers.tsx. */
+export function SimLeaguePlayersView({ id, onLineup }: { id: string; onLineup: () => void }) {
+  const styles = useLeagueStyles();
+  const now = useNow();
+  const notify = useNotice();
+  const cmd = useLeagueCommand(id);
+  const home = useLeagueLoad(useCallback(() => api.getLeagueHome(id), [id]), (d) => (d.league as { next_due_at?: string | null } | undefined)?.next_due_at ?? null, LEAGUE_LOAD_ERROR, id);
+  const gate = useLatestGate();
+  const [text, setText] = useState('');
+  const [query, setQuery] = useState('');
+  const [pos, setPos] = useState('');
+  const [items, setItems] = useState<LeagueFreeAgent[]>([]);
+  const [meta, setMeta] = useState<LeagueFreeAgentsResponse | null>(null);
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'error' | 'off'>('loading');
+  const [error, setError] = useState('');
+  const [moreFailed, setMoreFailed] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [target, setTarget] = useState<LeagueFreeAgent | null>(null);
+  const [drop, setDrop] = useState<string | null>(null);
+  const week = home.data?.ok ? ((home.data.league as { week?: number } | undefined)?.week ?? null) : null;
+
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(text.trim()), 300);
+    return () => clearTimeout(t);
+  }, [text]);
+
+  const fetchPage = useCallback(
+    async (page: number, reset: boolean) => {
+      const current = gate.begin();
+      try {
+        const res = await api.getLeagueFreeAgents(id, { q: query, pos, page, pageSize: LEAGUE_FA_PAGE_SIZE });
+        if (!current()) return;
+        if (leaguesUnavailable(res)) return setPhase('off');
+        if (!res.ok) {
+          setError(leagueReasonMessage(res.reason, res.message));
+          return reset ? setPhase('error') : setMoreFailed(true);
+        }
+        setItems((have) => (reset ? res.items : mergeFreeAgents(have, res.items)));
+        setMeta(res);
+        setMoreFailed(false);
+        setPhase('ready');
+      } catch (e) {
+        if (!current()) return;
+        if (isLeaguesOff(e)) return setPhase('off');
+        setError(simErrorText(e, 'Could not load players. Try again.'));
+        if (reset) setPhase('error');
+        else setMoreFailed(true);
+      } finally {
+        if (current()) setLoadingMore(false);
+      }
+    },
+    [id, query, pos, gate],
+  );
+
+  // A new search or position starts over from page one (an older reply that lands late is ignored by the gate).
+  useEffect(() => {
+    setPhase('loading');
+    void fetchPage(1, true);
+  }, [fetchPage]);
+
+  // The week moved on while the list was open: read the first page again, keeping what is on screen until it lands.
+  const listWeek = meta?.week ?? null;
+  useEffect(() => {
+    if (week !== null && listWeek !== null && week !== listWeek) void fetchPage(1, true);
+  }, [week, listWeek, fetchPage]);
+
+  const nextPage = meta ? nextFreeAgentPage(items.length, meta.total, meta.page_size) : null;
+  const closed = commandsClosed(home.data?.ok ? (home.data.league as { commands_close_at?: string | null }).commands_close_at : null, now);
+  const full = meta ? rosterFullNote(meta.roster) : null;
+  const claimWeek = meta?.week ?? week ?? 1;
+
+  const claim = async () => {
+    if (!target) return;
+    const out = await cmd.run({ kind: 'claim', add: target.id, drop }, claimWeek);
+    if (!out) return;
+    if (out.kind === 'done') {
+      notify(claimedMessage(target.name, drop ? (meta?.roster.drop_candidates.find((p) => p.id === drop)?.name ?? null) : null), 'success');
+      setTarget(null);
+      setDrop(null);
+      void fetchPage(1, true);
+    } else {
+      notify(out.message, 'error');
+      if (out.kind === 'week_moved' || out.kind === 'closed') {
+        setTarget(null);
+        home.reload();
+      }
+    }
+  };
+
+  if (phase === 'off' || home.state === 'off') return <NotOpen />;
+  const ai = home.data?.ok && !home.data.lobby ? (home.data as LeagueDayResponse).you.mode === 'autopilot' : false;
+
+  return (
+    <LeagueScroll onRefresh={() => void fetchPage(1, true)}>
+      <AppText style={styles.pageTitle} accessibilityRole="header">Players</AppText>
+      <Input value={text} placeholder="Search by name or team" accessibilityLabel="Search free agents" autoCorrect={false} autoCapitalize="none" returnKeyType="search" onChangeText={setText} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.wrap}>
+        {FA_POSITIONS.map((p) => <Chip key={p.key || 'all'} label={p.label} selected={pos === p.key} onPress={() => setPos(p.key)} />)}
+      </ScrollView>
+      {closed ? <AppText style={styles.body} accessibilityLiveRegion="polite">{CLOSED}</AppText> : null}
+      {ai ? <AppText style={styles.body}>An AI GM is running your team. A claim puts you back in control.</AppText> : null}
+      {phase === 'loading' ? (
+        <SkeletonCard />
+      ) : phase === 'error' ? (
+        <ErrorState compact message={error || 'Could not load players. Try again.'} onRetry={() => { setPhase('loading'); void fetchPage(1, true); }} />
+      ) : items.length === 0 ? (
+        <EmptyState icon="search-outline" title="No players match" subtitle="Try a different name or position." />
+      ) : (
+        <>
+          <SectionHeading title="Free agents" caption={`${meta?.total ?? items.length} free agents, best grade first`} />
+          <Surface padding="none">
+            {items.map((p) => (
+              <LeaguePlayerRow
+                key={p.id}
+                player={p}
+                action={p.claim_queued ? <Tag label="Claim in" tone="accent" /> : <Button label="Claim" size="sm" variant="secondary" accessibilityLabel={`Claim ${p.name}`} disabled={closed || cmd.busy} onPress={() => { setTarget(p); setDrop(null); }} />}
+              />
+            ))}
+          </Surface>
+          {nextPage === null ? null : moreFailed && !loadingMore ? (
+            <ErrorState compact message={error || 'Could not load more.'} onRetry={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
+          ) : (
+            <Button label="Show more" variant="ghost" loading={loadingMore} onPress={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
+          )}
+        </>
+      )}
+      <Button label="Back to lineup" variant="secondary" onPress={onLineup} />
+      <Sheet
+        open={target !== null}
+        onClose={() => setTarget(null)}
+        title={target ? `Claim ${target.name}` : 'Claim'}
+        description="Claims settle at game time. You can drop a player with the claim."
+        footer={<Button label={drop ? 'Claim and drop' : 'Claim'} loading={cmd.busy} disabled={closed} disabledReason={closed ? CLOSED : undefined} onPress={() => void claim()} />}
+      >
+        <View style={styles.stack}>
+          {target ? <LeaguePlayerRow player={target} divider={false} /> : null}
+          {full ? <AppText style={styles.warn} accessibilityLiveRegion="polite">{full}</AppText> : null}
+          <SectionHeading title="Drop a player" caption="Optional" />
+          <Surface padding="none">
+            <ListRow title={drop === null ? 'Keep everyone (selected)' : 'Keep everyone'} chevron={false} onPress={() => setDrop(null)} />
+            {(meta?.roster.drop_candidates ?? []).filter((p) => !p.being_dropped).map((p) => (
+              <LeaguePlayerRow key={p.id} player={p} subtitle={p.starting ? `${p.team} · Starting` : p.team} action={drop === p.id ? <Tag label="Drop" tone="accent" /> : undefined} onPress={() => setDrop(p.id)} />
+            ))}
+          </Surface>
+        </View>
+      </Sheet>
+    </LeagueScroll>
+  );
+}

@@ -18,6 +18,7 @@ import ToneBadge from '../components/ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import { useOrbClearance } from '../lib/orbLayout';
+import { usePlanVersion } from '../lib/planChange';
 import { userStorage } from '../lib/userStorage';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { usePullRefresh } from '../lib/usePullRefresh';
@@ -105,6 +106,8 @@ export default function FantasySimScreen({ route, navigation }: Props) {
   phaseRef.current = phase;
   const [pullFailed, setPullFailed] = useState(false);
 
+  // A purchase made anywhere re-reads the forecast, so the Pro lock clears without leaving the screen.
+  const planVersion = usePlanVersion();
   useEffect(() => {
     const done = () => {
       const end = settle.current;
@@ -159,7 +162,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, attempt, picked, choiceKey, choosing]);
+  }, [leagueId, attempt, picked, choiceKey, choosing, planVersion]);
 
   const refresh = () => {
     setPhase({ kind: 'loading' });

@@ -74,6 +74,8 @@ describe("route to tab mapping", () => {
     expect(shellActiveTab("/portfolio", false)).toBe("home");
     expect(shellActiveTab("/leagues", false)).toBe("home");
     expect(shellActiveTab("/gm-game", false)).toBe("sim");
+    expect(shellActiveTab("/sim-leagues/r1/lineup", false)).toBe("sim");
+    expect(shellActiveTab("/sim-lobby", false)).toBe("sim");
     expect(shellActiveTab("/news", false)).toBe("news");
     expect(shellActiveTab("/premium", false)).toBe("more");
   });
@@ -101,6 +103,14 @@ describe("shellParent (back label)", () => {
     expect(shellParent("/players/L1/4046", ctx)?.label).toBe("Players");
     expect(shellParent("/waivers/L1", ctx)?.label).toBe("Today");
     expect(shellParent("/account", { leagueId: null, leagueName: "" })).toEqual({ label: "Your leagues", href: "/" });
+  });
+  it("walks a Fantasy Sim league page back up one page at a time, in or out of a real league", () => {
+    for (const c of [ctx, { leagueId: null, leagueName: "" }]) {
+      expect(shellParent("/sim-leagues/r1/lineup", c)).toEqual({ label: "League", href: "/sim-leagues/r1" });
+      expect(shellParent("/sim-leagues/r1", c)).toEqual({ label: "Ranked leagues", href: "/sim-leagues" });
+      expect(shellParent("/sim-leagues", c)).toEqual({ label: "Fantasy Sim", href: "/gm-game" });
+      expect(shellParent("/sim-lobby/x", c)).toEqual({ label: "Public leagues", href: "/sim-lobby" });
+    }
   });
   it("has no back on a tab root or in the game", () => {
     expect(shellParent("/dashboard/L1", ctx)).toBeNull();

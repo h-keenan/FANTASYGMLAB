@@ -71,8 +71,10 @@ def test_failed_profile_read_is_unknown_never_free(monkeypatch):
     assert svc._caller_plan({"id": "u1"}) == "unknown"
     with pytest.raises(svc._PlanUnverified):
         svc._sim_is_pro({"id": "u1"})
-    # Other gates stay closed (revenue protection) but report no Pro either.
-    assert svc._manager_tendencies_gate({"id": "u1"}) is False
+    # Gates that lock or limit Free answer a retryable error; content trims stay closed (no Pro either).
+    with pytest.raises(svc._GatePlanUnverified):
+        svc._manager_tendencies_gate({"id": "u1"})
+    assert svc._is_pro_caller({"id": "u1"}) is False
 
 
 FUTURE = "2999-01-01T00:00:00+00:00"

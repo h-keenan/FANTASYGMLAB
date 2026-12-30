@@ -64,6 +64,30 @@ export function classifyErrorMessage(message: string): ErrorKind {
   return "other";
 }
 
+/** A saved Yahoo or private ESPN league whose login is missing, expired or refused. The server answers with the platform's own message. */
+export type LoginNeededPlatform = "yahoo" | "espn";
+
+export const LOGIN_NEEDED_COPY: Record<LoginNeededPlatform, { title: string; body: string; action: string }> = {
+  yahoo: {
+    title: "Reconnect Yahoo",
+    body: "This league stops loading until you connect Yahoo again. Your saved leagues are still here.",
+    action: "Reconnect Yahoo",
+  },
+  espn: {
+    title: "Sign in to ESPN",
+    body: "This league is private. It stops loading until you sign in to ESPN again. Your saved leagues are still here.",
+    action: "Sign in to ESPN",
+  },
+};
+
+/** Which platform's login a server message asks for (reconnect_needed, private_league, espn_login_rejected), or null for any other message. */
+export function loginNeededFor(message: string): LoginNeededPlatform | null {
+  const text = message.trim();
+  if (/^your yahoo connection expired\b/i.test(text) || /^connect your yahoo account first\b/i.test(text)) return "yahoo";
+  if (/^this espn league is private\b/i.test(text) || /^espn didn'?t accept your saved login\b/i.test(text)) return "espn";
+  return null;
+}
+
 /**
  * A message for a failed response. A server-written `detail` is kept; the generic fallback a client builds ("Request
  * failed with status 502.") is replaced, since a bare status code tells a user nothing.

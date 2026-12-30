@@ -1,0 +1,670 @@
+// Twin file: web-next/src/lib/simLeagues.ts and mobile/src/lib/simLeagues.ts stay byte-identical (scripts/check_lib_twins.mjs).
+//
+// Shared ("ranked") Fantasy Sim leagues: the response types of /v1/sim/leagues*, the words the pages use, the countdown, the
+// command ids, the page state mapping and the lineup editing rules. Pure, no React. Backend: modules/sim/league_*.py.
+// Only what the server sends is shown. Rank, points, twists and leaderboards are not here because the server has none yet;
+// `LeagueRank` is the seam where they slot in later.
+import { simGradeCompare, type SimGradeInput } from "./simGrade.ts";
+import { simHeadshotId, simSlotAccepts, simSlotLabels, type SimPos, type SimSlot } from "./simGame.ts";
+
+// ----------------------------------------------------------------------------------------------------------- types
+
+export type LeagueStatus = "open" | "playing" | "complete" | "cancelled";
+
+export interface LeagueEnvelope {
+  ok: boolean;
+  reason: string;
+  message?: string;
+}
+
+export interface LeagueSummary {
+  id: string;
+  name: string;
+  ranked: boolean;
+  status: LeagueStatus;
+  teams: number;
+  season_days: number;
+  cadence_hours: number;
+  people: number;
+  ai_seats: number;
+  seats_open: number;
+  opens_at: string | null;
+  starts_at: string | null;
+  game_time_utc: string;
+  is_member: boolean;
+  team_name: string | null;
+  name_hidden: boolean;
+  day: number;
+  next_due_at: string | null;
+}
+
+export interface LeagueOptions extends LeagueEnvelope {
+  season_days: number;
+  teams: number;
+  team_name_max: number;
+  commands_close_minutes: number;
+  report_reasons: string[];
+}
+
+export interface LeagueListResponse extends LeagueEnvelope {
+  leagues?: LeagueSummary[];
+}
+
+export interface LeagueJoinResponse extends LeagueEnvelope {
+  league?: LeagueSummary | null;
+}
+
+export interface LeagueSeat {
+  seat: number;
+  kind: "person" | "ai";
+  name: string | null;
+  is_you: boolean;
+  name_hidden: boolean;
+}
+
+export interface LeagueLobby {
+  seats: LeagueSeat[];
+  people: number;
+  ai_seats: number;
+}
+
+export interface LeagueStanding {
+  rank: number;
+  team_id: string;
+  name: string;
+  wins: number;
+  losses: number;
+  ties: number;
+  pf: number;
+  pa: number;
+  streak: string | null;
+  playoff_seed: number | null;
+  playoff_status: string | null;
+  is_you: boolean;
+  is_person: boolean;
+}
+
+export interface LeagueDayInfo {
+  id: string;
+  name: string;
+  status: LeagueStatus;
+  ranked: boolean;
+  season_days: number;
+  day: number;
+  week: number;
+  phase: "regular" | "playoffs" | "complete";
+  game_time_utc: string;
+  next_due_at: string | null;
+  commands_close_at: string | null;
+  champion: string | null;
+  champion_team_id: string | null;
+}
+
+export interface LeagueTonight {
+  kind: "game" | "bye" | "eliminated";
+  opponent: { team_id: string; name: string; is_person: boolean } | null;
+  home?: boolean;
+}
+
+export interface LeagueLastResult {
+  week: number;
+  kind: string;
+  you: { opponent: string; your_pts: number; opp_pts: number; result: "win" | "loss" | "tie" } | null;
+}
+
+export interface LeagueDayResponse extends LeagueEnvelope {
+  league: LeagueDayInfo;
+  you: {
+    team_id: string | null;
+    team_name: string | null;
+    name_hidden: boolean;
+    mode: "human" | "autopilot" | null;
+    roster_size: number;
+    record: LeagueStanding | null;
+  };
+  tonight: LeagueTonight | null;
+  last_result: LeagueLastResult | null;
+  standings: LeagueStanding[];
+}
+
+export interface LeagueLobbyResponse extends LeagueEnvelope {
+  league: LeagueSummary;
+  lobby: LeagueLobby;
+}
+
+/** What GET /leagues/{id} answers: a lobby for a league not started (or cancelled), the day page once it plays. */
+export interface LeagueHomeResponse extends LeagueEnvelope {
+  league?: LeagueSummary | LeagueDayInfo;
+  lobby?: LeagueLobby;
+  you?: LeagueDayResponse["you"];
+  tonight?: LeagueTonight | null;
+  last_result?: LeagueLastResult | null;
+  standings?: LeagueStanding[];
+}
+
+export interface LeaguePlayer extends SimGradeInput {
+  id: string;
+  /** Sleeper player id to fetch a photo with; null for defenses and made-up players. */
+  headshot_id?: string | null;
+  name: string;
+  pos: SimPos;
+  team: string;
+  status: "healthy" | "out" | "bye";
+  weeks_out?: number;
+}
+
+export interface LeagueSlot {
+  slot: string;
+  player: LeaguePlayer | null;
+}
+
+export interface LeagueClaim {
+  id: string;
+  add: LeaguePlayer;
+  drop: LeaguePlayer | null;
+  start_slot: string | null;
+}
+
+export interface LeagueLineupResponse extends LeagueEnvelope {
+  week: number;
+  slots: LeagueSlot[];
+  bench: LeaguePlayer[];
+  claims: LeagueClaim[];
+  set_by_hand: boolean;
+}
+
+export interface LeagueDropCandidate extends LeaguePlayer {
+  starting: boolean;
+  being_dropped: boolean;
+}
+
+export interface LeagueFreeAgent extends LeaguePlayer {
+  claim_queued: boolean;
+}
+
+export interface LeagueCommandResponse extends LeagueEnvelope {
+  week?: number;
+  duplicate?: boolean;
+  next_due_at?: string;
+}
+
+export interface LeagueFreeAgentsResponse extends LeagueEnvelope {
+  week: number;
+  items: LeagueFreeAgent[];
+  total: number;
+  page: number;
+  page_size: number;
+  roster: { size: number; limit: number; drop_candidates: LeagueDropCandidate[] };
+}
+
+/** Where rank (shield, points, what moved it) slots in once the server sends it. Nothing reads it yet, so nothing is drawn. */
+export type LeagueRank = null;
+
+// ----------------------------------------------------------------------------------------------- page state mapping
+
+export type LeagueScreen = "lobby" | "day" | "final" | "cancelled" | "gone" | "off";
+
+export function isLeaguesOff(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { status?: number }).status === 404;
+}
+
+/** True when an answer says the feature or its tables are not there: the page shows nothing to do and no error. */
+export function leaguesUnavailable(res: { ok?: boolean; reason?: string } | null | undefined): boolean {
+  return !!res && res.ok === false && res.reason === "sim_storage_unavailable";
+}
+
+/** The hub shows the entry point only for a clean options answer. A 404 (flag off), missing tables or any failure hide it. */
+export function leaguesEntryVisible(res: { ok?: boolean; reason?: string } | null | undefined): boolean {
+  return !!res && res.ok === true;
+}
+
+export function leagueScreen(res: LeagueHomeResponse | null | undefined): LeagueScreen {
+  if (!res || (!res.ok && res.reason === "league_not_found")) return "gone";
+  if (!res.ok) return "gone";
+  if (res.lobby) return res.league && (res.league as LeagueSummary).status === "cancelled" ? "cancelled" : "lobby";
+  const info = res.league as LeagueDayInfo | undefined;
+  if (!info || !res.standings) return "gone";
+  return info.status === "complete" ? "final" : "day";
+}
+
+export function asDay(res: LeagueHomeResponse): LeagueDayResponse | null {
+  return res.ok && !res.lobby && res.league && res.you && Array.isArray(res.standings) ? (res as LeagueDayResponse) : null;
+}
+
+export function asLobby(res: LeagueHomeResponse): LeagueLobbyResponse | null {
+  return res.ok && res.lobby && res.league ? (res as LeagueLobbyResponse) : null;
+}
+
+// ------------------------------------------------------------------------------------------------------------- words
+
+export const LEAGUES_TITLE = "Ranked leagues";
+export const LEAGUES_NOT_OPEN = { title: "Ranked leagues are not open yet", subtitle: "Check back soon." };
+export const LEAGUE_TEAM_NAME_MAX = 40;
+export const LEAGUE_TEAM_NAME_HINT = "Your Team";
+export const LEAGUE_JOIN_NOTE = "Free. AI GMs fill empty seats. Your lineup sets itself if you are away.";
+export const LEAGUE_SIGNUP_CLOSED_NOTE = "Sign-up is closed. The league is about to start.";
+export const LEAGUE_LOBBY_NOTE = "AI GMs fill every open seat when the league starts.";
+export const LEAGUE_REVIEW_LINEUP = "Review lineup";
+export const LEAGUE_FIND_PLAYERS = "Find players";
+export const LEAGUE_TAKE_BACK = "Take back control";
+export const LEAGUE_AI_RUNNING = "An AI GM is running your team because you were away. Take back control to set your own lineup.";
+export const LEAGUE_NAME_HIDDEN_NOTE = "Other people see your team as Team N for now. A founder is looking at the name.";
+export const LEAGUE_LOAD_ERROR = "Could not load this league. Try again.";
+export const LEAGUE_REFRESH_ERROR = "Could not refresh. Showing what we had.";
+export const LEAGUE_SEASON_DAYS = 17;
+export const LEAGUE_FA_PAGE_SIZE = 25;
+
+const REASONS: Record<string, string> = {
+  league_not_found: "We could not find that league.",
+  league_full: "That league is full. The next one opens Monday.",
+  league_started: "Sign-up is closed. This league has started.",
+  already_joined: "You already have a seat in this league.",
+  not_member: "You need a seat in this league first.",
+  league_not_playing: "This league is not playing right now.",
+  week_locked: "Moves are closed until game time passes.",
+  week_mismatch: "The week moved on. Pulling the latest.",
+  not_in_league: "Time in a shared league moves only on the nightly clock.",
+  roster_full: "Your roster is full. Pick a player to drop with this claim.",
+  busy: "Busy right now. Try again.",
+  sim_storage_unavailable: "Ranked leagues are not available yet.",
+  not_reportable: "That team name can not be reported.",
+  league_not_open: "This league is not open for sign-up.",
+};
+
+export function leagueReasonMessage(reason: string, message?: string): string {
+  return REASONS[reason] ?? (message && !/^Request failed/.test(message) ? message : "Something went wrong. Try again.");
+}
+
+// -------------------------------------------------------------------------------------------------------- the clock
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+export function parseWhen(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/** "4d 22h 12m", "3h 5m", "12m", "Under a minute"; "Starting" at zero. Minute granularity on purpose (it is read, not watched). */
+export function countdownText(iso: string | null | undefined, nowMs: number): string {
+  const at = parseWhen(iso);
+  if (at === null) return "";
+  const left = at - nowMs;
+  if (left <= 0) return "Starting";
+  const d = Math.floor(left / DAY);
+  const h = Math.floor((left % DAY) / HOUR);
+  const m = Math.floor((left % HOUR) / MINUTE);
+  if (d > 0) return `${d}d ${h}h ${m}m`;
+  if (h > 0) return `${h}h ${m}m`;
+  return m > 0 ? `${m}m` : "Under a minute";
+}
+
+/** The local time of a moment in the person's own zone: "9:00 PM EST" (zone and locale injectable for tests). */
+export function localTimeText(iso: string | null | undefined, locale?: string, timeZone?: string): string {
+  const at = parseWhen(iso);
+  if (at === null) return "";
+  return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone }).format(new Date(at));
+}
+
+/** "Mon, Jan 4 at 8:00 PM EST" for a start further away than tonight. */
+export function localDayTimeText(iso: string | null | undefined, locale?: string, timeZone?: string): string {
+  const at = parseWhen(iso);
+  if (at === null) return "";
+  const day = new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric", timeZone }).format(new Date(at));
+  return `${day} at ${localTimeText(iso, locale, timeZone)}`;
+}
+
+/** The game time line: "Game time 9:00 PM EST" when it is today (their zone), else with the day. */
+export function gameTimeLabel(iso: string | null | undefined, nowMs: number, locale?: string, timeZone?: string): string {
+  const at = parseWhen(iso);
+  if (at === null) return "";
+  const key = (ms: number) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone }).format(new Date(ms));
+  return key(at) === key(nowMs) ? `Game time ${localTimeText(iso, locale, timeZone)}` : `Game time ${localDayTimeText(iso, locale, timeZone)}`;
+}
+
+/** When to read the league again so the page moves on by itself: shortly after game time, then every 30 seconds while the new
+ * day has not landed yet (for up to ten minutes). Null when there is nothing to wait for. */
+export function refreshDelay(dueIso: string | null | undefined, nowMs: number): number | null {
+  const due = parseWhen(dueIso);
+  if (due === null) return null;
+  const wait = due + 15_000 - nowMs;
+  if (wait > 0) return Math.min(wait, 2_000_000_000);
+  return -wait < 10 * MINUTE ? 30_000 : null;
+}
+
+export function commandsClosed(closeIso: string | null | undefined, nowMs: number): boolean {
+  const at = parseWhen(closeIso);
+  return at !== null && nowMs >= at;
+}
+
+// ------------------------------------------------------------------------------------------------------ the day page
+
+export function dayLine(info: Pick<LeagueDayInfo, "day" | "season_days">): string {
+  return `Day ${info.day} of ${info.season_days}`;
+}
+
+/** What the table is about: how many teams go on while the regular season runs, else the phase. */
+export function standingsNote(day: Pick<LeagueDayResponse, "league" | "standings">): string {
+  const seeded = day.standings.filter((r) => r.playoff_seed !== null).length;
+  return day.league.phase === "regular" && seeded > 0 ? `Top ${seeded} make the playoffs` : phaseLabel(day.league.phase);
+}
+
+export function phaseLabel(phase: LeagueDayInfo["phase"]): string {
+  return phase === "playoffs" ? "Playoffs" : phase === "complete" ? "Season complete" : "Regular season";
+}
+
+export function ordinal(n: number): string {
+  const v = n % 100;
+  if (v >= 11 && v <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10 > 3 ? 0 : n % 10] ?? "th"}`;
+}
+
+export function recordText(r: Pick<LeagueStanding, "wins" | "losses" | "ties">): string {
+  return r.ties > 0 ? `${r.wins}-${r.losses}-${r.ties}` : `${r.wins}-${r.losses}`;
+}
+
+export function chipLines(day: LeagueDayResponse): string[] {
+  const rec = day.you.record;
+  return [dayLine(day.league), phaseLabel(day.league.phase), rec ? `${ordinal(rec.rank)}, ${recordText(rec)}` : ""].filter(Boolean);
+}
+
+export function tonightText(t: LeagueTonight | null): { title: string; note: string } {
+  if (!t) return { title: "No game tonight", note: "" };
+  if (t.kind === "bye") return { title: "Bye night", note: "Your team rests tonight." };
+  if (t.kind === "eliminated") return { title: "Season over for your team", note: "You are out of the playoffs." };
+  return { title: t.opponent ? `${t.home ? "vs" : "at"} ${t.opponent.name}` : "Game night", note: "" };
+}
+
+export function lastNightText(last: LeagueLastResult | null): { title: string; note: string } | null {
+  if (!last?.you) return null;
+  const { result, your_pts, opp_pts, opponent } = last.you;
+  const word = result === "win" ? "won" : result === "loss" ? "lost" : "tied";
+  return { title: `Last night: ${word} ${your_pts} to ${opp_pts}`, note: `vs ${opponent}` };
+}
+
+export function lineupStatusLine(day: LeagueDayResponse, closed: boolean): string {
+  if (day.you.mode === "autopilot") return LEAGUE_AI_RUNNING;
+  if (closed) return "Moves are closed until game time passes.";
+  return "Set your lineup before game time. It sets itself if you are away.";
+}
+
+export function seatIsAi(day: Pick<LeagueDayResponse, "you">): boolean {
+  return day.you.mode === "autopilot";
+}
+
+export function finishLine(day: LeagueDayResponse): string {
+  const rec = day.you.record;
+  if (day.league.champion_team_id && day.league.champion_team_id === day.you.team_id) return "You won the title";
+  return rec ? `You finished ${ordinal(rec.rank)} of ${day.standings.length}` : "Season complete";
+}
+
+export function championLine(day: LeagueDayResponse): string {
+  return day.league.champion ? `Champion: ${day.league.champion}` : "";
+}
+
+// ------------------------------------------------------------------------------------------------------ lists and seats
+
+export function seatsLine(l: Pick<LeagueSummary, "people" | "teams">): string {
+  return `${l.people} of ${l.teams} seats taken`;
+}
+
+export function mixLine(l: Pick<LeagueSummary, "people" | "ai_seats">): string {
+  return `${l.people} ${l.people === 1 ? "person" : "people"} + ${l.ai_seats} AI GM${l.ai_seats === 1 ? "" : "s"}`;
+}
+
+export type LeagueGroups = { current: LeagueSummary[]; past: LeagueSummary[]; open: LeagueSummary[] };
+
+/** Splits the two list answers: leagues you are in (open or playing first, then finished), and this week's sign-up you are not in yet. */
+export function groupLeagues(mine: LeagueSummary[], open: LeagueSummary[]): LeagueGroups {
+  const current = mine.filter((l) => l.status === "open" || l.status === "playing");
+  const past = mine.filter((l) => l.status === "complete" || l.status === "cancelled");
+  const mineIds = new Set(mine.map((l) => l.id));
+  return { current, past, open: open.filter((l) => !mineIds.has(l.id)) };
+}
+
+export function summaryLine(l: LeagueSummary, nowMs: number): string {
+  if (l.status === "open") return `Starts in ${countdownText(l.starts_at, nowMs)}`;
+  if (l.status === "playing") return `Day ${Math.min(l.season_days, Math.max(1, l.day + 1))} of ${l.season_days}`;
+  if (l.status === "cancelled") return "Cancelled, not enough people";
+  return "Season complete";
+}
+
+/** Sign-up closes a minute before the start (the server rule), so the button goes away just before it would be refused. */
+export function signupClosed(l: Pick<LeagueSummary, "status" | "starts_at">, nowMs: number): boolean {
+  const start = parseWhen(l.starts_at);
+  return l.status !== "open" || (start !== null && nowMs >= start - 60_000);
+}
+
+export function joinBlock(l: Pick<LeagueSummary, "status" | "seats_open" | "is_member" | "starts_at">, nowMs: number): string | null {
+  if (l.is_member) return null;
+  if (signupClosed(l, nowMs)) return REASONS.league_started;
+  return l.seats_open <= 0 ? REASONS.league_full : null;
+}
+
+export function cleanTeamName(raw: string): string {
+  return raw.replace(/\s+/g, " ").trim().slice(0, LEAGUE_TEAM_NAME_MAX);
+}
+
+// ------------------------------------------------------------------------------------------------------------ reports
+
+export const REPORT_REASON_LABELS: Record<string, string> = {
+  offensive: "Offensive",
+  sexual: "Sexual",
+  hate: "Hateful",
+  harassment: "Harassment",
+  impersonation: "Pretending to be someone",
+  spam: "Spam",
+  other: "Something else",
+};
+export const REPORT_REASON_ORDER = ["offensive", "sexual", "hate", "harassment", "impersonation", "spam", "other"] as const;
+export const REPORT_OPEN = "Report a team name";
+export const REPORT_PICK_TEAM = "Which name is a problem?";
+export const REPORT_DONE = "Thanks. You will not see that name again. A founder will look at it.";
+
+/** Only another person's row can be reported: never an AI team, never yourself. */
+export function canReportRow(row: Pick<LeagueStanding, "is_person" | "is_you">): boolean {
+  return row.is_person && !row.is_you;
+}
+
+export function reportBody(teamId: string, reason: string): { team_id: string; reason: string } {
+  return { team_id: teamId, reason };
+}
+
+// --------------------------------------------------------------------------------------------------------- commands
+
+export type LeagueCommand =
+  | { kind: "check_in" }
+  | { kind: "lineup"; slots: [string, string | null][] }
+  | { kind: "claim"; add: string; drop?: string | null; start_slot?: string | null }
+  | { kind: "cancel_claim"; id: string }
+  | { kind: "cut"; player: string };
+
+const ID_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";
+
+/** 8 to 64 letters, digits, - or _ (the server pattern). Random, so two taps of two different intents never share one. */
+export function newCommandId(): string {
+  const bytes = new Uint8Array(16);
+  const c = (globalThis as { crypto?: { getRandomValues?: (a: Uint8Array) => Uint8Array } }).crypto;
+  if (c?.getRandomValues) c.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return "c-" + Array.from(bytes, (b) => ID_CHARS[b % ID_CHARS.length]).join("");
+}
+
+/** One id per intent: asking again for the same intent (a retry of the same tap) returns the same id until `settle` says it ended. */
+export function createCommandIds(make: () => string = newCommandId) {
+  const open = new Map<string, string>();
+  return {
+    idFor(intent: string): string {
+      let id = open.get(intent);
+      if (!id) {
+        id = make();
+        open.set(intent, id);
+      }
+      return id;
+    },
+    settle(intent: string): void {
+      open.delete(intent);
+    },
+  };
+}
+
+export function commandBody(cmd: LeagueCommand, expectedWeek: number, commandId: string): Record<string, unknown> {
+  return { ...cmd, command_id: commandId, expected_week: expectedWeek };
+}
+
+export function commandIntent(cmd: LeagueCommand): string {
+  switch (cmd.kind) {
+    case "claim":
+      return `claim:${cmd.add}:${cmd.drop ?? ""}`;
+    case "cancel_claim":
+      return `cancel:${cmd.id}`;
+    case "cut":
+      return `cut:${cmd.player}`;
+    case "lineup":
+      return `lineup:${cmd.slots.map((s) => s.join("=")).join(",")}`;
+    default:
+      return "check_in";
+  }
+}
+
+export type CommandOutcome =
+  | { kind: "done"; duplicate: boolean }
+  | { kind: "closed"; message: string }
+  | { kind: "week_moved"; message: string }
+  | { kind: "refused"; message: string }
+  | { kind: "retry"; message: string };
+
+/** What a command answer means for the page. `retry` keeps the command id (the same tap again); every other end settles it. */
+export function commandOutcome(res: { ok?: boolean; reason?: string; message?: string; duplicate?: boolean }): CommandOutcome {
+  if (res.ok) return { kind: "done", duplicate: res.duplicate === true };
+  const message = leagueReasonMessage(res.reason ?? "", res.message);
+  if (res.reason === "week_locked") return { kind: "closed", message };
+  if (res.reason === "week_mismatch") return { kind: "week_moved", message };
+  if (res.reason === "busy") return { kind: "retry", message };
+  return { kind: "refused", message };
+}
+
+export function commandErrorOutcome(error: unknown, offlineText: string): CommandOutcome {
+  const status = (typeof error === "object" && error !== null ? (error as { status?: number }).status : undefined) ?? 0;
+  const text = (typeof error === "object" && error !== null ? (error as { message?: string }).message : "") || "";
+  if (status === 422) return { kind: "refused", message: text && !/^Request failed/.test(text) ? text : "That was not accepted. Check it and try again." };
+  return { kind: "retry", message: offlineText };
+}
+
+// ------------------------------------------------------------------------------------------------------ the lineup
+
+export interface LineupEdit {
+  slots: LeagueSlot[];
+  bench: LeaguePlayer[];
+}
+
+export function slotAccepts(slot: string, pos: string): boolean {
+  return simSlotAccepts(slot as SimSlot, pos as SimPos);
+}
+
+export function slotNames(slots: LeagueSlot[]): string[] {
+  return simSlotLabels(slots as unknown as { slot: SimSlot }[]);
+}
+
+export function slotCandidates(edit: LineupEdit, index: number): { player: LeaguePlayer; from: "bench" | "slot" }[] {
+  const target = edit.slots[index];
+  if (!target) return [];
+  const out: { player: LeaguePlayer; from: "bench" | "slot" }[] = [];
+  for (const p of edit.bench) if (slotAccepts(target.slot, p.pos)) out.push({ player: p, from: "bench" });
+  edit.slots.forEach((s, i) => {
+    if (i !== index && s.player && slotAccepts(target.slot, s.player.pos)) out.push({ player: s.player, from: "slot" });
+  });
+  return out.sort((a, b) => simGradeCompare(a.player, b.player));
+}
+
+/** Puts a player (or nobody) in a slot. A starter moved from another slot swaps places when the other slot can take the one displaced. */
+export function assignSlot(edit: LineupEdit, index: number, player: LeaguePlayer | null): LineupEdit {
+  const slots = edit.slots.map((s) => ({ ...s }));
+  let bench = [...edit.bench];
+  const target = slots[index];
+  if (!target) return edit;
+  const displaced = target.player;
+  if (player && !slotAccepts(target.slot, player.pos)) return edit;
+  const other = player ? slots.findIndex((s, i) => i !== index && s.player?.id === player.id) : -1;
+  if (player) bench = bench.filter((p) => p.id !== player.id);
+  target.player = player;
+  if (other >= 0) {
+    if (displaced && slotAccepts(slots[other].slot, displaced.pos)) slots[other].player = displaced;
+    else {
+      slots[other].player = null;
+      if (displaced) bench.push(displaced);
+    }
+  } else if (displaced && displaced.id !== player?.id) bench.push(displaced);
+  return { slots, bench };
+}
+
+export function lineupPayload(slots: LeagueSlot[]): [string, string | null][] {
+  return slots.map((s) => [s.slot, s.player?.id ?? null]);
+}
+
+export function lineupDirty(a: LeagueSlot[], b: LeagueSlot[]): boolean {
+  return a.length !== b.length || a.some((s, i) => s.slot !== b[i].slot || (s.player?.id ?? null) !== (b[i].player?.id ?? null));
+}
+
+/** One short line per starter who will not score, and per empty slot. */
+export function lineupWarnings(slots: LeagueSlot[]): string[] {
+  const names = slotNames(slots);
+  const out: string[] = [];
+  slots.forEach((s, i) => {
+    if (!s.player) out.push(`${names[i]} is empty.`);
+    else if (s.player.status === "out") out.push(`${s.player.name} is out and will score 0.`);
+    else if (s.player.status === "bye") out.push(`${s.player.name} is on a bye and will score 0.`);
+  });
+  return out;
+}
+
+/** The id the shared avatar fetches a photo with (null: initials). */
+export function leagueHeadshotId(p: Pick<LeaguePlayer, "id" | "headshot_id" | "name" | "pos">): string | null {
+  return simHeadshotId(p);
+}
+
+export function playerStatusText(p: Pick<LeaguePlayer, "status" | "weeks_out">): string | null {
+  if (p.status === "out") return p.weeks_out && p.weeks_out > 0 ? `Out ${p.weeks_out} wk${p.weeks_out === 1 ? "" : "s"}` : "Out";
+  return p.status === "bye" ? "Bye" : null;
+}
+
+/** Under the player being added, so only the other half needs saying. */
+export function claimLine(c: LeagueClaim): string {
+  return c.drop ? `Drops ${c.drop.name}` : "Nobody dropped";
+}
+
+// -------------------------------------------------------------------------------------------------------- free agents
+
+export const FA_POSITIONS: { key: string; label: string }[] = [
+  { key: "", label: "All" },
+  { key: "QB", label: "QB" },
+  { key: "RB", label: "RB" },
+  { key: "WR", label: "WR" },
+  { key: "TE", label: "TE" },
+  { key: "K", label: "K" },
+  { key: "DEF", label: "DEF" },
+];
+
+/** The next page to ask for, from what has loaded: never from the last page asked for, so a failed page is asked for again and
+ * none is skipped. Null when everything has loaded. */
+export function nextFreeAgentPage(loaded: number, total: number, pageSize: number): number | null {
+  return loaded >= total || pageSize <= 0 ? null : Math.floor(loaded / pageSize) + 1;
+}
+
+/** Adds a page to what has loaded: rows already shown are not doubled when a page is asked for twice. */
+export function mergeFreeAgents(have: LeagueFreeAgent[], page: LeagueFreeAgent[]): LeagueFreeAgent[] {
+  const seen = new Set(have.map((p) => p.id));
+  return [...have, ...page.filter((p) => !seen.has(p.id))];
+}
+
+export function rosterFullNote(roster: { size: number; limit: number }): string | null {
+  return roster.size >= roster.limit ? `Your roster is full (${roster.size} of ${roster.limit}). Choose a player to drop with this claim.` : null;
+}
+
+export function claimedMessage(addName: string, dropName: string | null): string {
+  return dropName ? `Claim in for ${addName}. ${dropName} goes if it wins.` : `Claim in for ${addName}.`;
+}
+
+export const CLAIMS_NOTE = "Claims are settled at game time, before your lineup is set.";

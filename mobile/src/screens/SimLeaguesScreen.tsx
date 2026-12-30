@@ -1,0 +1,9 @@
+import React from 'react';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
+import { SimLeaguesHomeView } from '../components/SimLeagueViews';
+import type { RootStackParamList } from '../navigation/RootNavigator';
+
+export default function SimLeaguesScreen({ navigation }: NativeStackScreenProps<RootStackParamList, 'SimLeagues'>) {
+  return <SimLeaguesHomeView onOpen={(id) => navigation.navigate('SimLeagueDetail', { id })} />;
+}

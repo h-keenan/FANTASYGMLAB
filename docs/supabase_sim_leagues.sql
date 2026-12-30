@@ -106,3 +106,55 @@ revoke all on public.sim_league_ticks from anon, authenticated;
 revoke all on public.sim_league_checkpoints from anon, authenticated;
 revoke all on public.sim_league_snapshots from anon, authenticated;
 revoke all on public.sim_league_name_reports from anon, authenticated;
+
+-- ------------------------------------------------------------------------------------------------------------------
+-- Ranks for ranked leagues (modules/sim/league_ranks.py, league_results.py). Same rules as above: service role only, RLS on,
+-- re-runnable. Points are never stored as a running total: every rank is folded from sim_rank_results, so a retried or doubled
+-- finalisation cannot count a league twice.
+
+-- Set last, once a finished league has all its results; the worker finalises (and backfills) leagues where this is still null.
+alter table public.sim_leagues add column if not exists results_at text;
+create index if not exists sim_leagues_unfinalised_idx on public.sim_leagues (created_at) where status = 'complete' and ranked and results_at is null;
+
+create table if not exists public.sim_rank_results (
+    id bigint generated always as identity,   -- read order for paging; the real identity is the unique key below
+    kind text not null default 'league' check (kind in ('league', 'daily')),  -- where the points came from; only 'league' is written today
+    source_key text not null,                 -- 'league': the league id; another kind brings its own key (for example a day)
+    user_id uuid not null references auth.users(id) on delete cascade,
+    season smallint not null,                 -- rank season (3 consecutive Monday league starts), fixed by the date alone
+    finished_at text not null,                -- when the source finished (UTC, same format as the league tables)
+    points integer not null,                  -- total of the parts below after the autopilot rule (can be negative; the fold floors at 0)
+    record_pts integer not null default 0,
+    playoff_pts integer not null default 0,
+    draft_pts integer not null default 0,
+    letter text,                              -- season grade, A+ to F
+    grade jsonb,                              -- {"letter", "rows": [{"key", "label", "letter", "text"}]}
+    -- league sources only (zero or empty for others)
+    tid text,
+    team_name text,                           -- the name as it was when the league finished
+    league_name text,
+    joined_at text,
+    wins smallint not null default 0,
+    losses smallint not null default 0,
+    ties smallint not null default 0,
+    playoff_result text,                      -- champion, runner_up, semifinal, lost_round_N or missed
+    draft_rank smallint,
+    trades smallint not null default 0,
+    nights smallint not null default 0,
+    ai_nights smallint not null default 0,    -- nights an AI GM ran the seat
+    autopilot boolean not null default false, -- more than half the nights: positive parts count as 0
+    primary key (id),
+    unique (kind, source_key, user_id)        -- one result per person per source: the idempotency key
+);
+create index if not exists sim_rank_results_user_idx on public.sim_rank_results (user_id);
+
+create table if not exists public.sim_rank_profiles (
+    user_id uuid primary key references auth.users(id) on delete cascade,
+    public_id text not null unique check (char_length(public_id) between 8 and 32),  -- random and opaque: the only id a public page uses
+    created_at text not null
+);
+
+alter table public.sim_rank_results enable row level security;
+alter table public.sim_rank_profiles enable row level security;
+revoke all on public.sim_rank_results from anon, authenticated;
+revoke all on public.sim_rank_profiles from anon, authenticated;
