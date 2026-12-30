@@ -355,7 +355,7 @@ export function TradePickerSheet<T = unknown>({
             <p className="text-xs tabular-nums shrink-0" style={{ color: "var(--color-text-secondary)" }} aria-live="polite">
               {summary.count} selected
               {summary.total > 0 ? <span style={{ color: "var(--color-text-muted)" }}> · {Math.round(summary.total).toLocaleString()}</span> : null}
-              {atMax ? <span style={{ color: "var(--color-warning)" }}> · max</span> : null}
+              {atMax ? <span style={{ color: "var(--color-warning)" }}> · max {max}, remove one to add another</span> : null}
             </p>
             <Button fullWidth onClick={() => onApply(state.selected)}>
               {applyLabel(state.selected, initialSelected)}

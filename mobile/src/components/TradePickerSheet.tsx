@@ -323,7 +323,7 @@ export default function TradePickerSheet<T = unknown>({
                 <AppText style={styles.footerCount}>
                   {summary.count} selected
                   {summary.total > 0 ? ` · ${Math.round(summary.total).toLocaleString()}` : ''}
-                  {atMax ? ' · max' : ''}
+                  {atMax ? ` · max ${max}, remove one to add another` : ''}
                 </AppText>
                 <Button label={applyLabel(state.selected, initialSelected)} onPress={() => onApply(state.selected)} style={styles.footerButton} />
               </View>

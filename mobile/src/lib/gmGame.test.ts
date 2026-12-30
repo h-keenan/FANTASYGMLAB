@@ -198,3 +198,16 @@ test('the sim is standalone: a connect-league link exists only inside the Use my
   assert.match(simStartNotice({ settings: {} as never }, ask) ?? '', /Week 1 of the preseason/);
   assert.equal(simStartNotice({ settings: {} as never }, { start: 'league' }), null);
 });
+
+test('a full trade side or a full draft queue can be told apart from a no-op, so adding never fails silently', async () => {
+  const { simSeedBlockedSide, simTradeSideFullText, SIM_QUEUE_FULL_TEXT, SIM_QUEUE_MAX, simQueueReducer } = await import('./simGame.ts');
+  const draft = { partner: 'a', give: ['p1', 'p2', 'p3'], get: ['q1'] };
+  assert.equal(simSeedBlockedSide(draft, { partner: 'a', give: 'p4' }, 3), 'give');
+  assert.equal(simSeedBlockedSide(draft, { partner: 'a', give: 'p2' }, 3), null);
+  assert.equal(simSeedBlockedSide(draft, { partner: 'a', get: 'q2' }, 3), null);
+  assert.equal(simSeedBlockedSide(draft, { partner: 'b', get: 'q2' }, 3), null);
+  assert.match(simTradeSideFullText(3), /full \(3\)/);
+  const ids = Array.from({ length: SIM_QUEUE_MAX }, (_, i) => `p${i}`);
+  assert.equal(simQueueReducer({ ids }, { type: 'add', id: 'extra' }).ids.length, SIM_QUEUE_MAX);
+  assert.match(SIM_QUEUE_FULL_TEXT, /full \(30\)/);
+});

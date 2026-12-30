@@ -47,6 +47,8 @@ import {
   simSingletonMessage,
   SIM_KD_LOCKED_NOTE,
   simTradeClosedReason,
+  simSeedBlockedSide,
+  simTradeSideFullText,
   simCounterDeltaLine,
   simTradeKey,
   simTradePayload,
@@ -356,8 +358,11 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
   // "Trade for him" from the Players tab: preselect the partner and the player.
   useEffect(() => {
     if (!seed) return;
+    // Adding to a side that is already full changes nothing, so say so instead of failing silently.
+    if (simSeedBlockedSide(draft, seed, maxPerSide)) ctx.notify(simTradeSideFullText(maxPerSide), "warning");
     dispatch({ type: "seed", seed, max: maxPerSide });
     onSeedUsed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seed, onSeedUsed, maxPerSide]);
 
   // Teams keep one kicker and one defense: say so as the offer is built (only when it really causes it), and do not ask the AI about a deal that cannot be sent.

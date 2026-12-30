@@ -1657,6 +1657,8 @@ export function simAdvanceLabel(game: Pick<SimGame, "phase" | "week" | "settings
 // Draft helpers
 
 export const SIM_QUEUE_MAX = 30;
+/** What to tell the person when the draft queue is full. */
+export const SIM_QUEUE_FULL_TEXT = `Your queue is full (${SIM_QUEUE_MAX}). Remove a player to add another.`;
 export const SIM_POSITIONS: SimPos[] = ["QB", "RB", "WR", "TE", "K", "DEF"];
 
 /** A position filter value: a real position or a flex eligibility group (server: game_view.players_page). */
@@ -2114,6 +2116,21 @@ export function simApplyTradeSeed(draft: SimTradeDraft, seed: SimTradeSeed, max:
   if (seed.give && !next.give.includes(seed.give) && next.give.length < max) next = { ...next, give: [...next.give, seed.give] };
   if (seed.get && !next.get.includes(seed.get) && next.get.length < max) next = { ...next, get: [...next.get, seed.get] };
   return next;
+}
+
+/** What to tell the person when a side of the trade is already full. Adding must never fail silently. */
+export function simTradeSideFullText(max: number = SIM_TRADE_MAX_PER_SIDE): string {
+  return `That side of the trade is full (${max}). Remove one to add another.`;
+}
+
+/** The side a seed could not be added to because it is full (null when the seed fits or only repeats what is already there). */
+export function simSeedBlockedSide(draft: SimTradeDraft, seed: SimTradeSeed, max: number = SIM_TRADE_MAX_PER_SIDE): "give" | "get" | null {
+  if (seed.fill) return null;
+  const switched = Boolean(seed.partner && seed.partner !== draft.partner);
+  const get = switched ? [] : draft.get;
+  if (seed.give && !draft.give.includes(seed.give) && draft.give.length >= max) return "give";
+  if (seed.get && !get.includes(seed.get) && get.length >= max) return "get";
+  return null;
 }
 
 export const SIM_TRADE_EMPTY: SimTradeDraft = { partner: null, give: [], get: [] };

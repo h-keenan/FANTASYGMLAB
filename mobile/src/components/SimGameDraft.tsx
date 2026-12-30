@@ -45,6 +45,7 @@ import { simBannerPush } from '../lib/simMoments';
 import { useSimCelebrations } from '../lib/useSimCelebrationsNative';
 import {
   SIM_QUEUE_MAX,
+  SIM_QUEUE_FULL_TEXT,
   simFmtPts,
   simProjText,
   simQueueReducer,
@@ -99,6 +100,12 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const [attempt, setAttempt] = useState(0);
   const [fullBoard, setFullBoard] = useState(false);
   const queueLoaded = useRef(false);
+  // The queue as last saved (or read from the server), and the queue on screen: a refetch must not overwrite edits not yet saved.
+  const saved = useRef<string>('');
+  const queueNow = useRef<string[]>([]);
+  useEffect(() => {
+    queueNow.current = queue.ids;
+  });
 
   // The first load, and after a conflict/retry.
   useEffect(() => {
@@ -114,7 +121,12 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         }
         setDraft(body.draft ?? null);
         setHint(body.hint ?? null);
-        dispatchQueue({ type: 'set', ids: body.draft?.queue ?? [] });
+        const serverQueue = body.draft?.queue ?? [];
+        const unsaved = queueLoaded.current && queueNow.current.join(',') !== saved.current;
+        if (!unsaved) {
+          saved.current = serverQueue.join(',');
+          dispatchQueue({ type: 'set', ids: serverQueue });
+        }
         queueLoaded.current = true;
         if (body.draft) rememberPlayers(body.draft.your_roster, body.draft.picks);
         setLoadState('ready');
@@ -138,7 +150,6 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   }
 
   // Persist the queue shortly after it changes (auto-pick reads it server-side).
-  const saved = useRef<string>('');
   useEffect(() => {
     if (!queueLoaded.current) return;
     const key = queue.ids.join(',');
@@ -211,8 +222,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         .then((next) => setHint(next.hint ?? null))
         .catch(() => {});
     } else {
-      // Rejected (player_taken / already_picked / conflict): roll the row back and reload a fresh board.
-      ctx.notify('That pick did not go through. The board was refreshed.', 'danger');
+      // Rejected (player_taken / already_picked / clock / offline): roll the row back and reload a fresh board. The call already said
+      // the real reason (someone else took him, the clock, no connection) in its own notice; a second generic red one would replace it.
       setAttempt((n) => n + 1);
       ctx.bump();
     }
@@ -331,19 +342,24 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
     onClock ? <SimDraftIconButton icon="checkmark" primary filled={queue.ids[0] === player.id} label={`Draft ${player.name}`} disabled={busy === 'pick'} onPress={() => pick(player)} /> : null;
   const boardChipsExtra = (player: SimGamePlayer) => {
     const inQueue = queue.ids.includes(player.id);
+    const full = !inQueue && queue.ids.length >= SIM_QUEUE_MAX;
     return (
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ selected: inQueue }}
-        accessibilityLabel={inQueue ? `Remove ${player.name} from queue` : `Queue ${player.name}`}
+        accessibilityLabel={inQueue ? `Remove ${player.name} from queue` : full ? `Queue is full, ${SIM_QUEUE_MAX} players` : `Queue ${player.name}`}
         hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
         onPress={() => {
+          if (full) {
+            ctx.notify(SIM_QUEUE_FULL_TEXT, 'warning');
+            return;
+          }
           setPlayers((prev) => ({ ...prev, [player.id]: player }));
           dispatchQueue({ type: inQueue ? 'remove' : 'add', id: player.id });
         }}
         style={[styles.queueChip, inQueue && { backgroundColor: colors.accentMuted }]}
       >
-        <AppText style={[styles.queueChipText, inQueue && { color: colors.accent }]}>{inQueue ? 'Queued' : '+ Queue'}</AppText>
+        <AppText style={[styles.queueChipText, inQueue && { color: colors.accent }]}>{inQueue ? 'Queued' : full ? 'Queue full' : '+ Queue'}</AppText>
       </Pressable>
     );
   };
