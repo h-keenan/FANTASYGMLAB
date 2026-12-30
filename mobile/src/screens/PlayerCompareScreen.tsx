@@ -23,6 +23,7 @@ import TradePickerSheet from '../components/TradePickerSheet';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { useValuationLens } from '../context/ValuationLensContext';
 import PositionBadge from '../components/PositionBadge';
+import PlayerTrendsPanel from '../components/PlayerTrendsPanel';
 import ValuesCredit from '../components/ValuesCredit';
 import { api, type RankedPlayer, type ScheduleWeek, type WeeklyStatPoint } from '../lib/api';
 import { mergeSearchMatches, useLeaguePlayerSearch } from '../lib/leaguePlayerSearch';
@@ -429,7 +430,9 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   const statusRows = sides ? buildStatusRows(sides[0], sides[1]) : [];
   const hasStatusRows = statusRows.some((row) => Boolean(row.a) || Boolean(row.b));
   const narrative = sides ? buildNarrativePair(sides[0], sides[1]) : null;
-  const hasMore = hasModelRows || hasStatusRows || Boolean(narrative && showExplanations);
+  // Both players' weekly points (already read for PPG) show as the app's one Points By Week panel, one per side.
+  const hasWeeklyPoints = Boolean(weeks && weeks.some((side) => side.some((week) => week.fantasy_points_ppr != null)));
+  const hasMore = hasModelRows || hasStatusRows || Boolean(narrative && showExplanations) || hasWeeklyPoints;
 
   return (
     <View style={[styles.root, { paddingTop: headerHeight }]}>
@@ -516,6 +519,13 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
                     {narrative && showExplanations ? (
                       <AnalyticsSection title="Decision Fit" icon="chatbubble-ellipses-outline">
                         <NarrativeCompareBlock sideA={sides[0]} sideB={sides[1]} narrative={narrative} />
+                      </AnalyticsSection>
+                    ) : null}
+                    {hasWeeklyPoints ? (
+                      <AnalyticsSection title="Points By Week" icon="trending-up-outline">
+                        {sides.map((side) => (
+                          <PlayerTrendsPanel key={side.player.player_id} playerId={side.player.player_id} yearsInLeague={null} heading={side.player.name ?? undefined} />
+                        ))}
                       </AnalyticsSection>
                     ) : null}
                   </>
