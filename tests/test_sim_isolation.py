@@ -42,6 +42,9 @@ FILE_EXTRA_THIRD_PARTY = {
 FILE_REAL_MODULES = {
     "inputs.py": {"sleeper", "player_projections", "playoff_simulator"},
     "backend.py": {"account_store", "auth_supabase"},
+    # real NFL weeks (real_week.py, real_data.py): the scoring engine and the nflverse stats reader, nothing else outside the sim
+    "real_week.py": {"fantasy_scoring_engine", "fantasy_stats_source"},
+    "real_data.py": {"fantasy_stats_source"},
 }
 # The only files outside modules/sim that may mention modules.sim, and how.
 EXTERNAL_IMPORTERS = {
