@@ -344,6 +344,7 @@ export function SimLeagueLeaderboard() {
         <EmptyState title={BOARD_EMPTY.title} subtitle={BOARD_EMPTY.subtitle} centered />
       ) : (
         <DeskColumns
+          solo="full"
           main={
             <>
               {pinned ? (
@@ -364,7 +365,6 @@ export function SimLeagueLeaderboard() {
               <p className="text-center text-sm" style={muted}>{BOARD_PEOPLE_ONLY}</p>
             </>
           }
-          side={null}
         />
       )}
     </Shell>
