@@ -21,6 +21,7 @@ import GridBackground from '../components/GridBackground';
 import PlayerAvatar from '../components/PlayerAvatar';
 import TradePickerSheet from '../components/TradePickerSheet';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
+import { useValuationLens } from '../context/ValuationLensContext';
 import PositionBadge from '../components/PositionBadge';
 import ValuesCredit from '../components/ValuesCredit';
 import { api, type RankedPlayer, type ScheduleWeek, type WeeklyStatPoint } from '../lib/api';
@@ -301,6 +302,7 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   const { showExplanations } = useDensity();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { player: routePlayer, leagueId, leagueName } = route.params;
+  const { lens, lensReady } = useValuationLens(leagueId);
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const [playerA, setPlayerA] = useState<RankedPlayer>(routePlayer);
   const [playerB, setPlayerB] = useState<RankedPlayer | null>(null);
@@ -328,10 +330,10 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   }, [navigation, leagueId, leagueName, styles]);
 
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
     api
-      // Compare reads Dynasty values on purpose, same as web's Compare page (it sends no lens); listed in the lens guard test.
-      .getLeagueRankings(leagueId, { lens: 'Dynasty', limit: 300 })
+      .getLeagueRankings(leagueId, { lens, limit: 300 })
       .then((result) => {
         if (!cancelled) setCandidates(result.players);
       })
@@ -344,7 +346,7 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId]);
+  }, [leagueId, lens, lensReady]);
 
   useEffect(() => {
     if (!playerB) {
@@ -385,7 +387,7 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   }, [playerA, playerB, compareAttempt]);
 
   // Typed searches also ask the server, so players below the loaded rankings window are found.
-  const searchMatches = useLeaguePlayerSearch(leagueId, 'Dynasty', picking ? pickSearch : '');
+  const searchMatches = useLeaguePlayerSearch(leagueId, lens, picking ? pickSearch : '');
   const searchPool = useMemo(() => mergeSearchMatches(candidates, searchMatches), [candidates, searchMatches]);
   const sheetItems = useMemo(() => {
     if (!picking) return [];

@@ -5,6 +5,7 @@ import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
+import { useValuationLens } from "@/context/ValuationLensContext";
 import { api, type LeagueRankingsResponse } from "@/lib/api";
 import { fetchMissingPlayersById, mergeSearchMatches } from "@/lib/leaguePlayerSearch";
 import { PlayerCompareContent } from "@/components/PlayerCompareContent";
@@ -36,6 +37,7 @@ export default function PlayerComparePage() {
   const playerAId = searchParams.get("a") || "";
   const playerBId = searchParams.get("b") || "";
 
+  const { lens, lensReady } = useValuationLens(leagueId);
   const [rankings, setRankings] = useState<LeagueRankingsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,13 +47,13 @@ export default function PlayerComparePage() {
       router.replace("/");
       return;
     }
-    if (!playerAId) return;
+    if (!playerAId || !lensReady) return;
     let cancelled = false;
 
     api
-      .getLeagueRankings(leagueId)
+      .getLeagueRankings(leagueId, lens)
       .then(async (result) => {
-        const extras = await fetchMissingPlayersById(leagueId, "Dynasty", [playerAId, playerBId], result.players);
+        const extras = await fetchMissingPlayersById(leagueId, lens, [playerAId, playerBId], result.players);
         if (!cancelled) setRankings({ ...result, players: mergeSearchMatches(result.players, extras) });
       })
       .catch((err) => {
@@ -61,7 +63,7 @@ export default function PlayerComparePage() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, session, leagueId, playerAId, playerBId, router]);
+  }, [authLoading, session, leagueId, lens, lensReady, playerAId, playerBId, router]);
 
   if (!playerAId) {
     return (
@@ -98,6 +100,6 @@ export default function PlayerComparePage() {
   const initialPlayerB = playerBId ? (rankings.players.find((p) => p.player_id === playerBId) ?? null) : null;
 
   return (
-    <PlayerCompareContent leagueId={leagueId} leagueName={leagueName} playerA={playerA} initialPlayerB={initialPlayerB} pool={rankings.players} />
+    <PlayerCompareContent leagueId={leagueId} leagueName={leagueName} playerA={playerA} initialPlayerB={initialPlayerB} pool={rankings.players} lens={lens} />
   );
 }
