@@ -85,6 +85,16 @@ describe("create form", () => {
     expect(apiMock.createSimLobby).toHaveBeenCalledWith({ name: "Sunday Scaries", visibility: "public", week_hours: 72, teams: 10, team_name: undefined });
   });
 
+  it("keeps the form and shows the error inline when creating is refused", async () => {
+    apiMock.getSimLobbyOptions.mockResolvedValue(options);
+    apiMock.createSimLobby.mockResolvedValue({ ok: false, reason: "premium_required" });
+    render(<SimLobbyCreate />);
+    fireEvent.change(await screen.findByPlaceholderText("Sunday Scaries"), { target: { value: "Sunday Scaries" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create league" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Sunday Scaries")).toHaveValue("Sunday Scaries");
+  });
+
   it("blocks Create when the free season is spent", async () => {
     apiMock.getSimLobbyOptions.mockResolvedValue({ ...options, free_season_used: true, can_create: false });
     render(<SimLobbyCreate />);

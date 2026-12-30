@@ -162,7 +162,7 @@ export function SimLobbyCreate() {
     };
   }, [attempt]);
 
-  if (error) return <main className="page-shell"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
+  if (error && !options) return <main className="page-shell"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
   if (!options) return <main className="page-shell"><SkeletonCard lines={6} /></main>;
 
   const weekOptions = lobbyWeekOptions(options);
@@ -226,6 +226,7 @@ export function SimLobbyCreate() {
         <p className="mt-2 text-sm font-semibold">{lobbyFreeSeasonLine(options)}</p>
         {options.can_create ? null : <div className="mt-3"><ButtonLink href="/premium" variant="secondary" fullWidth>See Pro</ButtonLink></div>}
       </Surface>
+      {error ? <p className="text-sm" style={muted} role="alert">{error}</p> : null}
       <Button fullWidth loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onClick={create}>Create league</Button>
     </main>
   );
