@@ -375,19 +375,18 @@ export function HistoryTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSeasonLeagueId, retryToken]);
 
-  if (!data && !error) {
+  // The season list comes from any season already read, so a season that fails to load never takes the picker away.
+  const base = data ?? Object.values(cache)[0];
+  if (!base) {
+    if (error) {
+      return <ErrorState bare message={error} onRetry={() => { setError(null); setRetryToken((n) => n + 1); }} />;
+    }
     return (
       <SkeletonRegion label="league history" className="flex flex-col gap-3"><SkeletonModule /><SkeletonModule /><SkeletonModule /></SkeletonRegion>
     );
   }
-  if (error) {
-    return (
-      <ErrorState bare message={error} onRetry={() => { setError(null); setRetryToken((n) => n + 1); }} />
-    );
-  }
-  if (!data) return null;
 
-  if (data.reason === "no_history" || data.seasons.length === 0) {
+  if (base.reason === "no_history" || base.seasons.length === 0) {
     return (
       <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
         This league has no Sleeper history to show yet.
@@ -395,18 +394,21 @@ export function HistoryTab({
     );
   }
 
-  const visible = data.transactions.filter((tx) => matchesHistoryFilter(tx, filter));
+  const visible = data ? data.transactions.filter((tx) => matchesHistoryFilter(tx, filter)) : [];
 
   return (
     <div className="flex flex-col gap-4">
       <TabStack>
-      {data.seasons.length > 1 ? (
+      {base.seasons.length > 1 ? (
         <PillRow
           ariaLabel="Season"
           variant="compact"
-          options={data.seasons.map((season) => ({ label: season.season || season.name, value: season.league_id }))}
+          options={base.seasons.map((season) => ({ label: season.season || season.name, value: season.league_id }))}
           active={selectedSeasonLeagueId}
-          onSelect={setSelectedSeasonLeagueId}
+          onSelect={(value) => {
+            setError(null);
+            setSelectedSeasonLeagueId(value);
+          }}
         />
       ) : null}
       <PillRow
@@ -417,7 +419,13 @@ export function HistoryTab({
         onSelect={setFilter}
       />
       </TabStack>
-      {visible.length === 0 ? (
+      {!data ? (
+        error ? (
+          <ErrorState bare message={error} onRetry={() => { setError(null); setRetryToken((n) => n + 1); }} />
+        ) : (
+          <SkeletonRegion label="league history" className="flex flex-col gap-3"><SkeletonModule /><SkeletonModule /></SkeletonRegion>
+        )
+      ) : visible.length === 0 ? (
         <p className="text-sm max-w-md" style={{ color: "var(--color-text-secondary)" }}>
           {emptyFilterNote(filter)}
         </p>
