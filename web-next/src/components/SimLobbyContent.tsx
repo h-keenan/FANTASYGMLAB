@@ -118,7 +118,7 @@ export function SimLobbyHub() {
           </div>
         </form>
       </Surface>
-      <SegmentedControl ariaLabel="Week length" options={LOBBY_TABS} active={tab} onChange={(key) => { setLobbies(null); setTab(key); }} />
+      <SegmentedControl ariaLabel="Week length" options={LOBBY_TABS} active={tab} onChange={(key) => { setError(null); setLobbies(null); setTab(key); }} />
       {error ? (
         <ErrorState compact message={error} onRetry={() => { setError(null); setLobbies(null); setAttempt((n) => n + 1); }} />
       ) : lobbies === null ? (

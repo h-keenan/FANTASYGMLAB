@@ -97,6 +97,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const [attempt, setAttempt] = useState(0);
   const [fullBoard, setFullBoard] = useState(false);
   const queueLoaded = useRef(false);
+  const [queueSaveTry, setQueueSaveTry] = useState(0);
   // The queue as last saved (or read from the server), and the queue on screen: a refetch must not overwrite edits not yet saved.
   const saved = useRef<string>("");
   const queueNow = useRef<string[]>([]);
@@ -167,12 +168,19 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
     if (!queueLoaded.current) return;
     const key = queue.ids.join(",");
     if (key === saved.current) return;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     const id = setTimeout(() => {
-      saved.current = key;
-      void call(() => api.putSimDraftQueue(gameId, queue.ids));
+      // Saved only once the server says so: a failed save is tried again, so auto-pick never drafts from an older queue than the one shown.
+      void call(() => api.putSimDraftQueue(gameId, queue.ids)).then((body) => {
+        if (body) saved.current = key;
+        else retryTimer = setTimeout(() => setQueueSaveTry((n) => n + 1), 4000);
+      });
     }, 500);
-    return () => clearTimeout(id);
-  }, [queue.ids, gameId, call]);
+    return () => {
+      clearTimeout(id);
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [queue.ids, gameId, call, queueSaveTry]);
 
   const [celebrate] = useSimCelebrations();
   const [banner, setBanner] = useState<{ queue: SimDraftPick[]; board: SimDraftPick[] }>({ queue: [], board: [] });

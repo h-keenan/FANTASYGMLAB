@@ -4,6 +4,7 @@ import { bestEffort } from "@/lib/bestEffort";
 import { ButtonLink } from "@/components/Button";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "@/lib/useSearchParams";
 
 import { api, type ManagerRecentTradeAsset, type ManagerTendenciesDetailResponse, type TeamSheetPlayer, type TeamSheetResponse } from "@/lib/api";
 import { AccentCard } from "@/components/AccentCard";
@@ -116,7 +117,7 @@ function Note({ children }: { children: string }) {
  */
 export function ManagerProfileSheet({
   leagueId,
-  leagueName = "",
+  leagueName: leagueNameProp = "",
   rosterId,
   teamName,
   ownerName,
@@ -124,7 +125,7 @@ export function ManagerProfileSheet({
   onClose,
 }: {
   leagueId: string;
-  /** For the "Offer this" Trade Analyzer link. */
+  /** For the "Offer this" Trade Analyzer link. Falls back to the page's own ?name=, so a caller that has no name still links with one. */
   leagueName?: string;
   rosterId: string | number;
   teamName: string;
@@ -132,6 +133,8 @@ export function ManagerProfileSheet({
   avatarUrl?: string | null;
   onClose: () => void;
 }) {
+  const urlLeagueName = useSearchParams()?.get("name") ?? "";
+  const leagueName = leagueNameProp || urlLeagueName;
   const [data, setData] = useState<ManagerTendenciesDetailResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [profile, setProfile] = useState<OpponentProfileResponse | null>(null);

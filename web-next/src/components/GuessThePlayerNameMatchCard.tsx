@@ -151,8 +151,8 @@ export function GuessThePlayerNameMatchCard({
           type="button"
           aria-label="Dismiss Name Match"
           onClick={dismiss}
-          className="shrink-0 text-sm"
-          style={{ color: "var(--color-text-muted)" }}
+          className="inline-flex shrink-0 items-center justify-center text-sm"
+          style={{ color: "var(--color-text-muted)", minWidth: "var(--touch-target-min)", minHeight: "var(--touch-target-min)" }}
         >
           <Icon name="close" size="sm" />
         </button>
@@ -255,8 +255,8 @@ export function GuessThePlayerNameMatchCard({
             href={`/guess-the-player-leaderboard/${encodeURIComponent(leagueId)}${
               leagueName ? `?name=${encodeURIComponent(leagueName)}` : ""
             }`}
-            className="text-xs font-bold shrink-0"
-            style={{ color: "var(--color-accent)" }}
+            className="inline-flex items-center text-xs font-bold shrink-0"
+            style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
           >
             League Leaderboard <Icon name="arrow-right" size="sm" />
           </Link>

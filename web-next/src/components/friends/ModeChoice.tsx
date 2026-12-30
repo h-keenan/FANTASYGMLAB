@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -66,14 +67,14 @@ export function ModeChoice({ onLeave, onPractice, onHaveLeague }: { onLeave: () 
             <Button type="submit" variant="secondary" disabled={!friendCodeReady(code)}>{JOIN_FIND_LABEL}</Button>
           </form>
         ) : null}
-        <a href={PRACTICE_WEB_PATH} className="ob-choice" onClick={onPractice} data-testid="onboarding-mode-practice">
+        <Link href={PRACTICE_WEB_PATH} className="ob-choice" onClick={onPractice} data-testid="onboarding-mode-practice">
           <GlyphWell name="practice" />
           <span className="ob-row-text">
             <span className="ob-row-title">{MODE_PRACTICE.title}</span>
             <span className="ob-row-body">{MODE_PRACTICE.body}</span>
           </span>
           <Icon name="chevron-right" />
-        </a>
+        </Link>
       </div>
       <div style={{ marginTop: "var(--space-md)" }}>
         <PracticeNote />

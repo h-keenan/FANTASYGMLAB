@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { SurfaceChipPill } from "@/components/ui/SurfaceChips";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { planPhaseChips } from "@/lib/computedSurface";
@@ -120,7 +121,7 @@ function RankFact({ item }: { item: GmPlanRankItem }) {
   const weakSpot = Boolean(item.relative_weak_spot);
   const tieNote = item.tied ? " (tied)" : "";
   return (
-    <FactCard accent={weakSpot ? "var(--color-danger)" : "var(--color-accent)"}>
+    <FactCard accent={weakSpot ? "var(--color-warning)" : "var(--color-accent)"}>
       <p className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
         {item.label}: {item.rank}
         {item.total_teams ? ` of ${item.total_teams}` : ""}
@@ -338,7 +339,7 @@ function ProtectPlayerRow({
         type="button"
         disabled={busy}
         onClick={() => onToggle(player.player_id, !isProtected)}
-        className="px-2 py-1 text-xs font-bold shrink-0"
+        className="min-h-[var(--touch-target-min)] px-2 py-1 text-xs font-bold shrink-0"
         style={
           isProtected
             ? {
@@ -399,19 +400,19 @@ function TargetRowView({
         </div>
       </div>
       <div className="flex items-center justify-between gap-2">
-        <a
+        <Link
           href={`/player-compare/${encodeURIComponent(leagueId)}?a=${encodeURIComponent(target.player_id)}&name=${encodeURIComponent(leagueName)}`}
-          className="px-2 py-1 text-xs font-bold"
-          style={{ color: "var(--color-accent)", border: "var(--border-width-default) solid var(--color-accent)" }}
+          className="inline-flex items-center px-2 py-1 text-xs font-bold"
+          style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)", border: "var(--border-width-default) solid var(--color-accent)" }}
         >
           Compare
-        </a>
+        </Link>
         <button
           type="button"
           onClick={() => setMoreOpen((v) => !v)}
           aria-expanded={moreOpen}
           aria-label={`More actions for ${name}`}
-          className="px-2 py-1 text-xs font-bold"
+          className="min-h-[var(--touch-target-min)] px-2 py-1 text-xs font-bold"
           style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-secondary)" }}
         >
           More <Icon name={moreOpen ? "chevron-up" : "chevron-down"} size="sm" />
@@ -422,7 +423,7 @@ function TargetRowView({
           <button
             type="button"
             onClick={() => onToggleUntouchable(target.player_id, !target.untouchable)}
-            className="px-2 py-1 text-xs font-bold"
+            className="min-h-[var(--touch-target-min)] px-2 py-1 text-xs font-bold"
             style={
               target.untouchable
                 ? { background: "var(--color-accent-strong)", color: "var(--color-on-accent)", border: "var(--border-width-default) solid var(--color-accent-strong)" }
@@ -434,7 +435,7 @@ function TargetRowView({
           <button
             type="button"
             onClick={() => onRemove(target.player_id)}
-            className="px-2 py-1 text-xs font-bold"
+            className="min-h-[var(--touch-target-min)] px-2 py-1 text-xs font-bold"
             style={{ color: "var(--color-text-secondary)", border: "var(--border-width-default) solid var(--color-border)" }}
           >
             Remove

@@ -83,7 +83,7 @@ function Example({ lesson }: { lesson: Lesson }) {
         <Surface>
           <div className="flex flex-col gap-2" role="img" aria-label={`Fairness: ${ex.fairness.label}`}>
             <div className="flex items-center justify-between text-sm"><span className="font-semibold">Fairness</span><span className="font-semibold" style={{ color: "var(--color-success)" }}>{ex.fairness.label}</span></div>
-            <div className="relative h-2 rounded-full" style={{ background: "linear-gradient(90deg, var(--color-danger), var(--color-warning), var(--color-success))", opacity: 0.9 }}>
+            <div className="relative h-2 rounded-full" style={{ background: "linear-gradient(90deg, var(--color-warning), var(--color-warning), var(--color-success))", opacity: 0.9 }}>
               <span className="absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded" style={{ left: `${ex.fairness.at * 100}%`, background: "var(--color-text-primary)", boxShadow: "0 0 0 2px var(--color-bg)" }} />
             </div>
             <div className="flex justify-between text-caption" style={muted}><span>{ex.fairness.left}</span><span>{ex.fairness.middle}</span><span>{ex.fairness.right}</span></div>
@@ -100,6 +100,8 @@ export function LessonView({ lessonKey, leagueCode }: { lessonKey: string; leagu
   const router = useRouter();
   const lesson = lessonByKey(lessonKey);
   const [picked, setPicked] = useState<string | null>(null);
+  // Said when the answer could not be saved: the lesson itself still works, but the person should know it will not show as done.
+  const [saveFailed, setSaveFailed] = useState(false);
   if (!lesson) {
     return (
       <main className="page-shell">
@@ -112,13 +114,18 @@ export function LessonView({ lessonKey, leagueCode }: { lessonKey: string; leagu
   const query = leagueCode ? `?league=${encodeURIComponent(leagueCode)}` : "";
 
   const choose = (key: string) => {
-    if (picked === null) void api.putLearnProgress(lesson.key).catch(() => undefined);
+    if (picked === null) {
+      setSaveFailed(false);
+      void api.putLearnProgress(lesson.key).catch(() => setSaveFailed(true));
+    }
     setPicked(key);
   };
   const advance = () => {
     if (next) router.push(`/learn/${next}${query}`);
     else if (leagueCode) router.push(`/friends/${encodeURIComponent(leagueCode)}`);
-    else router.back();
+    // Opened directly (a new tab, a shared link) there is no page behind this one to go back to: do not leave the site.
+    else if (typeof window !== "undefined" && window.history.length > 1) router.back();
+    else router.push("/leagues");
   };
 
   return (
@@ -143,6 +150,9 @@ export function LessonView({ lessonKey, leagueCode }: { lessonKey: string; leagu
               <p role="status" className="text-sm" style={answer.correct ? { color: "var(--color-success)" } : muted}>{answer.feedback}</p>
             ) : lesson.tryIt.hint ? (
               <p className="text-sm" style={muted}>{lesson.tryIt.hint}</p>
+            ) : null}
+            {saveFailed ? (
+              <p role="status" className="text-sm" style={muted}>Your progress did not save. You can keep going; this lesson may not show as done.</p>
             ) : null}
           </div>
         </Surface>
