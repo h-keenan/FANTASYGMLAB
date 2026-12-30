@@ -80,6 +80,7 @@ import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { pickToSheetItem, playerToSheetItem } from '../lib/tradeSheetItems';
 import { selectedItems, type SheetItem } from '../lib/tradeSheetPicker';
 import { offerPrefillKey, resolvePrefill, type OfferPrefill } from '../lib/tradeOffer';
+import { handoffApplied } from '../lib/tradesTabs';
 import { prefillKey } from '../lib/multiTeamIdeas';
 import type { MultiTransfer } from '../lib/multiTeamTrade';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
@@ -104,6 +105,8 @@ interface Props {
   /** PlayerDetail / Players "Add to Trade" (tap-depth audit #1): filed on
    * the right side once rosters load, owning team selected, and the active
    * side moved to the empty one. */
+  /** The navigation that opened this tab (the Trades route params): a new one re-applies a hand-off even with equal content. */
+  presetToken?: unknown;
   quickAddPlayer?: RankedPlayer;
   /** A built offer ("Build an offer"): loaded once into both sides so it can
    * be tweaked, regraded and shared. Ids not in this league are skipped. */
@@ -167,7 +170,7 @@ const ALL_TEAMS_ID = '__all__';
 /** Rosters older than this are re-read when the Analyzer tab is shown again. */
 const ROSTERS_FRESH_MS = 60_000;
 
-export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, quickAddPlayer, offerPrefill, multiPrefill, active = true }: Props) {
+export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, presetToken, quickAddPlayer, offerPrefill, multiPrefill, active = true }: Props) {
 
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -402,11 +405,12 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   // TradeAnalyzerContent's quickAddPlayerId; a player on no roster here is
   // simply not added (fail open). Prefers the freshly ranked row (current
   // lens score) over the one handed in by the caller.
-  const appliedQuickAddId = useRef<string | null>(null);
+  const appliedQuickAddId = useRef<unknown>(null);
   useEffect(() => {
     if (loading || !quickAddPlayer?.player_id) return;
-    if (appliedQuickAddId.current === quickAddPlayer.player_id) return;
-    appliedQuickAddId.current = quickAddPlayer.player_id;
+    const applied = { token: presetToken, id: quickAddPlayer.player_id };
+    if (appliedQuickAddId.current && handoffApplied(appliedQuickAddId.current as typeof applied, applied)) return;
+    appliedQuickAddId.current = applied;
     const placement = quickAddPlacement(quickAddPlayer.player_id, myRosterIds, otherTeams);
     if (!placement) return;
     const player = rankings.find((p) => p.player_id === quickAddPlayer.player_id) ?? quickAddPlayer;
@@ -419,14 +423,14 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
       if (placement.partnerRosterId) setSelectedTeamId(placement.partnerRosterId);
     }
     clearVerdict();
-  }, [loading, quickAddPlayer, myRosterIds, otherTeams, rankings, clearVerdict]);
+  }, [loading, quickAddPlayer, presetToken, myRosterIds, otherTeams, rankings, clearVerdict]);
 
   // "Build an offer" hand-off, once per offer, after the first load.
-  const appliedOfferKey = useRef<string | null>(null);
+  const appliedOfferKey = useRef<unknown>(null);
   useEffect(() => {
     if (loading || !offerPrefill) return;
-    const key = offerPrefillKey(offerPrefill);
-    if (appliedOfferKey.current === key) return;
+    const key = { token: presetToken, id: offerPrefillKey(offerPrefill) };
+    if (appliedOfferKey.current && handoffApplied(appliedOfferKey.current as typeof key, key)) return;
     appliedOfferKey.current = key;
     const resolved = resolvePrefill(offerPrefill, rankings, allPicks);
     setSendIds(resolved.send);
@@ -436,7 +440,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     const owner = otherTeams.find((team) => resolved.receive.some((p) => team.playerIds.has(p.player_id)));
     if (owner) setSelectedTeamId(owner.rosterId);
     clearVerdict();
-  }, [loading, offerPrefill, rankings, allPicks, otherTeams, clearVerdict]);
+  }, [loading, offerPrefill, presetToken, rankings, allPicks, otherTeams, clearVerdict]);
 
   const hasAnyAssets =
     sendIds.length > 0 || receiveIds.length > 0 || sendPicks.length > 0 || receivePicks.length > 0;
