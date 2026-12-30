@@ -89,7 +89,7 @@ test('a refresh whose values did not move is not a change', () => {
 
 test('a partner change takes out receive assets the new partner does not have', async () => {
   const { dropAssetsNotOnPartner, partnerChangeLine } = await import('./heldAssets.ts');
-  const held = { send: [player('s', 1)], receive: [player('x', 1), player('y', 1)], sendPicks: [], receivePicks: [pick('k1', '2'), pick('k2', '3', 1)] };
+  const held = { send: [player('s', 1)], receive: [player('x', 1), player('y', 1)], sendPicks: [], receivePicks: [pick('k1', '2', 1), pick('k2', '3', 1)] };
   const r = dropAssetsNotOnPartner(held, '2', new Set(['x']));
   assert.deepEqual(r.held.receive.map((p) => p.player_id), ['x']);
   assert.deepEqual(r.held.receivePicks.map((k) => k.pick_id), ['k1']);
