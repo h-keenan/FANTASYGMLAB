@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import HoldWhileClosing from './HoldWhileClosing';
@@ -135,9 +135,14 @@ export function SimGameOffseason({ ctx, onTrade, onTeam }: { ctx: SimCtx; onTrad
     [ctx],
   );
 
+  const running = useRef(false);
   async function run(kind: Exclude<Busy, null>, fn: () => Promise<SimOffseasonResponse>, message?: (body: SimOffseasonResponse) => string) {
+    // A second tap while one step is still running does nothing (the buttons only disable after a render).
+    if (running.current) return;
+    running.current = true;
     setBusy(kind);
     const body = await call(fn);
+    running.current = false;
     setBusy(null);
     if (body) {
       apply(body);
@@ -201,7 +206,7 @@ function OffseasonHero({ off, steps }: { off: SimOffseason; steps: OffseasonStep
   return (
     <AccentCard accent={colors.accent} compact>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-        <AppText style={{ flexShrink: 1, fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary }} numberOfLines={1}>{simOffseasonHeading(off)}</AppText>
+        <AppText style={{ flexShrink: 1, fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary }} accessibilityRole="header">{simOffseasonHeading(off)}</AppText>
         <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>
           Next: season {off.season_no + 1}/{off.seasons} · {off.year}
         </AppText>
@@ -525,6 +530,10 @@ function CutdownStage({ off, ctx, onTrade, onTeam }: { off: SimOffseason; ctx: S
     const body = await call(() => api.cutSimPlayer(gameId, player.id));
     if (body) {
       ctx.notify(`Cut ${player.name}.`, 'success');
+      ctx.bump();
+      await ctx.reloadGame();
+    } else {
+      // The failure itself was already announced; refetch so the list shows what the server really has.
       ctx.bump();
       await ctx.reloadGame();
     }
