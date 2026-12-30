@@ -58,8 +58,12 @@ function LinkButton({ label, onPress }: { label: string; onPress: () => void }) 
 }
 
 /** The claim as a small button at the end of the player's own row (it used to take a whole row under it); the row still opens the player. */
+/** Which player's Claim is reading the roster right now (that button shows its busy state; set by the Home page). */
+export const SimClaimBusyContext = React.createContext<string | null>(null);
+
 function ClaimAction({ player, onClaim }: { player: SimGamePlayer; onClaim: (p: SimGamePlayer) => void }) {
-  return <Button label="Claim" accessibilityLabel={`Claim ${simRowName(player)}`} size="sm" variant="secondary" onPress={() => onClaim(player)} />;
+  const busyId = React.useContext(SimClaimBusyContext);
+  return <Button label="Claim" accessibilityLabel={`Claim ${simRowName(player)}`} size="sm" variant="secondary" loading={busyId === player.id} onPress={() => onClaim(player)} />;
 }
 
 const styles0 = StyleSheet.create({ note: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xs } });

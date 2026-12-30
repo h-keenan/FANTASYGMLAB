@@ -28,6 +28,7 @@ import {
   SimInjuriesCard,
   SimLeagueMovesCard,
   SimStandingsCard,
+  SimClaimBusyContext,
   SimWaiverCard,
 } from './SimGameHomeCards';
 import { SimMiniPlayer, SimSectionTitle, SimSheet, SimTeamLink, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
@@ -124,11 +125,13 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
   );
 
   const claimLoading = useRef(false);
+  const [claimBusyId, setClaimBusyId] = useState<string | null>(null);
   async function claim(player: SimGamePlayer) {
     if (claimLoading.current) return;
     let roster: SimGamePlayer[] = [];
     if (teamId) {
       claimLoading.current = true;
+      setClaimBusyId(player.id);
       try {
         roster = (await api.getSimGameTeam(gameId, teamId)).players ?? [];
       } catch {
@@ -137,6 +140,7 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
         return;
       } finally {
         claimLoading.current = false;
+        setClaimBusyId(null);
       }
     }
     setClaiming({ player, roster });
@@ -164,6 +168,7 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
   const arc = simArcModel(home, ctx.game.settings.playoff_teams);
   const milestone = simMilestoneModel(home.achievements);
   return (
+    <SimClaimBusyContext.Provider value={claimBusyId}>
     <View style={common.stack} testID="sim-home">
       <SimRealismBanner ctx={ctx} />
       <SimHomeHero model={hero} onOpen={() => onTab('team')} />
@@ -214,6 +219,7 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
       ) : null}
       </HoldWhileClosing>
     </View>
+    </SimClaimBusyContext.Provider>
   );
 }
 
