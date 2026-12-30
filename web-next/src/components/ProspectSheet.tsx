@@ -13,6 +13,7 @@ import { WeeklyPointsPanel } from "@/components/WeeklyPointsChartLazy";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { api, type CollegeProspect } from "@/lib/api";
 import { aggregateText, scoutingConfidenceLabel } from "@/lib/collegeScoutingPresentation";
+import { PROSPECT_SHEET_PAUSED } from "@/lib/collegeScoutingCopy";
 import {
   ADP_EMPTY_REASON,
   CROWD_EMPTY_REASON,
@@ -60,6 +61,7 @@ export function ProspectSheet({
   flash,
   busy,
   canScout,
+  scoutPaused = false,
   onDraftChange,
   onSubmit,
   onRemove,
@@ -72,6 +74,8 @@ export function ProspectSheet({
   busy: boolean;
   /** Grading and following are Pro; a free viewer sees a Pro note in their place. */
   canScout: boolean;
+  /** Pro, but the person's own followed list and grades could not be read: grading and following wait until a re-read works. */
+  scoutPaused?: boolean;
   onDraftChange: (next: ReportDraft) => void;
   onSubmit: () => void;
   onRemove: () => Promise<boolean>;
@@ -119,6 +123,7 @@ export function ProspectSheet({
           adpNote={state.done ? (profile?.adp?.source?.source ?? null) : null}
           adp={state.done ? profile?.adp ?? null : null}
           canScout={canScout}
+          scoutPaused={scoutPaused}
           draft={draft}
           flash={flash}
           busy={busy}
@@ -141,7 +146,7 @@ export function ProspectSheet({
       profile: <ProspectProfile prospect={prospect} state={state} />,
     };
     // The form props change on every keystroke; the sheet re-renders with them.
-  }, [prospect, profile, state, canScout, draft, flash, busy, onDraftChange, onSubmit, onRemove, onToggleWatchlist]);
+  }, [prospect, profile, state, canScout, scoutPaused, draft, flash, busy, onDraftChange, onSubmit, onRemove, onToggleWatchlist]);
 
   if (handOffId) return null;
   return (
@@ -190,6 +195,7 @@ function ProspectOverview({
   adp,
   adpNote,
   canScout,
+  scoutPaused,
   draft,
   flash,
   busy,
@@ -203,6 +209,7 @@ function ProspectOverview({
   adp: ProspectProfileResponse["adp"] | null;
   adpNote: string | null;
   canScout: boolean;
+  scoutPaused: boolean;
   draft: ReportDraft;
   flash: ReportFlash | null;
   busy: boolean;
@@ -260,7 +267,7 @@ function ProspectOverview({
             Rookie ADP from {adpNote}.
           </p>
         ) : null}
-        {canScout ? (
+        {canScout && !scoutPaused ? (
           <div className="pt-1">
             <button
               type="button"
@@ -273,7 +280,11 @@ function ProspectOverview({
           </div>
         ) : null}
       </section>
-      {canScout ? (
+      {canScout && scoutPaused ? (
+        <section className="pqv-stat-season" data-testid="prospect-scout-paused">
+          <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{PROSPECT_SHEET_PAUSED}</p>
+        </section>
+      ) : canScout ? (
         <section className="pqv-stat-season">
           <h3>{hasReport ? "Your report" : `Scout ${prospect.name}`}</h3>
           <ProspectReportForm hasReport={hasReport} draft={draft} flash={flash} busy={busy} onDraftChange={onDraftChange} onSubmit={onSubmit} onRemove={onRemove} />

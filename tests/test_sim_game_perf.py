@@ -7,6 +7,8 @@ loader is checked against them here."""
 from __future__ import annotations
 
 import json
+import time
+import types
 
 import pytest
 
@@ -95,6 +97,8 @@ def _replay_digest(backend, gid):
 
 
 def test_cache_on_and_off_write_identical_event_logs_and_states(monkeypatch):
+    # The draft stamps wall-clock time into its ``draft_clock`` events; freeze it so the two runs can be compared event for event.
+    monkeypatch.setattr(game_api, "time", types.SimpleNamespace(time=lambda: 1_700_000_000.0, monotonic=time.monotonic, perf_counter=time.perf_counter))
     runs = []
     for size in (0, 12):
         monkeypatch.setattr(STATES, "size", size)

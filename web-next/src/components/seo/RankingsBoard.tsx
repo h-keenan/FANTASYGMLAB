@@ -23,30 +23,50 @@ const EAGER_ROWS = 12;
 const fmt = (n: number) => n.toLocaleString("en-US");
 const historyCache = new Map<string, PublicRatingHistory | null>();
 
-/** The 90-day sparkline, fetched only once the row is opened (never per row on load). */
+/** The 90-day sparkline, fetched only once the row is opened (never per row on load). Only a good answer is remembered. */
 function RowSparkline({ playerId, name }: { playerId: string; name: string }) {
   const [history, setHistory] = useState<PublicRatingHistory | null | undefined>(() => historyCache.get(playerId));
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (historyCache.has(playerId)) return;
     let cancelled = false;
     fetch(`/api/public-rating-history/${encodeURIComponent(playerId)}`)
-      .then((r) => (r.ok ? (r.json() as Promise<PublicRatingHistory>) : null))
-      .catch(() => null)
+      .then((r) => (r.ok ? (r.json() as Promise<PublicRatingHistory>) : Promise.reject(new Error("history unavailable"))))
       .then((h) => {
         historyCache.set(playerId, h);
         if (!cancelled) setHistory(h);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [playerId]);
+  }, [playerId, attempt]);
   const points = history?.points ?? [];
   return (
     <div className="col-span-2 flex flex-col gap-1" data-testid="row-sparkline">
       <span className="text-xs font-semibold" style={{ color: "var(--color-text-muted)" }}>
         90-day rating
       </span>
-      {history === undefined ? (
+      {history === undefined && failed ? (
+        <span className="flex items-center gap-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
+          Couldn&apos;t load his history.
+          <button
+            type="button"
+            className="text-xs font-bold"
+            style={{ color: "var(--color-accent)" }}
+            onClick={(e) => {
+              e.stopPropagation();
+              setFailed(false);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Try again
+          </button>
+        </span>
+      ) : history === undefined ? (
         <SkeletonText lines={1} label="Loading 90-day history" />
       ) : points.length >= 2 ? (
         <TrendChart points={ratingChartPoints(points)} name={`${name} rating`} unit="rating" xNoun="day" variant="compact" height={44} clamp={[0, 99]} yPad={2} testId="rank-sparkline" />

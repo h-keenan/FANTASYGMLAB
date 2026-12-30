@@ -12,6 +12,9 @@ import { ProspectListControls } from "@/components/ProspectListControls";
 import { ProspectListRow } from "@/components/ProspectListRow";
 import { Button } from "@/components/Button";
 import { ErrorState } from "@/components/ErrorState";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { Toast, ToastSlot } from "@/components/ui/Toast";
+import { PROSPECT_MORE_FAILED, PROSPECT_OWN_LISTS_DOWN, prospectFollowFailedMessage } from "@/lib/collegeScoutingCopy";
 import { PROSPECT_PAGE_SIZE, prospectShowingLine, type ProspectSortKey } from "@/lib/prospectProfile";
 import { ViewTabs } from "@/components/ui/ViewTabs";
 import { PageControl } from "@/components/ui/PageControls";
@@ -73,8 +76,20 @@ export function CollegeScoutingContent({
   const [loadingRows, setLoadingRows] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [retryToken, setRetryToken] = useState(0);
+  // The person's own followed list and grades could not be read: an empty star or a blank grade then means "unknown".
+  const [ownListsOk, setOwnListsOk] = useState(data.own_lists_available !== false);
+  const [moreError, setMoreError] = useState(false);
+  // A follow that was put back says why; nothing reverts silently.
+  const [followNote, setFollowNote] = useState("");
+  const watchBusy = useRef<Set<string>>(new Set());
   const firstQuery = useRef(true);
   const requestId = useRef(0);
+
+  useEffect(() => {
+    if (!followNote) return undefined;
+    const timer = window.setTimeout(() => setFollowNote(""), 6000);
+    return () => window.clearTimeout(timer);
+  }, [followNote]);
 
   useEffect(() => {
     const id = window.setTimeout(() => setDebouncedSearch(search), 250);
@@ -92,12 +107,14 @@ export function CollegeScoutingContent({
     const mine = ++requestId.current;
     setLoadingRows(true);
     setListError(null);
+    setMoreError(false);
     api
       .getCollegeProspects({ q: debouncedSearch, position, sort, watchlist: filter === "watchlist", limit: PROSPECT_PAGE_SIZE })
       .then((result) => {
         if (mine !== requestId.current) return;
         setProspects(result.prospects);
         setTotal(result.total ?? result.prospects.length);
+        setOwnListsOk(result.own_lists_available !== false);
       })
       .catch(() => {
         if (mine === requestId.current) setListError("Could not load prospects. Check your connection and try again.");
@@ -110,6 +127,7 @@ export function CollegeScoutingContent({
   const showMore = () => {
     const mine = ++requestId.current;
     setLoadingRows(true);
+    setMoreError(false);
     api
       .getCollegeProspects({ q: debouncedSearch, position, sort, watchlist: filter === "watchlist", limit: PROSPECT_PAGE_SIZE, offset: prospects.length })
       .then((result) => {
@@ -118,7 +136,8 @@ export function CollegeScoutingContent({
         setTotal(result.total ?? total);
       })
       .catch(() => {
-        if (mine === requestId.current) setListError("Could not load more prospects. Try again.");
+        // The rows already loaded stay; Try again asks for the same page.
+        if (mine === requestId.current) setMoreError(true);
       })
       .finally(() => {
         if (mine === requestId.current) setLoadingRows(false);
@@ -134,18 +153,23 @@ export function CollegeScoutingContent({
   const visible = useMemo(() => (lens && view === "league" ? rankByFit(prospects, lens) : prospects), [prospects, lens, view]);
 
   const toggleWatchlist = (prospect: CollegeProspect) => {
+    // One write per prospect at a time: a second tap would send the add and the remove together and race the put-back.
+    if (watchBusy.current.has(prospect.id)) return;
+    watchBusy.current.add(prospect.id);
     const next = !prospect.on_watchlist;
-    setProspects((prev) => prev.map((row) => (row.id === prospect.id ? { ...row, on_watchlist: next } : row)));
+    const setFlag = (value: boolean) => setProspects((prev) => prev.map((row) => (row.id === prospect.id ? { ...row, on_watchlist: value } : row)));
+    setFlag(next);
+    const putBack = (reason?: string) => {
+      setFlag(!next);
+      setFollowNote(prospectFollowFailedMessage(reason, !next));
+    };
     const mutation = next ? api.addProspectToWatchlist(prospect.id) : api.removeProspectFromWatchlist(prospect.id);
     mutation
       .then((result) => {
-        if (!result.ok) {
-          setProspects((prev) => prev.map((row) => (row.id === prospect.id ? { ...row, on_watchlist: !next } : row)));
-        }
+        if (!result.ok) putBack(result.reason);
       })
-      .catch(() => {
-        setProspects((prev) => prev.map((row) => (row.id === prospect.id ? { ...row, on_watchlist: !next } : row)));
-      });
+      .catch(() => putBack())
+      .finally(() => watchBusy.current.delete(prospect.id));
   };
 
   const openSheet = (prospect: CollegeProspect) => {
@@ -270,6 +294,7 @@ export function CollegeScoutingContent({
             </p>
           ) : null}
 
+          {!ownListsOk && !listError ? <RefreshFailedStrip text={PROSPECT_OWN_LISTS_DOWN} onRetry={() => setRetryToken((n) => n + 1)} /> : null}
           {listError ? (
             <ErrorState bare message={listError} onRetry={() => setRetryToken((n) => n + 1)} />
           ) : (
@@ -277,7 +302,7 @@ export function CollegeScoutingContent({
               <p className="m-0 text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="prospect-showing" aria-live="polite">
                 {loadingRows && visible.length === 0 ? "Loading prospects and last season's stats" : prospectShowingLine(visible.length, total, sort)}
               </p>
-              {visible.length === 0 && !loadingRows ? (
+              {visible.length === 0 && !loadingRows && !ownListsOk && filter === "watchlist" ? null : visible.length === 0 && !loadingRows ? (
                 <EmptyState
                   title={filter === "watchlist" ? "No prospects followed yet" : "No prospects match"}
                   subtitle={filter === "watchlist" ? "Follow a prospect from All to track them here." : "Try a different name, school or position."}
@@ -288,7 +313,7 @@ export function CollegeScoutingContent({
                     <ModuleErrorBoundary key={prospect.id} name="prospect_card">
                       <ProspectListRow
                         prospect={prospect}
-                        canFollow={isPremium}
+                        canFollow={isPremium && ownListsOk}
                         onToggleWatchlist={() => toggleWatchlist(prospect)}
                         onOpen={() => openSheet(prospect)}
                         fit={lens && view === "league" ? prospectFit(prospect, lens) : null}
@@ -297,7 +322,8 @@ export function CollegeScoutingContent({
                   ))}
                 </div>
               )}
-              {prospects.length < total ? (
+              {moreError ? <RefreshFailedStrip text={PROSPECT_MORE_FAILED} onRetry={showMore} testId="prospects-more-failed" /> : null}
+              {prospects.length < total && !moreError ? (
                 <Button variant="secondary" onClick={showMore} disabled={loadingRows}>
                   Show more
                 </Button>
@@ -314,6 +340,7 @@ export function CollegeScoutingContent({
           flash={flashes[openProspect.id] ?? null}
           busy={busyId === openProspect.id}
           canScout={isPremium}
+          scoutPaused={!ownListsOk}
           onDraftChange={(next) => setDrafts((prev) => ({ ...prev, [openProspect.id]: next }))}
           onSubmit={() => submitReport(openProspect)}
           onRemove={() => removeReport(openProspect)}
@@ -321,6 +348,9 @@ export function CollegeScoutingContent({
           onClose={() => setOpenId(null)}
         />
       ) : null}
+      <ToastSlot show={Boolean(followNote)}>
+        <Toast message={followNote} tone="error" />
+      </ToastSlot>
     </Shell>
   );
 }

@@ -112,7 +112,12 @@ export default function LeagueHistoryPanel({ leagueId, bottomInset, leading = nu
   const [filter, setFilter] = useState<string>(initialFilter && HISTORY_FILTERS.includes(initialFilter) ? initialFilter : HISTORY_FILTERS[0]);
   const query = useQuery({
     queryKey: [...queryKeys.recap(leagueId), 'history', season ?? 'current'] as const,
-    queryFn: () => api.getLeagueHistory(leagueId, season),
+    queryFn: async () => {
+      const response = await api.getLeagueHistory(leagueId, season);
+      // An answer without its lists is a failed read, so the page offers a retry instead of drawing it.
+      if (!Array.isArray(response?.seasons) || !Array.isArray(response?.transactions)) throw new Error('Could not load League History.');
+      return response;
+    },
     enabled: !isRestoring,
   });
   const data = query.data;

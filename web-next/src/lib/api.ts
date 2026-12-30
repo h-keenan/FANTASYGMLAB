@@ -63,6 +63,8 @@ export class ApiError extends Error {
 }
 
 const REQUEST_TIMEOUT_MS = 30_000;
+/** The sign-in-free reads (an invite preview) give up after this long. */
+const PUBLIC_READ_TIMEOUT_MS = 8_000;
 
 /** Failed-API-call telemetry: only server faults (5xx) and transport failures
  * (status 0); expected 4xx are normal control flow. Reports the page route +
@@ -4614,6 +4616,8 @@ export interface CollegeProspectsResponse {
   // DATA" policy), and the page's own empty state covers it.
   catalog_available: boolean;
   reason: string;
+  /** False when the person's own followed list or grades could not be read; absent from older servers (treated as readable). */
+  own_lists_available?: boolean;
   /** The list is free; `false` only means grading and following are Pro. */
   is_premium?: boolean;
   upsell?: { title: string; body: string } | null;
@@ -5610,11 +5614,16 @@ export const api = {
   putLearnProgress: (lessonKey: string) => authorizedRequest<LearnProgressEnvelope>("/v1/sim/learn-progress", { method: "PUT", jsonBody: { lesson_key: lessonKey } }),
   // The logged-out invite page: no sign-in, rate limited per address by the server. Never throws; a failure is a reason.
   previewFriendLeague: async (code: string): Promise<FriendPreview> => {
+    // A stalled connection ends as "network" after a few seconds, so the page shows its retry instead of loading forever.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), PUBLIC_READ_TIMEOUT_MS);
     try {
-      const response = await fetch(`${env.apiBaseUrl}/v1/sim/friend-leagues/preview/${encodeURIComponent(code)}`);
+      const response = await fetch(`${env.apiBaseUrl}/v1/sim/friend-leagues/preview/${encodeURIComponent(code)}`, { signal: controller.signal });
       return previewAnswer(response.status, await response.json().catch(() => null));
     } catch {
       return { ok: false, reason: "network" };
+    } finally {
+      clearTimeout(timeoutId);
     }
   },
   getSimGameOptions: () => authorizedRequest<SimGameTypes.SimGameOptionsResponse>("/v1/sim/games/options"),
@@ -5636,6 +5645,9 @@ export const api = {
       method: "POST",
       jsonBody: opts ? { mode: opts.mode ?? "team", once: opts.once ?? false, ...(opts.pickNo != null ? { pick_no: opts.pickNo } : {}) } : {},
     }),
+  /** Save the Auto draft choice (switch and mode) with the game. The same value twice changes nothing. */
+  putSimDraftAutoSetting: (gameId: string, setting: SimGameTypes.SimDraftAutoSetting) =>
+    authorizedRequest<SimGameTypes.SimGameEnvelope & { auto_draft?: SimGameTypes.SimDraftAutoSetting }>(`/v1/sim/games/${encodeURIComponent(gameId)}/draft/auto-draft`, { method: "PUT", jsonBody: setting }),
   putSimDraftQueue: (gameId: string, playerIds: string[]) =>
     authorizedRequest<SimGameTypes.SimGameEnvelope & { queue?: string[] }>(`/v1/sim/games/${encodeURIComponent(gameId)}/draft/queue`, { method: "PUT", jsonBody: { player_ids: playerIds } }),
   getSimGamePlayers: (gameId: string, query: string, signal?: AbortSignal) =>

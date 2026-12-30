@@ -34,6 +34,7 @@ import {
   clockExpired,
   clockSecondsLeft,
   clockStartAfterReturn,
+  clockStartFromServer,
   clockText,
   shouldAutoDraftNow,
   type AutoDraftMode,
@@ -92,6 +93,13 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   // AUTO DRAFT: one switch, usable at any time (the server makes each pick: queue first, then the mode).
   const [autoOn, setAutoOn] = useState(false);
   const [autoMode, setAutoMode] = useState<AutoDraftMode>(AUTO_DRAFT_DEFAULT_MODE);
+  // The Auto draft choice is saved with the game (server), so reopening on any device restores it. `saved` is the last value the server
+  // confirmed (a failed save puts the switch back to it); `want` is a newer tap waiting for the request in flight.
+  const autoSync = useRef<{ saved: { on: boolean; mode: AutoDraftMode }; want: { on: boolean; mode: AutoDraftMode } | null; saving: boolean }>({
+    saved: { on: false, mode: AUTO_DRAFT_DEFAULT_MODE },
+    want: null,
+    saving: false,
+  });
   const [turnStart, setTurnStart] = useState<{ pickNo: number; at: number }>({ pickNo: -1, at: 0 });
   const [now, setNow] = useState(() => Date.now());
   const [freshPickNos, setFreshPickNos] = useState<number[]>([]);
@@ -108,6 +116,31 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   useEffect(() => {
     callRef.current = call;
   });
+  const saveAuto = useCallback(
+    async (next: { on: boolean; mode: AutoDraftMode }) => {
+      const sync = autoSync.current;
+      setAutoOn(next.on);
+      setAutoMode(next.mode);
+      sync.want = next;
+      if (sync.saving) return;
+      sync.saving = true;
+      while (sync.want) {
+        const sending = sync.want;
+        sync.want = null;
+        const body = await callRef.current(() => api.putSimDraftAutoSetting(gameId, sending));
+        if (body) {
+          sync.saved = body.auto_draft ?? sending;
+        } else {
+          sync.want = null; // the call already said why; the switch goes back to what is really saved
+          setAutoOn(sync.saved.on);
+          setAutoMode(sync.saved.mode);
+          break;
+        }
+      }
+      sync.saving = false;
+    },
+    [gameId],
+  );
   useEffect(() => {
     const created = createQueueSaver({
       // Saved only once the server says so, so auto-pick never drafts from an older queue than the one shown without it being said.
@@ -143,6 +176,12 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
           dispatchQueue({ type: "set", ids: serverQueue });
         }
         queueLoaded.current = true;
+        const savedAuto = body.draft?.auto_draft;
+        if (savedAuto && !autoSync.current.saving && !autoSync.current.want) {
+          autoSync.current.saved = savedAuto;
+          setAutoOn(savedAuto.on);
+          setAutoMode(savedAuto.mode);
+        }
         if (body.draft) rememberPlayers(body.draft.your_roster, body.draft.picks);
         setLoadState("ready");
       })
@@ -252,10 +291,10 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       applyResult(body, true);
     } else {
       autoFiredFor.current = null;
-      setAutoOn(false); // a failed auto pick hands control back instead of retrying in a loop
+      void saveAuto({ on: false, mode: autoMode }); // a failed auto pick hands control back (and saves it) instead of retrying in a loop
       setTurnStart({ pickNo: draft?.pick_no ?? -1, at: Date.now() });
     }
-  }, [call, gameId, autoMode, draft?.pick_no, applyResult]);
+  }, [call, gameId, autoMode, draft?.pick_no, applyResult, saveAuto]);
 
   const turnNow = Boolean(draft?.on_the_clock?.is_you) && draft?.status === "in_progress";
   const completeNow = draft?.status === "complete";
@@ -276,7 +315,11 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [completeNow]);
-  if (turnNow && draft && turnStart.pickNo !== draft.pick_no) setTurnStart({ pickNo: draft.pick_no, at: now });
+  if (turnNow && draft && turnStart.pickNo !== draft.pick_no) {
+    // The server stamped when this pick went on the clock: show its seconds left (a person who was away gets a fresh full clock).
+    const t = Date.now();
+    setTurnStart({ pickNo: draft.pick_no, at: clockStartFromServer(draft.clock, t) ?? t });
+  }
   const secondsLeft = turnStart.pickNo === draft?.pick_no ? clockSecondsLeft(turnStart.at, now) : SIM_PICK_CLOCK_SECONDS;
   const busyNow = busy !== null;
   // The clock ran out: the queue first, then your mode.
@@ -319,7 +362,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
           ],
           activeKey: panel,
           onSelect: (key) => setPanel(key as Panel),
-          primary: draftChip ?? { key: "auto-pick", label: autoOn ? "Auto draft on" : "Auto draft", glyph: "recommended", disabled: draft.status === "complete" || busy === "pick", onPress: () => setAutoOn((v) => !v) },
+          primary: draftChip ?? { key: "auto-pick", label: autoOn ? "Auto draft on" : "Auto draft", glyph: "recommended", disabled: draft.status === "complete" || busy === "pick", onPress: () => void saveAuto({ on: !autoOn, mode: autoMode }) },
         }
       : null,
   );
@@ -522,7 +565,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
                 ) : (
                   <span className="text-sm font-bold">{AUTO_DRAFT_COPY.title}</span>
                 )}
-                <Toggle checked={autoOn} onChange={setAutoOn} label="Auto draft" stateLabel={onClock ? `${AUTO_DRAFT_COPY.title} ${autoOn ? "on" : "off"}` : autoOn ? "On" : "Off"} />
+                <Toggle checked={autoOn} onChange={(on) => void saveAuto({ on, mode: autoMode })} label="Auto draft" stateLabel={onClock ? `${AUTO_DRAFT_COPY.title} ${autoOn ? "on" : "off"}` : autoOn ? "On" : "Off"} />
               </div>
             ) : null}
             <SimRecentStrip
@@ -544,7 +587,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       ) : null}
       <SimDraftHero gameId={gameId} draft={draft} teams={game.settings.teams} slots={game.settings.slots} positions={simPositionsFor(game.settings.slots)} tick={ctx.tick} onOpen={ctx.openPlayer} />
       <section className="flex flex-col gap-2" aria-label="Auto draft mode" data-testid="auto-draft">
-        <PillRow ariaLabel="Auto draft mode" options={AUTO_DRAFT_MODES.map((m) => ({ label: m.label, value: m.value }))} active={autoMode} onSelect={(value) => setAutoMode(value as AutoDraftMode)} />
+        <PillRow ariaLabel="Auto draft mode" options={AUTO_DRAFT_MODES.map((m) => ({ label: m.label, value: m.value }))} active={autoMode} onSelect={(value) => void saveAuto({ on: autoOn, mode: value as AutoDraftMode })} />
         <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
           {autoOn ? AUTO_DRAFT_COPY.on : AUTO_DRAFT_COPY.off} {AUTO_DRAFT_COPY.order}
         </p>

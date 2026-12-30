@@ -3106,18 +3106,14 @@ def create_manual_league(body: ManualLeagueRequest, user: dict[str, Any] = Depen
     if saved_leagues.is_at_cap(existing, league_id=league_key, cap=cap):
         return {"ok": False, "reason": "at_cap", "cap": cap}
 
-    records, blob, error = manual_leagues.read_records(config, access_token, user_id)
-    if error:
-        return {"ok": False, "reason": "not_available", "cap": cap}
-    if len(records) >= manual_leagues.MAX_MANUAL_LEAGUES:
+    ok, store_reason = manual_leagues.store_record(config, access_token, user_id, league_key, record)
+    if store_reason == "too_many":
         return {
             "ok": False,
             "reason": "too_many_manual_leagues",
             "cap": cap,
             "message": f"You can keep up to {manual_leagues.MAX_MANUAL_LEAGUES} typed-in teams.",
         }
-    records[league_key] = record
-    ok, _write_error = manual_leagues.write_records(config, access_token, user_id, blob, records)
     if not ok:
         return {"ok": False, "reason": "not_available", "cap": cap}
     is_default = bool(body.make_default) or not saved_leagues.saved_league_ids(existing)
@@ -3126,8 +3122,7 @@ def create_manual_league(body: ManualLeagueRequest, user: dict[str, Any] = Depen
     )
     if not ok:
         # Never leave a team the caps do not count: undo the blob write.
-        records.pop(league_key, None)
-        manual_leagues.write_records(config, access_token, user_id, blob, records)
+        manual_leagues.store_record(config, access_token, user_id, league_key, None)
         return {"ok": False, "reason": "not_available", "cap": cap}
     manual_leagues.forget_snapshot(league_key, user_id)
     _forget_saved_leagues_cache(user_id)
@@ -3172,7 +3167,7 @@ def update_manual_league(league_id: str, body: ManualLeagueRequest, user: dict[s
     limited = _manual_rate_limited(user_id, "write", manual_leagues.WRITE_RATE_LIMIT)
     if limited is not None:
         return limited
-    record, records, blob, error = _manual_owned_record(user, league_id)
+    record, _records, _blob, error = _manual_owned_record(user, league_id)
     if error:
         return {"ok": False, "reason": "not_available"}
     if record is None:
@@ -3196,8 +3191,9 @@ def update_manual_league(league_id: str, body: ManualLeagueRequest, user: dict[s
         )
     except manual_leagues.ManualLeagueError as exc:
         return _manual_error(exc)
-    records[league_id] = updated
-    ok, _write_error = manual_leagues.write_records(config, access_token, user_id, blob, records)
+    ok, store_reason = manual_leagues.store_record(config, access_token, user_id, league_id, updated, must_exist=True)
+    if store_reason == "not_found":
+        return _manual_not_found()
     if not ok:
         return {"ok": False, "reason": "not_available"}
     if updated["name"] != record.get("name"):
@@ -3717,10 +3713,7 @@ def remove_saved_league(
     free_tier_ledger.release_league_claims(user_id)
     if manual_leagues.is_league_key(normalized):
         # A typed-in team also owns a stored roster in the caller's own settings; it goes with its saved row.
-        records, blob, read_error = manual_leagues.read_records(config, access_token, user_id)
-        if not read_error and normalized in records:
-            records.pop(normalized, None)
-            manual_leagues.write_records(config, access_token, user_id, blob, records)
+        manual_leagues.store_record(config, access_token, user_id, normalized, None)
         manual_leagues.forget_snapshot(normalized, user_id)
 
     # The removed league was the account's default — promote the next
@@ -6592,30 +6585,37 @@ def post_live_draft_trade_evaluator(
                 league_id, pick_summary, league_settings=settings
             )
 
+    unresolved: list[str] = []
+
     def build_assets(pick_keys: list[str], player_ids: list[str]) -> list[dict[str, Any]]:
         assets: list[dict[str, Any]] = []
-        for key in pick_keys:
+        for key in dict.fromkeys(pick_keys):
             option = option_by_key.get(key)
             if option is None:
+                unresolved.append(str(key))
                 continue
             assets.append(
                 live_draft_trade_evaluator.pick_asset_for_option(
                     option, season=season, draft_pick_assets=draft_pick_assets
                 )
             )
-        if player_ids and players_df is not None and not players_df.empty:
-            for player_id in player_ids:
+        for player_id in dict.fromkeys(player_ids):
+            asset = None
+            if players_df is not None and not players_df.empty:
                 asset = live_draft_trade_evaluator.drafted_player_asset(
                     player_id, df_players=players_df, score_field=score_field
                 )
-                if asset is not None:
-                    assets.append(asset)
+            if asset is None:
+                unresolved.append(str(player_id))
+            else:
+                assets.append(asset)
         return assets
 
     send_assets = build_assets(body.send_pick_keys, body.send_player_ids)
     receive_assets = build_assets(body.receive_pick_keys, body.receive_player_ids)
-    if not send_assets and not receive_assets:
-        return {"ok": True, "reason": "assets_not_found", "stale_pick_keys": []}
+    # Never score a partial package: one asset that cannot be valued makes the whole answer "not found".
+    if unresolved or (not send_assets and not receive_assets):
+        return {"ok": True, "reason": "assets_not_found", "stale_pick_keys": [], "unresolved": unresolved}
 
     result = live_draft_trade_evaluator.evaluate_trade(send_assets=send_assets, receive_assets=receive_assets)
 
@@ -10996,16 +10996,17 @@ def update_community_preferences(
     config = auth_supabase.get_supabase_config()
     access_token = str(user.get("_access_token") or "")
     user_id = str(user.get("id") or "")
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return {"ok": False, **_community_preferences_from_settings({})}
-    settings = dict(current.get("settings") or {})
-    settings["community_trades_opt_out"] = bool(body.opted_out)
-    payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    ok, error = account_store.upsert_user_settings(config, access_token, payload)
-    if not ok:
-        return {"ok": False, **_community_preferences_from_settings(settings)}
-    return {"ok": True, **_community_preferences_from_settings(settings)}
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return {"ok": False, **_community_preferences_from_settings({})}
+        settings = dict(current.get("settings") or {})
+        settings["community_trades_opt_out"] = bool(body.opted_out)
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        ok, error = account_store.upsert_user_settings(config, access_token, payload)
+        if not ok:
+            return {"ok": False, **_community_preferences_from_settings(settings)}
+        return {"ok": True, **_community_preferences_from_settings(settings)}
 
 
 # ---------------------------------------------------------------------------
@@ -13424,15 +13425,17 @@ def get_scouting_prospects(
     prospects, prospects_error = college_scouting.get_cached_all_prospects(config, access_token)
     aggregate, reports_error = college_scouting.get_cached_scouting_aggregate(config, access_token)
     watchlist_ids: list[str] = []
+    watchlist_error = ""
+    my_reports_error = ""
     if user_id:
-        watchlist_rows, _watchlist_error = account_store.fetch_rows(
+        watchlist_rows, watchlist_error = account_store.fetch_rows(
             config, access_token, college_scouting.WATCHLIST_TABLE, user_id=user_id
         )
         watchlist_ids = [str(row.get("prospect_id")) for row in watchlist_rows if row.get("prospect_id")]
 
     my_report_rows: list[dict[str, Any]] = []
     if user_id:
-        my_report_rows, _my_reports_error = account_store.fetch_rows(
+        my_report_rows, my_reports_error = account_store.fetch_rows(
             config, access_token, college_scouting.SCOUTING_REPORTS_TABLE, user_id=user_id
         )
     stats_by_prospect, _stats_error = college_scouting.get_cached_all_prospect_stats(config, access_token)
@@ -13464,6 +13467,9 @@ def get_scouting_prospects(
         "total_all": len(rows),
         "catalog_available": not bool(prospects_error),
         "reason": "scouting_reports_not_available" if reports_error else "",
+        # False when the person's own followed list or own grades could not be read: an empty star or a blank grade then
+        # means "unknown", not "none", so the clients pause following and grading until a re-read works.
+        "own_lists_available": not (watchlist_error or my_reports_error),
         "is_premium": is_pro,
         "upsell": None if is_pro else _COLLEGE_SCOUTING_UPSELL,
     }
@@ -13884,18 +13890,19 @@ def update_push_preference(
     config = auth_supabase.get_supabase_config()
     access_token = str(user.get("_access_token") or "")
     user_id = str(user.get("id") or "")
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return {"ok": False, "categories": _push_categories_from_settings({})}
-    settings = dict(current.get("settings") or {})
-    categories = _push_categories_from_settings(settings)
-    categories[body.category] = body.enabled
-    settings["push_categories"] = categories
-    payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    ok, error = account_store.upsert_user_settings(config, access_token, payload)
-    if not ok:
-        return {"ok": False, "categories": categories}
-    return {"ok": True, "categories": categories}
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return {"ok": False, "categories": _push_categories_from_settings({})}
+        settings = dict(current.get("settings") or {})
+        categories = _push_categories_from_settings(settings)
+        categories[body.category] = body.enabled
+        settings["push_categories"] = categories
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        ok, error = account_store.upsert_user_settings(config, access_token, payload)
+        if not ok:
+            return {"ok": False, "categories": categories}
+        return {"ok": True, "categories": categories}
 
 
 class UpdateNotificationPreferencesRequest(BaseModel):
@@ -13957,31 +13964,32 @@ def update_notification_preferences(
     config = auth_supabase.get_supabase_config()
     access_token = str(user.get("_access_token") or "")
     user_id = str(user.get("id") or "")
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return _notification_preferences_response({}, ok=False)
-    settings = dict(current.get("settings") or {})
-    if body.prefs:
-        problem = notification_prefs.validate_patch(
-            body.prefs,
-            valid_categories=valid_categories,
-            current=notification_prefs.prefs_from_settings(settings, valid_categories=valid_categories),
-        )
-        if problem:
-            raise HTTPException(status_code=422, detail=problem)
-    if body.categories:
-        categories = _push_categories_from_settings(settings)
-        categories.update(body.categories)
-        settings["push_categories"] = categories
-    if body.prefs:
-        settings[notification_prefs.SETTINGS_KEY] = notification_prefs.apply_patch(
-            notification_prefs.prefs_from_settings(settings, valid_categories=valid_categories),
-            body.prefs,
-            valid_categories=valid_categories,
-        )
-    payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    ok, error = account_store.upsert_user_settings(config, access_token, payload)
-    return _notification_preferences_response(settings if ok else (current.get("settings") or {}), ok=ok)
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return _notification_preferences_response({}, ok=False)
+        settings = dict(current.get("settings") or {})
+        if body.prefs:
+            problem = notification_prefs.validate_patch(
+                body.prefs,
+                valid_categories=valid_categories,
+                current=notification_prefs.prefs_from_settings(settings, valid_categories=valid_categories),
+            )
+            if problem:
+                raise HTTPException(status_code=422, detail=problem)
+        if body.categories:
+            categories = _push_categories_from_settings(settings)
+            categories.update(body.categories)
+            settings["push_categories"] = categories
+        if body.prefs:
+            settings[notification_prefs.SETTINGS_KEY] = notification_prefs.apply_patch(
+                notification_prefs.prefs_from_settings(settings, valid_categories=valid_categories),
+                body.prefs,
+                valid_categories=valid_categories,
+            )
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        ok, error = account_store.upsert_user_settings(config, access_token, payload)
+        return _notification_preferences_response(settings if ok else (current.get("settings") or {}), ok=ok)
 
 
 @app.post("/v1/notifications/opened")
@@ -14128,32 +14136,33 @@ def update_device_preferences(
     config = auth_supabase.get_supabase_config()
     access_token = str(user.get("_access_token") or "")
     user_id = str(user.get("id") or "")
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return {"ok": False, **_device_preferences_from_settings({})}
-    settings = dict(current.get("settings") or {})
-    if body.ui_density is not None:
-        settings["ui_density"] = body.ui_density
-    if body.theme_mode is not None:
-        settings["theme_mode"] = body.theme_mode
-    if body.last_league_id is not None:
-        settings["last_league_id"] = body.last_league_id
-    if body.last_league_name is not None:
-        settings["last_league_name"] = body.last_league_name
-    if body.experience_level is not None:
-        settings["experience_level"] = body.experience_level
-    if body.experience_goal is not None:
-        settings["experience_goal"] = body.experience_goal
-    if body.desk_layout is not None:
-        if body.desk_layout.get("reset") is True:
-            settings.pop("desk_layout", None)
-        else:
-            settings["desk_layout"] = desk_layout.layout_to_store(body.desk_layout)
-    payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    ok, error = account_store.upsert_user_settings(config, access_token, payload)
-    if not ok:
-        return {"ok": False, **_device_preferences_from_settings(settings)}
-    return {"ok": True, **_device_preferences_from_settings(settings)}
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return {"ok": False, **_device_preferences_from_settings({})}
+        settings = dict(current.get("settings") or {})
+        if body.ui_density is not None:
+            settings["ui_density"] = body.ui_density
+        if body.theme_mode is not None:
+            settings["theme_mode"] = body.theme_mode
+        if body.last_league_id is not None:
+            settings["last_league_id"] = body.last_league_id
+        if body.last_league_name is not None:
+            settings["last_league_name"] = body.last_league_name
+        if body.experience_level is not None:
+            settings["experience_level"] = body.experience_level
+        if body.experience_goal is not None:
+            settings["experience_goal"] = body.experience_goal
+        if body.desk_layout is not None:
+            if body.desk_layout.get("reset") is True:
+                settings.pop("desk_layout", None)
+            else:
+                settings["desk_layout"] = desk_layout.layout_to_store(body.desk_layout)
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        ok, error = account_store.upsert_user_settings(config, access_token, payload)
+        if not ok:
+            return {"ok": False, **_device_preferences_from_settings(settings)}
+        return {"ok": True, **_device_preferences_from_settings(settings)}
 
 
 # Decision Memory v1 ("structured picks," per explicit product direction —
@@ -14589,17 +14598,18 @@ def answer_direction_checkin(
     user_id = str(user.get("id") or "")
     if not user_id:
         return {"ok": False, "show": False, "reason": "not_available"}
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return {"ok": False, "show": False, "reason": "not_available"}
-    settings = direction_checkin.record_answer(
-        dict(current.get("settings") or {}), league_id, body.moment_key, body.action, datetime.now(timezone.utc)
-    )
-    ok, _error = account_store.upsert_user_settings(
-        config, access_token, account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    )
-    if not ok:
-        return {"ok": False, "show": False, "reason": "not_available"}
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return {"ok": False, "show": False, "reason": "not_available"}
+        settings = direction_checkin.record_answer(
+            dict(current.get("settings") or {}), league_id, body.moment_key, body.action, datetime.now(timezone.utc)
+        )
+        ok, _error = account_store.upsert_user_settings(
+            config, access_token, account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        )
+        if not ok:
+            return {"ok": False, "show": False, "reason": "not_available"}
     return _direction_checkin_response(league_id, user, settings=settings)
 
 
@@ -16790,20 +16800,21 @@ def set_desk_move_done(body: DeskMoveDoneRequest, user: dict[str, Any] = Depends
     access_token = str(user.get("_access_token") or "")
     user_id = str(user.get("id") or "")
     now_ms = int(time.time() * 1000)
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return {"ok": False, "done": {}}
-    settings = dict(current.get("settings") or {})
-    try:
-        settings[desk_moves.DONE_KEY] = desk_moves.mark_done(
-            settings.get(desk_moves.DONE_KEY), body.move_id, done=body.done, now_ms=now_ms
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return {"ok": False, "done": {}}
+        settings = dict(current.get("settings") or {})
+        try:
+            settings[desk_moves.DONE_KEY] = desk_moves.mark_done(
+                settings.get(desk_moves.DONE_KEY), body.move_id, done=body.done, now_ms=now_ms
+            )
+        except ValueError:
+            raise HTTPException(status_code=422, detail="move_id is not a move id.")
+        ok, _error = account_store.upsert_user_settings(
+            config, access_token, account_store.build_user_settings_payload(user_id=user_id, settings=settings)
         )
-    except ValueError:
-        raise HTTPException(status_code=422, detail="move_id is not a move id.")
-    ok, _error = account_store.upsert_user_settings(
-        config, access_token, account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    )
-    return {"ok": bool(ok), "done": desk_moves.done_ids(settings[desk_moves.DONE_KEY], now_ms=now_ms)}
+        return {"ok": bool(ok), "done": desk_moves.done_ids(settings[desk_moves.DONE_KEY], now_ms=now_ms)}
 
 
 def _gm_plan_outlook_items(
@@ -18017,16 +18028,17 @@ def set_league_keeper_settings(
     config = auth_supabase.get_supabase_config()
     access_token = str(user.get("_access_token") or "")
     user_id = str(user.get("id") or "")
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return {"ok": False, "round_penalty": 0}
-    settings = dict(current.get("settings") or {})
-    by_league = dict(settings.get("keeper_round_penalty_by_league") or {})
-    by_league[league_id] = body.round_penalty
-    settings["keeper_round_penalty_by_league"] = by_league
-    payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    ok, _ = account_store.upsert_user_settings(config, access_token, payload)
-    return {"ok": bool(ok), "round_penalty": body.round_penalty}
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return {"ok": False, "round_penalty": 0}
+        settings = dict(current.get("settings") or {})
+        by_league = dict(settings.get("keeper_round_penalty_by_league") or {})
+        by_league[league_id] = body.round_penalty
+        settings["keeper_round_penalty_by_league"] = by_league
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        ok, _ = account_store.upsert_user_settings(config, access_token, payload)
+        return {"ok": bool(ok), "round_penalty": body.round_penalty}
 
 
 def _stored_league_type_override(config: dict, user_id: str, access_token: str, league_id: str) -> str | None:
@@ -18325,19 +18337,20 @@ def set_league_type(
     config = auth_supabase.get_supabase_config()
     access_token = str(user.get("_access_token") or "")
     user_id = str(user.get("id") or "")
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return {"ok": False, "league_type": None}
-    settings = dict(current.get("settings") or {})
-    by_league = dict(settings.get("league_type_override_by_league") or {})
-    if value is None:
-        by_league.pop(league_id, None)
-    else:
-        by_league[league_id] = value
-    settings["league_type_override_by_league"] = by_league
-    payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    ok, _ = account_store.upsert_user_settings(config, access_token, payload)
-    return {"ok": bool(ok), "league_type": value}
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return {"ok": False, "league_type": None}
+        settings = dict(current.get("settings") or {})
+        by_league = dict(settings.get("league_type_override_by_league") or {})
+        if value is None:
+            by_league.pop(league_id, None)
+        else:
+            by_league[league_id] = value
+        settings["league_type_override_by_league"] = by_league
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        ok, _ = account_store.upsert_user_settings(config, access_token, payload)
+        return {"ok": bool(ok), "league_type": value}
 
 
 def _empty_my_team_needs_response(settings: dict[str, Any], *, reason: str) -> dict[str, Any]:

@@ -1,11 +1,11 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OverlayRuntime } from "./OverlayRuntime";
 import { SimGameContent } from "./SimGameContent";
 import { api } from "@/lib/api";
 import { __resetScrollLock } from "@/lib/scrollLock";
-import type { SimGame, SimGameOptionsResponse, SimGamePlayer, SimHomeResponse, SimLineupResponse, SimTeamRosterResponse } from "@/lib/simGame";
+import type { SimDraftState, SimGame, SimGameOptionsResponse, SimGamePlayer, SimHomeResponse, SimLineupResponse, SimTeamRosterResponse } from "@/lib/simGame";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/gm-game" }));
 
@@ -38,7 +38,7 @@ vi.mock("@/lib/supabase", () => ({
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   const names = [
-    "getSimGameOptions", "getSimLeagueTeams", "listSimGames", "createSimGame", "getSimGame", "deleteSimGame", "getSimDraft", "simDraftPick", "simDraftAuto",
+    "getSimGameOptions", "getSimLeagueTeams", "listSimGames", "createSimGame", "getSimGame", "deleteSimGame", "getSimDraft", "simDraftPick", "simDraftAuto", "putSimDraftAutoSetting",
     "putSimDraftQueue", "getSimGamePlayers", "getSimGamePlayer", "getSimGameTeam", "getSimHome", "getSimLineup", "putSimLineup", "autoSimLineup",
     "claimSimWaiver", "cancelSimWaiver", "cutSimPlayer", "previewSimTrade", "sendSimTrade", "getSimInbox", "respondSimInbox", "getSimBlock", "putSimBlock",
     "advanceSimGame", "revertSimWeek", "getSimLeague", "getSimLeagueRosters", "getSimTeamHistory", "getSimToOptions", "simToGame", "undoSimTo", "getSimGameResult",
@@ -711,13 +711,14 @@ describe("SimGameContent", () => {
   });
 
   describe("auto draft", () => {
-    async function openDraft() {
+    async function openDraft(draftExtra: Partial<SimDraftState> = {}) {
       const drafting = game({ status: "drafting", week: 0, phase: "draft", this_week: null, pending: null, you: { team_id: "3", name: "My Team", wins: 0, losses: 0, ties: 0, pf: 0, pa: 0, rank: null, seed: null } });
       const star = player("10", "RB", "Rory Runner");
       const draftState = {
         status: "in_progress" as const, pick_no: 3, round: 1, total_picks: 168, on_the_clock: { team_id: "3", name: "My Team", is_you: true },
-        your_pick_numbers: [3], picks_until_you: 0, queue: [], your_roster: [], picks: [], teams: [{ team_id: "3", name: "My Team", is_you: true }],
+        your_pick_numbers: [3], picks_until_you: 0, queue: [], your_roster: [], picks: [], teams: [{ team_id: "3", name: "My Team", is_you: true }], ...draftExtra,
       };
+      mocked.putSimDraftAutoSetting.mockImplementation(async (_id: string, setting: unknown) => ({ ok: true, reason: "", auto_draft: setting }));
       mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(drafting)] });
       mocked.getSimGame.mockResolvedValue({ ok: true, reason: "", game: drafting });
       mocked.getSimDraft.mockResolvedValue({ ok: true, reason: "", draft: draftState, available: { items: [], total: 0, page: 1, page_size: 1 }, hint: { player: star, why: "Best available for your need: RB" } });
@@ -743,6 +744,36 @@ describe("SimGameContent", () => {
       fireEvent.click(toggle);
       await waitFor(() => expect(mocked.simDraftAuto).toHaveBeenCalledTimes(1), { timeout: 3000 });
       expect(mocked.simDraftAuto).toHaveBeenCalledWith("g1", { mode: "team", once: true, pickNo: 3 });
+    });
+
+    it("the Auto draft choice is saved with the game, and restored when the game is reopened", async () => {
+      await openDraft();
+      const bar = await screen.findByTestId("auto-draft-bar");
+      fireEvent.click(within(bar).getByRole("switch", { name: /Auto draft/ }));
+      await waitFor(() => expect(mocked.putSimDraftAutoSetting).toHaveBeenCalledWith("g1", { on: true, mode: "team" }));
+      cleanup();
+      mocked.putSimDraftAutoSetting.mockClear();
+      mocked.simDraftAuto.mockClear();
+      await openDraft({ auto_draft: { on: true, mode: "value" } });
+      expect(within(await screen.findByTestId("auto-draft-bar")).getByRole("switch", { name: /Auto draft/ })).toBeChecked();
+      await waitFor(() => expect(mocked.simDraftAuto).toHaveBeenCalledWith("g1", { mode: "value", once: true, pickNo: 3 }), { timeout: 3000 });
+      expect(mocked.putSimDraftAutoSetting).not.toHaveBeenCalled(); // restoring is not a save
+    });
+
+    it("a failed save of the Auto draft switch puts it back and does not auto pick", async () => {
+      await openDraft();
+      mocked.putSimDraftAutoSetting.mockRejectedValue(new Error("offline"));
+      const toggle = within(await screen.findByTestId("auto-draft-bar")).getByRole("switch", { name: /Auto draft/ });
+      fireEvent.click(toggle);
+      await waitFor(() => expect(mocked.putSimDraftAutoSetting).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(toggle).not.toBeChecked());
+      await new Promise((r) => setTimeout(r, 1500));
+      expect(mocked.simDraftAuto).not.toHaveBeenCalled();
+    });
+
+    it("the pick clock shows the seconds the server says are left, not a fresh 1:30", async () => {
+      await openDraft({ clock: { seconds_left: 42, total: 90, away: false } });
+      await waitFor(() => expect(screen.getByTestId("pick-clock")).toHaveTextContent(/^On the clock 00:4[012]$/));
     });
 
     it("an expired pick clock auto picks once, with your queue and mode on the server", async () => {

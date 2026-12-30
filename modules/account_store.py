@@ -1,6 +1,11 @@
 from __future__ import annotations
 
-from typing import Any
+import contextlib
+import logging
+import threading
+import time
+import uuid
+from typing import Any, Iterator
 from urllib.parse import quote
 
 import requests
@@ -8,6 +13,7 @@ import requests
 from modules import auth_supabase
 from modules import supabase_http
 from modules import performance
+from modules import redis_cache
 
 USER_MANAGED_SETTINGS_BLOCKLIST = {
     "entitlement",
@@ -205,6 +211,53 @@ def build_saved_league_payload(
         "owner_id": _safe_text(owner_id),
         "is_default": bool(is_default),
     }
+
+
+_SETTINGS_LOCK_TTL_MS = 5000
+_SETTINGS_LOCK_WAIT_SECONDS = 3.0
+_SETTINGS_LOCK_POLL_SECONDS = 0.02
+_settings_local_locks: dict[str, threading.Lock] = {}
+_settings_local_guard = threading.Lock()
+_settings_logger = logging.getLogger("fantasygm.account_store")
+
+
+@contextlib.contextmanager
+def user_settings_write_lock(user_id: str) -> Iterator[None]:
+    """Hold a short per-user lock around a read, change, write of the account settings blob.
+
+    Every handler reads the whole settings JSON, changes its own key and writes the whole blob back, so two overlapping
+    writes would drop each other's key. The API runs several worker processes, so the lock is a short Redis key shared by
+    all of them, plus a thread lock inside this process. If Redis is down or slow, it fails open and the write goes ahead
+    unlocked (same as before the lock existed). The Redis key frees itself after a few seconds."""
+
+    uid = str(user_id or "")
+    if not uid:
+        yield
+        return
+    with _settings_local_guard:
+        local = _settings_local_locks.setdefault(uid, threading.Lock())
+    with local:
+        client = None
+        key = f"lock:user_settings:{uid}"
+        token = uuid.uuid4().hex.encode()
+        held = False
+        try:
+            client = redis_cache.get_redis_client()
+            deadline = time.monotonic() + _SETTINGS_LOCK_WAIT_SECONDS
+            while True:
+                if client.set(key, token, nx=True, px=_SETTINGS_LOCK_TTL_MS):
+                    held = True
+                    break
+                if time.monotonic() >= deadline:
+                    break
+                time.sleep(_SETTINGS_LOCK_POLL_SECONDS)
+        except redis_cache.RedisError:
+            _settings_logger.warning("Redis unavailable for the settings lock; writing unlocked.", exc_info=True)
+        try:
+            yield
+        finally:
+            if held and client is not None:
+                redis_cache._release_lock(client, key, token)
 
 
 def build_user_settings_payload(*, user_id: str, settings: dict | None = None) -> dict:

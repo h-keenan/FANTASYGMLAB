@@ -47,6 +47,19 @@ describe("RankingsBoard", () => {
     expect(fetchSpy).toHaveBeenCalledWith("/api/public-rating-history/9");
   });
 
+  it("does not remember a failed history read: Try again asks once more and shows the chart", async () => {
+    const good = { ok: true, json: async () => ({ status: "ok", points: [{ date: "2026-10-01", rating: 90 }, { date: "2026-12-01", rating: 93 }] }) };
+    const fetchSpy = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(good);
+    vi.stubGlobal("fetch", fetchSpy);
+    render(<RankingsBoard tiers={groupTiers([mk("77", 1, 9000, "Elite")])} otherLabel="Superflex" positionUpper="WR" />);
+    fireEvent.click(screen.getByText("Player 77"));
+    expect(await screen.findByText(/Couldn't load his history/)).toBeTruthy();
+    expect(screen.queryByText("History is not available for him yet.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByTestId("rank-sparkline")).toBeTruthy();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
   it("omits the age-curve line and meta phrase when there is no curve data", () => {
     render(<RankingsBoard tiers={groupTiers([mk("4", 1, 9000, "Elite", { age_phase: null, prime_window: null })])} otherLabel="Superflex" positionUpper="WR" />);
     fireEvent.click(screen.getByText("Player 4"));
