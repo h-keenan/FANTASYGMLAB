@@ -329,8 +329,8 @@ LIGHT_MODE_TOKENS: dict[str, str] = {
     "--color-prestige-starter": "#34404C",  # 8.95:1 — highest non-elite tier, darkest/strongest
     "--color-prestige-contributor": "#48545F",  # 6.55:1
     "--color-prestige-development": "#525E69",  # 5.61:1
-    "--color-prestige-depth": "#535E69",  # 5.59:1 — lowest tier, still clears AA (a hair lighter than development, so the ladder still steps)
-    "--color-prestige-replacement": "#A43539",  # 5.64:1 — distinct shade from --color-danger, same as dark's #ef6a6a vs #ef4444 split
+    "--color-prestige-depth": "#535E69",  # 5.59:1, lowest tier, still clears AA (a hair lighter than development, so the ladder still steps)
+    "--color-prestige-replacement": "#A43539",  # 5.64:1, distinct shade from --color-danger, same as dark's #ef6a6a vs #ef4444 split
 
     # Position identity. Byte-identical to mobile's positionColorsLight
     # (mobile/src/theme.ts; 2026-12-30 re-tuned so QB/RB/WR/TE text clears 4.5:1 on every web surface, darkest #cbd8e1)
