@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import AppText from './AppText';
 import Button from './Button';
@@ -49,6 +51,7 @@ import {
   type SimLobbyTab,
   type SimLobbyVisibility,
 } from '../lib/simLobby';
+import type { RootStackParamList } from '../navigation/RootNavigator';
 import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -146,6 +149,7 @@ export function SimLobbyHubView({ onOpen, onCreate }: { onOpen: (code: string) =
 
 export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) => void }) {
   const styles = useLobbyStyles();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [options, setOptions] = useState<SimLobbyOptions | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -233,6 +237,7 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
         </View>
         <AppText style={styles.body}>{lobbyPremiumNote()}</AppText>
         <AppText style={styles.strong}>{lobbyFreeSeasonLine(options)}</AppText>
+        {options.can_create ? null : <Button label="See Pro" variant="secondary" onPress={() => navigation.navigate('Paywall')} />}
       </Surface>
       {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
       <Button label="Create league" loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onPress={() => void create()} />
