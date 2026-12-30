@@ -659,7 +659,7 @@ Where this differs from or settles the design doc:
   (no DEF/IDP), kickers drafted only in the last three rounds.
 - Playoffs: 6 of 12 (4 of 8) with a fixed bracket (no reseed), seeds 1-2 bye.
   Week 17 is the final. No consolation bracket.
-- Waiver priority is the standings (worst first), not rolling; user claims and AI
+- Waiver priority is the standings (worst first) in solo and ranked play; a friend league can pick another rule ("Waiver rules" below). User claims and AI
   claims share it. A claim may start the player (`start_slot`).
 - Trade acceptance is `value gain + lineup need + persona noise > threshold`
   (convex value, the same idea as the season engine), then a fair-floor check
@@ -1130,8 +1130,34 @@ are in the league summary and home; `next_due_at` and `commands_close_at` are nu
 `game_time_changed`, `game_pushed_back`, `league_paused`, `league_resumed`, `member_removed`, `seat_to_ai`, `seat_opened`, `seat_closed`, `member_invited_back`,
 `seat_filled`, and the existing `host_changed` (reason `transferred`). A line that names a team stores its id and is filled in at read time, so a name hidden later stays hidden.
 
-**What the engine cannot do, so there is no setting for it.** Waiver rules: the engine has one mode, worst record first, so nothing is offered. The playoff
+**What the engine cannot do, so there is no setting for it.** The playoff
 field and draft order cannot change after the draft: the schedule, bracket and draft are built from them. Trades between two people are below.
+
+### Waiver rules (friend leagues only; no SQL, nothing new is stored outside `rules` and the event log)
+
+The commissioner picks one rule before the draft; it is fixed at the draft like the playoff field and shown to everyone before joining.
+1. `worst` (default): claims settle worst record first, exactly as before. A default league has no waiver field anywhere (rules, snapshot, state, answers), so its digests and replays are unchanged.
+2. `rolling`: the start order is the reverse of the draft order. A team that wins a claim goes to the back; a claim that fails keeps its place.
+3. `bidding`: every team has a season budget (`100` or `200`, "12 of 100 left"; it is a game number, not money). A claim carries a hidden whole-number `bid` (0 allowed). Per night, each team's claims settle in its own order
+   and the highest bid among the first live claims of the teams wins and pays its bid. Ties go to the worse record, then the stable coin from the league seed. A claim that cannot go through (taken, roster full, drop not owned,
+   bid above what is left at that moment) is written off first and costs nothing. Several claims by one team re-check money and roster each time.
+
+**Body keys** on `POST /v1/sim/lobbies/{code}/settings` (commissioner, before the draft): `waiver_mode` (`worst|rolling|bidding`), `waiver_budget` (`100|200`, only with bidding). Stored in the league row's `rules` JSON as
+`{"waiver": {"mode": "rolling"}}` or `{"waiver": {"mode": "bidding", "budget": 100}}`, and only when not the default. Frozen into the snapshot's `settings` (`waiver_mode`, `waiver_budget`, again only when non-default) when the league starts.
+`GET /lobbies/{code}` and the options answer carry `rules.waiver` = `{current, budget, text, editable, choices: [{id, text, detail}], budgets}`; a started league's `rules_view` has `{current, budget, text, locked}`.
+Change line: "The commissioner changed Waiver rule from X to Y."
+
+**State** is not stored: `GameState.wire` is folded from `waiver_result` events (`rolled: true` moves a team to the back; `paid: n` takes n off a budget; `bid` is on every bidding result). It starts from the snapshot
+(rolling: reverse of the draft order; bidding: the full budget per team) and is empty, and left out of `digest()`, in a default league. A seat taken over by a person or an AI GM keeps its place and budget, because both belong to the team id.
+`waiver_claim` events carry `bid` only in bidding leagues. A resumed tick or a replay gives the same answer.
+
+**Routes and fields.** `POST /leagues/{id}/command` `{kind: "claim", add, drop, start_slot, bid}`: 422-style reasons `no_bidding` ("This league does not take bids."), `bid_invalid`, `bid_too_high` (with `left`). `GET .../lineup` and `GET .../free-agents` add
+`wire` for non-default rules (`{mode: "rolling", place, of, text}` or `{mode: "bidding", budget_total, budget_left, text}`) and your own pending claims add `bid`. New member-only `GET /leagues/{id}/transactions` ->
+`{ok, week, mode, you: wire, last_night: {week, claims: [{add, drop, ok, text, bid?}]}, items: [{week, team_id, team_name, is_you, add, drop, bid?}]}`: the winning adds (with the paid bid) of the whole league, plus only YOUR OWN claims from the last game, won or lost.
+Nobody else's pending bid, losing bid or claim is in any answer (lineup, free agents, home, standings, results, recaps, transactions, events); a stranger gets `league_not_found` / `not_member`.
+
+**AI GMs** claim as before and, in a bidding league, bid from the claim's own gain and urgency (an emergency fill bids more than an upgrade, depth bids 0), paced by money left over weeks left, never more than a third of what is left,
+with a seeded wobble from the `gbid` stream. They never read a person's claim or bid.
 
 ### Trades between two people (`docs/supabase_sim_trades.sql`, NOT RUN anywhere yet)
 

@@ -20,6 +20,7 @@ import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from './si
 import type { CommissionerResponse } from './simFriendCommissioner';
 import type { TradeCentre, TradeResponse } from './simFriendTrades';
 import type { FriendEditResponse, FriendPoolResponse, FriendQueueResponse, FriendSettingsEditBody } from './simFriendLeague';
+import type { WaiverLog } from './simFriendWaivers';
 import type { LeagueCommandResponse, LeagueEnvelope, LeagueFreeAgentsResponse, LeagueHomeResponse, LeagueJoinResponse, LeagueLineupResponse, LeagueListResponse, LeagueOptions } from './simLeagues';
 import type { ReactionsResponse } from './simReactions';
 import type { BoardScope, LeaderboardResponse, MyRankResponse, ProfileResponse } from './simLeagueRanks';
@@ -4844,6 +4845,7 @@ export const api = {
   joinLeague: (id: string, teamName: string) =>
     authorizedRequest<LeagueJoinResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/join`, { method: "POST", jsonBody: { team_name: teamName } }),
   leaveLeague: (id: string) => authorizedRequest<LeagueEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/leave`, { method: "POST", jsonBody: {} }),
+  getLeagueTransactions: (id: string) => authorizedRequest<WaiverLog>(`/v1/sim/leagues/${encodeURIComponent(id)}/transactions`),
   getLeagueLineup: (id: string) => authorizedRequest<LeagueLineupResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/lineup`),
   getLeagueFreeAgents: (id: string, q: { q?: string; pos?: string; page?: number; pageSize?: number }) => {
     const params = new URLSearchParams();

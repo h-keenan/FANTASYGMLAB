@@ -5,6 +5,7 @@
 // Only what the server sends is shown. Ranks, the leaderboard and public profiles live in simLeagueRanks.ts.
 import { simGradeCompare, type SimGradeInput } from "./simGrade.ts";
 import type { FriendLeagueExtras } from "./simFriendLeague.ts";
+import type { LeagueWire } from "./simFriendWaivers.ts";
 import type { TradeCounters } from "./simFriendTrades.ts";
 import type { LeagueResult } from "./simLeagueRanks.ts";
 import type { ReactionsBlock } from "./simReactions.ts";
@@ -196,6 +197,8 @@ export interface LeagueClaim {
   add: LeaguePlayer;
   drop: LeaguePlayer | null;
   start_slot: string | null;
+  /** Your own hidden bid, only in a league that bids. */
+  bid?: number;
 }
 
 export interface LeagueLineupResponse extends LeagueEnvelope {
@@ -204,6 +207,8 @@ export interface LeagueLineupResponse extends LeagueEnvelope {
   bench: LeaguePlayer[];
   claims: LeagueClaim[];
   set_by_hand: boolean;
+  /** Your place in the claim order or your budget left, only in a league that plays a waiver rule other than the default. */
+  wire?: LeagueWire;
 }
 
 export interface LeagueDropCandidate extends LeaguePlayer {
@@ -228,6 +233,7 @@ export interface LeagueFreeAgentsResponse extends LeagueEnvelope {
   page: number;
   page_size: number;
   roster: { size: number; limit: number; drop_candidates: LeagueDropCandidate[] };
+  wire?: LeagueWire;
 }
 
 // ----------------------------------------------------------------------------------------------- page state mapping
@@ -295,6 +301,8 @@ const REASONS: Record<string, string> = {
   week_mismatch: "The week moved on. Pulling the latest.",
   not_in_league: "Time in a shared league moves only on the nightly clock.",
   roster_full: "Your roster is full. Pick a player to drop with this claim.",
+  bid_invalid: "Put in a bid as a whole number. 0 is allowed.",
+  no_bidding: "This league does not take bids.",
   busy: "Busy right now. Try again.",
   sim_storage_unavailable: "Ranked leagues are not available yet.",
   not_reportable: "That team name can not be reported.",
@@ -521,7 +529,7 @@ export function reportBody(teamId: string, reason: string): { team_id: string; r
 export type LeagueCommand =
   | { kind: "check_in" }
   | { kind: "lineup"; slots: [string, string | null][] }
-  | { kind: "claim"; add: string; drop?: string | null; start_slot?: string | null }
+  | { kind: "claim"; add: string; drop?: string | null; start_slot?: string | null; bid?: number }
   | { kind: "cancel_claim"; id: string }
   | { kind: "cut"; player: string };
 
@@ -561,7 +569,7 @@ export function commandBody(cmd: LeagueCommand, expectedWeek: number, commandId:
 export function commandIntent(cmd: LeagueCommand): string {
   switch (cmd.kind) {
     case "claim":
-      return `claim:${cmd.add}:${cmd.drop ?? ""}`;
+      return `claim:${cmd.add}:${cmd.drop ?? ""}:${cmd.bid ?? ""}`;
     case "cancel_claim":
       return `cancel:${cmd.id}`;
     case "cut":

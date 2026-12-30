@@ -11,6 +11,7 @@ import type { FriendEditResponse, FriendPoolResponse, FriendQueueResponse, Frien
 import type { CommissionerResponse } from "@/lib/simFriendCommissioner";
 import type { TradeCentre, TradeResponse } from "@/lib/simFriendTrades";
 import type { LeagueCommandResponse, LeagueEnvelope, LeagueFreeAgentsResponse, LeagueHomeResponse, LeagueJoinResponse, LeagueLineupResponse, LeagueListResponse, LeagueOptions } from "./simLeagues";
+import type { WaiverLog } from "./simFriendWaivers";
 import type { ReactionsResponse } from "./simReactions";
 import type { BoardScope, LeaderboardResponse, MyRankResponse, ProfileResponse } from "./simLeagueRanks";
 import type { DailyBoardResponse, DailyTodayResponse, DailyWhich } from "./simDaily";
@@ -5610,6 +5611,7 @@ export const api = {
     params.set("page_size", String(q.pageSize ?? 25));
     return authorizedRequest<LeagueFreeAgentsResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/free-agents?${params.toString()}`);
   },
+  getLeagueTransactions: (id: string) => authorizedRequest<WaiverLog>(`/v1/sim/leagues/${encodeURIComponent(id)}/transactions`),
   sendLeagueCommand: (id: string, body: Record<string, unknown>) =>
     authorizedRequest<LeagueCommandResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/commands`, { method: "POST", jsonBody: body }),
   reportLeagueName: (id: string, teamId: string, reason: string) =>

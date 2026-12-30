@@ -14,6 +14,8 @@ import PositionBadge from './PositionBadge';
 import RefreshFailedStrip from './RefreshFailedStrip';
 import SectionHeading from './SectionHeading';
 import { Sheet } from './Sheet';
+import { SimBidField } from './SimBidField';
+import { SimLeagueWaiverLog } from './SimLeagueWaiverLog';
 import { SkeletonCard } from './Skeleton';
 import Surface from './GlassCard';
 import Tag from './Tag';
@@ -23,6 +25,7 @@ import { LeaguePlayerPhoto, LeaguePlayerRow, LeagueScroll, useLeagueStyles } fro
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
 import { api } from '../lib/api';
 import { friendLineupTitle } from '../lib/simFriendLeague';
+import { OVER_COMMITTED_NOTE, bidFrom, bidMax, claimSubtitle, claimsStanding, overCommitted, wireLine } from '../lib/simFriendWaivers';
 import { simErrorText } from '../lib/simErrorText';
 import { useLatestGate } from '../lib/useLatestGate';
 import {
@@ -36,7 +39,6 @@ import {
   LEAGUE_REFRESH_ERROR,
   LEAGUE_TAKE_BACK,
   assignSlot,
-  claimLine,
   claimedMessage,
   commandsClosed,
   isLeaguesOff,
@@ -196,15 +198,16 @@ export function SimLeagueLineupView({ id, onPlayers }: { id: string; onPlayers: 
         </Surface>
       )}
       <SectionHeading title="Waiver claims" caption={CLAIMS_NOTE} />
+      {claimsStanding(server.wire) ? <AppText style={styles.strong} testID="league-wire">{claimsStanding(server.wire)}</AppText> : null}
       {server.claims.length === 0 ? (
         <AppText style={styles.body}>No claims this week.</AppText>
       ) : (
         <Surface padding="none">
-          {server.claims.map((c) => (
+          {server.claims.map((c, i) => (
             <LeaguePlayerRow
               key={c.id}
               player={c.add}
-              subtitle={claimLine(c)}
+              subtitle={claimSubtitle(c, i, server.claims.length, server.wire)}
               action={
                 <ConfirmInPlace
                   label="Cancel claim"
@@ -228,6 +231,7 @@ export function SimLeagueLineupView({ id, onPlayers }: { id: string; onPlayers: 
           ))}
         </Surface>
       )}
+      {overCommitted(server.claims, server.wire) ? <AppText style={styles.body} accessibilityLiveRegion="polite">{OVER_COMMITTED_NOTE}</AppText> : null}
       <Button label={LEAGUE_FIND_PLAYERS} variant="secondary" onPress={onPlayers} />
       <Sheet open={pick !== null} onClose={() => setPick(null)} title={pick !== null ? `Pick for ${names[pick]}` : 'Pick a player'}>
         {pick !== null ? (
@@ -271,6 +275,8 @@ export function SimLeaguePlayersView({ id, onLineup }: { id: string; onLineup: (
   const [loadingMore, setLoadingMore] = useState(false);
   const [target, setTarget] = useState<LeagueFreeAgent | null>(null);
   const [drop, setDrop] = useState<string | null>(null);
+  const [bidText, setBidText] = useState('0');
+  const [logVersion, setLogVersion] = useState(0);
   const week = home.data?.ok ? ((home.data.league as { week?: number } | undefined)?.week ?? null) : null;
 
   useEffect(() => {
@@ -322,15 +328,21 @@ export function SimLeaguePlayersView({ id, onLineup }: { id: string; onLineup: (
   const closed = commandsClosed(home.data?.ok ? (home.data.league as { commands_close_at?: string | null }).commands_close_at : null, now);
   const full = meta ? rosterFullNote(meta.roster) : null;
   const claimWeek = meta?.week ?? week ?? 1;
+  const wire = meta?.wire ?? null;
+  const standing = wireLine(wire);
+  const max = bidMax(wire);
+  const bid = max === null ? null : bidFrom(bidText, max).value;
+  const needBid = max !== null && bid === null;
 
   const claim = async () => {
-    if (!target) return;
-    const out = await cmd.run({ kind: 'claim', add: target.id, drop }, claimWeek);
+    if (!target || needBid) return;
+    const out = await cmd.run({ kind: 'claim', add: target.id, drop, ...(bid === null ? {} : { bid }) }, claimWeek);
     if (!out) return;
     if (out.kind === 'done') {
       notify(claimedMessage(target.name, drop ? (meta?.roster.drop_candidates.find((p) => p.id === drop)?.name ?? null) : null), 'success');
       setTarget(null);
       setDrop(null);
+      setLogVersion((n) => n + 1);
       void fetchPage(1, true);
     } else {
       notify(out.message, 'error');
@@ -352,6 +364,7 @@ export function SimLeaguePlayersView({ id, onLineup }: { id: string; onLineup: (
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.wrap}>
         {FA_POSITIONS.map((p) => <Chip key={p.key || 'all'} label={p.label} selected={pos === p.key} onPress={() => setPos(p.key)} />)}
       </ScrollView>
+      {standing ? <AppText style={styles.strong} testID="league-wire">{standing}</AppText> : null}
       {closed ? <AppText style={styles.body} accessibilityLiveRegion="polite">{CLOSED}</AppText> : null}
       {ai ? <AppText style={styles.body}>An AI GM is running your team. A claim puts you back in control.</AppText> : null}
       {phase === 'loading' ? (
@@ -368,7 +381,7 @@ export function SimLeaguePlayersView({ id, onLineup }: { id: string; onLineup: (
               <LeaguePlayerRow
                 key={p.id}
                 player={p}
-                action={p.claim_queued ? <Tag label="Claim in" tone="accent" /> : <Button label="Claim" size="sm" variant="secondary" accessibilityLabel={`Claim ${p.name}`} disabled={closed || cmd.busy} onPress={() => { setTarget(p); setDrop(null); }} />}
+                action={p.claim_queued ? <Tag label="Claim in" tone="accent" /> : <Button label="Claim" size="sm" variant="secondary" accessibilityLabel={`Claim ${p.name}`} disabled={closed || cmd.busy} onPress={() => { setTarget(p); setDrop(null); setBidText('0'); }} />}
               />
             ))}
           </Surface>
@@ -379,17 +392,19 @@ export function SimLeaguePlayersView({ id, onLineup }: { id: string; onLineup: (
           )}
         </>
       )}
+      {wire ? <SimLeagueWaiverLog id={id} version={logVersion} /> : null}
       <Button label="Back to lineup" variant="secondary" onPress={onLineup} />
       <Sheet
         open={target !== null}
         onClose={() => setTarget(null)}
         title={target ? `Claim ${target.name}` : 'Claim'}
         description="Claims settle at game time. You can drop a player with the claim."
-        footer={<Button label={drop ? 'Claim and drop' : 'Claim'} loading={cmd.busy} disabled={closed} disabledReason={closed ? CLOSED : undefined} onPress={() => void claim()} />}
+        footer={<Button label={drop ? 'Claim and drop' : 'Claim'} loading={cmd.busy} disabled={closed || needBid} disabledReason={closed ? CLOSED : needBid ? 'Put in a bid first.' : undefined} onPress={() => void claim()} />}
       >
         <View style={styles.stack}>
           {target ? <LeaguePlayerRow player={target} divider={false} /> : null}
           {full ? <AppText style={styles.warn} accessibilityLiveRegion="polite">{full}</AppText> : null}
+          {max !== null ? <SimBidField value={bidText} max={max} onChange={setBidText} /> : standing ? <AppText style={styles.body}>{standing}</AppText> : null}
           <SectionHeading title="Drop a player" caption="Optional" />
           <Surface padding="none">
             <ListRow title={drop === null ? 'Keep everyone (selected)' : 'Keep everyone'} chevron={false} onPress={() => setDrop(null)} />
