@@ -26,7 +26,7 @@ import type { SimMoveHandle } from './SimMoveStrip';
 import CompactModule from './CompactModule';
 import { SimTeamProfileHero } from './SimTeamProfileHero';
 import { simBenchParts, simLineupParts } from '../lib/simSummaries';
-import { SimFold, SimPlayerChip, SimPlayerLine, SimRosterLine, SimSectionTitle, SimSheet, SimStat, SimTeamLink, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
+import { SIM_PLAYER_ROW_HEIGHT, SimFold, SimPlayerChip, SimPlayerLine, SimRosterLine, SimSectionTitle, SimSheet, SimStat, SimTeamLink, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import {
@@ -442,7 +442,7 @@ export function ClaimSheet({
         ) : null}
         <ProgressiveRows
           items={roster}
-          rowHeight={64}
+          rowHeight={SIM_PLAYER_ROW_HEIGHT}
           renderItem={(p) => (
             <SimPlayerLine
               key={p.id}

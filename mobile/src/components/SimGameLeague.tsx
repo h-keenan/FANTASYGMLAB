@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 
 import HoldWhileClosing from './HoldWhileClosing';
 import AccentCard from './AccentCard';
@@ -86,6 +86,8 @@ export function SimStandingsList({ rows, playoffTeams }: { rows: SimStandingRow[
  */
 export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; names: Record<string, string>; youId?: string; onOpen: () => void }) {
   const { colors } = useThemeMode();
+  // On a small phone the fixed centre column left the team names about 50pt each: the centre narrows and its numbers step down.
+  const narrow = useWindowDimensions().width < 400;
   const mine = g.home === youId || g.away === youId;
   const mineTone = !mine || !g.winner ? 'accent' : g.winner === youId ? 'success' : 'muted';
   const status = simMatchupStatus(g);
@@ -101,9 +103,9 @@ export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; na
   );
   const score = (t: ReturnType<typeof side>) => (
     t.pts == null ? (
-      <AppText style={{ fontSize: FS.title, fontWeight: '600', color: colors.textPrimary }}>-</AppText>
+      <AppText style={{ fontSize: narrow ? FS.bodyLg : FS.title, fontWeight: '600', color: colors.textPrimary }}>-</AppText>
     ) : (
-      <CountUp value={t.pts} render={(text) => <AppText style={{ fontSize: FS.title, fontWeight: t.won ? '900' : '600', color: t.won ? colors.success : t.lost ? colors.textTertiary : colors.textPrimary }}>{text}</AppText>} />
+      <CountUp value={t.pts} render={(text) => <AppText style={{ fontSize: narrow ? FS.bodyLg : FS.title, fontWeight: t.won ? '900' : '600', color: t.won ? colors.success : t.lost ? colors.textTertiary : colors.textPrimary }}>{text}</AppText>} />
     )
   );
   return (
@@ -116,7 +118,7 @@ export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; na
       <AccentCard accent={mine ? simToneColor(mineTone, colors) : colors.borderStrong} compact>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           {team(left)}
-          <View style={{ width: 150, alignItems: 'center', gap: 4 }}>
+          <View style={{ width: narrow ? 112 : 150, alignItems: 'center', gap: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm }}>
               {score(left)}
               <AppText style={{ color: colors.textTertiary }}>–</AppText>

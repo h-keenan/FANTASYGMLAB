@@ -8,7 +8,7 @@ import HoldWhileClosing from './HoldWhileClosing';
 import AppText from './AppText';
 
 import { SimCollapse } from './SimGameDynastyParts';
-import { SimRosterLine, SimSheet, createSimStyles, type SimCtx } from './SimGameParts';
+import { SIM_PLAYER_ROW_HEIGHT, SimRosterLine, SimSheet, createSimStyles, type SimCtx } from './SimGameParts';
 import type { SimMoveHandle } from './SimMoveStrip';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
@@ -207,7 +207,7 @@ export function SimMakeRoomSheet({
       <View testID="make-room-list">
         <ProgressiveRows
           items={roster}
-          rowHeight={76}
+          rowHeight={SIM_PLAYER_ROW_HEIGHT}
           renderItem={(player) => (
             <SimRosterLine
               key={player.id}

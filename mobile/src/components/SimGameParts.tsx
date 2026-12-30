@@ -67,6 +67,9 @@ export function simToneColor(tone: SimGameTone, colors: ThemeColors): string {
 }
 
 /** What every game sub-screen needs from the controller (same shape as web). */
+/** Estimated height of one player row in a roster list that mounts progressively (the spacer under the rows already shown). One value for every such list. */
+export const SIM_PLAYER_ROW_HEIGHT = 76;
+
 export interface SimCtx {
   gameId: string;
   game: SimGame;
