@@ -52,6 +52,19 @@ EXTERNAL_IMPORTERS = {
     # these guards only name the sim path as an exclusion from their scan; they do not import it
     "tests/test_no_local_float_coercers.py": set(),
     "tests/test_no_age_literals_outside_age_profile.py": set(),
+    # the real NFL week tests drive the league clock, worker and the 2025 replay against the in-memory store (no network, no real data)
+    "tests/real_week_support.py": {
+        "modules.sim.inputs", "modules.sim.inputs.PlayerPool", "modules.sim.league_core", "modules.sim.league_store", "modules.sim.league_store.EPOCH", "modules.sim.league_store.InMemoryLeagueBackend", "modules.sim.league_store.LeagueStore", "modules.sim.league_store.iso", "modules.sim.real_clock", "modules.sim.real_data", "modules.sim.real_data.FileSource",
+    },
+    "tests/test_real_clock.py": {
+        "modules.sim.real_clock", "modules.sim.real_data", "modules.sim.real_data.FileSource",
+    },
+    "tests/test_real_week_holds.py": {
+        "modules.sim.friend_commissioner", "modules.sim.league_core", "modules.sim.league_store", "modules.sim.league_store.InMemoryLeagueBackend", "modules.sim.league_store.NFL_GAMES", "modules.sim.league_store.NFL_WEEK_STATS", "modules.sim.league_worker", "modules.sim.real_clock", "modules.sim.real_data", "modules.sim.real_week", "modules.sim.store", "modules.sim.store.SimStoreError",
+    },
+    "tests/test_real_week_replay.py": {
+        "modules.sim.game_engine", "modules.sim.game_state", "modules.sim.game_state.GameState", "modules.sim.game_state.apply_event", "modules.sim.league_core", "modules.sim.real_clock", "modules.sim.real_data", "modules.sim.real_data.FileSource", "modules.sim.real_week", "modules.sim.real_week.BYE", "modules.sim.real_week.CANCELLED", "modules.sim.real_week.NO_LINE", "modules.sim.real_week.PLAYED",
+    },
     # the latency benchmark drives the real router against the in-memory store (no network, no real data)
     "scripts/bench_sim_game.py": {
         "modules.sim.api", "modules.sim.game_state", "modules.sim.game_store", "modules.sim.inputs",
@@ -209,7 +222,8 @@ def test_only_adapter_files_touch_real_modules():
                 touching.add(path.name)
             if module.startswith("modules.") and not module.startswith("modules.sim"):
                 touching.add(path.name)
-    assert touching == {"inputs.py", "backend.py"}
+    # real_data.py and real_week.py (real NFL weeks) are adapters too: they read nflverse stats and score with modules/fantasy_scoring_engine.py
+    assert touching == {"inputs.py", "backend.py", "real_data.py", "real_week.py"}
 
 
 def test_sim_never_uses_streamlit_or_the_players_loaders_or_write_modes():
