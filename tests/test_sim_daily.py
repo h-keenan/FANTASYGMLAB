@@ -349,19 +349,14 @@ def test_finish_is_recorded_once_with_how_far_and_the_record():
     assert len([e for e in rig.events if e[2] == "daily_finished"]) == 1
 
 
-def test_the_finished_result_is_yielded_exactly_once_for_the_ledger(monkeypatch):
+def test_the_finished_result_is_yielded_exactly_once(monkeypatch):
     rig = Rig()
     gid = rig.start("a")["you"]["game_id"]
-    got: list = []
-    monkeypatch.setattr(play, "LEDGER_SINK", got.append)
     rig.play_out(gid)
     attempt = rig.store.attempt(TAKEOVER_DAY, "a")
-    assert len(got) == 1 and got[0].day_key == TAKEOVER_DAY and got[0].user_id == "a"
-    assert (got[0].finish, got[0].wins, got[0].losses) == (attempt["finish"], attempt["wins"], attempt["losses"])
     ctx = play.DailyCtx(store=rig.store, pool_loader=lambda s: None, compute=sim_api._compute_slot, now=lambda: rig.now)
     assert play.yield_finished_daily_result(ctx, attempt, {"playoff_result": "champion", "wins": 1, "losses": 1, "pf": 1.0}, rig.now) is None
-    rig.get("/daily")
-    assert len(got) == 1
+    assert not hasattr(play, "LEDGER_SINK")  # replaced by the idempotent rank row (settle) and its sweep
 
 
 def test_a_missed_finish_hook_is_picked_up_on_the_next_read(monkeypatch):
@@ -561,3 +556,338 @@ def test_no_em_dashes_or_seed_in_the_daily_sources():
     root = Path(__file__).resolve().parents[1]
     for rel in ("modules/sim/daily_core.py", "modules/sim/daily_store.py", "modules/sim/daily_play.py", "modules/sim/daily_api.py", "docs/supabase_sim_daily.sql"):
         assert "\u2014" not in (root / rel).read_text(encoding="utf-8"), rel
+
+
+# ------------------------------------------------------------------ rank points
+
+
+from modules.sim import league_ranks as ranks  # noqa: E402
+from modules.sim import league_results as results  # noqa: E402
+from modules.sim import league_moderation as moderation  # noqa: E402
+from modules.sim.league_store import RANK_TABLES, LeagueStore  # noqa: E402
+from modules.sim.daily_store import D_REPORTS  # noqa: E402
+
+RESULTS_T, PROFILES_T = RANK_TABLES
+
+
+def dctx(rig):
+    return play.DailyCtx(store=rig.store, pool_loader=lambda s: None, compute=sim_api._compute_slot, now=lambda: rig.now)
+
+
+def put_finished(rig, uid, finish, *, day=TAKEOVER_DAY, wins=9, points=1500, name=None, counts=True, settle=True, review="none"):
+    """A finished attempt written straight into the table (a person who played earlier), paid like a real finish."""
+
+    row = _attempt(day, uid, finish, wins, points, name=name or f"Team {uid}", counts=counts, review=review,
+                   finished=f"{day}T10:00:00Z")
+    row["ledger_at"] = None
+    rig.daily.tables.setdefault(ATTEMPTS, []).append(row)
+    if settle:
+        play.settle(dctx(rig), row)
+    return row
+
+
+def rank_rows(rig, kind="daily"):
+    return [r for r in rig.daily.tables.get(RESULTS_T, []) if r["kind"] == kind]
+
+
+def test_a_counting_season_pays_one_daily_rank_row_by_how_far_it_got():
+    pay = {"champion": 10, "final": 6, "semifinal": 3, "playoffs": 1, "missed": -3}
+    assert pay == ranks.DAILY_POINTS
+    rig = Rig()
+    for i, finish in enumerate(pay):
+        put_finished(rig, f"u{i}", finish)
+    rows = {r["user_id"]: r for r in rank_rows(rig)}
+    assert len(rows) == 5
+    for i, finish in enumerate(pay):
+        r = rows[f"u{i}"]
+        assert (r["kind"], r["source_key"], r["points"], r["playoff_pts"], r["record_pts"], r["draft_pts"]) == ("daily", TAKEOVER_DAY, pay[finish], pay[finish], 0, 0)
+        assert r["season"] == ranks.season_of(datetime.fromisoformat(TAKEOVER_DAY).date())
+    assert all(a["ledger_at"] for a in rig.daily.tables[ATTEMPTS])
+    assert len(rig.daily.tables[PROFILES_T]) == 5  # each person got an opaque public id
+
+
+def test_late_and_abandoned_seasons_pay_nothing():
+    rig = Rig()
+    put_finished(rig, "late", "champion", counts=False)
+    ab = _attempt(TAKEOVER_DAY, "gone", "missed", 0, 0, status="abandoned", counts=False)
+    rig.daily.tables.setdefault(ATTEMPTS, []).append(ab)
+    play.settle(dctx(rig), ab)
+    assert rank_rows(rig) == []
+    assert play.sweep_ledger(rig.store, rig.now)["settled"] == 0
+
+
+def test_a_real_finish_pays_through_the_game_and_the_page_shows_the_points():
+    rig = Rig()
+    gid = rig.start("a")["you"]["game_id"]
+    rig.play_out(gid)
+    attempt = rig.store.attempt(TAKEOVER_DAY, "a")
+    assert attempt["ledger_at"] and len(rank_rows(rig)) == 1 and rank_rows(rig)[0]["points"] == ranks.DAILY_POINTS[attempt["finish"]]
+    res = rig.get("/daily").json()["you"]["result"]
+    assert res["points_change"] == (max(0, ranks.DAILY_POINTS[attempt["finish"]]))  # ranks never go below 0
+    assert res["rank_before"]["points"] == 0 and res["rank_after"]["points"] == max(0, ranks.DAILY_POINTS[attempt["finish"]])
+
+
+def test_the_rank_row_is_idempotent_and_marked_last():
+    rig = Rig()
+    row = put_finished(rig, "a", "champion", settle=False)
+    ctx = dctx(rig)
+    assert play.settle(ctx, row) is True
+    row2 = {**row, "ledger_at": None}  # a crash between the write and the mark: the sweep finds it unmarked
+    rig.store.set_attempt(TAKEOVER_DAY, "a", {"ledger_at": None})
+    assert play.sweep_ledger(rig.store, rig.now) == {"ready": True, "settled": 1, "pending": 0}
+    assert play.settle(ctx, row2) is True and len(rank_rows(rig)) == 1
+    assert play.sweep_ledger(rig.store, rig.now)["settled"] == 0
+
+
+def test_missing_rank_tables_never_fail_a_finish_and_are_caught_up_later():
+    rig = Rig(missing=(RESULTS_T, PROFILES_T))
+    gid = rig.start("a")["you"]["game_id"]
+    done = rig.play_out(gid)
+    assert done["game"]["status"] == "complete"
+    row = rig.store.attempt(TAKEOVER_DAY, "a")
+    assert row["status"] == "finished" and row["counts"] is True and not row["ledger_at"]
+    page = rig.get("/daily").json()
+    assert page["reason"] == "" and page["you"]["result"]["points_change"] is None and page["you"]["result"]["rank_after"] is None
+    rig.daily.missing.clear()  # the tables get created
+    assert play.sweep_ledger(rig.store, rig.now)["settled"] == 1
+    assert rig.get("/daily").json()["you"]["result"]["points_change"] is not None
+    assert len(rank_rows(rig)) == 1
+    # and a database where even the daily tables are missing is reported by the sweep, not raised
+    gone = Rig(missing=(ATTEMPTS,))
+    assert play.sweep_ledger(gone.store, gone.now)["ready"] is False
+
+
+def test_the_league_worker_pass_sweeps_unpaid_daily_seasons(monkeypatch):
+    from modules.sim import league_core as core_l
+
+    monkeypatch.setenv("SIM_DAILY_ENABLED", "1")
+    rig = Rig()
+    put_finished(rig, "a", "semifinal", settle=False)
+    out = core_l.run_pass(LeagueStore(rig.daily), rig.now, lambda s: None)
+    assert out["daily_ledger"]["settled"] == 1 and len(rank_rows(rig)) == 1
+    monkeypatch.delenv("SIM_DAILY_ENABLED")
+    assert "daily_ledger" not in core_l.run_pass(LeagueStore(rig.daily), rig.now, lambda s: None)
+
+
+def test_a_person_with_only_daily_results_has_a_name_a_board_row_and_a_profile():
+    rig = Rig()
+    put_finished(rig, "solo", "champion", name="Solo Squad")
+    put_finished(rig, "other", "playoffs", name="Other Squad")
+    league = LeagueStore(rig.daily)
+    board = results.leaderboard(league, "other", "season", 1, 25, rig.now)
+    names = {e["team_name"]: e for e in board["entries"]}
+    assert "Solo Squad" in names and names["Solo Squad"]["name_hidden"] is False and names["Solo Squad"]["points"] == 10
+    pid = names["Solo Squad"]["public_id"]
+    profile = results.public_profile(league, "other", pid, rig.now)
+    assert profile is not None and profile["team_name"] == "Solo Squad"
+    assert (profile["leagues_finished"], profile["titles"], profile["daily_finished"], profile["daily_titles"]) == (0, 0, 1, 1)
+    assert profile["best_finish"] is None and profile["best_grade"] is None
+    assert not [b for b in profile["badges"] if b["kind"] in ("first_league", "champion", "best_draft")]
+    assert profile["daily_report"] == {"day_key": TAKEOVER_DAY, "already_reported": False}
+    mine = results.my_rank(league, "solo", rig.now)
+    assert (mine["has_rank"], mine["leagues_finished"], mine["titles"], mine["daily_finished"], mine["daily_titles"]) == (True, 0, 0, 1, 1)
+    assert mine["last_result"] is None and mine["last_daily"]["finish"] == "champion" and mine["last_daily"]["points_change"] == 10
+    assert mine["last_daily"]["rank"]["after"]["points"] == 10 and mine["last_daily"]["day_key"] == TAKEOVER_DAY
+
+
+def _league_row(uid, season, points, finished, name="League Team", result="playoffs", rid=0):
+    return {"kind": "league", "source_key": f"L-{uid}-{season}", "user_id": uid, "tid": "1", "team_name": name, "league_name": "Ranked",
+            "joined_at": "2027-01-01T00:00:00Z", "season": season, "finished_at": finished, "wins": 8, "losses": 6, "ties": 0,
+            "playoff_result": result, "draft_rank": 3, "trades": 0, "nights": 17, "ai_nights": 0, "autopilot": False, "record_pts": 6,
+            "playoff_pts": points, "draft_pts": 0, "points": points, "letter": "B", "grade": {"letter": "B", "rows": []}}
+
+
+def test_league_stats_stay_league_only_and_last_result_stays_the_last_league():
+    rig = Rig()
+    league = LeagueStore(rig.daily)
+    league.add_result(_league_row("p", 0, 60, "2027-01-20T00:00:00Z", result="champion"))
+    put_finished(rig, "p", "champion", day="2027-01-25")
+    mine = results.my_rank(league, "p", datetime(2027, 1, 26, tzinfo=UTC))
+    assert mine["leagues_finished"] == 1 and mine["titles"] == 1 and mine["daily_finished"] == 1 and mine["daily_titles"] == 1
+    assert mine["last_result"]["finish"] == "champion" and mine["last_result"]["points"]["total"] == 60
+    assert mine["last_daily"]["day_key"] == "2027-01-25"
+    assert mine["points"] == ranks.reset_points(60) + 10  # the season boundary between them resets once
+
+
+def test_daily_rows_of_a_new_season_do_not_move_this_season_while_the_old_one_plays():
+    """Season 0 = 2027-01-04..01-24, season 1 starts 01-25. Daily rows of season 1 arrive while season 0's last league is still playing:
+    "this season" stays season 0 until a league of season 1 finishes (or, with no league result at all, the daily rows decide)."""
+
+    rig = Rig()
+    league = LeagueStore(rig.daily)
+    league.add_result(_league_row("L1", 0, 60, "2027-01-20T00:00:00Z", result="champion"))
+    put_finished(rig, "L1", "playoffs", day="2027-01-26")
+    put_finished(rig, "D1", "champion", day="2027-01-26")  # daily only, season 1
+    now = datetime(2027, 1, 27, 12, tzinfo=UTC)
+    board = results.leaderboard(league, "L1", "season", 1, 25, now)
+    assert board["season"]["number"] == 1  # still season 0 (1-based number 1)
+    assert [e["points"] for e in board["entries"]] == [60]  # the daily-only person is not in season 0
+    again = results.leaderboard(league, "L1", "season", 1, 25, now)
+    assert again == board  # deterministic: the same rows give the same board
+    allt = results.leaderboard(league, "D1", "all_time", 1, 25, now)
+    assert {e["points"] for e in allt["entries"]} == {60, 10} and allt["you"]["points"] == 10
+    league.add_result(_league_row("L1", 1, 20, "2027-02-10T00:00:00Z", rid=2))  # a season 1 league finishes: now season 1 is live
+    later = results.leaderboard(league, "L1", "season", 1, 25, datetime(2027, 2, 11, tzinfo=UTC))
+    assert later["season"]["number"] == 2
+    got = {e["team_name"]: e["points"] for e in later["entries"]}
+    assert got["Team D1"] == 10 and got["League Team"] == ranks.reset_points(60) + 1 + 20  # the reset is applied once, then the daily and league rows
+    # with no league result at all, daily results alone decide the live season
+    solo = Rig()
+    put_finished(solo, "x", "champion", day="2027-01-26")
+    assert results.leaderboard(LeagueStore(solo.daily), "x", "season", 1, 25, now)["season"]["number"] == 2
+
+
+def test_a_daily_row_that_lands_before_a_late_league_row_is_refolded_not_double_counted():
+    rig = Rig()
+    league = LeagueStore(rig.daily)
+    put_finished(rig, "p", "champion", day="2027-01-26")
+    first = results.my_rank(league, "p", datetime(2027, 1, 27, tzinfo=UTC))["last_daily"]["rank"]["after"]["points"]
+    league.add_result(_league_row("p", 0, 100, "2027-01-24T00:00:00Z"))  # season 0's last league finishes late
+    mine = results.my_rank(league, "p", datetime(2027, 1, 28, tzinfo=UTC))
+    assert first == 10 and mine["points"] == ranks.reset_points(100) + 10 and mine["last_daily"]["points_change"] == 10
+
+
+# ------------------------------------------------------------------ names and reports
+
+
+def public_ids(rig, *uids):
+    return {u: LeagueStore(rig.daily).profile_of(u)["public_id"] for u in uids}
+
+
+def test_board_rows_carry_a_public_id_and_never_a_user_id():
+    rig = Rig()
+    put_finished(rig, "a", "champion", name="Alpha")
+    put_finished(rig, "b", "final", name="Bravo")
+    board = rig.get("/daily/leaderboard", "a").json()
+    ids = public_ids(rig, "a", "b")
+    assert [(r["name"], r["public_id"], r["name_hidden"]) for r in board["rows"]] == [("Alpha", ids["a"], False), ("Bravo", ids["b"], False)]
+    assert board["you"]["public_id"] == ids["a"] and board["report_reasons"]
+    assert "user_id" not in json.dumps(board) and '"a"' not in json.dumps([r["public_id"] for r in board["rows"]])
+
+
+def test_reporting_hides_the_name_for_the_reporter_at_once_and_for_everyone_after_three():
+    rig = Rig()
+    for u in ("t", "r1", "r2", "r3", "bystander"):
+        put_finished(rig, u, "playoffs", name="Bad Name" if u == "t" else f"Name {u}")
+    pid = public_ids(rig, "t")["t"]
+    body = {"day_key": TAKEOVER_DAY, "public_id": pid, "reason": "offensive"}
+    out = rig.client.post("/v1/sim/daily/report-name", json=body, headers=hdr("r1")).json()
+    assert out["ok"] is True and out["already_reported"] is False
+    assert rig.client.post("/v1/sim/daily/report-name", json=body, headers=hdr("r1")).json()["already_reported"] is True
+    seen = lambda who: {r["name"] for r in rig.get("/daily/leaderboard", who).json()["rows"]}  # noqa: E731
+    assert "Bad Name" not in seen("r1") and "Bad Name" in seen("bystander") and "Bad Name" in seen("t")  # per reporter
+    for who in ("r2", "r3"):
+        rig.client.post("/v1/sim/daily/report-name", json=body, headers=hdr(who))
+    assert rig.store.attempt(TAKEOVER_DAY, "t")["name_review"] == "hidden"
+    assert "Bad Name" not in seen("bystander") and "Bad Name" in seen("t")  # the owner always sees their own
+    row = next(r for r in rig.get("/daily/leaderboard", "bystander").json()["rows"] if r["public_id"] == pid)
+    assert row["name"] == "Hidden name" and row["name_hidden"] is True
+    assert len(rig.daily.tables[D_REPORTS]) == 3
+    assert "reporter" not in json.dumps(rig.get("/daily/leaderboard", "bystander").json())
+
+
+def test_report_rules():
+    rig = Rig()
+    put_finished(rig, "t", "playoffs")
+    put_finished(rig, "p", "playoffs")
+    pid = public_ids(rig, "t")["t"]
+    post = lambda who, **kw: rig.client.post("/v1/sim/daily/report-name", json={"day_key": TAKEOVER_DAY, "public_id": pid, "reason": "spam", **kw}, headers=hdr(who))  # noqa: E731
+    assert post("t").json()["reason"] == "not_reportable"  # not your own
+    assert post("stranger").json()["reason"] == "not_player"  # you must have played that day
+    assert post("p", reason="bogus").status_code == 422
+    assert post("p", public_id="short").status_code == 422
+    assert post("p", day_key="nope").status_code == 422
+    assert post("p", public_id="x" * 12).json()["reason"] == "not_reportable"  # unknown id
+    assert post("p").json()["ok"] is True
+
+
+def test_a_name_hidden_in_a_league_is_hidden_on_the_daily_board_and_the_other_way_round():
+    rig = Rig()
+    league = LeagueStore(rig.daily)
+    put_finished(rig, "t", "champion", name="Shared Name")
+    put_finished(rig, "v", "playoffs", name="Viewer")
+    # the same person and name hidden in a league (3 reports) reads hidden on the daily board too
+    rig.daily.tables.setdefault("sim_league_members", []).append(
+        {"league_id": "00000000-0000-4000-8000-000000000001", "user_id": "t", "tid": "2", "team_name": "Shared Name", "status": "active",
+         "draft_queue": [], "name_review": "hidden", "joined_at": "x"})
+    board = rig.get("/daily/leaderboard", "v").json()
+    assert next(r for r in board["rows"] if r["place"] == 1)["name"] == "Hidden name"
+    # and a name hidden by daily reports shows hidden in the ranks leaderboard and profile
+    rig2 = Rig()
+    put_finished(rig2, "t", "champion", name="Daily Hidden", review="hidden")
+    put_finished(rig2, "v", "playoffs", name="Viewer")
+    l2 = LeagueStore(rig2.daily)
+    pid = public_ids(rig2, "t")["t"]
+    entry = next(e for e in results.leaderboard(l2, "v", "season", 1, 25, rig2.now)["entries"] if e["public_id"] == pid)
+    assert entry["team_name"] == "Hidden name" and entry["name_hidden"] is True
+    prof = results.public_profile(l2, "v", pid, rig2.now)
+    assert prof["team_name"] == "Hidden name" and prof["name_hidden"] is True
+    assert results.public_profile(l2, "t", pid, rig2.now)["team_name"] == "Daily Hidden"  # your own name is yours
+
+
+def test_my_own_report_in_either_place_hides_that_person_and_name_everywhere_for_me():
+    rig = Rig()
+    put_finished(rig, "t", "champion", name="Annoying")
+    put_finished(rig, "v", "playoffs", name="Viewer")
+    pid = public_ids(rig, "t")["t"]
+    rig.client.post("/v1/sim/daily/report-name", json={"day_key": TAKEOVER_DAY, "public_id": pid, "reason": "other"}, headers=hdr("v"))
+    l = LeagueStore(rig.daily)
+    entry = next(e for e in results.leaderboard(l, "v", "season", 1, 25, rig.now)["entries"] if e["public_id"] == pid)
+    assert entry["team_name"] == "Hidden name"
+    assert results.public_profile(l, "v", pid, rig.now)["daily_report"]["already_reported"] is True
+    other = next(e for e in results.leaderboard(l, "t", "season", 1, 25, rig.now)["entries"] if e["public_id"] == pid)
+    assert other["team_name"] == "Annoying"
+    # a league report by the viewer of the same person and name reads the same way on the daily board
+    rig2 = Rig()
+    put_finished(rig2, "t", "champion", name="Annoying")
+    put_finished(rig2, "v", "playoffs", name="Viewer")
+    rig2.daily.tables.setdefault("sim_league_members", []).append(
+        {"league_id": "00000000-0000-4000-8000-000000000002", "user_id": "t", "tid": "4", "team_name": "Annoying", "status": "active",
+         "draft_queue": [], "name_review": "none", "joined_at": "x"})
+    rig2.daily.tables.setdefault("sim_league_name_reports", []).append(
+        {"league_id": "00000000-0000-4000-8000-000000000002", "reporter_id": "v", "tid": "4", "reason": "spam", "team_name": "Annoying", "created_at": "x"})
+    assert next(r for r in rig2.get("/daily/leaderboard", "v").json()["rows"] if r["place"] == 1)["name"] == "Hidden name"
+    assert next(r for r in rig2.get("/daily/leaderboard", "t").json()["rows"] if r["place"] == 1)["name"] == "Annoying"
+
+
+def test_founders_list_hide_and_keep_daily_names_in_the_moderation_tool():
+    import io
+
+    rig = Rig()
+    league = LeagueStore(rig.daily)
+    for u in ("t", "r1"):
+        put_finished(rig, u, "playoffs", name="Reported" if u == "t" else "Other")
+    pid = public_ids(rig, "t")["t"]
+    rig.client.post("/v1/sim/daily/report-name", json={"day_key": TAKEOVER_DAY, "public_id": pid, "reason": "hate"}, headers=hdr("r1"))
+    out = io.StringIO()
+    assert moderation.main(["list"], store=league, out=out) == 0 and f"daily:{TAKEOVER_DAY}" in out.getvalue() and pid in out.getvalue()
+    assert moderation.main(["hide", f"daily:{TAKEOVER_DAY}", pid], store=league, out=io.StringIO()) == 0
+    assert rig.store.attempt(TAKEOVER_DAY, "t")["name_review"] == "hidden"
+    assert moderation.main(["keep", f"daily:{TAKEOVER_DAY}", pid], store=league, out=io.StringIO()) == 0
+    assert rig.store.attempt(TAKEOVER_DAY, "t")["name_review"] == "ok"
+    assert moderation.main(["hide", f"daily:{TAKEOVER_DAY}", "nope-nope-1"], store=league, out=io.StringIO()) == 1
+
+
+def test_messages_carry_no_timestamps_but_the_machine_fields_stay():
+    import re
+
+    rig = Rig()
+    gid = rig.start("a")["you"]["game_id"]
+    payloads = [rig.get("/daily").json(), rig.get("/daily/leaderboard").json()]
+    rig.play_out(gid)
+    payloads.append(rig.get("/daily").json())
+    stamp = re.compile(r"\d{4}-\d{2}-\d{2}|\d{2}:\d{2}:\d{2}")
+
+    def messages(node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k in ("message", "note", "description", "blurb", "title") and isinstance(v, str):
+                    yield v
+                yield from messages(v)
+        elif isinstance(node, list):
+            for v in node:
+                yield from messages(v)
+
+    texts = [m for p in payloads for m in messages(p)]
+    assert texts and not [t for t in texts if stamp.search(t)]
+    assert payloads[0]["scoring"]["counts_until"].endswith("Z") and payloads[1]["closes_at"].endswith("Z")
