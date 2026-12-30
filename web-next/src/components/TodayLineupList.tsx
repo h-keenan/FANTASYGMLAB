@@ -1,5 +1,6 @@
 "use client";
 
+import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { ListRow } from "@/components/ui/kit";
 import { SectionHeading } from "@/components/SectionHeading";
@@ -13,6 +14,7 @@ import type { DayLineupRow } from "@/lib/todayDay";
  * a lineup. Read-only: a row opens the player, nothing here changes a lineup.
  */
 export function TodayLineupList({ rows }: { rows: ReadonlyArray<DayLineupRow> }) {
+  const { openPlayer } = usePlayerQuickView();
   if (rows.length === 0) return null;
   return (
     <section className="flex flex-col gap-[var(--heading-gap)]" data-testid="today-lineup">
@@ -27,6 +29,9 @@ export function TodayLineupList({ rows }: { rows: ReadonlyArray<DayLineupRow> })
             subtitle={[r.playerId ? r.slot : null, r.injury, r.sub].filter(Boolean).join(" \u00B7 ")}
             value={r.value ?? undefined}
             valueLabel={r.valueKind === "points" ? "points" : r.valueKind === "projected" ? "projected" : undefined}
+            // The whole row is the one visible, focusable target (chevron + keyboard); a slot with no player has nothing to open.
+            onPress={r.playerId ? () => openPlayer({ player_id: r.playerId as string, name: r.name, position: r.position, team: r.team, tier: null }) : undefined}
+            ariaLabel={r.playerId ? `Open ${r.name}` : undefined}
             testId="today-lineup-row"
           />
           </div>
