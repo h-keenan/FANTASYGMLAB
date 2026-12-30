@@ -7,6 +7,8 @@ import {
   matchesPlayersAvailability,
   matchesPlayersRosterStatus,
   matchesPlayersStatus,
+  sortPlayers,
+  VALUE_SORT_KEY,
 } from "./playersPresentation";
 
 function player(overrides: Partial<RankedPlayer>): RankedPlayer {
@@ -171,5 +173,21 @@ describe("filterPlayers", () => {
       rosteredPlayerIds,
     });
     expect(available.map((p) => p.player_id)).toEqual(["a", "c"]);
+  });
+});
+
+describe("Value order", () => {
+  const p = (id: string, name: string, score: number | null) => ({ player_id: id, name, score }) as unknown as import("./api").RankedPlayer;
+  it("is value high to low, missing last, ties by name then id, whatever order the server sent", () => {
+    const sent = [p("3", "Zed", 10), p("9", "Abe", null), p("2", "Amy", 10), p("1", "Amy", 10), p("4", "Top", 99)];
+    const ids = (list: import("./api").RankedPlayer[]) => list.map((x) => x.player_id);
+    expect(ids(sortPlayers(sent, VALUE_SORT_KEY))).toEqual(["4", "1", "2", "3", "9"]);
+    expect(ids(sortPlayers([...sent].reverse(), VALUE_SORT_KEY))).toEqual(["4", "1", "2", "3", "9"]);
+  });
+  it("both Players pages sort Value through the same function", async () => {
+    const { readFileSync } = await import("node:fs");
+    const app = readFileSync(new URL("../../../mobile/src/screens/PlayersScreen.tsx", `file://${__dirname}/`), "utf8");
+    expect(app).not.toMatch(/key === VALUE_SORT_KEY \? filtered/);
+    expect(app).toContain("sortPlayers(filtered, activeSortOption.key, sortMode)");
   });
 });

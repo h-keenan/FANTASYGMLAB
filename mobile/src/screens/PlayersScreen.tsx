@@ -444,7 +444,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
   const sortOptions = useMemo(() => buildPlayersSortOptions(filtered), [filtered]);
   const activeSortOption: PlayersSortOption = sortOptions.find((option) => option.key === sortKey) ?? sortOptions[0];
   const sortedPlayers = useMemo(
-    () => (activeSortOption.key === VALUE_SORT_KEY ? filtered : sortPlayers(filtered, activeSortOption.key, sortMode)),
+    () => sortPlayers(filtered, activeSortOption.key, sortMode),
     [filtered, activeSortOption.key, sortMode],
   );
   const lastIndex = sortedPlayers.length - 1;
