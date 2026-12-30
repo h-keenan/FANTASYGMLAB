@@ -27,7 +27,7 @@ export function familyRoute(tab: PageTabDef, leagueId: string, leagueName: strin
     case 'trade_analyzer':
       return { name: 'Trades', params: { ...base, initialTab: TRADES_HOST_TAB[tab.key] } };
     case 'trade_history':
-      return { name: 'TradeHistory' };
+      return { name: 'TradeHistory', params: base };
     case 'roster':
       return { name: 'MyTeam', params: base };
     case 'players':
@@ -45,7 +45,7 @@ export function familyRoute(tab: PageTabDef, leagueId: string, leagueName: strin
   }
 }
 
-export type FamilyTabOption = { key: string; label: string; glyph: TabIconName; /** Paid tab: wears the Pro marker for anyone not on Pro. */ pro?: boolean };
+export type FamilyTabOption = { key: string; label: string; /** Shorter label for the narrow bottom bar. */ short?: string; glyph: TabIconName; /** Paid tab: wears the Pro marker for anyone not on Pro. */ pro?: boolean };
 
 /** The strip's options for a league: all tabs for Sleeper, only openable ones for imported leagues. */
 export function familyTabOptions(family: PageTabFamilyKey, leagueId: string): FamilyTabOption[] {
@@ -53,7 +53,7 @@ export function familyTabOptions(family: PageTabFamilyKey, leagueId: string): Fa
   // Ideas and Finder are hidden for imported leagues by the one shared list (lib/pageFamilies.ts); the rest need a screen they can open.
   return familyTabsFor(pageTabFamily(family), imported)
     .filter((tab) => !imported || espnRouteSupported(familyRoute(tab, leagueId, '').name))
-    .map((tab) => ({ key: tab.key, label: tab.label, glyph: tab.glyph as TabIconName, pro: tab.pro }));
+    .map((tab) => ({ key: tab.key, label: tab.label, short: tab.short, glyph: tab.glyph as TabIconName, pro: tab.pro }));
 }
 
 /** Every family tab key, for tests. */

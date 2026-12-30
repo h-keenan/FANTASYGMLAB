@@ -39,7 +39,6 @@ import ErrorState from '../components/ErrorState';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import { fetchMissingPlayersById } from '../lib/leaguePlayerSearch';
 import { SkeletonRows, SkeletonList } from '../components/Skeleton';
-import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import Chip from '../components/Chip';
 import FilterDropdownButton from '../components/FilterDropdownButton';
 import PageFamilyTabs from '../components/PageFamilyTabs';
@@ -187,14 +186,6 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const { viewMode, setViewMode } = usePlayerListViewMode('waivers');
 
   useScreenHeaderTitle(navigation, 'Waivers', leagueName);
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
-      ),
-    });
-  }, [navigation, leagueId, styles]);
 
   // The board loaded for (league, lens, reload) at this time. Waivers stays mounted in its tab, so coming back to it within
   // the freshness window keeps what is on screen instead of fetching and re-rendering the whole board again.

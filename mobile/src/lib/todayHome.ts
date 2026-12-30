@@ -14,7 +14,7 @@ import { TEAM_COLORS } from './teamColors.ts';
 import { todayLineupRows, kickoffLabel, type DayGame, type DayLineupRow, type DayMatchupInput } from './todayDay.ts';
 import { shortPlayerName } from './playerNameDisplay.ts';
 import { tierTextLabel } from './playerTier.ts';
-import { leagueView, type DeskGameView, type DeskLeagueView } from './deskView.ts';
+import { leagueView, serverGameId, type DeskGameView, type DeskLeagueView } from './deskView.ts';
 import type { DeskGlance } from './deskTypes.ts';
 
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
@@ -156,8 +156,12 @@ export function projectionCaption(r: Pick<LineupMeterRow, 'proj' | 'valueKind'>)
 // NFL scores
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** The games of the players in your matchup (lib/todayDay.ts todayGames) as the shared game strip's cards. */
-export function dayGamesToViews(games: ReadonlyArray<DayGame>): DeskGameView[] {
+/**
+ * The games of the players in your matchup (lib/todayDay.ts todayGames) as the shared game strip's cards. Each card carries the whole game it was
+ * built from (state, scores, label, kickoff), so a tapped card opens as what it showed. The game id is the server's `{season}_{week}_{AWAY}_{HOME}`
+ * only when `when` really names a season and week; otherwise it is a made-up `legacy_` id that no read is sent for.
+ */
+export function dayGamesToViews(games: ReadonlyArray<DayGame>, when?: { season?: number | null; week?: number | null }): DeskGameView[] {
   return games
     .filter((g) => !g.fictional)
     .map((g) => {
@@ -165,8 +169,9 @@ export function dayGamesToViews(games: ReadonlyArray<DayGame>): DeskGameView[] {
       const final = g.state === 'final';
       const status = g.status ?? (final ? 'Final' : live ? 'Live' : 'Upcoming');
       const hasScore = g.away.score != null && g.home.score != null && g.state !== 'upcoming';
+      const id = serverGameId(when?.season, when?.week, g.away.code, g.home.code) ?? `legacy_${g.away.code}_${g.home.code}`;
       return {
-        id: g.key,
+        id,
         away: g.away.code,
         home: g.home.code,
         awayScore: hasScore ? String(g.away.score) : null,
@@ -178,7 +183,18 @@ export function dayGamesToViews(games: ReadonlyArray<DayGame>): DeskGameView[] {
         awayColor: TEAM_COLORS[g.away.code] ?? null,
         homeColor: TEAM_COLORS[g.home.code] ?? null,
         label: `${g.away.code} at ${g.home.code}, ${status}${hasScore ? `, ${g.away.score} to ${g.home.score}` : ''}`,
-        game: { game_id: g.key, home: g.home.code, away: g.away.code },
+        game: {
+          game_id: id,
+          home: g.home.code,
+          away: g.away.code,
+          state: live ? 'live' : final ? 'final' : 'before',
+          label: live ? (g.status ?? null) : null,
+          kickoff_at: g.kickoffAt ?? null,
+          away_score: hasScore ? g.away.score : null,
+          home_score: hasScore ? g.home.score : null,
+          scores_available: hasScore,
+          has_your_starters: true,
+        },
       } as DeskGameView;
     });
 }

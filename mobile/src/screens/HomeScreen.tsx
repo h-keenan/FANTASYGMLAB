@@ -53,7 +53,7 @@ import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
 import { noteRealLeagueConnected } from '../lib/bridgeOfferDevice';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
-import { clearLastLeague, getLastLeague, setLastLeague } from '../lib/lastLeague';
+import { getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { prefetchLastLeagueDashboard } from '../lib/dashboardLoad';
 import { resolveLeagueLens } from '../lib/lensStore';
 import { queryClient } from '../lib/queryClient';
@@ -112,6 +112,7 @@ import { useDialog } from '../components/DialogHost';
 import { GUEST_SIGN_OUT } from '../lib/guestSignOutCopy';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { navigationRef } from '../navigation/navigationRef';
+import { forgetLeague } from '../navigation/forgetLeague';
 import { connectSummary, type ConnectOutcome, type ConnectResult } from '../lib/connectResults';
 import { leagueCapMessage } from '../lib/leagueCap';
 import Input from '../components/Input';
@@ -412,7 +413,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     if (moved) setArchivedLeagues((prev) => [...prev, moved]);
     setGlanceReloadToken((token) => token + 1);
     invalidateSavedLeagues();
-    void getLastLeague().then((last) => (last?.leagueId === leagueId ? clearLastLeague() : undefined));
+    void forgetLeague(leagueId);
     setRestoreNotice(null);
     showArchivedToast(leagueId);
     return { ok: true };
@@ -994,7 +995,7 @@ export default function HomeScreen({ navigation, route }: Props) {
         }}
       />
 
-      <ModalFormCard visible={addOpen} onClose={closeAddLeague} handleOnly>
+      <ModalFormCard visible={addOpen} onClose={closeAddLeague} handleOnly dirty={addPlatform !== null}>
             {warmingLeague ? (
               <LeagueWarmupProgress
                 leagueId={warmingLeague.leagueId}
@@ -1181,7 +1182,7 @@ export default function HomeScreen({ navigation, route }: Props) {
             )}
       </ModalFormCard>
 
-      <ModalFormCard visible={renamingLeague !== null} onClose={() => setRenamingLeague(null)}>
+      <ModalFormCard visible={renamingLeague !== null} onClose={() => setRenamingLeague(null)} dirty={renameText !== (renamingLeague?.league_name || '')}>
         <ModalFormTitle>Rename League</ModalFormTitle>
         <ModalFormHint>Only changes what you see here. The real league name in Sleeper stays the same.</ModalFormHint>
         <Input

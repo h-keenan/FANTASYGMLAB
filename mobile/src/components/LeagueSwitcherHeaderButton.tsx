@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,9 +18,8 @@ import IconCircle from './IconCircle';
 import ListRow from './ListRow';
 import ErrorState from './ErrorState';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
-import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissSheet';
-import { useKeyboardHeight } from '../lib/useKeyboardHeight';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { Sheet } from './Sheet';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 
 /**
@@ -61,8 +60,6 @@ export function LeagueSwitcher({
   };
   // One shared read for every tab's switcher and the orb menu (lib/useSavedLeagues.ts).
   const { leagues: savedLeagues, failed, refetch: refetchLeagues } = useSavedLeagues();
-  const keyboardHeight = useKeyboardHeight(open);
-  const windowHeight = useWindowDimensions().height;
 
   if (!controlled && savedLeagues.length < 1 && !failed) return null;
   // UI pass 7 (web twin: LeagueSwitcherSheet): the current league first, search from 6 leagues, names wrap (never ellipsized).
@@ -87,10 +84,7 @@ export function LeagueSwitcher({
           <Ionicons name="swap-vertical" size={18} color={colors.textPrimary} />
         </PressableScale>
       )}
-      <SheetModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={[styles.backdrop, { paddingBottom: keyboardHeight }]} onPress={() => setOpen(false)}>
-          <SwipeDismissCard style={[styles.sheet, keyboardHeight > 0 && { maxHeight: windowHeight - keyboardHeight - 96 }]} onDismiss={() => setOpen(false)}>
-            <AppText style={styles.title}>Your leagues</AppText>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Your leagues">
             {savedLeagues.length >= SWITCHER_SEARCH_FROM ? (
               <TextInput
                 style={styles.search}
@@ -105,7 +99,6 @@ export function LeagueSwitcher({
             {failed ? (
               <ErrorState compact title="Your other leagues didn't load" onRetry={() => void refetchLeagues()} />
             ) : null}
-            <SheetScrollView style={styles.list} keyboardShouldPersistTaps="handled">
               <GlassCard padding="none">
                 {shownLeagues.length === 0 && query.trim() !== '' ? (
                   <AppText style={styles.noMatch} accessibilityLiveRegion="polite">{`No league matches “${query.trim()}”.`}</AppText>
@@ -160,10 +153,7 @@ export function LeagueSwitcher({
               <FriendLeaguesSection
                 onOpen={(code) => leaveThen(() => navigationRef.isReady() && navigationRef.dispatch(StackActions.push('FriendLeagueHome', { code })))}
               />
-            </SheetScrollView>
-          </SwipeDismissCard>
-        </Pressable>
-      </SheetModal>
+      </Sheet>
     </>
   );
 }
@@ -189,25 +179,9 @@ function createStyles(colors: ThemeColors) {
       width: 40,
       height: 40,
     },
-    backdrop: {
-      flex: 1,
-      backgroundColor: scrim,
-      justifyContent: 'flex-end',
-    },
-    sheet: {
-      backgroundColor: colors.backgroundElevated,
-      borderTopLeftRadius: radii.lg,
-      borderTopRightRadius: radii.lg,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: spacing.lg,
-      maxHeight: '60%',
-    },
-    title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
-    list: { flexGrow: 0 },
-    group: { marginTop: spacing.lg, gap: spacing.sm },
+    group: { marginTop: spacing.sm, gap: spacing.sm },
     noMatch: { fontSize: FS.bodySm, color: colors.textSecondary, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
     groupCaption: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
-    search: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: FS.bodyLg, color: colors.textPrimary, marginBottom: spacing.sm },
+    search: { minHeight: 44, borderWidth: 1, borderColor: colors.glassInputBorder, backgroundColor: colors.glassInput, borderRadius: radii.input, paddingHorizontal: spacing.md, fontSize: FS.bodyLg, color: colors.textPrimary },
   });
 }

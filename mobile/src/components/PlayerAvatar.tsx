@@ -7,6 +7,7 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
 import { useThemeMode } from '../context/ThemeModeContext';
 import AppText from './AppText';
+import TeamHelmet from './TeamHelmet';
 import type { ThemeColors } from '../theme';
 import { useMotion } from '../lib/useMotion';
 import { IMAGE_FADE_MS, REDUCED_FADE_MS } from '../lib/motion';
@@ -122,7 +123,7 @@ interface PlayerAvatarProps {
    * it is then exposed as an image with that label.
    */
   accessibilityLabel?: string;
-  /** Exported share images: draw initials on the position colour, never a real photo or team logo. */
+  /** Exported share images: draw initials on the position colour, never a real photo or team mark. */
   monogramOnly?: boolean;
   /**
    * Fires once this avatar has "settled" — the headshot finished loading,
@@ -178,7 +179,7 @@ export default function PlayerAvatar({ playerId, size: designSize = 40, tier, fa
   // Nothing will ever load for this avatar — settle immediately so a caller
   // waiting on onLoadSettle (e.g. a share-card capture gate) doesn't hang.
   useEffect(() => {
-    if (source.kind === 'monogram') {
+    if (source.kind !== 'headshot') {
       onLoadSettle?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -187,6 +188,17 @@ export default function PlayerAvatar({ playerId, size: designSize = 40, tier, fa
   const a11yProps = accessibilityLabel
     ? ({ accessible: true, accessibilityRole: 'image', accessibilityLabel } as const)
     : ({ accessible: false, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const);
+
+  if (source.kind === 'helmet') {
+    return (
+      <View style={[{ width: size, height: size }, style]} {...a11yProps}>
+        {glowIntensity ? <PrestigeGlow size={size} color={glowColor} intensity={glowIntensity} /> : null}
+        <View style={[styles.fallback, dimension, ring]}>
+          <TeamHelmet team={source.team} size={Math.round(size * 0.68)} />
+        </View>
+      </View>
+    );
+  }
 
   if (source.kind === 'monogram') {
     const tint = source.position ? positionBadgeColors(source.position, isDark, colors.textPrimary, colors.textTertiary) : null;
@@ -224,7 +236,7 @@ export default function PlayerAvatar({ playerId, size: designSize = 40, tier, fa
         // headshot ships portrait-oriented, where it would anchor the
         // face/helmet instead of letting a center crop clip it. `contentFit`
         // is made explicit too so this isn't relying on expo-image's default.
-        contentFit={source.kind === 'teamLogo' ? 'contain' : 'cover'}
+        contentFit="cover"
         contentPosition="top"
         onLoad={() => onLoadSettle?.()}
         onError={() => {

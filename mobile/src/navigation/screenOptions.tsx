@@ -1,6 +1,7 @@
 import React from 'react';
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 
+import { renderAppHeader } from '../components/AppHeader';
 import BrandMark from '../components/BrandMark';
 import HeaderBackdrop from '../components/HeaderBackdrop';
 import MenuHeaderButton from '../components/MenuHeaderButton';
@@ -15,7 +16,8 @@ const renderHeaderBackdrop = () => <HeaderBackdrop />;
  * Options every native stack in the app shares (the root stack and the tab stacks).
  *
  * The header is transparent so each screen's own wash extends up behind it (every screen adds top padding from
- * useHeaderHeight), and HeaderBackdrop keeps scrolling content from showing through the title and chips.
+ * useHeaderHeight), and AppHeader draws its own HeaderBackdrop so scrolling content never shows through the title and chips.
+ * Never set `headerBackground` here: the stack gives it an elevation, so on Android it would cover the custom header and take its taps.
  * The screen itself is OPAQUE (contentStyle = the solid app colour; each screen draws the stadium picture itself, see
  * screens.tsx), so a push is the platform's own slide with the interactive swipe-back on iOS, and a page never shows
  * the one under it through itself. `reduceMotion` swaps the slide for a plain fade.
@@ -24,9 +26,10 @@ export function stackScreenOptions(colors: ThemeColors, reduceMotion: boolean): 
   return {
     // "minimal" keeps just the chevron (the default repeats the previous page's title as a redundant pill).
     headerBackButtonDisplayMode: 'minimal',
+    // One header for every page, the website's (components/AppHeader.tsx); modals keep the platform's own.
+    header: renderAppHeader,
     headerTransparent: true,
     headerStyle: { backgroundColor: 'transparent' },
-    headerBackground: renderHeaderBackdrop,
     headerTintColor: colors.textPrimary,
     headerShadowVisible: false,
     headerTitleAlign: 'center',
@@ -45,7 +48,7 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
     case 'YourPlayers':
       return { title: '', headerRight: renderMenuButton };
     case 'GameDetail':
-      return { title: '', headerRight: renderMenuButton };
+      return { title: 'Game', headerRight: renderMenuButton };
     case 'Play':
       return { title: '', headerRight: renderMenuButton };
     case 'Home':
@@ -66,8 +69,6 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
       return { title: 'Start your first league' };
     case 'HowWeEvaluate':
       return { title: 'How We Evaluate' };
-    case 'TradeHistory':
-      return { title: 'Trade History' };
     case 'Community':
       return { title: 'Community' };
     case 'Features':
@@ -93,7 +94,7 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
     case 'FounderAnalytics':
       return { title: 'Founder Analytics' };
     case 'Paywall':
-      return { presentation: 'modal', title: 'Pro', animation: 'default', contentStyle: { backgroundColor: colors.background } };
+      return { header: undefined, headerBackground: renderHeaderBackdrop, presentation: 'modal', title: 'Pro', animation: 'default', contentStyle: { backgroundColor: colors.background } };
     case 'TrialLapsed':
       return { presentation: 'modal', headerShown: false, animation: 'default', contentStyle: { backgroundColor: colors.background } };
     default:

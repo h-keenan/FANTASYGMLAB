@@ -7,11 +7,12 @@
  * already lives in the twin modules this builds on (bottomNav, pageFamilies, bottomBarMetrics, tabIcons).
  * No react-native imports, so it runs under node:test.
  */
-import type { BottomTab } from './bottomNav.ts';
+import type { BottomTab, PillContext } from './bottomNav.ts';
 import { espnRouteSupported, isEspnLeagueId, leagueHomeRoute } from './leaguePlatform.ts';
 import { pageTabFamily, type PageTabFamilyKey } from './pageFamilies.ts';
-import { familyRoute } from './pageFamilyRoutes.ts';
+import { familyRoute, familyTabOptions } from './pageFamilyRoutes.ts';
 import { barPillBottomOffset, BAR_PILL_HEIGHT } from './bottomBarMetrics.ts';
+import { TERMS } from './terms.ts';
 
 /** The footer is a phone control: from this window width up (tablets) the orb keeps floating. Web's shell breaks at 1024. */
 export const FOOTER_MAX_WIDTH = 768;
@@ -23,9 +24,13 @@ export function footerRouteAllowed(routeName: string | null | undefined): boolea
   return Boolean(routeName) && !NO_FOOTER_ROUTES.has(routeName as string);
 }
 
-/** Whether the footer is drawn at all right now (the orb stops floating exactly when this is true). A footer needs a league to go to. */
-export function footerEnabled(opts: { routeName: string | null | undefined; windowWidth: number; simOwnsChrome: boolean; hideChrome: boolean; hasLeague?: boolean }): boolean {
-  return !opts.hideChrome && !opts.simOwnsChrome && opts.windowWidth < FOOTER_MAX_WIDTH && footerRouteAllowed(opts.routeName) && opts.hasLeague !== false;
+/**
+ * Whether the footer is drawn at all right now (the orb stops floating exactly when this is true). With no league it still is, showing the
+ * website's four tabs for that case (footerTabs); the first-run flow, signed-out screens, the Sim and tablets keep none. Until the last
+ * league has been read (`leagueKnown` false) there is no bar, so the wrong set of tabs never flashes.
+ */
+export function footerEnabled(opts: { routeName: string | null | undefined; windowWidth: number; simOwnsChrome: boolean; hideChrome: boolean; leagueKnown?: boolean }): boolean {
+  return !opts.hideChrome && !opts.simOwnsChrome && opts.windowWidth < FOOTER_MAX_WIDTH && footerRouteAllowed(opts.routeName) && opts.leagueKnown !== false;
 }
 
 export type FooterLeague = { leagueId: string; leagueName: string };
@@ -40,9 +45,18 @@ export function footerLeagueOf(params: object | null | undefined): FooterLeague 
  * ONE bar, the same five items on every page, exactly web's league shell (web-next lib/shellNav.ts shellTabs): Today, Team, Trades,
  * League, More. Players and Waivers are not bar items on the website either: they are tabs of the Team page's own strip (Roster /
  * Players / Waivers / Matchup), so they stay reachable there. More opens the app's one menu (the where-to-go sheet).
- * Pages without a league of their own use the last league opened.
+ * Pages without a league of their own use the last league opened. With no league at all (a new account, or the last one removed) the
+ * bar is web's outside-a-league set (web-next lib/shellNav.ts shellTabs): Your leagues, Fantasy Sim, News, More.
  */
-export function footerTabs(): BottomTab[] {
+export function footerTabs(inLeague: boolean = true): BottomTab[] {
+  if (!inLeague) {
+    return [
+      { key: 'home', label: TERMS.yourLeagues, glyph: 'home' },
+      { key: 'sim', label: 'Fantasy Sim', glyph: 'fantasySim' },
+      { key: 'news', label: 'News', glyph: 'news' },
+      { key: 'more', label: 'More', glyph: 'more' },
+    ];
+  }
   return [
     { key: 'today', label: 'Today', glyph: 'home' },
     { key: 'team', label: 'Team', glyph: 'team' },
@@ -78,10 +92,42 @@ const ROUTE_TAB: Record<string, string> = {
   Commissioner: 'league',
 };
 
-/** The lit tab for a route. Like web, any page that is not a section's own page lights More; no route, nothing lit. */
-export function footerActiveTab(routeName: string | null | undefined): string | null {
+/**
+ * Pages of the More section (what the bar's More opens, and the flows around it). They light More, as on the website, even when they
+ * were reached from a tab. Every other page the table does not list was opened from a tab's page (a game from Today's scores, Moves
+ * from "See all"), so it keeps the tab it was opened from lit (`openedFrom`, read from the navigation state by the bar), and a page
+ * added later is right without a table entry.
+ */
+const MORE_SECTION = new Set(['More', 'News', 'Home', 'Community', 'Features', 'HowWeEvaluate', 'FirstLeagueGuide', 'Design', 'Basketball', 'BasketballRecap', 'Lesson', 'FounderAnalytics', 'Portfolio', 'Desk']);
+
+/**
+ * The lit tab for a route. A section's own pages are in the table; a More-section page lights More; any other page lights the tab it
+ * was opened from (`openedFrom`, the focused tab of the open Tabs host), and More when it was not opened from one. No route, nothing lit.
+ */
+export function footerActiveTab(routeName: string | null | undefined, inLeague: boolean = true, openedFrom: string | null = null): string | null {
   if (!routeName) return null;
-  return ROUTE_TAB[routeName] ?? 'more';
+  if (!inLeague) return OUTSIDE_ROUTE_TAB[routeName] ?? 'more';
+  const own = ROUTE_TAB[routeName];
+  if (own) return own;
+  if (MORE_SECTION.has(routeName)) return 'more';
+  return openedFrom ?? 'more';
+}
+
+/** Route to lit tab outside a league, web's OUTSIDE_SEGMENT_TAB: Home is Your leagues, the Sim and News have their own. */
+const OUTSIDE_ROUTE_TAB: Record<string, string> = { Home: 'home', GmGame: 'sim', News: 'news' };
+
+/** Where an outside-a-league tab goes (the app's matching routes); More opens the menu instead. */
+export function footerOutsideTarget(key: string): FooterTarget | null {
+  switch (key) {
+    case 'home':
+      return { name: 'Home' };
+    case 'sim':
+      return { name: 'GmGame' };
+    case 'news':
+      return { name: 'News' };
+    default:
+      return null;
+  }
 }
 
 export type FooterTarget = { name: string; params?: Record<string, unknown> };
@@ -118,6 +164,38 @@ export function footerTabTarget(key: string, league: FooterLeague | null): Foote
 const TRADES_PANE_TAB: Record<string, string> = { block: 'trade_hub', search: 'trade_finder', make: 'trade_analyzer' };
 export function tradesPaneTabKey(initialTab: unknown): string {
   return typeof initialTab === 'string' ? (TRADES_PANE_TAB[initialTab] ?? 'trade_hub') : 'trade_hub';
+}
+
+/** The page family and lit tab a route shows, web's lib/pageFamilyPill.ts routeFamilyPillContext by route name. */
+const ROUTE_FAMILY: Record<string, { family: PageTabFamilyKey; tab: string }> = {
+  MyTeam: { family: 'team', tab: 'roster' },
+  Players: { family: 'team', tab: 'players' },
+  Waivers: { family: 'team', tab: 'waivers' },
+  Matchup: { family: 'team', tab: 'matchup' },
+  Trades: { family: 'trades', tab: 'trade_hub' },
+  TradeHistory: { family: 'trades', tab: 'trade_history' },
+  Teams: { family: 'league', tab: 'rankings' },
+  Games: { family: 'league', tab: 'games' },
+};
+
+/**
+ * The smart bar's page segment: on a family page (Team, Trades, League) the bar shows that family's own tabs and the round button
+ * brings the five sections back. Null on every other page, and when the family has a single tab for this league (nothing to switch).
+ * `tradesPane` is the Trades pane showing now (lib/tradeShortcuts.ts), which can differ from the one the route opened on.
+ */
+export function footerPageContext(routeName: string | null | undefined, params: object | null | undefined, league: FooterLeague | null, tradesPane: string | null, onSelect: (family: PageTabFamilyKey, key: string) => void): PillContext | null {
+  const hit = routeName ? ROUTE_FAMILY[routeName] : undefined;
+  if (!hit || !league) return null;
+  const tabs = familyTabOptions(hit.family, league.leagueId);
+  if (tabs.length < 2) return null;
+  const activeKey = routeName === 'Trades' ? tradesPaneTabKey(tradesPane ?? (params as { initialTab?: unknown } | null | undefined)?.initialTab) : hit.tab;
+  return {
+    id: `family:${hit.family}`,
+    label: pageTabFamily(hit.family).label,
+    tabs: tabs.map((t) => ({ key: t.key, label: t.label, short: t.short, glyph: t.glyph, pro: t.pro })),
+    activeKey,
+    onSelect: (key) => onSelect(hit.family, key),
+  };
 }
 
 /** Family tab opened by a footer family tab key (the same screens PageFamilyTabs opens). */

@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type CSSProperties, type ReactElement } from "react";
 
+import { TeamHelmet } from "@/components/ui/TeamHelmet";
 import { pickAvatarSource, SLEEPER_HEADSHOT_BASE } from "@/lib/avatarFallback";
 import { positionColorVar } from "@/lib/playerPresentation";
 import { photoPx } from "@/lib/playerAnatomy";
@@ -199,7 +200,15 @@ export function PlayerAvatar({
     );
   }
 
-  const imgSrc = source.kind === "headshot" ? optimizedHeadshotUrl(source.url, size) : source.url;
+  if (source.kind === "helmet") {
+    return wrap(
+      <span className="shrink-0" style={{ ...dimension, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `${borderWidth}px solid ${ringColor}`, background: "var(--color-surface-muted)" }} title={title} aria-hidden>
+        <TeamHelmet team={source.team} size="68%" />
+      </span>,
+    );
+  }
+
+  const imgSrc = optimizedHeadshotUrl(source.url, size);
   return wrap(
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -216,7 +225,7 @@ export function PlayerAvatar({
       // so deferring the load shifts nothing.
       loading={eager ? "eager" : "lazy"}
       decoding="async"
-      style={{ ...dimension, border: `${borderWidth}px solid ${ringColor}`, objectFit: source.kind === "teamLogo" ? "contain" : "cover", objectPosition: "top", background: source.kind === "teamLogo" ? "var(--color-surface-muted)" : undefined, opacity: loadedKey === imgSrc ? 1 : 0 }}
+      style={{ ...dimension, border: `${borderWidth}px solid ${ringColor}`, objectFit: "cover", objectPosition: "top", opacity: loadedKey === imgSrc ? 1 : 0 }}
       className="shrink-0 photo-fade"
       onLoad={() => setLoadedKey(imgSrc)}
       onError={() => setFailed({ id: playerId, keys: [...failedKeys, source.key] })}

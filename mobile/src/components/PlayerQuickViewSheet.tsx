@@ -679,7 +679,6 @@ export default function PlayerQuickViewSheet({
           leagueId={request.league?.leagueId ?? fallback?.leagueId ?? null}
           onClose={() => setExplorer(null)}
           onOpenPlayer={openExplorerPlayer}
-          inline
         />
       ) : null}
     </SheetModal>

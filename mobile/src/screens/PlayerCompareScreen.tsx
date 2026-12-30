@@ -1,7 +1,7 @@
 import { PAGE_TITLES } from '../lib/pageCopy';
 import { Icon } from '../components/Icon';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import PlayerName from '../components/PlayerName';
@@ -16,7 +16,6 @@ import { SkeletonText } from '../components/Skeleton';
 import ErrorState from '../components/ErrorState';
 import OvrGauge from '../components/OvrGauge';
 import CompareSharePreviewModal from '../components/CompareSharePreviewModal';
-import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import PlayerAvatar from '../components/PlayerAvatar';
 import TradePickerSheet from '../components/TradePickerSheet';
@@ -60,6 +59,8 @@ import {
   type CompareTextRow,
 } from '../lib/playerCompare';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
+import { usePullRefresh } from '../lib/usePullRefresh';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import { useDensity } from '../context/DensityContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -327,17 +328,14 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   const compareFailed = Boolean(current?.failed);
   const loadingCompare = Boolean(playerB) && !compareFailed && !sides;
   const [compareAttempt, setCompareAttempt] = useState(0);
+  // A pull re-reads the pair while the numbers stay on screen: `quiet` marks that read (no clearing of what is held), `settle` ends the
+  // pull's spinner when the three reads are done, and a failed quiet read keeps the numbers with the small Retry strip.
+  const quiet = useRef(false);
+  const settle = useRef<(() => void) | null>(null);
+  const [pullFailed, setPullFailed] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
   useScreenHeaderTitle(navigation, PAGE_TITLES.playerCompare, leagueName);
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
-      ),
-    });
-  }, [navigation, leagueId, leagueName, styles]);
 
   useEffect(() => {
     if (!lensReady) return undefined;
@@ -365,32 +363,66 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
     }
     const key = comparePairKey(playerA.player_id, playerB.player_id);
     let cancelled = false;
-    setHeld({ key });
+    const quietRead = quiet.current;
+    quiet.current = false;
+    if (!quietRead) setHeld({ key });
     const patch = (next: Partial<HeldCompare>) => {
       if (!cancelled) setHeld((prev) => mergeHeld(prev, key, next));
     };
-    Promise.all([api.getPlayerQuickView(playerA.player_id), api.getPlayerQuickView(playerB.player_id)])
-      .then(([a, b]) =>
+    const main = Promise.all([api.getPlayerQuickView(playerA.player_id), api.getPlayerQuickView(playerB.player_id)])
+      .then(([a, b]) => {
+        if (!cancelled) setPullFailed(false);
         patch({
           failed: false,
           sides: [
             { player: playerA, overallRating: a.stats?.overall_rating ?? null, model: a.model },
             { player: playerB, overallRating: b.stats?.overall_rating ?? null, model: b.model },
           ],
-        }),
-      )
-      .catch(() => patch({ failed: true }));
+        });
+      })
+      .catch(() => {
+        // A failed quiet read keeps the numbers already on screen.
+        if (quietRead) {
+          if (!cancelled) setPullFailed(true);
+        } else patch({ failed: true });
+      });
     // PPG and the schedule are extras: a failure just leaves their rows blank.
-    Promise.all([api.getPlayerWeeklyStats(playerA.player_id), api.getPlayerWeeklyStats(playerB.player_id)])
+    const weeksRead = Promise.all([api.getPlayerWeeklyStats(playerA.player_id), api.getPlayerWeeklyStats(playerB.player_id)])
       .then(([a, b]) => patch({ weeks: [a.weeks, b.weeks] }))
       .catch(() => undefined);
-    Promise.all([api.getPlayerSchedule(playerA.player_id), api.getPlayerSchedule(playerB.player_id)])
+    const scheduleRead = Promise.all([api.getPlayerSchedule(playerA.player_id), api.getPlayerSchedule(playerB.player_id)])
       .then(([a, b]) => patch({ schedules: [a.weeks ?? [], b.weeks ?? []] }))
       .catch(() => undefined);
+    void Promise.all([main, weeksRead, scheduleRead]).then(() => {
+      const end = settle.current;
+      settle.current = null;
+      end?.();
+    });
     return () => {
       cancelled = true;
     };
   }, [playerA, playerB, compareAttempt]);
+
+  const pull = usePullRefresh(
+    useCallback(async () => {
+      if (playerB) {
+        await new Promise<void>((resolve) => {
+          quiet.current = true;
+          settle.current = resolve;
+          setCompareAttempt((n) => n + 1);
+        });
+        return;
+      }
+      // No pair yet: the page shows the suggested opponents, so those are what a pull re-reads.
+      try {
+        const result = await api.getLeagueRankings(leagueId, { lens, limit: 300 });
+        setCandidates(result.players);
+        setPullFailed(false);
+      } catch {
+        setPullFailed(true);
+      }
+    }, [playerB, leagueId, lens]),
+  );
 
   // Typed searches also ask the server, so players below the loaded rankings window are found.
   const searchMatches = useLeaguePlayerSearch(leagueId, lens, picking ? pickSearch : '');
@@ -442,7 +474,13 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   return (
     <View style={[styles.root, { paddingTop: headerHeight }]}>
       <GridBackground />
-      <ScrollView {...FOOTER_SCROLL} contentContainerStyle={[styles.scrollContent, { paddingBottom: orbClearance }]} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        {...FOOTER_SCROLL}
+        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textSecondary} />}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: orbClearance }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        {pullFailed ? <RefreshFailedStrip onRetry={pull.onRefresh} /> : null}
         <View style={styles.slotsRow}>
           <CompareSlot
             testID="compare-slot-a"

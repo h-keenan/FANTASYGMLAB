@@ -4,12 +4,12 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import PressableScale from './PressableScale';
 import { Collapse } from './Presence';
-import { EXPAND_ROW_MIN_HEIGHT, ExpandPanel, IconTile, ValueChip } from './ExpandHeader';
-import { Ionicons } from '@expo/vector-icons';
+import { EXPAND_ROW_MIN_HEIGHT, ExpandChevron, ExpandPanel, IconTile, ValueChip } from './ExpandHeader';
+import GlassCard from './GlassCard';
 import type { CompactTone } from '../lib/compactModule';
 import type { TabIconName } from '../lib/tabIcons';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * THE one-line expandable row (twin of web-next/src/components/ui/ExpandRow.tsx): a leading mark (usually a player
@@ -77,7 +77,7 @@ export function ExpandRow({
             }} style={styles.toggle} testID={testID ? `${testID}-toggle` : undefined}>
             {line}
             {value != null && value !== '' ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}
-            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textTertiary} />
+            <ExpandChevron open={open} />
           </PressableScale>
         ) : (
           <View style={styles.toggle}>{line}{value != null && value !== '' ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}</View>
@@ -86,33 +86,33 @@ export function ExpandRow({
       </View>
       {hasBody ? (
         <Collapse open={open}>
-          <ExpandPanel>{children}</ExpandPanel>
+          <ExpandPanel tone={tone}>{children}</ExpandPanel>
         </Collapse>
       ) : null}
     </View>
   );
 }
 
-/** The grouped surface for a stack of ExpandRows: one card, hairline dividers between rows. */
-export function ExpandRowGroup({ accent, children, testID }: { accent: string; children: ReactNode; testID?: string }) {
+/** The grouped surface for a stack of ExpandRows: one glass card like every other (`accent` is accepted for existing callers and ignored, as in AccentCard), hairline dividers between rows. */
+export function ExpandRowGroup({ children, testID }: { accent?: string; children: ReactNode; testID?: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const rows = React.Children.toArray(children);
   return (
-    <View style={[styles.group, { borderLeftColor: accent }]} testID={testID}>
+    <GlassCard padding="none" style={styles.group} testID={testID}>
       {rows.map((row, i) => (
         <View key={i} style={i > 0 ? styles.divider : null}>
           {row}
         </View>
       ))}
-    </View>
+    </GlassCard>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    group: { borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, borderLeftWidth: 3, backgroundColor: colors.surface, paddingHorizontal: spacing.md },
-    divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    group: { paddingHorizontal: spacing.md },
+    divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.glassDivider },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: EXPAND_ROW_MIN_HEIGHT },
     toggle: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: EXPAND_ROW_MIN_HEIGHT },
     text: { flex: 1, minWidth: 0 },

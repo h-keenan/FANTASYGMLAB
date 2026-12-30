@@ -19,7 +19,7 @@ import { ScoreboardHero } from "@/components/ui/ScoreboardHero";
 import { PhotoRow } from "@/components/ui/PhotoRow";
 import { usePortalRoot } from "@/components/OnboardingShell";
 import { useExperienceLevel } from "@/context/ExperienceLevelContext";
-import { teamLogoUrl } from "@/lib/avatarFallback";
+import { TeamHelmet } from "@/components/ui/TeamHelmet";
 import { readFavoriteTeam, writeFavoriteTeam } from "@/lib/favoriteTeam";
 import { trackFeatureUse } from "@/lib/analytics";
 import { trackOnboarding, trackOnboardingStepViewed } from "@/lib/onboardingAnalytics";
@@ -60,22 +60,6 @@ import {
 
 const SWIPE_THRESHOLD_PX = 50;
 const SPORT_GLYPH: Record<string, FriendGlyphName> = { football: "football", basketball: "basketball", baseball: "baseball", hockey: "hockey" };
-
-function TeamLogo({ code }: { code: string }) {
-  const [failed, setFailed] = useState(false);
-  const url = teamLogoUrl(code);
-  if (!url || failed) {
-    return (
-      <span className="onboarding-team-fallback" aria-hidden="true">
-        {code}
-      </span>
-    );
-  }
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt="" width={34} height={34} loading="lazy" onError={() => setFailed(true)} />
-  );
-}
 
 /** One row of a plain onboarding list: optional lead (position tag), title, one line of body, optional trailing text. */
 function ListItem({ lead, title, body }: { lead?: string; title: string; body: string }) {
@@ -327,7 +311,7 @@ export function OnboardingCards({
                       onClick={() => pickTeam(t.code)}
                       className={`onboarding-team${team === t.code ? " onboarding-team--selected" : ""}`}
                     >
-                      <TeamLogo code={t.code} />
+                      <TeamHelmet team={t.code} size={38} />
                       <span>{t.code}</span>
                     </button>
                   ))}
@@ -344,7 +328,7 @@ export function OnboardingCards({
                   </div>
                 ) : findTeam(team) ? (
                   <div className="ob-list" data-testid="onboarding-team-confirm">
-                    <PhotoRow last leading={<TeamLogo code={findTeam(team)!.code} />} title={findTeam(team)!.name} sub="Your starting team" />
+                    <PhotoRow last leading={<TeamHelmet team={findTeam(team)!.code} size={38} />} title={findTeam(team)!.name} sub="Your starting team" />
                   </div>
                 ) : null}
               </>

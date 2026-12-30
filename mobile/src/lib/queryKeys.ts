@@ -25,6 +25,7 @@ import { userScopeKey } from './authScope.ts';
 // Every league read that takes a valuation lens carries it as the LAST key segment (after the endpoint name), so a lens change
 // is a different cache entry and a redraft league's Non-Dynasty numbers never share an entry with Dynasty ones.
 export const queryKeys = {
+  gameKeyPlayers: (gameId: string) => [...userScopeKey(), 'nfl-game', gameId, 'key-players'] as const,
   dashboard: (leagueId: string, lens: string) =>
     [...userScopeKey(), 'league', leagueId, 'dashboard', lens] as const,
   teamRankings: (leagueId: string, lens: string) =>

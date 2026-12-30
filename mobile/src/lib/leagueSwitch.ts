@@ -32,6 +32,7 @@ const KEEP_SCREEN_ROUTES = new Set([
   'Teams',
   'Games',
   'Commissioner',
+  'TradeHistory',
   'DraftCenter',
   'MyTeam',
   'Matchup',

@@ -40,3 +40,11 @@ export function goToFooterTab(key: string, target: NonNullable<ReturnType<typeof
     navigationRef.dispatch(StackActions.popTo(target.name, target.params));
   }
 }
+
+/**
+ * A tap on a bar tab outside a league (Your leagues, Fantasy Sim, News): those are plain pages above any open tabs, so the stack pops to
+ * the page when it is already open and opens it otherwise.
+ */
+export function goToOutsideTab(target: { name: string; params?: Record<string, unknown> }): void {
+  navigationRef.dispatch(StackActions.popTo(target.name as never, target.params as never));
+}

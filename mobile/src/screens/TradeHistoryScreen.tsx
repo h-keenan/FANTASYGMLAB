@@ -26,6 +26,7 @@ import { tradeIdeaNamesText } from '../lib/tradeIdeaSummary';
 import { abbreviatePlayerName } from '../lib/formatPlayerName';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { useLastLeague } from '../lib/useLastLeague';
+import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -61,9 +62,20 @@ const OUTCOME_LABEL: Record<Exclude<TradeOutcomeAnswer, 'still_pending'>, string
 /** Trade History re-reads when focused again after this long. */
 const HISTORY_FRESH_MS = 60_000;
 
-export default function TradeHistoryScreen({ navigation }: Props) {
+export default function TradeHistoryScreen({ navigation, route }: Props) {
   const orbClearance = useOrbClearance();
-  const lastLeague = useLastLeague();
+  const remembered = useLastLeague();
+  // A normal league page: the league comes from the route. Older callers and deep links pass none, so the last league opened stands in
+  // and is written onto the route, which gives the header and the bar the same league as every sibling tab.
+  const paramLeague = route.params?.leagueId && route.params?.leagueName ? { leagueId: route.params.leagueId, leagueName: route.params.leagueName } : null;
+  const hasParams = paramLeague !== null;
+  const lastLeague = paramLeague ?? remembered;
+  const lastId = lastLeague?.leagueId;
+  const lastName = lastLeague?.leagueName;
+  useEffect(() => {
+    if (!hasParams && lastId && lastName) navigation.setParams({ leagueId: lastId, leagueName: lastName });
+  }, [hasParams, lastId, lastName, navigation]);
+  useScreenHeaderTitle(navigation, 'Trade History', lastName);
   const headerHeight = useHeaderHeight();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { gameViews, keyPlayersGameId, sameGame, serverGameId } from './deskView.ts';
 import { dayGamesToViews, lineupMeterRows, moveGauges, otherLeagueRows, outlookRows, playerFactsById, projectionCaption, strengthRings } from './todayHome.ts';
 
 test('facts: first real number wins, missing numbers stay null', () => {
@@ -100,4 +101,29 @@ test('other leagues: skips the current one; the older glance (record only) still
     now,
   );
   assert.deepEqual(rows.map((r) => [r.name, r.standing, r.state, r.mine]), [['Work League', '6-6, 5th of 12', null, null], ['Dynasty Bros', '4-8', 'behind', '77.5']]);
+});
+
+test('score strip: a card keeps its state, score, label and kickoff, so the tapped game never opens as Upcoming', () => {
+  const [v] = dayGamesToViews([{ key: 'JAX-WAS', away: { code: 'JAX', score: 24 }, home: { code: 'WAS', score: 17 }, status: 'Final', state: 'final', kickoffAt: '2026-12-27T18:00:00Z' }]);
+  assert.deepEqual([v.game.state, v.game.away_score, v.game.home_score, v.game.scores_available, v.game.kickoff_at], ['final', 24, 17, true, '2026-12-27T18:00:00Z']);
+  const reopened = gameViews({ games: [v.game] }, null, Date.parse('2026-12-28T00:00:00Z'))[0];
+  assert.deepEqual([reopened.status, reopened.final, reopened.awayScore, reopened.homeScore], ['Final', true, '24', '17']);
+  const [liveCard] = dayGamesToViews([{ key: 'a', away: { code: 'KC', score: 3 }, home: { code: 'LV', score: 0 }, status: 'Q3 4:10', state: 'live' }]);
+  assert.equal(gameViews({ games: [liveCard.game] }, null, 0)[0].status, 'Q3 4:10');
+});
+
+test('score strip: the server id is built only when the season and week are known', () => {
+  const g = [{ key: 'JAX-WAS', away: { code: 'JAX', score: null }, home: { code: 'WAS', score: null }, status: null, state: 'upcoming' as const }];
+  assert.equal(dayGamesToViews(g, { season: 2026, week: 8 })[0].id, '2026_08_JAX_WAS');
+  assert.equal(keyPlayersGameId(dayGamesToViews(g, { season: 2026, week: 8 })[0].id), '2026_08_JAX_WAS');
+  for (const when of [undefined, { season: null, week: 8 }, { season: 2026, week: null }]) {
+    assert.equal(keyPlayersGameId(dayGamesToViews(g, when)[0].id), null);
+  }
+  assert.equal(serverGameId(2026, 8, 'jax', 'was'), '2026_08_JAX_WAS');
+  assert.equal(keyPlayersGameId('legacy_JAX_WAS'), null);
+});
+
+test('games are matched by their teams, not by id, and JAC is JAX', () => {
+  assert.equal(sameGame({ away: 'JAC', home: 'WAS' }, { away: 'JAX', home: 'WAS' }), true);
+  assert.equal(sameGame({ away: 'JAX', home: 'WAS' }, { away: 'WAS', home: 'JAX' }), false);
 });

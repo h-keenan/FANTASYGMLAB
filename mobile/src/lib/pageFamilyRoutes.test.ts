@@ -16,6 +16,8 @@ test('Trades hub/finder/analyzer open the Trades host on the matching tab; histo
   assert.deepEqual(familyRoute(tabs[1], 'L1', 'N').params?.initialTab, 'search');
   assert.deepEqual(familyRoute(tabs[2], 'L1', 'N').params?.initialTab, 'make');
   assert.equal(familyRoute(tabs[3], 'L1', 'N').name, 'TradeHistory');
+  // History is a normal league page: it carries its league like its sibling tabs.
+  assert.deepEqual(familyRoute(tabs[3], 'L1', 'N').params, { leagueId: 'L1', leagueName: 'N' });
 });
 
 test('a Sleeper league gets the whole strip, an imported league only the screens it can open', () => {

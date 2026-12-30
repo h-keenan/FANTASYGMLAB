@@ -236,6 +236,7 @@ from modules import (
     live_projection_log,
     live_scoreboard,
     live_stat_lines,
+    game_key_players,
     live_draft,
     live_draft_trade_evaluator,
     manager_activity,
@@ -16643,6 +16644,41 @@ def get_desk_live(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any
         "skipped_leagues": skipped,
         "poll_hint_seconds": live_policy.poll_hint_seconds(week, now_dt),
     }
+
+
+@app.get("/v1/nfl/games/{game_id}/key-players")
+def get_nfl_game_key_players(game_id: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+    """The best performers of both teams in one NFL game (the app's game page), whoever they are on a roster.
+
+    Light and read-only: the shared cached scoreboard decides the game's state, the shared league-wide week stat line
+    (`modules.live_stat_lines`, one cached fetch for every user) gives the numbers, so this adds no upstream call per
+    user. Before kickoff it lists names to watch with no numbers. `game_id` is the `game_id` Today's games carry
+    (`{season}_{week}_{AWAY}_{HOME}`); anything else is a 404. When the live numbers are missing the answer says so
+    instead of showing old ones."""
+
+    parsed = game_key_players.parse_game_id(game_id)
+    if parsed is None:
+        raise HTTPException(status_code=404, detail="Game not found.")
+    season, week, _away, _home = parsed
+    board = live_scoreboard.current_board()
+    try:
+        players = sleeper.get_players() or {}
+    except Exception:  # noqa: BLE001
+        players = {}
+    payload = live_stat_lines.week_payload(season, week)
+    stored: dict[str, Any] | None = None
+    if not payload:
+        try:
+            state, _status = desk_live_feed.read_state(season, week)
+            stored = (state or {}).get("snap") or None
+        except Exception:  # noqa: BLE001
+            stored = None
+    result = game_key_players.build(game_id, board=board, payload=payload, players=players, stored_final=stored)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Game not found.")
+    result["updated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    result["poll_hint_seconds"] = live_policy.poll_hint_seconds(week, datetime.now(timezone.utc))
+    return result
 
 
 class DeskMoveDoneRequest(BaseModel):

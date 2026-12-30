@@ -1,15 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
-import { Ionicons } from '@expo/vector-icons';
 import Icon from './Icon';
+import PickerSheet from './PickerSheet';
 
 import { TEAM_STANCE_OPTIONS } from '../lib/api';
 import { useGmStance } from '../context/GmStanceContext';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
-import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * A single header-mounted stance switcher, shared by every screen that
@@ -63,37 +62,19 @@ export default function GmStanceHeaderButton({
           <Icon name="chevron-down" size="sm" color={colors.accent} />
         </PressableScale>
       )}
-      <SheetModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <SwipeDismissCard style={styles.sheet} onDismiss={() => setOpen(false)}>
-            <AppText style={styles.title}>Team direction</AppText>
-            <AppText style={styles.subtitle}>
-              {isSet
-                ? "Are you building for now or for later? Trade ideas, trade grades and Today tips lean that way. We remember it for this league."
-                : "Not set yet. We treat this league as Balanced until you pick one."}
-            </AppText>
-            {TEAM_STANCE_OPTIONS.map((option) => {
-              const active = isSet && option.value === stance;
-              return (
-                <PressableScale
-                  key={option.value}
-                  style={styles.optionRow}
-                  onPress={() => {
-                    setStance(option.value);
-                    setOpen(false);
-                  }}
-                >
-                  <View style={styles.optionTextGroup}>
-                    <AppText style={[styles.optionText, active && styles.optionTextActive]}>{option.label}</AppText>
-                    <AppText style={styles.optionHint}>{option.description}</AppText>
-                  </View>
-                  {active ? <Ionicons name="checkmark-circle" size={18} color={colors.accent} /> : null}
-                </PressableScale>
-              );
-            })}
-          </SwipeDismissCard>
-        </Pressable>
-      </SheetModal>
+      <PickerSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Team direction"
+        description={
+          isSet
+            ? 'Are you building for now or for later? Trade ideas, trade grades and Today tips lean that way. We remember it for this league.'
+            : 'Not set yet. We treat this league as Balanced until you pick one.'
+        }
+        options={TEAM_STANCE_OPTIONS.map((option) => ({ value: option.value, label: option.label, hint: option.description }))}
+        value={isSet && stance ? stance : null}
+        onPick={setStance}
+      />
     </>
   );
 }
@@ -115,35 +96,5 @@ function createStyles(colors: ThemeColors) {
   // accentOnTint: sits on this button's own accentMuted fill, where plain
   // accent falls under AA on light mode (color-system audit, 2026-09-25).
   buttonText: { fontSize: FS.label, fontWeight: '700', color: colors.accentOnTint, flexShrink: 1 },
-  backdrop: {
-    flex: 1,
-    backgroundColor: scrim,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.backgroundElevated,
-    borderTopLeftRadius: radii.lg,
-    borderTopRightRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-  },
-  title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
-  subtitle: { fontSize: FS.bodySm, color: colors.textSecondary, marginTop: 2, marginBottom: spacing.md },
-  optionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  optionTextGroup: { flexShrink: 1, paddingRight: spacing.sm },
-  optionText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary },
-  // accentOnTint: plain accent measures only 4.02:1 against this sheet's
-  // backgroundElevated surface on light mode, under AA (color-system
-  // audit, 2026-09-25).
-  optionTextActive: { color: colors.accentOnTint },
-  optionHint: { fontSize: FS.label, color: colors.textTertiary, marginTop: 2 },
   });
 }

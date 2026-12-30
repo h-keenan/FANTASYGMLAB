@@ -23,7 +23,9 @@ test('pages with their own large title have no header title', () => {
 });
 
 test('GM Plan and News carry the header menu like every league page', () => {
-  assert.match(readFileSync(join(ROOT, 'screens/GmPlanScreen.tsx'), 'utf8'), /headerRight: \(\) => <LeagueHeaderMenu/);
+  // GM Plan gets it from the header's default for a page with a league (components/AppHeader.tsx), so it sets none of its own.
+  assert.doesNotMatch(readFileSync(join(ROOT, 'screens/GmPlanScreen.tsx'), 'utf8'), /LeagueHeaderMenu/);
+  assert.match(readFileSync(join(ROOT, 'components/AppHeader.tsx'), 'utf8'), /<DefaultHeaderRight params=\{route\.params\}/);
   assert.match(readFileSync(join(ROOT, 'screens/NewsScreen.tsx'), 'utf8'), /headerRight: \(\) => <LeagueHeaderMenu/);
   assert.match(caseBlock('News'), /headerRight: renderMenuButton/);
 });

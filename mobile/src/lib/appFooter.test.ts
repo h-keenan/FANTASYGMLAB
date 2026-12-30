@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FOOTER_MAX_WIDTH, footerActiveTab, footerClearance, footerEnabled, footerFamilyTarget, familyTabKeysAfterFooter, footerLeagueOf, footerRouteAllowed, footerTabTarget, footerTabs, teamStripTabKey, tradesPaneTabKey } from './appFooter.ts';
+import { FOOTER_MAX_WIDTH, footerActiveTab, footerClearance, footerEnabled, footerFamilyTarget, footerOutsideTarget, familyTabKeysAfterFooter, footerLeagueOf, footerPageContext, footerRouteAllowed, footerTabTarget, footerTabs, teamStripTabKey, tradesPaneTabKey } from './appFooter.ts';
 import { BAR_PILL_HEIGHT, barPillBottomOffset } from './bottomBarMetrics.ts';
 
 const L = { leagueId: '123', leagueName: 'The League' };
@@ -60,9 +60,35 @@ test('where the footer is drawn', () => {
   assert.equal(footerEnabled({ ...base, windowWidth: FOOTER_MAX_WIDTH }), false);
   for (const r of ['Onboarding', 'GmGame', 'Paywall', 'TrialLapsed', 'Login']) assert.equal(footerRouteAllowed(r), false, r);
   assert.equal(footerEnabled({ ...base, routeName: undefined }), false);
-  // No league to go to (signed in, none connected): no bar.
-  assert.equal(footerEnabled({ ...base, hasLeague: false }), false);
-  assert.equal(footerEnabled({ ...base, hasLeague: true }), true);
+  assert.equal(footerEnabled({ ...base, leagueKnown: false }), false); // the last league is still being read: no bar, so the no-league tabs never flash
+  // No league (a new account, or the last one removed): the bar still shows, with the website's four tabs (footerTabs(false)); it is not
+  // drawn on the first-run flow, the signed-out screens (the bar is only mounted signed in) or tablets, whatever the league.
+  assert.equal(footerEnabled({ ...base, routeName: 'Home' }), true);
+  assert.equal(footerEnabled({ ...base, routeName: 'Home', hideChrome: true }), false);
+  assert.equal(footerEnabled({ ...base, routeName: 'Home', windowWidth: FOOTER_MAX_WIDTH }), false);
+  assert.equal(footerEnabled({ ...base, routeName: 'Onboarding' }), false);
+});
+
+test('outside a league the bar is the website\'s four tabs, same labels and icons, going to the app\'s matching pages', () => {
+  const tabs = footerTabs(false);
+  // web-next/src/lib/shellNav.ts shellTabs, no league
+  assert.deepEqual(tabs.map((t) => [t.key, t.label, t.glyph]), [['home', 'Your leagues', 'home'], ['sim', 'Fantasy Sim', 'fantasySim'], ['news', 'News', 'news'], ['more', 'More', 'more']]);
+  assert.deepEqual([footerOutsideTarget('home'), footerOutsideTarget('sim'), footerOutsideTarget('news')], [{ name: 'Home' }, { name: 'GmGame' }, { name: 'News' }]);
+  assert.equal(footerOutsideTarget('more'), null);
+  assert.deepEqual([footerActiveTab('Home', false), footerActiveTab('News', false), footerActiveTab('GmGame', false), footerActiveTab('More', false), footerActiveTab('FirstLeagueGuide', false)], ['home', 'news', 'sim', 'more', 'more']);
+});
+
+test('a page the table does not list keeps the tab it was opened from lit; the table and the More section stay as they are', () => {
+  assert.equal(footerActiveTab('GameDetail', true, 'today'), 'today');
+  assert.equal(footerActiveTab('Moves', true, 'team'), 'team');
+  assert.equal(footerActiveTab('YourPlayers', true, 'trades'), 'trades');
+  // Not opened from a tab (no tabs open): More, today's fallback.
+  assert.equal(footerActiveTab('GameDetail', true, null), 'more');
+  // The table wins over where the page was opened from.
+  assert.equal(footerActiveTab('Players', true, 'today'), 'team');
+  assert.equal(footerActiveTab('Trades', true, 'league'), 'trades');
+  // More-section pages light More even when opened from a tab.
+  for (const r of ['More', 'News', 'Home', 'Community', 'Features']) assert.equal(footerActiveTab(r, true, 'today'), 'more', r);
 });
 
 test('clearance is the pill stack, smaller than the floating orb stack', () => {
@@ -81,4 +107,30 @@ test('Team strip: Roster, Players, Waivers and Matchup all switch tabs in place'
   assert.equal(footerTabTarget('players', L)?.name, 'Players');
   assert.equal(footerTabTarget('waivers', L)?.name, 'Waivers');
   assert.equal(footerTabTarget('league', L)?.name, 'Teams');
+});
+
+test('the smart bar shows the page family\'s own tabs, with the page lit, and nothing on pages outside a family', () => {
+  const league = { leagueId: '1001', leagueName: 'Sunday Regulars' };
+  const picked: string[] = [];
+  const at = (route: string, params?: object, pane: string | null = null) => footerPageContext(route, params, league, pane, (family, key) => picked.push(`${family}:${key}`));
+  for (const [route, tab] of [['MyTeam', 'roster'], ['Players', 'players'], ['Waivers', 'waivers'], ['Matchup', 'matchup']] as const) {
+    const ctx = at(route);
+    assert.equal(ctx?.id, 'family:team');
+    assert.deepEqual(ctx?.tabs.map((t) => t.key), ['roster', 'players', 'waivers', 'matchup']);
+    assert.equal(ctx?.activeKey, tab);
+  }
+  assert.equal(at('Trades')?.activeKey, 'trade_hub');
+  assert.equal(at('Trades', { initialTab: 'make' })?.activeKey, 'trade_analyzer');
+  assert.equal(at('Trades', { initialTab: 'make' }, 'search')?.activeKey, 'trade_finder', 'the pane on screen wins over the one it opened on');
+  assert.equal(at('TradeHistory')?.activeKey, 'trade_history');
+  assert.equal(at('Games')?.activeKey, 'games');
+  for (const route of ['Dashboard', 'PlayerDetail', 'News', 'More', undefined]) assert.equal(at(route as string), null);
+  assert.equal(footerPageContext('MyTeam', {}, null, null, () => undefined), null, 'no league, no page tabs');
+  at('Players')?.onSelect('waivers');
+  assert.deepEqual(picked, ['team:waivers']);
+});
+
+test('an imported league only gets page tabs it can open', () => {
+  const ctx = footerPageContext('Trades', {}, { leagueId: 'espn:55', leagueName: 'Office' }, 'make', () => undefined);
+  if (ctx) assert.ok(!ctx.tabs.some((t) => t.key === 'trade_hub' || t.key === 'trade_finder'));
 });

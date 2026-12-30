@@ -111,7 +111,7 @@ export default function GuestCreateAccountModal({
   }
 
   return (
-    <ModalFormCard visible={visible} onClose={close}>
+    <ModalFormCard visible={visible} onClose={close} dirty={email.length > 0 || password.length > 0}>
       <ModalFormTitle>Create account</ModalFormTitle>
       <ModalFormHint>{hint}</ModalFormHint>
       {appleAvailable ? (
