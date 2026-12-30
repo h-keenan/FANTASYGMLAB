@@ -130,6 +130,8 @@ export interface GauntletStateResponse extends LeagueEnvelope {
   next_night?: GauntletNext;
   put_off?: { needed: number; entered: number };
   needs_more?: number;
+  /** The prize line, sent only while card styles are switched on. */
+  prize?: string;
 }
 
 export interface Gauntlet {
