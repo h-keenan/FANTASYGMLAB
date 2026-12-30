@@ -12,6 +12,15 @@ import { getTodayShownAt, lastUpdatedText, subscribeTodayShownAt } from '../lib/
 import { spacing, type ThemeColors, FS } from '../theme';
 
 const RECOVERY_POLL_MS = 10_000;
+/** A health check that gets no answer in this long counts as "still offline" (a hung socket must not hold the button for a minute). */
+const HEALTH_TIMEOUT_MS = 8_000;
+
+/** Resolves when the server answered GET /health at all (any status); rejects on no answer or after the timeout. */
+function probeHealth(): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), HEALTH_TIMEOUT_MS);
+  return fetch(`${env.apiBaseUrl}/health`, { method: 'GET', signal: controller.signal }).finally(() => clearTimeout(timer));
+}
 
 /**
  * The one offline banner (app). Shown while api.ts reports that requests cannot reach the server (lib/connectivity.ts;
@@ -27,6 +36,8 @@ export default function OfflineBanner({ children }: { children?: React.ReactNode
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [offline, setOfflineState] = useState(isOffline());
   const [recovered, setRecovered] = useState(false);
+  // The Retry button: "Checking..." while it asks, then "Still offline" when nothing answered (the banner clears itself when it did).
+  const [retryNote, setRetryNote] = useState<'checking' | 'still' | null>(null);
   const wasOffline = useRef(offline);
   // When the Today on screen was last current (lib/offlineToday.ts); the age line shows only while offline and only when there is one.
   const shownAt = useSyncExternalStore(subscribeTodayShownAt, getTodayShownAt, () => null);
@@ -42,6 +53,8 @@ export default function OfflineBanner({ children }: { children?: React.ReactNode
     () =>
       subscribeConnectivity((next) => {
         setOfflineState(next);
+        // Each offline episode starts clean: "Still offline" from the last one is never the first thing the next one says.
+        setRetryNote(null);
         if (wasOffline.current && !next) {
           setRecovered(true);
           setTimeout(() => setRecovered(false), 3000);
@@ -53,16 +66,15 @@ export default function OfflineBanner({ children }: { children?: React.ReactNode
 
   // Any answer from /health proves the server is reachable; the banner and the full-screen state both clear from it.
   const checkNow = () => {
-    fetch(`${env.apiBaseUrl}/health`, { method: 'GET' })
+    probeHealth()
       .then(() => reportRequestOutcome({ responded: true }))
       .catch(() => undefined);
   };
   // The Retry button: "Checking..." while it asks, then "Still offline" when nothing answered (the banner clears itself when it did).
-  const [retryNote, setRetryNote] = useState<'checking' | 'still' | null>(null);
   const retry = () => {
     if (retryNote === 'checking') return;
     setRetryNote('checking');
-    fetch(`${env.apiBaseUrl}/health`, { method: 'GET' })
+    probeHealth()
       .then(() => {
         setRetryNote(null);
         reportRequestOutcome({ responded: true });
