@@ -40,7 +40,6 @@ export const RAW_ALLOWLIST = {
   "mobile/src/screens/DashboardScreen.tsx": ROW,
   "mobile/src/screens/HomeScreen.tsx": OWN,
   "mobile/src/screens/MoreScreen.tsx": PROFILE,
-  "mobile/src/screens/TeamsScreen.tsx": ROW,
   "web-next/src/components/AccountContent.tsx": PROFILE,
   "web-next/src/components/EspnImportForm.tsx": OWN,
   "web-next/src/components/GmPlanSteps.tsx": ROW,

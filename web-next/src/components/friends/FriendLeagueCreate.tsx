@@ -19,7 +19,7 @@ import {
   CREATE_NAME_LABEL,
   CREATE_RULES_LABEL,
   CREATE_SIZE_LABEL,
-  CREATE_TITLE,
+  AGE_RECHECK_MESSAGE, CREATE_TITLE,
   FRIEND_DEFAULT_INVITES,
   FRIEND_INVITE_SIZES,
   FRIEND_NAME_MAX,
@@ -64,7 +64,8 @@ export function FriendLeagueCreate() {
   const block = nameBlock(name);
   const upsell = refused ?? (options.can_create ? null : { reason: options.why_not || "premium_required", upsell: options.upsell ?? null });
 
-  const create = async () => {
+  // `passed` is the answer from the check that just closed: the state it set is not readable in this same call yet.
+  const create = async (passed = ageOk) => {
     setBusy(true);
     setError(null);
     try {
@@ -81,8 +82,11 @@ export function FriendLeagueCreate() {
         router.replace(`/friends/${res.league.code}/invite`);
         return;
       }
-      if (res.reason === "age_check_required") setNeedAge(true);
-      else if (isUpsellReason(res.reason)) setRefused({ reason: res.reason, upsell: res.upsell ?? null });
+      if (res.reason === "age_check_required") {
+        // Asking again after the person already passed the check would show nothing at all: say what happened instead.
+        if (passed) setError(AGE_RECHECK_MESSAGE);
+        else setNeedAge(true);
+      } else if (isUpsellReason(res.reason)) setRefused({ reason: res.reason, upsell: res.upsell ?? null });
       else setError(friendReasonMessage(res.reason, res.field));
     } catch (e) {
       setError(failureText(e));
@@ -103,7 +107,7 @@ export function FriendLeagueCreate() {
           onPassed={() => {
             setAgeOk(true);
             setNeedAge(false);
-            void create();
+            void create(true);
           }}
           onBlocked={() => {
             setAgeBlocked(true);

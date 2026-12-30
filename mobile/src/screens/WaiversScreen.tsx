@@ -438,9 +438,11 @@ export default function WaiversScreen({ route, navigation }: Props) {
       );
     });
 
-  return (
-    <View style={[styles.container, { paddingTop: headerHeight }]}>
-      <GridBackground />
+  // Everything above the list scrolls WITH it (header module, notices, tab row, view and filter controls): it is the list's own
+  // header, so the page is one scroll and nothing is a fixed strip eating the screen. Web twin: the page scrolls as one.
+  const showBody = !loading && !(error && !freeAgents);
+  const pageHead = (
+    <View style={styles.pageHead}>
       {/* ONE compact header module (summary: available, FAAB, team need). The explainer, the ranking note, the stat
           tiles, the beginner intro, the needs sentence + position badges and the Sleeper link all sit in its body, one
           tap away; the Sleeper link is also the module's action. Nothing was removed (coridian_: "look how much space is
@@ -530,7 +532,10 @@ export default function WaiversScreen({ route, navigation }: Props) {
           <SegmentedControl<WaiverTab>
             options={TAB_OPTIONS.map((o) => ({ key: o.key, label: o.label }))}
             active={tab}
-            onChange={setTab}
+            onChange={(next) => {
+              setTab(next);
+              listRef.current?.scrollToOffset({ offset: 0, animated: false });
+            }}
             testID="waivers-view-select"
           />
         </View>
@@ -545,19 +550,13 @@ export default function WaiversScreen({ route, navigation }: Props) {
           </>
         ) : null}
       </View>
+    </View>
+  );
 
-      {loading ? (
-        <SkeletonRows count={6} style={styles.loading} />
-      ) : error && !freeAgents ? (
-        <ErrorState
-          title="Couldn't load waivers"
-          message={error}
-          onRetry={() => {
-            setLoading(true);
-            setReloadToken((n) => n + 1);
-          }}
-        />
-      ) : (
+  return (
+    <View style={[styles.container, { paddingTop: headerHeight }]}>
+      <GridBackground />
+      {/* The list is always mounted: while loading, or when the first read failed, its header is the page head plus the skeleton or the error. */}
         <View ref={listWrapRef} collapsable={false} style={styles.listWrap}>
         <FlatList
           ref={listRef}
@@ -585,17 +584,30 @@ export default function WaiversScreen({ route, navigation }: Props) {
               listRef.current?.scrollToIndex({ index: info.index, viewPosition: 0.3, animated: true });
             }, 300);
           }}
-          ListFooterComponent={<ValuesCredit freshness={['values', 'injuries']} />}
+          ListFooterComponent={showBody ? <ValuesCredit freshness={['values', 'injuries']} /> : null}
           initialNumToRender={5}
           maxToRenderPerBatch={4}
           windowSize={7}
-          key={`${tab}-${viewMode}`}
-          data={tab === 'explore' ? (waiverBoard ? exploreSorted : filtered) : tab === 'watchlist' ? watchlistPlayers : []}
+          key={`cols-${tab === 'explore' && viewMode === 'grid' && !waiverBoard ? 2 : 1}`}
+          data={!showBody ? [] : tab === 'explore' ? (waiverBoard ? exploreSorted : filtered) : tab === 'watchlist' ? watchlistPlayers : []}
           keyExtractor={(item) => ('player' in item ? item.player.player_id : item.player_id)}
           numColumns={tab === 'explore' && viewMode === 'grid' && !waiverBoard ? 2 : 1}
           columnWrapperStyle={tab === 'explore' && viewMode === 'grid' && !waiverBoard ? styles.gridRow : undefined}
           ListHeaderComponent={
-            tab === 'recommended' ? (
+            <>
+            {pageHead}
+            {loading ? (
+              <SkeletonRows count={6} style={styles.loading} />
+            ) : error && !freeAgents ? (
+              <ErrorState
+                title="Couldn't load waivers"
+                message={error}
+                onRetry={() => {
+                  setLoading(true);
+                  setReloadToken((n) => n + 1);
+                }}
+              />
+            ) : tab === 'recommended' ? (
               <View>
                 {waiverBoard ? <WaiverBoardSection board={waiverBoard} onOpen={openPlayer} /> : null}
                 {boardHeroId && !topPriority ? null : topPriority ? (
@@ -717,12 +729,13 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 {targetsFailed ? <AppText style={styles.secondaryCaption}>Couldn't load your Watchlist.</AppText> : null}
                 {!targetsFailed && targetIds === null ? <SkeletonList label={TERMS.watchlist} count={3} /> : null}
               </View>
-            )
+            )}
+            </>
           }
           contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance }]}
           renderItem={renderFreeAgentItem}
           ListEmptyComponent={
-            tab === 'explore' ? (
+            !showBody ? null : tab === 'explore' ? (
               <EmptyState
                 icon="search-outline"
                 title="No free agents match"
@@ -738,7 +751,6 @@ export default function WaiversScreen({ route, navigation }: Props) {
           }
         />
         </View>
-      )}
     </View>
   );
 }
@@ -1163,6 +1175,8 @@ function createStyles(colors: ThemeColors) {
   freeAgentValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.accent },
   beginnerIntro: { paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
   largeTitleGap: { marginTop: spacing.sm, marginBottom: TITLE_BLOCK_GAP },
+  // The head sits inside the list's horizontal padding; its own rows (header module, controls) carry their own, so the tab strip can run edge to edge.
+  pageHead: { marginHorizontal: -spacing.lg },
   headerModule: { paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
   headerBody: { gap: spacing.sm },
   headerRow: {

@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import { useHeaderHeight } from '@react-navigation/elements';
 
 import AppText from '../components/AppText';
@@ -29,7 +29,6 @@ type Load = { status: 'loading' } | { status: 'error' } | { status: 'unavailable
 export default function BasketballRecapScreen() {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const navigation = useNavigation<{ goBack: () => void }>();
   const headerHeight = useHeaderHeight();
   const orbClearance = useOrbClearance();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -81,10 +80,8 @@ export default function BasketballRecapScreen() {
     <>
       {shell(
         <>
-          <View style={styles.titleRow}>
-            <AppText style={styles.title} accessibilityRole="header">{BB_RECAP_COPY.title}</AppText>
-            <Button label={BB_RECAP_COPY.back} variant="ghost" onPress={() => navigation.goBack()} />
-          </View>
+          {/* The page name once (the header carries no title) and no Back button: the header's back already goes there. */}
+          <AppText style={styles.title} accessibilityRole="header">{BB_RECAP_COPY.title}</AppText>
           {!recap ? (
             <EmptyState icon="basketball-outline" title={BB_RECAP_COPY.emptyTitle} subtitle={BB_RECAP_COPY.emptyBody} />
           ) : (

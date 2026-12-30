@@ -328,7 +328,7 @@ function CardBody({ card, colors, styles, onUnlock }: { card: WrappedCard; color
     case 'persona':
       return (
         <View style={[styles.panel, styles.center]} testID="wrapped-persona">
-          <View style={styles.lockDisc}><Ionicons name={view.glyph === 'check' ? 'checkmark' : view.glyph === 'target' ? 'locate' : view.glyph === 'clock' ? 'time' : 'swap-horizontal'} size={26} color={colors.accent} /></View>
+          <View style={styles.glyphDisc}><Ionicons name={view.glyph === 'check' ? 'checkmark' : view.glyph === 'target' ? 'locate' : view.glyph === 'clock' ? 'time' : 'swap-horizontal'} size={26} color={colors.accent} /></View>
           <AppText style={styles.personaName}>{view.name}</AppText>
           {view.lines.map((l) => <AppText key={l} style={styles.muted}>{l}</AppText>)}
           {view.runnerUp ? <Chip label={view.runnerUp} tone="neutral" colors={colors} /> : null}
@@ -458,7 +458,9 @@ function createStyles(colors: ThemeColors) {
     footer: { padding: spacing.lg },
     panel: { backgroundColor: colors.sheetBacking, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.md },
     locked: { alignItems: 'center', borderColor: colors.premium },
-    lockDisc: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', },
+    // Rings and pill as on web (SeasonWrapped.tsx there): the lock in premium, the takeaway glyph in accent, grades in their own tone.
+    lockDisc: { width: 36, height: 36, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.premium, alignItems: 'center', justifyContent: 'center' },
+    glyphDisc: { width: 56, height: 56, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentMuted, alignItems: 'center', justifyContent: 'center' },
     proTag: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1.2, color: colors.premium },
     bar: { height: 8, borderRadius: radii.pill, backgroundColor: colors.backgroundElevated, alignSelf: 'stretch' },
     center: { alignItems: 'center', gap: spacing.sm },
@@ -476,9 +478,9 @@ function createStyles(colors: ThemeColors) {
     rowValue: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
     dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     dot: { width: 12, height: 12, borderRadius: radii.pill, borderWidth: 2, borderColor: colors.accent },
-    netPill: { textAlign: 'center', fontSize: FS.caption, fontWeight: '700', paddingVertical: spacing.xs, overflow: 'hidden' },
+    netPill: { textAlign: 'center', fontSize: FS.caption, fontWeight: '700', paddingVertical: spacing.xs, paddingHorizontal: spacing.md, borderRadius: radii.pill, backgroundColor: colors.glassInset, overflow: 'hidden' },
     track: { height: 8, borderRadius: radii.pill, backgroundColor: colors.backgroundElevated },
-    gradeDisc: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center' },
+    gradeDisc: { width: 68, height: 68, borderRadius: radii.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
     gradeLetter: { fontSize: FS.display, fontWeight: '800' },
     personaName: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
   });

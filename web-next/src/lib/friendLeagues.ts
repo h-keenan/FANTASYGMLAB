@@ -380,3 +380,6 @@ export const REMOVE_COPY = { label: "Remove from league", prompt: "Remove this p
 export const UNBLOCK_COPY = { label: "Unblock", error: "Could not unblock this person." };
 export const BLOCK_COPY = { label: "Block", prompt: "Block this person? You will not see their team name.", confirm: "Block", error: "Could not block this person." };
 export const REPORT_COPY = { label: "Report", prompt: "Why are you reporting this?", sent: "Thanks. We will take a look.", error: "Could not send the report." };
+
+/** The server asked for the age check again right after it was passed: say so instead of asking in a loop. */
+export const AGE_RECHECK_MESSAGE = "We could not confirm your age check. Try again in a moment.";

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 
 import { calculateAge, isAgeBlocked, MINIMUM_AGE, setAgeBlocked, setPassedAgeGate } from '../lib/ageGate';
@@ -8,6 +8,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, typography, type ThemeColors, FS } from '../theme';
 import Button from './Button';
 import Input from './Input';
+import KeyboardAvoid from './KeyboardAvoid';
 
 /**
  * Neutral date-of-birth gate shown once per device before LoginScreen's
@@ -72,7 +73,7 @@ export default function AgeGate({ onPassed }: { onPassed: () => void }) {
 
   return (
     <View style={styles.root}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoid>
         <View style={styles.card}>
           <AppText style={styles.title}>Before you continue</AppText>
           <AppText style={styles.body}>Please enter your date of birth.</AppText>
@@ -108,7 +109,7 @@ export default function AgeGate({ onPassed }: { onPassed: () => void }) {
           {error ? <AppText style={styles.error}>{error}</AppText> : null}
           <Button label="Continue" onPress={submit} disabled={!month || !day || !year} />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </View>
   );
 }

@@ -116,7 +116,8 @@ export type RootStackParamList = {
   // Retired: redirects to News > My League (lib/homeRedirects.ts).
   Recap: { leagueId: string; leagueName: string; initialTab?: 'recap' | 'roundup'; week?: number };
   // `focus: 'alerts'` expands and scrolls to the Alerts section.
-  Dashboard: { leagueId: string; leagueName: string; focus?: 'alerts'; fromLaunch?: boolean };
+  /** `cameFrom`: the leagues left behind by "Other leagues" on Today (lib/leagueTrail.ts); Back returns to the newest. */
+  Dashboard: { leagueId: string; leagueName: string; focus?: 'alerts'; fromLaunch?: boolean; cameFrom?: Array<{ leagueId: string; leagueName: string }> };
   // Single consolidated host for Trade Hub ("Hub"), Trade Finder
   // ("Finder"), and Trade Analyzer ("Analyzer") — see TradesScreen.
   // `initialTab` defaults to 'block' when omitted. `tradePlayer` is the

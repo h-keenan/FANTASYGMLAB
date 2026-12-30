@@ -349,9 +349,12 @@ export function PlayerCompareContent({
   playerA: initialPlayerA,
   initialPlayerB,
   pool,
+  lens = "Dynasty",
 }: {
   leagueId: string;
   leagueName: string;
+  /** The league's value view (a redraft league reads Non-Dynasty); the pool and the name search must use the same one. */
+  lens?: string;
   playerA: RankedPlayer;
   initialPlayerB: RankedPlayer | null;
   pool: RankedPlayer[];
@@ -456,7 +459,7 @@ export function PlayerCompareContent({
   }, [playerA.player_id, playerB]);
 
   // Typed searches also ask the server, so players below the loaded rankings window are found.
-  const searchMatches = useLeaguePlayerSearch(leagueId, "Dynasty", picking ? pickSearch : "");
+  const searchMatches = useLeaguePlayerSearch(leagueId, lens, picking ? pickSearch : "");
   const searchPool = useMemo(() => mergeSearchMatches(pool, searchMatches), [pool, searchMatches]);
   const sheetItems = useMemo(() => {
     if (!picking) return [];

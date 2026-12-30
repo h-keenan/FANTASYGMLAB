@@ -57,6 +57,7 @@ import { clearLastLeague, getLastLeague, setLastLeague } from '../lib/lastLeague
 import { prefetchLastLeagueDashboard } from '../lib/dashboardLoad';
 import { readStoredLens } from '../lib/lensStore';
 import { queryClient } from '../lib/queryClient';
+import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
 import { queryKeys } from '../lib/queryKeys';
 import { groupLeagueOptionsBySeason } from '../lib/leagueSeasonGroups';
 import TeamAvatar from '../components/TeamAvatar';
@@ -137,7 +138,9 @@ export default function HomeScreen({ navigation, route }: Props) {
   const { session, signOut } = useAuth();
   const dialog = useDialog();
   const { showcaseMode } = useShowcaseMode();
-  const { consumeFirstLeagueTeamStanceRouting } = useOnboarding();
+  const { consumeFirstLeagueTeamStanceRouting, consumeAddLeagueAfterOnboarding } = useOnboarding();
+  // "Connect my league" on the last first-run step lands here with the Add League sheet to open (read once, on mount).
+  const [addLeagueFromOnboarding, setAddLeagueFromOnboarding] = useState(() => consumeAddLeagueAfterOnboarding());
   const [me, setMe] = useState<MeResponse['user'] | null>(null);
   const [leagues, setLeagues] = useState<SavedLeague[] | null>(null);
   // Archived leagues (saved_leagues.archived_at set): hidden from every list but still counted toward the plan cap.
@@ -264,6 +267,7 @@ export default function HomeScreen({ navigation, route }: Props) {
           league.id === renamingLeague.id ? { ...league, league_name: trimmed } : league,
         ),
       );
+      invalidateSavedLeagues();
       setRenamingLeague(null);
     } catch {
       notify.alert('Could not rename league', 'Please try again in a moment.');
@@ -280,6 +284,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     setLeaguesError(null);
     liveLanded.current = true;
     setGlanceReloadToken((token) => token + 1);
+    invalidateSavedLeagues();
 
     const [meResult, leaguesResult] = await Promise.allSettled([
       // Same cache entry the GM orb and PRO tags read (queryKeys.mePlan), so /me
@@ -399,6 +404,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     setLeagues((prev) => (prev ?? []).filter((league) => league.league_id !== leagueId));
     if (moved) setArchivedLeagues((prev) => [...prev, moved]);
     setGlanceReloadToken((token) => token + 1);
+    invalidateSavedLeagues();
     void getLastLeague().then((last) => (last?.leagueId === leagueId ? clearLastLeague() : undefined));
     showArchivedToast(leagueId);
     return { ok: true };
@@ -635,13 +641,14 @@ export default function HomeScreen({ navigation, route }: Props) {
   // place of the Add league button, -> Paywall) is what they land on, not a
   // form the server would refuse. Also stops the auto-jump below from
   // bouncing the user straight back into a league.
-  const openAddLeague = route.params?.openAddLeague === true;
+  const openAddLeague = route.params?.openAddLeague === true || addLeagueFromOnboarding;
   // `focus: 'standing'` (the retired Portfolio route, header links): stay on Home and scroll to the standing section.
   const focusStanding = route.params?.focus === 'standing';
   useEffect(() => {
     if (!openAddLeague || !leagues) return;
     autoNavigated.current = true;
     navigation.setParams({ openAddLeague: undefined });
+    setAddLeagueFromOnboarding(false);
     if (atLeagueCap) return;
     setAddQuery(me?.sleeper_username ?? '');
     setAddOpen(true);

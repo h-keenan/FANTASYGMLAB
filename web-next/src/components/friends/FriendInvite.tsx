@@ -20,7 +20,7 @@ import {
   JOIN_TEAM_LABEL,
   NO_MONEY_NOTE,
   PREVIEW_BODY,
-  friendReasonMessage,
+  AGE_RECHECK_MESSAGE, friendReasonMessage,
   friendsUnavailable,
   previewLine,
   previewTitle,
@@ -64,7 +64,7 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
     );
   }
 
-  const join = async () => {
+  const join = async (passed = false) => {
     setBusy(true);
     setError(null);
     try {
@@ -82,7 +82,10 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
         router.replace(`/friends/${code}`);
         return;
       }
-      if (res.reason === "age_check_required") setNeedAge(true);
+      if (res.reason === "age_check_required") {
+        if (passed) setError(AGE_RECHECK_MESSAGE);
+        else setNeedAge(true);
+      }
       else setError(friendReasonMessage(res.reason, res.field));
     } catch (e) {
       setError(failureText(e));
@@ -116,7 +119,7 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
         <BirthdayCheck
           onPassed={() => {
             setNeedAge(false);
-            void join();
+            void join(true);
           }}
           onBlocked={() => {
             setError(friendReasonMessage("age_blocked"));
@@ -135,7 +138,7 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
       <PracticeNote />
       <NoteRow glyph="shield">{NO_MONEY_NOTE}</NoteRow>
       {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
-      <Button fullWidth loading={busy} disabled={needAge} onClick={join}>{`Join ${leagueName}`}</Button>
+      <Button fullWidth loading={busy} disabled={needAge} onClick={() => void join()}>{`Join ${leagueName}`}</Button>
       {session ? null : (
         <Link href="/" className="min-h-11 content-center text-center text-sm font-semibold" style={{ color: "var(--color-accent)" }}>{JOIN_SIGN_IN}</Link>
       )}

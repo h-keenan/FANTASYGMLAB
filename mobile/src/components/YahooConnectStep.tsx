@@ -146,9 +146,7 @@ export default function YahooConnectStep({ onPick, disabled }: { onPick: (league
           <AppText style={styles.meta}>{`${league.season} season · ${league.team_count} teams`}</AppText>
         </PressableScale>
       ))}
-      <PressableScale onPress={() => void disconnect()} disabled={busy} accessibilityRole="button" accessibilityLabel="Disconnect Yahoo">
-        <AppText style={styles.linkText}>Disconnect Yahoo</AppText>
-      </PressableScale>
+      <Button label="Disconnect Yahoo" variant="ghost" onPress={() => void disconnect()} disabled={busy} />
     </View>
   );
 }
@@ -165,6 +163,5 @@ function createStyles(colors: ThemeColors) {
     },
     leagueName: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary },
     meta: { fontSize: FS.label, color: colors.textSecondary, marginTop: 2 },
-    linkText: { fontSize: FS.label, fontWeight: '700', color: colors.textTertiary, marginTop: spacing.md },
   });
 }

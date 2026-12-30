@@ -113,6 +113,10 @@ export const queryKeys = {
   portfolioExposure: () => [...userScopeKey(), 'portfolio', 'exposure'] as const,
   // GET /v1/me, read by the GM orb for the PRO tags on paid destinations.
   mePlan: () => [...userScopeKey(), 'me-plan'] as const,
+  // The signed-in person's active saved leagues (id, league id, name): ONE read the league switcher on every tab and the GM orb menu share.
+  savedLeagues: () => [...userScopeKey(), 'saved-leagues'] as const,
+  // The newest league alerts the GM orb counts unread ones from (a cached count, not a read per open).
+  orbAlerts: (leagueId: string) => [...userScopeKey(), 'league', leagueId, 'orb-alerts'] as const,
   founderAnalytics: (window: string) => [...userScopeKey(), 'founder-analytics', window] as const,
   portfolioLeague: (leagueId: string) => [...userScopeKey(), 'portfolio', 'league', leagueId] as const,
 };

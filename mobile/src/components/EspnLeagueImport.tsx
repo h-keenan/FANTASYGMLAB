@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { createSingleFlight } from '../lib/latestRequest';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -282,26 +282,17 @@ export default function EspnLeagueImport({
         ) : null}
         {message ? <AppText style={styles.error}>{message}</AppText> : null}
         <View style={styles.actions}>
-          <PressableScale
-            style={styles.cancelButton}
+          <Button
+            label="Back"
+            variant="ghost"
             disabled={busy}
             onPress={() => {
               setPreview(null);
               setMessage(null);
               setRosterId('');
             }}
-          >
-            <AppText style={styles.cancelText}>Back</AppText>
-          </PressableScale>
-          {preview.ok ? (
-            <PressableScale
-              style={[styles.primaryButton, !rosterId && styles.primaryButtonDisabled]}
-              disabled={busy || !rosterId}
-              onPress={() => void save()}
-            >
-              {busy ? <ActivityIndicator size="small" color={colors.onAccent} /> : <AppText style={styles.primaryText}>Add league</AppText>}
-            </PressableScale>
-          ) : null}
+          />
+          {preview.ok ? <Button label="Add league" loading={busy} disabled={!rosterId} onPress={() => void save()} /> : null}
         </View>
       </View>
     );
@@ -320,9 +311,7 @@ export default function EspnLeagueImport({
           }}
         />
         <View style={styles.actions}>
-          <PressableScale style={styles.cancelButton} onPress={() => setCanConnect(false)}>
-            <AppText style={styles.cancelText}>Use a different league</AppText>
-          </PressableScale>
+          <Button label="Use a different league" variant="ghost" onPress={() => setCanConnect(false)} />
         </View>
       </View>
     );
@@ -334,9 +323,7 @@ export default function EspnLeagueImport({
         {message ? <AppText style={styles.error}>{message}</AppText> : null}
         <YahooConnectStep onPick={(league) => void pickYahooLeague(league)} disabled={busy} />
         <View style={styles.actions}>
-          <PressableScale style={styles.cancelButton} onPress={onCancel} disabled={busy}>
-            <AppText style={styles.cancelText}>Cancel</AppText>
-          </PressableScale>
+          <Button label="Cancel" variant="ghost" onPress={onCancel} disabled={busy} />
         </View>
       </View>
     );
@@ -371,9 +358,7 @@ export default function EspnLeagueImport({
         {message ? <AppText style={styles.error}>{message}</AppText> : null}
         <Button label="Next" onPress={goToSeason} />
         <View style={styles.actions}>
-          <PressableScale style={styles.cancelButton} onPress={onCancel}>
-            <AppText style={styles.cancelText}>Cancel</AppText>
-          </PressableScale>
+          <Button label="Cancel" variant="ghost" onPress={onCancel} />
         </View>
       </View>
     );
@@ -396,31 +381,24 @@ export default function EspnLeagueImport({
             <AppText key={step} style={styles.featureText}>{`${index + 1}. ${step}`}</AppText>
           ))}
           {onTrySample ? (
-            <PressableScale onPress={onTrySample} accessibilityRole="button" accessibilityLabel="Try a sample league">
-              <AppText style={styles.retryText}>Try a sample league</AppText>
-            </PressableScale>
+            <Button label="Try a sample league" variant="ghost" onPress={onTrySample} />
           ) : null}
         </View>
       ) : null}
       {isPrivate ? (
-        <PressableScale onPress={() => void findLeague()} disabled={busy} accessibilityRole="button" accessibilityLabel="Retry">
-          <AppText style={styles.retryText}>Try again</AppText>
-        </PressableScale>
+        <Button label="Try again" variant="ghost" onPress={() => void findLeague()} disabled={busy} accessibilityLabel="Retry" />
       ) : null}
       <View style={styles.actions}>
-        <PressableScale
-          style={styles.cancelButton}
+        <Button
+          label="Change league ID"
+          variant="ghost"
           onPress={() => {
             setFormStep('id');
             setMessage(null);
           }}
           disabled={busy}
-        >
-          <AppText style={styles.cancelText}>Change league ID</AppText>
-        </PressableScale>
-        <PressableScale style={styles.primaryButton} onPress={() => void findLeague()} disabled={busy}>
-          {busy ? <ActivityIndicator size="small" color={colors.onAccent} /> : <AppText style={styles.primaryText}>Find league</AppText>}
-        </PressableScale>
+        />
+        <Button label="Find league" loading={busy} onPress={() => void findLeague()} />
       </View>
     </View>
   );
@@ -475,20 +453,7 @@ function createStyles(colors: ThemeColors) {
     },
     featureText: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 19 },
     featureStrong: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary },
-    retryText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent, marginTop: spacing.sm },
-    error: { fontSize: FS.label, color: colors.warning, marginTop: spacing.sm, marginBottom: spacing.md, lineHeight: 18 },
+    error: { fontSize: FS.label, color: colors.danger, marginTop: spacing.sm, marginBottom: spacing.md, lineHeight: 18 },
     actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.md },
-    cancelButton: { paddingHorizontal: spacing.md, paddingVertical: 10 },
-    cancelText: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
-    primaryButton: {
-      backgroundColor: colors.accent,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: 10,
-      borderRadius: radii.sm,
-      minWidth: 64,
-      alignItems: 'center',
-    },
-    primaryButtonDisabled: { opacity: 0.5 },
-    primaryText: { fontSize: FS.body, fontWeight: '700', color: colors.onAccent },
   });
 }

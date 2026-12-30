@@ -40,6 +40,13 @@ interface OnboardingContextValue {
    */
   completeOnboardingViaGetStarted: () => void;
   /**
+   * The same as `completeOnboardingViaGetStarted`, and Home opens its Add League sheet on arrival (the "Connect my league" button
+   * on the last step). A route param cannot carry this: finishing flips the flag and the stack remounts.
+   */
+  completeOnboardingToAddLeague: () => void;
+  /** One-shot: true the first time Home asks after `completeOnboardingToAddLeague`, false after. */
+  consumeAddLeagueAfterOnboarding: () => boolean;
+  /**
    * One-shot consume: true (and clears the signal) the first time this is
    * called after a genuine-first-run `completeOnboardingViaGetStarted`;
    * false otherwise (including every call after the first, or when Skip or
@@ -89,6 +96,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
   // the same app session (never persisted) — no screen needs a re-render
   // when this flips, only a later imperative read.
   const firstLeagueRoutingRef = useRef(false);
+  const addLeagueAfterRef = useRef(false);
   const plansSeenRef = useRef(false);
 
   useEffect(() => {
@@ -142,6 +150,17 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     completeOnboarding();
   };
 
+  const completeOnboardingToAddLeague = () => {
+    addLeagueAfterRef.current = true;
+    completeOnboardingViaGetStarted();
+  };
+
+  const consumeAddLeagueAfterOnboarding = () => {
+    if (!addLeagueAfterRef.current) return false;
+    addLeagueAfterRef.current = false;
+    return true;
+  };
+
   const consumeFirstLeagueTeamStanceRouting = () => {
     if (!firstLeagueRoutingRef.current) return false;
     firstLeagueRoutingRef.current = false;
@@ -165,6 +184,8 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       onboardingComplete,
       completeOnboarding,
       completeOnboardingViaGetStarted,
+      completeOnboardingToAddLeague,
+      consumeAddLeagueAfterOnboarding,
       consumeFirstLeagueTeamStanceRouting,
       trialOfferArmed,
       resolveTrialOffer,

@@ -12,9 +12,7 @@ import { test } from 'node:test';
 const ROOT = join(import.meta.dirname, '..');
 
 // Calls that are allowed to name Dynasty on purpose, each with the reason.
-const JUSTIFIED_DYNASTY: Record<string, string> = {
-  'screens/PlayerCompareScreen.tsx': "Compare reads Dynasty values on purpose, same as web's Compare page, which sends no lens.",
-};
+const JUSTIFIED_DYNASTY: Record<string, string> = {};
 
 // Methods that take the lens inside a context object the caller already built from its own lens (not a separate argument).
 const LENS_INSIDE_CONTEXT: Record<string, string> = {

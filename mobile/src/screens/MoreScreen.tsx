@@ -34,6 +34,8 @@ import LeagueCrest from '../components/LeagueCrest';
 import TeamAvatar from '../components/TeamAvatar';
 import { basketballData } from '../lib/basketball';
 import { BB_COPY } from '../lib/basketballView';
+import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
+import { useNoLeaguePrompt } from '../lib/noLeaguePrompt';
 import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategory } from '../lib/api';
 import LeagueTypeControl from '../components/LeagueTypeControl';
 import { planOf } from '../lib/plan';
@@ -64,7 +66,7 @@ import { useThemeMode, type ThemeMode } from '../context/ThemeModeContext';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
 import ReferralCard from '../components/ReferralCard';
 import ConfirmInPlace from '../components/ConfirmInPlace';
-import GroupedList from '../components/GroupedList';
+import Button from '../components/Button';
 import Toggle from '../components/Toggle';
 import { effectsPrefs, useEffectsPrefs } from '../lib/effectsPrefs';
 import NotificationControls from '../components/NotificationControls';
@@ -297,6 +299,7 @@ export default function MoreScreen({ navigation, route }: Props) {
               const result = await api.removeSavedLeague(league.league_id);
               if (result.ok) {
                 setSavedLeagues((prev) => prev.filter((row) => row.league_id !== league.league_id));
+                invalidateSavedLeagues();
                 // A removed league must not stay the one the app reopens on (Home does the same when it archives one).
                 void getLastLeague().then((last) => (last?.leagueId === league.league_id ? clearLastLeague() : undefined));
               } else {
@@ -476,24 +479,25 @@ export default function MoreScreen({ navigation, route }: Props) {
     return openStoreSubscriptionSettings();
   };
 
-  const onOpenTeamStance = () => {
-    const league = currentLeagueContext();
-    if (!league) {
-      notify.alert('Select a league first', 'Open a league from Home, then come back to open your GM Plan.');
-      return;
-    }
-    navigation.navigate('GmPlan', { ...league, initialTab: 'overview' });
+  // The league a league-scoped row opens for: the one being viewed, else the last one used, else the first saved one; none at all leads to Add league.
+  const promptNoLeague = useNoLeaguePrompt();
+  const leagueForRow = async (what: string) => {
+    const open = currentLeagueContext() ?? (await getLastLeague().catch(() => null));
+    const first = savedLeagues[0];
+    const league = open ?? (first ? { leagueId: first.league_id, leagueName: first.league_name || 'League' } : null);
+    if (!league) promptNoLeague(what);
+    return league;
+  };
+  const onOpenTeamStance = async () => {
+    const league = await leagueForRow('GM Plan');
+    if (league) navigation.navigate('GmPlan', { ...league, initialTab: 'overview' });
   };
 
   // League-scoped entry point (Guess the Player leaderboard)
   // resolve the league the user last opened, same as the GM Plan row above.
-  const onOpenLeagueScreen = (screen: 'GuessThePlayerLeaderboard', purpose: string) => {
-    const league = currentLeagueContext();
-    if (!league) {
-      notify.alert('Select a league first', `Open a league from Home, then come back ${purpose}.`);
-      return;
-    }
-    navigation.navigate(screen, league);
+  const onOpenLeagueScreen = async (screen: 'GuessThePlayerLeaderboard', what: string) => {
+    const league = await leagueForRow(what);
+    if (league) navigation.navigate(screen, league);
   };
 
   // A guest who already has an account elsewhere signs in to it: that ends this guest session, which cannot be recovered.
@@ -594,8 +598,6 @@ export default function MoreScreen({ navigation, route }: Props) {
           </View>
         )}
 
-        {route.params?.leagueId ? <LeagueSettingsSection leagueId={route.params.leagueId} leagueName={route.params.leagueName} /> : null}
-
         {/* The assistant, the page menu and News used to sit on the bar / Home header; the Desk's bar has four tabs, so they are here. */}
         <Surface padding="none" style={[styles.groupCard, { marginTop: isGuest ? 0 : spacing.lg }]}>
           <SettingsRow icon="search-outline" iconColor={colors.accent} label="Search FantasyDesk" description="Find any page, player or tool" onPress={requestOrbSearch} showDivider />
@@ -652,11 +654,7 @@ export default function MoreScreen({ navigation, route }: Props) {
           )}
         </Surface>
 
-        {isGuest ? null : (
-          <View style={styles.referralWrap}>
-            <ReferralCard />
-          </View>
-        )}
+        {route.params?.leagueId ? <LeagueSettingsSection leagueId={route.params.leagueId} leagueName={route.params.leagueName} /> : null}
 
         {savedLeaguesFailed && savedLeagues.length === 0 ? (
           <ErrorState compact title="Could not load your saved leagues" onRetry={() => setSavedLeaguesAttempt((n) => n + 1)} />
@@ -694,7 +692,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.accent}
             label="GM Plan"
             description="Team Situation, protected players and plan"
-            onPress={onOpenTeamStance}
+            onPress={() => void onOpenTeamStance()}
             showDivider
           />
           <SettingsRow
@@ -710,11 +708,17 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.accent}
             label="Guess the Player Leaderboard"
             description="Daily-game streaks among leaguemates"
-            onPress={() => onOpenLeagueScreen('GuessThePlayerLeaderboard', 'to see the leaderboard')}
+            onPress={() => void onOpenLeagueScreen('GuessThePlayerLeaderboard', 'The leaderboard')}
             showDivider={Boolean(collegeRow)}
           />
           {collegeRow}
         </Surface>
+
+        {isGuest ? null : (
+          <View style={styles.referralWrap}>
+            <ReferralCard />
+          </View>
+        )}
 
         <SectionHeading title="Preferences" topGap={16} />
         <Surface padding="none" style={styles.groupCard}>
@@ -895,7 +899,17 @@ export default function MoreScreen({ navigation, route }: Props) {
             onPress={onExportData}
             disabled={exporting}
             right={exporting ? <ActivityIndicator size="small" color={colors.textSecondary} /> : undefined}
-            showDivider={!isGuest}
+            showDivider
+          />
+          {/* Delete account works for a guest too: the deletion function acts on the signed-in user's own id, with or without an email. Same row, same place and copy as the website's Privacy & data group. */}
+          <SettingsRow
+            icon="trash-outline"
+            iconColor={colors.danger}
+            label="Delete account"
+            description="Permanently removes your account and data."
+            disabled={deleting}
+            right={<Button label={deleting ? 'Deleting' : 'Delete'} variant="danger" size="sm" accessibilityLabel="Delete account" loading={deleting} onPress={onDeleteAccount} testID="more-delete-account" />}
+            showDivider={false}
           />
         </Surface>
 
@@ -1002,19 +1016,12 @@ export default function MoreScreen({ navigation, route }: Props) {
             : null}
         </Surface>
 
-        {/* Sign out is reachable from here as well as Home; Delete account is the one destructive row, always last. */}
+        {/* Sign out is reachable from here as well as Home; it is the last row, like the website's Session row. */}
         {isGuest ? null : (
           <Surface padding="none" style={styles.signOutCard} testID="more-signout">
             <ConfirmInPlace variant="row" mode="tap-again" buttonVariant="ghost" label="Sign out" onConfirm={() => signOut()} />
           </Surface>
         )}
-        {/* Delete account works for a guest too: the deletion function acts on the signed-in user's own id, with or without an email. */}
-        <GroupedList
-          testID="more-session"
-          items={[
-            { key: 'delete', label: deleting ? 'Deleting account' : 'Delete account', destructive: true, onPress: deleting ? undefined : onDeleteAccount },
-          ]}
-        />
       </ScrollView>
       <ReportProblemSheet open={reporting} onClose={() => setReporting(false)} screen="more" />
 

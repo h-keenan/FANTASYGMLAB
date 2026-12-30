@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import { Platform, Share, StyleSheet, View } from 'react-native';
 
 import AnimatedCard from './AnimatedCard';
 import AppText from './AppText';
@@ -11,6 +11,7 @@ import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api, type ReferralStatusResponse } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
+import { referralShareContent } from '../lib/referralShare';
 import { referralHasData, referralProgressCopy, referralRewardCopy } from '../lib/referralCopy';
 import { spacing, type ThemeColors, FS, radii } from '../theme';
 
@@ -47,7 +48,7 @@ export default function ReferralCard() {
   const onShare = useCallback(async () => {
     if (!referral?.link) return;
     try {
-      await Share.share({ message: `Join me on FantasyDesk: ${referral.link}`, url: referral.link });
+      await Share.share(referralShareContent(referral.link, Platform.OS));
     } catch {
       // User dismissed or sharing unavailable; nothing to recover.
     }

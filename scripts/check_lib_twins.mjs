@@ -304,6 +304,7 @@ export const DIVERGED = [
   "guessThePlayerNameMatchDismissed.ts",
   "onboardingAnalytics.ts",
   "sheetGesture.ts",
+  "useSavedLeagues.ts", // platform hook over the same saved_leagues read (web: useState + share; app: one React Query entry for the menu, switcher and orb)
   "useMotion.ts", // platform glue: matchMedia / IntersectionObserver vs AccessibilityInfo
   "simRookieNotice.ts",
   "supabase.ts",

@@ -16,7 +16,8 @@ function styleBlock(src: string, name: string): string {
 
 test('chips on glass rows are tinted, not filled with the opaque page colour', () => {
   const teams = read('screens/TeamsScreen.tsx');
-  for (const name of ['rankPill', 'countPill']) assert.ok(!/colors\.background\b/.test(styleBlock(teams, name)), `${name} must not use colors.background`);
+  // The per-team rank pills went with the second list (one list under the switch); no chip is drawn on this screen any more.
+  assert.ok(!/rankPill|countPill/.test(teams), 'no rank/count pill on the Teams screen');
   assert.ok(!/colors\.background\b/.test(styleBlock(read('components/ViewModeToggle.tsx'), 'track')), 'ViewModeToggle track must not use colors.background');
 });
 

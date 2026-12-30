@@ -54,7 +54,7 @@ import {
   type TradeVerdict,
   type ValuationLens,
 } from '../lib/api';
-import { api } from '../lib/api';
+import { api, type DashboardResponse } from '../lib/api';
 import { trackUse } from '../lib/analytics';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { adsAvailable, showRewardedAd } from '../lib/ads';
@@ -64,6 +64,9 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { useOrbClearance } from '../lib/orbLayout';
 import { setSeenTradeIdeaCount } from '../lib/tradeHubSeen';
+import { dashboardTradeIdeaCount } from '../lib/tradeIdeaDot';
+import { queryClient } from '../lib/queryClient';
+import { queryKeys } from '../lib/queryKeys';
 import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
@@ -182,7 +185,9 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
           setNotReadyReason(null);
           setIdeas(result.ideas);
           setEntitlement(result.entitlement ?? null);
-          void setSeenTradeIdeaCount(leagueId, result.ideas.length);
+          // Stored in the unit the app menu's glyph compares (the Today read's trade count, lib/tradeIdeaDot.ts), so a viewed hub clears it.
+          const live = dashboardTradeIdeaCount(queryClient.getQueryData<DashboardResponse>(queryKeys.dashboard(leagueId, nextLens)));
+          void setSeenTradeIdeaCount(leagueId, live ?? result.ideas.length);
         }
       } catch (err) {
         if (isCurrent()) setError(toUserErrorMessage(err, 'Failed to load Trade Hub ideas.'));

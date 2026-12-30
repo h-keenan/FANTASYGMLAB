@@ -155,6 +155,19 @@ describe("the invite link", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/friends/K7M2QX"));
     expect(mocks.joinFriendLeague).toHaveBeenCalledTimes(2);
   });
+
+  it("says so at once when the server asks for the birthday again after it was passed, instead of looping", async () => {
+    mocks.previewFriendLeague.mockResolvedValue({ ok: true, reason: "", league_name: "Sunday Regulars", host_first_name: "Alex", seats_filled: 1, seats_total: 8 });
+    mocks.joinFriendLeague.mockResolvedValue({ ok: false, reason: "age_check_required" });
+    mocks.postAgeCheck.mockResolvedValue({ ok: true, reason: "", age: "13_plus" });
+    render(<FriendInvite code="K7M2QX" fallback={null} />);
+    fireEvent.click(await screen.findByRole("button", { name: /join sunday regulars/i }));
+    fireEvent.change(await screen.findByLabelText(/birth month/i), { target: { value: "11" } });
+    fireEvent.change(screen.getByLabelText(/birth year/i), { target: { value: "1988" } });
+    fireEvent.click(screen.getByRole("button", { name: /continue/i }));
+    expect(await screen.findByText(/could not confirm your age check/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/birth month/i)).toBeNull();
+  });
 });
 
 describe("league home", () => {

@@ -18,7 +18,7 @@ import {
   JOIN_TEAM_LABEL,
   NO_MONEY_NOTE,
   PREVIEW_BODY,
-  friendReasonMessage,
+  AGE_RECHECK_MESSAGE, friendReasonMessage,
   friendsUnavailable,
   previewLine,
   previewTitle,
@@ -63,7 +63,7 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one preview per code (and per "Try again")
   }, [code, attempt]);
 
-  const join = async (name = teamName) => {
+  const join = async (name = teamName, passed = false) => {
     setBusy(true);
     setError(null);
     try {
@@ -84,7 +84,10 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
         onJoined(code);
         return;
       }
-      if (res.reason === 'age_check_required') setNeedAge(true);
+      if (res.reason === 'age_check_required') {
+        if (passed) setError(AGE_RECHECK_MESSAGE);
+        else setNeedAge(true);
+      }
       else setError(friendReasonMessage(res.reason, res.field));
     } catch (e) {
       setError(failureText(e));
@@ -153,7 +156,7 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
         <BirthdayCheck
           onPassed={() => {
             setNeedAge(false);
-            void join();
+            void join(teamName, true);
           }}
           onBlocked={() => {
             setError(friendReasonMessage('age_blocked'));

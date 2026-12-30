@@ -20,6 +20,7 @@ import {
   canCollapseBoard,
   sortByBoard,
   visibleBoardTeams,
+  RANK_BOARD_ORDER,
   type RankBoardKey,
 } from '../lib/rankBoards';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -98,6 +99,33 @@ export default function RankBoardSection({
         ) : null}
       </GlassCard>
     </CompactModule>
+  );
+}
+
+/** The five boards in the website's order, each reporting where it sits (for a deep link's scroll) and opening itself when it is the target. */
+export function RankBoardList({
+  teams,
+  myRosterId,
+  avatarIdByRoster,
+  onOpenTeam,
+  target,
+  onSectionLayout,
+}: {
+  teams: TeamRanking[];
+  myRosterId: string;
+  avatarIdByRoster: Record<string, string>;
+  onOpenTeam: (team: TeamRanking) => void;
+  target: string | null;
+  onSectionLayout: (board: RankBoardKey, y: number) => void;
+}) {
+  return (
+    <>
+      {RANK_BOARD_ORDER.map((board) => (
+        <View key={board} onLayout={(e) => onSectionLayout(board, e.nativeEvent.layout.y)}>
+          <RankBoardSection board={board} teams={teams} myRosterId={myRosterId} avatarIdByRoster={avatarIdByRoster} onOpenTeam={onOpenTeam} forceOpen={target === board} />
+        </View>
+      ))}
+    </>
   );
 }
 

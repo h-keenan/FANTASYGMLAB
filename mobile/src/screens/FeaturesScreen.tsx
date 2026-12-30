@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import { useNotice } from '../components/NoticeToast';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -21,6 +20,8 @@ import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import Icon from '../components/Icon';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
+import { useNoLeaguePrompt } from '../lib/noLeaguePrompt';
+import { useSavedLeagues } from '../lib/useSavedLeagues';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Features'>;
 type IconName = React.ComponentProps<typeof IconCircle>['name'];
@@ -34,23 +35,25 @@ type IconName = React.ComponentProps<typeof IconCircle>['name'];
  * only for a confirmed Free plan.
  */
 export default function FeaturesScreen({ navigation, route }: Props) {
-  const notify = useNotice();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
   const lastLeague = useLastLeague();
   const passed = route.params?.leagueId && route.params?.leagueName ? { leagueId: route.params.leagueId, leagueName: route.params.leagueName } : null;
-  const league: FeatureLeague | null = passed ?? lastLeague;
+  const { leagues: saved } = useSavedLeagues();
+  const firstSaved = saved[0] ? { leagueId: saved[0].league_id, leagueName: saved[0].league_name || 'League' } : null;
+  const league: FeatureLeague | null = passed ?? lastLeague ?? firstSaved;
 
   const showPro = useShowProTags();
+  const promptNoLeague = useNoLeaguePrompt();
 
   return (
     <View style={styles.root}>
       <GridBackground />
       <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance }]}>
         <AppText style={styles.subtitle}>
-          {league ? `Tap anything to open it for ${league.leagueName}.` : 'Open a league from Home first. League tools open for the league you choose.'}
+          {league ? `Tap anything to open it for ${league.leagueName}.` : 'Connect a league to open these. League tools open for the league you connect.'}
         </AppText>
         {FEATURE_GROUPS.map((group, groupIndex) => (
           <View key={group.id}>
@@ -65,7 +68,7 @@ export default function FeaturesScreen({ navigation, route }: Props) {
                   onPress={() => {
                     const target = featureTarget(item, league);
                     if (!target) {
-                      notify.alert('Select a league first', 'Open a league from Home, then come back to open this.');
+                      promptNoLeague(item.name);
                       return;
                     }
                     (navigation.navigate as (name: string, params?: object) => void)(target.name, target.params);
