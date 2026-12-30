@@ -19,6 +19,7 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { api, type TradeTargetOffer, type TradeTargetResponse } from "@/lib/api";
 import { trackFeatureUse } from "@/lib/analytics";
 import { offerAnalyzerHref } from "@/lib/tradeOffer";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 const ACCEPT_COLOR: Record<TradeTargetOffer["acceptance"]["label"], string> = {
   Likely: bandColorVar("good"),
@@ -66,7 +67,7 @@ export function TradeOfferContent({
         if (isCurrent()) setResult(value);
       })
       .catch((err) => {
-        if (isCurrent()) setError(err instanceof Error ? err.message : "Could not build an offer.");
+        if (isCurrent()) setError(toUserErrorMessage(err, "Could not build an offer."));
       });
   }, [gate, leagueId, playerId, lens]);
 

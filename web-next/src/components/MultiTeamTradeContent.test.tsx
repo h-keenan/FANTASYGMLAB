@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, type DraftPickAsset, type RankedPlayer, type TeamProfile } from "@/lib/api";
+import { api, ApiError, type DraftPickAsset, type RankedPlayer, type TeamProfile } from "@/lib/api";
 import type { MultiTeamTradeResponse } from "@/lib/multiTeamTrade";
 
 import { MultiTeamTradeContent, TradeModeToggle, failureMessage } from "./MultiTeamTradeContent";
@@ -171,7 +171,9 @@ describe("MultiTeamTradeContent", () => {
     expect(failureMessage({ status: 429, retryAfterSeconds: 20 })).toMatch(/Try again in 20 seconds/);
     expect(failureMessage({ status: 429 })).toMatch(/Try again in a minute/);
     expect(failureMessage({ status: 503, code: "server_busy" })).toMatch(/busy right now/);
-    expect(failureMessage(new Error("Could not reach the server."))).toBe("Could not reach the server.");
+    expect(failureMessage(new ApiError(0, "Could not reach the server."))).toBe("Could not reach the server.");
+    // A bare Error never reaches a person: its text is a developer's, so the screen's own words show.
+    expect(failureMessage(new Error("boom at line 3"))).toBe("Could not analyze this trade.");
   });
 
   it("shows the unavailable reason with the shared failure card", async () => {

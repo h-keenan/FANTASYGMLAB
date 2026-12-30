@@ -15,6 +15,7 @@ import { ErrorState } from "@/components/ErrorState";
 import { loadData } from "@/lib/loadState";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 type CommunityRead = { trades: CommunityTradesResponse; optedOut: boolean };
 
@@ -43,7 +44,7 @@ export default function CommunityPage() {
         : new Promise<CommunityRead>(() => {}),
     ready ? "feed" : "waiting",
     0,
-    (err) => (err instanceof Error && err.message) || "Could not load the Community feed.",
+    (err) => toUserErrorMessage(err, "Could not load the Community feed."),
   );
   const read = loadData(feed.state);
   // Edits belong to the read they were made on: a fresh read starts clean.

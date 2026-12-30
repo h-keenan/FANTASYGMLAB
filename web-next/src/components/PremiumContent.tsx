@@ -25,6 +25,7 @@ import { FALLBACK_PREMIUM_COMPARISON } from "@/lib/premiumComparison";
 import { PAYWALL_TRIAL_REASSURANCE, perMonthEquivalent } from "@/lib/paywallCopy";
 import { PRO_PAGE_COPY } from "@/lib/proPageView";
 import type { PremiumComparisonRow } from "@/lib/premiumComparison";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 const TIER_LABELS: Record<BillingPlan["tier"], string> = {
   pro: "Pro",
@@ -76,7 +77,7 @@ export function PlanCheckout({
         setAccountRequired(true);
         return;
       }
-      setError(err instanceof Error ? err.message : "Could not start checkout.");
+      setError(toUserErrorMessage(err, "Could not start checkout."));
     } finally {
       setBusy(false);
     }
@@ -153,7 +154,7 @@ function ManageBilling({ trialEndsAt, billingSource }: { trialEndsAt?: string; b
       window.location.href = result.portal_url;
     } catch (err) {
       setBusy(false);
-      setError(err instanceof Error ? err.message : BILLING_COPY.portalError);
+      setError(toUserErrorMessage(err, BILLING_COPY.portalError));
     }
   };
 

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OfferCard, TradeOfferContent } from "./TradeOfferContent";
-import { api, type TradeTargetOffer, type TradeTargetResponse } from "@/lib/api";
+import { api, ApiError, type TradeTargetOffer, type TradeTargetResponse } from "@/lib/api";
 
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
@@ -106,7 +106,7 @@ describe("TradeOfferContent", () => {
   });
 
   it("retries after a failed request", async () => {
-    vi.mocked(api.getTradeTargetOffers).mockRejectedValueOnce(new Error("down"));
+    vi.mocked(api.getTradeTargetOffers).mockRejectedValueOnce(new ApiError(503, "down"));
     await renderContent();
     expect(screen.getByText("down")).toBeInTheDocument();
     respond({ offers: [OFFER] });

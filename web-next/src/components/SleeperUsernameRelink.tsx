@@ -6,6 +6,7 @@ import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { api } from "@/lib/api";
 import { describeSleeperConnectError, isConnectivityFailure } from "@/lib/sleeperConnectErrors";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 /**
  * Change or link the Sleeper username on the account. Same two calls as
@@ -69,9 +70,7 @@ export function SleeperUsernameRelink({
       setError(
         isConnectivityFailure(err)
           ? describeSleeperConnectError({ status: "network", username: clean }).message
-          : err instanceof Error
-            ? err.message
-            : "Could not update your Sleeper username right now.",
+          : toUserErrorMessage(err, "Could not update your Sleeper username right now."),
       );
     } finally {
       setBusy(false);

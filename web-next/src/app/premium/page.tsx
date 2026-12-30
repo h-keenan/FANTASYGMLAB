@@ -10,6 +10,7 @@ import { loadData } from "@/lib/loadState";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { normalizePremiumComparison } from "@/lib/premiumComparison";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 // First real checkout surface in web-next — every other "Upgrade" link
 // still points at Streamlit's `?page=premium` (see streamlitLink.ts), this
@@ -25,7 +26,7 @@ export default function PremiumPage() {
     () => (ready ? Promise.all([api.getMe(), api.getBillingPlans()]).then(([me, plans]) => ({ me, plans })) : new Promise(() => {})),
     ready ? "pro" : "waiting",
     0,
-    (err) => (err instanceof Error && err.message) || "Could not load Pro.",
+    (err) => toUserErrorMessage(err, "Could not load Pro."),
   );
   const loaded = loadData(load.state);
 
