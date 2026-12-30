@@ -413,6 +413,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     setGlanceReloadToken((token) => token + 1);
     invalidateSavedLeagues();
     void getLastLeague().then((last) => (last?.leagueId === leagueId ? clearLastLeague() : undefined));
+    setRestoreNotice(null);
     showArchivedToast(leagueId);
     return { ok: true };
   };

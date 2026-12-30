@@ -17,7 +17,7 @@ const MAX_LEAGUES = 5;
 // the real fix is waiting for PlayerAvatar's onLoadSettle below.
 const AVATAR_READY_TIMEOUT_MS = 4000;
 
-function recordLabel(league: PortfolioLeague): string {
+export function recordLabel(league: PortfolioLeague): string {
   if (league.wins == null || league.losses == null) return '';
   const base = `${league.wins}-${league.losses}`;
   return league.ties ? `${base}-${league.ties}` : base;
@@ -150,6 +150,7 @@ const PortfolioShareCard = forwardRef<View, {
         {shown.map((league) => (
           <LeagueStripRow key={league.league_id} league={league} />
         ))}
+        {leagues.length > shown.length ? <AppText style={styles.moreLeagues}>{`+${leagues.length - shown.length} more`}</AppText> : null}
       </View>
 
       {standout ? (
@@ -186,6 +187,7 @@ const styles = StyleSheet.create({
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.sm },
   headline: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.xs },
   headlineSub: { fontSize: FS.caption, color: colors.textSecondary, marginTop: 2 },
+  moreLeagues: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
   sectionLabel: { fontSize: 11, fontWeight: '700', color: colors.accent, letterSpacing: 0.6, marginTop: spacing.xs },
   stripGroup: { gap: spacing.sm, marginTop: spacing.sm },
   stripRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

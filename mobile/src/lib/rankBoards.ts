@@ -94,7 +94,7 @@ function rankLabel(value: number | null | undefined, tied = false): string {
 /** The board's headline number: ages keep one decimal, scores are whole numbers with separators. */
 export function boardScoreText(board: RankBoardKey, value: number | null | undefined): string {
   if (board === 'age') return value == null || !Number.isFinite(value) ? '-' : value.toFixed(1);
-  if (value == null || !Number.isFinite(value)) return '0';
+  if (value == null || !Number.isFinite(value)) return 'N/A';
   return Math.round(value).toLocaleString('en-US');
 }
 

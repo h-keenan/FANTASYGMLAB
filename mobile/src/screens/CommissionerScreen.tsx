@@ -145,7 +145,7 @@ export default function CommissionerScreen({ route, navigation }: Props) {
       </View>
     );
   } else {
-    body = <IntegrityBody leagueId={leagueId} leagueName={leagueName} data={data} draftOrder={draftOrder} updating={updating} saveFailed={saveFailed} onDraftOrder={setDraftOrder} toneColor={toneColor} styles={styles} />;
+    body = <IntegrityBody leagueId={leagueId} leagueName={leagueName} data={data} draftOrder={draftOrder} updating={updating} outdated={updating || heldBack} saveFailed={saveFailed} onDraftOrder={setDraftOrder} toneColor={toneColor} styles={styles} />;
   }
 
   return (
@@ -287,6 +287,7 @@ function IntegrityBody({
   data,
   draftOrder,
   updating,
+  outdated,
   saveFailed,
   onDraftOrder,
   toneColor,
@@ -297,6 +298,8 @@ function IntegrityBody({
   data: CommissionerIntegrityResponse;
   draftOrder: DraftOrderRule;
   updating: boolean;
+  /** The numbers below belong to the previous rule (still loading, or its read failed): dimmed and not pressable. */
+  outdated: boolean;
   saveFailed: boolean;
   onDraftOrder: (value: DraftOrderRule) => void;
   toneColor: (band: IntegrityBand) => string;
@@ -336,7 +339,7 @@ function IntegrityBody({
           </View>
         ) : null}
       </View>
-      <View style={[styles.stack, updating ? styles.updatingBody : null]} pointerEvents={updating ? 'none' : 'auto'} accessibilityState={{ busy: updating }}>
+      <View style={[styles.stack, outdated ? styles.updatingBody : null]} pointerEvents={outdated ? 'none' : 'auto'} accessibilityState={{ busy: updating }}>
 
       {flagged.length ? (
         <View style={styles.stack}>
