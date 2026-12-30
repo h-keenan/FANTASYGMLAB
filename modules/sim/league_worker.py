@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 from urllib.parse import urlparse
 
-from modules.sim import friend_clock, friend_league, friend_trades, gauntlet_rules, real_data, real_week
+from modules.sim import friend_clock, friend_league, friend_trades, gauntlet_rules, league_chat, real_data, real_week
 from modules.sim import league_core as core
 from modules.sim.league_store import LeagueStore, ServiceRoleLeagueBackend
 from modules.sim.store import SimStoreError
@@ -70,6 +70,12 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
             done = 0
         if friends:
             result[key] = done
+    try:  # deleted chat messages lose their text for good after 30 days, also when the flag has since been turned off; a missing table is nothing to do
+        purged = league_chat.purge(league_store, moment)
+    except SimStoreError:
+        purged = 0
+    if purged or league_chat.enabled():
+        result["chat_purged"] = purged
     print(json.dumps({"enabled": True, **result}), file=out)
     return 1 if result["errors"] else 0
 
