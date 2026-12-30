@@ -5,4 +5,3 @@
 export function referralShareContent(link: string, os: string): { message: string; url?: string } {
   return os === 'ios' ? { message: 'Join me on FantasyDesk', url: link } : { message: `Join me on FantasyDesk: ${link}` };
 }
-
