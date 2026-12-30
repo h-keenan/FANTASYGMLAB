@@ -102,8 +102,10 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
     paused.current = false;
     setRunning(true);
     let game = ctx.game;
-    for (let i = 0; i < MAX_WEEKS && !paused.current; i += 1) {
+    for (let i = 0; i < MAX_WEEKS && !paused.current && mounted.current; i += 1) {
       const res = await ctx.call(() => api.advanceSimGame(game.id, game.week));
+      // Left the page (or the game) while a week was playing: stop, and never write that game's answer over whatever is open now.
+      if (!mounted.current) return;
       if (!res?.recap || !res.game) break;
       const recaps = [res.recap, ...(res.also_played ?? [])];
       const added = recaps.map(simWatchPlaybackLine).filter((l): l is SimWatchLine => l !== null);
