@@ -38,3 +38,11 @@ test("no direct Paywall navigation under an open overlay", () => {
   }
   assert.deepEqual(bad, []);
 });
+
+test("Sim to result: Fix lineup closes the result first, then picks the fixing tab (closing resets to Home)", () => {
+  const src = readFileSync("src/components/SimToControl.tsx", "utf8");
+  const at = src.indexOf("simToFixTab(stop)");
+  assert.ok(at > 0);
+  const block = src.slice(at - 200, at + 120);
+  assert.ok(block.indexOf("onClose();") < block.indexOf("onTab(tab)"));
+});

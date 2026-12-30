@@ -176,9 +176,10 @@ export function SimToResultView({
                 onPress={() => {
                   if (stop.fix === 'premium') onGoPro();
                   else {
+                    // Close the result first (it resets to Home), then land on the tab that fixes the problem.
+                    onClose();
                     const tab = simToFixTab(stop);
                     if (tab) onTab(tab);
-                    onClose();
                   }
                 }}
               />
