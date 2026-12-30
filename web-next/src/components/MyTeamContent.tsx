@@ -12,7 +12,7 @@ import { PositionStrength, RankBarsModule, RoomStrength, ValueSplit } from "@/co
 import { RosterSection, TeamHero } from "@/components/MyTeamRoster";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { LargeTitle } from "@/components/ui/TitleKit";
-import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, findHelpLabel, isOffseasonNeed, tradeIdeasLabel, type MyTeamTab } from "@/lib/myTeamView";
+import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, heroPrimaryAction, isOffseasonNeed, tradeIdeasLabel, type MyTeamTab } from "@/lib/myTeamView";
 import { buildRoomStrength } from "@/lib/myTeamRooms";
 import { buildStrengthTiles, valueSplitLine, type FacePlayer, type RankBar } from "@/lib/myTeamCompact";
 import { nextStepHref } from "@/components/NextSteps";
@@ -217,14 +217,12 @@ export function MyTeamContent({
   const bigNeed = needs?.biggest_need?.value ?? "";
   const needPosition = /^[A-Za-z]{1,3}$/.test(bigNeed) ? bigNeed.toUpperCase() : (needs?.weaknesses[0] ?? null);
   const hasNeed = Boolean(needs && needs.weaknesses.length > 0);
+  // nextStepHref is null for a page this league cannot open (an imported league has no Waivers or Trade Ideas).
   const tradeHref = leagueId ? nextStepHref("trade-hub", leagueId, leagueName) : null;
   const waiversHref = leagueId ? nextStepHref("waivers", leagueId, leagueName) : null;
-  // ONE hero button: with a named need it finds help on the waivers board, otherwise it opens trade ideas.
-  // A look-ahead headline (rebuilding, few weeks left) is not a waiver patch: it opens trade ideas for that room.
-  const lookAhead = isOffseasonNeed(needs?.biggest_need);
-  const heroPrimary = lookAhead && needPosition && tradeHref
-    ? { label: tradeIdeasLabel(needPosition), href: tradeHref }
-    : needPosition && hasNeed && waiversHref ? { label: findHelpLabel(needPosition), href: waiversHref } : tradeHref ? { label: tradeIdeasLabel(null), href: tradeHref } : null;
+  const gradeHref = leagueId ? nextStepHref("trade-analyzer", leagueId, leagueName) : null;
+  const heroStep = heroPrimaryAction({ lookAhead: isOffseasonNeed(needs?.biggest_need), needPosition, hasNeed, waiversOpen: Boolean(waiversHref), tradeIdeasOpen: Boolean(tradeHref), gradeOpen: Boolean(gradeHref) });
+  const heroPrimary = heroStep ? { label: heroStep.label, href: (heroStep.step === "waivers" ? waiversHref : heroStep.step === "trade-ideas" ? tradeHref : gradeHref) as string } : null;
   const roomBars = buildRoomStrength({ roster: bestBall ? activeBench : [...starters, ...activeBench], starters: bestBall ? [] : starters, needs: needs?.needs_model ?? null });
 
   const keeperIds = new Set(Object.entries(keepers?.players ?? {}).filter(([, info]) => info?.is_keeper).map(([id]) => id));
@@ -409,9 +407,9 @@ export function MyTeamContent({
             {tiles.length > 0 ? <PositionStrength tiles={tiles} need={null} primary={null} notes={notesNode} needsModel={needs?.needs_model ?? null} /> : onRetrySupplements ? null : (
               <EmptyState title="No position needs to show yet." />
             )}
-            {heroPrimary && needPosition && hasNeed && tradeHref ? (
-              <ButtonLink variant="secondary" size="sm" href={tradeHref}>
-                {tradeIdeasLabel(needPosition)}
+            {needPosition && hasNeed && (tradeHref ?? gradeHref) ? (
+              <ButtonLink variant="secondary" size="sm" href={(tradeHref ?? gradeHref) as string}>
+                {tradeHref ? tradeIdeasLabel(needPosition) : "Grade a trade"}
               </ButtonLink>
             ) : null}
             <RankBarsModule bars={rankBars} league={leagueId ? { id: leagueId, name: leagueName } : undefined} footer={teamRanking && hasArchetypeRead(teamRanking) ? <TeamArchetypeRead team={teamRanking} league={leagueId ? { id: leagueId, name: leagueName } : undefined} /> : undefined} />

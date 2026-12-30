@@ -30,6 +30,7 @@ import { overviewTermKeys } from "@/lib/beginnerWeekly";
 import { isQuietRow, quietLine, wordClamp, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from "@/lib/todayOverview";
 import { ALERTS_SECTION_HASH } from "@/components/DashboardAlerts";
 import { Icon } from "@/components/ui/Icon";
+import { availableLeagueHref } from "@/lib/leaguePlatform";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 
 /** The Matchup page with its lineup planner already on this swap (or on every suggested move when `swap` is null). */
@@ -44,6 +45,11 @@ function ref(p: OverviewPlayer) {
 
 /** Where a row's action goes; null when it has no destination, so no button is drawn for it (never a dead "#"). */
 export function actionHref(a: OverviewAction, leagueId: string, leagueName: string, tradeHref: string): string | null {
+  // An imported league cannot open Waivers, Trade Ideas or the GM Plan: no button, never the "Not available" page.
+  return availableLeagueHref(rawActionHref(a, leagueId, leagueName, tradeHref));
+}
+
+function rawActionHref(a: OverviewAction, leagueId: string, leagueName: string, tradeHref: string): string | null {
   const id = encodeURIComponent(leagueId);
   const query = `?name=${encodeURIComponent(leagueName)}`;
   switch (a.target) {
@@ -584,6 +590,7 @@ export function TodayOverview({
           {quietReasonText}
         </p>
       ) : null}
+      {availableLeagueHref(planHref) ? (
       <Link href={planHref} aria-label={overflow.count > 0 ? `See all ${overflow.count} more in the GM Plan` : "Open the full GM Plan"} className="tap-link flex min-w-0 items-center gap-2 text-body font-bold" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)", textDecoration: "none" }} data-testid="overview-see-all">
         <span className="flex min-w-0 flex-1 flex-col">
           <span>{overflow.count > 0 ? `${overflow.count} more in GM Plan` : "Full GM Plan"}</span>
@@ -595,6 +602,7 @@ export function TodayOverview({
         </span>
         <span className="shrink-0" aria-hidden="true"><Icon name="chevron-right" size="md" /></span>
       </Link>
+      ) : null}
       {proUpsell ? (
         <Link href="/premium" className="glass-surface flex items-center justify-between gap-2 px-3" style={{ minHeight: 44, border: "var(--border-width-default) solid var(--color-premium)", color: "inherit", textDecoration: "none" }} data-testid="more-moves-upsell">
           <span className="text-sm font-bold">

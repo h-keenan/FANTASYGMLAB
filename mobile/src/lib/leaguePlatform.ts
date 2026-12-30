@@ -63,6 +63,11 @@ export const ESPN_SUPPORTED_ROUTES = new Set([
   'TeamRoster',
 ]);
 
+/** Whether the league's weekly recap (News, My League tab) exists: imported leagues have none, so nothing may link to it. */
+export function leagueRecapAvailable(leagueId: string | null | undefined): boolean {
+  return !isEspnLeagueId(leagueId);
+}
+
 export function espnRouteSupported(routeName: string): boolean {
   return ESPN_SUPPORTED_ROUTES.has(routeName);
 }

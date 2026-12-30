@@ -108,6 +108,12 @@ export function leaguePageAvailable(segment: string, leagueId: string): boolean 
   return espnUnavailableLeagueId(`/${segment}/${encodeURIComponent(leagueId)}`) === null;
 }
 
+/** `href` itself when it opens for the league it names, null when it is a league page an imported league cannot open (or no href). One gate for every league link built as a string. */
+export function availableLeagueHref(href: string | null | undefined): string | null {
+  if (!href) return null;
+  return espnUnavailableLeagueId(href.split(/[?#]/, 1)[0]) === null ? href : null;
+}
+
 /** The first Trades page a league can open: Ideas, or Grade a trade for an imported league (as the app's footer does). */
 export function tradesHomeSegment(leagueId: string): "trade-hub" | "trade-analyzer" {
   return leaguePageAvailable("trade-hub", leagueId) ? "trade-hub" : "trade-analyzer";

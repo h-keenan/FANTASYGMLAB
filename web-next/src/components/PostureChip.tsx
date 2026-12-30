@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ToneBadge } from "@/components/ToneBadge";
 import type { TradePosture } from "@/lib/api";
+import { leaguePageAvailable } from "@/lib/leaguePlatform";
 
 /**
  * The team posture a trade verdict was graded under (modules/trade_posture.py),
@@ -20,7 +21,7 @@ export function PostureChip({ posture, leagueId }: { posture: TradePosture; leag
       />
       <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
         {posture.why}
-        {posture.source !== "declared" && leagueId ? (
+        {posture.source !== "declared" && leagueId && leaguePageAvailable("team-situation", leagueId) ? (
           <>
             {" "}
             <Link href={`/team-situation/${leagueId}`} className="underline" style={{ color: "var(--color-accent)" }}>
