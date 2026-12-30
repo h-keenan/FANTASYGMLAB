@@ -30,6 +30,15 @@ describe("sitemap SEO entries", () => {
     expect(urls).not.toContain(`${BASE}/dynasty-players/thin-page`);
   });
 
+  it("keeps the player pages when only the Superflex read fails", async () => {
+    const players = [{ player_id: "1", name: "Top Guy", position: "RB", score: 9000, overall_rank: 1, position_rank: 1, years_exp: 5 }];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (String(input).includes("superflex")) throw new Error("offline");
+      return jsonResponse({ format: "1qb", players, source_updated_at: "2026-10-25T00:00:00Z" });
+    });
+    expect((await sitemap()).map((e) => e.url)).toContain(`${BASE}/dynasty-players/top-guy`);
+  });
+
   it("omits data-backed URLs (never placeholders) when the API is down", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
     const urls = (await sitemap()).map((e) => e.url);
