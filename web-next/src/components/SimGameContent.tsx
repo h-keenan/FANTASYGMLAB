@@ -190,6 +190,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   const [simToRequest, setSimToRequest] = useState<SimToRequest | null>(null);
   const [simToBusy, setSimToBusy] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const creatingRef = useRef(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
   // "Play with friends" shows only when the server answers the lobby options call cleanly (a missing or switched-off feature hides it).
@@ -383,9 +384,13 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
     if (finished) trackSimSeasonFinishedOnce(game.id, lastPlayed);
   }
 
+  // One start at a time: a second tap in the same frame must not create a second saved game.
   async function createGame(body: SimGameCreateBody) {
+    if (creatingRef.current) return;
+    creatingRef.current = true;
     setCreating(true);
     const res = await call(() => api.createSimGame(body));
+    creatingRef.current = false;
     setCreating(false);
     if (res?.game) {
       setGameState(res.game);

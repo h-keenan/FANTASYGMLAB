@@ -64,7 +64,7 @@ export function SimHub({
     <>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-xl font-extrabold">Fantasy Sim</h2>
-        <Button disabled={Boolean(block)} onClick={() => setSheetOpen(true)}>New game</Button>
+        <Button loading={creating} disabled={Boolean(block) || creating} onClick={() => setSheetOpen(true)}>{creating ? "Starting..." : "New game"}</Button>
       </div>
       {showFriends ? <ButtonLink href="/sim-lobby" variant="secondary" fullWidth>Play with friends</ButtonLink> : null}
       {block ? (

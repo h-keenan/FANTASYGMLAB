@@ -108,10 +108,16 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
   const [picked, setPicked] = useState("");
   // A "Refresh forecast" that failed while a forecast is on screen: the forecast stays and the strip says so.
   const [refreshFailed, setRefreshFailed] = useState(false);
+  // A "Refresh forecast" read in flight with the old forecast still on screen: the button spins until the answer lands.
+  const [refreshing, setRefreshing] = useState(false);
   // The forecast on screen when "Change team" opened the picker, so Cancel can bring it straight back.
   const resumePhase = useRef<Phase | null>(null);
   const [canCancelPick, setCanCancelPick] = useState(false);
   const phaseRef = useRef(phase);
+  const refreshingRef = useRef(false);
+  useEffect(() => {
+    refreshingRef.current = refreshing;
+  });
   useEffect(() => {
     phaseRef.current = phase;
   });
@@ -143,6 +149,9 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
         if (isSimOffError(error)) setPhase({ kind: "unavailable", cause: "off" });
         else if (phaseRef.current.kind === "ready") setRefreshFailed(true);
         else setPhase({ kind: "error", message: errorText(error, "Could not build your season forecast.") });
+      })
+      .finally(() => {
+        if (!cancelled) setRefreshing(false);
       });
     return () => {
       cancelled = true;
@@ -151,8 +160,13 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
 
   const refresh = useCallback(() => {
     // With a forecast on screen, a re-read keeps it (a failure only flags the strip); otherwise start from loading.
+    if (refreshingRef.current) return;
     setRefreshFailed(false);
     if (phaseRef.current.kind !== "ready") setPhase({ kind: "loading" });
+    else {
+      refreshingRef.current = true;
+      setRefreshing(true);
+    }
     setAttempt((n) => n + 1);
   }, []);
 
@@ -321,7 +335,7 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
 
       <GameCard />
 
-      <Button variant="ghost" onClick={refresh}>
+      <Button variant="ghost" loading={refreshing} onClick={refresh}>
         Refresh forecast
       </Button>
       {picked || userGet(choiceKey) ? (
