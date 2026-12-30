@@ -96,12 +96,12 @@ export function SimRealHistory({ playerId, asOf }: { playerId: string; asOf: num
         <PqvSection title={`Game log · ${asOf}`}>
           <AppText style={common.small}>
             {summary.games} games · {summary.total.toFixed(1)} pts{summary.avg != null ? ` · ${summary.avg.toFixed(1)} avg` : ''}
-            {summary.best ? ` · best Wk ${summary.best.week} (${(summary.best.fantasy_points_ppr ?? 0).toFixed(1)})` : ''}
+            {summary.best ? ` · best Wk ${summary.best.week} (${summary.best.fantasy_points_ppr == null ? '-' : summary.best.fantasy_points_ppr.toFixed(1)})` : ''}
           </AppText>
           {summary.weeks.map((w) => (
             <View key={w.week} style={common.rowBetween}>
               <AppText style={common.muted}>Wk {w.week}</AppText>
-              <AppText style={common.bodyStrong}>{(w.fantasy_points_ppr ?? 0).toFixed(1)}</AppText>
+              <AppText style={common.bodyStrong}>{w.fantasy_points_ppr == null ? '-' : w.fantasy_points_ppr.toFixed(1)}</AppText>
             </View>
           ))}
         </PqvSection>

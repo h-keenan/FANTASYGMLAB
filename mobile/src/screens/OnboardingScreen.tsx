@@ -606,7 +606,9 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                   mode={connectMode}
                   onSample={() => finishAndOpen(SAMPLE_APP_URL)}
                   onSim={() => {
-                    trackOnboarding('sim_selected', { step: 'connect', step_index: 1 });
+                    // The real position of this card in the user's path; left out when the path does not contain it.
+                    const connectIndex = stepsForPath(path).indexOf('connect');
+                    trackOnboarding('sim_selected', connectIndex >= 0 ? { step: 'connect', step_index: connectIndex } : { step: 'connect' });
                     noteSimStartSource('onboarding_tab');
                     finishAndOpen(PRACTICE_APP_URL);
                   }}

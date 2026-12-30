@@ -14,6 +14,7 @@ import { SimRaceBlock } from './SimArcParts';
 import { SimPlayerChip, SimProgressBar, SimSheet, SimTeamLink, simToneColor } from './SimGameParts';
 import { SimTeamLogo } from './SimTeamIdentity';
 import ToneBadge from './ToneBadge';
+import { simProjectionText } from '../lib/simProjection';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { bandSimNoRedTone, percentBand } from '../lib/verdictTone';
 import { simHeadshotId, type SimArc, type SimGamePlayer, type SimTransactionPlayer } from '../lib/simGame';
@@ -121,13 +122,13 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
             <SimTeamLogo name={youName} size="card" />
             <View style={styles.grow}>
               <AppText style={styles.sideName} numberOfLines={1}>You</AppText>
-              <AppText style={styles.caption}>{`proj ${(model.youProj ?? 0).toFixed(1)}`}</AppText>
+              <AppText style={styles.caption}>{`proj ${simProjectionText(model.youProj)}`}</AppText>
             </View>
           </View>
           <View style={[styles.side, styles.sideRight]}>
             <View style={[styles.grow, { alignItems: 'flex-end' }]}>
               <AppText style={[styles.sideName, { textAlign: 'right' }]}>{model.opponentName}</AppText>
-              <AppText style={styles.caption}>{`proj ${(model.oppProj ?? 0).toFixed(1)}`}</AppText>
+              <AppText style={styles.caption}>{`proj ${simProjectionText(model.oppProj)}`}</AppText>
             </View>
             <SimTeamLink teamId={model.opponentId} name={model.opponentName} size="card" hideName />
           </View>
