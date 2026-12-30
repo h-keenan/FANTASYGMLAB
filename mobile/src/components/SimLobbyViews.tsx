@@ -64,7 +64,7 @@ import { simErrorText } from '../lib/simErrorText';
 import {
   FRIEND_CREATE_NOTE,
   FRIEND_DRAFT_POLL_MS,
-  FRIEND_DRAFT_RULE,
+  FRIEND_COMMISSIONER,
   FRIEND_LEFT_BODY,
   FRIEND_LEFT_TITLE,
   FRIEND_OPENING,
@@ -73,6 +73,7 @@ import {
   friendChangedValues,
   friendInitialValues,
   friendLobbyWeekNote,
+  friendMainAction,
   friendOptionsOn,
   friendPoolScoring,
   friendRefusal,
@@ -465,6 +466,39 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
         onGone();
       }} />
   );
+  const drafting = stage === 'drafting' && !visitor;
+  // A commissioner's lobby: Share link is the main button until a second person is in, then Start (one main button on screen).
+  const mainIsStart = friendLobby && friendMainAction(lobby) === 'start';
+  const startNode = confirmStart ? (
+    <View style={styles.stack}>
+      <AppText style={styles.body} accessibilityRole="alert">{friendLobby ? "Start now? The draft runs by itself from everyone's list, and nobody else can join after this." : `Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</AppText>
+      <Button label="Start the league" loading={busy} onPress={() => { setConfirmStart(false); void openDraft(() => api.startSimLobby(lobby.code)); }} />
+      <Button label="Keep waiting" variant="ghost" onPress={() => setConfirmStart(false)} />
+    </View>
+  ) : (
+    <Button label={LOBBY_START_LABEL} variant={friendLobby && !mainIsStart ? 'secondary' : 'primary'} loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage('not_enough_members')}
+      onPress={() => setConfirmStart(true)} />
+  );
+  // Someone who opened an invite came to join: in a friend league that is the first card, and the code to pass on waits until they are in.
+  const visiting = friendLobby && !lobby.is_member && !drafting;
+  const errorNode = error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null; // a refused join says why right under its button
+  const joinNode = (
+    <Surface open>
+          <View style={styles.stack}>
+            <View style={styles.tight}>
+              <AppText style={styles.label}>Your team name</AppText>
+              <Input value={teamName} maxLength={40} placeholder="Your Team" accessibilityLabel="Your team name" onChangeText={setTeamName} />
+            </View>
+            <Button label="Join league" loading={busy} disabled={lobby.started || lobby.seats_open <= 0} disabledReason={lobby.started ? lobbyReasonMessage('lobby_started') : lobby.seats_open <= 0 ? lobbyReasonMessage('lobby_full') : undefined}
+              onPress={() => void act(() => api.joinSimLobby(lobby.code, teamName.trim()), (res) => res.lobby && setLobby(res.lobby))} />
+          </View>
+        </Surface>
+  );
+  // Somebody with the code of a started league sees the open teams first, in the join card's place.
+  const seatsNode = visitor ? (
+    <FriendOpenSeats stage={visitor} seats={lobby.open_seats ?? []} busy={busy} onTake={(teamId) => act(() => api.joinSimLobby(lobby.code, '', seatJoinBody(teamId).seat), (res) => res.lobby && setLobby(res.lobby))} />
+  ) : null;
+  const startInSeats = friendLobby && lobby.is_host && lobby.is_member && !lobby.started;
   return (
     <LobbyScroll>
       <View style={styles.titleRow}>
@@ -474,22 +508,31 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
           <Tag label={lobbyWeekChip(lobby.week_hours)} tone="accent" />
         </View>
       </View>
-      <Surface open variant="primary">
-        <View style={styles.center}>
-          <AppText style={styles.eyebrow}>Invite code</AppText>
-          <AppText style={styles.code} selectable testID="lobby-code">{lobby.code}</AppText>
-          <AppText style={styles.body} selectable>{lobbyJoinLink(lobby.code)}</AppText>
-          <Button label="Share link" onPress={() => void share()} />
-        </View>
-      </Surface>
+      {drafting ? <FriendDrafting /> : null}
+      {visiting ? (seatsNode ?? joinNode) : null}
+      {visiting ? errorNode : null}
+      {drafting || visiting ? null : (
+        <Surface open variant="primary">
+          <View style={styles.center}>
+            <AppText style={styles.eyebrow}>Invite code</AppText>
+            <AppText style={styles.code} selectable testID="lobby-code">{lobby.code}</AppText>
+            <AppText style={styles.body} selectable>{lobbyJoinLink(lobby.code)}</AppText>
+            <Button label="Share link" variant={startInSeats && mainIsStart ? 'secondary' : 'primary'} onPress={() => void share()} />
+          </View>
+        </Surface>
+      )}
       <Surface open>
         <View style={styles.titleRow}>
           <AppText style={styles.cardTitle}>Seats filled</AppText>
           <AppText style={styles.cardTitle}>{lobbySeatsFilled(lobby)}</AppText>
         </View>
-        <AppText style={styles.body}>{friendLobby ? friendLobbyWeekNote(lobby) : lobbyWeekNote(lobby.week_hours, lobby.season_days)}</AppText>
-        {lobby.is_member && stage !== 'drafting' ? <AppText style={styles.body} testID="lobby-status-note">{friendLobby ? friendStatusNote(lobby) : lobbyStatusNote(lobby)}</AppText> : null}
-        {friendLobby ? <AppText style={styles.body} testID="friend-draft-rule">{FRIEND_DRAFT_RULE}</AppText> : null}
+        {friendLobby ? (drafting ? null : <AppText style={styles.body} testID="lobby-status-note">{lobby.is_member ? friendStatusNote(lobby) : friendLobbyWeekNote(lobby)}</AppText>) : (
+          <>
+            <AppText style={styles.body}>{lobbyWeekNote(lobby.week_hours, lobby.season_days)}</AppText>
+            {lobby.is_member ? <AppText style={styles.body} testID="lobby-status-note">{lobbyStatusNote(lobby)}</AppText> : null}
+          </>
+        )}
+        {startInSeats ? startNode : null}
       </Surface>
       <SectionHeading title="Who is in" />
       <Surface open padding="none">
@@ -498,8 +541,8 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
             key={`${i}-${m.team_name}`}
             avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
             title={m.team_name}
-            subtitle={m.is_you ? (m.is_host ? 'You, commissioner' : 'You') : m.is_host ? 'Commissioner' : undefined}
-            trailing={m.is_host ? <Tag label="Host" tone="accent" /> : undefined}
+            subtitle={friendLobby ? (m.is_you ? 'You' : undefined) : m.is_you ? (m.is_host ? 'You, commissioner' : 'You') : m.is_host ? 'Commissioner' : undefined}
+            trailing={m.is_host ? <Tag label={friendLobby ? FRIEND_COMMISSIONER : 'Host'} tone="accent" /> : undefined}
           />
         ))}
         {lobby.seats_open > 0 ? <ListRow title={lobbyOpenSeatsLine(lobby.seats_open)} /> : null}
@@ -507,7 +550,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
       {hidden > 0 || expanded ? (
         <Button label={expanded ? 'Show fewer' : `Show all ${lobby.members.length}`} variant="ghost" expanded={expanded} onPress={() => setExpanded((v) => !v)} />
       ) : null}
-      {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
+      {visiting ? null : errorNode}
       {upsell ? (
         <Surface open>
           <View style={styles.stack}>
@@ -533,19 +576,8 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
           {lobby.is_member ? <FriendChanges changes={lobby.changes} /> : null}
         </>
       ) : null}
-      {visitor ? (
-        <FriendOpenSeats stage={visitor} seats={lobby.open_seats ?? []} busy={busy} onTake={(teamId) => act(() => api.joinSimLobby(lobby.code, '', seatJoinBody(teamId).seat), (res) => res.lobby && setLobby(res.lobby))} />
-      ) : stage === 'drafting' ? <FriendDrafting /> : !lobby.is_member ? (
-        <Surface open>
-          <View style={styles.stack}>
-            <View style={styles.tight}>
-              <AppText style={styles.label}>Your team name</AppText>
-              <Input value={teamName} maxLength={40} placeholder="Your Team" accessibilityLabel="Your team name" onChangeText={setTeamName} />
-            </View>
-            <Button label="Join league" loading={busy} disabled={lobby.started || lobby.seats_open <= 0} disabledReason={lobby.started ? lobbyReasonMessage('lobby_started') : lobby.seats_open <= 0 ? lobbyReasonMessage('lobby_full') : undefined}
-              onPress={() => void act(() => api.joinSimLobby(lobby.code, teamName.trim()), (res) => res.lobby && setLobby(res.lobby))} />
-          </View>
-        </Surface>
+      {drafting ? null : !lobby.is_member ? (
+        visiting ? null : joinNode
       ) : lobby.started ? (
         <>
           <Button label={LOBBY_OPEN_LABEL} loading={busy} onPress={() => (lobby.game_id ? onOpenDraft(lobby.game_id) : void openDraft(() => api.enterSimLobby(lobby.code)))} />
@@ -553,18 +585,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
         </>
       ) : lobby.is_host ? (
         <>
-          {confirmStart ? (
-            <Surface open>
-              <View style={styles.stack}>
-                <AppText style={styles.body} accessibilityRole="alert">{friendLobby ? "Start now? The draft runs by itself from everyone's list, and nobody else can join after this." : `Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</AppText>
-                <Button label="Start the league" loading={busy} onPress={() => { setConfirmStart(false); void openDraft(() => api.startSimLobby(lobby.code)); }} />
-                <Button label="Keep waiting" variant="ghost" onPress={() => setConfirmStart(false)} />
-              </View>
-            </Surface>
-          ) : (
-            <Button label={LOBBY_START_LABEL} loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage('not_enough_members')}
-              onPress={() => setConfirmStart(true)} />
-          )}
+          {friendLobby ? null : <Surface open>{startNode}</Surface>}
           {deleteControl}
         </>
       ) : (

@@ -99,10 +99,10 @@ def present_changes(rows: list[dict[str, Any]], members: list[Mapping[str, Any]]
         entry: dict[str, Any] = {"seq": int(r["seq"]), "at": r["created_at"], "kind": r["kind"], "by": who, "by_you": bool(actor) and actor == viewer,
                                  "changes": list(pay.get("changes") or [])}
         if r["kind"] == "settings_changed":
-            entry["summary"] = "The host changed " + "; ".join(f"{c['label']} from {c['from_text']} to {c['to_text']}" for c in entry["changes"]) + "."
+            entry["summary"] = "The commissioner changed " + "; ".join(f"{c['label']} from {c['from_text']} to {c['to_text']}" for c in entry["changes"]) + "."
         elif r["kind"] == "host_changed":
             new = _name(by_user.get(str(pay.get("to_user") or "")), viewer) or "A manager"
-            entry["summary"] = f"{new} is now the host."
+            entry["summary"] = f"{new} is now the commissioner."
             entry["reason"] = pay.get("reason")
         else:
             entry["summary"] = str(pay.get("summary") or "The league was changed.")  # a commissioner tool writes its own line

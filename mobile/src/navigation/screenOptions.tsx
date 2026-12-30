@@ -76,9 +76,9 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
     case 'GmGame':
       return { title: 'Fantasy Sim' };
     case 'SimLeagues':
-      return { title: 'Ranked leagues' };
+      return { title: 'Leagues' };
     case 'SimLeagueDetail':
-      return { title: 'Ranked league' };
+      return { title: 'League' };
     case 'SimDailyBoard':
       return { title: 'Daily leaderboard' };
     case 'SimLeaderboard':
@@ -92,7 +92,7 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
     case 'SimLeaguePlayers':
       return { title: 'Players' };
     case 'SimLobby':
-      return { title: 'Public leagues' };
+      return { title: 'Leagues' };
     case 'SimLobbyCreate':
       return { title: 'New sim league' };
     case 'SimLobbyDetail':

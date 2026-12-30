@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   COMMISSIONER_STALE, commissionerEntryShown, commissionerNotAvailableLine, commissionerOutcome, commissionerPage, commissionerPath, commissionerReasonMessage, commissionerRoute,
   commissionerRowLine, commissionerRows, extendBody, friendPauseBanner, gameHourOf, gameTimeBody, gameTimeChoices, gameTimeLocalText, nextGameText, seatActions, seatBlockedText,
-  seatConfirmText, seatLine, seatsSummary, weekLengthBody,
+  localizeUtcTimes, seatConfirmText, seatLine, seatsSummary, weekLengthBody,
 } from "./simFriendCommissioner";
 import {
   COMMISSIONER_MEMBER_PAUSED, COMMISSIONER_NORMAL, COMMISSIONER_NEXT_DUE, COMMISSIONER_OPEN_SEAT, COMMISSIONER_PAUSE_SPENT, COMMISSIONER_PAUSED, COMMISSIONER_SEATS, HOME_NO_COMMISSIONER_BLOCK,
 } from "./simFriendCommissionerFixtures";
+import { friendChangeLines } from "./simFriendLeague";
 
 const T = it;
 const EQ = (a: unknown, b: unknown) => expect(a).toEqual(b);
@@ -145,6 +146,17 @@ T("a paused league says so to every member, with when it starts again", () => {
   EQ(friendPauseBanner({ paused: true }, null), "The league is paused. Games start again when the commissioner resumes the league. You can still set your lineup and make claims.");
   EQ(friendPauseBanner({ paused: false }, { commissioner: COMMISSIONER_NORMAL }), null);
   EQ(friendPauseBanner(null, null), null);
+});
+
+T("a change line with a UTC time is written in the reader's own zone, never in UTC", () => {
+  const text = "The commissioner moved game time from 02:00 to 03:00 UTC. The next game stays.";
+  const out = localizeUtcTimes(text, "2027-01-04T15:00:00Z", L, TZ);
+  EQ(out, "The commissioner moved game time from 9:00 PM EST to 10:00 PM EST. The next game stays.");
+  OK(!/UTC/.test(out));
+  EQ(localizeUtcTimes("Nothing to change here.", "2027-01-04T15:00:00Z", L, TZ), "Nothing to change here.");
+  EQ(localizeUtcTimes("moved from 02:00 to 03:00 UTC", "2027-07-04T15:00:00Z", L, TZ), "moved from 10:00 PM EDT to 11:00 PM EDT");
+  const lines = friendChangeLines([{ seq: 1, at: "2027-01-04T15:00:00Z", kind: "game_time_changed", by: "x", by_you: false, summary: text }], L, TZ);
+  OK(!/UTC/.test(lines[0].text));
 });
 
 });

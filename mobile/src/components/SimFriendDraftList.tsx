@@ -3,7 +3,6 @@ import { View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
-import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
 import Input from './Input';
 import ListRow from './ListRow';
@@ -170,9 +169,9 @@ export function FriendDraftList({ code, scoring, locked }: { code: string; scori
                 <Button label="Try again" size="sm" variant="secondary" onPress={() => saver.current?.retry()} />
               </View>
             ) : null}
-            <AppText style={styles.label}>{friendQueueNote(queue.ids.length, SIM_QUEUE_MAX)}</AppText>
+            {queued.length === 0 ? null : <AppText style={styles.label}>{friendQueueNote(queue.ids.length, SIM_QUEUE_MAX)}</AppText>}
             {queued.length === 0 ? (
-              <EmptyState icon="list-outline" title="Nobody on your list" subtitle={FRIEND_DRAFT_LIST_EMPTY} />
+              <AppText style={styles.body} testID="friend-draft-empty">{FRIEND_DRAFT_LIST_EMPTY}</AppText>
             ) : (
               <Surface padding="none">
                 {queued.map((p, i) => (

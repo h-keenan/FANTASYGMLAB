@@ -18,7 +18,7 @@ import {
 } from "@/lib/simFriendCommissionerFixtures";
 import { FRIEND_LOBBY_OPTIONS } from "@/lib/simFriendFixtures";
 import { gameTimeChoices } from "@/lib/simFriendCommissioner";
-import { day, lineup } from "@/lib/simLeagueFixtures";
+import { day, freeAgents, lineup } from "@/lib/simLeagueFixtures";
 
 const push = vi.fn();
 const replace = vi.fn();
@@ -27,6 +27,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 const apiMock = vi.hoisted(() => ({
   getLeagueHome: vi.fn(),
   getLeagueLineup: vi.fn(),
+  getLeagueFreeAgents: vi.fn(),
   commissionerAction: vi.fn(),
   getSimLobby: vi.fn(),
   getSimLobbyOptions: vi.fn(),
@@ -458,5 +459,15 @@ describe("taking an open team with the league code", () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_STARTED_REMOVED));
     render(<SimLobbyDetail code="K7QX2M" />);
     expect(await screen.findByText("You were removed from this league")).toBeInTheDocument();
+  });
+});
+
+describe("the players page", () => {
+  it("tells a member the league is paused", async () => {
+    const { SimLeaguePlayers } = await import("./SimLeaguePlayers");
+    apiMock.getLeagueHome.mockResolvedValue(HOME_MEMBER_PAUSED);
+    apiMock.getLeagueFreeAgents.mockResolvedValue(freeAgents);
+    render(<SimLeaguePlayers id={ID} />);
+    expect(await screen.findByTestId("friend-paused")).toHaveTextContent("The league is paused.");
   });
 });

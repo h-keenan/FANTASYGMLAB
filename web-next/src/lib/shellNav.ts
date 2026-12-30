@@ -146,7 +146,8 @@ function simParent(parts: string[]): { label: string; href: string } | null {
   if (!id) return { label: TERMS.fantasySim, href: "/gm-game" };
   if (root === "sim-leagues" && id === "profile" && sub) return { label: "Leaderboard", href: "/sim-leagues/leaderboard" };
   if (sub) return { label: "League", href: `/${root}/${id}` };
-  return { label: root === "sim-leagues" ? "Ranked leagues" : "Public leagues", href: `/${root}` };
+  // "Leagues": the lists hold ranked, public and friend leagues, and the word fits a phone header.
+  return { label: "Leagues", href: `/${root}` };
 }
 
 /** The standard header's back target: the parent page's name, so "Players" is said on a player page. Null on a tab root. */

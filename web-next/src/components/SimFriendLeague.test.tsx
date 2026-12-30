@@ -9,6 +9,7 @@ import {
   LOBBY_AS_HOST,
   LOBBY_AS_MEMBER,
   LOBBY_AS_VISITOR,
+  FRIEND_CHANGES,
   LOBBY_DRAFTING,
   LOBBY_OWN_COPY,
   LOBBY_PLAYING,
@@ -92,7 +93,8 @@ describe("create a friend lobby", () => {
     render(<SimLobbyCreate />);
     fireEvent.click(await screen.findByRole("button", { name: "Change settings" }));
     expect(screen.getByTestId("friend-settings-fields")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Half PPR (half a point per catch)" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Half PPR" }));
+    expect(screen.getByTestId("friend-note-scoring")).toHaveTextContent("Half PPR (half a point per catch)");
     fireEvent.click(screen.getByRole("switch", { name: "Superflex" }));
     fireEvent.click(pill("Bench", "8"));
     expect(screen.getByTestId("friend-settings-line")).toHaveTextContent("12 teams, 48-hour weeks, Half PPR, superflex: on, bench: 8");
@@ -107,12 +109,12 @@ describe("create a friend lobby", () => {
     apiMock.createSimLobby.mockResolvedValue({ ok: false, reason: "setting_not_available", message: "Custom scoring is not available in a shared league. Pick one of the scoring presets.", fields: ["scoring"] });
     render(<SimLobbyCreate />);
     fireEvent.click(await screen.findByRole("button", { name: "Change settings" }));
-    fireEvent.click(screen.getByRole("tab", { name: "Standard (no points for catches)" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Standard" }));
     fireEvent.change(screen.getByPlaceholderText("Sunday Scaries"), { target: { value: "Keep Me" } });
     fireEvent.click(screen.getByRole("button", { name: "Create league" }));
     const alert = await screen.findByText(/Custom scoring is not available/);
     expect(alert).toHaveAttribute("role", "alert");
-    expect(screen.getByRole("tab", { name: "Standard (no points for catches)" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Standard" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByPlaceholderText("Sunday Scaries")).toHaveValue("Keep Me");
     expect(replace).not.toHaveBeenCalled();
   });
@@ -156,13 +158,66 @@ describe("a lobby before the start", () => {
     render(<SimLobbyDetail code="K7QX2M" />);
     expect(await screen.findByTestId("friend-settings-summary")).toHaveTextContent("12 teams, 48-hour weeks, PPR");
     expect(screen.getByText("Blitz Bros")).toBeInTheDocument();
-    expect(screen.getByTestId("friend-draft-rule")).toHaveTextContent(/by itself/);
-    expect(screen.getByTestId("friend-draft-rule")).toHaveTextContent(/random/);
+    expect(screen.getByTestId("friend-draft-list")).toHaveTextContent(/by itself/);
+    expect(screen.getByTestId("friend-draft-list")).toHaveTextContent(/random/);
+    expect(screen.queryByTestId("friend-draft-rule")).toBeNull(); // said once, in the draft list card
     expect(screen.getByRole("button", { name: "Edit settings" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Set your draft list" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start league" })).toBeEnabled();
-    expect(screen.getByTestId("friend-changes")).toHaveTextContent("The host changed Scoring");
-    expect(screen.getByText("17 week season", { exact: false })).toBeInTheDocument();
+    expect(screen.getByTestId("friend-changes")).toHaveTextContent("The commissioner changed Scoring");
+    expect(screen.getByTestId("friend-settings-summary")).toHaveTextContent("48-hour weeks");
+  });
+
+  it("puts Start league in the Seats card, with Share link as the one main button until a second person is in", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer({ ...LOBBY_AS_HOST, can_start: false, seats_filled: 1 }));
+    const { unmount } = render(<SimLobbyDetail code="K7QX2M" />);
+    const start = await screen.findByRole("button", { name: "Start league" });
+    expect(start.className).toContain("btn-secondary");
+    expect(screen.getByRole("button", { name: "Share link" }).className).toContain("btn-primary");
+    expect(screen.getByText("Seats filled").closest("section, div")?.parentElement).toContainElement(start);
+    unmount();
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    expect((await screen.findByRole("button", { name: "Start league" })).className).toContain("btn-primary");
+    expect(screen.getByRole("button", { name: "Share link" }).className).toContain("btn-secondary");
+    // Start comes before the changes and the draft list; Delete league stays last.
+    const order = (name: string) => screen.getByRole("button", { name }).compareDocumentPosition(screen.getByTestId("friend-changes"));
+    expect(order("Start league") & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const all = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(all[all.length - 1]).toBe("Delete league");
+  });
+
+  it("says commissioner, once, and keeps the seats card to one short line", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    await screen.findByTestId("friend-settings-summary");
+    expect(screen.getByText("Commissioner")).toBeInTheDocument();
+    expect(screen.queryByText("Host")).toBeNull();
+    expect(screen.queryByText(/commissioner$/i, { selector: "span" })).toBeInTheDocument();
+    expect(screen.getByText("You")).toBeInTheDocument();
+    expect(screen.getByTestId("lobby-status-note").textContent?.length ?? 99).toBeLessThan(60);
+    expect(screen.getByTestId("lobby-status-note").textContent).not.toMatch(/draft/i);
+  });
+
+  it("shows the newest 3 changes and the rest behind Show all, with no line above the first", async () => {
+    const many = [1, 2, 3, 4, 5].map((n) => ({ ...FRIEND_CHANGES[0], seq: n, summary: `The commissioner changed Bench to ${n}.` }));
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer({ ...LOBBY_AS_MEMBER, changes: many }));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    const list = await screen.findByTestId("friend-changes");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("Bench to 5");
+    expect((within(list).getAllByRole("listitem")[0] as HTMLElement).style.borderTop).toBe("");
+    fireEvent.click(within(list).getByRole("button", { name: "Show all 5" }));
+    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+  });
+
+  it("opens All settings from a row with a chevron button", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_MEMBER));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    const toggle = await screen.findByRole("button", { name: /All settings/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
   });
 
   it("shows a member the settings and changes but no host controls", async () => {
@@ -183,6 +238,9 @@ describe("a lobby before the start", () => {
     expect(screen.queryByTestId("friend-changes")).toBeNull();
     expect(screen.queryByRole("button", { name: "Set your draft list" })).toBeNull();
     expect(screen.getByRole("button", { name: "Join league" })).toBeEnabled();
+    // They came to join: the join card is first, and passing the code on waits until they are in.
+    expect(screen.queryByRole("button", { name: "Share link" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Join league" }).compareDocumentPosition(screen.getByText("Who is in")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("shows the change list's local time under each line", async () => {
@@ -240,7 +298,7 @@ describe("the host edits the settings", () => {
   it.each([
     ["busy", /same moment/],
     ["lobby_started", /already started/],
-    ["not_host", /Only the host/],
+    ["not_host", /Only the commissioner/],
   ])("%s is answered in plain words and the lobby is read again", async (reason, text) => {
     await openEditor();
     fireEvent.click(pill("Bench", "8"));
@@ -286,7 +344,8 @@ describe("the draft list", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Set your draft list" }));
     expect(await screen.findByText("Could not load players. Try again.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
-    expect(await screen.findByText("Nobody on your list")).toBeInTheDocument();
+    expect(await screen.findByText("Your list is empty.")).toBeInTheDocument();
+    expect(screen.queryByText(/0 of \d+ on your list/)).toBeNull();
   });
 });
 
@@ -342,6 +401,18 @@ describe("start and the draft", () => {
     expect(apiMock.getSimLobby.mock.calls.length).toBe(second);
   });
 
+  it("shows the draft card right under the title and hides the invite card and the start line", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_DRAFTING));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    const card = await screen.findByTestId("friend-drafting");
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(title.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("lobby-code")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share link" })).toBeNull();
+    expect(screen.queryByText(/when the host starts/i)).toBeNull();
+    expect(screen.queryByTestId("lobby-status-note")).toBeNull();
+  });
+
   it("opens the shared league in the league pages as soon as it is playing", async () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_PLAYING));
     render(<SimLobbyDetail code="K7QX2M" />);
@@ -389,7 +460,7 @@ describe("the shared league in the league pages", () => {
     expect(await screen.findByTestId("friend-drafting")).toBeInTheDocument();
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/Sign-up|Starts in|ranked|Ranked/);
-    expect(screen.getByTestId("friend-host")).toHaveTextContent("You are the host");
+    expect(screen.getByTestId("friend-host")).toHaveTextContent("You are the commissioner");
     expect(screen.getByTestId("friend-changes")).toBeInTheDocument();
   });
 
@@ -399,7 +470,7 @@ describe("the shared league in the league pages", () => {
     const chips = await screen.findByTestId("day-chips");
     expect(chips).toHaveTextContent("Week 3 of 17");
     expect(chips).toHaveTextContent("48-hour weeks, standard");
-    expect(screen.getByTestId("tonight-card")).toHaveTextContent("This week, week 3");
+    expect(screen.getByTestId("tonight-card")).toHaveTextContent("Week 3");
     expect(screen.getByTestId("last-night")).toHaveTextContent("Last week: won 118.6 to 101.2");
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/night|Tonight|Day \d|rank points|Ranked|leaderboard|season grade|sign-up/i);

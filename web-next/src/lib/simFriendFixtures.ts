@@ -53,9 +53,9 @@ export const FRIEND_SETTINGS_VIEW: FriendSettingsView = {
 };
 
 export const FRIEND_CHANGES: FriendChange[] = [
-  { seq: 1, at: "2027-01-04T15:00:00Z", kind: "settings_changed", by: "Sunday Crew", by_you: false, summary: "The host changed Scoring from PPR (a point per catch) to Half PPR (half a point per catch).",
+  { seq: 1, at: "2027-01-04T15:00:00Z", kind: "settings_changed", by: "Sunday Crew", by_you: false, summary: "The commissioner changed Scoring from PPR (a point per catch) to Half PPR (half a point per catch).",
     changes: [{ field: "scoring", label: "Scoring", from_text: "PPR (a point per catch)", to_text: "Half PPR (half a point per catch)" }] },
-  { seq: 2, at: "2027-01-05T01:30:00Z", kind: "settings_changed", by: "Sunday Crew", by_you: false, summary: "The host changed Bench from 6 bench spots to 8 bench spots." },
+  { seq: 2, at: "2027-01-05T01:30:00Z", kind: "settings_changed", by: "Sunday Crew", by_you: false, summary: "The commissioner changed Bench from 6 bench spots to 8 bench spots." },
 ];
 
 const BASE: SimLobby = {
@@ -114,7 +114,7 @@ export const LEAGUE_HOME_DRAFTING: LeagueLobbyResponse & { friend: FriendLeagueE
 export const LEAGUE_HOME_PLAYING: LeagueDayResponse & { friend: FriendLeagueExtras } = {
   ok: true, reason: "", friend: FRIEND_EXTRAS,
   league: {
-    id: LEAGUE_ID, name: "Sunday Scaries", status: "playing", ranked: false, season_days: 17, day: 3, week: 3, phase: "regular", game_time_utc: "02:00",
+    id: LEAGUE_ID, name: "Sunday Scaries", status: "playing", ranked: false, season_days: 17, day: 3, week: 3, phase: "regular", playoff_teams: 6, game_time_utc: "02:00",
     next_due_at: "2027-01-12T02:00:00Z", commands_close_at: "2027-01-12T01:55:00Z", champion: null, champion_team_id: null,
     kind: "friends", cadence_hours: 48, week_label: "Standard",
   },

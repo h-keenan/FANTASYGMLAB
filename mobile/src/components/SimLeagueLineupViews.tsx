@@ -347,6 +347,7 @@ export function SimLeaguePlayersView({ id, onLineup }: { id: string; onLineup: (
   return (
     <LeagueScroll onRefresh={() => void fetchPage(1, true)}>
       <AppText style={styles.pageTitle} accessibilityRole="header">Players</AppText>
+      {home.data?.ok ? <FriendPausedBanner league={home.data.league as { paused?: boolean }} friend={home.data.friend} /> : null}
       <Input value={text} placeholder="Search by name or team" accessibilityLabel="Search free agents" autoCorrect={false} autoCapitalize="none" returnKeyType="search" onChangeText={setText} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.wrap}>
         {FA_POSITIONS.map((p) => <Chip key={p.key || 'all'} label={p.label} selected={pos === p.key} onPress={() => setPos(p.key)} />)}

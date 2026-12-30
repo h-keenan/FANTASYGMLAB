@@ -5,7 +5,7 @@
 // shared engine"). With the server flag off none of this appears: `friend_settings` is missing from the options and a lobby view has
 // no `settings`, so every page falls back to the lobby it always showed.
 import { localDayTimeText, ordinal, type LeagueDayInfo, type LeagueTonight, type LeagueLastResult } from "./simLeagues.ts";
-import type { FriendCommissioner } from "./simFriendCommissioner.ts";
+import { localizeUtcTimes, type FriendCommissioner } from "./simFriendCommissioner.ts";
 import type { LeagueRules, LobbyOpenSeat, LobbyRules, LobbyRulesBody } from "./simFriendRules.ts";
 import type { SimLobby } from "./simLobby.ts";
 
@@ -195,9 +195,9 @@ export const FRIEND_SETTINGS_SHOW = "Change settings";
 export const FRIEND_CHANGES_TITLE = "Changes";
 export const FRIEND_CHANGES_EMPTY = "No changes yet.";
 export const FRIEND_DRAFT_LIST_TITLE = "Set your draft list";
-export const FRIEND_DRAFT_RULE = "The draft runs by itself when the host starts the league. It uses everyone's draft list, and the draft order is random.";
-export const FRIEND_DRAFT_LIST_NOTE = "Your list is your first picks, in order. Anyone taken before your turn is skipped. When your list runs out, the best player left is picked for you.";
-export const FRIEND_DRAFT_LIST_EMPTY = "Nobody on your list yet. Search for a player and add them.";
+export const FRIEND_DRAFT_RULE = "The draft runs by itself from everyone's draft list, and the draft order is random.";
+export const FRIEND_DRAFT_LIST_NOTE = `${FRIEND_DRAFT_RULE} Your list is your first picks, in order. When it runs out, the best player left is picked for you.`;
+export const FRIEND_DRAFT_LIST_EMPTY = "Your list is empty.";
 export const FRIEND_DRAFT_LIST_FULL = "Your draft list is full. Remove a player to add another.";
 export const FRIEND_DRAFT_SAVED = "Saved";
 export const FRIEND_DRAFT_SAVING = "Saving";
@@ -205,18 +205,19 @@ export const FRIEND_DRAFT_FAILED = "Could not save your list.";
 export const FRIEND_DRAFT_LOCKED = "The league has started, so the draft list is locked.";
 export const FRIEND_POOL_ERROR = "Could not load players. Try again.";
 export const FRIEND_DRAFTING_TITLE = "The draft is running";
-export const FRIEND_DRAFTING_BODY = "Your league is drafting from everyone's lists. This page updates by itself. Your league opens as soon as the draft is done.";
+export const FRIEND_DRAFTING_BODY = "Your league is drafting. This page updates by itself and opens your league when the draft is done.";
 export const FRIEND_OPENING = "Opening your league";
 export const FRIEND_LEFT_TITLE = "You left this league";
 export const FRIEND_LEFT_BODY = "An AI GM runs your old team now.";
 export const FRIEND_LEAVE_LABEL = "Leave league";
 export const FRIEND_LEAVE_PROMPT = "Leave this league? An AI GM takes over your team and you cannot take it back.";
 export const FRIEND_LEAVE_ERROR = "Could not leave the league. Try again.";
-export const FRIEND_CREATE_NOTE = "Your lobby starts with these settings. The host can change them until the league starts.";
+export const FRIEND_CREATE_NOTE = "Your lobby starts with these settings. The commissioner can change them until the league starts.";
 export const FRIEND_WEEK_NOTE = (hours: number) => `Each week takes ${hours} hours.`;
 export const FRIEND_KIND_TAG = "Friends";
 export const FRIEND_LIST_DRAFTING = "Drafting";
-export const FRIEND_HOST_YOU = "You are the host";
+export const FRIEND_HOST_YOU = "You are the commissioner";
+export const FRIEND_COMMISSIONER = "Commissioner";
 export const FRIEND_NOT_RANKED = "A friend league never changes your rank.";
 export const FRIEND_UNAVAILABLE = "Friend leagues are not available right now. Try again later.";
 export const FRIEND_BACK_LABEL = "My leagues";
@@ -230,7 +231,7 @@ const REASON_TEXT: Record<string, string> = {
   league_not_found: "We could not find that league.",
   lobby_not_found: "That code does not match a league. Check it and try again.",
   premium_required: "Creating a league needs Pro. Joining is free.",
-  not_host: "Only the host can change the league.",
+  not_host: "Only the commissioner can change the league.",
   busy: "Someone changed the league at the same moment. Look at the new settings and try again.",
   teams_below_members: "More people are in than that many teams. Pick a larger number of teams.",
   setting_not_available: "That setting is not available in a friend league.",
@@ -250,20 +251,53 @@ export function friendIsStale(reason: string): boolean {
 
 // ------------------------------------------------------------------------------------------------------ setting controls
 
-export type FriendControl = "toggle" | "choices" | "steps";
+export type FriendControl = "toggle" | "choices" | "steps" | "picker";
+
+/**
+ * The short word a pill shows for a choice ("Half PPR", not "Half PPR (half a point per catch)"). The server's long text is shown on a
+ * line under the pills for the chosen one. A choice with no short word falls back to the server's text, and a row whose words would not
+ * fit a 360 point phone is drawn as a list in a sheet instead (`friendControl` says "picker"). The test over
+ * tests/fixtures/friend_settings_options.json (a copy of modules/sim/friend_settings.options()) fails when a new choice has no short word.
+ */
+export const FRIEND_SHORT_LABELS: Record<string, Record<string, string>> = {
+  scoring: { ppr: "PPR", half: "Half PPR", std: "Standard" },
+  te_premium: { "0": "None", "0.5": "+0.5", "1": "+1" },
+  wr_slots: { "2": "2", "3": "3" },
+  flex_type: { flex: "RB/WR/TE", rb_wr: "RB/WR" },
+  tiebreaker: { points_for: "Points", head_to_head: "Head to head" },
+  difficulty: { easy: "Easy", normal: "Normal", hard: "Hard" },
+};
+
+/** Most characters in one pill, in all the pills of a row, and most whole-number pills in a row (a 360 point phone, fill row). */
+export const FRIEND_PILL_MAX_EACH = 14;
+export const FRIEND_PILL_MAX_TOTAL = 30;
+export const FRIEND_PILL_MAX_COUNT = 8;
+
+export function friendChoiceShort(field: FriendField, choice: FriendChoice): string {
+  return FRIEND_SHORT_LABELS[field.key]?.[String(choice.id)] ?? choice.text;
+}
 
 export function friendControl(field: FriendField): FriendControl {
   const c = field.choices;
   if (c && c.length === 2 && c.every((x) => typeof x.id === "boolean")) return "toggle";
-  return c ? "choices" : "steps";
+  if (!c) return friendFieldOptions(field).length <= FRIEND_PILL_MAX_COUNT ? "steps" : "picker";
+  const words = c.map((x) => friendChoiceShort(field, x));
+  const fits = words.every((w) => w.length <= FRIEND_PILL_MAX_EACH) && words.join("").length <= FRIEND_PILL_MAX_TOTAL;
+  return fits ? "choices" : "picker";
 }
 
-/** The pills of a field: its choices, or every whole number from `min` to `max`. The key is the value as a string. */
+/** The pills (or picker rows) of a field: its choices in their short words, or every whole number from `min` to `max`. The key is the value as a string. */
 export function friendFieldOptions(field: FriendField): { key: string; label: string }[] {
-  if (field.choices) return field.choices.map((c) => ({ key: String(c.id), label: c.text }));
+  if (field.choices) return field.choices.map((c) => ({ key: String(c.id), label: friendChoiceShort(field, c) }));
   const lo = field.min ?? 0;
   const hi = field.max ?? lo;
   return Array.from({ length: Math.max(0, hi - lo + 1) }, (_, i) => ({ key: String(lo + i), label: String(lo + i) }));
+}
+
+/** The line under a field's pills: the chosen choice in the server's own words. Empty when the pill already says it all (a number range, "None", "Normal"). */
+export function friendChosenNote(field: FriendField, value: FriendValue | undefined): string {
+  const text = field.choices ? friendChoiceText(field, value) : "";
+  return friendFieldOptions(field).some((o) => o.key === String(value) && o.label === text) ? "" : text;
 }
 
 /** Turns the pill key back into the value the server sent (number, true or false, or text). */
@@ -377,18 +411,31 @@ export function friendLobbyWeekNote(lobby: { week_hours: number; season_weeks?: 
     : FRIEND_WEEK_NOTE(lobby.week_hours);
 }
 
+/** The ONE short line under the seat count of a friend lobby (the draft explanation lives only in the draft list card). */
 export function friendStatusNote(lobby: { is_host: boolean; can_start: boolean; ai_seats: number }): string {
-  const ai = `${lobby.ai_seats} AI GM${lobby.ai_seats === 1 ? "" : "s"}`;
-  if (!lobby.is_host) return "Waiting for the host to start. AI GMs hold the empty seats.";
-  if (!lobby.can_start) return "Starting needs 2 teams. Share the link to get a friend in.";
-  return lobby.ai_seats > 0 ? `${ai} will hold the empty seats. Everyone's draft list is used.` : "Everyone's draft list is used.";
+  if (!lobby.is_host) return "Waiting for the commissioner to start.";
+  if (!lobby.can_start) return "Starting needs 2 teams. Share the link.";
+  return lobby.ai_seats > 0 ? `AI GMs hold the ${lobby.ai_seats} empty seat${lobby.ai_seats === 1 ? "" : "s"}.` : "Every seat has a manager.";
+}
+
+/** Which of the two top buttons of a commissioner's lobby is the main one: Share link until a second person is in, then Start. */
+export function friendMainAction(lobby: { can_start: boolean }): "share" | "start" {
+  return lobby.can_start ? "start" : "share";
+}
+
+export const FRIEND_CHANGES_SHOWN = 3;
+
+/** The newest few changes, the rest behind "Show all". */
+export function friendChangesShown<T>(lines: T[], expanded: boolean): { shown: T[]; hidden: number } {
+  if (expanded || lines.length <= FRIEND_CHANGES_SHOWN) return { shown: lines, hidden: 0 };
+  return { shown: lines.slice(0, FRIEND_CHANGES_SHOWN), hidden: lines.length - FRIEND_CHANGES_SHOWN };
 }
 
 /** The change list as shown: newest first, each with the server's sentence and the time in the person's own zone. */
 export function friendChangeLines(changes: FriendChange[] | undefined, locale?: string, timeZone?: string): { key: string; text: string; when: string }[] {
   return [...(changes ?? [])]
     .sort((a, b) => b.seq - a.seq)
-    .map((c) => ({ key: String(c.seq), text: c.summary, when: localDayTimeText(c.at, locale, timeZone) }));
+    .map((c) => ({ key: String(c.seq), text: localizeUtcTimes(c.summary, c.at, locale, timeZone), when: localDayTimeText(c.at, locale, timeZone) }));
 }
 
 // ---------------------------------------------------------------------------------------------------- the draft list
@@ -431,7 +478,7 @@ export function friendChipLines(day: { league: LeagueDayInfo & { cadence_hours?:
 }
 
 export function friendThisWeekTitle(info: Pick<LeagueDayInfo, "day">): string {
-  return `This week, week ${info.day}`;
+  return `Week ${info.day}`;
 }
 
 export function friendTonightText(t: LeagueTonight | null): { title: string; note: string } {
@@ -471,7 +518,7 @@ export function friendListTag(l: { status: string }): string {
 
 export function friendHostLine(extras: Pick<FriendLeagueExtras, "is_host" | "host_team">): string {
   if (extras.is_host) return FRIEND_HOST_YOU;
-  return extras.host_team ? `Host: ${extras.host_team}` : "";
+  return extras.host_team ? `Commissioner: ${extras.host_team}` : "";
 }
 
 export function friendFinalNote(): string {

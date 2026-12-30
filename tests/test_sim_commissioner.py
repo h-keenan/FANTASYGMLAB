@@ -107,7 +107,7 @@ def test_playoff_field_and_draft_order_are_set_in_the_lobby_and_fixed_at_the_dra
                 {"draft_order": {"mode": "set", "order": [refs["Ann FC"]]}}, {"draft_order": {"mode": "set", "order": [refs["Ann FC"], refs["Ann FC"], refs["Ben FC"]]}}):
         assert env.client.post(f"/v1/sim/lobbies/{code}/settings", json=bad, headers=hdr("host")).status_code == 422, bad
     line = view(env, code, "ann")["lobby"]["changes"][-1]["summary"]
-    assert line.startswith("The host changed Playoff teams from 4 teams to 6 teams; Draft order from Drawn by lot") and no_dashes(line)
+    assert line.startswith("The commissioner changed Playoff teams from 4 teams to 6 teams; Draft order from Drawn by lot") and no_dashes(line)
     out = start(env, code)
     lid = out["lobby"]["league_id"]
     run_pass(env, T0)
@@ -697,7 +697,7 @@ def test_the_commissioner_role_passes_to_an_active_manager_and_the_old_host_lose
     assert post(env, "host", lid, f"teams/{free_tid(env, lid)}/make-commissioner")["reason"] == "not_active_member"
     out = post(env, "host", lid, f"teams/{ann}/make-commissioner")
     assert out["ok"] and out["is_host"] is False and env.store.get(lid)["host_user_id"] == "ann"
-    assert [log(env, lid, w)[-1] for w in ("host", "ann", "ben")] == ["Ann FC is now the host."] * 3
+    assert [log(env, lid, w)[-1] for w in ("host", "ann", "ben")] == ["Ann FC is now the commissioner."] * 3
     assert post(env, "host", lid, "pause")["reason"] == "not_host" and post(env, "ann", lid, "pause")["ok"]
     assert home(env, lid, "ann")["friend"]["is_host"] is True and home(env, lid)["friend"]["is_host"] is False and home(env, lid)["friend"]["commissioner"]["tools"] is None
     assert post(env, "host", lid, f"teams/{ann}/make-commissioner")["reason"] == "not_host"  # two transfers: only the first wins

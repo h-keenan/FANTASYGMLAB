@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -206,6 +207,7 @@ def test_the_host_edits_until_the_start_and_everyone_sees_when_and_what():
     assert out["lobby"]["week_hours"] == 24 and out["lobby"]["settings"]["current"]["bench"] == 6
     seen = view(env, code, "ann")["lobby"]["changes"]
     assert len(seen) == 1 and seen[0]["by"] == "Host FC" and seen[0]["by_you"] is False and seen[0]["at"] == "2027-01-04T12:05:00Z"
+    assert seen[0]["summary"].startswith("The commissioner changed ") and "host" not in seen[0]["summary"].lower()
     assert "Scoring from Half PPR" in seen[0]["summary"] and seen[0]["changes"][1] == {
         "field": "scoring", "label": "Scoring", "from_text": fs.say("scoring", "half"), "to_text": fs.say("scoring", "ppr")}
     assert edit(env, code, settings={"scoring": "ppr"})["changed"] == []  # nothing new: no log line
@@ -578,7 +580,7 @@ def test_the_host_leaving_passes_the_role_to_the_longest_standing_member_and_log
     home = env.client.get(f"/v1/sim/leagues/{lid}", headers=hdr("ann")).json()
     assert home["friend"]["is_host"] is True and home["friend"]["host_team"] == "Ann FC"
     last = home["friend"]["changes"][-1]
-    assert last["kind"] == "host_changed" and last["summary"] == "Ann FC is now the host." and last["reason"] == "host_left"
+    assert last["kind"] == "host_changed" and last["summary"] == "Ann FC is now the commissioner." and last["reason"] == "host_left"
     assert leave(env, code, "ann")["ok"] and env.store.get(lid)["host_user_id"] == "ben"
 
 
@@ -766,3 +768,19 @@ def test_the_worker_with_only_the_friend_flag_does_not_open_a_ranked_league():
     assert league_worker.main([], environ={}, store=store, pool_loader=loader, now=lambda: T0, out=out) == 0
     assert json.loads(out.getvalue()) == {"enabled": False}
     assert friend_league.enabled({"SIM_FRIEND_SHARED_ENABLED": "on"}) and not friend_league.enabled({}) and not friend_league.enabled({"SIM_FRIEND_SHARED_ENABLED": "0"})
+
+
+def test_the_league_home_names_how_many_teams_make_the_playoffs_so_no_page_has_to_count_seeds():
+    env, code, lid = started()
+    home = env.client.get(f"/v1/sim/leagues/{lid}", headers=hdr("ann")).json()
+    snap = core.get_snapshot(env.store, lid)
+    assert home["league"]["playoff_teams"] == snap.settings.playoff_teams == 4  # an 8 team league
+    ranked = create_open(env)  # a lobby, not a league: no change to its answer
+    assert ranked
+
+
+def test_the_friend_setting_options_match_the_snapshot_the_pages_check_their_short_labels_against():
+    """tests/fixtures/friend_settings_options.json is read by the web and app tests (lib/simFriendLeague.test.ts), which fail when a
+    choice has no short pill label. Add an option here and this test tells you to refresh the file."""
+    path = Path(__file__).parent / "fixtures" / "friend_settings_options.json"
+    assert json.loads(path.read_text()) == json.loads(json.dumps(fs.options())), "rewrite it from friend_settings.options() and add short labels in lib/simFriendLeague.ts"

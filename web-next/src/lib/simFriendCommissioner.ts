@@ -238,6 +238,21 @@ export function gameTimeChoices(choices: string[], nowMs: number, locale?: strin
   return rows.sort((a, b) => a.at - b.at).map(({ key, label }) => ({ key, label }));
 }
 
+/**
+ * A log line the server wrote with a time of day in UTC ("moved game time from 02:00 to 03:00 UTC") says it in the reader's own zone
+ * instead. The day is the day of the change (`atIso`), so the zone's daylight rules are the ones of that day. People never read UTC.
+ */
+export function localizeUtcTimes(text: string, atIso: string | null | undefined, locale?: string, timeZone?: string): string {
+  const base = parseWhen(atIso) ?? Date.now();
+  const local = (hhmm: string) => gameTimeLocalText(hhmm, base, locale, timeZone);
+  // "02:00 UTC" and "from 02:00 to 03:00 UTC" (one UTC at the end of a pair).
+  return text.replace(/\b(\d{1,2}:\d{2})(?: (to|and) (\d{1,2}:\d{2}))? UTC\b/g, (whole, first: string, joiner?: string, second?: string) => {
+    const a = local(first);
+    const b = second ? local(second) : "";
+    return a && (!second || b) ? (second ? `${a} ${joiner} ${b}` : a) : whole;
+  });
+}
+
 export function nextGameText(iso: string | null | undefined, locale?: string, timeZone?: string): string {
   const text = localDayTimeText(iso, locale, timeZone);
   return text ? `Next game: ${text}` : "";
