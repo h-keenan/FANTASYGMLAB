@@ -50,6 +50,10 @@ import {
   buildNarrativePair,
   buildStatusRows,
   buildValueRows,
+  comparePairKey,
+  heldFor,
+  mergeHeld,
+  type HeldCompare,
   compareRowWinner,
   type CompareRow,
   type CompareSide,
@@ -312,11 +316,16 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [candidates, setCandidates] = useState<RankedPlayer[]>([]);
-  const [sides, setSides] = useState<[CompareSide, CompareSide] | null>(null);
-  const [weeks, setWeeks] = useState<[WeeklyStatPoint[], WeeklyStatPoint[]] | null>(null);
-  const [schedules, setSchedules] = useState<[ScheduleWeek[], ScheduleWeek[]] | null>(null);
-  const [loadingCompare, setLoadingCompare] = useState(false);
-  const [compareFailed, setCompareFailed] = useState(false);
+  // Everything read for a pair is held under that pair's key (players plus value view), so data of an
+  // earlier pair can never show for the current one, whatever order the reads land in.
+  const [held, setHeld] = useState<HeldCompare | null>(null);
+  const pairKey = playerB ? comparePairKey(playerA.player_id, playerB.player_id, String(lens)) : null;
+  const current = heldFor(held, pairKey);
+  const sides = current?.sides ?? null;
+  const weeks = current?.weeks ?? null;
+  const schedules = current?.schedules ?? null;
+  const compareFailed = Boolean(current?.failed);
+  const loadingCompare = Boolean(playerB) && !compareFailed && !sides;
   const [compareAttempt, setCompareAttempt] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -351,41 +360,37 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     if (!playerB) {
-      setSides(null);
-      setWeeks(null);
-      setSchedules(null);
-      return;
+      setHeld(null);
+      return undefined;
     }
+    const key = comparePairKey(playerA.player_id, playerB.player_id, String(lens));
     let cancelled = false;
-    setLoadingCompare(true);
-    setCompareFailed(false);
+    setHeld({ key });
+    const patch = (next: Partial<HeldCompare>) => {
+      if (!cancelled) setHeld((prev) => mergeHeld(prev, key, next));
+    };
     Promise.all([api.getPlayerQuickView(playerA.player_id), api.getPlayerQuickView(playerB.player_id)])
-      .then(([a, b]) => {
-        if (cancelled) return;
-        setSides([
-          { player: playerA, overallRating: a.stats?.overall_rating ?? null, model: a.model },
-          { player: playerB, overallRating: b.stats?.overall_rating ?? null, model: b.model },
-        ]);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setSides(null);
-        setCompareFailed(true);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingCompare(false);
-      });
+      .then(([a, b]) =>
+        patch({
+          failed: false,
+          sides: [
+            { player: playerA, overallRating: a.stats?.overall_rating ?? null, model: a.model },
+            { player: playerB, overallRating: b.stats?.overall_rating ?? null, model: b.model },
+          ],
+        }),
+      )
+      .catch(() => patch({ failed: true }));
     // PPG and the schedule are extras: a failure just leaves their rows blank.
     Promise.all([api.getPlayerWeeklyStats(playerA.player_id), api.getPlayerWeeklyStats(playerB.player_id)])
-      .then(([a, b]) => !cancelled && setWeeks([a.weeks, b.weeks]))
-      .catch(() => !cancelled && setWeeks(null));
+      .then(([a, b]) => patch({ weeks: [a.weeks, b.weeks] }))
+      .catch(() => undefined);
     Promise.all([api.getPlayerSchedule(playerA.player_id), api.getPlayerSchedule(playerB.player_id)])
-      .then(([a, b]) => !cancelled && setSchedules([a.weeks ?? [], b.weeks ?? []]))
-      .catch(() => !cancelled && setSchedules(null));
+      .then(([a, b]) => patch({ schedules: [a.weeks ?? [], b.weeks ?? []] }))
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [playerA, playerB, compareAttempt]);
+  }, [playerA, playerB, lens, compareAttempt]);
 
   // Typed searches also ask the server, so players below the loaded rankings window are found.
   const searchMatches = useLeaguePlayerSearch(leagueId, lens, picking ? pickSearch : '');
