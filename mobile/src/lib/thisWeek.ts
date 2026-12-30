@@ -26,14 +26,15 @@ export function thisWeekTarget(route: RowRoute | NextRoute, leagueId: string, le
   }
 }
 
-export type ThisWeekColorKey = 'success' | 'danger' | 'accent' | 'textTertiary';
+export type ThisWeekColorKey = 'success' | 'warning' | 'accent' | 'textTertiary';
 
 export function thisWeekToneKey(tone: ThisWeekRow['tone']): ThisWeekColorKey {
   switch (tone) {
     case 'positive':
       return 'success';
     case 'risk':
-      return 'danger';
+      // A risk row is advice, not an injury: amber (red is only for injuries and destructive actions). Same as the web's TONE_COLOR.
+      return 'warning';
     case 'waiver':
     case 'trade':
       return 'accent';

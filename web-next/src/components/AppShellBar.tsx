@@ -6,8 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { NavSheet } from "@/components/NavSheet";
 import { BottomDock } from "@/components/ui/BottomDock";
 import { BottomTabBar } from "@/components/ui/BottomTabBar";
-import { isSelectionAction, moreBadgeSummary, moreBadgeTotal } from "@/lib/bottomNav";
-import { useShellBadges } from "@/lib/shellBadgeStore";
+import { isSelectionAction } from "@/lib/bottomNav";
 import { useFooterHideOnScroll } from "@/lib/useFooterHideOnScroll";
 import { getPillState, getServerPillState, setPillBarPresent, subscribePill } from "@/lib/bottomPillStore";
 import { routeFamilyPillContext } from "@/lib/pageFamilyPill";
@@ -39,8 +38,8 @@ function ShellBarInner() {
   const params = useParams<{ leagueId?: string }>();
   const searchParams = useSearchParams();
   const { leagueId, leagueName } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE);
-  const moreBadges = useShellBadges();
-  const tabs = shellTabs({ leagueId, leagueName }).map((t) => (t.key === "more" ? { ...t, badge: moreBadgeTotal(moreBadges), badgeSummary: moreBadgeSummary(moreBadges) } : t));
+  // The More tab carries no count: the only one it ever had came from the Sim bell, which exists only on a Sim page where the bell already shows it.
+  const tabs = shellTabs({ leagueId, leagueName });
   const active = shellActiveTab(pathname, Boolean(leagueId));
   const [moreOpen, setMoreOpen] = useState(false);
   const pill = useSyncExternalStore(subscribePill, getPillState, getServerPillState);

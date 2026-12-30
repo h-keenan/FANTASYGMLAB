@@ -9,7 +9,6 @@ import { SIM_ICON_BTN, SIM_ICON_STYLE } from "@/components/SimGameHeader";
 import { SimGlyph } from "@/components/SimGlyph";
 import { Sheet } from "@/components/ui/Sheet";
 import { api } from "@/lib/api";
-import { setShellBadges } from "@/lib/shellBadgeStore";
 import { userGet, userSet } from "@/lib/userStorage";
 import type { SimGamePlayer, SimGlyphName } from "@/lib/simGame";
 import { simNoticeStore } from "@/lib/simMoments";
@@ -25,7 +24,6 @@ import {
   simNotifTargetTab,
   simNotifTime,
   simNotifUnread,
-  simMoreBadgeSources,
   simWaiverBannerItems,
   simWaiverNotice,
   type SimNotifTab,
@@ -115,11 +113,6 @@ export function useSimNotifications(ctx: SimCtx) {
 
   useWaiverBanners(ctx, items, latest);
   const unread = useMemo(() => simNotifUnread(items, cursor), [items, cursor]);
-  // The shell's More tab carries the same unread items (waiver results, new injuries, Sim week ready): publish, never refetch.
-  useEffect(() => {
-    setShellBadges("sim", simMoreBadgeSources(items, cursor));
-  }, [items, cursor]);
-  useEffect(() => () => setShellBadges("sim", null), []);
   const markAllRead = useCallback(() => {
     const next = simNotifMarkAllRead(cursor, latest);
     setCursorState({ id: gameId, value: next });

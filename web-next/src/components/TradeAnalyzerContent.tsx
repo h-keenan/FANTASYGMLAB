@@ -116,9 +116,9 @@ import type { MultiTransfer } from "@/lib/multiTeamTrade";
  * builder — not just a highlight/scroll like Waivers' HighlightTarget: sets
  * selectedTeamId and the matching side's player list directly. A player on
  * the user's OWN roster goes to "You send" instead of "You receive" — a
- * deliberate, sensible deviation for that one edge case. Fails open silently (plain Trade Analyzer view,
- * no crash) when the id is missing, stale, or isn't on any roster in this
- * league — there is no toast/error state for "couldn't find that player".
+ * deliberate, sensible deviation for that one edge case. Fails open (plain Trade Analyzer view, no crash) when the id is
+ * missing, stale, or isn't on any roster in this league, and says so in a short note (data-testid "quick-add-missed", the
+ * app's words).
  *
  * Used by Players' "Add to Trade" and the Player Quick View / Player
  * Profile "Add to Trade" action; the owning team is preselected as the

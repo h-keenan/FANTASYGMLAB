@@ -41,6 +41,8 @@ import { SkeletonText } from "@/components/Skeleton";
  */
 
 export interface PlannerState {
+  /** The valuation lens this plan was graded under: a plan for another lens is never shown. */
+  lens: string;
   source: PlannerSource;
   slots: MatchupWhatIfSlot[];
   starters: MatchupStarter[] | null;
@@ -52,25 +54,35 @@ export interface PlannerState {
 }
 
 export interface SheetState {
+  /** The valuation lens these options were graded under. */
+  lens: string;
   index: number;
   data: NonNullable<MatchupWhatIfResponse["candidates"]> | null;
   error: string | null;
 }
 
+function sameLens(state: PlannerState | null, lens: string): PlannerState | null {
+  return state && state.lens === lens ? state : null;
+}
+
 export function useLineupPlanner(leagueId: string, lens: string, matchup: MatchupResponse) {
-  const [plan, setPlan] = useState<PlannerState | null>(null);
-  const [sheet, setSheet] = useState<SheetState | null>(null);
+  const [planState, setPlan] = useState<PlannerState | null>(null);
+  const [sheetState, setSheet] = useState<SheetState | null>(null);
+  // A plan or option list graded under another lens is dropped, so the win chance never shows under a lens it was not read for.
+  const plan = sameLens(planState, lens);
+  const sheet = sheetState && sheetState.lens === lens ? sheetState : null;
   const counter = useRef(0);
 
   const evaluate = useCallback(
     async (slots: MatchupWhatIfSlot[], source: PlannerSource, baseline?: number | null) => {
       const ticket = ++counter.current;
-      setPlan((current) => ({
+      setPlan((previous) => ({
+        lens,
         source,
         slots,
-        starters: current?.starters ?? null,
-        result: current?.result ?? null,
-        baselinePct: baseline !== undefined ? baseline : (current?.baselinePct ?? null),
+        starters: sameLens(previous, lens)?.starters ?? null,
+        result: sameLens(previous, lens)?.result ?? null,
+        baselinePct: baseline !== undefined ? baseline : (sameLens(previous, lens)?.baselinePct ?? null),
         busy: true,
         error: null,
       }));
@@ -78,7 +90,7 @@ export function useLineupPlanner(leagueId: string, lens: string, matchup: Matchu
         const result = await api.postMatchupWhatIf(leagueId, { lineup: slots, lens });
         if (ticket !== counter.current) return;
         setPlan((current) =>
-          current
+          current && current.lens === lens
             ? {
                 ...current,
                 starters: result.lineup ?? current.starters,
@@ -94,7 +106,7 @@ export function useLineupPlanner(leagueId: string, lens: string, matchup: Matchu
       } catch (err) {
         if (ticket !== counter.current) return;
         setPlan((current) =>
-          current
+          current && current.lens === lens
             ? { ...current, busy: false, error: toUserErrorMessage(err, "Couldn't update the lineup. Try again.") }
             : current,
         );
@@ -113,6 +125,7 @@ export function useLineupPlanner(leagueId: string, lens: string, matchup: Matchu
       trackUse("matchup_swap_planner", "opened", { leagueId, props: { source_surface: source } });
       setSheet(null);
       setPlan({
+        lens,
         source,
         slots,
         starters: base.players as MatchupStarter[],
@@ -123,7 +136,7 @@ export function useLineupPlanner(leagueId: string, lens: string, matchup: Matchu
       });
       void evaluate(slots, source, baseline);
     },
-    [matchup, evaluate, leagueId],
+    [matchup, evaluate, leagueId, lens],
   );
 
   const resetToSuggested = useCallback(() => {
@@ -131,16 +144,17 @@ export function useLineupPlanner(leagueId: string, lens: string, matchup: Matchu
     if (!base) return;
     setSheet(null);
     setPlan((current) => ({
+      lens,
       source: "suggested",
       slots: base.slots,
       starters: base.players as MatchupStarter[],
-      result: current?.result ?? null,
-      baselinePct: current?.baselinePct ?? null,
+      result: sameLens(current, lens)?.result ?? null,
+      baselinePct: sameLens(current, lens)?.baselinePct ?? null,
       busy: true,
       error: null,
     }));
     void evaluate(base.slots, "suggested");
-  }, [matchup, evaluate]);
+  }, [matchup, evaluate, lens]);
 
   const exit = useCallback(() => {
     counter.current += 1;
@@ -151,16 +165,16 @@ export function useLineupPlanner(leagueId: string, lens: string, matchup: Matchu
   const openSlot = useCallback(
     async (index: number) => {
       if (!plan) return;
-      setSheet({ index, data: null, error: null });
+      setSheet({ lens, index, data: null, error: null });
       try {
         const result = await api.postMatchupWhatIf(leagueId, { lineup: plan.slots, edit_index: index, lens });
         setSheet((current) =>
-          current && current.index === index ? { index, data: result.candidates ?? null, error: null } : current,
+          current && current.lens === lens && current.index === index ? { lens, index, data: result.candidates ?? null, error: null } : current,
         );
       } catch (err) {
         // Only the sheet still open on this slot hears about the failure: one the user closed (or moved to another slot) stays closed.
         setSheet((current) =>
-          current && current.index === index ? { index, data: null, error: toUserErrorMessage(err, "Couldn't load options. Try again.") } : current,
+          current && current.lens === lens && current.index === index ? { lens, index, data: null, error: toUserErrorMessage(err, "Couldn't load options. Try again.") } : current,
         );
       }
     },

@@ -77,12 +77,12 @@ export function DashboardContent({
   userId,
   accountCreatedAt,
   sample,
-  lens = "Dynasty",
+  lens,
   belowFoldOpen = true,
   tradeIdeasFailed = false,
 }: {
   /** Valuation lens the page loaded the Dashboard with, reused for the hero's reads. */
-  lens?: string;
+  lens: string;
   /** The page's below-the-fold gate (lib/useAfterFullDashboard.ts): false until the full dashboard pass has settled, so the
    * guillotine, waivers, alerts and season-odds reads never compete with it. Defaults to open for callers with no second pass. */
   belowFoldOpen?: boolean;
@@ -124,7 +124,7 @@ export function DashboardContent({
   // rest behind "More team stats".
   // The season simulation is the heaviest read on this page and only feeds one
   // hero number, so it starts with the other below-the-fold reads, once the full pass has settled.
-  const { sim } = useSeasonOdds(leagueId, belowFold);
+  const { sim } = useSeasonOdds(leagueId, lens, belowFold);
   const teamStatus = useTeamStatusData(leagueId, lens, !sample, teamRankings, prefetch, lastKnown);
   const teams = teamStatus.rankings?.teams ?? null;
   // The Decision Queue (lib/decisionQueue.ts): ONE ranked, deduped list of what needs a decision (lineup swaps, waivers,
@@ -134,7 +134,7 @@ export function DashboardContent({
   const [sampleToday] = useState(() => (sample ? sampleTodayModel() : null));
   const settled = sample ? true : teamStatus.settled;
   const matchupLine = sampleToday ? sampleToday.line : buildTeamStatusMatchup(teamStatus.matchup);
-  const waiverRead = useWaiverCut(leagueId, lens ?? "Dynasty", !sample, data.items, belowFold);
+  const waiverRead = useWaiverCut(leagueId, lens, !sample, data.items, belowFold);
   const queue = buildDecisionQueue({
     now: new Date(),
     waiverCut: waiverRead.cut,
@@ -313,7 +313,7 @@ export function DashboardContent({
       {/* One week before the real trade deadline: the Trade Hub ideas, week-based copy, once per season. */}
       {sample ? null : <TradeDeadlineCard leagueId={leagueId} ideas={ideas} totalIdeas={tradeItems.length} href={ideaHref} />}
 
-      {sample ? null : <DirectionCheckinCard leagueId={leagueId} leagueName={leagueName} />}
+      {sample ? null : <DirectionCheckinCard leagueId={leagueId} leagueName={leagueName} lens={lens} />}
 
       <TodayOverview
         overview={overview}

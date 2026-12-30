@@ -8,6 +8,9 @@ const getPlayerCareer = vi.fn();
 const getPlayerWeeklyStats = vi.fn();
 const getDashboard = vi.fn();
 
+vi.mock("@/context/ValuationLensContext", () => ({
+  useValuationLens: () => ({ lens: "Dynasty", setLens: () => {}, lensReady: true }),
+}));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, api: { ...actual.api, getPlayerCareer: (...a: unknown[]) => getPlayerCareer(...a), getPlayerWeeklyStats: (...a: unknown[]) => getPlayerWeeklyStats(...a), getDashboard: (...a: unknown[]) => getDashboard(...a) } };

@@ -94,7 +94,7 @@ const BASE_RESPONSE: LeagueTeamRankingsResponse = {
 describe("LeagueRankingsContent", () => {
   beforeEach(() => window.localStorage.clear());
   it("renders the league name and every board's section heading", () => {
-    render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
+    render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
 
     // The redesign: one large title, a Standings / Power switch and a "Top 3 and you" list replace the Standings and
     // Roster Power Rankings modules; the other boards keep their modules.
@@ -114,7 +114,7 @@ describe("LeagueRankingsContent", () => {
     const teams = Array.from({ length: 8 }, (_, i) =>
       team({ roster_id: String(i + 1), team_name: `Team ${i + 1}`, power_rank: i + 1, franchise_rank: i + 1, draft_capital_rank: i + 1, starter_rank: i + 1, bench_rank: i + 1, age_rank: i + 1, average_age: 24 + i, standing_rank: i + 1 }),
     );
-    render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={{ ...BASE_RESPONSE, teams }} />);
+    render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={{ ...BASE_RESPONSE, teams }} />);
     // Boards are compact modules that summarise the leader and score gap (their own rank lives in the hero) until tapped.
     expect(collapsedModuleProblems(document.body)).toEqual([]);
     for (const header of screen.getAllByRole("button", { expanded: false }).filter((b) => /\. Expand$/.test(b.getAttribute("aria-label") ?? ""))) fireEvent.click(header);
@@ -128,7 +128,7 @@ describe("LeagueRankingsContent", () => {
 
   it("has an anchored Roster Age board (the target of every Avg Age tile) with ages to one decimal", () => {
     const teams = Array.from({ length: 4 }, (_, i) => team({ roster_id: String(i + 1), team_name: `Team ${i + 1}`, age_rank: i + 1, average_age: 24.25 + i }));
-    render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={{ ...BASE_RESPONSE, teams }} myRosterId="1" />);
+    render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={{ ...BASE_RESPONSE, teams }} myRosterId="1" />);
     const board = screen.getByTestId("rank-board-age");
     expect(board).toHaveAttribute("id", "board-age");
     expect(board).toHaveTextContent("Roster Age");
@@ -139,14 +139,14 @@ describe("LeagueRankingsContent", () => {
   });
 
   it("ends with next-step links instead of a dead end", () => {
-    render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
+    render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
     expect(screen.getByRole("link", { name: /See trade ideas/ })).toHaveAttribute("href", "/trade-hub/L1?name=My%20League");
     expect(screen.getByRole("link", { name: /Check your lineup/ })).toHaveAttribute("href", "/matchup/L1?name=My%20League");
   });
 
   it("shows the not-ready message instead of boards when there are no teams", () => {
     const empty: LeagueTeamRankingsResponse = { ...BASE_RESPONSE, teams: [], reason: "no_rankings_data" };
-    render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={empty} />);
+    render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={empty} />);
 
     expect(screen.getByText(/don't have enough roster data/)).toBeInTheDocument();
     expect(screen.queryByText("Top 3 and you")).not.toBeInTheDocument();
@@ -158,7 +158,7 @@ describe("LeagueRankingsContent", () => {
       standings_available: false,
       standings_message: "Standings will populate once regular-season results are available.",
     };
-    render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={notReady} />);
+    render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={notReady} />);
     fireEvent.click(screen.getByRole("tab", { name: "Standings" }));
 
     expect(screen.getByText("Standings will populate once regular-season results are available.")).toBeInTheDocument();
@@ -189,7 +189,7 @@ describe("LeagueRankingsContent", () => {
     };
     vi.mocked(api.getLeaguePlayoffOdds).mockResolvedValue(oddsResponse);
 
-    render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
+    render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
 
     const button = screen.getByRole("button", { name: "Calculate playoff odds" });
     expect(api.getLeaguePlayoffOdds).not.toHaveBeenCalled();
@@ -197,12 +197,30 @@ describe("LeagueRankingsContent", () => {
     fireEvent.click(button);
 
     await waitFor(() => expect(screen.getByText("92%")).toBeInTheDocument());
-    expect(api.getLeaguePlayoffOdds).toHaveBeenCalledWith("L1");
+    expect(api.getLeaguePlayoffOdds).toHaveBeenCalledWith("L1", "Dynasty");
+  });
+
+  it("a non-Dynasty league sends its own lens with the Playoff Odds read", async () => {
+    vi.mocked(api.getLeaguePlayoffOdds).mockResolvedValue({ ok: true, reason: "offseason", teams: [] });
+    render(<LeagueRankingsContent lens="Non-Dynasty" leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
+    fireEvent.click(screen.getByRole("button", { name: "Calculate playoff odds" }));
+    await waitFor(() => expect(api.getLeaguePlayoffOdds).toHaveBeenCalledWith("L1", "Non-Dynasty"));
+  });
+
+  it("changing the lens drops the old answer and reads again under the new lens", async () => {
+    vi.mocked(api.getLeaguePlayoffOdds).mockResolvedValue({ ok: true, reason: "offseason", teams: [] });
+    const { rerender } = render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
+    fireEvent.click(screen.getByRole("button", { name: "Calculate playoff odds" }));
+    await screen.findByText("Playoff odds will be available once the regular season begins.");
+    rerender(<LeagueRankingsContent lens="Non-Dynasty" leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
+    expect(screen.queryByText("Playoff odds will be available once the regular season begins.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Calculate playoff odds" }));
+    await waitFor(() => expect(api.getLeaguePlayoffOdds).toHaveBeenLastCalledWith("L1", "Non-Dynasty"));
   });
 
   it("a failed Playoff Odds run keeps a Try again that runs it again", async () => {
     vi.mocked(api.getLeaguePlayoffOdds).mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ ok: true, reason: "offseason", teams: [] });
-    render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
+    render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
     fireEvent.click(screen.getByRole("button", { name: "Calculate playoff odds" }));
     const retry = await screen.findByRole("button", { name: /try again/i });
     fireEvent.click(retry);
@@ -213,13 +231,13 @@ describe("LeagueRankingsContent", () => {
   it("labels Playoff Odds with its age when the API served last-known provider data, and not otherwise", async () => {
     const stale = new Date(Date.now() - 20 * 60_000).toISOString();
     vi.mocked(api.getLeaguePlayoffOdds).mockResolvedValue({ ok: true, reason: "offseason", teams: [], sleeper_data_as_of: stale });
-    const { unmount } = render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
+    const { unmount } = render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
     fireEvent.click(screen.getByRole("button", { name: "Calculate playoff odds" }));
     await waitFor(() => expect(screen.getByTestId("freshness-label")).toHaveTextContent(/League data as of 2\dm ago \(may be behind\)/));
     unmount();
 
     vi.mocked(api.getLeaguePlayoffOdds).mockResolvedValue({ ok: true, reason: "offseason", teams: [] });
-    render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
+    render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
     fireEvent.click(screen.getByRole("button", { name: "Calculate playoff odds" }));
     await waitFor(() =>
       expect(screen.getByText("Playoff odds will be available once the regular season begins.")).toBeInTheDocument(),
@@ -230,7 +248,7 @@ describe("LeagueRankingsContent", () => {
   it("shows a reason message instead of rows when playoff odds aren't ready", async () => {
     vi.mocked(api.getLeaguePlayoffOdds).mockResolvedValue({ ok: true, reason: "offseason", teams: [] });
 
-    render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
+    render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
     fireEvent.click(screen.getByRole("button", { name: "Calculate playoff odds" }));
 
     await waitFor(() =>
@@ -240,7 +258,7 @@ describe("LeagueRankingsContent", () => {
 
   it("shows the Pro lock at once for a confirmed Free account, before any Calculate tap", () => {
     proState.value = false;
-    render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
+    render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
     expect(screen.queryByRole("button", { name: "Calculate playoff odds" })).toBeNull();
     expect(screen.getByText("Your real shot at the playoffs")).toBeInTheDocument();
     expect(api.getLeaguePlayoffOdds).not.toHaveBeenCalled();
@@ -248,7 +266,7 @@ describe("LeagueRankingsContent", () => {
 
   it("keeps the Calculate button while the plan is unknown or Pro", () => {
     proState.value = null;
-    render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
+    render(<LeagueRankingsContent lens="Dynasty" leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
     expect(screen.getByRole("button", { name: "Calculate playoff odds" })).toBeInTheDocument();
   });
 });

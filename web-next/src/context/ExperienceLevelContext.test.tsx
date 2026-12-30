@@ -134,21 +134,21 @@ describe("experience level copy on Dashboard", () => {
   // The rank glossary and "Average Age" label copy moved with the rank bars to My Team; Today keeps the Do this now help.
   it("adds plain-language helper text on Do this now for a beginner", async () => {
     vi.mocked(api.getDevicePreferences).mockResolvedValue(preferences("beginner"));
-    render(withProvider(<DashboardContent leagueId="abc" leagueName="League" data={DASHBOARD} />));
+    render(withProvider(<DashboardContent lens="Dynasty" leagueId="abc" leagueName="League" data={DASHBOARD} />));
     await expandHelp();
     expect(await screen.findByText(BEGINNER_HELP.dashboardGamePlan)).toBeInTheDocument();
   });
 
   it("gives an unset account beginner-lite: help shows", async () => {
     vi.mocked(api.getDevicePreferences).mockResolvedValue(preferences(null));
-    const { container } = render(withProvider(<DashboardContent leagueId="abc" leagueName="League" data={DASHBOARD} />));
+    const { container } = render(withProvider(<DashboardContent lens="Dynasty" leagueId="abc" leagueName="League" data={DASHBOARD} />));
     await waitFor(() => expect(api.getDevicePreferences).toHaveBeenCalled());
     await waitFor(() => expect(container.querySelector("[data-info-mark]")).not.toBeNull());
   });
 
   it.each([["advanced", "advanced" as const]])("renders today's terse copy for %s", async (_name, level) => {
     vi.mocked(api.getDevicePreferences).mockResolvedValue(preferences(level));
-    render(withProvider(<DashboardContent leagueId="abc" leagueName="League" data={DASHBOARD} />));
+    render(withProvider(<DashboardContent lens="Dynasty" leagueId="abc" leagueName="League" data={DASHBOARD} />));
     await waitFor(() => expect(api.getDevicePreferences).toHaveBeenCalled());
     expect(screen.queryByText(BEGINNER_HELP.dashboardGamePlan)).not.toBeInTheDocument();
     expect(screen.queryByText(BEGINNER_HELP.dashboardSnapshot)).not.toBeInTheDocument();

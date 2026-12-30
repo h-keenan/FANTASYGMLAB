@@ -69,7 +69,7 @@ function expandHelp() {
 describe("DashboardContent for a beginner", () => {
   beforeEach(() => window.localStorage.clear());
   it("keeps the This week help; the rank-term glossary lives with the rank bars on My Team", async () => {
-    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={FIXTURE} />);
+    render(<DashboardContent lens="Dynasty" leagueId="abc" leagueName="Dynasty Overlords" data={FIXTURE} />);
     await screen.findByTestId("overview-playoffs");
     expandHelp();
     // The Playoffs row is a plain row (no "?" in it); the rank glossary lives on My Team.
@@ -81,7 +81,7 @@ describe("DashboardContent for a beginner", () => {
   it("tells a beginner no move is needed when no row needs action", async () => {
     const quiet: DashboardResponse = { ...FIXTURE, items: [], entitlement: { is_premium: true, visible_count: 0, hidden_count: 0 } };
     vi.spyOn(api, "getLeagueWaivers").mockResolvedValue({ priority_adds: [], faab_enabled: true, waiver_board: null } as unknown as Awaited<ReturnType<typeof api.getLeagueWaivers>>);
-    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={quiet} />);
+    render(<DashboardContent lens="Dynasty" leagueId="abc" leagueName="Dynasty Overlords" data={quiet} />);
     await screen.findByText("No adds worth it");
     expandHelp();
     expect(screen.getByText(/No move is needed right now/)).toBeInTheDocument();
@@ -103,7 +103,7 @@ describe("DashboardContent for a beginner", () => {
         } as unknown as DashboardResponse["items"][number],
       ],
     };
-    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={withIdea} />);
+    render(<DashboardContent lens="Dynasty" leagueId="abc" leagueName="Dynasty Overlords" data={withIdea} />);
     await screen.findByText("with Team Iron");
     expandHelp();
     expect(screen.getByText(/who you give, who you get/)).toBeInTheDocument(); // the This week "?" carries the trade explainer

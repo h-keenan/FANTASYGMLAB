@@ -1,10 +1,10 @@
 "use client";
 
+import { watchlistFullText } from "@/lib/watchlistFull";
 import { Fragment, useEffect, useRef, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/ui/kit";
 import { api } from "@/lib/api";
-import { watchlistFullCopy } from "@/lib/pageCopy";
 import { leagueActionLayout, type LeagueActionKey } from "@/lib/playerHeroView";
 import { trackFeatureUse } from "@/lib/analytics";
 import { gamePlanTileHref } from "@/lib/gamePlanPresentation";
@@ -183,8 +183,7 @@ export function PlayerLeagueActions({
         if (result.ok) {
           setWatching(true);
         } else if (result.reason === "at_cap") {
-          const full = watchlistFullCopy(result.cap);
-          setWatchMessage(`${full.title}. ${full.body}`);
+          setWatchMessage(watchlistFullText(result.cap, "adding"));
         } else {
           setWatchMessage("Could not update Watchlist. Please try again in a moment.");
         }

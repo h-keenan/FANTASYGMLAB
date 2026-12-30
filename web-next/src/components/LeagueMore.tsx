@@ -15,7 +15,7 @@ const LeaguePulseCard = dynamic(() => import("@/components/LeaguePulseCard").the
  * not decisions, so they no longer sit on Today). A line opens its full card. Mobile twin: the same modules on the
  * Teams screen (screens/TeamsScreen.tsx).
  */
-export function LeagueMore({ leagueId, leagueName }: { leagueId: string; leagueName: string }) {
+export function LeagueMore({ leagueId, leagueName, lens }: { leagueId: string; leagueName: string; lens: string }) {
   return (
     <CompactModule
       id="league.more"
@@ -29,7 +29,7 @@ export function LeagueMore({ leagueId, leagueName }: { leagueId: string; leagueN
     >
       <ul className="m-0 flex list-none flex-col p-0 [&>li+li]:border-t [&>li+li]:border-[var(--color-border)]">
         <ExpandRow label="League activity" title="League activity" caption="Most active manager, streaks" testId="more-league-activity">
-          <LeaguePulseCard leagueId={leagueId} leagueName={leagueName} />
+          <LeaguePulseCard leagueId={leagueId} leagueName={leagueName} lens={lens} />
         </ExpandRow>
         <ExpandRow label="Guess the Player" title="Guess the Player" caption="Today's round" testId="more-guess-player">
           <GuessThePlayerCard leagueId={leagueId} leagueName={leagueName} />

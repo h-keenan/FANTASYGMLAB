@@ -89,6 +89,24 @@ export function percentileFromRank(rank: number | null | undefined, totalTeams: 
   return Math.round(((totalTeams - rank) / (totalTeams - 1)) * 100);
 }
 
+/** Low / middle / high banding for a percentile ring, same thresholds as the web's metricToneBand
+ * (web-next/src/lib/playerPresentation.ts) and the server's _metric_tone_band: under 34, 34 to 66, 67 and up. */
+export function metricToneBand(percentile: number | null | undefined): 'low' | 'mid' | 'high' | '' {
+  if (percentile === null || percentile === undefined || !Number.isFinite(percentile)) return '';
+  if (percentile < 34) return 'low';
+  if (percentile < 67) return 'mid';
+  return 'high';
+}
+
+/** The ring color for a band: amber, gold, green (the web's --value-ring--low / mid / high). No red verdicts, so the floor is amber. */
+export function metricRingColor(percentile: number | null | undefined, colors: ThemeColors): string {
+  const band = metricToneBand(percentile);
+  if (band === 'low') return colors.warning;
+  if (band === 'mid') return colors.premium;
+  if (band === 'high') return colors.success;
+  return colors.accent;
+}
+
 /** "#4" for a rank unique to one team, "T4" when 2+ teams share that exact
  * dense rank (see modules.league_rankings.add_rank_tie_metadata /
  * modules.league_workspace_ui._format_rank on the backend — the rank value

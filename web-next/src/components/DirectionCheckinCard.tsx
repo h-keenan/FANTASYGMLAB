@@ -27,8 +27,8 @@ import { SeasonMomentSplash } from "@/components/SeasonMomentSplash";
 import { Icon } from "@/components/ui/Icon";
 
 /** The real standings the playoff splashes read: every team's record / seed / points, which one is mine, who I play. */
-async function readStandings(leagueId: string, playoffTeams: number | null): Promise<StandingsFacts | null> {
-  const [rankings, matchup] = await Promise.all([api.getTeamRankings(leagueId), api.getLeagueMatchup(leagueId)]);
+async function readStandings(leagueId: string, lens: string, playoffTeams: number | null): Promise<StandingsFacts | null> {
+  const [rankings, matchup] = await Promise.all([api.getTeamRankings(leagueId, lens), api.getLeagueMatchup(leagueId, lens)]);
   const myRosterId = matchup.my_team?.roster_id ?? null;
   if (!rankings.standings_available || !myRosterId) return null;
   return {
@@ -58,7 +58,7 @@ async function readStandings(leagueId: string, playoffTeams: number | null): Pro
  * ends that moment for the season, so there is no nag loop. Self-fetching and
  * silent on any failure: a Dashboard extra must never block or break the page.
  */
-export function DirectionCheckinCard({ leagueId, leagueName = "", onChanged }: { leagueId: string; leagueName?: string; onChanged?: () => void }) {
+export function DirectionCheckinCard({ leagueId, leagueName = "", lens, onChanged }: { leagueId: string; leagueName?: string; lens: string; onChanged?: () => void }) {
   const [state, dispatch] = useReducer(directionCheckinReducer, DIRECTION_CHECKIN_INITIAL);
   const [calendar, setCalendar] = useState<SeasonCalendar | null>(null);
   const [standings, setStandings] = useState<StandingsFacts | null>(null);
@@ -87,7 +87,7 @@ export function DirectionCheckinCard({ leagueId, leagueName = "", onChanged }: {
   useEffect(() => {
     if (!wantStandings) return;
     let cancelled = false;
-    readStandings(leagueId, playoffTeams)
+    readStandings(leagueId, lens, playoffTeams)
       .then((facts) => {
         if (!cancelled) setStandings(facts);
       })
@@ -95,7 +95,7 @@ export function DirectionCheckinCard({ leagueId, leagueName = "", onChanged }: {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, wantStandings, playoffTeams]);
+  }, [leagueId, lens, wantStandings, playoffTeams]);
 
   // One splash at a time: the most recent moment due (lib/seasonMomentsView.ts detectSeasonSplash).
   const halfwayPrompt = state.phase === "ready" && state.prompt.moment === "midseason" ? state.prompt : null;

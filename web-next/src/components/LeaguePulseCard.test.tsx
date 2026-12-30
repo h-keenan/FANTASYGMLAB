@@ -135,14 +135,14 @@ describe("leaguePulseHighlights", () => {
 describe("LeaguePulseCard", () => {
   it("shows initials, not a blank disc, for a team without an avatar", async () => {
     vi.mocked(api.getTeamRankings).mockResolvedValue({ ok: true, reason: "", teams: [team({ roster_id: "1", team_name: "Trade Machine", avatar_url: null, transaction_activity_count: 9 })] } as never);
-    render(<LeaguePulseCard leagueId="abc" leagueName="My League" />);
+    render(<LeaguePulseCard lens="Dynasty" leagueId="abc" leagueName="My League" />);
     const card = await screen.findByTestId("league-pulse-card");
     expect(card.textContent).toMatch(/TM/);
   });
 
   it("the header links to News > My League with a chevron; each team name is its own team-sheet button, never nested in that link", async () => {
     vi.mocked(api.getTeamRankings).mockResolvedValue({ ok: true, reason: "", teams: [team({ roster_id: "1", current_streak: 3, transaction_activity_count: 5 })] } as never);
-    render(<LeaguePulseCard leagueId="abc" leagueName="My League" />);
+    render(<LeaguePulseCard lens="Dynasty" leagueId="abc" leagueName="My League" />);
     const link = await screen.findByRole("link", { name: /League Activity/ });
     expect(link).toHaveAttribute("href", "/news?tab=league&league=abc&name=My+League");
     expect(screen.getByTestId("league-pulse-card")).toContainElement(link);
@@ -156,9 +156,9 @@ describe("LeaguePulseCard", () => {
 
   it("renders nothing while loading and nothing on fetch failure", async () => {
     vi.mocked(api.getTeamRankings).mockRejectedValue(new Error("down"));
-    const { container } = render(<LeaguePulseCard leagueId="abc" />);
+    const { container } = render(<LeaguePulseCard lens="Dynasty" leagueId="abc" />);
     expect(container).toBeEmptyDOMElement();
-    await waitFor(() => expect(api.getTeamRankings).toHaveBeenCalledWith("abc"));
+    await waitFor(() => expect(api.getTeamRankings).toHaveBeenCalledWith("abc", "Dynasty"));
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -166,14 +166,14 @@ describe("LeaguePulseCard", () => {
     vi.mocked(api.getTeamRankings).mockResolvedValue(
       response([team({ transaction_activity_count: 0, current_streak: 0 })]),
     );
-    const { container } = render(<LeaguePulseCard leagueId="abc" />);
+    const { container } = render(<LeaguePulseCard lens="Dynasty" leagueId="abc" />);
     await waitFor(() => expect(api.getTeamRankings).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
   });
 
   it("renders nothing when the backend reports the endpoint isn't ready", async () => {
     vi.mocked(api.getTeamRankings).mockResolvedValue(response([], { ok: false, reason: "no_rankings_data" }));
-    const { container } = render(<LeaguePulseCard leagueId="abc" />);
+    const { container } = render(<LeaguePulseCard lens="Dynasty" leagueId="abc" />);
     await waitFor(() => expect(api.getTeamRankings).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
   });
@@ -186,7 +186,7 @@ describe("LeaguePulseCard", () => {
         team({ roster_id: "3", team_name: "Ice Cold", transaction_activity_count: 2, current_streak: -3 }),
       ]),
     );
-    render(<LeaguePulseCard leagueId="abc" />);
+    render(<LeaguePulseCard lens="Dynasty" leagueId="abc" />);
 
     await screen.findByText("League Activity");
     expect(screen.getByText("Trade Machine")).toBeInTheDocument();
@@ -199,11 +199,11 @@ describe("LeaguePulseCard", () => {
 
   it("refetches when the leagueId prop changes", async () => {
     vi.mocked(api.getTeamRankings).mockResolvedValue(response([team({ transaction_activity_count: 5 })]));
-    const { rerender } = render(<LeaguePulseCard leagueId="abc" />);
-    await waitFor(() => expect(api.getTeamRankings).toHaveBeenCalledWith("abc"));
+    const { rerender } = render(<LeaguePulseCard lens="Dynasty" leagueId="abc" />);
+    await waitFor(() => expect(api.getTeamRankings).toHaveBeenCalledWith("abc", "Dynasty"));
 
-    rerender(<LeaguePulseCard leagueId="xyz" />);
-    await waitFor(() => expect(api.getTeamRankings).toHaveBeenCalledWith("xyz"));
+    rerender(<LeaguePulseCard lens="Dynasty" leagueId="xyz" />);
+    await waitFor(() => expect(api.getTeamRankings).toHaveBeenCalledWith("xyz", "Dynasty"));
     expect(api.getTeamRankings).toHaveBeenCalledTimes(2);
   });
 });

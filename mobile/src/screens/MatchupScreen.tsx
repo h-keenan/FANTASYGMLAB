@@ -232,7 +232,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
       : null;
   const [view, setView] = useState<LineupView | null>(null);
   const [tab, setTab] = useState<MatchupTab>('compare');
-  const planner = useLineupPlanner(leagueId, matchupQuery.data ?? ({ best_ball: true } as MatchupResponse));
+  const planner = useLineupPlanner(leagueId, lens, matchupQuery.data ?? ({ best_ball: true } as MatchupResponse));
   const edited = planner.plan?.result;
   // Today's "Swap" / "Fix all" open this screen with the planner already on that move (route params plan/out/in). The tab stays mounted,
   // so a later open with new params must apply too: each params object is handled once, as soon as the matchup is ready.

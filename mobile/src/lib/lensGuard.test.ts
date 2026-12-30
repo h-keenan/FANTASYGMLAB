@@ -55,7 +55,7 @@ function callArgs(source: string, openIndex: number): string {
 
 test('the guard sees the lens-taking api methods it is meant to cover', () => {
   const methods = lensMethods();
-  for (const name of ['getLeagueMyTeam', 'getLeagueMatchup', 'getLeagueDashboard', 'getLeagueTeamRankings', 'getLeagueDraftCenter', 'getGmPlan', 'getLeaguePlayoffOdds', 'getLeagueWaivers', 'getGamesSeasonSim', 'getTradeHubIdeas']) {
+  for (const name of ['getLeagueMyTeam', 'getLeagueMatchup', 'getLeagueDashboard', 'getLeagueTeamRankings', 'getLeagueDraftCenter', 'getGmPlan', 'getLeaguePlayoffOdds', 'getLeagueWaivers', 'getGamesSeasonSim', 'getTradeHubIdeas', 'postMatchupWhatIf']) {
     assert.ok(methods.includes(name), `${name} is not detected as lens-taking`);
   }
 });

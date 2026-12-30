@@ -53,6 +53,8 @@ import {
   type WaiverRecFilter,
 } from "@/lib/waiversPresentation";
 import { sharedBidNote, sharedDropCandidate } from "@/lib/waiverGroups";
+import { useLeaguePlayerSearchState } from "@/lib/leaguePlayerSearch";
+import { waiverPoolWithSearch } from "@/lib/waiverSearch";
 import { isIdpPositionFilter, withIdpPositionOptions } from "@/lib/idpPresentation";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { DroppablePlayersSection, NeedsBreakdown, SharedDropNote, SuggestedDrop, SuggestedDropPair } from "@/components/SuggestedDrop";
@@ -64,7 +66,7 @@ import { PlayerName } from "@/components/PlayerName";
 import { MONEY_COLOR, Money } from "@/components/Money";
 import { TickNumber } from "@/components/TickNumber";
 import { formatMoney } from "@/lib/money";
-import { SkeletonList } from "@/components/Skeleton";
+import { SkeletonList, SkeletonText } from "@/components/Skeleton";
 import { Collapse } from "@/components/ui/Presence";
 import { SurfaceChipRow } from "@/components/ui/SurfaceChips";
 import { faabConfidenceHint, rosterRoomChip, waiverContextChips } from "@/lib/computedSurface";
@@ -515,8 +517,30 @@ function TileRow({ title, players, highlightPlayerId, help }: { title: string; p
 
 // Skill positions first; K only as its own tile, last.
 const BEST_AVAILABLE_POSITIONS = ["QB", "RB", "WR", "TE", "K"];
-const FREE_AGENT_LIST_PREVIEW_ROWS = 60;
+/** Free-agent rows drawn at first, and added by each "Show more": a 300-player wire must not paint all at once. */
+const FREE_AGENT_LIST_PAGE_ROWS = 60;
 const FILTER_POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K"];
+
+/** The free-agent list's empty line. A search still running (a loading skeleton), or one that failed (the strip above), never reads as "no players". */
+function SearchEmpty({ pending, failed }: { pending: boolean; failed: boolean }) {
+  if (pending) return <SkeletonList label="matching free agents" count={3} />;
+  if (failed) return null; // the failed-search strip above the list says so and offers Try again
+  return <EmptyState title="No free agents match." />;
+}
+
+/** "Showing 60 of 300" with a button that draws the next page of rows. */
+function ShowMoreFreeAgents({ onShowMore, shown, total }: { onShowMore: () => void; shown: number; total: number }) {
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
+        Showing {shown} of {total} available players.
+      </p>
+      <Button variant="secondary" onClick={onShowMore}>
+        Show more
+      </Button>
+    </div>
+  );
+}
 
 export function WaiversContent({
   leagueName,
@@ -524,6 +548,7 @@ export function WaiversContent({
   highlightPlayerId,
   initialTab,
   leagueId,
+  lens,
 }: {
   leagueName: string;
   data: WaiversResponse;
@@ -532,8 +557,10 @@ export function WaiversContent({
   highlightPlayerId?: string;
   /** `?tab=` deep link (the GM orb's "Waivers > Explore"); wins over the player-based default. */
   initialTab?: WaiverTab;
-  /** Needed only for the Watchlist tab (Watchlist lookup). */
+  /** Needed for the Watchlist tab (Watchlist lookup) and the free-agent search. */
   leagueId?: string;
+  /** The league's valuation lens: with `leagueId` it lets a typed search reach free agents beyond the loaded list. */
+  lens?: string;
 }) {
   // Sleeper has no documented per-player add link, so "Add now" hands off to the league (same handoff as the claim note).
   const platform = leaguePlatformName(leagueId);
@@ -601,22 +628,31 @@ export function WaiversContent({
   const idpPlayers = useMemo(() => data.idp_players ?? [], [data.idp_players]);
   const positionFilters = withIdpPositionOptions(FILTER_POSITIONS, idpPlayers);
 
+  // The loaded wire is the top free agents; a typed search also asks the server (free agents only) so a deeper one is still
+  // findable. IDP free agents are loaded in full, so they need no server search. App twin: WaiversScreen.
+  const idpTab = isIdpPositionFilter(position);
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const searchState = useLeaguePlayerSearchState(idpTab || !leagueId || !lens ? "" : leagueId, lens ?? "", search, { availableOnly: true, attempt: searchAttempt });
+  const ownRosterIds = useMemo(() => new Set((data.droppable_players?.players ?? []).map((p) => p.player_id)), [data.droppable_players]);
   const filteredFreeAgents = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const pool = isIdpPositionFilter(position) ? idpPlayers : data.players;
+    const pool = idpTab ? idpPlayers : waiverPoolWithSearch(data.players, searchState.players, ownRosterIds);
     return pool
       .filter((p) => position === "ALL" || p.position === position)
       .filter((p) => !query || (p.name ?? "").toLowerCase().includes(query));
-  }, [data.players, idpPlayers, position, search]);
+  }, [data.players, idpPlayers, idpTab, position, search, searchState.players, ownRosterIds]);
+
+  const [shownRows, setShownRows] = useState(FREE_AGENT_LIST_PAGE_ROWS);
+  const showMoreRows = () => setShownRows((n) => n + FREE_AGENT_LIST_PAGE_ROWS);
 
   const visibleFreeAgents = useMemo(() => {
-    const base = filteredFreeAgents.slice(0, FREE_AGENT_LIST_PREVIEW_ROWS);
+    const base = filteredFreeAgents.slice(0, shownRows);
     // A GM Plan tile's named player can be ranked below this list's preview
     // cutoff — guarantee it still surfaces (same fail-open principle).
     if (!highlightPlayerId || base.some((p) => p.player_id === highlightPlayerId)) return base;
     const target = filteredFreeAgents.find((p) => p.player_id === highlightPlayerId);
     return target ? [target, ...base] : base;
-  }, [filteredFreeAgents, highlightPlayerId]);
+  }, [filteredFreeAgents, highlightPlayerId, shownRows]);
 
   const watchlistPlayers = useMemo(() => {
     if (!targetIds) return [];
@@ -779,7 +815,10 @@ export function WaiversContent({
             <input
               type="text"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setShownRows(FREE_AGENT_LIST_PAGE_ROWS);
+              }}
               placeholder="Search free agents"
               aria-label="Search free agents"
               className="filter-input px-3 text-sm flex-1 min-w-[8rem]"
@@ -787,11 +826,21 @@ export function WaiversContent({
             />
             <div role="group" aria-label={WAIVER_ROW_COPY.positionFilter} className="flex w-full gap-2 overflow-x-auto" data-testid="waiver-position-chips">
               {positionFilters.map((pos) => (
-                <Chip key={pos} selected={position === pos} onPress={() => setPosition(pos)} testId="waiver-position-chip">
+                <Chip
+                  key={pos}
+                  selected={position === pos}
+                  onPress={() => {
+                    setPosition(pos);
+                    setShownRows(FREE_AGENT_LIST_PAGE_ROWS);
+                  }}
+                  testId="waiver-position-chip"
+                >
                   {waiverPositionChipLabel(pos)}
                 </Chip>
               ))}
             </div>
+            {searchState.failed ? <RefreshFailedStrip text="Couldn't search every free agent." onRetry={() => setSearchAttempt((n) => n + 1)} testId="waiver-search-failed" /> : null}
+            {searchState.pending && filteredFreeAgents.length > 0 ? <SkeletonText label="more free agents" lines={1} /> : null}
           </>
         ) : null}
       </div>
@@ -915,7 +964,9 @@ export function WaiversContent({
 
       {tab === "explore" ? (
         <>
-        {data.waiver_board ? <WaiverExploreTable players={filteredFreeAgents} board={data.waiver_board} /> : null}
+        {data.waiver_board ? <WaiverExploreTable players={filteredFreeAgents} board={data.waiver_board} limit={shownRows} /> : null}
+        {data.waiver_board && filteredFreeAgents.length === 0 ? <SearchEmpty pending={searchState.pending} failed={searchState.failed} /> : null}
+        {data.waiver_board && filteredFreeAgents.length > shownRows ? <ShowMoreFreeAgents onShowMore={showMoreRows} shown={shownRows} total={filteredFreeAgents.length} /> : null}
         {data.waiver_board ? null : <section className="flex flex-col gap-3" aria-labelledby="all-free-agents-heading">
           <SectionHeading
             help={
@@ -928,7 +979,7 @@ export function WaiversContent({
             <span id="all-free-agents-heading">{WAIVER_COPY.allFreeAgents}</span>
           </SectionHeading>
           {visibleFreeAgents.length === 0 ? (
-            <EmptyState title="No free agents match." />
+            <SearchEmpty pending={searchState.pending} failed={searchState.failed} />
           ) : (
             <>
               <div className="glass-surface flex flex-col px-3">
@@ -939,9 +990,7 @@ export function WaiversContent({
                 ))}
               </div>
               {filteredFreeAgents.length > visibleFreeAgents.length ? (
-                <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                  Showing top {visibleFreeAgents.length} of {filteredFreeAgents.length} available players.
-                </p>
+                <ShowMoreFreeAgents onShowMore={showMoreRows} shown={visibleFreeAgents.length} total={filteredFreeAgents.length} />
               ) : null}
             </>
           )}

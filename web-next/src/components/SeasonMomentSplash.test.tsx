@@ -39,7 +39,7 @@ describe("season moments (web)", () => {
 
   it("halfway asks the three-choice question with no stance set, saves through the stance setter and shows the real plan line", async () => {
     mocked.getDirectionCheckin.mockResolvedValue(HALFWAY);
-    render(<DirectionCheckinCard leagueId="L1" leagueName="My League" />);
+    render(<DirectionCheckinCard lens="Dynasty" leagueId="L1" leagueName="My League" />);
     expect(await screen.findByText("How do you feel about your team?")).toBeInTheDocument();
     expect(screen.getByText("Halfway · Week 7 of 14")).toBeInTheDocument();
     expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual(["CompetingWin now", "BalancedBoth ways", "RebuildingYouth + picks"]);
@@ -54,7 +54,7 @@ describe("season moments (web)", () => {
 
   it("Not now records a dismissal for this season and never blocks", async () => {
     mocked.getDirectionCheckin.mockResolvedValue({ ...HALFWAY, stance: "competing", stance_label: "Competing" });
-    render(<DirectionCheckinCard leagueId="L1" />);
+    render(<DirectionCheckinCard lens="Dynasty" leagueId="L1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     await waitFor(() => expect(mocked.answerDirectionCheckin).toHaveBeenCalledWith("L1", "2026:midseason", "dismissed"));
     expect(mocked.setTeamStance).not.toHaveBeenCalled();
@@ -65,7 +65,7 @@ describe("season moments (web)", () => {
       ok: true, show: false, reason: "not_in_season", calendar: { ...CAL, status: "complete", week: 17, season_over_window_open: true },
     });
     mocked.getLeagueWrapped.mockResolvedValue({ wrapped: { kind: "real", partial: false, season_label: "2026 season", team_name: "T", cards: [{ id: "intro", eyebrow: "", title: "Your season, wrapped", sub: null, pro: false, locked: false, data: { record: "10-5" } }] } });
-    render(<DirectionCheckinCard leagueId="L1" />);
+    render(<DirectionCheckinCard lens="Dynasty" leagueId="L1" />);
     expect(await screen.findByText("Your season in short")).toBeInTheDocument();
     expect(screen.getByText("10-5")).toBeInTheDocument();
     expect(screen.queryByText("How far you went")).not.toBeInTheDocument();
@@ -76,7 +76,7 @@ describe("season moments (web)", () => {
 
   it("season over never shows for a league that has been complete all offseason", async () => {
     mocked.getDirectionCheckin.mockResolvedValue({ ok: true, show: false, reason: "not_in_season", calendar: { ...CAL, status: "complete", week: 17, season_over_window_open: false } });
-    const { container } = render(<DirectionCheckinCard leagueId="L1" />);
+    const { container } = render(<DirectionCheckinCard lens="Dynasty" leagueId="L1" />);
     await waitFor(() => expect(mocked.getDirectionCheckin).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
     expect(mocked.getLeagueWrapped).not.toHaveBeenCalled();

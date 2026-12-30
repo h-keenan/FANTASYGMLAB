@@ -220,7 +220,20 @@ function playoffOddsExample(team: TeamRanking | undefined, leagueName: string): 
   return `Right now you're ${formatRank(team.standing_rank)} in ${leagueName} at ${team.record_label}${status}. Playoff Odds turns that into a real playoff chance.`;
 }
 
-function PlayoffOddsSection({ leagueId, leagueName, myRosterId, myTeam }: { leagueId: string; leagueName: string; myRosterId: string; myTeam?: TeamRanking }) {
+function PlayoffOddsSection({
+  leagueId,
+  leagueName,
+  lens,
+  myRosterId,
+  myTeam,
+}: {
+  leagueId: string;
+  leagueName: string;
+  /** The league's valuation lens: the simulation's strength is Roster Power under it. */
+  lens: string;
+  myRosterId: string;
+  myTeam?: TeamRanking;
+}) {
   const [state, setState] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [result, setResult] = useState<PlayoffOddsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -232,7 +245,7 @@ function PlayoffOddsSection({ leagueId, leagueName, myRosterId, myTeam }: { leag
     setState("loading");
     setError(null);
     api
-      .getLeaguePlayoffOdds(leagueId)
+      .getLeaguePlayoffOdds(leagueId, lens)
       .then((response) => {
         setResult(response);
         setState("ready");
@@ -384,10 +397,13 @@ export function LeagueRankingsContent({
   data,
   myRosterId = "",
   onRetryMyRoster,
+  lens,
 }: {
   leagueId: string;
   leagueName: string;
   data: LeagueTeamRankingsResponse;
+  /** The league's valuation lens, sent with the Playoff Odds read. */
+  lens: string;
   /** Set when looking up the user's own roster failed: the page says so (the "You" highlight is missing) and offers Retry. */
   onRetryMyRoster?: () => void;
   /** The signed-in user's own roster_id in this league, if resolvable —
@@ -438,7 +454,7 @@ export function LeagueRankingsContent({
           ) : (
             <TopAndYouList key={view} teams={data.teams} view={view} myRosterId={myRosterId} onOpenManager={openManager} />
           )}
-          <PlayoffOddsSection leagueId={leagueId} leagueName={leagueName} myRosterId={myRosterId} myTeam={data.teams.find((team) => team.roster_id === myRosterId)} />
+          <PlayoffOddsSection key={`${leagueId}|${lens}`} leagueId={leagueId} leagueName={leagueName} lens={lens} myRosterId={myRosterId} myTeam={data.teams.find((team) => team.roster_id === myRosterId)} />
           <RankBoardSection board="franchise" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
           <RankBoardSection board="draft_capital" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
           <RankBoardSection board="starter" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
@@ -457,7 +473,7 @@ export function LeagueRankingsContent({
           onClose={() => setProfile(null)}
         />
       ) : null}
-      {notReady || !leagueId ? null : <LeagueMore leagueId={leagueId} leagueName={leagueName} />}
+      {notReady || !leagueId ? null : <LeagueMore leagueId={leagueId} leagueName={leagueName} lens={lens} />}
       {notReady ? null : <NextSteps title="Make a move" steps={["trade-hub", "matchup"]} leagueId={leagueId} leagueName={leagueName} />}
       <ValuesCredit />
     </main>

@@ -14,7 +14,7 @@ test('CTAs open the screen for the move, never a lineup editor', () => {
 
 test('tone keys use the fixed semantic colors', () => {
   assert.equal(thisWeekToneKey('positive'), 'success');
-  assert.equal(thisWeekToneKey('risk'), 'danger');
+  assert.equal(thisWeekToneKey('risk'), 'warning');
   assert.equal(thisWeekToneKey('trade'), 'accent');
   assert.equal(thisWeekToneKey('neutral'), 'textTertiary');
 });

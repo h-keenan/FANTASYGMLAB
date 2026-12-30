@@ -96,9 +96,11 @@ function toneColor(tone: Highlight["tone"]): string {
 export function LeaguePulseCard({
   leagueId,
   leagueName = "",
+  lens,
   teamRankings,
 }: {
   leagueId: string;
+  lens: string;
   leagueName?: string;
   /** Already-started GET .../team-rankings for this league (the Dashboard page
    * starts it alongside its own request). Omitted: fetch it here. */
@@ -108,7 +110,7 @@ export function LeaguePulseCard({
 
   useEffect(() => {
     let cancelled = false;
-    (teamRankings ?? api.getTeamRankings(leagueId))
+    (teamRankings ?? api.getTeamRankings(leagueId, lens))
       .then((result) => {
         if (cancelled) return;
         setHighlights(result.ok ? leaguePulseHighlights(result.teams) : []);
@@ -121,7 +123,7 @@ export function LeaguePulseCard({
     return () => {
       cancelled = true;
     };
-  }, [leagueId, teamRankings]);
+  }, [leagueId, lens, teamRankings]);
 
   if (!highlights || highlights.length === 0) return null;
 

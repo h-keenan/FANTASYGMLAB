@@ -402,7 +402,7 @@ export function CommissionerView({
   );
 }
 
-export function CommissionerContent({ leagueId, leagueName, lens }: { leagueId: string; leagueName: string; lens?: string }) {
+export function CommissionerContent({ leagueId, leagueName, lens }: { leagueId: string; leagueName: string; lens: string }) {
   // The saved rule (per user + league, server-side), stored with the league it belongs to: null until it loads for THIS league,
   // so the first integrity request already uses it and a league switch never reuses the last league's rule.
   const [saved, setSaved] = useState<{ leagueId: string; rule: DraftOrderRule } | null>(null);

@@ -1,5 +1,5 @@
+import { watchlistFullNotice } from '../lib/watchlistFull';
 import React, { useEffect, useMemo, useState } from 'react';
-import { watchlistFullCopy } from '../lib/pageCopy';
 import { useNotice } from './NoticeToast';
 import { StyleSheet, View } from 'react-native';
 import { Button } from './kit';
@@ -81,7 +81,7 @@ export default function PlayerLeagueActions({
         const result = await api.addGmTarget(leagueId, player.player_id, 'player_quick_view');
         if (result.ok) setWatching(true);
         else if (result.reason === 'at_cap') {
-          const full = watchlistFullCopy(result.cap);
+          const full = watchlistFullNotice(result.cap, 'adding');
           notify.alert(full.title, full.body);
         } else notify.alert('Could not update Watchlist', 'Please try again in a moment.');
       }
