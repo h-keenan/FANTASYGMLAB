@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { Button, ButtonLink } from "@/components/Button";
+import { ErrorState } from "@/components/ErrorState";
 import { PillRow } from "@/components/PillRow";
 import { SeasonWrapped } from "@/components/SeasonWrapped";
 import { SectionHeading } from "@/components/SectionHeading";
@@ -102,8 +103,10 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
     paused.current = false;
     setRunning(true);
     let game = ctx.game;
-    for (let i = 0; i < MAX_WEEKS && !paused.current; i += 1) {
+    for (let i = 0; i < MAX_WEEKS && !paused.current && mounted.current; i += 1) {
       const res = await ctx.call(() => api.advanceSimGame(game.id, game.week));
+      // Left the page (or the game) while a week was playing: stop, and never write that game's answer over whatever is open now.
+      if (!mounted.current) return;
       if (!res?.recap || !res.game) break;
       const recaps = [res.recap, ...(res.also_played ?? [])];
       const added = recaps.map(simWatchPlaybackLine).filter((l): l is SimWatchLine => l !== null);
@@ -212,6 +215,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
   const [planFromReport, setPlanFromReport] = useState<boolean | null>(null);
   const isPro = planFromReport ?? ctx.preview == null;
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [story, setStory] = useState(true);
   useEffect(() => {
     let cancelled = false;
@@ -230,7 +234,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
     return () => {
       cancelled = true;
     };
-  }, [ctx.gameId]);
+  }, [ctx.gameId, attempt]);
 
   const deck: WrappedDeck | null = useMemo(
     () => (report ? normalizeWrappedDeck({ kind: "sim", partial: false, season_label: "Draft & Watch", team_name: ctx.game.you?.name ?? "", cards: report.cards }) : null),
@@ -259,7 +263,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
     // The report could not be read or parsed: say so, and keep the next-run actions (the Pro upsell for Free) instead of a blank.
     return (
       <div className="flex flex-col gap-3" data-testid="watch-report-error">
-        <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>Your season is saved, but the report card could not load. Try again in a moment.</p>
+        <ErrorState compact message="Your season is saved, but the report card could not load. Try again in a moment." onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} />
         <div className="flex flex-col gap-2">
           {actions}
           <Button variant="ghost" onClick={onHub}>All games</Button>
