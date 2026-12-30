@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-import { Button } from "@/components/Button";
+import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { Input } from "@/components/Input";
@@ -224,6 +224,7 @@ export function SimLobbyCreate() {
         </div>
         <p className="mt-2 text-sm" style={muted}>{lobbyPremiumNote()}</p>
         <p className="mt-2 text-sm font-semibold">{lobbyFreeSeasonLine(options)}</p>
+        {options.can_create ? null : <div className="mt-3"><ButtonLink href="/premium" variant="secondary" fullWidth>See Pro</ButtonLink></div>}
       </Surface>
       <Button fullWidth loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onClick={create}>Create league</Button>
     </main>
