@@ -115,11 +115,11 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
   useEffect(() => {
     if (!playedBefore) return;
     let cancelled = false;
-    setHistoryFailed(false);
     api
       .getSimLeague(ctx.gameId)
       .then((body) => {
         if (cancelled || !mounted.current) return;
+        setHistoryFailed(false);
         const history = simWatchHistoryLines(body, youTeamId);
         // A week this mount has already played wins over the read; the read only fills in what came before.
         setLines((prev) => [...history.filter((h) => !prev.some((p) => p.week === h.week)), ...prev].sort((a, b) => a.week - b.week));
