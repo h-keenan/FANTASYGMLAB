@@ -8553,6 +8553,21 @@ def test_gm_target_writes_drop_the_cached_ids_for_every_worker(monkeypatch):
     )
 
 
+def test_team_stance_write_drops_the_cached_posture_for_every_worker(monkeypatch):
+    from services import mobile_api_service
+
+    rows = [{"stance": "competing"}]
+    monkeypatch.setattr(mobile_api_service.account_store, "fetch_rows", lambda *a, **k: (list(rows), ""))
+    first = mobile_api_service._fetch_team_stance({}, "user-stance-bump", "t", "league-1")
+    assert first
+    rows[0]["stance"] = "rebuilding"
+    # Still the remembered answer until a write bumps the shared version.
+    assert mobile_api_service._fetch_team_stance({}, "user-stance-bump", "t", "league-1") == first
+    mobile_api_service.bump_team_stance_version("user-stance-bump", "league-1")
+    assert mobile_api_service._fetch_team_stance({}, "user-stance-bump", "t", "league-1") != first
+    mobile_api_service.bump_team_stance_version("", "league-1")  # never raises
+
+
 def test_gm_target_player_ids_read_live_when_redis_is_down(monkeypatch):
     from services import mobile_api_service
 
