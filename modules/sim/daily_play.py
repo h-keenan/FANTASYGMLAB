@@ -169,17 +169,16 @@ def _complete_create(ctx: DailyCtx, attempt: Mapping[str, Any], definition: Mapp
     row = games.get_game(uid, gid)
     if row is None:
         games.create_game(uid, snapshot=snap, seed=seed, status="drafting", game_id=gid)
-    elif definition["mode"] == "draft" and int(row.get("event_count") or 0) > 0:
-        # A draft already under way (a second device, or a retry after the person picked): its events and count are theirs. Opening
-        # the draft again must never write a shorter log over them.
+    elif int(row.get("event_count") or 0) > 0:
+        # Already opened (a second device, or a retry after the person drafted or played on): the events, week and count are theirs.
+        # Opening it again would find its own events written and set the save's count and week back to the opening.
         if ctx.store.move_attempt(day, uid, {"status": "playing"}, only_if={"status": "pending"}):
             funnel.daily_started(ctx.on_event, uid, gid, day, str(attempt["mode"]))
         return
     state = GameState(snap)
     em = Emitter(state, snap)
     if definition["mode"] == "draft":
-        # Draft day: the bots pick until the person's seat is on the clock, and the draft waits there (no pick clock is stamped). A
-        # second device, or a retry after the person already picked, finds those events written and changes nothing.
+        # Draft day: the bots pick until the person's seat is on the clock, and the draft waits there (no pick clock is stamped).
         draft.run_ai_picks(draft.DraftContext(snap, state), em, seed)
     else:
         start_from_league(em, snap, state, seed)

@@ -1024,15 +1024,34 @@ def test_leaving_mid_draft_resumes_where_they_were_and_the_try_stays_used():
     first = rig.start("a")
     gid = first["you"]["game_id"]
     draft_it(rig, gid, "a", stop_after=3)
-    before = rig.get(f"/games/{gid}/draft", "a").json()
+    before, picks = rig.get(f"/games/{gid}/draft", "a").json(), _draft_picks(rig, gid)
     again = rig.start("a")
     assert not again["created"] and again["you"]["game_id"] == gid and again["you"]["status"] == "playing"
     after = rig.get(f"/games/{gid}/draft", "a").json()
-    assert after["draft"]["pick_no"] == before["draft"]["pick_no"] and _draft_picks(rig, gid) == _draft_picks(rig, gid) and len(_draft_picks(rig, gid)) >= 3
+    assert after["draft"]["pick_no"] == before["draft"]["pick_no"] and _draft_picks(rig, gid) == picks and len(picks) >= 3
     assert len(rig.daily.tables[D_GAMES]) == 1 and len([e for e in rig.events if e[2] == "daily_started"]) == 1
     assert rig.get("/daily").json()["you"]["status"] == "playing"
     body = draft_it(rig, gid, "a")
     assert body["completed"] and rig.get(f"/games/{gid}", "a").json()["game"]["status"] == "in_season"
+
+
+def test_a_start_that_was_cut_off_and_is_retried_after_playing_on_leaves_the_save_as_it_is():
+    """The create landed, the attempt never left "pending" (a crash in between), and the person played on from their saves."""
+
+    ready = Rig(day="2026-12-30")
+    gid = ready.start("a")["you"]["game_id"]
+    assert ready.post(f"/games/{gid}/advance", "a").json()["ok"]
+    drafting = Rig(day=DRAFT_DAY)
+    other = drafting.start("a")["you"]["game_id"]
+    draft_it(drafting, other, "a", stop_after=3)
+    for rig, game in ((ready, gid), (drafting, other)):
+        row = next(g for g in rig.daily.tables[D_GAMES] if g["id"] == game)
+        before = {k: row[k] for k in ("event_count", "current_week", "status")}
+        attempt = next(a for a in rig.daily.tables[ATTEMPTS] if a["game_id"] == game)
+        attempt["status"] = "pending"
+        assert rig.start("a")["you"]["status"] == "playing"
+        row = next(g for g in rig.daily.tables[D_GAMES] if g["id"] == game)
+        assert {k: row[k] for k in before} == before
 
 
 def test_a_daily_draft_cannot_be_undone_restarted_or_rerolled():
