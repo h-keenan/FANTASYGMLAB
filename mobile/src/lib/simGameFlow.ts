@@ -57,6 +57,7 @@ export const SIM_FLOW_INITIAL: SimFlowState = {
 };
 
 export type SimFlowAction =
+  | { type: "loading" }
   | { type: "hub" }
   | { type: "setup" }
   | { type: "open"; game: SimGame }
@@ -72,6 +73,9 @@ export type SimFlowAction =
 
 export function simFlowReducer(state: SimFlowState, action: SimFlowAction): SimFlowState {
   switch (action.type) {
+    case "loading":
+      // A retry goes back to the loading skeleton, never to an empty setup or "No games yet" while the data is on its way.
+      return SIM_FLOW_INITIAL;
     case "hub":
       return { ...SIM_FLOW_INITIAL, view: "hub" };
     case "setup":

@@ -521,13 +521,13 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
           title={copy.title}
           subtitle={copy.subtitle}
           actionLabel={flow.cause === "off" ? undefined : "Try again"}
-          onAction={flow.cause === "off" ? undefined : () => { dispatch({ type: "hub" }); setAttempt((n) => n + 1); }}
+          onAction={flow.cause === "off" ? undefined : () => { dispatch({ type: "loading" }); setAttempt((n) => n + 1); }}
         />
       </Shell>
     );
   }
   if (flow.view === "error") {
-    return <ErrorState message={flow.message || "Could not load Fantasy Sim."} onRetry={() => { dispatch({ type: "setup" }); setAttempt((n) => n + 1); }} />;
+    return <ErrorState message={flow.message || "Could not load Fantasy Sim."} onRetry={() => { dispatch({ type: "loading" }); setAttempt((n) => n + 1); }} />;
   }
 
   if (flow.view === "setup") {

@@ -683,7 +683,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
           flow.cause === 'off'
             ? undefined
             : () => {
-                dispatch({ type: 'hub' });
+                dispatch({ type: 'loading' });
                 setAttempt((n) => n + 1);
               }
         }
@@ -697,7 +697,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
           title="Fantasy Sim did not load"
           message={flow.message || undefined}
           onRetry={() => {
-            dispatch({ type: 'setup' });
+            dispatch({ type: 'loading' });
             setAttempt((n) => n + 1);
           }}
         />
