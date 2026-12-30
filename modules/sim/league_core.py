@@ -1,0 +1,516 @@
+"""Shared Fantasy Sim leagues: sign-up, the draft, member commands and the nightly tick.
+
+One league is one game log that several people play into (``GameState.seats`` says who owns which team; every other team is
+an AI GM). Time moves only here: ``run_pass`` starts leagues whose sign-up closed and plays one sim week for each league that is due,
+so a person who is away never blocks anybody (their lineup is set for them at lock-in, and after two missed weeks an AI GM
+runs the seat until they come back). Everything is deterministic from the stored seed, the snapshot and the event log; the wall clock
+only decides *whether* something runs, never what it does.
+
+Product shape (decided): one sim week a day, one game time a night, 17 days (14 regular weeks and 3 playoff rounds); a new public
+ranked league opens for sign-up every Monday; AI GMs hold the empty seats so it always starts.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import os
+import re
+import secrets
+import threading
+import uuid
+from collections import OrderedDict
+from datetime import datetime, timedelta, timezone
+from typing import Any, Callable, Mapping
+
+from modules.sim import game_actions as act
+from modules.sim import game_draft as draft
+from modules.sim.game_ai import TradeDesk
+from modules.sim.game_engine import finish_draft, run_week
+from modules.sim.game_eval import Evaluator
+from modules.sim.game_scoring import default_model
+from modules.sim.game_setup import build_snapshot, pick_round
+from modules.sim.game_state import Emitter, GameState
+from modules.sim.game_store import GameConflict
+from modules.sim.game_types import GameError, GameSettings, GameSnapshot
+from modules.sim.league_store import EPOCH, LeagueStore, iso, parse_time
+from modules.sim.names import clean_name
+from modules.sim.store import SimStoreError
+
+ENV_FLAG = "SIM_LEAGUES_ENABLED"
+SEASON_DAYS = 17  # 14 regular weeks plus 3 playoff rounds, one sim week a day
+CADENCE_HOURS = 24
+TEAMS = 12
+GAME_HOUR_UTC = 1  # the nightly game time (01:00 UTC is evening in the Americas)
+SIGNUP_DAYS = 6  # sign-up opens Monday 00:00 UTC; the league drafts and starts the next Sunday at the game hour
+SIGNUP_CUTOFF_MINUTES = 1
+CUTOFF_MINUTES = 5  # commands stop this long before the tick
+LEASE_SECONDS = 120
+LATE_GRACE_SECONDS = 120
+SHIFT_STEP_MINUTES = 15
+MAX_RETRIES = 3
+TEAM_NAME_MAX = 40
+MIN_START_HUMANS = 1
+REPORT_REASONS = ("offensive", "sexual", "hate", "harassment", "impersonation", "spam", "other")
+REPORTS_TO_HIDE = 3  # this many different people hide a name for everyone until a founder looks at it (league_moderation)
+DISABLED_COMMANDS = ("advance", "sim_to", "undo", "revert", "realism_upgrade")
+COMMANDS = ("check_in", "lineup", "claim", "cancel_claim", "cut", "trade_offer", "draft_queue")
+COMMAND_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")  # it goes into a storage filter: nothing that could change the query
+
+PoolLoader = Callable[[GameSettings], Any]
+
+
+def leagues_enabled(environ: Mapping[str, str] | None = None) -> bool:
+    value = (environ if environ is not None else os.environ).get(ENV_FLAG, "")
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def reply(reason: str = "", **extra: Any) -> dict[str, Any]:
+    return {"ok": not reason, "reason": reason, **extra}
+
+
+# ------------------------------------------------------------------ caches
+
+
+class _Lru:
+    def __init__(self, size: int) -> None:
+        self.size = size
+        self.items: OrderedDict[Any, Any] = OrderedDict()
+        self.lock = threading.Lock()
+
+    def get(self, key: Any) -> Any:
+        with self.lock:
+            if key in self.items:
+                self.items.move_to_end(key)
+                return self.items[key]
+        return None
+
+    def put(self, key: Any, value: Any) -> None:
+        with self.lock:
+            self.items[key] = value
+            self.items.move_to_end(key)
+            while len(self.items) > self.size:
+                self.items.popitem(last=False)
+
+    def clear(self) -> None:
+        with self.lock:
+            self.items.clear()
+
+
+_SNAPSHOTS = _Lru(8)
+_VIEWERS = _Lru(48)
+
+
+def clear_caches() -> None:
+    _SNAPSHOTS.clear()
+    _VIEWERS.clear()
+
+
+def get_snapshot(store: LeagueStore, league_id: str) -> GameSnapshot:
+    snap = _SNAPSHOTS.get(league_id)
+    if snap is None:
+        snap = store.get_snapshot(league_id)
+        if snap is None:
+            raise SimStoreError("league snapshot is missing")
+        _SNAPSHOTS.put(league_id, snap)
+    return snap
+
+
+def viewer_snapshot(snap: GameSnapshot, league_id: str, tid: str) -> GameSnapshot:
+    """The league's snapshot as one member sees it: only their team is "yours". Every existing command (lineup, claim, trade)
+    reads "the user" from the snapshot, so this is how a member's team id reaches them without changing single-player code."""
+
+    key = (league_id, tid)
+    hit = _VIEWERS.get(key)
+    if hit is None:
+        hit = dataclasses.replace(snap, teams=tuple(dataclasses.replace(t, is_user=t.tid == tid) for t in snap.teams))
+        _VIEWERS.put(key, hit)
+    return hit
+
+
+# ------------------------------------------------------------- the calendar
+
+
+def week_start(now: datetime) -> datetime:
+    day = now.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    return day - timedelta(days=day.weekday())
+
+
+def slot_key_for(opens_at: datetime) -> str:
+    return "public-ranked-" + opens_at.strftime("%Y-%m-%d")
+
+
+def ensure_weekly_league(store: LeagueStore, now: datetime) -> dict[str, Any] | None:
+    """Open this week's public ranked league (Monday 00:00 UTC) when it does not exist yet. Idempotent: the slot key is unique,
+    so two runners (or a rerun) never make two. Returns the row when this call made it."""
+
+    opens = week_start(now)
+    starts = opens + timedelta(days=SIGNUP_DAYS, hours=GAME_HOUR_UTC)
+    if now >= starts:
+        return None
+    key = slot_key_for(opens)
+    if store.with_slot(key) is not None:
+        return None
+    row = {
+        "id": str(uuid.uuid4()), "slot_key": key, "name": "Ranked " + opens.strftime("%b %d").replace(" 0", " "), "variant": "public",
+        "ranked": True, "status": "open", "cadence_hours": CADENCE_HOURS, "teams": TEAMS, "season_days": SEASON_DAYS,
+        "opens_at": iso(opens), "starts_at": iso(starts), "next_due_at": iso(starts), "locked_until": EPOCH,
+        "tick_no": 0, "current_week": 0, "seed": secrets.randbits(62), "created_at": iso(now),
+    }
+    return row if store.create_league(row) else None
+
+
+# --------------------------------------------------------------- membership
+
+
+def signup_order(members: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(members, key=lambda m: (str(m["joined_at"]), str(m["user_id"])))
+
+
+def signup_closed(row: Mapping[str, Any], now: datetime) -> bool:
+    """Sign-up and draft queues stop a little before the start, so nobody is still joining while the seats are dealt."""
+
+    return row["status"] != "open" or now >= parse_time(row["starts_at"]) - timedelta(minutes=SIGNUP_CUTOFF_MINUTES)
+
+
+def join_league(store: LeagueStore, league_id: str, user_id: str, team_name: str, now: datetime) -> dict[str, Any]:
+    row = store.get(league_id)
+    if row is None or row.get("variant") != "public":
+        return reply("league_not_found")
+    existing = store.members([league_id])[league_id]
+    if any(str(m["user_id"]) == user_id for m in existing):
+        return reply("already_joined", league=row)
+    if signup_closed(row, now):
+        return reply("league_started", league=row)
+    if len(existing) >= int(row["teams"]):
+        return reply("league_full", league=row)
+    name = clean_name(team_name, TEAM_NAME_MAX, default="Your Team", field="team_name")
+    added = store.add_member({"league_id": league_id, "user_id": user_id, "team_name": name, "tid": None, "status": "active",
+                              "draft_queue": [], "name_review": "none", "joined_at": iso(now)})
+    if not added:
+        return reply("already_joined", league=row)
+    seated = signup_order(store.members([league_id])[league_id])[:int(row["teams"])]
+    if all(str(m["user_id"]) != user_id for m in seated):  # lost a race for the last seat: give it back
+        store.remove_member(league_id, user_id)
+        return reply("league_full", league=row)
+    return reply(league=row)
+
+
+def leave_league(store: LeagueStore, league_id: str, user_id: str, now: datetime) -> dict[str, Any]:
+    row = store.get(league_id)
+    if row is None:
+        return reply("league_not_found")
+    if store.member(league_id, user_id) is None:
+        return reply("not_member")
+    if signup_closed(row, now):
+        return reply("league_started")
+    store.remove_member(league_id, user_id)
+    return reply()
+
+
+def report_name(store: LeagueStore, league_id: str, user_id: str, tid: str, reason: str, now: datetime) -> dict[str, Any]:
+    """Report another person's team name. The reporter stops seeing it at once; ``REPORTS_TO_HIDE`` different people hide it for everyone."""
+
+    if reason not in REPORT_REASONS:
+        raise ValueError("Pick a reason.")
+    if store.get(league_id) is None:
+        return reply("league_not_found")
+    members = store.members([league_id])[league_id]
+    if not any(str(m["user_id"]) == user_id for m in members):
+        return reply("not_member")
+    target = next((m for m in members if m.get("tid") and str(m["tid"]) == tid), None)
+    if target is None or str(target["user_id"]) == user_id:
+        return reply("not_reportable")  # an AI GM's name comes from us, and your own is yours
+    store.add_report({"league_id": league_id, "reporter_id": user_id, "tid": tid, "reason": reason, "team_name": target["team_name"],
+                      "created_at": iso(now)})
+    if target.get("name_review") == "none" and len(store.reports(league_id, tid=tid)) >= REPORTS_TO_HIDE:
+        store.set_member(league_id, str(target["user_id"]), {"name_review": "hidden"})
+    return reply()
+
+
+# ------------------------------------------------------------ start + draft
+
+
+def league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]], pool_loader: PoolLoader) -> GameSnapshot:
+    """The frozen players, schedule and teams: the people in sign-up order, then the AI GMs."""
+
+    settings = GameSettings.parse({"teams": int(league["teams"]), "user_slot": 1, "auto_lineup": False})
+    pool = pool_loader(settings)
+    snap = build_snapshot(pool.rows, pool.bye_weeks, settings, int(league["seed"]), user_team_name=str(members[0]["team_name"]),
+                          scoring_model=default_model().model_id, notes=pool.notes)
+    teams = list(snap.teams)
+    for i, m in enumerate(members):
+        teams[i] = dataclasses.replace(teams[i], name=str(m["team_name"])[:TEAM_NAME_MAX], owner="Manager")
+    return dataclasses.replace(snap, teams=tuple(teams))
+
+
+def open_season(snap: GameSnapshot, members: list[dict[str, Any]], seed: int):
+    """The opening state and its events: the seats, then the whole draft (each person's saved queue, the best public pick when it is
+    empty or gone, AI GMs on their own taste), then week-1 lineups. Same inputs, same game, every time."""
+
+    state = GameState(snap)
+    em = Emitter(state, snap)
+    queues: dict[str, list[str]] = {}
+    for i, m in enumerate(members):
+        tid = str(i + 1)
+        em.emit(0, "engine", "seat_join", tid=tid)
+        queues[tid] = [str(p) for p in (m.get("draft_queue") or [])]
+    ctx = draft.DraftContext(snap, state)
+    while state.pick_index < ctx.total:
+        n = state.pick_index
+        tid = ctx.order[n]
+        auto = False
+        if tid in state.seats:
+            taken, legal = ctx.taken(), set(draft._candidates(ctx, tid, n))
+            pid = next((p for p in queues[tid] if p not in taken and p in legal), None)
+            if pid is None:
+                pid, auto = draft.choose_public(ctx, tid, n), True
+        else:
+            pid = draft.choose_pick(ctx, tid, n, seed)
+        em.emit(0, tid, "draft_pick", n=n, round=pick_round(snap, n), team=tid, pid=pid, auto=auto)
+    finish_draft(em, snap, state, seed)
+    return state, em.events
+
+
+def _finish_start(store: LeagueStore, league: Mapping[str, Any], state: GameState, now: datetime) -> None:
+    store.save_checkpoint(league["id"], state, state.week)
+    first_due = parse_time(league["starts_at"]) + timedelta(hours=int(league["cadence_hours"]))
+    store.set_league(league["id"], {"status": "playing", "started_at": iso(now), "tick_no": 0, "current_week": state.week,
+                                    "next_due_at": iso(first_due), "locked_until": EPOCH})
+
+
+def start_league(store: LeagueStore, league: Mapping[str, Any], now: datetime, pool_loader: PoolLoader) -> str:
+    """Sign-up closed: seat the people, draft, open week 1. Idempotent and crash safe (a rerun finds the log it already wrote)."""
+
+    lid = str(league["id"])
+    members = signup_order(store.members([lid])[lid])[:int(league["teams"])]
+    if len(members) < MIN_START_HUMANS:
+        store.set_league(lid, {"status": "cancelled", "next_due_at": None, "locked_until": EPOCH})
+        return "cancelled"
+    if store.load_events(lid, 0):
+        snap = get_snapshot(store, lid)
+        state = store.load_state(lid, snap)
+        _finish_start(store, league, state, now)
+        return "started"
+    if store.get_snapshot(lid) is None:
+        store.put_snapshot(lid, league_snapshot(league, members, pool_loader))
+    snap = get_snapshot(store, lid)  # the stored one, always: a rerun after a crash must draft from the players it froze, not today's
+    _, events = open_season(snap, members, int(league["seed"]))
+    for i, m in enumerate(members):
+        store.set_member(lid, str(m["user_id"]), {"tid": str(i + 1)})
+    try:
+        store.append_events(lid, events)
+    except GameConflict:  # another runner wrote the same opening between our check and our write
+        pass
+    _finish_start(store, league, store.load_state(lid, snap), now)
+    return "started"
+
+
+# --------------------------------------------------------------- the tick
+
+
+def lock_in(em: Emitter, state: GameState) -> None:
+    """Settle who is away for the week about to be played: a person who did anything this week (any command) is here, and a second
+    week in a row with nothing hands the seat to an AI GM. ``run_week`` then sets the lineups, after waivers have settled."""
+
+    people = [tid for tid, seat in sorted(state.seats.items()) if seat["mode"] == "human"]
+    kept = [tid for tid in people if state.seats[tid]["active_week"] == state.week]
+    em.emit(state.week, "engine", "lock_in", week=state.week, kept=kept, missed=[tid for tid in people if tid not in kept])
+
+
+def _bookkeep(store: LeagueStore, league: Mapping[str, Any], state: GameState, scheduled: datetime, now: datetime, tick_no: int,
+              events_from: int, late_minutes: int) -> None:
+    lid = str(league["id"])
+    store.save_checkpoint(lid, state, state.week)
+    store.add_tick({"league_id": lid, "tick_no": tick_no, "scheduled_for": iso(scheduled), "ran_at": iso(now), "week": tick_no,
+                    "digest": state.digest(), "events_from": events_from, "events_to": state.seq, "late_minutes": late_minutes})
+    done = state.status == "complete"
+    store.set_league(lid, {"tick_no": tick_no, "current_week": state.week, "status": "complete" if done else "playing",
+                           "next_due_at": None if done else iso(scheduled + timedelta(hours=int(league["cadence_hours"]))),
+                           "locked_until": EPOCH})
+
+
+def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> str:
+    """Play one sim week for a league that is due (the caller holds its lease). At most one week per call. Returns what happened:
+    ``ran``, ``shifted`` (the runner was late: the week is extended instead of played), ``reconciled`` (a crashed tick had already
+    written its log: only the bookkeeping is finished) or ``complete``."""
+
+    lid = str(league["id"])
+    snap = get_snapshot(store, lid)
+    scheduled = parse_time(league["next_due_at"])
+    late = now - scheduled
+    for _ in range(MAX_RETRIES):
+        state = store.load_state(lid, snap)
+        played = state.week - 1  # weeks in the log
+        tick_no = int(league["tick_no"])
+        if state.status == "complete" and played <= tick_no:
+            store.set_league(lid, {"status": "complete", "next_due_at": None, "locked_until": EPOCH})
+            return "complete"
+        if played > tick_no:  # the log has ticks the league row never heard about (a runner died between the two writes)
+            _bookkeep(store, league, state, scheduled, now, played, state.seq, 0)
+            return "reconciled"
+        if late > timedelta(seconds=LATE_GRACE_SECONDS):
+            minutes = -(-int(late.total_seconds()) // 60)
+            shift = -(-minutes // SHIFT_STEP_MINUTES) * SHIFT_STEP_MINUTES
+            em = Emitter(state, snap)
+            em.emit(state.week, "engine", "clock_shift", minutes=shift, reason="platform")
+            try:
+                store.append_events(lid, em.events)
+            except GameConflict:
+                continue
+            store.set_league(lid, {"next_due_at": iso(scheduled + timedelta(minutes=shift)), "locked_until": EPOCH})
+            return "shifted"
+        em = Emitter(state, snap)
+        start_seq = state.seq
+        lock_in(em, state)
+        run_week(em, snap, state, int(league["seed"]))
+        try:
+            store.append_events(lid, em.events)
+        except GameConflict:  # a member's command landed first: replay the tick from the fresh log
+            continue
+        _bookkeep(store, league, state, scheduled, now, tick_no + 1, start_seq, 0)
+        return "ran"
+    return "busy"
+
+
+def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader) -> dict[str, Any]:
+    """One timer pass (the server runs it every minute): open the week's league, then for every league that is due and not leased
+    start it or play one week. A league moves at most one step per pass and a failure in one never stops the others."""
+
+    out: dict[str, Any] = {"opened": None, "started": [], "ticked": [], "errors": []}
+    made = ensure_weekly_league(store, now)
+    if made:
+        out["opened"] = made["id"]
+    for league in store.claim_due(now, LEASE_SECONDS):
+        lid = str(league["id"])
+        try:
+            if league["status"] == "open":
+                out["started"].append({"league": lid, "result": start_league(store, league, now, pool_loader)})
+            else:
+                out["ticked"].append({"league": lid, "result": run_tick(store, league, now)})
+        except Exception as exc:  # noqa: BLE001 - the lease lapses by itself and the next pass retries
+            out["errors"].append({"league": lid, "error": type(exc).__name__})
+    return out
+
+
+# ----------------------------------------------------------------- commands
+
+
+def _cmd_lineup(em: Emitter, snap: GameSnapshot, state: GameState, tid: str, seed: int, args: Mapping[str, Any]) -> dict[str, Any]:
+    slots = args.get("slots")
+    if not isinstance(slots, list):
+        raise ValueError("slots must be a list of [slot, player] pairs.")
+    act.set_lineup(em, [list(r) for r in slots if isinstance(r, (list, tuple)) and len(r) == 2])
+    return {}
+
+
+def _cmd_claim(em, snap, state, tid, seed, args):
+    add = str(args.get("add") or "")
+    drop = str(args["drop"]) if args.get("drop") else None
+    slot = str(args["start_slot"]) if args.get("start_slot") else None
+    claim = act.queue_claim(em, add, drop, slot)
+    return {"claim_id": claim["id"]}
+
+
+def _cmd_cancel_claim(em, snap, state, tid, seed, args):
+    cid = str(args.get("id") or "")
+    if not any(c["id"] == cid and c.get("team") == tid for c in state.claims):
+        raise ValueError("No such claim.")
+    act.cancel_claim(em, cid)
+    return {}
+
+
+def _cmd_check_in(em, snap, state, tid, seed, args):
+    """"I'm here": nothing to change, but the week does not count as missed (and an AI GM hands the seat back)."""
+
+    return {}
+
+
+def _cmd_cut(em, snap, state, tid, seed, args):
+    act.cut_player(em, str(args.get("player") or ""))
+    return {}
+
+
+def _cmd_trade_offer(em, snap, state, tid, seed, args):
+    partner = str(args.get("partner") or "")
+    if partner not in snap.tids or partner == tid:
+        raise ValueError("Pick another team to trade with.")
+    if partner in state.seats:
+        raise GameError("people_trades_not_available", "Trades between people are not open yet. Offer a deal to an AI GM.")
+    give, get = args.get("give"), args.get("get")
+    if not isinstance(give, list) or not isinstance(get, list) or not give or not get or len(give) > 6 or len(get) > 6:
+        raise ValueError("give and get must be short lists of players.")
+    desk = TradeDesk(Evaluator(snap, state), seed, state.week)
+    verdict, trade = act.send_trade(em, desk, partner, [str(p) for p in give], [str(p) for p in get])
+    return {"decision": verdict.decision, "verdict_code": verdict.reason_code, "verdict_text": verdict.reason,
+            "counter": verdict.counter, "traded": trade is not None}
+
+
+_COMMAND_FNS = {"check_in": _cmd_check_in, "cut": _cmd_cut, "lineup": _cmd_lineup, "claim": _cmd_claim, "cancel_claim": _cmd_cancel_claim, "trade_offer": _cmd_trade_offer}
+
+
+def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
+    """One member's command. The team is the one the membership row says (never read from the client); a command is refused in
+    the 5 minutes before the tick, for a stale ``expected_week``, and answers a repeated ``command_id`` without running twice.
+    Raises ValueError for malformed input (HTTP 422)."""
+
+    kind = str(body.get("kind") or "")
+    if kind in DISABLED_COMMANDS:
+        return reply("not_in_league", message="Time in a shared league moves only on the nightly clock.")
+    if kind not in COMMANDS:
+        raise ValueError("Unknown command.")
+    league = store.get(league_id)
+    if league is None:
+        return reply("league_not_found")
+    member = store.member(league_id, user_id)
+    if member is None or member.get("status") == "left":
+        return reply("not_member")
+    if kind == "draft_queue":
+        if signup_closed(league, now):
+            return reply("league_started")
+        pids = body.get("pids")
+        if not isinstance(pids, list) or len(pids) > 60 or not all(isinstance(p, str) and 0 < len(p) <= 40 for p in pids):
+            raise ValueError("pids must be a list of up to 60 player ids.")
+        store.set_member(league_id, user_id, {"draft_queue": list(dict.fromkeys(pids))})
+        return reply(queued=len(set(pids)))
+    command_id = body.get("command_id")
+    if not isinstance(command_id, str) or not COMMAND_ID.fullmatch(command_id):
+        raise ValueError("command_id is required (8 to 64 letters, digits, - or _).")
+    week = body.get("expected_week")
+    if isinstance(week, bool) or not isinstance(week, int):
+        raise ValueError("expected_week is required.")
+    if not member.get("tid"):
+        return reply("league_not_playing")
+    stored_id = f"{member['tid']}:{command_id}"  # the seat, not the account: the log never names anyone
+    if store.find_command(league_id, stored_id) is not None:
+        return reply(duplicate=True)
+    if league["status"] != "playing":
+        return reply("league_not_playing")
+    if now >= parse_time(league["next_due_at"]) - timedelta(minutes=CUTOFF_MINUTES):
+        return reply("week_locked", next_due_at=league["next_due_at"])
+    tid = str(member["tid"])
+    snap = get_snapshot(store, league_id)
+    view = viewer_snapshot(snap, league_id, tid)
+    for _ in range(MAX_RETRIES):
+        state = store.load_state(league_id, snap)
+        if week != state.week:
+            return reply("week_mismatch", week=state.week)
+        seat = state.seats.get(tid)
+        if seat is None:
+            return reply("not_member")
+        em = Emitter(state, view)
+        if seat["mode"] == "autopilot" or seat["active_week"] != week:  # any command counts as being here, and takes the seat back from the AI GM
+            em.emit(state.week, tid, "seat_set", tid=tid, mode="human")
+        try:
+            result = _COMMAND_FNS[kind](em, view, state, tid, int(league["seed"]), body)
+        except GameError as err:
+            return reply(err.code, message=str(err), **err.detail)
+        for ev in em.events:
+            ev["actor"] = tid
+        try:
+            store.append_events(league_id, em.events, command_id=stored_id)
+        except GameConflict:
+            if store.find_command(league_id, stored_id) is not None:
+                return reply(duplicate=True)
+            continue  # another command won the seq gate: validate again against the fresh log
+        return reply(week=state.week, duplicate=False, **result)
+    return reply("busy")

@@ -101,6 +101,7 @@ from modules.sim.game_types import (
 )
 from modules.sim.personas import PERSONAS
 from modules.sim.rng import WorldRng
+from modules.sim.names import clean_name
 from modules.sim.store import SimStoreError
 from modules.sim.team_roles import PROJ_CEIL, week_one_roles
 from modules.sim.team_roles import soft_ceiling as tr_soft_ceiling
@@ -1683,11 +1684,9 @@ def add_lobby_routes(
     def create_lobby(body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):
         raw = dict(body or {})
         uid = str(user.get("id") or "")
-        name = lobby.clean_text(raw.get("name"), lobby.NAME_MAX + 1)
+        name = clean_name(raw.get("name"), lobby.NAME_MAX)
         if not name:
             raise ValueError("name is required.")
-        if len(name) > lobby.NAME_MAX:
-            raise ValueError(f"name must be at most {lobby.NAME_MAX} characters.")
         visibility = raw.get("visibility", "invite")
         if visibility not in lobby.VISIBILITIES:
             raise ValueError("visibility must be invite or public.")
@@ -1697,9 +1696,7 @@ def add_lobby_routes(
         teams = raw.get("teams", lobby.DEFAULT_TEAMS)
         if isinstance(teams, bool) or teams not in TEAM_COUNTS:
             raise ValueError("teams must be one of: " + ", ".join(str(t) for t in TEAM_COUNTS))
-        team_name = lobby.clean_text(raw.get("team_name"), lobby.TEAM_NAME_MAX + 1) or "Your Team"
-        if len(team_name) > lobby.TEAM_NAME_MAX:
-            raise ValueError(f"team_name must be at most {lobby.TEAM_NAME_MAX} characters.")
+        team_name = clean_name(raw.get("team_name"), lobby.TEAM_NAME_MAX, default="Your Team", field="team_name")
         pro = bool(is_pro(user))
         if not pro and free_season_used(user):
             return lobby.reply("premium_required", is_premium=False, upsell=lobby.UPSELL_HOST)
@@ -1732,9 +1729,7 @@ def add_lobby_routes(
             return lobby.reply("lobby_started", lobby=lobby.lobby_view(row, existing, uid))
         if len(existing) >= int(row["teams"]):
             return lobby.reply("lobby_full", lobby=lobby.lobby_view(row, existing, uid))
-        team_name = lobby.clean_text((body or {}).get("team_name"), lobby.TEAM_NAME_MAX + 1) or "Your Team"
-        if len(team_name) > lobby.TEAM_NAME_MAX:
-            raise ValueError(f"team_name must be at most {lobby.TEAM_NAME_MAX} characters.")
+        team_name = clean_name((body or {}).get("team_name"), lobby.TEAM_NAME_MAX, default="Your Team", field="team_name")
         s.add_member(lid, uid, team_name)
         after = s.members([lid])[lid]
         if len(after) > int(row["teams"]):  # lost a race for the last seat: give it back

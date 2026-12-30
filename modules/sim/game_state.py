@@ -23,6 +23,7 @@ from modules.sim.types import is_pick_id
 
 STATUSES = ("drafting", "in_season", "playoffs", "offseason", "complete")
 MAX_TRANSACTIONS = 200
+AUTOPILOT_AFTER = 2  # shared leagues: consecutive locked-in weeks a person set nothing before the seat plays on autopilot
 
 
 def _dup(value: Any) -> Any:
@@ -107,6 +108,10 @@ class GameState:
         self.awards: list[dict[str, Any]] = []
         self.h2h_user: dict[str, dict[str, Any]] = {}
         self.h2h_since: dict[str, int] | None = None
+        # Shared leagues (modules/sim/league_*): the seats people own, {tid: {"mode": "human" | "autopilot", "missed", "active_week", "manual_week"}}.
+        # A team that is not here is an AI GM. Driven only by ``seat_join`` / ``seat_set`` / ``lock_in`` events. Empty (and out of the
+        # digest) in every single-player game, so those save and replay exactly as before.
+        self.seats: dict[str, dict[str, Any]] = {}
 
     # --------------------------------------------------------------- views
 
@@ -195,6 +200,8 @@ class GameState:
                 del raw[key]
         for key in ("awards", "h2h_user", "h2h_since"):  # display history: left out always, so a save keeps its fingerprint whether or not it has any
             del raw[key]
+        if not raw["seats"]:
+            del raw["seats"]
         if raw["auto_manage"] is None:
             del raw["auto_manage"]
         for key in ("draft_clock", "auto_draft"):  # wall-clock stamp and a UI choice: never part of the fingerprint
@@ -369,8 +376,12 @@ def _draft_auto_set(state, snap, week, p):
 
 def _lineup_set(state, snap, week, p):
     state.lineups[p["team"]] = [[s, pid] for s, pid in p["slots"]]
-    if p.get("auto") is False and p["team"] == snap.user_team.tid:
-        state.manual_lineup_week = int(week)  # the user set this week's lineup by hand: auto-manage leaves it alone
+    if p.get("auto") is False:
+        if state.seats:  # a shared league: every person has their own mark, whichever team the snapshot calls "yours"
+            if p["team"] in state.seats:
+                state.seats[p["team"]]["manual_week"] = int(week)
+        elif p["team"] == snap.user_team.tid:
+            state.manual_lineup_week = int(week)  # the user set this week's lineup by hand: auto-manage leaves it alone
 
 
 def _auto_manage_set(state, snap, week, p):
@@ -717,6 +728,46 @@ def _posture(state, snap, week, p):
         state.posture[str(tid)] = dict(row)
 
 
+def _seat_join(state, snap, week, p):
+    """A person takes the team ``tid`` (shared leagues). Who they are stays in the membership row: the log never names an account."""
+
+    state.seats[str(p["tid"])] = {"mode": "human", "missed": 0, "active_week": 0, "manual_week": 0}
+
+
+def _seat_set(state, snap, week, p):
+    """A seat plays by hand (``human``) or on ``autopilot`` (an AI GM sets its lineup and works the wire)."""
+
+    seat = state.seats[str(p["tid"])]
+    seat["mode"] = p["mode"]
+    if p["mode"] == "human":
+        seat["missed"] = 0
+        seat["active_week"] = int(week)  # they did something this week: not away
+
+
+def _lock_in(state, snap, week, p):
+    """The week's lineups lock: ``missed`` seats did nothing at all this week, ``kept`` seats did. Too many misses in a row hand a seat to autopilot."""
+
+    for tid in p.get("kept", ()):
+        state.seats[tid]["missed"] = 0
+    for tid in p.get("missed", ()):
+        seat = state.seats[tid]
+        seat["missed"] += 1
+        if seat["mode"] == "human" and seat["missed"] >= AUTOPILOT_AFTER:
+            seat["mode"] = "autopilot"
+
+
+def _clock_shift(state, snap, week, p):
+    """Marker only: a shared league's week was extended (the server missed its tick). The wall clock lives in the league row, never in the fold."""
+
+
+def managed_tids(snap: GameSnapshot, state: GameState) -> set[str]:
+    """The teams a person runs this week (the AI never moves them): the user's in a single-player game, every ``human`` seat in a shared league."""
+
+    if state.seats:
+        return {tid for tid, seat in state.seats.items() if seat["mode"] == "human"}
+    return {snap.user_team.tid}
+
+
 def _week_advanced(state, snap, week, p):
     state.recaps[str(p["week"])] = p["recap"]
     if p.get("awards"):
@@ -741,6 +792,7 @@ _HANDLERS = {
     "inbox_response": _inbox_response, "injury": _injury, "week_scored": _week_scored,
     "playoff_seeded": _playoff_seeded, "season_complete": _season_complete,
     "week_advanced": _week_advanced, "advance": _advance_requested,
+    "clock_shift": _clock_shift, "seat_join": _seat_join, "seat_set": _seat_set, "lock_in": _lock_in,
     "slot_move": _slot_move, "block_set": _block_set, "realism_upgrade": _realism_upgrade, "posture": _posture, "rookie_draft_started": _rookie_draft_started, "rookie_pick": _rookie_pick,
     "rookie_draft_complete": _rookie_draft_complete, "season_started": _season_started, "depth_chart": _depth_chart,
 }
@@ -773,4 +825,4 @@ def fold(snapshot: GameSnapshot, events: Iterable[Mapping[str, Any]], state: Gam
     return state
 
 
-__all__ = ["GameState", "Emitter", "apply_event", "fold", "make_event", "STATUSES"]
+__all__ = ["GameState", "Emitter", "apply_event", "fold", "make_event", "managed_tids", "STATUSES"]

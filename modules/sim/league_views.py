@@ -1,0 +1,135 @@
+"""What a shared league tells each member. Every function here is the one place sealed data is stripped (design 2.10):
+
+* another person's lineup, draft queue, waiver claims and offers are never in a response (the log and the state hold them; a view
+  only ever reads the viewer's own rows);
+* the league seed, user ids and raw events never leave the server;
+* players carry a letter grade, never the hidden value, mean or spread.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any, Mapping
+
+from modules.sim import game_grades
+from modules.sim.game_engine import standing_rows
+from modules.sim.game_state import GameState
+from modules.sim.game_types import GameSnapshot
+from modules.sim.league_core import CUTOFF_MINUTES, SEASON_DAYS
+from modules.sim.league_store import iso, parse_time
+
+
+def summary(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str) -> dict[str, Any]:
+    """A league in a list: who can join, when it starts, how many seats the AI GMs hold."""
+
+    teams = int(row["teams"])
+    mine = next((m for m in members if str(m["user_id"]) == user_id), None)
+    return {
+        "id": row["id"], "name": row["name"], "ranked": bool(row.get("ranked")), "status": row["status"], "teams": teams,
+        "season_days": int(row.get("season_days") or SEASON_DAYS), "cadence_hours": int(row["cadence_hours"]),
+        "people": len(members), "ai_seats": max(0, teams - len(members)), "seats_open": max(0, teams - len(members)),
+        "opens_at": row.get("opens_at"), "starts_at": row.get("starts_at"), "game_time_utc": parse_time(row["starts_at"]).strftime("%H:%M"),
+        "is_member": mine is not None, "team_name": mine["team_name"] if mine else None,
+        "day": int(row.get("tick_no") or 0), "next_due_at": row.get("next_due_at"),
+    }
+
+
+def _player(snap: GameSnapshot, state: GameState, pid: str) -> dict[str, Any]:
+    p = snap.players[pid]
+    status = "out" if pid in state.out else "bye" if snap.bye_of(pid) == state.week else "healthy"
+    return {"id": pid, "name": p.name, "pos": p.pos, "team": p.nfl_team, "status": status,
+            **({"weeks_out": state.out[pid]} if pid in state.out else {}), **game_grades.grade_fields(snap, pid, state.view_no)}
+
+
+def _phase(snap: GameSnapshot, state: GameState) -> str:
+    if state.status == "complete":
+        return "complete"
+    return "regular" if state.week <= snap.settings.regular_weeks else "playoffs"
+
+
+def team_names(snap: GameSnapshot, members: list[Mapping[str, Any]], viewer: str, reported: set[str]) -> dict[str, str]:
+    """What this viewer sees each team called. A name hidden after reports (or reported by this viewer) shows as "Team 4"; people
+    always see their own."""
+
+    names = {t.tid: t.name for t in snap.teams}
+    for m in members:
+        tid = str(m.get("tid") or "")
+        if tid in names and str(m["user_id"]) != viewer and (m.get("name_review") == "hidden" or tid in reported):
+            names[tid] = f"Team {tid}"
+    return names
+
+
+def _tonight(snap: GameSnapshot, state: GameState, tid: str, names: Mapping[str, str]) -> dict[str, Any] | None:
+    if state.status == "complete":
+        return None
+    if state.week <= snap.settings.regular_weeks:
+        game = next(((h, a) for h, a in snap.schedule[state.week - 1] if tid in (h, a)), None)
+    else:
+        alive = list(state.playoff["alive"]) if state.playoff else []
+        game = next(((alive[i], alive[i + 1]) for i in range(0, len(alive) - 1, 2)
+                     if tid in (alive[i], alive[i + 1]) and None not in (alive[i], alive[i + 1])), None)
+        if game is None:
+            return {"kind": "bye" if tid in alive else "eliminated", "opponent": None}
+    if game is None:
+        return {"kind": "bye", "opponent": None}
+    opp = game[1] if game[0] == tid else game[0]
+    return {"kind": "game", "opponent": {"team_id": opp, "name": names[opp], "is_person": opp in state.seats}, "home": game[0] == tid}
+
+
+def _last_result(state: GameState, tid: str, names: Mapping[str, str]) -> dict[str, Any] | None:
+    if not state.history:
+        return None
+    last = state.history[-1]
+    scores = [{"home": g["home"], "away": g["away"], "home_name": names[g["home"]], "away_name": names[g["away"]],
+               "home_pts": g["home_pts"], "away_pts": g["away_pts"]} for g in last["games"]]
+    mine = next((g for g in last["games"] if tid in (g["home"], g["away"])), None)
+    you = None
+    if mine is not None:
+        home = mine["home"] == tid
+        a, b = (mine["home_pts"], mine["away_pts"]) if home else (mine["away_pts"], mine["home_pts"])
+        opp = mine["away"] if home else mine["home"]
+        you = {"opponent": names[opp], "your_pts": a, "opp_pts": b, "result": "win" if a > b else "loss" if a < b else "tie"}
+    return {"week": last["week"], "kind": last["kind"], "you": you, "scores": scores}
+
+
+def home(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str, snap: GameSnapshot, state: GameState,
+         reported: set[str] = frozenset()) -> dict[str, Any]:
+    """League home for a member: day N of 17, the next game time, tonight's matchup, the table and last night's results."""
+
+    mine = next((m for m in members if str(m["user_id"]) == user_id), None)
+    tid = str(mine["tid"]) if mine and mine.get("tid") else None
+    seat = state.seats.get(tid) if tid else None
+    names = team_names(snap, members, user_id, reported)
+    standings = [{"rank": r["rank"], "team_id": r["team_id"], "name": names[r["team_id"]], "wins": r["wins"], "losses": r["losses"],
+                  "ties": r["ties"], "pf": r["pf"], "pa": r["pa"], "streak": r["streak"], "playoff_seed": r["seed"],
+                  "playoff_status": r["playoff_status"], "is_you": r["team_id"] == tid, "is_person": r["team_id"] in state.seats}
+                 for r in standing_rows(snap, state)]
+    due = row.get("next_due_at")
+    return {
+        "league": {"id": row["id"], "name": row["name"], "status": row["status"], "ranked": bool(row.get("ranked")),
+                   "season_days": SEASON_DAYS, "day": min(SEASON_DAYS, max(1, state.week)), "week": state.week, "phase": _phase(snap, state),
+                   "game_time_utc": parse_time(row["starts_at"]).strftime("%H:%M"), "next_due_at": due,
+                   "commands_close_at": iso(parse_time(due) - timedelta(minutes=CUTOFF_MINUTES)) if due else None,
+                   "champion": names[state.champion] if state.champion else None},
+        "you": {"team_id": tid, "team_name": mine["team_name"] if mine else None,
+                "name_hidden": bool(mine and mine.get("name_review") == "hidden"),
+                "mode": seat["mode"] if seat else None, "roster_size": len(state.rosters[tid]) if tid else 0,
+                "record": next((s for s in standings if s["is_you"]), None)},
+        "tonight": _tonight(snap, state, tid, names) if tid else None,
+        "last_result": _last_result(state, tid, names) if tid else None,
+        "standings": standings,
+    }
+
+
+def lineup(snap: GameSnapshot, state: GameState, tid: str) -> dict[str, Any]:
+    """The viewer's own lineup, bench, waiver claims and AI offers. Nobody else's rows are read."""
+
+    slots = [{"slot": slot, "player": _player(snap, state, pid) if pid else None} for slot, pid in state.lineups[tid]]
+    starting = {pid for _, pid in state.lineups[tid] if pid}
+    return {
+        "week": state.week, "slots": slots,
+        "bench": [_player(snap, state, p) for p in state.rosters[tid] if p not in starting],
+        "claims": [{"id": c["id"], "add": _player(snap, state, c["add"]), "drop": _player(snap, state, c["drop"]) if c.get("drop") else None,
+                    "start_slot": c.get("start_slot")} for c in state.claims if c.get("team") == tid],
+        "set_by_hand": bool(state.seats.get(tid, {}).get("manual_week") == state.week),
+    }

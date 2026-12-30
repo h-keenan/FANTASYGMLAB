@@ -146,9 +146,9 @@ def queue_claim(em: Emitter, add: str, drop: str | None, start_slot: str | None)
         raise ValueError(f"{snap.players[add].name} cannot play {start_slot}.")
     if start_slot is not None and start_slot not in snap.settings.slots:
         raise ValueError("Unknown lineup slot.")
-    if any(c["add"] == add for c in state.claims):
+    if any(c["add"] == add and c.get("team", user) == user for c in state.claims):  # shared leagues: several people may claim one player, the wire order settles it
         raise ValueError("You already have a claim on that player.")
-    if drop is not None and any(c.get("drop") == drop for c in state.claims):
+    if drop is not None and any(c.get("drop") == drop and c.get("team", user) == user for c in state.claims):
         raise ValueError("That player is already being dropped by another claim.")
     if snap.settings.soft_limit and drop is None and over_by(snap, state, user) > 0:
         raise GameError("roster_full", over_limit_message(over_by(snap, state, user)), over_by=over_by(snap, state, user))

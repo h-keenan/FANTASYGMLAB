@@ -48,14 +48,18 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needAge, setNeedAge] = useState(false);
+  const [lobbyNeedsSignIn, setLobbyNeedsSignIn] = useState(false);
   const resumed = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     void api.previewFriendLeague(code).then((p) => {
       if (cancelled) return;
-      if (notAFriendLeague(p)) onNotFriend();
-      else setPreview(p);
+      if (!notAFriendLeague(p)) setPreview(p);
+      else if (session) {
+        takePendingJoin(); // back from signing in for this link: the lobby page takes it from here
+        onNotFriend();
+      } else setLobbyNeedsSignIn(true); // an ordinary Sim league: its page only exists for an account
     });
     return () => {
       cancelled = true;
@@ -107,6 +111,22 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once when session and preview are both ready
   }, [session, preview]);
 
+  if (lobbyNeedsSignIn) {
+    return (
+      <FriendScroll>
+        <EmptyState
+          icon="people-outline"
+          title="Sign in to join this league"
+          subtitle="Leagues follow your account. Sign in or make one, and we bring you back to this invite."
+          actionLabel="Sign in"
+          onPressAction={() => {
+            setPendingJoin({ code, teamName: '' });
+            onSignIn?.();
+          }}
+        />
+      </FriendScroll>
+    );
+  }
   if (!preview) return <FriendScroll><SkeletonCard /></FriendScroll>;
   if (!preview.ok) {
     // A dropped connection can be retried right here; the other reasons (no such league, full, closed) cannot change by asking again.
