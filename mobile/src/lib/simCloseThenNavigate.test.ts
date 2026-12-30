@@ -30,6 +30,16 @@ test("no pop-up closes and acts in the same tick", () => {
   assert.deepEqual(bad, []);
 });
 
+test("no same-line close-then-act", () => {
+  const bad: string[] = [];
+  for (const f of files) {
+    readFileSync(f, "utf8").split("\n").forEach((line, i) => {
+      if (/\b(close|onClose|dismiss)\(\);\s*(on[A-Z]\w*|navigation\.\w+)\(/.test(line)) bad.push(`${f}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, []);
+});
+
 test("no direct Paywall navigation under an open overlay", () => {
   const bad: string[] = [];
   for (const f of files) {

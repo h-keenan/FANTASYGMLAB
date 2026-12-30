@@ -1,5 +1,6 @@
 import { swipeLockProps } from './swipeLock';
 import React, { useMemo } from 'react';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
@@ -53,7 +54,7 @@ export function SimDraftOverview({ draft, teams, onFullBoard }: { draft: SimDraf
 export function SimFullBoardSheet({ open, onClose, draft, teams, onOpen }: { open: boolean; onClose: () => void; draft: SimDraftState; teams: number; onOpen: (player: SimGamePlayer) => void }) {
   return (
     <Sheet open={open} onClose={onClose} title="Full draft board">
-      <SimDraftGrid draft={draft} teams={teams} onOpen={(p) => { onClose(); onOpen(p); }} />
+      <SimDraftGrid draft={draft} teams={teams} onOpen={(p) => { onClose(); closeOverlaysThen(() => onOpen(p)); }} />
     </Sheet>
   );
 }
