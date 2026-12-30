@@ -204,6 +204,7 @@ export const IDENTICAL = [
   "simDraft.ts",
   "simFetchOnce.ts",
   "tradeIdeaTarget.ts",
+  "emailSignIn.ts",
   "simSearchFocus.ts",
   "simManagerLabel.ts",
   "simGrade.ts",
