@@ -88,8 +88,12 @@ class InMemoryLeagueBackend:
             CHECKPOINTS: ("league_id", "week"), SNAPSHOTS: ("league_id",),
             REPORTS: ("league_id", "reporter_id", "tid"), CHANGES: ("league_id", "seq"),
             RESULTS: ("kind", "source_key", "user_id"), PROFILES: ("user_id",)}
-    UNIQUE = {LEAGUES: (("slot_key",),), MEMBERS: (("league_id", "tid"),), EVENTS: (("league_id", "command_id"),),
-              PROFILES: (("public_id",),)}
+    UNIQUE = {LEAGUES: (("slot_key",),), EVENTS: (("league_id", "command_id"),), PROFILES: (("public_id",),)}
+    # ``create unique index ... where tid is not null and status = 'active'`` (docs/supabase_sim_commissioner.sql): a seat has one ACTIVE
+    # holder, while people who left or were removed keep their old seat number on their row until somebody takes the seat over.
+    UNIQUE_ACTIVE_TID = {MEMBERS: ("league_id", "tid")}
+    # Column defaults, so a row written before a column existed answers the way the database does.
+    DEFAULTS = {LEAGUES: {"host_rev": 0, "extended_hours": 0}}
     AUTO_ID = (RESULTS,)  # ``id bigint generated always as identity`` in the SQL
 
     def __init__(self, *, missing: Sequence[str] = (), fail: bool = False) -> None:
@@ -104,12 +108,16 @@ class InMemoryLeagueBackend:
             return "Supabase tables are not set up yet. (404)"
         return ""
 
+    def _hits(self, table, filters):
+        defaults = self.DEFAULTS.get(table, {})
+        return [r for r in self.tables.get(table, []) if all(_match(r.get(k, defaults.get(k)), v) for k, v in (filters or {}).items())]
+
     def select(self, table, *, filters=None, order="", limit=0):
         with self._lock:
             err = self._gate(table)
             if err:
                 return [], err
-            rows = [r for r in self.tables.get(table, []) if all(_match(r.get(k), v) for k, v in (filters or {}).items())]
+            rows = [{**self.DEFAULTS.get(table, {}), **r} for r in self._hits(table, filters)]
             for part in reversed([o for o in order.split(",") if o]):  # "a.desc,b.asc": sort by the last key first (stable)
                 name, _, direction = part.partition(".")
                 rows.sort(key=lambda r, name=name: (r.get(name) is None, r.get(name)), reverse=direction == "desc")
@@ -123,6 +131,10 @@ class InMemoryLeagueBackend:
                 continue
             if any(all(r.get(k) == row.get(k) for k in keys) for r in rows):
                 return True
+        keys = self.UNIQUE_ACTIVE_TID.get(table)
+        if keys and row.get(keys[1]) is not None and row.get("status", "active") == "active":
+            return any(r is not row and r.get(keys[1]) is not None and r.get("status", "active") == "active"
+                       and all(r.get(k) == row.get(k) for k in keys) for r in rows)
         return False
 
     def insert(self, table, row):
@@ -151,7 +163,11 @@ class InMemoryLeagueBackend:
             err = self._gate(table)
             if err:
                 return [], err
-            hit = [r for r in self.tables.get(table, []) if all(_match(r.get(k), v) for k, v in filters.items())]
+            hit = self._hits(table, filters)
+            for r in hit:
+                after = {**r, **copy.deepcopy(dict(values))}
+                if self._clash(table, [o for o in self.tables.get(table, []) if o is not r], after):
+                    return [], CONFLICT  # the database's unique index, on an update
             for r in hit:
                 r.update(copy.deepcopy(dict(values)))
             return copy.deepcopy(hit), ""
@@ -170,6 +186,24 @@ class ServiceRoleLeagueBackend(ServiceRoleLobbyBackend):
 
     def _query(self, filters):
         return [f"{k}={v if str(v).startswith(('in.(', 'is.') + _OPS) else 'eq.' + str(v)}" for k, v in (filters or {}).items()]
+
+    def update(self, table, *, filters, values):
+        """The base update, except that a unique index refusing it (HTTP 409) is ``CONFLICT``, so a seat claim can lose cleanly."""
+
+        try:
+            res = (self.session or _session()).patch(f"{self.base}/rest/v1/{table}?{'&'.join(self._query(filters))}",
+                                                     headers={**self.headers, "Prefer": "return=representation"}, json=dict(values), timeout=15)
+        except Exception:  # noqa: BLE001
+            return [], "Could not reach Supabase table storage."
+        if res.status_code == 409:
+            return [], CONFLICT
+        if res.status_code >= 400:
+            return [], f"Supabase update failed. ({res.status_code})"
+        try:
+            rows = res.json()
+        except Exception:  # noqa: BLE001
+            return [], "Supabase returned invalid JSON."
+        return (rows if isinstance(rows, list) else []), ""
 
     def insert_many(self, table, rows):
         rows = [dict(r) for r in rows]
@@ -286,6 +320,17 @@ class LeagueStore:
         _, err = self.b.update(MEMBERS, filters={"league_id": league_id, "user_id": user_id}, values=values)
         if err:
             raise SimStoreError(err)
+
+    def set_member_if(self, league_id: str, user_id: str, where: Mapping[str, str], values: Mapping[str, Any]) -> bool:
+        """Change one membership only if it still looks the way the caller read it. False when it no longer does, or when another person
+        holds the seat the update would give (the unique index on an active seat)."""
+
+        rows, err = self.b.update(MEMBERS, filters={"league_id": league_id, "user_id": user_id, **where}, values=values)
+        if err == CONFLICT:
+            return False
+        if err:
+            raise SimStoreError(err)
+        return bool(rows)
 
     # --------------------------------------------------------- name reports
 

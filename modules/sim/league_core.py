@@ -24,6 +24,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
 
 from modules.sim import game_actions as act
+from modules.sim import friend_rules
 from modules.sim import game_draft as draft
 from modules.sim.game_ai import TradeDesk
 from modules.sim.game_engine import finish_draft, run_week
@@ -242,7 +243,14 @@ def seat_order(league: Mapping[str, Any], members: list[dict[str, Any]]) -> list
     seated = signup_order([m for m in members if m.get("status", "active") not in GONE])[:int(league["teams"])]
     if league.get("variant") != "private":
         return seated
-    return sorted(seated, key=lambda m: hashlib.sha256(f"{league['seed']}:{m['user_id']}".encode()).hexdigest())
+    lot = lambda m: hashlib.sha256(f"{league['seed']}:{m['user_id']}".encode()).hexdigest()  # noqa: E731
+    order = friend_rules.stored(league)["draft_order"]
+    if order["mode"] != "set":
+        return sorted(seated, key=lot)
+    # The commissioner set the order before the start: the people listed go first in that order (first pick first); anybody the list
+    # does not know, who joined after it was set, is placed by lot behind them. Still a fixed function of the row, so a rerun deals the same seats.
+    place = {ref: i for i, ref in enumerate(order["order"])}
+    return sorted(seated, key=lambda m: (place.get(friend_rules.member_ref(str(league["id"]), str(m["user_id"])), len(place)), lot(m)))
 
 
 def league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]], pool_loader: PoolLoader) -> GameSnapshot:
@@ -250,6 +258,8 @@ def league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]], po
 
     # A friend league carries its host's choices on the row; a ranked league has none and plays the defaults, as it always did.
     settings = GameSettings.parse({**(league.get("settings") or {}), "teams": int(league["teams"]), "user_slot": 1, "auto_lineup": False})
+    if league.get("variant") == "private" and (league.get("rules") or {}).get("playoff_teams"):  # the commissioner's playoff field, fixed before the draft
+        settings = dataclasses.replace(settings, playoff_teams=friend_rules.stored(league)["playoff_teams"])
     pool = pool_loader(settings)
     snap = build_snapshot(pool.rows, pool.bye_weeks, settings, int(league["seed"]), user_team_name=str(members[0]["team_name"]),
                           scoring_model=default_model().model_id, notes=pool.notes)
@@ -340,9 +350,13 @@ def _bookkeep(store: LeagueStore, league: Mapping[str, Any], state: GameState, s
     store.add_tick({"league_id": lid, "tick_no": tick_no, "scheduled_for": iso(scheduled), "ran_at": iso(now), "week": tick_no,
                     "digest": state.digest(), "events_from": events_from, "events_to": state.seq, "late_minutes": late_minutes})
     done = state.status == "complete"
-    store.set_league(lid, {"tick_no": tick_no, "current_week": state.week, "status": "complete" if done else "playing",
-                           "next_due_at": None if done else iso(scheduled + timedelta(hours=int(league["cadence_hours"]))),
-                           "locked_until": EPOCH})
+    values = {"tick_no": tick_no, "current_week": state.week, "status": "complete" if done else "playing", "locked_until": EPOCH}
+    if league.get("variant") == "private" and not done:
+        from modules.sim import friend_clock  # late: it reads this module
+
+        friend_clock.after_tick(store, league, values, scheduled)  # the commissioner may have changed the clock while this tick ran
+        return
+    store.set_league(lid, {**values, "next_due_at": None if done else iso(scheduled + timedelta(hours=int(league["cadence_hours"])))})
 
 
 def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> str:
@@ -373,7 +387,9 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
                 store.append_events(lid, em.events)
             except GameConflict:
                 continue
-            store.set_league(lid, {"next_due_at": iso(scheduled + timedelta(minutes=shift)), "locked_until": EPOCH})
+            where = {"host_rev": str(int(league.get("host_rev") or 0))} if league.get("variant") == "private" else {}  # a commissioner change owns the clock
+            if not store.set_league(lid, {"next_due_at": iso(scheduled + timedelta(minutes=shift)), "locked_until": EPOCH}, where=where):
+                return "busy"
             return "shifted"
         em = Emitter(state, snap)
         start_seq = state.seq
@@ -512,7 +528,7 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
         return reply(duplicate=True)
     if league["status"] != "playing":
         return reply("league_not_playing")
-    if now >= parse_time(league["next_due_at"]) - timedelta(minutes=CUTOFF_MINUTES):
+    if league.get("next_due_at") and now >= parse_time(league["next_due_at"]) - timedelta(minutes=CUTOFF_MINUTES):  # a paused friend league has no next game
         return reply("week_locked", next_due_at=league["next_due_at"])
     tid = str(member["tid"])
     snap = get_snapshot(store, league_id)

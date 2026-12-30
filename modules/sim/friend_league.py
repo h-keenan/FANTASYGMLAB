@@ -25,6 +25,7 @@ import secrets
 from datetime import datetime
 from typing import Any, Mapping
 
+from modules.sim import friend_rules
 from modules.sim import friend_settings as fs
 from modules.sim import league_core as core
 from modules.sim.game_state import Emitter
@@ -81,10 +82,14 @@ def _name(m: Mapping[str, Any] | None, viewer: str) -> str | None:
     return "A manager" if m.get("name_review") == "hidden" and not mine else str(m["team_name"])
 
 
-def present_changes(rows: list[dict[str, Any]], members: list[Mapping[str, Any]], viewer: str) -> list[dict[str, Any]]:
-    """The log as a member reads it: when, who (by team name, never an account), what. A hidden name shows as "A manager"."""
+def present_changes(rows: list[dict[str, Any]], members: list[Mapping[str, Any]], viewer: str,
+                    everyone: list[Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """The log as a member reads it: when, who (by team name, never an account), what. A hidden name shows as "A manager".
+    A commissioner line that names a team carries ``{team}`` and the team id; the name is filled in here, for this reader, from ``everyone``
+    (people who left or were removed included), so a name hidden after the line was written is hidden in it too."""
 
     by_user = {str(m["user_id"]): m for m in members}
+    by_tid = {str(m["tid"]): m for m in (everyone if everyone is not None else members) if m.get("tid")}
     out = []
     for r in rows:
         pay = r.get("payload") or {}
@@ -99,14 +104,18 @@ def present_changes(rows: list[dict[str, Any]], members: list[Mapping[str, Any]]
             entry["summary"] = f"{new} is now the host."
             entry["reason"] = pay.get("reason")
         else:
-            entry["summary"] = str(pay.get("summary") or "The league was changed.")  # a commissioner tool to come writes its own line
+            entry["summary"] = str(pay.get("summary") or "The league was changed.")  # a commissioner tool writes its own line
+            if pay.get("tid") is not None and "{team}" in entry["summary"]:
+                holder = by_tid.get(str(pay["tid"]))
+                entry["summary"] = entry["summary"].replace("{team}", (_name(holder, viewer) if holder else None) or str(pay.get("team_name") or "a team"))
         out.append(entry)
     return out
 
 
-def read_changes(leagues: LeagueStore, scope_id: str, members: list[Mapping[str, Any]], viewer: str) -> list[dict[str, Any]]:
+def read_changes(leagues: LeagueStore, scope_id: str, members: list[Mapping[str, Any]], viewer: str,
+                 everyone: list[Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
     rows = leagues._rows(CHANGES, filters={"league_id": scope_id}, order="seq.desc", limit=CHANGE_PAGE)
-    return present_changes(list(reversed(rows)), members, viewer)
+    return present_changes(list(reversed(rows)), members, viewer, everyone)
 
 
 # ---------------------------------------------------------------------- creating
@@ -157,12 +166,43 @@ def edit_settings(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
             return reply("teams_below_members", message=f"{len(members)} people are already in, so the league needs at least {len(members)} teams.")
         new = {**host, "teams": teams, "week_hours": hours}
         changes = fs.diff(old, new)
+        rules, rule_changes = _edit_rules(row, members, body, teams)
+        changes += rule_changes
         if not changes:
             return reply(row=row, changed=[])
-        if lobbies.update_settings(lid, int(row.get("settings_rev") or 0), {"settings": host, "teams": teams, "week_hours": hours}):
+        values: dict[str, Any] = {"settings": host, "teams": teams, "week_hours": hours}
+        if rule_changes or ("rules" in row and rules != friend_rules.stored(row)):
+            values["rules"] = rules
+        if lobbies.update_settings(lid, int(row.get("settings_rev") or 0), values):
             append_change(leagues, lid, "settings_changed", user_id, {"changes": changes}, now)
             return reply(row=lobbies.by_id(lid), changed=changes)
     return reply("busy")
+
+
+def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: Mapping[str, Any], teams: int) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """The league rules the host may change until the start (friend_rules.py): playoff field and draft order. Returns the rules the lobby will
+    hold and what changed, in words. A playoff field that does not fit a new team count goes back to that size's default (and says so)."""
+
+    old = friend_rules.stored(row)
+    new = {"playoff_teams": old["playoff_teams"], "draft_order": dict(old["draft_order"])}
+    refs = [friend_rules.member_ref(str(row["id"]), str(m["user_id"])) for m in members]
+    if "playoff_teams" in body:
+        new["playoff_teams"] = friend_rules.parse_playoff_teams(body["playoff_teams"], teams)
+    elif new["playoff_teams"] not in friend_rules.playoff_choices(teams):
+        new["playoff_teams"] = friend_rules.default_playoff_teams(teams)
+    if "draft_order" in body:
+        new["draft_order"] = friend_rules.parse_draft_order(body["draft_order"], refs)
+    elif new["draft_order"]["mode"] == "set":
+        new["draft_order"]["order"] = [r for r in new["draft_order"]["order"] if r in refs]  # somebody left the lobby: the rest keep their places
+    changes = []
+    if new["playoff_teams"] != old["playoff_teams"]:
+        changes.append({"field": "playoff_teams", "label": "Playoff teams", "from_text": friend_rules.say("playoff_teams", old["playoff_teams"]),
+                        "to_text": friend_rules.say("playoff_teams", new["playoff_teams"])})
+    live = [r for r in old["draft_order"]["order"] if r in refs]
+    if new["draft_order"]["mode"] != old["draft_order"]["mode"] or new["draft_order"]["order"] != live:
+        changes.append({"field": "draft_order", "label": "Draft order", "from_text": friend_rules.say("draft_order", old["draft_order"]),
+                        "to_text": friend_rules.say("draft_order", new["draft_order"])})
+    return new, changes
 
 
 # ---------------------------------------------------------------------- starting
@@ -198,11 +238,13 @@ def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
 
     lid = str(row["id"])
     t = fs.terms(row)
+    rules = friend_rules.stored(row)
     leagues.create_league({
         "id": lid, "name": str(row["name"])[:40], "variant": "private", "ranked": False, "status": "open", "cadence_hours": t["week_hours"],
-        "teams": t["teams"], "season_days": fs.season_weeks(t["teams"]), "opens_at": iso(now), "starts_at": iso(now), "next_due_at": None,
-        "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": int(row["seed"]), "created_at": iso(now),
+        "teams": t["teams"], "season_days": friend_rules.season_weeks(t["teams"], rules["playoff_teams"]), "opens_at": iso(now), "starts_at": iso(now),
+        "next_due_at": None, "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": int(row["seed"]), "created_at": iso(now),
         "host_user_id": str(row["host_user_id"]), "settings": {k: t[k] for k in fs.HOST_KEYS},
+        **({"rules": rules} if row.get("rules") else {}),  # only a lobby whose host set a rule has the column to copy
     })
     for m in lobbies.members([lid])[lid]:
         leagues.add_member({"league_id": lid, "user_id": str(m["user_id"]), "team_name": str(m["team_name"]), "tid": None, "status": "active",
@@ -307,7 +349,21 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
     out = dict(view)
     t = fs.terms(row)
     out["settings"] = {**fs.summary(t), "current": t, "editable": bool(view["is_host"] and not view["started"])}
-    out["season_weeks"] = fs.season_weeks(t["teams"])  # the lobby's own season_days assumes 17 weeks, which is a 12 team league
+    rules = friend_rules.stored(row)
+    out["season_weeks"] = friend_rules.season_weeks(t["teams"], rules["playoff_teams"])  # the lobby's own season_days assumes 17 weeks, which is a 12 team league
+    editable = bool(view["is_host"] and not view["started"])
+    refs = [friend_rules.member_ref(str(row["id"]), str(m["user_id"])) for m in lobby_members]
+    names = {r: str(m["team_name"]) for r, m in zip(refs, lobby_members)}
+    out["rules"] = {
+        "playoff_teams": {"current": rules["playoff_teams"], "text": friend_rules.say("playoff_teams", rules["playoff_teams"]), "editable": editable,
+                          "choices": friend_rules.options(t["teams"])["playoff_teams"]["choices"]},
+        "draft_order": {"current": rules["draft_order"]["mode"], "text": friend_rules.say("draft_order", rules["draft_order"]),
+                        "order": [r for r in rules["draft_order"]["order"] if r in names], "editable": editable,
+                        "choices": friend_rules.options(t["teams"])["draft_order"]["choices"]},
+        "locked": bool(view["started"]),
+    }
+    if not row.get("started_at"):  # an opaque id per person, so a page can order people before the seats exist
+        out["members"] = [{**m, "ref": ref} for m, ref in zip(out["members"], refs)]
     out["season_days"] = round(out["season_weeks"] * t["week_hours"] / 24)
     out["shared"] = is_shared(row) or not row.get("started_at")
     out["league_id"] = None
@@ -328,24 +384,47 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
     gone = any(str(m["user_id"]) == user_id and m.get("status") in GONE for m in everyone)
     host = str(league["host_user_id"]) if league and league.get("host_user_id") else ""
     mine = next((m for m in members if str(m["user_id"]) == user_id), None)
+    open_ids = [t for t in ((league or {}).get("open_seats") or []) if not any(str(m.get("tid") or "") == str(t) for m in members)]
     out.update({
-        "members": [{"team_name": _name(m, user_id) or "A manager", "is_host": str(m["user_id"]) == host, "is_you": str(m["user_id"]) == user_id}
-                    for m in members],
-        "seats_filled": len(members), "seats_open": 0, "ai_seats": max(0, int(row["teams"]) - len(members)), "can_start": False,
+        "members": [{"team_name": _name(m, user_id) or "A manager", "is_host": str(m["user_id"]) == host, "is_you": str(m["user_id"]) == user_id,
+                     "team_id": str(m["tid"]) if m.get("tid") else None} for m in members],
+        "seats_filled": len(members), "seats_open": len(open_ids), "ai_seats": max(0, int(row["teams"]) - len(members)), "can_start": False,
+        "open_seats": _open_seats(leagues, lid, open_ids, league) if open_ids else [],
+        "removed": any(str(m["user_id"]) == user_id and m.get("status") == "removed" for m in everyone),
         "is_host": host == user_id, "is_member": mine is not None, "left": gone, "game_id": None,
         "league_id": lid if mine is not None else None,
         "league_status": ({"open": "drafting"}.get(league["status"], league["status"]) if league else "starting"),
     })
     if mine is not None:
         try:
-            out["changes"] = read_changes(leagues, lid, members, user_id)
+            out["changes"] = read_changes(leagues, lid, members, user_id, everyone)
         except SimStoreError:
             out["changes"] = []
     return out
 
 
-def league_extras(league: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str, leagues: LeagueStore) -> dict[str, Any]:
-    """What a friend league's home adds for its members: the settings in words, who hosts, and the change log."""
+def _open_seats(leagues: LeagueStore, league_id: str, open_ids: list[Any], league: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+    """The seats a new person could take with the code: team id and team name only."""
+
+    if not open_ids or league is None or league.get("status") != "playing":
+        return []
+    try:
+        snap = core.get_snapshot(leagues, league_id)
+    except SimStoreError:
+        return []
+    return [{"team_id": str(t), "team_name": snap.team(str(t)).name} for t in sorted(open_ids, key=lambda t: (len(str(t)), str(t))) if str(t) in snap.tids]
+
+
+def rules_view(league: Mapping[str, Any]) -> dict[str, Any]:
+    r = friend_rules.stored(league)
+    return {"playoff_teams": {"current": r["playoff_teams"], "text": friend_rules.say("playoff_teams", r["playoff_teams"]), "locked": True},
+            "draft_order": {"current": r["draft_order"]["mode"], "text": friend_rules.say("draft_order", r["draft_order"]), "locked": True}}
+
+
+def league_extras(league: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str, leagues: LeagueStore, *, snap: Any = None,
+                  state: Any = None, names: Mapping[str, str] | None = None, now: datetime | None = None) -> dict[str, Any]:
+    """What a friend league's home adds for its members: the settings in words, who hosts, the change log, and the commissioner tools
+    (seats, clock, pause, and for the commissioner which tools work now). ``snap`` and ``state`` are there once the season has been drafted."""
 
     lid = str(league["id"])
     t = fs.terms(league, hours=int(league["cadence_hours"]))
@@ -353,11 +432,16 @@ def league_extras(league: Mapping[str, Any], members: list[Mapping[str, Any]], u
     host = str(league["host_user_id"]) if league.get("host_user_id") else ""
     host_row = next((m for m in active if str(m["user_id"]) == host), None)
     try:
-        changes = read_changes(leagues, lid, active, user_id)
+        changes = read_changes(leagues, lid, active, user_id, members)
     except SimStoreError:
         changes = []
-    return {"kind": "friends", "is_host": host == user_id, "host_team": _name(host_row, user_id),
-            "settings": {**fs.summary(t), "current": t, "editable": False}, "changes": changes}
+    out = {"kind": "friends", "is_host": host == user_id, "host_team": _name(host_row, user_id),
+           "settings": {**fs.summary(t), "current": t, "editable": False}, "changes": changes, "rules": rules_view(league)}
+    if snap is not None and state is not None and now is not None:
+        from modules.sim import friend_commissioner  # late: it reads this module
+
+        out["commissioner"] = friend_commissioner.block(league, members, user_id, snap, state, names or {}, now)
+    return out
 
 
 __all__ = ["enabled", "is_shared", "start", "edit_settings", "leave_started", "decorate", "league_extras", "settle_host", "settle_hosts",

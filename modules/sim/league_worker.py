@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 from urllib.parse import urlparse
 
-from modules.sim import friend_league
+from modules.sim import friend_clock, friend_league
 from modules.sim import league_core as core
 from modules.sim.league_store import LeagueStore, ServiceRoleLeagueBackend
 from modules.sim.store import SimStoreError
@@ -63,6 +63,10 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
             result["hosts_passed"] = friend_league.settle_hosts(league_store, moment)
         except SimStoreError:  # a friend-league table or column that is not there yet never stops the leagues that just ticked
             result["hosts_passed"] = 0
+        try:  # a pause that outlived its maximum ends by itself, so a host who vanished cannot strand a league
+            result["pauses_ended"] = friend_clock.resume_due(league_store, moment)
+        except SimStoreError:
+            result["pauses_ended"] = 0
     print(json.dumps({"enabled": True, **result}), file=out)
     return 1 if result["errors"] else 0
 
