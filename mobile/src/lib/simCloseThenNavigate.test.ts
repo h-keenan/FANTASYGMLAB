@@ -12,7 +12,8 @@ const files = [
 ];
 
 const CLOSER = /^\s*(close\(\)|onClose\(\)|dismiss\(\)|set\w+\((false|null)\));?\s*$/;
-const FOLLOW = /^\s*(on[A-Z]\w*\(|navigation\.\w+\(|setTimeout\()/;
+// Follow-ups that change the page or start work: navigation, tab / hub / home / more, open, run, start, customize, leave.
+const FOLLOW = /^\s*(on(Hub|AppHome|Tab|OpenTab|More|Open|Run|Start|StartGame|Customize|Leave|Exit|Back|Navigate)\w*\(|navigation\.\w+\(|setTimeout\()/;
 
 test("the guard covers the Sim files", () => {
   assert.ok(files.length > 40);

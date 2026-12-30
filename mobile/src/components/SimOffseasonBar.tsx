@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import BottomPill from './BottomPill';
+import ErrorState from './ErrorState';
 import FrostedBackdrop from './FrostedBackdrop';
 import Button from './Button';
 import type { SimCtx } from './SimGameParts';
@@ -130,11 +131,7 @@ export default function SimOffseasonBar({ ctx, onTab, orb, tab }: { ctx: SimCtx;
           </View>
         </View>
       ) : null}
-      {pending && loadState === 'failed' ? (
-        <AppText style={styles.reason} accessibilityRole="alert" testID="offseason-load-failed">
-          Could not load the offseason. Tap Retry.
-        </AppText>
-      ) : null}
+      {pending && loadState === 'failed' ? <ErrorState compact title="The offseason did not load" onRetry={retry} /> : null}
       {cta.note ? (
         <AppText style={styles.reason} testID="offseason-over-note">
           {cta.note}
