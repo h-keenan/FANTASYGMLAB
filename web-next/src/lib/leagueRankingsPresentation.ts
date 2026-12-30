@@ -141,6 +141,8 @@ export const RANK_BOARD_CONFIG: Record<
 /** The board's headline number as text: ages keep one decimal, scores are whole numbers. */
 export function boardScoreText(board: RankBoardKey, value: number | null | undefined): string {
   if (board === "age") return value == null || !Number.isFinite(value) ? "-" : value.toFixed(1);
+  // A team with no score is "N/A", never an invented "0".
+  if (value == null || !Number.isFinite(value)) return "N/A";
   return formatScore(value);
 }
 

@@ -67,3 +67,22 @@ export function createSingleFlight(enabled: boolean = RACE_GUARDS_ENABLED): Sing
     },
   };
 }
+
+export interface ConfirmedValue<T> {
+  get(): T | null;
+  set(value: T): void;
+}
+
+/**
+ * The last answer the server confirmed, for optimistic saves. When saves overlap, the value on screen before a failed save
+ * may itself be a change that never saved, so a failed save goes back to this instead.
+ */
+export function createConfirmedValue<T>(): ConfirmedValue<T> {
+  let value: T | null = null;
+  return {
+    get: () => value,
+    set(next) {
+      value = next;
+    },
+  };
+}

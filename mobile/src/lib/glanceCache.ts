@@ -41,6 +41,19 @@ export function isCacheableGlance(data: LeaguesGlanceResponse | null | undefined
   return !!data && data.is_premium === true && Array.isArray(data.leagues) && data.leagues.length > 0;
 }
 
+/**
+ * What to show after a refresh answered. An answer where every league failed to load is a failed refresh: the last good
+ * cards stay and `failed` says so. Any other answer replaces them, so an archived or removed league never lingers.
+ */
+export function glanceAfterRefresh(
+  current: LeaguesGlanceResponse | null,
+  result: LeaguesGlanceResponse,
+): { data: LeaguesGlanceResponse; failed: boolean } {
+  const failedCount = (result.failed_leagues ?? []).length;
+  const failed = failedCount > 0 && !isCacheableGlance(result);
+  return { data: failed && current ? current : result, failed };
+}
+
 export function createGlanceCache(deps: {
   store: GlanceStore;
   fetchGlance: () => Promise<LeaguesGlanceResponse>;

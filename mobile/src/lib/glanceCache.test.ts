@@ -7,6 +7,7 @@ import {
   GLANCE_CACHE_MAX_AGE_MS,
   GLANCE_SKELETON_CAP,
   createGlanceCache,
+  glanceAfterRefresh,
   glanceSkeletonCount,
   type GlanceStore,
 } from './glanceCache.ts';
@@ -107,4 +108,15 @@ test('corrupt storage and reset are safe', async () => {
   await c.refresh();
   c.reset();
   assert.equal(c.peek(), null);
+});
+
+test('glanceAfterRefresh: a refresh where every league failed keeps the last good cards, any other answer replaces them', () => {
+  const good = resp(3);
+  const allFailed = resp(0, { failed_leagues: [{ league_id: 'L0', league_name: 'A', reason: 'unavailable' }] });
+  const empty = resp(0);
+  const fewer = resp(2);
+  assert.deepEqual(glanceAfterRefresh(good, allFailed), { data: good, failed: true });
+  assert.deepEqual(glanceAfterRefresh(null, allFailed), { data: allFailed, failed: true });
+  assert.deepEqual(glanceAfterRefresh(good, empty), { data: empty, failed: false });
+  assert.deepEqual(glanceAfterRefresh(good, fewer), { data: fewer, failed: false });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createLatestGate, createSingleFlight } from "./latestRequest";
+import { createConfirmedValue, createLatestGate, createSingleFlight } from "./latestRequest";
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
@@ -74,5 +74,14 @@ describe("createSingleFlight", () => {
     const d = deferred<number>();
     guard.run(() => d.promise);
     expect(guard.run(() => Promise.resolve(1))).toBeDefined();
+  });
+});
+
+describe("createConfirmedValue", () => {
+  it("is empty until the server answers, then holds the newest confirmed value", () => {
+    const confirmed = createConfirmedValue<string>();
+    expect(confirmed.get()).toBeNull();
+    confirmed.set("saved lineup");
+    expect(confirmed.get()).toBe("saved lineup");
   });
 });
