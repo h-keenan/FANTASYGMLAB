@@ -13,7 +13,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import AppText from '../components/AppText';
 import ProgressiveRows from '../components/ProgressiveRows';
 import FreshnessLabel from '../components/FreshnessLabel';
-import { SkeletonPage } from '../components/Skeleton';
+import { SkeletonList, SkeletonPage } from '../components/Skeleton';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
@@ -344,7 +344,7 @@ function WhatIf({ leagueId, lens, data, colors, styles }: Omit<Shared, 'refreshR
               onChangeText={setSearch}
               autoCorrect={false}
             />
-            {searchState.pending ? <AppText style={styles.muted}>Searching...</AppText> : null}
+            {searchState.pending ? <SkeletonList label="matching players" count={2} /> : null}
             {searchState.failed ? (
               <RefreshFailedStrip text="Couldn't search every player." onRetry={() => setSearchAttempt((n) => n + 1)} testID="games-search-failed" />
             ) : null}

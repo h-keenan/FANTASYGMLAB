@@ -7,7 +7,7 @@ import { useMutation } from '@tanstack/react-query';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
-import { SkeletonText } from './Skeleton';
+import { SkeletonList, SkeletonText } from './Skeleton';
 import Button from './Button';
 import DashboardStatRow from './DashboardStatRow';
 import DraftPickAssetRow from './DraftPickAssetRow';
@@ -426,7 +426,7 @@ function VetoBuilder({ leagueId, lens, pool, styles }: { leagueId: string; lens:
                     />
                   ))
                 : searchState.pending
-                  ? <AppText style={styles.muted}>Searching...</AppText>
+                  ? <SkeletonList label="matching players" count={3} />
                   : searchState.failed
                     ? <RefreshFailedStrip text="Couldn't search every player." onRetry={() => setSearchAttempt((n) => n + 1)} testID="veto-search-failed" />
                     : <AppText style={styles.muted}>No players to add.</AppText>}

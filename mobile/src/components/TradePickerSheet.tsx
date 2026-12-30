@@ -8,6 +8,7 @@ import DraftPickAssetRow from './DraftPickAssetRow';
 import Input from './Input';
 import PlayerIdentityRow from './PlayerIdentityRow';
 import RefreshFailedStrip from './RefreshFailedStrip';
+import { SkeletonList } from './Skeleton';
 import SegmentedTabBar from './SegmentedTabBar';
 import { Sheet } from './Sheet';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -269,7 +270,7 @@ export default function TradePickerSheet<T = unknown>({
                 initialNumToRender={14}
                 ListEmptyComponent={
                   state.tab === 'players' && state.query && searching ? (
-                    <AppText style={styles.empty}>Searching...</AppText>
+                    <SkeletonList label="matching players" count={3} />
                   ) : state.tab === 'players' && state.query && searchFailed ? (
                     onRetrySearch ? (
                       <RefreshFailedStrip text="Couldn't search every player." onRetry={onRetrySearch} testID="picker-search-failed" />
