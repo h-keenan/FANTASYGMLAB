@@ -6,6 +6,7 @@ import ConfirmInPlace from './ConfirmInPlace';
 import ListRow from './ListRow';
 import { FriendChanges, FriendSettingsSummary, useFriendStyles } from './SimFriendSettings';
 import Surface from './GlassCard';
+import Tag from './Tag';
 import { api } from '../lib/api';
 import {
   FRIEND_DRAFTING_BODY,
@@ -20,6 +21,7 @@ import {
 } from '../lib/simFriendLeague';
 import { COMMISSIONER_ENTRY_NOTE, COMMISSIONER_TITLE, commissionerEntryShown, friendPauseBanner } from '../lib/simFriendCommissioner';
 import { ruleLines } from '../lib/simFriendRules';
+import { TRADES_TITLE, tradesEntryBadge, tradesEntryLine, tradesEntryShown, type TradeCounters } from '../lib/simFriendTrades';
 
 /**
  * Friend league extras shared by the lobby and the league pages, app side: the drafting card, the league's host, settings and change
@@ -47,6 +49,17 @@ export function FriendPausedBanner({ league, friend }: { league: { paused?: bool
   return (
     <Surface>
       <AppText style={styles.body} testID="friend-paused" accessibilityLiveRegion="polite">{text}</AppText>
+    </Surface>
+  );
+}
+
+/** The way to the trade screen, with the offers that wait for you first. Draws nothing when trades are off. */
+export function FriendTradesRow({ friend, trades, onTrades }: { friend: FriendLeagueExtras; trades?: TradeCounters | null; onTrades: () => void }) {
+  if (!trades || !tradesEntryShown(trades)) return null;
+  const badge = tradesEntryBadge(trades);
+  return (
+    <Surface padding="none">
+      <ListRow title={TRADES_TITLE} subtitle={tradesEntryLine(trades, friend.is_host)} trailing={badge ? <Tag label={badge} tone="accent" /> : undefined} onPress={onTrades} divider={false} testID="trades-entry" />
     </Surface>
   );
 }

@@ -21,7 +21,7 @@ import Tag from './Tag';
 import { useNotice } from './NoticeToast';
 import { LeagueScroll, NotOpen, ReportReasonChips, useLeagueStyles } from './SimLeagueChrome';
 import { SeasonResult, SimRankCard } from './SimLeagueRankViews';
-import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner } from './SimFriendLeagueParts';
+import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner, FriendTradesRow } from './SimFriendLeagueParts';
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
 import { ReactionRow, useReactions } from './SimReactions';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -91,6 +91,7 @@ import {
   type LeagueSummary,
 } from '../lib/simLeagues';
 import type { LeagueResult } from '../lib/simLeagueRanks';
+import type { TradeCounters } from '../lib/simFriendTrades';
 import { radii, spacing, FS } from '../theme';
 
 export { LeagueScroll, NotOpen, ReportReasonChips, useLeagueStyles };
@@ -112,7 +113,7 @@ export function LeaguePlayerRow({ player, action, subtitle, onPress, divider }: 
     <ListRow
       avatar={<LeaguePlayerPhoto player={player} />}
       title={player.name}
-      subtitle={status ? `${sub} · ${status}` : sub}
+      subtitle={sub}
       trailing={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           <PositionBadge position={player.pos} />
@@ -124,7 +125,7 @@ export function LeaguePlayerRow({ player, action, subtitle, onPress, divider }: 
       chevron={false}
       onPress={onPress}
       divider={divider}
-      accessibilityLabel={`${player.name}, ${player.pos}, ${sub}`}
+      accessibilityLabel={[player.name, player.pos, sub, status].filter(Boolean).join(', ')}
     />
   );
 }
@@ -320,7 +321,7 @@ function LeagueList({ leagues, now, onOpen }: { leagues: LeagueSummary[]; now: n
 
 // ------------------------------------------------------------------------------------------------- one league
 
-export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLeague, onCommissioner }: { id: string; onLeft: () => void; onLineup: () => void; onPlayers: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void }) {
+export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLeague, onCommissioner, onTrades }: { id: string; onLeft: () => void; onLineup: () => void; onPlayers: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void; onTrades: () => void }) {
   const res = useLeagueLoad(
     useCallback(() => api.getLeagueHome(id), [id]),
     (d) => (d.league as { next_due_at?: string | null } | undefined)?.next_due_at ?? (d.league as { starts_at?: string | null } | undefined)?.starts_at ?? null,
@@ -348,7 +349,7 @@ export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLea
     return (
       <LeagueScroll onRefresh={res.reload}>
         {strip}
-        {screen === 'final' ? <FinalView id={id} day={day} friend={friend} result={res.data.result} reload={res.reload} onLeft={onLeft} onOpenLeague={onOpenLeague} onCommissioner={onCommissioner} /> : <DayView id={id} day={day} friend={friend} reload={res.reload} onLineup={onLineup} onPlayers={onPlayers} onLeft={onLeft} onCommissioner={onCommissioner} />}
+        {screen === 'final' ? <FinalView id={id} day={day} friend={friend} trades={res.data.trades ?? null} result={res.data.result} reload={res.reload} onLeft={onLeft} onOpenLeague={onOpenLeague} onCommissioner={onCommissioner} onTrades={onTrades} /> : <DayView id={id} day={day} friend={friend} trades={res.data.trades ?? null} reload={res.reload} onLineup={onLineup} onPlayers={onPlayers} onLeft={onLeft} onCommissioner={onCommissioner} onTrades={onTrades} />}
       </LeagueScroll>
     );
   }
@@ -484,7 +485,7 @@ function AiSeatMark() {
   );
 }
 
-function DayView({ id, day, friend, reload, onLineup, onPlayers, onLeft, onCommissioner }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; reload: () => void; onLineup: () => void; onPlayers: () => void; onLeft: () => void; onCommissioner: () => void }) {
+function DayView({ id, day, friend, trades, reload, onLineup, onPlayers, onLeft, onCommissioner, onTrades }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; reload: () => void; onLineup: () => void; onPlayers: () => void; onLeft: () => void; onCommissioner: () => void; onTrades: () => void }) {
   const styles = useLeagueStyles();
   const now = useNow();
   const notify = useNotice();
@@ -561,6 +562,7 @@ function DayView({ id, day, friend, reload, onLineup, onPlayers, onLeft, onCommi
           </View>
         </Surface>
       ) : null}
+      {friend ? <FriendTradesRow friend={friend} trades={trades} onTrades={onTrades} /> : null}
       <SectionHeading title="Standings" caption={standingsNote(day)} />
       <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
       {friend ? <FriendLeagueInfo friend={friend} onCommissioner={onCommissioner} /> : null}
@@ -570,7 +572,7 @@ function DayView({ id, day, friend, reload, onLineup, onPlayers, onLeft, onCommi
   );
 }
 
-function FinalView({ id, day, friend, result, reload, onLeft, onOpenLeague, onCommissioner }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; result: LeagueResult | null | undefined; reload: () => void; onLeft: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void }) {
+function FinalView({ id, day, friend, trades, result, reload, onLeft, onOpenLeague, onCommissioner, onTrades }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; result: LeagueResult | null | undefined; reload: () => void; onLeft: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void; onTrades: () => void }) {
   const styles = useLeagueStyles();
   const mates = friend !== null || isFriendLeague(day.league);
   const [reporting, setReporting] = useState(false);
@@ -590,6 +592,7 @@ function FinalView({ id, day, friend, result, reload, onLeft, onOpenLeague, onCo
           <Button label={mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE} variant="secondary" onPress={onLeft} />
         </View>
       </Surface>
+      {friend ? <FriendTradesRow friend={friend} trades={trades} onTrades={onTrades} /> : null}
       {friend ? <FriendLeagueInfo friend={friend} onCommissioner={onCommissioner} /> : null}
       <SectionHeading title="Final table" />
       <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />

@@ -58,7 +58,7 @@ export function LeaguePlayerRow({ player, trailing, subtitle, onPress }: { playe
       avatar={<LeaguePlayerPhoto player={player} />}
       title={player.name}
       titleExtra={<PositionBadge position={player.pos} />}
-      subtitle={status ? `${sub} · ${status}` : sub}
+      subtitle={sub}
       trailing={
         <span className="flex items-center gap-2">
           {status ? <Tag label={status} tone={player.status === "out" ? "caution" : "neutral"} /> : null}
@@ -68,7 +68,7 @@ export function LeaguePlayerRow({ player, trailing, subtitle, onPress }: { playe
       }
       chevron={false}
       onPress={onPress}
-      ariaLabel={`${player.name}, ${player.pos}, ${sub}`}
+      ariaLabel={[player.name, player.pos, sub, status].filter(Boolean).join(", ")}
     />
   );
 }

@@ -5,6 +5,7 @@
 // Only what the server sends is shown. Ranks, the leaderboard and public profiles live in simLeagueRanks.ts.
 import { simGradeCompare, type SimGradeInput } from "./simGrade.ts";
 import type { FriendLeagueExtras } from "./simFriendLeague.ts";
+import type { TradeCounters } from "./simFriendTrades.ts";
 import type { LeagueResult } from "./simLeagueRanks.ts";
 import type { ReactionsBlock } from "./simReactions.ts";
 import { simHeadshotId, simSlotAccepts, simSlotLabels, type SimPos, type SimSlot } from "./simGame.ts";
@@ -159,6 +160,8 @@ export interface LeagueHomeResponse extends LeagueEnvelope {
   result?: LeagueResult | null;
   /** Only on a friend league: host, settings in words and the change log. */
   friend?: FriendLeagueExtras;
+  /** Only on a friend league with trades between people on: offers to answer, offers out, trades waiting for the commissioner. */
+  trades?: TradeCounters;
   reactions?: ReactionsBlock;
 }
 

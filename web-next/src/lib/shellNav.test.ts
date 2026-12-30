@@ -76,6 +76,7 @@ describe("route to tab mapping", () => {
     expect(shellActiveTab("/gm-game", false)).toBe("sim");
     expect(shellActiveTab("/sim-leagues/r1/lineup", false)).toBe("sim");
     expect(shellActiveTab("/sim-leagues/r1/commissioner", false)).toBe("sim");
+    expect(shellActiveTab("/sim-leagues/r1/trades", false)).toBe("sim");
     expect(shellActiveTab("/sim-leagues/leaderboard", false)).toBe("sim");
     expect(shellActiveTab("/sim-leagues/profile/abc", false)).toBe("sim");
     expect(shellActiveTab("/sim-lobby", false)).toBe("sim");
@@ -111,6 +112,7 @@ describe("shellParent (back label)", () => {
     for (const c of [ctx, { leagueId: null, leagueName: "" }]) {
       expect(shellParent("/sim-leagues/r1/lineup", c)).toEqual({ label: "League", href: "/sim-leagues/r1" });
       expect(shellParent("/sim-leagues/r1/commissioner", c)).toEqual({ label: "League", href: "/sim-leagues/r1" });
+      expect(shellParent("/sim-leagues/r1/trades", c)).toEqual({ label: "League", href: "/sim-leagues/r1" });
       expect(shellParent("/sim-leagues/r1", c)).toEqual({ label: "Leagues", href: "/sim-leagues" });
       expect(shellParent("/sim-leagues", c)).toEqual({ label: "Fantasy Sim", href: "/gm-game" });
       expect(shellParent("/sim-leagues/leaderboard", c)).toEqual({ label: "Leagues", href: "/sim-leagues" });
