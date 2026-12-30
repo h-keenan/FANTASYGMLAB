@@ -1,0 +1,91 @@
+// Fixture answers for /v1/sim/leagues* (web only). Used by the league page tests and handy for review pictures: intercept the
+// requests of a running site and answer with these (see docs in the PR notes). Names are made up; nothing here is real data.
+import type {
+  LeagueDayResponse,
+  LeagueFreeAgentsResponse,
+  LeagueLineupResponse,
+  LeagueListResponse,
+  LeagueLobbyResponse,
+  LeaguePlayer,
+  LeagueStanding,
+  LeagueSummary,
+} from "./simLeagues";
+
+export const FIXTURE_NOW = Date.parse("2027-01-05T15:00:00Z");
+
+export function leagueSummary(over: Partial<LeagueSummary> = {}): LeagueSummary {
+  return {
+    id: "11111111-1111-4111-8111-111111111111", name: "Ranked Jan 4", ranked: true, status: "open", teams: 12, season_days: 17, cadence_hours: 24,
+    people: 7, ai_seats: 5, seats_open: 5, opens_at: "2027-01-04T00:00:00Z", starts_at: "2027-01-10T01:00:00Z", game_time_utc: "01:00",
+    is_member: false, team_name: null, name_hidden: false, day: 0, next_due_at: "2027-01-10T01:00:00Z", ...over,
+  };
+}
+
+export const openList: LeagueListResponse = { ok: true, reason: "", leagues: [leagueSummary()] };
+export const emptyList: LeagueListResponse = { ok: true, reason: "", leagues: [] };
+
+export function lobby(over: Partial<LeagueLobbyResponse> = {}): LeagueLobbyResponse {
+  const names = ["Lakeside Lumberjacks", "Harbor Foxes", "Pike Street Owls", "Copper Ridge Bison"];
+  return {
+    ok: true, reason: "", league: leagueSummary({ is_member: true, team_name: names[0], people: 4, ai_seats: 8, seats_open: 8 }),
+    lobby: {
+      people: 4, ai_seats: 8,
+      seats: [
+        ...names.map((name, i) => ({ seat: i + 1, kind: "person" as const, name, is_you: i === 0, name_hidden: false })),
+        ...Array.from({ length: 8 }, (_, i) => ({ seat: i + 5, kind: "ai" as const, name: null, is_you: false, name_hidden: false })),
+      ],
+    },
+    ...over,
+  };
+}
+
+const TEAMS = ["Pike Street Owls", "Harbor Foxes", "Lakeside Lumberjacks", "Copper Ridge Bison", "Granite Lake Otters", "Saltmarsh Kestrels", "Northgate Wolves", "Redwood Badgers", "Ironbark Ferrets", "Mossy Creek Herons", "Tidewater Cranes", "Vale Street Comets"];
+export function standings(): LeagueStanding[] {
+  return TEAMS.map((name, i) => ({
+    rank: i + 1, team_id: String(i + 1), name, wins: 8 - Math.floor(i / 2), losses: 1 + Math.floor(i / 2), ties: 0, pf: 900 - i * 20, pa: 800 + i * 10, streak: "W1",
+    playoff_seed: i < 6 ? i + 1 : null, playoff_status: null, is_you: name === "Lakeside Lumberjacks", is_person: i % 3 === 0 || name === "Lakeside Lumberjacks",
+  }));
+}
+
+export function day(over: Partial<LeagueDayResponse> = {}): LeagueDayResponse {
+  const rows = standings();
+  return {
+    ok: true, reason: "",
+    league: { id: "11111111-1111-4111-8111-111111111111", name: "Ranked Jan 4", status: "playing", ranked: true, season_days: 17, day: 9, week: 9, phase: "regular", game_time_utc: "01:00", next_due_at: "2027-01-06T01:00:00Z", commands_close_at: "2027-01-06T00:55:00Z", champion: null, champion_team_id: null },
+    you: { team_id: "3", team_name: "Lakeside Lumberjacks", name_hidden: false, mode: "human", roster_size: 16, record: rows[2] },
+    tonight: { kind: "game", opponent: { team_id: "8", name: "Redwood Badgers", is_person: false }, home: true },
+    last_result: { week: 8, kind: "regular", you: { opponent: "Pike Street Owls", your_pts: 118, opp_pts: 104, result: "win" } },
+    standings: rows,
+    ...over,
+  };
+}
+
+export const player = (id: string, name: string, pos: LeaguePlayer["pos"], grade: LeaguePlayer["grade"], status: LeaguePlayer["status"] = "healthy"): LeaguePlayer => ({ id, name, pos, team: "KC", status, grade, grade_range: null, grade_uncertain: false });
+
+export function lineup(over: Partial<LeagueLineupResponse> = {}): LeagueLineupResponse {
+  return {
+    ok: true, reason: "", week: 9, set_by_hand: false,
+    slots: [
+      { slot: "QB", player: player("q1", "Quinn Parker", "QB", "B+") },
+      { slot: "RB", player: player("r1", "Rory Banks", "RB", "A-") },
+      { slot: "RB", player: player("r2", "Ray Dunn", "RB", "C+", "out") },
+      { slot: "WR", player: player("w1", "Wes Hill", "WR", "B") },
+      { slot: "WR", player: player("w2", "Will Ames", "WR", "B-") },
+      { slot: "TE", player: player("t1", "Tom Grant", "TE", "C") },
+      { slot: "FLEX", player: null },
+    ],
+    bench: [player("w3", "Walt Reed", "WR", "C+"), player("r3", "Reid Cole", "RB", "B-")],
+    claims: [{ id: "c10", add: player("w9", "Wade Moss", "WR", "B"), drop: player("t2", "Tad Wells", "TE", "D"), start_slot: null }],
+    ...over,
+  };
+}
+
+export function freeAgents(over: Partial<LeagueFreeAgentsResponse> = {}): LeagueFreeAgentsResponse {
+  const items = [player("f1", "Finn Ross", "WR", "B+"), player("f2", "Fox Dale", "RB", "B"), player("f3", "Flynn Hart", "TE", "C+")].map((p) => ({ ...p, claim_queued: false }));
+  const l = lineup();
+  return {
+    ok: true, reason: "", week: 9, items, total: 3, page: 1, page_size: 25,
+    roster: { size: 16, limit: 16, drop_candidates: [...l.slots.map((s) => s.player).filter((p): p is LeaguePlayer => !!p), ...l.bench].map((p) => ({ ...p, starting: false, being_dropped: false })) },
+    ...over,
+  };
+}

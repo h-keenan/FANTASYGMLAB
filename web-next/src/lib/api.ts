@@ -7,6 +7,7 @@ import { normalizeProspectProfile, type ProspectLastSeason, type ProspectProfile
 import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normalizeCommissionerIntegrity, normalizeCommunityTrades, normalizeLeagueRosters, normalizeLeagueTeamProfiles, normalizeSharedCommunityTrades } from "./apiDefaults";
 import type { SimNotificationsResponse } from "@/lib/simNotifications";
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from "@/lib/simLobby";
+import type { LeagueCommandResponse, LeagueEnvelope, LeagueFreeAgentsResponse, LeagueHomeResponse, LeagueJoinResponse, LeagueLineupResponse, LeagueListResponse, LeagueOptions } from "./simLeagues";
 import type { AgeCheckEnvelope, FriendCreateBody, FriendEnvelope, FriendOptions, FriendPreview, FriendReportBody, LearnProgressEnvelope } from "@/lib/friendLeagues";
 import { env } from "./env";
 import { recordServerOutcome } from "./serverReachability";
@@ -5560,6 +5561,27 @@ export const api = {
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/enter`, { method: "POST", jsonBody: {} }),
   deleteSimLobby: (code: string) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`, { method: "DELETE" }),
+  // Shared ("ranked") Fantasy Sim leagues: modules/sim/league_api.py. Off (404) unless SIM_LEAGUES_ENABLED; every other answer is 200 with `ok` and a `reason`.
+  getLeagueOptions: () => authorizedRequest<LeagueOptions>("/v1/sim/leagues/options"),
+  listMyLeagues: () => authorizedRequest<LeagueListResponse>("/v1/sim/leagues/mine"),
+  listOpenLeagues: () => authorizedRequest<LeagueListResponse>("/v1/sim/leagues"),
+  getLeagueHome: (id: string) => authorizedRequest<LeagueHomeResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}`),
+  joinLeague: (id: string, teamName: string) =>
+    authorizedRequest<LeagueJoinResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/join`, { method: "POST", jsonBody: { team_name: teamName } }),
+  leaveLeague: (id: string) => authorizedRequest<LeagueEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/leave`, { method: "POST", jsonBody: {} }),
+  getLeagueLineup: (id: string) => authorizedRequest<LeagueLineupResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/lineup`),
+  getLeagueFreeAgents: (id: string, q: { q?: string; pos?: string; page?: number; pageSize?: number }) => {
+    const params = new URLSearchParams();
+    if (q.q) params.set("q", q.q);
+    if (q.pos) params.set("pos", q.pos);
+    params.set("page", String(q.page ?? 1));
+    params.set("page_size", String(q.pageSize ?? 25));
+    return authorizedRequest<LeagueFreeAgentsResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/free-agents?${params.toString()}`);
+  },
+  sendLeagueCommand: (id: string, body: Record<string, unknown>) =>
+    authorizedRequest<LeagueCommandResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/commands`, { method: "POST", jsonBody: body }),
+  reportLeagueName: (id: string, teamId: string, reason: string) =>
+    authorizedRequest<LeagueEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/report-name`, { method: "POST", jsonBody: { team_id: teamId, reason } }),
   // Friends leagues (the beginner path): modules/sim/friends.py. Every answer is 200 with `ok` and a `reason`; production answers
   // `friend_leagues_unavailable` until the feature is on, and the screens then show nothing new.
   getFriendOptions: () => authorizedRequest<FriendOptions>("/v1/sim/friend-leagues/options"),

@@ -132,7 +132,15 @@ export interface LeagueLobbyResponse extends LeagueEnvelope {
   lobby: LeagueLobby;
 }
 
-export type LeagueHomeResponse = LeagueEnvelope & Partial<Omit<LeagueDayResponse, keyof LeagueEnvelope>> & { lobby?: LeagueLobby; league?: LeagueSummary | LeagueDayInfo };
+/** What GET /leagues/{id} answers: a lobby for a league not started (or cancelled), the day page once it plays. */
+export interface LeagueHomeResponse extends LeagueEnvelope {
+  league?: LeagueSummary | LeagueDayInfo;
+  lobby?: LeagueLobby;
+  you?: LeagueDayResponse["you"];
+  tonight?: LeagueTonight | null;
+  last_result?: LeagueLastResult | null;
+  standings?: LeagueStanding[];
+}
 
 export interface LeaguePlayer extends SimGradeInput {
   id: string;
@@ -170,6 +178,12 @@ export interface LeagueDropCandidate extends LeaguePlayer {
 
 export interface LeagueFreeAgent extends LeaguePlayer {
   claim_queued: boolean;
+}
+
+export interface LeagueCommandResponse extends LeagueEnvelope {
+  week?: number;
+  duplicate?: boolean;
+  next_due_at?: string;
 }
 
 export interface LeagueFreeAgentsResponse extends LeagueEnvelope {
@@ -211,8 +225,12 @@ export function leagueScreen(res: LeagueHomeResponse | null | undefined): League
   return info.status === "complete" ? "final" : "day";
 }
 
-export function isDayResponse(res: LeagueHomeResponse): res is LeagueDayResponse {
-  return !!res.ok && !res.lobby && Array.isArray(res.standings);
+export function asDay(res: LeagueHomeResponse): LeagueDayResponse | null {
+  return res.ok && !res.lobby && res.league && res.you && Array.isArray(res.standings) ? (res as LeagueDayResponse) : null;
+}
+
+export function asLobby(res: LeagueHomeResponse): LeagueLobbyResponse | null {
+  return res.ok && res.lobby && res.league ? (res as LeagueLobbyResponse) : null;
 }
 
 // ------------------------------------------------------------------------------------------------------------- words
