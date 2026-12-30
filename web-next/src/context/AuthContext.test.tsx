@@ -12,6 +12,8 @@ const getSession = vi.fn();
 const onAuthStateChange = vi.fn();
 
 vi.mock("@/lib/supabase", () => ({
+  readStoredSession: () => null,
+  signOutHere: vi.fn(),
   supabase: {
     auth: {
       signInWithPassword: (...args: unknown[]) => signInWithPassword(...args),

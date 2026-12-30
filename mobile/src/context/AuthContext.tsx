@@ -37,7 +37,8 @@ import { identifyRevenueCatUser, signOutRevenueCatUser } from '../lib/revenuecat
 import { syncLastLeagueFromServer } from '../lib/lastLeague';
 import { forgetPushTokenForUserChange, syncPushToken, unregisterCurrentPushToken } from '../lib/pushNotifications';
 import { unregisterThenDropSession } from '../lib/pushHandoffCore';
-import { supabase } from '../lib/supabase';
+import { sessionToKeep } from '../lib/sessionLookup';
+import { readStoredSession, signOutHere, supabase } from '../lib/supabase';
 import { useDensity } from './DensityContext';
 import { useExperienceLevel } from './ExperienceLevelContext';
 import { normalizeExperienceLevel } from '../lib/experienceCopy';
@@ -165,11 +166,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       lastHandledUserIdRef.current = await readStoredAuthScopeUserId(AsyncStorage);
       if (!isMounted) return;
 
-      // A rejected read is a signed-out start, never a loading state that never ends.
-      const data = await supabase.auth.getSession().then(
-        (r) => r.data,
-        () => ({ session: null }),
+      // A failed read is never an endless loading state, and never a sign-out while the saved sign-in is still there (lib/sessionLookup.ts).
+      const found = await supabase.auth.getSession().then(
+        (r) => r.data.session,
+        () => null,
       );
+      const data = { session: sessionToKeep({ event: null, found, stored: found ? null : await readStoredSession() }) };
       if (!isMounted) return;
       const nextUserId = data.session?.user?.id ?? null;
       await handleAuthenticatedUserId(nextUserId);
@@ -186,9 +188,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
 
     const { data: subscription } = supabase.auth.onAuthStateChange(
-      (event, nextSession) => {
-        const nextUserId = nextSession?.user?.id ?? null;
+      (event, eventSession) => {
         void (async () => {
+          const nextSession = sessionToKeep({
+            event,
+            found: eventSession,
+            stored: eventSession || event === 'SIGNED_OUT' ? null : await readStoredSession(),
+          });
+          const nextUserId = nextSession?.user?.id ?? null;
           if (!isMounted) return;
           await handleAuthenticatedUserId(nextUserId);
           if (!isMounted) return;
@@ -327,6 +334,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         void run.then(clear, clear);
         return run;
       },
+      // This device only: signing out on the phone must not end the sign-in on the website, or the other way round.
       signOut: async () => {
         userSignOutRef.current = true;
         // Push-token unregistering needs the still-active session/access
@@ -336,7 +344,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           unregisterPush: unregisterCurrentPushToken,
           dropSession: async () => {
         try {
-          await supabase.auth.signOut();
+          await signOutHere();
+          sessionRef.current = null;
+          setSession(null);
           await signOutRevenueCatUser();
         } finally {
           // Requirement 1: always clear authenticated/persisted query
@@ -384,7 +394,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           unregisterPush: unregisterCurrentPushToken,
           dropSession: async () => {
         try {
-          await supabase.auth.signOut();
+          await signOutHere();
+          sessionRef.current = null;
+          setSession(null);
           await signOutRevenueCatUser();
         } finally {
           await clearAuthenticatedQueryCache();
