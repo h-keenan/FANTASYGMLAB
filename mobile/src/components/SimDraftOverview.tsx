@@ -13,6 +13,7 @@ import { MotionIn } from './Motion';
 import { Sheet } from './Sheet';
 import { SimDraftGrid } from './SimDraftGrid';
 import { shortPlayerName } from '../lib/playerNameDisplay';
+import { DASHED_BORDER } from '../lib/dashedBorder';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { simDraftBoardParts, simDraftMiniBoard, simDraftMiniWindow, simDraftPickChip, simTeamNickname, simDraftProgress, simDraftRecentPicks, simRookieMiniBoard, simRookieRecentCards, simRookieRecentChips, type SimMiniCell, type SimRecentPickCard, type SimSurvival } from '../lib/simDraft';
 import type { SimDraftState, SimGamePlayer } from '../lib/simGame';
@@ -140,7 +141,7 @@ export function SimMiniBoard({ rows, from, to }: { rows: SimMiniCell[][]; from: 
                 key={cell.key}
                 style={[
                   styles.cell,
-                  cell.pos ? { backgroundColor: positionColor(cell.pos, isDark, colors.borderStrong) } : { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border },
+                  cell.pos ? { backgroundColor: positionColor(cell.pos, isDark, colors.borderStrong) } : { borderWidth: 1, borderStyle: DASHED_BORDER, borderColor: colors.border },
                   cell.clock && { borderWidth: 2, borderStyle: 'solid', borderColor: colors.accent },
                   cell.you && !cell.clock && { borderWidth: 1.5, borderStyle: 'solid', borderColor: colors.accent },
                 ]}

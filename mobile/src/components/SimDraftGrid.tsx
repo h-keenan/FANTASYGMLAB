@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import EmptyState from './EmptyState';
 import { SimDraftEmblem } from './SimDraftHero';
+import { DASHED_BORDER } from '../lib/dashedBorder';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { simDraftBoardGrid } from '../lib/simDraft';
 import { simPlayerAnatomyRef, type SimDraftState, type SimGamePlayer } from '../lib/simGame';
@@ -91,7 +92,7 @@ function createStyles(colors: ThemeColors) {
     cellWrap: { width: COL, padding: 2 },
     cell: { height: 44, borderRadius: radii.sm, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.xs },
     cellText: { flex: 1, minWidth: 0 },
-    empty: { justifyContent: 'center', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, borderStyle: 'dashed' },
+    empty: { justifyContent: 'center', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, borderStyle: DASHED_BORDER },
     cellName: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary },
     cellMeta: { fontSize: FS.caption, color: colors.textTertiary },
   });

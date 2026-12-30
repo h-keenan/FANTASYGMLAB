@@ -16,6 +16,7 @@ import { SimLeaguePlayersView, SimLeagueTeamsView } from './SimLeagueWho';
 import { SkeletonCard } from './Skeleton';
 import { SimSectionTitle, SimSheet, SimTeamLink, SimTeamOpenContext, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
 import ToneBadge from './ToneBadge';
+import { DASHED_BORDER } from '../lib/dashedBorder';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import {
@@ -55,7 +56,7 @@ export function SimStandingsList({ rows, playoffTeams }: { rows: SimStandingRow[
               <View
                 style={[
                   row.is_you && { backgroundColor: colors.accentMuted },
-                  v.cut && { borderBottomWidth: 2, borderStyle: 'dashed', borderBottomColor: colors.success },
+                  v.cut && { borderBottomWidth: 2, borderStyle: DASHED_BORDER, borderBottomColor: colors.success },
                 ]}
               >
                 <ListRow

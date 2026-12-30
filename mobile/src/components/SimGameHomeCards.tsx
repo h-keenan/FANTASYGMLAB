@@ -20,6 +20,7 @@ import ListRow from './ListRow';
 import { SimTeamLogo } from './SimTeamIdentity';
 import { SimFace, SimFeedList } from './SimHomeParts';
 import ToneBadge from './ToneBadge';
+import { DASHED_BORDER } from '../lib/dashedBorder';
 import { useThemeMode } from '../context/ThemeModeContext';
 import {
   simMarginLine,
@@ -272,7 +273,7 @@ export function SimStandingsCard({ ctx, standings, onTab }: { ctx: SimCtx; stand
               key={r.team_id}
               style={[
                 r.is_you && { backgroundColor: colors.accentMuted },
-                v.cut && { borderBottomWidth: 2, borderStyle: 'dashed', borderBottomColor: colors.success },
+                v.cut && { borderBottomWidth: 2, borderStyle: DASHED_BORDER, borderBottomColor: colors.success },
               ]}
             >
               <ListRow
