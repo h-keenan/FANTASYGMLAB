@@ -17,6 +17,7 @@ import { ReviewGlyphChip } from './SeasonReviewSections';
 import SegmentedTabBar from './SegmentedTabBar';
 import { SkeletonCard } from './Skeleton';
 import { SimDraftRow } from './SimDraftBoard';
+import { subscribeSimPlayerSearchFocus, takeSimPlayerSearchFocus } from '../lib/simSearchFocus';
 import { SimToneBadge, createSimStyles, useSimDebounced } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
@@ -94,6 +95,9 @@ export function SimPlayerBrowser({
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const [filter, dispatch] = useReducer(simFilterReducer, simDefaultFilter({ status: fixedStatus ?? '', ...initial }));
   const [text, setText] = useState(filter.q);
+  // "Search players" in the game header / menu lands here with the cursor in the box (lib/simSearchFocus.ts).
+  const [focusNonce, setFocusNonce] = useState(() => (takeSimPlayerSearchFocus() ? 1 : 0));
+  useEffect(() => subscribeSimPlayerSearchFocus(() => setFocusNonce((n) => n + 1)), []);
   const debouncedText = useSimDebounced(text, PLAYER_SEARCH_DEBOUNCE_MS);
   const [items, setItems] = useState<SimGamePlayer[]>([]);
   const [total, setTotal] = useState(0);
@@ -149,6 +153,8 @@ export function SimPlayerBrowser({
   return (
     <View style={common.stack}>
       <Input
+        key={`search-${focusNonce}`}
+        autoFocus={focusNonce > 0}
         value={text}
         onChangeText={setText}
         placeholder="Search players or NFL teams"

@@ -19,6 +19,7 @@ import SectionHeading from '../components/SectionHeading';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import BottomPill from '../components/BottomPill';
 import { closeOverlaysThen } from '../lib/afterOverlays';
+import { requestSimPlayerSearchFocus } from '../lib/simSearchFocus';
 import { barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { simHubPresets } from '../lib/simHubPresets';
 import SimActionBar from '../components/SimActionBar';
@@ -1269,7 +1270,7 @@ function GameScreen({
   return (
     <SimRowAccordion>
     <View style={styles.stack}>
-      <SimGameHeader game={game} onHub={onHub} onTeam={ctx.openTeam} onMore={() => onTab('more')} onSearch={() => onTab('players')} bell={<SimNotificationBell notif={notif} onOpenTab={onTab} />} />
+      <SimGameHeader game={game} onHub={onHub} onTeam={ctx.openTeam} onMore={() => onTab('more')} onSearch={() => { requestSimPlayerSearchFocus(); onTab('players'); }} bell={<SimNotificationBell notif={notif} onOpenTab={onTab} />} />
       {inSeason && !recap && !paywalled && !watch ? <SimStatusChips game={game} onTab={onTab} /> : null}
 
       {simPreviewBannerVisible(preview, flow.tab, stage) ? <SimPreviewBanner preview={preview} /> : null}

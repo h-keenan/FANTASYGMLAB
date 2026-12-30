@@ -9,6 +9,7 @@ import TabIcon from './TabIcon';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { activeBottomTab, bottomTabBadgeText, simGameBottomTabs, simOrbAriaLabel, SIM_NAV_META } from '../lib/bottomNav';
 import { closeOverlaysThen } from '../lib/afterOverlays';
+import { requestSimPlayerSearchFocus } from '../lib/simSearchFocus';
 import type { SimTab } from '../lib/simGameFlow';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import Icon from './Icon';
@@ -135,7 +136,7 @@ export default function SimGameOrb({
           ) : null}
           <Pressable
             onPress={() => {
-              go(() => onTab('players'));
+              go(() => { requestSimPlayerSearchFocus(); onTab('players'); });
             }}
             accessibilityRole="button"
             accessibilityLabel="Search players in this game"
