@@ -6,6 +6,7 @@ import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useAuth } from "@/context/AuthContext";
+import { ErrorState } from "@/components/ErrorState";
 import { OnboardingCards } from "@/components/OnboardingCards";
 import { OnboardingShell } from "@/components/OnboardingShell";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
@@ -85,6 +86,9 @@ export function LandingAuthIsland() {
   const returnedFromCheckout = isBillingReturn(searchParams.get("billing"));
   const [carouselDoneState, setCarouselDone] = useState(() => returnedFromCheckout);
   const [checkingSavedLeagues, setCheckingSavedLeagues] = useState(false);
+  // A failed saved-leagues read is not "zero leagues": it shows Retry and never the new-user connect flow.
+  const [savedLeaguesFailed, setSavedLeaguesFailed] = useState(false);
+  const [savedLeaguesRetry, setSavedLeaguesRetry] = useState(0);
   // UX audit 2026-10-27: a signed-in account with no saved league yet used to
   // replay the carousel and trial offer on every visit to "/". Steps already
   // completed/skipped on this browser for this account stay done.
@@ -164,9 +168,16 @@ export function LandingAuthIsland() {
     }
     (async () => {
       try {
-        const { data } = await readSavedLeagues<{ league_id: string; league_name: string | null }>((withArchivedAt) =>
+        const { data, error } = await readSavedLeagues<{ league_id: string; league_name: string | null }>((withArchivedAt) =>
           Promise.resolve(supabase.from("saved_leagues").select(savedLeagueColumns("league_id, league_name", withArchivedAt))),
         );
+        if (error || !data) {
+          console.error("Failed to load saved leagues after sign-in", error);
+          savedLeaguesCheck.current = "resolved";
+          setSavedLeaguesFailed(true);
+          setCheckingSavedLeagues(false);
+          return;
+        }
         const leagues = maskSavedLeagueRows(data ?? []);
         if (leagues.length >= 1) {
           // Public Trade Analyzer bridge: a returning user who built a trade
@@ -219,10 +230,11 @@ export function LandingAuthIsland() {
         // repro, even without a telemetry pipeline wired up yet.
         console.error("Failed to load saved leagues after sign-in", err);
         savedLeaguesCheck.current = "resolved";
+        setSavedLeaguesFailed(true);
         setCheckingSavedLeagues(false);
       }
     })();
-  }, [loading, session, router, guestFlow]);
+  }, [loading, session, router, guestFlow, savedLeaguesRetry]);
 
   // Fires `landing_viewed` exactly once per visitor, only once we're sure
   // they're actually looking at the sign-in form / onboarding carousel /
@@ -343,6 +355,21 @@ export function LandingAuthIsland() {
 
   if (loading || checkingSavedLeagues) {
     return <LandingAuthSlotPlaceholder />;
+  }
+
+  if (savedLeaguesFailed && session && !guestFlow) {
+    return (
+      <ErrorState
+        bare
+        message="We could not load your leagues. Check your connection and try again."
+        onRetry={() => {
+          skippedExistingSession.current = false;
+          savedLeaguesCheck.current = "idle";
+          setSavedLeaguesFailed(false);
+          setSavedLeaguesRetry((n) => n + 1);
+        }}
+      />
+    );
   }
 
   if (showHero && !connectOpen) return null;
