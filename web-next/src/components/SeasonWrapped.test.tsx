@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { SeasonWrapped } from "@/components/SeasonWrapped";
+import { overlayStack } from "@/lib/overlayStack";
 import type { WrappedDeck } from "@/lib/wrapped";
 
 vi.mock("@/components/PlayerAvatar", () => ({ PlayerAvatar: ({ name }: { name?: string }) => <span data-testid="avatar">{name}</span> }));
@@ -34,5 +35,19 @@ describe("SeasonWrapped", () => {
     expect(screen.queryByRole("button", { name: "Share this card" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("the plain story is on the overlay stack, so the phone's Back (and Escape) closes it", () => {
+    const onClose = vi.fn();
+    const view = render(<SeasonWrapped deck={deck} itemId="g1" onClose={onClose} />);
+    expect(overlayStack.size()).toBe(1);
+    overlayStack.back();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    view.unmount();
+    expect(overlayStack.size()).toBe(0);
+    const again = vi.fn();
+    render(<SeasonWrapped deck={deck} itemId="g1" onClose={again} />);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(again).toHaveBeenCalledTimes(1);
   });
 });
