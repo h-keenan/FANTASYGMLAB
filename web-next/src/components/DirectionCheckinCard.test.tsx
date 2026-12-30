@@ -32,19 +32,19 @@ describe("DirectionCheckinCard", () => {
 
   it("renders nothing when the server says not to ask, or the read fails", async () => {
     mocked.getDirectionCheckin.mockResolvedValue({ ok: true, show: false, reason: "no_moment" });
-    const { container, unmount } = render(<DirectionCheckinCard leagueId="L1" />);
+    const { container, unmount } = render(<DirectionCheckinCard lens="Dynasty" leagueId="L1" />);
     await waitFor(() => expect(mocked.getDirectionCheckin).toHaveBeenCalledWith("L1"));
     expect(container).toBeEmptyDOMElement();
     unmount();
     mocked.getDirectionCheckin.mockRejectedValue(new Error("down"));
-    const again = render(<DirectionCheckinCard leagueId="L1" />);
+    const again = render(<DirectionCheckinCard lens="Dynasty" leagueId="L1" />);
     await waitFor(() => expect(mocked.getDirectionCheckin).toHaveBeenCalledTimes(2));
     expect(again.container).toBeEmptyDOMElement();
   });
 
   it("asks with the server's words and offers the other directions", async () => {
     mocked.getDirectionCheckin.mockResolvedValue(SHOW);
-    render(<DirectionCheckinCard leagueId="L1" />);
+    render(<DirectionCheckinCard lens="Dynasty" leagueId="L1" />);
     expect(await screen.findByText("Trade deadline: still Rebuilding?")).toBeInTheDocument();
     expect(screen.getByText(/Does Rebuilding still describe your team/)).toBeInTheDocument();
     for (const name of ["Still fits", "Switch to Competing", "Switch to Balanced", "Not now", "Dismiss direction check-in"]) {
@@ -54,7 +54,7 @@ describe("DirectionCheckinCard", () => {
 
   it("Still fits records the answer and closes without touching the direction", async () => {
     mocked.getDirectionCheckin.mockResolvedValue(SHOW);
-    render(<DirectionCheckinCard leagueId="L1" />);
+    render(<DirectionCheckinCard lens="Dynasty" leagueId="L1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Still fits" }));
     await waitFor(() => expect(screen.queryByTestId("direction-checkin")).not.toBeInTheDocument());
     expect(mocked.answerDirectionCheckin).toHaveBeenCalledWith("L1", "2026:trade_deadline", "kept");
@@ -63,7 +63,7 @@ describe("DirectionCheckinCard", () => {
 
   it("dismissing (Not now or the X) records a dismissal once and closes", async () => {
     mocked.getDirectionCheckin.mockResolvedValue(SHOW);
-    render(<DirectionCheckinCard leagueId="L1" />);
+    render(<DirectionCheckinCard lens="Dynasty" leagueId="L1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Dismiss direction check-in" }));
     await waitFor(() => expect(screen.queryByTestId("direction-checkin")).not.toBeInTheDocument());
     expect(mocked.answerDirectionCheckin).toHaveBeenCalledTimes(1);
@@ -74,7 +74,7 @@ describe("DirectionCheckinCard", () => {
   it("switching writes the Team Situation, records the change and confirms once", async () => {
     mocked.getDirectionCheckin.mockResolvedValue(SHOW);
     const onChanged = vi.fn();
-    render(<DirectionCheckinCard leagueId="L1" onChanged={onChanged} />);
+    render(<DirectionCheckinCard lens="Dynasty" leagueId="L1" onChanged={onChanged} />);
     fireEvent.click(await screen.findByRole("button", { name: "Switch to Competing" }));
     expect(await screen.findByTestId("direction-checkin-done")).toHaveTextContent("Direction set to Competing");
     expect(mocked.setTeamStance).toHaveBeenCalledWith("L1", "competing");
@@ -85,7 +85,7 @@ describe("DirectionCheckinCard", () => {
   it("a failed switch keeps the card open with an error and records nothing", async () => {
     mocked.getDirectionCheckin.mockResolvedValue(SHOW);
     mocked.setTeamStance.mockRejectedValue(new Error("nope"));
-    render(<DirectionCheckinCard leagueId="L1" />);
+    render(<DirectionCheckinCard lens="Dynasty" leagueId="L1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Switch to Balanced" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not save that. Try again.");
     expect(mocked.answerDirectionCheckin).not.toHaveBeenCalled();
@@ -95,7 +95,7 @@ describe("DirectionCheckinCard", () => {
   it("a failed record never reopens the question (the answer already took effect)", async () => {
     mocked.getDirectionCheckin.mockResolvedValue(SHOW);
     mocked.answerDirectionCheckin.mockRejectedValue(new Error("offline"));
-    render(<DirectionCheckinCard leagueId="L1" />);
+    render(<DirectionCheckinCard lens="Dynasty" leagueId="L1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     await waitFor(() => expect(screen.queryByTestId("direction-checkin")).not.toBeInTheDocument());
     expect(mocked.getDirectionCheckin).toHaveBeenCalledTimes(1);

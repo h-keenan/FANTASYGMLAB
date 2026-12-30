@@ -4993,7 +4993,7 @@ export const api = {
   },
   postMatchupWhatIf: (
     leagueId: string,
-    body: { lineup: MatchupWhatIfSlot[]; edit_index?: number | null },
+    body: { lineup: MatchupWhatIfSlot[]; edit_index?: number | null; lens: ValuationLens },
   ) => authorizedPost<MatchupWhatIfResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/matchup/what-if`, body),
   getLeagueIdpValues: (leagueId: string, options: { includeBelow?: boolean } = {}) =>
     authorizedFetch<LeagueIdpValuesResponse>(

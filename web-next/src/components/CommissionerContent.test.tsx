@@ -44,7 +44,7 @@ describe("CommissionerContent", () => {
 
   it("shows flagged teams with evidence and innocent explanations, others collapsed", async () => {
     vi.mocked(api.getCommissionerIntegrity).mockResolvedValue(body());
-    render(<CommissionerContent leagueId="L1" leagueName="My League" />);
+    render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
     expect(await screen.findByText("Tanker")).toBeTruthy();
     expect(screen.getByText("Strong signals")).toBeTruthy();
     expect(screen.getByText("Week 6: started WR4 over WR1.")).toBeTruthy();
@@ -56,7 +56,7 @@ describe("CommissionerContent", () => {
 
   it("keeps the summary to one line with the caveat and limits behind the info mark, and shows team avatars rows", async () => {
     vi.mocked(api.getCommissionerIntegrity).mockResolvedValue(body());
-    render(<CommissionerContent leagueId="L1" leagueName="My League" />);
+    render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
     await screen.findByText("Tanker");
     expect(screen.getByTestId("integrity-summary").textContent).toBe("After 6 weeks: 1 team worth a look.");
     expect(screen.queryByText("Sleeper does not say who was injured.")).toBeNull();
@@ -68,7 +68,7 @@ describe("CommissionerContent", () => {
 
   it("re-requests with the draft-order rule the commissioner picks", async () => {
     vi.mocked(api.getCommissionerIntegrity).mockResolvedValue(body());
-    render(<CommissionerContent leagueId="L1" leagueName="My League" />);
+    render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
     await screen.findByText("Tanker");
     fireEvent.click(screen.getByText("Worst record"));
     await waitFor(() => expect(api.getCommissionerIntegrity).toHaveBeenLastCalledWith("L1", "record"));
@@ -78,7 +78,7 @@ describe("CommissionerContent", () => {
   it("loads the saved draft-order rule before the first integrity request", async () => {
     vi.mocked(api.getDraftOrderRule).mockResolvedValue({ ok: true, draft_order: "lottery" });
     vi.mocked(api.getCommissionerIntegrity).mockResolvedValue(body());
-    render(<CommissionerContent leagueId="L1" leagueName="My League" />);
+    render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
     await screen.findByText("Tanker");
     expect(api.getCommissionerIntegrity).toHaveBeenCalledTimes(1);
     expect(api.getCommissionerIntegrity).toHaveBeenCalledWith("L1", "lottery");
@@ -86,11 +86,11 @@ describe("CommissionerContent", () => {
 
   it("is honest in early season and for unsupported platforms", async () => {
     vi.mocked(api.getCommissionerIntegrity).mockResolvedValue(body({ reason: "not_enough_weeks", teams: [] }));
-    const { unmount } = render(<CommissionerContent leagueId="L1" leagueName="My League" />);
+    const { unmount } = render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
     expect(await screen.findByText(/at least three completed/)).toBeTruthy();
     unmount();
     vi.mocked(api.getCommissionerIntegrity).mockResolvedValue(body({ reason: "unsupported_platform", teams: [] }));
-    render(<CommissionerContent leagueId="L2" leagueName="Other" />);
+    render(<CommissionerContent lens="Dynasty" leagueId="L2" leagueName="Other" />);
     expect(await screen.findByText(/only available for Sleeper leagues/)).toBeTruthy();
   });
 
@@ -98,7 +98,7 @@ describe("CommissionerContent", () => {
     vi.mocked(api.getCommissionerIntegrity).mockResolvedValue(
       body({ is_premium: false, teams: [], upsell: { title: "Spot tanking early", body: "Pro feature." } }),
     );
-    render(<CommissionerContent leagueId="L1" leagueName="My League" />);
+    render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
     expect(await screen.findByText("Spot tanking early")).toBeTruthy();
     // One page title; the upsell title is a section heading, not a second <h1>.
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
@@ -118,7 +118,7 @@ describe("CommissionerContent", () => {
         ],
       }),
     );
-    render(<CommissionerContent leagueId="L1" leagueName="My League" />);
+    render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
     expect(await screen.findByText("Alpha and Bravo")).toBeTruthy();
     expect(screen.getByText(/repeating pattern worth a look/)).toBeTruthy();
     expect(screen.getByText(/went back and forth/)).toBeTruthy();
@@ -133,7 +133,7 @@ describe("CommissionerContent", () => {
         calendar: { trade_deadline_week: 11, current_week: 8, trade_deadline_passed: false, weeks_to_deadline: 3, deadline_phase: "open", playoff_week_start: 15, regular_season_weeks: 14, in_season: true },
       }),
     );
-    render(<CommissionerContent leagueId="L1" leagueName="My League" />);
+    render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
     expect(await screen.findByText("All 12 teams look fine this week")).toBeTruthy();
     expect(screen.queryByText("Team 1")).toBeNull();
     expect(screen.getByText("Wk 11")).toBeTruthy();
@@ -165,7 +165,7 @@ describe("CommissionerContent", () => {
           "2": { team_name: "Bravo", owner_name: "", username: "", avatar_id: "", avatar_url: "", roster_id: 2, owner_id: "" },
         },
       });
-      render(<CommissionerContent leagueId="L1" leagueName="My League" />);
+      render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
       fireEvent.click(await screen.findByText("Check a proposed trade"));
       const teamA = await screen.findByRole("tablist", { name: "Team A" });
       fireEvent.click(within(teamA).getByText("Alpha"));

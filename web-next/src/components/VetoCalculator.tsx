@@ -512,7 +512,7 @@ function VetoBuilder({ leagueId, lens, pool }: { leagueId: string; lens: string;
   );
 }
 
-export function VetoCalculator({ leagueId, lens = "Dynasty" }: { leagueId: string; lens?: string }) {
+export function VetoCalculator({ leagueId, lens }: { leagueId: string; lens: string }) {
   const [open, setOpen] = useState(false);
   const [pool, setPool] = useState<PoolData | null>(null);
   const [loading, setLoading] = useState(false);
