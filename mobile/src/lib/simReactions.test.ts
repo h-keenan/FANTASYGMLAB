@@ -27,7 +27,7 @@ describe('reactions words and rules', () => {
     assert.deepEqual(reactionTags(myMatchup(b, 9, 'before')!), []);
   });
 
-  it('counts a finished week for everybody and draws no control for a muted person', () => {
+  it('draws no control for a muted person', () => {
     const b = block();
     assert.equal(showsControl(b, myMatchup(b, 9, 'before')), true);
     assert.equal(showsControl({ ...b, muted: true }, myMatchup(b, 9, 'before')), false);
