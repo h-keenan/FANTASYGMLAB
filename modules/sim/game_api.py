@@ -36,7 +36,7 @@ from modules.sim import game_block as blockmod
 from modules.sim import game_history as hist
 from modules.sim import game_story as story
 from modules.sim import game_simto as simto
-from modules.sim import friend_league, lobby
+from modules.sim import friend_commissioner, friend_league, lobby
 from modules.sim import friend_settings
 from modules.sim import game_funnel_events as funnel_events
 from modules.sim import game_achievements as ach
@@ -1711,7 +1711,13 @@ def add_lobby_routes(
     @guarded
     def my_lobbies(user: dict[str, Any] = Depends(require_user)):
         uid, s = str(user.get("id") or ""), store()
-        rows = s.by_ids([str(m["lobby_id"]) for m in s.memberships(uid)])
+        ids = [str(m["lobby_id"]) for m in s.memberships(uid)]
+        if friend_on() and league_backend_factory is not None:
+            try:  # somebody who took over an open seat of a started friend league is in the league, not in its lobby
+                ids += [str(m["league_id"]) for m in leagues().memberships(uid) if str(m["league_id"]) not in ids]
+            except SimStoreError:
+                pass
+        rows = s.by_ids(ids)
         mem = s.members([str(r["id"]) for r in rows])
         views = [view_of(r, mem[str(r["id"])], uid) for r in rows]
         return lobby.reply(lobbies=[v for v in views if not v.get("left")])  # a started shared league you left is no longer yours
@@ -1777,6 +1783,11 @@ def add_lobby_routes(
             return lobby.reply("lobby_not_found")
         lid = str(row["id"])
         existing = s.members([lid])[lid]
+        if row.get("started_at") and friend_on() and friend_league.is_shared(row):
+            # A started friend league: the only way in is an open seat the commissioner made (friend_commissioner.take_open_seat).
+            taken = friend_commissioner.take_open_seat(leagues(), row, uid, body, clock())
+            taken["lobby"] = view_of(s.by_code(clean) or row, s.members([lid])[lid], uid)
+            return taken
         if any(str(m["user_id"]) == uid for m in existing):
             return lobby.reply("already_joined", lobby=view_of(row, existing, uid))
         if row.get("started_at"):
