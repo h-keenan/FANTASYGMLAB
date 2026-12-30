@@ -40,9 +40,11 @@ const SIM_ROSTER_POS_ORDER = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'] as const;
  * Mirrors web-next's SimTeamSheet.
  */
 export function SimTeamSheet({ ctx, teamId, onClose, onTrade }: { ctx: SimCtx; teamId: string; onClose: () => void; onTrade: (teamId: string) => void }) {
-  const [data, setData] = useState<SimTeamRosterResponse | null>(null);
-  const [failed, setFailed] = useState(false);
+  // What was read, and for which team: opening another team here never shows the previous team's report under its name. Web twin.
+  const [read, setRead] = useState<{ teamId: string; body: SimTeamRosterResponse | null; failed: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const data = read && read.teamId === teamId ? read.body : null;
+  const failed = Boolean(read && read.teamId === teamId && read.failed);
 
   useEffect(() => {
     let cancelled = false;
@@ -50,11 +52,11 @@ export function SimTeamSheet({ ctx, teamId, onClose, onTrade }: { ctx: SimCtx; t
       .getSimGameTeam(ctx.gameId, teamId)
       .then((body) => {
         if (cancelled) return;
-        if (body.reason || !body.team) setFailed(true);
-        else setData(body);
+        if (body.reason || !body.team) setRead({ teamId, body: null, failed: true });
+        else setRead({ teamId, body, failed: false });
       })
       .catch(() => {
-        if (!cancelled) setFailed(true);
+        if (!cancelled) setRead({ teamId, body: null, failed: true });
       });
     return () => {
       cancelled = true;
@@ -64,7 +66,7 @@ export function SimTeamSheet({ ctx, teamId, onClose, onTrade }: { ctx: SimCtx; t
   return (
     <SimSheet title={data?.team ? `${data.team.name} scouting report` : 'Team scouting report'} onClose={onClose}>
       {failed ? (
-        <ErrorState title={SIM_LOAD_ERROR.team} message="Check your connection and try again." onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} />
+        <ErrorState title={SIM_LOAD_ERROR.team} message="Check your connection and try again." onRetry={() => { setRead(null); setAttempt((n) => n + 1); }} />
       ) : !data?.team ? (
         <SkeletonCard rows={4} />
       ) : (

@@ -986,7 +986,8 @@ export function GmPlanContent({
         <section className="flex flex-col gap-2">
           <SectionHeading note="Considering or monitoring; not trade-protected.">{TERMS.watchlist}</SectionHeading>
           {targetsNote}
-          {!leagueId ? null : !rankings && trackedRows.length > 0 ? (
+          {/* A watchlist that was never read is said by the strip on top; it is not an empty one. */}
+          {!leagueId || !seenChoices.targets ? null : !rankings && trackedRows.length > 0 ? (
             <div className="flex items-center justify-between gap-2" role="alert" data-testid="watchlist-names-unread">
               <p className="m-0 min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
                 Couldn&apos;t load the player details for your watchlist.

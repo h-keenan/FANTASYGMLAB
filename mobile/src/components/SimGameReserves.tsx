@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import Button from './Button';
@@ -76,6 +76,17 @@ export function useSimRosterMoves({
 }) {
   const [refusal, setRefusal] = useState<{ id: string; message: string } | null>(null);
   const [roomFor, setRoomFor] = useState<SimGamePlayer | null>(null);
+  // One roster move at a time: a second tap while a move (or the two halves of a swap) is in flight would send it again. Web twin.
+  const moving = useRef(false);
+  async function exclusive<T>(move: () => Promise<T>): Promise<T | undefined> {
+    if (moving.current) return undefined;
+    moving.current = true;
+    try {
+      return await move();
+    } finally {
+      moving.current = false;
+    }
+  }
   const reservesOn = Boolean(state.reserves?.enabled);
   const blocksOn = (ctx.game.settings.block_v ?? 0) >= 1;
 
@@ -154,10 +165,10 @@ export function useSimRosterMoves({
         setRoomFor(player); // a full roster is not a refusal: ask who to cut or move, then do both in one call
         return undefined;
       }
-      if (kind === 'roster' || kind === 'ir' || kind === 'taxi') return reserveMove(player, kind);
+      if (kind === 'roster' || kind === 'ir' || kind === 'taxi') return exclusive(() => reserveMove(player, kind));
       if (kind === 'taxi_swap') {
         const other = taxi.find((t) => t.id === key);
-        return other ? swapOnto(player, other) : undefined;
+        return other ? exclusive(() => swapOnto(player, other)) : undefined;
       }
       if (kind === 'block') return toggleBlock(player);
       if (kind === 'cut') return onCut?.(player);
@@ -176,7 +187,7 @@ export function useSimRosterMoves({
       onPick={async (other, to) => {
         const target = roomFor;
         setRoomFor(null);
-        await reserveMove(target, 'roster', { id: other.id, to });
+        await exclusive(() => reserveMove(target, 'roster', { id: other.id, to }));
       }}
     />
     ) : null}

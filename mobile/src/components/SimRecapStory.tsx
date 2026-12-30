@@ -217,6 +217,16 @@ export default function SimWeekRecapStory({
   const [fullTable, setFullTable] = useState(false);
   // The "Around the league" rows open what they summarize: a game (matchup sheet) or a trade (story sheet); a claim opens the player.
   const [leagueOpen, setLeagueOpen] = useState<{ kind: 'game'; g: SimRecapScore } | { kind: 'story'; item: SimFeedItem } | null>(null);
+  // The next recap starts on its own story, not in the full details or a sheet left open on the one before. Web twin.
+  const [seenRecap, setSeenRecap] = useState(`${index}:${recap.week}`);
+  if (seenRecap !== `${index}:${recap.week}`) {
+    setSeenRecap(`${index}:${recap.week}`);
+    setDetail(false);
+    setFullTable(false);
+    setLeagueOpen(null);
+    setRecapPlayer(null);
+    setRecapTeam(null);
+  }
   // The rivalry badge reads the head-to-head the engine records; Home carries it. Best effort: the awards page works without it.
   const [arcForRivalry, setArcForRivalry] = useState<SimArc | null>(null);
   const wantsRivalry = (recap.awards ?? []).length > 0;
