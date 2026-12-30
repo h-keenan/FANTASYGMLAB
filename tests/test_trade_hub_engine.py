@@ -867,8 +867,13 @@ def test_finder_closest_options_go_through_the_same_trust_enforcement():
 # --- Hold on a value bar (DYNASTYGM_HOLD_VALUE_EDGE_V1) -----------------------------------------------------
 
 
-def _vcard(edge, loss=0.0, gain=0, conf="High"):
-    return {"trade_gain": gain, "confidence_label": conf, "impact_tag": "", "market_edge": edge, "partner_loss_ratio": loss}
+def _vcard(edge, loss=0.0, gain=0, conf="High", complete=True):
+    """A card with a whole-package market read (players only, all priced) unless ``complete`` is False."""
+
+    return {
+        "trade_gain": gain, "confidence_label": conf, "impact_tag": "", "market_edge": edge, "partner_loss_ratio": loss,
+        "market_edge_complete": complete,
+    }
 
 
 def test_hold_value_edge_flag_default_on_and_kill_switch(monkeypatch):
