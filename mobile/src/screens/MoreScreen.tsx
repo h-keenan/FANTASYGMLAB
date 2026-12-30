@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { EXPORT_DATA_LABEL } from '../lib/pageCopy';
 import Constants from 'expo-constants';
-import { clearLastLeague, getLastLeague } from '../lib/lastLeague';
+import { getLastLeague } from '../lib/lastLeague';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import { useNotice } from '../components/NoticeToast';
@@ -57,6 +57,7 @@ import { trackOnboarding } from '../lib/onboardingAnalytics';
 import { fontWeights, radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { currentLeagueContext } from '../navigation/navigationRef';
+import { forgetLeague } from '../navigation/forgetLeague';
 import { useAuth } from '../context/AuthContext';
 import { useCollegeInterest } from '../context/CollegeInterestContext';
 import { useDensity, type UiDensity } from '../context/DensityContext';
@@ -317,7 +318,7 @@ export default function MoreScreen({ navigation, route }: Props) {
                 setSavedLeagues((prev) => prev.filter((row) => row.league_id !== league.league_id));
                 invalidateSavedLeagues();
                 // A removed league must not stay the one the app reopens on (Home does the same when it archives one).
-                void getLastLeague().then((last) => (last?.leagueId === league.league_id ? clearLastLeague() : undefined));
+                void forgetLeague(league.league_id);
               } else {
                 notify.alert('Could not remove league', 'Please try again in a moment.');
               }
@@ -730,7 +731,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.accent}
             label="Trade History"
             description="Trades you've shared, and how they worked out"
-            onPress={() => navigation.navigate('TradeHistory')}
+            onPress={() => navigation.navigate('TradeHistory', route.params?.leagueId && route.params?.leagueName ? { leagueId: route.params.leagueId, leagueName: route.params.leagueName } : undefined)}
             showDivider
           />
           <SettingsRow

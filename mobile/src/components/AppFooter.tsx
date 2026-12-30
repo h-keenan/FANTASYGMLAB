@@ -28,7 +28,7 @@ import { getShowingTradesPane, selectTradesPane, subscribeTradesPane } from '../
 import { EASE, MOTION_MS } from '../lib/motion';
 import { useSimGameOwnsOrb } from '../lib/simGameChrome';
 import { usePresence } from '../lib/usePresence';
-import { getLastLeague } from '../lib/lastLeague';
+import { getLastLeague, lastLeagueVersion, subscribeLastLeague } from '../lib/lastLeague';
 import { useShowProTags } from '../lib/useShowProTags';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
@@ -59,6 +59,8 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   // Pages with no league of their own (Leagues, Moves, News, Account...) keep the bar for the last league opened.
   const routeLeague = footerLeagueOf(routeParams);
   const [storedLeague, setStoredLeague] = useState<FooterLeague | null>(null);
+  // Set, cleared or synced anywhere (a league archived or removed, an account switch): read it again, not only on the next route change.
+  const lastVersion = useSyncExternalStore(subscribeLastLeague, lastLeagueVersion, lastLeagueVersion);
   useEffect(() => {
     if (routeLeague) {
       setStoredLeague((prev) => (prev?.leagueId === routeLeague.leagueId && prev.leagueName === routeLeague.leagueName ? prev : routeLeague));
@@ -69,7 +71,7 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
     return () => {
       on = false;
     };
-  }, [routeLeague?.leagueId, routeLeague?.leagueName, routeName]); // eslint-disable-line react-hooks/exhaustive-deps -- the league object is rebuilt each render
+  }, [routeLeague?.leagueId, routeLeague?.leagueName, routeName, lastVersion]); // eslint-disable-line react-hooks/exhaustive-deps -- the league object is rebuilt each render
   // The league the open tabs show comes before the remembered one: the footer must never send you to a league the pages are not on.
   const league = routeLeague ?? tabsLeague() ?? storedLeague;
 
