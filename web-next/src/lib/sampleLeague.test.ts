@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { sampleDashboardResponse, sampleTeamRankings, sampleTodayModel } from "./sampleDashboard";
 import {
   SAMPLE_DASHBOARD_ITEMS,
+  SAMPLE_GAME_PLAN,
   SAMPLE_PULSE_TEAMS,
   SAMPLE_ROSTER,
   SAMPLE_THIS_WEEK_ROWS,
@@ -65,5 +66,10 @@ describe("sampleLeague", () => {
     const web = readFileSync(resolve(__dirname, "sampleLeague.ts"), "utf8");
     const mobile = readFileSync(resolve(__dirname, "../../../mobile/src/lib/sampleLeague.ts"), "utf8");
     expect(mobile).toBe(web);
+  });
+
+  it("the Dashboard tab shows exactly the Game Plan moves, same order and wording", () => {
+    expect(SAMPLE_DASHBOARD_ITEMS.map((i) => i.headline)).toEqual(SAMPLE_GAME_PLAN.map((m) => m.headline));
+    expect(SAMPLE_DASHBOARD_ITEMS.map((i) => i.reason)).toEqual(SAMPLE_GAME_PLAN.map((m) => m.reason));
   });
 });

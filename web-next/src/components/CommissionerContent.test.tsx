@@ -82,7 +82,8 @@ describe("CommissionerContent", () => {
     rejectNext(new Error("down"));
     await waitFor(() => expect(screen.getByTestId("refresh-failed-strip")).toBeTruthy());
     expect(screen.getByText("Tanker")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Try again/i })).toBeNull();
+    expect(screen.getByTestId("refresh-failed-strip-retry").textContent).toBe("Try again");
+    expect(screen.queryByTestId("integrity-flagged")).toBeTruthy();
   });
 
   it("says so when the rule did not save, and the pill goes back", async () => {

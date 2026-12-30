@@ -63,6 +63,8 @@ export interface SampleGamePlanItem {
   headline: string;
   reason: string;
   cta: "roster" | "trade";
+  /** The Dashboard card this move becomes (the Dashboard tab is derived from this one list, so the two tabs never disagree). */
+  category: "top_priority" | "watch" | "waiver_opportunity";
 }
 
 export const SAMPLE_GAME_PLAN: SampleGamePlanItem[] = [
@@ -73,6 +75,7 @@ export const SAMPLE_GAME_PLAN: SampleGamePlanItem[] = [
     reason:
       "Sample reasoning: he is 29 with a falling role, and contenders still pay for him. Weighing age, your RB depth and how many teams need a back.",
     cta: "trade",
+    category: "top_priority",
   },
   {
     kicker: "Watch",
@@ -80,6 +83,15 @@ export const SAMPLE_GAME_PLAN: SampleGamePlanItem[] = [
     headline: "Taylor Exampleton is trending up",
     reason: "Sample reasoning: snap share is climbing. Hold unless an offer clears his current value.",
     cta: "roster",
+    category: "watch",
+  },
+  {
+    kicker: "Watch",
+    playerId: "s6",
+    headline: "Morgan Testwell is losing usage",
+    reason: "Sample reasoning: usage down 31% (sample figure) over three weeks; his sell window is closing.",
+    cta: "roster",
+    category: "watch",
   },
   {
     kicker: "Waiver opportunity",
@@ -87,6 +99,7 @@ export const SAMPLE_GAME_PLAN: SampleGamePlanItem[] = [
     headline: "Add a handcuff for Riley Demoway",
     reason: "Sample reasoning: your RB1 carries most of the workload and the backup is unrostered.",
     cta: "roster",
+    category: "waiver_opportunity",
   },
 ];
 
@@ -172,36 +185,20 @@ export interface SampleDashboardItem {
   tier_label: string;
 }
 
-export const SAMPLE_DASHBOARD_ITEMS: SampleDashboardItem[] = [
-  {
-    category: "top_priority",
-    headline: SAMPLE_GAME_PLAN[0].headline,
-    reason: SAMPLE_GAME_PLAN[0].reason,
-    destination: "trade_hub",
-    tier_label: "Priority",
-  },
-  {
-    category: "watch",
-    headline: "Taylor Exampleton is trending up",
-    reason: "Sample reasoning: snap share is climbing. Hold unless an offer clears his current value.",
-    destination: "my_team",
-    tier_label: "",
-  },
-  {
-    category: "watch",
-    headline: "Morgan Testwell is losing usage",
-    reason: "Sample reasoning: usage down 31% (sample figure) over three weeks; his sell window is closing.",
-    destination: "my_team",
-    tier_label: "",
-  },
-  {
-    category: "waiver_opportunity",
-    headline: "Add a handcuff for Riley Demoway",
-    reason: "Sample reasoning: your RB1 carries most of the workload and the backup is unrostered.",
-    destination: "waivers",
-    tier_label: "",
-  },
-];
+const DASHBOARD_DESTINATION: Record<SampleGamePlanItem["category"], SampleDashboardItem["destination"]> = {
+  top_priority: "trade_hub",
+  watch: "my_team",
+  waiver_opportunity: "waivers",
+};
+
+/** The Dashboard's cards are the Game Plan's moves, same order and wording, so the two sample tabs always agree. */
+export const SAMPLE_DASHBOARD_ITEMS: SampleDashboardItem[] = SAMPLE_GAME_PLAN.map((item) => ({
+  category: item.category,
+  headline: item.headline,
+  reason: item.reason,
+  destination: DASHBOARD_DESTINATION[item.category],
+  tier_label: item.category === "top_priority" ? "Priority" : "",
+}));
 
 export const SAMPLE_SNAPSHOT = {
   wins: 4,
