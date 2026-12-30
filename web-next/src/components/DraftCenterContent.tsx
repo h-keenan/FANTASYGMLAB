@@ -25,6 +25,7 @@ import { IconRow } from "@/components/IconRow";
 import { ToneBadge } from "@/components/ToneBadge";
 import { ValueRing } from "@/components/ValueRing";
 import { percentileFromRank } from "@/lib/leagueRankingsPresentation";
+import { metricToneBand } from "@/lib/playerPresentation";
 import {
   POSTURE_REASON_MESSAGE,
   draftToneColor,
@@ -343,10 +344,6 @@ export function DraftCenterContent({
   );
 }
 
-function ringTone(percent: number): "low" | "mid" | "high" {
-  return percent < 34 ? "low" : percent < 67 ? "mid" : "high";
-}
-
 /** One capital metric: rank as the headline, a percentile ring when the league size is known. */
 function MaybeInsight({ insight, league, spoken, children }: { insight: InsightKey; league: { id: string; name: string } | null; spoken: ReadonlyArray<string | null | undefined>; children: ReactNode }) {
   if (!league) return <>{children}</>;
@@ -398,7 +395,7 @@ function CapitalCell({
       {percent !== null ? (
         <ValueRing
           percent={percent}
-          tone={ringTone(percent)}
+          tone={metricToneBand(percent) || "mid"}
           display={`${percent}`}
           ariaLabel={`${label} percentile ${percent}`}
           size="sm"
