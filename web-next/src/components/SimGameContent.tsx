@@ -1255,7 +1255,7 @@ function GameScreen({
         <SimToResultView result={simToResult} onClose={onSimToDone} onTab={(tab) => onTab(tab)} onForce={onSimToForce} onGoPro={onSimToGoPro} playoffTeams={game.settings.playoff_teams} />
       ) : recap ? (
         <>
-          <SimWeekRecapStory key={`${flow.recapIndex}-${recap.week}`} recap={recap} index={flow.recapIndex} total={flow.recaps.length} ctx={ctx} onNext={onRecapNext} onClose={onRecapClose} onFixLineup={() => { onRecapClose(); onTab("team"); }} />
+          <SimWeekRecapStory recap={recap} index={flow.recapIndex} total={flow.recaps.length} ctx={ctx} onNext={onRecapNext} onClose={onRecapClose} onFixLineup={() => { onRecapClose(); onTab("team"); }} />
           {/* The story is a full-screen overlay. Whatever it does (hidden by the overlay stack, dismissed natively) the stage page stays rendered underneath, so a recap can never leave an empty body. */}
           {stageBody}
         </>
