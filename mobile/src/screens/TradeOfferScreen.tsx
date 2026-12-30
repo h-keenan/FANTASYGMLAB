@@ -4,7 +4,7 @@ import { offerGainLines } from '../lib/computedSurface';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useLatestGate } from '../lib/useLatestGate';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 
@@ -14,6 +14,7 @@ import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import TradeCompactCard, { type TradeCardAsset } from '../components/TradeCompactCard';
 import GridBackground from '../components/GridBackground';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import PremiumLock from '../components/PremiumLock';
 import ToneBadge from '../components/ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -24,6 +25,7 @@ import { toUserErrorMessage } from '../lib/errorMessages';
 import { useOrbClearance } from '../lib/orbLayout';
 import { offerPrefillFrom } from '../lib/tradeOffer';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
+import { usePullRefresh } from '../lib/usePullRefresh';
 import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
@@ -65,19 +67,33 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
 
   const gate = useLatestGate();
 
-  const load = useCallback(() => {
-    const isCurrent = gate.begin();
-    setResult(null);
-    setError(null);
-    api
-      .getTradeTargetOffers(leagueId, playerId, lens)
-      .then((value) => {
-        if (isCurrent()) setResult(value);
-      })
-      .catch((err) => {
-        if (isCurrent()) setError(toUserErrorMessage(err, 'Could not build an offer.'));
-      });
-  }, [gate, leagueId, playerId, lens]);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  // `quiet` is a pull or a retry of a refresh: the offers on screen (and which cards the person has open) stay put while the new read runs,
+  // and a failed one keeps them under the small Retry strip. The first read (and a change of league, player or lens) starts clean.
+  const read = useCallback(
+    (quiet: boolean) => {
+      const isCurrent = gate.begin();
+      if (!quiet) {
+        setResult(null);
+        setError(null);
+      }
+      return api
+        .getTradeTargetOffers(leagueId, playerId, lens)
+        .then((value) => {
+          if (!isCurrent()) return;
+          setResult(value);
+          setRefreshFailed(false);
+        })
+        .catch((err) => {
+          if (!isCurrent()) return;
+          if (quiet) setRefreshFailed(true);
+          else setError(toUserErrorMessage(err, 'Could not build an offer.'));
+        });
+    },
+    [gate, leagueId, playerId, lens],
+  );
+  const load = useCallback(() => void read(false), [read]);
+  const pull = usePullRefresh(() => read(result !== null));
 
   // Wait for the league's own lens (a read with the default one would be thrown away and repeated), and count the build once.
   const trackedFor = useRef<string | null>(null);
@@ -132,8 +148,10 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
     <View style={styles.root}>
       <GridBackground />
       <ScrollView {...FOOTER_SCROLL}
+        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textSecondary} />}
         contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance + spacing.lg }]}
       >
+        {refreshFailed ? <RefreshFailedStrip onRetry={pull.onRefresh} /> : null}
         {result.offers.length > 0 ? (
           <>
             <AppText style={styles.headline}>{result.headline}</AppText>

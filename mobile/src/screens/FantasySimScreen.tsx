@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 
@@ -10,6 +10,7 @@ import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import GridBackground from '../components/GridBackground';
 import PremiumLock from '../components/PremiumLock';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import SectionHeading from '../components/SectionHeading';
 import LeagueTeamPicker from '../components/LeagueTeamPicker';
 import { SkeletonCard } from '../components/Skeleton';
@@ -19,6 +20,7 @@ import { api } from '../lib/api';
 import { useOrbClearance } from '../lib/orbLayout';
 import { userStorage } from '../lib/userStorage';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
+import { usePullRefresh } from '../lib/usePullRefresh';
 import {
   SIM_DISCLAIMER,
   SIM_GAME_CARD,
@@ -95,10 +97,24 @@ export default function FantasySimScreen({ route, navigation }: Props) {
   // The forecast on screen when "Change team" opened the picker, so Cancel can bring it straight back.
   const resumePhase = useRef<Phase | null>(null);
   const choiceKey = simTeamChoiceKey(leagueId);
+  // A pull re-reads while the forecast stays on screen: `quiet` marks that read, `settle` ends the pull's spinner when it is done,
+  // and a failed quiet read keeps the forecast with the small Retry strip instead of replacing it with an error.
+  const quiet = useRef(false);
+  const settle = useRef<(() => void) | null>(null);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const [pullFailed, setPullFailed] = useState(false);
 
   useEffect(() => {
     if (choosing) return undefined;
     let cancelled = false;
+    const quietRead = quiet.current && phaseRef.current.kind === 'ready';
+    quiet.current = false;
+    const done = () => {
+      const end = settle.current;
+      settle.current = null;
+      end?.();
+    };
     (async () => {
       const rosterId = picked || (await userStorage.get(choiceKey)) || '';
       if (cancelled) return;
@@ -107,6 +123,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
     })()
       .then((result) => {
         if (cancelled || !result) return;
+        setPullFailed(false);
         const { rosterId, data } = result;
         const gate = simGate(data);
         if (gate.kind === 'premium') return setPhase({ kind: 'premium', upsell: gate.upsell });
@@ -124,8 +141,16 @@ export default function FantasySimScreen({ route, navigation }: Props) {
       })
       .catch((error) => {
         if (cancelled) return;
+        if (quietRead && !isSimOffError(error)) {
+          setPullFailed(true);
+          return;
+        }
         if (isSimOffError(error)) setPhase({ kind: 'unavailable', cause: 'off' });
         else setPhase({ kind: 'error', message: errorText(error, 'Could not build your season forecast.') });
+      })
+      .finally(() => {
+        // A read that was replaced by a newer one leaves the spinner to that one (the same `settle` ends it).
+        if (!cancelled) done();
       });
     return () => {
       cancelled = true;
@@ -136,11 +161,19 @@ export default function FantasySimScreen({ route, navigation }: Props) {
     setPhase({ kind: 'loading' });
     setAttempt((n) => n + 1);
   };
+  const pull = usePullRefresh(
+    () =>
+      new Promise<void>((resolve) => {
+        quiet.current = true;
+        settle.current = resolve;
+        setAttempt((n) => n + 1);
+      }),
+  );
 
   const shell = (children: React.ReactNode) => (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+      <ScrollView {...FOOTER_SCROLL} style={styles.container} refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textSecondary} />} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
         {children}
       </ScrollView>
     </View>
@@ -259,6 +292,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
 
   return shell(
     <View style={styles.stack}>
+      {pullFailed ? <RefreshFailedStrip onRetry={pull.onRefresh} /> : null}
       <View style={styles.stackTight} accessibilityRole="summary">
         <View style={styles.banner}>
           <ToneBadge label={SIM_LABEL} color={colors.accent} size="xs" />
