@@ -103,7 +103,7 @@ class GameState:
         self.awards: list[dict[str, Any]] = []
         self.h2h_user: dict[str, dict[str, Any]] = {}
         self.h2h_since: dict[str, int] | None = None
-        # Shared leagues (modules/sim/league_*): the seats people own, {tid: {"user", "mode": "human" | "autopilot", "missed", "manual_week"}}.
+        # Shared leagues (modules/sim/league_*): the seats people own, {tid: {"mode": "human" | "autopilot", "missed", "active_week", "manual_week"}}.
         # A team that is not here is an AI GM. Driven only by ``seat_join`` / ``seat_set`` / ``lock_in`` events. Empty (and out of the
         # digest) in every single-player game, so those save and replay exactly as before.
         self.seats: dict[str, dict[str, Any]] = {}
@@ -714,9 +714,9 @@ def _posture(state, snap, week, p):
 
 
 def _seat_join(state, snap, week, p):
-    """A person takes the team ``tid`` (shared leagues)."""
+    """A person takes the team ``tid`` (shared leagues). Who they are stays in the membership row: the log never names an account."""
 
-    state.seats[str(p["tid"])] = {"user": str(p["user"]), "mode": "human", "missed": 0, "manual_week": 0}
+    state.seats[str(p["tid"])] = {"mode": "human", "missed": 0, "active_week": 0, "manual_week": 0}
 
 
 def _seat_set(state, snap, week, p):
@@ -726,10 +726,11 @@ def _seat_set(state, snap, week, p):
     seat["mode"] = p["mode"]
     if p["mode"] == "human":
         seat["missed"] = 0
+        seat["active_week"] = int(week)  # they did something this week: not away
 
 
 def _lock_in(state, snap, week, p):
-    """The week's lineups lock: ``missed`` seats set nothing by hand, ``kept`` seats did. Too many misses in a row hand a seat to autopilot."""
+    """The week's lineups lock: ``missed`` seats did nothing at all this week, ``kept`` seats did. Too many misses in a row hand a seat to autopilot."""
 
     for tid in p.get("kept", ()):
         state.seats[tid]["missed"] = 0

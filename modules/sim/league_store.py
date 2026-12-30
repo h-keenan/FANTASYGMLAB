@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import threading
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping, Sequence
 
@@ -41,6 +42,15 @@ def iso(moment: datetime) -> str:
 
 def parse_time(text: Any) -> datetime:
     return datetime.strptime(str(text), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def _is_id(text: str) -> bool:
+    """League ids arrive in the address and go into a storage filter: anything but a real id is simply not a league."""
+
+    try:
+        return str(uuid.UUID(text)) == text.lower()
+    except ValueError:
+        return False
 
 
 def _match(row_value: Any, expr: Any) -> bool:
@@ -189,6 +199,8 @@ class LeagueStore:
         raise SimStoreError(err)
 
     def get(self, league_id: str) -> dict[str, Any] | None:
+        if not _is_id(league_id):
+            return None
         rows = self._rows(LEAGUES, filters={"id": league_id}, limit=1)
         return rows[0] if rows else None
 
@@ -235,6 +247,8 @@ class LeagueStore:
         return self._rows(MEMBERS, filters={"user_id": user_id})
 
     def member(self, league_id: str, user_id: str) -> dict[str, Any] | None:
+        if not _is_id(league_id):
+            return None
         rows = self._rows(MEMBERS, filters={"league_id": league_id, "user_id": user_id}, limit=1)
         return rows[0] if rows else None
 

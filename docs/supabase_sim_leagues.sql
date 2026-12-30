@@ -49,7 +49,7 @@ create table if not exists public.sim_league_events (
     actor text not null,
     type text not null,
     payload jsonb not null,
-    command_id text,                           -- '<user>:<client command id>': a repeated command is answered, not run twice
+    command_id text,                           -- '<team>:<client command id>': a repeated command is answered, not run twice
     created_at text not null,
     primary key (league_id, seq)               -- the optimistic gate: a lost race is a duplicate key
 );

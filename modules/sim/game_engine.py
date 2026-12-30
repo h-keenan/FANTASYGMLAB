@@ -705,7 +705,7 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
     W = state.week
     user = snap.user_team.tid
     people = managed_tids(snap, state)
-    shared = bool(state.seats)  # a shared league: the lineups of the people were locked in before this call (league_core.lock_in)
+    shared = bool(state.seats)  # a shared league: who is away was settled before this call (league_core.lock_in)
     kind = "regular" if W <= S.regular_weeks else "playoff"
     rnd = None if kind == "regular" else W - S.regular_weeks
 
@@ -742,7 +742,15 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
     if S.watch_v and not shared and auto_manage_on(snap, state) and state.lineups[user] and state.manual_lineup_week != W:  # the week's trades and adds are in: set the best lineup now
         slots, _ = ev.best_lineup(state.rosters[user], W)
         em.emit(W, "engine", "lineup_set", team=user, slots=slots, auto=True)
-    auto_filled = [] if shared else fill_empty_slots(em, ev, user, W)
+    if shared:  # after waivers and trades, so a claimed player can start and a dropped starter never leaves a hole
+        for tid in sorted(people):
+            if state.seats[tid]["manual_week"] == W:
+                fill_empty_slots(em, ev, tid, W)
+            else:
+                em.emit(W, "engine", "lineup_set", team=tid, slots=ev.best_lineup(state.rosters[tid], W)[0], auto=True)
+        auto_filled: list[str] = []
+    else:
+        auto_filled = fill_empty_slots(em, ev, user, W)
 
     # 5. scoring
     session = session_for(snap, seed)

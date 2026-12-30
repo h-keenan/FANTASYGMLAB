@@ -448,11 +448,11 @@ def test_an_empty_league_is_cancelled_not_played():
 def test_missing_tables_answer_not_available_yet_and_never_an_empty_list():
     backend = InMemoryLeagueBackend(missing=ALL_TABLES)
     client = make_client(backend, [MONDAY])
-    for method, path in (("get", "/v1/sim/leagues"), ("get", "/v1/sim/leagues/mine"), ("get", "/v1/sim/leagues/abc"),
-                         ("post", "/v1/sim/leagues/abc/join"), ("get", "/v1/sim/leagues/abc/lineup")):
+    for method, path in (("get", "/v1/sim/leagues"), ("get", "/v1/sim/leagues/mine"), ("get", "/v1/sim/leagues/00000000-0000-4000-8000-000000000001"),
+                         ("post", "/v1/sim/leagues/00000000-0000-4000-8000-000000000001/join"), ("get", "/v1/sim/leagues/00000000-0000-4000-8000-000000000001/lineup")):
         out = getattr(client, method)(path, headers=hdr("ann")).json()
         assert out["ok"] is False and out["reason"] == "sim_storage_unavailable" and "not available" in out["message"], (path, out)
-    cmd_out = client.post("/v1/sim/leagues/abc/commands", json={"kind": "lineup"}, headers=hdr("ann")).json()
+    cmd_out = client.post("/v1/sim/leagues/00000000-0000-4000-8000-000000000001/commands", json={"kind": "lineup"}, headers=hdr("ann")).json()
     assert cmd_out["reason"] == "sim_storage_unavailable"
     only_events = InMemoryLeagueBackend(missing=("sim_league_events",))
     with pytest.raises(SimStoreError):
@@ -489,3 +489,78 @@ def test_the_worker_opens_the_weeks_league_on_an_empty_database():
     assert out["opened"] and store.open_ranked()[0]["status"] == "open"
     assert core.run_pass(store, MONDAY + timedelta(minutes=1), loader)["opened"] is None
     assert store.get(out["opened"])["locked_until"] == EPOCH
+
+
+# ------------------------------------------------------- review regressions
+
+
+def test_a_claim_that_drops_a_starter_never_leaves_an_empty_slot_on_game_night():
+    store, lid = started(("ann", "Ann FC"), ("ben", "Ben FC"))
+    snap, state = core.get_snapshot(store, lid), state_of(store, lid)
+    now = night(1) - timedelta(hours=1)
+    rows = [list(r) for r in state.lineups["1"]]
+    assert cmd(store, lid, "ann", "lineup", now, 1, "ann-line-1", slots=rows)["ok"]
+    starter = next(p for _, p in rows if p and snap.players[p].pos == "WR")
+    assert cmd(store, lid, "ann", "claim", now, 1, "ann-claim-1", add=free_agent(state, snap), drop=starter)["ok"]
+    core.run_pass(store, night(1), loader)
+    events = store.load_events(lid, 0)
+    assert any(e["type"] == "waiver_result" and e["payload"]["team"] == "1" and e["payload"]["ok"] for e in events)
+    last = [e["payload"]["slots"] for e in events if e["type"] == "lineup_set" and e["payload"]["team"] == "1"][-1]
+    assert all(p for _, p in last) and starter not in [p for _, p in last]
+
+
+def test_any_command_counts_as_being_here_so_an_active_person_keeps_the_seat():
+    store, lid = started(("ann", "Ann FC"), ("ben", "Ben FC"))
+    for day in range(1, AUTOPILOT_AFTER + 2):
+        assert cmd(store, lid, "ann", "check_in", night(day) - timedelta(hours=1), day, f"here-{day:04d}")["ok"]
+        core.run_pass(store, night(day), loader)
+    seats = state_of(store, lid).seats
+    assert seats["1"]["mode"] == "human" and seats["1"]["missed"] == 0 and seats["2"]["mode"] == "autopilot"
+
+
+def test_cut_releases_only_your_own_player():
+    store, lid = started(("ann", "Ann FC"), ("ben", "Ben FC"))
+    state, now = state_of(store, lid), night(1) - timedelta(hours=1)
+    mine, theirs = state.rosters["1"][-1], state.rosters["2"][-1]
+    with pytest.raises(ValueError):
+        cmd(store, lid, "ann", "cut", now, 1, "cut-00001", player=theirs)
+    assert cmd(store, lid, "ann", "cut", now, 1, "cut-00002", player=mine)["ok"]
+    after = state_of(store, lid)
+    assert mine not in after.rosters["1"] and theirs in after.rosters["2"]
+
+
+def test_a_start_that_died_before_the_draft_was_saved_uses_the_players_it_froze(monkeypatch):
+    store, lid = new_league(("ann", "Ann FC"))
+    with monkeypatch.context() as m:
+        m.setattr(store, "append_events", lambda *a, **k: (_ for _ in ()).throw(SimStoreError("down")))
+        assert core.run_pass(store, START, loader)["errors"]
+    core.clear_caches()
+
+    def changed(settings):
+        raise AssertionError("the player pool must not be read again")
+
+    later = START + timedelta(seconds=core.LEASE_SECONDS + 5)
+    assert core.run_pass(store, later, changed)["started"][0]["result"] == "started"
+    assert state_of(store, lid).week == 1
+
+
+def test_an_overfull_league_still_starts_and_sign_up_closes_before_the_seats_are_dealt():
+    store, lid = new_league(*[(f"u{i:02d}", f"Team {i}") for i in range(core.TEAMS)])
+    store.add_member({"league_id": lid, "user_id": "zz", "team_name": "Extra", "tid": None, "status": "active", "draft_queue": [],
+                      "joined_at": iso(START - timedelta(minutes=2))})
+    almost = START - timedelta(seconds=20)
+    assert core.join_league(store, lid, "late", "Late", almost)["reason"] == "league_started"
+    assert core.leave_league(store, lid, "u01", almost)["reason"] == "league_started"
+    assert core.run_pass(store, START, loader)["started"][0]["result"] == "started"
+    assert len(state_of(store, lid).seats) == core.TEAMS
+
+
+def test_ids_from_the_outside_cannot_reach_the_storage_query_and_the_log_names_no_account():
+    store, lid = started(("ann-account", "Ann FC"))
+    now = night(1) - timedelta(hours=1)
+    for bad in ("abcdefgh&league_id=eq.x", "with spaces 1", "short"):
+        with pytest.raises(ValueError):
+            cmd(store, lid, "ann-account", "check_in", now, 1, bad)
+    assert store.get("x&status=eq.open") is None and store.get("") is None
+    assert cmd(store, lid, "ann-account", "check_in", now, 1, "fine-0001")["ok"]
+    assert "ann-account" not in json.dumps(store.b.tables["sim_league_events"])
