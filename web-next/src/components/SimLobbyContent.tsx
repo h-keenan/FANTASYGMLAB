@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLatestGate } from "@/lib/useLatestGate";
 
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
@@ -248,6 +249,11 @@ export function SimLobbyDetail({ code }: { code: string }) {
   useEffect(() => {
     busyRef.current = busy;
   }, [busy]);
+  // A background refresh that is still on its way when a join / start / leave begins (or a newer refresh starts) is ignored, so an
+  // older answer never lands on top of the lobby that action just returned.
+  const refreshGate = useLatestGate();
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
   // Fresh when the tab comes back to the front, and while the lobby is still filling up a light refresh that pauses when the tab is hidden.
   const waiting = Boolean(lobby && !lobby.started);
@@ -255,7 +261,8 @@ export function SimLobbyDetail({ code }: { code: string }) {
     let cancelled = false;
     const refresh = () => {
       if (busyRef.current || document.visibilityState !== "visible") return;
-      api.getSimLobby(code).then((res) => { if (!cancelled && !busyRef.current && res.lobby) setLobby(res.lobby); }).catch(() => undefined);
+      const current = refreshGate.begin();
+      api.getSimLobby(code).then((res) => { if (!cancelled && current() && !busyRef.current && res.lobby) setLobby(res.lobby); }).catch(() => undefined);
     };
     const onVisible = () => refresh();
     document.addEventListener("visibilitychange", onVisible);
@@ -265,7 +272,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
       document.removeEventListener("visibilitychange", onVisible);
       if (id) window.clearInterval(id);
     };
-  }, [code, waiting]);
+  }, [code, waiting, refreshGate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -286,6 +293,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const act = useCallback(async (run: () => Promise<SimLobbyEnvelope>, done: (res: SimLobbyEnvelope) => void) => {
     setBusy(true);
     setError(null);
+    refreshGate.cancel();
     try {
       const res = await run();
       if (res.ok || res.reason === "already_joined") done(res);
@@ -298,7 +306,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [refreshGate]);
 
   // Start (host) or re-open (member) the league: both answer with the lobby carrying the caller's own save, which is the draft.
   const openDraft = (run: () => Promise<SimLobbyEnvelope>) =>
@@ -324,7 +332,8 @@ export function SimLobbyDetail({ code }: { code: string }) {
     try {
       await navigator.clipboard.writeText(lobbyJoinLink(code));
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       // No clipboard permission: say so, the link is selectable on screen.
       setError("Couldn't copy the link. Select it on screen and copy it by hand.");
@@ -380,9 +389,9 @@ export function SimLobbyDetail({ code }: { code: string }) {
       </Surface>
       <SectionHeading>Who is in</SectionHeading>
       <Surface padding="none">
-        {shown.map((m) => (
+        {shown.map((m, index) => (
           <ListRow
-            key={`${m.team_name}-${m.is_host}-${m.is_you}`}
+            key={`${index}-${m.team_name}`}
             avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
             title={m.team_name}
             subtitle={m.is_you ? (m.is_host ? "You, commissioner" : "You") : m.is_host ? "Commissioner" : undefined}

@@ -37,9 +37,11 @@ const SIM_ROSTER_POS_ORDER = ["QB", "RB", "WR", "TE", "K", "DEF"] as const;
  * recent moves and a prefilled "Make an offer" (the trade tab opens with this team as the partner). Works for your own team too.
  */
 export function SimTeamSheet({ ctx, teamId, onClose, onTrade }: { ctx: SimCtx; teamId: string; onClose: () => void; onTrade: (teamId: string) => void }) {
-  const [data, setData] = useState<SimTeamRosterResponse | null>(null);
-  const [failed, setFailed] = useState(false);
+  // What was read, and for which team: opening another team in this sheet never shows the previous team's report under its name.
+  const [read, setRead] = useState<{ teamId: string; body: SimTeamRosterResponse | null; failed: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const data = read && read.teamId === teamId ? read.body : null;
+  const failed = Boolean(read && read.teamId === teamId && read.failed);
 
   useEffect(() => {
     let cancelled = false;
@@ -47,11 +49,11 @@ export function SimTeamSheet({ ctx, teamId, onClose, onTrade }: { ctx: SimCtx; t
       .getSimGameTeam(ctx.gameId, teamId)
       .then((body) => {
         if (cancelled) return;
-        if (body.reason || !body.team) setFailed(true);
-        else setData(body);
+        if (body.reason || !body.team) setRead({ teamId, body: null, failed: true });
+        else setRead({ teamId, body, failed: false });
       })
       .catch(() => {
-        if (!cancelled) setFailed(true);
+        if (!cancelled) setRead({ teamId, body: null, failed: true });
       });
     return () => {
       cancelled = true;
@@ -65,7 +67,7 @@ export function SimTeamSheet({ ctx, teamId, onClose, onTrade }: { ctx: SimCtx; t
       {failed ? (
         <div className="flex flex-col items-start gap-2 py-4">
           <p className="text-sm font-bold">{SIM_LOAD_ERROR.team}</p>
-          <Button size="sm" variant="secondary" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>Try again</Button>
+          <Button size="sm" variant="secondary" onClick={() => { setRead(null); setAttempt((n) => n + 1); }}>Try again</Button>
         </div>
       ) : !data || !team ? (
         <div className="flex flex-col gap-3" aria-busy="true">

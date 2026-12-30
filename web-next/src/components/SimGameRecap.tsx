@@ -64,7 +64,8 @@ export function SimWeekRecapView({
   onNext: () => void;
   onClose: () => void;
 }) {
-  const names = simTeamNameMap(ctx.game.you ? [{ team_id: ctx.game.you.team_id, name: ctx.game.you.name }] : []);
+  // Your team plus every team the recap's standings name, so a champion that is not you is named.
+  const names = simTeamNameMap([...(ctx.game.you ? [{ team_id: ctx.game.you.team_id, name: ctx.game.you.name }] : []), ...(recap.standings ?? []).map((row) => ({ team_id: row.team_id, name: row.name }))]);
   const game = recap.your_game;
   const youId = ctx.game.you?.team_id;
   const title = recap.kind === "playoff" ? `${simPlayoffRoundLabel(recap.week, ctx.game.settings)} recap` : `Week ${recap.week} recap`;
