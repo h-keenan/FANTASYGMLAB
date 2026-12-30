@@ -733,9 +733,9 @@
   --sheet-backing: #23262b;
 }
 @media (prefers-color-scheme: light) {
-  :where(:root:not([data-theme="dark"])) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.93), rgba(243, 248, 250, 0.93)); --sheet-backing: #f8fbfd; }
+  :root:not([data-theme="dark"]) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.93), rgba(243, 248, 250, 0.93)); --sheet-backing: #f8fbfd; }
 }
-:where(:root[data-theme="light"]) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.93), rgba(243, 248, 250, 0.93)); --sheet-backing: #f8fbfd; }
+:root[data-theme="light"] { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.93), rgba(243, 248, 250, 0.93)); --sheet-backing: #f8fbfd; }
 /* A floating prompt that is not a full Sheet (trade check-in): the same solid-enough sheet glass, rim and blur, so page text never reads through it. */
 .sheet-backing {
   background: var(--sheet-glass-bg), var(--sheet-backing);
@@ -1768,9 +1768,9 @@ button.ob-row { cursor: pointer; }
    a surface inside a surface never blurs again, and rows in a list carry a tint only. */
 :root { --pop-glass-bg: rgba(28, 31, 36, 0.82); --pop-glass-blur: blur(24px) saturate(170%); --pop-glass-border: rgba(255, 255, 255, 0.16); }
 @media (prefers-color-scheme: light) {
-  :where(:root:not([data-theme="dark"])) { --pop-glass-bg: rgba(255, 255, 255, 0.86); --pop-glass-border: rgba(10, 30, 45, 0.14); }
+  :root:not([data-theme="dark"]) { --pop-glass-bg: rgba(255, 255, 255, 0.86); --pop-glass-border: rgba(10, 30, 45, 0.14); }
 }
-:where(:root[data-theme="light"]) { --pop-glass-bg: rgba(255, 255, 255, 0.86); --pop-glass-border: rgba(10, 30, 45, 0.14); }
+:root[data-theme="light"] { --pop-glass-bg: rgba(255, 255, 255, 0.86); --pop-glass-border: rgba(10, 30, 45, 0.14); }
 .ui-menu-list, .ui-tooltip-bubble, .ui-toast, .ui-confirm-dialog {
   background: var(--pop-glass-bg);
   border: 1px solid var(--pop-glass-border);
