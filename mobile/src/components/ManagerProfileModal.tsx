@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { toneColor } from '../lib/verdictToneTheme';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
@@ -226,7 +227,7 @@ export default function ManagerProfileModal({ visible, onClose, leagueId, league
                   label: 'Overview',
                   render: () =>
                     sheetFailed ? (
-                      <AppText style={styles.muted}>Couldn&apos;t load this team.</AppText>
+                      <RefreshFailedStrip onRetry={() => void sheetQuery.refetch()} text="Couldn't load this team." />
                     ) : !sheet ? (
                       <SkeletonText label="team sheet" lines={4} />
                     ) : (
@@ -253,7 +254,7 @@ export default function ManagerProfileModal({ visible, onClose, leagueId, league
                   label: 'Roster',
                   render: () =>
                     !sheet ? (
-                      sheetFailed ? <AppText style={styles.muted}>Couldn&apos;t load this roster.</AppText> : <SkeletonText label="roster" lines={4} />
+                      sheetFailed ? <RefreshFailedStrip onRetry={() => void sheetQuery.refetch()} text="Couldn't load this roster." /> : <SkeletonText label="roster" lines={4} />
                     ) : roster.length === 0 ? (
                       <AppText style={styles.muted}>No players on this roster yet.</AppText>
                     ) : (
@@ -304,7 +305,7 @@ export default function ManagerProfileModal({ visible, onClose, leagueId, league
                   label: 'History',
                   render: () =>
                     !sheet ? (
-                      sheetFailed ? <AppText style={styles.muted}>Couldn&apos;t load season history.</AppText> : <SkeletonText label="history" lines={3} />
+                      sheetFailed ? <RefreshFailedStrip onRetry={() => void sheetQuery.refetch()} text="Couldn't load season history." /> : <SkeletonText label="history" lines={3} />
                     ) : (sheet.history ?? []).length === 0 ? (
                       <AppText style={styles.muted}>No past seasons in this league yet.</AppText>
                     ) : (

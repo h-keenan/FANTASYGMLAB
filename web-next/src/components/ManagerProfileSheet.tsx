@@ -2,6 +2,7 @@
 
 import { bestEffort } from "@/lib/bestEffort";
 import { ButtonLink } from "@/components/Button";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { useEffect, useState } from "react";
 
 import { api, type ManagerRecentTradeAsset, type ManagerTendenciesDetailResponse, type TeamSheetPlayer, type TeamSheetResponse } from "@/lib/api";
@@ -136,6 +137,11 @@ export function ManagerProfileSheet({
   const [profile, setProfile] = useState<OpponentProfileResponse | null>(null);
   const [sheet, setSheet] = useState<TeamSheetResponse | null>(null);
   const [sheetFailed, setSheetFailed] = useState(false);
+  const [sheetTry, setSheetTry] = useState(0);
+  const retrySheet = () => {
+    setSheetFailed(false);
+    setSheetTry((n) => n + 1);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -152,7 +158,7 @@ export function ManagerProfileSheet({
     return () => {
       cancelled = true;
     };
-  }, [leagueId, rosterId]);
+  }, [leagueId, rosterId, sheetTry]);
 
   // The roster profile (trade angle) is free and independent of the Pro tendencies; a failure just hides the card.
   useEffect(() => {
@@ -242,7 +248,7 @@ export function ManagerProfileSheet({
               label: "Overview",
               render: () =>
                 sheetFailed ? (
-                  <Note>Couldn&apos;t load this team.</Note>
+                  <RefreshFailedStrip onRetry={retrySheet} text="Couldn't load this team." />
                 ) : !sheet ? (
                   <SkeletonText label="team sheet" lines={4} />
                 ) : (
@@ -269,7 +275,7 @@ export function ManagerProfileSheet({
               label: "Roster",
               render: () =>
                 !sheet ? (
-                  sheetFailed ? <Note>Couldn&apos;t load this roster.</Note> : <SkeletonText label="roster" lines={4} />
+                  sheetFailed ? <RefreshFailedStrip onRetry={retrySheet} text="Couldn't load this roster." /> : <SkeletonText label="roster" lines={4} />
                 ) : roster.length === 0 ? (
                   <Note>No players on this roster yet.</Note>
                 ) : (
@@ -348,7 +354,7 @@ export function ManagerProfileSheet({
               label: "History",
               render: () =>
                 !sheet ? (
-                  sheetFailed ? <Note>Couldn&apos;t load season history.</Note> : <SkeletonText label="history" lines={3} />
+                  sheetFailed ? <RefreshFailedStrip onRetry={retrySheet} text="Couldn't load season history." /> : <SkeletonText label="history" lines={3} />
                 ) : (sheet.history ?? []).length === 0 ? (
                   <Note>No past seasons in this league yet.</Note>
                 ) : (
