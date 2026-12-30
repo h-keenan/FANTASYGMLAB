@@ -164,14 +164,18 @@ export default function GmPlanScreen({ route, navigation }: Props) {
   const loadedAt = useRef(0);
   // One busy flag per row: a second protect toggle never frees the first row while its request is still in flight.
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
+  // Read synchronously, so a second tap in the same frame cannot start a second request for the same row.
+  const inFlightIds = useRef(new Set<string>()).current;
   const markBusy = useCallback((id: string, on: boolean) => {
+    if (on) inFlightIds.add(id);
+    else inFlightIds.delete(id);
     setBusyIds((prev) => {
       const next = new Set(prev);
       if (on) next.add(id);
       else next.delete(id);
       return next;
     });
-  }, []);
+  }, [inFlightIds]);
   // Targets removed and still inside the Undo window (or being committed): a reload from the server must not bring them back.
   const removals = useRef(createPendingRemovals()).current;
   const notify = useNotice();
@@ -285,6 +289,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
 
   const onToggleProtect = useCallback(
     async (playerId: string, next: boolean) => {
+      if (inFlightIds.has(playerId)) return;
       markBusy(playerId, true);
       const previousRow = targets.find((t) => t.player_id === playerId) ?? null;
       const tracked = previousRow !== null;
@@ -322,7 +327,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
         markBusy(playerId, false);
       }
     },
-    [leagueId, targets, markBusy, notify],
+    [leagueId, targets, markBusy, notify, inFlightIds],
   );
 
   // Removing a target is trivial to put back, so it is instant with an Undo
@@ -859,7 +864,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                         }
                         label={`More actions for ${player?.name ?? target.player_id}`}
                       >
-                        <Button variant="secondary" size="sm" label="Mark untouchable" onPress={() => onToggleProtect(target.player_id, true)} />
+                        <Button variant="secondary" size="sm" label="Mark untouchable" disabled={busyIds.has(target.player_id)} onPress={() => onToggleProtect(target.player_id, true)} />
                         <Button variant="secondary" size="sm" label="Remove" onPress={() => onRemoveTarget(target.player_id)} />
                       </MoreActions>
                     </AnimatedCard>
