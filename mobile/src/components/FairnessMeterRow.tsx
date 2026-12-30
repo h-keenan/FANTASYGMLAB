@@ -26,8 +26,10 @@ export default function FairnessMeterRow({ meter, accessibilityLabel }: { meter:
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const last = useRef(meter.position);
+  // The layout animation must be armed BEFORE the commit that moves the marker (LayoutAnimation.configureNext applies to the next
+  // layout pass). Armed from an effect it ran after the marker had already jumped, and animated whatever unrelated layout changed next.
+  if (last.current !== meter.position) animateRowExpand();
   useEffect(() => {
-    if (last.current !== meter.position) animateRowExpand();
     last.current = meter.position;
   }, [meter.position]);
   const color = toneColor(meter.tone, colors);
