@@ -188,6 +188,20 @@ describe("SignInForm", () => {
     await waitFor(() => expect(onSignedIn).toHaveBeenCalledTimes(1));
   });
 
+  it("a failed sign-in says so before asking for a birthday, and lets the person try the password again", async () => {
+    signIn.mockResolvedValue({ error: "Invalid login credentials" });
+    render(<SignInForm onSignedIn={vi.fn()} />);
+    continuePastEmailStep("old@example.com");
+    enterPasswordAndContinue("wrongpass1");
+
+    expect(await screen.findByText("That email and password did not match an account.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try my password again" }));
+
+    expect(screen.queryByLabelText("Birth month")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
   it("shows a dedicated, unmissable Check your email screen when confirmation is still pending", async () => {
     signIn.mockResolvedValue({ error: "Invalid login credentials" });
     signUp.mockResolvedValue({ error: null, signedIn: false });

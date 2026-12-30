@@ -8,7 +8,7 @@ import { hasPassedAgeGate, setPassedAgeGate } from "@/lib/ageGateStorage";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { SESSION_ENDED_NOTICE } from "@/lib/sessionEnded";
-import { AUTH_OFFLINE_MESSAGE, continueWithEmail, plainAuthError, PASSWORD_HINT, PASSWORD_MIN_LENGTH, WRONG_PASSWORD_MESSAGE } from "@/lib/emailSignIn";
+import { AUTH_OFFLINE_MESSAGE, continueWithEmail, plainAuthError, NO_MATCH_MESSAGE, PASSWORD_HINT, PASSWORD_MIN_LENGTH, WRONG_PASSWORD_MESSAGE } from "@/lib/emailSignIn";
 
 /**
  * Ports modules/account_ui.py's render_mobile_auth_entry sign-in/create-
@@ -368,6 +368,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
         type="button"
         onClick={() => {
           setStep("email");
+          setNeedsAgeGate(false);
           setError(null);
         }}
         className="self-start text-xs inline-flex items-center min-h-[var(--touch-target-min)] max-w-full truncate"
@@ -418,15 +419,31 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
           </button>
         </form>
       ) : needsAgeGate && !ageConfirmed && !hasPassedAgeGate() ? (
-        <AgeGate
-          onConfirmed={() => {
-            setAgeConfirmed(true);
-            setPassedAgeGate();
-            setNeedsAgeGate(false);
-            setBusy(true);
-            void (isGuest ? finishGuestUpgrade() : runEmailSignIn(true));
-          }}
-        />
+        <div className="flex flex-col gap-3">
+          {/* The sign-in just failed and the server does not say why, so name both reasons before asking anything. */}
+          {!isGuest ? (
+            <>
+              <p role="alert" className="text-sm" style={{ color: "var(--color-text-primary)" }}>
+                {NO_MATCH_MESSAGE}
+              </p>
+              <Button variant="secondary" fullWidth onClick={() => setNeedsAgeGate(false)}>
+                Try my password again
+              </Button>
+              <p className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
+                New here? Create your account
+              </p>
+            </>
+          ) : null}
+          <AgeGate
+            onConfirmed={() => {
+              setAgeConfirmed(true);
+              setPassedAgeGate();
+              setNeedsAgeGate(false);
+              setBusy(true);
+              void (isGuest ? finishGuestUpgrade() : runEmailSignIn(true));
+            }}
+          />
+        </div>
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>

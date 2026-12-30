@@ -7,6 +7,8 @@ export const PASSWORD_MIN_LENGTH = 6;
 export const PASSWORD_HINT = 'New? Choose a password (6+). Have one? Enter it.';
 export const EXISTING_ACCOUNT_MESSAGE = 'An account with this email already exists. Try signing in instead.';
 export const WRONG_PASSWORD_MESSAGE = 'Incorrect password. Try again.';
+/** Shown with the age question: the sign-in failed and it is not yet known whether the account exists. */
+export const NO_MATCH_MESSAGE = 'That email and password did not match an account.';
 
 /** Keyboard autofill and pasting add stray spaces; an email is never meaningful with them. */
 export function normalizeEmail(email: string): string {
