@@ -1,4 +1,6 @@
 import { EMPTY_COPY } from '../lib/pageCopy';
+import NotReadyState from '../components/NotReadyState';
+import { waiversReasonMessage } from '../lib/notReadyMessages';
 import { TERMS } from '../lib/terms';
 import type { TabIconName } from '../lib/tabIcons';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -113,24 +115,6 @@ const REC_FILTER_OPTIONS: Array<{ key: WaiverRecFilter; label: string }> = [
   { key: 'Watch', label: 'Watch' },
 ];
 
-const NO_LEAGUE_REASONS = new Set([
-  'no_sleeper_username_linked',
-  'sleeper_user_not_found',
-  'not_a_member_of_league',
-]);
-
-function reasonMessage(reason: string): string | null {
-  if (NO_LEAGUE_REASONS.has(reason)) {
-    return "Link your Sleeper account and join this league from Home to see waivers.";
-  }
-  if (reason === 'empty_roster') {
-    return "Your roster in this league looks empty, so there's nothing to weigh adds against yet.";
-  }
-  if (reason === 'no_player_data') {
-    return "Player data isn't available right now. Try again in a bit.";
-  }
-  return null;
-}
 
 /** Section header used across every board on this screen — a plain
  * uppercase kicker plus an optional one-line caption underneath, replacing
@@ -195,6 +179,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const [reloadToken, setReloadToken] = useState(0);
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeReason, setNoticeReason] = useState<string | null>(null);
   const [position, setPosition] = useState('ALL');
   const [search, setSearch] = useState('');
   const { viewMode, setViewMode } = usePlayerListViewMode('waivers');
@@ -246,7 +231,8 @@ export default function WaiversScreen({ route, navigation }: Props) {
               ? { faab: result.waiver_mode === 'reverse_standings' ? 'Reverse' : 'Rolling', faabLabel: 'Waivers' }
               : { faab: result.faab_remaining != null ? formatMoney(result.faab_remaining) : '—', faabAmount: result.faab_remaining ?? null, faabLabel: 'FAAB' }),
           });
-          setNotice(result.reason ? reasonMessage(result.reason) : null);
+          setNotice(result.reason ? waiversReasonMessage(result.reason) : null);
+          setNoticeReason(result.reason || null);
           loadedAt.current = { key: loadKey, at: Date.now() };
         } catch (err) {
           if (!cancelled) setError(toUserErrorMessage(err, 'Failed to load waivers.'));
@@ -530,7 +516,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
       {deepLinkMissing ? (
         <AppText style={styles.notice}>That player isn&apos;t on your waiver list right now.</AppText>
       ) : null}
-      {notice ? <AppText style={styles.notice}>{notice}</AppText> : null}
+      {notice ? <NotReadyState reason={noticeReason ?? ''} message={notice} onRetry={() => setReloadToken((n) => n + 1)} /> : null}
       {defenseSlotOpen ? (
         <AppText style={styles.notice}>{"Your D/ST slot is open. Team defenses are not ranked here, so check Sleeper's free agents for one."}</AppText>
       ) : null}

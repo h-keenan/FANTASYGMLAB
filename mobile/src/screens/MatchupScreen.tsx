@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { matchupReasonMessage } from '../lib/notReadyMessages';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { CaveatChip, WeatherNoteLine } from '../components/CaveatChip';
 import { edgeCountsLine, imputedCaveat, lineupBasisLine, weatherNote } from '../lib/computedSurface';
@@ -109,13 +110,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Matchup'>;
  * every number for an edited lineup comes from POST .../matchup/what-if.
  */
 
-const NOT_READY_MESSAGES: Record<string, string> = {
-  no_sleeper_username_linked:
-    'Link your Sleeper username on the web app first. The matchup view needs to know which roster is yours.',
-  sleeper_user_not_found: "Couldn't find that Sleeper account. Double-check the linked username on the web app.",
-  not_a_member_of_league: "You don't appear to own a team in this league.",
-  empty_roster: "This roster doesn't have any players yet.",
-  no_player_data: "Player data isn't available right now. Try again in a bit.",
+// Reasons that are specific to the matchup read; the link, empty roster and no player data reasons come from lib/notReadyMessages.ts.
+const MATCHUP_ONLY_MESSAGES: Record<string, string> = {
   no_current_week: "This league hasn't started a week yet.",
   no_matchup_data: "Sleeper doesn't have matchups posted for this week yet.",
   roster_not_in_matchups: "Your roster isn't in this week's matchup list.",
@@ -322,7 +318,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
           title={
             reason === 'bye_week'
               ? matchupByeMessage(matchup?.playoff_bracket)
-              : (NOT_READY_MESSAGES[reason] ?? "Couldn't build this week's matchup for this league yet.")
+              : (matchupReasonMessage(reason) ?? MATCHUP_ONLY_MESSAGES[reason] ?? "Couldn't build this week's matchup for this league yet.")
           }
           subtitle={next.subtitle}
           actionLabel={matchupActionLabel(next.action)}

@@ -1,4 +1,6 @@
 import { TERMS } from '../lib/terms';
+import NotReadyState from '../components/NotReadyState';
+import { myTeamReasonMessage } from '../lib/notReadyMessages';
 import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -59,24 +61,6 @@ import Animated from 'react-native-reanimated';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MyTeam'>;
 
-const NO_LEAGUE_REASONS = new Set([
-  'no_sleeper_username_linked',
-  'sleeper_user_not_found',
-  'not_a_member_of_league',
-]);
-
-function reasonMessage(reason: string): string | null {
-  if (NO_LEAGUE_REASONS.has(reason)) {
-    return "Link your Sleeper account and join this league from Home to see your lineup.";
-  }
-  if (reason === 'empty_roster') {
-    return "Your roster in this league looks empty.";
-  }
-  if (reason === 'no_player_data') {
-    return "Player data isn't available right now. Try again in a bit.";
-  }
-  return null;
-}
 
 function toRankedPlayer(player: LineupPlayer) {
   return {
@@ -201,7 +185,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const starters: LineupPlayer[] = bestBall ? basis.activeBench : basis.starters;
   const activeBench: LineupPlayer[] = bestBall ? [] : basis.activeBench;
   const { irBench, taxiBench } = basis;
-  const notice = myTeamData?.reason ? reasonMessage(myTeamData.reason) : null;
+  const notice = myTeamData?.reason ? myTeamReasonMessage(myTeamData.reason) : null;
   const leagueSize = teamRankingsQuery.data?.teams.length ?? 0;
   const myTeam: TeamRanking | null = myTeamData?.roster_id
     ? teamRankingsQuery.data?.teams.find((team) => team.roster_id === myTeamData.roster_id) ?? null
@@ -276,7 +260,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   if (notice) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
-        <AppText style={styles.notice}>{notice}</AppText>
+        <NotReadyState reason={myTeamData?.reason ?? ''} message={notice} onRetry={() => void myTeamQuery.refetch()} />
       </View>
     );
   }

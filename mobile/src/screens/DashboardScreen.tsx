@@ -1,4 +1,6 @@
 import { TERMS } from '../lib/terms';
+import NotReadyState from '../components/NotReadyState';
+import { todayReasonMessage } from '../lib/notReadyMessages';
 import FirstValueOfferCard from '../components/FirstValueOfferCard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InteractionManager, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -521,13 +523,17 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
   if (notReadyReason) {
     return (
-      <View style={[styles.center, { paddingTop: headerHeight }]}>
-        <EmptyState
-          icon="time-outline"
-          title="Not ready yet"
-          subtitle={NOT_READY_MESSAGES[notReadyReason] ?? "Couldn't build Today for this league."}
-          actionLabel="Check again"
-          onPressAction={() => void refreshToday()}
+      // Scrollable with a pull to retry: on a small phone or a big text size the note and the hero must not be cut off.
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance, flexGrow: 1, justifyContent: 'center' }]}
+        refreshControl={<RefreshControl refreshing={pullRefreshing} onRefresh={() => void refreshToday()} />}
+        testID="today-not-ready"
+      >
+        <NotReadyState
+          reason={notReadyReason}
+          message={todayReasonMessage(notReadyReason) ?? "Couldn't build Today for this league."}
+          onRetry={() => void refreshToday()}
         />
         <TodayHero
           thisWeek={dashboardData?.this_week}
@@ -535,7 +541,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
           leagueName={leagueName}
           onNavigate={(name, params) => (navigation.navigate as (name: string, params?: object) => void)(name, params)}
         />
-      </View>
+      </ScrollView>
     );
   }
 
@@ -819,14 +825,6 @@ function DeskRefresher() {
   useDeskRefresh(['glance', 'live'], { poll: false });
   return null;
 }
-
-const NOT_READY_MESSAGES: Record<string, string> = {
-  no_sleeper_username_linked:
-    "Link your Sleeper username on the web app first. Today needs to know which roster is yours.",
-  sleeper_user_not_found: "Couldn't find that Sleeper account. Double-check the linked username on the web app.",
-  not_a_member_of_league: "You don't appear to own a team in this league.",
-  empty_roster: "This roster doesn't have any players yet.",
-};
 
 function DestinationButton({
   item,
