@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { usePullRefresh } from '../lib/usePullRefresh';
 import { Linking, RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
@@ -281,6 +282,8 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
   useEffect(() => {
     void load();
   }, [load]);
+  // Pulling down shows the spinner until the read settles (the page used to give no sign it had refreshed).
+  const pull = usePullRefresh(load);
 
   const sections = useMemo(() => groupByDate(items), [items]);
   const lastLeague = useLastLeague();
@@ -340,7 +343,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
           sections={sections}
           keyExtractor={(group, index) => `${group.eventType ?? 'other'}-${group.items[0]?.link ?? group.items[0]?.title ?? index}`}
           contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance }]}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
+          refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
           stickySectionHeadersEnabled={false}
           ListFooterComponent={
             !playerId && lastLeague ? (
@@ -358,7 +361,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
             </View>
           )}
           ListEmptyComponent={
-            !loading ? (
+            !loading && !error ? (
               <EmptyState
                 icon="newspaper-outline"
                 title={feedStatus?.state === 'warming_up' ? 'News is warming up' : 'No news right now'}
@@ -405,7 +408,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
       ) : (
         <ScrollView {...FOOTER_SCROLL}
           contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance }]}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
+          refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
         >
           <NewsDigest
             filter={newsFilter}
@@ -413,7 +416,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
             general={items}
             reasonNote={alerts && alerts.items.length === 0 && alerts.reason ? NOT_READY_MESSAGES[alerts.reason] ?? null : null}
           />
-          {!loading && items.length === 0 && !hasRosterNews ? (
+          {!loading && !error && items.length === 0 && !hasRosterNews ? (
             <EmptyState
               icon="newspaper-outline"
               title={feedStatus?.state === 'warming_up' ? 'News is warming up' : 'No news right now'}

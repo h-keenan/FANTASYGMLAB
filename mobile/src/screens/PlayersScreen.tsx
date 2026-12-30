@@ -516,9 +516,10 @@ export default function PlayersScreen({ route, navigation }: Props) {
           />}
         </PageControlRow>
       </View>
-      {error ? <ErrorState compact title="Couldn't load players" message={error} onRetry={() => setReloadToken((n) => n + 1)} /> : null}
-
-      {loading ? (
+      {/* One state at a time: loading, or the failure with its retry, or the list (whose own empty state is only for a real empty result). */}
+      {error ? (
+        <ErrorState compact title="Couldn't load players" message={error} onRetry={() => setReloadToken((n) => n + 1)} />
+      ) : loading ? (
         <SkeletonList label="players" count={7} />
       ) : (
         <ReSettle changeKey={`${activeSortOption.key}:${sortMode}:${sortedPlayers.slice(0, 24).map((p) => p.player_id).join(',')}`}>
