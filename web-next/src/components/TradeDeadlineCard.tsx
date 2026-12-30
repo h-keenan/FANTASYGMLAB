@@ -59,7 +59,12 @@ export function TradeDeadlineCard({
   useEffect(() => {
     if (!dismissed || recorded.current || season === null) return;
     recorded.current = true;
-    api.answerDirectionCheckin(leagueId, seasonMomentKey(season, "deadline_card"), "dismissed").catch(() => {});
+    // A save that fails is tried again the next time the effect runs (recorded is only kept once the server has the answer).
+    api
+      .answerDirectionCheckin(leagueId, seasonMomentKey(season, "deadline_card"), "dismissed")
+      .catch(() => {
+        recorded.current = false;
+      });
   }, [dismissed, leagueId, season]);
 
   const view = calendar ? deadlineCardView(calendar, deadlineIdeaRows(ideas), totalIdeas) : null;

@@ -1,5 +1,6 @@
 "use client";
 
+import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
@@ -141,7 +142,7 @@ export function SimHomeTab({
         roster = (await api.getSimGameTeam(gameId, teamId)).players ?? [];
       } catch {
         // A failed roster read is never an empty roster (that would claim with nobody to drop): stop here and let them click Claim again.
-        ctx.notify("Your roster did not load, so the claim is on hold. Click Claim to try again.", "danger");
+        ctx.notify("Your roster did not load, so the claim is on hold. Click Claim to try again.", SIM_NEGATIVE_TONE);
         return;
       } finally {
         claimLoading.current = false;

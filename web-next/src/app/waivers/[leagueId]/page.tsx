@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { useValuationLens } from "@/context/ValuationLensContext";
@@ -11,7 +11,8 @@ import { api, type WaiversResponse } from "@/lib/api";
 import { useSiblingTabPrefetch } from "@/lib/useSiblingTabPrefetch";
 import { WaiversContent } from "@/components/WaiversContent";
 import { parseWaiverTab } from "@/lib/pageTabs";
-import { ErrorState, reloadPage } from "@/components/ErrorState";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
+import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 
@@ -35,46 +36,36 @@ export default function WaiversPage() {
     trackFeatureUse("waivers_opened", { leagueId });
   }, [session, leagueId]);
 
-  const [waivers, setWaivers] = useState<WaiversResponse | null>(null);
-  useSiblingTabPrefetch(leagueId, lens, "waivers", lensReady && waivers !== null);
-  const [error, setError] = useState<string | null>(null);
-
   useEffect(() => {
-    if (authLoading) return;
-    if (!session) {
-      router.replace("/");
-      return;
-    }
-    // Hold the first fetch until the league type is known (see ValuationLensContext), so a redraft
-    // league is requested once as Non-Dynasty, not once as Dynasty and again after detection.
-    if (!lensReady) return;
-    let cancelled = false;
+    if (!authLoading && !session) router.replace("/");
+  }, [authLoading, session, router]);
 
-    api
-      .getLeagueWaivers(leagueId, lens)
-      .then((result) => {
-        if (!cancelled) setWaivers(result);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load Waivers.");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, session, leagueId, lens, lensReady, router]);
-
-  if (authLoading || (!waivers && !error)) {
-    return (
-      <LoadingScreen label="Waivers" layout="list" family="team" />
-    );
+  // Hold the first fetch until the league type is known (see ValuationLensContext), so a redraft
+  // league is requested once as Non-Dynasty, not once as Dynasty and again after detection.
+  if (authLoading || !session || !lensReady) {
+    return <LoadingScreen label="Waivers" layout="list" family="team" />;
   }
+  return (
+    <WaiversLoader
+      leagueId={leagueId}
+      leagueName={leagueName}
+      lens={lens}
+      highlightPlayerId={highlightPlayerId}
+      initialTab={parseWaiverTab(searchParams.get("tab"))}
+    />
+  );
+}
 
-  if (error || !waivers) {
-    return (
-      <ErrorState message={error || "Could not load Waivers."} onRetry={reloadPage} />
-    );
-  }
-
-  return <WaiversContent leagueName={leagueName} data={waivers} highlightPlayerId={highlightPlayerId} initialTab={parseWaiverTab(searchParams.get("tab"))} leagueId={leagueId} />;
+/** One read per league and lens: a later success clears an earlier failure, and Retry reads again in place. */
+function WaiversLoader({ leagueId, leagueName, lens, highlightPlayerId, initialTab }: { leagueId: string; leagueName: string; lens: string; highlightPlayerId?: string; initialTab?: ReturnType<typeof parseWaiverTab> }) {
+  const { state, retry } = useRefreshableLoad<WaiversResponse>(
+    (signal) => api.getLeagueWaivers(leagueId, lens, undefined, signal),
+    `${leagueId}|${lens}`,
+    0,
+    "Couldn't load Waivers.",
+  );
+  useSiblingTabPrefetch(leagueId, lens, "waivers", state.status === "ready");
+  if (state.status === "loading") return <LoadingScreen label="Waivers" layout="list" family="team" />;
+  if (state.status === "error") return <ErrorState message={state.message} onRetry={retry} />;
+  return <WaiversContent leagueName={leagueName} data={state.data} highlightPlayerId={highlightPlayerId} initialTab={initialTab} leagueId={leagueId} />;
 }

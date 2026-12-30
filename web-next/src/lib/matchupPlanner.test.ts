@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { MatchupResponse, MatchupWhatIfCandidate } from "./api";
-import { applySwap, emptySlotsOf, plannerBase, sleeperLeagueUrl, slotIndexFor, winPercent } from "./matchupPlanner";
+import { applySwap, emptySlotsOf, plannerBase, slotIndexFor, winPercent } from "./matchupPlanner";
+import { leaguePlatformUrl } from "./leaguePlatform";
 
 const player = (id: string, slot: string) => ({ player_id: id, slot, name: id }) as never;
 
@@ -69,6 +70,6 @@ describe("matchupPlanner", () => {
   it("formats win percent and the Sleeper link", () => {
     expect(winPercent({ available: true, probability: 0.644 })).toBe(64);
     expect(winPercent({ available: false })).toBeNull();
-    expect(sleeperLeagueUrl("123")).toBe("https://sleeper.com/leagues/123");
+    expect(leaguePlatformUrl("123")).toBe("https://sleeper.com/leagues/123");
   });
 });

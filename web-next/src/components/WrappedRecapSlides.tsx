@@ -177,8 +177,8 @@ export function RecapPersonaSlide({ body }: { body: RecapPersonaBody }) {
       {body.facts.length ? (
         <Surface padding="md" className="recap-panel wrapped-rise" style={rise(1)}>
           <ul className="recap-list">
-            {body.facts.map((f) => (
-              <li key={f.title}>
+            {body.facts.map((f, i) => (
+              <li key={`${f.title}-${i}`}>
                 <p className="recap-name">{f.title}</p>
                 {f.sub ? <p className="recap-meta">{f.sub}</p> : null}
               </li>

@@ -1,5 +1,6 @@
 "use client";
 
+import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
 import { SimAchievementsModule } from "@/components/SimAchievements";
 import type { SimAchievementsPayload } from "@/lib/simAchievements";
 
@@ -583,7 +584,7 @@ function CutdownStage({ off, ctx, onTrade, onTeam }: { off: SimOffseason; ctx: S
       <SimCollapse
         title="Roster"
         icon="roster"
-        tone={blocks ? "danger" : over ? "warning" : "success"}
+        tone={blocks || over ? SIM_NEGATIVE_TONE : "success"}
         glow={Boolean(blocks)}
         defaultOpen={Boolean(blocks)}
         parts={offseasonRosterParts(r, players)}

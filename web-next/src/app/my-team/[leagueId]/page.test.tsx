@@ -35,10 +35,12 @@ vi.mock("@/components/MyTeamContent", () => ({
   MyTeamContent: ({
     teamRanking,
     leagueSize,
+    onRetrySupplements,
   }: {
     teamRanking: { team_name: string } | null;
     leagueSize: number;
-  }) => <div data-testid="my-team" data-rank={teamRanking?.team_name ?? "none"} data-size={leagueSize} />,
+    onRetrySupplements?: () => void;
+  }) => <div data-testid="my-team" data-rank={teamRanking?.team_name ?? "none"} data-size={leagueSize} data-failed={onRetrySupplements ? "yes" : "no"} />,
 }));
 
 const myTeam = { roster_id: 7 } as unknown as MyTeamResponse;
@@ -65,7 +67,7 @@ describe("MyTeamPage fetch order", () => {
     // Nothing has resolved yet, and the rankings request is already out
     // (it used to wait for My Team to return the roster id).
     expect(api.getTeamRankings).toHaveBeenCalledTimes(1);
-    expect(api.getTeamRankings).toHaveBeenCalledWith("league-1", "Dynasty");
+    expect(api.getTeamRankings).toHaveBeenCalledWith("league-1", "Dynasty", expect.anything());
     expect(api.getMyTeamNeeds).toHaveBeenCalledTimes(1);
     expect(api.getKeepers).toHaveBeenCalledTimes(1);
 
@@ -101,7 +103,18 @@ describe("MyTeamPage fetch order", () => {
     for (const call of [api.getMyTeam, api.getMyTeamNeeds, api.getKeepers, api.getTeamRankings]) {
       // Not gated on detection: one speculative Dynasty request, then the corrected one (a remembered type needs only one).
       expect(call).toHaveBeenCalledTimes(2);
-      expect(call).toHaveBeenLastCalledWith("league-1", "Non-Dynasty");
+      expect(call).toHaveBeenLastCalledWith("league-1", "Non-Dynasty", ...(call === api.getKeepers ? [] : [expect.anything()]));
     }
+  });
+
+  it("a failed needs read is flagged (never a quiet empty Needs tab) and Retry re-reads in place", async () => {
+    mockLeagueType(2);
+    vi.mocked(api.getMyTeam).mockResolvedValue(myTeam);
+    vi.mocked(api.getMyTeamNeeds).mockRejectedValueOnce(new Error("Failed to fetch")).mockResolvedValue({} as never);
+    vi.mocked(api.getKeepers).mockResolvedValue({} as never);
+    vi.mocked(api.getTeamRankings).mockResolvedValue({ ok: true, teams: [] } as never);
+    renderWithLens(<MyTeamPage />);
+    const content = await screen.findByTestId("my-team");
+    await waitFor(() => expect(content).toHaveAttribute("data-failed", "yes"));
   });
 });

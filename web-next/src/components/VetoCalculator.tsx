@@ -1,5 +1,6 @@
 "use client";
 
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { useMemo, useState } from "react";
 
@@ -314,7 +315,7 @@ function VetoBuilder({ leagueId, lens, pool }: { leagueId: string; lens: string;
     try {
       setResult(await api.postCommissionerVetoCheck(leagueId, request));
     } catch (err) {
-      setFailure(err instanceof Error ? err.message : "Could not check this trade.");
+      setFailure(toUserErrorMessage(err, "Could not check this trade."));
     } finally {
       setChecking(false);
     }
@@ -539,7 +540,7 @@ export function VetoCalculator({ leagueId, lens = "Dynasty" }: { leagueId: strin
         .sort((a, b) => a.label.localeCompare(b.label));
       setPool({ teams, rankings: rankings.players, picks: picks.picks });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load the league's teams.");
+      setError(toUserErrorMessage(err, "Could not load the league's teams."));
     } finally {
       setLoading(false);
     }

@@ -1,5 +1,6 @@
 import { TERMS } from "@/lib/terms";
 import { PageTabBar } from "@/components/PageTabBar";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { BEGINNER_HELP } from "@/lib/experienceCopy";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import Link from "next/link";
@@ -93,6 +94,8 @@ export function MyTeamContent({
   highlightPlayerId,
   keepers = null,
   onKeeperRoundPenalty,
+  keeperPenaltyError = null,
+  onRetrySupplements,
 }: {
   /** Enables the "Act on a need" links; omitted: no links. */
   leagueId?: string;
@@ -109,6 +112,10 @@ export function MyTeamContent({
   keepers?: KeepersResponse | null;
   /** Persist the per-league keeper round penalty; omit to hide the control. */
   onKeeperRoundPenalty?: (penalty: number) => void;
+  /** The last round-penalty save failed and was reverted: said next to the control. */
+  keeperPenaltyError?: string | null;
+  /** Set when the needs or league-rankings read failed (Needs tab and hero rank are missing): says so with Retry. */
+  onRetrySupplements?: () => void;
 }) {
   const guillotine = useGuillotineState(leagueId || undefined);
   const [tab, setTab] = useState<MyTeamTab>("roster");
@@ -117,8 +124,10 @@ export function MyTeamContent({
   const notice = myTeam.reason ? myTeamReasonMessage(myTeam.reason) : null;
   if (notice) {
     return (
-      <main className="flex-1 flex items-center justify-center px-4">
-        <p className="text-sm text-center" style={{ color: "var(--color-text-muted)" }}>
+      <main className="page-shell page-shell-app">
+        {leagueId ? <PageTabBar family="team" active="roster" leagueId={leagueId} leagueName={leagueName} /> : null}
+        <PageTitle page="My Team" leagueName={leagueName} />
+        <p className="py-8 text-center text-sm" style={{ color: "var(--color-text-muted)" }}>
           {notice}
         </p>
       </main>
@@ -303,6 +312,7 @@ export function MyTeamContent({
         </div>
       </div>
       {myTeam.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeam.sleeper_data_as_of} className="block text-xs" /> : null}
+      {onRetrySupplements ? <RefreshFailedStrip text="Couldn't load your team's needs and league rank." onRetry={onRetrySupplements} testId="myteam-supplements-failed" /> : null}
 
       <div className="myteam-grid" data-testid="myteam-grid">
         <TeamHero
@@ -363,6 +373,11 @@ export function MyTeamContent({
                       />
                     </div>
                   ) : null}
+                  {keeperPenaltyError ? (
+                    <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
+                      {keeperPenaltyError}
+                    </p>
+                  ) : null}
                   <div>
                     {keeperList.map((c) => (
                       <div key={c.player_id} className="flex items-center gap-3 py-2" style={{ borderBottom: "var(--border-width-default) solid var(--color-border)" }}>
@@ -391,7 +406,7 @@ export function MyTeamContent({
           </div>
         ) : (
           <div className="flex flex-col gap-[var(--page-gap)]" data-testid="needs-tab">
-            {tiles.length > 0 ? <PositionStrength tiles={tiles} need={null} primary={null} notes={notesNode} needsModel={needs?.needs_model ?? null} /> : (
+            {tiles.length > 0 ? <PositionStrength tiles={tiles} need={null} primary={null} notes={notesNode} needsModel={needs?.needs_model ?? null} /> : onRetrySupplements ? null : (
               <EmptyState title="No position needs to show yet." />
             )}
             {heroPrimary && needPosition && hasNeed && tradeHref ? (

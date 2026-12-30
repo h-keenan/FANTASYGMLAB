@@ -79,12 +79,15 @@ export function DashboardContent({
   sample,
   lens = "Dynasty",
   belowFoldOpen = true,
+  tradeIdeasFailed = false,
 }: {
   /** Valuation lens the page loaded the Dashboard with, reused for the hero's reads. */
   lens?: string;
   /** The page's below-the-fold gate (lib/useAfterFullDashboard.ts): false until the full dashboard pass has settled, so the
    * guillotine, waivers, alerts and season-odds reads never compete with it. Defaults to open for callers with no second pass. */
   belowFoldOpen?: boolean;
+  /** The full dashboard pass (trade ideas) failed after the first pass painted. */
+  tradeIdeasFailed?: boolean;
   leagueId: string;
   leagueName: string;
   data: DashboardResponse;
@@ -190,7 +193,7 @@ export function DashboardContent({
       roster: teamStatus.matchup?.my_team?.starters ?? null,
     },
     waiver: { decision: waiverDecision, bid: waiverBidLine(waiverRead.waivers, waiverDecision?.players[0]?.id), verdict: waiverVerdictFor(waiverRead.waivers, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiverRead.waivers), board: boardTile(waiverRead.waivers?.waiver_board), readState: waiverRead.state },
-    trade: { idea: deadlinePassed ? null : idea, ideasLoading: Boolean(data.trade_ideas_deferred), tradeWindow: data.trade_window },
+    trade: { idea: deadlinePassed ? null : idea, ideasLoading: Boolean(data.trade_ideas_deferred), ideasFailed: tradeIdeasFailed && Boolean(data.trade_ideas_deferred), tradeWindow: data.trade_window },
     news: { items: alerts.items, unavailableReason: alerts.unavailable, nowMs: new Date().getTime() },
     nextWeek: { currentWeek: data.this_week?.week ?? data.trade_window?.current_week ?? null, byes: byeEntries(watchItems) },
     playoffs: { standing, teamRank: snapshot && snapshot.power_rank != null ? { value: formatRank(snapshot.power_rank, snapshot.power_rank_tied), of: teams && teams.length > 1 ? teams.length : null } : null },

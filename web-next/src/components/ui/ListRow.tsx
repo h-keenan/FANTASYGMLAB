@@ -22,6 +22,8 @@ import "./ui.css";
 export interface ListRowProps {
   /** Crest, avatar or icon (40px box). Decorative: the title names the row. */
   avatar?: ReactNode;
+  /** The avatar is itself a button or link (a player photo that opens the player): it stays in the accessibility tree instead of being hidden. */
+  avatarInteractive?: boolean;
   title: string;
   /** A small node right after the title, such as a position pill. */
   titleExtra?: ReactNode;
@@ -45,6 +47,7 @@ export interface ListRowProps {
 
 export function ListRow({
   avatar,
+  avatarInteractive = false,
   title,
   titleExtra,
   subtitle,
@@ -64,7 +67,7 @@ export function ListRow({
   const body = (
     <>
       {avatar ? (
-        <span aria-hidden="true" className="flex shrink-0 items-center justify-center" style={{ width: 40, height: 40 }}>
+        <span aria-hidden={avatarInteractive ? undefined : "true"} className="flex shrink-0 items-center justify-center" style={{ width: 40, height: 40 }}>
           {avatar}
         </span>
       ) : null}

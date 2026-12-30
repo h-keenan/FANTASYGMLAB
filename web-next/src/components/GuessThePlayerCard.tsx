@@ -187,8 +187,23 @@ export function GuessThePlayerCard({
         </span>
       </div>
 
-      <div className="flex flex-col gap-2" role="radiogroup" aria-label="Who is this player?">
-        {prompt.options.map((option) => {
+      <div
+        className="flex flex-col gap-2"
+        role="radiogroup"
+        aria-label="Who is this player?"
+        onKeyDown={(event) => {
+          // Radio-group keys: the arrows move focus between the options (one tab stop for the group).
+          const forward = event.key === "ArrowDown" || event.key === "ArrowRight";
+          const backward = event.key === "ArrowUp" || event.key === "ArrowLeft";
+          if (!forward && !backward) return;
+          const radios = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'));
+          if (radios.length === 0) return;
+          event.preventDefault();
+          const at = radios.indexOf(document.activeElement as HTMLButtonElement);
+          radios[(at + (forward ? 1 : -1) + radios.length) % radios.length].focus();
+        }}
+      >
+        {prompt.options.map((option, optionIndex) => {
           const isSelected = selectedPlayerId === option.player_id;
           const isCorrectOption = reveal && option.player_id === reveal.correctPlayer.player_id;
           const isWrongSelection = reveal && isSelected && !isCorrectOption;
@@ -208,9 +223,10 @@ export function GuessThePlayerCard({
               type="button"
               role="radio"
               aria-checked={isSelected}
+              tabIndex={isSelected || (!selectedPlayerId && optionIndex === 0) ? 0 : -1}
               disabled={Boolean(reveal) || submitting}
               onClick={() => handleGuess(option)}
-              className="flex items-center gap-3 px-3 py-2 text-left text-sm font-bold"
+              className="flex min-h-11 items-center gap-3 px-3 py-2 text-left text-sm font-bold"
               style={{
                 background,
                 border: `var(--border-width-default) solid ${borderColor}`,
@@ -245,7 +261,7 @@ export function GuessThePlayerCard({
             href={`/guess-the-player-leaderboard/${encodeURIComponent(leagueId)}${
               leagueName ? `?name=${encodeURIComponent(leagueName)}` : ""
             }`}
-            className="text-xs font-bold shrink-0"
+            className="inline-flex min-h-11 items-center text-xs font-bold shrink-0"
             style={{ color: "var(--color-accent)" }}
           >
             League Leaderboard <Icon name="arrow-right" size="sm" />

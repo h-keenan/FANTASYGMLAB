@@ -1,5 +1,6 @@
 "use client";
 
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { Delta } from "@/components/ui/Delta";
 import { roundupHero } from "@/lib/computedSurface";
 import { useEffect, useState, type ReactNode } from "react";
@@ -68,7 +69,7 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
         setLastData(response);
       })
       .catch((err) => {
-        if (!cancelled) setSettled({ key, error: err instanceof Error ? err.message : "Could not load your roundup." });
+        if (!cancelled) setSettled({ key, error: toUserErrorMessage(err, "Could not load your roundup.") });
       });
     return () => {
       cancelled = true;

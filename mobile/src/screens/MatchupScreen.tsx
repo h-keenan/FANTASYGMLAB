@@ -1,3 +1,4 @@
+import { leaguePlatformName } from '../lib/leaguePlatform';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { matchupReasonMessage } from '../lib/notReadyPages';
 import { useValuationLens } from '../context/ValuationLensContext';
@@ -480,7 +481,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
           ageSeconds={matchup.as_of_age_seconds != null ? dataAgeSeconds(matchup.as_of_age_seconds, matchupQuery.dataUpdatedAt, nowMs) : null}
         />
         </View>
-        <Insights matchup={shown} />
+        <Insights matchup={shown} platform={leaguePlatformName(leagueId)} />
         </AfterFirstPaint>
           </>
         ) : null}
@@ -746,7 +747,7 @@ function TeamsValues({
   );
 }
 
-function Insights({ matchup }: { matchup: MatchupResponse }) {
+function Insights({ matchup, platform }: { matchup: MatchupResponse; platform: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const verdict = matchupVerdict(matchup);
@@ -755,9 +756,9 @@ function Insights({ matchup }: { matchup: MatchupResponse }) {
   const explanation = edgeExplanation(edges);
   const basis = actualEdges
     ? hasKickedOff(matchup)
-      ? 'Position edges: your Sleeper lineups, real points for started games plus projections.'
-      : 'Position edges: this week’s projections for your Sleeper lineups.'
-    : 'Position edges: projections for each team’s suggested lineup (Sleeper lineups aren’t posted yet).';
+      ? `Position edges: your ${platform} lineups, real points for started games plus projections.`
+      : `Position edges: this week’s projections for your ${platform} lineups.`
+    : `Position edges: projections for each team’s suggested lineup (${platform} lineups aren’t posted yet).`;
   return (
     <CompactModule
       id="matchup.insights"
@@ -847,12 +848,13 @@ function LineupComparison({
     : lineupComparisonRows(mine.starters, opponent.starters)), [plan, actual, mine, opponent, matchup]);
   const slots = useMemo(() => compareLineupSlots(rows), [rows]);
   const [sort, setSort] = useState<SlotSortMode>('lineup');
+  const platform = leaguePlatformName(leagueId);
   const caption =
     (plan
-      ? 'Tap one of your players to see who could take the slot. A planner only: make the final change in Sleeper.'
+      ? `Tap one of your players to see who could take the slot. A planner only: make the final change in ${platform}.`
       : actual
-      ? 'Lineups as set in Sleeper.'
-      : 'Our best lineup for each team, run the same way for both sides. A planner only: set your lineup in Sleeper.') +
+      ? `Lineups as set in ${platform}.`
+      : `Our best lineup for each team, run the same way for both sides. A planner only: set your lineup in ${platform}.`) +
     (hasKickedOff(matchup)
       ? ' Started games show real points; the rest show projections.'
       : ' Numbers are this week’s projections.');
@@ -906,7 +908,7 @@ function LineupComparison({
       )}
       {rows.length === 0 ? (
         <AppText style={styles.emptyNote}>
-          {actual ? 'Sleeper hasn’t posted lineups for this week yet.' : 'No startable players on either roster right now.'}
+          {actual ? `${platform} hasn’t posted lineups for this week yet.` : 'No startable players on either roster right now.'}
         </AppText>
       ) : (
         <View style={{ gap: spacing.md }}>
@@ -1078,6 +1080,7 @@ function SuggestedMoves({ matchup, leagueId, leagueName }: { matchup: MatchupRes
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [expanded, setExpanded] = useState(false);
+  const platform = leaguePlatformName(leagueId);
   const moves = matchup.suggested_moves ?? null;
   const actualStarters = matchup.my_team?.real_starters ?? [];
   const shown = moves ? (expanded ? moves : moves.slice(0, MOVES_PREVIEW_COUNT)) : [];
@@ -1097,9 +1100,9 @@ function SuggestedMoves({ matchup, leagueId, leagueName }: { matchup: MatchupRes
     >
       <View style={{ gap: spacing.sm }}>
       {moves === null ? (
-        <AppText style={styles.emptyNote}>Suggested moves appear once Sleeper has your lineup for this week.</AppText>
+        <AppText style={styles.emptyNote}>Suggested moves appear once {platform} has your lineup for this week.</AppText>
       ) : moves.length === 0 ? (
-        <AppText style={styles.emptyNote}>Your Sleeper lineup already matches our suggested lineup.</AppText>
+        <AppText style={styles.emptyNote}>Your {platform} lineup already matches our suggested lineup.</AppText>
       ) : (
         <View style={styles.moveList}>
           {shown.map((move) => (
@@ -1121,7 +1124,7 @@ function SuggestedMoves({ matchup, leagueId, leagueName }: { matchup: MatchupRes
       <AppText style={styles.footnote}>{RANGE_CAPTION} Weather shows only when it changes a projection.</AppText>
       <AppText style={styles.footnote}>
         The suggested lineup ranks by this week’s projected points (season-long value only breaks ties or fills in where a projection is missing); gains are projected points. FantasyDesk can’t
-        change your Sleeper lineup, so make any swap in Sleeper.
+        change your {platform} lineup, so make any swap in {platform}.
       </AppText>
       </View>
     </CompactModule>

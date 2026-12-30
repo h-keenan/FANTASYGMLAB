@@ -42,7 +42,8 @@ function ref(p: OverviewPlayer) {
   return { id: p.id, name: p.name, position: p.position, team: p.team, tier: p.tier };
 }
 
-export function actionHref(a: OverviewAction, leagueId: string, leagueName: string, tradeHref: string): string {
+/** Where a row's action goes; null when it has no destination, so no button is drawn for it (never a dead "#"). */
+export function actionHref(a: OverviewAction, leagueId: string, leagueName: string, tradeHref: string): string | null {
   const id = encodeURIComponent(leagueId);
   const query = `?name=${encodeURIComponent(leagueName)}`;
   switch (a.target) {
@@ -57,7 +58,7 @@ export function actionHref(a: OverviewAction, leagueId: string, leagueName: stri
     case "my_team":
       return `/my-team/${id}${query}`;
     default:
-      return a.link ?? "#";
+      return a.link ?? null;
   }
 }
 
@@ -381,6 +382,23 @@ function AlsoPanel({ r, panelId, leagueId, leagueName, userId, href, body }: { r
   );
 }
 
+function RowShell({ expandable, onToggle, open, panelId, label, testId, children }: { expandable: boolean; onToggle: () => void; open: boolean; panelId: string; label: string; testId: string; children: ReactNode }) {
+  const className = "flex w-full min-w-0 items-center gap-3 px-3 py-2 text-left";
+  const style = { minHeight: "var(--touch-target-min)", color: "inherit", background: "transparent", border: 0 } as const;
+  if (!expandable) {
+    return (
+      <div className={className} style={style} data-testid={testId}>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={panelId} aria-label={label} data-testid={testId} className={className} style={style}>
+      {children}
+    </button>
+  );
+}
+
 /**
  * Phone "Also today": the overview rows with something to do (waiver add, trade, news, and the lineup when more sits behind
  * the hero) as short rows in ONE grouped glass surface: category tile, faces, a one-line title, one chip, a chevron. A tap opens the
@@ -400,15 +418,14 @@ function AlsoTodayGroup({ heading = "Also today", prefix = "today-also", rows, b
           const expandable = r.details.length > 0 || Boolean(r.action && href) || Boolean(r.reason) || body != null;
           return (
             <li key={row.key} className="min-w-0" style={i > 0 ? { borderTop: "1px solid var(--color-border)" } : undefined} data-testid={`${prefix}-row`} data-also-key={row.key}>
-              <button
-                type="button"
-                onClick={expandable ? () => setOpenKey(open ? null : row.key) : undefined}
-                aria-expanded={expandable ? open : undefined}
-                aria-controls={expandable ? panelId : undefined}
-                aria-label={[row.title, row.sub, row.chip?.label].filter(Boolean).join(". ")}
-                data-testid={`today-also-${row.key}-toggle`}
-                className="flex w-full min-w-0 items-center gap-3 px-3 py-2 text-left"
-                style={{ minHeight: "var(--touch-target-min)", color: "inherit", background: "transparent", border: 0 }}
+              {/* A row with nothing behind it is plain text, not a button that looks tappable and does nothing. */}
+              <RowShell
+                expandable={expandable}
+                onToggle={() => setOpenKey(open ? null : row.key)}
+                open={open}
+                panelId={panelId}
+                label={[row.title, row.sub, row.chip?.label].filter(Boolean).join(". ")}
+                testId={`today-also-${row.key}-toggle`}
               >
                 <CategoryTile category={row.key} />
                 {row.players.length > 0 ? <FaceStack players={row.players} /> : null}
@@ -418,7 +435,7 @@ function AlsoTodayGroup({ heading = "Also today", prefix = "today-also", rows, b
                 </span>
                 {row.chip ? <span className="shrink-0"><AlsoChip chip={row.chip} /></span> : null}
                 {expandable ? <span aria-hidden="true" className="shrink-0" style={{ color: "var(--color-text-muted)" }}><Icon name={open ? "chevron-down" : "chevron-right"} size="md" /></span> : null}
-              </button>
+              </RowShell>
               <Collapse open={open} id={panelId}>
                 <AlsoPanel r={r} panelId={`${panelId}-body`} leagueId={leagueId} leagueName={leagueName} userId={userId} href={href} body={body} />
               </Collapse>

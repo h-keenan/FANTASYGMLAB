@@ -155,7 +155,7 @@ describe("WaiversContent", () => {
   it("preserves the exact waiver-claim disclosure", () => {
     renderOpen(<WaiversContent leagueName="Dynasty Overlords" data={BASE_RESPONSE} />);
 
-    expect(screen.getByText("Place claims in Sleeper — we don't submit them.")).toBeInTheDocument();
+    expect(screen.getByText("Place claims in Sleeper. We don't submit them.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /How Priority Adds rank/i }));
     expect(
       screen.getByText(
@@ -164,15 +164,16 @@ describe("WaiversContent", () => {
     ).toBeInTheDocument();
   });
 
-  it("links a Sleeper league straight to Sleeper so the claim is one tap away, and omits it for imported leagues", () => {
+  it("links a Sleeper league to Sleeper with ONE link in the header, and uses the league's own platform for imported leagues", () => {
     const { unmount } = renderOpen(<WaiversContent leagueId="1312141796616187904" leagueName="L" data={BASE_RESPONSE} />);
-    expect(screen.getByRole("link", { name: /Open your league in Sleeper/ })).toHaveAttribute(
-      "href",
-      "https://sleeper.com/leagues/1312141796616187904",
-    );
+    const links = screen.getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("https://sleeper.com/leagues/"));
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "https://sleeper.com/leagues/1312141796616187904");
     unmount();
     renderOpen(<WaiversContent leagueId="espn:42654852:2026" leagueName="L" data={BASE_RESPONSE} />);
-    expect(screen.queryByRole("link", { name: /Open your league in Sleeper/ })).toBeNull();
+    expect(screen.queryAllByRole("link").filter((link) => link.getAttribute("href")?.includes("sleeper.com"))).toHaveLength(0);
+    expect(screen.getByText("Place claims in ESPN. We don't submit them.")).toBeInTheDocument();
+    expect(screen.queryByText(/Sleeper/)).toBeNull();
   });
 
   it("shows the Current need framing from needed_positions", () => {

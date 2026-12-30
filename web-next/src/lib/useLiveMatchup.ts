@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, type MatchupResponse } from "@/lib/api";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { feedKey, liveFeedStore } from "@/lib/liveFeed";
 import { dataAgeSeconds, nextPollDelayMs, shouldPoll } from "@/lib/liveScores";
 import { useLatestGate } from "@/lib/useLatestGate";
@@ -18,6 +19,8 @@ export function useLiveMatchup(leagueId: string, lens: string, enabled: boolean)
   const [matchup, setMatchup] = useState<MatchupResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // A refresh failed while the last good matchup stays on screen: the page shows the shared "could not refresh, Retry" strip.
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [receivedAt, setReceivedAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const failures = useRef(0);
@@ -52,7 +55,11 @@ export function useLiveMatchup(leagueId: string, lens: string, enabled: boolean)
       if (inFlight.current) return;
       inFlight.current = true;
       const isCurrent = gate.begin();
-      if (manual) setRefreshing(true);
+      if (manual) {
+        setRefreshing(true);
+        setRefreshFailed(false);
+        if (!latest.current) setError(null);
+      }
       let retryAfter: number | undefined;
       try {
         const result = await api.getLeagueMatchup(leagueId, lens, { fresh: manual || latest.current !== null });
@@ -63,12 +70,14 @@ export function useLiveMatchup(leagueId: string, lens: string, enabled: boolean)
         setMatchup(result);
         setReceivedAt(Date.now());
         setError(null);
+        setRefreshFailed(false);
       } catch (err) {
         if (cancelled.current || !isCurrent()) return;
         failures.current += 1;
         retryAfter = (err as { retryAfterSeconds?: number } | null)?.retryAfterSeconds;
         // Keep showing the last good payload; only a first-load failure is an error screen.
-        if (!latest.current) setError(err instanceof Error ? err.message : "Could not load this week's matchup.");
+        if (!latest.current) setError(toUserErrorMessage(err, "Couldn't load this week's matchup. Try again."));
+        else setRefreshFailed(true);
       } finally {
         if (isCurrent()) inFlight.current = false;
         if (!cancelled.current && isCurrent()) {
@@ -117,5 +126,5 @@ export function useLiveMatchup(leagueId: string, lens: string, enabled: boolean)
       ? dataAgeSeconds(matchup.as_of_age_seconds, receivedAt, now)
       : null;
 
-  return { matchup, error, refreshing, ageSeconds, refresh: () => void load(true) };
+  return { matchup, error, refreshing, refreshFailed, ageSeconds, refresh: () => void load(true) };
 }

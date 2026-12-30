@@ -154,6 +154,8 @@ function PathView({ steps, caption }: { steps: ReviewPathStep[]; caption?: strin
 }
 
 function JourneyView({ points, teams }: { points: { label: string; rank: number; sub?: string }[]; teams: number }) {
+  // No weeks to chart yet: nothing to draw (min/max of nothing is +/-Infinity and the end labels read points[0]).
+  if (points.length === 0) return null;
   const best = Math.min(...points.map((p) => p.rank));
   const worst = Math.max(...points.map((p) => p.rank));
   const last = points[points.length - 1];

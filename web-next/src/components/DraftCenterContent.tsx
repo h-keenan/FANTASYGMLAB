@@ -1,5 +1,7 @@
 "use client";
 
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { SkeletonList } from "@/components/Skeleton";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { InsightLink } from "@/components/ui/InsightLink";
@@ -75,12 +77,21 @@ export function DraftCenterContent({
   liveDiscovery = null,
   lens = "Dynasty",
   proLock = null,
+  picksFailed = false,
+  onRetryPicks,
+  liveDiscoveryPending = false,
 }: {
   /** With it, the posture cells link to the rankings / plan that explain them. */
   leagueId?: string;
   leagueName: string;
   data: DraftCenterResponse;
-  picks: DraftPickAsset[];
+  /** The league's pick assets; null while they are still loading (never shown as "no picks"). */
+  picks: DraftPickAsset[] | null;
+  /** The picks read failed: the Picks tab says so with Retry instead of "no picks". */
+  picksFailed?: boolean;
+  onRetryPicks?: () => void;
+  /** The live-draft discovery has not answered yet: a `?tab=live` link waits on the Live room instead of showing Overview and jumping. */
+  liveDiscoveryPending?: boolean;
   myRosterId: string;
   initialTab?: DraftCenterTab;
   onTabChange?: (tab: DraftCenterTab) => void;
@@ -100,7 +111,7 @@ export function DraftCenterContent({
   // `?tab=live` with no live draft (a stale bookmark, the retired Live Draft route) is just the Draft page.
   // A Free caller can only open Overview and Prospects; a stale ?tab=picks or ?tab=live lands on Overview.
   const tab: DraftCenterTab =
-    (selectedTab === "live" && !liveAvailable) || (proLock && (selectedTab === "picks" || selectedTab === "live")) ? "overview" : selectedTab;
+    (selectedTab === "live" && !liveAvailable && !liveDiscoveryPending) || (proLock && (selectedTab === "picks" || selectedTab === "live")) ? "overview" : selectedTab;
   // The GM orb can pick another Draft Center tab while this page is mounted.
   const [seenInitialTab, setSeenInitialTab] = useState(initialTab);
   if (initialTab !== seenInitialTab) {
@@ -110,18 +121,22 @@ export function DraftCenterContent({
   // Nothing to scope to without a resolved roster — don't strand the user
   // on an empty "My Picks" tab they can't fill, same guard mobile's screen
   // applies to its own initial pickScope.
-  const [pickScope, setPickScope] = useState<PickScope>(myRosterId ? "mine" : "league");
+  // The scope follows the roster once it lands (it can arrive after first paint); a tap on the toggle is the user's own choice and wins.
+  const [pickScopeChoice, setPickScopeChoice] = useState<PickScope | null>(null);
+  const pickScope: PickScope = pickScopeChoice ?? (myRosterId ? "mine" : "league");
+  const setPickScope = setPickScopeChoice;
+  const pickList = useMemo(() => picks ?? [], [picks]);
 
   const visiblePicks = useMemo(
-    () => visibleDraftPicks(picks, pickScope, myRosterId),
-    [picks, pickScope, myRosterId],
+    () => visibleDraftPicks(pickList, pickScope, myRosterId),
+    [pickList, pickScope, myRosterId],
   );
 
   const myPicks = useMemo(
-    () => (myRosterId ? picks.filter((pick) => pick.owner_roster_id === myRosterId) : []),
-    [picks, myRosterId],
+    () => (myRosterId ? pickList.filter((pick) => pick.owner_roster_id === myRosterId) : []),
+    [pickList, myRosterId],
   );
-  const leagueSize = useMemo(() => leagueSizeFromPicks(picks), [picks]);
+  const leagueSize = useMemo(() => leagueSizeFromPicks(pickList), [pickList]);
 
   const { posture, posture_reason: postureReason, decision_cards: decisionCards, partner_cards: partnerCards } = data;
 
@@ -287,6 +302,10 @@ export function DraftCenterContent({
                 return <PickRow {...row} pickNo={undefined} context={context} showDivider />;
               }}
             />
+          ) : picks === null && !picksFailed ? (
+            <SkeletonList label="your picks" count={3} />
+          ) : picksFailed && pickList.length === 0 ? (
+            <RefreshFailedStrip text="Couldn't load the pick values." onRetry={onRetryPicks ?? (() => undefined)} testId="picks-load-failed" />
           ) : (
             <EmptyState
               title={
@@ -308,6 +327,7 @@ export function DraftCenterContent({
       ) : null}
 
       {tab === "live" && liveDiscovery && leagueId ? <LiveDraftRoom leagueId={leagueId} leagueName={leagueName} discovery={liveDiscovery} lens={lens} /> : null}
+      {tab === "live" && !liveDiscovery && liveDiscoveryPending ? <SkeletonList label="the live draft room" count={3} /> : null}
 
       <ValuesCredit />
     </main>

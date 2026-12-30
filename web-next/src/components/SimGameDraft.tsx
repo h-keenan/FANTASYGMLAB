@@ -1,5 +1,6 @@
 "use client";
 
+import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
@@ -111,7 +112,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       .then((body) => {
         if (cancelled) return;
         if (body.reason) {
-          ctx.notify(body.message ?? "Could not load the draft.", "danger");
+          ctx.notify(body.message ?? "Could not load the draft.", SIM_NEGATIVE_TONE);
           setLoadState("error");
           return;
         }

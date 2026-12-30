@@ -19,6 +19,7 @@ import { clearLastLeague, writeLastLeague } from "@/lib/lastLeagueHint";
 import { peekStoredSession } from "@/lib/supabase";
 import { clearTodaySnapshot, readTodaySnapshot, writeTodaySnapshot, type TodaySnapshot } from "@/lib/todaySnapshot";
 import { ApiError } from "@/lib/api";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { TodayUpdatingPill } from "@/components/TodayUpdatingPill";
 import { OFFLINE_SNAPSHOT_MAX_AGE_MS, setTodayShownAt } from "@/lib/offlineToday";
 import { useOnline } from "@/lib/useOnline";
@@ -52,6 +53,8 @@ function DashboardPageBody() {
   // `refreshFailed`: the live refresh could not reach the server, so the last-known view stays up and says so.
   const [lastKnown, setLastKnown] = useState<TodaySnapshot | null>(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
+  // The second (full) pass failed: Today stays on the first pass, and the trades row says so instead of "Looking" forever.
+  const [tradeIdeasFailed, setTradeIdeasFailed] = useState(false);
   // Mirrors "a last-known view is on screen" for the fetch callbacks below (state would lag a render behind them).
   const lastKnownShownRef = useRef(false);
   useLayoutEffect(() => {
@@ -138,6 +141,7 @@ function DashboardPageBody() {
         .then((result) => {
           if (!cancelled) {
             setData(result);
+            setTradeIdeasFailed(false);
             setError(null);
             lastKnownShownRef.current = false;
             setLastKnown(null);
@@ -165,11 +169,10 @@ function DashboardPageBody() {
           return;
         }
         // Always paint the first pass: the trade rows keep their reserved
-        // skeleton (TodayModule/DashboardBlocks key off trade_ideas_deferred)
+        // skeleton (TodayModule keys off trade_ideas_deferred)
         // and the "all quiet" state is suppressed while the trade check is
         // pending, so nothing flashes. Waiting for the full call used to leave
         // a blank skeleton for the whole trade-idea search.
-        const painted = true;
         setData(result);
         setError(null);
         lastKnownShownRef.current = false;
@@ -180,9 +183,12 @@ function DashboardPageBody() {
             setTodayShownAt(Date.now());
         // The full pass starts now; the below-the-fold reads wait for it (or the safety timeout).
         armBelowFold();
-        return loadFull().catch((err) => {
-          // Keep an already-painted first pass if the follow-up fails.
-          if (!cancelled && !painted) setError(err instanceof Error ? err.message : "Could not load Today.");
+        return loadFull().catch(() => {
+          // The first pass stays; the trades row and the refresh pill say the second pass failed and offer Retry.
+          if (!cancelled) {
+            setTradeIdeasFailed(true);
+            setRefreshFailed(true);
+          }
         });
       })
       .catch((err) => {
@@ -200,7 +206,7 @@ function DashboardPageBody() {
         lastKnownShownRef.current = false;
         setLastKnown(null);
         setData(null);
-        setError(err instanceof Error ? err.message : "Could not load Today.");
+        setError(toUserErrorMessage(err, "Couldn't load Today. Try again."));
       });
     return () => {
       cancelled = true;
@@ -232,9 +238,10 @@ function DashboardPageBody() {
   if (error || !data) {
     return (
       <ErrorState
-        message={error || "Could not load Today."}
+        message={error || "Couldn't load Today."}
         onRetry={() => {
           setError(null);
+          setTradeIdeasFailed(false);
           setRetryToken((token) => token + 1);
         }}
       />
@@ -252,14 +259,16 @@ function DashboardPageBody() {
         lastKnown={lastKnown ?? undefined}
         lens={lens}
         belowFoldOpen={belowFoldOpen}
+        tradeIdeasFailed={tradeIdeasFailed}
         userId={session?.user?.id}
         accountCreatedAt={session?.user?.created_at}
       />
-      {lastKnown || !online ? (
+      {lastKnown || !online || refreshFailed ? (
         <TodayUpdatingPill
           failed={refreshFailed}
           onRetry={() => {
             setRefreshFailed(false);
+            setTradeIdeasFailed(false);
             setRetryToken((token) => token + 1);
           }}
         />

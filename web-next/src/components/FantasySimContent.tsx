@@ -1,10 +1,12 @@
 "use client";
 
 import { TERMS } from "@/lib/terms";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { Button, ButtonLink } from "@/components/Button";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { PageTitle } from "@/components/PageTitle";
@@ -65,9 +67,8 @@ function errorText(error: unknown, fallback: string): string {
   if (typeof error === "object" && error !== null) {
     const e = error as { status?: number; code?: string; message?: string };
     if (e.status === 503 || e.code === "server_busy") return "The forecast is busy right now. Try again in a few seconds.";
-    if (e.message) return e.message;
   }
-  return fallback;
+  return toUserErrorMessage(error, fallback);
 }
 
 function SimBanner({ scope }: { scope: string }) {
@@ -105,6 +106,12 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [picked, setPicked] = useState("");
+  // A "Refresh forecast" that failed while a forecast is on screen: the forecast stays and the strip says so.
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const phaseRef = useRef(phase);
+  useEffect(() => {
+    phaseRef.current = phase;
+  });
   const choiceKey = simTeamChoiceKey(leagueId);
 
   useEffect(() => {
@@ -125,11 +132,13 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
           const message = simReasonMessage(data.reason) || "We could not build your forecast. Try again.";
           return setPhase(simReasonIsProblem(data.reason) || !data.reason ? { kind: "problem", message } : { kind: "notice", message });
         }
+        setRefreshFailed(false);
         setPhase({ kind: "ready", data });
       })
       .catch((error) => {
         if (cancelled) return;
         if (isSimOffError(error)) setPhase({ kind: "unavailable", cause: "off" });
+        else if (phaseRef.current.kind === "ready") setRefreshFailed(true);
         else setPhase({ kind: "error", message: errorText(error, "Could not build your season forecast.") });
       });
     return () => {
@@ -138,7 +147,9 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
   }, [leagueId, attempt, picked, choiceKey]);
 
   const refresh = useCallback(() => {
-    setPhase({ kind: "loading" });
+    // With a forecast on screen, a re-read keeps it (a failure only flags the strip); otherwise start from loading.
+    setRefreshFailed(false);
+    if (phaseRef.current.kind !== "ready") setPhase({ kind: "loading" });
     setAttempt((n) => n + 1);
   }, []);
 
@@ -227,6 +238,7 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
 
   return (
     <Shell>
+      {refreshFailed ? <RefreshFailedStrip onRetry={refresh} /> : null}
       <SimBanner scope={simScopeLine(forecast, data.mode, data.as_of)} />
 
       <AccentCard accent={tone} glow>

@@ -1,5 +1,6 @@
 "use client";
 
+import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
 import { useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
@@ -160,7 +161,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
       const lineup = await api.getSimLineup(gameId).catch(() => null);
       setBusyId(null);
       if (!lineup?.slots) {
-        ctx.notify("Could not load your roster. Try again.", "danger");
+        ctx.notify("Could not load your roster. Try again.", SIM_NEGATIVE_TONE);
         return;
       }
       const leaving = new Set(item.you_give.map((a) => a.id));

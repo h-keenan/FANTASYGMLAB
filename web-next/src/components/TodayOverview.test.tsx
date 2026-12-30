@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { SkeletonBentoGrid, SkeletonTodayHero } from "@/components/Skeleton";
-import { TodayOverview } from "@/components/TodayOverview";
+import { TodayOverview, actionHref } from "@/components/TodayOverview";
 import { BENTO_HERO_HEIGHT, BENTO_HERO_PHONE_HEIGHT, BENTO_SLOTS, bentoMinHeight } from "@/lib/todayBento";
 import { buildTodayOverview, type TodayOverviewInput } from "@/lib/todayOverview";
 
@@ -280,5 +280,13 @@ describe("Today phone: Also today rows", () => {
     render(<TodayOverview overview={busy()} {...props} />);
     const text = document.body.textContent ?? "";
     for (const g of ["\u2713", "\u25BC", "\u2192", "\u21C4", "\u203A"]) expect(text).not.toContain(g);
+  });
+});
+
+describe("Today actions", () => {
+  it("an action with no destination has no href (never a dead \"#\")", () => {
+    const a = { label: "Open", target: "link", link: null } as never;
+    expect(actionHref(a, "L", "League", "/trade-hub/L")).toBeNull();
+    expect(actionHref({ label: "Open", target: "link", link: "/x" } as never, "L", "League", "/trade-hub/L")).toBe("/x");
   });
 });

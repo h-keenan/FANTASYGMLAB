@@ -11,7 +11,7 @@ import { useOnline } from "@/lib/useOnline";
 export function TodayUpdatingPill({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
   const online = useOnline();
   const className =
-    "fixed left-1/2 z-40 -translate-x-1/2 rounded-full px-3 py-1 text-xs font-semibold shadow-sm border-0 flex items-center gap-2";
+    "fixed left-1/2 z-40 -translate-x-1/2 rounded-full px-3 py-1 text-xs font-semibold shadow-sm border-0 flex items-center gap-2 min-h-11";
   const style = {
     bottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)",
     background: "var(--color-surface-primary)",

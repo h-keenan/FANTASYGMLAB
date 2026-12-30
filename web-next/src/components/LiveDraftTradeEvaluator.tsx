@@ -1,5 +1,6 @@
 "use client";
 
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { Button } from "@/components/Button";
 import { SectionHeading } from "@/components/SectionHeading";
 import { useEffect, useMemo, useState } from "react";
@@ -166,7 +167,7 @@ export function LiveDraftTradeEvaluator({
       })
       .catch((err) => {
         if (cancelled) return;
-        setOptionsError(err instanceof Error ? err.message : "Could not load the remaining picks.");
+        setOptionsError(toUserErrorMessage(err, "Could not load the remaining picks."));
         setPickOptionsLoadedFor(draftId);
       });
     return () => {
@@ -228,7 +229,7 @@ export function LiveDraftTradeEvaluator({
         });
       }
     } catch (err) {
-      setEvalError(err instanceof Error ? err.message : "Could not evaluate this trade.");
+      setEvalError(toUserErrorMessage(err, "Could not evaluate this trade."));
     } finally {
       setEvaluating(false);
     }
