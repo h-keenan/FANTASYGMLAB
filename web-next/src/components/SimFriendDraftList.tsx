@@ -6,7 +6,7 @@ import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { Input } from "@/components/Input";
-import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { LeaguePlayerPhoto } from "@/components/SimLeagueParts";
 import { PositionBadge } from "@/components/PositionBadge";
 import { SkeletonCard } from "@/components/Skeleton";
 import { ListRow } from "@/components/ui/ListRow";
@@ -29,7 +29,7 @@ import {
   type FriendPoolPlayer,
 } from "@/lib/simFriendLeague";
 import { SIM_QUEUE_MAX, simQueueReducer } from "@/lib/simGame";
-import { FA_POSITIONS, leagueHeadshotId } from "@/lib/simLeagues";
+import { FA_POSITIONS, type LeaguePlayer } from "@/lib/simLeagues";
 import { simErrorText } from "@/lib/simErrorText";
 
 /**
@@ -40,8 +40,8 @@ import { simErrorText } from "@/lib/simErrorText";
 const muted = { color: "var(--color-text-secondary)" } as const;
 
 function Photo({ p }: { p: FriendPoolPlayer }) {
-  const id = leagueHeadshotId({ id: p.id, headshot_id: p.headshot_id, name: p.name, pos: p.pos as never });
-  return <PlayerAvatar playerId={id} name={p.name} position={p.pos} team={p.team} size={36} />;
+  // The pool row carries what the shared league photo reads (id, photo id, name, position, team); the grade fields it does not need.
+  return <LeaguePlayerPhoto player={p as unknown as LeaguePlayer} />;
 }
 
 export function FriendDraftList({ code, scoring, locked }: { code: string; scoring: "ppr" | "half" | "std"; locked: boolean }) {
