@@ -3,7 +3,7 @@
 import { SimAchievementsModule } from "@/components/SimAchievements";
 import type { SimAchievementsPayload } from "@/lib/simAchievements";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { OffseasonGlyph } from "@/components/OffseasonGlyph";
@@ -131,9 +131,14 @@ export function SimGameOffseason({ ctx, onTrade, onTeam }: { ctx: SimCtx; onTrad
     [ctx],
   );
 
+  const running = useRef(false);
   async function run(kind: Exclude<Busy, null>, fn: () => Promise<SimOffseasonResponse>, message?: (body: SimOffseasonResponse) => string) {
+    // A second tap while one step is still running does nothing (the buttons only disable after a render).
+    if (running.current) return;
+    running.current = true;
     setBusy(kind);
     const body = await call(fn);
+    running.current = false;
     setBusy(null);
     if (body) {
       apply(body);
