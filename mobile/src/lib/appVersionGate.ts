@@ -11,12 +11,11 @@ export interface AppConfigResponse {
 }
 
 /**
- * Where "Update now" goes when the server sends no store link. Android's listing is addressed by package id (no id guess).
- * iOS has none: the App Store listing id is not in the repo and is never guessed, so iPhone shows plain instructions instead
- * of a button that cannot act. A server-sent link always wins.
+ * Where "Update now" goes when the server sends no store link: the app's own listings (public ids, read from the store records).
+ * A server-sent link always wins.
  */
 export const FALLBACK_STORE_URLS: Record<'ios' | 'android', string> = {
-  ios: '',
+  ios: 'https://apps.apple.com/app/id6812231762',
   android: 'https://play.google.com/store/apps/details?id=com.fantasygmlab.app',
 };
 

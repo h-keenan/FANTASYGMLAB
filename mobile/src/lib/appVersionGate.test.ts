@@ -34,6 +34,6 @@ test('no server store link: Android falls back to its package listing, iOS stays
   const { decideGate: decide } = await import('./appVersionGate.ts');
   const cfg = { min_app_version: { ios: '2.0.0', android: '2.0.0' } };
   assert.equal(decide(cfg, 'android', '1.0.0').storeUrl, 'https://play.google.com/store/apps/details?id=com.fantasygmlab.app');
-  assert.equal(decide(cfg, 'ios', '1.0.0').storeUrl, '');
+  assert.equal(decide(cfg, 'ios', '1.0.0').storeUrl, 'https://apps.apple.com/app/id6812231762');
   assert.equal(decide({ ...cfg, store_urls: { ios: 'https://s' } }, 'ios', '1.0.0').storeUrl, 'https://s');
 });
