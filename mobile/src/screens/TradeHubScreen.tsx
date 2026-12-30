@@ -115,6 +115,8 @@ interface Props {
   presetToken?: unknown;
   /** Space the first row leaves for the header when the list scrolls under it (0 when something else already does). */
   topInset?: number;
+  /** Whether the Ideas pane is the one showing (the Trades page keeps all three panes mounted); its header fact only shows then. Default true. */
+  active?: boolean;
 }
 
 /**
@@ -126,7 +128,7 @@ const IDEAS_FRESH_MS = 3 * 60_000;
 
 const DEADLINE_PASSED_MESSAGE = 'Trade deadline has passed; trades reopen after the season.';
 
-export default function TradeHubScreen({ leagueId, leagueName, navigation, highlightPlayerId, presetToken, topInset = 0 }: Props) {
+export default function TradeHubScreen({ leagueId, leagueName, navigation, highlightPlayerId, presetToken, topInset = 0, active = true }: Props) {
   const orbClearance = useOrbClearance();
   const routeKey = useRoute().key;
 
@@ -317,7 +319,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
   // freshness window (the Trades tabs stay mounted, so a traded or dropped player would otherwise stay in a card).
   // The header's quick fact, the same one as web's: how many ideas are waiting.
   const ideaCount = ideas?.length ?? 0;
-  useHeaderContext(routeKey, ideaCount > 0 ? [{ key: 'ideas', text: `${ideaCount} trade ${ideaCount === 1 ? 'idea' : 'ideas'}` }] : []);
+  useHeaderContext(routeKey, active && ideaCount > 0 ? [{ key: 'ideas', text: `${ideaCount} trade ${ideaCount === 1 ? 'idea' : 'ideas'}` }] : []);
   const pull = usePullRefresh(() => (viewMode === 'for_you' ? load('auto', adUnlocks, lens, true) : loadAllTrades({ reset: true })));
   useFocusEffect(
     useCallback(() => {

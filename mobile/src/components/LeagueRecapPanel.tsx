@@ -258,7 +258,7 @@ export default function LeagueRecapPanel({
           </SkeletonRegion>
         ) : (
           <PresenceSwap swapKey={`week-${recap.week}`}>
-            <RecapBody recap={recap} myRosterId={myRosterId} rosterMap={rosterMap} openTeam={openTeam} onShare={() => setShareOpen(true)} onOpenTrades={() => navigation.navigate('TradeHistory')} />
+            <RecapBody recap={recap} myRosterId={myRosterId} rosterMap={rosterMap} openTeam={openTeam} onShare={() => setShareOpen(true)} onOpenTrades={() => navigation.navigate('TradeHistory', { leagueId, leagueName })} />
           </PresenceSwap>
         )}
         <SeasonWrappedLauncher label="Your season, wrapped" load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />
@@ -316,6 +316,7 @@ function RecapBody({
       }}
       onAction={() => onShare()}
       testID="recap-status-header"
+      headerChips={false}
     >
       {recap.incomplete || page.sections.length === 0 ? (
         <AppText style={styles.muted}>{recap.empty_reason || 'Not enough historical data for a recap this week.'}</AppText>
