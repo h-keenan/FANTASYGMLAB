@@ -29,6 +29,8 @@ ANCHOR = date(2027, 1, 4)  # a Monday: the first day of rank season 1
 
 PLAYOFF_POINTS = {"champion": 60, "runner_up": 40, "semifinal": 20}
 PLAYOFF_ROUND_POINTS = 10  # any other playoff team
+# A Daily Season that counts pays only a playoff part, by how far it got (daily_core.FINISHES keys). Late and abandoned seasons pay nothing.
+DAILY_POINTS = {"champion": 10, "final": 6, "semifinal": 3, "playoffs": 1, "missed": -3}
 DRAFT_MAX_POINTS = 10
 RECORD_POINTS_PER_GAME = 3
 AUTOPILOT_REASON = "ai_gm_ran_seat"
@@ -107,6 +109,10 @@ def league_points(wins: int, losses: int, playoff_result: str, draft_rank: int, 
     if autopilot:
         parts = {k: min(0, v) for k, v in parts.items()}
     return {**parts, "total": sum(parts.values()), "autopilot": autopilot, "reason": AUTOPILOT_REASON if autopilot else ""}
+
+
+def daily_points(finish: str) -> int:
+    return DAILY_POINTS[finish]
 
 
 def letter_for(score: float) -> str:

@@ -393,6 +393,12 @@ def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader) -> dict
 
     swept = league_results.finalize_pass(store, now)  # ranks: results of every finished ranked league, backfilling older ones
     out["ranks"] = {"finalized": swept["finalized"], "ready": swept["ready"]}
+    from modules.sim import daily_core, daily_play  # late, like league_results
+
+    if daily_core.daily_enabled():  # Daily Seasons that counted but whose rank row was missed (a crash, tables set up late)
+        from modules.sim.daily_store import DailyStore
+
+        out["daily_ledger"] = daily_play.sweep_ledger(DailyStore(store.b), now)
     out["errors"].extend(swept["errors"])
     return out
 

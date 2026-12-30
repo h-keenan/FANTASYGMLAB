@@ -372,6 +372,11 @@ class LeagueStore:
             return False
         raise SimStoreError(err)
 
+    def hidden_members(self) -> list[dict[str, Any]]:
+        """Members whose team name a founder or enough reports hid (``name_review == 'hidden'``), in any league."""
+
+        return self._rows(MEMBERS, filters={"name_review": "hidden"}, limit=EVENT_PAGE)
+
     def members_of(self, league_ids: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
         """``members`` in chunks, so a long list of leagues never makes an oversized query."""
 
