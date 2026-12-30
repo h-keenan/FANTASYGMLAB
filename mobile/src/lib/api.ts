@@ -20,6 +20,7 @@ import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from './si
 import type { SimForecastResponse } from './simPresentation';
 import type { CandidateCompare, MoveRange } from './startSitRange';
 import type { OpponentProfileResponse } from './opponentProfile';
+import { previewAnswer } from './friendLeagues';
 import type { AgeCheckEnvelope, FriendCreateBody, FriendEnvelope, FriendOptions, FriendPreview, FriendReportBody, LearnProgressEnvelope } from './friendLeagues';
 import { env } from './env';
 import { maskShowcaseFields, setShowcaseModeEnabled, unmaskShowcaseFields } from './showcaseMode';
@@ -4834,8 +4835,7 @@ export const api = {
   previewFriendLeague: async (code: string): Promise<FriendPreview> => {
     try {
       const response = await fetch(`${env.apiBaseUrl}/v1/sim/friend-leagues/preview/${encodeURIComponent(code)}`);
-      const body = (await response.json()) as FriendPreview;
-      return body && typeof body === "object" && "ok" in body ? body : { ok: false, reason: "network" };
+      return previewAnswer(response.status, await response.json().catch(() => null));
     } catch {
       return { ok: false, reason: "network" };
     }

@@ -110,6 +110,15 @@ export function friendsUnavailable(res: { reason?: string } | null | undefined):
   return !res || res.reason === FRIEND_UNAVAILABLE;
 }
 
+/**
+ * What the invite preview answered, from its HTTP status and body. Every sim invite link goes through it first, so it must tell "there are
+ * no friends leagues on this server" (404: the route is not there, the link is an ordinary lobby) from "the server did not answer".
+ */
+export function previewAnswer(status: number, body: unknown): FriendPreview {
+  if (body && typeof body === "object" && "ok" in body && "reason" in body) return body as FriendPreview;
+  return { ok: false, reason: status === 404 ? FRIEND_UNAVAILABLE : "network" };
+}
+
 /** The options answer as the screens use it: only a clean `ok` answer is "ready"; everything else (unavailable, an error, nothing) shows nothing new. */
 export function optionsReady(res: (FriendEnvelope & Partial<FriendOptions>) | null | undefined): res is FriendOptions {
   return Boolean(res) && !friendsUnavailable(res) && res!.ok === true;
