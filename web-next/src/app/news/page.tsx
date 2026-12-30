@@ -17,6 +17,7 @@ import { parseRecapsTab, parseRoundupWeek } from "@/lib/pageTabs";
 import { ErrorState } from "@/components/ErrorState";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { loadData } from "@/lib/loadState";
+import { rosterNewsAvailable } from "@/lib/leaguePlatform";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { SkeletonCard } from "@/components/Skeleton";
@@ -105,7 +106,7 @@ function NewsPageBody() {
 
   // The roster digest on top is its own read: a failure says so with its own Retry, and never blocks the league-wide feed.
   // Another league is another subject, so one league's digest never stays up under the next.
-  const wantsAlerts = Boolean(session && rosterLeagueId) && !filter;
+  const wantsAlerts = Boolean(session) && rosterNewsAvailable(rosterLeagueId) && !filter;
   const alertsLoad = useRefreshableLoad<AlertsResponse>(
     () => (wantsAlerts && rosterLeagueId ? api.getLeagueAlerts(rosterLeagueId, 30) : new Promise<AlertsResponse>(() => {})),
     wantsAlerts ? `alerts:${rosterLeagueId}` : "none",

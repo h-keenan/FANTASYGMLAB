@@ -1,4 +1,4 @@
-import { leagueRecapAvailable } from './leaguePlatform';
+import { leagueRecapAvailable, notAvailableMessage, rosterNewsAvailable } from './leaguePlatform';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -32,9 +32,15 @@ export function useRosterAlerts(leagueId: string, options: { enabled?: boolean }
   });
   const recapReadyWeek = recapQuery.data?.recap && !recapQuery.data.recap.incomplete ? recapQuery.data.recap.week : null;
 
+  const hasFeed = rosterNewsAvailable(leagueId);
   const load = useCallback(async () => {
     setError(null);
     setNotReadyReason(null);
+    if (!hasFeed) {
+      setItems([]);
+      setLoading(false);
+      return;
+    }
     try {
       const result = await api.getLeagueAlerts(leagueId, 12);
       if (result.reason) {
@@ -53,7 +59,7 @@ export function useRosterAlerts(leagueId: string, options: { enabled?: boolean }
     } finally {
       setLoading(false);
     }
-  }, [leagueId, queryClient]);
+  }, [hasFeed, leagueId, queryClient]);
 
   useEffect(() => {
     if (enabled) void load();
@@ -73,8 +79,8 @@ export function useRosterAlerts(leagueId: string, options: { enabled?: boolean }
     [leagueId, queryClient],
   );
 
-  const ready = !loading && !error && !notReadyReason;
-  const unavailable = error ?? (notReadyReason ? NOT_READY_MESSAGES[notReadyReason] ?? "Couldn't load news right now." : null);
+  const ready = hasFeed && !loading && !error && !notReadyReason;
+  const unavailable = !hasFeed ? notAvailableMessage(leagueId) : error ?? (notReadyReason ? NOT_READY_MESSAGES[notReadyReason] ?? "Couldn't load news right now." : null);
   return { rostered, unread, roundupNotice, recapReadyWeek, markRead, reload: load, loading, error, notReadyReason, items: ready ? rostered : null, unavailable };
 }
 

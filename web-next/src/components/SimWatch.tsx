@@ -108,10 +108,11 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
   const [historyFailed, setHistoryFailed] = useState(false);
   const [historyAttempt, setHistoryAttempt] = useState(0);
   const [stopped, setStopped] = useState(false);
-  const playedBefore = ctx.game.week > 1 || ctx.game.status === "playoffs";
+  // Only what this mount did not watch is read: weeks played before it opened, or a week that came back without its recap.
+  const [needsHistory, setNeedsHistory] = useState(() => ctx.game.week > 1 || ctx.game.status === "playoffs");
   const youTeamId = ctx.game.you?.team_id;
   useEffect(() => {
-    if (!playedBefore) return;
+    if (!needsHistory) return;
     let cancelled = false;
     api
       .getSimLeague(ctx.gameId)
@@ -128,7 +129,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
     return () => {
       cancelled = true;
     };
-  }, [ctx.gameId, playedBefore, youTeamId, historyAttempt]);
+  }, [ctx.gameId, needsHistory, youTeamId, historyAttempt]);
 
   // One playback loop at a time: a second tap in the same frame (state is stale there) must not start another.
   const playing = useRef(false);
@@ -145,15 +146,15 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
       // Left the page (or the game) while a week was playing: stop, and never write that game's answer over whatever is open now.
       if (!mounted.current) { playing.current = false; return; }
       // A failed call already said why (gate, conflict or error notice); the page keeps a line of its own too.
-      if (!res) { if (mounted.current) setStopped(true); break; }
-      if (!res.game) break;
+      if (!res?.game) { setStopped(true); break; }
       if (!res.recap) {
         // The week went through but came back without its recap: take the game as it is and carry on from there.
         // If the week did not move there is nothing to carry on from, so say so rather than stop silently.
         const moved = res.game.week !== game.week;
         game = res.game;
         ctx.setGame(res.game);
-        if (!moved || res.game.status === "complete" || res.game.status === "offseason") { if (!moved && mounted.current) setStopped(true); break; }
+        if (moved) { setNeedsHistory(true); setHistoryAttempt((n) => n + 1); }
+        if (!moved || res.game.status === "complete" || res.game.status === "offseason") { if (!moved) setStopped(true); break; }
         continue;
       }
       const recaps = [res.recap, ...(res.also_played ?? [])];

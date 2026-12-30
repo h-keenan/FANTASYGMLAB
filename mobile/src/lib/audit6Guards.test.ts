@@ -76,3 +76,8 @@ test("11: the onboarding back paths never land on the welcome card", () => {
 test("12: the Sim conflict notice follows the reload", () => {
   assert.match(read("screens/GmGameScreen.tsx"), /simConflictNotice\(reloaded\)/);
 });
+
+test("Paywall: a plan the server could not read counts as a failed read, never as Free", () => {
+  const src = readFileSync(join(ROOT, "screens/PaywallScreen.tsx"), "utf8");
+  assert.match(src, /plan === 'unknown'\) throw/);
+});

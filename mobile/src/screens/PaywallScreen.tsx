@@ -200,9 +200,13 @@ export default function PaywallScreen({ navigation, route }: Props) {
       const me = await api.getMe();
       if (!mountedRef.current) return;
       setComparison(normalizePremiumComparison(me.premium_comparison));
-      setIsPro(planOf(me.user) === 'pro');
+      const plan = planOf(me.user);
+      // The server answered but could not read the plan: that is a failed read, not a Free person.
+      if (plan === 'unknown') throw new Error('plan unreadable');
+      setIsPro(plan === 'pro');
       setBillingSource(me.user.billing_source);
       setPlanRead('known');
+      setFailedReads(0);
     } catch {
       // Keep the static fallback rows; the plan stays unknown, so no buy button until it is read (or keeps failing).
       if (mountedRef.current) {

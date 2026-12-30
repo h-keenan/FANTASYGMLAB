@@ -328,9 +328,10 @@ export default function GmGameScreen({ navigation, route }: Props) {
   // A purchase or restore made anywhere (the Paywall opened from here, a late store callback) changes what the hub offers:
   // re-read the options (plan, free season, limits) and the saved games without rebuilding the page the person is on.
   const planVersion = usePlanVersion();
-  const firstPlanVersion = useRef(planVersion);
+  const handledPlanVersion = useRef(planVersion);
   useEffect(() => {
-    if (planVersion === firstPlanVersion.current) return;
+    if (planVersion === handledPlanVersion.current) return;
+    handledPlanVersion.current = planVersion;
     let cancelled = false;
     (async () => {
       try {

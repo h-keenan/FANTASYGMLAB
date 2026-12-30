@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, espnCredentialFailureMessage, espnRouteSupported, importedPlatformLabel, isEspnLeagueId, leagueHomeRoute, leagueRecapAvailable, leaguePlatformName, leaguePlatformUrl, notAvailableMessage } from './leaguePlatform.ts';
+import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, espnCredentialFailureMessage, espnRouteSupported, importedPlatformLabel, isEspnLeagueId, leagueHomeRoute, leagueRecapAvailable, leaguePlatformName, leaguePlatformUrl, notAvailableMessage, rosterNewsAvailable } from './leaguePlatform.ts';
 import { glanceEspnNote, glanceFailedNote } from './leaguesGlance.ts';
 
 test('recognises ESPN league ids by their prefix', () => {
@@ -83,5 +83,13 @@ test("every place that asks for a league recap goes through the one helper", () 
   const root = join(import.meta.dirname, "..");
   for (const name of ["screens/DashboardScreen.tsx", "components/GmOrb.tsx", "lib/useRosterAlerts.ts", "screens/NewsScreen.tsx"]) {
     assert.match(readFileSync(join(root, name), "utf8"), /leagueRecapAvailable\(/, name);
+  }
+});
+
+test("imported leagues have no roster news feed: nobody asks for it, so no screen offers a retry that cannot work", () => {
+  assert.equal(rosterNewsAvailable("123"), true);
+  for (const id of ["espn:1:2026", "yahoo:1:2026", "mfl:1:2026", "fleaflicker:1:2026", "", null]) assert.equal(rosterNewsAvailable(id), false, String(id));
+  for (const name of ["lib/useRosterAlerts.ts", "lib/unreadAlertsRule.ts", "screens/NewsScreen.tsx"]) {
+    assert.match(readFileSync(join(import.meta.dirname, "..", name), "utf8"), /rosterNewsAvailable\(/, name);
   }
 });

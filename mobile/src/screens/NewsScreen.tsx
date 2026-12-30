@@ -22,7 +22,7 @@ import { NOT_READY_MESSAGES } from '../components/AlertsSection';
 import LeagueRecapPanel from '../components/LeagueRecapPanel';
 import FilterDropdownButton from '../components/FilterDropdownButton';
 import { getLastLeague, type LastLeague } from '../lib/lastLeague';
-import { leaguePlatformName, leagueRecapAvailable, notAvailableMessage } from '../lib/leaguePlatform';
+import { leaguePlatformName, leagueRecapAvailable, notAvailableMessage, rosterNewsAvailable } from '../lib/leaguePlatform';
 import { useNavigation } from '@react-navigation/native';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { api, type AlertsResponse, type NewsItem, type NewsResponse } from '../lib/api';
@@ -325,7 +325,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
   const [alertsAttempt, setAlertsAttempt] = useState(0);
   const alertsRef = useRef<{ league: string | null; alive: boolean }>({ league: null, alive: true });
   const loadAlerts = useCallback(async () => {
-    if (playerId || !rosterLeagueId) return;
+    if (playerId || !rosterLeagueId || !rosterNewsAvailable(rosterLeagueId)) return;
     const forLeague = rosterLeagueId;
     try {
       const result = await api.getLeagueAlerts(forLeague, 30);
