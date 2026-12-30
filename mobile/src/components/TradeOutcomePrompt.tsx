@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { emitTradeOutcomeAnswered } from '../lib/tradeOutcomeEvents';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import Button from './Button';
 import AppText from './AppText';
@@ -58,6 +59,8 @@ export default function TradeOutcomePrompt() {
       await api.answerTradeOutcome(current.id, outcome);
       trackUse('trade_outcome_prompt', 'answered', { props: { result: outcome } });
       setQueue((prev) => prev.slice(1));
+      // A final answer changes Trade History: tell an open one to re-read (a snooze changes nothing).
+      if (outcome !== 'still_pending') emitTradeOutcomeAnswered();
     } catch {
       // Leave it in the queue — they'll be asked again next foreground check.
     } finally {

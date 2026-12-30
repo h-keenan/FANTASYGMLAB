@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { useFocusEffect } from '@react-navigation/native';
+import { onTradeOutcomeAnswered } from '../lib/tradeOutcomeEvents';
 
 import TradeSummaryRow from '../components/TradeSummaryRow';
 import AppText from '../components/AppText';
@@ -55,6 +57,9 @@ const OUTCOME_LABEL: Record<Exclude<TradeOutcomeAnswer, 'still_pending'>, string
  * inconclusive read, simply shows no result section — never a fake
  * "checking..." placeholder promising something not yet decided.
  */
+/** Trade History re-reads when focused again after this long. */
+const HISTORY_FRESH_MS = 60_000;
+
 export default function TradeHistoryScreen({ navigation }: Props) {
   const orbClearance = useOrbClearance();
   const lastLeague = useLastLeague();
@@ -71,20 +76,27 @@ export default function TradeHistoryScreen({ navigation }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const loadedAt = useRef(0);
+  const outcomesRef = useRef<PastTradeOutcome[] | null>(null);
+  outcomesRef.current = outcomes;
   const load = useCallback(async (isRefresh: boolean) => {
+    // Pull and quiet re-reads keep what is on screen; only the first load shows the skeleton.
     if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+    else if (outcomesRef.current === null) setLoading(true);
     setError(null);
-    // Fail soft: a missing shared-trades table must never break this screen.
-    api
+    // Fail soft: a missing shared-trades table must never break this screen. The pull waits for it so the spinner is honest.
+    const sharedRead = api
       .getSharedCommunityTrades()
       .then((r) => setShared({ available: Boolean(r.available), trades: r.trades }))
       .catch(() => {});
     try {
       const result = await api.getTradeOutcomeHistory();
       setOutcomes(result.outcomes);
+      loadedAt.current = Date.now();
+      if (isRefresh) await sharedRead;
     } catch (err) {
-      setError(toUserErrorMessage(err, 'Failed to load Trade History.'));
+      // With rows on screen a failed re-read keeps them; the error is for a page with nothing to show.
+      if (outcomesRef.current === null) setError(toUserErrorMessage(err, 'Failed to load Trade History.'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -94,6 +106,13 @@ export default function TradeHistoryScreen({ navigation }: Props) {
   useEffect(() => {
     void load(false);
   }, [load]);
+  // An answer to the "did this trade happen?" prompt shows here without a pull; coming back after a while re-reads too.
+  useEffect(() => onTradeOutcomeAnswered(() => void load(true)), [load]);
+  useFocusEffect(
+    useCallback(() => {
+      if (loadedAt.current > 0 && Date.now() - loadedAt.current >= HISTORY_FRESH_MS) void load(true);
+    }, [load]),
+  );
 
   if (loading) {
     return <SkeletonPage label="Trade History" layout="cards" family="trades" topInset={headerHeight} />;
