@@ -69,8 +69,6 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
       return { title: 'Start your first league' };
     case 'HowWeEvaluate':
       return { title: 'How We Evaluate' };
-    case 'TradeHistory':
-      return { title: 'Trade History' };
     case 'Community':
       return { title: 'Community' };
     case 'Features':

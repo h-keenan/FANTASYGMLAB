@@ -9,7 +9,6 @@ import PlayoffOddsSection from '../components/PlayoffOddsSection';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { SkeletonPage } from '../components/Skeleton';
-import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import ManagerProfileModal from '../components/ManagerProfileModal';
 import HoldWhileClosing from '../components/HoldWhileClosing';
@@ -149,14 +148,6 @@ function RankingsPanel({
   });
 
   useScreenHeaderTitle(navigation, 'League Rankings', leagueName);
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
-      ),
-    });
-  }, [navigation, leagueId, leagueName]);
 
   // League is a tab root: tapping its bar item again scrolls this page to the top (the tab stack pops to this root first).
   const listRef = useRef<React.ElementRef<typeof ScrollView>>(null);

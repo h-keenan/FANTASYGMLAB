@@ -16,7 +16,6 @@ import { SkeletonText } from '../components/Skeleton';
 import ErrorState from '../components/ErrorState';
 import OvrGauge from '../components/OvrGauge';
 import CompareSharePreviewModal from '../components/CompareSharePreviewModal';
-import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import PlayerAvatar from '../components/PlayerAvatar';
 import TradePickerSheet from '../components/TradePickerSheet';
@@ -330,14 +329,6 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   const [shareOpen, setShareOpen] = useState(false);
 
   useScreenHeaderTitle(navigation, PAGE_TITLES.playerCompare, leagueName);
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
-      ),
-    });
-  }, [navigation, leagueId, leagueName, styles]);
 
   useEffect(() => {
     if (!lensReady) return undefined;

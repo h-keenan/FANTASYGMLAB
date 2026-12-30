@@ -7,7 +7,6 @@ import { Ionicons } from '@expo/vector-icons';
 
 import AnimatedCard from '../components/AnimatedCard';
 import MeterRow from '../components/ConfidenceMeter';
-import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import IconCircle from '../components/IconCircle';
 import SectionHeading from '../components/SectionHeading';
@@ -158,14 +157,6 @@ export default function PickDetailScreen({ route, navigation }: Props) {
   const { pick, leagueId, leagueName } = route.params;
 
   useScreenHeaderTitle(navigation, pick.label ?? 'Draft Pick', leagueName);
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
-      ),
-    });
-  }, [navigation, leagueId, styles]);
 
   const score = num(pick.score);
   const baseScore = num(pick.base_score);

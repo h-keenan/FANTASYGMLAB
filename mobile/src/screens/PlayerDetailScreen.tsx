@@ -24,7 +24,6 @@ import { useIsRestoring, useQuery } from '@tanstack/react-query';
 
 import AnalyticsSection from '../components/AnalyticsSection';
 import AwardsStrip from '../components/AwardsStrip';
-import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import InsightRow from '../components/InsightRow';
 import MetricCard from '../components/MetricCard';
@@ -1047,14 +1046,6 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   const [snapshotExpanded, setSnapshotExpanded] = useState(false);
 
   useScreenHeaderTitle(navigation, player.name ?? 'Player');
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
-      ),
-    });
-  }, [navigation, leagueId, styles]);
 
   useEffect(() => {
     let cancelled = false;

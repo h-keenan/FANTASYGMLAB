@@ -17,7 +17,6 @@ import AnimatedCard from '../components/AnimatedCard';
 import ProgressiveRows from '../components/ProgressiveRows';
 import { SkeletonPage } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
-import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import MetricCard from '../components/MetricCard';
 import OverallRatingBadge from '../components/OverallRatingBadge';
@@ -137,14 +136,6 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
   const [pulling, setPulling] = useState(false);
 
   useScreenHeaderTitle(navigation, ownerName, leagueName);
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
-      ),
-    });
-  }, [navigation, leagueId, styles]);
 
   const loadedAt = useRef<{ key: string; base: string; at: number } | null>(null);
   useFocusEffect(
