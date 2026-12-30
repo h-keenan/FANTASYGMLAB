@@ -5,7 +5,7 @@ import { ErrorState } from "./ErrorState";
 import { OfflineBanner } from "./OfflineBanner";
 import { SlowLoadNote } from "./SlowLoadNote";
 import { setTodayShownAt } from "@/lib/offlineToday";
-import {
+import { OFFLINE_BANNER_CHECKING,
   BACK_ONLINE_TEXT,
   LEAGUE_GONE_ACTION,
   OFFLINE_BANNER_TEXT,
@@ -38,7 +38,7 @@ describe("bad-day states", () => {
     onLine.mockRestore();
   });
 
-  it("offline banner Retry shows Checking, then Still offline when the server does not answer, and never reloads", async () => {
+  it("offline banner Retry shows it is trying, then Still offline when the server does not answer, and never reloads", async () => {
     vi.useRealTimers();
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
@@ -47,7 +47,7 @@ describe("bad-day states", () => {
     render(<OfflineBanner />);
     act(() => void window.dispatchEvent(new Event("offline")));
     fireEvent.click(screen.getByTestId("offline-banner-retry"));
-    expect(screen.getByTestId("offline-banner-retry")).toHaveTextContent("Checking");
+    expect(screen.getByTestId("offline-banner-retry")).toHaveTextContent(OFFLINE_BANNER_CHECKING);
     expect(await screen.findByTestId("offline-banner-still")).toBeTruthy();
     expect(reload).not.toHaveBeenCalled();
     onLine.mockRestore();
