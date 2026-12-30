@@ -14,6 +14,7 @@ alter table public.sim_leagues add column if not exists host_rev integer not nul
 alter table public.sim_leagues add column if not exists game_time text;                               -- 'HH:MM' UTC games run; null = the hour the league started
 alter table public.sim_leagues add column if not exists paused_at text;                                -- set while paused; next_due_at is null then
 alter table public.sim_leagues add column if not exists pause_remaining_s integer;                     -- seconds that were left until the next game when it was paused
+alter table public.sim_leagues add column if not exists pause_used_s integer not null default 0;         -- seconds paused so far this season; the budget is 14 days, a pause at most 7
 alter table public.sim_leagues add column if not exists extended_hours smallint not null default 0;    -- hours the next game was pushed back; the timer resets it
 alter table public.sim_leagues add column if not exists open_seats jsonb not null default '[]'::jsonb;  -- team ids a new person may take over with the league's code
 
@@ -24,6 +25,9 @@ begin
     end if;
     if not exists (select 1 from pg_constraint where conname = 'sim_leagues_extended_check') then
         alter table public.sim_leagues add constraint sim_leagues_extended_check check (extended_hours between 0 and 48);
+    end if;
+    if not exists (select 1 from pg_constraint where conname = 'sim_leagues_pause_used_check') then
+        alter table public.sim_leagues add constraint sim_leagues_pause_used_check check (pause_used_s >= 0);
     end if;
     if not exists (select 1 from pg_constraint where conname = 'sim_leagues_pause_check') then
         alter table public.sim_leagues add constraint sim_leagues_pause_check check (pause_remaining_s is null or pause_remaining_s >= 0);

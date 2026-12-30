@@ -851,3 +851,183 @@ def test_a_missing_change_log_table_stops_a_tool_before_it_changes_anything():
     row = env.store.get(lid)
     assert row["paused_at"] is None and row["cadence_hours"] == 48 and row["name"] == "Sunday Scaries" and row["host_rev"] == 0
     assert all(m["status"] == "active" for m in env.store.members([lid])[lid])
+
+
+# ------------------------------------------------- pause budget, healing, worker, missing column, game spacing
+
+
+def test_a_league_can_be_paused_for_fourteen_days_a_season_a_week_at_a_time_and_then_no_more():
+    env, code, lid = started()
+    env.clock[0] = T0 + H
+    day = timedelta(days=1)
+    tool = home(env, lid)["friend"]["commissioner"]["tools"]["pause"]
+    assert tool["available"] and tool["days_left"] == 14.0 and tool["longest_days"] == 7.0
+    assert post(env, "host", lid, "pause")["days_left"] == 14.0
+    env.clock[0] += 3 * day
+    assert post(env, "host", lid, "resume")["ok"] and env.store.get(lid)["pause_used_s"] == 3 * 86400
+    assert home(env, lid)["friend"]["commissioner"]["pause"]["days_left"] == 11.0
+    assert post(env, "host", lid, "pause")["ok"]
+    env.clock[0] += 20 * day  # a vanished host: the pause ends by itself after a week, and only a week is counted
+    paused_at = parse_time(env.store.get(lid)["paused_at"])
+    assert clock.pause_ends_by(env.store.get(lid)) == iso(paused_at + 7 * day)
+    assert clock.resume_due(env.store, paused_at + 7 * day) == 1
+    assert env.store.get(lid)["pause_used_s"] == 10 * 86400 and env.store.get(lid)["paused_at"] is None
+    env.clock[0] = paused_at + 8 * day
+    assert post(env, "host", lid, "pause")["ok"]
+    ends = parse_time(env.store.get(lid)["paused_at"]) + 4 * day  # only 4 days are left, so this pause is capped at 4
+    assert clock.pause_ends_by(env.store.get(lid)) == iso(ends) and "after 4 days." in log(env, lid)[-1]
+    assert clock.resume_due(env.store, ends - timedelta(seconds=1)) == 0 and clock.resume_due(env.store, ends) == 1
+    assert env.store.get(lid)["pause_used_s"] == 14 * 86400
+    env.clock[0] = ends + H
+    out = post(env, "host", lid, "pause")
+    assert out["reason"] == "limit_reached" and "all of its pause time" in out["message"] and no_dashes(out["message"])
+    tool = home(env, lid)["friend"]["commissioner"]["tools"]["pause"]
+    assert tool["available"] is False and tool["reason"] == "limit_reached" and tool["days_left"] == 0.0
+    assert env.store.get(lid)["paused_at"] is None
+
+
+def test_a_manual_resume_counts_what_was_used_and_a_second_resume_counts_nothing():
+    env, code, lid = started()
+    post(env, "host", lid, "pause")
+    env.clock[0] += timedelta(hours=5)
+    assert post(env, "host", lid, "resume")["ok"] and post(env, "host", lid, "resume")["reason"] == "not_paused"
+    assert env.store.get(lid)["pause_used_s"] == 5 * 3600
+
+
+def test_a_seat_nobody_holds_plays_on_autopilot_from_the_next_game_whatever_stopped_halfway(monkeypatch):
+    env, code, lid = started()
+    ann = tid_of(env, lid, "ann")
+    # a removal that crashed after the membership changed but before the AI GM took the seat
+    monkeypatch.setattr(fc, "_autopilot", lambda *a, **k: False)
+    assert post(env, "host", lid, f"teams/{ann}/remove")["ok"]
+    monkeypatch.undo()
+    assert state_of(env, lid).seats[ann]["mode"] == "human"
+    env.clock[0] = due(env, lid)
+    assert run_pass(env, env.clock[0])["errors"] == []
+    assert state_of(env, lid).seats[ann]["mode"] == "autopilot" and state_of(env, lid).week == 2
+    # a deleted account: its membership row is gone
+    ben = tid_of(env, lid, "ben")
+    env.store.remove_member(lid, "ben")
+    assert state_of(env, lid).seats[ben]["mode"] == "human"
+    env.clock[0] = due(env, lid)
+    assert run_pass(env, env.clock[0])["errors"] == []
+    assert state_of(env, lid).seats[ben]["mode"] == "autopilot"
+    snap = core.get_snapshot(env.store, lid)
+    rebuilt = GameState(snap)
+    fold(snap, env.store.load_events(lid, 0), rebuilt)
+    assert rebuilt.digest() == state_of(env, lid).digest()
+    env.clock[0] = due(env, lid)
+    run_pass(env, env.clock[0])
+    assert len([e for e in env.store.load_events(lid, 0) if e["type"] == "seat_set" and e["payload"].get("tid") == ann]) == 1  # healed once, not every week
+
+
+def test_with_only_the_ranked_flag_on_friend_leagues_keep_ticking_and_their_pauses_and_hosts_are_looked_after_too():
+    import io
+
+    env, code, lid = started()
+    env.clock[0] = T0 + H
+    post(env, "host", lid, "pause")
+    env.store.set_league(lid, {"host_user_id": None})
+    later = env.clock[0] + timedelta(days=8)
+    buf = io.StringIO()
+    assert league_worker.main(environ={"SIM_LEAGUES_ENABLED": "1"}, store=env.store, pool_loader=loader, now=lambda: later, out=buf) == 0
+    out = json.loads(buf.getvalue())
+    assert "pauses_ended" not in out and "hosts_passed" not in out  # a ranked-only worker answers what it always did
+    row = env.store.get(lid)
+    assert row["paused_at"] is None and row["host_user_id"] in ("ann", "ben", "host")
+
+
+def test_a_database_without_the_lobby_rules_column_still_creates_starts_and_plays_a_lobby_that_sets_no_rule():
+    from modules.sim import lobby as lobby_mod
+
+    class NoRulesColumn(lobby_mod.InMemoryLobbyBackend):
+        def insert(self, table, row):
+            return (False, "Supabase insert failed. (400)") if "rules" in row else super().insert(table, row)
+
+        def update(self, table, *, filters, values):
+            return ([], "Supabase update failed. (400)") if "rules" in values else super().update(table, filters=filters, values=values)
+
+    class NoRulesLeagueColumn(InMemoryLeagueBackend):
+        def insert(self, table, row):
+            return (False, "Supabase insert failed. (400)") if "rules" in row else super().insert(table, row)
+
+    env = make_app(lobby_backend=NoRulesColumn(), league_backend=NoRulesLeagueColumn())
+    code = code_of(env, teams=8)
+    join(env, code, "ann", "Ann FC")
+    assert edit(env, code, settings={"scoring": "ppr"})["ok"] and edit(env, code, week_hours=24)["ok"] and edit(env, code, playoff_teams=4)["changed"] == []
+    refused = edit(env, code, playoff_teams=6)
+    assert refused["reason"] == "sim_storage_unavailable" and view(env, code)["lobby"]["rules"]["playoff_teams"]["current"] == 4
+    lid = start(env, code)["lobby"]["league_id"]
+    assert run_pass(env, T0)["errors"] == [] and env.store.get(lid)["status"] == "playing"
+    env.clock[0] = due(env, lid)
+    assert run_pass(env, env.clock[0])["errors"] == []
+
+
+def _row(cadence, game_time=None):
+    return {"cadence_hours": cadence, "game_time": game_time, "starts_at": "2027-01-04T00:00:00Z"}
+
+
+def test_the_game_after_a_week_is_never_earlier_than_told_without_a_days_notice_and_never_under_a_day_after_it_property():
+    base = datetime(2027, 1, 4, tzinfo=timezone.utc)
+    for cadence in (24, 48, 72):
+        for sched_hour in range(24):
+            for late in (0, 90):
+                scheduled = base + sched_hour * H + timedelta(minutes=sched_hour * 2)
+                now = scheduled + timedelta(seconds=late)
+                for hour in range(24):
+                    nxt = clock.next_after(scheduled, _row(cadence, f"{hour:02d}:00"), now)
+                    told = scheduled + cadence * H
+                    assert nxt - scheduled >= timedelta(hours=24), (cadence, sched_hour, hour)
+                    assert nxt >= told or nxt - now >= timedelta(hours=24), (cadence, sched_hour, hour, nxt)
+                    assert nxt - told < timedelta(hours=48) and (nxt.hour == hour or nxt == told)
+    assert clock.next_after(base, _row(48)) == base + 48 * H  # no game time chosen: exactly one week length later
+
+
+def test_the_example_game_inside_its_cutoff_moved_to_two_in_the_morning_is_not_followed_by_a_game_three_hours_later():
+    env, code, lid = started(env=make_app())
+    env.store.set_league(lid, {"cadence_hours": 24, "next_due_at": iso(datetime(2027, 1, 5, 23, 0, tzinfo=timezone.utc))})
+    env.clock[0] = datetime(2027, 1, 5, 22, 57, tzinfo=timezone.utc)
+    out = post(env, "host", lid, "game-time", game_hour=2)
+    assert out["changed"] and not out["moved"] and due(env, lid).hour == 23
+    env.clock[0] = due(env, lid)
+    run_pass(env, env.clock[0])
+    assert due(env, lid) == datetime(2027, 1, 7, 2, 0, tzinfo=timezone.utc)  # told Jan 6 23:00: 02:00 that morning would be 3 hours after, so the following night
+
+
+def test_changes_that_land_mid_week_after_a_late_timer_and_after_a_pause_keep_the_same_spacing(monkeypatch):
+    # 1. a week length change that lands while the week is played (every old and new length)
+    for old in (24, 48, 72):
+        for new in (24, 48, 72):
+            env, code, lid = started()
+            env.store.set_league(lid, {"cadence_hours": old, "next_due_at": iso(T0 + old * H)})
+            claimed = {**env.store.get(lid)}
+            scheduled = parse_time(claimed["next_due_at"])
+            now = scheduled + timedelta(seconds=30)
+            env.store.set_league(lid, {"cadence_hours": new, "host_rev": 1})
+            clock.after_tick(env.store, claimed, {"locked_until": EPOCH}, scheduled, now)
+            nxt = due(env, lid)
+            assert nxt - scheduled >= 24 * H and (nxt >= scheduled + old * H or nxt - now >= 24 * H), (old, new)
+    # 2. a timer that was down for days: the league shifts, plays, and the next game is still a full week length on
+    for hour in (0, 5, 13, 23):
+        env, code, lid = started(env=make_app())
+        env.store.set_league(lid, {"cadence_hours": 24, "game_time": f"{hour:02d}:00"})
+        d0 = due(env, lid)
+        assert run_pass(env, d0 + timedelta(days=3))["ticked"][0]["result"] == "shifted"
+        d1 = due(env, lid)
+        assert d1 >= d0 + timedelta(days=3)
+        env.clock[0] = d1
+        assert run_pass(env, d1)["ticked"][0]["result"] == "ran"
+        assert due(env, lid) - d1 >= 24 * H - timedelta(minutes=2)
+    # 3. a pause, a resume at an odd hour, then the game: spacing again
+    for hour in (1, 9, 22):
+        env, code, lid = started(env=make_app())
+        env.store.set_league(lid, {"game_time": f"{hour:02d}:00"})
+        env.clock[0] = T0 + 7 * H + timedelta(minutes=13)
+        post(env, "host", lid, "pause")
+        env.clock[0] += timedelta(hours=40, minutes=7)
+        post(env, "host", lid, "resume")
+        d = due(env, lid)
+        env.clock[0] = d
+        assert run_pass(env, d)["ticked"][0]["result"] == "ran"
+        assert due(env, lid) - d >= 48 * H or due(env, lid) - d >= 24 * H
+        assert (due(env, lid) - d) >= timedelta(hours=24)

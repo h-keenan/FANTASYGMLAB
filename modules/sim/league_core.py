@@ -354,7 +354,7 @@ def _bookkeep(store: LeagueStore, league: Mapping[str, Any], state: GameState, s
     if league.get("variant") == "private" and not done:
         from modules.sim import friend_clock  # late: it reads this module
 
-        friend_clock.after_tick(store, league, values, scheduled)  # the commissioner may have changed the clock while this tick ran
+        friend_clock.after_tick(store, league, values, scheduled, now)  # the commissioner may have changed the clock while this tick ran
         return
     store.set_league(lid, {**values, "next_due_at": None if done else iso(scheduled + timedelta(hours=int(league["cadence_hours"])))})
 
@@ -393,6 +393,10 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
             return "shifted"
         em = Emitter(state, snap)
         start_seq = state.seq
+        if league.get("variant") == "private":
+            from modules.sim import friend_clock  # late: it reads this module
+
+            friend_clock.heal_seats(store, lid, em, state)  # a seat nobody holds any more plays on autopilot before this week
         lock_in(em, state)
         run_week(em, snap, state, int(league["seed"]))
         try:

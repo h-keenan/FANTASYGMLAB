@@ -291,13 +291,16 @@ def pause(leagues: LeagueStore, league_id: str, user_id: str, now: datetime) -> 
             return reply(changed=False, paused=True, paused_at=league["paused_at"])
         if not league.get("next_due_at"):
             return say("busy")
+        if clock.pause_left_s(league) <= 0:  # the season's pause budget is spent (checked again by the write below through host_rev)
+            return reply("limit_reached", message=PAUSE_SPENT, days_left=0)
         left = max(0, int((parse_time(league["next_due_at"]) - now).total_seconds()))
         done, why = _clock_write(leagues, league, {"paused_at": iso(now), "pause_remaining_s": left, "next_due_at": None}, now)
         if done:
-            days = clock.PAUSE_MAX_HOURS // 24
-            _log(leagues, league_id, "league_paused", user_id, f"The commissioner paused the league. It starts again by itself after {days} days.", now,
+            cap = clock.pause_cap_s(league)
+            _log(leagues, league_id, "league_paused", user_id, f"The commissioner paused the league. It starts again by itself after {_span(cap)}.", now,
                  remaining_s=left)
-            return reply(changed=True, paused=True, paused_at=iso(now), resumes_by=clock.pause_ends_by({"paused_at": iso(now)}))
+            return reply(changed=True, paused=True, paused_at=iso(now), resumes_by=clock.pause_ends_by({**league, "paused_at": iso(now)}),
+                         days_left=round((clock.pause_left_s(league)) / 86400, 1))
         if why == "busy":
             return say("busy")
     return say("busy")
@@ -314,8 +317,10 @@ def resume_league(leagues: LeagueStore, league: Mapping[str, Any], user_id: str 
         if not league.get("paused_at"):
             return say("not_paused")
         due = now + timedelta(seconds=clock.pause_remaining(league))
-        if _write(leagues, league, {"paused_at": None, "pause_remaining_s": None, "next_due_at": iso(due)}, {"paused_at": str(league["paused_at"])}):
-            text = ("The pause ended by itself after " + f"{clock.PAUSE_MAX_HOURS // 24} days." if reason == "pause_limit" else "The commissioner started the league again.")
+        spent = min(max(0, int((now - parse_time(league["paused_at"])).total_seconds())), clock.pause_cap_s(league))  # counts against the season's budget
+        if _write(leagues, league, {"paused_at": None, "pause_remaining_s": None, "next_due_at": iso(due), "pause_used_s": clock.pause_used(league) + spent},
+                  {"paused_at": str(league["paused_at"])}):
+            text = (f"The pause ended by itself after {_span(clock.pause_cap_s(league))}." if reason == "pause_limit" else "The commissioner started the league again.")
             _log(leagues, lid, "league_resumed", user_id, text, now, reason=reason or "commissioner", next_due_at=iso(due))
             return reply(changed=True, paused=False, next_due_at=iso(due))
     return say("busy")
@@ -571,8 +576,18 @@ def seats(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
     return out
 
 
-def _tool(available: bool, reason: str = "", **extra: Any) -> dict[str, Any]:
-    return {"available": available, "reason": "" if available else reason, "message": "" if available else MESSAGES.get(reason, ""), **extra}
+def _tool(available: bool, reason: str = "", message: str | None = None, **extra: Any) -> dict[str, Any]:
+    return {"available": available, "reason": "" if available else reason,
+            "message": "" if available else (message if message is not None else MESSAGES.get(reason, "")), **extra}
+
+
+def _span(seconds: int) -> str:
+    """A length of pause in plain words: whole days when it is, else hours (rounded up)."""
+
+    return f"{seconds // 86400} days" if seconds % 86400 == 0 else f"{-(-seconds // 3600)} hours"
+
+
+PAUSE_SPENT = "This league has used all of its pause time for the season."
 
 
 def tools(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: str, rows: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
@@ -597,7 +612,10 @@ def tools(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
         "game_time": _tool(not clock_why, clock_why, current=clock.game_time(league), unit="UTC", choices=[f"{h:02d}:00" for h in clock.GAME_HOURS]),
         "extend": _tool(not clock_why and not inside and used < clock.EXTEND_MAX_HOURS, clock_why or ("too_late" if inside else "limit_reached"),
                         choices=[h for h in clock.EXTEND_CHOICES if used + h <= clock.EXTEND_MAX_HOURS], extended_hours=used),
-        "pause": _tool(not why and not paused and not running and due is not None, why or ("paused" if paused else "busy")),
+        "pause": _tool(not why and not paused and not running and due is not None and clock.pause_left_s(league) > 0,
+                       why or ("paused" if paused else "busy" if running or due is None else "limit_reached"),
+                       message=PAUSE_SPENT if not why and not paused and clock.pause_left_s(league) <= 0 else None,
+                       days_left=round(clock.pause_left_s(league) / 86400, 1), longest_days=round(clock.pause_cap_s(league) / 86400, 1)),
         "resume": _tool(not why and paused, why or "not_paused"),
         "remove_member": _tool(not why and bool(people), why or "seat_not_found", teams=[r["team_id"] for r in people]),
         "hand_to_ai": _tool(not why and bool(people), why or "seat_not_found", teams=[r["team_id"] for r in people]),
@@ -636,7 +654,8 @@ def block(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
         "clock": {"week_hours": int(league["cadence_hours"]), "week_label": fs.WEEK_LABELS.get(int(league["cadence_hours"]), ""),
                   "game_time_utc": clock.game_time(league), "next_due_at": league.get("next_due_at"), "extended_hours": int(league.get("extended_hours") or 0)},
         "pause": {"paused": paused, "since": league.get("paused_at"), "resumes_by": clock.pause_ends_by(league),
-                  "max_hours": clock.PAUSE_MAX_HOURS, "remaining_seconds": clock.pause_remaining(league) if paused else None},
+                  "max_hours": clock.PAUSE_MAX_HOURS, "budget_hours": clock.PAUSE_BUDGET_HOURS,
+                  "days_left": round(clock.pause_left_s(league) / 86400, 1), "remaining_seconds": clock.pause_remaining(league) if paused else None},
         "tools": tools(league, members, viewer, rows, now) if host and clock.available(league) else None,
         "locked": LOCKED, "not_available": NOT_AVAILABLE,
     }
