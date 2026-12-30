@@ -21,6 +21,7 @@ import type { DraftPickAsset, LeagueIdpValuesResponse, LeagueRankingsResponse, R
 import {
   IDP_CONFIDENCE_LABEL,
   idpMethodNote,
+  idpRowSummary,
   idpRowsAsRankedPlayers,
   isIdpPositionFilter,
   playersPositionOptions,
@@ -154,6 +155,10 @@ function PlayerRow({
   const sorted = sortedStatFact(player, sortOption, sortMode);
   if (sorted) extraFacts.push(sorted);
   if (player.position && player.position_rank) extraFacts.push({ key: "posrank", label: "POS RANK", value: `${player.position}${player.position_rank}` });
+  // Defenders: the projected points ride the one meta line ("8.4 ppg"), the points over replacement open with the row, and the
+  // rank at his position is the value caption. The same on the app (lib/idpPresentation.ts idpRowSummary).
+  const idpSummary = idpConfidence ? idpRowSummary(player) : null;
+  if (idpSummary?.pointsOverReplacement) extraFacts.push({ key: "idp_por", label: "PTS VS REPL", value: idpSummary.pointsOverReplacement });
   if (idpConfidence) extraFacts.push({ key: "basis", label: "BASIS", value: IDP_CONFIDENCE_LABEL[idpConfidence] ?? idpConfidence });
   const trade = idpConfidence ? null : gamePlanTileHref("trade-analyzer", leagueId, leagueName, player.player_id);
   // coridian_, 2026-10-20: "a way when searching for players to quickly add that player to a trade" (Trade Analyzer
@@ -164,6 +169,8 @@ function PlayerRow({
       mode="desk"
       value={player.score ?? null}
       ovr={idpConfidence ? null : player.overall_rating ?? null}
+      positionRank={idpConfidence ? player.position_rank ?? null : undefined}
+      ppg={idpSummary?.ppg ?? undefined}
       extraFacts={extraFacts}
       badges={injury.label ? (() => { const kind = badgeFromInjury(injury.label); return kind ? [{ kind, detail: injury.label } as BadgeInput] : []; })() : []}
       open={open}

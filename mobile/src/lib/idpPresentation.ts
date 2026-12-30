@@ -33,6 +33,7 @@ export function playersPositionOptions(
  * defenders (shown as the leading slot chip). */
 export function idpRowsAsRankedPlayers(idp: LeagueIdpValuesResponse | null | undefined): RankedPlayer[] {
   if (!idp || !hasIdpValues(idp)) return [];
+  const familyCount: Record<string, number> = {};
   return idp.players.map((row) => ({
     player_id: row.player_id,
     name: row.name,
@@ -44,11 +45,29 @@ export function idpRowsAsRankedPlayers(idp: LeagueIdpValuesResponse | null | und
     tier: null,
     score: row.value,
     overall_rank: row.idp_rank,
-    position_rank: null,
+    position_rank: (familyCount[row.family] = (familyCount[row.family] ?? 0) + 1),
     rank_unavailable_reason: null,
     opportunity_label: null,
     overall_rating: null,
+    stats: [
+      { key: 'idp_ppg', label: 'Proj PPG', value: row.ppg, format: 'ppg', percentile: null },
+      { key: 'idp_por', label: 'Pts vs repl', value: row.points_over_replacement, format: 'points', percentile: null },
+    ],
   }));
+}
+
+/**
+ * What a defender row adds to the one meta line and the expanded tile, the same on web and in the app: the projected points
+ * per game (appended to the meta line as '8.4 ppg') and the points over replacement (an expanded fact). Null when absent.
+ */
+export function idpRowSummary(player: Pick<RankedPlayer, 'stats'>): { ppg: number | null; pointsOverReplacement: string | null } {
+  const stat = (key: string) => player.stats?.find((s) => s.key === key)?.value;
+  const ppg = stat('idp_ppg');
+  const por = stat('idp_por');
+  return {
+    ppg: typeof ppg === 'number' && Number.isFinite(ppg) ? ppg : null,
+    pointsOverReplacement: typeof por === 'number' && Number.isFinite(por) ? `${por > 0 ? '+' : ''}${por.toFixed(1)}` : null,
+  };
 }
 
 export const IDP_CONFIDENCE_LABEL: Record<string, string> = {
