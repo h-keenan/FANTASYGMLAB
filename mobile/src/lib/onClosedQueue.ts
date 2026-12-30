@@ -9,7 +9,7 @@ export interface OnClosedQueue {
 }
 
 export function createOnClosedQueue(): OnClosedQueue {
-  let held: Array<() => void> = [];
+  let held: (() => void)[] = [];
   return {
     add(callback) {
       if (callback) held.push(callback);
