@@ -138,6 +138,7 @@ import { takeSimStartSource, trackSimSeasonFinishedOnce, trackSimStarted, trackS
 import { useSimGameRequest } from '../lib/useSimGameRequest';
 import { useSimLeagueTeams } from '../lib/useSimLeagueTeamPicker';
 import { useSimSavedLeagues } from '../lib/useSimSavedLeagues';
+import { simErrorText } from '../lib/simErrorText';
 import { spacing, type ThemeColors, FS, radii } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
@@ -301,7 +302,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
         if (cancelled) return;
         const status = (error as { status?: number })?.status;
         if (status === 404) dispatch({ type: 'gate', gate: { kind: 'unavailable', cause: 'off' } });
-        else dispatch({ type: 'error', message: error instanceof Error ? error.message : 'Fantasy Sim did not load.' });
+        else dispatch({ type: 'error', message: simErrorText(error, 'Fantasy Sim did not load.') });
       }
     })();
     return () => {

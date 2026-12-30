@@ -144,6 +144,7 @@ import { useSimDeltaReload, useSimGameCall } from "@/lib/useSimGameCall";
 import { useSimLeagueTeams } from "@/lib/useSimLeagueTeams";
 import { useSimLeagueChoices } from "@/lib/useSimLeagueChoices";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
+import { simErrorText } from "@/lib/simErrorText";
 
 const UPSELL_FALLBACK = {
   title: "Your free season is complete",
@@ -290,7 +291,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         if (cancelled) return;
         const status = (error as { status?: number })?.status;
         if (status === 404) dispatch({ type: "gate", gate: { kind: "unavailable", cause: "off" } });
-        else dispatch({ type: "error", message: error instanceof Error ? error.message : "Could not load Fantasy Sim." });
+        else dispatch({ type: "error", message: simErrorText(error, "Could not load Fantasy Sim.") });
       }
     })();
     return () => {

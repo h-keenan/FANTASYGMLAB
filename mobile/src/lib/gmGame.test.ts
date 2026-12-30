@@ -67,10 +67,13 @@ test('404 is flag-off, 503 is busy, anything else is a plain message', async () 
   await runSimGameCall(throwing(Object.assign(new Error('x'), { status: 404 })), h.handlers);
   await runSimGameCall(throwing(Object.assign(new Error('x'), { status: 503 })), h.handlers);
   await runSimGameCall(throwing(new Error('Request failed (500).')), h.handlers);
-  await runSimGameCall(throwing(new Error('Pick not allowed')), h.handlers);
+  // A server rejection is an API error (it carries a status) with words written for the player.
+  await runSimGameCall(throwing(Object.assign(new Error('Pick not allowed'), { status: 400 })), h.handlers);
+  // A raw network failure never reaches the screen as written.
+  await runSimGameCall(throwing(new TypeError('Network request failed')), h.handlers);
   // 503 busy is retried once and then reported inline (the game stays on screen), not as a gate.
   assert.deepEqual(h.seen.gates, ['unavailable']);
-  assert.deepEqual(h.seen.errors, ['The simulator is busy right now. Try again in a few seconds.', 'Something went wrong. Try again.', 'Pick not allowed']);
+  assert.deepEqual(h.seen.errors, ['The simulator is busy right now. Try again in a few seconds.', 'Something went wrong. Try again.', 'Pick not allowed', "Couldn't connect. Check your connection and try again."]);
 });
 
 test('gm-game is a registered nav page with a route, a screen and an orb icon', () => {

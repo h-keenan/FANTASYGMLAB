@@ -14,6 +14,7 @@
 import { bandSimNoRedTone, probabilityBand } from "./verdictTone.ts";
 import { SIM_WATCH_DEFAULTS } from "./simWatch.ts";
 import { gradeBand } from "./colorMeaning.ts";
+import { simErrorText } from "./simErrorText.ts";
 import type { SimAttributeGrade, SimGradeLetter } from "./simGrade";
 import type { SimAchievementsPayload, SimRecapAchievements } from "./simAchievements";
 import type { ReviewGlyph } from "./simReview";
@@ -2897,7 +2898,7 @@ export function simGameDeleteFailure(error: unknown): { message: string; tone: "
   if (e.status === 404) return { message: "That game was already deleted.", tone: "warning", remove: true, refresh: true };
   if (e.status === 409) return { message: "The game changed somewhere else. We reloaded your games. Try again.", tone: "warning", remove: false, refresh: true };
   if (e.status === 503 || e.code === "server_busy") return { message: "The simulator is busy right now. Try again in a few seconds.", tone: "warning", remove: false, refresh: false };
-  const message = e.message && !/^Request failed with status/.test(e.message) ? e.message : "Could not delete the game. Try again.";
+  const message = simErrorText(error, "Could not delete the game. Try again.");
   return { message, tone: "danger", remove: false, refresh: false };
 }
 

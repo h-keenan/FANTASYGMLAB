@@ -14,6 +14,7 @@ import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { ListRow, SegmentedControl, Surface } from "@/components/ui/kit";
 import { Tag } from "@/components/ui/Tag";
 import { api } from "@/lib/api";
+import { simErrorText } from "@/lib/simErrorText";
 import {
   LOBBY_OPEN_LABEL,
   LOBBY_START_LABEL,
@@ -53,7 +54,7 @@ import {
 const muted = { color: "var(--color-text-secondary)" } as const;
 
 function failureText(error: unknown): string {
-  return error instanceof Error && error.message ? error.message : "Could not reach Fantasy Sim. Try again.";
+  return simErrorText(error, "Could not reach Fantasy Sim. Try again.");
 }
 
 function LobbyRow({ lobby, onOpen }: { lobby: SimLobby; onOpen: () => void }) {
