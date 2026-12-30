@@ -173,6 +173,7 @@ export function PlayerProfileContent({
   const [detail, setDetail] = useState<QuickViewResponse | null>(null);
   const [awards, setAwards] = useState<PlayerAward[]>([]);
   const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [schedule, setSchedule] = useState<{ id: string; data: ScheduleResponse | null } | null>(null);
   const [tab, setTab] = useState<ProfileTab>(initialTab);
   const [trendHistory, setTrendHistory] = useState<RatingHistoryResponse | null>(null);
@@ -220,7 +221,7 @@ export function PlayerProfileContent({
     return () => {
       cancelled = true;
     };
-  }, [player.player_id]);
+  }, [player.player_id, attempt]);
 
   const loading = loadedFor !== player.player_id;
   const stats = detail?.stats ?? null;
@@ -335,9 +336,14 @@ export function PlayerProfileContent({
             {loading ? (
               <SkeletonText label="player profile" lines={5} />
             ) : loadError ? (
-              <p className="pqv-status-text" role="alert">
-                Couldn&apos;t load this player&apos;s profile right now.
-              </p>
+              <div className="flex flex-col items-start gap-2">
+                <p className="pqv-status-text" role="alert">
+                  Couldn&apos;t load this player&apos;s profile right now.
+                </p>
+                <Button size="sm" variant="secondary" onClick={() => { setLoadError(false); setLoadedFor(null); setAttempt((n) => n + 1); }}>
+                  Try again
+                </Button>
+              </div>
             ) : (
               <>
                 <PlayerSectionRows

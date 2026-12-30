@@ -445,6 +445,16 @@ function TargetRowView({
   );
 }
 
+/** Adding a player to the tracked list failed with the server's reason (carried so the note can say "full"). */
+class ProtectAddError extends Error {
+  constructor(
+    readonly reason: string | undefined,
+    readonly cap?: number | null,
+  ) {
+    super(reason || "not_available");
+  }
+}
+
 export function GmPlanContent({
   leagueId,
   leagueName,
@@ -555,7 +565,7 @@ export function GmPlanContent({
       try {
         if (next && !wasTracked) {
           const addResult = await api.addGmTarget(leagueId, playerId, "team_stance");
-          if (!addResult.ok) throw new Error(addResult.reason || "not_available");
+          if (!addResult.ok) throw new ProtectAddError(addResult.reason, addResult.cap);
           // Audit finding, 2026-10-20: gm_target_added (already in
           // TRACKED_EVENTS, already labeled on the Founder Analytics
           // dashboard) had no caller anywhere -- this is the real "save a
@@ -573,9 +583,14 @@ export function GmPlanContent({
           const result = await api.setGmTargetUntouchable(leagueId, playerId, next);
           if (!result.ok) throw new Error(result.reason || "not_available");
         }
-      } catch {
+      } catch (err) {
         setTrackedRows(previous);
-        setSaveNote("Could not update protected players. It was put back. Please try again.");
+        // Same words as the Watchlist star on a player card: a full Watchlist is a reason, not a mystery.
+        setSaveNote(
+          err instanceof ProtectAddError && err.reason === "at_cap"
+            ? `Watchlist is full (${err.cap ?? "limit reached"}). Remove a target before protecting another player.`
+            : "Could not update protected players. It was put back. Please try again.",
+        );
       } finally {
         setBusyPlayerId(null);
       }

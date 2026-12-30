@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PlayersContent } from "./PlayersContent";
+import { api } from "@/lib/api";
 import type {
   DraftPickAsset,
   LeagueIdpValuesResponse,
@@ -119,13 +120,45 @@ describe("PlayersContent", () => {
     expect(links[0]).toHaveAttribute("href", "/player-compare/league1?a=a&name=Dynasty%20Overlords");
   });
 
-  it("shows the empty-filter message when nothing matches", () => {
-    render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={DATA} />);
+  describe("searching the whole pool", () => {
+    afterEach(() => vi.restoreAllMocks());
 
-    fireEvent.click(screen.getByRole("button", { name: "Search players" }));
-    fireEvent.change(screen.getByLabelText("Search players"), { target: { value: "nonexistent" } });
+    it("says Searching while the server search runs, never No players match", () => {
+      vi.spyOn(api, "searchLeaguePlayers").mockReturnValue(new Promise(() => {}));
+      render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={DATA} />);
+      fireEvent.click(screen.getByRole("button", { name: "Search players" }));
+      fireEvent.change(screen.getByLabelText("Search players"), { target: { value: "nonexistent" } });
+      expect(screen.getByText("Searching...")).toBeInTheDocument();
+      expect(screen.queryByText("No players match")).not.toBeInTheDocument();
+    });
 
-    expect(screen.getByText("No players match")).toBeInTheDocument();
+    it("says the search failed instead of claiming nothing matches", async () => {
+      vi.spyOn(api, "searchLeaguePlayers").mockRejectedValue(new Error("offline"));
+      render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={DATA} />);
+      fireEvent.click(screen.getByRole("button", { name: "Search players" }));
+      fireEvent.change(screen.getByLabelText("Search players"), { target: { value: "nonexistent" } });
+      expect(await screen.findByText(/Couldn't search every player/, undefined, { timeout: 2000 })).toBeInTheDocument();
+      expect(screen.queryByText("No players match")).not.toBeInTheDocument();
+    });
+
+    it("shows the empty-filter message once the search answered with nothing", async () => {
+      vi.spyOn(api, "searchLeaguePlayers").mockResolvedValue({ ...DATA, players: [] });
+      render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={DATA} />);
+      fireEvent.click(screen.getByRole("button", { name: "Search players" }));
+      fireEvent.change(screen.getByLabelText("Search players"), { target: { value: "nonexistent" } });
+      expect(await screen.findByText("No players match", undefined, { timeout: 2000 })).toBeInTheDocument();
+    });
+  });
+
+  it("reaches players past the first 60 with Show more", () => {
+    const many = Array.from({ length: 130 }, (_, i) => player({ player_id: `m${i}`, name: `Player ${i}`, overall_rank: i + 1, score: 5000 - i }));
+    render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={{ ...DATA, players: many }} />);
+    expect(screen.getByText(/Showing the top 60 of 130/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(screen.getByText(/Showing the top 120 of 130/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+    expect(screen.getByText("130 matching players.")).toBeInTheDocument();
   });
 
   it("hides the picks module and roster-status facet when no picks or rosters are given", () => {
@@ -272,7 +305,7 @@ describe("PlayersContent", () => {
       render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={DATA} />);
 
       expandRow(0);
-      const links = screen.getAllByRole("link", { name: "Trade ideas" });
+      const links = screen.getAllByRole("link", { name: "Add to trade" });
       expect(links[0]).toHaveAttribute(
         "href",
         "/trade-analyzer/league1?name=Dynasty+Overlords&playerId=a",
