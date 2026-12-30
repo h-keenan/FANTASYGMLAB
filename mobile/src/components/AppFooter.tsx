@@ -58,7 +58,8 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
 
   // Pages with no league of their own (Leagues, Moves, News, Account...) keep the bar for the last league opened.
   const routeLeague = footerLeagueOf(routeParams);
-  const [storedLeague, setStoredLeague] = useState<FooterLeague | null>(null);
+  // undefined until the first read answers: the bar waits for it instead of flashing the no-league tabs at someone who has a league.
+  const [storedLeague, setStoredLeague] = useState<FooterLeague | null | undefined>(undefined);
   // Set, cleared or synced anywhere (a league archived or removed, an account switch): read it again, not only on the next route change.
   const lastVersion = useSyncExternalStore(subscribeLastLeague, lastLeagueVersion, lastLeagueVersion);
   useEffect(() => {
@@ -73,9 +74,10 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
     };
   }, [routeLeague?.leagueId, routeLeague?.leagueName, routeName, lastVersion]); // eslint-disable-line react-hooks/exhaustive-deps -- the league object is rebuilt each render
   // The league the open tabs show comes before the remembered one: the footer must never send you to a league the pages are not on.
-  const league = routeLeague ?? tabsLeague() ?? storedLeague;
+  const knownLeague = routeLeague ?? tabsLeague() ?? storedLeague;
+  const league = knownLeague ?? null;
 
-  const enabled = footerEnabled({ routeName, windowWidth: width, simOwnsChrome: simOwns, hideChrome });
+  const enabled = footerEnabled({ routeName, windowWidth: width, simOwnsChrome: simOwns, hideChrome, leagueKnown: knownLeague !== undefined });
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardOpen(true));

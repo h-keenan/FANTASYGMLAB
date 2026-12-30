@@ -106,15 +106,19 @@ export default function FantasySimScreen({ route, navigation }: Props) {
   const [pullFailed, setPullFailed] = useState(false);
 
   useEffect(() => {
-    if (choosing) return undefined;
-    let cancelled = false;
-    const quietRead = quiet.current && phaseRef.current.kind === 'ready';
-    quiet.current = false;
     const done = () => {
       const end = settle.current;
       settle.current = null;
       end?.();
     };
+    const quietRead = quiet.current && phaseRef.current.kind === 'ready';
+    quiet.current = false;
+    if (choosing) {
+      // No read runs while a team is being picked, so a pull made now (or one the picker interrupted) ends here instead of spinning on.
+      done();
+      return undefined;
+    }
+    let cancelled = false;
     (async () => {
       const rosterId = picked || (await userStorage.get(choiceKey)) || '';
       if (cancelled) return;

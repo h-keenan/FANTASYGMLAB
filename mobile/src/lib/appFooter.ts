@@ -26,10 +26,11 @@ export function footerRouteAllowed(routeName: string | null | undefined): boolea
 
 /**
  * Whether the footer is drawn at all right now (the orb stops floating exactly when this is true). With no league it still is, showing the
- * website's four tabs for that case (footerTabs); the first-run flow, signed-out screens, the Sim and tablets keep none.
+ * website's four tabs for that case (footerTabs); the first-run flow, signed-out screens, the Sim and tablets keep none. Until the last
+ * league has been read (`leagueKnown` false) there is no bar, so the wrong set of tabs never flashes.
  */
-export function footerEnabled(opts: { routeName: string | null | undefined; windowWidth: number; simOwnsChrome: boolean; hideChrome: boolean }): boolean {
-  return !opts.hideChrome && !opts.simOwnsChrome && opts.windowWidth < FOOTER_MAX_WIDTH && footerRouteAllowed(opts.routeName);
+export function footerEnabled(opts: { routeName: string | null | undefined; windowWidth: number; simOwnsChrome: boolean; hideChrome: boolean; leagueKnown?: boolean }): boolean {
+  return !opts.hideChrome && !opts.simOwnsChrome && opts.windowWidth < FOOTER_MAX_WIDTH && footerRouteAllowed(opts.routeName) && opts.leagueKnown !== false;
 }
 
 export type FooterLeague = { leagueId: string; leagueName: string };

@@ -162,9 +162,10 @@ export default function PickDetailScreen({ route, navigation }: Props) {
   // The pick the page opened with, replaced by the league's current read of the same pick when a pull finds it (its value moves with the lens, the roster and the week).
   const [fresh, setFresh] = useState<DraftPickAsset | null>(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
-  const pick = fresh ?? route.params.pick;
   const { lens } = useValuationLens(leagueId);
   const pickId = route.params.pick.pick_id;
+  // Only this pick's own read may stand in: the page can be reopened on another pick without unmounting.
+  const pick = fresh?.pick_id === pickId ? fresh : route.params.pick;
   const reread = useCallback(async () => {
     try {
       const result = await api.getLeagueDraftPicks(leagueId, { lens });

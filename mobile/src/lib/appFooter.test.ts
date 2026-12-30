@@ -60,6 +60,7 @@ test('where the footer is drawn', () => {
   assert.equal(footerEnabled({ ...base, windowWidth: FOOTER_MAX_WIDTH }), false);
   for (const r of ['Onboarding', 'GmGame', 'Paywall', 'TrialLapsed', 'Login']) assert.equal(footerRouteAllowed(r), false, r);
   assert.equal(footerEnabled({ ...base, routeName: undefined }), false);
+  assert.equal(footerEnabled({ ...base, leagueKnown: false }), false); // the last league is still being read: no bar, so the no-league tabs never flash
   // No league (a new account, or the last one removed): the bar still shows, with the website's four tabs (footerTabs(false)); it is not
   // drawn on the first-run flow, the signed-out screens (the bar is only mounted signed in) or tablets, whatever the league.
   assert.equal(footerEnabled({ ...base, routeName: 'Home' }), true);
