@@ -15,6 +15,7 @@ import { SkeletonCard } from './Skeleton';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import { closeOverlaysThen } from '../lib/afterOverlays';
+import { usePlanVersion } from '../lib/planChange';
 import type { SimGameCreateBody, SimPos } from '../lib/simGame';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -231,6 +232,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
   const isPro = planFromReport ?? ctx.preview == null;
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const planVersion = usePlanVersion(); // a purchase made anywhere reloads the plan the report offers
   const [story, setStory] = useState(true);
   useEffect(() => {
     let cancelled = false;
@@ -249,7 +251,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
     return () => {
       cancelled = true;
     };
-  }, [ctx.gameId, attempt]);
+  }, [ctx.gameId, attempt, planVersion]);
 
   const deck: WrappedDeck | null = useMemo(
     () => (report ? normalizeWrappedDeck({ kind: 'sim', partial: false, season_label: 'Draft & Watch', team_name: ctx.game.you?.name ?? '', cards: report.cards }) : null),

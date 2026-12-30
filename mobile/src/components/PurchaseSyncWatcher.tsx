@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../lib/api';
+import { announcePlanChanged, onPlanChanged } from '../lib/planChange';
 import { syncPurchasesIfStoreSaysPro } from '../lib/revenuecat';
 
 /**
@@ -18,6 +19,10 @@ export default function PurchaseSyncWatcher() {
   const running = useRef(false);
   const lastRun = useRef(0);
 
+  // The one answer to "the plan changed" (a purchase, a restore, a late store callback, a server sync): every cached
+  // read was fetched under the old plan, so drop them all. Screens with their own plan state follow usePlanVersion().
+  useEffect(() => onPlanChanged(() => void queryClient.invalidateQueries()), [queryClient]);
+
   useEffect(() => {
     const check = async () => {
       if (running.current || Date.now() - lastRun.current < MIN_GAP_MS) return;
@@ -26,7 +31,7 @@ export default function PurchaseSyncWatcher() {
       try {
         const me = await api.getMe();
         const changed = await syncPurchasesIfStoreSaysPro(me.user.profile_status === 'ok' ? me.user.entitlement : 'unknown');
-        if (changed) void queryClient.invalidateQueries();
+        if (changed) announcePlanChanged();
       } catch {
         // Silent: this is a repair path, never something to interrupt the app for.
       } finally {

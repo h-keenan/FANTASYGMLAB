@@ -99,7 +99,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
   // A purchase or restore changes the plan, so drop them or Pro would look locked for minutes.
   const queryClient = useQueryClient();
   const refreshAfterPlanChange = useCallback(() => {
-    void queryClient.invalidateQueries();
+    void queryClient.invalidateQueries(); // idempotent with the shared plan-changed step; the webhook has usually landed by Done
   }, [queryClient]);
   const exit = useCallback(() => {
     refreshAfterPlanChange(); // the webhook has usually landed by the time they tap Done

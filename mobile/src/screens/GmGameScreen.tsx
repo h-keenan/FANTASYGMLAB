@@ -20,6 +20,7 @@ import SectionHeading from '../components/SectionHeading';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import BottomPill from '../components/BottomPill';
 import { closeOverlaysThen } from '../lib/afterOverlays';
+import { usePlanVersion } from '../lib/planChange';
 import { requestSimPlayerSearchFocus } from '../lib/simSearchFocus';
 import { barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { simHubPresets } from '../lib/simHubPresets';
@@ -319,6 +320,30 @@ export default function GmGameScreen({ navigation, route }: Props) {
       cancelled = true;
     };
   }, [attempt]);
+
+  // A purchase or restore made anywhere (the Paywall opened from here, a late store callback) changes what the hub offers:
+  // re-read the options (plan, free season, limits) and the saved games without rebuilding the page the person is on.
+  const planVersion = usePlanVersion();
+  const firstPlanVersion = useRef(planVersion);
+  useEffect(() => {
+    if (planVersion === firstPlanVersion.current) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const opts = await api.getSimGameOptions();
+        if (cancelled || simGameGate(opts).kind === 'unavailable') return;
+        setOptions(opts);
+        if (opts.preview !== undefined) setPreview(opts.preview ?? null);
+        if (opts.is_premium === true) dispatch({ type: 'dismiss_paywall' });
+      } catch {
+        // The next action reads the plan from the server anyway.
+      }
+    })();
+    void fetchGame();
+    return () => {
+      cancelled = true;
+    };
+  }, [planVersion, fetchGame]);
 
   // Deep link / onboarding "Play Fantasy Sim": with no saved game yet, open straight into a Quick preset game. The
   // free-season and saved-game limits still apply (a blocked hub stays on the hub; the server enforces the same gate).
