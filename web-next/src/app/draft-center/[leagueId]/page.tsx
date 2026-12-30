@@ -104,6 +104,7 @@ function DraftCenterLoader({ leagueId, leagueName, lens, initialTab }: { leagueI
       liveDiscoveryPending={discovery.state.status === "loading"}
       lens={lens}
       proLock={proLock}
+      onRetry={draftCenter.retry}
     />
   );
 }

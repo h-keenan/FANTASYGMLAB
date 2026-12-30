@@ -338,6 +338,9 @@ class TradeIdeaCard:
     # gives up: the two inputs of the Hold verdict's value bar. None when not computed.
     market_edge: int | None = None
     partner_loss_ratio: float | None = None
+    # True only when market_edge prices the whole package (no pick, every player priced). Else the Hold bar does not read
+    # market_edge as a loss or a gain.
+    market_edge_complete: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -362,6 +365,11 @@ class TradeIdeaCard:
             "lineup_points": self.lineup_points,
             "roster_overflow": self.roster_overflow,
             "partner_fit_reason": self.partner_fit_reason,
+            # Inputs of the Hold verdict's value bar (build_hold_verdict). Always present (None = no market read),
+            # so the verdict can tell "no read" from a card that never carried them.
+            "market_edge": self.market_edge,
+            "partner_loss_ratio": self.partner_loss_ratio,
+            "market_edge_complete": self.market_edge_complete,
         }
 
 
@@ -426,6 +434,7 @@ def project_trade_idea_card(idea: Mapping[str, Any], *, is_headline: bool = Fals
         partner_fit_reason=_safe_text(idea.get("partner_fit_reason")),
         market_edge=_optional_int(idea.get("market_edge")),
         partner_loss_ratio=_optional_float(idea.get("user_edge_ratio")),
+        market_edge_complete=bool(idea.get("market_edge_complete")),
     )
 
 
@@ -463,7 +472,7 @@ def market_value_edge(idea: Mapping[str, Any], market_by_player: Mapping[str, fl
     Only players count. The market table carries no pick prices, and pricing picks at the engine's own price
     made the edge anti-predictive on replayed history (corr -0.08 with rest-of-season points, against +0.36 for
     players only), so a pick is neither credit nor cost here. None when no player on either side has a market
-    value (nothing to compare)."""
+    value (nothing to compare). Whether the read covers the whole package is ``market_read_complete``."""
 
     seen = False
 
@@ -483,6 +492,24 @@ def market_value_edge(idea: Mapping[str, Any], market_by_player: Mapping[str, fl
     return int(round(edge)) if seen else None
 
 
+def market_read_complete(idea: Mapping[str, Any], market_by_player: Mapping[str, float]) -> bool:
+    """True when ``market_value_edge`` prices the WHOLE package: at least one asset, every asset a player, every
+    player with a market value. A pick on either side (or an unpriced player) makes the read partial: the edge then
+    leaves part of the trade out, so it is neither a loss nor a gain for the whole deal."""
+
+    count = 0
+    for side in ("send_assets", "receive_assets"):
+        for asset in idea.get(side) or ():
+            if not isinstance(asset, Mapping):
+                return False
+            count += 1
+            if str(asset.get("asset_type") or "") == "pick":
+                return False
+            if market_by_player.get(str(asset.get("player_id") or "")) is None:
+                return False
+    return count > 0
+
+
 def stamp_market_edge(ideas: list[dict[str, Any]], players_df: pd.DataFrame) -> list[dict[str, Any]]:
     """Add ``market_edge`` to every idea record. Additive and presentation-only: it never changes which ideas
     exist, their scores, or their order. Skips quietly when the pool has no market column."""
@@ -499,15 +526,21 @@ def stamp_market_edge(ideas: list[dict[str, Any]], players_df: pd.DataFrame) -> 
         edge = market_value_edge(idea, market)
         if edge is not None:
             idea["market_edge"] = edge
+        idea["market_edge_complete"] = market_read_complete(idea, market)
     return ideas
 
 
 def _apply_keeper_context(
-    frame: pd.DataFrame, score_field: str, keeper_context: Mapping[str, Any] | None
+    frame: pd.DataFrame,
+    score_field: str,
+    keeper_context: Mapping[str, Any] | None,
+    league_id: str = "",
 ) -> pd.DataFrame:
     """Fold keeper surplus into player values (same adjustment the Trade
-    Analyzer uses, applied after the strategy age curve). Unknown cost or any
-    failure silently keeps the normal values."""
+    Analyzer uses, applied after the strategy age curve). A league with no
+    keeper context is untouched; a keeper league whose surplus cannot be
+    computed raises ``KeeperPricingUnavailable`` instead of being priced
+    without it."""
 
     if not keeper_context:
         return frame
@@ -521,11 +554,12 @@ def _apply_keeper_context(
             round_penalty=int(keeper_context.get("round_penalty") or 0),
         )
         return keepers_module.apply_keeper_values(frame, score_field, adjusted) if adjusted else frame
-    except Exception:
-        return frame
+    except Exception as exc:
+        logger.warning("keeper surplus could not be computed (league=%s)", league_id, exc_info=True)
+        raise model_status.KeeperPricingUnavailable(league_id) from exc
 
 
-def _keeper_context_for_league(league: Mapping[str, Any], league_id: str, round_penalty: int) -> dict[str, Any] | None:
+def _keeper_context_for_league(league: Mapping[str, Any], league_id: str, round_penalty: int) -> dict[str, Any]:
     try:
         current_picks = keepers_module.latest_draft_picks(sleeper.get_league_drafts(league_id), sleeper.get_draft_picks)
         previous_id = str(league.get("previous_league_id") or "")
@@ -540,8 +574,21 @@ def _keeper_context_for_league(league: Mapping[str, Any], league_id: str, round_
             "previous_picks": previous_picks,
             "round_penalty": int(round_penalty or 0),
         }
-    except Exception:
+    except Exception as exc:
+        logger.warning("keeper draft picks could not be read (league=%s)", league_id, exc_info=True)
+        raise model_status.KeeperPricingUnavailable(league_id) from exc
+
+
+def keeper_context_for_pricing(
+    league: Mapping[str, Any], league_id: str, settings: Mapping[str, Any], round_penalty: int
+) -> dict[str, Any] | None:
+    """The ONE keeper context every trade search prices with (Hub, Finder, offers to get a player): None for a league
+    that is not a keeper league, the league's keeper picks and the person's round penalty for one that is. A failed
+    read raises ``KeeperPricingUnavailable`` (a retryable error), never pricing without it."""
+
+    if not settings.get("_keeper_mode"):
         return None
+    return _keeper_context_for_league(league, league_id, round_penalty)
 
 
 _IDP_FAMILIES = frozenset({"DL", "LB", "DB", "DE", "DT", "NT", "OLB", "ILB", "MLB", "CB", "S", "SS", "FS"})
@@ -666,7 +713,7 @@ def generate_trade_idea_records(
         return []
 
     strategy_df = apply_strategy_age_curve(players_df, team_strategy, score_field)
-    strategy_df = _apply_keeper_context(strategy_df, score_field, keeper_context)
+    strategy_df = _apply_keeper_context(strategy_df, score_field, keeper_context, league_id)
     roster_owner_items = tuple(
         sorted(
             (str(roster.get("roster_id")), tuple(str(pid) for pid in (roster.get("players") or []) if pid is not None))
@@ -899,11 +946,7 @@ def _generate_trade_idea_records_cached(
         score_field=score_field,
         team_strategy=strategy,
         df_summary=df_summary,
-        keeper_context=(
-            _keeper_context_for_league(league, league_id, keeper_round_penalty)
-            if settings.get("_keeper_mode")
-            else None
-        ),
+        keeper_context=keeper_context_for_pricing(league, league_id, settings, keeper_round_penalty),
     )
 
 
@@ -1117,6 +1160,7 @@ def generate_trade_finder_records(
     require_receive_players: bool = False,
     finder_trace: "trade_ideas_module.FinderSearchTrace | None" = None,
     posture: Mapping[str, Any] | None = None,
+    keeper_round_penalty: int = 0,
 ) -> list[dict[str, Any]]:
     """Trade Finder: "select these specific players/picks, find who'd want
     them" — the same idea-generation engine as the passive Trade Hub board
@@ -1172,6 +1216,8 @@ def generate_trade_finder_records(
         require_receive_picks=require_receive_picks,
         require_receive_players=require_receive_players,
         finder_trace=finder_trace,
+        # Same keeper pricing as the Hub board and the Analyzer.
+        keeper_context=keeper_context_for_pricing(league, league_id, settings, keeper_round_penalty),
         # Shared league team profile (partner trade habits); None when the
         # Finder flag is off, which reads tendency neutral as before.
         team_profiles=partner_context_module.team_profiles_for_surface(
@@ -1225,10 +1271,8 @@ def generate_target_offer_result(
         return {"status": "unavailable", "headline": "League data is not ready yet.", "offers": []}
     players_df = exclude_idp_rows(valued)
     strategy_df = apply_strategy_age_curve(players_df, strategy, score_field)
-    keeper_context = (
-        _keeper_context_for_league(league, league_id, keeper_round_penalty) if settings.get("_keeper_mode") else None
-    )
-    strategy_df = _apply_keeper_context(strategy_df, score_field, keeper_context)
+    keeper_context = keeper_context_for_pricing(league, league_id, settings, keeper_round_penalty)
+    strategy_df = _apply_keeper_context(strategy_df, score_field, keeper_context, league_id)
     untouchable_ids = {str(pid) for pid in untouchable_player_ids if str(pid)}
     untouchable_names: list[str] = []
     if untouchable_ids and "name" in strategy_df.columns:
@@ -1541,12 +1585,33 @@ def posture_sentence(strategy: object) -> str:
     return POSTURE_SENTENCES.get(_safe_text(strategy).strip().lower(), "")
 
 
-def _idea_clears_bar(card: Mapping[str, Any]) -> bool:
-    if hold_value_edge_enabled() and card.get("market_edge") is not None:
+HOLD_CARD_VALUE_FIELDS = ("market_edge", "partner_loss_ratio", "market_edge_complete")
+
+
+def _idea_clears_bar(card: Mapping[str, Any], *, value_bar: bool) -> bool:
+    """Whether one idea clears the Hold bar.
+
+    With the value bar on (every served card carries ``market_edge_complete``), an idea clears when the partner can
+    accept it (partner loss within the engine's soft ratio) AND it is not a loss for the user:
+
+    - complete market read (players only, all priced): the replay-backed rule, unchanged: market_edge at least
+      HOLD_MIN_MARKET_EDGE.
+    - partial read (a pick is part of the package, or a player has no market price): market_edge leaves part of the
+      deal out, so it is not used, in either direction. The engine's own whole-package gain for the user
+      (``trade_gain``, which prices picks on both sides) must be at least HOLD_MIN_MARKET_EDGE, the same tolerance.
+      A veteran-for-picks idea is judged on what the picks are worth, and a deal that only looks good because the
+      pick it costs is ignored does not clear.
+
+    Without the value bar (hand-built cards that never carried the fields): the old confidence/gain bar."""
+
+    if value_bar:
         loss = card.get("partner_loss_ratio")
         try:
-            acceptable = loss is None or float(loss) <= HOLD_MAX_PARTNER_LOSS
-            return acceptable and int(card["market_edge"]) >= HOLD_MIN_MARKET_EDGE
+            if loss is not None and float(loss) > HOLD_MAX_PARTNER_LOSS:
+                return False
+            if card.get("market_edge_complete") and card.get("market_edge") is not None:
+                return int(card["market_edge"]) >= HOLD_MIN_MARKET_EDGE
+            return int(card.get("trade_gain") or 0) >= HOLD_MIN_MARKET_EDGE
         except (TypeError, ValueError):
             return False
     if trade_visual_language.confidence_level(_safe_text(card.get("confidence_label"))) == "low":
@@ -1566,8 +1631,12 @@ def build_hold_verdict(
     season_progress: float = 0.0,
     in_season: bool = False,
     trade_window: Mapping[str, Any] | None = None,
+    require_value_fields: bool = False,
 ) -> dict[str, Any] | None:
     """Return a hold block, or None when trading is the better answer.
+
+    ``require_value_fields`` (the served path sets it): every card must carry the value-bar keys, so a card built
+    without them fails loudly instead of quietly selecting the old rule.
 
     Reasons, in priority order: deadline passed (trading closed); no ideas;
     no idea clears the bar; a top-third competing team with no high-impact
@@ -1593,8 +1662,14 @@ def build_hold_verdict(
             "ideas_optional": False,
         }
 
-    clearing = [card for card in cards if _idea_clears_bar(card)]
-    value_bar = hold_value_edge_enabled() and any(card.get("market_edge") is not None for card in cards)
+    if require_value_fields:
+        for card in cards:
+            missing = [key for key in HOLD_CARD_VALUE_FIELDS if key not in card]
+            if missing:
+                raise ValueError(f"Hold verdict card is missing {', '.join(missing)}")
+    value_bar = hold_value_edge_enabled() and any(card.get("market_edge_complete") is not None for card in cards)
+    all_complete = all(bool(card.get("market_edge_complete")) for card in cards)
+    clearing = [card for card in cards if _idea_clears_bar(card, value_bar=value_bar)]
     has_high_impact = any(_safe_text(card.get("impact_tag")) == "high_impact" for card in cards)
     top_third = bool(power_rank and team_count and power_rank <= max(1, round(team_count * HOLD_CONTENDER_TOP_FRACTION)))
 
@@ -1613,7 +1688,13 @@ def build_hold_verdict(
     if not cards:
         fact("ideas", "No trade idea fit your roster and your league's rosters today.")
     elif not clearing and value_bar:
-        fact("ideas", "No idea is both easy for the other side to accept and a fair deal for you on market value.")
+        # Only claim "market value" when every read was a whole-package market read; with picks involved it is value as the engine prices it.
+        fact(
+            "ideas",
+            "No idea is both easy for the other side to accept and a fair deal for you on market value."
+            if all_complete
+            else "No idea is both easy for the other side to accept and a fair deal for you once picks are counted.",
+        )
     elif not clearing:
         fact("ideas", "None of today's ideas is a clear win for you: each is a small gain or a long shot.")
     elif reason == "contender_no_need":

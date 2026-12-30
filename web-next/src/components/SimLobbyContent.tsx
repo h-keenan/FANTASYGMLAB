@@ -1,6 +1,6 @@
 "use client";
 
-import { shareInvite } from "@/lib/shareInvite";
+import { inviteShareNote, shareInvite } from "@/lib/shareInvite";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLatestGate } from "@/lib/useLatestGate";
@@ -56,6 +56,7 @@ import {
   lobbyJoinLink,
   lobbyMembersShown,
   lobbyNormalizeCode,
+  lobbyActionAnswer,
   lobbyOpenSeatsLine,
   lobbyGoneCopy,
   lobbyReasonMessage,
@@ -367,9 +368,8 @@ export function SimLobbyDetail({ code }: { code: string }) {
     setUpsell(null);
     refreshGate.cancel();
     try {
-      let res = await run();
       // "Already joined" with no lobby in the answer: open the league they already have a seat in.
-      if (res.reason === "already_joined" && !res.lobby) res = { ...res, lobby: (await api.getSimLobby(code)).lobby ?? undefined };
+      const res = await lobbyActionAnswer(await run(), () => api.getSimLobby(code));
       if (res.reason === "lobby_not_found") setNotFound("deleted");
       else if (res.ok || res.reason === "already_joined") done(res);
       else {
@@ -394,8 +394,8 @@ export function SimLobbyDetail({ code }: { code: string }) {
 
   const share = async () => {
     if (!lobby) return;
-    // Closing the share sheet is not a failure; anything else says so (the code and link are on screen).
-    if ((await shareInvite(lobbyShareMessage(lobby))) === "failed") setError("Couldn't share the link. The code is on screen to share by hand.");
+    // Closing the share sheet is not a failure; a plain copy and a failure each say so (the code and link are on screen).
+    setError(inviteShareNote(await shareInvite(lobbyShareMessage(lobby)), "Couldn't share the link. The code is on screen to share by hand."));
   };
 
   const copy = async () => {

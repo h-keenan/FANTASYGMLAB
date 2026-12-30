@@ -58,7 +58,7 @@ from modules import (
     trade_hub_engine,
 )
 from modules.canonical_recommendation_narrative import build_waiver_narrative, complete_sentence_text
-from modules import bye_cover, derived_cache, league_calendar, roster_value_model
+from modules import bye_cover, derived_cache, league_calendar, model_status, roster_value_model
 from modules.compact_fantasy_assets import compact_package
 from modules.league_value_settings import DEFAULT_LEAGUE_VALUE_SETTINGS
 from modules.league_display import _format_score
@@ -1152,7 +1152,7 @@ def build_league_summary(
                 team_stance=team_stance_value,
                 posture=posture,
             )
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, model_status.KeeperPricingUnavailable):
             pass
 
     roster_df = valued[valued["player_id"].astype(str).isin(roster_player_ids)].copy()

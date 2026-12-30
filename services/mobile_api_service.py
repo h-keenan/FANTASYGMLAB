@@ -21537,6 +21537,7 @@ def get_trade_hub_ideas(
         season_progress=record_signal.season_progress_fraction(league),
         in_season=league_calendar.is_in_season(league),
         trade_window=trade_window,
+        require_value_fields=True,
     )
     return {
         "ok": True,
@@ -21797,7 +21798,11 @@ def get_trade_finder_ideas(
             require_receive_players=bool(return_players) and not return_picks,
             finder_trace=trace,
             posture=posture,
+            keeper_round_penalty=_trade_idea_keeper_round_penalty(user, league_id),
         )
+    except model_status.KeeperPricingUnavailable:
+        # A keeper league that cannot be priced is a retryable 503, never "no trades" or a search priced without it.
+        raise
     except Exception:
         # A search that crashed is not "no trades exist". Say so, instead of
         # letting the client render the same empty state as a real zero.
