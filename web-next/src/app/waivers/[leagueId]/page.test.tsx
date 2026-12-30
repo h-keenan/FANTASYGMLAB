@@ -40,6 +40,6 @@ describe("WaiversPage fetch order", () => {
 
     expect(await screen.findByTestId("waivers")).toBeInTheDocument();
     await waitFor(() => expect(api.getLeagueWaivers).toHaveBeenCalledTimes(1));
-    expect(api.getLeagueWaivers).toHaveBeenCalledWith("league-1", "Non-Dynasty");
+    expect(api.getLeagueWaivers).toHaveBeenCalledWith("league-1", "Non-Dynasty", undefined, expect.anything());
   });
 });

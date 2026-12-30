@@ -5018,8 +5018,8 @@ export const api = {
       jsonBody: { sleeper_username: sleeperUsername },
     }),
 
-  getMyRoster: (leagueId: string) =>
-    authorizedRequest<MyRosterResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/my-roster`),
+  getMyRoster: (leagueId: string, signal?: AbortSignal) =>
+    authorizedRequest<MyRosterResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/my-roster`, { signal }),
 
   // Raw Sleeper league payload — used only for league.settings.type (0 =
   // redraft, 1 = keeper, 2 = dynasty), to seed ValuationLensContext's
@@ -5080,9 +5080,10 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/guess-the-player/leaderboard`,
     ),
 
-  getMyTeam: (leagueId: string, lens: string = "Dynasty") =>
+  getMyTeam: (leagueId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<MyTeamResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/my-team?lens=${encodeURIComponent(lens)}`,
+      { signal },
     ),
 
   getGuillotine: (leagueId: string, lens: string = "Dynasty") =>
@@ -5107,14 +5108,16 @@ export const api = {
       { method: "POST", jsonBody: { round_penalty: roundPenalty } },
     ),
 
-  getMyTeamNeeds: (leagueId: string, lens: string = "Dynasty") =>
+  getMyTeamNeeds: (leagueId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<MyTeamNeedsResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/my-team-needs?lens=${encodeURIComponent(lens)}`,
+      { signal },
     ),
 
-  getTeamRankings: (leagueId: string, lens: string = "Dynasty") =>
+  getTeamRankings: (leagueId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<LeagueTeamRankingsResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/team-rankings?lens=${encodeURIComponent(lens)}`,
+      { signal },
     ),
 
   getManagerTendencies: (leagueId: string) =>
