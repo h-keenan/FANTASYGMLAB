@@ -223,7 +223,8 @@ const lightColors = {
   // light themes in sync instead of maintaining two independently-tuned
   // answers to the same contrast problem.
   accent: '#005f70',
-  accentSoft: '#0891a3',
+  // Used as small link/footer text on the page and the card: #0891a3 was 2.9:1 on the page, so it is darkened to clear 4.5:1 there (contrast.test.ts).
+  accentSoft: '#006d82',
   accentMuted: 'rgba(0,95,112,0.2)',
   // On-tint text/icon variant for cyan content painted over an
   // `accentMuted` fill or the pale `backgroundElevated` sheet surface —
