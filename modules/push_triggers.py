@@ -425,7 +425,7 @@ def fetch_gm_stance_leagues(config: PushTriggerConfig, user_ids: list[str]) -> d
 
 def fetch_gm_targets_untouchable_ids(
     config: PushTriggerConfig, user_ids: list[str]
-) -> dict[str, dict[str, set[str]]]:
+) -> dict[str, dict[str, set[str]]] | None:
     """user_id -> league_id -> player_ids that user marked untouchable in
     GM Targets (modules.gm_targets.GmTarget.untouchable), read service-role/
     bulk since this sweep runs outside any one user's session — the push
@@ -438,6 +438,10 @@ def fetch_gm_targets_untouchable_ids(
     Dashboard, mobile API, and Portfolio surfaces all do; this sweep
     previously didn't fetch GM Targets at all, so a push notification could
     recommend trading away a player the user had explicitly protected.
+
+    Returns None when the read FAILED (a different answer from "nobody
+    protected anyone", which is a dict): the sweep must then send no trade
+    alerts rather than guess a protected list.
     """
 
     ids = [uid for uid in (_safe_text(u) for u in user_ids) if uid]
@@ -455,13 +459,15 @@ def fetch_gm_targets_untouchable_ids(
             timeout=15,
         )
     except Exception:
-        return {}
+        return None
     if response.status_code >= 400:
-        return {}
+        return None
     try:
         rows = response.json()
     except Exception:
-        return {}
+        return None
+    if not isinstance(rows, list):
+        return None
     result: dict[str, dict[str, set[str]]] = {uid: {} for uid in ids}
     for row in rows if isinstance(rows, list) else []:
         if not isinstance(row, Mapping):
@@ -1049,8 +1055,13 @@ def league_briefing_push_items(
     league: Mapping[str, Any] | None = None,
     rosters: list[dict] | None = None,
     team_profiles: Mapping[str, Any] | None = None,
+    trade_ideas_allowed: bool = True,
 ) -> list[dict[str, Any]]:
     """The subset of one league's "Next Move" briefing worth pushing about.
+
+    `trade_ideas_allowed=False` (the protected-player read failed) sends no
+    trade alert: the list of players the person will not trade is unknown, so
+    no trade idea is generated at all.
 
     `team_profiles` is the shared league team profile (partner trade habits)
     the sweep prefetches once per league per run; None reads tendency neutral.
@@ -1115,6 +1126,7 @@ def league_briefing_push_items(
         untouchable_player_ids=untouchable_player_ids,
         team_strategy=team_strategy,
         team_profiles=team_profiles,
+        **({} if trade_ideas_allowed else {"trade_idea_records": []}),
     )
     league_name = _safe_text(league.get("name"), "Your league")
     # Push-safety (#1493): no league/team/manager names in push text. A trade
@@ -1926,8 +1938,9 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
                     players_df=players_df,
                     score_field=score_field,
                     untouchable_player_ids=tuple(
-                        sorted(gm_untouchable_ids.get(user_id, {}).get(league_id, ()))
+                        sorted((gm_untouchable_ids or {}).get(user_id, {}).get(league_id, ()))
                     ),
+                    trade_ideas_allowed=gm_untouchable_ids is not None,
                     league=league_payload,
                     rosters=league_rosters,
                     team_profiles=profile_cache[(league_id, league_lens)],

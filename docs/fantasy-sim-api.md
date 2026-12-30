@@ -1058,3 +1058,51 @@ Every route answers `{ok, reason, ...}`; a missing table answers `reason: "sim_s
   drafts within a minute. `POST /lobbies/{code}/leave` after the start hands the seat to an AI GM; `DELETE` of a started shared lobby is refused.
 - `GET /leagues/{id}` for a friend league adds `friend` (`kind`, `is_host`, `host_team`, `settings`, `changes`) and `league.cadence_hours`,
   `league.week_label`. A non-member gets `league_not_found`, the same as for an id that does not exist.
+
+## Daily Season (`SIM_DAILY_ENABLED`, default off; `docs/supabase_sim_daily.sql`)
+
+Once a UTC day everyone gets the same ready-made team, schedule, bot teams and rules and plays one full season (no draft). Off: the
+routes below answer 404 and nothing else changes. Free for every signed-in account: it never claims or reads the free season, never
+counts against the game cap, and opens no Pro feature (dynasty and "start from my league" stay Pro). Pro keeps unlimited own seasons.
+
+- Day = UTC calendar day, key `YYYY-MM-DD`. `day.opens_at`, `day.next_opens_at`, `day.counts_until` (day start + 48 hours).
+- One attempt per person per day. `POST /daily/start` twice (double tap, two devices, two servers) returns the same `game_id`. A deleted
+  game leaves the attempt used (`you.status: "abandoned"`, `scoring.reason: "game_deleted"`). No restart.
+- A season finished after `counts_until` still finishes (and keeps the streak) but is not ranked: `scoring.reason: "finished_late"`.
+- The day's definition (pool, every roster, your seat, schedule, byes, rules, theme, mode, secret seed) is stored once per day and never
+  changes. The seed is in no response and no log. The mode comes from a small rotation table (`daily_core.ROTATION`) and is stored with
+  the day. Modes: `takeover` (strong or average ready-made team) and `rescue` (weak). `draft` is a seam only (not built).
+- Play with the ordinary `/v1/sim/games/{game_id}/...` routes. In a daily game `seed` is `null`, and `revert-week`, `undo-sim` and
+  `realism-upgrade` answer `reason: "not_in_daily_season"` for everyone.
+- Result order: finish (`champion` > `final` > `semifinal` > `playoffs` > `missed`), then wins, then points. Equal results share a place.
+
+`GET /daily`, `POST /daily/start` (body `{"team_name"?}`, 422 for a refused name) both return:
+`{ok, reason, day, mode:{key,label,blurb}, theme:{title,description,tier,strength:{rank,teams,points_per_week,league_average,points_vs_average}},
+you:{status: not_started|starting|playing|finished|abandoned, game_id, team_name, started_at, result:{finish,finish_label,wins,losses,ties,points,finished_at}|null},
+scoring:{state,counts,reason,message,counts_hours,counts_until}, streak:{days,finished_today}, yesterday:{day,you,scoring}|null,
+rules:{one_attempt_per_day,free,finish_order,tools_off}}`; start adds `created`.
+`GET /daily/leaderboard?which=today|yesterday&page=1` returns `{ok, reason, day, which, closes_at, note, scoring, rows:[{place,name,finish,
+finish_label,wins,losses,ties,points,is_you,public_id,name_hidden}], page, pages, page_size, total, top, report_reasons, you: row|null}`;
+top 100 in pages of 25, people only, your own row and place wherever you are. `public_id` is the opaque id of `sim_rank_profiles` (null while
+the rank tables are not set up). Names pass the shared team-name filter and one shared hiding rule (`modules/sim/name_flags.py`): a name hidden
+after reports or by a founder, no longer allowed, or reported by YOU reads `Hidden name` (`name_hidden: true`), on the daily boards and in the
+ranks leaderboard and profile alike, for the same person and name, whichever place the report was made. No user ids, emails or usernames.
+Missing tables answer 200 `{reason: "sim_storage_unavailable"}`. Messages carry no timestamps; use `counts_until` / `closes_at`.
+
+`POST /daily/report-name` `{day_key, public_id, reason}` (same reasons as leagues; three different people hide a name until a founder keeps
+it): `{ok, reason: ""|not_reportable, already_reported}`. You cannot report yourself; anybody who can see the board can report a name on it.
+Founders: `python -m modules.sim.league_moderation list|hide|keep` lists daily names as league `daily:<day>` and team `<public id>`.
+
+Rank points: a season that COUNTS writes one `sim_rank_results` row (`kind='daily'`, `source_key=day_key`, season = the rank season of the
+day), all in the playoff part: champion +10, final +6, semifinal +3, playoffs +1, missed -3. Late and abandoned seasons pay nothing. The row is
+idempotent and `ledger_at` on the attempt is marked last; a sweep (league worker pass, and your own `GET /daily`) pays any that were missed, and
+missing rank tables never fail a finish. `you.result` and `yesterday.you.result` gain `points_change`, `rank_before`, `rank_after` (null until
+written). "This season" on the ranks leaderboard is decided by league results exactly as before; daily rows of a newer season fold into
+each person's total (with the one reset per season boundary) but do not move "this season" early. `GET /leagues/rank` adds `daily_finished`,
+`daily_titles` and `last_daily {day_key, finish, points_change, rank}`; `last_result` and the league counts stay league only. The public profile
+adds `daily_finished`, `daily_titles` (its `report` covers names from leagues and Daily Seasons alike); `best_finish` and `best_grade` are null for a person with no league yet.
+
+Events (existing funnel path, `feature_use` `sim_game`): `daily_started` and `daily_finished`, once per person per day, with `daily_day`,
+`daily_mode` (finish adds `daily_finish`, `daily_wins`, `daily_losses`, `daily_minutes`). Admin metrics: `daily_play.metrics(store, first, last, today)`
+(per mode starts, finishes, finish rate, median minutes, next-day return rate, each rate beside its sample size); no route.
+`daily_play.yield_finished_daily_result` returns each finished `DailyResult(day_key, user_id, finish, wins, losses)` exactly once.

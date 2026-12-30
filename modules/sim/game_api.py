@@ -146,6 +146,7 @@ class GameApiCtx:
     compute: Callable[[], ContextManager[bool]]  # bounded pool: yields False when full
     sleeper_username: Callable[[dict[str, Any]], str] | None = None  # for "start from one of my leagues"
     on_event: Callable[..., Any] | None = None  # funnel emitter injected by the service (no analytics import here)
+    on_daily_finish: Callable[[str, str, Any, Any], Any] | None = None  # (user_id, game_id, snap, state) when a Daily Season ends; never raises
 
 
 class LineupSlotBody(BaseModel):
@@ -318,6 +319,24 @@ def _premium(state: GameState | None, upsell: dict[str, str] | None = None) -> d
         "preview": view.preview_block(False, state) or {
             "free_season": True, "weeks_left": 0, "paywall_week": view.DEFAULT_SEASON_WEEKS + 1, "paywalled": True},
     }
+
+
+DAILY_REPLAY_TOOLS = "Undo, revert and the Realism update are off in a Daily Season: everyone plays the same one-way season."
+
+
+def _no_replay(row: Mapping[str, Any]) -> None:
+    """A Daily Season is compared with everyone else's: nobody gets to take a week back or change its rules."""
+
+    if row.get("daily"):
+        raise GameError("not_in_daily_season", DAILY_REPLAY_TOOLS)
+
+
+def _daily_finished(ctx: "GameApiCtx", row: Mapping[str, Any], uid: str, gid: str, snap: Any, state: GameState) -> None:
+    if ctx.on_daily_finish is not None and row.get("daily") and state.status == "complete":
+        try:
+            ctx.on_daily_finish(uid, gid, snap.view_for(state), state)
+        except Exception:  # noqa: BLE001 - recording a finish never fails the week that was played
+            _log.warning("daily finish hook failed", exc_info=True)
 
 
 POOL_CACHE_MAX = 24
@@ -1193,6 +1212,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                 recaps = advance(em, snap, state, seedof(row, state))
             pending = commit(store, uid, gid, snap, state, em, checkpoint=True, defer=True)
             funnel_events.weeks_played(ctx.on_event, uid, gid, int(recaps[-1]["week"]), status_before, state.status, season_before)
+            _daily_finished(ctx, row, uid, gid, snap, state)
             snap = snap.view_for(state)  # the season may have ended into the offseason
             out = {**_env(pro, state), "recap": recaps[0], "also_played": recaps[1:], "replayed": False,
                    "game": game_json({**row, "status": state.status}, snap, state, pro),
@@ -1237,6 +1257,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                         "summary": None, "recap": None, "game": game_json(row, snap, state, pro)}
             pending = commit(store, uid, gid, snap, state, em, checkpoint=True, defer=True)
             funnel_events.weeks_played(ctx.on_event, uid, gid, max(first_week, int(state.week) - 1), status_before, state.status, season_before)
+            _daily_finished(ctx, row, uid, gid, snap, state)
             snap = snap.view_for(state)
             out = {**_env(pro, state), **result, "game": game_json({**row, "status": state.status}, snap, state, pro),
                    "achievements": _ach(store, uid, gid, snap, state, new_events=em.events, read_log=True, weeks=(first_week, max(first_week, int(state.week) - 1)))}
@@ -1253,6 +1274,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         gid = _gid(game_id)
         with _lock_for(gid):
             store, uid, row, snap, state = load(user, gid)
+            _no_replay(row)
             if view.paywalled(pro, state):
                 return _premium(state)  # undo rewrites the log like any other write, so it is gated the same way
             if state.status == "drafting":
@@ -1297,6 +1319,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         rule the game lacks, each from its boundary (see game_rules). Idempotent: a current game appends nothing."""
 
         def run(em, snap, state, row, seed):
+            _no_replay(row)
             flags = act.upgrade_realism(em)
             info = rules_info(em.snap.unruled.settings, em.snap.settings, state.rules, state.status, state.view_no)
             return {"upgraded": bool(flags), "flags": sorted(flags), "settings": em.snap.settings.to_dict(), "rules": info}
@@ -1310,6 +1333,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
         gid = _gid(game_id)
         with _lock_for(gid):
             store, uid, row, snap, state = load(user, gid)
+            _no_replay(row)
             if state.status in ("drafting", "complete", "offseason"):
                 raise GameError("wrong_phase", "Nothing to revert right now.", phase=state.status)
             if view.paywalled(pro, state):
@@ -1504,6 +1528,8 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                     events = store.load_events(uid, gid, 0)
                     try:
                         result = build_result(snap, seedof(row, state), events, state)
+                        if row.get("daily"):
+                            result = {**result, "seed": None}  # a Daily Season's seed is shared and secret
                         json.dumps(result, allow_nan=False)  # fail here, not inside the storage call
                     except (SimStoreError, GameConflict):
                         raise

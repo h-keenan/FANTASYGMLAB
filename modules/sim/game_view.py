@@ -471,7 +471,7 @@ def game_view(
     return {
         "id": row["id"], "status": state.status, "week": state.week, "phase": phase,
         "round": (state.week - snap.settings.regular_weeks) if state.status == "playoffs" else None,
-        "seed": row.get("seed"), "engine_version": row.get("engine_version"),
+        "seed": None if row.get("daily") else row.get("seed"), "engine_version": row.get("engine_version"),
         "scoring_model": row.get("scoring_model"), "settings": snap.settings.to_dict(),
         "auto_manage": auto_manage_on(snap, state), "lineup_edited": state.manual_lineup_week == week,
         "rules": rules_info(snap.unruled.settings, snap.settings, state.rules, state.status, state.view_no),

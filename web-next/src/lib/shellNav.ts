@@ -141,6 +141,7 @@ function simParent(parts: string[]): { label: string; href: string } | null {
   const [root, id, sub] = parts;
   if (root !== "sim-leagues" && root !== "sim-lobby") return null;
   if (!id) return { label: TERMS.fantasySim, href: "/gm-game" };
+  if (root === "sim-leagues" && id === "profile" && sub) return { label: "Leaderboard", href: "/sim-leagues/leaderboard" };
   if (sub) return { label: "League", href: `/${root}/${id}` };
   return { label: root === "sim-leagues" ? "Ranked leagues" : "Public leagues", href: `/${root}` };
 }

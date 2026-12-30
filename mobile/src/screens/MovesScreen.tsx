@@ -73,6 +73,8 @@ export default function MovesScreen() {
         : moves?.state === 'moves'
           ? null
           : moves?.message || (moves ? 'Nothing needs you right now.' : null);
+  // The server could not read which moves were checked off: every move can look open, so checking is paused until a good read.
+  const doneUnknown = moves?.done_available === false;
   const missing = (moves?.missing_leagues ?? []).map((m) => m.league_name).filter(Boolean);
 
   // One flat list: the open moves, then (when there are any) a "Checked off" heading and the done ones.
@@ -92,10 +94,11 @@ export default function MovesScreen() {
       ListHeaderComponent={
         <View style={styles.headerGap}>
           <AppText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
-            {todo.length ? `${todo.length} ${todo.length === 1 ? 'move' : 'moves'} to make` : 'Moves'}
+            {todo.length && !doneUnknown ? `${todo.length} ${todo.length === 1 ? 'move' : 'moves'} to make` : 'Moves'}
           </AppText>
           {offline && stale ? <DeskNote text={`You are offline. Showing what we last loaded. ${lastUpdatedText(stale, now)}.`} /> : null}
           {saveFailed ? <DeskNote text="That did not save. Try again." /> : null}
+          {doneUnknown ? <DeskNote text="Your checked-off moves could not be loaded, so some may show as open. Pull down to try again." /> : null}
           {loading ? <DeskSkeleton beginner /> : null}
           {message ? <DeskNote text={message} /> : null}
         </View>
@@ -106,7 +109,7 @@ export default function MovesScreen() {
             Checked off
           </AppText>
         ) : (
-          <MoveRow move={row.move} player={who(row.move)} now={now} onOpen={() => open(row.move)} onToggle={ranked ? () => toggle(row.move) : undefined} />
+          <MoveRow move={row.move} player={who(row.move)} now={now} onOpen={() => open(row.move)} onToggle={ranked && !doneUnknown ? () => toggle(row.move) : undefined} />
         )
       }
       ListFooterComponentStyle={styles.footer}

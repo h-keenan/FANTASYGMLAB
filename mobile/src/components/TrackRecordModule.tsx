@@ -7,6 +7,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import AppText from './AppText';
 import Button from './Button';
 import CompactModule from './CompactModule';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { api, type TrackRecordResponse } from '../lib/api';
 import {
   basicSummary,
@@ -85,6 +86,7 @@ export default function TrackRecordModule() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [record, setRecord] = useState<TrackRecordResponse | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // A purchase made anywhere re-reads the record (the rows stay on screen meanwhile), so the Pro lock clears at once.
   const planVersion = usePlanVersion();
 
@@ -93,10 +95,14 @@ export default function TrackRecordModule() {
     api
       .getTrackRecord()
       .then((body) => {
-        if (!cancelled) {
-          setRecord(body);
-          setFailed(false);
+        if (cancelled) return;
+        // The server says so when it could not read the trades: zeros then are not a record.
+        if (body.could_not_read) {
+          setFailed(true);
+          return;
         }
+        setRecord(body);
+        setFailed(false);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -104,13 +110,13 @@ export default function TrackRecordModule() {
     return () => {
       cancelled = true;
     };
-  }, [planVersion]);
+  }, [planVersion, attempt]);
 
-  // The module stays visible when the read fails: a short error line, never a blank where it used to be.
+  // The module stays visible when the read fails: a short error line with Try again, never a blank where it used to be.
   if (failed) {
     return (
       <CompactModule id="track-record" title="Your track record" parts={[{ key: 'err', text: 'Could not load right now', strong: true }]} testID="track-record-error">
-        <AppText style={styles.secondary}>Your track record could not load. Try again in a moment.</AppText>
+        <RefreshFailedStrip text="Couldn't read your track record." onRetry={() => setAttempt((n) => n + 1)} />
       </CompactModule>
     );
   }

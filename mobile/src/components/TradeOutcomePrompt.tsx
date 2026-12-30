@@ -35,7 +35,8 @@ export default function TradeOutcomePrompt() {
     checking.current = true;
     try {
       const result = await api.getPendingTradeOutcomes();
-      setQueue(result.outcomes);
+      // A table the server could not read says nothing about what is pending: keep what is known, ask again later.
+      if (!result.could_not_read) setQueue(result.outcomes);
     } catch {
       // Silent — this is a courtesy prompt, not core functionality.
     } finally {

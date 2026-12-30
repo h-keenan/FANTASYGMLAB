@@ -24,7 +24,7 @@ import ToneBadge from './ToneBadge';
 import { api, type DraftPickAsset, type PresentationAsset, type RankedPlayer, type ValuationLens } from '../lib/api';
 import { trackUse } from '../lib/analytics';
 import { isServerBusyError } from '../lib/busyRetry';
-import { mergeSearchMatches, useLeaguePlayerSearch } from '../lib/leaguePlayerSearch';
+import { mergeSearchMatches, useLeaguePlayerSearchState } from '../lib/leaguePlayerSearch';
 import {
   MULTI_TEAM_MAX,
   MULTI_TEAM_MIN,
@@ -162,7 +162,9 @@ export default function MultiTeamTradePanel({
   const ordered = orderParticipants(participants, myRosterId);
   const addable = teams.filter((t) => !participants.includes(t.rosterId));
 
-  const searchMatches = useLeaguePlayerSearch(leagueId, lens, picker ? search : '');
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const searchState = useLeaguePlayerSearchState(leagueId, lens, picker ? search : '', { attempt: searchAttempt });
+  const searchMatches = searchState.players;
   const pool = useMemo(() => mergeSearchMatches(rankings, searchMatches), [rankings, searchMatches]);
   const playerById = useMemo(() => new Map(pool.map((p) => [p.player_id, p])), [pool]);
   const pickById = useMemo(() => new Map(picks.map((p) => [p.pick_id, p])), [picks]);
@@ -526,6 +528,9 @@ export default function MultiTeamTradePanel({
           onApply={applySheet}
           onClose={() => setPicker(null)}
           onSearch={setSearch}
+          searching={searchState.pending}
+          searchFailed={searchState.failed}
+          onRetrySearch={() => setSearchAttempt((n) => n + 1)}
           hideOnInfo
           onInfo={(item, restore) => openQuickView(item.ref as RankedPlayer, { leagueId, leagueName, sourceLabel: 'Trade Analyzer', onClosed: restore })}
         />

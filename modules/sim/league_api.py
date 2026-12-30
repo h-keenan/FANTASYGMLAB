@@ -15,6 +15,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 
 from modules.sim import friend_league
 from modules.sim import league_core as core
+from modules.sim import league_results as results
 from modules.sim import league_views as views
 from modules.sim.league_store import GONE, NOT_READY, LeagueStore
 from modules.sim.store import SimStoreError
@@ -75,6 +76,27 @@ def add_league_routes(
         mem = s.members([str(r["id"]) for r in rows])
         return core.reply(leagues=[views.summary(r, mem[str(r["id"])], uid) for r in rows])
 
+    @router.get("/leagues/rank")
+    @guarded
+    def my_rank(user: dict[str, Any] = Depends(require_user)):
+        return core.reply(**results.my_rank(store(), uid_of(user), now()))
+
+    @router.get("/leagues/leaderboard")
+    @guarded
+    def leaderboard(scope: str = "season", page: int = 1, page_size: int = 25, user: dict[str, Any] = Depends(require_user)):
+        return core.reply(**results.leaderboard(store(), uid_of(user), scope, page, page_size, now()))
+
+    @router.get("/leagues/profile/{public_id}")
+    @guarded
+    def public_profile(public_id: str, user: dict[str, Any] = Depends(require_user)):
+        found = results.public_profile(store(), uid_of(user), public_id, now())
+        return core.reply("profile_not_found") if found is None else core.reply(profile=found)
+
+    @router.post("/leagues/profile/{public_id}/report-name")
+    @guarded
+    def report_profile_name(public_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return results.report_profile_name(store(), uid_of(user), public_id, str(body.get("reason") or ""), now())
+
     @router.post("/leagues/{league_id}/join")
     @guarded
     def join(league_id: str, body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):
@@ -105,7 +127,12 @@ def add_league_routes(
             return core.reply(league=views.summary(row, members, uid), lobby=views.lobby(row, members, uid), **extras)
         snap = core.get_snapshot(s, league_id)
         reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
-        return core.reply(**views.home(row, members, uid, snap, s.load_state(league_id, snap), reported), **extras)
+        out = views.home(row, members, uid, snap, s.load_state(league_id, snap), reported)
+        try:
+            out["result"] = results.league_result(s, row, uid)
+        except SimStoreError:  # the rank tables are not set up: the league page still works, it just has no result yet
+            out["result"] = None
+        return core.reply(**out, **extras)
 
     @router.get("/leagues/{league_id}/lineup")
     @guarded

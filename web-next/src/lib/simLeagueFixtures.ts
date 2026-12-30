@@ -10,6 +10,7 @@ import type {
   LeagueStanding,
   LeagueSummary,
 } from "./simLeagues";
+import type { BoardEntry, LeaderboardResponse, LeagueResultView, MyRankResponse, ProfileResponse, PublicProfile, RankInfo } from "./simLeagueRanks";
 
 export const FIXTURE_NOW = Date.parse("2027-01-05T15:00:00Z");
 
@@ -87,5 +88,73 @@ export function freeAgents(over: Partial<LeagueFreeAgentsResponse> = {}): League
     ok: true, reason: "", week: 9, items, total: 3, page: 1, page_size: 25,
     roster: { size: 16, limit: 16, drop_candidates: [...l.slots.map((s) => s.player).filter((p): p is LeaguePlayer => !!p), ...l.bench].map((p) => ({ ...p, starting: false, being_dropped: false })) },
     ...over,
+  };
+}
+
+// ----------------------------------------------------------------------------------------------------- ranks (made up)
+
+export function rankInfo(points: number, over: Partial<RankInfo> = {}): RankInfo {
+  const idx = Math.min(14, Math.floor(points / 100));
+  const metals = ["Bronze", "Silver", "Gold", "Platinum", "Diamond"] as const;
+  const steps = ["III", "II", "I"] as const;
+  const floor = idx * 100;
+  const top = idx === 14;
+  return {
+    metal: metals[Math.floor(idx / 3)], step: steps[idx % 3], label: `${metals[Math.floor(idx / 3)]} ${steps[idx % 3]}`, points, step_floor: floor,
+    step_ceiling: top ? null : floor + 100, to_next: top ? null : floor + 100 - points, next_label: top ? null : `${metals[Math.floor((idx + 1) / 3)]} ${steps[(idx + 1) % 3]}`, top_step: top, ...over,
+  };
+}
+
+export function resultView(over: Partial<LeagueResultView> = {}): LeagueResultView {
+  return {
+    grade: {
+      letter: "A-",
+      rows: [
+        { key: "record", label: "Record", letter: "A", text: "Finished 11-3, 1st of 12 in the regular season." },
+        { key: "playoffs", label: "Playoffs", letter: "B+", text: "Lost in the final." },
+        { key: "draft", label: "Draft", letter: "A", text: "The draft ranked 1st of 12 teams." },
+      ],
+    },
+    points: { record: 12, playoffs: 8, draft: 4, total: 24, autopilot: false, reason: "" },
+    rank: { before: rankInfo(338), after: rankInfo(362), points_change: 24, moved: "same" },
+    finish: "runner_up", record: { wins: 11, losses: 3, ties: 0 }, ...over,
+  };
+}
+
+export function myRank(over: Partial<MyRankResponse> = {}): MyRankResponse {
+  return {
+    ok: true, reason: "", ladder: [], season: null, public_id: "pub-me", has_rank: true, rank: rankInfo(362), points: 362, peak: { ...rankInfo(362), date: "2026-12-07" },
+    leagues_finished: 3, titles: 0, place: { season: 214, all_time: 300 }, last_result: resultView(), ...over,
+  };
+}
+
+const BOARD_TEAMS = ["Ironbark Ferrets", "Northgate Wolves", "Mossy Creek Herons", "Vale Street Comets", "Harbor Foxes"];
+export function boardEntry(place: number, over: Partial<BoardEntry> = {}): BoardEntry {
+  const name = BOARD_TEAMS[(place - 1) % BOARD_TEAMS.length] + (place > BOARD_TEAMS.length ? ` ${place}` : "");
+  return { place, public_id: `pub-${place}`, team_name: name, name_hidden: false, rank: rankInfo(2200 - place * 50), points: 2200 - place * 50, titles: 0, is_you: false, ...over };
+}
+
+export function board(over: Partial<LeaderboardResponse> = {}): LeaderboardResponse {
+  return {
+    ok: true, reason: "", scope: "season", season: { number: 1, starts_on: "2027-01-04", ends_on: "2027-01-25", closed: false, leagues_in_season: 3, leagues_counted: 0 },
+    page: 1, page_size: 25, pages: 1, total: 5, ranked_people: 5, entries: [1, 2, 3, 4, 5].map((n) => boardEntry(n)), you: null, ...over,
+  };
+}
+
+export function profile(over: Partial<PublicProfile> = {}): ProfileResponse {
+  return {
+    ok: true, reason: "",
+    profile: {
+      public_id: "pub-1", team_name: "Lakeside Lumberjacks", name_hidden: false, is_you: false, member_since: "2026-11", leagues_finished: 9, titles: 1,
+      best_finish: { result: "champion", label: "Champion" }, best_grade: "A", rank: rankInfo(362), peak_rank: rankInfo(410),
+      badges: [
+        { kind: "champion", label: "Champion", date: "2026-12-07", league: "Ranked Dec 7" },
+        { kind: "best_draft", label: "Best draft", date: "2026-11-09", league: "Ranked Nov 9" },
+        { kind: "top_rank", label: "Top rank: Silver II", rank: "Silver II", date: "2026-12-07", league: "Ranked Dec 7" },
+        { kind: "first_league", label: "First league", date: "2026-11-09", league: "Ranked Nov 9" },
+        { kind: "season_end", label: "Season 1 finish: Silver II", rank: "Silver II", season: 1, date: "2026-12-21", league: "Ranked Dec 21" },
+      ],
+      report: { already_reported: false }, ...over,
+    },
   };
 }

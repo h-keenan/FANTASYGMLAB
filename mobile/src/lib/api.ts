@@ -18,6 +18,7 @@ import { simDynastyPaths } from './simPaths';
 import type * as SimGameTypes from './simGame';
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from './simLobby';
 import type { LeagueCommandResponse, LeagueEnvelope, LeagueFreeAgentsResponse, LeagueHomeResponse, LeagueJoinResponse, LeagueLineupResponse, LeagueListResponse, LeagueOptions } from './simLeagues';
+import type { BoardScope, LeaderboardResponse, MyRankResponse, ProfileResponse } from './simLeagueRanks';
 import type { SimForecastResponse } from './simPresentation';
 import type { CandidateCompare, MoveRange } from './startSitRange';
 import type { OpponentProfileResponse } from './opponentProfile';
@@ -2425,6 +2426,8 @@ export interface PendingTradeOutcome {
 export interface PendingTradeOutcomesResponse {
   ok: true;
   outcomes: PendingTradeOutcome[];
+  /** True when the server could not read the table: the empty list is not an answer. */
+  could_not_read?: boolean;
 }
 
 /** modules.trade_outcome_results's computed "did it work?" snapshot — only
@@ -2612,6 +2615,8 @@ export interface TrackHitSummary {
 export interface TrackRecordResponse {
   ok: boolean;
   is_pro: boolean;
+  /** True when the server could not read the trades or decisions behind this record: the numbers are not an answer. */
+  could_not_read?: boolean;
   basic: {
     trades_confirmed: number;
     trades_graded: number;
@@ -2649,6 +2654,8 @@ export interface RecordDecisionBody {
 export interface TradeOutcomeHistoryResponse {
   ok: true;
   outcomes: PastTradeOutcome[];
+  /** True when the server could not read the table: the empty list is not an answer. */
+  could_not_read?: boolean;
 }
 
 export interface RecapTradeAsset {
@@ -4830,6 +4837,12 @@ export const api = {
     authorizedRequest<LeagueCommandResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/commands`, { method: "POST", jsonBody: body }),
   reportLeagueName: (id: string, teamId: string, reason: string) =>
     authorizedRequest<LeagueEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/report-name`, { method: "POST", jsonBody: { team_id: teamId, reason } }),
+  getLeagueRank: () => authorizedRequest<MyRankResponse>("/v1/sim/leagues/rank"),
+  getLeagueLeaderboard: (scope: BoardScope, page = 1, pageSize = 25) =>
+    authorizedRequest<LeaderboardResponse>(`/v1/sim/leagues/leaderboard?scope=${scope}&page=${page}&page_size=${pageSize}`),
+  getLeagueProfile: (publicId: string) => authorizedRequest<ProfileResponse>(`/v1/sim/leagues/profile/${encodeURIComponent(publicId)}`),
+  reportLeagueProfileName: (publicId: string, reason: string) =>
+    authorizedRequest<LeagueEnvelope>(`/v1/sim/leagues/profile/${encodeURIComponent(publicId)}/report-name`, { method: "POST", jsonBody: { reason } }),
   // Friends leagues (the beginner path): modules/sim/friends.py. Every answer is 200 with `ok` and a `reason`; production answers
   // `friend_leagues_unavailable` until the feature is on, and the screens then show nothing new.
   getFriendOptions: () => authorizedRequest<FriendOptions>("/v1/sim/friend-leagues/options"),

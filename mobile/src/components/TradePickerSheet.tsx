@@ -7,6 +7,8 @@ import Button from './Button';
 import DraftPickAssetRow from './DraftPickAssetRow';
 import Input from './Input';
 import PlayerIdentityRow from './PlayerIdentityRow';
+import RefreshFailedStrip from './RefreshFailedStrip';
+import { SkeletonList } from './Skeleton';
 import SegmentedTabBar from './SegmentedTabBar';
 import { Sheet } from './Sheet';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -65,6 +67,9 @@ export default function TradePickerSheet<T = unknown>({
   hidden: hiddenExternal = false,
   flexFilter = false,
   valueLabel,
+  searching = false,
+  searchFailed = false,
+  onRetrySearch,
 }: {
   title: string;
   subtitle?: string;
@@ -92,6 +97,11 @@ export default function TradePickerSheet<T = unknown>({
   flexFilter?: boolean;
   /** Caption under each row's value number. Fantasy Sim passes "Trade value" so the number is never bare. */
   valueLabel?: string;
+  /** The caller's server search for the typed text is still running: an empty list says "Searching" instead of "No matching". */
+  searching?: boolean;
+  /** The caller's server search failed: an empty list says so, with Try again, instead of claiming nothing matches. */
+  searchFailed?: boolean;
+  onRetrySearch?: () => void;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -259,7 +269,17 @@ export default function TradePickerSheet<T = unknown>({
                 keyboardShouldPersistTaps="handled"
                 initialNumToRender={14}
                 ListEmptyComponent={
-                  <AppText style={styles.empty}>{state.query || !filtersEmpty(state.filters) ? `No matching ${state.tab}.` : `No ${state.tab} available.`}</AppText>
+                  state.tab === 'players' && state.query && searching ? (
+                    <SkeletonList label="matching players" count={3} />
+                  ) : state.tab === 'players' && state.query && searchFailed ? (
+                    onRetrySearch ? (
+                      <RefreshFailedStrip text="Couldn't search every player." onRetry={onRetrySearch} testID="picker-search-failed" />
+                    ) : (
+                      <AppText style={styles.empty}>Couldn't search every player. Try again.</AppText>
+                    )
+                  ) : (
+                    <AppText style={styles.empty}>{state.query || !filtersEmpty(state.filters) ? `No matching ${state.tab}.` : `No ${state.tab} available.`}</AppText>
+                  )
                 }
                 renderItem={({ item: entry }) => {
                   if (entry.type === 'header') {

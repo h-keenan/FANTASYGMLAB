@@ -210,8 +210,9 @@ def leave_league(store: LeagueStore, league_id: str, user_id: str, now: datetime
     return reply()
 
 
-def report_name(store: LeagueStore, league_id: str, user_id: str, tid: str, reason: str, now: datetime) -> dict[str, Any]:
-    """Report another person's team name. The reporter stops seeing it at once; ``REPORTS_TO_HIDE`` different people hide it for everyone."""
+def report_name(store: LeagueStore, league_id: str, user_id: str, tid: str, reason: str, now: datetime, *, members_only: bool = True) -> dict[str, Any]:
+    """Report another person's team name. The reporter stops seeing it at once; ``REPORTS_TO_HIDE`` different people hide it for everyone.
+    ``members_only`` is off only for names shown publicly (leaderboard and profile), which anybody signed in can see."""
 
     if reason not in REPORT_REASONS:
         raise ValueError("Pick a reason.")
@@ -219,7 +220,7 @@ def report_name(store: LeagueStore, league_id: str, user_id: str, tid: str, reas
     if found is None:
         return reply("league_not_found")
     members = store.members([league_id])[league_id]
-    if not any(str(m["user_id"]) == user_id and m.get("status") not in GONE for m in members):
+    if members_only and not any(str(m["user_id"]) == user_id and m.get("status") not in GONE for m in members):
         return reply("league_not_found" if found.get("variant") == "private" else "not_member")
     target = next((m for m in members if m.get("tid") and str(m["tid"]) == tid), None)
     if target is None or str(target["user_id"]) == user_id:
@@ -404,6 +405,17 @@ def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open
                 out["ticked"].append({"league": lid, "result": run_tick(store, league, now)})
         except Exception as exc:  # noqa: BLE001 - the lease lapses by itself and the next pass retries
             out["errors"].append({"league": lid, "error": type(exc).__name__})
+    from modules.sim import league_results  # late: it reads this module
+
+    swept = league_results.finalize_pass(store, now)  # ranks: results of every finished ranked league, backfilling older ones
+    out["ranks"] = {"finalized": swept["finalized"], "ready": swept["ready"]}
+    from modules.sim import daily_core, daily_play  # late, like league_results
+
+    if daily_core.daily_enabled():  # Daily Seasons that counted but whose rank row was missed (a crash, tables set up late)
+        from modules.sim.daily_store import DailyStore
+
+        out["daily_ledger"] = daily_play.sweep_ledger(DailyStore(store.b), now)
+    out["errors"].extend(swept["errors"])
     return out
 
 

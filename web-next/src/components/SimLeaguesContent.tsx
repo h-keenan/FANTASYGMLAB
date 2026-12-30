@@ -12,6 +12,7 @@ import { SectionHeading } from "@/components/SectionHeading";
 import { SkeletonCard } from "@/components/Skeleton";
 import { AiSeatMark, LeagueStandings, ReportNameSheet, muted } from "@/components/SimLeagueParts";
 import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
+import { SimRankCard, SeasonResult } from "@/components/SimLeagueRanks";
 import { SimTeamIdentity, SimTeamLogo } from "@/components/SimTeamIdentity";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { DeskColumns } from "@/components/ui/DeskColumns";
@@ -60,11 +61,12 @@ import {
   type LeagueLobbyResponse,
   type LeagueSummary,
 } from "@/lib/simLeagues";
+import type { LeagueResult } from "@/lib/simLeagueRanks";
 
 /**
  * Shared ("ranked") Fantasy Sim leagues: the home, then one league as a lobby, a league day or a final page. Mobile twin:
- * mobile/src/components/SimLeagueViews.tsx. Words, state mapping and command ids: lib/simLeagues.ts. Nothing about rank, points,
- * twists or leaderboards is drawn: the server has none yet.
+ * mobile/src/components/SimLeagueViews.tsx. Words, state mapping and command ids: lib/simLeagues.ts. Nothing about twists is drawn: the
+ * server has none yet. Ranks, the leaderboard and profiles: SimLeagueRanks.tsx.
  */
 function Shell({ children }: { children: React.ReactNode }) {
   return <main className="page-shell page-shell-desk flex flex-col gap-4">{children}</main>;
@@ -127,6 +129,7 @@ export function SimLeaguesHome() {
       <DeskColumns
         main={
           <>
+            <SimRankCard />
             {week ? (
               <Surface variant="primary">
                 <div className="flex flex-col gap-3" data-testid="open-league">
@@ -218,7 +221,7 @@ export function SimLeagueDetail({ id }: { id: string }) {
   const lobby = asLobby(res.data);
   if (lobby) return <Shell>{strip}<LobbyView id={id} data={lobby} cancelled={screen === "cancelled"} reload={res.reload} /></Shell>;
   const day = asDay(res.data);
-  if (day) return <Shell>{strip}{screen === "final" ? <FinalView id={id} day={day} reload={res.reload} /> : <DayView id={id} day={day} reload={res.reload} />}</Shell>;
+  if (day) return <Shell>{strip}{screen === "final" ? <FinalView id={id} day={day} result={res.data.result} reload={res.reload} /> : <DayView id={id} day={day} reload={res.reload} />}</Shell>;
   return <Shell><ErrorState compact message={LEAGUE_LOAD_ERROR} onRetry={res.reload} /></Shell>;
 }
 
@@ -411,7 +414,7 @@ function DayView({ id, day, reload }: { id: string; day: LeagueDayResponse; relo
   );
 }
 
-function FinalView({ id, day, reload }: { id: string; day: LeagueDayResponse; reload: () => void }) {
+function FinalView({ id, day, result, reload }: { id: string; day: LeagueDayResponse; result: LeagueResult | null | undefined; reload: () => void }) {
   const [reporting, setReporting] = useState(false);
   const champ = day.standings.find((r) => r.team_id === day.league.champion_team_id) ?? null;
   return (
@@ -420,6 +423,8 @@ function FinalView({ id, day, reload }: { id: string; day: LeagueDayResponse; re
       <DeskColumns
         sideSize="wide"
         main={
+          <>
+          <SeasonResult result={result} teamName={day.you.team_name ?? "Your team"} />
           <Surface variant="primary">
             <div className="flex flex-col items-center gap-3 text-center" data-testid="final-card">
               <span className="text-label font-semibold" style={muted}>Season complete</span>
@@ -430,6 +435,7 @@ function FinalView({ id, day, reload }: { id: string; day: LeagueDayResponse; re
               <ButtonLink href="/sim-leagues" variant="secondary" fullWidth>{LEAGUES_TITLE}</ButtonLink>
             </div>
           </Surface>
+          </>
         }
         side={
           <>
