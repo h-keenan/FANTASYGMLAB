@@ -19,6 +19,7 @@ import { TradeAnalyzerContent } from "@/components/TradeAnalyzerContent";
 import { ErrorState } from "@/components/ErrorState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
+import { optionalFailedText, picksUnread, readOptional } from "@/lib/optionalReads";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { fetchMissingPlayersById, mergeSearchMatches } from "@/lib/leaguePlayerSearch";
 import { bridgeTradeFromSearch } from "@/lib/tradeBridge";
@@ -31,6 +32,8 @@ interface LoadedData {
   /** The lens this read was made under: the builder grades, labels and shares under it, never the live selection. */
   lens: ValuationLens;
   picksUnread: boolean;
+  /** Names of the optional reads (picks, rosters, team profiles, IDP values) that failed this time. */
+  failedReads: string[];
   myRoster: MyRosterResponse;
   rankings: RankedPlayer[];
   picks: DraftPickAsset[];
@@ -133,19 +136,27 @@ function TradeAnalyzerLoader({
   const lastRosters = useRef<{ leagueId: string; rosters: LoadedData["rosters"] } | null>(null);
   const load = useRefreshableLoad<LoadedData>(
     async (signal) => {
-      const [myRoster, rankingsResult, picksResult, rostersResult, teamProfilesResult, idpResult] = await Promise.all([
+      const [myRoster, rankingsResult, picksRead, rostersRead, profilesRead, idpRead] = await Promise.all([
         api.getMyRoster(leagueId, signal),
         api.getLeagueRankings(leagueId, lens),
-        // Picks/rosters/team-profiles can legitimately 404/empty for a league
-        // with no draft-capital data yet (startup drafts, degraded ESPN
-        // imports) - same graceful-empty fallback mobile's own screen uses,
-        // so a roster-browse list with no picks never blocks the page.
-        api.getLeagueDraftPicks(leagueId, lens, signal).catch(() => ({ ok: true as const, picks: [], reason: "unavailable" })),
-        api.getLeagueRosters(leagueId).catch(() => null),
-        api.getLeagueTeamProfiles(leagueId).catch(() => ({ ok: true as const, profiles: {} })),
+        // Picks/rosters/team-profiles/IDP are optional: a league with no draft-capital data yet still opens. A failed read keeps
+        // the page and is said so with the shared strip + Retry, never swallowed.
+        readOptional(() => api.getLeagueDraftPicks(leagueId, lens, signal), { ok: true as const, picks: [], reason: "" }),
+        readOptional(() => api.getLeagueRosters(leagueId), null),
+        readOptional(() => api.getLeagueTeamProfiles(leagueId), { ok: true as const, profiles: {} }),
         // IDP leagues only (`idp: false` otherwise); a failure leaves offense untouched.
-        api.getLeagueIdpValues(leagueId, { includeBelow: true }).catch(() => null),
+        readOptional(() => api.getLeagueIdpValues(leagueId, { includeBelow: true }), null),
       ]);
+      const picksResult = picksRead.value;
+      const rostersResult = rostersRead.value;
+      const teamProfilesResult = profilesRead.value;
+      const idpResult = idpRead.value;
+      const failedReads = [
+        picksRead.failed ? "draft picks" : "",
+        rostersRead.failed ? "rosters" : "",
+        profilesRead.failed ? "team logos" : "",
+        idpRead.failed ? "IDP values" : "",
+      ].filter(Boolean);
       // Ids that arrive via URL (quick-add, bridge, offer prefill) may be ranked below the window.
       const extras = await fetchMissingPlayersById(leagueId, lens, [...urlPlayerIds, ...heldIds.current], rankingsResult.players);
       if (rostersResult) lastRosters.current = { leagueId, rosters: rostersResult.rosters };
@@ -154,7 +165,8 @@ function TradeAnalyzerLoader({
         myRoster,
         rankings: [...mergeSearchMatches(rankingsResult.players, extras), ...idpTradePoolPlayers(idpResult)],
         picks: picksResult.picks,
-        picksUnread: Boolean(picksResult.reason),
+        picksUnread: picksUnread(picksRead.failed, picksResult.reason),
+        failedReads,
         rosters: rostersResult?.rosters ?? (lastRosters.current?.leagueId === leagueId ? lastRosters.current.rosters : []),
         teamProfiles: teamProfilesResult.profiles,
       };
@@ -187,7 +199,13 @@ function TradeAnalyzerLoader({
         multiPrefill={multiPrefill}
         lens={data.lens}
         onHeldPlayerIds={onHeldPlayerIds}
-        refreshNotice={load.state.refreshFailed ? <RefreshFailedStrip onRetry={load.retry} /> : null}
+        refreshNotice={
+          load.state.refreshFailed ? (
+            <RefreshFailedStrip onRetry={load.retry} />
+          ) : data.failedReads.length > 0 ? (
+            <RefreshFailedStrip onRetry={load.retry} text={optionalFailedText(data.failedReads)} testId="optional-reads-failed-strip" />
+          ) : null
+        }
       />
   );
 }
