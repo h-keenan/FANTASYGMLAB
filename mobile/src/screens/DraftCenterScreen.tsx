@@ -6,6 +6,7 @@ import { cardRows, signalPills, signalSpokenLabel, strategyTone } from '../lib/d
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import AppText from '../components/AppText';
+import { picksUnknown, scopePicks, showsScopeToggle } from '../lib/draftPicksView';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import ErrorState from '../components/ErrorState';
 import SectionHeading from '../components/SectionHeading';
@@ -116,6 +117,9 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   const [picks, setPicks] = useState<DraftPickAsset[]>([]);
   const [myRosterId, setMyRosterId] = useState('');
   const [pickScope, setPickScope] = useState<PickScope>('mine');
+  // A failed picks or roster read is its own state: never "you hold no picks", never a control that quietly disappears.
+  const [picksFailed, setPicksFailed] = useState(false);
+  const [rosterFailed, setRosterFailed] = useState(false);
   const [needPositions, setNeedPositions] = useState<ReadonlySet<string> | null>(null);
 
   useScreenHeaderTitle(navigation, 'Draft', leagueName);
@@ -162,15 +166,23 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
           }
           return;
         }
-        // Neither the pick browser nor the roster may blank the posture/insight cards, so each degrades to "no pick browser".
-        const picksRead = api
-          .getLeagueDraftPicks(leagueId, { lens })
-          .catch(() => ({ ok: true as const, picks: [] as DraftPickAsset[], reason: 'unavailable' }));
-        const rosterRead = api.getMyRoster(leagueId).catch(() => null);
-        void Promise.all([picksRead, rosterRead]).then(([picksResult, myRoster]) => {
+        // Neither the pick browser nor the roster may blank the posture/insight cards. A failed read keeps what was loaded
+        // before and is flagged, so it is never shown as "you hold no picks".
+        const picksRead = api.getLeagueDraftPicks(leagueId, { lens }).then(
+          (result) => ({ failed: false, picks: result.picks }),
+          () => ({ failed: true, picks: null as DraftPickAsset[] | null }),
+        );
+        const rosterRead = api.getMyRoster(leagueId).then(
+          (roster) => ({ failed: false, roster }),
+          () => ({ failed: true, roster: null }),
+        );
+        void Promise.all([picksRead, rosterRead]).then(([picksResult, rosterResult]) => {
           if (cancelled) return;
-          setPicks(picksResult.picks);
-          const resolvedRosterId = String(myRoster?.roster?.roster_id ?? '');
+          setPicksFailed(picksResult.failed);
+          setRosterFailed(rosterResult.failed);
+          if (picksResult.picks) setPicks(picksResult.picks);
+          if (rosterResult.failed) return;
+          const resolvedRosterId = String(rosterResult.roster?.roster?.roster_id ?? '');
           setMyRosterId(resolvedRosterId);
           // Nothing to scope to without a resolved roster: don't strand the user on an empty "My Picks" tab they can't fill.
           if (!resolvedRosterId) setPickScope('league');
@@ -211,11 +223,9 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
     return needPositions || mine.length ? { needPositions: needPositions ?? new Set<string>(), myPicks: mine } : null;
   }, [needPositions, picks, myRosterId]);
 
+  const pickReads = { picksFailed, rosterFailed, myRosterId };
   const visiblePicks = useMemo(() => {
-    const scoped =
-      pickScope === 'mine' && myRosterId
-        ? picks.filter((pick) => pick.owner_roster_id === myRosterId)
-        : picks;
+    const scoped = scopePicks(picks, pickScope, myRosterId);
     return [...scoped].sort(
       (a, b) =>
         (a.season ?? 0) - (b.season ?? 0) ||
@@ -242,6 +252,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   if (error && !hasData) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
+        <GridBackground />
         <ErrorState title="Couldn't load the draft center" message={error} onRetry={retry} />
       </View>
     );
@@ -256,6 +267,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
       <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); setReloadToken((n) => n + 1); }} tintColor={colors.textSecondary} progressViewOffset={headerHeight} />}>
         {error && hasData ? <RefreshFailedStrip onRetry={retry} /> : null}
+        {!error && (picksFailed || rosterFailed) ? <RefreshFailedStrip onRetry={retry} text={picksFailed ? "Couldn't load the draft picks." : "Couldn't load your roster, so your picks can't be shown."} testID="draft-picks-failed-strip" /> : null}
         <View style={styles.scopeRow}>
           {!discoveryDone ? <View style={styles.tabPlaceholder} /> : <SegmentedTabBar<DraftTab>
             options={[
@@ -376,7 +388,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
             {/* Only worth a toggle once there's a resolved roster to scope
                 to — otherwise pickScope is already pinned to 'league' and a
                 one-option control would just be dead chrome. */}
-            {myRosterId ? (
+            {showsScopeToggle(pickReads) ? (
               <View style={styles.scopeRow}>
                 <SegmentedTabBar<PickScope>
                   options={[
@@ -411,7 +423,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
                   );
                 }}
               />
-            ) : (
+            ) : picksUnknown(pickScope, pickReads) ? null : (
               <EmptyState
                 icon="information-circle-outline"
                 title={
@@ -602,7 +614,6 @@ function createStyles(colors: ThemeColors) {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
     padding: spacing.xl,
   },
   notReadyText: { textAlign: 'center', color: colors.textSecondary, lineHeight: 20 },

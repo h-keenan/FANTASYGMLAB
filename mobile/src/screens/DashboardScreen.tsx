@@ -74,7 +74,7 @@ import {
   type TeamSnapshot,
 } from '../lib/api';
 import { useValuationLens } from '../context/ValuationLensContext';
-import { loadDashboard } from '../lib/dashboardLoad';
+import { dashboardStaleTime, loadDashboard } from '../lib/dashboardLoad';
 import { useAfterFullDashboard } from '../lib/useAfterFullDashboard';
 import { todayQueryGates } from '../lib/todayQueryGates';
 import type { SignalPlayer } from '../lib/portfolioSignals';
@@ -245,6 +245,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
     // Progressive first pass + full call: lib/dashboardLoad.ts (shared with the launch-time prefetch from Home).
     queryFn: () => loadDashboard(queryClient, api.getLeagueDashboard, leagueId, lens),
     enabled: !isRestoring,
+    staleTime: (q) => dashboardStaleTime(q.state.data, FOCUS_STALE_TIME_MS),
   });
   // The hero's reads (team rankings, matchup) leave with the dashboard at mount, like web's page effect: they are above the fold
   // and usually warm, so they no longer wait a round trip for the first pass. Everything BELOW the fold (season sim, guillotine,

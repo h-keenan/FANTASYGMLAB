@@ -1,4 +1,4 @@
-import type { QuickViewModel, RankedPlayer, UsageTrend } from './api';
+import type { QuickViewModel, RankedPlayer, ScheduleWeek, UsageTrend, WeeklyStatPoint } from './api';
 
 /** One side of a head-to-head comparison — the same real /quick-view fetch
  * Player Detail (PQV) already makes for a single player, just held for two
@@ -180,4 +180,27 @@ export function buildNarrativePair(a: CompareSide, b: CompareSide): { a: string 
   const narrativeB = b.model?.decision_fit_narrative ?? null;
   if (!narrativeA && !narrativeB) return null;
   return { a: narrativeA, b: narrativeB };
+}
+
+/** Everything read for one compared pair, held under that pair's key (both players; none of these reads depend on the value view). */
+export type HeldCompare = {
+  key: string;
+  sides?: [CompareSide, CompareSide];
+  weeks?: [WeeklyStatPoint[], WeeklyStatPoint[]];
+  schedules?: [ScheduleWeek[], ScheduleWeek[]];
+  failed?: boolean;
+};
+
+export function comparePairKey(a: string, b: string): string {
+  return `${a}|${b}`;
+}
+
+/** The held data only when it belongs to the pair on screen; data of any other pair is never shown. */
+export function heldFor<T extends { key: string }>(held: T | null, key: string | null): T | null {
+  return held && key !== null && held.key === key ? held : null;
+}
+
+/** A late read for an earlier pair is dropped instead of merged into the current pair. */
+export function mergeHeld<T extends { key: string }>(prev: T | null, key: string, next: Partial<T>): T | null {
+  return prev && prev.key === key ? { ...prev, ...next } : prev;
 }

@@ -100,8 +100,13 @@ export default function CommissionerScreen({ route, navigation }: Props) {
     queryFn: () => api.getCommissionerIntegrity(leagueId, draftOrder),
     enabled: ruleReady,
     staleTime: 5 * 60 * 1000,
+    // Changing the rule keeps the page (and its scroll and the control just tapped) up while the new read runs.
+    // Only this league's own earlier read may stand in: another league's teams are never shown under this one.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey.includes(leagueId) ? previous : undefined),
   });
   const data = query.data;
+  // True while `data` is the previous rule's read: it stays visible but dimmed and unpressable, never passed off as the new rule's.
+  const updating = query.isPlaceholderData;
 
   const toneColor = (band: IntegrityBand): string => {
     const tone = bandTone(band);
@@ -130,7 +135,7 @@ export default function CommissionerScreen({ route, navigation }: Props) {
       </View>
     );
   } else {
-    body = <IntegrityBody leagueId={leagueId} leagueName={leagueName} data={data} draftOrder={draftOrder} onDraftOrder={setDraftOrder} toneColor={toneColor} styles={styles} />;
+    body = <IntegrityBody leagueId={leagueId} leagueName={leagueName} data={data} draftOrder={draftOrder} updating={updating} onDraftOrder={setDraftOrder} toneColor={toneColor} styles={styles} />;
   }
 
   return (
@@ -270,6 +275,7 @@ function IntegrityBody({
   leagueName,
   data,
   draftOrder,
+  updating,
   onDraftOrder,
   toneColor,
   styles,
@@ -278,6 +284,7 @@ function IntegrityBody({
   leagueName: string;
   data: CommissionerIntegrityResponse;
   draftOrder: DraftOrderRule;
+  updating: boolean;
   onDraftOrder: (value: DraftOrderRule) => void;
   toneColor: (band: IntegrityBand) => string;
   styles: ReturnType<typeof createStyles>;
@@ -305,7 +312,13 @@ function IntegrityBody({
           active={draftOrder}
           onChange={onDraftOrder}
         />
+        {updating ? (
+          <View style={styles.updatingRow} accessibilityLiveRegion="polite">
+            <AppText style={styles.updatingText}>Updating for {DRAFT_ORDER_OPTIONS.find((o) => o.value === draftOrder)?.label ?? 'this rule'}</AppText>
+          </View>
+        ) : null}
       </View>
+      <View style={[styles.stack, updating ? styles.updatingBody : null]} pointerEvents={updating ? 'none' : 'auto'} accessibilityState={{ busy: updating }}>
 
       {flagged.length ? (
         <View style={styles.stack}>
@@ -358,7 +371,7 @@ function IntegrityBody({
                   {restSummary(data.teams, flagged.length)}
                 </IconRow>
               </View>
-              <PressableScale onPress={() => setShowRest((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: showRest }}>
+              <PressableScale onPress={() => setShowRest((v) => !v)} hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }} accessibilityRole="button" accessibilityState={{ expanded: showRest }}>
                 <AppText style={styles.link}>{showRest ? 'Hide teams' : `Show ${rest.length} team${rest.length === 1 ? '' : 's'}`}</AppText>
               </PressableScale>
             </View>
@@ -372,6 +385,7 @@ function IntegrityBody({
           </Collapse>
         </View>
       ) : null}
+      </View>
     </View>
   );
 }
@@ -536,6 +550,9 @@ function createStyles(colors: ThemeColors) {
     body: { fontSize: FS.body, color: colors.textSecondary },
     muted: { fontSize: FS.label, color: colors.textTertiary },
     link: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
+    updatingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    updatingText: { fontSize: FS.label, color: colors.textTertiary },
+    updatingBody: { opacity: 0.45 },
     bullets: { gap: spacing.xs },
     bulletsTitle: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     cardHeadCenter: { alignItems: 'center' },

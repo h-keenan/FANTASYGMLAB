@@ -1224,8 +1224,10 @@ function createStyles(colors: ThemeColors) {
   },
   partnerBlock: { marginBottom: spacing.sm, gap: spacing.xs },
   partnerLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
-  partnerRow: { flexDirection: 'row', gap: spacing.xs, paddingVertical: 2 },
+  partnerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
   pill: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: spacing.sm,
     paddingVertical: 6,
     borderRadius: radii.pill,
@@ -1237,6 +1239,7 @@ function createStyles(colors: ThemeColors) {
   // show next to the owner name — "All Teams" keeps the plain `pill` style
   // since it has no single team/avatar to show.
   teamPill: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

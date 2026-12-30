@@ -34,6 +34,14 @@ export async function loadDashboard(
 }
 
 /**
+ * How long a Today answer counts as fresh. A first pass (no trade ideas yet) that was left behind, by a failed full call or an app
+ * closed half way, is never fresh: opening Today asks again instead of leaving "Couldn't check trade ideas" up.
+ */
+export function dashboardStaleTime(data: Pick<DashboardResponse, 'trade_ideas_deferred'> | undefined, normalMs: number): number {
+  return data?.trade_ideas_deferred ? 0 : normalMs;
+}
+
+/**
  * Starts the Today read for the league the user last opened, as soon as the app knows it from device storage, instead of
  * after Home has finished its own /v1/me + saved-leagues round trips and navigated in (those used to run strictly before
  * Today's first request went out). Today's own useQuery then joins the in-flight request. A no-op when the entry is
