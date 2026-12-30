@@ -68,7 +68,7 @@ import {
   type RankedPlayer,
   type TeamRanking,
 } from '../lib/api';
-import { tradeIdeaTargetPlayerId } from '../lib/tradeIdeaTarget';
+import { tradeHubRouteParams, tradeIdeaTargetPlayerId } from '../lib/tradeIdeaTarget';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { buildPlanSnapshot, deadlineWeek, type PlanSnapshotTile } from '../lib/gmPlanSnapshot';
 import { normalizeGmPlanTab } from '../lib/homeRedirects';
@@ -346,7 +346,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
   const tradeItems = (tradeArea?.items ?? []).filter((i): i is GmPlanTradeItem => 'partner_team_name' in i);
   const otherAreas = (plan?.focus_areas ?? []).filter((a) => a.key !== 'trade_opportunities');
   const openTradeHub = (item?: GmPlanTradeItem) =>
-    navigation.navigate('Trades', { leagueId, leagueName, initialTab: 'block', highlightPlayerId: item ? tradeIdeaTargetPlayerId(item) : undefined });
+    navigation.navigate('Trades', tradeHubRouteParams(leagueId, leagueName, item ? tradeIdeaTargetPlayerId(item) : undefined));
 
   const gateNotice = locked ? (
     <>

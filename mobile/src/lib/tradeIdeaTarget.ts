@@ -14,3 +14,22 @@ export function tradeIdeaInvolvesPlayer(
   if (!playerId) return false;
   return [...idea.package.send, ...idea.package.receive].some((asset) => asset.player_id === playerId);
 }
+
+/**
+ * The one way every entry (Today, the deadline card, GM Plan, Do-this-first) opens Trade Hub: on the idea that holds this player
+ * when one is known, otherwise on the plain hub. App: the Trades route params; web: `?playerId=` (tradeHubQuery).
+ */
+export function tradeHubRouteParams(leagueId: string, leagueName: string, playerId?: string | null) {
+  return {
+    leagueId,
+    leagueName,
+    initialTab: 'block' as const,
+    ...(playerId ? { highlightPlayerId: playerId } : {}),
+  };
+}
+
+/** The headline player of an idea shown on Today: the first non-pick player it brings in. */
+export function tradeIdeaHeadlinePlayerId(idea: { receive: Array<{ id?: string | null; isPick?: boolean }> } | null | undefined): string | undefined {
+  const asset = idea?.receive.find((a) => !a.isPick && a.id);
+  return asset?.id ?? undefined;
+}

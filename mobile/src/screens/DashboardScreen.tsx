@@ -1,4 +1,5 @@
 import { TERMS } from '../lib/terms';
+import { tradeHubRouteParams, tradeIdeaHeadlinePlayerId } from '../lib/tradeIdeaTarget';
 import NotReadyState from '../components/NotReadyState';
 import { todayReasonMessage } from '../lib/notReadyPages';
 import FirstValueOfferCard from '../components/FirstValueOfferCard';
@@ -795,7 +796,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
       {/* A few times a season: does the declared direction still fit? Server-decided,
           dismissible, once per moment (modules/direction_checkin.py). Same slot on web. */}
-      <TradeDeadlineCard leagueId={leagueId} ideas={ideas} totalIdeas={tradeItems.length} onOpen={() => navigate('Trades', { leagueId, leagueName })} />
+      <TradeDeadlineCard leagueId={leagueId} ideas={ideas} totalIdeas={tradeItems.length} onOpen={() => navigate('Trades', tradeHubRouteParams(leagueId, leagueName, tradeIdeaHeadlinePlayerId(idea)))} />
 
       <DirectionCheckinCard leagueId={leagueId} leagueName={leagueName} onNavigate={navigate} />
 

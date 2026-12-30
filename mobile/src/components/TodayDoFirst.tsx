@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { tradeHubRouteParams } from '../lib/tradeIdeaTarget';
 import { StyleSheet, View } from 'react-native';
 
 import SectionHeading from './SectionHeading';
@@ -18,7 +19,7 @@ export function decisionRoute(d: Decision, leagueId: string, leagueName: string)
   if (swap) return { name: 'Matchup', params: swap.out?.id && swap.replacement?.id ? { ...base, plan: 'swap', out: swap.out.id, in: swap.replacement.id } : { ...base, plan: 'all' } };
   if (p.target === 'matchup') return { name: 'Matchup', params: base };
   if (p.target === 'waivers') return { name: 'Waivers', params: { ...base, ...(p.playerId ? { playerId: p.playerId } : {}) } };
-  if (p.target === 'trade_hub') return { name: 'Trades', params: { ...base, ...(p.playerId ? { playerId: p.playerId } : {}) } };
+  if (p.target === 'trade_hub') return { name: 'Trades', params: tradeHubRouteParams(leagueId, leagueName, p.playerId) };
   if (p.target === 'draft_center' || p.target === 'live_draft') return { name: 'DraftCenter', params: base };
   return { name: 'GmPlan', params: base };
 }

@@ -13,6 +13,7 @@ import Button from '../components/Button';
 import AnimatedCard from '../components/AnimatedCard';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import MeterRow, { CONFIDENCE_LEVELS } from '../components/ConfidenceMeter';
 import DraftPickAssetRow from '../components/DraftPickAssetRow';
 import GridBackground from '../components/GridBackground';
@@ -146,6 +147,10 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
   const [staleAsOf, setStaleAsOf] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // A re-read that failed while ideas are on screen: the ideas stay and a small strip offers Retry (lib/loadState.ts).
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const ideasRef = useRef<TradeIdea[] | null>(null);
   const [adUnlocks, setAdUnlocks] = useState(0);
   const [watchingAd, setWatchingAd] = useState(false);
   // Filter chips in TradeHubFilters (null = "All" / the Trade Ideas total
@@ -168,6 +173,8 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
   const [allTradesLoading, setAllTradesLoading] = useState(false);
   const [allTradesLoadingMore, setAllTradesLoadingMore] = useState(false);
   const [allTradesError, setAllTradesError] = useState<string | null>(null);
+  // A failed Load More: shown at the button, the ideas already shown stay.
+  const [allTradesMoreError, setAllTradesMoreError] = useState<string | null>(null);
   const [allTradesStarted, setAllTradesStarted] = useState(false);
 
   // One ticket per request: a lens, stance or league change retires the earlier request so a slow answer cannot overwrite the new one.
@@ -179,8 +186,14 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
     async (nextStrategy: TeamStrategy | 'auto', nextAdUnlocks: number, nextLens: ValuationLens, quiet = false) => {
       const isCurrent = ideasGate.begin();
       // A quiet re-read (focus, pull) keeps the ideas on screen instead of swapping them for skeletons.
-      if (!quiet) setLoading(true);
+      if (!quiet) {
+        // A new subject (stance, lens, first load): the earlier ideas are not this subject's, so start over.
+        ideasRef.current = null;
+        setIdeas(null);
+        setLoading(true);
+      } else setUpdating(true);
       setError(null);
+      setRefreshFailed(false);
       try {
         const result = await api.getTradeHubIdeas(leagueId, nextStrategy, nextAdUnlocks, nextLens);
         if (!isCurrent()) return;
@@ -192,10 +205,12 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
         setTeamStrategy(result.team_strategy);
         if (result.reason) {
           setNotReadyReason(result.reason);
+          ideasRef.current = null;
           setIdeas(null);
           setEntitlement(null);
         } else {
           setNotReadyReason(null);
+          ideasRef.current = result.ideas;
           setIdeas(result.ideas);
           setEntitlement(result.entitlement ?? null);
           // Stored in the unit the app menu's glyph compares (the Today read's trade count, lib/tradeIdeaDot.ts), so a viewed hub clears it.
@@ -203,9 +218,16 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
           void setSeenTradeIdeaCount(leagueId, live ?? result.ideas.length);
         }
       } catch (err) {
-        if (isCurrent()) setError(toUserErrorMessage(err, 'Failed to load Trade Hub ideas.'));
+        if (isCurrent()) {
+          // With ideas on screen a failed re-read keeps them (a strip with Retry); the error is for a page with nothing to show.
+          if (ideasRef.current) setRefreshFailed(true);
+          else setError(toUserErrorMessage(err, 'Failed to load Trade Hub ideas.'));
+        }
       } finally {
-        if (isCurrent()) setLoading(false);
+        if (isCurrent()) {
+          setLoading(false);
+          setUpdating(false);
+        }
       }
     },
     [ideasGate, leagueId],
@@ -232,6 +254,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
     if (isInitialSettle) return;
     setAdUnlocks(0);
     setImpactFilter(null);
+    setPositionFilter(null);
     void load('auto', 0, lens);
   }, [load, settledStrategy, lens, lensReady]);
 
@@ -243,7 +266,8 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
     if (!earned) return;
     const next = adUnlocks + 1;
     setAdUnlocks(next);
-    void load('auto', next, lens);
+    // Quiet: the board, hero and filters stay while the extra ideas load.
+    void load('auto', next, lens, true);
   }, [adUnlocks, load, watchingAd, lens]);
 
   const loadAllTrades = useCallback(
@@ -259,6 +283,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
         setAllTradesLoadingMore(true);
       }
       setAllTradesError(null);
+      setAllTradesMoreError(null);
       try {
         const result = await api.getAllTrades(leagueId, {
           strategy,
@@ -273,7 +298,12 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
         setAllTradesHasMore(result.has_more);
         setAllTradesEntitlement(result.entitlement);
       } catch (err) {
-        if (isCurrent()) setAllTradesError(toUserErrorMessage(err, 'Failed to load All Trades.'));
+        if (isCurrent()) {
+          const message = toUserErrorMessage(err, 'Failed to load All Trades.');
+          // Load More failing keeps the ideas and shows at the button; only the first page failing is the page error.
+          if (options.reset) setAllTradesError(message);
+          else setAllTradesMoreError(message);
+        }
       } finally {
         if (isCurrent()) {
           setAllTradesLoading(false);
@@ -352,6 +382,10 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
     const timer = setTimeout(() => listRef.current?.scrollToIndex({ index: highlightIndex, viewPosition: 0.15, animated: true }), 350);
     return () => clearTimeout(timer);
   }, [highlightIndex]);
+  // Opened for one idea (Today, the deadline card, GM Plan) that the board no longer holds: say so, show the board.
+  const ideaNotFound = Boolean(
+    highlightPlayerId && isForYou && ideas && !loading && !error && !notReadyReason && !ideas.some((idea) => tradeIdeaInvolvesPlayer(idea, highlightPlayerId)),
+  );
   const impactFilterActiveWithNoResults = Boolean(
     isForYou && (impactFilter || positionFilter) && ideas && ideas.length > 0 && filteredIdeas && filteredIdeas.length === 0,
   );
@@ -410,6 +444,13 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
               testID="trade-hub-view-select"
             />
           </View>
+          {refreshFailed && isForYou ? <RefreshFailedStrip onRetry={() => void load('auto', adUnlocks, lens, true)} /> : null}
+          {updating && isForYou ? <AppText style={styles.updatingNote}>Updating your ideas...</AppText> : null}
+          {ideaNotFound ? (
+            <AppText style={styles.updatingNote} testID="trade-idea-not-found">
+              That trade idea is no longer on your board. Here are your current ideas.
+            </AppText>
+          ) : null}
           {staleAsOf ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={staleAsOf} /> : null}
           {heroIdea ? (
             <TradeHeroCard key={tradeIdeaKey(heroIdea)} idea={heroIdea} leagueId={leagueId} leagueName={leagueName} navigation={navigation} highlighted={tradeIdeaInvolvesPlayer(heroIdea, highlightPlayerId)} />
@@ -507,6 +548,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
           ) : (
             <AllTradesFooter
               loadingMore={allTradesLoadingMore}
+              error={allTradesMoreError}
               hasMore={allTradesHasMore}
               entitlement={allTradesEntitlement}
               onLoadMore={() => void loadAllTrades({ reset: false })}
@@ -525,12 +567,14 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
 
 function AllTradesFooter({
   loadingMore,
+  error,
   hasMore,
   entitlement,
   onLoadMore,
   onUpgrade,
 }: {
   loadingMore: boolean;
+  error: string | null;
   hasMore: boolean;
   entitlement: AllTradesEntitlement | null;
   onLoadMore: () => void;
@@ -558,7 +602,10 @@ function AllTradesFooter({
     );
   }
   return (
-    <Button label="Load More Teams" variant="secondary" onPress={onLoadMore} style={styles.loadMoreButton} />
+    <View>
+      {error ? <ErrorState title="Couldn't load more teams" message={error} onRetry={onLoadMore} compact /> : null}
+      {error ? null : <Button label="Load More Teams" variant="secondary" onPress={onLoadMore} style={styles.loadMoreButton} />}
+    </View>
   );
 }
 
@@ -677,6 +724,7 @@ function TradeHubFilters({ ideas, filter, onChange }: { ideas: TradeIdea[]; filt
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+  updatingNote: { fontSize: FS.bodySm, color: colors.textSecondary, marginBottom: spacing.sm },
   highlighted: { borderWidth: 2, borderColor: colors.accent, borderRadius: radii.lg },
   gateCard: { alignItems: 'center', padding: spacing.lg, marginTop: spacing.xs },
   gateIconDisc: {

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { tradeHubRouteParams } from '../lib/tradeIdeaTarget';
 import { quietReasonLine } from '../lib/computedSurface';
 import { Linking, StyleSheet, View } from 'react-native';
 
@@ -120,7 +121,7 @@ export default function TodayOverview({
       case 'waivers':
         return onNavigate('Waivers', { leagueId, leagueName, ...(a.playerId ? { playerId: a.playerId } : {}) });
       case 'trade_hub':
-        return onNavigate('Trades', { leagueId, leagueName, ...(a.playerId ? { playerId: a.playerId } : {}) });
+        return onNavigate('Trades', tradeHubRouteParams(leagueId, leagueName, a.playerId));
       case 'gm_plan':
         return onNavigate('GmPlan', { leagueId, leagueName });
       case 'my_team':
