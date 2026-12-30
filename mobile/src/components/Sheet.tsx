@@ -7,6 +7,7 @@ import AppText from './AppText';
 import GlassEdges from './GlassEdges';
 import FrostedBackdrop from './FrostedBackdrop';
 import KeyboardAvoid from './KeyboardAvoid';
+import PopupBackdrop from './PopupBackdrop';
 import { SheetModal, SheetScrollView, SwipeDismissCard, useIsNestedSheet } from './SwipeDismissSheet';
 import { SheetClosingContext } from './HoldWhileClosing';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -35,6 +36,13 @@ export type SheetProps = {
   hideTitle?: boolean;
   /** Scroll the content to this offset when the sheet is open (the symbol key jumps to the tapped symbol). */
   scrollToY?: number | null;
+  /**
+   * The body scrolls itself (a virtualized list): the sheet is a fixed 88% tall, the body fills the space between the header and
+   * the footer, and only the grab bar drags. Never nest a FlatList in the default scroll body.
+   */
+  fill?: boolean;
+  /** Before the title (a side's colour dot). */
+  leading?: ReactNode;
   testID?: string;
 };
 
@@ -51,7 +59,7 @@ export type SheetProps = {
  * the Modal, so keep anything that must survive in the CALLER's state, not inside
  * the sheet.
  */
-export function Sheet({ open: openProp, onClose, title, description, children, footer, hideTitle = false, scrollToY = null, testID }: SheetProps) {
+export function Sheet({ open: openProp, onClose, title, description, children, footer, hideTitle = false, scrollToY = null, fill = false, leading, testID }: SheetProps) {
   const scrollRef = useRef<ScrollView>(null);
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -79,8 +87,8 @@ export function Sheet({ open: openProp, onClose, title, description, children, f
   // Pending from the moment it starts closing (not only once its Modal hides), so anything waiting on the pop-ups to be gone also
   // waits out the slide-out; ended by the Modal's real onDismiss.
   const dismissId = useId();
-  const kept = useRef({ title, description, children, footer, hideTitle, backTitle });
-  if (open) kept.current = { title, description, children, footer, hideTitle, backTitle };
+  const kept = useRef({ title, description, children, footer, hideTitle, backTitle, leading });
+  if (open) kept.current = { title, description, children, footer, hideTitle, backTitle, leading };
   const scrimOpacity = useSharedValue(open ? 0 : 1);
   useEffect(() => {
     if (open) {
@@ -126,7 +134,7 @@ export function Sheet({ open: openProp, onClose, title, description, children, f
   }, [open, scrollToY]);
   const scrimStyle = useAnimatedStyle(() => ({ opacity: scrimOpacity.value }));
   if (!sheetRenders(open, presence)) return null;
-  const shown = open ? { title, description, children, footer, hideTitle, backTitle } : kept.current;
+  const shown = open ? { title, description, children, footer, hideTitle, backTitle, leading } : kept.current;
   const presented = sheetPresented(open, presence);
 
   return (
@@ -134,11 +142,12 @@ export function Sheet({ open: openProp, onClose, title, description, children, f
     <SheetModal unmanaged visible={presented && !hidden} transparent animationType="none" onRequestClose={onClose} onDismiss={finished} statusBarTranslucent>
       <View style={styles.backdrop}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]} />
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={`Close ${shown.title}`} accessibilityRole="button" />
+        <PopupBackdrop onPress={onClose} label={`Close ${shown.title}`} />
         {/* Lift the card above the keyboard (a sheet with a search field used to be covered by it), same on both platforms. */}
         <KeyboardAvoid style={styles.avoid} pointerEvents="box-none">
         <SwipeDismissCard
-          style={styles.sheet}
+          style={[styles.sheet, fill && styles.sheetFill]}
+          handleOnly={fill}
           onDismiss={() => {
             swiped.current = true;
             onClose();
@@ -155,16 +164,20 @@ export function Sheet({ open: openProp, onClose, title, description, children, f
             </Pressable>
           ) : null}
           <View style={styles.header} accessibilityViewIsModal>
-            <SheetHeader title={shown.title} subtitle={shown.description} hideTitle={shown.hideTitle} onClose={overlay.closeAll} />
+            <SheetHeader title={shown.title} subtitle={shown.description} hideTitle={shown.hideTitle} leading={shown.leading} onClose={overlay.closeAll} />
           </View>
-          <SheetScrollView
-            innerRef={scrollRef}
-            contentContainerStyle={[styles.content, !shown.footer && { paddingBottom: spacing.xl + insets.bottom }]}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            {shown.children}
-          </SheetScrollView>
+          {fill ? (
+            <View style={styles.body}>{shown.children}</View>
+          ) : (
+            <SheetScrollView
+              innerRef={scrollRef}
+              contentContainerStyle={[styles.content, !shown.footer && { paddingBottom: spacing.xl + insets.bottom }]}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {shown.children}
+            </SheetScrollView>
+          )}
           {shown.footer ? <View style={[styles.footer, { paddingBottom: spacing.md + insets.bottom }]}>{shown.footer}</View> : null}
         </SwipeDismissCard>
         </KeyboardAvoid>
@@ -188,6 +201,8 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.glassBorder,
       maxHeight: '88%',
     },
+    sheetFill: { height: '88%' },
+    body: { flex: 1, minHeight: 0 },
     header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.xs },
     back: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xs, minHeight: 44, justifyContent: 'center' },
     backText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },

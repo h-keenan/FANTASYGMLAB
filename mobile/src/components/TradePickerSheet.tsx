@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { FlatList, Keyboard, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import Icon from './Icon';
-import { useReducedMotion } from 'react-native-reanimated';
 
 import AppText from './AppText';
 import Button from './Button';
@@ -10,7 +8,7 @@ import DraftPickAssetRow from './DraftPickAssetRow';
 import Input from './Input';
 import PlayerIdentityRow from './PlayerIdentityRow';
 import SegmentedTabBar from './SegmentedTabBar';
-import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
+import { Sheet } from './Sheet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import {
   SHEET_CONDITIONS,
@@ -28,9 +26,8 @@ import {
   type SheetFilters,
   type SheetItem,
 } from '../lib/tradeSheetPicker';
-import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import PlayerName from './PlayerName';
-import { SheetCloseButton } from './SheetChrome';
 
 /**
  * The shared trade piece picker (mirrors web-next's TradePickerSheet). Tapping
@@ -98,14 +95,8 @@ export default function TradePickerSheet<T = unknown>({
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  // The sheet is sized from the real window and the top safe area, never from a percentage of a container that a keyboard or a
-  // re-presented Modal can leave shifted: it always sits on the bottom edge and its top never goes under the status bar.
-  const { height: windowHeight } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const sheetHeight = Math.min(Math.round(windowHeight * 0.9), windowHeight - insets.top - 8);
   // A keyboard left open by the search box must not outlive the sheet (or its hidden state): it shoved the Modal's layout up.
   const closeKeyboard = () => Keyboard.dismiss();
-  const reduceMotion = useReducedMotion();
   const [state, dispatch] = useReducer(sheetReducer, undefined, () => {
     const kinds = initialSelected.map((key) => items.find((i) => i.key === key)?.kind);
     return initialSheetState(initialSelected, kinds.length > 0 && kinds.every((k) => k === 'pick') ? 'picks' : 'players', initialFilters);
@@ -144,25 +135,43 @@ export default function TradePickerSheet<T = unknown>({
     infoRestore.current = () => setHidden(false);
   }, []);
 
-  return (
-    <SheetModal visible={!hidden && !hiddenExternal} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={() => (filtersOpen ? dispatch({ type: 'closeFilters' }) : onClose())}>
-      <Pressable style={styles.backdrop} onPress={() => { closeKeyboard(); onClose(); }} accessibilityLabel={`Close ${title}`}>
-        <SwipeDismissCard style={[styles.sheet, { height: sheetHeight }]} onDismiss={() => { closeKeyboard(); onClose(); }} handleOnly testID="trade-picker">
-          <View style={styles.header}>
-            <View style={[styles.dot, { backgroundColor: toneColor }]} />
-            <View style={styles.headerText}>
-              <AppText style={styles.title} numberOfLines={1} accessibilityRole="header">
-                {title}
-              </AppText>
-              {subtitle ? (
-                <AppText style={styles.subtitle}>
-                  {subtitle}
-                </AppText>
-              ) : null}
-            </View>
-            <SheetCloseButton label={`Close ${title}`} onClose={onClose} />
-          </View>
+  // The sticky bar lives in the shared Sheet's footer, above the keyboard and the safe area.
+  const footer = filtersOpen && state.draft ? (
+    <View style={styles.footer}>
+      <Button label="Clear" variant="secondary" onPress={() => dispatch({ type: 'clearDraft' })} />
+      <Button label="Apply" onPress={() => dispatch({ type: 'applyFilters' })} style={styles.footerButton} />
+    </View>
+  ) : single ? undefined : (
+    <View style={styles.footer}>
+      <AppText style={styles.footerCount}>
+        {summary.count} selected
+        {summary.total > 0 ? ` · ${Math.round(summary.total).toLocaleString()}` : ''}
+        {atMax ? ` · max ${max}, remove one to add another` : ''}
+      </AppText>
+      <Button label={applyLabel(state.selected, initialSelected)} onPress={() => onApply(state.selected)} style={styles.footerButton} />
+    </View>
+  );
 
+  return (
+    <Sheet
+      open={!hidden && !hiddenExternal}
+      // Back / swipe / tap outside / the X: the open Filters panel is a step inside the sheet, so it closes first.
+      onClose={() => {
+        if (filtersOpen) {
+          dispatch({ type: 'closeFilters' });
+          return;
+        }
+        closeKeyboard();
+        onClose();
+      }}
+      title={title}
+      description={subtitle}
+      leading={<View style={[styles.dot, { backgroundColor: toneColor }]} />}
+      footer={footer}
+      fill
+      testID="trade-picker"
+    >
+      <>
           {!single && chosen.length > 0 ? (
             <View style={styles.chips} accessibilityLabel="Selected">
               {chosen.map((item) => (
@@ -243,10 +252,6 @@ export default function TradePickerSheet<T = unknown>({
                   ))}
                 </FilterGroup>
               </View>
-              <View style={styles.footer}>
-                <Button label="Clear" variant="secondary" onPress={() => dispatch({ type: 'clearDraft' })} />
-                <Button label="Apply" onPress={() => dispatch({ type: 'applyFilters' })} style={styles.footerButton} />
-              </View>
             </View>
           ) : (
             <>
@@ -318,21 +323,10 @@ export default function TradePickerSheet<T = unknown>({
                   );
                 }}
               />
-              {single ? null : (
-              <View style={styles.footer}>
-                <AppText style={styles.footerCount}>
-                  {summary.count} selected
-                  {summary.total > 0 ? ` · ${Math.round(summary.total).toLocaleString()}` : ''}
-                  {atMax ? ` · max ${max}, remove one to add another` : ''}
-                </AppText>
-                <Button label={applyLabel(state.selected, initialSelected)} onPress={() => onApply(state.selected)} style={styles.footerButton} />
-              </View>
-              )}
             </>
           )}
-        </SwipeDismissCard>
-      </Pressable>
-    </SheetModal>
+      </>
+    </Sheet>
   );
 }
 
@@ -444,21 +438,7 @@ export function TradeSideSummary({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: scrim, justifyContent: 'flex-end' },
-    sheet: {
-      backgroundColor: colors.surface,
-      borderTopLeftRadius: radii.lg,
-      borderTopRightRadius: radii.lg,
-      borderWidth: 1,
-      borderColor: colors.border,
-      overflow: 'hidden',
-    },
-    header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
-    dot: { width: 8, height: 8, borderRadius: 4 },
-    headerText: { flex: 1, minWidth: 0 },
-    title: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
-    subtitle: { fontSize: FS.label, color: colors.textTertiary },
-    close: { width: 44, height: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glassInset },
+    dot: { width: 8, height: 8, borderRadius: 4, marginTop: spacing.sm },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, paddingHorizontal: spacing.lg, paddingBottom: spacing.xs, maxHeight: 112, overflow: 'hidden' },
     sideChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, paddingBottom: spacing.xs },
     chip: {
@@ -501,7 +481,7 @@ function createStyles(colors: ThemeColors) {
     filterChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     filterChip: { minHeight: 44, minWidth: 56, paddingHorizontal: spacing.lg, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
     filterChipText: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textSecondary },
-    footer: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.surface },
+    footer: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     footerCount: { fontSize: FS.label, color: colors.textSecondary },
     footerButton: { flex: 1 },
     side: { minWidth: 0, backgroundColor: colors.glass, borderRadius: radii.md, borderWidth: 1, borderColor: colors.glassBorder, padding: spacing.sm, gap: spacing.xs },

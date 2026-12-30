@@ -18,7 +18,9 @@ import { BACKDROP_FADE_MS, MOTION_MS, REDUCED_FADE_MS, SPRING } from '../lib/mot
 import { createNestedLayerHost, type NestedLayerHost } from '../lib/nestedLayers';
 import { useOverlay } from '../lib/useOverlay';
 import { bannerHosts } from '../lib/simBannerHost';
+import { popupHosts } from '../lib/popupHosts';
 import { BannerSlotContext } from './bannerSlot';
+import ToastOutlet from './ToastOutlet';
 import { DISMISS_FALLBACK_MS, nativeDismissals } from '../lib/nativeDismissals';
 import { SheetClosingContext } from './HoldWhileClosing';
 import { SHEET_PROFILE, SHEET_SCROLL_TOP_TOLERANCE_PX, classifySheetGesture, resolveSheetRelease, sheetDragPosition, type SheetGestureProfile } from '../lib/sheetGesture';
@@ -257,8 +259,12 @@ export function SheetModal({
   useEffect(() => {
     if (nested || !visible) return undefined;
     bannerHosts.register(layerId);
-    return () => bannerHosts.unregister(layerId);
-  }, [nested, visible, layerId]);
+    popupHosts.set(layerId, myHost);
+    return () => {
+      bannerHosts.unregister(layerId);
+      popupHosts.delete(layerId);
+    };
+  }, [nested, visible, layerId, myHost]);
   // Held by an owner that dropped it, but nested: it is a layer of its host's Modal with no Modal (so no onDismiss) of its own, so it is gone at once.
   useEffect(() => {
     if (nested && hold?.closing) hold.dismissed();
@@ -305,6 +311,8 @@ export function SheetModal({
               {layer.node as React.ReactNode}
             </View>
           ))}
+          {/* Last, so a notice is above the sheet and any nested pop-up (lib/toastPortal.ts). */}
+          <ToastOutlet who={layerId} />
         </GestureHandlerRootView>
       </NestedLayerContext.Provider>
       </ModalSafeArea>

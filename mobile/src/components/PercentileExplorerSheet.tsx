@@ -9,7 +9,7 @@ import EmptyState from './EmptyState';
 import Input from './Input';
 import PlayerAvatar from './PlayerAvatar';
 import SegmentedTabBar from './SegmentedTabBar';
-import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissSheet';
+import { Sheet } from './Sheet';
 import Tabs from './Tabs';
 import { percentileTabs } from '../lib/sheetTabs';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -34,9 +34,8 @@ import {
   type PercentileExplorerResponse,
 } from '../lib/percentileExplorer';
 import { ordinal, percentileColor } from '../lib/percentile';
-import { radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import ErrorState from './ErrorState';
-import { SheetCloseButton } from './SheetChrome';
 import Icon from './Icon';
 
 const LANE_STEP = 74;
@@ -62,7 +61,6 @@ export default function PercentileExplorerSheet({
   leagueId,
   onClose,
   onOpenPlayer,
-  inline = false,
 }: {
   playerId: string;
   statKey: string;
@@ -71,8 +69,6 @@ export default function PercentileExplorerSheet({
   leagueId?: string | null;
   onClose: () => void;
   onOpenPlayer: (player: ExplorerPlayer) => void;
-  /** Draw as a full-size panel in the caller's own Modal instead of presenting a second Modal. Required when the caller is itself inside a Modal: a Modal nested in a Modal leaves a dead touch layer on iOS when the parent is hidden or dismissed. */
-  inline?: boolean;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -284,17 +280,40 @@ export default function PercentileExplorerSheet({
 
   const bucketShown = showAllBucket ? bucket.slice(0, LIST_CAP) : bucket.slice(0, LIST_PREVIEW);
 
-  const panel = (
-      <View style={[styles.backdrop, inline ? StyleSheet.absoluteFillObject : null]} testID="percentile-explorer">
-        <SwipeDismissCard style={styles.card} onDismiss={onClose}>
-          <View style={styles.headerRow}>
-            <View style={styles.headerText}>
-              <AppText style={styles.title}>{metric.label} Percentile Explorer</AppText>
-              <AppText style={styles.hint}>Drag across the chart or tap a bar to see who sits there.</AppText>
+  // The pinned head-to-head is the sheet's sticky footer.
+  const footer =
+    view === 'chart' && me && data && left && right ? (
+      <View testID="pe-pinned">
+              <View style={styles.compare}>
+                {side(left)}
+                <View style={styles.delta}>
+                  <PressableScale style={styles.swap} onPress={() => setSwapped((value) => !value)} accessibilityLabel="Swap comparison">
+                    <Icon name="swap" size="md" color={colors.textSecondary} />
+                  </PressableScale>
+                  <AppText style={styles.deltaValue}>{formatExplorerDelta(left.value, right.value, data.format)}</AppText>
+                  <AppText style={styles.deltaLabel}>vs comparison</AppText>
+                  {median != null ? (
+                    <AppText style={styles.deltaLabel} testID="pe-median">
+                      Median {formatExplorerValue(median, data.format)}
+                    </AppText>
+                  ) : null}
+                </View>
+                {side(right)}
+              </View>
             </View>
-            <SheetCloseButton label="Close percentile explorer" onClose={onClose} />
-          </View>
-          <SheetScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">
+    ) : undefined;
+
+  // The shared Sheet owns the keyboard lift, tap outside, swipe and Back; inside a pop-up's Modal it nests as a layer by itself.
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={`${metric.label} Percentile Explorer`}
+      description="Drag across the chart or tap a bar to see who sits there."
+      footer={footer}
+      testID="percentile-explorer"
+    >
+      <View>
             <SegmentedTabBar
               scrollable
               options={metrics.map((m) => ({ key: m.key, label: m.label }))}
@@ -484,56 +503,13 @@ export default function PercentileExplorerSheet({
                 />
               </>
             ) : null}
-          </SheetScrollView>
-          {view === 'chart' && me && data && left && right ? (
-            <View style={styles.pinned}>
-              <View style={styles.compare}>
-                {side(left)}
-                <View style={styles.delta}>
-                  <PressableScale style={styles.swap} onPress={() => setSwapped((value) => !value)} accessibilityLabel="Swap comparison">
-                    <Icon name="swap" size="md" color={colors.textSecondary} />
-                  </PressableScale>
-                  <AppText style={styles.deltaValue}>{formatExplorerDelta(left.value, right.value, data.format)}</AppText>
-                  <AppText style={styles.deltaLabel}>vs comparison</AppText>
-                  {median != null ? (
-                    <AppText style={styles.deltaLabel} testID="pe-median">
-                      Median {formatExplorerValue(median, data.format)}
-                    </AppText>
-                  ) : null}
-                </View>
-                {side(right)}
-              </View>
-            </View>
-          ) : null}
-        </SwipeDismissCard>
-      </View>
-  );
-  if (inline) return panel;
-  return (
-    <SheetModal visible animationType="slide" transparent onRequestClose={onClose}>
-      {panel}
-    </SheetModal>
+</View>
+    </Sheet>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    backdrop: { flex: 1, backgroundColor: scrim, justifyContent: 'flex-end' },
-    card: {
-      backgroundColor: colors.surface,
-      borderTopLeftRadius: radii.lg,
-      borderTopRightRadius: radii.lg,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      minHeight: sheetHeight.min,
-      maxHeight: sheetHeight.max,
-      padding: spacing.lg,
-    },
-    scroll: { flexGrow: 0, flexShrink: 1 },
-    headerRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: spacing.md },
-    headerText: { flex: 1, paddingRight: spacing.md },
-    close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginTop: -spacing.sm, marginRight: -spacing.sm },
-    title: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     hint: { fontSize: FS.label, color: colors.textTertiary, marginTop: 2 },
     controlGap: { height: spacing.sm },
     skeleton: { height: 260, marginTop: spacing.md, borderRadius: radii.md, backgroundColor: colors.surface, opacity: 0.6 },
@@ -578,8 +554,7 @@ function createStyles(colors: ThemeColors) {
     rowValue: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
     more: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     moreText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
-    pinned: { paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.cardBorder },
-    compare: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
+        compare: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
     side: { flex: 1, padding: spacing.sm, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: radii.md, backgroundColor: colors.surface },
     sideId: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 },
     sideName: { flex: 1, fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },

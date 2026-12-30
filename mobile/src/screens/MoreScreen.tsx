@@ -1081,7 +1081,7 @@ export default function MoreScreen({ navigation, route }: Props) {
       </ScrollView>
       <ReportProblemSheet open={reporting} onClose={() => setReporting(false)} screen="more" />
 
-      <ModalFormCard visible={relinkOpen} onClose={() => setRelinkOpen(false)}>
+      <ModalFormCard visible={relinkOpen} onClose={() => setRelinkOpen(false)} dirty={relinkText.trim().length > 0}>
         <ModalFormTitle>Sleeper username</ModalFormTitle>
         <ModalFormHint>Use your Sleeper username, not your display name or email.</ModalFormHint>
         <Input
