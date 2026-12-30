@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
@@ -11,6 +11,7 @@ import { ListRow, Surface } from "@/components/ui/kit";
 import { ValueRing } from "@/components/ValueRing";
 import { Tag } from "@/components/ui/Tag";
 import { api } from "@/lib/api";
+import { createLessonSaver, LESSON_SAVE_FAILED } from "@/lib/lessonProgress";
 import {
   EXAMPLE_LABEL,
   TRY_IT_LABEL,
@@ -102,6 +103,8 @@ export function LessonView({ lessonKey, leagueCode }: { lessonKey: string; leagu
   const [picked, setPicked] = useState<string | null>(null);
   // Said when the answer could not be saved: the lesson itself still works, but the person should know it will not show as done.
   const [saveFailed, setSaveFailed] = useState(false);
+  // One saver per lesson: the first pick saves, a failed save is tried again on the next pick.
+  const saver = useMemo(() => createLessonSaver(() => api.putLearnProgress(lessonKey), setSaveFailed), [lessonKey]);
   if (!lesson) {
     return (
       <main className="page-shell">
@@ -114,10 +117,7 @@ export function LessonView({ lessonKey, leagueCode }: { lessonKey: string; leagu
   const query = leagueCode ? `?league=${encodeURIComponent(leagueCode)}` : "";
 
   const choose = (key: string) => {
-    if (picked === null) {
-      setSaveFailed(false);
-      void api.putLearnProgress(lesson.key).catch(() => setSaveFailed(true));
-    }
+    saver.onPick();
     setPicked(key);
   };
   const advance = () => {
@@ -152,7 +152,7 @@ export function LessonView({ lessonKey, leagueCode }: { lessonKey: string; leagu
               <p className="text-sm" style={muted}>{lesson.tryIt.hint}</p>
             ) : null}
             {saveFailed ? (
-              <p role="status" className="text-sm" style={muted}>Your progress did not save. You can keep going; this lesson may not show as done.</p>
+              <p role="status" className="text-sm" style={muted}>{LESSON_SAVE_FAILED}</p>
             ) : null}
           </div>
         </Surface>

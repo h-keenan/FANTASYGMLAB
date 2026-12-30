@@ -198,6 +198,7 @@ export const IDENTICAL = [
   "playerNameDisplay.ts",
   "pqvContext.ts",
   "sampleLeague.ts",
+  "lessonProgress.ts",
   "sessionTab.ts",
   "sheetTabs.ts",
   "simAsOf.ts",
