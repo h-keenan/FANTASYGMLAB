@@ -17,6 +17,7 @@ import os
 import sys
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
+from urllib.parse import urlparse
 
 from modules.sim import league_core as core
 from modules.sim.league_store import LeagueStore, ServiceRoleLeagueBackend
@@ -32,9 +33,8 @@ def real_pool_loader() -> core.PoolLoader:
 
 
 def real_store(environ: Mapping[str, str]) -> LeagueStore:
-    from modules.auth_supabase import normalize_supabase_project_url
-
-    url = normalize_supabase_project_url(environ.get("SUPABASE_URL", ""))
+    parsed = urlparse(environ.get("SUPABASE_URL", "").strip())  # a pasted .../rest/v1 URL reduces to the project origin
+    url = f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme and parsed.netloc else ""
     key = environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
     if not url or not key:
         raise SimStoreError("Supabase tables are not set up yet.")
