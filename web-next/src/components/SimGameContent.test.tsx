@@ -169,6 +169,33 @@ describe("SimGameContent", () => {
     expect(await screen.findByRole("tab", { name: /Trades/ })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("the open game is kept in the address, and the browser's Back (the address losing it) goes to the hub without reopening", async () => {
+    window.history.replaceState(null, "", "/gm-game");
+    mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
+    mocked.getSimInbox.mockResolvedValue({ ok: true, reason: "", items: [] });
+    mocked.getSimLeague.mockResolvedValue({ ok: true, reason: "", teams: [], standings: [] });
+    mocked.getSimGameTeam.mockResolvedValue({ ok: true, reason: "", players: [] });
+    const view = render(<SimGameContent openGameId="" />);
+    await openFirstGame();
+    expect(await screen.findByTestId("sim-home")).toBeInTheDocument();
+    expect(window.location.search).toBe("?game=g1");
+    // The page's search params catch up with the address: still the same open game, no second open.
+    view.rerender(<SimGameContent openGameId="g1" />);
+    expect(screen.getByTestId("sim-home")).toBeInTheDocument();
+    expect(mocked.getSimGame).toHaveBeenCalledTimes(1);
+    // Browser Back: the address loses the game.
+    window.history.replaceState(null, "", "/gm-game");
+    view.rerender(<SimGameContent openGameId="" />);
+    expect(await screen.findByRole("button", { name: /Open game/ })).toBeInTheDocument();
+    expect(screen.queryByTestId("sim-home")).toBeNull();
+    expect(mocked.getSimGame).toHaveBeenCalledTimes(1);
+    // Forward: the address names the game again and it reopens once.
+    window.history.replaceState(null, "", "/gm-game?game=g1");
+    view.rerender(<SimGameContent openGameId="g1" />);
+    expect(await screen.findByTestId("sim-home")).toBeInTheDocument();
+    expect(mocked.getSimGame).toHaveBeenCalledTimes(2);
+  });
+
   it("Make an offer never shows an empty partner list: a failed or reasoned league load says why and retries", async () => {
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
     mocked.getSimInbox.mockResolvedValue({ ok: true, reason: "", items: [] });

@@ -66,6 +66,7 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { DifficultyTiles, SetupCard, SetupField, SetupNote, SetupStepper, SetupStickyBar, SetupSummaryCard, SetupToggleGroup, SetupToggleRow } from "@/components/SimSetupParts";
 import { MotionIn } from "@/components/Motion";
 import { simHubPresets } from "@/lib/simHubPresets";
+import { simGameAddressStep } from "@/lib/simGameAddress";
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from "@/lib/simQueuedClaims";
 import { SIM_DIFFICULTY_FOOTNOTE, SIM_SETUP_STEPS, SIM_SETUP_TABS, simSetupCardSummaries, simSetupChips, simSetupHeadline, type SimSetupTab } from "@/lib/simSetupView";
 import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
@@ -517,13 +518,50 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quickStart, flow.view, options, games]);
 
-  // Deep link /gm-game?game=<id> (a started friend league): open that save once the hub has loaded.
-  const deepOpened = useRef(false);
+  // The open game lives in the address (?game=<id>): a refresh reopens it and the browser's Back from a game goes to the hub
+  // (lib/simGameAddress.ts is the rule). Opening a game from the hub pushes ONE entry; leaving it with the page's own buttons
+  // pops that entry (never pushes another), so Back and Forward never loop. A link that arrives with ?game= opens that save once
+  // the hub has loaded (a started friend league), and Back from it goes to where the link came from.
+  const openId = flow.view === "game" ? flow.gameId ?? "" : "";
+  const prevOpenId = useRef("");
+  const prevAddressGame = useRef(openGameId);
+  const pushedEntry = useRef(false);
+  const openedFor = useRef("");
   useEffect(() => {
-    if (!openGameId || deepOpened.current || flow.view !== "hub") return;
-    deepOpened.current = true;
+    const prev = prevOpenId.current;
+    prevOpenId.current = openId;
+    if (typeof window === "undefined") return;
+    const step = simGameAddressStep({ prevOpen: prev, open: openId, address: window.location.href, pushedByUs: pushedEntry.current, overlayEntries: Boolean((window.history.state as { fgOverlay?: number } | null)?.fgOverlay) });
+    if (step.kind === "push") {
+      window.history.pushState(window.history.state, "", step.url);
+      pushedEntry.current = true;
+    } else if (step.kind === "replace") {
+      window.history.replaceState(window.history.state, "", step.url);
+      if (step.clearsPushed) pushedEntry.current = false;
+    } else if (step.kind === "back") {
+      pushedEntry.current = false;
+      window.history.back();
+    }
+  }, [openId]);
+  useEffect(() => {
+    const before = prevAddressGame.current;
+    prevAddressGame.current = openGameId;
+    if (!openGameId) {
+      openedFor.current = "";
+      // The address lost its game while one is open: the browser's Back. Go to the hub.
+      if (before && openId) {
+        pushedEntry.current = false;
+        dispatch({ type: "hub" });
+        setGameState(null);
+        void refreshList();
+      }
+      return;
+    }
+    if (openGameId === openId || openedFor.current === openGameId || flow.view !== "hub") return;
+    openedFor.current = openGameId;
     void openGame(openGameId);
-  }, [openGameId, flow.view, openGame]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openGameId, flow.view, openId, openGame]);
 
   // ----------------------------------------------------------------- views
   if (flow.view === "loading") {
