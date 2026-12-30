@@ -59,6 +59,11 @@ class GuardedSource:
     def games(self, season):
         return self.inner.games(season)
 
+    def __getattr__(self, name):
+        if name == "public_info" and hasattr(self.inner, "public_info"):  # today's teams and injuries: public, never a result
+            return self.inner.public_info
+        raise AttributeError(name)
+
     def week_snapshot(self, season, week):
         cal = real_clock.week_calendar(self.inner.games(season), season, week, self.rule)
         if cal is None or cal.settle_at is None or self.clock.now < cal.settle_at:

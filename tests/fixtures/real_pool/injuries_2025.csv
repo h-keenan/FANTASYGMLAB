@@ -1,0 +1,90 @@
+season,season_type,game_type,team,week,gsis_id,position,full_name,report_primary_injury,report_status,practice_status
+2025,REG,REG,BAL,5,00-0034796,QB,Lamar Jackson,Hamstring,Out,Did Not Participate In Practice
+2025,REG,REG,BAL,5,00-0039792,WR,Devontez Walker,Oblique,Questionable,Full Participation in Practice
+2025,REG,REG,CAR,5,00-0036555,RB,Chuba Hubbard,Calf,Out,Did Not Participate In Practice
+2025,REG,REG,CAR,5,00-0039356,TE,Ja'Tavion Sanders,Ankle,Out,Did Not Participate In Practice
+2025,REG,REG,DAL,5,00-0035243,RB,Miles Sanders,Knee,Questionable,Did Not Participate In Practice
+2025,REG,REG,DAL,5,00-0036358,WR,CeeDee Lamb,Ankle,Out,Did Not Participate In Practice
+2025,REG,REG,DAL,5,00-0039062,WR,Jonathan Mingo,Knee,Questionable,Limited Participation in Practice
+2025,REG,REG,IND,5,00-0037664,WR,Alec Pierce,Concussion,Out,Did Not Participate In Practice
+2025,REG,REG,LA,5,00-0033110,TE,Tyler Higbee,Hip,Doubtful,Did Not Participate In Practice
+2025,REG,REG,LAC,5,00-0038573,WR,Derius Davis,Knee,Out,Did Not Participate In Practice
+2025,REG,REG,LV,5,00-0039066,TE,Michael Mayer,Concussion,Questionable,Limited Participation in Practice
+2025,REG,REG,LV,5,00-0039338,TE,Brock Bowers,Knee,Questionable,Did Not Participate In Practice
+2025,REG,REG,MIN,5,00-0039923,QB,J.J. McCarthy,Ankle,Out,Did Not Participate In Practice
+2025,REG,REG,NO,5,00-0033357,QB,Taysom Hill,Knee,Questionable,Limited Participation in Practice
+2025,REG,REG,NO,5,00-0036040,TE,Juwan Johnson,Ankle,Questionable,Limited Participation in Practice
+2025,REG,REG,NYG,5,00-0039384,RB,Tyrone Tracy Jr.,Shoulder,Doubtful,Limited Participation in Practice
+2025,REG,REG,SF,5,00-0036259,WR,Jauan Jennings,Ankle,Out,Did Not Participate In Practice
+2025,REG,REG,SF,5,00-0037834,QB,Brock Purdy,Toe,Out,Did Not Participate In Practice
+2025,REG,REG,SF,5,00-0039916,WR,Ricky Pearsall,Knee,Out,Did Not Participate In Practice
+2025,REG,REG,TB,5,00-0031408,WR,Mike Evans,Hamstring,Out,Did Not Participate In Practice
+2025,REG,REG,TB,5,00-0039361,RB,Bucky Irving,Foot,Out,Did Not Participate In Practice
+2025,REG,REG,TEN,5,00-0034837,WR,Calvin Ridley,Knee,Questionable,Limited Participation in Practice
+2025,REG,REG,TEN,5,00-0039032,RB,Tyjae Spears,Ankle,Questionable,Limited Participation in Practice
+2025,REG,REG,WAS,5,00-0035659,WR,Terry McLaurin,Quadricep,Out,Did Not Participate In Practice
+2025,REG,REG,ARI,6,00-0033891,WR,Zay Jones,Knee,Questionable,Limited Participation in Practice
+2025,REG,REG,ARI,6,00-0035228,QB,Kyler Murray,Foot,Questionable,Limited Participation in Practice
+2025,REG,REG,ATL,6,00-0036309,WR,Darnell Mooney,Hamstring,Out,Did Not Participate In Practice
+2025,REG,REG,BAL,6,00-0034796,QB,Lamar Jackson,Hamstring,Out,Did Not Participate In Practice
+2025,REG,REG,BAL,6,00-0039064,WR,Zay Flowers,Shoulder,Questionable,Limited Participation in Practice
+2025,REG,REG,BAL,6,00-0039792,WR,Devontez Walker,Oblique,Out,Did Not Participate In Practice
+2025,REG,REG,BUF,6,00-0033282,WR,Curtis Samuel,Neck,Questionable,Limited Participation in Practice
+2025,REG,REG,BUF,6,00-0038933,TE,Dalton Kincaid,Oblique,Questionable,Limited Participation in Practice
+2025,REG,REG,CAR,6,00-0036555,RB,Chuba Hubbard,Calf,Out,Did Not Participate In Practice
+2025,REG,REG,CAR,6,00-0039356,TE,Ja'Tavion Sanders,Ankle,Questionable,Limited Participation in Practice
+2025,REG,REG,CHI,6,00-0031203,K,Cairo Santos,Thigh,Questionable,Full Participation in Practice
+2025,REG,REG,CHI,6,00-0040126,TE,Colston Loveland,Hip,Questionable,Full Participation in Practice
+2025,REG,REG,CIN,6,00-0036900,WR,Ja'Marr Chase,Illness,Questionable,Did Not Participate In Practice
+2025,REG,REG,DAL,6,00-0035243,RB,Miles Sanders,Knee,Out,Did Not Participate In Practice
+2025,REG,REG,DAL,6,00-0036358,WR,CeeDee Lamb,Ankle,Out,Did Not Participate In Practice
+2025,REG,REG,DAL,6,00-0039062,WR,Jonathan Mingo,Knee,Questionable,Did Not Participate In Practice
+2025,REG,REG,GB,6,00-0029822,K,Brandon McManus,Quadricep,Questionable,Limited Participation in Practice
+2025,REG,REG,GB,6,00-0038124,WR,Christian Watson,Knee,Out,Limited Participation in Practice
+2025,REG,REG,LAC,6,00-0038544,WR,Quentin Johnston,Hamstring,Questionable,Limited Participation in Practice
+2025,REG,REG,LAC,6,00-0038573,WR,Derius Davis,Knee,Out,Did Not Participate In Practice
+2025,REG,REG,LV,6,00-0039338,TE,Brock Bowers,Knee,Out,Did Not Participate In Practice
+2025,REG,REG,NE,6,00-0036328,RB,Antonio Gibson,Knee,Out,Did Not Participate In Practice
+2025,REG,REG,NO,6,00-0033906,RB,Alvin Kamara,Ankle,Questionable,Limited Participation in Practice
+2025,REG,REG,NYG,6,00-0035535,WR,Darius Slayton,Hamstring,Out,Did Not Participate In Practice
+2025,REG,REG,NYJ,6,00-0034521,WR,Allen Lazard,Not injury related - personal matter,Out,Did Not Participate In Practice
+2025,REG,REG,SF,6,00-0036259,WR,Jauan Jennings,Ankle,Questionable,Limited Participation in Practice
+2025,REG,REG,SF,6,00-0037834,QB,Brock Purdy,Toe,Out,Did Not Participate In Practice
+2025,REG,REG,SF,6,00-0039916,WR,Ricky Pearsall,Knee,Out,Did Not Participate In Practice
+2025,REG,REG,TB,6,00-0031408,WR,Mike Evans,Hamstring,Out,Did Not Participate In Practice
+2025,REG,REG,TB,6,00-0033921,WR,Chris Godwin Jr.,Fibula,Out,Did Not Participate In Practice
+2025,REG,REG,TB,6,00-0039361,RB,Bucky Irving,Foot,Out,Did Not Participate In Practice
+2025,REG,REG,TEN,6,00-0035192,K,Joey Slye,Calf,Out,Did Not Participate In Practice
+2025,REG,REG,WAS,6,00-0035659,WR,Terry McLaurin,Quadricep,Out,Did Not Participate In Practice
+2025,REG,REG,WAS,6,00-0035719,WR,Deebo Samuel Sr.,Heel,Questionable,Did Not Participate In Practice
+2025,REG,REG,ARI,7,00-0033891,WR,Zay Jones,Knee,Questionable,Limited Participation in Practice
+2025,REG,REG,ARI,7,00-0035228,QB,Kyler Murray,Foot,Questionable,Limited Participation in Practice
+2025,REG,REG,ATL,7,00-0036309,WR,Darnell Mooney,Hamstring,Questionable,Did Not Participate In Practice
+2025,REG,REG,CHI,7,00-0031203,K,Cairo Santos,Thigh,Out,Did Not Participate In Practice
+2025,REG,REG,CHI,7,00-0036275,RB,D'Andre Swift,Groin,Questionable,Limited Participation in Practice
+2025,REG,REG,CIN,7,00-0034829,TE,Mike Gesicki,Pectoral,Out,Did Not Participate In Practice
+2025,REG,REG,CLE,7,00-0033885,TE,David Njoku,Knee,Out,Did Not Participate In Practice
+2025,REG,REG,DAL,7,00-0039062,WR,Jonathan Mingo,Knee,Questionable,Full Participation in Practice
+2025,REG,REG,GB,7,00-0029822,K,Brandon McManus,Quadricep,Questionable,Did Not Participate In Practice
+2025,REG,REG,GB,7,00-0035700,RB,Josh Jacobs,Illness,Questionable,Full Participation in Practice
+2025,REG,REG,GB,7,00-0038124,WR,Christian Watson,Knee,Out,Limited Participation in Practice
+2025,REG,REG,HOU,7,00-0034775,WR,Christian Kirk,Hamstring,Out,Did Not Participate In Practice
+2025,REG,REG,IND,7,00-0038997,WR,Josh Downs,Concussion,Out,Did Not Participate In Practice
+2025,REG,REG,LA,7,00-0039075,WR,Puka Nacua,Ankle,Out,Did Not Participate In Practice
+2025,REG,REG,LAC,7,00-0038573,WR,Derius Davis,Knee,Questionable,Full Participation in Practice
+2025,REG,REG,LV,7,00-0034960,WR,Jakobi Meyers,Knee,Questionable,Limited Participation in Practice
+2025,REG,REG,LV,7,00-0039338,TE,Brock Bowers,Knee,Doubtful,Limited Participation in Practice
+2025,REG,REG,MIN,7,00-0039923,QB,J.J. McCarthy,Ankle,Questionable,Limited Participation in Practice
+2025,REG,REG,NE,7,00-0031588,WR,Stefon Diggs,Chest,Questionable,Full Participation in Practice
+2025,REG,REG,NYG,7,00-0035535,WR,Darius Slayton,Hamstring,Doubtful,Did Not Participate In Practice
+2025,REG,REG,NYJ,7,00-0037740,WR,Garrett Wilson,Knee,Doubtful,Did Not Participate In Practice
+2025,REG,REG,SF,7,00-0037834,QB,Brock Purdy,Toe,Out,Limited Participation in Practice
+2025,REG,REG,SF,7,00-0039916,WR,Ricky Pearsall,Knee,Out,Did Not Participate In Practice
+2025,REG,REG,TB,7,00-0031408,WR,Mike Evans,Hamstring,Questionable,Full Participation in Practice
+2025,REG,REG,TB,7,00-0033921,WR,Chris Godwin Jr.,Fibula,Out,Did Not Participate In Practice
+2025,REG,REG,TB,7,00-0039361,RB,Bucky Irving,Foot,Out,Did Not Participate In Practice
+2025,REG,REG,TB,7,00-0040129,WR,Emeka Egbuka,Hamstring,Questionable,Limited Participation in Practice
+2025,REG,REG,TEN,7,00-0034837,WR,Calvin Ridley,Hamstring,Out,Did Not Participate In Practice
+2025,REG,REG,WAS,7,00-0030061,TE,Zach Ertz,Shoulder,Questionable,Limited Participation in Practice
+2025,REG,REG,WAS,7,00-0035659,WR,Terry McLaurin,Quadricep,Out,Did Not Participate In Practice
+2025,REG,REG,WAS,7,00-0035719,WR,Deebo Samuel Sr.,Heel,Out,Limited Participation in Practice

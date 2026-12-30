@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from modules import fantasy_stats_source as fss  # noqa: E402
 from modules.sim import real_clock, real_data, real_pool  # noqa: E402
-from modules.sim.league_store import NFL_GAMES, NFL_PLAYERS, NFL_ROSTERS, NFL_WEEK_STATS, InMemoryLeagueBackend  # noqa: E402
+from modules.sim.league_store import NFL_GAMES, NFL_PLAYER_STATUS, NFL_PLAYERS, NFL_ROSTERS, NFL_WEEK_STATS, InMemoryLeagueBackend  # noqa: E402
 from modules.sim.store import CONFLICT, SimStoreError  # noqa: E402
 
 BASE = "https://github.com/nflverse/nflverse-data/releases/download"
@@ -41,7 +41,9 @@ URLS = {
     "players": f"{BASE}/players/players.csv",
     "roster": f"{BASE}/rosters/roster_{{season}}.csv",
     "stats": f"{BASE}/stats_player/stats_player_week_{{season}}.csv.gz",
+    "injuries": f"{BASE}/injuries/injuries_{{season}}.csv",
 }
+REPORT_WORDS = ("Out", "Doubtful", "Questionable")
 USER_AGENT = "Mozilla/5.0 (compatible; data-refresh)"
 MAX_BYTES = 40 * 1024 * 1024
 TIMEOUT = 90.0
@@ -152,6 +154,30 @@ def ingest_roster(backend: Any, raw: bytes, season: int, stamp: str) -> list[str
     return [f"roster {season}: {added} new, {changed} changed"] if added or changed else []
 
 
+def ingest_injuries(backend: Any, raw: bytes, season: int, stamp: str) -> list[str]:
+    """The weekly injury report (``injuries_<season>.csv``) into ``nfl_player_status``: one row per player and week, the words of the report. A
+    player who dropped off a week's list gets his row cleared (an empty status), so an old "Out" never lingers. Only public report words are kept."""
+
+    by_week: dict[int, dict[str, str]] = {}
+    for r in fss.read_csv_bytes(raw):
+        if str(r.get("season_type") or "REG") != "REG" or not r.get("gsis_id"):
+            continue
+        word = str(r.get("report_status") or "").strip()
+        week = real_pool._int(r.get("week"))
+        if week and word in REPORT_WORDS:
+            by_week.setdefault(week, {})[str(r["gsis_id"])] = word
+    pool = real_pool.TablePoolData(backend)
+    added = changed = 0
+    for week in range(1, max(by_week, default=0) + 1):
+        have = {(season, week, r["gsis_id"]): r for r in pool._all(NFL_PLAYER_STATUS, "gsis_id", {"season": str(season), "week": str(week)})}
+        now = by_week.get(week, {})
+        rows = [{"season": season, "week": week, "gsis_id": pid, "status": word, "source": "nflverse", "updated_at": stamp} for pid, word in sorted(now.items())]
+        rows += [{"season": season, "week": week, "gsis_id": k[2], "status": "", "source": "nflverse", "updated_at": stamp} for k, r in sorted(have.items()) if k[2] not in now and r.get("status")]
+        a, c = _upsert(backend, NFL_PLAYER_STATUS, ("season", "week", "gsis_id"), rows, have)
+        added, changed = added + a, changed + c
+    return [f"injuries {season}: {added} new, {changed} changed"] if added or changed else []
+
+
 def save_week(backend: Any, snap: fss.WeekSnapshot, final: bool) -> str:
     """Insert one week's stats. Returns ``new``, ``final`` (the same stats, now that the week is over) or ``same``."""
 
@@ -227,7 +253,8 @@ def run(backend: Any, fetch: Fetch, *, season: int, history: int = HISTORY_YEARS
                       "away_score": "" if g.get("away_score") is None else str(g["away_score"]), "home_score": "" if g.get("home_score") is None else str(g["home_score"]),
                       "gameday": "", "gametime": ""} for g in have]
     for name, key, call in (("players.csv", "players", lambda raw: ingest_players(backend, raw, season, stamp)),
-                            (f"roster_{season}.csv", "roster", lambda raw: ingest_roster(backend, raw, season, stamp))):
+                            (f"roster_{season}.csv", "roster", lambda raw: ingest_roster(backend, raw, season, stamp)),
+                            (f"injuries_{season}.csv", "injuries", lambda raw: ingest_injuries(backend, raw, season, stamp))):
         try:
             raw = fetch(name, URLS[key].format(season=season))
         except (OSError, ValueError, urllib.error.URLError) as exc:

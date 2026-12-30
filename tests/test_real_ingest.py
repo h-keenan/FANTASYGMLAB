@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from modules.sim import real_data, real_pool
-from modules.sim.league_store import NFL_GAMES, NFL_PLAYERS, NFL_ROSTERS, NFL_WEEK_STATS, InMemoryLeagueBackend
+from modules.sim.league_store import NFL_GAMES, NFL_PLAYER_STATUS, NFL_PLAYERS, NFL_ROSTERS, NFL_WEEK_STATS, InMemoryLeagueBackend
 
 REPO = Path(__file__).resolve().parents[1]
 POOL = REPO / "tests" / "fixtures" / "real_pool"
@@ -30,6 +30,7 @@ class Files:
             ingest.URLS["games"]: (WEEK / "games_2024_2025_reg.csv").read_bytes(),
             ingest.URLS["players"]: (POOL / "players.csv").read_bytes(),
             ingest.URLS["roster"].format(season=SEASON): (POOL / "roster_2025.csv").read_bytes(),
+            ingest.URLS["injuries"].format(season=SEASON): (POOL / "injuries_2025.csv").read_bytes(),
             ingest.URLS["stats"].format(season=SEASON): (WEEK / "stats_player_2025_trim.csv.gz").read_bytes(),
             ingest.URLS["stats"].format(season=SEASON - 1): (POOL / "stats_player_week_2024.csv.gz").read_bytes(),
         }
@@ -204,3 +205,31 @@ def test_the_same_stats_first_stored_as_not_final_are_marked_final_in_place():
     assert ingest.save_week(b, snap, False) == "same"
     assert ingest.save_week(b, snap, True) == "final" and [r["final"] for r in b.tables[NFL_WEEK_STATS]] == [True]
     assert ingest.save_week(b, snap, True) == "same"
+
+
+def test_the_injury_report_is_stored_once_cleared_when_a_player_drops_off_and_never_written_twice():
+    backend = InMemoryLeagueBackend()
+    files = Files()
+    first, _ = run(backend, files)
+    assert first["errors"] == [] and any(c.startswith("injuries 2025") for c in first["changes"])
+    rows, _ = backend.select(NFL_PLAYER_STATUS, filters={"season": "2025"})
+    assert {r["status"] for r in rows} == {"Out", "Doubtful", "Questionable"} and all(r["source"] == "nflverse" for r in rows)
+    assert len(rows) == 89
+    again, _ = run(backend, files)
+    assert not any(c.startswith("injuries") for c in again["changes"])  # the same file again writes nothing
+    lines = files.files[ingest.URLS["injuries"].format(season=SEASON)].decode().splitlines()
+    gone = next(i for i, ln in enumerate(lines) if ",Out," in ln and i > 0)
+    pid = lines[gone].split(",")[5]
+    files.files[ingest.URLS["injuries"].format(season=SEASON)] = "\n".join(lines[:gone] + lines[gone + 1:]).encode()
+    third, _ = run(backend, files)
+    assert any(c.startswith("injuries 2025: 0 new, 1 changed") for c in third["changes"]), third
+    week = int(lines[gone].split(",")[4])
+    info = real_data.TableSource(backend).public_info(SEASON, week)
+    assert pid not in info.out  # an old "Out" does not linger
+
+
+def test_only_out_doubtful_and_reserve_count_as_out_and_questionable_does_not():
+    rosters = [{"gsis_id": "a", "team": "KC", "status": "ACT"}, {"gsis_id": "b", "team": "KC", "status": "RES"}, {"gsis_id": "c", "team": "", "status": "CUT"}]
+    status = [{"gsis_id": "a", "status": "Questionable"}, {"gsis_id": "d", "status": "Doubtful"}, {"gsis_id": "e", "status": "Out"}, {"gsis_id": "f", "status": ""}]
+    info = real_data.public_from_rows(rosters, status)
+    assert info.out == {"b": "Reserve", "d": "Doubtful", "e": "Out"} and info.teams == {"a": "KC", "b": "KC"}
