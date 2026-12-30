@@ -8,6 +8,8 @@ import { useDialog } from '../components/DialogHost';
 import { GUEST_SIGN_IN_EXISTING } from '../lib/guestSignOutCopy';
 import {
   ActivityIndicator,
+  AppState,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -43,7 +45,8 @@ import { describeSleeperConnectError } from '../lib/sleeperConnectErrors';
 import { openStoreSubscriptionSettings } from '../lib/storeSubscriptions';
 import { activeTrialEnd } from '../lib/revenuecat';
 import { trialEndLabel } from '../lib/freeTrial';
-import { syncPushToken } from '../lib/pushNotifications';
+import { getPushPermissionState, syncPushToken } from '../lib/pushNotifications';
+import type { PushPermissionState } from '../lib/pushPermissionPrompt';
 import { useOrbClearance } from '../lib/orbLayout';
 import { isShowcaseModeAvailable } from '../lib/showcaseMode';
 import { trackOnboarding } from '../lib/onboardingAnalytics';
@@ -365,6 +368,20 @@ export default function MoreScreen({ navigation, route }: Props) {
       .catch(() => {});
     return () => {
       cancelled = true;
+    };
+  }, []);
+
+  // The phone's own notification permission. When it is denied no toggle here can deliver anything, so say so and open Settings.
+  const [pushPermission, setPushPermission] = useState<PushPermissionState | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const read = () => void getPushPermissionState().then((state) => { if (!cancelled) setPushPermission(state); });
+    read();
+    // Coming back from the phone's Settings re-reads it, so the row disappears once notifications are allowed.
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') read(); });
+    return () => {
+      cancelled = true;
+      sub.remove();
     };
   }, []);
 
@@ -789,6 +806,16 @@ export default function MoreScreen({ navigation, route }: Props) {
 
         <SectionHeading title="Notifications" topGap={16} />
         <Surface padding="none" style={styles.groupCard}>
+          {pushPermission === 'denied' ? (
+            <SettingsRow
+              icon="notifications-off-outline"
+              iconColor={colors.accent}
+              label="Open settings"
+              description="Notifications are turned off for FantasyDesk on this phone. Turn them on there to get alerts."
+              onPress={() => void Linking.openSettings()}
+              showDivider
+            />
+          ) : null}
           {pushCategories ? (
             <>
               <SettingsRow
