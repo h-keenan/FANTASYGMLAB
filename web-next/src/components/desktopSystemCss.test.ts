@@ -23,7 +23,7 @@ describe("desktop system CSS contract", () => {
     expect(css).toContain("--prose-max: 46rem");
     expect(css).toMatch(/\.page-shell \{[^}]*max-width: var\(--prose-max\)/);
     expect(css).toMatch(/\.page-shell-app \{ max-width: var\(--content-max\); \}/);
-    expect(css).not.toContain("page-shell-desk");
+    expect(css).not.toContain("page-shell-wide");
   });
 
   it("steps gutters and gaps to 32/20 from 1024 only", () => {
