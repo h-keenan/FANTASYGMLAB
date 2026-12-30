@@ -716,7 +716,7 @@ export function WaiversContent({
     ) : undefined;
 
   return (
-    <main className="page-shell page-shell-wide">
+    <main className="page-shell page-shell-desk">
       {leagueId ? <PageTabBar family="team" active="waivers" leagueId={leagueId} leagueName={leagueName} /> : null}
       <DeskColumns
         solo={tab === "explore" ? "full" : "prose"}

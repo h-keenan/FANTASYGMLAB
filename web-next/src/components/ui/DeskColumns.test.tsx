@@ -46,7 +46,7 @@ describe("desk CSS", () => {
   });
 
   it("the wide shell only applies from 1024px", () => {
-    expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*\.page-shell\.page-shell-wide \{ max-width: var\(--content-max\); \}\s*\}/);
+    expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*\.page-shell\.page-shell-desk \{ max-width: var\(--content-max\); \}\s*\}/);
   });
 
   it("an empty side collapses and the sticky rail is capped to the window height", () => {

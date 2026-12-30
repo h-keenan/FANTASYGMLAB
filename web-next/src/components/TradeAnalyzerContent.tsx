@@ -1018,7 +1018,7 @@ export function TradeAnalyzerContent({
   const activeTeamLabel = otherTeams.find((t) => t.rosterId === selectedTeamId)?.label ?? "team";
 
   return (
-    <main className="page-shell page-shell-wide">
+    <main className="page-shell page-shell-desk">
       <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_analyzer" primary={footerPrimary} />
       <DeskColumns
         sideSize="wide"

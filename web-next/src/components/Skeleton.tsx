@@ -305,7 +305,7 @@ export type SkeletonLayout = "dashboard" | "list" | "detail" | "cards";
 export function SkeletonPage({ label, layout = "dashboard", family, wide = false }: { label: string; layout?: SkeletonLayout; family?: PageTabFamilyKey; wide?: boolean }) {
   const tabs = family ? pageTabFamily(family).tabs.length : 0;
   return (
-    <main className={wide ? "page-shell page-shell-wide" : "page-shell"} aria-busy="true" data-testid="skeleton-page" data-layout={layout}>
+    <main className={wide ? "page-shell page-shell-desk" : "page-shell"} aria-busy="true" data-testid="skeleton-page" data-layout={layout}>
       <SkeletonRegion label={label} className="flex flex-col gap-[var(--page-gap,1rem)]">
         <SkeletonHeader />
         {tabs > 0 ? <SkeletonTabs count={tabs} /> : null}

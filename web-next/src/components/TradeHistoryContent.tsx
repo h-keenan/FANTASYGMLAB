@@ -104,7 +104,7 @@ function TradeHistoryRow({ outcome }: { outcome: PastTradeOutcome }) {
 
 export function TradeHistoryContent({ data, leagueId, leagueName }: { data: TradeOutcomeHistoryResponse; leagueId?: string | null; leagueName?: string }) {
   return (
-    <main className="page-shell page-shell-wide">
+    <main className="page-shell page-shell-desk">
       {leagueId ? <TradesTabBar leagueId={leagueId} leagueName={leagueName || "League"} active="trade_history" /> : null}
       <header className="flex flex-col gap-1">
         <PageTitle

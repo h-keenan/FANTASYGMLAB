@@ -398,7 +398,7 @@ export function TradeFinderContent({
   }
 
   return (
-    <main className="page-shell page-shell-wide">
+    <main className="page-shell page-shell-desk">
       <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_finder" primary={footerPrimary} />
       <header className="flex flex-col gap-1">
         <PageTitle page="Trade Finder" leagueName={leagueName} />

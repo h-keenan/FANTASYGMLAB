@@ -5736,11 +5736,11 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .myteam-grid > [data-testid="roster-tab"], .myteam-grid > [data-testid="needs-tab"] { grid-column: span 7; }
 }
 
-/* Desktop width (components/ui/DeskColumns.tsx). `.page-shell-wide` is the app width from 1024 only (below it a page is the reading width it
+/* Desktop width (components/ui/DeskColumns.tsx). `.page-shell-desk` is the app width from 1024 only (below it a page is the reading width it
    always was). From 1280 `.desk` is main + side or two columns; below 1280 its wrappers are `display: contents`, so the children stay direct
    children of the shell with the same DOM order and spacing. */
 @media (min-width: 1024px) {
-  .page-shell.page-shell-wide { max-width: var(--content-max); }
+  .page-shell.page-shell-desk { max-width: var(--content-max); }
 }
 .desk, .desk-main, .desk-side, .desk-foot { display: contents; }
 /* A placeholder for a side column: only loading skeletons use it, so a phone never gets the extra block. */

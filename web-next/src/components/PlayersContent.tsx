@@ -350,7 +350,7 @@ export function PlayersContent({
   const pickSeasons = useMemo(() => groupPicksBySeason(visibleDraftPicks(picks, "league", "")), [picks]);
 
   return (
-    <main className="page-shell page-shell-wide">
+    <main className="page-shell page-shell-desk">
       {leagueId ? <PageTabBar family="team" active="players" leagueId={leagueId} leagueName={leagueName} /> : null}
       <DeskColumns
         main={

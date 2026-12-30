@@ -120,7 +120,7 @@ describe("WaiversContent", () => {
   it("is the wide shell, with the board in the main column and the shortlists after it in the side column", () => {
     renderOpen(<WaiversContent leagueName="L" data={BASE_RESPONSE} />);
     const main = screen.getByRole("main");
-    expect(main.className).toContain("page-shell-wide");
+    expect(main.className).toContain("page-shell-desk");
     const desk = main.querySelector(".desk");
     expect(desk).not.toBeNull();
     expect(Array.from(desk!.children).map((el) => el.className)).toEqual(expect.arrayContaining(["desk-main", "desk-side"]));
