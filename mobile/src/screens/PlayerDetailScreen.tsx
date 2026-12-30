@@ -1463,6 +1463,9 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       onByeThisWeek={quickViewQuery.data?.identity?.on_bye_this_week ?? false}
       unavailable={quickViewQuery.data?.identity?.availability?.unavailable ?? false}
       rookie={rookieBadge(quickViewQuery.data?.bio)}
+      // Overall and position rank are on the page without a tap, as on the website's header.
+      overallRank={rank.overall_rank}
+      positionRank={rank.position_rank}
       overallRating={overallRating}
       ringColor={overallRating !== null ? overallRatingColor(overallRating, colors) : colors.accent}
       usageTrend={model?.usage_trend ?? null}
