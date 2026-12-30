@@ -13,6 +13,7 @@ ranked league opens for sign-up every Monday; AI GMs hold the empty seats so it 
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import os
 import re
 import secrets
@@ -32,7 +33,7 @@ from modules.sim.game_setup import build_snapshot, pick_round
 from modules.sim.game_state import Emitter, GameState
 from modules.sim.game_store import GameConflict
 from modules.sim.game_types import GameError, GameSettings, GameSnapshot
-from modules.sim.league_store import EPOCH, LeagueStore, iso, parse_time
+from modules.sim.league_store import EPOCH, GONE, LeagueStore, iso, parse_time
 from modules.sim.names import clean_name
 from modules.sim.store import SimStoreError
 
@@ -199,6 +200,8 @@ def leave_league(store: LeagueStore, league_id: str, user_id: str, now: datetime
     row = store.get(league_id)
     if row is None:
         return reply("league_not_found")
+    if row.get("variant") == "private":  # a friend league is left from its lobby (friend_league.leave_started)
+        return reply("league_not_found") if store.member(league_id, user_id) is None else reply("leave_from_lobby")
     if store.member(league_id, user_id) is None:
         return reply("not_member")
     if signup_closed(row, now):
@@ -213,11 +216,12 @@ def report_name(store: LeagueStore, league_id: str, user_id: str, tid: str, reas
 
     if reason not in REPORT_REASONS:
         raise ValueError("Pick a reason.")
-    if store.get(league_id) is None:
+    found = store.get(league_id)
+    if found is None:
         return reply("league_not_found")
     members = store.members([league_id])[league_id]
-    if members_only and not any(str(m["user_id"]) == user_id for m in members):
-        return reply("not_member")
+    if members_only and not any(str(m["user_id"]) == user_id and m.get("status") not in GONE for m in members):
+        return reply("league_not_found" if found.get("variant") == "private" else "not_member")
     target = next((m for m in members if m.get("tid") and str(m["tid"]) == tid), None)
     if target is None or str(target["user_id"]) == user_id:
         return reply("not_reportable")  # an AI GM's name comes from us, and your own is yours
@@ -231,10 +235,21 @@ def report_name(store: LeagueStore, league_id: str, user_id: str, tid: str, reas
 # ------------------------------------------------------------ start + draft
 
 
+def seat_order(league: Mapping[str, Any], members: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Who sits where. A ranked league deals the seats in sign-up order. A friend league draws them by lot (a fixed function of its
+    seed and the account, so a rerun after a crash deals the same seats), because there the host would otherwise always pick first."""
+
+    seated = signup_order([m for m in members if m.get("status", "active") not in GONE])[:int(league["teams"])]
+    if league.get("variant") != "private":
+        return seated
+    return sorted(seated, key=lambda m: hashlib.sha256(f"{league['seed']}:{m['user_id']}".encode()).hexdigest())
+
+
 def league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]], pool_loader: PoolLoader) -> GameSnapshot:
     """The frozen players, schedule and teams: the people in sign-up order, then the AI GMs."""
 
-    settings = GameSettings.parse({"teams": int(league["teams"]), "user_slot": 1, "auto_lineup": False})
+    # A friend league carries its host's choices on the row; a ranked league has none and plays the defaults, as it always did.
+    settings = GameSettings.parse({**(league.get("settings") or {}), "teams": int(league["teams"]), "user_slot": 1, "auto_lineup": False})
     pool = pool_loader(settings)
     snap = build_snapshot(pool.rows, pool.bye_weeks, settings, int(league["seed"]), user_team_name=str(members[0]["team_name"]),
                           scoring_model=default_model().model_id, notes=pool.notes)
@@ -283,7 +298,7 @@ def start_league(store: LeagueStore, league: Mapping[str, Any], now: datetime, p
     """Sign-up closed: seat the people, draft, open week 1. Idempotent and crash safe (a rerun finds the log it already wrote)."""
 
     lid = str(league["id"])
-    members = signup_order(store.members([lid])[lid])[:int(league["teams"])]
+    members = seat_order(league, store.members([lid])[lid])
     if len(members) < MIN_START_HUMANS:
         store.set_league(lid, {"status": "cancelled", "next_due_at": None, "locked_until": EPOCH})
         return "cancelled"
@@ -373,12 +388,12 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
     return "busy"
 
 
-def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader) -> dict[str, Any]:
+def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open_weekly: bool = True) -> dict[str, Any]:
     """One timer pass (the server runs it every minute): open the week's league, then for every league that is due and not leased
     start it or play one week. A league moves at most one step per pass and a failure in one never stops the others."""
 
     out: dict[str, Any] = {"opened": None, "started": [], "ticked": [], "errors": []}
-    made = ensure_weekly_league(store, now)
+    made = ensure_weekly_league(store, now) if open_weekly else None  # off when only friend leagues are switched on
     if made:
         out["opened"] = made["id"]
     for league in store.claim_due(now, LEASE_SECONDS):
@@ -394,6 +409,12 @@ def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader) -> dict
 
     swept = league_results.finalize_pass(store, now)  # ranks: results of every finished ranked league, backfilling older ones
     out["ranks"] = {"finalized": swept["finalized"], "ready": swept["ready"]}
+    from modules.sim import daily_core, daily_play  # late, like league_results
+
+    if daily_core.daily_enabled():  # Daily Seasons that counted but whose rank row was missed (a crash, tables set up late)
+        from modules.sim.daily_store import DailyStore
+
+        out["daily_ledger"] = daily_play.sweep_ledger(DailyStore(store.b), now)
     out["errors"].extend(swept["errors"])
     return out
 
@@ -468,8 +489,8 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
     if league is None:
         return reply("league_not_found")
     member = store.member(league_id, user_id)
-    if member is None or member.get("status") == "left":
-        return reply("not_member")
+    if member is None:
+        return reply("league_not_found" if league.get("variant") == "private" else "not_member")  # a friend league answers a stranger as if it did not exist
     if kind == "draft_queue":
         if signup_closed(league, now):
             return reply("league_started")

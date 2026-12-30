@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 from urllib.parse import urlparse
 
+from modules.sim import friend_league
 from modules.sim import league_core as core
 from modules.sim.league_store import LeagueStore, ServiceRoleLeagueBackend
 from modules.sim.store import SimStoreError
@@ -45,16 +46,23 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
          pool_loader: core.PoolLoader | None = None, now: Callable[[], datetime] | None = None, out: Any = None) -> int:
     env = environ if environ is not None else os.environ
     out = out or sys.stdout
-    if not core.leagues_enabled(env):
+    ranked, friends = core.leagues_enabled(env), friend_league.enabled(env)  # either flag keeps the clock running
+    if not (ranked or friends):
         print(json.dumps({"enabled": False}), file=out)
         return 0
     try:
         league_store = store or real_store(env)
         league_store.ready()
-        result = core.run_pass(league_store, (now or (lambda: datetime.now(timezone.utc)))(), pool_loader or real_pool_loader())
+        moment = (now or (lambda: datetime.now(timezone.utc)))()
+        result = core.run_pass(league_store, moment, pool_loader or real_pool_loader(), open_weekly=ranked)
     except SimStoreError:
         print(json.dumps({"enabled": True, "error": "league tables are not available yet"}), file=out)
         return 1
+    if friends:
+        try:
+            result["hosts_passed"] = friend_league.settle_hosts(league_store, moment)
+        except SimStoreError:  # a friend-league table or column that is not there yet never stops the leagues that just ticked
+            result["hosts_passed"] = 0
     print(json.dumps({"enabled": True, **result}), file=out)
     return 1 if result["errors"] else 0
 

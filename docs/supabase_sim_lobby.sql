@@ -41,3 +41,47 @@ revoke all on public.sim_lobby_members from anon, authenticated;
 alter table public.sim_lobbies add column if not exists started_at timestamptz;
 alter table public.sim_lobbies add column if not exists seed bigint;
 alter table public.sim_lobby_members add column if not exists game_id uuid;
+
+-- Friend leagues on the shared engine (SIM_FRIEND_SHARED_ENABLED; modules/sim/friend_league.py). Safe to re-run, and a lobby row
+-- that never gets these columns keeps working exactly as before (own copy of the league per member).
+--
+--   settings      the host's chosen league settings (scoring, tight end premium, superflex, ...), null = the defaults
+--   settings_rev  bumped by every host edit, so two edits at once cannot overwrite each other
+--   engine        null = the original behaviour (every member gets their own save); 'shared' = one shared league, written in the same
+--                 update that sets started_at
+--   league_id     the shared league (its id is this lobby's id)
+alter table public.sim_lobbies add column if not exists settings jsonb;
+alter table public.sim_lobbies add column if not exists settings_rev integer not null default 0;
+alter table public.sim_lobbies add column if not exists engine text;
+alter table public.sim_lobbies add column if not exists league_id uuid;
+alter table public.sim_lobby_members add column if not exists draft_queue jsonb not null default '[]'::jsonb;  -- sealed: copied into the league at the start
+
+do $$
+begin
+    if not exists (select 1 from pg_constraint where conname = 'sim_lobbies_engine_check') then
+        alter table public.sim_lobbies add constraint sim_lobbies_engine_check check (engine is null or engine in ('shared'));
+    end if;
+end $$;
+
+-- A shared lobby's seats freeze at the start: nobody can be added after the start flip, so the league the start copies is complete.
+-- The share lock on the lobby row makes a join and the flip happen one after the other, never both. (Deletes are not blocked: an
+-- account deletion cascades through this table and must always work.)
+create or replace function public.sim_lobby_members_frozen() returns trigger
+language plpgsql as $$
+declare
+    locked record;
+begin
+    select started_at, engine into locked from public.sim_lobbies where id = new.lobby_id for share;
+    if found and locked.started_at is not null and locked.engine = 'shared' then
+        raise exception 'lobby_started' using errcode = 'P0001';
+    end if;
+    return new;
+end $$;
+
+drop trigger if exists sim_lobby_members_frozen on public.sim_lobby_members;
+create trigger sim_lobby_members_frozen before insert on public.sim_lobby_members
+    for each row execute function public.sim_lobby_members_frozen();
+
+-- Account deletion: sim_lobbies.host_user_id and sim_lobby_members.user_id both cascade, so a deleted host takes their lobby row (and its
+-- member rows) with them. A STARTED shared lobby has already copied everything into sim_leagues / sim_league_members, which hold no
+-- foreign key to the lobby, so the league keeps going for the others (docs/supabase_sim_friend_leagues.sql).

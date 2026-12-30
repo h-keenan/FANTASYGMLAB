@@ -13,10 +13,11 @@ from typing import Any, Callable
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 
+from modules.sim import friend_league
 from modules.sim import league_core as core
 from modules.sim import league_results as results
 from modules.sim import league_views as views
-from modules.sim.league_store import NOT_READY, LeagueStore
+from modules.sim.league_store import GONE, NOT_READY, LeagueStore
 from modules.sim.store import SimStoreError
 
 
@@ -102,7 +103,9 @@ def add_league_routes(
         uid, s = uid_of(user), store()
         out = core.join_league(s, league_id, uid, str((body or {}).get("team_name") or ""), now())
         row, members = loaded(s, league_id)
-        out["league"] = views.summary(row, members, uid) if row is not None else None
+        private = row is not None and row.get("variant") == "private"  # a friend league shows nothing to someone who is not in it
+        inside = any(str(m["user_id"]) == uid and m.get("status") not in GONE for m in members)
+        out["league"] = views.summary(row, members, uid) if row is not None and (inside or not private) else None
         return out
 
     @router.post("/leagues/{league_id}/leave")
@@ -115,10 +118,13 @@ def add_league_routes(
     def league_home(league_id: str, user: dict[str, Any] = Depends(require_user)):
         uid, s = uid_of(user), store()
         row, members = loaded(s, league_id)
-        if row is None or not any(str(m["user_id"]) == uid for m in members) and row["status"] != "open":
+        inside = any(str(m["user_id"]) == uid and m.get("status") not in GONE for m in members)
+        private = row is not None and row.get("variant") == "private"  # a friend league is only ever shown to its members, one answer otherwise
+        if row is None or not inside and (row["status"] != "open" or private):
             return core.reply("league_not_found")
+        extras = {"friend": friend_league.league_extras(row, members, uid, s)} if private else {}
         if row["status"] in ("open", "cancelled"):
-            return core.reply(league=views.summary(row, members, uid), lobby=views.lobby(row, members, uid))
+            return core.reply(league=views.summary(row, members, uid), lobby=views.lobby(row, members, uid), **extras)
         snap = core.get_snapshot(s, league_id)
         reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
         out = views.home(row, members, uid, snap, s.load_state(league_id, snap), reported)
@@ -126,7 +132,7 @@ def add_league_routes(
             out["result"] = results.league_result(s, row, uid)
         except SimStoreError:  # the rank tables are not set up: the league page still works, it just has no result yet
             out["result"] = None
-        return core.reply(**out)
+        return core.reply(**out, **extras)
 
     @router.get("/leagues/{league_id}/lineup")
     @guarded

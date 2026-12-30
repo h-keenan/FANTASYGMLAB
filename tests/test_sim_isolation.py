@@ -36,6 +36,7 @@ FILE_EXTRA_THIRD_PARTY = {
     "api.py": {"fastapi", "pydantic"},
     "game_api.py": {"fastapi", "pydantic"},
     "league_api.py": {"fastapi"},
+    "daily_api.py": {"fastapi"},
     "backend.py": {"requests"},
 }
 FILE_REAL_MODULES = {

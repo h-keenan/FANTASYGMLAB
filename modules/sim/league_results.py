@@ -5,7 +5,7 @@ opaque public id. It can be run any number of times, by any number of workers, i
 the rows that are missing, and the league is marked done (``results_at``) last. Points are never kept as a running total: every rank
 is folded from the rows (``league_ranks.fold_user``), so a retry cannot count a league twice.
 
-Result rows carry a ``kind`` ('league' today) and a ``source_key`` so another source of points can sit in the same table later.
+Result rows carry a ``kind`` ('league' or 'daily') and a ``source_key`` so another source of points can sit in the same table later.
 Totals are folded over every kind; the profile's league counts, titles, best finish, best grade and league badges read ``kind='league'``.
 """
 
@@ -22,10 +22,12 @@ from modules.sim import league_ranks as ranks
 from modules.sim.game_engine import standing_rows
 from modules.sim.game_state import GameState, apply_event
 from modules.sim.league_store import LeagueStore, iso, parse_time
-from modules.sim.names import name_allowed
+from modules.sim.daily_store import DailyStore
+from modules.sim.name_flags import load_flags
 from modules.sim.store import SimStoreError
 
 KIND_LEAGUE = "league"
+KIND_DAILY = "daily"
 PUBLIC_ID = re.compile(r"[A-Za-z0-9_-]{8,32}")
 DRAFT_EVENTS = ("draft_complete", "league_start", "midseason_start")
 LEADERBOARD_MAX = 100
@@ -186,8 +188,12 @@ class Board:
         for r in rows:
             self.by_user[str(r["user_id"])].append(r)
         self.fold = {u: ranks.fold_user(rs, self.calendar, self.active) for u, rs in self.by_user.items()}
-        seasons = [s for f in self.fold.values() for s in f["seasons"]]
-        self.live = max(seasons) if seasons else None  # the season whose results are arriving now
+        # The season whose results are arriving now. League results decide it, exactly as before daily results existed: a Daily Season
+        # pays into the season of its day, and those rows arrive while the previous season's leagues are still playing, so letting
+        # them move "this season" would flip it weeks early. With no league result at all (a new game, daily only) the daily rows decide.
+        league_seasons = [int(r["season"]) for r in rows if r["kind"] == KIND_LEAGUE]
+        every = [s for f in self.fold.values() for s in f["seasons"]]
+        self.live = max(league_seasons) if league_seasons else (max(every) if every else None)
 
     def closed(self, season: int) -> bool:
         return season < self.calendar and season not in self.active
@@ -195,8 +201,14 @@ class Board:
     def leagues(self, user_id: str) -> list[dict[str, Any]]:
         return [r for r in self.by_user.get(user_id, []) if r["kind"] == KIND_LEAGUE]
 
+    def dailies(self, user_id: str) -> list[dict[str, Any]]:
+        return [r for r in self.by_user.get(user_id, []) if r["kind"] == KIND_DAILY]
+
     def titles(self, user_id: str) -> int:
         return sum(1 for r in self.leagues(user_id) if r["playoff_result"] == "champion")
+
+    def daily_titles(self, user_id: str) -> int:
+        return sum(1 for r in self.dailies(user_id) if r["playoff_result"] == "champion")
 
     def season_entries(self) -> list[dict[str, Any]]:
         out = []
@@ -225,45 +237,19 @@ class Board:
         return entries
 
 
-def _shown_name(viewer: str, user_id: str, latest: Mapping[str, Any], member: Mapping[str, Any] | None, reported: set[str]) -> tuple[str, bool]:
-    """What this viewer sees a person called: their own name always; for anyone else the neutral label when the name is hidden after
-    reports, no longer passes the name filter, or this viewer reported that person for it (``reported``) in any of their leagues."""
+def _latest_row(board: Board, user_id: str) -> dict[str, Any] | None:
+    """The person's most recent result of any kind: its name is the one other people read."""
 
-    name = str(member["team_name"] if member else latest["team_name"])
-    if user_id == viewer:
-        return name, False
-    hidden = (member is not None and member.get("name_review") == "hidden") or not name_allowed(name) \
-        or name in reported
-    return (ranks.HIDDEN_NAME, True) if hidden else (name, False)
-
-
-def _reported(store: LeagueStore, viewer: str) -> set[tuple[str, str, str]]:
-    return {(str(r["league_id"]), str(r["tid"]), str(r["team_name"])) for r in store.reports(reporter_id=viewer)}
-
-
-def _names_reported(board: Board, user_id: str, reported: set[tuple[str, str, str]]) -> set[str]:
-    """The names of this person the viewer has reported, whichever of their leagues it happened in."""
-
-    seats = {(str(r["source_key"]), str(r["tid"])) for r in board.leagues(user_id)}
-    return {name for lid, tid, name in reported if (lid, tid) in seats}
-
-
-def _latest_league_row(board: Board, user_id: str) -> dict[str, Any] | None:
-    rows = board.leagues(user_id)
+    rows = board.by_user.get(user_id, [])
     return max(rows, key=ranks.row_key) if rows else None
 
 
 def _names(store: LeagueStore, board: Board, viewer: str, user_ids: Sequence[str]) -> dict[str, tuple[str, bool]]:
-    latest = {u: _latest_league_row(board, u) for u in user_ids}
-    mem = store.members_of([str(r["source_key"]) for r in latest.values() if r])
-    reported = _reported(store, viewer)
+    flags = load_flags(store, viewer)  # the one shared rule (name_flags): leagues and daily boards read the same way
     out = {}
-    for u, row in latest.items():
-        if row is None:
-            out[u] = (ranks.HIDDEN_NAME, True)
-            continue
-        member = next((m for m in mem.get(str(row["source_key"]), []) if str(m["user_id"]) == u), None)
-        out[u] = _shown_name(viewer, u, row, member, _names_reported(board, u, reported))
+    for u in user_ids:
+        row = _latest_row(board, u)
+        out[u] = flags.shown(viewer, u, str(row["team_name"] or "")) if row is not None else (ranks.HIDDEN_NAME, True)
     return out
 
 
@@ -297,6 +283,49 @@ def league_result(store: LeagueStore, league: Mapping[str, Any], user_id: str) -
     return {"ready": True, **_result_view(entry)}
 
 
+def daily_row(attempt: Mapping[str, Any], season: int) -> dict[str, Any]:
+    """The rank row for one Daily Season that counted: a playoff part by how far it got, nothing else."""
+
+    pts = ranks.daily_points(str(attempt["finish"]))
+    return {
+        "kind": KIND_DAILY, "source_key": str(attempt["day_key"]), "user_id": str(attempt["user_id"]), "tid": None,
+        "team_name": str(attempt["team_name"]), "league_name": None, "joined_at": None, "season": season,
+        "finished_at": str(attempt["finished_at"]), "wins": int(attempt["wins"]), "losses": int(attempt["losses"]),
+        "ties": int(attempt.get("ties") or 0), "playoff_result": str(attempt["finish"]), "draft_rank": None, "trades": 0, "nights": 0,
+        "ai_nights": 0, "autopilot": False, "record_pts": 0, "playoff_pts": pts, "draft_pts": 0, "points": pts, "letter": None, "grade": None,
+    }
+
+
+def write_daily_result(store: LeagueStore, attempt: Mapping[str, Any], now: datetime) -> bool:
+    """Write (idempotently) the rank row and the public id of a finished, counting Daily Season. True when the row exists afterwards."""
+
+    from datetime import date
+
+    ensure_profile(store, str(attempt["user_id"]), now)
+    season = ranks.season_of(date.fromisoformat(str(attempt["day_key"])))
+    store.add_result(daily_row(attempt, season))  # False on a repeat: the row is already there, which is what we want
+    return True
+
+
+def daily_rank_view(store: LeagueStore, user_id: str, day_key: str, now: datetime) -> dict[str, Any] | None:
+    """What a written daily result did to this person's rank: ``points_change`` and the rank before and after (folded from the rows, so it
+    is always consistent with the totals). None until the row is written or while the rank tables are missing."""
+
+    try:
+        if not any(str(r["user_id"]) == user_id for r in store.results_for(KIND_DAILY, day_key)):
+            return None
+        entry = next(e for e in Board(store, now).fold[user_id]["rows"] if e["row"]["kind"] == KIND_DAILY and str(e["row"]["source_key"]) == day_key)
+    except (SimStoreError, KeyError, StopIteration):
+        return None
+    return _daily_entry_view(entry)
+
+
+def _daily_entry_view(entry: Mapping[str, Any]) -> dict[str, Any]:
+    before, after = ranks.rank_of(entry["before"]), ranks.rank_of(entry["after"])
+    return {"day_key": str(entry["row"]["source_key"]), "finish": str(entry["row"]["playoff_result"]),
+            "points_change": after["points"] - before["points"], "rank": {"before": before, "after": after}}
+
+
 def _entry_view(board: Board, e: Mapping[str, Any], names: Mapping[str, tuple[str, bool]], profiles: Mapping[str, Mapping[str, Any]],
                 viewer: str) -> dict[str, Any]:
     u = e["user_id"]
@@ -312,18 +341,21 @@ def my_rank(store: LeagueStore, user_id: str, now: datetime) -> dict[str, Any]:
     all_places = {e["user_id"]: e["place"] for e in board.all_time_entries()}
     profile = store.profile_of(user_id)
     live = board.live if board.live is not None else board.calendar
-    counted = len({str(r["source_key"]) for r in board.by_user.get(user_id, []) if r["season"] == live})
+    counted = len({str(r["source_key"]) for r in board.leagues(user_id) if r["season"] == live})
     info = _season_info(live, closed=board.closed(live), counted=counted)
     base = {"ladder": ranks.ladder(), "season": info, "public_id": profile["public_id"] if profile else None}
     if fold is None:
         return {**base, "has_rank": False, "rank": ranks.rank_of(0), "points": 0, "peak": None, "leagues_finished": 0, "titles": 0,
-                "place": {"season": None, "all_time": None}, "last_result": None}
-    last = max(fold["rows"], key=lambda e: ranks.row_key(e["row"]))
+                "daily_finished": 0, "daily_titles": 0, "place": {"season": None, "all_time": None}, "last_result": None, "last_daily": None}
+    last_league = max((e for e in fold["rows"] if e["row"]["kind"] == KIND_LEAGUE), key=lambda e: ranks.row_key(e["row"]), default=None)
+    last_daily = max((e for e in fold["rows"] if e["row"]["kind"] == KIND_DAILY), key=lambda e: ranks.row_key(e["row"]), default=None)
     return {**base, "has_rank": True, "rank": ranks.rank_of(fold["points"]), "points": fold["points"],
             "peak": {**ranks.rank_of(fold["peak"]), "date": _date(fold["peak_row"]["finished_at"])},
             "leagues_finished": len(board.leagues(user_id)), "titles": board.titles(user_id),
+            "daily_finished": len(board.dailies(user_id)), "daily_titles": board.daily_titles(user_id),
             "place": {"season": season_places.get(user_id), "all_time": all_places.get(user_id)},
-            "last_result": _result_view(last) if last["row"]["kind"] == KIND_LEAGUE else None}
+            "last_result": _result_view(last_league) if last_league else None,
+            "last_daily": _daily_entry_view(last_daily) if last_daily else None}
 
 
 def leaderboard(store: LeagueStore, user_id: str, scope: str, page: int, page_size: int, now: datetime) -> dict[str, Any]:
@@ -350,6 +382,10 @@ def leaderboard(store: LeagueStore, user_id: str, scope: str, page: int, page_si
             "entries": [_entry_view(board, e, names, profiles, user_id) for e in shown], "you": you}
 
 
+def _source_name(row: Mapping[str, Any]) -> str:
+    return str(row["league_name"]) if row.get("league_name") else "Daily Season"
+
+
 def _badges(board: Board, user_id: str) -> list[dict[str, Any]]:
     """Earned badges, rebuilt from the rows every time, so each occurrence exists exactly once. Newest first."""
 
@@ -367,13 +403,13 @@ def _badges(board: Board, user_id: str) -> list[dict[str, Any]]:
     peak = ranks.rank_of(fold["peak"])
     if fold["peak"] >= ranks.STEP_POINTS and fold["peak_row"] is not None:
         r = fold["peak_row"]
-        out.append({"kind": "top_rank", "label": f"Top rank: {peak['label']}", "rank": peak["label"], "date": _date(r["finished_at"]), "league": str(r["league_name"])})
+        out.append({"kind": "top_rank", "label": f"Top rank: {peak['label']}", "rank": peak["label"], "date": _date(r["finished_at"]), "league": _source_name(r)})
     for season, end in sorted(fold["seasons"].items()):
         if board.closed(season):
             r = end["row"]
             final = ranks.rank_of(end["points"])
             out.append({"kind": "season_end", "label": f"Season {season + 1} finish: {final['label']}", "rank": final["label"], "season": season + 1,
-                        "date": _date(r["finished_at"]), "league": str(r["league_name"])})
+                        "date": _date(r["finished_at"]), "league": _source_name(r)})
     out.sort(key=lambda b: (b["date"], b["kind"]), reverse=True)
     return out
 
@@ -399,21 +435,24 @@ def public_profile(store: LeagueStore, viewer: str, public_id: str, now: datetim
     board = Board(store, now)
     fold = board.fold.get(user_id)
     rows = board.leagues(user_id)
-    if fold is None or not rows:
+    dailies = board.dailies(user_id)
+    if fold is None or not (rows or dailies):
         return None
     name, hidden = _names(store, board, viewer, [user_id])[user_id]
-    best = min(rows, key=lambda r: _finish_rank(str(r["playoff_result"])))
+    best = min(rows, key=lambda r: _finish_rank(str(r["playoff_result"]))) if rows else None
     grade = None
     for r in rows:
         grade = ranks.better_letter(grade, r.get("letter"))
     report = None
     if user_id != viewer:
-        latest = _latest_league_row(board, user_id)
-        report = {"already_reported": str(latest["team_name"]) in _names_reported(board, user_id, _reported(store, viewer))}
+        latest = _latest_row(board, user_id)
+        already = (user_id, str(latest["team_name"])) in load_flags(store, viewer).reported if latest else False
+        report = {"already_reported": already}
     return {
         "public_id": public_id, "team_name": name, "name_hidden": hidden, "is_you": user_id == viewer,
-        "member_since": min(str(r["joined_at"]) for r in rows)[:7], "leagues_finished": len(rows), "titles": board.titles(user_id),
-        "best_finish": {"result": str(best["playoff_result"]), "label": _finish_label(str(best["playoff_result"]))},
+        "member_since": min(str(r["joined_at"] or r["finished_at"]) for r in [*rows, *dailies])[:7], "leagues_finished": len(rows),
+        "titles": board.titles(user_id), "daily_finished": len(dailies), "daily_titles": board.daily_titles(user_id),
+        "best_finish": {"result": str(best["playoff_result"]), "label": _finish_label(str(best["playoff_result"]))} if best else None,
         "best_grade": grade, "rank": ranks.rank_of(fold["points"]),
         "peak_rank": ranks.rank_of(fold["peak"]), "badges": _badges(board, user_id),
         "report": report,
@@ -421,14 +460,16 @@ def public_profile(store: LeagueStore, viewer: str, public_id: str, now: datetim
 
 
 def report_profile_name(store: LeagueStore, viewer: str, public_id: str, reason: str, now: datetime) -> dict[str, Any]:
-    """Report the team name on a public page. Anybody who can see the name can report it: the report lands on that person's latest
-    finished league, in the same list and with the same rules as a report made inside the league."""
+    """Report the team name on a public page. Anybody who can see the name can report it: the report lands on the result that name comes
+    from (the person's latest league or Daily Season), in the same list and with the same rules as a report made there."""
 
     profile = store.profile_by_public(public_id) if PUBLIC_ID.fullmatch(public_id or "") else None
-    if profile is None:
-        return core.reply("profile_not_found")
-    rows = [r for r in store.results_of(str(profile["user_id"])) if r["kind"] == KIND_LEAGUE]
+    rows = store.results_of(str(profile["user_id"])) if profile else []
     if not rows:
         return core.reply("profile_not_found")
     latest = max(rows, key=ranks.row_key)
+    if latest["kind"] == KIND_DAILY:
+        from modules.sim import daily_play  # late: daily_play reads the ranks through this module
+
+        return daily_play.report_attempt(DailyStore(store.b), str(latest["source_key"]), str(latest["user_id"]), viewer, reason, now)
     return core.report_name(store, str(latest["source_key"]), viewer, str(latest["tid"]), reason, now, members_only=False)

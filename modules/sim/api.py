@@ -27,8 +27,13 @@ from pydantic import BaseModel
 from modules.sim.analysis import run_world
 from modules.sim.forecast import build_forecast
 from modules.sim import backend as sim_backend
+from modules.sim import friend_league
 from modules.sim import game_api
 from modules.sim import league_core
+from modules.sim import daily_core
+from modules.sim import daily_play
+from modules.sim.daily_api import add_daily_routes
+from modules.sim.daily_store import DailyStore, RoutedGameStore, ServiceRoleDailyBackend
 from modules.sim.game_store import GameStore
 from modules.sim.league_api import add_league_routes
 from modules.sim.league_store import ServiceRoleLeagueBackend
@@ -176,7 +181,13 @@ class SimApiDeps:
     # Shared leagues (SIM_LEAGUES_ENABLED, default off) use the same service role. ``league_backend`` overrides it (tests).
     league_backend: Callable[[], Any] | None = None
     leagues_enabled: Callable[[], bool] | None = None
+    friend_shared_enabled: Callable[[], bool] | None = None  # SIM_FRIEND_SHARED_ENABLED (tests override it)
     league_now: Callable[[], Any] | None = None  # the clock the league routes read (tests)
+    # The Daily Season (SIM_DAILY_ENABLED, default off) uses the same service role. ``daily_backend`` overrides it (tests).
+    daily_backend: Callable[[], Any] | None = None
+    daily_enabled: Callable[[], bool] | None = None
+    daily_now: Callable[[], Any] | None = None  # the clock the daily routes read (tests)
+    seed_source: Callable[[], int] | None = None  # the day's secret seed (tests pin it; production draws a random one)
 
 
 class CreateWorldRequest(BaseModel):
@@ -234,11 +245,25 @@ def build_router(deps: SimApiDeps) -> APIRouter:
     def unavailable() -> dict[str, Any]:
         return _reason("sim_storage_unavailable")
 
+    daily_on = (deps.daily_enabled or daily_core.daily_enabled)()
+
+    def daily_backend():
+        if deps.daily_backend is not None:
+            return deps.daily_backend()
+        config = deps.lobby_service_role() if deps.lobby_service_role else {}
+        if not config.get("url") or not config.get("service_role_key"):
+            raise SimStoreError("Supabase tables are not set up yet.")
+        return ServiceRoleDailyBackend(str(config["url"]), str(config["service_role_key"]))
+
     def game_store_for(user: dict[str, Any]) -> GameStore:
         if deps.backend_for is not None:
-            return GameStore(deps.backend_for(user))
-        config = deps.supabase_config() if deps.supabase_config else {}
-        return GameStore(sim_backend.backend_for(config, str(user.get("_access_token") or "")))
+            primary = GameStore(deps.backend_for(user))
+        else:
+            config = deps.supabase_config() if deps.supabase_config else {}
+            primary = GameStore(sim_backend.backend_for(config, str(user.get("_access_token") or "")))
+        if not daily_on:
+            return primary  # flag off: nothing about the games changes
+        return RoutedGameStore(primary, lambda: DailyStore(daily_backend()).game_store())  # type: ignore[return-value]
 
     # The interactive GM game (/v1/sim/games*, /v1/sim/preview/players).
     game_ctx = game_api.GameApiCtx(
@@ -246,7 +271,17 @@ def build_router(deps: SimApiDeps) -> APIRouter:
         inputs=inputs, compute=_compute_slot, sleeper_username=deps.sleeper_username,
         on_event=deps.on_event,
     )
+    def daily_ctx() -> daily_play.DailyCtx:
+        extra = {"seed_source": deps.seed_source} if deps.seed_source else {}
+        return daily_play.DailyCtx(
+            store=DailyStore(daily_backend()), pool_loader=lambda settings: game_api._pool_for(inputs, settings.scoring_settings),
+            compute=_compute_slot, on_event=deps.on_event, **({"now": deps.daily_now} if deps.daily_now else {}), **extra)
+
+    if daily_on:
+        game_ctx.on_daily_finish = lambda uid, gid, snap, state: daily_play.finish_hook(daily_ctx())(uid, gid, snap, state)
     new_lobby_game = game_api.add_routes(router, game_ctx)
+    if daily_on:
+        add_daily_routes(router, require_user=deps.require_user, ctx_factory=daily_ctx)
     game_api.add_preview_route(router, game_ctx)
 
     def lobby_free_season_used(user: dict[str, Any]) -> bool:
@@ -263,9 +298,19 @@ def build_router(deps: SimApiDeps) -> APIRouter:
             raise SimStoreError("Supabase tables are not set up yet.")
         return sim_backend.ServiceRoleLobbyBackend(str(config["url"]), str(config["service_role_key"]))
 
+    def league_backend():
+        if deps.league_backend is not None:
+            return deps.league_backend()
+        config = deps.lobby_service_role() if deps.lobby_service_role else {}
+        if not config.get("url") or not config.get("service_role_key"):
+            raise SimStoreError("Supabase tables are not set up yet.")
+        return ServiceRoleLeagueBackend(str(config["url"]), str(config["service_role_key"]))
+
+    friend_on = deps.friend_shared_enabled or friend_league.enabled
     game_api.add_lobby_routes(router, require_user=deps.require_user, is_pro=deps.is_pro,
                               free_season_used=lobby_free_season_used, backend_factory=lobby_backend,
-                              new_game=new_lobby_game)
+                              new_game=new_lobby_game, friend_enabled=friend_on, league_backend_factory=league_backend,
+                              game_store=game_store_for, **({"now": deps.league_now} if deps.league_now else {}))
 
     # Friends leagues are not on this server yet. The app and the website ask about every invite link (and for the options) and expect
     # this plain "not available" answer, not a bare 404 that reads as a lost connection. The real routes replace this one.
@@ -274,15 +319,8 @@ def build_router(deps: SimApiDeps) -> APIRouter:
     def friend_leagues_unavailable(rest: str = ""):
         return {"ok": False, "reason": "friend_leagues_unavailable"}
 
-    if (deps.leagues_enabled or league_core.leagues_enabled)():
-        def league_backend():
-            if deps.league_backend is not None:
-                return deps.league_backend()
-            config = deps.lobby_service_role() if deps.lobby_service_role else {}
-            if not config.get("url") or not config.get("service_role_key"):
-                raise SimStoreError("Supabase tables are not set up yet.")
-            return ServiceRoleLeagueBackend(str(config["url"]), str(config["service_role_key"]))
-
+    # The league routes also serve friend leagues (SIM_FRIEND_SHARED_ENABLED): a friend league is only ever shown to its members.
+    if (deps.leagues_enabled or league_core.leagues_enabled)() or friend_on():
         add_league_routes(router, require_user=deps.require_user, backend_factory=league_backend,
                           **({"now": deps.league_now} if deps.league_now else {}))
 

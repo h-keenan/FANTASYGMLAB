@@ -4,6 +4,8 @@
     python -m modules.sim.league_moderation hide <league id> <team id>
     python -m modules.sim.league_moderation keep <league id> <team id>
 
+Daily Season names are listed too, as league ``daily:<day>`` and team ``<public id>``; hide and keep take those two values the same way.
+
 ``hide`` replaces the name for everyone; ``keep`` puts it back and further reports no longer hide it.
 """
 
@@ -14,6 +16,8 @@ import sys
 from collections import Counter
 from typing import Any
 
+from modules.sim import daily_play
+from modules.sim.daily_store import DailyStore
 from modules.sim.league_store import LeagueStore
 from modules.sim.league_worker import real_store
 from modules.sim.store import SimStoreError
@@ -32,10 +36,16 @@ def rows(store: LeagueStore) -> list[dict[str, Any]]:
         review = next((str(m.get("name_review") or "none") for m in members.get(lid, []) if str(m.get("tid")) == tid), "left")
         out.append({"league": lid, "team": tid, "name": mine[0]["team_name"], "reports": count, "status": review,
                     "reasons": sorted({str(r["reason"]) for r in mine}), "first": min(str(r["created_at"]) for r in mine)})
+    try:
+        out.extend(daily_play.moderation_rows(DailyStore(store.b)))
+    except SimStoreError:
+        pass  # the daily tables are not set up: only league names to look at
     return sorted(out, key=lambda r: (r["status"] == "ok", -r["reports"], r["first"]))
 
 
 def decide(store: LeagueStore, league_id: str, tid: str, action: str) -> bool:
+    if league_id.startswith("daily:"):
+        return daily_play.decide_name(DailyStore(store.b), league_id[len("daily:"):], tid, REVIEW[action])
     member = next((m for m in store.members([league_id])[league_id] if str(m.get("tid")) == tid), None)
     if member is None:
         return False

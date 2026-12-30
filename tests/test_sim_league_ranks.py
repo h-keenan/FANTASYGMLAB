@@ -11,6 +11,7 @@ from modules.sim import game_api
 from modules.sim import league_core as core
 from modules.sim import league_ranks as ranks
 from modules.sim import league_results as results
+from modules.sim import name_flags
 from modules.sim.league_store import RANK_TABLES, InMemoryLeagueBackend, LeagueStore, iso
 from modules.sim.store import SimStoreError
 from test_sim_leagues import (FORBIDDEN_KEYS, MONDAY, ROWS, START, cmd, hdr, keys_of, loader, make_client, new_league, night, started,
@@ -394,7 +395,7 @@ def test_a_name_that_no_longer_passes_the_filter_is_hidden_too(monkeypatch):
     store = LeagueStore(InMemoryLeagueBackend())
     put_result(store, "u1", points=100, name="Bad Name")
     put_result(store, "u2", points=90, name="Good Name", source="L2")
-    monkeypatch.setattr(results, "name_allowed", lambda n: n != "Bad Name")
+    monkeypatch.setattr(name_flags, "name_allowed", lambda n: n != "Bad Name")  # the filter moved into the shared name rule
     names = [e["team_name"] for e in results.leaderboard(store, "u2", "season", 1, 25, NOW)["entries"]]
     assert names == [ranks.HIDDEN_NAME, "Good Name"]
 
