@@ -17,7 +17,7 @@ import { BACKDROP_FADE_MS, MOTION_MS, REDUCED_FADE_MS, SPRING } from '../lib/mot
 import { createNestedLayerHost, type NestedLayerHost } from '../lib/nestedLayers';
 import { useOverlay } from '../lib/useOverlay';
 import { bannerHosts } from '../lib/simBannerHost';
-import { SimBannerLayer } from './SimMoments';
+import { BannerSlotContext } from './bannerSlot';
 import { DISMISS_FALLBACK_MS, nativeDismissals } from '../lib/nativeDismissals';
 import { SheetClosingContext } from './HoldWhileClosing';
 import { SHEET_PROFILE, SHEET_SCROLL_TOP_TOLERANCE_PX, classifySheetGesture, resolveSheetRelease, sheetDragPosition, type SheetGestureProfile } from '../lib/sheetGesture';
@@ -251,6 +251,7 @@ export function SheetModal({
     },
     [dismissId],
   );
+  const BannerSlot = useContext(BannerSlotContext);
   // The Sim's banners draw inside the topmost shown pop-up (lib/simBannerHost.ts); the app root draws them when none is shown.
   useEffect(() => {
     if (nested || !visible) return undefined;
@@ -296,7 +297,7 @@ export function SheetModal({
       <NestedLayerContext.Provider value={myHost}>
         <GestureHandlerRootView style={styles.root}>
           {children}
-          <SimBannerLayer who={layerId} />
+          {BannerSlot ? <BannerSlot who={layerId} /> : null}
           {layers.map((layer) => (
             <View key={layer.id} style={StyleSheet.absoluteFill} pointerEvents="box-none" testID="nested-layer">
               {layer.node as React.ReactNode}

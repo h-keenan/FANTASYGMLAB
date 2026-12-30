@@ -16,6 +16,7 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { AuthProvider } from './src/context/AuthContext';
 import OfflineBanner from './src/components/OfflineBanner';
 import ServerUnreachableScreen from './src/components/ServerUnreachableScreen';
+import { BannerSlotContext } from './src/components/bannerSlot';
 import { SimBannerLayer } from './src/components/SimMoments';
 import { NoticeProvider } from './src/components/NoticeToast';
 import { DialogProvider } from './src/components/DialogHost';
@@ -136,6 +137,7 @@ function AppContent() {
                       <OnboardingProvider>
                         <CollegeInterestProvider>
                           <LiveActivitySync />
+                          <BannerSlotContext.Provider value={SimBannerLayer}>
                           <DialogProvider>
                           <NoticeProvider>
                             <OfflineBanner>
@@ -145,6 +147,7 @@ function AppContent() {
                             <SimBannerLayer who="root" />
                           </NoticeProvider>
                           </DialogProvider>
+                          </BannerSlotContext.Provider>
                         </CollegeInterestProvider>
                       </OnboardingProvider>
                     </AuthProvider>
