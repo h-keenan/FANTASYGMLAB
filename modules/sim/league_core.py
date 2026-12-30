@@ -389,6 +389,11 @@ def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader) -> dict
                 out["ticked"].append({"league": lid, "result": run_tick(store, league, now)})
         except Exception as exc:  # noqa: BLE001 - the lease lapses by itself and the next pass retries
             out["errors"].append({"league": lid, "error": type(exc).__name__})
+    from modules.sim import league_results  # late: it reads this module
+
+    swept = league_results.finalize_pass(store, now)  # ranks: results of every finished ranked league, backfilling older ones
+    out["ranks"] = {"finalized": swept["finalized"], "ready": swept["ready"]}
+    out["errors"].extend(swept["errors"])
     return out
 
 
