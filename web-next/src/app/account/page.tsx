@@ -7,10 +7,11 @@ import { loadData } from "@/lib/loadState";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 
 import { useAuth } from "@/context/AuthContext";
-import { api, type PushCategory } from "@/lib/api";
+import { api, ApiError, type PushCategory } from "@/lib/api";
 import { AccountContent } from "@/components/AccountContent";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { LeagueTypeControl, useGuillotineState } from "@/components/GuillotineCard";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 /** League settings (moved here from My Team): the league-type override for the league My Team linked from. */
 function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; leagueName: string | null }) {
@@ -48,10 +49,10 @@ export default function AccountPage() {
   const ready = !authLoading && userId !== null;
   const subject = ready ? userId : "waiting";
   const wait = <T,>(read: () => Promise<T>): Promise<T> => (ready ? read() : new Promise<T>(() => {}));
-  const meLoad = useRefreshableLoad(() => wait(() => api.getMe()), subject, 0, (err) => (err instanceof Error && err.message) || "Could not load your account.");
+  const meLoad = useRefreshableLoad(() => wait(() => api.getMe()), subject, 0, (err) => toUserErrorMessage(err, "Could not load your account."));
   const communityLoad = useRefreshableLoad(() => wait(() => api.getCommunityPreferences()), subject, 0, "Could not load this setting.");
   const pushLoad = useRefreshableLoad(() => wait(() => api.getPushPreferences()), subject, 0, "Could not load your notification settings.");
-  const referralLoad = useRefreshableLoad(() => wait(() => api.getMyReferralCode()), subject, 0, (err) => (err instanceof Error && err.message) || "Could not load your invite link.");
+  const referralLoad = useRefreshableLoad(() => wait(() => api.getMyReferralCode()), subject, 0, (err) => toUserErrorMessage(err, "Could not load your invite link."));
 
   // Optimistic overrides on top of what was read; cleared when the read lands again.
   const [communityOverride, setCommunityOverride] = useState<boolean | null>(null);
@@ -122,7 +123,8 @@ export default function AccountPage() {
 
   const handleDeleteAccount = useCallback(async () => {
     const { error: deleteError } = await deleteAccount();
-    if (deleteError) throw new Error(deleteError);
+    // deleteError is already plain words (the billing refusal text, or the sign-in prompt); an ApiError keeps it through toUserErrorMessage.
+    if (deleteError) throw new ApiError(400, deleteError);
     router.replace("/");
   }, [deleteAccount, router]);
 

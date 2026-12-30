@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import type { RecapResponse, RecapStory, RecapTradeAsset } from "@/lib/api";
 import { EmptyState } from "@/components/EmptyState";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { Money } from "@/components/Money";
 import { ViewSelect } from "@/components/ui/ViewSelect";
 import { SkeletonModule, SkeletonRegion, SkeletonStatusHeader } from "@/components/Skeleton";
@@ -402,8 +403,11 @@ function SectionModule({
 
 export function RecapWeekView({ leagueId, leagueName, initial, onOpenHistory }: { leagueId: string; leagueName: string; initial: RecapResponse; onOpenHistory: (filter: string) => void }) {
   const [data, setData] = useState<RecapResponse>(initial);
-  const [selectedWeek, setSelectedWeek] = useState<number>(initial.recap?.week ?? initial.max_completed_week);
-  const [loading, setLoading] = useState(false);
+  // `requestedWeek` is the week being loaded (null when idle); the picker and the body always name the week the data is for,
+  // and a failed week change leaves both on that week with a strip (never another week's recap under the new label).
+  const [requestedWeek, setRequestedWeek] = useState<number | null>(null);
+  const [failedWeek, setFailedWeek] = useState<number | null>(null);
+  const loading = requestedWeek != null;
   const [identities, setIdentities] = useState<Record<string, TeamIdentity>>({});
   const [profile, setProfile] = useState<{ rosterId: string; teamName: string } | null>(null);
   const [myRosterId, setMyRosterId] = useState(initial.my_roster_id ?? "");
@@ -426,21 +430,33 @@ export function RecapWeekView({ leagueId, leagueName, initial, onOpenHistory }: 
     };
   }, [leagueId]);
 
+  const shownWeek = data.recap?.week ?? initial.max_completed_week;
   const loadWeek = (week: number) => {
-    if (week === selectedWeek && !loading) return;
+    if (week === shownWeek && !loading) {
+      setFailedWeek(null);
+      return;
+    }
     const request = ++requestRef.current;
-    setSelectedWeek(week);
-    setLoading(true);
+    setRequestedWeek(week);
+    setFailedWeek(null);
     api
       .getLeagueRecap(leagueId, week, true)
       .then((response) => {
         if (request !== requestRef.current) return;
+        // An answer for a different week (or none) is a failed read, not something to show under this week's label.
+        if (!response.recap || response.recap.week !== week) {
+          if (response.reason === "no_completed_week") setData(response);
+          else setFailedWeek(week);
+          return;
+        }
         setData(response);
         if (response.my_roster_id) setMyRosterId(response.my_roster_id);
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (request === requestRef.current) setFailedWeek(week);
+      })
       .finally(() => {
-        if (request === requestRef.current) setLoading(false);
+        if (request === requestRef.current) setRequestedWeek(null);
       });
   };
 
@@ -483,9 +499,10 @@ export function RecapWeekView({ leagueId, leagueName, initial, onOpenHistory }: 
       {chips.length > 1 ? (
         <div className="flex justify-end" data-testid="recap-week-line">
           {/* view-select-ok: weeks (5+ and growing) */}
-          <ViewSelect label="Recap week" className="w-auto shrink-0" value={String(selectedWeek)} options={chips} onChange={(value) => loadWeek(Number(value))} />
+          <ViewSelect label="Recap week" className="w-auto shrink-0" value={String(requestedWeek ?? shownWeek)} options={chips} onChange={(value) => loadWeek(Number(value))} />
         </div>
       ) : null}
+      {failedWeek != null && !loading ? <RefreshFailedStrip onRetry={() => loadWeek(failedWeek)} text={`Couldn't load week ${failedWeek}. Showing week ${shownWeek}.`} testId="recap-week-failed" /> : null}
       {loading ? <RecapSkeleton /> : <PresenceSwap swapKey={`week-${recap.week}`}>{header}</PresenceSwap>}
       {profile ? <ManagerProfileSheet leagueId={leagueId} leagueName={leagueName} rosterId={profile.rosterId} teamName={profile.teamName} ownerName={identities[profile.rosterId]?.ownerName ?? null} avatarUrl={identities[profile.rosterId]?.avatarUrl ?? null} onClose={() => setProfile(null)} /> : null}
     </div>

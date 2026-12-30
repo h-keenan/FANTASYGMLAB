@@ -44,6 +44,7 @@ import { basketballData } from "@/lib/basketball";
 import { BB_COPY, BB_PATH } from "@/lib/basketballView";
 import { ReportProblemSheet } from "@/components/ReportProblemSheet";
 import { REPORT_COPY } from "@/lib/reportProblem";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 /** Mirrors mobile/src/screens/MoreScreen.tsx's PUSH_CATEGORY_LABELS exactly
  * — same ten categories, same copy — so a user who's seen this in the app
@@ -442,7 +443,7 @@ function PlanRow({
               setBusy(true);
               setError(null);
               onOpenBillingPortal()
-                .catch((err) => setError(err instanceof Error ? err.message : BILLING_COPY.portalError))
+                .catch((err) => setError(toUserErrorMessage(err, BILLING_COPY.portalError)))
                 .finally(() => setBusy(false));
             }}
           >
@@ -545,7 +546,7 @@ function ActionRow({
           setBusy(true);
           setError(null);
           onRun()
-            .catch((err) => setError(err instanceof Error ? err.message : fallbackError))
+            .catch((err) => setError(toUserErrorMessage(err, fallbackError)))
             .finally(() => setBusy(false));
         }}
       />
@@ -599,7 +600,7 @@ function DeleteAccountRow({ onDeleteAccount }: { onDeleteAccount: () => Promise<
                 setBusy(true);
                 setError(null);
                 onDeleteAccount().catch((err) => {
-                  setError(err instanceof Error && err.message ? err.message : DELETE_ACCOUNT_FAILED);
+                  setError(toUserErrorMessage(err, DELETE_ACCOUNT_FAILED));
                   setBusy(false);
                 });
               }}

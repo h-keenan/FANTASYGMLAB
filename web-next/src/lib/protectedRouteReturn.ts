@@ -97,11 +97,28 @@ function safeLocalStorage(): Storage | null {
   }
 }
 
+const currentPath = (): string => window.location.pathname + window.location.search + window.location.hash;
+
+// A person who chose "Sign out" is not "headed somewhere": the page they were on is not remembered for whoever signs in next.
+// Only that page: a link they open afterwards (an invite) is somewhere they want to go, and is remembered as usual.
+let signedOutFrom: string | null = null;
+export function noteExplicitSignOut(): void {
+  if (typeof window === "undefined") return;
+  signedOutFrom = window.location.pathname;
+  clearProtectedReturnPath(safeLocalStorage());
+}
+/** A session exists again: remembering resumes. */
+export function noteSessionStarted(): void {
+  signedOutFrom = null;
+}
+
 /** Stores the current path (path + search + hash) so a protected page's
- * sign-out redirect can be undone later. No-op outside the browser. */
+ * sign-out redirect can be undone later. No-op outside the browser, and for the page a deliberate sign-out happened on. */
 export function storeCurrentPathForReturnAfterSignIn(returnTo?: string): void {
   if (typeof window === "undefined") return;
-  storeProtectedReturnPath(safeLocalStorage(), returnTo ?? window.location.pathname + window.location.search + window.location.hash);
+  const path = returnTo ?? currentPath();
+  if (signedOutFrom !== null && path.split(/[?#]/)[0] === signedOutFrom) return;
+  storeProtectedReturnPath(safeLocalStorage(), path);
 }
 
 /** Convenience pair for LandingAuthIsland's existing-user branch: read once,
@@ -112,4 +129,21 @@ export function consumeProtectedReturnPath(): string | null {
   const path = readProtectedReturnPath(storage);
   clearProtectedReturnPath(storage);
   return path;
+}
+
+/** Pages a brand-new account (no leagues yet) can open as they are: an invite works without a league of your own. */
+const NEEDS_NO_LEAGUE = /^\/(join|sim-lobby|friends)(\/|\?|#|$)/;
+
+export function returnPathNeedsNoLeague(path: string | null | undefined): path is string {
+  return typeof path === "string" && NEEDS_NO_LEAGUE.test(path);
+}
+
+/**
+ * The same stored return path for an account with NO saved leagues yet (the landing's new-account branch): only an invite-style
+ * destination is honored, because every other page needs a league. Any other destination stays stored (it expires by itself) for
+ * when they have one. Same-site validation is the one in safeProtectedPath.
+ */
+export function consumeProtectedReturnPathForNewAccount(): string | null {
+  if (!returnPathNeedsNoLeague(readProtectedReturnPath(safeLocalStorage()))) return null;
+  return consumeProtectedReturnPath();
 }

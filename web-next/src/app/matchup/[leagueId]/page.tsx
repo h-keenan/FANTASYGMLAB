@@ -1,5 +1,6 @@
 "use client";
 
+import { sendSignedOutVisitorToSignIn } from "@/lib/landingEntry";
 import { useParams, useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect } from "react";
@@ -30,7 +31,7 @@ export default function MatchupPage() {
   useSiblingTabPrefetch(leagueId, lens, "matchup", ready && matchup !== null);
 
   useEffect(() => {
-    if (!authLoading && !session) router.replace("/");
+    if (!authLoading && !session) sendSignedOutVisitorToSignIn(router);
   }, [authLoading, session, router]);
 
   if (authLoading || (!matchup && !error)) {

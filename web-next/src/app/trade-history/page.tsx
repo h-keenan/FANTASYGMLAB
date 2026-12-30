@@ -9,6 +9,7 @@ import { TradeHistoryContent } from "@/components/TradeHistoryContent";
 import { ErrorState, reloadPage } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { onTradeOutcomeAnswered } from "@/lib/tradeOutcomeEvents";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 // Like Portfolio, Trade History has no [leagueId] segment — the real
 // current page (modules/trade_outcomes_page.py) and GET
@@ -44,7 +45,7 @@ export default function TradeHistoryPage() {
         if (!cancelled) setData(result);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load Trade History.");
+        if (!cancelled) setError(toUserErrorMessage(err, "Could not load Trade History."));
       });
 
     // Re-fetch quietly when the "Did this trade happen?" prompt records an

@@ -83,7 +83,12 @@ export function MemberRows({ league, onLeague, onReport, onError }: { league: Fr
 }
 
 /** Pick why, then it is sent. Not destructive, so no confirmation, just a plain thank you. */
-export function ReportPanel({ code, target, onClose }: { code: string; target: ReportTarget; onClose: () => void }) {
+/** The panel's state (picking, sending, sent) belongs to the member it was opened for: another member gets a fresh panel. */
+export function ReportPanel(props: { code: string; target: ReportTarget; onClose: () => void }) {
+  return <ReportPanelBody key={`${props.target.kind}-${props.target.seat ?? 'league'}`} {...props} />;
+}
+
+function ReportPanelBody({ code, target, onClose }: { code: string; target: ReportTarget; onClose: () => void }) {
   const styles = useFriendStyles();
   const [state, setState] = useState<'pick' | 'sending' | 'sent' | 'error'>('pick');
   const [message, setMessage] = useState('');

@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { Delta } from "@/components/ui/Delta";
 import { roundupHero } from "@/lib/computedSurface";
@@ -57,7 +58,9 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
   // The latest settled request, tagged with its key: "loading" is derived (no
   // setState inside the effect) and a stale response never overwrites a newer one.
   const [settled, setSettled] = useState<{ key: string; data?: RoundupResponse; error?: string } | null>(null);
-  const [lastData, setLastData] = useState<RoundupResponse | null>(null);
+  // The last good answer is kept only for the league it was read for: another league never shows under this one.
+  const [last, setLast] = useState<{ leagueId: string; data: RoundupResponse } | null>(null);
+  const lastData = last?.leagueId === leagueId ? last.data : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -66,7 +69,7 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
       .then((response) => {
         if (cancelled) return;
         setSettled({ key, data: response });
-        setLastData(response);
+        setLast({ leagueId, data: response });
       })
       .catch((err) => {
         if (!cancelled) setSettled({ key, error: toUserErrorMessage(err, "Could not load your roundup.") });
@@ -99,10 +102,13 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
     return <EmptyState title={message.title} subtitle={message.subtitle} />;
   }
 
+  // A week that failed to load leaves the last good week on screen (named by its own week), with a strip and Retry.
+  const failedWeek = error ? (week ?? data.week) : null;
   const weeks = roundupWeeks(data.max_completed_week);
   const selected = data.week;
   return (
     <div className="flex flex-col gap-4" style={{ opacity: loading ? 0.6 : 1 }}>
+      {failedWeek != null ? <RefreshFailedStrip text={`Couldn't load week ${failedWeek}. Showing week ${data.week}.`} onRetry={() => setAttempt((n) => n + 1)} testId="roundup-week-failed" /> : null}
       {weeks.length > 1 ? (
         <div className="flex justify-end">
           {/* view-select-ok: weeks (5+ and growing) */}

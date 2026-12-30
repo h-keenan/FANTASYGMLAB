@@ -1,5 +1,6 @@
 "use client";
 
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { EXISTING_ACCOUNT_MESSAGE, normalizeEmail, plainAuthError } from "@/lib/emailSignIn";
 import type { Session } from "@supabase/supabase-js";
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -22,7 +23,7 @@ import {
 } from "@/lib/guestUpgrade";
 import { claimSignup, detectAccountEvent } from "@/lib/signupTracking";
 import { clearPortfolioSnapshots } from "@/lib/portfolioSnapshot";
-import { storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
+import { noteExplicitSignOut, noteSessionStarted, storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
 import { clearSessionEnded, isForcedSignOut, markSessionEnded, readSessionEnded } from "@/lib/sessionEnded";
 import { supabase } from "@/lib/supabase";
 import { resetSavedLeaguesCache } from "@/lib/savedLeaguesShare";
@@ -247,6 +248,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         storeCurrentPathForReturnAfterSignIn();
         setSessionEnded(true);
       } else if (nextSession) {
+        noteSessionStarted();
         clearSessionEnded(safeSessionStorage());
         setSessionEnded(false);
       }
@@ -387,6 +389,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       signOut: async () => {
         userSignOutRef.current = true;
+        noteExplicitSignOut();
         setRecoveryPending(false);
         // The cached Portfolio is one person's leagues: gone with the session.
         clearPortfolioSnapshots(safeLocalStorage());
@@ -404,9 +407,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           await billingRequest("delete-account", accessToken, { method: "POST", jsonBody: {}, backend: "supabase" });
         } catch (e) {
-          return { error: e instanceof Error ? e.message : "Could not delete the account." };
+          return { error: toUserErrorMessage(e, "Could not delete the account.") };
         }
         userSignOutRef.current = true;
+        noteExplicitSignOut();
         applySessionUser(null);
         await supabase.auth.signOut();
         return { error: null };

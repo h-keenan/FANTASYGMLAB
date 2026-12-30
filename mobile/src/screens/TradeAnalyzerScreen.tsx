@@ -1,4 +1,5 @@
 import NotReadyState from '../components/NotReadyState';
+import { PICKS_READ_FAILED, picksUnread } from '../lib/picksRead';
 import { tradeAnalyzerReasonMessage } from '../lib/notReadyPages';
 import { dropAssetsNotOnPartner, heldAssetsLine, partnerChangeLine, remapHeldAssets, type HeldAssets } from '../lib/heldAssets';
 import { bandColor } from '../lib/verdictToneTheme';
@@ -312,7 +313,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
           api.getLeagueRankings(leagueId, { lens, limit: 300 }),
           api.getLeagueUsers(leagueId),
           api.getLeagueRosters(leagueId),
-          api.getLeagueDraftPicks(leagueId, { lens }).catch(() => ({ ok: true as const, picks: [], reason: 'unavailable' })),
+          api.getLeagueDraftPicks(leagueId, { lens }).catch(() => ({ ok: true as const, picks: [], reason: PICKS_READ_FAILED })),
           // Same team-profiles endpoint TeamsScreen/MyTeamScreen use for
           // `TeamAvatar` — avatar_id already has the server's real
           // roster-metadata -> user-metadata fallback chain baked in
@@ -369,7 +370,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
         if (mineNow) {
           const remap = remapHeldAssets(heldRef.current, {
             players: nextRankings,
-            picks: picksResult.reason ? null : picksResult.picks,
+            picks: picksUnread(picksResult.reason) ? null : picksResult.picks,
             myPlayerIds: mineNow,
             otherPlayerIds: new Set(teams.flatMap((team) => [...team.playerIds])),
             myRosterId: myId,

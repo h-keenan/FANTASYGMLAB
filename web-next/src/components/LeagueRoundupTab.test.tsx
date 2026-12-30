@@ -62,6 +62,20 @@ const mock = api.getLeagueRoundup as unknown as ReturnType<typeof vi.fn>;
 describe("LeagueRoundupTab", () => {
   beforeEach(() => mock.mockReset());
 
+  it("a week that fails to load keeps the last good week on screen with a strip and a Retry that works", async () => {
+    mock.mockResolvedValueOnce(response({ max_completed_week: 5, week: 5, roundup: { ...response().roundup!, week: 5 } }));
+    render(<LeagueRoundupTab leagueId="L1" />);
+    expect(await screen.findByText("Week 5")).toBeTruthy();
+    mock.mockRejectedValueOnce(new Error("offline"));
+    fireEvent.change(screen.getByRole("combobox", { name: "Roundup week" }), { target: { value: "3" } });
+    expect(await screen.findByTestId("roundup-week-failed")).toHaveTextContent("Couldn't load week 3. Showing week 5.");
+    expect(screen.getByText("Week 5")).toBeTruthy();
+    mock.mockResolvedValueOnce(response({ max_completed_week: 5 }));
+    fireEvent.click(screen.getByTestId("roundup-week-failed-retry"));
+    expect(await screen.findByText("Week 3")).toBeTruthy();
+    expect(screen.queryByTestId("roundup-week-failed")).toBeNull();
+  });
+
   it("shows the headline numbers, tagged swap, lineup, season tally and the method note for Pro", async () => {
     mock.mockResolvedValue(response());
     render(<LeagueRoundupTab leagueId="L1" />);

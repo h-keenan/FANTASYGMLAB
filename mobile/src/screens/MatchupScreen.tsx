@@ -895,6 +895,7 @@ function LineupComparison({
           onEdit={() => planner.start(view)}
           onReset={planner.resetToSuggested}
           onDone={planner.exit}
+          onRetry={planner.retry}
         />
       ) : bestBall ? null : (
         <View style={styles.lineupControls}>

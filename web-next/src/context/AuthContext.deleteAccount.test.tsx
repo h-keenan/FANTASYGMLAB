@@ -1,5 +1,6 @@
 import { act, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api";
 
 vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn() }));
 
@@ -53,7 +54,7 @@ describe("AuthContext.deleteAccount", () => {
   });
 
   it("returns the server error and does not sign out when deletion fails", async () => {
-    billingRequest.mockRejectedValue(new Error("Could not cancel billing, so the account was not deleted."));
+    billingRequest.mockRejectedValue(new ApiError(409, "Could not cancel billing, so the account was not deleted."));
     let result: { error: string | null } | undefined;
     await act(async () => {
       result = await auth!.deleteAccount();

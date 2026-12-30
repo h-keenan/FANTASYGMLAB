@@ -19,6 +19,7 @@ import {
   yahooNeedsConnect,
   yahooReasonMessage,
 } from "@/lib/yahooConnect";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 type Phase = "checking" | "unavailable" | "statusFailed" | "connect" | "loading" | "pick";
 
@@ -64,7 +65,7 @@ export function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooL
       setLeagues(result.leagues ?? []);
       setPhase("pick");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : yahooReasonMessage("yahoo_unavailable"));
+      setMessage(toUserErrorMessage(error, yahooReasonMessage("yahoo_unavailable")));
       setListFailed(true);
       setPhase("pick");
     }
@@ -115,7 +116,7 @@ export function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooL
       }
       window.location.assign(result.authorize_url);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : yahooReasonMessage("yahoo_unavailable"));
+      setMessage(toUserErrorMessage(error, yahooReasonMessage("yahoo_unavailable")));
       setBusy(false);
       trackImportFailed("yahoo", "exception", error);
     }
@@ -133,7 +134,7 @@ export function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooL
         setMessage(yahooReasonMessage(result.reason, result.message));
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : yahooReasonMessage("yahoo_unavailable"));
+      setMessage(toUserErrorMessage(error, yahooReasonMessage("yahoo_unavailable")));
     } finally {
       setBusy(false);
     }

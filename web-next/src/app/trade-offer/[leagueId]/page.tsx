@@ -1,5 +1,6 @@
 "use client";
 
+import { sendSignedOutVisitorToSignIn } from "@/lib/landingEntry";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
@@ -21,7 +22,7 @@ export default function TradeOfferPage() {
   const { lens } = useValuationLens(leagueId);
 
   useEffect(() => {
-    if (!authLoading && !session) router.replace("/");
+    if (!authLoading && !session) sendSignedOutVisitorToSignIn(router);
   }, [authLoading, session, router]);
 
   if (authLoading || !session) return <LoadingScreen label="Loading" layout="cards" />;

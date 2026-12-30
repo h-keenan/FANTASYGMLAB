@@ -1,8 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useRouter, useSearchParams as useNextSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 const noopSubscribe = () => () => {};
 
@@ -31,31 +31,38 @@ const NewsLeagueTab = dynamic(() => import("@/components/NewsLeagueTab").then((m
 // general, non-roster-scoped feed for anyone (see that endpoint's own docstring
 // in services/mobile_api_service.py). The roster-first digest on top comes from
 // the account's default league's alerts (the roster-matched feed), when it has one.
+/** /news is prerendered, so the part that reads the address needs its own boundary (Next fails the build without one). */
 export default function NewsPage() {
+  return (
+    <Suspense fallback={<LoadingScreen />}>
+      <NewsPageBody />
+    </Suspense>
+  );
+}
+
+function NewsPageBody() {
   const router = useRouter();
   const { session, loading: authLoading } = useAuth();
 
   const defaultLeague = useDefaultLeague();
-  // /news?player=<id>&name=<name> (from the quick view's "See all news").
-  // Read once from the URL on the client (useSearchParams would force a
-  // Suspense boundary around the page). Both server and first client render
-  // show only the loading screen, so there is no visible mismatch.
-  const [filter] = useState<{ playerId: string; name: string } | null | undefined>(() => {
-    if (typeof window === "undefined") return undefined;
-    const params = new URLSearchParams(window.location.search);
+  // The address drives the page: /news?player=<id>&name=<name> (the quick view's "See all news") and
+  // `?tab=league&league=<id>&name=<n>[&recaps=roundup&week=N]` (the retired /league-recaps route, push deep links, the orb).
+  // Reading the router's search params re-renders the page on every address change, so a soft navigation from one player's
+  // news to another's (the page is not remounted for a query-only change) and Back both follow the address. The live address
+  // is what is parsed: arriving by a soft redirect the first render can still see the OLD router address.
+  useNextSearchParams();
+  const search = useSyncExternalStore(noopSubscribe, () => window.location.search, () => "");
+  // Both server and first client render show only the loading screen, so there is no visible mismatch.
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const params = useMemo(() => new URLSearchParams(search), [search]);
+  const filter: { playerId: string; name: string } | null | undefined = useMemo(() => {
+    if (!mounted) return undefined;
     const playerId = params.get("player");
     if (!playerId) return null;
     // `name` is the league's name when a league rides along (the player's is then `playerName`).
     return { playerId, name: params.get("playerName") || (params.get("league") ? "" : params.get("name") || "") };
-  });
-  // News has two tabs (2026-11-16 nav consolidation): NFL, and My League (the weekly recap, formerly League Recaps).
-  // `?tab=league&league=<id>&name=<n>[&recaps=roundup&week=N]` is what the retired /league-recaps route, push deep
-  // links and the orb open. Read once from the URL, like the player filter above.
-  // Read from the live address on every render (not once): arriving by a soft redirect (the retired /league-recaps route) the
-  // first render can still see the OLD address, and My League would otherwise open on the NFL tab.
-  const search = useSyncExternalStore(noopSubscribe, () => window.location.search, () => "");
+  }, [mounted, params]);
   const initialUrl = useMemo(() => {
-    const params = new URLSearchParams(search);
     const leagueId = params.get("league");
     return {
       tab: resolveNewsTab(params.get("tab"), leagueId),
@@ -63,9 +70,10 @@ export default function NewsPage() {
       recapsTab: parseRecapsTab(params.get("recaps")),
       week: parseRoundupWeek(params.get("week")),
     };
-  }, [search]);
-  const [pickedTab, setTab] = useState<NewsTab | null>(null);
-  const tab: NewsTab = pickedTab ?? initialUrl.tab;
+  }, [params]);
+  // A tab tap sticks only for the address it wrote. Any later address (a new link, Back) is a new answer and wins.
+  const [picked, setPicked] = useState<{ tab: NewsTab; search: string } | null>(null);
+  const tab: NewsTab = picked && picked.search === search ? picked.tab : initialUrl.tab;
   const leagueFromUrl = initialUrl?.league ?? null;
   const rosterLeagueId = leagueFromUrl?.leagueId ?? defaultLeague?.only?.leagueId ?? null;
   const recapLeague = leagueFromUrl ?? defaultLeague?.only ?? null;
@@ -118,12 +126,12 @@ export default function NewsPage() {
   }
 
   const changeTab = (next: NewsTab) => {
-    setTab(next);
     // Keep ?tab= in the address bar so a tab is linkable/refreshable without a navigation.
     const url = new URL(window.location.href);
     // Always written: inside a league a missing ?tab= means My League, so NFL must say so to survive a refresh.
     url.searchParams.set("tab", next);
     window.history.replaceState(null, "", url);
+    setPicked({ tab: next, search: url.search });
   };
 
   return (

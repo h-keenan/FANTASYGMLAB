@@ -25,6 +25,7 @@ import { useDelayedFlag } from "@/lib/useDelayedFlag";
 import { ErrorState } from "@/components/ErrorState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 const PORTFOLIO_LENS = "Dynasty";
 
@@ -144,7 +145,7 @@ export default function LeaguesHomePage() {
         // A failed refresh never takes the stale Portfolio off screen.
         if (cancelled) return;
         if (snapshot) setRefreshFailed(true);
-        else setError(err instanceof Error ? err.message : "Could not load your leagues.");
+        else setError(toUserErrorMessage(err, "Could not load your leagues."));
       });
 
     return () => {

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import Delta from './Delta';
 import { roundupHero } from '../lib/computedSurface';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { keepPreviousData, useIsRestoring, useQuery } from '@tanstack/react-query';
+import { useIsRestoring, useQuery } from '@tanstack/react-query';
 
 import AccentCard from './AccentCard';
 import AnimatedCard from './AnimatedCard';
@@ -13,6 +13,8 @@ import PositionBadge from './PositionBadge';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
 import PlayerLine from './PlayerLine';
 import PremiumLock from './PremiumLock';
+import RefreshFailedStrip from './RefreshFailedStrip';
+import { useLastGood } from '../lib/lastGood';
 import PageControlRow, { WeekSelect } from './PageControlRow';
 import SkeletonBlock from './Skeleton';
 import {
@@ -77,9 +79,10 @@ export default function RoundupPanel({
     queryKey: queryKeys.roundup(leagueId, week),
     queryFn: () => api.getLeagueRoundup(leagueId, week != null ? { week } : undefined),
     enabled: !isRestoring,
-    placeholderData: keepPreviousData,
+    // Keep the previous WEEK while another loads, never another league's roundup.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey.includes(leagueId) ? previous : undefined),
   });
-  const data = query.data;
+  const { data, heldBack } = useLastGood(leagueId, query.data, query.isPlaceholderData);
 
   let body: React.ReactNode;
   if (query.isError && !data) {
@@ -119,7 +122,13 @@ export default function RoundupPanel({
         {leading}
         <WeekSelect weeks={weeks} value={data?.week ?? weeks[0] ?? 0} onChange={setWeek} />
       </PageControlRow>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomInset }]}>{body}</ScrollView>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomInset }]}>
+        {/* A week that failed to load leaves the last good week on screen, named by its own week, with Retry. */}
+        {query.isError && data ? (
+          <RefreshFailedStrip text={heldBack ? `Couldn't load week ${week ?? data.week}. Showing week ${data.week}.` : undefined} onRetry={() => void query.refetch()} testID="roundup-week-failed" />
+        ) : null}
+        {body}
+      </ScrollView>
     </View>
   );
 }

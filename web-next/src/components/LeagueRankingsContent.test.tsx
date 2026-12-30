@@ -200,6 +200,16 @@ describe("LeagueRankingsContent", () => {
     expect(api.getLeaguePlayoffOdds).toHaveBeenCalledWith("L1");
   });
 
+  it("a failed Playoff Odds run keeps a Try again that runs it again", async () => {
+    vi.mocked(api.getLeaguePlayoffOdds).mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ ok: true, reason: "offseason", teams: [] });
+    render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
+    fireEvent.click(screen.getByRole("button", { name: "Calculate playoff odds" }));
+    const retry = await screen.findByRole("button", { name: /try again/i });
+    fireEvent.click(retry);
+    await waitFor(() => expect(api.getLeaguePlayoffOdds).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("Playoff odds will be available once the regular season begins.")).toBeInTheDocument();
+  });
+
   it("labels Playoff Odds with its age when the API served last-known provider data, and not otherwise", async () => {
     const stale = new Date(Date.now() - 20 * 60_000).toISOString();
     vi.mocked(api.getLeaguePlayoffOdds).mockResolvedValue({ ok: true, reason: "offseason", teams: [], sleeper_data_as_of: stale });

@@ -14,6 +14,7 @@ export default function FriendLeagueHomeScreen({ navigation, route }: NativeStac
       onLesson={(key) => navigation.navigate('Lesson', { lessonKey: key, code })}
       onPractice={(gameId) => navigation.navigate('GmGame', { gameId })}
       onLeft={() => navigation.popToTop()}
+      onJoin={() => navigation.replace('FriendInvite', { code })}
     />
   );
 }

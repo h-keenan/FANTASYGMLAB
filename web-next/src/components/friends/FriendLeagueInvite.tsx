@@ -4,16 +4,18 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/Button";
-import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { SkeletonCard } from "@/components/Skeleton";
 import { Surface } from "@/components/ui/kit";
 import { api } from "@/lib/api";
+import { shareInvite } from "@/lib/shareInvite";
 import {
   INVITE_BODY,
   INVITE_COPIED_LABEL,
   INVITE_COPY_LABEL,
   INVITE_HOME_LABEL,
+  INVITE_SHARE_LABEL,
+  friendShareMessage,
   INVITE_TITLE,
   INVITE_WHO_LABEL,
   friendJoinLink,
@@ -25,7 +27,7 @@ import {
 } from "@/lib/friendLeagues";
 import { MemberRows, ReportPanel, type ReportTarget } from "./FriendMembers";
 import { FriendGlyph } from "./FriendGlyph";
-import { PracticeNote, failureText, muted } from "./FriendParts";
+import { FriendLeagueGone, PracticeNote, failureText, goneReason, muted, type FriendGoneReason } from "./FriendParts";
 
 const REFRESH_MS = 15_000;
 
@@ -33,7 +35,7 @@ const REFRESH_MS = 15_000;
 export function FriendLeagueInvite({ code }: { code: string }) {
   const [league, setLeague] = useState<FriendLeague | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [gone, setGone] = useState(false);
+  const [gone, setGone] = useState<FriendGoneReason | null>(null);
   const [copied, setCopied] = useState(false);
   const [report, setReport] = useState<ReportTarget | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -48,7 +50,7 @@ export function FriendLeagueInvite({ code }: { code: string }) {
           if (res.league) {
             setLeague(res.league);
             setError(null);
-          } else if (friendsUnavailable(res) || res.reason === "league_not_found" || res.reason === "not_member") setGone(true);
+          } else if (friendsUnavailable(res) || res.reason === "league_not_found" || res.reason === "not_member") setGone(goneReason(res.reason));
           else setError(friendReasonMessage(res.reason));
         })
         .catch((e) => !cancelled && setError(failureText(e)));
@@ -62,6 +64,13 @@ export function FriendLeagueInvite({ code }: { code: string }) {
     };
   }, [code, attempt]);
 
+  // The phone's own share sheet when there is one; copying stays right beside it.
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const share = async () => {
+    if (!league) return;
+    if ((await shareInvite(friendShareMessage(league))) === "failed") setError("Couldn't share the link. It is on screen to copy by hand.");
+  };
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(friendJoinLink(code));
@@ -73,13 +82,7 @@ export function FriendLeagueInvite({ code }: { code: string }) {
     }
   };
 
-  if (gone) {
-    return (
-      <main className="page-shell">
-        <EmptyState title="League not found" subtitle={friendReasonMessage("league_not_found")} centered />
-      </main>
-    );
-  }
+  if (gone) return <FriendLeagueGone code={code} reason={gone} />;
   if (error && !league) return <main className="page-shell"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
   if (!league) return <main className="page-shell"><SkeletonCard lines={6} /></main>;
 
@@ -106,7 +109,8 @@ export function FriendLeagueInvite({ code }: { code: string }) {
       {report ? <ReportPanel code={league.code} target={report} onClose={() => setReport(null)} /> : null}
       <PracticeNote />
       {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
-      <Button fullWidth onClick={copy}>{copied ? INVITE_COPIED_LABEL : INVITE_COPY_LABEL}</Button>
+      {canShare ? <Button fullWidth onClick={share}>{INVITE_SHARE_LABEL}</Button> : null}
+      <Button fullWidth variant={canShare ? "secondary" : "primary"} onClick={copy}>{copied ? INVITE_COPIED_LABEL : INVITE_COPY_LABEL}</Button>
       <Link href={`/friends/${league.code}`} className="min-h-11 py-3 text-center text-sm font-semibold" style={{ color: "var(--color-accent)" }}>
         {INVITE_HOME_LABEL}
       </Link>
