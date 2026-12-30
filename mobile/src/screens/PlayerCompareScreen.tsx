@@ -316,10 +316,10 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [candidates, setCandidates] = useState<RankedPlayer[]>([]);
-  // Everything read for a pair is held under that pair's key (players plus value view), so data of an
+  // Everything read for a pair is held under that pair's key, so data of an
   // earlier pair can never show for the current one, whatever order the reads land in.
   const [held, setHeld] = useState<HeldCompare | null>(null);
-  const pairKey = playerB ? comparePairKey(playerA.player_id, playerB.player_id, String(lens)) : null;
+  const pairKey = playerB ? comparePairKey(playerA.player_id, playerB.player_id) : null;
   const current = heldFor(held, pairKey);
   const sides = current?.sides ?? null;
   const weeks = current?.weeks ?? null;
@@ -363,7 +363,7 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
       setHeld(null);
       return undefined;
     }
-    const key = comparePairKey(playerA.player_id, playerB.player_id, String(lens));
+    const key = comparePairKey(playerA.player_id, playerB.player_id);
     let cancelled = false;
     setHeld({ key });
     const patch = (next: Partial<HeldCompare>) => {
@@ -390,7 +390,7 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [playerA, playerB, lens, compareAttempt]);
+  }, [playerA, playerB, compareAttempt]);
 
   // Typed searches also ask the server, so players below the loaded rankings window are found.
   const searchMatches = useLeaguePlayerSearch(leagueId, lens, picking ? pickSearch : '');

@@ -5,7 +5,7 @@ import { QueryClient } from '@tanstack/react-query';
 
 import { setCurrentAuthScopeUserId } from './authScope.ts';
 import { queryKeys } from './queryKeys.ts';
-import { loadDashboard, prefetchLastLeagueDashboard } from './dashboardLoad.ts';
+import { dashboardStaleTime, loadDashboard, prefetchLastLeagueDashboard } from './dashboardLoad.ts';
 
 const page = (extra: Record<string, unknown> = {}) =>
   ({ ok: true, items: [{ id: 'a' }], quiet: false, ...extra }) as never;
@@ -88,4 +88,10 @@ test('loadDashboard: sends the lens it was given on both reads', async () => {
     return opts.deferTradeIdeas ? page({ trade_ideas_deferred: true }) : page();
   }, 'L', 'Non-Dynasty');
   assert.deepEqual(seen, ['Non-Dynasty', 'Non-Dynasty']);
+});
+
+test('dashboardStaleTime: a first pass left without trade ideas is never fresh', () => {
+  assert.equal(dashboardStaleTime({ trade_ideas_deferred: true }, 30_000), 0);
+  assert.equal(dashboardStaleTime({ trade_ideas_deferred: false }, 30_000), 30_000);
+  assert.equal(dashboardStaleTime(undefined, 30_000), 30_000);
 });

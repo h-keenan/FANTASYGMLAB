@@ -166,11 +166,11 @@ test('compareRowWinner returns null on a tie or when either side is missing', ()
 
 import { comparePairKey, heldFor, mergeHeld } from './playerCompare.ts';
 
-test('held compare data only shows for its own pair and value view', () => {
-  const k1 = comparePairKey('a', 'b', 'dynasty');
-  const k2 = comparePairKey('a', 'c', 'dynasty');
+test('held compare data only shows for its own pair', () => {
+  const k1 = comparePairKey('a', 'b');
+  const k2 = comparePairKey('a', 'c');
   assert.notEqual(k1, k2);
-  assert.notEqual(k1, comparePairKey('a', 'b', 'redraft'));
+  assert.notEqual(k1, comparePairKey('b', 'a'));
   const held = { key: k1, failed: false };
   assert.equal(heldFor(held, k1), held);
   assert.equal(heldFor(held, k2), null);
@@ -180,8 +180,8 @@ test('held compare data only shows for its own pair and value view', () => {
 type Held = { key: string; failed?: boolean };
 
 test('a late read for an earlier pair is not merged into the current pair', () => {
-  const k1 = comparePairKey('a', 'b', 'dynasty');
-  const k2 = comparePairKey('a', 'c', 'dynasty');
+  const k1 = comparePairKey('a', 'b');
+  const k2 = comparePairKey('a', 'c');
   const now: Held = { key: k2 };
   assert.equal(mergeHeld<Held>(now, k1, { failed: true }), now);
   assert.deepEqual(mergeHeld<Held>(now, k2, { failed: true }), { key: k2, failed: true });

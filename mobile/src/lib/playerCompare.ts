@@ -182,7 +182,7 @@ export function buildNarrativePair(a: CompareSide, b: CompareSide): { a: string 
   return { a: narrativeA, b: narrativeB };
 }
 
-/** Everything read for one compared pair, held under that pair's key (both players plus the value view). */
+/** Everything read for one compared pair, held under that pair's key (both players; none of these reads depend on the value view). */
 export type HeldCompare = {
   key: string;
   sides?: [CompareSide, CompareSide];
@@ -191,8 +191,8 @@ export type HeldCompare = {
   failed?: boolean;
 };
 
-export function comparePairKey(a: string, b: string, view: string): string {
-  return `${a}|${b}|${view}`;
+export function comparePairKey(a: string, b: string): string {
+  return `${a}|${b}`;
 }
 
 /** The held data only when it belongs to the pair on screen; data of any other pair is never shown. */

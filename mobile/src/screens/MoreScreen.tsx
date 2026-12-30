@@ -368,6 +368,8 @@ export default function MoreScreen({ navigation, route }: Props) {
   const showcaseAvailable = isShowcaseModeAvailable(session?.user?.email, session?.user?.app_metadata);
 
   useEffect(() => {
+    // Signed out there are no saved push settings to read, so nothing can have failed.
+    if (isGuest) return undefined;
     let cancelled = false;
     api
       .getPushPreferences()
@@ -386,7 +388,7 @@ export default function MoreScreen({ navigation, route }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [pushReadAttempt]);
+  }, [pushReadAttempt, isGuest]);
 
   // The phone's own notification permission. When it is denied no toggle here can deliver anything, so say so and open Settings.
   const [pushPermission, setPushPermission] = useState<PushPermissionState | null>(null);
