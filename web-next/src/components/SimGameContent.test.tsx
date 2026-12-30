@@ -1050,4 +1050,35 @@ describe("SimGameContent", () => {
       expect(scrollY).toBe(0);
     });
   });
+
+  describe("claiming a free agent from the Players tab", () => {
+    async function openPlayers() {
+      mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
+      mocked.getSimInbox.mockResolvedValue({ ok: true, reason: "", items: [] });
+      mocked.getSimLeague.mockResolvedValue({ ok: true, reason: "", teams: [], standings: [] });
+      mocked.getSimGamePlayers.mockResolvedValue({ ok: true, reason: "", items: [player("40", "WR", "Free Fiona")], total: 1, page: 1, page_size: 40 });
+      render(<><OverlayRuntime /><SimGameContent /></>);
+      await openFirstGame();
+      await screen.findByTestId("sim-home");
+      fireEvent.click(screen.getByRole("tab", { name: /Players/ }));
+      return screen.findByRole("button", { name: "Add Free Fiona" });
+    }
+
+    it("does not open a claim sheet when the roster read failed, so a full roster is never claimed with nobody to drop", async () => {
+      mocked.getSimGameTeam.mockRejectedValue(new Error("offline"));
+      const add = await openPlayers();
+      fireEvent.click(add);
+      expect(await screen.findByText(/Your roster did not load, so the claim is on hold/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Queue claim|Claim Free Fiona/ })).not.toBeInTheDocument();
+      expect(screen.queryByText("Claim Free Fiona")).not.toBeInTheDocument();
+    });
+
+    it("reads the roster when Add is tapped and opens the claim with it", async () => {
+      mocked.getSimGameTeam.mockResolvedValue({ ok: true, reason: "", players: [player("1", "QB", "Roster Rob")] });
+      const add = await openPlayers();
+      fireEvent.click(add);
+      expect((await screen.findAllByText("Claim Free Fiona")).length).toBeGreaterThan(0);
+      expect(mocked.getSimGameTeam).toHaveBeenCalled();
+    });
+  });
 });

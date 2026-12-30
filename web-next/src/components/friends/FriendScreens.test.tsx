@@ -263,6 +263,20 @@ describe("lessons", () => {
     expect(push).toHaveBeenCalledWith("/friends/K7M2QX");
   });
 
+  it("says so when the answer could not be saved, and the lesson still works", async () => {
+    mocks.putLearnProgress.mockRejectedValueOnce(new Error("offline"));
+    render(<LessonView lessonKey="points" leagueCode="K7M2QX" />);
+    fireEvent.click(screen.getByRole("button", { name: "20" }));
+    expect(await screen.findByText(/Your progress did not save/)).toBeInTheDocument();
+    expect(screen.getByText(/Yes\. 8 points for the yards/)).toBeInTheDocument();
+  });
+
+  it("the last lesson opened directly (nothing to go back to) goes to the leagues list, not out of the site", () => {
+    render(<LessonView lessonKey="week" />);
+    fireEvent.click(screen.getByRole("button", { name: "Finish lessons" }));
+    expect(push).toHaveBeenCalledWith("/leagues");
+  });
+
   it("an unknown lesson is a plain not found", () => {
     render(<LessonView lessonKey="nope" />);
     expect(screen.getByText("Lesson not found")).toBeInTheDocument();

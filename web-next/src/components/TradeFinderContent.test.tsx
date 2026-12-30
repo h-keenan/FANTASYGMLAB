@@ -581,3 +581,44 @@ describe("TradeFinderContent trade deadline", () => {
     expect(api.getTradeFinderIdeas).not.toHaveBeenCalled();
   });
 });
+
+describe("TradeFinderContent: an answer belongs to the search it was asked for", () => {
+  beforeEach(() => {
+    proState.value = null;
+    vi.mocked(api.getTeamStance).mockResolvedValue({ ok: true, stance: "" });
+    vi.mocked(api.getLeagueDraftPicks).mockResolvedValue({ ok: true, picks: [], reason: "" });
+  });
+
+  it("a slow answer for a selection the person has since changed is never shown", async () => {
+    let resolveFirst!: (r: TradeFinderResponse) => void;
+    vi.mocked(api.getTradeFinderIdeas).mockReturnValueOnce(new Promise((res) => { resolveFirst = res; }));
+    render(<TradeFinderContent leagueId="123" leagueName="Dynasty Overlords" myTeam={myTeam({})} />);
+    await act(async () => {});
+    fireEvent.click(screen.getByText("My Running Back"));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Find Realistic Trades/ }));
+    });
+    // The selection changes while the first search is still out.
+    fireEvent.click(screen.getByText("Bench Guy"));
+    await act(async () => {
+      resolveFirst({ ok: true, ideas: [idea({})], reason: "", is_premium: true, upsell: null });
+    });
+    expect(screen.queryByText("Rival GM")).not.toBeInTheDocument();
+  });
+
+  it("a new lens drops ideas that were scored under the old one", async () => {
+    vi.mocked(api.getTradeFinderIdeas).mockResolvedValue({ ok: true, ideas: [idea({})], reason: "", is_premium: true, upsell: null });
+    const view = (lens: string) => <TradeFinderContent leagueId="123" leagueName="Dynasty Overlords" myTeam={myTeam({})} lens={lens} />;
+    const { rerender } = render(view("Dynasty"));
+    await act(async () => {});
+    fireEvent.click(screen.getByText("My Running Back"));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Find Realistic Trades/ }));
+    });
+    expect(screen.getByText("Rival GM")).toBeInTheDocument();
+    rerender(view("Non-Dynasty"));
+    expect(screen.queryByText("Rival GM")).not.toBeInTheDocument();
+    // The selection (by id) is still there.
+    expect(screen.getByRole("button", { name: /Find Realistic Trades/ })).not.toBeDisabled();
+  });
+});

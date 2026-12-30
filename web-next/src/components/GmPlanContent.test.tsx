@@ -488,6 +488,25 @@ describe("GmPlanContent", () => {
       expect(trackFeatureUse).not.toHaveBeenCalledWith("gm_target_added", expect.anything());
     });
 
+    it("says the Watchlist is full when Protect cannot add the player", async () => {
+      vi.mocked(api.addGmTarget).mockResolvedValueOnce({ ok: false, reason: "at_cap", cap: 5 } as never);
+      render(
+        <GmPlanContent
+          initialTab="core"
+          leagueId="league-1"
+          leagueName="Dynasty Overlords"
+          data={BASE_RESPONSE}
+          teamStance={STANCE}
+          myTeam={MY_TEAM}
+          targets={[]}
+          rankings={{ ok: true, players: [] }}
+        />,
+      );
+      fireEvent.click(screen.getByText(/more players? on your roster/));
+      fireEvent.click(screen.getAllByRole("button", { name: "Protect" })[0]);
+      expect(await screen.findByText(/Watchlist is full \(5\)\. Remove a target before protecting another player\./)).toBeInTheDocument();
+    });
+
     it("shows a no-roster message when the league has no roster players", () => {
       render(
         <GmPlanContent
