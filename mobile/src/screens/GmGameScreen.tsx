@@ -20,6 +20,8 @@ import SectionHeading from '../components/SectionHeading';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import BottomPill from '../components/BottomPill';
 import { closeOverlaysThen } from '../lib/afterOverlays';
+import { usePlanVersion } from '../lib/planChange';
+import { simConflictNotice } from '../lib/simConflict';
 import { requestSimPlayerSearchFocus } from '../lib/simSearchFocus';
 import { barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { simHubPresets } from '../lib/simHubPresets';
@@ -231,8 +233,9 @@ export default function GmGameScreen({ navigation, route }: Props) {
   );
 
   const gameId = flow.gameId;
-  const fetchGame = useCallback(async () => {
-    if (!gameId) return;
+  // Resolves true when the game was read and applied (or there is nothing to read), false when the read failed.
+  const fetchGame = useCallback(async (): Promise<boolean> => {
+    if (!gameId) return true;
     try {
       const body = await api.getSimGame(gameId);
       if (body.game) {
@@ -241,8 +244,9 @@ export default function GmGameScreen({ navigation, route }: Props) {
         if (body.preview !== undefined) setPreview(body.preview ?? null);
         if (body.is_premium === true) dispatch({ type: 'dismiss_paywall' });
       }
+      return true;
     } catch {
-      /* the next action reports the failure */
+      return false; // the caller decides whether to say so (a background reconcile stays quiet; the next action reports it)
     }
   }, [gameId]);
 
@@ -274,9 +278,10 @@ export default function GmGameScreen({ navigation, route }: Props) {
     (message) => notify(message, 'danger'),
     () => {
       // 409: the game changed somewhere else. Reload it, then the user retries.
-      notify('The game changed somewhere else. We reloaded it. Try again.', 'warning');
-      void fetchGame();
-      setTick((n) => n + 1);
+      void fetchGame().then((reloaded) => {
+        notify(simConflictNotice(reloaded), 'warning');
+        setTick((n) => n + 1);
+      });
     },
     onDelta,
     () => {
@@ -319,6 +324,31 @@ export default function GmGameScreen({ navigation, route }: Props) {
       cancelled = true;
     };
   }, [attempt]);
+
+  // A purchase or restore made anywhere (the Paywall opened from here, a late store callback) changes what the hub offers:
+  // re-read the options (plan, free season, limits) and the saved games without rebuilding the page the person is on.
+  const planVersion = usePlanVersion();
+  const handledPlanVersion = useRef(planVersion);
+  useEffect(() => {
+    if (planVersion === handledPlanVersion.current) return;
+    handledPlanVersion.current = planVersion;
+    let cancelled = false;
+    (async () => {
+      try {
+        const opts = await api.getSimGameOptions();
+        if (cancelled || simGameGate(opts).kind === 'unavailable') return;
+        setOptions(opts);
+        if (opts.preview !== undefined) setPreview(opts.preview ?? null);
+        if (opts.is_premium === true) dispatch({ type: 'dismiss_paywall' });
+      } catch {
+        // The next action reads the plan from the server anyway.
+      }
+    })();
+    void fetchGame();
+    return () => {
+      cancelled = true;
+    };
+  }, [planVersion, fetchGame]);
 
   // Deep link / onboarding "Play Fantasy Sim": with no saved game yet, open straight into a Quick preset game. The
   // free-season and saved-game limits still apply (a blocked hub stays on the hub; the server enforces the same gate).

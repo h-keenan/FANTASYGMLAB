@@ -17,18 +17,14 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-// Known gap, owned by the GM orb fix (not this change): the orb sheet's search box has no keyboard lift yet. Remove it from here when fixed.
-const KNOWN_GAPS = new Set(["components/GmOrb.tsx"]);
-
-test("any file that puts an Input inside its own SheetModal also uses KeyboardAvoid", () => {
+test("any file that puts an Input inside its own SheetModal also lifts above the keyboard (KeyboardAvoid, or the shared useKeyboardHeight for a bottom-pinned sheet)", () => {
   const offenders: string[] = [];
   for (const file of walk(ROOT)) {
     const name = relative(ROOT, file).split("\\").join("/");
-    if (KNOWN_GAPS.has(name)) continue;
     const src = readFileSync(file, "utf8");
-    if (/<SheetModal\b/.test(src) && /<(Input|TextInput)\b/.test(src) && !/<KeyboardAvoid\b/.test(src)) offenders.push(name);
+    if (/<SheetModal\b/.test(src) && /<(Input|TextInput)\b/.test(src) && !/<KeyboardAvoid\b|\buseKeyboardHeight\(/.test(src)) offenders.push(name);
   }
-  assert.deepEqual(offenders, [], `wrap the form in KeyboardAvoid, or build on components/Sheet: ${offenders.join(", ")}`);
+  assert.deepEqual(offenders, [], `wrap the form in KeyboardAvoid, lift with useKeyboardHeight, or build on components/Sheet: ${offenders.join(", ")}`);
 });
 
 test("the trade picker and the percentile explorer are the shared Sheet", () => {

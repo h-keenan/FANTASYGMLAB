@@ -388,3 +388,13 @@ export const REPORT_COPY = { label: "Report", prompt: "Why are you reporting thi
 
 /** The server asked for the age check again right after it was passed: say so instead of asking in a loop. */
 export const AGE_RECHECK_MESSAGE = "We could not confirm your age check. Try again in a moment.";
+
+/**
+ * Finishing a lesson goes back to the friend league home that opened it, never stacks a second home on top. Only a lesson reached
+ * with no home underneath (a link straight to it) puts the home in its place.
+ */
+export function lessonFinishAction(routes: ReadonlyArray<{ name: string; params?: { code?: string } | object }>, code: string): "back" | "replace" {
+  const wanted = friendNormalizeCode(code);
+  const has = routes.slice(0, -1).some((r) => r.name === "FriendLeagueHome" && friendNormalizeCode((r.params as { code?: string } | undefined)?.code ?? "") === wanted);
+  return has ? "back" : "replace";
+}

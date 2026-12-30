@@ -1,7 +1,7 @@
 import EmptyState from '../EmptyState';
 import React, { useMemo, useState } from 'react';
 import KeyboardAvoid from '../KeyboardAvoid';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -17,6 +17,7 @@ import { api } from '../../lib/api';
 import { FriendGlyph } from './FriendGlyph';
 import type { FriendGlyphName } from '../../lib/friendGlyphs';
 import { FOOTER_SCROLL } from '../../lib/footerScroll';
+import { usePullRefresh } from '../../lib/usePullRefresh';
 import {
   BIRTHDAY_BODY,
   BIRTHDAY_CTA,
@@ -42,15 +43,20 @@ export function failureText(error: unknown): string {
   return error instanceof Error && error.message ? error.message : 'Could not reach FantasyDesk. Try again.';
 }
 
-export function FriendScroll({ children }: { children: React.ReactNode }) {
+export function FriendScroll({ children, onRefresh }: { children: React.ReactNode; onRefresh?: () => Promise<unknown> | unknown }) {
   const styles = useFriendStyles();
+  const { colors } = useThemeMode();
+  const pull = usePullRefresh(() => onRefresh?.());
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
   return (
     <View style={styles.root}>
       <GridBackground />
       <KeyboardAvoid style={{ flex: 1 }}>
-        <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight + spacing.md }]} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          {...FOOTER_SCROLL}
+          refreshControl={onRefresh ? <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textSecondary} /> : undefined}
+          style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight + spacing.md }]} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
       </KeyboardAvoid>

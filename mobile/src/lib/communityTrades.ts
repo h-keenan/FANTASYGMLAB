@@ -16,6 +16,7 @@ export const COMMUNITY_SIDE_RECEIVED = "Team A received";
 export const COMMUNITY_EDGE_LEFT = "Team B ahead";
 export const COMMUNITY_EDGE_RIGHT = "Team A ahead";
 export const COMMUNITY_REACT_FAILED = "Could not save your reaction. It was undone.";
+export const COMMUNITY_REPORT_FAILED = "Could not send your report. Try again.";
 
 /** Structural slice of CommunityTradeItem this module needs (keeps the file import-free). */
 export interface ReactableTrade {
@@ -50,6 +51,11 @@ export function reactionAction(item: ReactableTrade, emoji: string): "add" | "re
 /** True when a react response means the write did not land (a thrown request is handled by the caller). */
 export function reactionFailed(result: { ok?: boolean } | null | undefined): boolean {
   return !result || result.ok === false;
+}
+
+/** True when a report response means the server did not take it (a thrown request is handled by the caller). The trade is hidden only after it was taken. */
+export function reportFailed(result: { ok?: boolean } | null | undefined): boolean {
+  return !result || result.ok !== true;
 }
 
 /** "+3.2 PPR pts/wk edge since the trade · +12% value trend edge" (same rounding as Trade History). */

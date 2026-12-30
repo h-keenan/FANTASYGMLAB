@@ -30,7 +30,7 @@ import CollegeFootballInterestPrompt from '../components/CollegeFootballInterest
 import { HeaderBack } from '../components/AppHeader';
 import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import { clearLastLeague } from '../lib/lastLeague';
-import { isEspnLeagueId } from '../lib/leaguePlatform';
+import { isEspnLeagueId, leagueRecapAvailable } from '../lib/leaguePlatform';
 import { isStaleLeagueError } from '../lib/launchRoute';
 import GridBackground from '../components/GridBackground';
 import InsightRow from '../components/InsightRow';
@@ -334,7 +334,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const recapQuery = useQuery({
     queryKey: queryKeys.recap(leagueId),
     queryFn: () => api.getLeagueRecap(leagueId),
-    enabled: gates.belowFold,
+    // An imported league (ESPN, Yahoo, MFL, Fleaflicker) has no weekly recap: don't ask for one (lib/leaguePlatform.ts).
+    enabled: gates.belowFold && leagueRecapAvailable(leagueId),
   });
 
   // The waivers read behind Today's "Waiver adds" row: the cut for the lead add (the add -> drop pair), the steal and the Waiver

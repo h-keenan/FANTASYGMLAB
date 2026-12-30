@@ -45,6 +45,16 @@ export function isEspnLeagueId(leagueId: string | null | undefined): boolean {
   return importedPlatformLabel(leagueId) !== "";
 }
 
+/** Whether the league's weekly recap (News, My League tab) exists: imported leagues have none, so nothing may link to it. */
+export function leagueRecapAvailable(leagueId: string | null | undefined): boolean {
+  return !isEspnLeagueId(leagueId);
+}
+
+/** Whether the league has a news feed matched to its rosters (alerts, News "your players"): imported leagues have none, and the API refuses the read, so nobody asks and nothing offers a retry that cannot work. */
+export function rosterNewsAvailable(leagueId: string | null | undefined): boolean {
+  return Boolean(leagueId) && !isEspnLeagueId(leagueId);
+}
+
 /** "Not available for MFL leagues." for the league's own platform. */
 export function notAvailableMessage(leagueId: string | null | undefined): string {
   return `Not available for ${importedPlatformLabel(leagueId) || "ESPN"} leagues.`;

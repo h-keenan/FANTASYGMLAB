@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { espnUnavailableLeagueId, importedPlatformLabel, isEspnLeagueId, leagueHomePath, notAvailableMessage } from "./leaguePlatform";
+import { espnUnavailableLeagueId, importedPlatformLabel, isEspnLeagueId, leagueHomePath, leagueRecapAvailable, notAvailableMessage, rosterNewsAvailable } from "./leaguePlatform";
 
 const ESPN_ID = "espn:42654852:2026";
 const ENCODED = encodeURIComponent(ESPN_ID);
@@ -83,5 +83,17 @@ describe("league platform wording and link", () => {
     expect(leaguePlatformUrl("123")).toBe("https://sleeper.com/leagues/123");
     expect(leaguePlatformUrl("espn:1:2026")).toBeNull();
     expect(leaguePlatformUrl(null)).toBeNull();
+  });
+
+  it("the weekly recap exists for Sleeper leagues only", () => {
+    expect(leagueRecapAvailable("123")).toBe(true);
+    for (const id of ["espn:1:2026", "yahoo:1:2026", "mfl:1:2026", "fleaflicker:1:2026"]) expect(leagueRecapAvailable(id)).toBe(false);
+  });
+});
+
+describe("rosterNewsAvailable", () => {
+  it("is false for every imported league and for no league", () => {
+    expect(rosterNewsAvailable("123")).toBe(true);
+    for (const id of ["espn:1:2026", "yahoo:1:2026", "mfl:1:2026", "fleaflicker:1:2026", "", null]) expect(rosterNewsAvailable(id)).toBe(false);
   });
 });
