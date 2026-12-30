@@ -61,6 +61,8 @@ export class ApiError extends Error {
 }
 
 const REQUEST_TIMEOUT_MS = 30_000;
+/** The sign-in-free reads (an invite preview) give up after this long. */
+const PUBLIC_READ_TIMEOUT_MS = 8_000;
 
 /** Failed-API-call telemetry: only server faults (5xx) and transport failures
  * (status 0); expected 4xx are normal control flow. Reports the page route +
@@ -5589,12 +5591,17 @@ export const api = {
   putLearnProgress: (lessonKey: string) => authorizedRequest<LearnProgressEnvelope>("/v1/sim/learn-progress", { method: "PUT", jsonBody: { lesson_key: lessonKey } }),
   // The logged-out invite page: no sign-in, rate limited per address by the server. Never throws; a failure is a reason.
   previewFriendLeague: async (code: string): Promise<FriendPreview> => {
+    // A stalled connection ends as "network" after a few seconds, so the page shows its retry instead of loading forever.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), PUBLIC_READ_TIMEOUT_MS);
     try {
-      const response = await fetch(`${env.apiBaseUrl}/v1/sim/friend-leagues/preview/${encodeURIComponent(code)}`);
+      const response = await fetch(`${env.apiBaseUrl}/v1/sim/friend-leagues/preview/${encodeURIComponent(code)}`, { signal: controller.signal });
       const body = (await response.json()) as FriendPreview;
       return body && typeof body === "object" && "ok" in body ? body : { ok: false, reason: "network" };
     } catch {
       return { ok: false, reason: "network" };
+    } finally {
+      clearTimeout(timeoutId);
     }
   },
   getSimGameOptions: () => authorizedRequest<SimGameTypes.SimGameOptionsResponse>("/v1/sim/games/options"),

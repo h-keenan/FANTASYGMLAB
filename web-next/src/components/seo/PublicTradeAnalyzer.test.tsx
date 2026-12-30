@@ -183,6 +183,26 @@ describe("PublicTradeAnalyzer", () => {
     await screen.findByLabelText("Search players for You send");
   });
 
+  it("shows the retry state when the values read stalls", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(globalThis, "fetch").mockImplementation(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            (init as RequestInit | undefined)?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+          }),
+      );
+      render(<PublicTradeAnalyzer />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_001);
+      });
+      expect(screen.getByRole("alert")).toHaveTextContent("did not load");
+      expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("mergeSearch keeps foreign params and replaces only ours", () => {
     expect(mergeSearch("?utm_source=g&a=1&f=sf", "?b=2")).toBe("?utm_source=g&b=2");
     expect(mergeSearch("?a=1", "")).toBe("");
