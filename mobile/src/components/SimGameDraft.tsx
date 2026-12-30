@@ -344,7 +344,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   // (the suggested pick); otherwise it is Auto draft. Tabs: Clock, Best, Queue, Recap.
   const onClockNow = Boolean(draft?.on_the_clock?.is_you) && draft?.status === 'in_progress';
   // The first tab is the pick itself; a Daily draft has no pick clock, so it is not called one.
-  const clockTab = game.daily ? { label: 'Draft', glyph: 'draftCenter' as const } : { label: 'Clock', glyph: 'history' as const };
+  const clockTab = game.daily ? { label: 'Draft', glyph: 'picks' as const } : { label: 'Clock', glyph: 'history' as const };
   const hintName = hint?.player.name?.trim() ?? '';
   const hintShort = hintName ? shortPlayerName(hintName) : '';
   const draftChip = onClockNow && hint && hintShort ? { key: 'draft', label: `Draft ${hintShort}`, busy: busy === 'pick', onPress: () => void pick(hint.player) } : null;
