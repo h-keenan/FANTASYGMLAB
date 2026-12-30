@@ -31,6 +31,8 @@ import {
   simWatchPlaybackLine,
   simWatchRerunBody,
   simWatchSliders,
+  simWatchStarted,
+  simWatchHistoryLines,
   simWatchTradeLabel,
   simWatchWaiverLabel,
   type SimWatchLine,
@@ -95,6 +97,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
   const paused = useRef(false);
   // Pause answers at once: the button says "Pausing" until the week in flight lands and the loop stops.
   const [pausing, setPausing] = useState(false);
+  const [stopped, setStopped] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -103,6 +106,32 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
     };
   }, []);
 
+  // The page belongs to the game, not to this mount: reopened mid-season (or after a restart) the weeks already played come
+  // from the server's league read. If that read fails the week and the record still come from the game, and a quiet line says so.
+  const [historyFailed, setHistoryFailed] = useState(false);
+  const [historyAttempt, setHistoryAttempt] = useState(0);
+  const playedBefore = ctx.game.week > 1 || ctx.game.status === 'playoffs';
+  const youTeamId = ctx.game.you?.team_id;
+  useEffect(() => {
+    if (!playedBefore) return;
+    let cancelled = false;
+    setHistoryFailed(false);
+    api
+      .getSimLeague(ctx.gameId)
+      .then((body) => {
+        if (cancelled || !mounted.current) return;
+        const history = simWatchHistoryLines(body, youTeamId);
+        // A week this mount has already played wins over the read; the read only fills in what came before.
+        setLines((prev) => [...history.filter((h) => !prev.some((p) => p.week === h.week)), ...prev].sort((a, b) => a.week - b.week));
+      })
+      .catch(() => {
+        if (!cancelled) setHistoryFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ctx.gameId, playedBefore, youTeamId, historyAttempt]);
+
   // One playback loop at a time: a second tap in the same frame (state is stale there) must not start another.
   const playing = useRef(false);
   async function play() {
@@ -110,13 +139,25 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
     playing.current = true;
     paused.current = false;
     setPausing(false);
+    setStopped(false);
     setRunning(true);
     let game = ctx.game;
     for (let i = 0; i < MAX_WEEKS && !paused.current && mounted.current; i += 1) {
       const res = await ctx.call(() => api.advanceSimGame(game.id, game.week));
       // Left the page (or the game) while a week was playing: stop, and never write that game's answer over whatever is open now.
       if (!mounted.current) { playing.current = false; return; }
-      if (!res?.recap || !res.game) break;
+      // A failed call already said why (gate, conflict or error notice); the page keeps a line of its own too.
+      if (!res) { if (mounted.current) setStopped(true); break; }
+      if (!res.game) break;
+      if (!res.recap) {
+        // The week went through but came back without its recap: take the game as it is and carry on from there.
+        // If the week did not move there is nothing to carry on from, so say so rather than stop silently.
+        const moved = res.game.week !== game.week;
+        game = res.game;
+        ctx.setGame(res.game);
+        if (!moved || res.game.status === 'complete' || res.game.status === 'offseason') { if (!moved && mounted.current) setStopped(true); break; }
+        continue;
+      }
       const recaps = [res.recap, ...(res.also_played ?? [])];
       const added = recaps.map(simWatchPlaybackLine).filter((l): l is SimWatchLine => l !== null);
       const made = recaps.flatMap((r) => simWatchMoves(r, res.game?.you?.team_id ?? ctx.game.you?.team_id));
@@ -140,8 +181,8 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
 
   // The record comes from the same answer as each results row (the game the advance call returned), not from a re-render that may lag it.
   const you = latestYou ?? ctx.game.you;
-  const progress = simWatchProgress(lines, ctx.game.settings, running);
-  const started = lines.length > 0;
+  const progress = simWatchProgress(lines, ctx.game.settings, running, ctx.game.week);
+  const started = simWatchStarted(ctx.game, lines.length);
   const record = you ? `${you.wins}-${you.losses}${you.ties ? `-${you.ties}` : ''}` : '0-0';
   return (
     <View style={styles.gap} testID="watch-playback">
@@ -188,6 +229,13 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
           ))}
         </View>
       ) : null}
+      {historyFailed && !running ? (
+        <View style={styles.gap}>
+          <AppText style={styles.muted} accessibilityLiveRegion="polite">Earlier weeks did not load, so the results list is short.</AppText>
+          <Button label="Try again" variant="secondary" onPress={() => setHistoryAttempt((n) => n + 1)} />
+        </View>
+      ) : null}
+      {stopped && !running ? <AppText style={styles.muted} accessibilityLiveRegion="polite">Playback stopped before the season finished. Keep going to pick it back up.</AppText> : null}
       {running ? <Button label={pausing ? 'Pausing after this week' : 'Pause'} variant="secondary" disabled={pausing} onPress={() => { paused.current = true; setPausing(true); }} /> : <Button label={started ? 'Keep going' : 'Sim the season'} onPress={() => void play()} />}
     </View>
   );
