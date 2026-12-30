@@ -56,10 +56,10 @@ export function OnboardingCarousel({ onDone }: { onDone: () => void; replay?: bo
     else if (dx >= SWIPE_THRESHOLD_PX) back();
   };
 
-  const overlay = useFullScreenOverlay<HTMLDivElement>(onDone, Boolean(portalRoot));
+  const { ref: overlayRef, onKeyDown: overlayKeyDown } = useFullScreenOverlay<HTMLDivElement>(onDone, Boolean(portalRoot));
   if (!portalRoot) return null;
   return createPortal(
-    <div ref={overlay.ref} tabIndex={-1} style={{ outline: "none" }} onKeyDown={overlay.onKeyDown} className="onboarding-shell" role="region" aria-label="Welcome tour">
+    <div ref={overlayRef} tabIndex={-1} style={{ outline: "none" }} onKeyDown={overlayKeyDown} className="onboarding-shell" role="region" aria-label="Welcome tour">
 
       <div
         className="onboarding-content"

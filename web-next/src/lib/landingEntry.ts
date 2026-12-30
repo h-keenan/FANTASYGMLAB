@@ -1,4 +1,4 @@
-import { storeCurrentPathForReturnAfterSignIn, storeProtectedReturnPath } from "@/lib/protectedRouteReturn";
+import { storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
 
 /**
  * The ONE way a signed-out visitor is sent from any page to the connect or sign-in step. The landing opens its connect section
@@ -21,13 +21,5 @@ export function landingEntryFromHash(hash: string): LandingEntry | null {
 
 /** Remember where the person was going (default: this page) so signing in brings them back. Call just before navigating. */
 export function rememberReturnPath(returnTo?: string): void {
-  if (returnTo) {
-    try {
-      storeProtectedReturnPath(window.localStorage, returnTo);
-    } catch {
-      /* storage unavailable: the person still reaches the form */
-    }
-    return;
-  }
-  storeCurrentPathForReturnAfterSignIn();
+  storeCurrentPathForReturnAfterSignIn(returnTo);
 }

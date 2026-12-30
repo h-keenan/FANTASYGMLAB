@@ -195,7 +195,7 @@ export function OnboardingCards({
     else if (dx >= SWIPE_THRESHOLD_PX) go(step - 1);
   };
 
-  const overlay = useFullScreenOverlay<HTMLDivElement>(skip, Boolean(portalRoot));
+  const { ref: overlayRef, onKeyDown: overlayKeyDown } = useFullScreenOverlay<HTMLDivElement>(skip, Boolean(portalRoot));
   if (!portalRoot) return null;
 
   const card = modeCard ? { ...ONBOARDING_CARDS[key], title: MODE_TITLE, body: MODE_BODY } : ONBOARDING_CARDS[key];
@@ -205,10 +205,10 @@ export function OnboardingCards({
 
   return createPortal(
     <div
-      ref={overlay.ref}
+      ref={overlayRef}
       tabIndex={-1}
       style={{ outline: "none" }}
-      onKeyDown={overlay.onKeyDown}
+      onKeyDown={overlayKeyDown}
       className={`onboarding-shell${friendsOn && !welcome ? " onboarding-shell--friends" : ""}`}
       role="region"
       aria-label="Welcome tour"
