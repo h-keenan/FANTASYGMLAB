@@ -90,9 +90,12 @@ export default function FantasySimScreen({ route, navigation }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [picked, setPicked] = useState('');
   const [hasSavedPick, setHasSavedPick] = useState(false);
+  // "Change team" opened the picker: no forecast read may run (and replace it) until a team is chosen.
+  const [choosing, setChoosing] = useState(false);
   const choiceKey = simTeamChoiceKey(leagueId);
 
   useEffect(() => {
+    if (choosing) return undefined;
     let cancelled = false;
     (async () => {
       const rosterId = picked || (await userStorage.get(choiceKey)) || '';
@@ -125,7 +128,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, attempt, picked, choiceKey]);
+  }, [leagueId, attempt, picked, choiceKey, choosing]);
 
   const refresh = () => {
     setPhase({ kind: 'loading' });
@@ -196,6 +199,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
           userStorage.set(choiceKey, rosterId).catch(() => {});
           setPhase({ kind: 'loading' });
           setPicked(rosterId);
+          setChoosing(false);
         }}
       />,
     );
@@ -290,6 +294,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
             userStorage.remove(choiceKey).catch(() => {});
             setPicked('');
             setHasSavedPick(false);
+            setChoosing(true);
             setPhase({ kind: 'pick' });
           }}
         />
