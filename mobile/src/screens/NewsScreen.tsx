@@ -344,7 +344,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
             title="Player news"
             info={<InfoMark label="player news" lines={[`Recent injury, role, transaction, and off-field items that mention ${playerName || 'this player'}.`]} />}
           />
-          <Button label="All news" variant="ghost" onPress={() => navigation.setParams({ playerId: undefined, playerName: undefined })} testID="news-all" />
+          <Button label="All news" variant="ghost" onPress={() => navigation.setParams({ playerId: undefined, playerName: undefined, initialTab: undefined })} testID="news-all" />
         </>
       ) : (
         <View style={styles.controls} testID="news-controls">
