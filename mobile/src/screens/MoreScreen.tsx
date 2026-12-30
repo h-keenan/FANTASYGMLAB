@@ -228,8 +228,10 @@ export default function MoreScreen({ navigation, route }: Props) {
 
   // Web Account parity: "Community Trade Feed" opt-out, same
   // /v1/community/preferences endpoint and wording. Fails soft (row hidden)
-  // like the push categories above.
+  // like the push categories above: a failed read shows a row with Try again, never a missing control.
   const [communityOptedOut, setCommunityOptedOut] = useState<boolean | null>(null);
+  const [communityReadFailed, setCommunityReadFailed] = useState(false);
+  const [communityReadAttempt, setCommunityReadAttempt] = useState(0);
   const [togglingCommunity, setTogglingCommunity] = useState(false);
   useEffect(() => {
     if (isGuest) return;
@@ -237,13 +239,21 @@ export default function MoreScreen({ navigation, route }: Props) {
     api
       .getCommunityPreferences()
       .then((result) => {
-        if (!cancelled && result.ok) setCommunityOptedOut(result.opted_out);
+        if (cancelled) return;
+        if (result.ok) {
+          setCommunityOptedOut(result.opted_out);
+          setCommunityReadFailed(false);
+        } else {
+          setCommunityReadFailed(true);
+        }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setCommunityReadFailed(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [isGuest]);
+  }, [isGuest, communityReadAttempt]);
   const onToggleCommunityOptOut = async (next: boolean) => {
     setCommunityOptedOut(next);
     setTogglingCommunity(true);
@@ -877,7 +887,7 @@ export default function MoreScreen({ navigation, route }: Props) {
               iconColor={colors.accent}
               label="Push notifications"
               description="Could not load your notification settings."
-              value="Retry"
+              value="Try again"
               onPress={() => {
                 setPushReadFailed(false);
                 setPushReadAttempt((n) => n + 1);
@@ -913,6 +923,19 @@ export default function MoreScreen({ navigation, route }: Props) {
                   label="Show my trades in the Community Trade Feed"
                 />
               }
+            />
+          ) : communityReadFailed ? (
+            <SettingsRow
+              icon="people-outline"
+              iconColor={colors.textSecondary}
+              label="Show my trades in the Community Trade Feed"
+              description="Could not load this setting."
+              value="Try again"
+              onPress={() => {
+                setCommunityReadFailed(false);
+                setCommunityReadAttempt((n) => n + 1);
+              }}
+              showDivider
             />
           ) : null}
           {showcaseAvailable ? (
