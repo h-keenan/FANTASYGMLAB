@@ -1063,7 +1063,6 @@ body {
   /* Sheet glass variant: the shared --sheet-glass-bg / --sheet-glass-blur (ui.css), so it matches PQV and confirm sheets; the drifting texture sits on top. */
   background: var(--sheet-glass-bg);
   backdrop-filter: var(--sheet-glass-blur);
-  -webkit-backdrop-filter: var(--sheet-glass-blur);
 }
 .ui-sheet.gm-orb-sheet >:not(.gm-orb-sheet-field):not(.gm-orb-sheet-sweep) {
   position: relative;
@@ -1743,7 +1742,6 @@ a {
   /* The ONE sheet glass (ui.css --sheet-glass-bg, 99%+ opaque): page text behind a pop-up must never read through its header or cards. */
   background: var(--sheet-glass-bg);
   backdrop-filter: var(--sheet-glass-blur);
-  -webkit-backdrop-filter: var(--sheet-glass-blur);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--radius-panel);
   box-shadow:
@@ -4175,7 +4173,6 @@ select optgroup {
   border: 1px solid var(--glass-glow-border);
   box-shadow: var(--glass-glow-shadow);
   backdrop-filter: blur(18px) saturate(1.3);
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
 }
 .lp-trade-foot {
   margin: 0;
@@ -4737,7 +4734,6 @@ main > header:has(> h1.sr-only:only-child) {
      through; the blur only softens the shadow edge. */
   background-color: var(--color-bg);
   background-image: linear-gradient(180deg, color-mix(in srgb, var(--color-surface-raised, var(--color-surface)) 46%, transparent), color-mix(in srgb, var(--color-surface-raised, var(--color-surface)) 18%, transparent));
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
   backdrop-filter: blur(20px) saturate(170%);
   border-bottom: var(--border-width-default) solid var(--glass-divider, var(--color-border));
   box-shadow: 0 6px 10px -8px rgb(0 0 0 / 0.5);
@@ -4852,13 +4848,12 @@ main > header:has(> h1.sr-only:only-child) {
   padding: var(--space-sm) var(--page-gutter) calc(var(--space-sm) + env(safe-area-inset-bottom));
   margin-inline: calc(var(--page-gutter) * -1);
   background: color-mix(in srgb, var(--color-bg) 72%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
   backdrop-filter: blur(20px) saturate(160%);
   border-top: 1px solid var(--color-border);
 }
 @media (min-width: 1024px) {
   .premium-columns { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
-  .premium-cta-sticky { position: static; margin: 0; padding: 0; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .premium-cta-sticky { position: static; margin: 0; padding: 0; background: none; border: 0; backdrop-filter: none; }
 }
 
 /* ---- Player card system (components/PlayerCardKit.tsx, docs/player-card.md) ----
@@ -5236,7 +5231,6 @@ main > header:has(> h1.sr-only:only-child) {
   padding: 0 0.5rem;
   min-height: var(--bar-header-height);
   background: color-mix(in srgb, var(--color-bg) 93%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
   backdrop-filter: blur(18px) saturate(160%);
   border-bottom: var(--border-width-default) solid var(--glass-divider, var(--color-border));
 }
@@ -5290,13 +5284,11 @@ main > header:has(> h1.sr-only:only-child) {
   padding: 0;
   margin: 0;
   background: color-mix(in srgb, var(--color-surface-primary) 78%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
   backdrop-filter: blur(18px) saturate(160%);
   box-shadow: none;
 }
 .pqv-modal .tabs-sticky::before {
   background: color-mix(in srgb, var(--color-surface-primary) 78%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
   backdrop-filter: blur(18px) saturate(160%);
 }
 .tabs-panel[data-dir="1"] {
@@ -5370,7 +5362,6 @@ main > header:has(> h1.sr-only:only-child) {
   padding: 0 0.5rem;
   min-height: 52px;
   background: color-mix(in srgb, var(--color-bg) 93%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
   backdrop-filter: blur(18px) saturate(160%);
   border-bottom: var(--border-width-default) solid var(--glass-divider, var(--color-border));
   /* Phase 1 glass: top specular line and a faint top-down sheen (static, no motion). */
