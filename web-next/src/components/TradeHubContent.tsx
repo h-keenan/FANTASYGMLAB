@@ -209,7 +209,7 @@ export function TradeHubContent({
         moreIdeas.length > 0 ? (
         <section className="flex flex-col gap-3" aria-labelledby="more-ideas-heading">
         <SectionTitle id="more-ideas-heading">{TRADE_HUB_COPY.moreIdeas}</SectionTitle>
-        <div className="enter-list grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="enter-list desk-single grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           {moreIdeas.map((idea, index) => {
             const highlighted = ideaHighlighted(idea);
             return (

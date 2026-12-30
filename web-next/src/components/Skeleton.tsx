@@ -283,7 +283,7 @@ function SkeletonListBody() {
   );
 }
 
-/** The right column of a wide page while it loads: hidden below 1280px, where the page has no right column. */
+/** The right column of a wide page while it loads: hidden below 1440px, where the page has no right column. */
 function SkeletonRail() {
   return (
     <div className="desk-only glass-surface flex flex-col gap-3 p-4" style={{ minHeight: "14rem" }}>

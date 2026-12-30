@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 /**
  * The one desktop layout helper for "main + side" and "two columns" (docs/ui-patterns.md, "Desktop width").
  *
- * Below 1280px the three wrappers are `display: contents`, so the children are still direct children of the page shell:
- * the DOM order, spacing and size are exactly what a phone and a narrow window already get. From 1280px (the content
- * column beside the sidebar is then about 976px) the wrappers become a grid. `main` always comes first in the DOM and is
+ * Below 1440px the three wrappers are `display: contents`, so the children are still direct children of the page shell:
+ * the DOM order, spacing and size are exactly what a phone and a narrow window already get. From 1440px (the content
+ * column beside the sidebar is then about 1140px) the wrappers become a grid. `main` always comes first in the DOM and is
  * the left column, `side` comes after it and is the right column, so the visual order equals the DOM order and the tab
  * order never jumps.
  *
@@ -40,7 +40,7 @@ export function DeskColumns({
   );
 }
 
-/** Cards that read in rows (a ledger, a grid of ideas): one column below 1280px, two columns from 1280px, DOM order kept row by row. */
+/** Cards that read in rows (a ledger, a grid of ideas): one column below 1440px, two columns from 1440px, DOM order kept row by row. */
 export function DeskGrid({ children, className = "", testId }: { children: ReactNode; className?: string; testId?: string }) {
   return (
     <div className={`desk-grid flex flex-col ${className}`.trim()} data-testid={testId}>

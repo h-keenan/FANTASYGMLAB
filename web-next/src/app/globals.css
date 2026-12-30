@@ -5736,18 +5736,18 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .myteam-grid > [data-testid="roster-tab"], .myteam-grid > [data-testid="needs-tab"] { grid-column: span 7; }
 }
 
-/* Desktop width (components/ui/DeskColumns.tsx). `.page-shell-desk` is the app width from 1024 only (below it a page is the reading width it
-   always was). From 1280 `.desk` is main + side or two columns; below 1280 its wrappers are `display: contents`, so the children stay direct
+/* Desktop width (components/ui/DeskColumns.tsx). `.page-shell-desk` is the app width from 1440 only (below it a page is the reading width it
+   always was: at 1280 the content beside the sidebar is about 980px, so a split would make the main column narrower than today). From 1440 `.desk` is main + side or two columns; below 1440 its wrappers are `display: contents`, so the children stay direct
    children of the shell with the same DOM order and spacing. */
-@media (min-width: 1024px) {
+@media (min-width: 1440px) {
   .page-shell.page-shell-desk { max-width: var(--content-max); }
 }
 .desk, .desk-main, .desk-side, .desk-foot { display: contents; }
 /* A placeholder for a side column: only loading skeletons use it, so a phone never gets the extra block. */
 .desk-only { display: none; }
-@media (min-width: 1280px) {
+@media (min-width: 1440px) {
   .desk {
-    --desk-side: 17rem;
+    --desk-side: 18rem;
     --desk-top: 3rem;
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--desk-side);
@@ -5772,6 +5772,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .desk[data-solo="full"]:has(> .desk-side:empty) { max-width: none; }
   .desk[data-solo="full"]:has(> .desk-side:empty) > .desk-main > :not(.desk-wide) { max-width: var(--prose-max); width: 100%; margin-inline: auto; }
   .desk-only { display: block; }
+  .desk:not(:has(> .desk-side:empty)) .desk-single { grid-template-columns: minmax(0, 1fr); }
   .desk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--page-gap); align-items: start; }
   .desk-grid > .desk-span { grid-column: 1 / -1; }
 }

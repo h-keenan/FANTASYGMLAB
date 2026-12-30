@@ -38,15 +38,15 @@ describe("DeskColumns", () => {
 describe("desk CSS", () => {
   const css = readFileSync(path.join(__dirname, "..", "..", "app", "globals.css"), "utf8");
 
-  it("the wrappers are display: contents outside the 1280px media query", () => {
+  it("the wrappers are display: contents outside the 1440px media query", () => {
     expect(css).toMatch(/\.desk, \.desk-main, \.desk-side, \.desk-foot \{ display: contents; \}/);
     const grid = css.indexOf("display: grid;\n    grid-template-columns: minmax(0, 1fr) var(--desk-side);");
-    const query = css.lastIndexOf("@media (min-width: 1280px)", grid);
+    const query = css.lastIndexOf("@media (min-width: 1440px)", grid);
     expect(query).toBeGreaterThan(css.indexOf(".desk, .desk-main"));
   });
 
-  it("the wide shell only applies from 1024px", () => {
-    expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*\.page-shell\.page-shell-desk \{ max-width: var\(--content-max\); \}\s*\}/);
+  it("the wide shell only applies from 1440px", () => {
+    expect(css).toMatch(/@media \(min-width: 1440px\) \{\s*\.page-shell\.page-shell-desk \{ max-width: var\(--content-max\); \}\s*\}/);
   });
 
   it("an empty side collapses and the sticky rail is capped to the window height", () => {
