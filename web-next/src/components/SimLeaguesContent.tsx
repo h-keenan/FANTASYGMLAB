@@ -442,4 +442,3 @@ function FinalView({ id, day, reload }: { id: string; day: LeagueDayResponse; re
     </>
   );
 }
-
