@@ -27,7 +27,7 @@ test('a send player no longer on my roster, and a receive player no longer on an
   const b = player('b', 1);
   const result = remapHeldAssets(
     { send: [a], receive: [b], sendPicks: [], receivePicks: [] },
-    { players: [a, b], picks: [], myPlayerIds: new Set(), otherPlayerIds: new Set() },
+    { players: [a, b], picks: [], myPlayerIds: new Set(['m']), otherPlayerIds: new Set(['o']) },
   );
   assert.deepEqual(result.held.send, []);
   assert.deepEqual(result.held.receive, []);
@@ -117,4 +117,15 @@ test('an unchanged re-read is not repriced and says nothing', () => {
   );
   assert.equal(result.repriced, false);
   assert.equal(heldAssetsLine(result), '');
+});
+
+test('a side whose roster could not be read is never called gone', () => {
+  const r = remapHeldAssets(
+    { send: [player('a', 1)], receive: [player('b', 1)], sendPicks: [], receivePicks: [] },
+    { players: [], picks: [], myPlayerIds: new Set(), otherPlayerIds: new Set() },
+  );
+  assert.deepEqual(r.dropped, []);
+  assert.equal(r.held.send.length, 1);
+  assert.equal(r.held.receive.length, 1);
+  assert.match(heldAssetsLine(r), /Couldn't refresh/);
 });

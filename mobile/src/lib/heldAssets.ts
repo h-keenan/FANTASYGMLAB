@@ -27,9 +27,9 @@ export interface FreshRead<P extends HeldPlayer, K extends HeldPick> {
   players: readonly P[];
   /** Null when the picks could not be read this time. */
   picks: readonly K[] | null;
-  /** Player ids on the user's roster now. */
+  /** Player ids on the user's roster now. An empty set means that roster could not be read, so nothing sent is called gone. */
   myPlayerIds: ReadonlySet<string>;
-  /** Player ids on every other roster now. */
+  /** Player ids on every other roster now. An empty set means those rosters could not be read, so nothing received is called gone. */
   otherPlayerIds: ReadonlySet<string>;
   /** Roster id owning each pick now, to test a send pick is still ours (optional: skipped when absent). */
   myRosterId?: string;
@@ -61,11 +61,12 @@ export function remapHeldAssets<P extends HeldPlayer, K extends HeldPick & { own
   let changed = false;
   let repriced = false;
 
-  const mapPlayers = (list: P[], stillValid: (id: string) => boolean): P[] => {
+  const mapPlayers = (list: P[], sideKnown: boolean, stillValid: (id: string) => boolean): P[] => {
     const out: P[] = [];
     for (const old of list) {
       const next = playerById.get(old.player_id);
-      if (!stillValid(old.player_id)) {
+      // A side whose roster did not load has no answer about who holds whom: never "gone", only kept (and re-priced if the read has it).
+      if (sideKnown && !stillValid(old.player_id)) {
         dropped.push(old.name || 'A player');
         changed = true;
         continue;
@@ -101,8 +102,8 @@ export function remapHeldAssets<P extends HeldPlayer, K extends HeldPick & { own
   };
 
   const result: HeldAssets<P, K> = {
-    send: mapPlayers(held.send, (id) => fresh.myPlayerIds.has(id)),
-    receive: mapPlayers(held.receive, (id) => fresh.otherPlayerIds.has(id)),
+    send: mapPlayers(held.send, fresh.myPlayerIds.size > 0, (id) => fresh.myPlayerIds.has(id)),
+    receive: mapPlayers(held.receive, fresh.otherPlayerIds.size > 0, (id) => fresh.otherPlayerIds.has(id)),
     sendPicks: mapPicks(held.sendPicks, true),
     receivePicks: mapPicks(held.receivePicks, false),
   };

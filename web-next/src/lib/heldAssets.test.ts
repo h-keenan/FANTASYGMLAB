@@ -26,6 +26,26 @@ describe("held assets across a re-read (lens change)", () => {
   });
 });
 
+describe("a side whose roster could not be read", () => {
+  it("never calls what is sent or received gone, and says the value may be old", () => {
+    const r = remapHeldAssets(
+      { send: [player("a", 1)], receive: [player("b", 1)], sendPicks: [], receivePicks: [] },
+      { players: [], picks: [], myPlayerIds: new Set(), otherPlayerIds: new Set() },
+    );
+    expect(r.dropped).toEqual([]);
+    expect(r.held.send).toHaveLength(1);
+    expect(r.held.receive).toHaveLength(1);
+    expect(heldAssetsLine(r)).toContain("Couldn't refresh");
+  });
+  it("still drops a player a known roster no longer holds", () => {
+    const r = remapHeldAssets(
+      { send: [player("a", 1)], receive: [], sendPicks: [], receivePicks: [] },
+      { players: [player("a", 1)], picks: [], myPlayerIds: new Set(["z"]), otherPlayerIds: new Set() },
+    );
+    expect(r.dropped).toEqual(["Pa"]);
+  });
+});
+
 describe("partner change", () => {
   const held = { send: [player("s", 1)], receive: [player("x", 1), player("y", 1)], sendPicks: [], receivePicks: [pick("k1", "2"), pick("k2", "3")] };
   it("takes out receive assets the new partner does not have and keeps what you send", () => {

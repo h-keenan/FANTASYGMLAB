@@ -676,8 +676,8 @@ export function TradeAnalyzerContent({
   const [seenRead, setSeenRead] = useState({ rankings, picks, lens });
   if (seenRead.rankings !== rankings || seenRead.picks !== picks || seenRead.lens !== lens) {
     setSeenRead({ rankings, picks, lens });
-    // No other team in the read means the rosters did not load: who holds whom is unknown, so nothing is called "gone".
-    const otherIds = new Set(otherTeams.length > 0 ? otherTeams.flatMap((team) => [...team.playerIds]) : receivePlayers.map((p) => p.player_id));
+    // An empty side (own roster unreadable, or no other team in the read) is unknown to the shared rule: nothing is called "gone".
+    const otherIds = new Set(otherTeams.flatMap((team) => [...team.playerIds]));
     const remap = remapHeldAssets(
       { send: sendPlayers, receive: receivePlayers, sendPicks, receivePicks },
       { players: rankings, picks: picksUnread ? null : picks, myPlayerIds: myRosterIds, otherPlayerIds: otherIds, myRosterId },
