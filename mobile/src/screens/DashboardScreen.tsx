@@ -10,7 +10,7 @@ import ValueStat from '../components/ValueStat';
 import EmptyState from '../components/EmptyState';
 import { CommonActions, useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useHeaderHeight } from '@react-navigation/elements';
+import { HeaderBackButton, useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -46,6 +46,7 @@ import { todayGames } from '../lib/todayDay';
 import { dayGamesToViews, lineupMeterRows, otherLeagueRows, outlookRows, playerFactsById, strengthRings } from '../lib/todayHome';
 import { gameViews } from '../lib/deskView';
 import { setLastLeague } from '../lib/lastLeague';
+import { popTrail, pushTrail } from '../lib/leagueTrail';
 import { useDeskRefresh, useDeskState } from '../lib/useDesk';
 import { buildDoThisFirst } from '../lib/todayFirst';
 import { TodayAllClear, handledRows } from '../components/TodayDoFirst';
@@ -429,6 +430,27 @@ export default function DashboardScreen({ route, navigation }: Props) {
     navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'Home' }] }));
   }, [staleLaunchLeague, navigation]);
 
+  // Back after "Other leagues" returns to the league you came from (the screen is swapped, not stacked): the header's back button
+  // and the system back both do it; with no trail, back is whatever it was.
+  const cameFrom = route.params.cameFrom;
+  const backToTrail = useCallback(() => {
+    const back = popTrail(cameFrom);
+    if (!back) return false;
+    void setLastLeague({ leagueId: back.to.leagueId, leagueName: back.to.leagueName });
+    navigation.replace('Dashboard', { leagueId: back.to.leagueId, leagueName: back.to.leagueName, cameFrom: back.rest.length > 0 ? back.rest : undefined });
+    return true;
+  }, [cameFrom, navigation]);
+  useEffect(() => {
+    if (!cameFrom || cameFrom.length === 0) return;
+    navigation.setOptions({ headerLeft: (props) => <HeaderBackButton {...props} displayMode="minimal" onPress={() => void backToTrail()} /> });
+    return navigation.addListener('beforeRemove', (event) => {
+      const type = event.data.action.type;
+      if (type !== 'GO_BACK' && type !== 'POP') return;
+      event.preventDefault();
+      backToTrail();
+    });
+  }, [navigation, cameFrom, backToTrail]);
+
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
@@ -755,7 +777,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
         rows={otherLeagueRows(deskState.snapshot.glance, leagueId, Date.now())}
         onOpen={(row) => {
           void setLastLeague({ leagueId: row.id, leagueName: row.name });
-          navigation.replace('Dashboard', { leagueId: row.id, leagueName: row.name });
+          navigation.replace('Dashboard', { leagueId: row.id, leagueName: row.name, cameFrom: pushTrail(route.params.cameFrom, { leagueId, leagueName }, row.id) });
         }}
       />
 
