@@ -218,21 +218,23 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
   const me = teams?.find((t) => t.is_you);
   return (
     <View style={common.stack} accessibilityLabel="Trade offers">
-      {roomFor ? (
-        <SimMakeRoomSheet
-          incoming={roomFor.item.you_get.find((p) => !simIsPick(p)) as SimGamePlayer}
-          title="Make room for this trade"
-          blurb={`Your roster is full. Pick who to cut or move and the trade with ${roomFor.item.from.name} goes through at the same time.`}
-          roster={roomFor.roster}
-          state={roomFor.state}
-          onClose={() => setRoomFor(null)}
-          onPick={async (other, to) => {
-            const target = roomFor.item;
-            setRoomFor(null);
-            await respond(target, 'accept', { make_room: other.id, make_room_to: to });
-          }}
-        />
-      ) : null}
+      <HoldWhileClosing>
+        {roomFor ? (
+          <SimMakeRoomSheet
+            incoming={roomFor.item.you_get.find((p) => !simIsPick(p)) as SimGamePlayer}
+            title="Make room for this trade"
+            blurb={`Your roster is full. Pick who to cut or move and the trade with ${roomFor.item.from.name} goes through at the same time.`}
+            roster={roomFor.roster}
+            state={roomFor.state}
+            onClose={() => setRoomFor(null)}
+            onPick={async (other, to) => {
+              const target = roomFor.item;
+              setRoomFor(null);
+              await respond(target, 'accept', { make_room: other.id, make_room_to: to });
+            }}
+          />
+        ) : null}
+      </HoldWhileClosing>
       <PresenceList
         items={shown}
         getKey={(item) => item.id}

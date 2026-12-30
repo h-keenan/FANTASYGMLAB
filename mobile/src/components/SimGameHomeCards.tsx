@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import HoldWhileClosing from './HoldWhileClosing';
 import AppText from './AppText';
 import Button from './Button';
 import SimGlyph from './SimGlyph';
@@ -388,21 +389,23 @@ export function SimLeagueMovesCard({ ctx, league, names, onTab }: { ctx: SimCtx;
               />
             );
           })}
-          {spotOpen ? (
-            <SimSheet title={spot.headline} onClose={() => setSpotOpen(false)}>
-              <View style={common.stack} testID="trade-spotlight-sheet">
-                <AppText style={common.muted}>{`Trade to know · Week ${spot.week}`}</AppText>
-                <AppText style={common.body}>{spot.text}</AppText>
-                {spotTeams}
-                {spot.players.map((p) => (
-                  <View key={`${p.role}-${p.id}`} style={common.row}>
-                    <ToneBadge label={p.role} color={p.role === 'get' ? colors.success : colors.textTertiary} size="xs" />
-                    <SimPlayerChip player={p} size={32} quick />
-                  </View>
-                ))}
-              </View>
-            </SimSheet>
-          ) : null}
+          <HoldWhileClosing>
+            {spotOpen ? (
+              <SimSheet title={spot.headline} onClose={() => setSpotOpen(false)}>
+                <View style={common.stack} testID="trade-spotlight-sheet">
+                  <AppText style={common.muted}>{`Trade to know · Week ${spot.week}`}</AppText>
+                  <AppText style={common.body}>{spot.text}</AppText>
+                  {spotTeams}
+                  {spot.players.map((p) => (
+                    <View key={`${p.role}-${p.id}`} style={common.row}>
+                      <ToneBadge label={p.role} color={p.role === 'get' ? colors.success : colors.textTertiary} size="xs" />
+                      <SimPlayerChip player={p} size={32} quick />
+                    </View>
+                  ))}
+                </View>
+              </SimSheet>
+            ) : null}
+          </HoldWhileClosing>
         </View>
       ) : null}
       <SimFeedList items={moves} names={names} onOpenPlayer={ctx.openPlayer} onOpenTeam={ctx.openTeam} showWeek />

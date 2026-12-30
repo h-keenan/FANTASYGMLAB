@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import Button from './Button';
 import ProgressiveRows from './ProgressiveRows';
 
+import HoldWhileClosing from './HoldWhileClosing';
 import AppText from './AppText';
 
 import { SimCollapse } from './SimGameDynastyParts';
@@ -157,7 +158,9 @@ export function useSimRosterMoves({
     };
     return { specs, run, notes: simMoveNotes(input), refusal: refusal?.id === player.id ? refusal.message : null };
   };
-  const roomSheet = roomFor ? (
+  const roomSheet = (
+    <HoldWhileClosing>
+    {roomFor ? (
     <SimMakeRoomSheet
       incoming={roomFor}
       roster={roster}
@@ -169,7 +172,9 @@ export function useSimRosterMoves({
         await reserveMove(target, 'roster', { id: other.id, to });
       }}
     />
-  ) : null;
+    ) : null}
+    </HoldWhileClosing>
+  );
   return Object.assign(handleFor, { roomSheet });
 }
 

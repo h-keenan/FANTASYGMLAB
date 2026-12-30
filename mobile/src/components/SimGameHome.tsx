@@ -1,8 +1,9 @@
 import { SimAchievementsModule } from './SimAchievements';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import AccentCard from './AccentCard';
+import HoldWhileClosing from './HoldWhileClosing';
 import AppText from './AppText';
 import Button from './Button';
 import ErrorState from './ErrorState';
@@ -121,14 +122,23 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
     ),
   );
 
+  const claimLoading = useRef(false);
   async function claim(player: SimGamePlayer) {
+    if (claimLoading.current) return;
     let roster: SimGamePlayer[] = [];
     if (teamId) {
+      claimLoading.current = true;
+      ctx.notify('Loading your roster...', 'accent');
       try {
         roster = (await api.getSimGameTeam(gameId, teamId)).players ?? [];
       } catch {
-        roster = [];
+        // A failed roster read is never an empty roster (that would claim with nobody to drop): stop here and let them tap Claim again.
+        ctx.notify('Your roster did not load, so the claim is on hold. Tap Claim to try again.', 'danger');
+        return;
+      } finally {
+        claimLoading.current = false;
       }
+      ctx.notify('');
     }
     setClaiming({ player, roster });
   }
@@ -159,18 +169,22 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
       <SimRealismBanner ctx={ctx} />
       <SimHomeHero model={hero} onOpen={() => onTab('team')} />
       {thisWeek ? <SimThisWeekCard model={thisWeek} youName={youName} onOpenPlayer={ctx.openPlayer} onSetLineup={() => onTab('team')} onMatchup={() => setMatchupOpen(true)} /> : null}
-      {matchupOpen && home.matchup && !home.matchup.bye ? (
-        <SimSheet title={`Week ${home.matchup.week} matchup`} onClose={() => setMatchupOpen(false)}>
-          <SimMatchupCard ctx={ctx} matchup={home.matchup} onTab={onTab} />
-        </SimSheet>
-      ) : null}
+      <HoldWhileClosing>
+        {matchupOpen && home.matchup && !home.matchup.bye ? (
+          <SimSheet title={`Week ${home.matchup.week} matchup`} onClose={() => setMatchupOpen(false)}>
+            <SimMatchupCard ctx={ctx} matchup={home.matchup} onTab={onTab} />
+          </SimSheet>
+        ) : null}
+      </HoldWhileClosing>
       <SimFeedPreview items={feed} names={names} onOpenPlayer={ctx.openPlayer} onOpenTeam={ctx.openTeam} onFull={() => onTab('league')} />
       {arc ? <SimArcCard model={arc} arc={home.arc} onOpen={() => (home.arc ? setArcOpen(true) : onTab('league'))} /> : null}
-      {arcOpen && home.arc ? (
-        <SimSheet title={`Season arc · Week ${Math.max(1, (home.arc.week ?? 1) - 1)} of ${home.arc.regular_weeks}`} onClose={() => setArcOpen(false)}>
-          <SimSeasonArcBody arc={home.arc} youName={youName} youId={teamId} onOpenPlayer={ctx.openPlayer} />
-        </SimSheet>
-      ) : null}
+      <HoldWhileClosing>
+        {arcOpen && home.arc ? (
+          <SimSheet title={`Season arc · Week ${Math.max(1, (home.arc.week ?? 1) - 1)} of ${home.arc.regular_weeks}`} onClose={() => setArcOpen(false)}>
+            <SimSeasonArcBody arc={home.arc} youName={youName} youId={teamId} onOpenPlayer={ctx.openPlayer} />
+          </SimSheet>
+        ) : null}
+      </HoldWhileClosing>
       {milestone ? <SimMilestoneCard model={milestone} /> : null}
       <BridgeCard game={{ phase: ctx.game.phase, week: home.week ?? ctx.game.week }} />
       <SimChecklistCard home={home} onTab={onTab} onAuto={home.matchup && !home.matchup.bye ? auto.run : undefined} autoBusy={auto.busy} optimal={auto.optimal} />
@@ -186,6 +200,7 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
         <SimHotColdCard ctx={ctx} hotCold={home.hot_cold} onClaim={claim} />
         <SimLeagueMovesCard ctx={ctx} league={home.league} names={names} onTab={onTab} />
       </CompactModule>
+      <HoldWhileClosing>
       {claiming ? (
         <ClaimSheet
           ctx={ctx}
@@ -198,6 +213,7 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
           }}
         />
       ) : null}
+      </HoldWhileClosing>
     </View>
   );
 }
