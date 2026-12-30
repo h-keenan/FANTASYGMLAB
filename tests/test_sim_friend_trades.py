@@ -159,10 +159,10 @@ def test_a_league_that_never_set_the_trade_rules_plays_the_engine_deadline_and_n
     assert centre(env, "ann", lid)["rules"]["deadline"]["text"] == "After week 10"
 
 
-def test_a_commissioner_not_available_block_lists_trades_only_until_the_table_exists():
+def test_a_commissioner_not_available_block_lists_neither_trades_nor_waivers():
     env, code, lid = league()
     assert "trades" not in home(env, lid)["friend"]["commissioner"]["not_available"]
-    assert "waivers" in home(env, lid)["friend"]["commissioner"]["not_available"]
+    assert "waivers" not in home(env, lid)["friend"]["commissioner"]["not_available"]
 
 
 # ========================================================================= the happy path

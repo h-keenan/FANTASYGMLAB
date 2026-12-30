@@ -260,6 +260,9 @@ def league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]], po
     settings = GameSettings.parse({**(league.get("settings") or {}), "teams": int(league["teams"]), "user_slot": 1, "auto_lineup": False})
     if league.get("variant") == "private" and (league.get("rules") or {}).get("playoff_teams"):  # the commissioner's playoff field, fixed before the draft
         settings = dataclasses.replace(settings, playoff_teams=friend_rules.stored(league)["playoff_teams"])
+    waiver = friend_rules.waiver_of(league) if league.get("variant") == "private" else {"mode": "worst", "budget": None}
+    if waiver["mode"] != "worst":  # the commissioner's waiver rule, frozen with the snapshot like the playoff field
+        settings = dataclasses.replace(settings, waiver_mode=waiver["mode"], waiver_budget=int(waiver["budget"] or 0))
     pool = pool_loader(settings)
     snap = build_snapshot(pool.rows, pool.bye_weeks, settings, int(league["seed"]), user_team_name=str(members[0]["team_name"]),
                           scoring_model=default_model().model_id, notes=pool.notes)
@@ -458,7 +461,7 @@ def _cmd_claim(em, snap, state, tid, seed, args):
     add = str(args.get("add") or "")
     drop = str(args["drop"]) if args.get("drop") else None
     slot = str(args["start_slot"]) if args.get("start_slot") else None
-    claim = act.queue_claim(em, add, drop, slot)
+    claim = act.queue_claim(em, add, drop, slot, args.get("bid"))
     return {"claim_id": claim["id"]}
 
 

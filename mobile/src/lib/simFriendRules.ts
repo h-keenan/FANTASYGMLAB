@@ -4,6 +4,9 @@
 // draft order in the lobby's settings, and taking an open team with the league code. Pure, no React. Backend: modules/sim/friend_rules.py
 // and friend_commissioner.take_open_seat (docs/fantasy-sim-api.md). With the server flag off none of it is sent and nothing is drawn.
 
+import type { LeagueWaiver, LobbyWaiver, WaiverBody, WaiverMode } from "./simFriendWaivers.ts";
+import { waiverBody } from "./simFriendWaivers.ts";
+
 // ----------------------------------------------------------------------------------------------------------- types
 
 export type DraftOrderMode = "lot" | "set";
@@ -15,6 +18,7 @@ export interface LobbyRules {
   /** Only when the server has trades between people on. */
   trade_deadline?: { current: number | string; text: string; editable: boolean; choices: { id: number | string; text: string }[] };
   trade_review?: { current: string; text: string; editable: boolean; choices: { id: string; text: string }[] };
+  waiver?: LobbyWaiver;
   locked: boolean;
 }
 
@@ -24,6 +28,7 @@ export interface LeagueRules {
   draft_order: { current: DraftOrderMode; text: string; locked: boolean };
   trade_deadline?: { current: number | string; text: string; locked: boolean };
   trade_review?: { current: string; text: string; locked: boolean };
+  waiver?: LeagueWaiver;
 }
 
 export interface LobbyOpenSeat {
@@ -31,7 +36,7 @@ export interface LobbyOpenSeat {
   team_name: string;
 }
 
-export interface LobbyRulesBody {
+export interface LobbyRulesBody extends WaiverBody {
   playoff_teams?: number;
   draft_order?: { mode: "lot" } | { mode: "set"; order: string[] };
   trade_deadline?: number | string;
@@ -56,6 +61,7 @@ export const RULES_PLAYOFF_LABEL = "Playoff teams";
 export const RULES_ORDER_LABEL = "Draft order";
 export const RULES_DEADLINE_LABEL = "Trade deadline";
 export const RULES_REVIEW_LABEL = "Trade review";
+export const RULES_WAIVER_LABEL = "Waiver rule";
 export const RULES_ORDER_LOT = "By lot";
 export const RULES_ORDER_SET = "Set the order";
 export const RULES_ORDER_LOT_NOTE = "The order is drawn by lot when the league starts.";
@@ -88,7 +94,7 @@ export function seatReasonMessage(reason: string, message?: string): string {
 // ----------------------------------------------------------------------------------------------------------- reading
 
 /** The two rules as lines, for the settings summary (members see both). Empty when the server sent none. */
-export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order" | "trade_deadline" | "trade_review"> | LeagueRules | null | undefined, members?: RefMember[]): { key: string; label: string; text: string }[] {
+export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order" | "trade_deadline" | "trade_review" | "waiver"> | LeagueRules | null | undefined, members?: RefMember[]): { key: string; label: string; text: string }[] {
   if (!rules) return [];
   const order = rules.draft_order;
   const names = "order" in order ? orderNames(order.order, members) : [];
@@ -99,6 +105,7 @@ export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order
   ];
   if (rules.trade_deadline) lines.push({ key: "trade_deadline", label: RULES_DEADLINE_LABEL, text: rules.trade_deadline.text });
   if (rules.trade_review) lines.push({ key: "trade_review", label: RULES_REVIEW_LABEL, text: rules.trade_review.text });
+  if (rules.waiver) lines.push({ key: "waiver", label: RULES_WAIVER_LABEL, text: rules.waiver.text });
   return lines;
 }
 
@@ -131,7 +138,7 @@ export function refName(ref: string, members: RefMember[]): string {
 export function rulesBody(
   rules: LobbyRules | undefined,
   members: RefMember[],
-  picked: { playoff: number; mode: DraftOrderMode; order: string[]; deadline?: number | string; review?: string },
+  picked: { playoff: number; mode: DraftOrderMode; order: string[]; deadline?: number | string; review?: string; waiver?: { mode: WaiverMode; budget: number } },
   teamsChanged: boolean,
 ): LobbyRulesBody {
   const body: LobbyRulesBody = {};
@@ -146,6 +153,7 @@ export function rulesBody(
   }
   if (rules.trade_deadline && picked.deadline !== undefined && picked.deadline !== rules.trade_deadline.current) body.trade_deadline = picked.deadline;
   if (rules.trade_review && picked.review !== undefined && picked.review !== rules.trade_review.current) body.trade_review = picked.review;
+  if (picked.waiver) Object.assign(body, waiverBody(rules.waiver, picked.waiver));
   return body;
 }
 

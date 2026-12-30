@@ -288,6 +288,11 @@ class GameSettings:
     # First week the game plays (0 = the usual week 1; >= 2 = a league import that picked up from the real league's current week).
     # Serialized only when set, so every other save serializes, replays and fingerprints exactly as it did.
     start_week: int = 0
+    # Friend-league waiver rule (modules/sim/friend_rules.py): "worst" = the order every game has always used (nothing stored), "rolling" or
+    # "bidding" (with a season ``waiver_budget`` of 100 or 200). Serialized only when it is not "worst", so every other save serializes,
+    # replays and fingerprints exactly as it did.
+    waiver_mode: str = "worst"
+    waiver_budget: int = 0
 
     @property
     def aging_curves(self) -> bool:
@@ -574,6 +579,10 @@ class GameSettings:
             out["rookie_v"] = self.rookie_v
         if self.start_week:
             out["start_week"] = self.start_week
+        if self.waiver_mode != "worst":
+            out["waiver_mode"] = self.waiver_mode
+            if self.waiver_budget:
+                out["waiver_budget"] = self.waiver_budget
         if self.dynasty_v:  # only dynasty saves carry these: every other save serializes exactly as before
             out.update({
                 "seasons": self.seasons, "start_year": self.start_year, "pick_years": self.pick_years,
@@ -613,6 +622,7 @@ class GameSettings:
             ir_slots=int(raw.get("ir_slots") or 0), taxi_slots=int(raw.get("taxi_slots") or 0),
             taxi_years=int(raw.get("taxi_years", 2)), ai_v=int(raw.get("ai_v") or 0), names_v=int(raw.get("names_v") or 0),
             limit_v=int(raw.get("limit_v") or 0), hint_v=int(raw.get("hint_v") or 0), world_v=int(raw.get("world_v") or 0), aging_v=int(raw.get("aging_v") or 0), econ_v=int(raw.get("econ_v") or 0), stability_v=int(raw.get("stability_v") or 0), vorp_v=int(raw.get("vorp_v") or 0), advice_v=int(raw.get("advice_v") or 0), pos_v=int(raw.get("pos_v") or 0), incumbent_v=int(raw.get("incumbent_v") or 0), defense_v=int(raw.get("defense_v") or 0), injury_v=int(raw.get("injury_v") or 0), posture_v=int(raw.get("posture_v") or 0), cover_v=int(raw.get("cover_v") or 0), wrapped_v=int(raw.get("wrapped_v") or 0), watch_v=int(raw.get("watch_v") or 0), watch_waivers=str(raw.get("watch_waivers") or DEFAULT_WATCH_WAIVERS), watch_trades=str(raw.get("watch_trades") or DEFAULT_WATCH_TRADES), cap_v=int(raw.get("cap_v") or 0), need_v=int(raw.get("need_v") or 0), wire_v=int(raw.get("wire_v") or 0), rookie_v=int(raw.get("rookie_v") or 0), start_week=int(raw.get("start_week") or 0),
+            waiver_mode=str(raw.get("waiver_mode") or "worst"), waiver_budget=int(raw.get("waiver_budget") or 0),
         )
 
 
