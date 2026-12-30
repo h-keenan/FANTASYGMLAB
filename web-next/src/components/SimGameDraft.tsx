@@ -43,6 +43,7 @@ import { simBannerPush } from "@/lib/simMoments";
 import { LetterGrade } from "@/components/ui/LetterGrade";
 import {
   SIM_QUEUE_MAX,
+  SIM_QUEUE_FULL_TEXT,
   simFmtPts,
   simQueueReducer,
   simFilterPositionsFor,
@@ -95,6 +96,12 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const [attempt, setAttempt] = useState(0);
   const [fullBoard, setFullBoard] = useState(false);
   const queueLoaded = useRef(false);
+  // The queue as last saved (or read from the server), and the queue on screen: a refetch must not overwrite edits not yet saved.
+  const saved = useRef<string>("");
+  const queueNow = useRef<string[]>([]);
+  useEffect(() => {
+    queueNow.current = queue.ids;
+  });
 
   // The first load, and after a conflict/retry.
   useEffect(() => {
@@ -110,7 +117,12 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         }
         setDraft(body.draft ?? null);
         setHint(body.hint ?? null);
-        dispatchQueue({ type: "set", ids: body.draft?.queue ?? [] });
+        const serverQueue = body.draft?.queue ?? [];
+        const unsaved = queueLoaded.current && queueNow.current.join(",") !== saved.current;
+        if (!unsaved) {
+          saved.current = serverQueue.join(",");
+          dispatchQueue({ type: "set", ids: serverQueue });
+        }
         queueLoaded.current = true;
         if (body.draft) rememberPlayers(body.draft.your_roster, body.draft.picks);
         setLoadState("ready");
@@ -150,7 +162,6 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   }, [gameId, hint, loadState, madePicks, ctx.tick]);
 
   // Persist the queue shortly after it changes (auto-pick reads it server-side).
-  const saved = useRef<string>("");
   useEffect(() => {
     if (!queueLoaded.current) return;
     const key = queue.ids.join(",");
@@ -209,7 +220,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
     } else {
       // Rejected (player_taken / already_picked / conflict): roll the row back and reload a fresh board.
       setOptimistic(null);
-      ctx.notify("That pick did not go through. The board was refreshed.", "danger");
+      // The call already said the real reason (someone else took him, the clock, no connection) in its own notice; a second generic red one would replace it.
       setAttempt((n) => n + 1);
       ctx.bump();
     }
@@ -327,20 +338,25 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
     ) : null;
   const boardChipsExtra = (player: SimGamePlayer) => {
     const inQueue = queue.ids.includes(player.id);
+    const full = !inQueue && queue.ids.length >= SIM_QUEUE_MAX;
     return (
       <button
         type="button"
         aria-pressed={inQueue}
-        aria-label={inQueue ? `Remove ${player.name} from queue` : `Queue ${player.name}`}
+        aria-label={inQueue ? `Remove ${player.name} from queue` : full ? `Queue is full, ${SIM_QUEUE_MAX} players` : `Queue ${player.name}`}
         className="relative inline-flex items-center gap-1 rounded-full px-2 text-caption font-bold after:absolute after:inset-x-0 after:-inset-y-[10px] after:content-['']"
         style={{ minHeight: 24, color: inQueue ? "var(--color-accent)" : "var(--color-text-secondary)", background: inQueue ? "var(--color-accent-soft)" : "var(--glass-input-bg)" }}
         onClick={() => {
+          if (full) {
+            ctx.notify(SIM_QUEUE_FULL_TEXT, "warning");
+            return;
+          }
           setPlayers((prev) => ({ ...prev, [player.id]: player }));
           dispatchQueue({ type: inQueue ? "remove" : "add", id: player.id });
         }}
       >
         <SimDraftGlyph name={inQueue ? "queued" : "queue"} />
-        {inQueue ? "Queued" : "Queue"}
+        {inQueue ? "Queued" : full ? "Queue full" : "Queue"}
       </button>
     );
   };

@@ -52,13 +52,15 @@ export function LeagueSwitcher({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [openLocal, setOpenLocal] = useState(false);
   const open = controlled ? controlled.open : openLocal;
+  const [query, setQuery] = useState('');
   const setOpen = (next: boolean) => {
+    // Closing clears the search, so the sheet never reopens filtered.
+    if (!next) setQuery('');
     if (controlled && !next) controlled.onClose();
     else setOpenLocal(next);
   };
   // One shared read for every tab's switcher and the orb menu (lib/useSavedLeagues.ts).
   const { leagues: savedLeagues, failed, refetch: refetchLeagues } = useSavedLeagues();
-  const [query, setQuery] = useState('');
   const keyboardHeight = useKeyboardHeight(open);
   const windowHeight = useWindowDimensions().height;
 
@@ -105,6 +107,9 @@ export function LeagueSwitcher({
             ) : null}
             <SheetScrollView style={styles.list} keyboardShouldPersistTaps="handled">
               <GlassCard padding="none">
+                {shownLeagues.length === 0 && query.trim() !== '' ? (
+                  <AppText style={styles.noMatch} accessibilityLiveRegion="polite">{`No league matches “${query.trim()}”.`}</AppText>
+                ) : null}
                 {shownLeagues.map((row) => {
                   const active = row.league_id === leagueId;
                   return (
@@ -201,6 +206,7 @@ function createStyles(colors: ThemeColors) {
     title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
     list: { flexGrow: 0 },
     group: { marginTop: spacing.lg, gap: spacing.sm },
+    noMatch: { fontSize: FS.bodySm, color: colors.textSecondary, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
     groupCaption: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     search: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: FS.bodyLg, color: colors.textPrimary, marginBottom: spacing.sm },
   });

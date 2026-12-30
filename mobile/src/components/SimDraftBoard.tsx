@@ -31,6 +31,7 @@ import {
   type SimPosFilter,
 } from '../lib/simGame';
 import { radii, type ThemeColors, FS } from '../theme';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 import Icon from './Icon';
 
@@ -204,6 +205,10 @@ export function SimDraftBoard({
   const [total, setTotal] = useState(0);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [attempt, setAttempt] = useState(0);
+  // A failed re-read or "Show more" keeps the rows on screen with a Retry strip (lib/loadState.ts); only a failed read for a
+  // filter that has no rows of its own yet is an error, so another filter's rows are never shown as this one's.
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const itemsFilterKey = useRef<string | null>(null);
   // A new page or filter starts at the top window again (the window is keyed to the filter).
   // One "Show more" control (same as the Players tab): it reveals rows already loaded, then loads the next page and appends it.
   const windowKey = [filter.pos, filter.sort, filter.q, filter.status].join('|');
@@ -233,6 +238,7 @@ export function SimDraftBoard({
       return undefined;
     }
     setState((s) => (s === 'error' || changed ? 'loading' : s));
+    setRefreshFailed(false);
     api
       .getSimGamePlayers(gameId, query, controller.signal)
       .then((body) => {
@@ -244,11 +250,17 @@ export function SimDraftBoard({
           return [...prev, ...got.filter((p) => !seen.has(p.id))];
         });
         setTotal(body.total ?? 0);
+        // Only a read that put rows on screen counts as something to keep (an empty answer has nothing to protect).
+        itemsFilterKey.current = got.length > 0 || filter.page > 1 ? windowKey : null;
         setState('ready');
         onItems?.(got);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setState('error');
+        if (controller.signal.aborted) return;
+        if (itemsFilterKey.current === windowKey) {
+          setRefreshFailed(true);
+          setState('ready');
+        } else setState('error');
       });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -307,6 +319,7 @@ export function SimDraftBoard({
         <EmptyState icon="search-outline" title="No players left that match" subtitle="Try a different search or filter." />
       ) : (
         <View style={{ opacity: state === 'loading' ? 0.6 : 1 }}>
+          {refreshFailed ? <RefreshFailedStrip onRetry={() => setAttempt((n) => n + 1)} /> : null}
           <AppText style={common.muted} accessibilityLiveRegion="polite">
             {total} player{total === 1 ? '' : 's'} left
           </AppText>

@@ -53,6 +53,7 @@ import {
   type SimLobbyTab,
   type SimLobbyVisibility,
 } from '../lib/simLobby';
+import { simErrorText } from '../lib/simErrorText';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { spacing, type ThemeColors, FS } from '../theme';
 
@@ -61,7 +62,7 @@ import { spacing, type ThemeColors, FS } from '../theme';
  * Copy and logic: lib/simLobby.ts. Platform difference: no Copy button (the app ships no clipboard module), the share sheet offers Copy.
  */
 function failureText(error: unknown): string {
-  return error instanceof Error && error.message ? error.message : 'Could not reach Fantasy Sim. Try again.';
+  return simErrorText(error, 'Could not reach Fantasy Sim. Try again.');
 }
 
 function useLobbyStyles() {

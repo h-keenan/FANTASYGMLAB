@@ -67,10 +67,13 @@ test('404 is flag-off, 503 is busy, anything else is a plain message', async () 
   await runSimGameCall(throwing(Object.assign(new Error('x'), { status: 404 })), h.handlers);
   await runSimGameCall(throwing(Object.assign(new Error('x'), { status: 503 })), h.handlers);
   await runSimGameCall(throwing(new Error('Request failed (500).')), h.handlers);
-  await runSimGameCall(throwing(new Error('Pick not allowed')), h.handlers);
+  // A server rejection is an API error (it carries a status) with words written for the player.
+  await runSimGameCall(throwing(Object.assign(new Error('Pick not allowed'), { status: 400 })), h.handlers);
+  // A raw network failure never reaches the screen as written.
+  await runSimGameCall(throwing(new TypeError('Network request failed')), h.handlers);
   // 503 busy is retried once and then reported inline (the game stays on screen), not as a gate.
   assert.deepEqual(h.seen.gates, ['unavailable']);
-  assert.deepEqual(h.seen.errors, ['The simulator is busy right now. Try again in a few seconds.', 'Something went wrong. Try again.', 'Pick not allowed']);
+  assert.deepEqual(h.seen.errors, ['The simulator is busy right now. Try again in a few seconds.', 'Something went wrong. Try again.', 'Pick not allowed', "Couldn't connect. Check your connection and try again."]);
 });
 
 test('gm-game is a registered nav page with a route, a screen and an orb icon', () => {
@@ -194,4 +197,17 @@ test('the sim is standalone: a connect-league link exists only inside the Use my
   assert.match(simStartNotice({ settings: { start_week: 6 } as never }, ask) ?? '', /Started at Week 6/);
   assert.match(simStartNotice({ settings: {} as never }, ask) ?? '', /Week 1 of the preseason/);
   assert.equal(simStartNotice({ settings: {} as never }, { start: 'league' }), null);
+});
+
+test('a full trade side or a full draft queue can be told apart from a no-op, so adding never fails silently', async () => {
+  const { simSeedBlockedSide, simTradeSideFullText, SIM_QUEUE_FULL_TEXT, SIM_QUEUE_MAX, simQueueReducer } = await import('./simGame.ts');
+  const draft = { partner: 'a', give: ['p1', 'p2', 'p3'], get: ['q1'] };
+  assert.equal(simSeedBlockedSide(draft, { partner: 'a', give: 'p4' }, 3), 'give');
+  assert.equal(simSeedBlockedSide(draft, { partner: 'a', give: 'p2' }, 3), null);
+  assert.equal(simSeedBlockedSide(draft, { partner: 'a', get: 'q2' }, 3), null);
+  assert.equal(simSeedBlockedSide(draft, { partner: 'b', get: 'q2' }, 3), null);
+  assert.match(simTradeSideFullText(3), /full \(3\)/);
+  const ids = Array.from({ length: SIM_QUEUE_MAX }, (_, i) => `p${i}`);
+  assert.equal(simQueueReducer({ ids }, { type: 'add', id: 'extra' }).ids.length, SIM_QUEUE_MAX);
+  assert.match(SIM_QUEUE_FULL_TEXT, /full \(30\)/);
 });

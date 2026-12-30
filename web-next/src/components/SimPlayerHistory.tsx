@@ -8,7 +8,6 @@ import { simPlayerBadges } from "@/lib/simAchievements";
 
 import { useEffect, useState } from "react";
 
-import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
 import { SimTeamIdentity, SimTeamLogo } from "@/components/SimTeamIdentity";
 import { SkeletonRows } from "@/components/Skeleton";
@@ -71,7 +70,7 @@ function PlayerHistory({ gameId, playerId }: { gameId: string; playerId: string 
       <section className="pqv-stat-season" aria-label="Origin">
         <h3>Origin</h3>
         {origin ? (
-          <AccentCard accent="var(--color-accent)" compact as="div">
+          <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
               {origin.team_name ? <SimTeamLogo name={origin.team_name} size="row" /> : null}
               <div className="flex min-w-0 flex-col">
@@ -80,7 +79,7 @@ function PlayerHistory({ gameId, playerId }: { gameId: string; playerId: string 
               </div>
             </div>
             <ToneBadge label={simWhenLabel(origin)} color="var(--color-text-secondary)" size="xs" />
-          </AccentCard>
+          </div>
         ) : (
           <p className="pqv-status-text">Not on a team when the game began.</p>
         )}
@@ -94,14 +93,14 @@ function PlayerHistory({ gameId, playerId }: { gameId: string; playerId: string 
         ) : (
           <ul className="flex flex-col gap-2">
             {entries.map((e, i) => (
-              <li key={i}>
-                <AccentCard accent="var(--color-border-strong)" compact as="div">
+              <li key={i} className="border-b pb-2 last:border-b-0 last:pb-0" style={{ borderColor: "var(--color-border-subtle, var(--color-border))" }}>
+                <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2">
                     <ToneBadge label={simWhenLabel(e)} color="var(--color-text-secondary)" size="xs" />
                     <ToneBadge label={simHistoryKindLabel(e.kind)} color="var(--color-premium)" size="xs" />
                   </div>
                   <p className="text-sm">{simHistoryText(e)}</p>
-                </AccentCard>
+                </div>
               </li>
             ))}
           </ul>
@@ -113,8 +112,8 @@ function PlayerHistory({ gameId, playerId }: { gameId: string; playerId: string 
           <h3>Seasons with each team</h3>
           <ul className="flex flex-col gap-2">
             {seasons.map((s) => (
-              <li key={s.season}>
-                <AccentCard accent="var(--color-border-strong)" compact as="div">
+              <li key={s.season} className="border-b pb-2 last:border-b-0 last:pb-0" style={{ borderColor: "var(--color-border-subtle, var(--color-border))" }}>
+                <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-extrabold">{simSeasonText(s) || `Season ${s.season}`}</span>
                     <span className="text-xs tabular-nums" style={{ color: "var(--color-text-secondary)" }}>
@@ -127,7 +126,7 @@ function PlayerHistory({ gameId, playerId }: { gameId: string; playerId: string 
                       <span className="tabular-nums" style={{ color: "var(--color-text-secondary)" }}>{t.games} g · {t.ppg.toFixed(1)} ppg</span>
                     </div>
                   ))}
-                </AccentCard>
+                </div>
               </li>
             ))}
           </ul>

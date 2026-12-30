@@ -250,3 +250,22 @@ export function simWatchReportText(report: SimWatchReport, short: (name: string)
   if (report.bust?.player) lines.push(`Biggest bust: ${short(report.bust.player.name)}. ${report.bust.why}.`);
   return [...lines, "", "Mock draft, then watch the season on FantasyDesk."].join("\n");
 }
+
+/** Where Draft & Watch is in the season: the heading and how full the bar is. Playoff rounds are shown as playoffs, never as "week 15 of 14". */
+export function simWatchProgress(
+  lines: ReadonlyArray<{ week: number }>,
+  settings: { regular_weeks?: number; playoff_weeks?: number },
+  running: boolean,
+): { heading: string; fraction: number; playoffs: boolean } {
+  const total = settings.regular_weeks || 14;
+  const rounds = Math.max(0, settings.playoff_weeks ?? 0);
+  const regularPlayed = Math.min(total, lines.filter((l) => l.week <= total).length);
+  const playoffPlayed = lines.filter((l) => l.week > total).length;
+  const playoffs = playoffPlayed > 0 || (running && regularPlayed >= total);
+  const season = total + rounds;
+  if (playoffs) {
+    const round = Math.max(1, rounds > 0 ? Math.min(rounds, playoffPlayed + (running ? 1 : 0)) : playoffPlayed + (running ? 1 : 0));
+    return { heading: rounds > 0 ? `Playoffs, round ${round} of ${rounds}` : "Playoffs", fraction: Math.min(1, (total + playoffPlayed) / season), playoffs: true };
+  }
+  return { heading: `Week ${Math.min(total, regularPlayed + (running ? 1 : 0))} of ${total}`, fraction: Math.min(1, regularPlayed / season), playoffs: false };
+}

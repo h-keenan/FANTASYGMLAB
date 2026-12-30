@@ -26,7 +26,7 @@ import { Icon } from "@/components/ui/Icon";
  */
 export function LeagueSwitcherSheet({
   open,
-  onClose,
+  onClose: closeSheet,
   leagueId,
   leagueName,
   leagues,
@@ -45,6 +45,11 @@ export function LeagueSwitcherSheet({
   const pathname = usePathname();
   const { lens, setLens } = useValuationLens(leagueId);
   const [query, setQuery] = useState("");
+  // Closing clears the search, so the sheet never reopens filtered.
+  const onClose = () => {
+    setQuery("");
+    closeSheet();
+  };
   // The current league is always listed, even before (or without) the saved list resolving it.
   const rows = leagues.some((r) => r.league_id === leagueId) ? leagues : [{ league_id: leagueId, league_name: leagueName }, ...leagues];
   const shown = filterLeagues(rows, query, leagueId);

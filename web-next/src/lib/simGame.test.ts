@@ -239,7 +239,9 @@ describe("stage, headings and rounds", () => {
     expect(simGameDeleteFailure({ status: 404 })).toMatchObject({ remove: true });
     expect(simGameDeleteFailure({ status: 409 })).toMatchObject({ remove: false, refresh: true });
     expect(simGameDeleteFailure({ status: 503 }).message).toContain("busy");
-    expect(simGameDeleteFailure(new Error("boom"))).toMatchObject({ message: "boom", tone: "danger" });
+    // A raw exception string is never shown (item: plain words); an API error written for people still is.
+    expect(simGameDeleteFailure(new Error("boom"))).toMatchObject({ message: "Could not delete the game. Try again.", tone: "danger" });
+    expect(simGameDeleteFailure(Object.assign(new Error("Not your game."), { status: 403 }))).toMatchObject({ message: "Not your game.", tone: "danger" });
   });
 });
 

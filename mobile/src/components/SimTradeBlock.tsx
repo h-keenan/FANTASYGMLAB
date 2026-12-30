@@ -16,6 +16,7 @@ import { api } from '../lib/api';
 import { simListStats } from '../lib/simDraft';
 import { simGradeCompare } from '../lib/simGrade';
 import { simBlockable, simIsPick, simPicksOf, type SimBlockResponse, type SimGamePlayer, type SimPickAsset, type SimPos, type SimTradeAsset } from '../lib/simGame';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 type Hint = SimPos | 'any';
@@ -92,7 +93,8 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
   const candidates = useMemo(() => roster.filter((p) => !onIds.has(p.id) && simBlockable(ctx.game.settings, p.pos)).sort((a, b) => simGradeCompare(a, b) || (b.ros_mean ?? 0) - (a.ros_mean ?? 0)), [roster, onIds, ctx.game.settings]);
   const myPicks = simPicksOf(picks, teamId).filter((p) => !onIds.has(p.id));
 
-  if (failed) {
+  // A failed re-read keeps the block on screen with a Retry strip; only with nothing loaded is it the error screen (lib/loadState.ts).
+  if (failed && !block) {
     return (
       <ErrorState
         title={SIM_LOAD_ERROR.block}
@@ -110,6 +112,7 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
   const full = mine.length >= (block.max_items ?? 8);
   return (
     <View style={common.stack} testID="sim-block">
+      {failed ? <RefreshFailedStrip onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} /> : null}
       <View style={common.stack} accessibilityLabel="My block">
         <SimSectionTitle glyph="trade" title="My block" caption="AI managers read your block when they write offers. Add a position you are looking for and they will try to send it." />
         <AppText style={common.small} testID="sim-block-summary">

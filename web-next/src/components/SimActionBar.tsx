@@ -15,7 +15,7 @@ import type { SimCtx } from "@/components/SimGameParts";
 import { useSimAutoSet } from "@/components/useSimAutoSet";
 import { api } from "@/lib/api";
 import { simAdvanceLabel } from "@/lib/simGame";
-import { simAdvanceState, simLineupIssues, type SimZeroStarter } from "@/lib/simLayout";
+import { simAdvanceButtonLabel, simAdvanceState, simLineupIssues, type SimZeroStarter } from "@/lib/simLayout";
 
 /**
  * The persistent bottom action bar for the in-season tabs: Advance week
@@ -85,7 +85,7 @@ export function SimActionBar({ ctx, paywalled, advancing, onAdvance, onSimTo, on
   ].join(" ");
   const reasonId = "sim-advance-reason";
   // The accessible name starts with the visible text (WCAG 2.5.3), then adds the plain-language detail.
-  const advanceText = confirming ? "Advance anyway" : game.phase === "playoffs" ? "Play round" : `Advance ${state.label}`;
+  const advanceText = confirming ? "Advance anyway" : simAdvanceButtonLabel(game);
   return (
     <div className="sim-action-bar action-pill max-md:relative md:sticky md:inset-x-auto md:bottom-4 md:mx-auto md:flex md:w-full md:items-center md:justify-between md:gap-4 md:px-4 md:py-2" data-testid="sim-action-bar">
       {confirming && state.confirm && !paywalled ? (

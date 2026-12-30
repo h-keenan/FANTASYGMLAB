@@ -34,3 +34,15 @@ test('grade move and report parsing', () => {
   assert.equal(simWatchGradeMove(null, 'C'), 'same');
   assert.equal(normalizeWatchReport({}), null);
 });
+
+test('playoff rounds read as playoffs with the right progress, never week 15 of 14', async () => {
+  const { simWatchProgress } = await import('./simWatch.ts');
+  const settings = { regular_weeks: 14, playoff_weeks: 3 };
+  const weeks = (n: number) => Array.from({ length: n }, (_, i) => ({ week: i + 1 }));
+  assert.deepEqual(simWatchProgress(weeks(6), settings, true), { heading: 'Week 7 of 14', fraction: 6 / 17, playoffs: false });
+  assert.equal(simWatchProgress(weeks(14), settings, true).heading, 'Playoffs, round 1 of 3');
+  const inPlayoffs = simWatchProgress(weeks(15), settings, true);
+  assert.equal(inPlayoffs.heading, 'Playoffs, round 2 of 3');
+  assert.equal(inPlayoffs.fraction, 15 / 17);
+  assert.equal(simWatchProgress(weeks(17), settings, false).fraction, 1);
+});

@@ -52,6 +52,8 @@ import {
   simSingletonMessage,
   SIM_KD_LOCKED_NOTE,
   simTradeClosedReason,
+  simSeedBlockedSide,
+  simTradeSideFullText,
   simCounterDeltaLine,
   simTradeKey,
   simTradePayload,
@@ -71,6 +73,7 @@ import {
 import type { ThemeColors } from '../theme';
 import { PresenceList, PresenceSwap } from './Presence';
 import TradeResolvedRow from './TradeResolvedRow';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 import { FS } from '../theme';
@@ -132,7 +135,9 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
     api
       .getSimInbox(gameId)
       .then((body) => {
-        if (!cancelled) setItems(body.items ?? []);
+        if (cancelled) return;
+        setItems(body.items ?? []);
+        setFailed(false);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -196,7 +201,8 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
     }
   }
 
-  if (failed) {
+  // A failed re-read keeps the inbox on screen with a Retry strip; only with nothing loaded is it the error screen (lib/loadState.ts).
+  if (failed && !items) {
     return (
       <ErrorState
         title={SIM_LOAD_ERROR.inbox}
@@ -221,6 +227,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
   const me = teams?.find((t) => t.is_you);
   return (
     <View style={common.stack} accessibilityLabel="Trade offers">
+      {failed ? <RefreshFailedStrip onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} /> : null}
       <HoldWhileClosing>
         {roomFor ? (
           <SimMakeRoomSheet
@@ -374,8 +381,11 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
   // "Trade for him" from the Players tab: preselect the partner and the player.
   useEffect(() => {
     if (!seed) return;
+    // Adding to a side that is already full changes nothing, so say so instead of failing silently.
+    if (simSeedBlockedSide(draft, seed, maxPerSide)) ctx.notify(simTradeSideFullText(maxPerSide), 'warning');
     dispatch({ type: 'seed', seed, max: maxPerSide });
     onSeedUsed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seed, onSeedUsed, maxPerSide]);
 
   // Teams keep one kicker and one defense: say so as the offer is built (only when it really causes it), and do not ask the AI about a deal that cannot be sent.
@@ -496,7 +506,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
             onAdd={(side) => setSheetSide(side)}
             onRemove={(side, assetKey) => dispatch({ type: 'toggle', side, id: assetKey, max: maxPerSide })}
             footer={
-              <AppText style={[common.muted, fit.blocked || (fit.over && !soft) ? { color: colors.danger } : null]} testID="trade-fit">
+              <AppText style={[common.muted, fit.blocked || (fit.over && !soft) ? { color: colors.warning } : null]} testID="trade-fit">
                 Your roster after: {fit.after}/{game.settings.roster_limit}
                 {fit.blocked ? ': roster is full, so cut or trade someone first to add players' : fit.over ? (soft ? ` (over by ${fit.over})` : ` (cut ${fit.over} after the trade)`) : fit.room ? ` (${fit.room} open)` : ''}
               </AppText>

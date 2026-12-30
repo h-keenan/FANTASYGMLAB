@@ -48,6 +48,7 @@ import {
   type SimPlayerStatusFilter,
   type SimPosFilter,
 } from "@/lib/simGame";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 
 /**
@@ -96,6 +97,10 @@ export function SimPlayerBrowser({
   const [total, setTotal] = useState(0);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
+  // A failed re-read or "Show more" keeps the rows on screen with a Retry strip (lib/loadState.ts); only a failed read for a
+  // filter that has no rows of its own yet is an error, so another filter's rows are never shown as this one's.
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const itemsFilterKey = useRef<string | null>(null);
   const wide = useSimWide();
   // "Search players" in the game header / menu lands here with the cursor in the box (lib/simSearchFocus.ts).
   const [focusNonce, setFocusNonce] = useState(() => (takeSimPlayerSearchFocus() ? 1 : 0));
@@ -123,6 +128,7 @@ export function SimPlayerBrowser({
       dispatch({ type: "page", value: 1 });
       return undefined;
     }
+    setRefreshFailed(false);
     api
       .getSimGamePlayers(gameId, query, controller.signal)
       .then((body) => {
@@ -134,11 +140,15 @@ export function SimPlayerBrowser({
           return [...prev, ...got.filter((p) => !seen.has(p.id))];
         });
         setTotal(body.total ?? 0);
+        // Only a read that put rows on screen counts as something to keep (an empty answer has nothing to protect).
+        itemsFilterKey.current = got.length > 0 || filter.page > 1 ? windowKey : null;
         setState("ready");
         onItems?.(got);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setState("error");
+        if (controller.signal.aborted) return;
+        if (itemsFilterKey.current === windowKey) setRefreshFailed(true);
+        else setState("error");
       });
     return () => controller.abort();
     // onItems is a stable setter from the caller; refetch on refreshKey / retry.
@@ -212,6 +222,7 @@ export function SimPlayerBrowser({
         <EmptyState title={emptyTitle} subtitle="Try a different search or filter." />
       ) : (
         <div className="flex flex-col" style={{ opacity: state === "loading" ? 0.6 : 1 }}>
+          {refreshFailed ? <RefreshFailedStrip onRetry={() => setAttempt((n) => n + 1)} /> : null}
           <p className="text-xs pb-1" style={{ color: "var(--color-text-muted)" }} aria-live="polite">
             {total} player{total === 1 ? "" : "s"}
           </p>
