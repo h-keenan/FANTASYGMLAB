@@ -212,6 +212,7 @@ T("a new choice with no short word falls back to the server text and moves the r
 T("the line under the pills is the chosen choice in the server's words", () => {
   const f = (SERVER_OPTIONS.fields as unknown as FriendField[]).find((x) => x.key === "scoring") as FriendField;
   EQ(friendChosenNote(f, "half"), "Half PPR (half a point per catch)");
+  EQ(friendChosenNote({ key: "difficulty", label: "AI managers", default: "normal", choices: [{ id: "normal", text: "Normal" }] } as FriendField, "normal"), "");
   EQ(friendChosenNote({ key: "bench", label: "Bench", min: 4, max: 10 } as FriendField, 6), "");
 });
 

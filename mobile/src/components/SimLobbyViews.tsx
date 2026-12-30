@@ -476,6 +476,21 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
     <Button label={LOBBY_START_LABEL} variant={friendLobby && !mainIsStart ? 'secondary' : 'primary'} loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage('not_enough_members')}
       onPress={() => setConfirmStart(true)} />
   );
+  // Someone who opened an invite came to join: in a friend league that is the first card, and the code to pass on waits until they are in.
+  const visiting = friendLobby && !lobby.is_member && !drafting;
+  const errorNode = error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null; // a refused join says why right under its button
+  const joinNode = (
+    <Surface open>
+          <View style={styles.stack}>
+            <View style={styles.tight}>
+              <AppText style={styles.label}>Your team name</AppText>
+              <Input value={teamName} maxLength={40} placeholder="Your Team" accessibilityLabel="Your team name" onChangeText={setTeamName} />
+            </View>
+            <Button label="Join league" loading={busy} disabled={lobby.started || lobby.seats_open <= 0} disabledReason={lobby.started ? lobbyReasonMessage('lobby_started') : lobby.seats_open <= 0 ? lobbyReasonMessage('lobby_full') : undefined}
+              onPress={() => void act(() => api.joinSimLobby(lobby.code, teamName.trim()), (res) => res.lobby && setLobby(res.lobby))} />
+          </View>
+        </Surface>
+  );
   const startInSeats = friendLobby && lobby.is_host && lobby.is_member && !lobby.started;
   return (
     <LobbyScroll>
@@ -487,7 +502,9 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
         </View>
       </View>
       {drafting ? <FriendDrafting /> : null}
-      {drafting ? null : (
+      {visiting ? joinNode : null}
+      {visiting ? errorNode : null}
+      {drafting || visiting ? null : (
         <Surface open variant="primary">
           <View style={styles.center}>
             <AppText style={styles.eyebrow}>Invite code</AppText>
@@ -526,7 +543,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
       {hidden > 0 || expanded ? (
         <Button label={expanded ? 'Show fewer' : `Show all ${lobby.members.length}`} variant="ghost" expanded={expanded} onPress={() => setExpanded((v) => !v)} />
       ) : null}
-      {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
+      {visiting ? null : errorNode}
       {upsell ? (
         <Surface open>
           <View style={styles.stack}>
@@ -553,16 +570,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
         </>
       ) : null}
       {drafting ? null : !lobby.is_member ? (
-        <Surface open>
-          <View style={styles.stack}>
-            <View style={styles.tight}>
-              <AppText style={styles.label}>Your team name</AppText>
-              <Input value={teamName} maxLength={40} placeholder="Your Team" accessibilityLabel="Your team name" onChangeText={setTeamName} />
-            </View>
-            <Button label="Join league" loading={busy} disabled={lobby.started || lobby.seats_open <= 0} disabledReason={lobby.started ? lobbyReasonMessage('lobby_started') : lobby.seats_open <= 0 ? lobbyReasonMessage('lobby_full') : undefined}
-              onPress={() => void act(() => api.joinSimLobby(lobby.code, teamName.trim()), (res) => res.lobby && setLobby(res.lobby))} />
-          </View>
-        </Surface>
+        visiting ? null : joinNode
       ) : lobby.started ? (
         <>
           <Button label={LOBBY_OPEN_LABEL} loading={busy} onPress={() => (lobby.game_id ? onOpenDraft(lobby.game_id) : void openDraft(() => api.enterSimLobby(lobby.code)))} />

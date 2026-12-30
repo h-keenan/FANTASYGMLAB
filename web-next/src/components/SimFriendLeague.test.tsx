@@ -238,6 +238,9 @@ describe("a lobby before the start", () => {
     expect(screen.queryByTestId("friend-changes")).toBeNull();
     expect(screen.queryByRole("button", { name: "Set your draft list" })).toBeNull();
     expect(screen.getByRole("button", { name: "Join league" })).toBeEnabled();
+    // They came to join: the join card is first, and passing the code on waits until they are in.
+    expect(screen.queryByRole("button", { name: "Share link" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Join league" }).compareDocumentPosition(screen.getByText("Who is in")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("shows the change list's local time under each line", async () => {

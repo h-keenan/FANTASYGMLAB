@@ -142,10 +142,11 @@ function NotAvailable({ options }: { options: FriendOptions }) {
   const lines = friendNotAvailableLines(options);
   if (!lines.length) return null;
   return (
-    <details className="text-sm" style={muted}>
-      <summary className="cursor-pointer" style={{ minHeight: 44, display: "flex", alignItems: "center" }}>Not in friend leagues</summary>
-      <ul className="mt-1 flex flex-col gap-1">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
-    </details>
+    <ul className="m-0 flex list-none flex-col p-0">
+      <ExpandRow title="Not in friend leagues" label="Not in friend leagues">
+        <ul className="flex flex-col gap-1 text-sm" style={muted}>{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      </ExpandRow>
+    </ul>
   );
 }
 

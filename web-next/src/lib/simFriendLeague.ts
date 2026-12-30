@@ -283,9 +283,10 @@ export function friendFieldOptions(field: FriendField): { key: string; label: st
   return Array.from({ length: Math.max(0, hi - lo + 1) }, (_, i) => ({ key: String(lo + i), label: String(lo + i) }));
 }
 
-/** The line under a field's pills: the chosen choice in the server's own words. Empty for a number range (the pill says it all). */
+/** The line under a field's pills: the chosen choice in the server's own words. Empty when the pill already says it all (a number range, "None", "Normal"). */
 export function friendChosenNote(field: FriendField, value: FriendValue | undefined): string {
-  return field.choices ? friendChoiceText(field, value) : "";
+  const text = field.choices ? friendChoiceText(field, value) : "";
+  return friendFieldOptions(field).some((o) => o.key === String(value) && o.label === text) ? "" : text;
 }
 
 /** Turns the pill key back into the value the server sent (number, true or false, or text). */

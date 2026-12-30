@@ -465,6 +465,23 @@ export function SimLobbyDetail({ code }: { code: string }) {
     <Button className="mt-3" fullWidth variant={friendLobby && !mainIsStart ? "secondary" : "primary"} loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage("not_enough_members")}
       onClick={() => setConfirmStart(true)}>{LOBBY_START_LABEL}</Button>
   );
+  // Someone who opened an invite came to join: in a friend league that is the first card, and the code to pass on waits until they are in.
+  const visiting = friendLobby && !lobby.is_member && !drafting;
+  const errorNode = error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null; // a refused join says why right under its button
+  const joinNode = (
+    <Surface>
+          <div className="flex flex-col gap-3">
+            <label className="flex flex-col gap-2 text-sm font-semibold">
+              Your team name
+              <Input value={teamName} maxLength={40} placeholder="Your Team" onChange={(e) => setTeamName(e.target.value)} />
+            </label>
+            <Button fullWidth loading={busy} disabled={lobby.started || lobby.seats_open <= 0} disabledReason={lobby.started ? lobbyReasonMessage("lobby_started") : lobby.seats_open <= 0 ? lobbyReasonMessage("lobby_full") : undefined}
+              onClick={() => act(() => api.joinSimLobby(lobby.code, teamName.trim()), (res) => res.lobby && setLobby(res.lobby))}>
+              Join league
+            </Button>
+          </div>
+        </Surface>
+  );
   const startInSeats = friendLobby && lobby.is_host && lobby.is_member && !lobby.started;
   return (
     <main className="page-shell flex flex-col gap-4">
@@ -476,7 +493,9 @@ export function SimLobbyDetail({ code }: { code: string }) {
         </div>
       </div>
       {drafting ? <FriendDrafting /> : null}
-      {drafting ? null : <Surface variant="primary">
+      {visiting ? joinNode : null}
+      {visiting ? errorNode : null}
+      {drafting || visiting ? null : <Surface variant="primary">
         <div className="flex flex-col items-center gap-2 text-center">
           <span className="text-label font-semibold" style={muted}>Invite code</span>
           <span className="text-4xl font-extrabold tabular-nums" style={{ letterSpacing: "0.18em" }} data-testid="lobby-code">{lobby.code}</span>
@@ -516,7 +535,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
       {hidden > 0 || expanded ? (
         <Button variant="ghost" onClick={() => setExpanded((v) => !v)}>{expanded ? "Show fewer" : `Show all ${lobby.members.length}`}</Button>
       ) : null}
-      {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
+      {visiting ? null : errorNode}
       {upsell ? (
         <Surface>
           <h2 className="text-base font-bold">{upsell.title}</h2>
@@ -541,18 +560,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
         </>
       ) : null}
       {drafting ? null : !lobby.is_member ? (
-        <Surface>
-          <div className="flex flex-col gap-3">
-            <label className="flex flex-col gap-2 text-sm font-semibold">
-              Your team name
-              <Input value={teamName} maxLength={40} placeholder="Your Team" onChange={(e) => setTeamName(e.target.value)} />
-            </label>
-            <Button fullWidth loading={busy} disabled={lobby.started || lobby.seats_open <= 0} disabledReason={lobby.started ? lobbyReasonMessage("lobby_started") : lobby.seats_open <= 0 ? lobbyReasonMessage("lobby_full") : undefined}
-              onClick={() => act(() => api.joinSimLobby(lobby.code, teamName.trim()), (res) => res.lobby && setLobby(res.lobby))}>
-              Join league
-            </Button>
-          </div>
-        </Surface>
+        visiting ? null : joinNode
       ) : lobby.started ? (
         <>
           <Button fullWidth loading={busy} onClick={() => lobby.game_id ? router.push(`/gm-game?game=${encodeURIComponent(lobby.game_id)}`) : openDraft(() => api.enterSimLobby(lobby.code))}>{LOBBY_OPEN_LABEL}</Button>

@@ -122,14 +122,12 @@ function FriendPicker({ field, value, onChange }: { field: FriendField; value: F
 
 function NotAvailable({ options }: { options: FriendOptions }) {
   const styles = useFriendStyles();
-  const [open, setOpen] = useState(false);
   const lines = friendNotAvailableLines(options);
   if (!lines.length) return null;
   return (
-    <View style={styles.stack}>
-      <Button label="Not in friend leagues" variant="ghost" expanded={open} onPress={() => setOpen((v) => !v)} />
-      {open ? lines.map((l) => <AppText key={l} style={styles.body}>{l}</AppText>) : null}
-    </View>
+    <ExpandRow title="Not in friend leagues" label="Not in friend leagues">
+      <View style={styles.stack}>{lines.map((l) => <AppText key={l} style={styles.body}>{l}</AppText>)}</View>
+    </ExpandRow>
   );
 }
 
