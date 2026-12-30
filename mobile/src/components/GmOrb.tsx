@@ -602,6 +602,8 @@ export default function GmOrb() {
     setOpen(false);
     sheetY.value = withTiming(400, { duration: CLOSE_MS });
     backdropOpacity.value = withTiming(0, { duration: 200 });
+    // A second close (swipe then tap, row then backdrop) must not leave the first timer to hide a sheet that was reopened.
+    if (closeTimer.current) clearTimeout(closeTimer.current);
     closeTimer.current = setTimeout(() => setVisible(false), CLOSE_MS);
   };
 
@@ -660,14 +662,20 @@ export default function GmOrb() {
   const openPlayer = (player: RankedPlayer) => {
     closeSheet();
     if (!league) return;
-    openQuickView(player, { leagueId: league.leagueId, leagueName: league.leagueName, sourceLabel: 'GM search' });
+    const from = { leagueId: league.leagueId, leagueName: league.leagueName, sourceLabel: 'GM search' };
+    // The player sheet is another overlay: it waits for this menu's dismissal instead of racing it.
+    closeOverlaysThen(() => openQuickView(player, from));
   };
 
   const switchToLeague = (row: SavedLeagueRow) => {
     closeSheet();
     const target = { leagueId: row.league_id, leagueName: row.league_name || 'League' };
-    void setLastLeague(target);
-    switchLeagueKeepingScreen(target, league?.leagueId);
+    const from = league?.leagueId;
+    // Same as every other row: change the page only once the menu's native dismissal is over.
+    closeOverlaysThen(() => {
+      void setLastLeague(target);
+      switchLeagueKeepingScreen(target, from);
+    });
   };
 
   const backdropAnimatedStyle = useAnimatedStyle(() => ({ opacity: backdropOpacity.value }));
