@@ -531,4 +531,3 @@ function FinalView({ id, day, result, reload, onLeft, onOpenLeague }: { id: stri
     </>
   );
 }
-
