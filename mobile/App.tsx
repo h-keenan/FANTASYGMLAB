@@ -138,8 +138,9 @@ function AppContent() {
                           <LiveActivitySync />
                           <DialogProvider>
                           <NoticeProvider>
-                            <RootNavigator />
-                            <OfflineBanner />
+                            <OfflineBanner>
+                              <RootNavigator />
+                            </OfflineBanner>
                             <ServerUnreachableScreen />
                             <SimPickBannerHost />
                             <SimNoticeBannerHost />
