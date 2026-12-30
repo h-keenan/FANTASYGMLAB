@@ -1,4 +1,5 @@
 import { EMPTY_COPY } from '../lib/pageCopy';
+import { tradeIdeaKey, tradeIdeaKeys } from '../lib/tradeIdeaKey';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
@@ -309,6 +310,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
       ? []
       : (filteredIdeas ?? []).slice(heroIdea ? 1 : 0)
     : allTradesIdeas;
+  const activeKeys = tradeIdeaKeys(activeData);
   const impactFilterActiveWithNoResults = Boolean(
     isForYou && (impactFilter || positionFilter) && ideas && ideas.length > 0 && filteredIdeas && filteredIdeas.length === 0,
   );
@@ -341,7 +343,8 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
       ref={listRef as any}
       style={styles.container}
       data={activeData}
-      keyExtractor={(_, index) => String(index)}
+      // The idea's own identity, not its position: opening a card, then a reload or filter, never moves its open state to another idea.
+      keyExtractor={(_, index) => activeKeys[index] ?? String(index)}
       // The first screen shows the hero idea and a few cards; the rest render in small batches as the list is scrolled.
       initialNumToRender={3}
       maxToRenderPerBatch={3}
@@ -366,7 +369,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
           </View>
           {staleAsOf ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={staleAsOf} /> : null}
           {heroIdea ? (
-            <TradeHeroCard key={heroIdea.partner_team_name} idea={heroIdea} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+            <TradeHeroCard key={tradeIdeaKey(heroIdea)} idea={heroIdea} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
           ) : null}
           {isForYou && !activeLoading && !activeError && !notReadyReason && ideas && ideas.length > 0 ? (
             <TradeHubFilters

@@ -80,7 +80,11 @@ export function FriendLeagueCreate({ onCreated }: { onCreated: (code: string) =>
         onCreated(res.league.code);
         return;
       }
-      if (res.reason === 'age_check_required') setNeedAge(true);
+      if (res.reason === 'age_check_required') {
+        // Asking again after the person already passed the check would show nothing at all: say what happened instead.
+        if (ageOk) setError("We could not confirm your age check. Try again in a moment.");
+        else setNeedAge(true);
+      }
       else if (isUpsellReason(res.reason)) setRefused({ reason: res.reason, upsell: res.upsell ?? null });
       else setError(friendReasonMessage(res.reason, res.field));
     } catch (e) {
