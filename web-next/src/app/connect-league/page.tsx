@@ -8,7 +8,7 @@ import { FreeLeagueLimitNote } from "@/components/FreeLeagueLimitNote";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { SleeperImportForm } from "@/components/SleeperImportForm";
 import { pathAfterLeagueChosen } from "@/lib/tradeBridge";
-import { storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
+import { LANDING_CONNECT_PATH, rememberReturnPath } from "@/lib/landingEntry";
 
 // coridian_, screenshot of the league switcher: "how do i add leauges" —
 // SleeperImportForm (the real "load my Sleeper leagues, pick one, save it"
@@ -29,14 +29,13 @@ export default function ConnectLeaguePage() {
     if (!session) {
       // P0 UX audit, 2026-10-27: this used to silently drop a signed-out
       // visitor on "/" with no way back to this page once they signed in.
-      // "/" is itself a reasonable destination (it's the real sign-in/
-      // signup surface), so it stays the redirect target -- only the
-      // missing return path is the bug. Consumed by LandingAuthIsland's
+      // The landing is the real sign-in/signup surface; it opens straight on
+      // its connect step (LANDING_CONNECT_PATH) rather than the marketing hero. Consumed by LandingAuthIsland's
       // existing-saved-leagues branch (an account that's already past
       // onboarding), never by a brand-new signup still going through the
       // carousel/paywall -- see protectedRouteReturn.ts's own comment.
-      storeCurrentPathForReturnAfterSignIn();
-      router.replace("/");
+      rememberReturnPath();
+      router.replace(LANDING_CONNECT_PATH);
     }
   }, [loading, session, router]);
 

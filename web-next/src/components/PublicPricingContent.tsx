@@ -13,7 +13,7 @@ import { PRO_PAGE_COPY } from "@/lib/proPageView";
 import { FALLBACK_PREMIUM_COMPARISON } from "@/lib/premiumComparison";
 import { SkeletonCard } from "@/components/Skeleton";
 import { fetchPublicBillingPlans } from "@/lib/publicPricing";
-import { storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
+import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
 
 /**
  * Public pricing for a signed-out visitor who lands on /premium (shared
@@ -58,8 +58,8 @@ export function PublicPricingContent() {
   const monthly = proPlans.find((p) => p.interval === "monthly") ?? null;
 
   const createAccount = () => {
-    storeCurrentPathForReturnAfterSignIn();
-    router.push("/");
+    rememberReturnPath();
+    router.push(LANDING_SIGNIN_PATH);
   };
 
   return (
@@ -113,7 +113,7 @@ export function PublicPricingContent() {
             </Button>
             <p className="text-xs text-center m-0" style={{ color: "var(--color-text-muted)" }}>
               Cancel anytime. Already have an account?{" "}
-              <Link href="/" className="underline tap-link" style={{ color: "var(--color-text-secondary)" }}>
+              <Link href={LANDING_SIGNIN_PATH} onClick={() => rememberReturnPath()} className="underline tap-link" style={{ color: "var(--color-text-secondary)" }}>
                 Sign in
               </Link>
               .

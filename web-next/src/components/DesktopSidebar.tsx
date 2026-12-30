@@ -2,6 +2,7 @@
 
 import { shellLeagueContext } from "@/lib/shellNav";
 import Image from "next/image";
+import { BRAND_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { usePathname, useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -77,6 +78,7 @@ export function DesktopSidebar() {
   return (
     <OverlayPortal>
     <nav
+      aria-label="Main"
       className="hidden md:flex md:flex-col md:gap-5 md:overflow-y-auto"
       style={{
         position: "fixed",
@@ -90,7 +92,7 @@ export function DesktopSidebar() {
         zIndex: 30,
       }}
     >
-      <Link href="/" className="flex items-center gap-2 px-1">
+      <Link href="/" aria-label={`${BRAND_NAME} home`} className="flex items-center gap-2 px-1">
         <Image src="/brand-mark.png" alt="" width={24} height={24} className="brand-mark-icon" style={{ objectFit: "contain" }} />
       </Link>
 

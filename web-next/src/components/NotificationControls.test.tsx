@@ -58,11 +58,20 @@ describe("NotificationControls", () => {
     mocks.update.mockReset().mockImplementation((patch) => Promise.resolve(response(patch as Record<string, unknown>)));
   });
 
-  it("renders nothing when the preferences cannot be read", async () => {
-    mocks.get.mockResolvedValue({ ok: false });
-    const { container } = render(<NotificationControls />);
-    await waitFor(() => expect(mocks.get).toHaveBeenCalled());
-    expect(container).toBeEmptyDOMElement();
+  it("says it could not load and offers Try again when the preferences cannot be read, then shows them", async () => {
+    mocks.get.mockResolvedValueOnce({ ok: false });
+    render(<NotificationControls />);
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(screen.getByRole("alert")).toHaveTextContent(/could not load/i);
+    fireEvent.click(retry);
+    expect(await screen.findByText("Quiet hours")).toBeInTheDocument();
+  });
+
+  it("says why when quiet hours would start and end at the same time", async () => {
+    render(<NotificationControls />);
+    const start = await screen.findByLabelText("Quiet hours start");
+    fireEvent.change(start, { target: { value: "8" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent(/different start and end/i);
   });
 
   it("shows the server defaults: quiet hours on, Standard cap", async () => {

@@ -5,7 +5,7 @@ import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area
 import AppText from './AppText';
 import { RealInsetsContext } from './ModalSafeArea';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { BACK_ONLINE_TEXT, OFFLINE_BANNER_RETRY_LABEL, OFFLINE_BANNER_TEXT } from '../lib/badDayCopy';
+import { BACK_ONLINE_TEXT, OFFLINE_BANNER_CHECKING, OFFLINE_BANNER_RETRY_LABEL, OFFLINE_BANNER_STILL_OFFLINE, OFFLINE_BANNER_TEXT } from '../lib/badDayCopy';
 import { isOffline, reportRequestOutcome, subscribeConnectivity } from '../lib/connectivity';
 import { env } from '../lib/env';
 import { getTodayShownAt, lastUpdatedText, subscribeTodayShownAt } from '../lib/offlineToday';
@@ -57,6 +57,18 @@ export default function OfflineBanner({ children }: { children?: React.ReactNode
       .then(() => reportRequestOutcome({ responded: true }))
       .catch(() => undefined);
   };
+  // The Retry button: "Checking..." while it asks, then "Still offline" when nothing answered (the banner clears itself when it did).
+  const [retryNote, setRetryNote] = useState<'checking' | 'still' | null>(null);
+  const retry = () => {
+    if (retryNote === 'checking') return;
+    setRetryNote('checking');
+    fetch(`${env.apiBaseUrl}/health`, { method: 'GET' })
+      .then(() => {
+        setRetryNote(null);
+        reportRequestOutcome({ responded: true });
+      })
+      .catch(() => setRetryNote('still'));
+  };
 
   useEffect(() => {
     if (!offline) return undefined;
@@ -77,9 +89,14 @@ export default function OfflineBanner({ children }: { children?: React.ReactNode
     >
       <AppText style={styles.text}>{offline ? OFFLINE_BANNER_TEXT : BACK_ONLINE_TEXT}</AppText>
       {offline ? (
-        <Pressable style={styles.retryTarget} onPress={checkNow} accessibilityRole="button" accessibilityLabel={OFFLINE_BANNER_RETRY_LABEL} testID="offline-banner-retry">
-          <AppText style={styles.retry}>{OFFLINE_BANNER_RETRY_LABEL}</AppText>
+        <Pressable style={styles.retryTarget} onPress={retry} disabled={retryNote === 'checking'} accessibilityRole="button" accessibilityLabel={OFFLINE_BANNER_RETRY_LABEL} testID="offline-banner-retry">
+          <AppText style={styles.retry}>{retryNote === 'checking' ? OFFLINE_BANNER_CHECKING : OFFLINE_BANNER_RETRY_LABEL}</AppText>
         </Pressable>
+      ) : null}
+      {offline && retryNote === 'still' ? (
+        <AppText style={styles.age} accessibilityLiveRegion="polite" testID="offline-banner-still">
+          {OFFLINE_BANNER_STILL_OFFLINE}
+        </AppText>
       ) : null}
       {offline && shownAt !== null ? (
         <AppText style={styles.age} testID="offline-last-updated">

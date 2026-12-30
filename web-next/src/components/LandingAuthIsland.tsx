@@ -6,6 +6,7 @@ import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useAuth } from "@/context/AuthContext";
+import { ErrorState } from "@/components/ErrorState";
 import { OnboardingCards } from "@/components/OnboardingCards";
 import { OnboardingShell } from "@/components/OnboardingShell";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
@@ -25,6 +26,7 @@ import { trackOnboarding, trackOnboardingStepViewed } from "@/lib/onboardingAnal
 import { maskSavedLeagueRows } from "@/lib/privacy";
 import { LANDING_FRONT_DOOR } from "@/lib/landingFrontDoor";
 import { LANDING_CONNECT_EVENT, LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
+import { landingEntryFromHash } from "@/lib/landingEntry";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 
 /**
@@ -48,7 +50,7 @@ function subscribeHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
 }
-const readGetStartedHash = () => window.location.hash === "#get-started";
+const readLandingEntry = () => landingEntryFromHash(window.location.hash) ?? "";
 
 export function LandingAuthSlotPlaceholder() {
   // 8.25rem = the measured height of the signed-out sign-in card at phone
@@ -85,6 +87,9 @@ export function LandingAuthIsland() {
   const returnedFromCheckout = isBillingReturn(searchParams.get("billing"));
   const [carouselDoneState, setCarouselDone] = useState(() => returnedFromCheckout);
   const [checkingSavedLeagues, setCheckingSavedLeagues] = useState(false);
+  // A failed saved-leagues read is not "zero leagues": it shows Retry and never the new-user connect flow.
+  const [savedLeaguesFailed, setSavedLeaguesFailed] = useState(false);
+  const [savedLeaguesRetry, setSavedLeaguesRetry] = useState(0);
   // UX audit 2026-10-27: a signed-in account with no saved league yet used to
   // replay the carousel and trial offer on every visit to "/". Steps already
   // completed/skipped on this browser for this account stay done.
@@ -164,9 +169,16 @@ export function LandingAuthIsland() {
     }
     (async () => {
       try {
-        const { data } = await readSavedLeagues<{ league_id: string; league_name: string | null }>((withArchivedAt) =>
+        const { data, error } = await readSavedLeagues<{ league_id: string; league_name: string | null }>((withArchivedAt) =>
           Promise.resolve(supabase.from("saved_leagues").select(savedLeagueColumns("league_id, league_name", withArchivedAt))),
         );
+        if (error || !data) {
+          console.error("Failed to load saved leagues after sign-in", error);
+          savedLeaguesCheck.current = "resolved";
+          setSavedLeaguesFailed(true);
+          setCheckingSavedLeagues(false);
+          return;
+        }
         const leagues = maskSavedLeagueRows(data ?? []);
         if (leagues.length >= 1) {
           // Public Trade Analyzer bridge: a returning user who built a trade
@@ -219,10 +231,11 @@ export function LandingAuthIsland() {
         // repro, even without a telemetry pipeline wired up yet.
         console.error("Failed to load saved leagues after sign-in", err);
         savedLeaguesCheck.current = "resolved";
+        setSavedLeaguesFailed(true);
         setCheckingSavedLeagues(false);
       }
     })();
-  }, [loading, session, router, guestFlow]);
+  }, [loading, session, router, guestFlow, savedLeaguesRetry]);
 
   // Fires `landing_viewed` exactly once per visitor, only once we're sure
   // they're actually looking at the sign-in form / onboarding carousel /
@@ -239,6 +252,8 @@ export function LandingAuthIsland() {
   // including ones who never actually see this page's content.
   useEffect(() => {
     if (welcomeViewTracked.current || loading) return;
+    // A failed saved-leagues read shows Try again, not the landing: not a landing view.
+    if (session && savedLeaguesFailed) return;
     if (!session) {
       // No session at all: definitely rendering the sign-in form, not
       // redirecting anywhere.
@@ -255,7 +270,7 @@ export function LandingAuthIsland() {
       welcomeViewTracked.current = true;
       trackFeatureUse("landing_viewed", { props: { source_surface: "landing_hero" } });
     }
-  }, [loading, session, checkingSavedLeagues]);
+  }, [loading, session, checkingSavedLeagues, savedLeaguesFailed]);
 
   const handleLeagueChosen = async (leagueId: string, leagueName: string) => {
     // A guest connect has no `userId` in this render's closure yet (the disposable session was created by Connect), and
@@ -296,9 +311,13 @@ export function LandingAuthIsland() {
   // The connect flow is collapsed under the hero (one screen: headline, platform buttons, New to fantasy, one connect
   // line) and opens only when asked: "Connect it", "Mac & Windows", the header's Sign in, or a #get-started deep link.
   const [connectAsked, setConnectOpen] = useState(false);
-  const hashAsked = useSyncExternalStore(subscribeHash, readGetStartedHash, () => false);
+  const hashEntry = useSyncExternalStore(subscribeHash, readLandingEntry, () => "");
+  const hashAsked = hashEntry !== "";
   const connectOpen = connectAsked || hashAsked;
-  const [signInRequested, setSignInRequested] = useState(false);
+  const [signInAsked, setSignInRequested] = useState(false);
+  const signInRequested = signInAsked || hashEntry === "signin";
+  // A deep link (#get-started / #sign-in) scrolls to the form once, when it first renders.
+  const hashScrolled = useRef(false);
   const scrollOnOpen = useRef(false);
   const heroRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -322,6 +341,10 @@ export function LandingAuthIsland() {
   useEffect(() => {
     if (!showHero || !connectOpen) return;
     const node = heroRef.current;
+    if (hashAsked && !hashScrolled.current) {
+      hashScrolled.current = true;
+      scrollOnOpen.current = true;
+    }
     if (node && scrollOnOpen.current) {
       scrollOnOpen.current = false;
       node.scrollIntoView?.({ behavior: motionSafeScrollBehavior(), block: "start" });
@@ -336,13 +359,28 @@ export function LandingAuthIsland() {
       setConnectSeen(true);
     }
     return () => observer?.disconnect();
-  }, [showHero, connectOpen, loading, checkingSavedLeagues]);
+  }, [showHero, connectOpen, hashAsked, loading, checkingSavedLeagues]);
   useEffect(() => {
     if (showHero ? connectSeen : connectViewed) trackOnboardingStepViewed("connect", funnelStepIndex("connect"));
   }, [showHero, connectSeen, connectViewed]);
 
   if (loading || checkingSavedLeagues) {
     return <LandingAuthSlotPlaceholder />;
+  }
+
+  if (savedLeaguesFailed && session && !guestFlow) {
+    return (
+      <ErrorState
+        bare
+        message="We could not load your leagues. Check your connection and try again."
+        onRetry={() => {
+          skippedExistingSession.current = false;
+          savedLeaguesCheck.current = "idle";
+          setSavedLeaguesFailed(false);
+          setSavedLeaguesRetry((n) => n + 1);
+        }}
+      />
+    );
   }
 
   if (showHero && !connectOpen) return null;

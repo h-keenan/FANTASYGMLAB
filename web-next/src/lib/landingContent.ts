@@ -1,4 +1,5 @@
 import type { LandingVisualKey } from "@/lib/onboardingFlow";
+import { FALLBACK_PREMIUM_COMPARISON } from "@/lib/premiumComparison";
 
 /**
  * Copy and facts for the logged-out landing page. Pure data, no invented numbers or people.
@@ -67,10 +68,21 @@ export const LANDING_TERMS: readonly { title: string; body: string }[] = [
   { title: "Cancel anytime", body: "Switch plans or stop whenever you like. The methodology page shows how every number is made." },
 ];
 
+/** The free limit and the Pro side of one shared comparison row (lib/premiumComparison.ts: the same numbers the paywall shows). */
+function sharedRow(key: string): { free: string; pro: string } {
+  const row = FALLBACK_PREMIUM_COMPARISON.find((r) => r.key === key);
+  if (!row) throw new Error(`premium comparison row missing: ${key}`);
+  return { free: row.free, pro: row.pro };
+}
+
+/**
+ * Free against Pro on the landing. The limits come from the shared comparison rows (never retyped here), so the landing cannot
+ * drift from /premium; only the wording around them is the landing's own.
+ */
 export const LANDING_COMPARE: readonly { feature: string; free: string; pro: string }[] = [
-  { feature: "Today briefing", free: "Top 4 moves", pro: "Your full briefing" },
-  { feature: "Trade ideas", free: "First 2", pro: "Every idea" },
+  { feature: "Today briefing", free: `${sharedRow("next_moves").free} moves`, pro: sharedRow("next_moves").pro },
+  { feature: "Trade ideas", free: sharedRow("trade_hub").free, pro: sharedRow("trade_hub").pro },
   { feature: "Waiver board", free: "Priority adds", pro: "Full board, stashes, FAAB" },
-  { feature: "Watchlist", free: "3 players", pro: "50 players" },
-  { feature: "Saved leagues", free: "1 league", pro: "More leagues" },
+  { feature: "Watchlist", free: sharedRow("gm_targets").free, pro: sharedRow("gm_targets").pro },
+  { feature: "Saved leagues", free: sharedRow("leagues").free, pro: "More leagues" },
 ];

@@ -165,7 +165,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       lastHandledUserIdRef.current = await readStoredAuthScopeUserId(AsyncStorage);
       if (!isMounted) return;
 
-      const { data } = await supabase.auth.getSession();
+      // A rejected read is a signed-out start, never a loading state that never ends.
+      const data = await supabase.auth.getSession().then(
+        (r) => r.data,
+        () => ({ session: null }),
+      );
       if (!isMounted) return;
       const nextUserId = data.session?.user?.id ?? null;
       await handleAuthenticatedUserId(nextUserId);

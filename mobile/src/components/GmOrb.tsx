@@ -43,7 +43,7 @@ import { accentColor } from '../lib/destinationAccent';
 import { ACCENT_BY_DESTINATION } from '../lib/destinationAccents.generated';
 import { queryKeys } from '../lib/queryKeys';
 import { TERMS } from '../lib/terms';
-import { NAV_SHEET_NO_LEAGUE_NOTE, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMatch, navSheetSearchCopy } from '../lib/navSheet';
+import { NAV_SHEET_NO_LEAGUE_NOTE, NAV_SHEET_SEARCH_FAILED, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMatch, navSheetSearchCopy } from '../lib/navSheet';
 import { HOME_SUBTITLE, navPage, navPagesIn, type NavCatalogPage } from '../lib/navCatalog';
 import { ROUTE_BY_PAGE, searchOrbDestinations, type OrbSearchHit } from '../lib/orbTabs';
 import { getSeenTradeIdeaCount } from '../lib/tradeHubSeen';
@@ -772,6 +772,8 @@ export default function GmOrb() {
                 </>
               ) : playerSearchEnabled && playerSearch.pending ? (
                 <SkeletonText label="players" lines={2} />
+              ) : playerSearchEnabled && playerSearch.failed ? (
+                <AppText style={styles.sectionNote} accessibilityRole="alert">{NAV_SHEET_SEARCH_FAILED}</AppText>
               ) : (
                 <AppText style={styles.sectionNote}>
                   {navSheetNoMatch(Boolean(league), searchQuery)}

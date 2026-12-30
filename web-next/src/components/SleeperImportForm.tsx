@@ -101,15 +101,20 @@ export function SleeperImportForm({
   const [helpOpen, setHelpOpen] = useState(false);
   const [accountToggled, setAccountOpen] = useState(false);
   const accountOpen = accountToggled || openAccount;
+  // A platform's step stays mounted (hidden) once opened, and so do the tiles: Back and switching platforms never throw away a
+  // typed username, league id, preview or the open account form.
+  const [visited, setVisited] = useState<ConnectPlatformKey[]>(() => (platform ? [platform] : []));
   const choose = (key: ConnectPlatformKey | null) => {
     setPlatform(key);
     setHelpOpen(false);
+    if (key) setVisited((current) => (current.includes(key) ? current : [...current, key]));
   };
 
-  if (platform) {
-    const label = connectPlatformLabel(platform);
+  const step = (key: ConnectPlatformKey) => {
+    const label = connectPlatformLabel(key);
+    const active = platform === key;
     return (
-      <div className="flex flex-col gap-3" data-testid="connect-step">
+      <div key={key} className="flex flex-col gap-3" data-testid="connect-step" hidden={!active}>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -121,72 +126,74 @@ export function SleeperImportForm({
             <span aria-hidden="true"><Icon name="arrow-left" size="md" /></span>&nbsp;Back
           </button>
           <span className="flex min-w-0 flex-1 items-center justify-center gap-2">
-            <PlatformBadge platform={platform} size={28} />
+            <PlatformBadge platform={key} size={28} />
             <span className="truncate font-bold" style={{ color: "var(--color-text-primary)" }}>
               {label}
             </span>
           </span>
-          <InfoToggle open={helpOpen} onToggle={() => setHelpOpen((v) => !v)} label={`About ${label}`} />
+          <InfoToggle open={active && helpOpen} onToggle={() => setHelpOpen((v) => !v)} label={`About ${label}`} />
         </div>
-        {helpOpen ? (
+        {active && helpOpen ? (
           <div
             className="glass-input flex flex-col gap-1 px-3 py-3 text-xs motion-in"
             data-motion="in"
             style={{ borderLeft: "var(--border-width-semantic) solid var(--color-accent)", color: "var(--color-text-secondary)" }}
           >
-            {platform === "sleeper" ? <SleeperHelp /> : <PlatformHelp platform={platform} />}
+            {key === "sleeper" ? <SleeperHelp /> : <PlatformHelp platform={key} />}
           </div>
         ) : null}
-        {platform === "sleeper" ? (
+        {key === "sleeper" ? (
           <SleeperUsernameImport onLeagueChosen={onLeagueChosen} sampleCtaBelow={sampleCtaBelow} onStartSession={onStartSession} />
         ) : (
-          // key: switching platform resets the form (league id, preview, team pick).
-          <EspnImportForm key={platform} platform={platform} onLeagueChosen={onLeagueChosen} />
+          <EspnImportForm platform={key} onLeagueChosen={onLeagueChosen} />
         )}
       </div>
     );
-  }
+  };
 
   return (
-    <div className="flex flex-col gap-3" data-testid="connect-tiles">
-      <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0">
-        {CONNECT_PLATFORMS.map((p) => (
-          <li key={p.key} className="flex">
+    <>
+      {visited.map((key) => step(key))}
+      <div className="flex flex-col gap-3" data-testid="connect-tiles" hidden={platform !== null}>
+        <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0">
+          {CONNECT_PLATFORMS.map((p) => (
+            <li key={p.key} className="flex">
+              <button
+                type="button"
+                onClick={() => choose(p.key)}
+                aria-label={`${p.label}, ${p.hint}`}
+                className="glass-surface flex w-full flex-col items-center gap-1 px-2 py-3 text-center"
+                style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-primary)" }}
+              >
+                <PlatformBadge platform={p.key} size={40} />
+                <span className="text-sm font-bold">{p.label}</span>
+                <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+                  {p.hint}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="m-0 text-center text-xs" style={{ color: "var(--color-text-muted)" }}>
+          {CONNECT_TRUST_LINE}
+        </p>
+        <SampleLeagueButton surface="connect_step" variant="secondary" />
+        {accountSlot ? (
+          <div className="flex flex-col gap-2">
             <button
               type="button"
-              onClick={() => choose(p.key)}
-              aria-label={`${p.label}, ${p.hint}`}
-              className="glass-surface flex w-full flex-col items-center gap-1 px-2 py-3 text-center"
-              style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-primary)" }}
+              aria-expanded={accountOpen}
+              onClick={() => setAccountOpen(!accountOpen)}
+              className="tap-link self-center text-sm font-bold"
+              style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-secondary)" }}
             >
-              <PlatformBadge platform={p.key} size={40} />
-              <span className="text-sm font-bold">{p.label}</span>
-              <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                {p.hint}
-              </span>
+              {CONNECT_ACCOUNT_LABEL}
             </button>
-          </li>
-        ))}
-      </ul>
-      <p className="m-0 text-center text-xs" style={{ color: "var(--color-text-muted)" }}>
-        {CONNECT_TRUST_LINE}
-      </p>
-      <SampleLeagueButton surface="connect_step" variant="secondary" />
-      {accountSlot ? (
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            aria-expanded={accountOpen}
-            onClick={() => setAccountOpen(!accountOpen)}
-            className="tap-link self-center text-sm font-bold"
-            style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-secondary)" }}
-          >
-            {CONNECT_ACCOUNT_LABEL}
-          </button>
-          {accountOpen ? accountSlot : null}
-        </div>
-      ) : null}
-    </div>
+            {accountOpen ? accountSlot : null}
+          </div>
+        ) : null}
+      </div>
+    </>
   );
 }
 
@@ -263,7 +270,7 @@ function SleeperUsernameImport({
   const handleSubmit = async (event?: React.FormEvent) => {
     event?.preventDefault();
     const clean = username.trim();
-    if (!clean) return;
+    if (!clean || status === "loading" || status === "saving") return;
 
     setStatus("loading");
     setMessage(null);
@@ -328,7 +335,7 @@ function SleeperUsernameImport({
           // once_key scoped by leagueId (trackFeatureUse's default dedupe),
           // matching app.py's set_selected_league: once_key=selected_league_id.
           trackImportCompleted("sleeper", only.league_id);
-          setStatus("idle");
+          // Stays "loading" (the button is busy) until the route changes: a second tap must not save the league again.
           continueAfterSave(saved, only.league_id, only.name);
         }
         return;
@@ -376,7 +383,8 @@ function SleeperUsernameImport({
       }
     }
     const summary = summarizeSaves(outcomes);
-    setStatus("idle");
+    // Single flight: once a league opened, "saving" stays on (button busy) until the route changes.
+    if (!summary.open || summary.atCap) setStatus("idle");
     if (summary.atCap) {
       setAtCap({ open: summary.open ? { leagueId: summary.open.leagueId, leagueName: summary.open.leagueName } : null });
       return;

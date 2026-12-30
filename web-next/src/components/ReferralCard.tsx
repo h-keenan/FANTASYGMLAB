@@ -65,13 +65,13 @@ export function ReferralCard({
 
       {error ? (
         <>
-          <p role="alert" className="text-xs" style={{ color: "var(--color-danger)" }}>
+          <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
             {error}
           </p>
           <button
             type="button"
             onClick={onRetry}
-            className="px-4 py-2 text-sm font-bold self-start"
+            className="px-4 py-2 text-sm font-bold self-start min-h-[var(--touch-target-min)]"
             style={{ border: "var(--border-width-default) solid var(--color-border)", color: "var(--color-text-secondary)" }}
           >
             Try again

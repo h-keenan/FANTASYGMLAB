@@ -8,6 +8,7 @@ import { hasPassedAgeGate, setPassedAgeGate } from "@/lib/ageGateStorage";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { SESSION_ENDED_NOTICE } from "@/lib/sessionEnded";
+import { AUTH_OFFLINE_MESSAGE, continueWithEmail, plainAuthError, NO_MATCH_MESSAGE, PASSWORD_HINT, PASSWORD_MIN_LENGTH, WRONG_PASSWORD_MESSAGE } from "@/lib/emailSignIn";
 
 /**
  * Ports modules/account_ui.py's render_mobile_auth_entry sign-in/create-
@@ -72,7 +73,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
   const notice = localNotice ?? callbackNotice?.message ?? (sessionEnded ? SESSION_ENDED_NOTICE : null);
   // Set once linking failed and the user must opt in to a plain sign-in.
   const [plainOAuthChosen, setPlainOAuth] = useState(false);
-  const plainOAuth = plainOAuthChosen || Boolean(callbackNotice);
+  const plainOAuth = plainOAuthChosen || (Boolean(callbackNotice) && callbackNotice?.fallback !== "link-failed");
   const [step, setStep] = useState<"email" | "password" | "check-email">("email");
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   // Provider waiting on the age gate (Google/Apple skip the password step, so
@@ -87,6 +88,8 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
   // (see PasswordRecoveryGate, mounted at the root layout).
   const [resetMode, setResetMode] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
+  // Once a link was sent the button waits for an explicit "Send again", so a double tap cannot spam the inbox.
+  const [resetSent, setResetSent] = useState(false);
   // Set only once signIn has actually failed and this turned out to need
   // the signUp fallback — an existing user who signs in correctly never
   // sees this at all.
@@ -123,7 +126,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
     }
     if (result.error) {
       setOauthBusy(null);
-      setError(result.error);
+      setError(plainAuthError(result.error));
     }
     // On success the browser navigates away to the provider; nothing left
     // to do here.
@@ -176,41 +179,42 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
         onSignedIn();
         return;
       }
-      setError("Incorrect password. Try again.");
+      // Offline says nothing about the password.
+      setError(plainAuthError(signInResult.error) === AUTH_OFFLINE_MESSAGE ? AUTH_OFFLINE_MESSAGE : WRONG_PASSWORD_MESSAGE);
       return;
     }
     setBusy(false);
-    setError(result.error);
+    setError(plainAuthError(result.error));
   };
 
-  const finishSignUp = async () => {
-    if (isGuest) {
-      await finishGuestUpgrade();
-      return;
-    }
-    const result = await signUp(email, password);
+  /**
+   * The one sequence the app shares (lib/emailSignIn): sign in; only when that fails for a reason other than being offline,
+   * confirm age and then create the account. `ageOk` is true right after the person passed the gate on this form.
+   */
+  const runEmailSignIn = async (ageOk: boolean) => {
+    const outcome = await continueWithEmail({
+      email,
+      password,
+      signIn,
+      signUp,
+      confirmAgeBeforeSignUp: () => ageOk || ageConfirmed || hasPassedAgeGate(),
+    }).catch((): Awaited<ReturnType<typeof continueWithEmail>> => ({ kind: "error", message: AUTH_OFFLINE_MESSAGE }));
     setBusy(false);
-    if (result.error) {
-      // "already exists" only comes back from signUp's own identities
-      // check — meaning signIn's earlier generic failure was actually a
-      // wrong password on a real account, not a missing one.
-      setError(
-        result.error.toLowerCase().includes("already exists")
-          ? "Incorrect password. Try again."
-          : result.error,
-      );
-      return;
-    }
-    if (result.signedIn) {
+    if (outcome.kind === "signed-in") {
       onSignedIn();
       return;
     }
-    // coridian_, 2026-10-18: "I create an account. It doesn't say
-    // anything. It takes me back to the default sign-in page..." — a
-    // small text notice folded back into the sign-in form (now gone)
-    // was too easy to miss, especially for the one outcome a new user
-    // most needs to actually notice. A full dedicated screen can't be
-    // scrolled past unread.
+    if (outcome.kind === "age-required") {
+      // Asked before any account exists, and only of someone this browser has not already cleared.
+      setNeedsAgeGate(true);
+      return;
+    }
+    if (outcome.kind === "error") {
+      setError(outcome.message);
+      return;
+    }
+    // coridian_, 2026-10-18: "I create an account. It doesn't say anything..." A full dedicated screen can't be scrolled
+    // past unread, so a new account that needs confirming gets its own step.
     setStep("check-email");
   };
 
@@ -221,9 +225,10 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
     const result = await resetPassword(email);
     setResetBusy(false);
     if (result.error) {
-      setError(result.error);
+      setError(plainAuthError(result.error));
       return;
     }
+    setResetSent(true);
     // Enumeration-safe: identical copy whether or not an account exists for
     // this email (mirrors mobile's LoginScreen and Supabase's own /recover
     // response).
@@ -237,7 +242,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
     if (isGuest) {
       // Skip the sign-in-first attempt: signing in would replace the guest
       // session (new user id). Upgrade in place; fall back inside.
-      if (!ageConfirmed) {
+      if (!ageConfirmed && !hasPassedAgeGate()) {
         setBusy(false);
         setNeedsAgeGate(true);
         return;
@@ -245,23 +250,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
       await finishGuestUpgrade();
       return;
     }
-    const signInResult = await signIn(email, password);
-    if (!signInResult.error) {
-      setBusy(false);
-      onSignedIn();
-      return;
-    }
-    // Could be "no account yet" (a genuinely new user) or "wrong password"
-    // on an existing one — confirm age before the signUp attempt that
-    // would disambiguate them, never retroactively once an account might
-    // already exist, same as the age gate every other account-creating
-    // path in this app (the guest tab's own AgeGate) already requires.
-    if (!ageConfirmed) {
-      setBusy(false);
-      setNeedsAgeGate(true);
-      return;
-    }
-    await finishSignUp();
+    await runEmailSignIn(false);
   };
 
   if (step === "check-email") {
@@ -327,7 +316,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
       </Button>
     );
     return (
-      <div id="get-started" className="glass-surface flex flex-col gap-3 p-4">
+      <div className="glass-surface flex flex-col gap-3 p-4">
         <h2 className="text-lg font-extrabold" style={{ color: "var(--color-text-primary)" }}>
           Get started
         </h2>
@@ -361,7 +350,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
             </p>
           ) : null}
           {error ? (
-            <p role="alert" className="text-xs" style={{ color: "var(--color-danger)" }}>
+            <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
               {error}
             </p>
           ) : null}
@@ -379,6 +368,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
         type="button"
         onClick={() => {
           setStep("email");
+          setNeedsAgeGate(false);
           setError(null);
         }}
         className="self-start text-xs inline-flex items-center min-h-[var(--touch-target-min)] max-w-full truncate"
@@ -391,7 +381,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
         {resetMode ? "Reset your password" : "Create your account or sign in"}
       </h2>
       <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        {resetMode ? "We'll email you a reset link." : "New? Choose a password (6+). Have one? Enter it."}
+        {resetMode ? "We'll email you a reset link." : PASSWORD_HINT}
       </p>
 
       {resetMode ? (
@@ -402,17 +392,23 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
             </p>
           ) : null}
           {error ? (
-            <p role="alert" className="text-xs" style={{ color: "var(--color-danger)" }}>
+            <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
               {error}
             </p>
           ) : null}
-          <Button type="submit" fullWidth loading={resetBusy}>
-            {resetBusy ? "Sending…" : "Send reset link"}
+          <Button type="submit" fullWidth loading={resetBusy} disabled={resetSent}>
+            {resetBusy ? "Sending…" : resetSent ? "Link sent" : "Send reset link"}
           </Button>
+          {resetSent ? (
+            <button type="button" onClick={() => setResetSent(false)} className="tap-link self-start text-xs" style={{ color: "var(--color-text-secondary)" }}>
+              Send again
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => {
               setResetMode(false);
+              setResetSent(false);
               setError(null);
               setNotice(null);
             }}
@@ -422,16 +418,32 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
             Back to sign in
           </button>
         </form>
-      ) : needsAgeGate && !ageConfirmed ? (
-        <AgeGate
-          onConfirmed={() => {
-            setAgeConfirmed(true);
-            setPassedAgeGate();
-            setNeedsAgeGate(false);
-            setBusy(true);
-            void finishSignUp();
-          }}
-        />
+      ) : needsAgeGate && !ageConfirmed && !hasPassedAgeGate() ? (
+        <div className="flex flex-col gap-3">
+          {/* The sign-in just failed and the server does not say why, so name both reasons before asking anything. */}
+          {!isGuest ? (
+            <>
+              <p role="alert" className="text-sm" style={{ color: "var(--color-text-primary)" }}>
+                {NO_MATCH_MESSAGE}
+              </p>
+              <Button variant="secondary" fullWidth onClick={() => setNeedsAgeGate(false)}>
+                Try my password again
+              </Button>
+              <p className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
+                New here? Create your account
+              </p>
+            </>
+          ) : null}
+          <AgeGate
+            onConfirmed={() => {
+              setAgeConfirmed(true);
+              setPassedAgeGate();
+              setNeedsAgeGate(false);
+              setBusy(true);
+              void (isGuest ? finishGuestUpgrade() : runEmailSignIn(true));
+            }}
+          />
+        </div>
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
@@ -440,7 +452,8 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
               type="password"
               required
               autoFocus
-              minLength={6}
+              minLength={PASSWORD_MIN_LENGTH}
+              autoComplete={isGuest ? "new-password" : "current-password"}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
@@ -452,7 +465,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
             </p>
           ) : null}
           {error ? (
-            <p role="alert" className="text-xs" style={{ color: "var(--color-danger)" }}>
+            <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
               {error}
             </p>
           ) : null}

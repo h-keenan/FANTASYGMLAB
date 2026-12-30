@@ -92,6 +92,8 @@ export const LINK_UNAVAILABLE_NOTICE =
 export const IDENTITY_EXISTS_NOTICE =
   "That account already exists. Signing in with it will not carry over what you did as a guest.";
 
+export const LINK_FAILED_NOTICE = "That link did not work. It may have expired or already been used. Request a new one and try again.";
+
 interface StoredReturn {
   path: string;
   at: number;

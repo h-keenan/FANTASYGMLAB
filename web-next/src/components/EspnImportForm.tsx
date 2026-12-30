@@ -22,6 +22,14 @@ import { YahooConnectStep } from "@/components/YahooConnectStep";
 import { yahooReasonMessage } from "@/lib/yahooConnect";
 import { connectPlatformNotice } from "@/lib/connectFlow";
 import { Icon } from "@/components/ui/Icon";
+import { AUTH_OFFLINE_MESSAGE } from "@/lib/emailSignIn";
+import { isConnectivityFailure } from "@/lib/sleeperConnectErrors";
+
+/** A thrown request failure in plain words: a connection problem says so (same rule as the Sleeper step), never a raw error string. */
+function importErrorText(error: unknown, fallback: string): string {
+  if (isConnectivityFailure(error)) return AUTH_OFFLINE_MESSAGE;
+  return error instanceof Error && error.message ? error.message : fallback;
+}
 
 export type ImportPlatform = "espn" | "fleaflicker" | "mfl" | "yahoo";
 
@@ -143,6 +151,7 @@ export function EspnImportForm({
 
   /** Yahoo: the user already picked a league from their own list (no league-ID field). */
   const pickYahooLeague = async (league: YahooLeagueOption) => {
+    if (status !== "idle") return;
     setStatus("loading");
     setMessage(null);
     setPreview(null);
@@ -160,7 +169,7 @@ export function EspnImportForm({
       if (!result.ok) setMessage(result.message);
     } catch (error) {
       setStatus("idle");
-      setMessage(error instanceof Error ? error.message : "Something went wrong.");
+      setMessage(importErrorText(error, "Something went wrong."));
       trackImportFailed(importProviderOf(platform), "exception", error);
     }
   };
@@ -168,6 +177,7 @@ export function EspnImportForm({
   const handleSubmit = async (event?: React.FormEvent) => {
     event?.preventDefault();
     if (platform === "yahoo") return; // Yahoo has no ID form: pickYahooLeague handles it
+    if (status !== "idle") return; // one lookup at a time
     const clean = leagueId.trim();
     if (!/^\d{1,12}$/.test(clean)) {
       setMessage(copy.notFound);
@@ -209,7 +219,7 @@ export function EspnImportForm({
       }
     } catch (error) {
       setStatus("idle");
-      setMessage(error instanceof Error ? error.message : "Something went wrong.");
+      setMessage(importErrorText(error, "Something went wrong."));
       if (platform === "espn") trackUse("league_import", "failed", { props: { result: "espn_error" } });
       trackImportFailed(importProviderOf(platform), "exception", error);
     }
@@ -217,7 +227,7 @@ export function EspnImportForm({
 
   const [warming, setWarming] = useState<{ leagueId: string; name: string } | null>(null);
   const saveLeague = async () => {
-    if (!preview?.league || !rosterId) return;
+    if (!preview?.league || !rosterId || status !== "idle") return; // single flight
     const { league_key: key, name } = preview.league;
     setStatus("saving");
     setMessage(null);
@@ -234,7 +244,7 @@ export function EspnImportForm({
         return;
       }
       trackImportCompleted(importProviderOf(platform), key);
-      setStatus("idle");
+      // Single flight: the button stays busy ("saving") until the route changes, so a second tap cannot save twice.
       // The server is still warming this league: show the real progress (same as the Sleeper path) before opening it cold.
       if (result.warming) {
         setWarming({ leagueId: key, name });
@@ -243,7 +253,7 @@ export function EspnImportForm({
       onLeagueChosen(key, name);
     } catch (error) {
       setStatus("idle");
-      setMessage(error instanceof Error ? error.message : "Could not save that league.");
+      setMessage(importErrorText(error, "Could not save that league."));
       trackImportFailed(importProviderOf(platform), "exception", error);
     }
   };

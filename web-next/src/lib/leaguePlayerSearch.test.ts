@@ -30,8 +30,8 @@ describe("useLeaguePlayerSearchState", () => {
   it("does not call the server for short queries or a missing league", () => {
     const short = renderHook(() => useLeaguePlayerSearchState("L1", "Dynasty", "a"));
     const noLeague = renderHook(() => useLeaguePlayerSearchState("", "Dynasty", "beck"));
-    expect(short.result.current).toEqual({ players: [], pending: false });
-    expect(noLeague.result.current).toEqual({ players: [], pending: false });
+    expect(short.result.current).toEqual({ players: [], pending: false, failed: false });
+    expect(noLeague.result.current).toEqual({ players: [], pending: false, failed: false });
     expect(api.searchLeaguePlayers).not.toHaveBeenCalled();
   });
 
@@ -64,5 +64,15 @@ describe("fetchMissingPlayersById", () => {
     // A malformed response throws inside the guarded call (vitest 5 fails any test whose mock throws).
     vi.mocked(api.getLeaguePlayersByIds).mockResolvedValue(undefined as never);
     expect(await fetchMissingPlayersById("L1", "Dynasty", ["9"], [])).toEqual([]);
+  });
+});
+
+describe("a failed player search", () => {
+  it("is reported as failed, never as an empty result", async () => {
+    vi.mocked(api.searchLeaguePlayers).mockReset().mockRejectedValue(new Error("offline"));
+    const { result } = renderHook(() => useLeaguePlayerSearchState("L1", "Dynasty", "beck"));
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(result.current.players).toEqual([]);
+    expect(result.current.pending).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { EXISTING_ACCOUNT_MESSAGE, normalizeEmail } from "@/lib/emailSignIn";
+import { EXISTING_ACCOUNT_MESSAGE, normalizeEmail, plainAuthError } from "@/lib/emailSignIn";
 import type { Session } from "@supabase/supabase-js";
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
@@ -9,6 +9,7 @@ import { billingRequest } from "@/lib/billingClient";
 import {
   GUEST_DATA_NOT_MERGED_NOTICE,
   IDENTITY_EXISTS_NOTICE,
+  LINK_FAILED_NOTICE,
   LINK_UNAVAILABLE_NOTICE,
   classifyEmailUpgradeResult,
   classifyUpgradeError,
@@ -77,7 +78,7 @@ interface AuthContextValue {
   ) => Promise<{ error: string | null; outcome: GuestEmailUpgradeOutcome }>;
   /** Set when returning from a failed provider link (e.g. identity already
    * exists / manual linking disabled). */
-  callbackNotice: { fallback: "link-unavailable" | "identity-exists"; message: string } | null;
+  callbackNotice: { fallback: "link-unavailable" | "identity-exists" | "link-failed"; message: string } | null;
   signInAsGuest: () => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   /** Account page (2026-10-19) — self-service account deletion, Apple App
@@ -189,6 +190,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } else if (kind === "link-unavailable") {
       setCallbackNotice({ fallback: "link-unavailable", message: LINK_UNAVAILABLE_NOTICE });
       clearReturnPath(safeLocalStorage());
+    } else {
+      // An expired or already-used email link, or a provider that was cancelled: say so instead of showing a blank sign-in.
+      setCallbackNotice({ fallback: "link-failed", message: LINK_FAILED_NOTICE });
     }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
@@ -218,14 +222,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let isMounted = true;
 
     void (async () => {
-      const { data } = await supabase.auth.getSession();
+      // A rejected read (storage blocked, a refresh that threw) is a signed-out start, never an endless loading state.
+      const initial: { session: Session | null } = await supabase.auth.getSession().then(
+        ({ data }) => ({ session: data.session }),
+        () => ({ session: null }),
+      );
       if (!isMounted) return;
       // Storage learns the user before any child reads per-user state.
-      applySessionUser(data.session?.user?.id ?? null);
-      sessionRef.current = data.session;
+      applySessionUser(initial.session?.user?.id ?? null);
+      sessionRef.current = initial.session;
       // A forced sign-out followed by a reload: the note must still be there when the sign-in form shows.
-      if (!data.session && readSessionEnded(safeSessionStorage())) setSessionEnded(true);
-      setSession((prev) => stableSession(prev, data.session));
+      if (!initial.session && readSessionEnded(safeSessionStorage())) setSessionEnded(true);
+      setSession((prev) => stableSession(prev, initial.session));
       setLoading(false);
     })();
 
@@ -282,7 +290,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       callbackNotice,
       signIn: async (rawEmail, password) => {
         const email = normalizeEmail(rawEmail);
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        // A thrown failure is reported as an error, like a returned one: the caller decides what it means.
+        const { error } = await supabase.auth.signInWithPassword({ email, password }).catch((e: unknown) => ({ error: { message: e instanceof Error ? e.message : "Failed to fetch" } }));
         // Real login/signup instrumentation: these events existed in the
         // canonical taxonomy (modules.launch_analytics.TRACKED_EVENTS) but
         // no web-next call site ever fired them (Founder Analytics audit,
@@ -293,11 +302,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       signUp: async (rawEmail, password) => {
         const email = normalizeEmail(rawEmail);
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: typeof window !== "undefined" ? window.location.origin : undefined },
-        });
+        const { data, error } = await supabase.auth
+          .signUp({
+            email,
+            password,
+            options: { emailRedirectTo: typeof window !== "undefined" ? window.location.origin : undefined },
+          })
+          .then(
+            (r) => r,
+            (e: unknown) => ({ data: { user: null, session: null }, error: { message: e instanceof Error ? e.message : "Failed to fetch" } }),
+          );
         if (error) return { error: error.message, signedIn: false };
         // coridian_, 2026-10-18: "I create an account. It doesn't say
         // anything... I try to sign in again and nothing happens, and it
@@ -344,10 +358,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (kind === "identity-exists") {
             return { error: null, fallback: "identity-exists", notice: IDENTITY_EXISTS_NOTICE };
           }
-          return { error: error.message };
+          return { error: plainAuthError(error.message) };
         }
         const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo } });
-        return { error: error?.message ?? null };
+        return { error: plainAuthError(error?.message) };
       },
       upgradeGuestWithEmail: async (rawEmail, password) => {
         const email = normalizeEmail(rawEmail);
@@ -359,7 +373,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (classifyUpgradeError(error) === "email-exists") {
             return { error: GUEST_DATA_NOT_MERGED_NOTICE, outcome: "email-exists" };
           }
-          return { error: error.message, outcome: "error" };
+          return { error: plainAuthError(error.message) ?? error.message, outcome: "error" };
         }
         const outcome = classifyEmailUpgradeResult(data.user, email);
         if (outcome === "converted") clearReturnPath(safeLocalStorage());
@@ -398,14 +412,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: null };
       },
       resetPassword: async (rawEmail) => {
-        const { error } = await supabase.auth.resetPasswordForEmail(normalizeEmail(rawEmail));
-        return { error: error?.message ?? null };
+        const { error } = await supabase.auth.resetPasswordForEmail(normalizeEmail(rawEmail)).catch((e: unknown) => ({ error: { message: e instanceof Error ? e.message : "Failed to fetch" } }));
+        return { error: plainAuthError(error?.message) };
       },
       recoveryPending,
       sessionEnded,
       completeRecovery: async (password) => {
         const { error } = await supabase.auth.updateUser({ password });
-        if (error) return { error: error.message };
+        if (error) return { error: plainAuthError(error.message) };
         setRecoveryPending(false);
         return { error: null };
       },

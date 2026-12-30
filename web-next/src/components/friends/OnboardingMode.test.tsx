@@ -78,6 +78,6 @@ describe("onboarding how to play step", () => {
     await waitFor(() => expect(getFriendOptions).toHaveBeenCalled());
     expect(screen.queryByTestId("onboarding-sports-cards")).toBeNull();
     expect(document.querySelector(".onboarding-shell--friends")).toBeNull();
-    expect(screen.getByRole("group", { name: "Sports" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Sports" })).toBeInTheDocument();
   });
 });

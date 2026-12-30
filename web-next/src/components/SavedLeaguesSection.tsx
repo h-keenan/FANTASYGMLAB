@@ -80,7 +80,7 @@ export function SavedLeaguesSection() {
         Saved leagues
       </h2>
       {error ? (
-        <p role="alert" className="text-xs" style={{ color: "var(--color-danger)" }}>
+        <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
           {error}
         </p>
       ) : null}

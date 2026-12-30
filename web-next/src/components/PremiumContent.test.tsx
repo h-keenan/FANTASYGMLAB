@@ -110,7 +110,7 @@ describe("PremiumContent", () => {
     render(<PremiumContent entitlement="premium" plans={PLANS} publishableKey="pk_test_123" />);
 
     expect(screen.getByRole("heading", { level: 1, name: "You're on Pro" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Manage billing" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Manage Billing" })).toBeInTheDocument();
     const have = screen.getByTestId("pro-have");
     expect(within(have).getByText("Your full briefing")).toBeInTheDocument();
     expect(within(have).getAllByTestId("photo-row").length).toBeGreaterThanOrEqual(3);
@@ -118,6 +118,14 @@ describe("PremiumContent", () => {
     // Pro plans are not sold again to a subscriber; the Front Office plan stays reachable.
     expect(screen.queryByText("$59.99")).not.toBeInTheDocument();
     expect(screen.getByText("$99.99")).toBeInTheDocument();
+  });
+
+  it("sends a store-billed Pro subscriber to the App Store and Google Play, never the Stripe portal", () => {
+    render(<PremiumContent entitlement="premium" plans={PLANS} publishableKey="pk_test_123" billingSource="store" />);
+    expect(screen.queryByRole("button", { name: /Manage/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "App Store" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Google Play" })).toBeInTheDocument();
+    expect(screen.getByText(/billed by the App Store or Google Play/)).toBeInTheDocument();
   });
 
   // Zach, 2026-10-19: "We need to try to embed stripe so theres not a
@@ -132,7 +140,7 @@ describe("PremiumContent", () => {
 
     fireEvent.click(screen.getAllByRole("button", { name: "Subscribe" })[0]);
 
-    expect(await screen.findByLabelText("Close checkout")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Close Checkout")).toBeInTheDocument();
     expect(api.startBillingCheckout).toHaveBeenCalledWith("pro", "annual", undefined, "embedded");
   });
 
@@ -178,7 +186,7 @@ describe("PremiumContent", () => {
     });
     render(<PremiumContent entitlement="premium" plans={PLANS} publishableKey="pk_test_123" />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Manage billing" }));
+    fireEvent.click(screen.getByRole("button", { name: "Manage Billing" }));
 
     await waitFor(() => expect(location.href).toBe("https://billing.stripe.com/p/session_abc"));
   });

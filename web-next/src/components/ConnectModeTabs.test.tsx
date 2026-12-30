@@ -20,7 +20,16 @@ describe("ConnectModeTabs", () => {
     render(<ConnectModeTabs><div>connect form</div></ConnectModeTabs>);
     fireEvent.click(screen.getByRole("tab", { name: "Sample" }));
     expect(screen.getByTestId("sample-league-button").getAttribute("href")).toBe("/sample-league");
-    expect(screen.queryByText("connect form")).toBeNull();
+    // Hidden, not removed: whatever was typed in the connect form is still there on return.
+    expect(screen.getByText("connect form")).not.toBeVisible();
+  });
+
+  it("keeps typed input in the connect form across tab switches", () => {
+    render(<ConnectModeTabs><input aria-label="username" /></ConnectModeTabs>);
+    fireEvent.change(screen.getByLabelText("username"), { target: { value: "gm_fan" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Sample" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Connect" }));
+    expect(screen.getByLabelText("username")).toHaveValue("gm_fan");
   });
 
   it("sim tab deep links to the quick start and tracks sim_selected", () => {

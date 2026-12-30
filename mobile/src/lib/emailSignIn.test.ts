@@ -38,3 +38,23 @@ test('offline at sign-in never goes on to create an account and reads in plain w
   assert.deepEqual(out, { kind: 'error', message: AUTH_OFFLINE_MESSAGE });
   assert.equal(signUps, 0);
 });
+
+test('without a confirmed age nothing is created: the caller is asked for it, then calls again', async () => {
+  let signUps = 0;
+  const signUp = async () => { signUps += 1; return { error: null, signedIn: true }; };
+  let aged = false;
+  const args = { email: 'a@b.co', password: 'secret1', signIn: bad('Invalid login credentials'), signUp, confirmAgeBeforeSignUp: () => aged };
+  assert.deepEqual(await continueWithEmail(args), { kind: 'age-required' });
+  assert.equal(signUps, 0);
+  aged = true;
+  assert.deepEqual(await continueWithEmail(args), { kind: 'signed-in' });
+  assert.equal(signUps, 1);
+});
+
+test('the age question is skipped when the sign-in works or the device is offline', async () => {
+  let asked = 0;
+  const ask = () => { asked += 1; return false; };
+  await continueWithEmail({ email: 'a@b.co', password: 'p', signIn: ok, signUp: ok, confirmAgeBeforeSignUp: ask });
+  await continueWithEmail({ email: 'a@b.co', password: 'p', signIn: bad('Failed to fetch'), signUp: ok, confirmAgeBeforeSignUp: ask });
+  assert.equal(asked, 0);
+});

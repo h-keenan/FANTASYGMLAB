@@ -109,3 +109,21 @@ export function tryCtaHref(topic: TryTopic, search: string): string {
   const ref = carried.get("ref");
   return ref ? `${tagged}&ref=${encodeURIComponent(ref)}` : tagged;
 }
+
+/**
+ * The heading and line above the one CTA, per topic: only start/sit and waivers run on an example league; the trade page
+ * loads an example trade, and playoffs and dynasty values are league-wide public data, so none of those say "example league".
+ */
+export function tryCtaCopy(topic: TryTopic): { heading: string; body: string } {
+  switch (topic) {
+    case "start-sit":
+    case "waivers":
+      return { heading: "This was an example league", body: "Connect your Sleeper league and get this on your real roster, in about a minute. No card needed." };
+    case "trade":
+      return { heading: "That was an example trade", body: "Connect your league to check real offers against your own roster and your leaguemates, in about a minute. No card needed." };
+    case "playoffs":
+      return { heading: "That was the league-wide schedule", body: "Connect your league to see it for your own players and your own playoff weeks, in about a minute. No card needed." };
+    case "dynasty-values":
+      return { heading: "Those are the league-wide values", body: "Connect your league to see what your own roster is worth, in about a minute. No card needed." };
+  }
+}

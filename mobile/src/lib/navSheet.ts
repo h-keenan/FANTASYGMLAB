@@ -34,6 +34,9 @@ export function navSheetSearchCopy(hasLeague: boolean): { placeholder: string; l
     : { placeholder: "Search where to go", label: "Search destinations" };
 }
 
+/** Shown when the player search itself failed (never the "no match" line, which would be untrue). */
+export const NAV_SHEET_SEARCH_FAILED = "Could not search players right now. Check your connection and try again.";
+
 export function navSheetNoMatch(hasLeague: boolean, query: string): string {
   return `${hasLeague ? "No destinations or players match" : "No destinations match"} “${query.trim()}”.`;
 }

@@ -13,6 +13,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Surface } from "@/components/ui/kit";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
+import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
 import { readFavoriteTeam } from "@/lib/favoriteTeam";
 import {
   JOIN_AGE_NOTE,
@@ -28,9 +29,12 @@ import {
 } from "@/lib/friendLeagues";
 import { BirthdayCheck, NoteRow, PracticeNote, failureText, muted } from "./FriendParts";
 
-/** Reasons that mean "this is not a friends league code": the page then shows the ordinary Fantasy Sim lobby, exactly as before. */
+/**
+ * Reasons that mean "this is not a friends league code": the page then shows the ordinary Fantasy Sim lobby, exactly as before.
+ * A lost connection is NOT one of them: that shows Try again, so a real invite never turns into the generic lobby.
+ */
 function notAFriendLeague(p: FriendPreview): boolean {
-  return friendsUnavailable(p) || p.reason === "league_not_found" || p.reason === "network";
+  return friendsUnavailable(p) || p.reason === "league_not_found";
 }
 
 /**
@@ -45,16 +49,36 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needAge, setNeedAge] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    void api.previewFriendLeague(code).then((p) => !cancelled && setPreview(p));
+    api
+      .previewFriendLeague(code)
+      .then((p) => !cancelled && setPreview(p))
+      .catch(() => !cancelled && setPreview({ ok: false, reason: "network" }));
     return () => {
       cancelled = true;
     };
-  }, [code]);
+  }, [code, attempt]);
 
   if (!preview) return <main className="page-shell"><SkeletonCard lines={6} /></main>;
+  if (!preview.ok && preview.reason === "network") {
+    return (
+      <main className="page-shell">
+        <EmptyState
+          title="We could not reach the server"
+          subtitle="Check your connection and try again. Your invite link is still good."
+          centered
+          actionLabel="Try again"
+          onAction={() => {
+            setPreview(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      </main>
+    );
+  }
   if (notAFriendLeague(preview)) return <>{fallback}</>;
   if (!preview.ok) {
     return (
@@ -140,7 +164,7 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
       {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
       <Button fullWidth loading={busy} disabled={needAge} onClick={() => void join()}>{`Join ${leagueName}`}</Button>
       {session ? null : (
-        <Link href="/" className="min-h-11 content-center text-center text-sm font-semibold" style={{ color: "var(--color-accent)" }}>{JOIN_SIGN_IN}</Link>
+        <Link href={LANDING_SIGNIN_PATH} onClick={() => rememberReturnPath()} className="min-h-11 content-center text-center text-sm font-semibold" style={{ color: "var(--color-accent)" }}>{JOIN_SIGN_IN}</Link>
       )}
     </main>
   );
