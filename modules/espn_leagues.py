@@ -589,6 +589,8 @@ class RequestLogin:
         self._resolver = resolver
         self._done = False
         self._value: tuple[str, Any] | None = None
+        # Per league key, a login problem seen while reading it in this request only (never shared across users).
+        self.failures: dict[str, str] = {}
 
     def resolve(self) -> tuple[str, Any] | None:
         if not self._done:
@@ -606,6 +608,15 @@ _REQUEST_LOGIN: contextvars.ContextVar[RequestLogin | None] = contextvars.Contex
 # League keys that answered "private" recently, so a signed-in user's request
 # goes straight to the login path instead of failing a public load first.
 _KNOWN_PRIVATE: dict[str, float] = {}
+
+
+def login_failure(league_key: str) -> tuple[str, str] | None:
+    """``(reason, message)`` when this request's read of a private ``league_key`` failed for want of a working ESPN login
+    (none saved, or ESPN refused it). No network."""
+
+    login = _REQUEST_LOGIN.get()
+    reason = login.failures.get(league_key) if login else None
+    return (reason, ERROR_MESSAGES[reason]) if reason else None
 
 
 def bind_request_login(login: RequestLogin) -> contextvars.Token:
@@ -711,6 +722,8 @@ def get_league_snapshot(league_key: str, *, refresh: bool = False) -> dict[str, 
     def private_load() -> dict[str, Any] | None:
         resolved = login.resolve() if login else None
         if not resolved:
+            if login:
+                login.failures[league_key] = "private_league"  # private, and this caller has no saved login
             return None
         user_id, credentials = resolved
         key = _private_cache_key(league_key, user_id)
@@ -723,6 +736,8 @@ def get_league_snapshot(league_key: str, *, refresh: bool = False) -> dict[str, 
             try:
                 snapshot = load_league_snapshot(league_key, credentials)
             except ESPNLeagueError as exc:
+                if exc.reason == "espn_login_rejected" and login:
+                    login.failures[league_key] = "espn_login_rejected"
                 return _stale_espn_or_none(key, entry, exc)
             _SNAPSHOT_CACHE[key] = (time.time(), snapshot)
             return snapshot

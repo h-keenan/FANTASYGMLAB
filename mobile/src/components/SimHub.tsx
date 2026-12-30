@@ -16,7 +16,7 @@ import { SimProgressBar, simToneColor } from './SimGameParts';
 import ToneBadge from './ToneBadge';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from '../lib/simGame';
+import { simCanManageGames, simGameDeletePrompt, simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from '../lib/simGame';
 import { simHubRow } from '../lib/simHub';
 import { simHubEmptyHint, simHubGameName, simHubMode, simHubPresetChips, simHubPresets, type SimPresetId } from '../lib/simHubPresets';
 import type { SimGradeInput } from '../lib/simGrade';
@@ -82,7 +82,7 @@ export default function SimHub({
           <AppText style={styles.body} testID="new-game-block">{block}</AppText>
           <View style={styles.wrapRow}>
             {isPremium === false ? <Button label="Go Pro" variant="primary" size="sm" onPress={onGoPro} /> : null}
-            <Button label="Manage games / delete one" variant="secondary" size="sm" onPress={onManage} />
+            {simCanManageGames(isPremium) ? <Button label="Manage games / delete one" variant="secondary" size="sm" onPress={onManage} /> : null}
           </View>
         </View>
       ) : null}
@@ -110,7 +110,7 @@ export default function SimHub({
                 key={g.id}
                 variant="icon"
                 label={`Delete game: ${simGameLiteLine(g)}`}
-                prompt="Delete this game? It can't be undone."
+                prompt={simGameDeletePrompt(isPremium, options?.free_season_used)}
                 confirmLabel="Delete"
                 keepLabel="Keep"
                 errorText="Could not delete it. Try again."

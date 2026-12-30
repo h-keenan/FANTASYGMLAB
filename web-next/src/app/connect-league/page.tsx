@@ -7,6 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { FreeLeagueLimitNote } from "@/components/FreeLeagueLimitNote";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { SleeperImportForm } from "@/components/SleeperImportForm";
+import type { ConnectPlatformKey } from "@/lib/connectFlow";
 import { pathAfterLeagueChosen } from "@/lib/tradeBridge";
 import { LANDING_CONNECT_PATH, rememberReturnPath } from "@/lib/landingEntry";
 
@@ -20,6 +21,13 @@ import { LANDING_CONNECT_PATH, rememberReturnPath } from "@/lib/landingEntry";
 // their Dashboard/Portfolio before this form ever renders again. This page
 // is that missing route, linked from the league switcher's new "+ Add
 // another league" row.
+/** `?platform=yahoo|espn` opens the connect step for a saved league whose login ended (the shared error state links here). */
+function platformFromUrl(): ConnectPlatformKey | null {
+  if (typeof window === "undefined") return null;
+  const value = new URLSearchParams(window.location.search).get("platform");
+  return value === "yahoo" || value === "espn" ? value : null;
+}
+
 export default function ConnectLeaguePage() {
   const router = useRouter();
   const { session, loading } = useAuth();
@@ -50,7 +58,7 @@ export default function ConnectLeaguePage() {
       </div>
       <div className="w-full max-w-sm flex flex-col gap-3">
         <FreeLeagueLimitNote />
-        <SleeperImportForm onLeagueChosen={(leagueId, leagueName) => router.push(pathAfterLeagueChosen(leagueId, leagueName))} />
+        <SleeperImportForm initialPlatform={platformFromUrl()} onLeagueChosen={(leagueId, leagueName) => router.push(pathAfterLeagueChosen(leagueId, leagueName))} />
       </div>
     </main>
   );

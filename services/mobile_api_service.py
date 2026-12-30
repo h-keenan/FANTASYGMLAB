@@ -919,9 +919,14 @@ def _external_not_available_reason(league_id: str) -> str:
 
 def _league_missing_error(league_id: str) -> Exception:
     """The error for a league read that came back empty: a recorded Sleeper outage / rate limit / bad response is a retryable
-    ProviderError (503/429/502), anything else is the usual 404. Never touches the network."""
+    ProviderError (503/429/502), a saved Yahoo / private ESPN league whose login is missing or refused is a 409 with the platform's
+    own reason (reconnect_needed, private_league, espn_login_rejected), anything else is the usual 404. Never touches the network."""
 
-    return sleeper.diagnose_league_failure(league_id) or HTTPException(status_code=404, detail="League not found.")
+    return (
+        sleeper.diagnose_league_failure(league_id)
+        or external_leagues.diagnose_login_failure(league_id)
+        or HTTPException(status_code=404, detail="League not found.")
+    )
 
 
 @app.exception_handler(provider_errors.ProviderError)
@@ -1262,6 +1267,8 @@ app.router.dependencies.append(Depends(_bind_espn_login))
 
 
 _YAHOO_LOGIN_MEMO: dict[str, tuple[float, tuple[str, str] | None]] = {}
+# Why a token's last Yahoo lookup found no login (keyed like the memo): not_connected, reconnect_needed, or an outage code.
+_YAHOO_LOGIN_REASON: dict[str, str] = {}
 _YAHOO_LOGIN_MEMO_SECONDS = 60.0
 
 
@@ -1276,16 +1283,20 @@ def _resolve_yahoo_login(token: str) -> tuple[str, str] | None:
         return cached[1]
     config = auth_supabase.get_supabase_config()
     found: tuple[str, str] | None = None
+    reason = "unavailable"  # not a login problem unless Yahoo says so below
     if auth_supabase.is_configured(config):
         user, _error = auth_supabase.fetch_auth_user_cached(config, token)
         user_id = str((user or {}).get("id") or "")
         if user_id:
-            yahoo_token, _reason = yahoo_connect.get_access_token(config, token, user_id=user_id)
+            yahoo_token, why = yahoo_connect.get_access_token(config, token, user_id=user_id)
             if yahoo_token:
                 found = (user_id, yahoo_token)
+            reason = why or "unavailable"
     if len(_YAHOO_LOGIN_MEMO) > 512:
         _YAHOO_LOGIN_MEMO.clear()
+        _YAHOO_LOGIN_REASON.clear()
     _YAHOO_LOGIN_MEMO[memo_key] = (time.time(), found)
+    _YAHOO_LOGIN_REASON[memo_key] = reason
     return found
 
 
@@ -1299,7 +1310,10 @@ async def _bind_yahoo_login(authorization: str | None = Header(default=None)) ->
     if scheme.lower() != "bearer" or not token.strip():
         return
     clean = token.strip()
-    yahoo_leagues.bind_request_login(yahoo_leagues.RequestLogin(lambda: _resolve_yahoo_login(clean)))
+    memo_key = hashlib.sha256(clean.encode("utf-8")).hexdigest()
+    yahoo_leagues.bind_request_login(
+        yahoo_leagues.RequestLogin(lambda: _resolve_yahoo_login(clean), reason=lambda: _YAHOO_LOGIN_REASON.get(memo_key))
+    )
 
 
 app.router.dependencies.append(Depends(_bind_yahoo_login))
@@ -2834,6 +2848,7 @@ def disconnect_yahoo(user: dict[str, Any] = Depends(require_user)) -> dict[str, 
     except yahoo_credentials.YahooCredentialError as exc:
         return {"ok": False, "reason": exc.reason, "message": exc.message}
     _YAHOO_LOGIN_MEMO.clear()
+    _YAHOO_LOGIN_REASON.clear()
     return {"ok": True, "connected": False}
 
 
@@ -3779,7 +3794,13 @@ def get_league_users(league_id: str = Depends(require_league_access), _user: dic
 
 @app.get("/v1/leagues/{league_id}/rosters")
 def get_league_rosters(league_id: str = Depends(require_league_access), _user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-    return {"ok": True, "rosters": sleeper.get_rosters(league_id)}
+    rosters = sleeper.get_rosters(league_id)
+    if not rosters:
+        # Only a saved Yahoo / private ESPN league whose login is missing or refused turns an empty read into an error.
+        failure = external_leagues.diagnose_login_failure(league_id)
+        if failure is not None:
+            raise failure
+    return {"ok": True, "rosters": rosters}
 
 
 @app.get("/v1/leagues/{league_id}/team-profiles")
@@ -5804,6 +5825,9 @@ def _resolve_my_espn_roster(
         return None, "espn_team_not_selected"
     rosters = sleeper.get_rosters(league_id)
     if not rosters:
+        failure = external_leagues.diagnose_login_failure(league_id)
+        if failure is not None:
+            raise failure
         return None, "league_not_found"
     for roster in rosters:
         if str(roster.get("roster_id") or "") == roster_id:
@@ -9304,7 +9328,7 @@ def get_league_manager_tendencies(
             "seasons": [],
         }
     if not sleeper.get_league(league_id):
-        raise HTTPException(status_code=404, detail="League not found.")
+        raise _league_missing_error(league_id)
     profile = manager_tendencies.league_tendencies_cached(league_id)
     return {
         "ok": True,
@@ -9340,7 +9364,7 @@ def get_manager_tendencies(
             "transactions": {},
         }
     if not sleeper.get_league(league_id):
-        raise HTTPException(status_code=404, detail="League not found.")
+        raise _league_missing_error(league_id)
     profile = manager_tendencies.league_tendencies_cached(league_id)
     detail = manager_tendencies.manager_detail(profile, int(roster_id))
     if detail is None:

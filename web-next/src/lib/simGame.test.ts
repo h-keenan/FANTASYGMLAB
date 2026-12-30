@@ -53,6 +53,8 @@ import {
   simNeedsDrop,
   simNewGameBlock,
   simGameDeleteConfirm,
+  simGameDeletePrompt,
+  simCanManageGames,
   simGameDeleteFailure,
   simPickLabel,
   simPlayoffRoundLabel,
@@ -954,5 +956,23 @@ describe("fantasy sim tones are never red for a loss or a negative", () => {
     for (const tone of tones) expect(tone).not.toBe("danger");
     expect(simResultTone("win")).toBe("success");
     expect(simResultTone("loss")).toBe("muted");
+  });
+});
+
+describe("deleting a saved Sim game", () => {
+  it("tells a Free account plainly that deleting gives no new free season", () => {
+    expect(simGameDeletePrompt(false, true)).toContain("does not give you another free season");
+    expect(simGameDeletePrompt(false)).toContain("does not give you another free season");
+  });
+  it("leaves Pro copy unchanged and never claims it for an unknown plan", () => {
+    expect(simGameDeletePrompt(true, false)).toBe("Delete this game? It can't be undone.");
+    expect(simGameDeletePrompt(undefined)).toContain("If you are on Free");
+    expect(simGameDeletePrompt(undefined, true)).toContain("does not give you another free season");
+  });
+  it("only offers delete-one-to-make-room to Pro, and never promises it with an unknown plan", () => {
+    expect(simCanManageGames(true)).toBe(true);
+    expect(simCanManageGames(false)).toBe(false);
+    expect(simCanManageGames(undefined)).toBe(false);
+    expect(simNewGameBlock(3, 3, undefined)).not.toContain("delete one");
   });
 });
