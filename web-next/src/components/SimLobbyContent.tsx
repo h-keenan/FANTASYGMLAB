@@ -23,12 +23,11 @@ import {
   lobbyCodeReady,
   lobbyCreateBlock,
   lobbyEmptyCopy,
-  lobbyFreeSeasonLine,
+  lobbyCreateCard,
   lobbyJoinLink,
   lobbyMembersShown,
   lobbyNormalizeCode,
   lobbyOpenSeatsLine,
-  lobbyPremiumNote,
   lobbyReasonMessage,
   lobbySeatsFilled,
   lobbySeatsLine,
@@ -188,6 +187,7 @@ export function SimLobbyCreate() {
     }
   };
 
+  const createCard = lobbyCreateCard(options);
   return (
     <main className="page-shell flex flex-col gap-4">
       <h1 className="text-xl font-extrabold">New sim league</h1>
@@ -220,12 +220,12 @@ export function SimLobbyCreate() {
       </Surface>
       <Surface>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-bold">Creating a league needs Pro</h2>
-          <Tag label="Pro" tone="caution" />
+          <h2 className="text-base font-bold">{createCard.title}</h2>
+          {createCard.needsPro ? <Tag label="Pro" tone="caution" /> : null}
         </div>
-        <p className="mt-2 text-sm" style={muted}>{lobbyPremiumNote()}</p>
-        <p className="mt-2 text-sm font-semibold">{lobbyFreeSeasonLine(options)}</p>
-        {options.can_create ? null : <div className="mt-3"><ButtonLink href="/premium" variant="secondary" fullWidth>See Pro</ButtonLink></div>}
+        <p className="mt-2 text-sm" style={muted}>{createCard.note}</p>
+        {createCard.line ? <p className="mt-2 text-sm font-semibold">{createCard.line}</p> : null}
+        {createCard.needsPro ? <div className="mt-3"><ButtonLink href="/premium" variant="secondary" fullWidth>See Pro</ButtonLink></div> : null}
       </Surface>
       {error ? <p className="text-sm" style={muted} role="alert">{error}</p> : null}
       <Button fullWidth loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onClick={create}>Create league</Button>
