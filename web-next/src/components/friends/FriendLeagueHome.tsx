@@ -72,6 +72,8 @@ export function FriendLeagueHome({ code }: { code: string }) {
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [menuError, setMenuError] = useState<string | null>(null);
   const [report, setReport] = useState<ReportTarget | null>(null);
   const countdown = useMemo(() => draftCountdown(new Date()), []);
   const [practicePlayer] = useState(() => exampleForTeam(readFavoriteTeam()) ?? exampleForTeam("DET"));
@@ -126,14 +128,23 @@ export function FriendLeagueHome({ code }: { code: string }) {
     setBusy(false);
   };
 
+  // Leave / close: one at a time (a second tap while it runs does nothing), the page stays busy once it worked until the route
+  // changes, and a failure is shown right under the menu that caused it.
   const leave = async (call: () => Promise<{ ok: boolean; reason: string }>, fallback: string) => {
+    if (leaving) return;
+    setLeaving(true);
+    setMenuError(null);
     try {
       const res = await call();
-      if (res.ok) router.replace("/dashboard");
-      else setError(friendReasonMessage(res.reason) || fallback);
+      if (res.ok) {
+        router.replace("/dashboard");
+        return;
+      }
+      setMenuError(friendReasonMessage(res.reason) || fallback);
     } catch (e) {
-      setError(failureText(e));
+      setMenuError(failureText(e));
     }
+    setLeaving(false);
   };
 
   const menu: MenuItem[] = [
@@ -150,6 +161,7 @@ export function FriendLeagueHome({ code }: { code: string }) {
         <h1 className="text-xl font-extrabold">{league.name}</h1>
         <Menu label={MANAGE_TITLE} trigger={<Dots />} items={menu} testId="league-menu" />
       </div>
+      {menuError ? <p role="alert" className="text-sm" style={muted} data-testid="league-menu-error">{menuError}</p> : null}
 
       <Surface variant="primary">
         <div className="flex items-center justify-between gap-4">

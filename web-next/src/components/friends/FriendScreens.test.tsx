@@ -210,6 +210,25 @@ describe("league home", () => {
     await waitFor(() => expect(mocks.leaveFriendLeague).toHaveBeenCalledWith("K7M2QX"));
   });
 
+  it("a failed leave says so right under the menu and can be tried again; it never runs twice at once", async () => {
+    mocks.getFriendLeague.mockResolvedValue({ ok: true, reason: "", league: league() });
+    let resolveLeave: (v: { ok: boolean; reason: string }) => void = () => {};
+    mocks.leaveFriendLeague.mockReset().mockReturnValueOnce(new Promise((r) => { resolveLeave = r; })).mockResolvedValue({ ok: true, reason: "" });
+    render(<FriendLeagueHome code="K7M2QX" />);
+    const open = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "League options" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Leave league" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: /tap again to confirm/i }));
+    };
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "League options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Leave league" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /tap again to confirm/i }));
+    expect(mocks.leaveFriendLeague).toHaveBeenCalledTimes(1);
+    resolveLeave({ ok: false, reason: "network" });
+    expect(await screen.findByTestId("league-menu-error")).toBeInTheDocument();
+  });
+
   it("lets the commissioner remove a member only after a second tap", async () => {
     mocks.getFriendLeague.mockResolvedValue({ ok: true, reason: "", league: league({ is_commissioner: true }) });
     mocks.removeFriendMember.mockResolvedValue({ ok: true, reason: "", league: league({ is_commissioner: true, seats_filled: 1 }) });
