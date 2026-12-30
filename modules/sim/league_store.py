@@ -101,9 +101,9 @@ class InMemoryLeagueBackend:
             if err:
                 return [], err
             rows = [r for r in self.tables.get(table, []) if all(_match(r.get(k), v) for k, v in (filters or {}).items())]
-            if order:
-                name, _, direction = order.partition(".")
-                rows.sort(key=lambda r: (r.get(name) is None, r.get(name)), reverse=direction == "desc")
+            for part in reversed([o for o in order.split(",") if o]):  # "a.desc,b.asc": sort by the last key first (stable)
+                name, _, direction = part.partition(".")
+                rows.sort(key=lambda r, name=name: (r.get(name) is None, r.get(name)), reverse=direction == "desc")
             if limit:
                 rows = rows[:limit]
             return copy.deepcopy(rows), ""
