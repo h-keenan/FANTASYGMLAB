@@ -309,7 +309,7 @@ export default function PickDetailScreen({ route, navigation }: Props) {
           </>
         ) : (
           <AppText style={styles.notice}>
-            The valuation breakdown for this pick isn't available. Update the app to see it.
+            We don't have a value breakdown for this pick yet.
           </AppText>
         )}
       </ScrollView>
