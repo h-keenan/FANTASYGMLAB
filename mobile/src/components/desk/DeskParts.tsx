@@ -52,7 +52,7 @@ export function GameRail({ games, onOpen }: { games: DeskGameView[]; onOpen?: (g
 function GameLine({ team, score }: { team: string; score: string | null }) {
   return (
     <View style={styles.gameLine}>
-      <TeamHelmet team={team} />
+      <TeamHelmet team={team} onDark />
       <AppText style={styles.gameTeam} maxFontSizeMultiplier={1.2}>
         {team}
       </AppText>

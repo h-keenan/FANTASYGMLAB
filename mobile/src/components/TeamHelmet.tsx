@@ -6,13 +6,14 @@ import { HELMET_EAR, HELMET_MASK, HELMET_RIM, HELMET_SHELL, HELMET_SHINE, HELMET
 
 /**
  * A team's mark: our own plain helmet in its colours (lib/teamHelmet.ts), never an NFL logo. Decorative: the team code or name beside it
- * is what is read out. Renders nothing for a team we do not know. `size` is the width. Twin: web-next components/ui/TeamHelmet.tsx.
+ * is what is read out. Renders nothing for a team we do not know. `size` is the width; `onDark` = it sits on
+ * a face that is dark in both themes (the score boxes). Twin: web-next components/ui/TeamHelmet.tsx.
  */
-export default function TeamHelmet({ team, size = 22 }: { team: string | null | undefined; size?: number }) {
+export default function TeamHelmet({ team, size = 22, onDark }: { team: string | null | undefined; size?: number; onDark?: boolean }) {
   const { isDark } = useThemeMode();
   const c = teamHelmetColors(team);
   if (!c) return null;
-  const rim = isDark ? HELMET_RIM.dark : HELMET_RIM.light;
+  const rim = isDark || onDark ? HELMET_RIM.dark : HELMET_RIM.light;
   const { x, y, w, h } = HELMET_VIEW;
   return (
     <Svg width={size} height={(size * h) / w} viewBox={`${x} ${y} ${w} ${h}`} fill="none" strokeLinecap="round" strokeLinejoin="round" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
