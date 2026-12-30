@@ -353,7 +353,12 @@ export function SimWeekStamp({ recap }: { recap: Parameters<typeof simWeekStamp>
   const [rolled, setRolled] = useState(reduced);
   const pop = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   useEffect(() => {
-    if (reduced) return undefined;
+    if (reduced) {
+      // Reduce motion is read asynchronously: when it arrives after the first render the stamp must show at once, not wait on the roll.
+      setRolled(true);
+      pop.setValue(1);
+      return undefined;
+    }
     const id = setTimeout(() => {
       setRolled(true);
       Animated.spring(pop, { toValue: 1, useNativeDriver: true, friction: 5 }).start();
