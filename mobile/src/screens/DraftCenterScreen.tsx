@@ -6,7 +6,7 @@ import { cardRows, signalPills, signalSpokenLabel, strategyTone } from '../lib/d
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import AppText from '../components/AppText';
-import { showBlockingError, showRefreshFailedNote } from '../lib/failedReloadRule';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import ErrorState from '../components/ErrorState';
 import SectionHeading from '../components/SectionHeading';
 import { useFocusEffect } from '@react-navigation/native';
@@ -239,7 +239,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
     return <SkeletonPage label="Draft" layout="list" topInset={headerHeight} />;
   }
 
-  if (showBlockingError(error, hasData)) {
+  if (error && !hasData) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <ErrorState title="Couldn't load the draft center" message={error} onRetry={retry} />
@@ -255,7 +255,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
       <GridBackground />
       <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); setReloadToken((n) => n + 1); }} tintColor={colors.textSecondary} progressViewOffset={headerHeight} />}>
-        {showRefreshFailedNote(error, hasData) ? <AppText style={styles.refreshNote}>Couldn't refresh. Showing what loaded earlier.</AppText> : null}
+        {error && hasData ? <RefreshFailedStrip onRetry={retry} /> : null}
         <View style={styles.scopeRow}>
           {!discoveryDone ? <View style={styles.tabPlaceholder} /> : <SegmentedTabBar<DraftTab>
             options={[
@@ -650,7 +650,6 @@ function createStyles(colors: ThemeColors) {
   postureNote: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 21 },
   scopeRow: { marginBottom: spacing.sm },
   tabPlaceholder: { height: 44 },
-  refreshNote: { color: colors.textSecondary, textAlign: 'center', fontSize: FS.caption, marginBottom: spacing.sm },
   prospectsModule: { marginTop: spacing.sm },
   lockedModule: { marginTop: spacing.lg },
   pickSeasonLabel: {

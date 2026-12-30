@@ -1,5 +1,5 @@
 import { percentColor, toneColor as sharedToneColor } from '../lib/verdictToneTheme';
-import { showBlockingError, showRefreshFailedNote } from '../lib/failedReloadRule';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import { usePullRefresh } from '../lib/usePullRefresh';
 import { useLatestGate } from '../lib/useLatestGate';
 import { useValuationLens } from '../context/ValuationLensContext';
@@ -408,7 +408,7 @@ function Pickem({ leagueId, colors, styles, navigation, refreshRef }: Shared) {
   }, [load]);
 
   // A failed week read keeps the page you were on (note + retry below); the error page is only for a first load with nothing to show.
-  if (showBlockingError(error, data !== null)) return <ErrorState title="Couldn't load Pick'em" message={error ?? ''} onRetry={() => load()} />;
+  if (error && data === null) return <ErrorState title="Couldn't load Pick'em" message={error ?? ''} onRetry={() => load()} />;
   if (!data) return <SkeletonPage label="Pick'em" layout="cards" family="league" />;
   if (!data.available) {
     return (
@@ -473,11 +473,7 @@ function Pickem({ leagueId, colors, styles, navigation, refreshRef }: Shared) {
           onPress={() => load(weeks[index + 1])}
         />
       </View>
-      {showRefreshFailedNote(error, true) && error ? (
-        <PressableScale accessibilityRole="button" onPress={() => load(week)} style={styles.retryNote}>
-          <AppText style={styles.muted}>{error} Tap to retry.</AppText>
-        </PressableScale>
-      ) : null}
+      {error ? <RefreshFailedStrip onRetry={() => load(week)} /> : null}
       {saveError ? <AppText style={styles.error}>{saveError}</AppText> : null}
       {data.matchups.length === 0 ? (
         <EmptyState icon="calendar-outline" title="No matchups this week" />

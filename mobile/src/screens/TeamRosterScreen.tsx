@@ -2,7 +2,7 @@ import { TERMS } from '../lib/terms';
 import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { showBlockingError, showRefreshFailedNote } from '../lib/failedReloadRule';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import ValueStat from '../components/ValueStat';
@@ -215,7 +215,7 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
     return <SkeletonPage label="your roster" layout="list" family="team" topInset={headerHeight} />;
   }
 
-  if (showBlockingError(error, players.length > 0)) {
+  if (error && players.length === 0) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <ErrorState title="Couldn't load this roster" message={error} onRetry={() => setReloadToken((n) => n + 1)} />
@@ -231,7 +231,7 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
         contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); setReloadToken((n) => n + 1); }} tintColor={colors.textSecondary} progressViewOffset={headerHeight} />}
       >
-        {showRefreshFailedNote(error, players.length > 0) ? <AppText style={styles.refreshNote}>Couldn't refresh. Showing what loaded earlier.</AppText> : null}
+        {error && players.length > 0 ? <RefreshFailedStrip onRetry={() => setReloadToken((n) => n + 1)} /> : null}
         <SectionHeading
           title={`${ownerName}'s roster`}
           info={<InfoMark label="this roster" lines={[`${ownerName}'s full roster in ${leagueName}. Real value, rank, and role data for every player they own, grouped by position.`]} />}
@@ -502,6 +502,5 @@ function createStyles(colors: ThemeColors) {
   compactIdentity: { flex: 1 },
   valueColumn: { alignItems: 'flex-end', marginLeft: spacing.sm, gap: 2 },
   error: { color: colors.danger, textAlign: 'center' },
-  refreshNote: { color: colors.textSecondary, textAlign: 'center', fontSize: FS.caption },
   });
 }
