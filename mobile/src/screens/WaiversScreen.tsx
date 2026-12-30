@@ -38,6 +38,7 @@ import AnimatedCard from '../components/AnimatedCard';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
+import { fetchMissingPlayersById } from '../lib/leaguePlayerSearch';
 import { SkeletonRows, SkeletonList } from '../components/Skeleton';
 import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import Chip from '../components/Chip';
@@ -324,12 +325,12 @@ export default function WaiversScreen({ route, navigation }: Props) {
     }
     let cancelled = false;
     const ids = missingWatchKey.split(',');
-    Promise.all([api.getLeaguePlayersByIds(leagueId, ids.slice(0, 25), { lens }), api.getLeagueRosters(leagueId)])
+    Promise.all([fetchMissingPlayersById(leagueId, lens, ids, []), api.getLeagueRosters(leagueId)])
       .then(([found, rosters]) => {
         if (cancelled) return;
         const rostered = new Set<string>();
         for (const roster of rosters.rosters) for (const id of Array.isArray(roster.players) ? roster.players : []) rostered.add(String(id));
-        setDeepWatch(found.players.filter((p) => !rostered.has(p.player_id)).map(waiverPlayerFromRankedPlayer));
+        setDeepWatch(found.filter((p) => !rostered.has(p.player_id)).map(waiverPlayerFromRankedPlayer));
       })
       .catch(() => {
         if (!cancelled) setDeepWatch([]);

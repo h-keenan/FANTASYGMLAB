@@ -178,6 +178,8 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   const [reloadToken, setReloadToken] = useState(0);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const loadedAt = useRef(0);
+  // The league and lens the values on screen belong to.
+  const loadedFor = useRef('');
   const [notReadyReason, setNotReadyReason] = useState<string | null>(null);
   const [myRosterIds, setMyRosterIds] = useState<Set<string>>(new Set());
   const [myRosterId, setMyRosterId] = useState('');
@@ -323,11 +325,16 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
         if (cancelled) return;
         setRankings([...mergeSearchMatches(rankingsResult.players, extras), ...idpTradePoolPlayers(idpResult)]);
         loadedAt.current = Date.now();
+        loadedFor.current = `${leagueId}:${lens}`;
       } catch (err) {
-        // A failed re-read with rosters already on screen keeps them (strip with Retry); the error page is for nothing loaded.
+        // A failed re-read keeps what is on screen (strip with Retry) only when it is this league's and this lens's data: another
+        // lens's values must never sit under the new label.
         if (!cancelled) {
-          if (loadedAt.current > 0) setRefreshFailed(true);
-          else setError(toUserErrorMessage(err, 'Failed to load trade data.'));
+          if (loadedAt.current > 0 && loadedFor.current === `${leagueId}:${lens}`) setRefreshFailed(true);
+          else {
+            loadedAt.current = 0;
+            setError(toUserErrorMessage(err, 'Failed to load trade data.'));
+          }
         }
       } finally {
         if (!cancelled) setLoading(false);

@@ -7,6 +7,7 @@ import { onTradeOutcomeAnswered } from '../lib/tradeOutcomeAnswered';
 
 import TradeSummaryRow from '../components/TradeSummaryRow';
 import AppText from '../components/AppText';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import { SkeletonPage } from '../components/Skeleton';
 import CompactPlayerModule from '../components/CompactPlayerModule';
 import EmptyState from '../components/EmptyState';
@@ -79,11 +80,14 @@ export default function TradeHistoryScreen({ navigation }: Props) {
   const loadedAt = useRef(0);
   const outcomesRef = useRef<PastTradeOutcome[] | null>(null);
   outcomesRef.current = outcomes;
-  const load = useCallback(async (isRefresh: boolean) => {
-    // Pull and quiet re-reads keep what is on screen; only the first load shows the skeleton.
-    if (isRefresh) setRefreshing(true);
+  // A re-read that failed with rows on screen: the rows stay under a small strip with Retry (lib/loadState.ts).
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const load = useCallback(async (mode: 'first' | 'pull' | 'quiet') => {
+    // Pull and quiet re-reads keep what is on screen; only the first load shows the skeleton, only a pull shows the spinner.
+    if (mode === 'pull') setRefreshing(true);
     else if (outcomesRef.current === null) setLoading(true);
     setError(null);
+    setRefreshFailed(false);
     // Fail soft: a missing shared-trades table must never break this screen. The pull waits for it so the spinner is honest.
     const sharedRead = api
       .getSharedCommunityTrades()
@@ -93,10 +97,11 @@ export default function TradeHistoryScreen({ navigation }: Props) {
       const result = await api.getTradeOutcomeHistory();
       setOutcomes(result.outcomes);
       loadedAt.current = Date.now();
-      if (isRefresh) await sharedRead;
+      if (mode === 'pull') await sharedRead;
     } catch (err) {
       // With rows on screen a failed re-read keeps them; the error is for a page with nothing to show.
       if (outcomesRef.current === null) setError(toUserErrorMessage(err, 'Failed to load Trade History.'));
+      else setRefreshFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -104,13 +109,13 @@ export default function TradeHistoryScreen({ navigation }: Props) {
   }, []);
 
   useEffect(() => {
-    void load(false);
+    void load('first');
   }, [load]);
   // An answer to the "did this trade happen?" prompt shows here without a pull; coming back after a while re-reads too.
-  useEffect(() => onTradeOutcomeAnswered(() => void load(true)), [load]);
+  useEffect(() => onTradeOutcomeAnswered(() => void load('quiet')), [load]);
   useFocusEffect(
     useCallback(() => {
-      if (loadedAt.current > 0 && Date.now() - loadedAt.current >= HISTORY_FRESH_MS) void load(true);
+      if (loadedAt.current > 0 && Date.now() - loadedAt.current >= HISTORY_FRESH_MS) void load('quiet');
     }, [load]),
   );
 
@@ -126,9 +131,10 @@ export default function TradeHistoryScreen({ navigation }: Props) {
         data={outcomes ?? []}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load('pull')} />}
         ListHeaderComponent={
           <View style={styles.headerStack}>
+          {refreshFailed ? <RefreshFailedStrip onRetry={() => void load('quiet')} /> : null}
           <SectionHeading
             title="Trade history"
             info={
@@ -165,7 +171,7 @@ export default function TradeHistoryScreen({ navigation }: Props) {
         }
         ListFooterComponent={
           <>
-            {error ? <ErrorState compact title="Couldn't load Trade History" message={error} onRetry={() => void load(false)} /> : null}
+            {error ? <ErrorState compact title="Couldn't load Trade History" message={error} onRetry={() => void load('first')} /> : null}
             <SharedTradesFeed
               available={shared.available}
               trades={shared.trades}

@@ -138,6 +138,9 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
   const pollGate = useLatestGate();
   // Polls that failed in a row while a board is on screen; after a few the board says it is out of date.
   const misses = useRef(0);
+  // The poll timer skips a beat while a read is still out: on a slow connection a new poll would otherwise retire every earlier one
+  // and the board would never update.
+  const reading = useRef(false);
   const [pollStale, setPollStale] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -163,6 +166,7 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
   const fetchSnapshot = useCallback(async () => {
     if (!selectedDraftId) return;
     const isCurrent = pollGate.begin();
+    reading.current = true;
     try {
       const result = await api.getLiveDraftState(leagueId, selectedDraftId, lens);
       if (!isCurrent()) return;
@@ -195,6 +199,8 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
         misses.current += 1;
         if (misses.current >= POLL_MISSES_BEFORE_STALE) setPollStale(true);
       }
+    } finally {
+      if (isCurrent()) reading.current = false;
     }
   }, [leagueId, selectedDraftId, lens, pollGate]);
 
@@ -213,7 +219,7 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
       if (!selectedDraftId) return undefined;
       void fetchSnapshot();
       const interval = setInterval(() => {
-        if (stateRef.current?.status === 'complete') return;
+        if (reading.current || stateRef.current?.status === 'complete') return;
         void fetchSnapshot();
       }, POLL_INTERVAL_MS);
       return () => clearInterval(interval);
@@ -224,6 +230,7 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
     prevRanks.current = {};
     prevTeamRanks.current = {};
     pollGate.cancel();
+    reading.current = false;
     misses.current = 0;
     setPollStale(false);
     setState(null);

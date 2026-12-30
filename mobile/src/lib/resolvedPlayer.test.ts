@@ -26,3 +26,9 @@ test('only a stub whose read has not settled is resolving', () => {
   assert.equal(isResolvingPlayer(stub, true), false);
   assert.equal(isResolvingPlayer({ ...stub, tier: 'x' }, false), false);
 });
+
+test('a recovered player loses the old injury the page was opened with', () => {
+  const opened = { ...stubPlayer({ player_id: 'p1', name: 'A' }), injury_status: 'Questionable' };
+  const fetched = { ...stubPlayer({ player_id: 'p1', name: 'A' }), injury_status: null };
+  assert.equal(resolvePlayer(opened, fetched as never).injury_status, null);
+});

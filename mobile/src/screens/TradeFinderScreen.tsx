@@ -419,6 +419,8 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   const [rosterNotice, setRosterNotice] = useState<string | null>(null);
   const [rosterReloadToken, setRosterReloadToken] = useState(0);
   const loadedAt = useRef(0);
+  // The league and lens the roster values on screen belong to.
+  const loadedFor = useRef('');
   // Showing the tab again after a minute re-reads the roster (a trade or claim made elsewhere would otherwise stay out of date).
   useEffect(() => {
     if (active && loadedAt.current > 0 && Date.now() - loadedAt.current >= 60_000) setRosterReloadToken((n) => n + 1);
@@ -455,6 +457,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
           } else {
             // Most valuable first, like the website: the players worth offering lead.
             loadedAt.current = Date.now();
+            loadedFor.current = `${leagueId}:${lens}`;
             setRoster([...result.starters, ...result.bench].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)));
             // Your own picks to offer — GET .../draft-picks already reflects
             // Sleeper's traded-picks ownership. Never fatal: a failed pick
@@ -469,7 +472,11 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
             }
           }
         } catch (err) {
-          if (!cancelled) setRosterError(toUserErrorMessage(err, 'Failed to load your roster.'));
+          if (!cancelled) {
+            // Another lens's values never stay up under the new one: only a re-read of the same league and lens keeps the roster.
+            if (loadedFor.current !== `${leagueId}:${lens}`) setRoster([]);
+            setRosterError(toUserErrorMessage(err, 'Failed to load your roster.'));
+          }
         } finally {
           if (!cancelled) {
             setLoadingRoster(false);
