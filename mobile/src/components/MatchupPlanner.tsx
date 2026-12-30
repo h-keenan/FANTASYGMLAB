@@ -173,7 +173,7 @@ export function useLineupPlanner(leagueId: string, matchup: MatchupResponse) {
 
 function toneColor(colors: ThemeColors, tone: 'pro' | 'con' | 'neutral'): string {
   if (tone === 'pro') return colors.successText;
-  if (tone === 'con') return colors.danger;
+  if (tone === 'con') return colors.warning;
   return colors.textTertiary;
 }
 
@@ -371,7 +371,7 @@ export function PlannerBar({
         </PressableScale>
       ) : null}
       {error ? (
-        <AppText style={[styles.barNote, { color: colors.danger }]}>{error}</AppText>
+        <AppText style={[styles.barNote, { color: colors.warning }]}>{error}</AppText>
       ) : changed ? (
         <AppText style={styles.barNote}>
           Win probability {baselinePct}% to {currentPct}% with your edits.

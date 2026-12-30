@@ -15,6 +15,7 @@ import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { newsHref, resolveNewsTab, type NewsTab } from "@/lib/newsLinks";
 import { parseRecapsTab, parseRoundupWeek } from "@/lib/pageTabs";
 import { ErrorState } from "@/components/ErrorState";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { loadData } from "@/lib/loadState";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { LoadingScreen } from "@/components/LoadingScreen";
@@ -34,7 +35,6 @@ export default function NewsPage() {
   const router = useRouter();
   const { session, loading: authLoading } = useAuth();
 
-  const [alerts, setAlerts] = useState<AlertsResponse | null>(null);
   const defaultLeague = useDefaultLeague();
   // /news?player=<id>&name=<name> (from the quick view's "See all news").
   // Read once from the URL on the client (useSearchParams would force a
@@ -91,27 +91,19 @@ export default function NewsPage() {
     },
     ready ? (filter ? `player:${filter.playerId}` : "all") : "waiting",
     0,
-    (err) => (err instanceof Error && err.message) || "Could not load News.",
+    (err) => toUserErrorMessage(err, "Couldn't load News. Try again."),
   );
   const data = loadData(feed.state);
 
-  useEffect(() => {
-    if (!session || !rosterLeagueId) return;
-    let cancelled = false;
-    api
-      .getLeagueAlerts(rosterLeagueId, 30)
-      .then((result) => {
-        if (!cancelled) setAlerts(result);
-      })
-      .catch(() => {
-        /* the league-wide feed still loads; the digest just has no roster section */
-      });
-    return () => {
-      cancelled = true;
-      // The previous league's roster digest must not stay up under the new league (or after a failed load).
-      setAlerts(null);
-    };
-  }, [session, rosterLeagueId]);
+  // The roster digest on top is its own read: a failure says so with its own Retry, and never blocks the league-wide feed.
+  // Another league is another subject, so one league's digest never stays up under the next.
+  const wantsAlerts = Boolean(session && rosterLeagueId) && !filter;
+  const alertsLoad = useRefreshableLoad<AlertsResponse>(
+    () => (wantsAlerts && rosterLeagueId ? api.getLeagueAlerts(rosterLeagueId, 30) : new Promise<AlertsResponse>(() => {})),
+    wantsAlerts ? `alerts:${rosterLeagueId}` : "none",
+    0,
+    "Couldn't load news on your players.",
+  );
 
   if (authLoading || feed.state.status === "loading") {
     return (
@@ -138,7 +130,9 @@ export default function NewsPage() {
     <NewsContent
       data={data}
       playerName={filter ? filter.name || "this player" : null}
-      alerts={filter ? null : alerts}
+      alerts={loadData(alertsLoad.state)}
+      alertsFailed={alertsLoad.state.status === "error"}
+      onRetryAlerts={alertsLoad.retry}
       tab={tab}
       onTabChange={changeTab}
       allNewsHref={newsHref({ leagueId: leagueFromUrl?.leagueId, leagueName: leagueFromUrl?.leagueName })}

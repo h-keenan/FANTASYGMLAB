@@ -1146,7 +1146,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.background,
       padding: spacing.xl,
     },
-    error: { color: colors.danger, textAlign: 'center' },
+    error: { color: colors.warning, textAlign: 'center' },
     notice: { color: colors.textSecondary, textAlign: 'center', lineHeight: 20 },
     bestBallNote: { color: colors.textSecondary, lineHeight: 20 },
     weekLabel: { fontSize: FS.body, fontWeight: '700', color: colors.textSecondary },
