@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { SimFeedPreview } from "./SimHomeParts";
+import { SimFeedPreview, SimThisWeekCard } from "./SimHomeParts";
+import type { SimThisWeekModel } from "@/lib/simHomeView";
 import type { SimFeedItem } from "@/lib/simHomeView";
 import type { SimGamePlayer } from "@/lib/simGame";
 
@@ -56,5 +57,26 @@ describe("Around the league preview rows are tappable", () => {
     expect(within(sheet).getByText("#6 in the standings beat #1.")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("sim-home-feed-full"));
     expect(onFull).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("This week card win bar", () => {
+  const model = (winProb: number | null): SimThisWeekModel => ({
+    week: 4, playoff: false, bye: false, opponentId: "7", opponentName: "Rival Rovers", youProj: 101.2, oppProj: 99.1,
+    winProb, winLabel: winProb == null ? null : `${Math.round(winProb * 100)}% win`, faces: [], tag: null,
+  });
+  const card = (m: SimThisWeekModel) => render(<SimThisWeekCard model={m} youName="You" onOpenPlayer={vi.fn()} onSetLineup={vi.fn()} onMatchup={vi.fn()} />);
+
+  it("draws no bar and no percentage when the server sent no win probability", () => {
+    const { container } = card(model(null));
+    expect(screen.queryByRole("img", { name: /win chance/ })).toBeNull();
+    expect(container.textContent).not.toMatch(/\d+% win/);
+    expect(container.textContent).not.toMatch(/50%/);
+  });
+
+  it("draws the bar and the percentage when there is one", () => {
+    const { container } = card(model(0.64));
+    expect(container.textContent).toMatch(/64% win/);
+    expect(screen.getByRole("img", { name: "64% win chance" })).toBeInTheDocument();
   });
 });
