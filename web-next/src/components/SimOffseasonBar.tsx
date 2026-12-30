@@ -118,7 +118,7 @@ export function SimOffseasonBar({ ctx, onTab, orb, tab }: { ctx: SimCtx; onTab?:
           </div>
         </div>
       ) : null}
-      {pending && loadState === "failed" ? <p className="px-4 pt-1.5 text-center text-xs font-bold" role="alert" data-testid="offseason-load-failed">The offseason did not load. Tap Try again.</p> : null}
+      {pending && loadState === "failed" ? <p className="px-4 pt-2 text-center text-xs font-bold" role="alert" data-testid="offseason-load-failed">The offseason did not load. Tap Try again.</p> : null}
       {cta.note ? (
         <p className="px-4 pt-1.5 text-center text-xs font-bold" style={{ color: "var(--color-warning)" }} role="status" data-testid="offseason-over-note">{cta.note}</p>
       ) : null}
