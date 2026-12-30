@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 
 import { createOnClosedQueue } from './onClosedQueue.ts';
@@ -30,7 +31,7 @@ test('a callback added while flushing waits for the next close', () => {
 });
 
 test('the provider uses the queue, not a single overwritten ref', () => {
-  const src = readFileSync(new URL('../context/PlayerQuickViewContext.tsx', import.meta.url), 'utf8');
+  const src = readFileSync(join(import.meta.dirname, '../context/PlayerQuickViewContext.tsx'), 'utf8');
   assert.match(src, /closedQueue\.flush\(\)/);
   assert.doesNotMatch(src, /onClosedRef/);
 });

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { ORB_TABS } from './orbTabs.ts';
 import { TRADES_TAB_OPTIONS, tabForNavigation, handoffApplied } from './tradesTabs.ts';
@@ -41,8 +43,7 @@ test('a hand-off re-applies for a new navigation with equal content, not for a r
 });
 
 test('the Trades host keys its tab effect on the params object, not on initialTab', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../screens/TradesScreen.tsx', import.meta.url), 'utf8');
+  const src = readFileSync(join(import.meta.dirname, '../screens/TradesScreen.tsx'), 'utf8');
   assert.match(src, /tabForNavigation\(params\)/);
   assert.match(src, /\[params, espn, onChangeTab\]/);
 });

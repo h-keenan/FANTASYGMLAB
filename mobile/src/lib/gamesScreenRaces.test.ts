@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 
-const src = readFileSync(new URL('../screens/GamesScreen.tsx', import.meta.url), 'utf8');
+const src = readFileSync(join(import.meta.dirname, '../screens/GamesScreen.tsx'), 'utf8');
 
 test('Season Sim holds its answer by league and lens, so an old one never shows under a new one', () => {
   assert.match(src, /held\?\.key === key/);
@@ -23,13 +24,13 @@ test('What-if runs are gated and the selection change retires an in-flight run',
 });
 
 test('an offseason action keeps a failed board read flagged, so the old filter rows never show under the new one', () => {
-  const off = readFileSync(new URL('../components/SimGameOffseason.tsx', import.meta.url), 'utf8');
+  const off = readFileSync(join(import.meta.dirname, '../components/SimGameOffseason.tsx'), 'utf8');
   assert.match(off, /refreshFailed: cur\.refreshFailed/);
 });
 
 test('an unavailable basketball week keeps the refresh-failed strip', () => {
   for (const file of ['BasketballScreen', 'BasketballRecapScreen']) {
-    const s = readFileSync(new URL(`../screens/${file}.tsx`, import.meta.url), 'utf8');
+    const s = readFileSync(join(import.meta.dirname, `../screens/${file}.tsx`), 'utf8');
     const block = s.slice(s.indexOf('if (!load.data)'), s.indexOf('if (!load.data)') + 700);
     assert.match(block, /load\.refreshFailed \? <RefreshFailedStrip/, file);
   }

@@ -1,6 +1,8 @@
 // Run with: node --experimental-strip-types --test src/lib/gmStanceStore.test.ts
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { createStanceStore, RETRY_AFTER_MS } from './gmStanceStore.ts';
 
@@ -127,9 +129,8 @@ test('a failed save made before the first read landed leaves the stance unknown 
 });
 
 test('the Analyzer and Finder offer the retry when the team direction could not be read', async () => {
-  const { readFileSync } = await import('node:fs');
   for (const file of ['TradeAnalyzerScreen', 'TradeFinderScreen']) {
-    const src = readFileSync(new URL(`../screens/${file}.tsx`, import.meta.url), 'utf8');
+    const src = readFileSync(join(import.meta.dirname, `../screens/${file}.tsx`), 'utf8');
     assert.match(src, /<StanceUnreadStrip leagueId=\{leagueId\} \/>/, file);
   }
 });

@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 
 import { buildTodayOverview } from './todayOverview.ts';
 
-const src = readFileSync(new URL('../screens/DashboardScreen.tsx', import.meta.url), 'utf8');
+const src = readFileSync(join(import.meta.dirname, '../screens/DashboardScreen.tsx'), 'utf8');
 
 test('Today passes the trade read state, so a failed read never says nothing is worth sending', () => {
   assert.match(src, /ideasLoading: tradeIdeasLoading, ideasFailed: tradeIdeasFailed/);

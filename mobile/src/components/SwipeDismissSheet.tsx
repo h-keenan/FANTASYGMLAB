@@ -354,8 +354,18 @@ export function SwipeDismissCard({
     // It started fully below the screen (see translateY's initial value); spring up. Opacity stays 1: the surface travels in from the edge.
     translateY.value = withSpring(0, SPRING.gentle);
   }, [enterFromBottom, reduceMotion, translateY, fade]);
+  const wasExiting = useRef(false);
   useEffect(() => {
-    if (!exiting) return;
+    if (!exiting) {
+      // A caller that reuses the card after an exit (exiting back to false) gets it back on screen, not left slid away.
+      if (wasExiting.current) {
+        wasExiting.current = false;
+        if (reduceMotion) fade.value = withTiming(1, { duration: REDUCED_FADE_MS });
+        else translateY.value = withSpring(0, SPRING.gentle);
+      }
+      return;
+    }
+    wasExiting.current = true;
     if (reduceMotion) fade.value = withTiming(0, { duration: REDUCED_FADE_MS });
     else translateY.value = withTiming(sheetHeight.value + 48, { duration: CLOSE_MS });
   }, [exiting, reduceMotion, translateY, sheetHeight, fade]);
