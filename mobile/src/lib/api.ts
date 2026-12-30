@@ -2425,6 +2425,8 @@ export interface PendingTradeOutcome {
 export interface PendingTradeOutcomesResponse {
   ok: true;
   outcomes: PendingTradeOutcome[];
+  /** True when the server could not read the table: the empty list is not an answer. */
+  could_not_read?: boolean;
 }
 
 /** modules.trade_outcome_results's computed "did it work?" snapshot — only
@@ -2612,6 +2614,8 @@ export interface TrackHitSummary {
 export interface TrackRecordResponse {
   ok: boolean;
   is_pro: boolean;
+  /** True when the server could not read the trades or decisions behind this record: the numbers are not an answer. */
+  could_not_read?: boolean;
   basic: {
     trades_confirmed: number;
     trades_graded: number;
@@ -2649,6 +2653,8 @@ export interface RecordDecisionBody {
 export interface TradeOutcomeHistoryResponse {
   ok: true;
   outcomes: PastTradeOutcome[];
+  /** True when the server could not read the table: the empty list is not an answer. */
+  could_not_read?: boolean;
 }
 
 export interface RecapTradeAsset {
@@ -3373,6 +3379,8 @@ export interface CollegeProspectsResponse {
   // yet" empty state covers it.
   catalog_available: boolean;
   reason: string;
+  /** False when the person's own followed list or grades could not be read; absent from older servers (treated as readable). */
+  own_lists_available?: boolean;
   /** The list is free; `false` only means grading and following are Pro. */
   is_premium?: boolean;
   upsell?: { title: string; body: string } | null;

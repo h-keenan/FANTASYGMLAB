@@ -132,6 +132,9 @@ def _client(monkeypatch):
     monkeypatch.setattr(league_warmup, "start_warmup", warmup)
     client = TestClient(mobile_api_service.app)
     client.warmup_mock = warmup
+    # These endpoint tests script only the HTTP calls they care about. A failed protected-players read is now an error (503),
+    # not an empty list, so by default that read answers "nobody protected"; the tests of the failure itself override it.
+    monkeypatch.setattr(mobile_api_service, "_fetch_gm_target_player_ids", lambda *a, **k: ((), ()))
     return client
 
 
@@ -2322,6 +2325,47 @@ def test_live_draft_trade_evaluator_returns_a_real_verdict_for_a_lopsided_packag
     assert body["send_total"] < body["receive_total"]
     assert body["delta"] > 0
     assert body["verdict"] == "Favorable"
+
+
+def test_live_draft_trade_evaluator_never_scores_a_package_with_an_unknown_player(monkeypatch):
+    """One selected player the valued frame does not know makes the whole answer assets_not_found (no partial verdict)."""
+
+    client = _client(monkeypatch)
+    monkeypatch.setattr("services.mobile_api_service._manager_tendencies_gate", lambda user: True)
+    league, rosters, _users, profiles = _fake_live_draft_trade_eval_context()
+    fake_pool = _fake_live_draft_player_pool()
+
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+
+    with patch_http("get", return_value=auth_user_response):
+        with patch("modules.sleeper.get_league", return_value=league):
+            with patch("modules.sleeper.get_draft", return_value=_fake_live_draft()):
+                with patch(
+                    "modules.live_draft.fetch_sleeper_draft_picks",
+                    return_value=([{"pick_no": 1, "round": 1, "player_id": "wr0"}], ""),
+                ):
+                    with patch("modules.sleeper.get_rosters", return_value=rosters):
+                        with patch("modules.sleeper.get_league_roster_profiles", return_value=profiles):
+                            with patch("modules.rankings.load_players", return_value=fake_pool):
+                                with patch(
+                                    "modules.player_eligibility.filter_current_fantasy_players",
+                                    side_effect=lambda df, **kwargs: df,
+                                ):
+                                    response = client.post(
+                                        "/v1/leagues/abc/live-draft/draft-live/trade-evaluator",
+                                        json={
+                                            "send_player_ids": ["not-a-real-player"],
+                                            "receive_player_ids": ["wr0"],
+                                        },
+                                        headers={"Authorization": "Bearer good-token"},
+                                    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["reason"] == "assets_not_found"
+    assert body["unresolved"] == ["not-a-real-player"]
+    assert "verdict" not in body
 
 
 def test_live_draft_trade_evaluator_prices_a_remaining_pick_through_the_real_engine(monkeypatch):
@@ -7322,7 +7366,9 @@ def test_get_gm_targets_returns_watchlist(monkeypatch):
     ]
 
 
-def test_get_gm_targets_fails_soft_when_table_unreachable(monkeypatch):
+def test_get_gm_targets_says_unavailable_when_table_unreachable(monkeypatch):
+    # Changed on purpose (audit 9 #1): a failed read used to answer {"ok": True, "targets": []}, which clients showed as
+    # "No protected players yet". It is now a 503 that clients show as their error state with Try again.
     client = _client(monkeypatch)
 
     auth_user_response = Mock(status_code=200)
@@ -7334,8 +7380,8 @@ def test_get_gm_targets_fails_soft_when_table_unreachable(monkeypatch):
     with patch_http("get", side_effect=[auth_user_response, error_response]):
         response = client.get("/v1/leagues/abc/gm-targets", headers={"Authorization": "Bearer good-token"})
 
-    assert response.status_code == 200
-    assert response.json() == {"ok": True, "targets": []}
+    assert response.status_code == 503
+    assert response.json()["degraded_reason"] == "gm_targets_unavailable"
 
 
 def test_add_gm_target_rejects_empty_player_id(monkeypatch):
@@ -7559,6 +7605,39 @@ def test_get_scouting_prospects_reflects_shared_aggregate_and_my_report(monkeypa
     assert prospect["aggregate"] == {"avg_grade": 3.0, "scout_count": 2, "avg_round_projection": 2.0}
     assert prospect["my_report"] == {"grade": 4, "round_projection": 1, "note": "sleeper", "anonymous": True}
     assert prospect["on_watchlist"] is True
+    assert body["own_lists_available"] is True
+
+
+def test_get_scouting_prospects_says_when_the_own_followed_list_could_not_be_read(monkeypatch):
+    client = _client(monkeypatch)
+    monkeypatch.setattr(
+        "services.mobile_api_service._fetch_profile_fields",
+        lambda *a, **k: {"entitlement": "premium", "sleeper_username": "gm_dynasty", "status": "ok"},
+    )
+
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    prospects_response = Mock(status_code=200)
+    prospects_response.json.return_value = [
+        {"id": "p1", "name": "Test Prospect", "position": "QB", "school": "Test U", "draft_year": 2026},
+    ]
+    reports_response = Mock(status_code=200)
+    reports_response.json.return_value = []
+    watchlist_failed = Mock(status_code=500)
+    watchlist_failed.json.return_value = {"message": "boom"}
+    my_reports_response = Mock(status_code=200)
+    my_reports_response.json.return_value = []
+
+    with patch_http("get",
+        side_effect=[auth_user_response, prospects_response, reports_response, watchlist_failed, my_reports_response],
+    ):
+        response = client.get("/v1/scouting/prospects", headers={"Authorization": "Bearer good-token"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["catalog_available"] is True
+    assert body["own_lists_available"] is False
+    assert [row["id"] for row in body["prospects"]] == ["p1"]
 
 
 def test_submit_scouting_report_rejects_invalid_grade(monkeypatch):
@@ -8435,6 +8514,89 @@ def test_gm_target_player_ids_cache_across_calls_for_the_same_user_and_league(mo
     assert first == (("1001",), ("1001",))
     assert second == (("1001",), ("1001",))
     assert fetch_mock.call_count == 1
+
+
+def test_gm_target_player_ids_failed_read_raises_and_is_never_cached(monkeypatch):
+    from services import mobile_api_service
+
+    calls = {"n": 0}
+
+    def _fetch(*_a, **_k):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return [], "timeout"
+        return [{"player_id": "1001", "untouchable": True}], ""
+
+    monkeypatch.setattr(mobile_api_service.account_store, "fetch_rows", _fetch)
+    with pytest.raises(mobile_api_service.GmTargetsUnavailable) as caught:
+        mobile_api_service._fetch_gm_target_player_ids({}, "user-targets-fail", "token", "league-1")
+        # The very next read is a real read, not a remembered "none".
+    assert mobile_api_service._fetch_gm_target_player_ids({}, "user-targets-fail", "token", "league-1") == (
+        ("1001",),
+        ("1001",),
+    )
+
+
+def test_gm_target_writes_drop_the_cached_ids_for_every_worker(monkeypatch):
+    from services import mobile_api_service
+
+    rows = [{"player_id": "1001", "untouchable": False}]
+    monkeypatch.setattr(mobile_api_service.account_store, "fetch_rows", lambda *a, **k: (list(rows), ""))
+    assert mobile_api_service._fetch_gm_target_player_ids({}, "user-targets-bump", "t", "league-1") == (("1001",), ())
+    rows[0]["untouchable"] = True
+    # Still the remembered answer until a write bumps the shared version.
+    assert mobile_api_service._fetch_gm_target_player_ids({}, "user-targets-bump", "t", "league-1") == (("1001",), ())
+    mobile_api_service.bump_gm_targets_version("user-targets-bump", "league-1")
+    assert mobile_api_service._fetch_gm_target_player_ids({}, "user-targets-bump", "t", "league-1") == (
+        ("1001",),
+        ("1001",),
+    )
+
+
+def test_gm_target_player_ids_read_live_when_redis_is_down(monkeypatch):
+    from services import mobile_api_service
+
+    def _boom():
+        raise RuntimeError("redis down")
+
+    monkeypatch.setattr(mobile_api_service.redis_cache, "get_redis_client", _boom)
+    fetch_mock = Mock(return_value=([{"player_id": "7", "untouchable": True}], ""))
+    monkeypatch.setattr(mobile_api_service.account_store, "fetch_rows", fetch_mock)
+    for _ in range(2):
+        assert mobile_api_service._fetch_gm_target_player_ids({}, "u-down", "t", "L") == (("7",), ("7",))
+    assert fetch_mock.call_count == 2
+    mobile_api_service.bump_gm_targets_version("u-down", "L")  # never raises
+
+
+def test_trade_hub_and_finder_refuse_when_the_protected_list_cannot_be_read(monkeypatch):
+    from services import mobile_api_service
+
+    client = _client(monkeypatch)
+
+    def _unreadable(*_a, **_k):
+        raise mobile_api_service.GmTargetsUnavailable()
+
+    monkeypatch.setattr(mobile_api_service, "_fetch_gm_target_player_ids", _unreadable)
+    generate = Mock(return_value=[])
+    monkeypatch.setattr("modules.trade_hub_engine.generate_trade_idea_records", generate)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    profile_response = Mock(status_code=200)
+    profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
+        with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
+            with patch(
+                "modules.sleeper.get_rosters",
+                return_value=[{"roster_id": 1, "owner_id": "sleeper-user-1", "players": ["p1"]}],
+            ):
+                with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
+                    response = client.get(
+                        "/v1/leagues/abc/trade-hub?strategy=contender", headers={"Authorization": "Bearer good-token"}
+                    )
+    assert response.status_code == 503
+    assert response.json()["degraded_reason"] == "gm_targets_unavailable"
+    assert response.headers["Retry-After"] == "5"
+    generate.assert_not_called()
 
 
 def test_get_team_stance_defaults_to_retool_strategy_when_nothing_stored(monkeypatch):
@@ -14295,7 +14457,8 @@ def test_pending_trade_outcomes_fails_soft_when_table_unreachable(monkeypatch):
         response = client.get("/v1/trade-outcomes/pending", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
-    assert response.json() == {"ok": True, "outcomes": []}
+    # Changed on purpose (audit 9 #3): still quiet (ok, no rows), now with the could_not_read flag.
+    assert response.json() == {"ok": True, "outcomes": [], "could_not_read": True}
 
 
 def test_answer_trade_outcome_rejects_an_invalid_outcome(monkeypatch):
@@ -14446,7 +14609,9 @@ def test_trade_outcome_history_returns_answered_trades_with_results(monkeypatch)
     assert "outcome=neq.pending" in history_url
 
 
-def test_trade_outcome_history_fails_soft_when_table_unreachable(monkeypatch):
+def test_trade_outcome_history_says_could_not_read_when_table_unreachable(monkeypatch):
+    # Changed on purpose (audit 9 #3): a failed read used to be a plain empty list, which clients showed as "No trade history
+    # yet". The same shape now carries could_not_read, which current clients show as an error with Try again.
     client = _client(monkeypatch)
 
     auth_user_response = Mock(status_code=200)
@@ -14457,7 +14622,44 @@ def test_trade_outcome_history_fails_soft_when_table_unreachable(monkeypatch):
         response = client.get("/v1/trade-outcomes/history", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
+    assert response.json() == {"ok": True, "outcomes": [], "could_not_read": True}
+
+
+def test_trade_outcome_history_empty_table_is_not_a_failed_read(monkeypatch):
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    empty = Mock(status_code=200)
+    empty.json.return_value = []
+    with patch_http("get", side_effect=[auth_user_response, empty]):
+        response = client.get("/v1/trade-outcomes/history", headers={"Authorization": "Bearer good-token"})
     assert response.json() == {"ok": True, "outcomes": []}
+
+
+def test_pending_trade_outcomes_flag_a_failed_read(monkeypatch):
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    with patch_http("get", side_effect=[auth_user_response, Mock(status_code=503)]):
+        response = client.get("/v1/trade-outcomes/pending", headers={"Authorization": "Bearer good-token"})
+    assert response.json() == {"ok": True, "outcomes": [], "could_not_read": True}
+
+
+def test_track_record_flags_a_failed_trades_read_and_not_a_clean_empty_one(monkeypatch):
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    monkeypatch.setattr("services.mobile_api_service._fetch_profile_fields", lambda *a, **k: {"entitlement": "free"})
+    ok_empty = Mock(status_code=200)
+    ok_empty.json.return_value = []
+    for trades_response, flagged in ((Mock(status_code=500), True), (ok_empty, False)):
+
+        def _get(url, *args, _t=trades_response, **kwargs):
+            return _t if "trade_outcomes" in url else auth_user_response
+
+        with patch_http("get", side_effect=_get):
+            body = client.get("/v1/decisions/track-record", headers={"Authorization": "Bearer good-token"}).json()
+        assert body.get("could_not_read", False) is flagged
 
 
 def test_community_trades_requires_auth(monkeypatch):

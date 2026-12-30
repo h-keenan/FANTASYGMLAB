@@ -17,6 +17,8 @@ import { toUserErrorMessage } from "@/lib/errorMessages";
 // confirmed trades across every league, never filtered to one. Mobile's
 // TradeHistoryScreen.tsx (More -> Your Team) is the same: no leagueId param
 // anywhere in the call.
+const TRADE_HISTORY_UNREAD = "Couldn't read your trade history.";
+
 export default function TradeHistoryPage() {
   const router = useRouter();
   // League context (?league=&name=) read once on the client: useSearchParams would force a Suspense boundary around
@@ -42,7 +44,13 @@ export default function TradeHistoryPage() {
     api
       .getTradeOutcomeHistory()
       .then((result) => {
-        if (!cancelled) setData(result);
+        if (cancelled) return;
+        // The server says so when it could not read the table: an empty list then is not "no trades yet".
+        if (result.could_not_read) {
+          setError(TRADE_HISTORY_UNREAD);
+          return;
+        }
+        setData(result);
       })
       .catch((err) => {
         if (!cancelled) setError(toUserErrorMessage(err, "Could not load Trade History."));
@@ -55,7 +63,7 @@ export default function TradeHistoryPage() {
       api
         .getTradeOutcomeHistory()
         .then((result) => {
-          if (!cancelled) setData(result);
+          if (!cancelled && !result.could_not_read) setData(result);
         })
         .catch(() => {});
     });

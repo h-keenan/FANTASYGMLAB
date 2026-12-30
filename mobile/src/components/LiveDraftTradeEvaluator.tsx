@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -18,6 +18,7 @@ import {
   type ValuationLens,
 } from '../lib/api';
 import { useLatestGate } from '../lib/useLatestGate';
+import { splitStalePicks, stalePicksNotice } from '../lib/liveDraftStalePicks';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import {
   fairnessBandTone,
@@ -158,7 +159,9 @@ export default function LiveDraftTradeEvaluator({
   const [evaluating, setEvaluating] = useState(false);
   const [result, setResult] = useState<EvaluatorResult | null>(null);
   const [evalError, setEvalError] = useState<string | null>(null);
-  const [staleKeys, setStaleKeys] = useState<string[]>([]);
+  // Picks that came off the trade because they were made while the panel was open.
+  const [droppedNotice, setDroppedNotice] = useState<string | null>(null);
+  const picksRef = useRef({ send: sendPicks, receive: receivePicks, labels: {} as Record<string, string> });
 
   useEffect(() => {
     if (!open) return;
@@ -167,6 +170,17 @@ export default function LiveDraftTradeEvaluator({
       .getLiveDraftTradeEvaluatorOptions(leagueId, draftId)
       .then((response) => {
         if (cancelled) return;
+        // A pick made since the list was read cannot be traded: take it off both sides and say which.
+        const openKeys = new Set(response.pick_options.map((option) => option.pick_key));
+        const { send, receive, labels } = picksRef.current;
+        const gone = [...splitStalePicks(send, openKeys).removed, ...splitStalePicks(receive, openKeys).removed];
+        if (gone.length > 0) {
+          setSendPicks((prev) => splitStalePicks(prev, openKeys).kept);
+          setReceivePicks((prev) => splitStalePicks(prev, openKeys).kept);
+          setResult(null);
+          setEvalError(null);
+          setDroppedNotice(stalePicksNotice(gone.map((key) => labels[key] ?? key)));
+        }
         setPickOptions(response.pick_options);
         setOptionsError(null);
         setLoadedFor(draftId);
@@ -179,7 +193,7 @@ export default function LiveDraftTradeEvaluator({
     return () => {
       cancelled = true;
     };
-  }, [open, leagueId, draftId, reloadTick]);
+  }, [open, leagueId, draftId, reloadTick, draftedRows.length]);
 
   const loadingOptions = open && loadedFor !== draftId;
   const playerOptions = useMemo(() => liveDraftDraftedPlayerOptions(draftedRows), [draftedRows]);
@@ -193,10 +207,14 @@ export default function LiveDraftTradeEvaluator({
     return map;
   }, [pickOptions]);
 
+  useEffect(() => {
+    picksRef.current = { send: sendPicks, receive: receivePicks, labels: pickLabelByKey };
+  }, [sendPicks, receivePicks, pickLabelByKey]);
+
   const clearVerdict = () => {
     setResult(null);
     setEvalError(null);
-    setStaleKeys([]);
+    setDroppedNotice(null);
   };
 
   const overlap =
@@ -235,7 +253,13 @@ export default function LiveDraftTradeEvaluator({
       });
       if (!isCurrent()) return;
       if (response.reason === 'stale_picks') {
-        setStaleKeys(response.stale_pick_keys);
+        // Taken off the trade here, and the list is read again so the picks still open are the ones shown.
+        const stale = new Set(response.stale_pick_keys);
+        const keep = (selected: Set<string>) => new Set([...selected].filter((key) => !stale.has(key)));
+        setSendPicks(keep);
+        setReceivePicks(keep);
+        setDroppedNotice(stalePicksNotice(response.stale_pick_keys.map((key) => pickLabelByKey[key] ?? key)));
+        setReloadTick((n) => n + 1);
       } else if (response.reason === 'assets_not_found') {
         setEvalError('One of the selected assets could not be resolved. Remove it and try again.');
       } else if (response.reason === 'no_player_data') {
@@ -345,11 +369,9 @@ export default function LiveDraftTradeEvaluator({
 
               <Button label="Evaluate Trade" onPress={evaluate} disabled={!canEvaluate} loading={evaluating} />
 
-              {staleKeys.length > 0 ? (
-                <AppText style={styles.error} accessibilityRole="alert">
-                  These picks were just selected and can no longer be evaluated:{' '}
-                  {staleKeys.map((key) => pickLabelByKey[key] ?? key).join(', ')}. Refresh the selections above and
-                  re-submit.
+              {droppedNotice ? (
+                <AppText style={styles.muted} accessibilityRole="alert">
+                  {droppedNotice}
                 </AppText>
               ) : null}
               {evalError ? (

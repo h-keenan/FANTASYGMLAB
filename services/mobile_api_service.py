@@ -884,6 +884,24 @@ def _log_user_ref(user_id: Any) -> str:
     return "u_" + hashlib.sha256(f"log:{text}".encode("utf-8")).hexdigest()[:10]
 
 
+GM_TARGETS_UNAVAILABLE_MESSAGE = "We couldn't read your protected players, so trade ideas are paused. Try again."
+
+
+class GmTargetsUnavailable(Exception):
+    """The caller's protected/watch list could not be read.
+
+    A failed read is not "no protected players": anything that could offer the
+    person's players in a trade must stop here, and the client shows its shared
+    error state with Try again (a retryable 503, see the handler below). Raised
+    from the compute step, so the single-flight cache never stores it.
+    """
+
+    status_code = 503
+
+    def __init__(self) -> None:
+        super().__init__(GM_TARGETS_UNAVAILABLE_MESSAGE)
+
+
 @app.exception_handler(HTTPException)
 async def _http_exception_handler(request: Request, exc: HTTPException):
     detail = exc.detail if isinstance(exc.detail, str) else "Request failed."
@@ -955,6 +973,16 @@ async def _keeper_pricing_unavailable_handler(request: Request, exc: model_statu
             "error": "Your keeper settings could not be loaded. Try again in a moment.",
             "degraded_reason": "keeper_settings_failed",
         },
+        headers={"Retry-After": "5"},
+    )
+
+
+@app.exception_handler(GmTargetsUnavailable)
+async def _gm_targets_unavailable_handler(request: Request, exc: GmTargetsUnavailable):
+    # The protected list is unknown, so nothing that could offer the person's players is built. Retryable, never cached.
+    return JSONResponse(
+        status_code=503,
+        content={"ok": False, "error": GM_TARGETS_UNAVAILABLE_MESSAGE, "degraded_reason": "gm_targets_unavailable"},
         headers={"Retry-After": "5"},
     )
 
@@ -3106,18 +3134,14 @@ def create_manual_league(body: ManualLeagueRequest, user: dict[str, Any] = Depen
     if saved_leagues.is_at_cap(existing, league_id=league_key, cap=cap):
         return {"ok": False, "reason": "at_cap", "cap": cap}
 
-    records, blob, error = manual_leagues.read_records(config, access_token, user_id)
-    if error:
-        return {"ok": False, "reason": "not_available", "cap": cap}
-    if len(records) >= manual_leagues.MAX_MANUAL_LEAGUES:
+    ok, store_reason = manual_leagues.store_record(config, access_token, user_id, league_key, record)
+    if store_reason == "too_many":
         return {
             "ok": False,
             "reason": "too_many_manual_leagues",
             "cap": cap,
             "message": f"You can keep up to {manual_leagues.MAX_MANUAL_LEAGUES} typed-in teams.",
         }
-    records[league_key] = record
-    ok, _write_error = manual_leagues.write_records(config, access_token, user_id, blob, records)
     if not ok:
         return {"ok": False, "reason": "not_available", "cap": cap}
     is_default = bool(body.make_default) or not saved_leagues.saved_league_ids(existing)
@@ -3126,8 +3150,7 @@ def create_manual_league(body: ManualLeagueRequest, user: dict[str, Any] = Depen
     )
     if not ok:
         # Never leave a team the caps do not count: undo the blob write.
-        records.pop(league_key, None)
-        manual_leagues.write_records(config, access_token, user_id, blob, records)
+        manual_leagues.store_record(config, access_token, user_id, league_key, None)
         return {"ok": False, "reason": "not_available", "cap": cap}
     manual_leagues.forget_snapshot(league_key, user_id)
     _forget_saved_leagues_cache(user_id)
@@ -3172,7 +3195,7 @@ def update_manual_league(league_id: str, body: ManualLeagueRequest, user: dict[s
     limited = _manual_rate_limited(user_id, "write", manual_leagues.WRITE_RATE_LIMIT)
     if limited is not None:
         return limited
-    record, records, blob, error = _manual_owned_record(user, league_id)
+    record, _records, _blob, error = _manual_owned_record(user, league_id)
     if error:
         return {"ok": False, "reason": "not_available"}
     if record is None:
@@ -3196,8 +3219,9 @@ def update_manual_league(league_id: str, body: ManualLeagueRequest, user: dict[s
         )
     except manual_leagues.ManualLeagueError as exc:
         return _manual_error(exc)
-    records[league_id] = updated
-    ok, _write_error = manual_leagues.write_records(config, access_token, user_id, blob, records)
+    ok, store_reason = manual_leagues.store_record(config, access_token, user_id, league_id, updated, must_exist=True)
+    if store_reason == "not_found":
+        return _manual_not_found()
     if not ok:
         return {"ok": False, "reason": "not_available"}
     if updated["name"] != record.get("name"):
@@ -3717,10 +3741,7 @@ def remove_saved_league(
     free_tier_ledger.release_league_claims(user_id)
     if manual_leagues.is_league_key(normalized):
         # A typed-in team also owns a stored roster in the caller's own settings; it goes with its saved row.
-        records, blob, read_error = manual_leagues.read_records(config, access_token, user_id)
-        if not read_error and normalized in records:
-            records.pop(normalized, None)
-            manual_leagues.write_records(config, access_token, user_id, blob, records)
+        manual_leagues.store_record(config, access_token, user_id, normalized, None)
         manual_leagues.forget_snapshot(normalized, user_id)
 
     # The removed league was the account's default — promote the next
@@ -6592,30 +6613,37 @@ def post_live_draft_trade_evaluator(
                 league_id, pick_summary, league_settings=settings
             )
 
+    unresolved: list[str] = []
+
     def build_assets(pick_keys: list[str], player_ids: list[str]) -> list[dict[str, Any]]:
         assets: list[dict[str, Any]] = []
-        for key in pick_keys:
+        for key in dict.fromkeys(pick_keys):
             option = option_by_key.get(key)
             if option is None:
+                unresolved.append(str(key))
                 continue
             assets.append(
                 live_draft_trade_evaluator.pick_asset_for_option(
                     option, season=season, draft_pick_assets=draft_pick_assets
                 )
             )
-        if player_ids and players_df is not None and not players_df.empty:
-            for player_id in player_ids:
+        for player_id in dict.fromkeys(player_ids):
+            asset = None
+            if players_df is not None and not players_df.empty:
                 asset = live_draft_trade_evaluator.drafted_player_asset(
                     player_id, df_players=players_df, score_field=score_field
                 )
-                if asset is not None:
-                    assets.append(asset)
+            if asset is None:
+                unresolved.append(str(player_id))
+            else:
+                assets.append(asset)
         return assets
 
     send_assets = build_assets(body.send_pick_keys, body.send_player_ids)
     receive_assets = build_assets(body.receive_pick_keys, body.receive_player_ids)
-    if not send_assets and not receive_assets:
-        return {"ok": True, "reason": "assets_not_found", "stale_pick_keys": []}
+    # Never score a partial package: one asset that cannot be valued makes the whole answer "not found".
+    if unresolved or (not send_assets and not receive_assets):
+        return {"ok": True, "reason": "assets_not_found", "stale_pick_keys": [], "unresolved": unresolved}
 
     result = live_draft_trade_evaluator.evaluate_trade(send_assets=send_assets, receive_assets=receive_assets)
 
@@ -10613,6 +10641,11 @@ def _project_trade_outcome(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# A failed read of the trade table is not "no trades": same ok/outcomes shape older clients already understand (they show
+# nothing), plus an explicit flag the current clients turn into their error state with Try again.
+_TRADE_OUTCOMES_UNREAD: dict[str, Any] = {"ok": True, "outcomes": [], "could_not_read": True}
+
+
 @app.get("/v1/trade-outcomes/pending")
 def get_pending_trade_outcomes(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
     """Shared trades old enough to ask "did this happen?" about — powers
@@ -10638,15 +10671,15 @@ def get_pending_trade_outcomes(user: dict[str, Any] = Depends(require_user)) -> 
     try:
         response = supabase_http.get(url, headers=auth_supabase.auth_headers(config, access_token), timeout=15)
     except Exception:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     if response.status_code >= 400:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     try:
         rows = response.json()
     except Exception:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     if not isinstance(rows, list):
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     return {"ok": True, "outcomes": [_project_trade_outcome(row) for row in rows if isinstance(row, dict)]}
 
 
@@ -10746,15 +10779,15 @@ def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> d
     try:
         response = supabase_http.get(url, headers=auth_supabase.auth_headers(config, access_token), timeout=15)
     except Exception:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     if response.status_code >= 400:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     try:
         rows = response.json()
     except Exception:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     if not isinstance(rows, list):
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     return {"ok": True, "outcomes": [_project_trade_outcome_history(row) for row in rows if isinstance(row, dict)]}
 
 
@@ -10798,23 +10831,36 @@ def record_decision(body: RecordDecisionRequest, user: dict[str, Any] = Depends(
     return {"ok": True, "reason": ""}
 
 
-def _rest_rows(config: dict, table: str, query: str, access_token: str) -> list[dict[str, Any]]:
+def _rest_rows_checked(
+    config: dict, table: str, query: str, access_token: str, *, missing_table_ok: bool = False
+) -> tuple[list[dict[str, Any]], bool]:
+    """(rows, read_ok). A failed read is ([], False), never confused with a table that has no rows.
+    `missing_table_ok` counts a 404 (the table's SQL not applied yet) as an empty table."""
+
     try:
         response = supabase_http.get(
             auth_supabase.rest_api_url(config, table, query),
             headers=auth_supabase.auth_headers(config, access_token),
             timeout=15,
         )
-        rows = response.json() if response.status_code < 400 else []
+        if response.status_code == 404 and missing_table_ok:
+            return [], True
+        if response.status_code >= 400:
+            return [], False
+        rows = response.json()
     except Exception:
-        return []
-    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+        return [], False
+    if not isinstance(rows, list):
+        return [], False
+    return [r for r in rows if isinstance(r, dict)], True
 
 
 @app.get("/v1/decisions/track-record")
 def get_track_record(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
     """Your track record: basic trade outcome history is free; the advanced
-    analytics (advice vs your own calls, calibration) are Pro. Fails soft."""
+    analytics (advice vs your own calls, calibration) are Pro. A failed read of
+    the trades or the decisions says so (`could_not_read`) instead of reading as
+    an empty record."""
 
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
@@ -10823,23 +10869,28 @@ def get_track_record(user: dict[str, Any] = Depends(require_user)) -> dict[str, 
         return decision_log.build_track_record([], [], is_pro=False)
     profile = _fetch_profile_fields(config, user_id, token)
     is_pro = _profile_is_pro(profile)
-    trades = _rest_rows(
+    trades, trades_ok = _rest_rows_checked(
         config,
         TRADE_OUTCOMES_TABLE,
         f"user_id=eq.{user_id}&outcome=eq.yes&select=outcome,trade_summary,result_summary&limit=200",
         token,
     )
-    decisions = (
-        _rest_rows(
+    decisions, decisions_ok = (
+        _rest_rows_checked(
             config,
             decision_log.DECISION_LOG_TABLE,
             f"user_id=eq.{user_id}&graded_at=not.is.null&select=kind,action,confidence,result&limit=500",
             token,
+            missing_table_ok=True,
         )
         if is_pro
-        else []
+        else ([], True)
     )
-    return decision_log.build_track_record(trades, decisions, is_pro=is_pro)
+    record = decision_log.build_track_record(trades, decisions, is_pro=is_pro)
+    if not (trades_ok and decisions_ok):
+        # Older clients ignore this key; current ones show an error with Try again instead of a zeroed record.
+        record = {**record, "could_not_read": True}
+    return record
 
 
 # ---------------------------------------------------------------------------
@@ -10996,16 +11047,17 @@ def update_community_preferences(
     config = auth_supabase.get_supabase_config()
     access_token = str(user.get("_access_token") or "")
     user_id = str(user.get("id") or "")
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return {"ok": False, **_community_preferences_from_settings({})}
-    settings = dict(current.get("settings") or {})
-    settings["community_trades_opt_out"] = bool(body.opted_out)
-    payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    ok, error = account_store.upsert_user_settings(config, access_token, payload)
-    if not ok:
-        return {"ok": False, **_community_preferences_from_settings(settings)}
-    return {"ok": True, **_community_preferences_from_settings(settings)}
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return {"ok": False, **_community_preferences_from_settings({})}
+        settings = dict(current.get("settings") or {})
+        settings["community_trades_opt_out"] = bool(body.opted_out)
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        ok, error = account_store.upsert_user_settings(config, access_token, payload)
+        if not ok:
+            return {"ok": False, **_community_preferences_from_settings(settings)}
+        return {"ok": True, **_community_preferences_from_settings(settings)}
 
 
 # ---------------------------------------------------------------------------
@@ -13141,6 +13193,28 @@ def _fetch_gm_target_rows(
 
 
 _GM_TARGET_PLAYER_IDS_TTL_SECONDS = 15
+_GM_TARGETS_VERSION_TTL_SECONDS = 24 * 60 * 60
+def _gm_targets_version_key(user_id: str, league_id: str) -> str:
+    return redis_cache.build_cache_key("gm_targets_version", user_id, league_id)
+
+
+def bump_gm_targets_version(user_id: str, league_id: str) -> None:
+    """Drop this user's cached protected-player ids in every worker process.
+
+    The cache key carries a counter held in Redis, so one increment makes every
+    process miss at once (an in-process clear would only reach one worker). If
+    Redis is unreachable the cache is unreachable too (reads fall back to a live
+    read), so there is nothing stale to clear. Never raises."""
+
+    if not user_id:
+        return
+    try:
+        client = redis_cache.get_redis_client()
+        key = _gm_targets_version_key(user_id, league_id)
+        client.incr(key)
+        client.expire(key, _GM_TARGETS_VERSION_TTL_SECONDS)
+    except Exception:
+        logger.warning("Could not bump the protected-players version for league %s.", league_id, exc_info=True)
 
 
 def _fetch_gm_target_player_ids(
@@ -13148,12 +13222,14 @@ def _fetch_gm_target_player_ids(
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """(all target player_ids, untouchable-only player_ids) for trade idea generation.
 
-    Fails soft to (empty, empty) — a GM Targets outage must never block Trade
-    Hub or the Dashboard trade tile from generating ideas.
+    Raises GmTargetsUnavailable (HTTP 503) when the list cannot be read. An
+    unread list is never returned as an empty one, and never cached: callers
+    that generate or send trade ideas must not offer a protected player.
 
     Read-only hot path (8 call sites across Trade Hub/Trade Finder/Dashboard
-    trade-idea generation) — cached the same way as saved_leagues/
-    profile_fields/team_stance in this audit. Deliberately NOT applied to
+    trade-idea generation) -- cached the same way as saved_leagues/
+    profile_fields/team_stance in this audit, under a key that carries a
+    Redis-held version the writers bump. Deliberately NOT applied to
     `_fetch_gm_target_rows` itself, which add_gm_target/set_gm_target_untouchable
     also call as a pre-write existence/cap check that must always see the
     latest row state.
@@ -13161,13 +13237,22 @@ def _fetch_gm_target_player_ids(
 
     if not user_id:
         return (), ()
-    cache_key = redis_cache.build_cache_key("gm_target_player_ids", user_id, league_id)
+    try:
+        client = redis_cache.get_redis_client()
+        raw_version = client.get(_gm_targets_version_key(user_id, league_id))
+        version = raw_version.decode("utf-8") if isinstance(raw_version, bytes) else str(raw_version or "0")
+    except Exception:
+        # Redis down: no shared cache, so read live (a live read is always current).
+        return _fetch_gm_target_player_ids_uncached(config, user_id, access_token, league_id)
+    cache_key = redis_cache.build_cache_key("gm_target_player_ids", user_id, league_id, version)
     try:
         return redis_cache.redis_single_flight_cache(
             cache_key=cache_key,
             ttl_seconds=_GM_TARGET_PLAYER_IDS_TTL_SECONDS,
             compute=lambda: _fetch_gm_target_player_ids_uncached(config, user_id, access_token, league_id),
         )
+    except GmTargetsUnavailable:
+        raise
     except Exception:
         return _fetch_gm_target_player_ids_uncached(config, user_id, access_token, league_id)
 
@@ -13179,7 +13264,7 @@ def _fetch_gm_target_player_ids_uncached(
         config, user_id, access_token, league_id, select="player_id,untouchable"
     )
     if error:
-        return (), ()
+        raise GmTargetsUnavailable()
     all_ids = tuple(
         sorted({gm_targets.normalize_player_id(row.get("player_id")) for row in rows if row.get("player_id")})
     )
@@ -13201,8 +13286,8 @@ def get_gm_targets(league_id: str = Depends(resolve_league_path_id), user: dict[
     docs/experimental-gm-targets-contract.md) — never stores name, rank, or
     valuation here; the mobile client enriches display info client-side via
     /v1/players and /v1/leagues/{id}/rankings, same separation the web app
-    keeps. Fails soft to an empty list if the table isn't reachable rather
-    than erroring the whole screen.
+    keeps. A failed read is a 503, never an empty list: "no protected players"
+    is a real answer and must not be mistaken for an outage.
     """
 
     config = auth_supabase.get_supabase_config()
@@ -13219,7 +13304,7 @@ def get_gm_targets(league_id: str = Depends(resolve_league_path_id), user: dict[
         select="player_id,source_surface,created_at,untouchable",
     )
     if error:
-        return {"ok": True, "targets": []}
+        raise GmTargetsUnavailable()
     # The plan's cap, so clients can say "Free: 2 of 3" without carrying a
     # copy of the number (same limit add_gm_target enforces below).
     profile = _fetch_profile_fields(config, user_id, access_token)
@@ -13288,6 +13373,7 @@ def add_gm_target(
     if not ok:
         return {"ok": False, "reason": "not_available"}
     dashboard_swr.bump_version(user_id, league_id)  # drop this user's cached dashboard briefings for the league
+    bump_gm_targets_version(user_id, league_id)  # and the cached protected-player ids, in every worker
     return {"ok": True, "reason": ""}
 
 
@@ -13313,6 +13399,7 @@ def remove_gm_target(
     if not ok:
         return {"ok": False, "reason": "not_available"}
     dashboard_swr.bump_version(user_id, league_id)  # drop this user's cached dashboard briefings for the league
+    bump_gm_targets_version(user_id, league_id)  # and the cached protected-player ids, in every worker
     return {"ok": True, "reason": ""}
 
 
@@ -13371,6 +13458,7 @@ def set_gm_target_untouchable(
     if not ok:
         return {"ok": False, "reason": "not_available"}
     dashboard_swr.bump_version(user_id, league_id)  # drop this user's cached dashboard briefings for the league
+    bump_gm_targets_version(user_id, league_id)  # and the cached protected-player ids, in every worker
     return {"ok": True, "reason": ""}
 
 
@@ -13424,15 +13512,17 @@ def get_scouting_prospects(
     prospects, prospects_error = college_scouting.get_cached_all_prospects(config, access_token)
     aggregate, reports_error = college_scouting.get_cached_scouting_aggregate(config, access_token)
     watchlist_ids: list[str] = []
+    watchlist_error = ""
+    my_reports_error = ""
     if user_id:
-        watchlist_rows, _watchlist_error = account_store.fetch_rows(
+        watchlist_rows, watchlist_error = account_store.fetch_rows(
             config, access_token, college_scouting.WATCHLIST_TABLE, user_id=user_id
         )
         watchlist_ids = [str(row.get("prospect_id")) for row in watchlist_rows if row.get("prospect_id")]
 
     my_report_rows: list[dict[str, Any]] = []
     if user_id:
-        my_report_rows, _my_reports_error = account_store.fetch_rows(
+        my_report_rows, my_reports_error = account_store.fetch_rows(
             config, access_token, college_scouting.SCOUTING_REPORTS_TABLE, user_id=user_id
         )
     stats_by_prospect, _stats_error = college_scouting.get_cached_all_prospect_stats(config, access_token)
@@ -13464,6 +13554,9 @@ def get_scouting_prospects(
         "total_all": len(rows),
         "catalog_available": not bool(prospects_error),
         "reason": "scouting_reports_not_available" if reports_error else "",
+        # False when the person's own followed list or own grades could not be read: an empty star or a blank grade then
+        # means "unknown", not "none", so the clients pause following and grading until a re-read works.
+        "own_lists_available": not (watchlist_error or my_reports_error),
         "is_premium": is_pro,
         "upsell": None if is_pro else _COLLEGE_SCOUTING_UPSELL,
     }
@@ -13562,6 +13655,7 @@ def submit_scouting_report(
         ok, _error = account_store.upsert_row(*upsert_args, payload, on_conflict="user_id,prospect_id")
     if not ok:
         return {"ok": False, "reason": "not_available"}
+    college_scouting.bump_reports_version()  # the crowd average on the next read includes this grade, in every worker
     return {"ok": True, "reason": ""}
 
 
@@ -13586,6 +13680,7 @@ def delete_scouting_report(
     )
     if not ok:
         return {"ok": False, "reason": "not_available"}
+    college_scouting.bump_reports_version()  # a deleted grade stops counting on the next read, in every worker
     return {"ok": True, "reason": ""}
 
 
@@ -13884,18 +13979,19 @@ def update_push_preference(
     config = auth_supabase.get_supabase_config()
     access_token = str(user.get("_access_token") or "")
     user_id = str(user.get("id") or "")
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return {"ok": False, "categories": _push_categories_from_settings({})}
-    settings = dict(current.get("settings") or {})
-    categories = _push_categories_from_settings(settings)
-    categories[body.category] = body.enabled
-    settings["push_categories"] = categories
-    payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    ok, error = account_store.upsert_user_settings(config, access_token, payload)
-    if not ok:
-        return {"ok": False, "categories": categories}
-    return {"ok": True, "categories": categories}
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return {"ok": False, "categories": _push_categories_from_settings({})}
+        settings = dict(current.get("settings") or {})
+        categories = _push_categories_from_settings(settings)
+        categories[body.category] = body.enabled
+        settings["push_categories"] = categories
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        ok, error = account_store.upsert_user_settings(config, access_token, payload)
+        if not ok:
+            return {"ok": False, "categories": categories}
+        return {"ok": True, "categories": categories}
 
 
 class UpdateNotificationPreferencesRequest(BaseModel):
@@ -13957,31 +14053,32 @@ def update_notification_preferences(
     config = auth_supabase.get_supabase_config()
     access_token = str(user.get("_access_token") or "")
     user_id = str(user.get("id") or "")
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return _notification_preferences_response({}, ok=False)
-    settings = dict(current.get("settings") or {})
-    if body.prefs:
-        problem = notification_prefs.validate_patch(
-            body.prefs,
-            valid_categories=valid_categories,
-            current=notification_prefs.prefs_from_settings(settings, valid_categories=valid_categories),
-        )
-        if problem:
-            raise HTTPException(status_code=422, detail=problem)
-    if body.categories:
-        categories = _push_categories_from_settings(settings)
-        categories.update(body.categories)
-        settings["push_categories"] = categories
-    if body.prefs:
-        settings[notification_prefs.SETTINGS_KEY] = notification_prefs.apply_patch(
-            notification_prefs.prefs_from_settings(settings, valid_categories=valid_categories),
-            body.prefs,
-            valid_categories=valid_categories,
-        )
-    payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    ok, error = account_store.upsert_user_settings(config, access_token, payload)
-    return _notification_preferences_response(settings if ok else (current.get("settings") or {}), ok=ok)
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return _notification_preferences_response({}, ok=False)
+        settings = dict(current.get("settings") or {})
+        if body.prefs:
+            problem = notification_prefs.validate_patch(
+                body.prefs,
+                valid_categories=valid_categories,
+                current=notification_prefs.prefs_from_settings(settings, valid_categories=valid_categories),
+            )
+            if problem:
+                raise HTTPException(status_code=422, detail=problem)
+        if body.categories:
+            categories = _push_categories_from_settings(settings)
+            categories.update(body.categories)
+            settings["push_categories"] = categories
+        if body.prefs:
+            settings[notification_prefs.SETTINGS_KEY] = notification_prefs.apply_patch(
+                notification_prefs.prefs_from_settings(settings, valid_categories=valid_categories),
+                body.prefs,
+                valid_categories=valid_categories,
+            )
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        ok, error = account_store.upsert_user_settings(config, access_token, payload)
+        return _notification_preferences_response(settings if ok else (current.get("settings") or {}), ok=ok)
 
 
 @app.post("/v1/notifications/opened")
@@ -14128,32 +14225,33 @@ def update_device_preferences(
     config = auth_supabase.get_supabase_config()
     access_token = str(user.get("_access_token") or "")
     user_id = str(user.get("id") or "")
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return {"ok": False, **_device_preferences_from_settings({})}
-    settings = dict(current.get("settings") or {})
-    if body.ui_density is not None:
-        settings["ui_density"] = body.ui_density
-    if body.theme_mode is not None:
-        settings["theme_mode"] = body.theme_mode
-    if body.last_league_id is not None:
-        settings["last_league_id"] = body.last_league_id
-    if body.last_league_name is not None:
-        settings["last_league_name"] = body.last_league_name
-    if body.experience_level is not None:
-        settings["experience_level"] = body.experience_level
-    if body.experience_goal is not None:
-        settings["experience_goal"] = body.experience_goal
-    if body.desk_layout is not None:
-        if body.desk_layout.get("reset") is True:
-            settings.pop("desk_layout", None)
-        else:
-            settings["desk_layout"] = desk_layout.layout_to_store(body.desk_layout)
-    payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    ok, error = account_store.upsert_user_settings(config, access_token, payload)
-    if not ok:
-        return {"ok": False, **_device_preferences_from_settings(settings)}
-    return {"ok": True, **_device_preferences_from_settings(settings)}
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return {"ok": False, **_device_preferences_from_settings({})}
+        settings = dict(current.get("settings") or {})
+        if body.ui_density is not None:
+            settings["ui_density"] = body.ui_density
+        if body.theme_mode is not None:
+            settings["theme_mode"] = body.theme_mode
+        if body.last_league_id is not None:
+            settings["last_league_id"] = body.last_league_id
+        if body.last_league_name is not None:
+            settings["last_league_name"] = body.last_league_name
+        if body.experience_level is not None:
+            settings["experience_level"] = body.experience_level
+        if body.experience_goal is not None:
+            settings["experience_goal"] = body.experience_goal
+        if body.desk_layout is not None:
+            if body.desk_layout.get("reset") is True:
+                settings.pop("desk_layout", None)
+            else:
+                settings["desk_layout"] = desk_layout.layout_to_store(body.desk_layout)
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        ok, error = account_store.upsert_user_settings(config, access_token, payload)
+        if not ok:
+            return {"ok": False, **_device_preferences_from_settings(settings)}
+        return {"ok": True, **_device_preferences_from_settings(settings)}
 
 
 # Decision Memory v1 ("structured picks," per explicit product direction —
@@ -14589,17 +14687,18 @@ def answer_direction_checkin(
     user_id = str(user.get("id") or "")
     if not user_id:
         return {"ok": False, "show": False, "reason": "not_available"}
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return {"ok": False, "show": False, "reason": "not_available"}
-    settings = direction_checkin.record_answer(
-        dict(current.get("settings") or {}), league_id, body.moment_key, body.action, datetime.now(timezone.utc)
-    )
-    ok, _error = account_store.upsert_user_settings(
-        config, access_token, account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    )
-    if not ok:
-        return {"ok": False, "show": False, "reason": "not_available"}
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return {"ok": False, "show": False, "reason": "not_available"}
+        settings = direction_checkin.record_answer(
+            dict(current.get("settings") or {}), league_id, body.moment_key, body.action, datetime.now(timezone.utc)
+        )
+        ok, _error = account_store.upsert_user_settings(
+            config, access_token, account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        )
+        if not ok:
+            return {"ok": False, "show": False, "reason": "not_available"}
     return _direction_checkin_response(league_id, user, settings=settings)
 
 
@@ -16790,20 +16889,21 @@ def set_desk_move_done(body: DeskMoveDoneRequest, user: dict[str, Any] = Depends
     access_token = str(user.get("_access_token") or "")
     user_id = str(user.get("id") or "")
     now_ms = int(time.time() * 1000)
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return {"ok": False, "done": {}}
-    settings = dict(current.get("settings") or {})
-    try:
-        settings[desk_moves.DONE_KEY] = desk_moves.mark_done(
-            settings.get(desk_moves.DONE_KEY), body.move_id, done=body.done, now_ms=now_ms
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return {"ok": False, "done": {}}
+        settings = dict(current.get("settings") or {})
+        try:
+            settings[desk_moves.DONE_KEY] = desk_moves.mark_done(
+                settings.get(desk_moves.DONE_KEY), body.move_id, done=body.done, now_ms=now_ms
+            )
+        except ValueError:
+            raise HTTPException(status_code=422, detail="move_id is not a move id.")
+        ok, _error = account_store.upsert_user_settings(
+            config, access_token, account_store.build_user_settings_payload(user_id=user_id, settings=settings)
         )
-    except ValueError:
-        raise HTTPException(status_code=422, detail="move_id is not a move id.")
-    ok, _error = account_store.upsert_user_settings(
-        config, access_token, account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    )
-    return {"ok": bool(ok), "done": desk_moves.done_ids(settings[desk_moves.DONE_KEY], now_ms=now_ms)}
+        return {"ok": bool(ok), "done": desk_moves.done_ids(settings[desk_moves.DONE_KEY], now_ms=now_ms)}
 
 
 def _gm_plan_outlook_items(
@@ -18017,16 +18117,17 @@ def set_league_keeper_settings(
     config = auth_supabase.get_supabase_config()
     access_token = str(user.get("_access_token") or "")
     user_id = str(user.get("id") or "")
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return {"ok": False, "round_penalty": 0}
-    settings = dict(current.get("settings") or {})
-    by_league = dict(settings.get("keeper_round_penalty_by_league") or {})
-    by_league[league_id] = body.round_penalty
-    settings["keeper_round_penalty_by_league"] = by_league
-    payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    ok, _ = account_store.upsert_user_settings(config, access_token, payload)
-    return {"ok": bool(ok), "round_penalty": body.round_penalty}
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return {"ok": False, "round_penalty": 0}
+        settings = dict(current.get("settings") or {})
+        by_league = dict(settings.get("keeper_round_penalty_by_league") or {})
+        by_league[league_id] = body.round_penalty
+        settings["keeper_round_penalty_by_league"] = by_league
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        ok, _ = account_store.upsert_user_settings(config, access_token, payload)
+        return {"ok": bool(ok), "round_penalty": body.round_penalty}
 
 
 def _stored_league_type_override(config: dict, user_id: str, access_token: str, league_id: str) -> str | None:
@@ -18325,19 +18426,20 @@ def set_league_type(
     config = auth_supabase.get_supabase_config()
     access_token = str(user.get("_access_token") or "")
     user_id = str(user.get("id") or "")
-    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
-    if error:
-        return {"ok": False, "league_type": None}
-    settings = dict(current.get("settings") or {})
-    by_league = dict(settings.get("league_type_override_by_league") or {})
-    if value is None:
-        by_league.pop(league_id, None)
-    else:
-        by_league[league_id] = value
-    settings["league_type_override_by_league"] = by_league
-    payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
-    ok, _ = account_store.upsert_user_settings(config, access_token, payload)
-    return {"ok": bool(ok), "league_type": value}
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return {"ok": False, "league_type": None}
+        settings = dict(current.get("settings") or {})
+        by_league = dict(settings.get("league_type_override_by_league") or {})
+        if value is None:
+            by_league.pop(league_id, None)
+        else:
+            by_league[league_id] = value
+        settings["league_type_override_by_league"] = by_league
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        ok, _ = account_store.upsert_user_settings(config, access_token, payload)
+        return {"ok": bool(ok), "league_type": value}
 
 
 def _empty_my_team_needs_response(settings: dict[str, Any], *, reason: str) -> dict[str, Any]:

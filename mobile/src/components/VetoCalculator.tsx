@@ -1,12 +1,13 @@
 import TeamNameLink from './TeamNameLink';
 import React, { useEffect, useMemo, useState } from 'react';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { useMutation } from '@tanstack/react-query';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
-import { SkeletonText } from './Skeleton';
+import { SkeletonList, SkeletonText } from './Skeleton';
 import Button from './Button';
 import DashboardStatRow from './DashboardStatRow';
 import DraftPickAssetRow from './DraftPickAssetRow';
@@ -19,7 +20,7 @@ import SectionHeading from './SectionHeading';
 import SegmentedTabBar from './SegmentedTabBar';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { mergeSearchMatches, useLeaguePlayerSearch } from '../lib/leaguePlayerSearch';
+import { mergeSearchMatches, useLeaguePlayerSearchState } from '../lib/leaguePlayerSearch';
 import { api, type DraftPickAsset, type RankedPlayer, type TeamProfile, type ValuationLens } from '../lib/api';
 import {
   buildVetoRequest,
@@ -239,7 +240,9 @@ function VetoBuilder({ leagueId, lens, pool, styles }: { leagueId: string; lens:
 
   // `pool.rankings` is the top-300 window; a rostered player ranked below it
   // must still be findable, so server search matches are merged in.
-  const searchMatches = useLeaguePlayerSearch(leagueId, lens as ValuationLens, search);
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const searchState = useLeaguePlayerSearchState(leagueId, lens as ValuationLens, search, { attempt: searchAttempt });
+  const searchMatches = searchState.players;
   const searchablePlayers = useMemo(() => mergeSearchMatches(pool.rankings, searchMatches), [pool.rankings, searchMatches]);
 
   const playerResults = useMemo(() => {
@@ -422,7 +425,11 @@ function VetoBuilder({ leagueId, lens, pool, styles }: { leagueId: string; lens:
                       showDivider={i < playerResults.length - 1}
                     />
                   ))
-                : <AppText style={styles.muted}>No players to add.</AppText>}
+                : searchState.pending
+                  ? <SkeletonList label="matching players" count={3} />
+                  : searchState.failed
+                    ? <RefreshFailedStrip text="Couldn't search every player." onRetry={() => setSearchAttempt((n) => n + 1)} testID="veto-search-failed" />
+                    : <AppText style={styles.muted}>No players to add.</AppText>}
           </View>
           <Button label="Check this trade" onPress={() => request && check.mutate(request)} disabled={!request} loading={check.isPending} />
         </>
