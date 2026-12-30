@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/lib/api";
 import type { RankedPlayer } from "@/lib/api";
-import { fetchMissingPlayersById, mergeSearchMatches, useLeaguePlayerSearchState } from "@/lib/leaguePlayerSearch";
+import { fetchMissingPlayersById, mergeSearchMatches, useAccumulatedPlayerSearch, useLeaguePlayerSearchState } from "@/lib/leaguePlayerSearch";
 
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
@@ -74,5 +74,19 @@ describe("a failed player search", () => {
     await waitFor(() => expect(result.current.failed).toBe(true));
     expect(result.current.players).toEqual([]);
     expect(result.current.pending).toBe(false);
+  });
+});
+
+describe("useAccumulatedPlayerSearch", () => {
+  beforeEach(() => vi.mocked(api.searchLeaguePlayers).mockReset());
+
+  it("keeps a match after the search text changes or clears, and starts over when the sheet closes", async () => {
+    vi.mocked(api.searchLeaguePlayers).mockResolvedValue({ ok: true, players: [p("deep")] } as never);
+    const { result, rerender } = renderHook(({ q, open }) => useAccumulatedPlayerSearch("L1", "Dynasty", q, open), { initialProps: { q: "de", open: true } });
+    await waitFor(() => expect(result.current.players.map((x) => x.player_id)).toEqual(["deep"]));
+    rerender({ q: "", open: true });
+    expect(result.current.players.map((x) => x.player_id)).toEqual(["deep"]);
+    rerender({ q: "", open: false });
+    expect(result.current.players).toEqual([]);
   });
 });
