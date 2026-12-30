@@ -160,7 +160,7 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
                   </li>
                 ))}
               </ul>
-              {ctx.game.can_trade ? <Button size="sm" variant="secondary" onClick={() => onMakeOffer(t.team_id, t.items[0].asset.id)}>Make an offer to {t.name}</Button> : null}
+              {ctx.game.can_trade && t.items.length > 0 ? <Button size="sm" variant="secondary" onClick={() => onMakeOffer(t.team_id, t.items[0].asset.id)}>Make an offer to {t.name}</Button> : null}
             </AccentCard>
           ))
         )}
