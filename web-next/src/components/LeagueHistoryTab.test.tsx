@@ -38,4 +38,13 @@ describe("HistoryTab", () => {
     });
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
+
+  it("treats an answer without its lists as a failed load", async () => {
+    vi.mocked(api.getLeagueHistory).mockResolvedValue({} as HistoryResponse);
+    const setCache = vi.fn();
+    render(<HistoryTab leagueId="L2" initialFilter="All" cache={{}} setCache={setCache} />);
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(setCache).not.toHaveBeenCalled();
+  });
 });

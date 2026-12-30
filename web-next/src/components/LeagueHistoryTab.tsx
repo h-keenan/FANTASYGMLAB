@@ -363,6 +363,11 @@ export function HistoryTab({
       .getLeagueHistory(leagueId, selectedSeasonLeagueId === leagueId ? undefined : selectedSeasonLeagueId)
       .then((response) => {
         if (cancelled) return;
+        // An answer without its lists is a failed read: it never reaches the page or the saved seasons.
+        if (!Array.isArray(response?.seasons) || !Array.isArray(response?.transactions)) {
+          setError("Could not load League History.");
+          return;
+        }
         setCache({ ...cache, [response.selected_league_id]: response });
       })
       .catch((err) => {
