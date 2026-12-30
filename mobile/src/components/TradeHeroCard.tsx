@@ -92,6 +92,7 @@ export default function TradeHeroCard({
         enterScope="trade-hub"
         kicker={TRADE_HUB_COPY.heroKicker}
         title={idea.partner_team_name}
+        teamLink={{ leagueId, leagueName, rosterId: idea.partner_roster_id }}
         tag={tradeBandTag(idea.value_edge_band) ?? undefined}
         testID="trade-hero-card"
       >

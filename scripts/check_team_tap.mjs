@@ -118,6 +118,29 @@ export function scanSource(source) {
   return { raw: raw > 0, linked: /<TeamNameLink(?=[\s/>])/.test(source) };
 }
 
+/**
+ * Mobile-only rules for places a team name hides outside JSX text (a card title, a stat value), where TEXT_NAME cannot see it:
+ *   - a <HeroCard> whose title is a team name (…team_name) must carry `teamLink` so the title opens the team sheet;
+ *   - a stat `value:` that is an owner / original / partner team name must carry its `rosterId:` on the same line (the grid then
+ *     draws a TeamNameLink).
+ */
+export function mobileTeamNameErrors(rel, src) {
+  if (!rel.startsWith("mobile/")) return [];
+  const errors = [];
+  const line = (idx) => src.slice(0, idx).split("\n").length;
+  const hero = /<HeroCard(?=[\s/>])/g;
+  let m;
+  while ((m = hero.exec(src))) {
+    const tag = src.slice(m.index, tagEnd(src, m.index));
+    if (/\btitle=\{[^}]*team_name/.test(tag) && !/\bteamLink=/.test(tag)) errors.push(`${rel}:${line(m.index)} <HeroCard> titled with a team name needs teamLink so the title opens the team sheet`);
+  }
+  const stat = /value:\s*[\w.?]*\b(?:owner_team_name|original_team_name|partner_team_name)\b[^\n]*/g;
+  while ((m = stat.exec(src))) {
+    if (!/\brosterId:/.test(m[0])) errors.push(`${rel}:${line(m.index)} a team name shown as a stat value needs its rosterId (the grid then opens the team sheet)`);
+  }
+  return errors;
+}
+
 export function run(root = ROOT, allow = RAW_ALLOWLIST) {
   const errors = [];
   for (const [f, needle] of Object.entries(COMPONENT_FILES)) {
@@ -136,7 +159,9 @@ export function run(root = ROOT, allow = RAW_ALLOWLIST) {
     for (const file of walk(path.join(root, tree))) {
       const rel = path.relative(root, file);
       if (SKIP.test(rel)) continue;
-      const { raw, linked } = scanSource(readFileSync(file, "utf8"));
+      const source = readFileSync(file, "utf8");
+      errors.push(...mobileTeamNameErrors(rel, source));
+      const { raw, linked } = scanSource(source);
       seen.add(rel);
       if (raw && !allow[rel]) errors.push(`${rel}: draws a bare team name / <TeamAvatar>; use <TeamNameLink> or add it to RAW_ALLOWLIST in scripts/check_team_tap.mjs with a reason`);
       if (allow[rel] && !raw) errors.push(`${rel}: listed in RAW_ALLOWLIST but no longer draws an unmarked bare team name${linked ? " (it uses <TeamNameLink>)" : ""}; remove it`);

@@ -7,6 +7,7 @@ import AppText from './AppText';
 import Button from './Button';
 import Tag from './Tag';
 import { PlayerTap } from './PlayerOpenContext';
+import TeamNameLink from './TeamNameLink';
 import type { PlayerRef } from '../lib/playerAnatomy';
 import { HeroEnter } from './Enter';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -42,6 +43,7 @@ export default function HeroCard({
   team,
   blockColor,
   player,
+  teamLink,
 }: {
   kicker?: string;
   title: string;
@@ -62,6 +64,8 @@ export default function HeroCard({
   blockColor?: string | null;
   /** The player this card is about: the photo, kicker, name and sub-line together open his quick view (the tag stays separate). */
   player?: PlayerRef;
+  /** The fantasy team the title names (a trade partner): the title opens its team sheet. Plain when no roster id is known. */
+  teamLink?: { leagueId: string; leagueName: string; rosterId?: string | null; avatarId?: string | null };
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -72,7 +76,11 @@ export default function HeroCard({
       {leading}
       <View style={styles.headerText}>
         {kicker ? <AppText style={[styles.kicker, ink ? { color: ink } : null]}>{kicker}</AppText> : null}
-        <AppText style={[styles.title, ink ? { color: ink } : null]}>{title}</AppText>
+        {teamLink?.rosterId ? (
+          <TeamNameLink leagueId={teamLink.leagueId} leagueName={teamLink.leagueName} rosterId={teamLink.rosterId} name={title} avatarId={teamLink.avatarId} textStyle={[styles.title, ink ? { color: ink } : null]} />
+        ) : (
+          <AppText style={[styles.title, ink ? { color: ink } : null]}>{title}</AppText>
+        )}
         {subtitle ? <AppText style={[styles.subtitle, ink ? { color: ink } : null]}>{subtitle}</AppText> : null}
       </View>
     </>

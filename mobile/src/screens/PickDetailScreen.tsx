@@ -14,6 +14,7 @@ import SectionHeading from '../components/SectionHeading';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useThemeMode } from '../context/ThemeModeContext';
+import TeamNameLink from '../components/TeamNameLink';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
@@ -99,7 +100,7 @@ function BucketBar({ label, percent, color }: { label: string; percent: number; 
   );
 }
 
-function StatCell({ label, value }: { label: string; value: string | number | null }) {
+function StatCell({ label, value, team }: { label: string; value: string | number | null; team?: { leagueId: string; leagueName: string; rosterId?: string | null } }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const display = value === null || value === undefined || value === '' ? '—' : value;
@@ -108,20 +109,25 @@ function StatCell({ label, value }: { label: string; value: string | number | nu
       <AppText style={styles.statCellLabel} numberOfLines={1}>
         {label}
       </AppText>
-      <AppText style={styles.statCellValue} numberOfLines={1}>
-        {display}
-      </AppText>
+      {team && team.rosterId && typeof value === 'string' && value ? (
+        // A fantasy team named here opens its team sheet (shared TeamNameLink); the name wraps, never cut off.
+        <TeamNameLink leagueId={team.leagueId} leagueName={team.leagueName} rosterId={team.rosterId} name={value} textStyle={styles.statCellValue} />
+      ) : (
+        <AppText style={styles.statCellValue} numberOfLines={1}>
+          {display}
+        </AppText>
+      )}
     </View>
   );
 }
 
-function StatGrid({ items }: { items: Array<{ label: string; value: string | number | null }> }) {
+function StatGrid({ items, leagueId, leagueName }: { items: Array<{ label: string; value: string | number | null; rosterId?: string | null }>; leagueId: string; leagueName: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.statGrid}>
       {items.map((item, index) => (
-        <StatCell key={`${item.label}-${index}`} label={item.label} value={item.value} />
+        <StatCell key={`${item.label}-${index}`} label={item.label} value={item.value} team={item.rosterId ? { leagueId, leagueName, rosterId: item.rosterId } : undefined} />
       ))}
     </View>
   );
@@ -205,12 +211,14 @@ export default function PickDetailScreen({ route, navigation }: Props) {
         <AnimatedCard style={styles.card}>
           <SectionHeading title="Snapshot" icon="flash-outline" />
           <StatGrid
+            leagueId={leagueId}
+            leagueName={leagueName}
             items={[
               { label: 'Draft year', value: pick.season },
               { label: 'Round', value: pick.round },
               { label: 'Drafts out', value: yearsOut },
-              { label: 'Original team', value: pick.original_team_name },
-              { label: 'Held by', value: pick.owner_team_name },
+              { label: 'Original team', value: pick.original_team_name, rosterId: pick.original_roster_id },
+              { label: 'Held by', value: pick.owner_team_name, rosterId: pick.owner_roster_id },
               { label: 'Projected range', value: pick.projected_pick_range },
             ]}
           />
