@@ -9,8 +9,8 @@ const MAX_ENTRIES = 40;
 
 const entries = new Map<string, { at: number; promise: Promise<unknown> }>();
 
-export function simFetchOnce<T>(key: string, load: () => Promise<T>, now: number = Date.now()): Promise<T> {
-  const hit = entries.get(key);
+export function simFetchOnce<T>(key: string, load: () => Promise<T>, now: number = Date.now(), fresh = false): Promise<T> {
+  const hit = fresh ? undefined : entries.get(key);
   if (hit && now - hit.at < WINDOW_MS) return hit.promise as Promise<T>;
   const promise = Promise.resolve().then(load);
   entries.set(key, { at: now, promise });
