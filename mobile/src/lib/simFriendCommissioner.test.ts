@@ -160,4 +160,3 @@ T("a change line with a UTC time is written in the reader's own zone, never in U
   const lines = friendChangeLines([{ seq: 1, at: "2027-01-04T15:00:00Z", kind: "game_time_changed", by: "x", by_you: false, summary: text }], L, TZ);
   OK(!/UTC/.test(lines[0].text));
 });
-

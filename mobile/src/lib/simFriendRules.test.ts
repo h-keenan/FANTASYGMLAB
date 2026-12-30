@@ -70,4 +70,3 @@ T("refused seats are said in plain words", () => {
   EQ(seatReasonMessage("seat_taken", "Mine."), "Mine.");
   EQ(seatReasonMessage("weird"), "Could not take that team. Try again.");
 });
-
