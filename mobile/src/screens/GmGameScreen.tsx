@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -913,6 +914,7 @@ function SetupForm({
   return (
     <View style={styles.root}>
       <GridBackground />
+      <KeyboardAvoid style={{ flex: 1 }}>
       <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.sm, paddingBottom: spacing.xl }]} keyboardShouldPersistTaps="handled">
         {top}
         <SectionHeading title="New game" caption="Quick start is one tap. Customize to change the league. Nothing can be changed once the game starts." />
@@ -1148,6 +1150,7 @@ function SetupForm({
         </MotionIn>
         ) : null}
       </ScrollView>
+      </KeyboardAvoid>
       <SetupStickyBar warning={block}>
         <Button variant="ghost" label="Back" onPress={step > 0 ? () => setStep(step - 1) : onBack} />
         {step < lastStep ? <Button variant="secondary" label={`Next: ${SIM_SETUP_STEPS[step + 1].title}`} onPress={() => setStep(step + 1)} /> : null}
