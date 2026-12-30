@@ -74,6 +74,7 @@ export const IDENTICAL = [
   "pageCopy.ts",
   "waiverBoard.ts",
   "waiverSearch.ts",
+  "liveDraftRefresh.ts",
   "watchlistFull.ts",
   "tradeVerdictHero.ts",
   "adpPresentation.ts",
