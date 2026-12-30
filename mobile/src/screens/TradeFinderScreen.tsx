@@ -76,6 +76,8 @@ interface Props {
   presetPlayerId?: string;
   /** Changes on every "Find trades" tap (the route's params object), so the same player applies again each time. */
   presetToken?: unknown;
+  /** True while this tab is the one showing (the Trades host keeps tabs mounted): a stale roster is re-read when it turns true. */
+  active?: boolean;
 }
 
 const CONFIDENCE_LEVELS: Record<string, number> = { high: 3, medium: 2, low: 1 };
@@ -401,7 +403,7 @@ function ResultCard({
  * modules.trade_hub_engine.generate_trade_finder_records), just restricted
  * to whatever the caller picks here instead of the unrestricted pool.
  */
-export default function TradeFinderScreen({ leagueId, leagueName, navigation, presetPlayerId, presetToken }: Props) {
+export default function TradeFinderScreen({ leagueId, leagueName, navigation, presetPlayerId, presetToken, active = true }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
 
@@ -416,6 +418,11 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   // Not a failure: Trade Finder is closed past the trade deadline.
   const [rosterNotice, setRosterNotice] = useState<string | null>(null);
   const [rosterReloadToken, setRosterReloadToken] = useState(0);
+  const loadedAt = useRef(0);
+  // Showing the tab again after a minute re-reads the roster (a trade or claim made elsewhere would otherwise stay out of date).
+  useEffect(() => {
+    if (active && loadedAt.current > 0 && Date.now() - loadedAt.current >= 60_000) setRosterReloadToken((n) => n + 1);
+  }, [active]);
   const [pulling, setPulling] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [ownedPicks, setOwnedPicks] = useState<DraftPickAsset[]>([]);
@@ -447,6 +454,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
             setRosterNotice(result.trade_window.message || 'Trade deadline has passed; trades reopen after the season.');
           } else {
             // Most valuable first, like the website: the players worth offering lead.
+            loadedAt.current = Date.now();
             setRoster([...result.starters, ...result.bench].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)));
             // Your own picks to offer — GET .../draft-picks already reflects
             // Sleeper's traded-picks ownership. Never fatal: a failed pick

@@ -973,7 +973,11 @@ export function TradeAnalyzerContent({
           <Select
             aria-label="Trading with"
             value={selectedTeamId}
-            onChange={(event) => setSelectedTeamId(event.target.value)}
+            onChange={(event) => {
+              setSelectedTeamId(event.target.value);
+              // A verdict graded for one partner never sits under another.
+              setVerdict(null);
+            }}
           >
             <option value={ALL_TEAMS_ID}>Any team</option>
             {otherTeams.map((team) => (

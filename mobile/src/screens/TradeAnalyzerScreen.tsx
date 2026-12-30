@@ -22,6 +22,8 @@ import PostureChip from '../components/PostureChip';
 import AppText from '../components/AppText';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
+import { LENS_LABELS } from '../components/EvaluationLensHeaderButton';
 import Button from '../components/Button';
 import KeyboardAvoid from '../components/KeyboardAvoid';
 import LimitWall from '../components/LimitWall';
@@ -106,6 +108,8 @@ interface Props {
   offerPrefill?: OfferPrefill;
   /** A 3-team trade (a Trade Hub idea): opens the Multi-team builder with it loaded and graded. */
   multiPrefill?: MultiTransfer[];
+  /** True while this tab is the one showing (the Trades host keeps all tabs mounted): a stale roster is re-read when it turns true. */
+  active?: boolean;
 }
 type Side = 'send' | 'receive';
 
@@ -162,14 +166,18 @@ interface OtherTeam {
 }
 
 const ALL_TEAMS_ID = '__all__';
+/** Rosters older than this are re-read when the Analyzer tab is shown again. */
+const ROSTERS_FRESH_MS = 60_000;
 
-export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, quickAddPlayer, offerPrefill, multiPrefill }: Props) {
+export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, quickAddPlayer, offerPrefill, multiPrefill, active = true }: Props) {
 
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const loadedAt = useRef(0);
   const [notReadyReason, setNotReadyReason] = useState<string | null>(null);
   const [myRosterIds, setMyRosterIds] = useState<Set<string>>(new Set());
   const [myRosterId, setMyRosterId] = useState('');
@@ -224,6 +232,10 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   useEffect(() => {
     setVerdict(null);
   }, [strategy, lens]);
+  // The same for the partner: a verdict graded for one team never sits under another.
+  useEffect(() => {
+    setVerdict(null);
+  }, [selectedTeamId]);
 
   // Entering Quick Compare must never leave an ambiguous state: force
   // players-only (picks never entered Trade Calculator's pool), drop any
@@ -252,6 +264,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     let cancelled = false;
     // A new league lens (or "Try again" / "Check again") reads everything again: drop the last failure and the last "not ready" note first.
     setError(null);
+    setRefreshFailed(false);
     setNotReadyReason(null);
     (async () => {
       try {
@@ -309,8 +322,13 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
         const extras = await fetchMissingPlayersById(leagueId, lens, prefillIdsRef.current, rankingsResult.players);
         if (cancelled) return;
         setRankings([...mergeSearchMatches(rankingsResult.players, extras), ...idpTradePoolPlayers(idpResult)]);
+        loadedAt.current = Date.now();
       } catch (err) {
-        if (!cancelled) setError(toUserErrorMessage(err, 'Failed to load trade data.'));
+        // A failed re-read with rosters already on screen keeps them (strip with Retry); the error page is for nothing loaded.
+        if (!cancelled) {
+          if (loadedAt.current > 0) setRefreshFailed(true);
+          else setError(toUserErrorMessage(err, 'Failed to load trade data.'));
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -320,9 +338,13 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     };
   }, [leagueId, lens, lensReady, reloadToken]);
   const reload = () => {
-    setLoading(true);
+    if (loadedAt.current === 0) setLoading(true);
     setReloadToken((n) => n + 1);
   };
+  // Showing the tab again after a while re-reads the rosters (a trade or claim made elsewhere would otherwise stay out of date).
+  useEffect(() => {
+    if (active && loadedAt.current > 0 && Date.now() - loadedAt.current >= ROSTERS_FRESH_MS) setReloadToken((n) => n + 1);
+  }, [active]);
 
   // "Add to Trade" quick-add — once per player id, after the first load
   // (needs myRosterIds/otherTeams to know whose player this is). Mirrors web
@@ -497,6 +519,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   const receiveScaleAssets = [...receiveIds.map(scalePlayer), ...receivePicks.map(scalePick)];
   const canAnalyze = hasAnyAssets;
   const analyzeLabel = 'Analyze';
+  const lensLabel = LENS_LABELS.find((o) => o.value === lens)?.label ?? 'Dynasty';
 
   // An answer only applies to the exact trade, stance and lens it was asked about: any edit retires the outstanding request.
   const analyzeGate = useLatestGate();
@@ -558,7 +581,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     return <SkeletonPage label="Trade Analyzer" layout="detail" family="trades" />;
   }
 
-  if (error) {
+  if (error && loadedAt.current === 0) {
     return (
       <View style={styles.center}>
         <ErrorState title="Couldn't load the trade analyzer" message={error} onRetry={reload} />
@@ -576,6 +599,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
 
   const header = (
     <View>
+      {refreshFailed ? <RefreshFailedStrip onRetry={reload} /> : null}
       <SectionHeading
         title={quickMode ? 'Quick Compare' : 'Trade Analyzer'}
         info={
@@ -583,7 +607,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
             label={quickMode ? 'Quick Compare' : 'the Trade Analyzer'}
             lines={[
               quickMode
-                ? `Raw asset value only: ${leagueName}'s "Dynasty" valuations. Does not weigh roster fit or strategy, unlike the full Trade Analyzer.`
+                ? `Raw asset value only: ${leagueName}'s "${lensLabel}" valuations. Does not weigh roster fit or strategy, unlike the full Trade Analyzer.`
                 : `The real accept / decline / counter verdict for ${leagueName}. Weighs asset value, starting lineup impact, roster needs, age, draft capital, and injury risk.`,
             ]}
           />
@@ -1033,6 +1057,8 @@ function VerdictCard({
 
       <NextSteps title="Want other options?" steps={['trade-finder', 'trade-hub']} leagueId={leagueId} leagueName={leagueName} />
 
+      <AppText style={styles.replyNote}>Reply to your partner directly. There is no in-app accept.</AppText>
+
       <TradeSharePreviewModal
         visible={shareOpen}
         onClose={() => setShareOpen(false)}
@@ -1067,6 +1093,7 @@ function createStyles(colors: ThemeColors) {
     verdictBody: { gap: spacing.sm, marginBottom: spacing.md },
     verdictActions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch' },
     verdictAction: { flex: 1, minWidth: 0 },
+  replyNote: { fontSize: FS.caption, color: colors.textSecondary },
   root: { flex: 1, backgroundColor: 'transparent' },
   container: { flex: 1, backgroundColor: 'transparent', padding: spacing.lg },
   center: {
