@@ -798,7 +798,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
               )}
             />
           </View>
-        ) : ideas !== null ? (
+        ) : ideas !== null && !searchError ? (
           <View style={styles.resultsSection}>
             <SectionHeading title={searching ? 'Searching…' : `${ideas.length} plausible trade${ideas.length === 1 ? '' : 's'} found`} topGap={12} />
             {!searching ? <TradeFinderSummary search={noResults.search} /> : null}
