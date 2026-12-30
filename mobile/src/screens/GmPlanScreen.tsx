@@ -68,6 +68,7 @@ import {
   type RankedPlayer,
   type TeamRanking,
 } from '../lib/api';
+import { tradeIdeaTargetPlayerId } from '../lib/tradeIdeaTarget';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { buildPlanSnapshot, deadlineWeek, type PlanSnapshotTile } from '../lib/gmPlanSnapshot';
 import { normalizeGmPlanTab } from '../lib/homeRedirects';
@@ -344,7 +345,8 @@ export default function GmPlanScreen({ route, navigation }: Props) {
   const tradeArea = plan?.focus_areas.find((a) => a.key === 'trade_opportunities');
   const tradeItems = (tradeArea?.items ?? []).filter((i): i is GmPlanTradeItem => 'partner_team_name' in i);
   const otherAreas = (plan?.focus_areas ?? []).filter((a) => a.key !== 'trade_opportunities');
-  const openTradeHub = () => navigation.navigate('Trades', { leagueId, leagueName, initialTab: 'block' });
+  const openTradeHub = (item?: GmPlanTradeItem) =>
+    navigation.navigate('Trades', { leagueId, leagueName, initialTab: 'block', highlightPlayerId: item ? tradeIdeaTargetPlayerId(item) : undefined });
 
   const gateNotice = locked ? (
     <>
@@ -414,7 +416,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
         title="No trade ideas right now"
         subtitle={tradeArea?.watch_for || 'Check back as rosters change.'}
         actionLabel="Open Trade Hub"
-        onPressAction={openTradeHub}
+        onPressAction={() => openTradeHub()}
       />
     ) : (
       <CappedList
@@ -432,7 +434,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
               navigation={navigation}
             />
           ) : (
-            <TradeIdeaCard key={`trade-${index}`} item={item} onViewDetails={openTradeHub} />
+            <TradeIdeaCard key={`trade-${index}`} item={item} onViewDetails={() => openTradeHub(item)} />
           )
         ))}
       />
@@ -606,7 +608,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                 <AppText style={styles.caption}>Pick the stance that fits your team right now.</AppText>
               )}
               {weekAhead !== null ? (
-                <PressableScale accessibilityRole="button" style={styles.banner} onPress={openTradeHub}>
+                <PressableScale accessibilityRole="button" style={styles.banner} onPress={() => openTradeHub()}>
                   <ToneBadge label={`Week ${weekAhead}`} color={colors.accent} />
                   <View style={styles.bannerText}>
                     <AppText style={styles.bannerTitle}>Trade deadline: Week {weekAhead}</AppText>
@@ -647,7 +649,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                           initial={4}
                           step={4}
                           rowHeight={150}
-                          renderItem={(item, idx) => <TradeRow key={`${item.my_player_id}-${item.their_player_id}-${idx}`} item={item} onViewDetails={openTradeHub} />}
+                          renderItem={(item, idx) => <TradeRow key={`${item.my_player_id}-${item.their_player_id}-${idx}`} item={item} onViewDetails={() => openTradeHub(item)} />}
                         />
                       </View>
                     );
@@ -698,7 +700,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
           <>
             <CompactModule id="gmplan.trades.ideas" title="Trade ideas" icon="trades" value={tradeItems.length > 0 ? String(tradeItems.length) : undefined} parts={tradeIdeasParts()} defaultOpen>
               {tradeCards()}
-              <ModuleMore label="View all trade ideas" onPress={openTradeHub} />
+              <ModuleMore label="View all trade ideas" onPress={() => openTradeHub()} />
             </CompactModule>
             {!gateNotice ? otherAreas.map((area) => <FocusAreaSection key={area.key} focusArea={area} />) : null}
           </>

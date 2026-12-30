@@ -1,11 +1,11 @@
 import { EMPTY_COPY } from '../lib/pageCopy';
 import { tradeIdeaKey, tradeIdeaKeys } from '../lib/tradeIdeaKey';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import FreshnessLabel from '../components/FreshnessLabel';
-import { useScrollToTop } from '@react-navigation/native';
+import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -34,6 +34,8 @@ import TradeHubHoldCard from '../components/TradeHubHoldCard';
 import MultiTeamIdeasSection from '../components/MultiTeamIdeasSection';
 import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { useLatestGate } from '../lib/useLatestGate';
+import { usePullRefresh } from '../lib/usePullRefresh';
+import { tradeIdeaInvolvesPlayer } from '../lib/tradeIdeaTarget';
 import { TRADE_HUB_UPGRADE_LABEL, tradeHubGateBody, tradeHubGateTitle } from '../lib/tradeHubGate';
 import TradeIdeaCard, { impactTagConfig, type ImpactTagKey } from '../components/TradeIdeaCard';
 import TradeSharePreviewModal from '../components/TradeSharePreviewModal';
@@ -103,7 +105,15 @@ interface Props {
   leagueId: string;
   leagueName: string;
   navigation: TradeHubNavigation;
+  /** GM Plan "View details": the idea whose package holds this player opens highlighted. */
+  highlightPlayerId?: string;
 }
+
+/**
+ * How long a loaded set of ideas counts as fresh when the Hub regains focus. The server read is heavy and cached on the server,
+ * so the screen re-asks no sooner than this; a pull always re-asks.
+ */
+const IDEAS_FRESH_MS = 3 * 60_000;
 
 
 const NOT_READY_MESSAGES: Record<string, string> = {
@@ -117,7 +127,7 @@ const NOT_READY_MESSAGES: Record<string, string> = {
   trade_deadline_passed: 'Trade deadline has passed; trades reopen after the season.',
 };
 
-export default function TradeHubScreen({ leagueId, leagueName, navigation }: Props) {
+export default function TradeHubScreen({ leagueId, leagueName, navigation, highlightPlayerId }: Props) {
   const orbClearance = useOrbClearance();
 
   const { colors } = useThemeMode();
@@ -162,16 +172,19 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
 
   // One ticket per request: a lens, stance or league change retires the earlier request so a slow answer cannot overwrite the new one.
   const ideasGate = useLatestGate();
+  const loadedAt = useRef(0);
   const allTradesGate = useLatestGate();
 
   const load = useCallback(
-    async (nextStrategy: TeamStrategy | 'auto', nextAdUnlocks: number, nextLens: ValuationLens) => {
+    async (nextStrategy: TeamStrategy | 'auto', nextAdUnlocks: number, nextLens: ValuationLens, quiet = false) => {
       const isCurrent = ideasGate.begin();
-      setLoading(true);
+      // A quiet re-read (focus, pull) keeps the ideas on screen instead of swapping them for skeletons.
+      if (!quiet) setLoading(true);
       setError(null);
       try {
         const result = await api.getTradeHubIdeas(leagueId, nextStrategy, nextAdUnlocks, nextLens);
         if (!isCurrent()) return;
+        loadedAt.current = Date.now();
         setStaleAsOf(result.sleeper_data_as_of ?? null);
         setHold(result.hold ?? null);
         setPostureSentence(result.posture_sentence ?? '');
@@ -271,6 +284,18 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
     [allTradesGate, allTradesLoading, leagueId, strategy, lens, allTradesCursor, allTradesIdeas.length],
   );
 
+  // Pull to refresh re-asks for whichever view is showing; coming back to the Hub re-asks only once the ideas are older than the
+  // freshness window (the Trades tabs stay mounted, so a traded or dropped player would otherwise stay in a card).
+  const pull = usePullRefresh(() => (viewMode === 'for_you' ? load('auto', adUnlocks, lens, true) : loadAllTrades({ reset: true })));
+  useFocusEffect(
+    useCallback(() => {
+      if (!lensReady || viewMode !== 'for_you' || loadedAt.current === 0) return;
+      if (Date.now() - loadedAt.current >= IDEAS_FRESH_MS) void load('auto', adUnlocks, lens, true);
+      // adUnlocks is read as of this focus, not a trigger.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [load, lens, lensReady, viewMode]),
+  );
+
   const onSelectAllTrades = useCallback(() => {
     setViewMode('all_trades');
     if (!allTradesStarted) {
@@ -316,6 +341,17 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
       : (filteredIdeas ?? []).slice(heroIdea ? 1 : 0)
     : allTradesIdeas;
   const activeKeys = tradeIdeaKeys(activeData);
+
+  // Bring the highlighted idea into view once the list holds it (the hero sits at the top already).
+  const highlightIndex = useMemo(() => {
+    if (!highlightPlayerId || !isForYou) return -1;
+    return activeData.findIndex((idea) => tradeIdeaInvolvesPlayer(idea, highlightPlayerId));
+  }, [activeData, highlightPlayerId, isForYou]);
+  useEffect(() => {
+    if (highlightIndex < 0) return;
+    const timer = setTimeout(() => listRef.current?.scrollToIndex({ index: highlightIndex, viewPosition: 0.15, animated: true }), 350);
+    return () => clearTimeout(timer);
+  }, [highlightIndex]);
   const impactFilterActiveWithNoResults = Boolean(
     isForYou && (impactFilter || positionFilter) && ideas && ideas.length > 0 && filteredIdeas && filteredIdeas.length === 0,
   );
@@ -345,12 +381,14 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
       <Animated.FlatList
       onScroll={footerScroll}
       scrollEventThrottle={16}
+      refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textSecondary} />}
       ref={listRef as any}
       style={styles.container}
       data={activeData}
       // The idea's own identity, not its position: opening a card, then a reload or filter, never moves its open state to another idea.
       keyExtractor={(_, index) => activeKeys[index] ?? String(index)}
       // The first screen shows the hero idea and a few cards; the rest render in small batches as the list is scrolled.
+      onScrollToIndexFailed={() => undefined}
       initialNumToRender={3}
       maxToRenderPerBatch={3}
       windowSize={7}
@@ -374,7 +412,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
           </View>
           {staleAsOf ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={staleAsOf} /> : null}
           {heroIdea ? (
-            <TradeHeroCard key={tradeIdeaKey(heroIdea)} idea={heroIdea} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+            <TradeHeroCard key={tradeIdeaKey(heroIdea)} idea={heroIdea} leagueId={leagueId} leagueName={leagueName} navigation={navigation} highlighted={tradeIdeaInvolvesPlayer(heroIdea, highlightPlayerId)} />
           ) : null}
           {isForYou && !activeLoading && !activeError && !notReadyReason && ideas && ideas.length > 0 ? (
             <TradeHubFilters
@@ -429,7 +467,9 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
       }
       renderItem={({ item, index }) => (
         <RowEnter index={index} scope="trade-hub">
-          <TradeIdeaCard idea={item} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+          <View style={tradeIdeaInvolvesPlayer(item, highlightPlayerId) ? styles.highlighted : undefined} testID={tradeIdeaInvolvesPlayer(item, highlightPlayerId) ? 'trade-idea-highlighted' : undefined}>
+            <TradeIdeaCard idea={item} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+          </View>
         </RowEnter>
       )}
       ListEmptyComponent={
@@ -637,6 +677,7 @@ function TradeHubFilters({ ideas, filter, onChange }: { ideas: TradeIdea[]; filt
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+  highlighted: { borderWidth: 2, borderColor: colors.accent, borderRadius: radii.lg },
   gateCard: { alignItems: 'center', padding: spacing.lg, marginTop: spacing.xs },
   gateIconDisc: {
     width: 44,

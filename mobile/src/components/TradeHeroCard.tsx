@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Icon } from './Icon';
 import { StyleSheet, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -70,17 +70,23 @@ export default function TradeHeroCard({
   leagueId,
   leagueName,
   navigation,
+  highlighted = false,
 }: {
   idea: TradeIdea;
   leagueId: string;
   leagueName: string;
   navigation: NativeStackNavigationProp<RootStackParamList>;
+  /** Opened from a GM Plan idea about this hero: show its details open. */
+  highlighted?: boolean;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { showExplanations } = useDensity();
   const { lens } = useValuationLens(leagueId);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(highlighted);
+  useEffect(() => {
+    if (highlighted) setOpen(true);
+  }, [highlighted]);
   const [shareOpen, setShareOpen] = useState(false);
   const tone = tradeEdgeTone(idea.trade_gain, idea.value_edge_band);
   const edgeColor = tone === 'positive' ? colors.successText : tone === 'caution' ? colors.warning : colors.textPrimary;

@@ -129,6 +129,8 @@ export type RootStackParamList = {
     leagueName: string;
     initialTab?: 'block' | 'search' | 'make';
     tradePlayer?: RankedPlayer;
+    // GM Plan "View details": Trade Hub opens on the idea whose package holds this player (web: ?playerId=).
+    highlightPlayerId?: string;
     // A built offer ("Build an offer") loaded into the Analyzer tab to tweak/share.
     offerPrefill?: OfferPrefill;
     // A 3-team idea from Trade Hub, loaded into the Analyzer's Multi-team builder and graded.
