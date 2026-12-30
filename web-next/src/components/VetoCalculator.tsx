@@ -3,6 +3,7 @@
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { useMemo, useState } from "react";
+import { useLatestGate } from "@/lib/useLatestGate";
 
 import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
@@ -246,15 +247,18 @@ function VetoBuilder({ leagueId, lens, pool }: { leagueId: string; lens: string;
   const [aPicks, setAPicks] = useState<DraftPickAsset[]>([]);
   const [bPicks, setBPicks] = useState<DraftPickAsset[]>([]);
   const [checking, setChecking] = useState(false);
-  const [result, setResult] = useState<VetoCheckResponse | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  // The answer and the exact trade (league, lens, teams, assets) it was computed for: it is only ever shown for that trade.
+  const [answered, setAnswered] = useState<{ key: string; result: VetoCheckResponse | null; failure: string | null } | null>(null);
 
   const activeId = side === "a" ? teamA : teamB;
   const activeTeam = pool.teams.find((t) => t.rosterId === activeId);
 
+  // A verdict is only ever shown for the exact trade it was computed for: any edit retires the request still out.
+  const gate = useLatestGate();
   function clearResult() {
-    setResult(null);
-    setFailure(null);
+    gate.cancel();
+    setChecking(false);
+    setAnswered(null);
   }
 
   function chooseTeam(which: "a" | "b", id: string) {
@@ -308,16 +312,23 @@ function VetoBuilder({ leagueId, lens, pool }: { leagueId: string; lens: string;
     lens,
   });
 
+  // The trade, league and lens this request is for. An answer for any other key is never shown, however the trade changed.
+  const requestKey = JSON.stringify([leagueId, request]);
+  const result = answered?.key === requestKey ? answered.result : null;
+  const failure = answered?.key === requestKey ? answered.failure : null;
+
   async function check() {
     if (!request) return;
-    setChecking(true);
     clearResult();
+    const isCurrent = gate.begin();
+    setChecking(true);
     try {
-      setResult(await api.postCommissionerVetoCheck(leagueId, request));
+      const answer = await api.postCommissionerVetoCheck(leagueId, request);
+      if (isCurrent()) setAnswered({ key: requestKey, result: answer, failure: null });
     } catch (err) {
-      setFailure(toUserErrorMessage(err, "Could not check this trade."));
+      if (isCurrent()) setAnswered({ key: requestKey, result: null, failure: toUserErrorMessage(err, "Could not check this trade.") });
     } finally {
-      setChecking(false);
+      if (isCurrent()) setChecking(false);
     }
   }
 

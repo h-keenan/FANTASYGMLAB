@@ -2,6 +2,7 @@ import { EMPTY_COPY, WAIVER_PRO_GATE_NOTE } from '../lib/pageCopy';
 import NotReadyState from '../components/NotReadyState';
 import { waiversReasonMessage } from '../lib/notReadyPages';
 import { TERMS } from '../lib/terms';
+import { usePlanVersion } from '../lib/planChange';
 import type { TabIconName } from '../lib/tabIcons';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -186,6 +187,8 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const { viewMode, setViewMode } = usePlayerListViewMode('waivers');
 
   useScreenHeaderTitle(navigation, 'Waivers', leagueName);
+  // A purchase made anywhere reloads the board (it skips the freshness window), so the Pro lock and usage gate clear at once.
+  const planVersion = usePlanVersion();
 
   // The board loaded for (league, lens, reload) at this time. Waivers stays mounted in its tab, so coming back to it within
   // the freshness window keeps what is on screen instead of fetching and re-rendering the whole board again.
@@ -195,7 +198,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
       // No read until the league's lens is known (web: lensReady), so a redraft league never paints Dynasty numbers first.
       if (!lensReady) return undefined;
       let cancelled = false;
-      const loadKey = `${leagueId}|${lens}|${reloadToken}`;
+      const loadKey = `${leagueId}|${lens}|${reloadToken}|${planVersion}`;
       if (loadedAt.current && loadedAt.current.key === loadKey && Date.now() - loadedAt.current.at < WAIVERS_FOCUS_FRESH_MS) return undefined;
       (async () => {
         try {
@@ -237,7 +240,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
       return () => {
         cancelled = true;
       };
-    }, [leagueId, lens, lensReady, reloadToken]),
+    }, [leagueId, lens, lensReady, reloadToken, planVersion]),
   );
 
   // The loaded wire is the top 300 free agents; a typed search also asks the

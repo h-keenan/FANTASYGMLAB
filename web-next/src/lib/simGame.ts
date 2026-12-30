@@ -1894,6 +1894,29 @@ export function simPageCount(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
 }
 
+/**
+ * What one "Show more" tap does. The next server page comes from how many rows have actually landed, never from a
+ * click count: a tap while a page read is still in flight does nothing (so the read is never replaced by the next
+ * page), and after a failed page read the same page is asked for again (`retry`) instead of the one after it.
+ */
+export function simShowMoreStep(args: {
+  loaded: number;
+  remaining: number;
+  page: number;
+  total: number;
+  busy: boolean;
+  pageSize?: number;
+}): { reveal: boolean; page: number | null; retry: boolean } {
+  const none = { reveal: false, page: null, retry: false };
+  if (args.busy) return none;
+  if (args.remaining > 0) return { reveal: true, page: null, retry: false };
+  const pageSize = Math.max(1, args.pageSize ?? SIM_PAGE_SIZE);
+  const next = Math.max(2, Math.ceil(args.loaded / pageSize) + 1);
+  if (next > simPageCount(args.total, pageSize)) return { reveal: true, page: null, retry: false };
+  if (next === args.page) return { reveal: true, page: null, retry: true };
+  return { reveal: true, page: next, retry: false };
+}
+
 /** "Round 3, pick 2" from a 1-based overall pick number. */
 export function simPickLabel(pickNo: number, teams: number): string {
   const round = Math.floor((pickNo - 1) / teams) + 1;

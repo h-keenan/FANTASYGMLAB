@@ -64,7 +64,9 @@ def test_caller_plan_unknown_on_error_and_not_memoized(monkeypatch):
     user = {"id": "u1", "_access_token": "t"}
     assert svc._caller_plan(user) == "unknown"
     assert "_plan" not in user
-    assert svc._manager_tendencies_gate(user) is False  # other Pro gates stay closed
+    with pytest.raises(svc._GatePlanUnverified):  # other Pro gates answer a retryable error, never Free
+        svc._manager_tendencies_gate(user)
+    assert svc._is_pro_caller(user) is False  # content trims stay closed
     monkeypatch.setattr(svc, "_fetch_profile_fields", lambda *a, **k: PRO_OK)
     assert svc._caller_plan(user) == "pro"
 

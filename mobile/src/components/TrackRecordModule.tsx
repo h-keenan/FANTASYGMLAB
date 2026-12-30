@@ -17,6 +17,7 @@ import {
   type TrackLevel,
 } from '../lib/trackRecordView';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { usePlanVersion } from '../lib/planChange';
 import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
@@ -84,13 +85,18 @@ export default function TrackRecordModule() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [record, setRecord] = useState<TrackRecordResponse | null>(null);
   const [failed, setFailed] = useState(false);
+  // A purchase made anywhere re-reads the record (the rows stay on screen meanwhile), so the Pro lock clears at once.
+  const planVersion = usePlanVersion();
 
   useEffect(() => {
     let cancelled = false;
     api
       .getTrackRecord()
       .then((body) => {
-        if (!cancelled) setRecord(body);
+        if (!cancelled) {
+          setRecord(body);
+          setFailed(false);
+        }
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -98,7 +104,7 @@ export default function TrackRecordModule() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [planVersion]);
 
   // The module stays visible when the read fails: a short error line, never a blank where it used to be.
   if (failed) {
