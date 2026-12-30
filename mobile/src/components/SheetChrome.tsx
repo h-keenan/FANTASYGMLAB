@@ -4,7 +4,7 @@ import Icon from './Icon';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { layout, radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * THE sheet / popup chrome (header rewrite phase 4; docs/audits/2026-11-header-rewrite.md, "Sheet" template). Twin of web-next's
@@ -15,8 +15,10 @@ export function SheetCloseButton({ label, onClose, testID }: { label: string; on
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <Pressable onPress={onClose} hitSlop={10} style={styles.close} accessibilityRole="button" accessibilityLabel={label} testID={testID}>
-      <Icon name="close" size="md" color={colors.textSecondary} />
+    <Pressable onPress={onClose} style={styles.closeTarget} accessibilityRole="button" accessibilityLabel={label} testID={testID}>
+      <View style={styles.close}>
+        <Icon name="close" size="md" color={colors.textSecondary} />
+      </View>
     </Pressable>
   );
 }
@@ -59,6 +61,8 @@ function createStyles(colors: ThemeColors) {
     title: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     subtitle: { fontSize: FS.label, color: colors.textTertiary, marginTop: 2 },
     srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
+    // The visible disc is 32; the touch target around it is the 44pt minimum.
+    closeTarget: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center', marginRight: -spacing.sm },
     close: {
       width: 32,
       height: 32,

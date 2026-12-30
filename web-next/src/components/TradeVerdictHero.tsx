@@ -120,18 +120,30 @@ export function FactRow({ label, color, summary, children, testId }: { label: st
   const hasBody = children != null && children !== false;
   return (
     <div className="glass-surface flex min-w-0 flex-col" data-testid={testId} style={{ borderRadius: "var(--radius-panel)" }}>
-      <button
-        type="button"
-        className="flex w-full min-w-0 items-start gap-3 px-3 py-2 text-left"
-        style={{ background: "none", border: 0, color: "inherit", minHeight: "var(--touch-target-min)", cursor: hasBody ? "pointer" : "default" }}
-        aria-expanded={hasBody ? open : undefined}
-        aria-controls={hasBody ? bodyId : undefined}
-        onClick={() => hasBody && setOpen((v) => !v)}
-      >
-        <span className="w-12 shrink-0 pt-0.5 text-caption font-extrabold " style={{ color, letterSpacing: "var(--letter-spacing-badge)" }}>{label}</span>
-        <span className="min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-primary)" }}>{summary}</span>
-        {hasBody ? <span aria-hidden="true" className="shrink-0 text-caption" style={{ color: "var(--color-text-muted)" }}><Icon name={open ? "chevron-up" : "chevron-down"} size="sm" /></span> : null}
-      </button>
+      {(() => {
+        const head = (
+          <>
+            <span className="w-12 shrink-0 pt-0.5 text-caption font-extrabold " style={{ color, letterSpacing: "var(--letter-spacing-badge)" }}>{label}</span>
+            <span className="min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-primary)" }}>{summary}</span>
+            {hasBody ? <span aria-hidden="true" className="shrink-0 text-caption" style={{ color: "var(--color-text-muted)" }}><Icon name={open ? "chevron-up" : "chevron-down"} size="sm" /></span> : null}
+          </>
+        );
+        // A row with nothing to open is plain text, never an inert button in the tab order.
+        return hasBody ? (
+          <button
+            type="button"
+            className="flex w-full min-w-0 items-start gap-3 px-3 py-2 text-left"
+            style={{ background: "none", border: 0, color: "inherit", minHeight: "var(--touch-target-min)", cursor: "pointer" }}
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {head}
+          </button>
+        ) : (
+          <div className="flex w-full min-w-0 items-start gap-3 px-3 py-2 text-left" style={{ minHeight: "var(--touch-target-min)" }}>{head}</div>
+        );
+      })()}
       {hasBody ? (
         <Collapse open={open}>
           <div id={bodyId} className="flex flex-col gap-2 px-3 pb-3 text-sm" style={{ color: "var(--color-text-secondary)" }}>{children}</div>

@@ -196,7 +196,7 @@ export function AlertRow({ alert, onOpen }: { alert: AlertItem; onOpen: (alert: 
       <AccentCard accent={alert.read ? "var(--color-border-strong)" : accent} compact className="relative" style={rowStyle}>
         {body}
         <a
-          href={alert.link ?? "#"}
+          href={alert.link as string}
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => onOpen(alert)}
@@ -207,19 +207,18 @@ export function AlertRow({ alert, onOpen }: { alert: AlertItem; onOpen: (alert: 
     );
   }
 
+  // No article to open: the whole row marks the alert read. Same "stretched" layout as the link row: the row's own button is a
+  // sibling overlay, so the player chip is not nested inside another button (invalid, and its taps / Enter would also fire the row's).
   return (
-    <AccentCard accent={alert.read ? "var(--color-border-strong)" : accent} compact style={rowStyle}>
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={() => onOpen(alert)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") onOpen(alert);
-      }}
-      className="block cursor-pointer"
-    >
+    <AccentCard accent={alert.read ? "var(--color-border-strong)" : accent} compact className="relative" style={rowStyle}>
       {body}
-    </div>
+      <button
+        type="button"
+        onClick={() => onOpen(alert)}
+        aria-label={alert.read ? `${alert.title ?? "Alert"}, read` : `Mark as read: ${alert.title ?? "alert"}`}
+        className="absolute inset-0 cursor-pointer"
+        style={{ background: "transparent", border: 0 }}
+      />
     </AccentCard>
   );
 }

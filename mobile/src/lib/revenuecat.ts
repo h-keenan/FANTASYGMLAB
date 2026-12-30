@@ -8,7 +8,18 @@ import Purchases, {
 } from 'react-native-purchases';
 
 import { env } from './env';
-import type { IntroEligibility } from './freeTrial';
+import { supabase } from './supabase';
+import {
+  IDENTITY_FAILED_MESSAGE,
+  ensureIdentity,
+  followUpAfterSync,
+  requestPurchaseSync,
+  shouldSyncPurchases,
+  syncWithRetry,
+  type PurchaseFollowUp,
+  type SyncOutcome,
+} from './purchaseSync';
+import { resolveEligibility, type IntroEligibility } from './freeTrial';
 import {
   FREE,
   FRONT_OFFICE,
@@ -71,15 +82,61 @@ export function scheduleRevenueCatConfigure(): void {
   InteractionManager.runAfterInteractions(() => configureRevenueCat());
 }
 
-/** Attach the signed-in Supabase user id so RevenueCat and our backend agree on identity. */
-export async function identifyRevenueCatUser(supabaseUserId: string): Promise<void> {
-  if (!(await settled())) return;
-  await Purchases.logIn(supabaseUserId);
+// The signed-in Supabase user the SDK must be logged in as. A purchase made under any other id (the SDK's anonymous
+// one, before logIn finished) can never be matched to the account, so purchase and restore check this first.
+let wantedUserId: string | null = null;
+
+/** true once the SDK's user id is the signed-in user (retrying logIn); true when nobody is signed in or the SDK is off. */
+export async function ensureRevenueCatIdentity(): Promise<boolean> {
+  if (!wantedUserId) return true;
+  if (!(await settled())) return true;
+  return ensureIdentity({
+    expected: wantedUserId,
+    getAppUserID: () => Purchases.getAppUserID(),
+    logIn: (id) => Purchases.logIn(id),
+  });
+}
+
+/** Attach the signed-in Supabase user id so RevenueCat and our backend agree on identity. Resolves true once it is verified. */
+export async function identifyRevenueCatUser(supabaseUserId: string): Promise<boolean> {
+  wantedUserId = supabaseUserId;
+  return ensureRevenueCatIdentity();
 }
 
 export async function signOutRevenueCatUser(): Promise<void> {
+  wantedUserId = null;
   if (!(await settled())) return;
   await Purchases.logOut();
+}
+
+/**
+ * Ask the server to re-read THIS signed-in user's entitlements from RevenueCat and apply them (supabase/functions/
+ * sync-purchases). The server never trusts the client about the plan; this is only a nudge for when the store charged
+ * but the webhook has not landed or never will (sandbox purchase in live mode, a transfer between accounts).
+ */
+export async function syncPurchasesNow(): Promise<SyncOutcome> {
+  return syncWithRetry(async () => {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return { reached: false, isPro: false, reason: 'signed_out' };
+    return requestPurchaseSync({
+      supabaseUrl: env.supabaseUrl,
+      anonKey: env.supabaseAnonKey,
+      accessToken: token,
+      fetchFn: (url, init) => fetch(url, init),
+    });
+  });
+}
+
+/** App start / foreground: when the store says Pro but the server says Free, sync once. Returns true if it changed anything. */
+export async function syncPurchasesIfStoreSaysPro(serverPlan: string | null | undefined): Promise<boolean> {
+  try {
+    const storeTier = await getEntitlementTier();
+    if (!shouldSyncPurchases({ storeTier, serverPlan })) return false;
+    return (await syncPurchasesNow()).isPro;
+  } catch {
+    return false;
+  }
 }
 
 /** The current entitlement tier ('free' | 'pro' | 'front_office'), resolved
@@ -122,7 +179,7 @@ export async function getCurrentOffering(): Promise<PurchasesOffering | null> {
  */
 export async function getIntroEligibility(productIds: string[]): Promise<Record<string, IntroEligibility>> {
   if (productIds.length === 0 || !(await settled())) return {};
-  try {
+  const read = async (): Promise<Record<string, IntroEligibility>> => {
     const result = await Purchases.checkTrialOrIntroductoryPriceEligibility(productIds);
     const out: Record<string, IntroEligibility> = {};
     for (const id of productIds) {
@@ -130,15 +187,15 @@ export async function getIntroEligibility(productIds: string[]): Promise<Record<
       out[id] =
         status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE
           ? 'eligible'
-          : status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE ||
-              status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_NO_INTRO_OFFER_EXISTS
+          : status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE
             ? 'ineligible'
-            : 'unknown';
+            : status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_NO_INTRO_OFFER_EXISTS
+              ? 'no_offer'
+              : 'unknown';
     }
     return out;
-  } catch {
-    return {};
-  }
+  };
+  return resolveEligibility(read);
 }
 
 /** ISO end of an in-progress store trial (active entitlement in a TRIAL period), else null. */
@@ -169,6 +226,8 @@ export interface PurchaseOutcome {
    * purchase this app can currently offer — exposed for forward
    * compatibility once Front Office products exist. */
   tier?: EntitlementTier;
+  /** Set when the store charge went through: whether Pro is unlocked on the server, still unlocking (retry), or locked. */
+  followUp?: PurchaseFollowUp;
 }
 
 /** Buy a package and report a plain outcome — callers don't need to know RevenueCat's error shape. */
@@ -176,10 +235,16 @@ export async function purchasePackage(pack: PurchasesPackage): Promise<PurchaseO
   if (!(await settled())) {
     return { purchased: false, cancelled: false, errorMessage: 'Purchases are not available on this build.' };
   }
+  // Never charge a purchase that cannot be matched to the account.
+  if (!(await ensureRevenueCatIdentity())) {
+    return { purchased: false, cancelled: false, errorMessage: IDENTITY_FAILED_MESSAGE };
+  }
   try {
     const { customerInfo } = await Purchases.purchasePackage(pack);
     const tier = resolveEntitlementTier(customerInfo);
-    return { purchased: isAtLeast(tier, PRO), cancelled: false, tier };
+    // The store charged. Whatever the SDK's own view says, ask the server to confirm (or apply) the plan.
+    const followUp = followUpAfterSync(await syncPurchasesNow());
+    return { purchased: isAtLeast(tier, PRO) || followUp === 'unlocked', cancelled: false, tier, followUp };
   } catch (e) {
     const error = e as PurchasesError;
     if (error.code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) {
@@ -189,11 +254,21 @@ export async function purchasePackage(pack: PurchasesPackage): Promise<PurchaseO
   }
 }
 
-/** Re-sync entitlement state without a purchase — used after "Restore purchases". */
-export async function restorePurchases(): Promise<boolean> {
-  if (!(await settled())) return false;
+export interface RestoreOutcome {
+  /** The store says this Apple ID / Google account has Pro. */
+  active: boolean;
+  /** Only when active: the server now says Pro, is still unlocking, or stays locked. */
+  followUp: PurchaseFollowUp | null;
+}
+
+/** Re-sync entitlement state without a purchase: the "Restore purchases" button. */
+export async function restorePurchases(): Promise<RestoreOutcome> {
+  if (!(await settled())) return { active: false, followUp: null };
+  if (!(await ensureRevenueCatIdentity())) throw new Error(IDENTITY_FAILED_MESSAGE);
   const info = await Purchases.restorePurchases();
-  return isAtLeast(resolveEntitlementTier(info), PRO);
+  const active = isAtLeast(resolveEntitlementTier(info), PRO);
+  if (!active) return { active: false, followUp: null };
+  return { active: true, followUp: followUpAfterSync(await syncPurchasesNow()) };
 }
 
 /**

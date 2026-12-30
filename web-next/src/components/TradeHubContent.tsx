@@ -4,7 +4,7 @@ import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import { useHeaderContext } from "@/lib/headerContext";
 import Link from "next/link";
 import { ButtonLink } from "@/components/Button";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import type { TradeHubResponse } from "@/lib/api";
 import { useExperienceCopy } from "@/context/ExperienceLevelContext";
@@ -74,7 +74,10 @@ export function TradeHubContent({
   data,
   lens = "Dynasty",
   highlightPlayerId,
+  refreshNotice,
 }: {
+  /** The "could not refresh" strip the page shows while the last good board stays on screen. */
+  refreshNotice?: ReactNode;
   leagueId: string;
   leagueName: string;
   data: TradeHubResponse;
@@ -151,6 +154,7 @@ export function TradeHubContent({
           />
         </div>
       </div>
+      {refreshNotice}
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block text-xs" /> : null}
       {viewMode === "all_trades" ? (
         <AllTradesSection key={`${data.team_strategy}-${lens}`} leagueId={leagueId} leagueName={leagueName} strategy={data.team_strategy} lens={lens} />

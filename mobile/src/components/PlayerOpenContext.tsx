@@ -5,6 +5,7 @@ import PressableScale from './PressableScale';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { stubPlayer } from '../lib/playerQuickView';
 import type { PlayerRef } from '../lib/playerAnatomy';
+import { currentLeagueContext } from '../navigation/navigationRef';
 import { canOpenPlayer, playerOpenLabel, PLAYER_TAP_MIN } from '../lib/playerTap';
 
 /**
@@ -33,7 +34,8 @@ export function usePlayerOpener(): (player: PlayerRef) => void {
     (player: PlayerRef) => {
       if (!canOpenPlayer(player)) return;
       if (custom) return custom(player);
-      openPlayer(stubPlayer({ player_id: String(player.id), name: player.name, position: player.position ?? null, team: player.team ?? null }));
+      // The league of the page the tap happens on (when it has one), so the sheet's league actions match what the user is looking at.
+      openPlayer(stubPlayer({ player_id: String(player.id), name: player.name, position: player.position ?? null, team: player.team ?? null }), currentLeagueContext() ?? undefined);
     },
     [custom, openPlayer],
   );

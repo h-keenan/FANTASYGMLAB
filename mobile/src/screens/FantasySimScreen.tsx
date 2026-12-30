@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -90,9 +90,14 @@ export default function FantasySimScreen({ route, navigation }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [picked, setPicked] = useState('');
   const [hasSavedPick, setHasSavedPick] = useState(false);
+  // "Change team" opened the picker: no forecast read may run (and replace it) until a team is chosen.
+  const [choosing, setChoosing] = useState(false);
+  // The forecast on screen when "Change team" opened the picker, so Cancel can bring it straight back.
+  const resumePhase = useRef<Phase | null>(null);
   const choiceKey = simTeamChoiceKey(leagueId);
 
   useEffect(() => {
+    if (choosing) return undefined;
     let cancelled = false;
     (async () => {
       const rosterId = picked || (await userStorage.get(choiceKey)) || '';
@@ -125,7 +130,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, attempt, picked, choiceKey]);
+  }, [leagueId, attempt, picked, choiceKey, choosing]);
 
   const refresh = () => {
     setPhase({ kind: 'loading' });
@@ -163,6 +168,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
   if (phase.kind === 'error') {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
+        <GridBackground />
         <ErrorState title="Couldn't load your season forecast" message={phase.message} onRetry={refresh} />
       </View>
     );
@@ -184,20 +190,37 @@ export default function FantasySimScreen({ route, navigation }: Props) {
     const copy = simUnavailableCopy();
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
+        <GridBackground />
         <EmptyState icon="flask-outline" title={copy.title} subtitle={copy.subtitle} />
       </View>
     );
   }
   if (phase.kind === 'pick') {
     return shell(
+      <View style={styles.stack}>
       <LeagueTeamPicker
         leagueId={leagueId}
         onPick={(rosterId) => {
           userStorage.set(choiceKey, rosterId).catch(() => {});
+          resumePhase.current = null;
           setPhase({ kind: 'loading' });
           setPicked(rosterId);
+          setChoosing(false);
         }}
-      />,
+      />
+      {choosing && resumePhase.current ? (
+        <Button
+          label="Cancel"
+          variant="ghost"
+          onPress={() => {
+            const back = resumePhase.current;
+            resumePhase.current = null;
+            setChoosing(false);
+            if (back) setPhase(back);
+          }}
+        />
+      ) : null}
+      </View>,
     );
   }
   if (phase.kind === 'problem') {
@@ -287,9 +310,9 @@ export default function FantasySimScreen({ route, navigation }: Props) {
           label={SIM_TEAM_PICK.change}
           variant="ghost"
           onPress={() => {
-            userStorage.remove(choiceKey).catch(() => {});
-            setPicked('');
-            setHasSavedPick(false);
+            // The saved team stays until a new one is chosen (the picker writes it); Cancel keeps it.
+            resumePhase.current = phase;
+            setChoosing(true);
             setPhase({ kind: 'pick' });
           }}
         />
@@ -308,7 +331,7 @@ function createStyles(colors: ThemeColors) {
     root: { flex: 1, backgroundColor: 'transparent' },
     container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
-    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background, padding: spacing.xl },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
     stack: { gap: spacing.md },
     stackTight: { gap: spacing.xs },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

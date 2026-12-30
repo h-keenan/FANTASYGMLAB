@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import HoldWhileClosing from './HoldWhileClosing';
 import AccentCard from './AccentCard';
 import { SimAchievementsModule } from './SimAchievements';
 import type { SimAchievementsPayload } from '../lib/simAchievements';
@@ -62,9 +63,11 @@ import {
   simOverLimitNote,
 } from '../lib/simGame';
 import { playerSurname } from '../lib/playerNameDisplay';
+import RefreshFailedStrip from './RefreshFailedStrip';
+import { LOAD_LOADING, loadFailed, loadRetrying, loadSucceeded, type LoadState } from '../lib/loadState';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
-import { FS } from '../theme';
+import { FS, spacing, radii } from '../theme';
 type Busy = 'start' | 'pick' | 'auto' | 'season' | null;
 
 /**
@@ -77,13 +80,16 @@ export function SimGameOffseason({ ctx, onTrade, onTeam }: { ctx: SimCtx; onTrad
   const { gameId, call } = ctx;
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
-  const [off, setOff] = useState<SimOffseason | null>(null);
-  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  // The offseason read with the rule that a failed re-read never replaces what is on screen (lib/loadState.ts). `boardPos` is the
+  // position filter the loaded rookie board was read for: if the read for a newly picked filter fails, the old filter's rows
+  // are not shown as that filter's (see RookieStage).
+  const [load, setLoad] = useState<LoadState<{ off: SimOffseason; boardPos: SimPos | '' }>>(LOAD_LOADING);
   const [pos, setPos] = useState<SimPos | ''>('');
   const [busy, setBusy] = useState<Busy>(null);
   const [years, setYears] = useState<SimDynastyYear[]>([]);
   const [achievements, setAchievements] = useState<SimAchievementsPayload | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const off = load.status === 'ready' ? load.data.off : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -91,15 +97,11 @@ export function SimGameOffseason({ ctx, onTrade, onTeam }: { ctx: SimCtx; onTrad
       .getSimOffseason(gameId, pos)
       .then((body) => {
         if (cancelled) return;
-        if (body.offseason) {
-          setOff(body.offseason);
-          setState('ready');
-        } else {
-          setState('error');
-        }
+        const next = body.offseason;
+        setLoad((cur) => (next ? loadSucceeded({ off: next, boardPos: pos }) : loadFailed(cur, 'Check your connection and try again.')));
       })
       .catch(() => {
-        if (!cancelled) setState('error');
+        if (!cancelled) setLoad((cur) => loadFailed(cur, 'Check your connection and try again.'));
       });
     return () => {
       cancelled = true;
@@ -127,16 +129,23 @@ export function SimGameOffseason({ ctx, onTrade, onTeam }: { ctx: SimCtx; onTrad
 
   const apply = useCallback(
     (body: SimOffseasonResponse) => {
-      if (body.offseason) setOff(body.offseason);
+      const next = body.offseason;
+      // An action's answer updates the stage, but it was not read for the picked filter: a board that failed to load for that filter stays flagged (its own re-read, started below by the bump, clears it).
+      if (next) setLoad((cur) => (cur.status === 'ready' ? { ...loadSucceeded({ off: next, boardPos: cur.data.boardPos }), refreshFailed: cur.refreshFailed } : cur));
       if (body.game) ctx.setGame(body.game);
       ctx.bump();
     },
     [ctx],
   );
 
+  const running = useRef(false);
   async function run(kind: Exclude<Busy, null>, fn: () => Promise<SimOffseasonResponse>, message?: (body: SimOffseasonResponse) => string) {
+    // A second tap while one step is still running does nothing (the buttons only disable after a render).
+    if (running.current) return;
+    running.current = true;
     setBusy(kind);
     const body = await call(fn);
+    running.current = false;
     setBusy(null);
     if (body) {
       apply(body);
@@ -145,7 +154,7 @@ export function SimGameOffseason({ ctx, onTrade, onTeam }: { ctx: SimCtx; onTrad
     }
   }
 
-  if (state === 'loading' && !off) {
+  if (load.status === 'loading') {
     return (
       <View style={common.stack}>
         <SkeletonCard rows={3} />
@@ -153,23 +162,28 @@ export function SimGameOffseason({ ctx, onTrade, onTeam }: { ctx: SimCtx; onTrad
       </View>
     );
   }
-  if (state === 'error' || !off) {
+  if (load.status === 'error' || !off) {
     return (
       <ErrorState
         title={SIM_LOAD_ERROR.offseason}
-        message="Check your connection and try again."
+        message={load.status === 'error' ? load.message : undefined}
         onRetry={() => {
-          setState('loading');
+          setLoad(LOAD_LOADING);
           setAttempt((n) => n + 1);
         }}
       />
     );
   }
+  const retryRead = () => {
+    setLoad((cur) => loadRetrying(cur));
+    setAttempt((n) => n + 1);
+  };
 
   const steps = offseasonStepper(simOffseasonSteps(off.stage));
 
   return (
     <View style={common.stack} testID="offseason">
+      {load.refreshFailed ? <RefreshFailedStrip onRetry={retryRead} /> : null}
       <OffseasonHero off={off} steps={steps} />
 
       {years.length > 0 && off.stage === 'review' ? <SimDynastyStrip years={years} /> : null}
@@ -183,6 +197,8 @@ export function SimGameOffseason({ ctx, onTrade, onTeam }: { ctx: SimCtx; onTrad
           ctx={ctx}
           pos={pos}
           setPos={setPos}
+          boardStale={load.refreshFailed && load.data.boardPos !== pos}
+          onRetryBoard={retryRead}
           busy={busy}
           onPick={(player) => run('pick', () => api.pickSimRookie(gameId, player.id), (b) => `Drafted ${player.name}.${(b.made?.length ?? 0) > 1 ? ' The AI picks ran up to your next turn.' : ''}`)}
         />
@@ -200,7 +216,7 @@ function OffseasonHero({ off, steps }: { off: SimOffseason; steps: OffseasonStep
   return (
     <AccentCard accent={colors.accent} compact>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-        <AppText style={{ flexShrink: 1, fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary }} numberOfLines={1}>{simOffseasonHeading(off)}</AppText>
+        <AppText style={{ flexShrink: 1, fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary }} accessibilityRole="header">{simOffseasonHeading(off)}</AppText>
         <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>
           Next: season {off.season_no + 1}/{off.seasons} · {off.year}
         </AppText>
@@ -215,7 +231,7 @@ function OffseasonHero({ off, steps }: { off: SimOffseason; steps: OffseasonStep
                   style={{
                     width: 28,
                     height: 28,
-                    borderRadius: 14,
+                    borderRadius: radii.md,
                     alignItems: 'center',
                     justifyContent: 'center',
                     backgroundColor: `${color}22`,
@@ -230,7 +246,7 @@ function OffseasonHero({ off, steps }: { off: SimOffseason; steps: OffseasonStep
                   {step.short}
                 </AppText>
               </View>
-              {i < steps.length - 1 ? <View style={{ flex: 1, height: 1, marginHorizontal: 4, marginBottom: 14, backgroundColor: step.state === 'done' ? colors.success : colors.borderStrong, opacity: step.state === 'done' ? 0.7 : 0.4 }} /> : null}
+              {i < steps.length - 1 ? <View style={{ flex: 1, height: 1, marginHorizontal: spacing.xs, marginBottom: 14, backgroundColor: step.state === 'done' ? colors.success : colors.borderStrong, opacity: step.state === 'done' ? 0.7 : 0.4 }} /> : null}
             </View>
           );
         })}
@@ -256,7 +272,7 @@ function ReviewStage({ off, ctx, years }: { off: SimOffseason; ctx: SimCtx; year
   const [notice, setNotice] = useState(false);
   return (
     <>
-      {notice ? <SimGeneratedNoticeSheet onClose={() => setNotice(false)} /> : null}
+      <HoldWhileClosing>{notice ? <SimGeneratedNoticeSheet onClose={() => setNotice(false)} /> : null}</HoldWhileClosing>
       {last && lastYear ? (
         <SimCollapse
           title={simSeasonText(last)}
@@ -290,7 +306,7 @@ function ReviewStage({ off, ctx, years }: { off: SimOffseason; ctx: SimCtx; year
         title="Retirements"
         icon="retire"
         parts={offseasonRetireParts(retired)}
-        tone={yours.length ? 'danger' : 'muted'}
+        tone={yours.length ? 'warning' : 'muted'}
         defaultOpen={yours.length > 0}
         testID="off-retired"
       >
@@ -298,11 +314,11 @@ function ReviewStage({ off, ctx, years }: { off: SimOffseason; ctx: SimCtx; year
           <AppText style={common.muted}>No notable retirements this year.</AppText>
         ) : (
           retired.map((r) => (
-            <View key={r.id} style={[common.rowBetween, common.divider, { paddingVertical: 8 }]}>
+            <View key={r.id} style={[common.rowBetween, common.divider, { paddingVertical: spacing.sm }]}>
               <View style={common.grow}>
                 <CompactPlayerCard player={simPlayerAnatomyRef(r)} detail={r.age != null ? `age ${r.age}` : null} testID="retiree-player" />
               </View>
-              {r.is_yours ? <SimToneBadge label="Yours" tone="danger" /> : null}
+              {r.is_yours ? <SimToneBadge label="Yours" tone="warning" /> : null}
             </View>
           ))
         )}
@@ -353,7 +369,7 @@ function ReviewStage({ off, ctx, years }: { off: SimOffseason; ctx: SimCtx; year
           <AppText style={common.muted}>You traded them all away. You can still trade for picks before the draft starts.</AppText>
         ) : (
           mine.map((row) => (
-            <View key={row.pick} style={[common.rowBetween, common.divider, { paddingVertical: 8 }]}>
+            <View key={row.pick} style={[common.rowBetween, common.divider, { paddingVertical: spacing.sm }]}>
               <AppText style={[common.bodyStrong, common.grow]}>{simRookiePickLine(row)}</AppText>
               {row.traded ? <SimToneBadge label="Traded for" tone="accent" /> : null}
             </View>
@@ -372,6 +388,8 @@ function RookieStage({
   ctx,
   pos,
   setPos,
+  boardStale,
+  onRetryBoard,
   busy,
   onPick,
 }: {
@@ -379,6 +397,9 @@ function RookieStage({
   ctx: SimCtx;
   pos: SimPos | '';
   setPos: (pos: SimPos | '') => void;
+  /** The read for the picked position failed, so `off.draft.available` is another filter's rows. */
+  boardStale: boolean;
+  onRetryBoard: () => void;
   busy: Busy;
   onPick: (player: SimGamePlayer) => void;
 }) {
@@ -413,7 +434,7 @@ function RookieStage({
   return (
     <>
       {classChip ? <SimRookieNoticeGate gameId={ctx.gameId} /> : null}
-      {notice ? <SimGeneratedNoticeSheet onClose={() => setNotice(false)} /> : null}
+      <HoldWhileClosing>{notice ? <SimGeneratedNoticeSheet onClose={() => setNotice(false)} /> : null}</HoldWhileClosing>
       <AppText style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} accessibilityLiveRegion="polite" testID="rookie-clock">{simRookieClockLine(d)}</AppText>
       <CompactModule
         id="rookie.clock"
@@ -424,7 +445,7 @@ function RookieStage({
         parts={simRookieSummaryParts(d, toMake)}
         preview={<SimRosterStrip roster={rosterPlayers} slots={ctx.game.settings.slots} rosterLimit={ctx.game.settings.roster_limit} bench={ctx.game.settings.bench} onOpen={ctx.openPlayer} />}
         action={
-          d.your_turn && d.available[0] ? (
+          d.your_turn && d.available[0] && !boardStale ? (
             <Button size="sm" label={`Draft ${playerSurname(d.available[0].name)}`} loading={busy === 'pick'} disabled={busy !== null && busy !== 'pick'} onPress={() => onPick(d.available[0])} />
           ) : null
         }
@@ -436,7 +457,7 @@ function RookieStage({
             <AppText style={common.muted}>You have no picks in this draft.</AppText>
           ) : (
             mine.map((row) => (
-              <View key={row.pick} style={[common.rowBetween, common.divider, { paddingVertical: 8 }]}>
+              <View key={row.pick} style={[common.rowBetween, common.divider, { paddingVertical: spacing.sm }]}>
                 <AppText style={[common.bodyStrong, common.grow]}>{simRookiePickLine(row)}</AppText>
                 {row.made ? <SimToneBadge label={row.made.pos} tone="success" /> : d.on_clock?.pick === row.pick ? <SimToneBadge label="On the clock" tone="accent" /> : null}
               </View>
@@ -453,7 +474,9 @@ function RookieStage({
           active={pos}
           onChange={(key) => setPos(key as SimPos | '')}
         />
-        {d.available.length === 0 ? (
+        {boardStale ? (
+          <ErrorState compact title="Could not load these rookies" message="Check your connection and try again." onRetry={onRetryBoard} />
+        ) : d.available.length === 0 ? (
           <EmptyState icon="people-outline" title="No rookies left that match" subtitle="Try a different position." />
         ) : (
           <View>
@@ -501,6 +524,9 @@ function CutdownStage({ off, ctx, onTrade, onTeam }: { off: SimOffseason; ctx: S
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const teamId = game.you?.team_id;
   const [roster, setRoster] = useState<SimTeamRosterResponse | null>(null);
+  // The roster read failed (nothing to show yet): said with Retry, never a loading skeleton that never ends.
+  const [rosterFailed, setRosterFailed] = useState(false);
+  const [rosterAttempt, setRosterAttempt] = useState(0);
   const picks = useSimPicks(ctx);
   const r = off.roster;
 
@@ -510,20 +536,30 @@ function CutdownStage({ off, ctx, onTrade, onTeam }: { off: SimOffseason; ctx: S
     api
       .getSimGameTeam(gameId, teamId)
       .then((body) => {
-        if (!cancelled && !body.reason) setRoster(body);
+        if (cancelled) return;
+        if (body.reason) setRosterFailed(true);
+        else {
+          setRosterFailed(false);
+          setRoster(body);
+        }
       })
       .catch(() => {
-        /* the summary above still works */
+        // The summary above still works; the list says it did not load.
+        if (!cancelled) setRosterFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [gameId, teamId, ctx.tick]);
+  }, [gameId, teamId, ctx.tick, rosterAttempt]);
 
   async function cut(player: SimGamePlayer) {
     const body = await call(() => api.cutSimPlayer(gameId, player.id));
     if (body) {
       ctx.notify(`Cut ${player.name}.`, 'success');
+      ctx.bump();
+      await ctx.reloadGame();
+    } else {
+      // The failure itself was already announced; refetch so the list shows what the server really has.
       ctx.bump();
       await ctx.reloadGame();
     }
@@ -572,7 +608,18 @@ function CutdownStage({ off, ctx, onTrade, onTeam }: { off: SimOffseason; ctx: S
             <SimDraftIconButton icon="shirt-outline" size={36} width={36} label="Open Team tab" onPress={onTeam} />
           </View>
         ) : null}
-        {players.length === 0 ? (
+        {players.length === 0 && rosterFailed ? (
+          <EmptyState
+            icon="people-outline"
+            title="Could not load your roster"
+            subtitle="Check your connection and try again."
+            actionLabel="Try again"
+            onPressAction={() => {
+              setRosterFailed(false);
+              setRosterAttempt((n) => n + 1);
+            }}
+          />
+        ) : players.length === 0 ? (
           <SkeletonList label="your roster" count={5} />
         ) : (
           players.map((player) => (

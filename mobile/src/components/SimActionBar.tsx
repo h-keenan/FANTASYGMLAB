@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AppText from './AppText';
 import TabIcon from './TabIcon';
 import BottomPill from './BottomPill';
+import FrostedBackdrop from './FrostedBackdrop';
 import Button from './Button';
 import type { SimCtx } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -14,7 +15,7 @@ import { isSelectionAction, simAdvanceChip, simFooterTabs, simPillPlan, type Pil
 import type { SimTab } from '../lib/simGameFlow';
 import { shortPlayerName } from '../lib/playerNameDisplay';
 import { simAdvanceLabel } from '../lib/simGame';
-import { simAdvanceState, simLineupIssues, type SimZeroStarter } from '../lib/simLayout';
+import { simAdvanceButtonLabel, simAdvanceState, simLineupIssues, type SimZeroStarter } from '../lib/simLayout';
 import { BAR_METRICS } from '../lib/bottomBarMetrics';
 import { useDialog } from './DialogHost';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -80,6 +81,7 @@ export default function SimActionBar({ ctx, paywalled, advancing, onAdvance, onS
     : null;
   return (
     <View style={styles.bar} testID="sim-action-bar">
+      <FrostedBackdrop radius={radii.lg} />
       {/* No standing "will score 0" line here (web's phone pill hides it too): it came and went with every lineup refetch, resizing the pill
           around each Advance. The same text is shown once, in the confirm Alert, when Advance is tapped. */}
       {state.reason && !paywalled ? (
@@ -106,7 +108,7 @@ export default function SimActionBar({ ctx, paywalled, advancing, onAdvance, onS
             <Button label="Go Pro to continue" variant="primary" size="sm" onPress={onGoPro} />
           ) : (
             <Button
-              label={game.phase === 'playoffs' ? 'Play round' : `Advance ${state.label}`}
+              label={simAdvanceButtonLabel(game)}
               loading={advancing}
               disabled={state.blocked}
               onPress={tapAdvance}
@@ -132,13 +134,13 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.lg,
       borderWidth: 1,
       borderColor: colors.glassBorder,
-      backgroundColor: colors.glass,
+      backgroundColor: 'transparent', // FrostedBackdrop paints the fill, so page text never reads through the bar
     },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
     advance: { flex: 1, minWidth: 0 },
     simToLabel: { flexShrink: 0, fontSize: FS.caption, lineHeight: 14, fontWeight: '700', color: colors.textSecondary },
-    inline: { minWidth: 44, flexShrink: 0, height: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radii.md, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border },
-    simTo: { minWidth: 60, flexShrink: 0, height: 48, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border },
+    inline: { minWidth: 44, flexShrink: 0, height: 48, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radii.md, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border },
+    simTo: { minWidth: 60, flexShrink: 0, height: 48, paddingHorizontal: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border },
     reason: { fontSize: FS.caption, fontWeight: '700', color: colors.warning, textAlign: 'center' },
     srOnly: { height: 0, width: 0, opacity: 0 },
   });

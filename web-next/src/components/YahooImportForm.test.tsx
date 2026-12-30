@@ -37,7 +37,7 @@ const PREVIEW: EspnLeaguePreviewResponse = {
   diagnostics: { teams_found: 2, total_players_seen: 14, canonical_matched_count: 13, unmatched_count: 1, matched_rate: 0.93 },
   features: [
     { feature: "My Team", status: "available", note: "" },
-    { feature: "Waivers", status: "not_available", note: "Not available for Yahoo leagues yet." },
+    { feature: "Waivers", status: "not_available", note: "Not available for Yahoo leagues." },
   ],
 };
 const onLeagueChosen = vi.fn();
@@ -62,7 +62,7 @@ describe("Yahoo import in the Connect League flow", () => {
     vi.mocked(api.startYahooOAuth).mockResolvedValue({ ok: false, reason: "not_configured", message: "Connecting Yahoo isn't available right now." });
     openYahoo();
     fireEvent.click(screen.getByRole("button", { name: /about yahoo/i }));
-    expect(screen.getByText(/Waiver and trade suggestions aren't available for Yahoo leagues yet/)).toBeInTheDocument();
+    expect(screen.getByText(/Waiver and trade suggestions aren't available for Yahoo leagues/)).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Connect Yahoo" }));
     await waitFor(() => expect(api.startYahooOAuth).toHaveBeenCalledWith("web"));
     expect(await screen.findByText("Connecting Yahoo isn't available right now.")).toBeInTheDocument();
@@ -83,7 +83,7 @@ describe("Yahoo import in the Connect League flow", () => {
     openYahoo();
     fireEvent.click(await screen.findByRole("button", { name: /Sunday Funday/ }));
     await waitFor(() => expect(api.previewYahooLeague).toHaveBeenCalledWith(LEAGUE.league_key));
-    expect(await screen.findByText(/Not available for Yahoo leagues yet:/)).toBeInTheDocument();
+    expect(await screen.findByText(/Not available for Yahoo leagues:/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /Bye Week Bandits/ }));
     fireEvent.click(screen.getByRole("button", { name: /add this league/i }));
     await waitFor(() => expect(onLeagueChosen).toHaveBeenCalledWith(LEAGUE.league_key, "Sunday Funday"));

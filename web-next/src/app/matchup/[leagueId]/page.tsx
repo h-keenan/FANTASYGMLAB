@@ -9,7 +9,7 @@ import { useValuationLens } from "@/context/ValuationLensContext";
 import { useLiveMatchup } from "@/lib/useLiveMatchup";
 import { useSiblingTabPrefetch } from "@/lib/useSiblingTabPrefetch";
 import { MatchupContent } from "@/components/MatchupContent";
-import { ErrorState, reloadPage } from "@/components/ErrorState";
+import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 
@@ -26,7 +26,7 @@ export default function MatchupPage() {
   const ready = !authLoading && !!session && lensReady;
   // Hold the first fetch until the league type is known (see ValuationLensContext), so a redraft
   // league is requested once as Non-Dynasty, not once as Dynasty and again after detection.
-  const { matchup, error, refreshing, ageSeconds, refresh } = useLiveMatchup(leagueId, lens, ready);
+  const { matchup, error, refreshing, refreshFailed, ageSeconds, refresh } = useLiveMatchup(leagueId, lens, ready);
   useSiblingTabPrefetch(leagueId, lens, "matchup", ready && matchup !== null);
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export default function MatchupPage() {
 
   if (error || !matchup) {
     return (
-      <ErrorState message={error || "Could not load this week's matchup."} onRetry={reloadPage} />
+      <ErrorState message={error || "Could not load this week's matchup."} onRetry={refresh} />
     );
   }
 
@@ -53,6 +53,7 @@ export default function MatchupPage() {
       lens={lens}
       ageSeconds={ageSeconds}
       refreshing={refreshing}
+      refreshFailed={refreshFailed}
       onRefresh={refresh}
     />
   );

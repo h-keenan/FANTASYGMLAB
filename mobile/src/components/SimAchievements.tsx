@@ -25,7 +25,7 @@ import { Collapse } from './Presence';
 import { simStreakNumber } from '../lib/simMoments';
 import { ProgressFill } from './Motion';
 
-import { FS } from '../theme';
+import { FS, spacing } from '../theme';
 /** The lib names web CSS tokens; the app resolves the same semantic tokens from its theme. */
 export function useAchievementColor() {
   const { colors } = useThemeMode();
@@ -87,7 +87,7 @@ function Row({ a }: { a: SimAchievement }) {
         </View>
       ) : null}
       <Collapse open={open}>
-        <AppText style={[common.muted, { marginLeft: 48, marginBottom: 8, color: colors.textSecondary }]} testID="achievement-detail">
+        <AppText style={[common.muted, { marginLeft: 48, marginBottom: spacing.sm, color: colors.textSecondary }]} testID="achievement-detail">
           {simAchievementLine(a)}
           {a.unlocked && a.player ? <>{' ('}<SimPlayerNameTap player={a.player}>{a.player.name}</SimPlayerNameTap>{')'}</> : null}
         </AppText>

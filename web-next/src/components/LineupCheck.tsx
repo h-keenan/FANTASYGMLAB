@@ -8,6 +8,7 @@ import { TeamNameLink } from "@/components/TeamNameLink";
 import { SectionHeading } from "@/components/SectionHeading";
 import { TeamAvatar } from "@/components/TeamAvatar";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
+import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import { InfoMark } from "@/components/ui/InfoMark";
 import { ToneBadge } from "@/components/ToneBadge";
 import { ExpandRow, ExpandRowGroup } from "@/components/ui/ExpandRow";
@@ -95,7 +96,8 @@ function TeamRow({ team, leagueId, leagueName }: { team: LineupCheckTeam; league
             Starters they set
           </span>
           {team.starters.map((s, i) => (
-            <div key={`${s.player_id}-${i}`} className="flex items-center gap-2 text-sm">
+            // The whole row (photo, name, status, points) opens the player: one tab stop per player.
+            <PlayerTap key={`${s.player_id}-${i}`} player={{ id: s.player_id, name: s.name ?? "Unknown player", position: s.position, team: s.team }} className="flex w-full items-center gap-2 text-left text-sm">
               <PlayerAvatarSlot player={{ id: s.player_id, name: s.name ?? "Unknown player", position: s.position, team: s.team }} tier="row" />
               <span className="min-w-0 flex-1">
                 <span style={{ color: "var(--color-text-muted)" }}>{s.slot ? `${s.slot} ` : ""}</span>
@@ -106,7 +108,7 @@ function TeamRow({ team, leagueId, leagueName }: { team: LineupCheckTeam; league
               <span className="tabular-nums" style={{ color: "var(--color-text-secondary)" }}>
                 {formatPoints(s.points)}
               </span>
-            </div>
+            </PlayerTap>
           ))}
         </div>
       ) : null}

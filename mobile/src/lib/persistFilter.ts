@@ -16,8 +16,10 @@
  * and sign-out / account switch still clears it (clearAuthenticatedQueryCache).
  */
 
-/** Bump when persisted shape or this filter changes; old blobs are discarded. */
-export const PERSISTED_QUERY_CACHE_VERSION = '3';
+import { isLensGuessed } from './lensGuess.ts';
+
+/** Bump when persisted shape or this filter changes (4: league keys gained a lens segment); old blobs are discarded. */
+export const PERSISTED_QUERY_CACHE_VERSION = '4';
 
 const PERSISTED_LEAGUE_SEGMENTS = new Set(['dashboard', 'team-rankings', 'matchup', 'season-sim']);
 
@@ -31,5 +33,8 @@ export function shouldPersistQuery(query: DehydratableQuery): boolean {
   const key = query.queryKey;
   if (key[0] !== 'user' || typeof key[1] !== 'string' || key[1] === 'anonymous') return false;
   if (key.length === 3) return key[2] === 'me-plan';
-  return key.length === 5 && key[2] === 'league' && PERSISTED_LEAGUE_SEGMENTS.has(String(key[4]));
+  // ['user', id, 'league', leagueId, <segment>, <lens>]: the lens is part of the entry's identity.
+  if (!(key.length === 6 && key[2] === 'league' && PERSISTED_LEAGUE_SEGMENTS.has(String(key[4])))) return false;
+  // Read under a guessed lens (league detection failed): never persisted.
+  return !isLensGuessed(String(key[3]), String(key[5]));
 }

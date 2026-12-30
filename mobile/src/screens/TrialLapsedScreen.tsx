@@ -4,9 +4,9 @@ import Button from '../components/Button';
 import PressableScale from '../components/PressableScale';
 import { Ionicons } from '@expo/vector-icons';
 import AppText from '../components/AppText';
-import GridBackground from '../components/GridBackground';
+import AppBackground from '../components/AppBackground';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useHeaderHeight } from '@react-navigation/elements';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOrbClearance } from '../lib/orbLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -28,14 +28,15 @@ type Props = NativeStackScreenProps<RootStackParamList, 'TrialLapsed'>;
  */
 export default function TrialLapsedScreen({ navigation }: Props) {
   const orbClearance = useOrbClearance();
-  const headerHeight = useHeaderHeight();
+  // No navigation header on this modal, so the top safe area is this page's own to respect (status bar, notch, camera cutout).
+  const insets = useSafeAreaInsets();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
     <View style={styles.root}>
-      <GridBackground />
-      <View style={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance }]}>
+      <AppBackground />
+      <View style={[styles.content, { paddingTop: insets.top + spacing.sm, paddingBottom: orbClearance }]}>
         <PressableScale accessibilityRole="button" style={styles.closeButton} onPress={() => navigation.goBack()} hitSlop={8}>
           <AppText style={styles.closeButtonText}>Not now</AppText>
         </PressableScale>
@@ -60,7 +61,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: 'transparent' },
     content: { flex: 1, paddingHorizontal: spacing.lg, justifyContent: 'space-between' },
-    closeButton: { alignSelf: 'flex-end', paddingVertical: spacing.sm },
+    closeButton: { alignSelf: 'flex-end', minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
     closeButtonText: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
     body: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     icon: { marginBottom: spacing.sm },

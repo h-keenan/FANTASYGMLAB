@@ -1,4 +1,5 @@
 import { AdpCredit } from './AdpLine';
+import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutAnimation, Platform, Pressable, StyleSheet, UIManager, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -46,7 +47,10 @@ import { api } from '../lib/api';
 import { injuryTone } from '../lib/injuryDisplay';
 import { cleanInjuryLabel } from '../lib/playerAvailability';
 import { getLastLeague } from '../lib/lastLeague';
-import { isTradeAnalyzerRoute } from '../lib/tradeShortcuts';
+import { closeOverlaysThen } from '../lib/afterOverlays';
+import ErrorState from './ErrorState';
+import { toUserErrorMessage } from '../lib/errorMessages';
+import { getShowingTradesPane, isTradeAnalyzerRoute } from '../lib/tradeShortcuts';
 import { type ExplorerPlayer } from '../lib/percentileExplorer';
 import { overallRatingColor } from '../lib/percentile';
 import { resolvePlayerTier } from '../lib/playerTier';
@@ -64,9 +68,9 @@ import { rankLine, rookieBadge, tierOpportunityMismatchCaption, opportunityUsage
 import { queryKeys } from '../lib/queryKeys';
 import { isOnWaiverList } from '../lib/waiverHighlight';
 import { playerSubRatings } from '../lib/subRatings';
-import { navigationRef } from '../navigation/navigationRef';
+import { navigateInOpenTab, navigationRef } from '../navigation/navigationRef';
 import { nextSheetSnap, orderPlayerSheetTabs, peekSheetHeight, type SheetSnap } from '../lib/playerAnatomy';
-import { radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
+import { layout, radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
 import { SheetCloseButton } from './SheetChrome';
 
 type ExplorerTarget = { key: string; label: string };
@@ -108,7 +112,7 @@ export function Section({ title, icon, right, children }: { title: string; icon?
 function insideTradeAnalyzer(): boolean {
   if (!navigationRef.isReady()) return false;
   const route = navigationRef.getCurrentRoute();
-  return isTradeAnalyzerRoute(route?.name, (route?.params as { initialTab?: string } | undefined)?.initialTab);
+  return isTradeAnalyzerRoute(route?.name, getShowingTradesPane());
 }
 
 /** The Fantasy Sim's own tab contents inside the Player Quick View (see `simSections`). */
@@ -170,6 +174,8 @@ export default function PlayerQuickViewSheet({
   // The sim's own ids (generated rookies, DEF-<TEAM>, fixtures) are not Sleeper ids: they never hit the real endpoints.
   const remote = remoteProp && (!isSim || /^\d+$/.test(player.player_id));
   const [explorer, setExplorer] = useState<ExplorerTarget | null>(null);
+  const cancelLeave = useRef<(() => void) | null>(null);
+  // Not cancelled on unmount: closing the pop-ups unmounts this sheet, and the navigation it queued must still happen.
   const scoped = leagueScopedIdentity(request);
 
   const detailQuery = useQuery({
@@ -225,10 +231,12 @@ export default function PlayerQuickViewSheet({
   // "View on Waivers" only when this player really is on the league's waiver
   // list. Same query key/fn Dashboard uses, so the cache is shared.
   const waiverLeagueId = request.league?.leagueId ?? null;
+  // The same Value view as the screen this sheet was opened from: one lens per league, shared by every screen.
+  const { lens: waiverLens, lensReady: waiverLensReady } = useValuationLens(waiverLeagueId ?? '');
   const waiversQuery = useQuery({
-    queryKey: queryKeys.waivers(waiverLeagueId ?? ''),
-    queryFn: () => api.getLeagueWaivers(waiverLeagueId as string),
-    enabled: !!waiverLeagueId && request.sourceLabel !== 'Waivers',
+    queryKey: queryKeys.waivers(waiverLeagueId ?? '', waiverLens),
+    queryFn: () => api.getLeagueWaivers(waiverLeagueId as string, { lens: waiverLens }),
+    enabled: !!waiverLeagueId && waiverLensReady && request.sourceLabel !== 'Waivers',
     staleTime: 2 * 60 * 1000,
   });
   const waiversData = waiversQuery.data ?? null;
@@ -302,19 +310,24 @@ export default function PlayerQuickViewSheet({
       <SkeletonBlock height={90} />
     </View>
   ) : !remote || (isSim && (detailQuery.isError || !detail)) ? null : detailQuery.isError || !detail ? ( // a sim player's own tabs stand alone: the real record is a bonus there
-    <AppText style={styles.muted}>Couldn&apos;t load this player&apos;s detail right now.</AppText>
+    <ErrorState compact title="Couldn't load this player's detail" message={toUserErrorMessage(detailQuery.error, "This player's detail did not load.")} onRetry={() => void detailQuery.refetch()} />
   ) : null;
 
+  // Leaving for another page: close EVERY pop-up (this one and any it was opened from), wait until they are gone, then navigate.
+  // Closing only this sheet un-hid the one under it while the page changed, which froze iOS (lib/afterOverlays.ts).
+  const leaveQuickView = (go: () => void) => {
+    setExplorer(null);
+    cancelLeave.current?.();
+    cancelLeave.current = closeOverlaysThen(() => {
+      cancelLeave.current = null;
+      if (navigationRef.isReady()) go();
+    });
+  };
+
   const openWaivers = () => {
-    if (!request.league) return;
-    onClose();
-    if (navigationRef.isReady()) {
-      navigationRef.navigate('Waivers', {
-        leagueId: request.league.leagueId,
-        leagueName: request.league.leagueName,
-        playerId: player.player_id,
-      });
-    }
+    const league = request.league;
+    if (!league) return;
+    leaveQuickView(() => navigateInOpenTab('Waivers', { leagueId: league.leagueId, leagueName: league.leagueName, playerId: player.player_id }));
   };
 
   const openExplorerPlayer = (other: ExplorerPlayer) => {
@@ -326,18 +339,23 @@ export default function PlayerQuickViewSheet({
   };
 
   const openPlayerNews = () => {
-    onClose();
-    if (!navigationRef.isReady()) return;
     // With a league the full profile can open, so land on its News tab;
     // otherwise fall back to the player-filtered News screen.
-    if (target) navigationRef.navigate('PlayerDetail', { ...target, initialTab: 'news' });
-    else navigationRef.navigate('News', { playerId: player.player_id, playerName: name });
+    leaveQuickView(() => {
+      if (target) navigateInOpenTab('PlayerDetail', { ...target, initialTab: 'news' });
+      else navigateInOpenTab('News', { playerId: player.player_id, playerName: name });
+    });
   };
 
   const openFullProfile = () => {
     if (!target) return;
-    onClose();
-    if (navigationRef.isReady()) navigationRef.navigate('PlayerDetail', target);
+    leaveQuickView(() => navigateInOpenTab('PlayerDetail', target));
+  };
+
+  // Same destination as web's "Compare this player": the compare page with this player on one side.
+  const openCompare = () => {
+    if (!target) return;
+    leaveQuickView(() => navigateInOpenTab('PlayerCompare', target));
   };
 
   const shownBio = bio ? pqvBioForContext(bio, isSim) : null;
@@ -345,6 +363,11 @@ export default function PlayerQuickViewSheet({
 
   const tierIdentity = resolvePlayerTier(scoped.tier, isDark);
   const helpCopy = useExperienceCopy();
+  const helpLines = playerQuickViewHelpLines(helpCopy, {
+    value: !isSim && (player.score ?? resolved?.value_score ?? null) != null,
+    overall: overallRating != null,
+    tier: Boolean(scoped.tier),
+  });
   const mismatch = tierOpportunityMismatchCaption(scoped.tier, scoped.opportunityLabel);
   const usageCaption = opportunityUsageCaption(scoped.opportunityLabel, model?.usage_trend ?? null);
   const ranks = isSim ? null : rankLine(position, scoped.overallRank, scoped.positionRank);
@@ -358,6 +381,7 @@ export default function PlayerQuickViewSheet({
   // Peek -> full animates the header (avatar, tiles) with a layout animation; nothing jumps. Peek height is computed from the
   // content (compact header + pill row + one content line, lib/playerAnatomy peekSheetHeight), with a 65% first-paint fallback = PEEK_MIN_FRAC (no jump).
   const setSnap = (next: SheetSnap) => {
+    if (next === snap) return; // nothing changes, nothing is armed
     if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
     LayoutAnimation.configureNext(LayoutAnimation.create(240, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity));
     setSnapRaw(next);
@@ -370,6 +394,8 @@ export default function PlayerQuickViewSheet({
 
   const pqvTabs = useTabs({
     id: 'pqv',
+    settled: !loading,
+    resetKey: player.player_id,
     tabs: orderPlayerSheetTabs([
     {
       key: 'overview',
@@ -491,7 +517,7 @@ export default function PlayerQuickViewSheet({
     <>
     <SheetModal visible transparent animationType="fade" onRequestClose={explorer ? () => setExplorer(null) : onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close player quick view">
-        <SwipeDismissCard style={[styles.sheet, snap === 'peek' ? (peekPx != null ? { minHeight: peekPx, maxHeight: peekPx } : styles.sheetPeek) : styles.sheetFull]} onDismiss={onClose} testID="player-quick-view">
+        <SwipeDismissCard style={[styles.sheet, snap === 'peek' ? (peekPx != null ? { minHeight: peekPx, maxHeight: peekPx } : styles.sheetPeek) : styles.sheetFull]} showHandle={false} onDismiss={onClose} testID="player-quick-view">
           <View
             style={styles.grip}
             accessible
@@ -512,28 +538,24 @@ export default function PlayerQuickViewSheet({
           >
             <View style={styles.gripBar} />
           </View>
-          <SheetScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-            {/* Top bar: source label left, round close right (web .pqv-topbar). */}
-            <View style={styles.topBar}>
-              <AppText style={styles.kicker} numberOfLines={1}>
-                {request.sourceLabel ?? ''}
-              </AppText>
-              <SheetCloseButton label="Close" onClose={onClose} />
+          {/* Help mark and close sit on the name row at the sheet's right padding; no label row of their own. */}
+          <View style={styles.topActions} pointerEvents="box-none">
+            {helpLines.some(Boolean) && helpCopy.showsHelp ? (
+              <View style={styles.actionCell} pointerEvents="box-none">
+                <View style={styles.actionBacking} pointerEvents="none" />
+                <InfoMark label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'} beginnerOnly lines={helpLines} />
+              </View>
+            ) : null}
+            <View style={styles.actionCell} pointerEvents="box-none">
+              <View style={styles.actionBacking} pointerEvents="none" />
+            <SheetCloseButton label="Close" onClose={onClose} />
             </View>
-
+          </View>
+          <SheetScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <PlayerHero
-              info={
-                <InfoMark
-                  label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'}
-                  beginnerOnly
-                  lines={playerQuickViewHelpLines(helpCopy, {
-                    value: !isSim && (player.score ?? resolved?.value_score ?? null) != null,
-                    overall: overallRating != null,
-                    tier: Boolean(scoped.tier),
-                  })}
-                />
-              }
+              flat
               compact={snap === 'peek'}
+              reserveRight={layout.touchMin * 2 + spacing.sm}
               playerId={player.player_id}
               avatarId={remote ? player.player_id : null}
               tier={scoped.tier}
@@ -572,10 +594,9 @@ export default function PlayerQuickViewSheet({
             >
               {injuryPanel ? <InjuryPanel view={injuryPanel} open={injuryOpen} /> : null}
               {ranks || (realWorld.showDepthChartNote && model?.depth_chart_note) ? (
-                <View style={styles.footnote}>
-                  {ranks ? <AppText style={styles.rankLine}>{ranks}</AppText> : null}
-                  {realWorld.showDepthChartNote && model?.depth_chart_note ? <AppText style={styles.note}>{model.depth_chart_note}</AppText> : null}
-                </View>
+                <AppText style={styles.rankLine}>
+                  {[ranks, realWorld.showDepthChartNote ? model?.depth_chart_note : null].filter(Boolean).join(' · ')}
+                </AppText>
               ) : null}
               {showSignals ? (
                 <View style={styles.signalRow}>
@@ -620,7 +641,8 @@ export default function PlayerQuickViewSheet({
                 if (snap !== 'peek') return;
                 const { y, height } = e.nativeEvent.layout;
                 const next = Math.round(24 + y + height); // 24 = grip row above the scroller
-                setTabsBottom((cur) => (cur != null && Math.abs(cur - next) < 2 ? cur : next));
+                // Taken once, as the sheet opens: header content that arrives later (tags, injury, news) must not resize an open sheet.
+                setTabsBottom((cur) => cur ?? next);
               }}
             >{pqvTabs.bar}</View>
             {pqvTabs.panel}
@@ -633,7 +655,7 @@ export default function PlayerQuickViewSheet({
                   player={player}
                   leagueId={actionsLeague.leagueId}
                   leagueName={actionsLeague.leagueName}
-                  onNavigate={onClose}
+                  onNavigate={leaveQuickView}
                   hideAddToTrade={insideTradeAnalyzer()}
                 />
               ) : null}
@@ -642,6 +664,7 @@ export default function PlayerQuickViewSheet({
                   <Button label="View on Waivers" variant="secondary" onPress={openWaivers} style={styles.actionButton} />
                 ) : null}
                 {target && remote ? <Button label="Open Full Profile" variant="secondary" onPress={openFullProfile} style={styles.actionButton} /> : null}
+                {target && remote ? <Button label="Compare this player" variant="secondary" onPress={openCompare} style={styles.actionButton} /> : null}
               </View>
             </View>
             {customSections ? null : <ValuesCredit freshness={['values', 'injuries']} />}
@@ -691,8 +714,13 @@ function createStyles(colors: ThemeColors) {
     // around the tabs", coridian_ 2026-11-16). The strip is therefore not pinned either, so nothing scrolls under it.
     stickyTabs: { paddingVertical: spacing.xs },
     // The grab strip above already gives the top breathing room, so content starts right under it.
-    content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.md },
-    topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 },
+    content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.sm },
+    topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: layout.touchMin },
+    // 22 = grip row (24) + content top (4) - 6: the 44pt targets centre on the name row (the header has no card around it).
+    topActions: { position: 'absolute', top: 22, right: spacing.lg, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    // The two buttons float over scrolling content: each gets the header button's round opaque backing (a 32 disc in its 44 cell), so text never shows through them.
+    actionCell: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+    actionBacking: { position: 'absolute', width: 32, height: 32, borderRadius: radii.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder },
     kicker: { flex: 1, fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
     closeButton: {
       width: 28,
@@ -704,9 +732,8 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.glassBorder,
       backgroundColor: colors.glassInset,
     },
-    footnote: { gap: 2 },
-    rankLine: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
-    note: { fontSize: FS.label, lineHeight: 19, color: colors.textTertiary },
+    rankLine: { fontSize: FS.bodySm, lineHeight: 20, fontWeight: '600', color: colors.textSecondary },
+    note: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
     signalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     body: { gap: spacing.lg },
     section: { gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md },

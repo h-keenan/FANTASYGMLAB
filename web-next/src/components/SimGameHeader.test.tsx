@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { OPEN_SEARCH_EVENT } from "@/lib/orbSearch";
 import type { SimGame } from "@/lib/simGame";
 
 import { SimGameHeader, SimStatusChips } from "./SimGameHeader";
@@ -21,7 +20,7 @@ describe("SimGameHeader", () => {
     const onHub = vi.fn();
     const onTeam = vi.fn();
     const onMore = vi.fn();
-    render(<SimGameHeader game={game} onHub={onHub} onTeam={onTeam} onMore={onMore} />);
+    render(<SimGameHeader game={game} onHub={onHub} onTeam={onTeam} onMore={onMore} onSearch={() => {}} />);
     expect(screen.getByTestId("game-heading-phone")).toHaveTextContent("Wk 3/14");
     expect(screen.getByTestId("dynasty-progress-phone")).toHaveTextContent("S1 2026");
     fireEvent.click(screen.getByRole("button", { name: "Back to all games" }));
@@ -32,13 +31,11 @@ describe("SimGameHeader", () => {
     expect(onMore).toHaveBeenCalled();
   });
 
-  it("search opens the GM menu's search through the shared event", () => {
-    const heard = vi.fn();
-    window.addEventListener(OPEN_SEARCH_EVENT, heard);
-    render(<SimGameHeader game={game} onHub={() => {}} onTeam={() => {}} onMore={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: "Search players and pages" }));
-    expect(heard).toHaveBeenCalled();
-    window.removeEventListener(OPEN_SEARCH_EVENT, heard);
+  it("search finds players of this game: it asks the game for its Players search", () => {
+    const onSearch = vi.fn();
+    render(<SimGameHeader game={game} onHub={() => {}} onTeam={() => {}} onMore={() => {}} onSearch={onSearch} />);
+    fireEvent.click(screen.getByRole("button", { name: "Search players in this game" }));
+    expect(onSearch).toHaveBeenCalled();
   });
 });
 

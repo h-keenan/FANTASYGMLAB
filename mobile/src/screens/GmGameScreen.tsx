@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import KeyboardAvoid from '../components/KeyboardAvoid';
+import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -11,12 +12,15 @@ import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import FadeInView from '../components/FadeInView';
 import FilterDropdownButton from '../components/FilterDropdownButton';
+import FrostedBackdrop from '../components/FrostedBackdrop';
 import GridBackground from '../components/GridBackground';
 import Input from '../components/Input';
 import PremiumLock from '../components/PremiumLock';
 import SectionHeading from '../components/SectionHeading';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import BottomPill from '../components/BottomPill';
+import { closeOverlaysThen } from '../lib/afterOverlays';
+import { requestSimPlayerSearchFocus } from '../lib/simSearchFocus';
 import { barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { simHubPresets } from '../lib/simHubPresets';
 import SimActionBar from '../components/SimActionBar';
@@ -42,6 +46,7 @@ import { simMenuHero, simRulesParts } from '../lib/simSummaries';
 import CompactModule from '../components/CompactModule';
 import { Hero } from '../components/ModuleTemplates';
 import { SimTeamSheet } from '../components/SimGameTeamSheet';
+import HoldWhileClosing from '../components/HoldWhileClosing';
 import { SimRealismModule } from '../components/SimRealism';
 import { SimToResultBar, SimToResultView, SimToSheet, type SimToRequest } from '../components/SimToControl';
 import { SimBlockToggle } from '../components/SimTradeBlock';
@@ -51,7 +56,7 @@ import { SimPlayersTab, SimTeamTab } from '../components/SimGameTeam';
 import { SimTradesTab } from '../components/SimGameTrades';
 import GlassCard from '../components/GlassCard';
 import { MotionIn } from '../components/Motion';
-import { DifficultyTiles, SetupCard, SetupChoiceRow, SetupField, SetupNote, SetupStepper, SetupStickyBar, SetupSummaryCard, SetupToggleGroup, SetupToggleRow } from '../components/SimSetupParts';
+import { DifficultyTiles, SetupCard, SetupChoiceRow, SetupField, SetupNote, SetupStepper, SetupStickyBar, SetupSummaryCard, SetupToggleGroup, SetupToggleRow, useSetupBarStacked } from '../components/SimSetupParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import { setPillBarPresent } from '../lib/bottomPillStore.ts';
@@ -123,6 +128,7 @@ import {
   simSeasonText,
   simGatePreview,
   simPreviewBannerVisible,
+  simActionFailureMessage,
 } from '../lib/simGame';
 import { simToProgressLabel, simToRemaining } from '../lib/simTo';
 import { simScrollKey, simShouldScrollTop, simTabAfterStageAction } from '../lib/simScroll';
@@ -133,7 +139,9 @@ import { takeSimStartSource, trackSimSeasonFinishedOnce, trackSimStarted, trackS
 import { useSimGameRequest } from '../lib/useSimGameRequest';
 import { useSimLeagueTeams } from '../lib/useSimLeagueTeamPicker';
 import { useSimSavedLeagues } from '../lib/useSimSavedLeagues';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { simErrorText } from '../lib/simErrorText';
+import { saveSimSetupDraft, takeSimSetupDraft } from '../lib/simSetupDraft';
+import { spacing, type ThemeColors, FS, radii } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GmGame'>;
@@ -180,20 +188,36 @@ export default function GmGameScreen({ navigation, route }: Props) {
   const [claims, setClaims] = useState<SimWaiverClaim[]>([]);
   const [tradeSeed, setTradeSeed] = useState<SimTradeSeed | null>(null);
   const [advancing, setAdvancing] = useState(false);
+  // A second Advance / Sim to tap before the first answers must do nothing (state alone is stale inside the same tick).
+  const advancingRef = useRef(false);
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
+  // "Play with friends" shows only when the server answers the lobby options call cleanly (a missing or switched-off feature hides it).
+  const [lobbiesOn, setLobbiesOn] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => api.getSimLobbyOptions())
+      .then((res) => !cancelled && setLobbiesOn(Boolean(res && res.ok)))
+      .catch(() => !cancelled && setLobbiesOn(false));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [setupSeed, setSetupSeed] = useState<SimSetupState | null>(null);
 
   const notify = useCallback((message: string, tone: SimGameTone = 'warning') => setNotice(message ? { message, tone } : null), []);
-  const goPaywall = useCallback(() => navigation.navigate('Paywall'), [navigation]);
+  const goPaywall = useCallback(() => {
+    closeOverlaysThen(() => navigation.navigate('Paywall'));
+  }, [navigation]);
 
   const onGate = useCallback(
     (gate: SimGameGate) => {
       dispatch({ type: 'gate', gate });
       if (gate.kind === 'premium') setPreview(simGatePreview(gate));
       if (gate.kind === 'blocked') notify(gate.message, 'warning');
-      if (gate.kind === 'unavailable' && gate.cause === 'busy') notify('The simulator is busy right now. Try again in a few seconds.', 'warning');
+      if (gate.kind === 'unavailable') notify(simActionFailureMessage(null, gate), 'warning');
     },
     [notify],
   );
@@ -280,7 +304,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
         if (cancelled) return;
         const status = (error as { status?: number })?.status;
         if (status === 404) dispatch({ type: 'gate', gate: { kind: 'unavailable', cause: 'off' } });
-        else dispatch({ type: 'error', message: error instanceof Error ? error.message : 'Fantasy Sim did not load.' });
+        else dispatch({ type: 'error', message: simErrorText(error, 'Fantasy Sim did not load.') });
       }
     })();
     return () => {
@@ -398,7 +422,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
   }, []);
 
   async function advance() {
-    if (!game) return;
+    if (!game || advancingRef.current) return;
     const blockers = simAdvanceBlockers(game, preview);
     if (blockers.some((b) => b.code === 'paywalled')) {
       dispatch({ type: 'gate', gate: { kind: 'premium', upsell: null, preview } });
@@ -409,10 +433,12 @@ export default function GmGameScreen({ navigation, route }: Props) {
       dispatch({ type: 'tab', tab: 'team' });
       return;
     }
+    advancingRef.current = true;
     setAdvancing(true);
     setNotice(null);
     // The server checks the week we think we are in, so a stale tap cannot double-advance.
     const res = await call(() => api.advanceSimGame(game.id, game.week));
+    advancingRef.current = false;
     setAdvancing(false);
     if (res?.recap && res.game) {
       setGameState(res.game);
@@ -426,17 +452,19 @@ export default function GmGameScreen({ navigation, route }: Props) {
   }
 
   async function runSimTo(request: SimToRequest) {
-    if (!game) return;
+    if (!game || advancingRef.current) return;
     const blockers = simAdvanceBlockers(game, preview);
     if (blockers.some((b) => b.code === 'paywalled')) {
       dispatch({ type: 'gate', gate: { kind: 'premium', upsell: null, preview } });
       return;
     }
+    advancingRef.current = true;
     setAdvancing(true);
     setSimToRequest(request);
     setSimToBusy(request.option.label);
     setNotice(null);
     const res = await call(() => api.simToGame(game.id, { target: request.option.id, weeks: request.option.weeks, auto_set: request.autoSet, force_first: request.forceFirst, stops: request.stops }));
+    advancingRef.current = false;
     setAdvancing(false);
     setSimToBusy(null);
     if (!res) return;
@@ -485,10 +513,59 @@ export default function GmGameScreen({ navigation, route }: Props) {
             openPlayer: setSheetPlayer,
             openTeam: setSheetTeam,
             openPick: setSheetPick,
+            renderPlayerSheet: (player, close, leave) => renderPlayerSheetRef.current?.(player, close, leave) ?? null,
+            renderTeamSheet: (teamId, close, leave) => renderTeamSheetRef.current?.(teamId, close, leave) ?? null,
           }
         : null,
     [game, preview, call, setGame, reloadGame, notify, tick],
   );
+  // The player sheet reads the live game, trade seed and tab dispatch; the ctx above stays stable and reaches it through this ref.
+  const renderTeamSheetRef = useRef<NonNullable<SimCtx['renderTeamSheet']> | null>(null);
+  renderTeamSheetRef.current = (teamId, close, leave) =>
+    ctx ? (
+      <SimTeamSheet
+        ctx={ctx}
+        teamId={teamId}
+        onClose={close}
+        onTrade={(partner) => {
+          close();
+          leave?.();
+          setTradeSeed({ partner, get: '' });
+          dispatch({ type: 'tab', tab: 'trades' });
+        }}
+      />
+    ) : null;
+  const renderPlayerSheetRef = useRef<NonNullable<SimCtx['renderPlayerSheet']> | null>(null);
+  renderPlayerSheetRef.current = (player, close, leave) =>
+    game && ctx ? (
+      <SimPlayerSheet
+        gameId={game.id}
+        startYear={game.settings.start_year}
+        seasonLabel={game.dynasty ? simSeasonText(game.dynasty) : null}
+        player={player}
+        onClose={close}
+        actions={
+          <>
+            {game.can_trade && simTradeSeedFor(player, game.settings) ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                label="Add to trade"
+                onPress={() => {
+                  const seed = simTradeSeedFor(player, game.settings);
+                  if (!seed) return;
+                  setTradeSeed(seed);
+                  close();
+                  leave?.();
+                  dispatch({ type: 'tab', tab: 'trades' });
+                }}
+              />
+            ) : null}
+            <SimBlockToggle ctx={ctx} player={player} />
+          </>
+        }
+      />
+    ) : null;
 
   // A new page (tab, recap, draft -> season, offseason step) starts at the top, instantly.
   const scrollRef = useRef<ScrollView>(null);
@@ -504,6 +581,12 @@ export default function GmGameScreen({ navigation, route }: Props) {
   // The in-season tabs get a persistent bottom action bar (Advance week / Auto-set) above the orb.
   const insets = useSafeAreaInsets();
   const [stackHeight, setStackHeight] = useState(0);
+  // One header only: an open game draws its own (SimGameHeader: back, team, alerts, search, menu), so the app's bar steps aside.
+  const ownHeader = flow.view === 'game' && Boolean(game);
+  useLayoutEffect(() => {
+    navigation.setOptions({ headerShown: !ownHeader });
+  }, [navigation, ownHeader]);
+  const topPad = ownHeader ? insets.top : headerHeight;
   const showBar =
     flow.view === 'game' && Boolean(game) && (flow.stage === 'week' || flow.stage === 'playoffs') && !draftRecap && !flow.recaps[flow.recapIndex] && !simToResult && simWatchSliders(game?.settings) === null;
   const showOffBar = flow.view === 'game' && Boolean(game) && flow.stage === 'offseason' && !draftRecap && !flow.recaps[flow.recapIndex];
@@ -537,6 +620,32 @@ export default function GmGameScreen({ navigation, route }: Props) {
     setGameState(null);
     void refreshList();
   };
+  // Android back steps back one level at a time (an open pop-up closes itself first): a sub-page of the game goes to its Home,
+  // Home goes to the game list, setup goes back to the list, and only the list lets go of the screen.
+  const backRef = useRef<() => boolean>(() => false);
+  backRef.current = () => {
+    if (!navigation.isFocused()) return false;
+    if (flow.view === 'setup') {
+      setSetupSeed(null);
+      dispatch({ type: 'hub' });
+      return true;
+    }
+    if (flow.view !== 'game' || !game) return false;
+    if (simToResult) {
+      closeSimToResult();
+      return true;
+    }
+    if (flow.tab !== 'home') {
+      dispatch({ type: 'tab', tab: 'home' });
+      return true;
+    }
+    goHub();
+    return true;
+  };
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => backRef.current());
+    return () => sub.remove();
+  }, []);
   const orbNode = game ? (
             <SimGameOrb
               tab={flow.tab}
@@ -558,12 +667,14 @@ export default function GmGameScreen({ navigation, route }: Props) {
         style={styles.container}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: hasStack ? stackHeight + spacing.xl : orbClearance, paddingTop: headerHeight + spacing.sm },
+          { paddingBottom: hasStack ? stackHeight + spacing.xl : orbClearance, paddingTop: topPad + spacing.sm },
         ]}
         keyboardShouldPersistTaps="handled"
       >
         {children}
       </ScrollView>
+      {/* No app bar here, so the page needs its own backing behind the clock and battery. */}
+      {ownHeader ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top }}><FrostedBackdrop /></View> : null}
       {hasStack && game && ctx ? (
         // Bottom stack: ONE bar (Sim to | orb | Advance), in flow inside one absolute container, so nothing overlaps or
         // clips (the content pads by its measured height).
@@ -609,7 +720,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
           flow.cause === 'off'
             ? undefined
             : () => {
-                dispatch({ type: 'hub' });
+                dispatch({ type: 'loading' });
                 setAttempt((n) => n + 1);
               }
         }
@@ -623,7 +734,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
           title="Fantasy Sim did not load"
           message={flow.message || undefined}
           onRetry={() => {
-            dispatch({ type: 'setup' });
+            dispatch({ type: 'loading' });
             setAttempt((n) => n + 1);
           }}
         />
@@ -639,7 +750,11 @@ export default function GmGameScreen({ navigation, route }: Props) {
         initial={setupSeed}
         onCreate={createGame}
         onBack={() => { setSetupSeed(null); dispatch({ type: 'hub' }); }}
-        onConnect={() => navigation.navigate('Home', { openAddLeague: true })}
+        onConnect={(draft) => {
+          // The filled-in setup waits for them: it is restored when the setup form opens again.
+          saveSimSetupDraft(draft);
+          navigation.navigate('Home', { openAddLeague: true });
+        }}
         top={
           <>
             {flow.paywall ? <PaywallCard flow={flow} onDismiss={() => dispatch({ type: 'dismiss_paywall' })} /> : null}
@@ -698,54 +813,16 @@ export default function GmGameScreen({ navigation, route }: Props) {
       />
       </SimOpenersProvider>,
       <SimOpenersProvider ctx={ctx}>
-        {simToOpen ? <SimToSheet ctx={ctx} onClose={() => setSimToOpen(false)} onRun={runSimTo} /> : null}
+        <HoldWhileClosing>{simToOpen ? <SimToSheet ctx={ctx} onClose={() => setSimToOpen(false)} onRun={runSimTo} /> : null}</HoldWhileClosing>
         {simToBusy ? (
-          <View style={styles.simToBusy} accessibilityLiveRegion="polite" testID="sim-to-progress">
+          <View style={[styles.simToBusy, { bottom: (hasStack ? stackHeight : orbClearance) + spacing.sm }]} accessibilityLiveRegion="polite" testID="sim-to-progress">
             <ActivityIndicator size="small" />
             <AppText style={styles.muted}>{simToProgressLabel(simToBusy)}</AppText>
           </View>
         ) : null}
-        {sheetPlayer ? (
-          <SimPlayerSheet
-            gameId={game.id}
-            startYear={game.settings.start_year}
-            seasonLabel={game.dynasty ? simSeasonText(game.dynasty) : null}
-            player={sheetPlayer}
-            onClose={() => setSheetPlayer(null)}
-            actions={
-              <>
-              {game.can_trade && simTradeSeedFor(sheetPlayer, game.settings) ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  label="Add to trade"
-                  onPress={() => {
-                    const seed = simTradeSeedFor(sheetPlayer, game.settings);
-                    if (!seed) return;
-                    setTradeSeed(seed);
-                    setSheetPlayer(null);
-                    dispatch({ type: 'tab', tab: 'trades' });
-                  }}
-                />
-              ) : null}
-              <SimBlockToggle ctx={ctx} player={sheetPlayer} />
-              </>
-            }
-          />
-        ) : null}
-        {sheetPick ? <SimPickSheet pick={sheetPick} onClose={() => setSheetPick(null)} /> : null}
-        {sheetTeam ? (
-          <SimTeamSheet
-            ctx={ctx}
-            teamId={sheetTeam}
-            onClose={() => setSheetTeam(null)}
-            onTrade={(partner) => {
-              setSheetTeam(null);
-              setTradeSeed({ partner, get: '' });
-              dispatch({ type: 'tab', tab: 'trades' });
-            }}
-          />
-        ) : null}
+        <HoldWhileClosing>{sheetPlayer ? renderPlayerSheetRef.current?.(sheetPlayer, () => setSheetPlayer(null)) ?? null : null}</HoldWhileClosing>
+        <HoldWhileClosing>{sheetPick ? <SimPickSheet pick={sheetPick} onClose={() => setSheetPick(null)} /> : null}</HoldWhileClosing>
+        <HoldWhileClosing>{sheetTeam ? renderTeamSheetRef.current?.(sheetTeam, () => setSheetTeam(null)) ?? null : null}</HoldWhileClosing>
       </SimOpenersProvider>,
     );
   }
@@ -767,7 +844,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
         creating={creating}
         onManage={() => setManaging(true)}
         onGoPro={goPaywall}
-        onPlayWithFriends={() => navigation.navigate('SimLobby')}
+        onPlayWithFriends={lobbiesOn ? () => navigation.navigate('SimLobby') : undefined}
         onOpen={(id) => void openGame(id)}
         onDelete={deleteSaved}
         onStart={(body) => void createGame(body)}
@@ -808,7 +885,7 @@ function SetupForm({
   onCreate: (body: SimGameCreateBody) => void;
   onBack: () => void;
   /** Opens the Add League sheet. Only the "Use my league" option offers it. */
-  onConnect: () => void;
+  onConnect: (draft: SimSetupState) => void;
   /** Paywall / notice banners shown above the form. */
   top?: React.ReactNode;
 }) {
@@ -817,8 +894,10 @@ function SetupForm({
   const headerHeight = useHeaderHeight();
   const opts = options?.options;
   const defaults = useMemo(() => simSetupDefaults(options), [options]);
-  const [state, setState] = useState<SimSetupState>(initial ?? defaults);
-  const [tab, setTab] = useState<SimSetupTab>(initial && simSetupAdvancedChanged(initial, defaults) > 0 ? 'custom' : 'quick');
+  // A setup saved when they left to connect a league (lib/simSetupDraft.ts) is picked up here, once.
+  const [start] = useState<SimSetupState | null>(() => initial ?? takeSimSetupDraft<SimSetupState>());
+  const [state, setState] = useState<SimSetupState>(start ?? defaults);
+  const [tab, setTab] = useState<SimSetupTab>(start && simSetupAdvancedChanged(start, defaults) > 0 ? 'custom' : 'quick');
   const set = <K extends keyof SimSetupState>(key: K, value: SimSetupState[K]) => setState((prev) => ({ ...prev, [key]: value }));
   const canImport = options?.start_modes?.find((m) => m.id === 'league')?.available ?? false;
   const league = state.start === 'league';
@@ -840,9 +919,11 @@ function SetupForm({
   // Three steps, one choice each (Team, Difficulty, League rules). Quick start stays one tap: Start is always in the bar.
   const [step, setStep] = useState(0);
   const lastStep = SIM_SETUP_STEPS.length - 1;
+  const barStacked = useSetupBarStacked();
   return (
     <View style={styles.root}>
       <GridBackground />
+      <KeyboardAvoid style={{ flex: 1 }}>
       <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.sm, paddingBottom: spacing.xl }]} keyboardShouldPersistTaps="handled">
         {top}
         <SectionHeading title="New game" caption="Quick start is one tap. Customize to change the league. Nothing can be changed once the game starts." />
@@ -870,7 +951,7 @@ function SetupForm({
               {leagues !== null && leagues.length === 0 ? (
                 <>
                   <SetupNote>{SIM_START_CONNECT_NOTE}</SetupNote>
-                  <Button size="sm" variant="secondary" label="Connect a Sleeper league" onPress={onConnect} />
+                  <Button size="sm" variant="secondary" label="Connect a Sleeper league" onPress={() => onConnect(state)} />
                 </>
               ) : null}
               {(leagues ?? []).map((row) => (
@@ -1078,10 +1159,11 @@ function SetupForm({
         </MotionIn>
         ) : null}
       </ScrollView>
+      </KeyboardAvoid>
       <SetupStickyBar warning={block}>
         <Button variant="ghost" label="Back" onPress={step > 0 ? () => setStep(step - 1) : onBack} />
-        {step < lastStep ? <Button variant="secondary" label={`Next: ${SIM_SETUP_STEPS[step + 1].title}`} onPress={() => setStep(step + 1)} /> : null}
-        <View style={styles.grow}>
+        {step < lastStep ? <Button variant="secondary" label={`Next: ${SIM_SETUP_STEPS[step + 1].title}`} onPress={() => setStep(step + 1)} style={barStacked ? styles.grow : undefined} /> : null}
+        <View style={barStacked ? styles.barFull : styles.grow}>
           <Button label={league ? 'Start the season' : 'Start the draft'} loading={creating} disabled={Boolean(block)} onPress={() => onCreate(simSetupBody(state))} />
         </View>
       </SetupStickyBar>
@@ -1200,7 +1282,7 @@ function GameScreen({
   return (
     <SimRowAccordion>
     <View style={styles.stack}>
-      <SimGameHeader game={game} onHub={onHub} onTeam={ctx.openTeam} onMore={() => onTab('more')} bell={<SimNotificationBell notif={notif} onOpenTab={onTab} />} />
+      <SimGameHeader game={game} onHub={onHub} onTeam={ctx.openTeam} onMore={() => onTab('more')} onSearch={() => { requestSimPlayerSearchFocus(); onTab('players'); }} bell={<SimNotificationBell notif={notif} onOpenTab={onTab} />} />
       {inSeason && !recap && !paywalled && !watch ? <SimStatusChips game={game} onTab={onTab} /> : null}
 
       {simPreviewBannerVisible(preview, flow.tab, stage) ? <SimPreviewBanner preview={preview} /> : null}
@@ -1212,15 +1294,16 @@ function GameScreen({
         <SimDraftRecapView recap={draftRecap.recap} ctx={ctx} onStart={onStartSeason} />
       ) : simToResult ? (
         <SimToResultView result={simToResult} onClose={onSimToDone} onTab={(tab) => onTab(tab)} onForce={onSimToForce} onGoPro={onGoPro} playoffTeams={game.settings.playoff_teams} />
-      ) : recap ? (
-        <>
-          <SimWeekRecapStory recap={recap} index={flow.recapIndex} total={flow.recaps.length} ctx={ctx} onNext={onRecapNext} onClose={onRecapClose} onFixLineup={() => { onRecapClose(); onTab('team'); }} />
-          {/* The story is a full-screen overlay. Whatever it does (hidden by the overlay stack, dismissed natively) the stage page stays rendered underneath, so a recap can never leave an empty body. */}
-          {stageBody}
-        </>
       ) : (
         stageBody
       )}
+      {/* The week recap story is a full-screen overlay. Whatever it does (hidden by the overlay stack, dismissed natively) the stage page stays rendered underneath, so a recap can never leave an empty body.
+          Held while its Modal dismisses, so the native dismissal is a real signal (components/HoldWhileClosing.tsx). */}
+      <HoldWhileClosing>
+        {stage !== 'draft' && !draftRecap && !simToResult && recap ? (
+          <SimWeekRecapStory recap={recap} index={flow.recapIndex} total={flow.recaps.length} ctx={ctx} onNext={onRecapNext} onClose={onRecapClose} onFixLineup={() => { onRecapClose(); onTab('team'); }} />
+        ) : null}
+      </HoldWhileClosing>
     </View>
     </SimRowAccordion>
   );
@@ -1316,6 +1399,7 @@ function createStyles(colors: ThemeColors) {
     wrapRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
     rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
     grow: { flex: 1, minWidth: 0 },
+    barFull: { flexBasis: '100%', minWidth: 0 },
     bottomStack: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.md, gap: spacing.sm },
     start: { alignSelf: 'flex-start' },
     kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
@@ -1326,6 +1410,6 @@ function createStyles(colors: ThemeColors) {
     bodyStrong: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     muted: { fontSize: FS.label, lineHeight: 18, color: colors.textTertiary },
     link: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
-    simToBusy: { position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: 140, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.backgroundElevated, zIndex: 20 },
+    simToBusy: { position: 'absolute', left: spacing.lg, right: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.backgroundElevated, zIndex: 20 },
   });
 }

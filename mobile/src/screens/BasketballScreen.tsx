@@ -6,16 +6,17 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import AppText from '../components/AppText';
 import BasketballFirstRun from '../components/BasketballFirstRun';
 import BasketballPickSheet from '../components/BasketballPickSheet';
+import HoldWhileClosing from '../components/HoldWhileClosing';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import GlassCard from '../components/GlassCard';
 import GridBackground from '../components/GridBackground';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import InjuryChip from '../components/InjuryChip';
 import PlayerLine from '../components/PlayerLine';
 import { Sheet } from '../components/Sheet';
 import ShowExplanationsLink from '../components/ShowExplanationsLink';
-import { withAlpha } from '../components/ToneBadge';
 import { SkeletonRows } from '../components/Skeleton';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -41,15 +42,17 @@ import {
 import { BB_RECAP_COPY, bbWeekIsComplete } from '../lib/basketballRecap';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { useOrbClearance } from '../lib/orbLayout';
+import { LOAD_LOADING, loadFailed, loadRetrying, loadSucceeded, type LoadState } from '../lib/loadState';
 import { userStorage } from '../lib/userStorage';
-import { FS, radii, spacing, type ThemeColors } from '../theme';
+import { FS, spacing, type ThemeColors } from '../theme';
 
-type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'unavailable' } | { status: 'ready'; week: BasketballWeek };
+/** `null` data is the "not available" answer; a failed refresh keeps the week on screen (lib/loadState.ts). */
+type Load = LoadState<BasketballWeek | null>;
 type Styles = ReturnType<typeof createStyles>;
 
-function PlayerCard({ card, pick, onOpen, styles }: { card: BbCardView; pick: BasketballPick; onOpen: (p: BasketballPick) => void; styles: Styles }) {
+function PlayerCard({ card, pick, onOpen, styles, last }: { card: BbCardView; pick: BasketballPick; onOpen: (p: BasketballPick) => void; styles: Styles; last: boolean }) {
   return (
-    <View style={[styles.card, card.status?.tone === 'warn' && styles.cardWarn]} testID="basketball-card">
+    <View style={[styles.card, !last && styles.cardDivider]} testID="basketball-card">
       <View style={styles.top}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <PlayerLine name={card.name} position={pick.pos} team={pick.team_id} />
@@ -91,7 +94,7 @@ export default function BasketballScreen() {
   const headerHeight = useHeaderHeight();
   const navigation = useNavigation<{ navigate: (name: 'BasketballRecap') => void }>();
   const orbClearance = useOrbClearance();
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [load, setLoad] = useState<Load>(LOAD_LOADING);
   const [open, setOpen] = useState<string | null>(null);
   const [info, setInfo] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -103,9 +106,9 @@ export default function BasketballScreen() {
   const refresh = useCallback(async () => {
     try {
       const body = await api.basketball.getWeek();
-      if (isBasketballUnavailable(body)) return setLoad({ status: 'unavailable' });
+      if (isBasketballUnavailable(body)) return setLoad(loadSucceeded(null));
       const week = basketballData(body);
-      setLoad(week ? { status: 'ready', week } : { status: 'error', message: BB_COPY.loadFailed });
+      setLoad((cur) => (week ? loadSucceeded(week) : loadFailed(cur, BB_COPY.loadFailed)));
       if (week && !viewed.current) {
         viewed.current = true;
         trackUse('basketball', 'week_viewed');
@@ -113,7 +116,7 @@ export default function BasketballScreen() {
         void userStorage.get(BB_FIRST_RUN_KEY).then((seen) => { if (seen !== '1') setFirstRun(true); }, () => undefined);
       }
     } catch {
-      setLoad({ status: 'error', message: BB_COPY.loadFailed });
+      setLoad((cur) => loadFailed(cur, BB_COPY.loadFailed));
     }
   }, []);
 
@@ -131,7 +134,7 @@ export default function BasketballScreen() {
         const out = bbPickOutcome(await call());
         if ('pick' in out) {
           const next = out.pick;
-          setLoad((cur) => (cur.status === 'ready' ? { status: 'ready', week: bbReplacePick(cur.week, next) } : cur));
+          setLoad((cur) => (cur.status === 'ready' && cur.data ? loadSucceeded(bbReplacePick(cur.data, next)) : cur));
           trackUse('basketball', event);
           setOpen(null);
         } else {
@@ -167,12 +170,19 @@ export default function BasketballScreen() {
   );
 
   if (load.status === 'loading') return shell(<SkeletonRows />);
-  if (load.status === 'error') return shell(<ErrorState message={load.message} onRetry={() => { setLoad({ status: 'loading' }); void refresh(); }} />);
-  if (load.status === 'unavailable') {
-    return shell(<EmptyState icon="basketball-outline" title={BB_COPY.unavailableTitle} subtitle={BB_COPY.unavailableBody} />);
+  if (load.status === 'error') return shell(<ErrorState message={load.message} onRetry={() => { setLoad(LOAD_LOADING); void refresh(); }} />);
+  if (!load.data) {
+    // "Unavailable" is a stored answer; a later failed refresh keeps it but says the refresh failed, so offline never reads as unavailable alone.
+    return shell(
+      <>
+        {load.refreshFailed ? <RefreshFailedStrip onRetry={() => { setLoad((cur) => loadRetrying(cur)); void refresh(); }} /> : null}
+        <EmptyState icon="basketball-outline" title={BB_COPY.unavailableTitle} subtitle={BB_COPY.unavailableBody} />
+      </>,
+    );
   }
 
-  const week = load.week;
+  const week = load.data;
+  const retryRefresh = () => { setLoad((cur) => loadRetrying(cur)); void refresh(); };
   const screen = bbScreen(week);
   const openPick = open ? week.picks.find((p) => p.player_id === open) ?? null : null;
   const empty =
@@ -192,6 +202,7 @@ export default function BasketballScreen() {
             <AppText style={styles.title} accessibilityRole="header">{BB_COPY.title}</AppText>
             <Button label="How it works" variant="ghost" accessibilityLabel={BB_COPY.infoTitle} onPress={() => setInfo(true)} testID="basketball-info" />
           </View>
+          {load.refreshFailed ? <RefreshFailedStrip onRetry={retryRefresh} /> : null}
           {empty ? (
             <EmptyState icon="basketball-outline" title={empty.title} subtitle={empty.body} />
           ) : (
@@ -205,10 +216,11 @@ export default function BasketballScreen() {
               {bbWeekIsComplete(week) && week.picks.some((p) => p.state === 'settled') ? (
                 <Button label={BB_RECAP_COPY.entry} variant="secondary" onPress={() => navigation.navigate('BasketballRecap')} testID="basketball-recap-link" />
               ) : null}
-              <GlassCard padding="sm" style={{ gap: spacing.sm }}>
-                {week.picks.map((pick) => (
+              <GlassCard padding="sm">
+                {week.picks.map((pick, index) => (
                   <PlayerCard
                     key={pick.player_id}
+                    last={index === week.picks.length - 1}
                     pick={pick}
                     card={bbCardView(pick, level)}
                     styles={styles}
@@ -233,7 +245,7 @@ export default function BasketballScreen() {
           )}
         </>,
       )}
-      {firstRun && screen === 'list' ? <BasketballFirstRun onDone={finishFirstRun} /> : null}
+      <HoldWhileClosing>{firstRun && screen === 'list' ? <BasketballFirstRun onDone={finishFirstRun} /> : null}</HoldWhileClosing>
       {openPick ? (
         <BasketballPickSheet
           key={openPick.player_id}
@@ -265,7 +277,9 @@ function createStyles(colors: ThemeColors) {
     label: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     headline: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },
     intro: { fontSize: FS.bodySm, color: colors.textSecondary },
-    card: { gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glassInset },
+    // One grouped surface (the picks card) with a divider between players: no card of its own per player, no box inside it (Magna Carta 12).
+    card: { gap: spacing.md, paddingHorizontal: spacing.xs, paddingVertical: spacing.md },
+    cardDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     name: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     meta: { fontSize: FS.caption, color: colors.textSecondary },
@@ -276,10 +290,9 @@ function createStyles(colors: ThemeColors) {
     reason: { fontSize: FS.bodySm, color: colors.textSecondary },
     points: { fontSize: FS.bodySm, fontWeight: '700', color: colors.money },
     pointsZero: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
-    cardWarn: { borderColor: withAlpha(colors.warning, 0.45) },
     statusOk: { fontSize: FS.label, fontWeight: '700', color: colors.money },
     statusWarn: { fontSize: FS.label, fontWeight: '700', color: colors.warning },
-    notice: { gap: spacing.xs, padding: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glassInset },
+    notice: { gap: spacing.xs },
     lock: { fontSize: FS.caption, fontWeight: '700', color: BB_ACCENT.accent, marginTop: spacing.xs },
   });
 }

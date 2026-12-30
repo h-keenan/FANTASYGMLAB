@@ -50,7 +50,7 @@ test('ErrorState keeps a single retry label', () => {
 
 // Bad-day guards (docs/audits/2026-11-bad-day-and-words.md): the pieces that keep a bad day from being a blank page or a spinner.
 test('mounts the one offline banner at the app root', () => {
-  assert.match(readFileSync(join(import.meta.dirname, '..', '..', 'App.tsx'), 'utf8'), /<OfflineBanner \/>/);
+  assert.match(readFileSync(join(import.meta.dirname, '..', '..', 'App.tsx'), 'utf8'), /<OfflineBanner>\s*<RootNavigator \/>\s*<\/OfflineBanner>/);
 });
 
 test('every page skeleton carries the slow-load note (no silent spinner)', () => {

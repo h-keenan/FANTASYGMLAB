@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from 'react-native';
+import { emitTradeOutcomeAnswered } from '../lib/tradeOutcomeAnswered';
+import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import Button from './Button';
 import AppText from './AppText';
 
 import { api, type PendingTradeOutcome, type TradeOutcomeAnswer } from '../lib/api';
 import { trackUse } from '../lib/analytics';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
-import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
+import AutoPopupSheet, { useAutoPopup } from './AutoPopupSheet';
 import PlayerLine from './PlayerLine';
 
 /**
@@ -24,7 +25,10 @@ export default function TradeOutcomePrompt() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [queue, setQueue] = useState<PendingTradeOutcome[]>([]);
   const [answering, setAnswering] = useState(false);
+  const [answerFailed, setAnswerFailed] = useState(false);
   const checking = useRef(false);
+  // Shared rules (lib/autoPopup.ts): a connected league, not the first session, one auto pop-up per app open, closed once = quiet today.
+  const popup = useAutoPopup('trade-outcome', queue.length > 0);
 
   const checkPending = async () => {
     if (checking.current) return;
@@ -52,12 +56,16 @@ export default function TradeOutcomePrompt() {
   const answer = async (outcome: TradeOutcomeAnswer) => {
     if (!current || answering) return;
     setAnswering(true);
+    setAnswerFailed(false);
     try {
       await api.answerTradeOutcome(current.id, outcome);
       trackUse('trade_outcome_prompt', 'answered', { props: { result: outcome } });
       setQueue((prev) => prev.slice(1));
+      // A final answer changes Trade History: tell an open one to re-read (a snooze changes nothing).
+      if (outcome !== 'still_pending') emitTradeOutcomeAnswered();
     } catch {
-      // Leave it in the queue — they'll be asked again next foreground check.
+      // Leave it in the queue (asked again next foreground check) and say so, so a tap that did nothing is never silent.
+      setAnswerFailed(true);
     } finally {
       setAnswering(false);
     }
@@ -66,7 +74,7 @@ export default function TradeOutcomePrompt() {
   // Swipe down = "ask me later": hides it without answering or snoozing it
   // server-side. The next foreground check (above) asks again, same as
   // web's close button hiding it for the session.
-  const askLater = () => setQueue([]);
+  const askLater = () => popup.close();
 
   if (!current) return null;
 
@@ -74,10 +82,8 @@ export default function TradeOutcomePrompt() {
   const partner = current.partner_team_name || summary.partner_team_name || 'your trade partner';
 
   return (
-    <SheetModal visible transparent animationType="fade" onRequestClose={askLater}>
-      <Pressable style={styles.backdrop}>
-        <SwipeDismissCard style={styles.sheet} onDismiss={askLater}>
-          <AppText style={styles.title}>Did this trade happen?</AppText>
+    <AutoPopupSheet visible={popup.open} onClose={askLater} title="Did this trade happen?" testID="trade-outcome-prompt" closeLabel="Close trade question">
+      <>
           <AppText style={styles.subtitle}>You shared a trade with {partner}</AppText>
           <View style={styles.summaryCard}>
             {[
@@ -97,6 +103,11 @@ export default function TradeOutcomePrompt() {
             ))}
           </View>
 
+          {answerFailed && !answering ? (
+            <AppText style={styles.subtitle} accessibilityRole="alert" testID="trade-outcome-failed">
+              Could not save your answer. Try again.
+            </AppText>
+          ) : null}
           {answering ? (
             <ActivityIndicator color={colors.accent} style={styles.spinner} />
           ) : (
@@ -111,37 +122,17 @@ export default function TradeOutcomePrompt() {
               </View>
             </>
           )}
-        </SwipeDismissCard>
-      </Pressable>
-    </SheetModal>
+      </>
+    </AutoPopupSheet>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: scrim,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
-  sheet: {
-    backgroundColor: colors.sheetBacking,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    padding: spacing.lg,
-    width: '100%',
-    maxWidth: 400,
-  },
-  title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
   subtitle: {
     fontSize: FS.bodySm,
     color: colors.textSecondary,
     textAlign: 'center',
-    marginTop: spacing.xs,
-    marginBottom: spacing.md,
   },
   summaryCard: {
     backgroundColor: colors.background,

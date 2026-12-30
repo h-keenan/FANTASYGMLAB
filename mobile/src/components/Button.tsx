@@ -5,6 +5,8 @@ import type { HapticIntent } from '../lib/hapticCore';
 import { buttonHaptic } from '../lib/pressHaptics';
 
 import AppText from './AppText';
+import { Icon } from './Icon';
+import type { IconName } from '../lib/iconNames';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { disabledOpacity, radii, spacing, type ThemeColors, FS } from '../theme';
 
@@ -32,6 +34,7 @@ export default function Button({
   accessibilityLabel,
   testID,
   expanded,
+  trailingIcon,
 }: {
   label: string;
   onPress: () => void;
@@ -49,10 +52,14 @@ export default function Button({
   testID?: string;
   /** A disclosure button ("See all", "Why"): reports expanded / collapsed to the screen reader. */
   expanded?: boolean;
+  /** A shared Icon after the label (web: `Add now in Sleeper <Icon arrow-up-right>`); takes the label's ink color, decorative. */
+  trailingIcon?: IconName;
 }) {
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const showDisabled = disabled && !loading;
+  // With a reason line the caller's style (margins, width, flex) belongs to the wrapper alone; on both it was applied twice.
+  const withReason = Boolean(disabled && disabledReason);
   const liveInk = variant === 'primary' ? colors.btnPrimaryInk : variant === 'danger' ? colors.onDanger : variant === 'secondary' ? colors.textPrimary : colors.accent;
   const inkColor = showDisabled ? colors.textTertiary : liveInk;
   const button = (
@@ -61,7 +68,7 @@ export default function Button({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={expanded === undefined ? undefined : { expanded }}
       testID={testID}
-      style={[styles.base, size === 'sm' && styles.baseSm, styles[variant], showDisabled && styles[`${variant}Disabled` as const], loading && styles.disabled, style]}
+      style={[styles.base, size === 'sm' && styles.baseSm, styles[variant], showDisabled && styles[`${variant}Disabled` as const], loading && styles.disabled, withReason ? null : style]}
       onPress={onPress}
       haptic={buttonHaptic(variant, haptic)}
       disabled={disabled || loading}
@@ -69,13 +76,16 @@ export default function Button({
       {loading ? (
         <ActivityIndicator color={inkColor} />
       ) : (
-        <AppText style={[styles.text, size === 'sm' && styles.textSm, { color: inkColor }]}>
-          {label}
-        </AppText>
+        <View style={styles.labelRow}>
+          <AppText style={[styles.text, size === 'sm' && styles.textSm, { color: inkColor }]}>
+            {label}
+          </AppText>
+          {trailingIcon ? <Icon name={trailingIcon} size="sm" color={inkColor} /> : null}
+        </View>
       )}
     </PressableScale>
   );
-  if (disabled && disabledReason) {
+  if (withReason) {
     return (
       <View style={[styles.reasonWrap, style]}>
         {button}
@@ -90,6 +100,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
   // Web --color-surface-muted: pure black in dark, the pale chip fill in light.
   const mutedFill = isDark ? colors.background : colors.backgroundElevated;
   return StyleSheet.create({
+    labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
     base: {
       minHeight: BUTTON_HEIGHT,
       borderRadius: radii.sm,

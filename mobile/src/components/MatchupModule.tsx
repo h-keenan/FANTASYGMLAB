@@ -16,6 +16,7 @@ import { matchupTickerParts, type MatchupCardModel, type MatchupSwingPlayer } fr
 import { playerSurname } from '../lib/playerNameDisplay';
 import { feedAgeLabel, feedPointsLabel } from '../lib/liveFeed';
 import { quietLabel, type LiveGame, type LivePlay } from '../lib/matchupLive';
+import { type PlayerLeft, type PlayersLeft } from '../lib/matchupPlayersLeft';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { Icon } from './Icon';
 
@@ -83,6 +84,8 @@ export interface MatchupLiveSections {
   projected: { mine: string; opponent: string } | null;
   /** Starters still to play (both sides); the Games row's value chip. */
   playersLeft?: number | null;
+  /** The starters still to play on both rosters (faces, clock, points or projection): the Players left module. */
+  left?: PlayersLeft | null;
 }
 
 function SectionRow({ id, title, icon, tone, summary, value, valueTone, children, defaultOpen = false }: { id: string; title: string; icon: TabIconName; tone?: CompactTone; summary: string; value?: string | null; valueTone?: CompactTone; children: ReactNode; defaultOpen?: boolean }) {
@@ -104,6 +107,51 @@ function SectionRow({ id, title, icon, tone, summary, value, valueTone, children
       <Collapse open={open} style={{ paddingBottom: spacing.sm }}><ExpandPanel>{children}</ExpandPanel></Collapse>
     </View>
   );
+}
+
+function LeftRow({ p }: { p: PlayerLeft }) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const live = p.status === 'live';
+  const figure = p.points != null ? p.points.toFixed(1) : p.projected != null ? p.projected.toFixed(1) : '-';
+  return (
+    <PlayerTap player={{ id: p.playerId ?? undefined, name: p.name, position: p.position, tier: p.tier }}>
+      <View style={styles.bigRow} testID="matchup-left-player">
+        <PlayerAvatar playerId={p.playerId ?? ''} tier={p.tier} size={32} name={p.name} position={p.position} team={p.team} />
+        <View style={styles.swingText}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            <AppText style={styles.swingNameText}>{playerSurname(p.name) || p.name}</AppText>
+            {p.position ? <PositionBadge position={p.position} /> : null}
+          </View>
+          <AppText style={[styles.detail, live && { color: colors.success }]} numberOfLines={1}>{p.clock ?? 'Not started'}</AppText>
+        </View>
+        <AppText style={[styles.bigPoints, { color: p.points != null ? colors.textPrimary : colors.textTertiary }]}>{figure}</AppText>
+      </View>
+    </PlayerTap>
+  );
+}
+
+function PlayersLeftBody({ left, mineName, opponentName }: { left: PlayersLeft; mineName: string; opponentName: string }) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const side = (title: string, list: PlayerLeft[]) => (
+    <View>
+      <AppText style={styles.swingLabel}>{title}</AppText>
+      {list.length === 0 ? <AppText style={styles.detail}>Everyone has played</AppText> : list.map((p) => <LeftRow key={p.key} p={p} />)}
+    </View>
+  );
+  return (
+    <View testID="matchup-players-left">
+      {side(mineName, left.mine)}
+      {side(opponentName, left.opponent)}
+    </View>
+  );
+}
+
+function leftSummary(left: PlayersLeft, mineName: string, opponentName: string): string {
+  const parts = [`${mineName} ${left.mine.length} · ${opponentName} ${left.opponent.length}`];
+  if (left.liveGames > 0) parts.push(`${left.clock ? `${left.clock} · ` : ''}${left.liveGames} ${left.liveGames === 1 ? 'game' : 'games'} live`);
+  return parts.join(' · ');
 }
 
 function signedMargin(n: number): string | null {
@@ -146,6 +194,11 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
           {sections.projectedLine ? <AppText style={styles.detail}>{sections.projectedLine}</AppText> : null}
         </SectionRow>
       ) : null}
+      {sections.left ? (
+        <SectionRow id="left" title="Players left" icon="games" tone="accent" summary={leftSummary(sections.left, mineName, opponentName)} value={`${sections.left.mine.length} vs ${sections.left.opponent.length}`}>
+          <PlayersLeftBody left={sections.left} mineName={mineName} opponentName={opponentName} />
+        </SectionRow>
+      ) : null}
       {games.length > 0 ? (
         <SectionRow id="games" title="Games" icon="games" tone="muted" summary={[liveGame?.clock ? `${liveGame.clock} · ${games.filter((g) => g.live).length} live` : `${games.length} played`, sections.playersLeft ? `${sections.playersLeft} players left` : null].filter(Boolean).join(' · ')} value={sections.playersLeft ? `${sections.playersLeft} left` : null} defaultOpen={Boolean(liveGame)}>
           {games.map((g) => (
@@ -171,7 +224,8 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
               const mine = play.side === 'mine';
               const meta = [play.clock, play.soFar ? 'so far' : feedAgeLabel(play.at, now), play.approx && !play.soFar ? 'approx.' : null, `for ${mine ? mineName : opponentName}`].filter(Boolean).join(' · ');
               return (
-                <View key={play.id} style={styles.bigRow} testID="matchup-big-play-item">
+                <PlayerTap key={play.id} player={{ id: play.playerId ?? undefined, name: play.name }}>
+                <View style={styles.bigRow} testID="matchup-big-play-item">
                   <PlayerAvatar playerId={play.playerId ?? ''} size={32} name={play.name} />
                   <View style={styles.swingText}>
                     <AppText style={styles.swingNameText}>{`${playerSurname(play.name) || play.name} · ${play.detail}`}</AppText>
@@ -181,6 +235,7 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
                     {feedPointsLabel(play.points)}
                   </AppText>
                 </View>
+                </PlayerTap>
               );
             })
           )}

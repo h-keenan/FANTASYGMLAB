@@ -1,10 +1,13 @@
 import StructuredRow, { StructuredRowList } from '../components/StructuredRow';
+import { useValuationLens } from '../context/ValuationLensContext';
 import TeamNameLink from '../components/TeamNameLink';
 import TeamAvatar from '../components/TeamAvatar';
 import { cardRows, signalPills, signalSpokenLabel, strategyTone } from '../lib/draftSignals';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import AppText from '../components/AppText';
+import { picksUnknown, scopePicks, showsScopeToggle } from '../lib/draftPicksView';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import ErrorState from '../components/ErrorState';
 import SectionHeading from '../components/SectionHeading';
 import { useFocusEffect } from '@react-navigation/native';
@@ -14,15 +17,14 @@ import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 
 import AccentCard from '../components/AccentCard';
+import CompactModule from '../components/CompactModule';
 import CircularProgressRing from '../components/CircularProgressRing';
 import EmptyState from '../components/EmptyState';
 import IconRow from '../components/IconRow';
 import ToneBadge from '../components/ToneBadge';
 import { SkeletonPage } from '../components/Skeleton';
 import DraftPickAssetRow from '../components/DraftPickAssetRow';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import PickGroupList from '../components/PickGroupList';
@@ -79,6 +81,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName } = route.params;
+  const { lens, lensReady } = useValuationLens(leagueId);
   // The "Live room" tab exists only while a Sleeper draft is in progress or paused (best-effort discovery;
   // null until known, so a requested 'live' tab shows Overview first and switches once a live draft is found).
   const [liveDraft, setLiveDraft] = useState(false);
@@ -105,9 +108,18 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+  const [pulling, setPulling] = useState(false);
+  // True once Draft Center has data on screen: a later failed re-read then keeps it instead of swapping in an error page.
+  const [hasData, setHasData] = useState(false);
+  // The Live room tab is decided by a best-effort discovery read; the strip waits for it (placeholder of the same height) so it never changes width after painting.
+  const [discoveryDone, setDiscoveryDone] = useState(false);
   const [picks, setPicks] = useState<DraftPickAsset[]>([]);
   const [myRosterId, setMyRosterId] = useState('');
   const [pickScope, setPickScope] = useState<PickScope>('mine');
+  // A failed picks or roster read is its own state: never "you hold no picks", never a control that quietly disappears.
+  const [picksFailed, setPicksFailed] = useState(false);
+  const [rosterFailed, setRosterFailed] = useState(false);
   const [needPositions, setNeedPositions] = useState<ReadonlySet<string> | null>(null);
 
   useScreenHeaderTitle(navigation, 'Draft', leagueName);
@@ -115,11 +127,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
       ),
     });
   }, [navigation, leagueId, styles]);
@@ -127,61 +135,87 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
+      // The page waits only for the Draft Center read itself. Picks, your roster, the live-draft check and your needs are
+      // best-effort extras: each fills in when it arrives and none can blank or delay the cards already painted.
+      if (!lensReady) return undefined;
       (async () => {
         try {
-          // Picks and the caller's own roster are additive to the screen —
-          // neither should be able to blank out the posture/insight cards
-          // that were already here, so both degrade to "no pick browser"
-          // rather than surfacing an error.
-          const [result, picksResult, myRoster, discovery] = await Promise.all([
-            api.getLeagueDraftCenter(leagueId),
-            api
-              .getLeagueDraftPicks(leagueId)
-              .catch(() => ({ ok: true as const, picks: [] as DraftPickAsset[], reason: 'unavailable' })),
-            api.getMyRoster(leagueId).catch(() => null),
-            // Best-effort: decides whether the Live room tab is shown.
-            api.getLiveDraftDiscovery(leagueId).catch(() => null),
-          ]);
+          const result = await api.getLeagueDraftCenter(leagueId, { lens });
           if (cancelled) return;
+          setError(null);
           // Free callers: the Prospects tab and the pick module stay free, so keep loading what they need.
           const isLocked = result.is_premium === false;
           setLocked(isLocked ? (result.upsell ?? { title: '', body: '' }) : null);
-          setLiveDraft(hasLiveDraft(discovery?.drafts));
-          // Best-effort roster needs for the Top prospects module's fit tags; no needs just means no tags.
-          void api
-            .getLeagueMyTeamNeeds(leagueId)
-            .then((r) => {
-              if (!cancelled && r?.position_groups) setNeedPositions(needPositionsFrom(r.position_groups));
-            })
-            .catch(() => {});
-          if (isLocked) {
-            setPicks(picksResult.picks);
-            setMyRosterId(String(myRoster?.roster?.roster_id ?? ''));
-            return;
+          if (!isLocked) {
+            setPosture(result.posture);
+            setPostureReason(result.posture_reason);
+            setDecisionCards(result.decision_cards);
+            setRookieBoard(result.rookie_adp_board);
+            setPartnerCards(result.partner_cards);
+            setReason(result.reason);
           }
-          setPosture(result.posture);
-          setPostureReason(result.posture_reason);
-          setDecisionCards(result.decision_cards);
-          setRookieBoard(result.rookie_adp_board);
-          setPartnerCards(result.partner_cards);
-          setReason(result.reason);
-          setPicks(picksResult.picks);
-          const resolvedRosterId = String(myRoster?.roster?.roster_id ?? '');
-          setMyRosterId(resolvedRosterId);
-          // Nothing to scope to without a resolved roster — don't strand the
-          // user on an empty "My Picks" tab they can't fill.
-          if (!resolvedRosterId) setPickScope('league');
+          setHasData(true);
+          setLoading(false);
+          setPulling(false);
         } catch (err) {
-          if (!cancelled) setError(toUserErrorMessage(err, 'Failed to load Draft Center.'));
-        } finally {
-          if (!cancelled) setLoading(false);
+          if (!cancelled) {
+            setError(toUserErrorMessage(err, 'Failed to load Draft Center.'));
+            setLoading(false);
+            setPulling(false);
+            setDiscoveryDone(true);
+          }
+          return;
         }
+        // Neither the pick browser nor the roster may blank the posture/insight cards. A failed read keeps what was loaded
+        // before and is flagged, so it is never shown as "you hold no picks".
+        const picksRead = api.getLeagueDraftPicks(leagueId, { lens }).then(
+          (result) => ({ failed: false, picks: result.picks }),
+          () => ({ failed: true, picks: null as DraftPickAsset[] | null }),
+        );
+        const rosterRead = api.getMyRoster(leagueId).then(
+          (roster) => ({ failed: false, roster }),
+          () => ({ failed: true, roster: null }),
+        );
+        void Promise.all([picksRead, rosterRead]).then(([picksResult, rosterResult]) => {
+          if (cancelled) return;
+          setPicksFailed(picksResult.failed);
+          setRosterFailed(rosterResult.failed);
+          if (picksResult.picks) setPicks(picksResult.picks);
+          if (rosterResult.failed) return;
+          const resolvedRosterId = String(rosterResult.roster?.roster?.roster_id ?? '');
+          setMyRosterId(resolvedRosterId);
+          // Nothing to scope to without a resolved roster: don't strand the user on an empty "My Picks" tab they can't fill.
+          if (!resolvedRosterId) setPickScope('league');
+        });
+        // Best-effort: decides whether the Live room tab is shown.
+        void api
+          .getLiveDraftDiscovery(leagueId)
+          .catch(() => null)
+          .then((discovery) => {
+            if (cancelled) return;
+            setLiveDraft(hasLiveDraft(discovery?.drafts));
+            setDiscoveryDone(true);
+          });
+        // Best-effort roster needs for the Top prospects module's fit tags; no needs just means no tags.
+        void api
+          .getLeagueMyTeamNeeds(leagueId, { lens })
+          .then((r) => {
+            if (!cancelled && r?.position_groups) setNeedPositions(needPositionsFrom(r.position_groups));
+          })
+          .catch(() => {});
       })();
       return () => {
         cancelled = true;
       };
-    }, [leagueId]),
+    }, [leagueId, lens, lensReady, reloadToken]),
   );
+  const retry = useCallback(() => {
+    setError(null);
+    if (!hasDataRef.current) setLoading(true);
+    setReloadToken((n) => n + 1);
+  }, []);
+  const hasDataRef = useRef(false);
+  hasDataRef.current = hasData;
 
   // The Prospects tab's league overlay: your needs (when loaded) and your own pick slots.
   const prospectsLens = useMemo<ScoutingLens | null>(() => {
@@ -189,11 +223,9 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
     return needPositions || mine.length ? { needPositions: needPositions ?? new Set<string>(), myPicks: mine } : null;
   }, [needPositions, picks, myRosterId]);
 
+  const pickReads = { picksFailed, rosterFailed, myRosterId };
   const visiblePicks = useMemo(() => {
-    const scoped =
-      pickScope === 'mine' && myRosterId
-        ? picks.filter((pick) => pick.owner_roster_id === myRosterId)
-        : picks;
+    const scoped = scopePicks(picks, pickScope, myRosterId);
     return [...scoped].sort(
       (a, b) =>
         (a.season ?? 0) - (b.season ?? 0) ||
@@ -217,37 +249,36 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
     return <SkeletonPage label="Draft" layout="list" topInset={headerHeight} />;
   }
 
-  if (error) {
+  if (error && !hasData) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
-        <ErrorState title="Couldn't load the draft center" message={error} />
+        <GridBackground />
+        <ErrorState title="Couldn't load the draft center" message={error} onRetry={retry} />
       </View>
     );
   }
 
-  if (reason && !locked) {
-    return (
-      <View style={[styles.center, { paddingTop: headerHeight }]}>
-        <EmptyState icon="time-outline" title="Draft Center isn't ready yet" subtitle="Try again in a bit." />
-      </View>
-    );
-  }
+  // Not ready (the draft read has no board yet): the tabs stay, so Prospects and Picks remain reachable; Overview carries the note.
+  const notReady = Boolean(reason) && !locked;
 
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+      <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); setReloadToken((n) => n + 1); }} tintColor={colors.textSecondary} progressViewOffset={headerHeight} />}>
+        {error && hasData ? <RefreshFailedStrip onRetry={retry} /> : null}
+        {!error && (picksFailed || rosterFailed) ? <RefreshFailedStrip onRetry={retry} text={picksFailed ? "Couldn't load the draft picks." : "Couldn't load your roster, so your picks can't be shown."} testID="draft-picks-failed-strip" /> : null}
         <View style={styles.scopeRow}>
-          <SegmentedTabBar<DraftTab>
+          {!discoveryDone ? <View style={styles.tabPlaceholder} /> : <SegmentedTabBar<DraftTab>
             options={[
               { key: 'overview', label: 'Overview', glyph: 'overview' },
               ...(locked ? [] : [{ key: 'picks' as const, label: 'Picks', glyph: 'picks' as const }]),
               { key: 'prospects', label: 'Prospects', glyph: 'prospects' },
-              ...(liveDraft && !locked ? [{ key: 'live' as const, label: 'Live room', glyph: 'board' as const }] : []),
+              ...(liveDraft && !locked ? [{ key: 'live' as const, label: 'Live room', glyph: 'scores' as const }] : []),
             ]}
             active={tab}
             onChange={setTab}
-          />
+          />}
         </View>
         {tab === 'overview' ? (
           <View style={styles.prospectsModule}>
@@ -279,11 +310,24 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
           </View>
         ) : null}
 
-        {tab === 'overview' && !locked ? (
+        {tab === 'overview' && notReady ? (
+          <View style={styles.center}>
+            <EmptyState icon="time-outline" title="Draft Center isn't ready yet" subtitle="Try again in a bit." actionLabel="Check again" onPressAction={retry} />
+          </View>
+        ) : null}
+
+        {tab === 'overview' && !locked && !notReady ? (
           <>
-        <SectionHeading title="Your draft stance" topGap={16} />
         {posture ? (
-          <AccentCard accent={toneColorMap(colors)[posture.tone] ?? colors.accent}>
+          <CompactModule
+            id="draft.stance"
+            title="Your draft stance"
+            icon="picks"
+            tone="accent"
+            defaultOpen
+            value={posture.label}
+            parts={[{ key: 'firsts', text: `${posture.first_rounders ?? 0} firsts` }, { key: 'picks', text: `${posture.pick_count ?? 0} picks` }]}
+          >
             <View style={styles.postureHead}>
               <ToneBadge label={posture.label} color={toneColorMap(colors)[posture.tone] ?? colors.accent} />
               <View style={styles.postureChips}>
@@ -318,7 +362,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
                 note={`Roster Power ${formatRank(posture.power_rank, posture.power_rank_tied)} · Franchise ${formatRank(posture.franchise_rank, posture.franchise_rank_tied)}`}
               />
             </View>
-          </AccentCard>
+          </CompactModule>
         ) : (
           <EmptyState
             icon="information-circle-outline"
@@ -330,12 +374,21 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
         ) : null}
 
         {tab === 'picks' && !locked ? (
-          <>
-            <SectionHeading title="Pick Values" topGap={16} />
+          <CompactModule
+            id="draft.pick-values"
+            title="Pick Values"
+            persist={false}
+            defaultOpen
+            parts={[
+              { key: 'n', text: `${visiblePicks.length} ${pickScope === 'league' ? 'league ' : ''}pick${visiblePicks.length === 1 ? '' : 's'}`, strong: true },
+              visiblePicks[0] ? { key: 'first', text: [visiblePicks[0].season, visiblePicks[0].round ? `Rd ${visiblePicks[0].round}` : null].filter(Boolean).join(' ') || 'Top pick listed first' } : null,
+              { key: 'scope', text: pickScope === 'mine' ? 'Your picks' : 'Whole league', tone: 'muted' },
+            ]}
+          >
             {/* Only worth a toggle once there's a resolved roster to scope
                 to — otherwise pickScope is already pinned to 'league' and a
                 one-option control would just be dead chrome. */}
-            {myRosterId ? (
+            {showsScopeToggle(pickReads) ? (
               <View style={styles.scopeRow}>
                 <SegmentedTabBar<PickScope>
                   options={[
@@ -370,7 +423,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
                   );
                 }}
               />
-            ) : (
+            ) : picksUnknown(pickScope, pickReads) ? null : (
               <EmptyState
                 icon="information-circle-outline"
                 title={
@@ -380,7 +433,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
                 }
               />
             )}
-          </>
+          </CompactModule>
         ) : null}
 
         {tab === 'overview' && !locked ? (
@@ -556,12 +609,11 @@ function createStyles(colors: ThemeColors) {
   headerButtonRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   root: { flex: 1, backgroundColor: 'transparent' },
   container: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
+  content: { padding: spacing.lg, paddingBottom: spacing.xl * 4, gap: spacing.lg },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
     padding: spacing.xl,
   },
   notReadyText: { textAlign: 'center', color: colors.textSecondary, lineHeight: 20 },
@@ -583,16 +635,16 @@ function createStyles(colors: ThemeColors) {
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
-  tileRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  tileRow: { gap: spacing.sm },
   tileChevron: { marginLeft: 'auto' },
   tile: {
     flexBasis: '30%',
     flexGrow: 1,
     minWidth: 100,
-    backgroundColor: 'transparent',
+    backgroundColor: colors.glass,
     borderRadius: radii.sm,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.glassBorder,
     padding: spacing.sm,
     gap: 2,
   },
@@ -608,6 +660,7 @@ function createStyles(colors: ThemeColors) {
   postureChips: { flexDirection: 'row', gap: spacing.xs, marginLeft: 'auto' },
   postureNote: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 21 },
   scopeRow: { marginBottom: spacing.sm },
+  tabPlaceholder: { height: 44 },
   prospectsModule: { marginTop: spacing.sm },
   lockedModule: { marginTop: spacing.lg },
   pickSeasonLabel: {
@@ -618,10 +671,10 @@ function createStyles(colors: ThemeColors) {
     marginBottom: spacing.xs,
   },
   pickCard: {
-    backgroundColor: 'transparent',
+    backgroundColor: colors.glass,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.glassBorder,
     paddingHorizontal: spacing.md,
     marginBottom: spacing.sm,
   },

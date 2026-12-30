@@ -9,7 +9,7 @@ import EmptyState from './EmptyState';
 import Input from './Input';
 import SegmentedTabBar from './SegmentedTabBar';
 import { SkeletonCard } from './Skeleton';
-import { SimPager, SimPlayerLine, createSimStyles, useSimDebounced } from './SimGameParts';
+import { SimPlayerLine, createSimStyles, useSimDebounced } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import { PLAYER_SEARCH_DEBOUNCE_MS } from '../lib/leaguePlayerSearch';
@@ -31,6 +31,7 @@ import {
   type SimPosFilter,
 } from '../lib/simGame';
 import { radii, type ThemeColors, FS } from '../theme';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 import Icon from './Icon';
 
@@ -204,8 +205,13 @@ export function SimDraftBoard({
   const [total, setTotal] = useState(0);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [attempt, setAttempt] = useState(0);
+  // A failed re-read or "Show more" keeps the rows on screen with a Retry strip (lib/loadState.ts); only a failed read for a
+  // filter that has no rows of its own yet is an error, so another filter's rows are never shown as this one's.
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const itemsFilterKey = useRef<string | null>(null);
   // A new page or filter starts at the top window again (the window is keyed to the filter).
-  const windowKey = [filter.page, filter.pos, filter.sort, filter.q, filter.status].join('|');
+  // One "Show more" control (same as the Players tab): it reveals rows already loaded, then loads the next page and appends it.
+  const windowKey = [filter.pos, filter.sort, filter.q, filter.status].join('|');
   const [win, setWin] = useState({ key: windowKey, n: SIM_WINDOW_STEP });
   const visible = win.key === windowKey ? win.n : SIM_WINDOW_STEP;
   const suppressed = simSuppressedBadges(items);
@@ -217,20 +223,44 @@ export function SimDraftBoard({
 
   const query = useMemo(() => simFilterQuery({ ...filter, status: 'available' }), [filter]);
 
+  // A new filter, sort, search or page shows the loading state (the old rows dim) instead of sitting there as if it had answered.
+  const lastQuery = useRef(query);
+  const lastRefresh = useRef(`${refreshKey}|${attempt}`);
   useEffect(() => {
     const controller = new AbortController();
-    setState((s) => (s === 'error' ? 'loading' : s));
+    const changed = lastQuery.current !== query;
+    lastQuery.current = query;
+    const refreshed = lastRefresh.current !== `${refreshKey}|${attempt}`;
+    lastRefresh.current = `${refreshKey}|${attempt}`;
+    if (refreshed && filter.page > 1) {
+      // A pick / retry: start again from the first page so the rows shown are not stale.
+      dispatch({ type: 'page', value: 1 });
+      return undefined;
+    }
+    setState((s) => (s === 'error' || changed ? 'loading' : s));
+    setRefreshFailed(false);
     api
       .getSimGamePlayers(gameId, query, controller.signal)
       .then((body) => {
         if (controller.signal.aborted) return;
-        setItems(body.items ?? []);
+        const got = body.items ?? [];
+        setItems((prev) => {
+          if (filter.page <= 1) return got;
+          const seen = new Set(prev.map((p) => p.id));
+          return [...prev, ...got.filter((p) => !seen.has(p.id))];
+        });
         setTotal(body.total ?? 0);
+        // Only a read that put rows on screen counts as something to keep (an empty answer has nothing to protect).
+        itemsFilterKey.current = got.length > 0 || filter.page > 1 ? windowKey : null;
         setState('ready');
-        onItems?.(body.items ?? []);
+        onItems?.(got);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setState('error');
+        if (controller.signal.aborted) return;
+        if (itemsFilterKey.current === windowKey) {
+          setRefreshFailed(true);
+          setState('ready');
+        } else setState('error');
       });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -289,23 +319,28 @@ export function SimDraftBoard({
         <EmptyState icon="search-outline" title="No players left that match" subtitle="Try a different search or filter." />
       ) : (
         <View style={{ opacity: state === 'loading' ? 0.6 : 1 }}>
+          {refreshFailed ? <RefreshFailedStrip onRetry={() => setAttempt((n) => n + 1)} /> : null}
           <AppText style={common.muted} accessibilityLiveRegion="polite">
             {total} player{total === 1 ? '' : 's'} left
           </AppText>
-          <AppText style={styles.scaleNote}>Grade is the scouts' read of him against his position: a letter, not an exact number.</AppText>
+          <AppText style={styles.scaleNote}>Grade is the scouts' read of a player against the position: a letter, not an exact number.</AppText>
           {rows.shown.map((player) => (
             <SimDraftRow key={player.id} player={player} suppressBadges={suppressed} onOpen={onOpen} week={week} drafted={draftedIds?.includes(player.id)} actions={actions ? actions(player) : null} chipsExtra={chipsExtra ? chipsExtra(player) : undefined} />
           ))}
-          {rows.remaining > 0 ? (
-            <PressableScale onPress={() => setWin({ key: windowKey, n: visible + SIM_WINDOW_STEP })} accessibilityRole="button" style={styles.showMore}>
-              <AppText style={styles.showMoreText}>
-                Show {Math.min(SIM_WINDOW_STEP, rows.remaining)} more on this page ({rows.remaining} left)
-              </AppText>
+          {rows.remaining > 0 || filter.page < simPageCount(total, SIM_PAGE_SIZE) ? (
+            <PressableScale
+              onPress={() => {
+                if (rows.remaining <= 0) dispatch({ type: 'page', value: filter.page + 1 });
+                setWin({ key: windowKey, n: visible + SIM_WINDOW_STEP });
+              }}
+              accessibilityRole="button"
+              style={styles.showMore}
+            >
+              <AppText style={styles.showMoreText}>{`Show more (${Math.max(0, total - Math.min(visible, items.length))} left)`}</AppText>
             </PressableScale>
           ) : null}
         </View>
       )}
-      <SimPager page={filter.page} pages={simPageCount(total, SIM_PAGE_SIZE)} onPage={(page) => dispatch({ type: 'page', value: page })} />
     </View>
   );
 }
@@ -316,11 +351,11 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.md,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.backgroundElevated,
+      backgroundColor: colors.glassInset,
     },
     filterRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     filterGrow: { flex: 1, minWidth: 0 },
-    sortButton: { minHeight: 44, minWidth: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10, borderRadius: radii.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.backgroundElevated },
+    sortButton: { minHeight: 44, minWidth: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10, borderRadius: radii.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.glassInset },
     sortText: { fontSize: FS.label, fontWeight: '800', color: colors.textPrimary },
     scaleNote: { fontSize: FS.caption, color: colors.textTertiary, paddingBottom: 2 },
     showMore: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },

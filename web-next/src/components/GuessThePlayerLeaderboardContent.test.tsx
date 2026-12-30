@@ -40,7 +40,8 @@ describe("GuessThePlayerLeaderboardContent", () => {
     vi.mocked(api.getGuessThePlayerLeaderboard).mockRejectedValue(new Error("network down"));
     render(<GuessThePlayerLeaderboardContent leagueId="league-123" />);
     await screen.findByRole("alert");
-    expect(screen.getByRole("alert")).toHaveTextContent("network down");
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not load the leaderboard.");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("network down");
   });
 
   it("shows the not-configured empty state", async () => {

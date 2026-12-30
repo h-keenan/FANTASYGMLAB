@@ -7,6 +7,7 @@ import { normalizeProspectProfile, type ProspectLastSeason, type ProspectProfile
 import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normalizeCommissionerIntegrity, normalizeCommunityTrades, normalizeLeagueRosters, normalizeLeagueTeamProfiles, normalizeSharedCommunityTrades } from "./apiDefaults";
 import type { SimNotificationsResponse } from "@/lib/simNotifications";
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from "@/lib/simLobby";
+import type { AgeCheckEnvelope, FriendCreateBody, FriendEnvelope, FriendOptions, FriendPreview, FriendReportBody, LearnProgressEnvelope } from "@/lib/friendLeagues";
 import { env } from "./env";
 import { recordServerOutcome } from "./serverReachability";
 import type { TradeCaution } from "./tradeCautions";
@@ -205,15 +206,29 @@ async function authorizedRequest<T>(
       clearRequestCache();
     }
   }
-  if (init?.signal) return performRequest<T>(path, init, accessToken, userId);
+  const signal = init?.signal;
+  // Only a read nobody else shares (a search, a poll) is really cancelled. A tab or reference read is held for other pages, so a
+  // caller that leaves only lets go of it: cancelling it would throw away the copy the next tab opens from.
+  if (signal && !isTabPath(path) && !isCacheablePath(path)) return performRequest<T>(path, init, accessToken, userId);
   // Same user + same privacy view + same path: one request, however many callers (see requestCache.ts).
-  return coalesceRead<T>(
+  const shared = coalesceRead<T>(
     `${accessToken}|${isPrivacyMode() ? "p" : "-"}|${path}`,
     isCacheablePath(path),
-    () => performRequest<T>(path, init, accessToken, userId),
+    () => performRequest<T>(path, signal ? { ...init, signal: undefined } : init, accessToken, userId),
     Date.now,
     { enabled: isTabPath(path), fresh: init?.fresh },
   );
+  return signal ? letGoOnAbort(shared, signal) : shared;
+}
+
+/** The shared read goes on; this caller's promise rejects like a cancelled fetch as soon as its signal aborts. */
+function letGoOnAbort<T>(shared: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(new DOMException("Aborted", "AbortError"));
+    if (signal.aborted) abort();
+    signal.addEventListener("abort", abort, { once: true });
+    shared.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
 }
 
 export type LeagueTab = "dashboard" | "my-team" | "matchup" | "waivers";
@@ -5017,8 +5032,8 @@ export const api = {
       jsonBody: { sleeper_username: sleeperUsername },
     }),
 
-  getMyRoster: (leagueId: string) =>
-    authorizedRequest<MyRosterResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/my-roster`),
+  getMyRoster: (leagueId: string, signal?: AbortSignal) =>
+    authorizedRequest<MyRosterResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/my-roster`, { signal }),
 
   // Raw Sleeper league payload — used only for league.settings.type (0 =
   // redraft, 1 = keeper, 2 = dynasty), to seed ValuationLensContext's
@@ -5079,9 +5094,10 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/guess-the-player/leaderboard`,
     ),
 
-  getMyTeam: (leagueId: string, lens: string = "Dynasty") =>
+  getMyTeam: (leagueId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<MyTeamResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/my-team?lens=${encodeURIComponent(lens)}`,
+      { signal },
     ),
 
   getGuillotine: (leagueId: string, lens: string = "Dynasty") =>
@@ -5106,14 +5122,16 @@ export const api = {
       { method: "POST", jsonBody: { round_penalty: roundPenalty } },
     ),
 
-  getMyTeamNeeds: (leagueId: string, lens: string = "Dynasty") =>
+  getMyTeamNeeds: (leagueId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<MyTeamNeedsResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/my-team-needs?lens=${encodeURIComponent(lens)}`,
+      { signal },
     ),
 
-  getTeamRankings: (leagueId: string, lens: string = "Dynasty") =>
+  getTeamRankings: (leagueId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<LeagueTeamRankingsResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/team-rankings?lens=${encodeURIComponent(lens)}`,
+      { signal },
     ),
 
   getManagerTendencies: (leagueId: string) =>
@@ -5167,9 +5185,10 @@ export const api = {
       jsonBody: body,
     }),
 
-  getGamesSeasonSim: (leagueId: string, lens: string = "Dynasty") =>
+  getGamesSeasonSim: (leagueId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<GamesSeasonSimResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/games/season-sim?lens=${encodeURIComponent(lens)}`,
+      { signal },
     ),
   postGamesWhatIf: (leagueId: string, body: { add: string[]; drop: string[] }, lens: string = "Dynasty") =>
     authorizedRequest<GamesWhatIfResponse>(
@@ -5181,9 +5200,10 @@ export const api = {
       method: "POST",
       jsonBody: { packages, lens },
     }),
-  getGamesPickem: (leagueId: string, week?: number) =>
+  getGamesPickem: (leagueId: string, week?: number, signal?: AbortSignal) =>
     authorizedRequest<GamesPickemResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/games/pickem${week ? `?week=${week}` : ""}`,
+      { signal },
     ),
   postGamesPick: (leagueId: string, body: { week: number; matchup_id: string; roster_id: string }) =>
     authorizedRequest<GamesPickResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/games/pickem/pick`, {
@@ -5275,9 +5295,10 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/trade-finder?player_ids=${encodeURIComponent(playerIds.join(","))}&strategy=${encodeURIComponent(strategy)}&lens=${encodeURIComponent(lens)}${options.pickIds && options.pickIds.length > 0 ? `&pick_ids=${encodeURIComponent(options.pickIds.join(","))}` : ""}${options.returnPicks ? "&return_picks=true" : ""}${options.returnPlayers ? "&return_players=true" : ""}`,
     ),
 
-  getLeagueWaivers: (leagueId: string, lens: string = "Dynasty", limit: number = 150) =>
+  getLeagueWaivers: (leagueId: string, lens: string = "Dynasty", limit: number = 150, signal?: AbortSignal) =>
     authorizedRequest<WaiversResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/waivers?lens=${encodeURIComponent(lens)}&limit=${limit}`,
+      { signal },
     ),
 
   getLeagueMatchup: (leagueId: string, lens: string = "Dynasty", options?: { fresh?: boolean }) =>
@@ -5535,6 +5556,41 @@ export const api = {
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/enter`, { method: "POST", jsonBody: {} }),
   deleteSimLobby: (code: string) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`, { method: "DELETE" }),
+  // Friends leagues (the beginner path): modules/sim/friends.py. Every answer is 200 with `ok` and a `reason`; production answers
+  // `friend_leagues_unavailable` until the feature is on, and the screens then show nothing new.
+  getFriendOptions: () => authorizedRequest<FriendOptions>("/v1/sim/friend-leagues/options"),
+  getMyFriendLeagues: () => authorizedRequest<FriendEnvelope>("/v1/sim/friend-leagues/mine"),
+  createFriendLeague: (body: FriendCreateBody) => authorizedRequest<FriendEnvelope>("/v1/sim/friend-leagues", { method: "POST", jsonBody: body }),
+  getFriendLeague: (code: string) => authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}`),
+  joinFriendLeague: (code: string, body: { team_name?: string; fav_team?: string }) =>
+    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/join`, { method: "POST", jsonBody: body }),
+  leaveFriendLeague: (code: string) =>
+    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/leave`, { method: "POST", jsonBody: {} }),
+  closeFriendLeague: (code: string) => authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}`, { method: "DELETE" }),
+  removeFriendMember: (code: string, seat: number) =>
+    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/members/${seat}`, { method: "DELETE" }),
+  practiceFriendLeague: (code: string) =>
+    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/practice`, { method: "POST", jsonBody: {} }),
+  reportFriendLeague: (code: string, body: FriendReportBody) =>
+    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/report`, { method: "POST", jsonBody: body }),
+  blockFriendMember: (code: string, seat: number) =>
+    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/blocks/${seat}`, { method: "POST", jsonBody: {} }),
+  unblockFriendMember: (code: string, seat: number) =>
+    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/blocks/${seat}`, { method: "DELETE" }),
+  // Only the month and year are sent. The server stores the result (13 or older, or not), never the birthday.
+  postAgeCheck: (body: { birth_month: number; birth_year: number }) => authorizedRequest<AgeCheckEnvelope>("/v1/sim/age-check", { method: "POST", jsonBody: body }),
+  getLearnProgress: () => authorizedRequest<LearnProgressEnvelope>("/v1/sim/learn-progress"),
+  putLearnProgress: (lessonKey: string) => authorizedRequest<LearnProgressEnvelope>("/v1/sim/learn-progress", { method: "PUT", jsonBody: { lesson_key: lessonKey } }),
+  // The logged-out invite page: no sign-in, rate limited per address by the server. Never throws; a failure is a reason.
+  previewFriendLeague: async (code: string): Promise<FriendPreview> => {
+    try {
+      const response = await fetch(`${env.apiBaseUrl}/v1/sim/friend-leagues/preview/${encodeURIComponent(code)}`);
+      const body = (await response.json()) as FriendPreview;
+      return body && typeof body === "object" && "ok" in body ? body : { ok: false, reason: "network" };
+    } catch {
+      return { ok: false, reason: "network" };
+    }
+  },
   getSimGameOptions: () => authorizedRequest<SimGameTypes.SimGameOptionsResponse>("/v1/sim/games/options"),
   getSimLeagueTeams: (leagueId: string) =>
     authorizedRequest<SimGameTypes.SimLeagueTeamsResponse>(`/v1/sim/games/league-teams?league_id=${encodeURIComponent(leagueId)}`),
@@ -5627,14 +5683,16 @@ export const api = {
     authorizedRequest<SimGameTypes.SimGameResponse>(simDynastyPaths(gameId).startSeason, { method: "POST", jsonBody: {} }),
   getSimDynasty: (gameId: string) => authorizedRequest<SimGameTypes.SimDynastyResponse>(simDynastyPaths(gameId).dynasty),
 
-  getLeagueDraftCenter: (leagueId: string, lens: string = "Dynasty") =>
+  getLeagueDraftCenter: (leagueId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<DraftCenterResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/draft-center?lens=${encodeURIComponent(lens)}`,
+      { signal },
     ),
 
-  getLeagueDraftPicks: (leagueId: string, lens: string = "Dynasty") =>
+  getLeagueDraftPicks: (leagueId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<DraftPicksResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/draft-picks?lens=${encodeURIComponent(lens)}`,
+      { signal },
     ),
 
   // Trade Analyzer (Revision 15) — roster-browse identity data, same three
@@ -5870,11 +5928,12 @@ export const api = {
     ),
 
   // Live Draft (Revision 21) — see LiveDraftStateResponse's own comment.
-  getLiveDraftDiscovery: (leagueId: string) =>
-    authorizedRequest<LiveDraftDiscoveryResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/live-draft`),
-  getLiveDraftState: (leagueId: string, draftId: string, lens: string = "Dynasty") =>
+  getLiveDraftDiscovery: (leagueId: string, signal?: AbortSignal) =>
+    authorizedRequest<LiveDraftDiscoveryResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/live-draft`, { signal }),
+  getLiveDraftState: (leagueId: string, draftId: string, lens: string = "Dynasty", signal?: AbortSignal) =>
     authorizedRequest<LiveDraftStateResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/live-draft/${encodeURIComponent(draftId)}?lens=${encodeURIComponent(lens)}`,
+      { signal },
     ),
 
   // Hypothetical mid-draft Trade Evaluator — the remaining-pick options to

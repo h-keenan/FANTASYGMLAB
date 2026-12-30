@@ -4,7 +4,7 @@ import { bandToken, percentBand, probabilityBand, toneToken, verdictBand, type V
 /** Theme colour for a band (app). The map itself lives in verdictTone.ts, shared with web. */
 export function bandColor(colors: ThemeColors, band: VerdictBand): string {
   const token = bandToken(band);
-  if (token === 'success') return colors.successBright;
+  if (token === 'success') return colors.successText;
   if (token === 'warning') return colors.warning;
   if (token === 'danger') return colors.danger;
   return colors.textSecondary;

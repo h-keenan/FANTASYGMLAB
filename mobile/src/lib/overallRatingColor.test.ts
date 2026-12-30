@@ -53,6 +53,6 @@ test('percentileColor floors at warning (amber), never danger', async () => {
     assert.equal(percentileColor(50, c as never).toLowerCase(), c.premium.toLowerCase());
   }
   for (let p = -10; p <= 110; p += 1) {
-    assert.notEqual(percentileColor(p, { ...dark, successBright: '#4ade80' } as never).toLowerCase(), dark.danger.toLowerCase());
+    assert.notEqual(percentileColor(p, { ...dark, successText: '#4ade80' } as never).toLowerCase(), dark.danger.toLowerCase());
   }
 });

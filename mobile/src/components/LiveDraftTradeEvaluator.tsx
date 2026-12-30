@@ -17,6 +17,7 @@ import {
   type LiveDraftTradeAsset,
   type ValuationLens,
 } from '../lib/api';
+import { useLatestGate } from '../lib/useLatestGate';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import {
   fairnessBandTone,
@@ -24,7 +25,7 @@ import {
   liveDraftDraftedPlayerOptions,
   toggleKey,
 } from '../lib/liveDraft';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS, radii } from '../theme';
 import { SkeletonText } from './Skeleton';
 import { Collapse } from './Presence';
 
@@ -203,7 +204,25 @@ export default function LiveDraftTradeEvaluator({
   const canEvaluate =
     (sendPicks.size > 0 || sendPlayers.size > 0) && (receivePicks.size > 0 || receivePlayers.size > 0) && !overlap;
 
+  // An answer only applies to the exact picks, players, draft and lens it was asked about: any change retires the outstanding
+  // request, so a slow answer for the old selection never lands under the new one.
+  const evalGate = useLatestGate();
+  const selectionKey = [
+    [...sendPicks].sort().join(','),
+    [...receivePicks].sort().join(','),
+    [...sendPlayers].sort().join(','),
+    [...receivePlayers].sort().join(','),
+    leagueId,
+    draftId,
+    lens,
+  ].join('|');
+  useEffect(() => {
+    evalGate.cancel();
+    setEvaluating(false);
+  }, [evalGate, selectionKey]);
+
   async function evaluate() {
+    const isCurrent = evalGate.begin();
     setEvaluating(true);
     clearVerdict();
     try {
@@ -214,6 +233,7 @@ export default function LiveDraftTradeEvaluator({
         receivePlayerIds: [...receivePlayers],
         lens,
       });
+      if (!isCurrent()) return;
       if (response.reason === 'stale_picks') {
         setStaleKeys(response.stale_pick_keys);
       } else if (response.reason === 'assets_not_found') {
@@ -231,9 +251,9 @@ export default function LiveDraftTradeEvaluator({
         });
       }
     } catch (err) {
-      setEvalError(toUserErrorMessage(err, 'Could not evaluate this trade.'));
+      if (isCurrent()) setEvalError(toUserErrorMessage(err, 'Could not evaluate this trade.'));
     } finally {
-      setEvaluating(false);
+      if (isCurrent()) setEvaluating(false);
     }
   }
 
@@ -372,7 +392,7 @@ function createStyles(colors: ThemeColors) {
     sideTitle: { fontSize: FS.label, fontWeight: '700' },
     checkGroup: { gap: spacing.xs },
     checkLabel: { fontSize: FS.label, fontWeight: '700', color: colors.textTertiary },
-    checkBox: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, overflow: 'hidden' },
+    checkBox: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm, overflow: 'hidden' },
     checkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
     checkRowOn: { backgroundColor: colors.accentMuted },
     checkDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
@@ -382,7 +402,7 @@ function createStyles(colors: ThemeColors) {
     resultBox: { gap: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md },
     verdictRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, flexWrap: 'wrap' },
     verdictValue: { fontSize: FS.headline, fontWeight: '800' },
-    verdictPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+    verdictPill: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 },
     verdictPillText: { fontSize: FS.caption, fontWeight: '800' },
   });
 }

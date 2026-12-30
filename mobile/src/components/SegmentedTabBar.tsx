@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { EASE, TRANSITION_MS } from '../lib/motion';
 import PressableScale from './PressableScale';
-import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Reanimated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import AppText from './AppText';
 import { PulseOnIncrease } from './Motion';
@@ -65,25 +65,30 @@ export default function SegmentedTabBar<T extends string>({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const reduceMotion = useReducedMotion();
-  // Sliding glass pill behind the active segment: measured per segment, moved
-  // in ~180ms (instant under reduce-motion). Until measured, the active
-  // segment paints its own pill so nothing flashes unstyled.
+  // Sliding indicator behind the active segment: measured per segment and moved on the UI thread (~180ms, instant under
+  // reduce-motion), so a busy JS thread (a tab's content rendering) can never stall it. Until measured, the active segment
+  // paints its own pill so nothing flashes unstyled.
   const [layouts, setLayouts] = useState<Record<string, { x: number; width: number }>>({});
-  const slideX = useRef(new Animated.Value(0)).current;
-  const slideW = useRef(new Animated.Value(0)).current;
+  const slideX = useSharedValue(0);
+  const slideW = useSharedValue(0);
   const placed = useRef(false);
   const target = layouts[active];
   useEffect(() => {
     if (!target) return;
-    if (!placed.current || reduceMotion) {
-      slideX.setValue(target.x);
-      slideW.setValue(target.width);
+    // A swipe that just changed the tab leaves the underline mid-way (drag offset); put the base on the new tab and clear
+    // the offset in the same step, so it lands exactly where it was drawn. Never animated: it is already there.
+    const handedOver = drag != null && drag.value !== 0;
+    if (!placed.current || reduceMotion || handedOver) {
+      slideX.value = target.x;
+      slideW.value = target.width;
+      if (drag && handedOver) drag.value = 0;
       placed.current = true;
       return;
     }
-    const config = { duration: TRANSITION_MS.tab, easing: Easing.bezier(...EASE.standard), useNativeDriver: false };
-    Animated.parallel([Animated.timing(slideX, { toValue: target.x, ...config }), Animated.timing(slideW, { toValue: target.width, ...config })]).start();
-  }, [target, reduceMotion, slideX, slideW]);
+    const config = { duration: TRANSITION_MS.tab, easing: Easing.bezier(...EASE.standard) };
+    slideX.value = withTiming(target.x, config);
+    slideW.value = withTiming(target.width, config);
+  }, [target, reduceMotion, slideX, slideW, drag]);
   // Swipe-follow: how far the indicator travels toward each neighbour (measured), scaled by the live swipe progress.
   const nextOff = useSharedValue(0);
   const prevOff = useSharedValue(0);
@@ -97,9 +102,10 @@ export default function SegmentedTabBar<T extends string>({
   }, [layouts, active, activeIndex, options, nextOff, prevOff]);
   const dragStyle = useAnimatedStyle(() => {
     const p = drag ? drag.value : 0;
-    const k = Math.min(1, Math.abs(p) * 2.5);
+    const k = Math.min(1, Math.abs(p)); // 1:1: the swipe's own progress already maps the finger's travel to the neighbour
     return { transform: [{ translateX: (p < 0 ? nextOff.value : prevOff.value) * k }] };
   });
+  const sliderStyle = useAnimatedStyle(() => ({ left: 0, width: slideW.value, transform: [{ translateX: slideX.value }] }));
   const scrollRef = useRef<ScrollView>(null);
   const [viewport, setViewport] = useState(0);
   const scrollX = useRef(0);
@@ -125,13 +131,13 @@ export default function SegmentedTabBar<T extends string>({
     <View style={[styles.track, scrollable && styles.trackScroll, slim && styles.trackSlim]} accessibilityRole="tablist">
       {target ? (
         <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, dragStyle]}>
-          <Animated.View pointerEvents="none" style={[styles.slider, slim && styles.sliderSlim, { left: 0, transform: [{ translateX: slideX }], width: slideW }]} />
+          <Reanimated.View pointerEvents="none" style={[styles.slider, slim && styles.sliderSlim, sliderStyle]} />
         </Reanimated.View>
       ) : null}
       {options.map((option) => {
         const isActive = option.key === active;
         // Icon always matches its label (labelActive / label styles below).
-        const iconColor = isActive ? colors.textPrimary : colors.textSecondary;
+        const iconColor = isActive ? colors.accent : colors.textSecondary;
         return (
           <PressableScale
             key={option.key}
@@ -205,7 +211,7 @@ function createStyles(colors: ThemeColors) {
     sliderSlim: { top: undefined, bottom: 0, height: 2, borderRadius: 0, borderWidth: 0, backgroundColor: colors.accent },
     segmentActiveSlim: { borderBottomWidth: 2, borderBottomColor: colors.accent },
     // Share a short row equally (no empty box after the last tab); keep the natural width and scroll when they overflow.
-    segmentScroll: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', paddingHorizontal: 12 },
+    segmentScroll: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', paddingHorizontal: spacing.md },
     segmentDense: { paddingHorizontal: 0 },
     slider: {
       position: 'absolute',
@@ -213,19 +219,23 @@ function createStyles(colors: ThemeColors) {
       bottom: 2,
       borderRadius: radii.segmentInner,
       backgroundColor: colors.segmentSelected,
+      borderWidth: 1,
+      borderColor: colors.accent,
     },
     segmentActive: {
       backgroundColor: colors.segmentSelected,
+      borderWidth: 1,
+      borderColor: colors.accent,
     },
     icon: { marginBottom: 1 },
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    countPill: { minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    countPill: { minWidth: 16, height: 16, paddingHorizontal: spacing.xs, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     countPillOverlay: { position: 'absolute', top: -4, right: -12 },
     countText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent },
     labelDense: { fontSize: FS.caption, letterSpacing: -0.2 },
     label: { fontSize: FS.label, fontWeight: '600', letterSpacing: -0.2, color: colors.textSecondary },
-    // Plain primary text on the neutral selected fill (Apple segmented control).
-    labelActive: { color: colors.textPrimary, fontWeight: '700' },
+    // The website's selected tab: accent outline, accent text.
+    labelActive: { color: colors.accent, fontWeight: '700' },
   });
 }
 

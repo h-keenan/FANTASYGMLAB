@@ -1,3 +1,4 @@
+import { leaguePlatformName, leaguePlatformUrl } from '../lib/leaguePlatform';
 import ConfirmInPlace from './ConfirmInPlace';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -27,7 +28,6 @@ import {
   blockedLabel,
   plannerBase,
   slotsWithSwap,
-  sleeperLeagueUrl,
   winPercent,
   type PlannerSource,
 } from '../lib/matchupPlanner';
@@ -172,8 +172,8 @@ export function useLineupPlanner(leagueId: string, matchup: MatchupResponse) {
 }
 
 function toneColor(colors: ThemeColors, tone: 'pro' | 'con' | 'neutral'): string {
-  if (tone === 'pro') return colors.successBright;
-  if (tone === 'con') return colors.danger;
+  if (tone === 'pro') return colors.successText;
+  if (tone === 'con') return colors.warning;
   return colors.textTertiary;
 }
 
@@ -309,7 +309,7 @@ export function SwapSheet({
                 return (
                   <View key={candidate.player.player_id}>
                     {startsGroup && index > 0 ? (
-                      <AppText style={[styles.muted, { marginTop: 12, fontWeight: '700' }]}>
+                      <AppText style={[styles.muted, { marginTop: spacing.md, fontWeight: '700' }]}>
                         Swap with another starter
                       </AppText>
                     ) : null}
@@ -354,21 +354,24 @@ export function PlannerBar({
     return <Button label="Edit lineup" variant="secondary" onPress={onEdit} />;
   }
   const changed = baselinePct != null && currentPct != null && baselinePct !== currentPct;
+  const platformUrl = leaguePlatformUrl(leagueId);
   return (
     <View style={styles.bar}>
       <View style={styles.barRow}>
         <ConfirmInPlace label="Reset to suggested" buttonVariant="secondary" disabled={busy} onConfirm={onReset} style={styles.barButton} />
         <Button label="Done" variant="ghost" onPress={onDone} />
       </View>
-      <PressableScale
-        onPress={() => void Linking.openURL(sleeperLeagueUrl(leagueId))}
-        accessibilityRole="link"
-        accessibilityLabel="Open in Sleeper"
-      >
-        <AppText style={styles.link}>Open in Sleeper</AppText>
-      </PressableScale>
+      {platformUrl ? (
+        <PressableScale
+          onPress={() => void Linking.openURL(platformUrl)}
+          accessibilityRole="link"
+          accessibilityLabel={`Open in ${leaguePlatformName(leagueId)}`}
+        >
+          <AppText style={styles.link}>Open in {leaguePlatformName(leagueId)}</AppText>
+        </PressableScale>
+      ) : null}
       {error ? (
-        <AppText style={[styles.barNote, { color: colors.danger }]}>{error}</AppText>
+        <AppText style={[styles.barNote, { color: colors.warning }]}>{error}</AppText>
       ) : changed ? (
         <AppText style={styles.barNote}>
           Win probability {baselinePct}% to {currentPct}% with your edits.

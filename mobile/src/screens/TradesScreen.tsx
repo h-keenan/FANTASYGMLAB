@@ -1,19 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import PressableScale from '../components/PressableScale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
-import { Ionicons } from '@expo/vector-icons';
 
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import PageFamilyTabs from '../components/PageFamilyTabs';
 import TradeAnalyzerScreen from './TradeAnalyzerScreen';
 import TradeFinderScreen from './TradeFinderScreen';
 import TradeHubScreen from './TradeHubScreen';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
-import { TRADES_TAB_OPTIONS, type TradesTab } from '../lib/tradesTabs';
+import { TRADES_TAB_OPTIONS, tabForNavigation, type TradesTab } from '../lib/tradesTabs';
+import { setShowingTradesPane } from '../lib/tradeShortcuts';
 import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors } from '../theme';
@@ -42,7 +39,7 @@ const TRADES_FAMILY_KEY: Record<TradesTab, string> = { block: 'trade_hub', searc
  * calls up front, but switching tabs back and forth doesn't re-fetch either.
  */
 export default function TradesScreen({ route, navigation }: Props) {
-  const { leagueId, leagueName, initialTab, tradePlayer, offerPrefill, multiPrefill } = route.params;
+  const { leagueId, leagueName, initialTab, tradePlayer, offerPrefill, multiPrefill, highlightPlayerId } = route.params;
   const headerHeight = useHeaderHeight();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -60,33 +57,28 @@ export default function TradesScreen({ route, navigation }: Props) {
     setActiveTab(tab);
     setVisitedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
   }, []);
-  // Picked from the GM orb while Trades is already open.
+  // The quick view reads which pane is showing (not the one the route opened on) to decide whether "Add to Trade" is redundant.
   useEffect(() => {
-    if (initialTab && !espn) onChangeTab(initialTab);
-  }, [initialTab, espn, onChangeTab]);
+    setShowingTradesPane(activeTab);
+    return () => setShowingTradesPane(null);
+  }, [activeTab]);
+  // Every navigation to Trades is a new request, even with equal params (the GM orb, Today, a trade idea): the effect keys on the params object, which each navigate replaces, so a repeat tap re-opens its tab. A re-render keeps the same object, so a local tab switch is never overridden.
+  const params = route.params;
+  useEffect(() => {
+    if (espn) return;
+    const target = tabForNavigation(params);
+    if (target) onChangeTab(target);
+  }, [params, espn, onChangeTab]);
 
   useScreenHeaderTitle(navigation, 'Trade Hub', leagueName);
 
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          {espn ? null : <GmStanceHeaderButton leagueId={leagueId} />}
-          {/* Same Trade History affordance Trade Hub used to carry on its own
-              header (discoverability audit, 2026-09-26) — now lives on the
-              shared Trades header instead of just one of the three tabs. */}
-          <PressableScale
-            onPress={() => navigation.navigate('TradeHistory')}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Trade History"
-            accessibilityHint="Trades you've confirmed and how they've worked out"
-          >
-            <Ionicons name="time-outline" size={20} color={colors.textSecondary} />
-          </PressableScale>
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName}
+          hideStance={espn}
+          extras={[{ key: 'history', title: 'Trade History', iconName: 'time-outline', accessibilityLabel: 'Trade History', onPress: () => navigation.navigate('TradeHistory') }]}
+         />
       ),
     });
   }, [navigation, leagueId, leagueName, colors.textSecondary, espn]);
@@ -116,7 +108,7 @@ export default function TradesScreen({ route, navigation }: Props) {
       <View style={styles.contentArea}>
         {visitedTabs.has('block') ? (
           <View style={[styles.tabPane, activeTab !== 'block' && styles.tabPaneHidden]}>
-            <TradeHubScreen leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+            <TradeHubScreen leagueId={leagueId} leagueName={leagueName} navigation={navigation} highlightPlayerId={highlightPlayerId} presetToken={route.params} />
           </View>
         ) : null}
         {visitedTabs.has('search') ? (
@@ -126,6 +118,8 @@ export default function TradesScreen({ route, navigation }: Props) {
               leagueName={leagueName}
               navigation={navigation}
               presetPlayerId={initialTab === 'search' ? tradePlayer?.player_id : undefined}
+              presetToken={route.params}
+              active={activeTab === 'search'}
             />
           </View>
         ) : null}
@@ -135,6 +129,8 @@ export default function TradesScreen({ route, navigation }: Props) {
               leagueId={leagueId}
               leagueName={leagueName}
               navigation={navigation}
+              active={activeTab === 'make'}
+              presetToken={route.params}
               quickAddPlayer={initialTab === 'make' ? tradePlayer : undefined}
               offerPrefill={initialTab === 'make' ? offerPrefill : undefined}
               multiPrefill={initialTab === 'make' ? multiPrefill : undefined}

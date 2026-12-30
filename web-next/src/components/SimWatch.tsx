@@ -28,6 +28,7 @@ import {
   type SimWatchPlayer,
   type SimWatchReport,
   type SimWatchWhatIf,
+  simWatchProgress,
 } from "@/lib/simWatch";
 import { normalizeWrappedDeck, type WrappedDeck } from "@/lib/wrapped";
 
@@ -49,20 +50,20 @@ export function SimWatchSliders({ waivers, trades, onWaivers, onTrades }: { waiv
   const tradeNote = SIM_WATCH_TRADE_OPTIONS.find((o) => o.value === trades)?.note;
   return (
     <div className="flex flex-col gap-3" data-testid="watch-sliders">
-      <div className="glass-surface flex flex-col gap-1 p-4">
+      <div className="flex flex-col gap-1 pt-3" style={{ borderTop: "1px solid var(--color-border-subtle, var(--color-border))" }}>
         <div className="flex items-start justify-between gap-2">
           <span className="text-base font-extrabold">Lineups</span>
           <SimToneBadge label="Always on" tone="success" />
         </div>
         <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>Best projected lineup every week.</p>
       </div>
-      <div className="glass-surface flex flex-col gap-2 p-4">
+      <div className="flex flex-col gap-2 pt-3" style={{ borderTop: "1px solid var(--color-border-subtle, var(--color-border))" }}>
         <span className="text-base font-extrabold">Waiver activity</span>
         <PillRow ariaLabel="Waivers" variant="fill" options={SIM_WATCH_WAIVER_OPTIONS.map((o) => ({ label: o.label, value: o.value }))} active={waivers} onSelect={onWaivers} />
         {waiverNote ? <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{waiverNote}</p> : null}
         <span className="self-start"><SimToneBadge label="Need-based" tone="accent" /></span>
       </div>
-      <div className="glass-surface flex flex-col gap-2 p-4">
+      <div className="flex flex-col gap-2 pt-3" style={{ borderTop: "1px solid var(--color-border-subtle, var(--color-border))" }}>
         <span className="text-base font-extrabold">Trade activity</span>
         <PillRow ariaLabel="Trades" variant="fill" options={SIM_WATCH_TRADE_OPTIONS.map((o) => ({ label: o.label, value: o.value }))} active={trades} onSelect={onTrades} />
         {tradeNote ? <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{tradeNote}</p> : null}
@@ -90,6 +91,8 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
   const [speed, setSpeed] = useState("1");
   const speedRef = useRef("1");
   const paused = useRef(false);
+  // Pause answers at once: the button says "Pausing" until the week in flight lands and the loop stops.
+  const [pausing, setPausing] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -100,10 +103,13 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
 
   async function play() {
     paused.current = false;
+    setPausing(false);
     setRunning(true);
     let game = ctx.game;
-    for (let i = 0; i < MAX_WEEKS && !paused.current; i += 1) {
+    for (let i = 0; i < MAX_WEEKS && !paused.current && mounted.current; i += 1) {
       const res = await ctx.call(() => api.advanceSimGame(game.id, game.week));
+      // Left the page (or the game) while a week was playing: stop, and never write that game's answer over whatever is open now.
+      if (!mounted.current) return;
       if (!res?.recap || !res.game) break;
       const recaps = [res.recap, ...(res.also_played ?? [])];
       const added = recaps.map(simWatchPlaybackLine).filter((l): l is SimWatchLine => l !== null);
@@ -119,23 +125,25 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
       const pause = SPEEDS.find((sp) => sp.value === speedRef.current)?.pause ?? 650;
       if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
     }
-    if (mounted.current) setRunning(false);
+    if (mounted.current) {
+      setRunning(false);
+      setPausing(false);
+    }
   }
 
   // The record comes from the same answer as each results row (the game the advance call returned), not from a re-render that may lag it.
   const you = latestYou ?? ctx.game.you;
-  const total = ctx.game.settings.regular_weeks || 14;
+  const progress = simWatchProgress(lines, ctx.game.settings, running);
   const started = lines.length > 0;
   const record = you ? `${you.wins}-${you.losses}${you.ties ? `-${you.ties}` : ""}` : "0-0";
-  const weeksPlayed = Math.min(total, lines.length);
   return (
     <section className="flex flex-col gap-3" aria-label="Draft and Watch" data-testid="watch-playback">
       <p className="text-xs font-extrabold " style={eyebrow}>{started ? "Watching the season" : "Draft & Watch"}</p>
-      <h2 className="text-2xl font-extrabold">{started ? `Week ${Math.min(total, weeksPlayed + (running ? 1 : 0))} of ${total}` : "Your draft is in"}</h2>
+      <h2 className="text-2xl font-extrabold">{started ? progress.heading : "Your draft is in"}</h2>
       <div className="glass-surface flex flex-col items-center gap-3 p-4">
         <span className="text-xs font-extrabold " style={eyebrow}>Record</span>
         <span className="text-5xl font-extrabold tabular-nums" data-testid="watch-record">{record}</span>
-        <div className="h-2 w-full rounded-full" style={{ background: "var(--color-surface-muted)" }}><div className="h-2 rounded-full" style={{ width: `${(weeksPlayed / total) * 100}%`, background: "var(--color-accent)" }} /></div>
+        <div className="h-2 w-full rounded-full" style={{ background: "var(--color-surface-muted)" }}><div className="h-2 rounded-full" style={{ width: `${progress.fraction * 100}%`, background: "var(--color-accent)" }} /></div>
         <PillRow ariaLabel="Playback speed" variant="fill" options={SPEEDS.map((sp) => ({ label: sp.label, value: sp.value }))} active={speed} onSelect={(v) => { speedRef.current = v; setSpeed(v); }} />
         {sliders ? (
           <div className="flex flex-wrap justify-center gap-2">
@@ -172,7 +180,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
         </section>
       ) : null}
       {running ? (
-        <Button variant="secondary" fullWidth onClick={() => { paused.current = true; }}>Pause</Button>
+        <Button variant="secondary" fullWidth disabled={pausing} onClick={() => { paused.current = true; setPausing(true); }}>{pausing ? "Pausing after this week" : "Pause"}</Button>
       ) : (
         <Button fullWidth onClick={() => void play()}>{started ? "Keep going" : "Sim the season"}</Button>
       )}
@@ -193,7 +201,7 @@ function WhatIf({ item }: { item: SimWatchWhatIf }) {
   const [open, setOpen] = useState(false);
   return (
     <AccentCard accent="var(--color-accent)" compact as="div">
-      <button type="button" className="flex w-full items-center justify-between gap-2 text-left" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button type="button" className="flex w-full items-center justify-between gap-2 text-left" style={{ minHeight: "var(--touch-target-min)" }} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <span className="text-sm font-bold">{item.title}</span>
         <SimToneBadge label={`+${item.delta.toFixed(1)} pts`} tone="success" />
       </button>
@@ -212,6 +220,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
   const [planFromReport, setPlanFromReport] = useState<boolean | null>(null);
   const isPro = planFromReport ?? ctx.preview == null;
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [story, setStory] = useState(true);
   useEffect(() => {
     let cancelled = false;
@@ -230,7 +239,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
     return () => {
       cancelled = true;
     };
-  }, [ctx.gameId]);
+  }, [ctx.gameId, attempt]);
 
   const deck: WrappedDeck | null = useMemo(
     () => (report ? normalizeWrappedDeck({ kind: "sim", partial: false, season_label: "Draft & Watch", team_name: ctx.game.you?.name ?? "", cards: report.cards }) : null),
@@ -260,6 +269,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
     return (
       <div className="flex flex-col gap-3" data-testid="watch-report-error">
         <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>Your season is saved, but the report card could not load. Try again in a moment.</p>
+        <Button variant="secondary" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>Try again</Button>
         <div className="flex flex-col gap-2">
           {actions}
           <Button variant="ghost" onClick={onHub}>All games</Button>

@@ -16,6 +16,7 @@ import WeeklyPointsChart from './WeeklyPointsChart';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { api, type CollegeProspect } from '../lib/api';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { stubPlayer } from '../lib/playerQuickView';
 import {
   ADP_EMPTY_REASON,
@@ -100,6 +101,7 @@ export default function ProspectSheet({
   const { openPlayer } = usePlayerQuickView();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [state, setState] = useState<LoadState>({ profile: null, failed: false, done: false });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -113,14 +115,18 @@ export default function ProspectSheet({
     return () => {
       cancelled = true;
     };
-  }, [prospect.id]);
+  }, [prospect.id, attempt]);
 
   const { profile } = state;
   const handOffId = handOffPlayerId(prospect) ?? (profile?.prospect?.drafted ? handOffPlayerId(profile.prospect) : null);
   useEffect(() => {
     if (!handOffId) return;
     onClose();
-    openPlayer(stubPlayer({ player_id: handOffId, name: prospect.name, position: prospect.position, team: profile?.prospect?.nfl_team }), { sourceLabel: 'Drafted prospect' });
+    // The player sheet is another pop-up: it waits until this one is really gone (lib/afterOverlays.ts) instead of racing its dismissal.
+    // Not cancelled on unmount: closing this sheet unmounts it, and the hand-off must still happen.
+    closeOverlaysThen(() =>
+      openPlayer(stubPlayer({ player_id: handOffId, name: prospect.name, position: prospect.position, team: profile?.prospect?.nfl_team }), { sourceLabel: 'Drafted prospect' }),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handOffId]);
 
@@ -200,7 +206,7 @@ export default function ProspectSheet({
         <View style={styles.lock} testID="prospect-scout-lock">
           <ToneBadge label="Pro" color={colors.premium} />
           <AppText style={styles.lockText}>Grading prospects and following them is part of Pro.</AppText>
-          <Button label="See Pro" variant="primary" size="sm" onPress={() => navigation.navigate('Paywall')} />
+          <Button label="See Pro" variant="primary" size="sm" onPress={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} />
         </View>
       )}
     </View>
@@ -208,7 +214,16 @@ export default function ProspectSheet({
 
   const stats = (() => {
     if (!state.done) return <SkeletonBlock height={160} />;
-    if (state.failed) return <EmptyState icon="alert-circle-outline" title="Could not load stats" subtitle="Close the sheet and open him again." />;
+    if (state.failed) return <EmptyState
+          icon="alert-circle-outline"
+          title="Could not load stats"
+          subtitle="Check your connection and try again."
+          actionLabel="Try again"
+          onPressAction={() => {
+            setState({ profile: null, failed: false, done: false });
+            setAttempt((n) => n + 1);
+          }}
+        />;
     const seasons = profile?.seasons ?? [];
     const series = prospectWeeklySeries(profile?.weekly ?? null);
     if (seasons.length === 0 && !series) {
@@ -262,7 +277,7 @@ export default function ProspectSheet({
           <View style={styles.lock} testID="prospect-advanced-lock">
             <ToneBadge label="Pro" color={colors.premium} />
             <AppText style={styles.lockText}>Advanced metrics: PPA and usage</AppText>
-            <Button label="See Pro" variant="primary" size="sm" onPress={() => navigation.navigate('Paywall')} />
+            <Button label="See Pro" variant="primary" size="sm" onPress={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} />
           </View>
         ) : null}
         {series ? (

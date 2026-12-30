@@ -189,21 +189,21 @@ describe("experience level copy on Trade Hub idea cards", () => {
 });
 
 describe("Account page Explanations setting", () => {
-  it("shows Not set (nothing selected) for an unset account and switches to New to dynasty, saving through /v1/preferences", async () => {
+  it("shows Not set (nothing selected) for an unset account and switches to Intermediate, saving through /v1/preferences", async () => {
     vi.mocked(api.getDevicePreferences).mockResolvedValue(preferences(null));
     vi.mocked(api.setExperienceLevel).mockResolvedValue(preferences("beginner"));
     renderAccount();
 
     await waitFor(() => expect(api.getDevicePreferences).toHaveBeenCalled());
-    const advanced = screen.getByRole("radio", { name: /veteran dynasty manager/i });
-    const beginner = screen.getByRole("radio", { name: /new to dynasty/i });
+    const advanced = screen.getByRole("radio", { name: /advanced/i });
+    const beginner = screen.getByRole("radio", { name: /intermediate/i });
     expect(screen.getByText(/Not set/)).toBeInTheDocument();
     expect(advanced).toHaveAttribute("aria-checked", "false");
     expect(beginner).toHaveAttribute("aria-checked", "false");
 
     fireEvent.click(beginner);
     await waitFor(() => expect(api.setExperienceLevel).toHaveBeenCalledWith("beginner"));
-    expect(screen.getByRole("radio", { name: /new to dynasty/i })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /intermediate/i })).toHaveAttribute("aria-checked", "true");
   });
 
   it("offers the third, more granular level too", async () => {
@@ -212,7 +212,7 @@ describe("Account page Explanations setting", () => {
     renderAccount();
 
     await waitFor(() => expect(api.getDevicePreferences).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole("radio", { name: /new to fantasy football/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /^beginner/i }));
     await waitFor(() => expect(api.setExperienceLevel).toHaveBeenCalledWith("new_to_fantasy"));
   });
 
@@ -222,11 +222,11 @@ describe("Account page Explanations setting", () => {
     renderAccount();
 
     await waitFor(() =>
-      expect(screen.getByRole("radio", { name: /new to dynasty/i })).toHaveAttribute("aria-checked", "true"),
+      expect(screen.getByRole("radio", { name: /intermediate/i })).toHaveAttribute("aria-checked", "true"),
     );
-    fireEvent.click(screen.getByRole("radio", { name: /veteran dynasty manager/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /advanced/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/couldn't save/i);
-    expect(screen.getByRole("radio", { name: /new to dynasty/i })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /intermediate/i })).toHaveAttribute("aria-checked", "true");
   });
 });

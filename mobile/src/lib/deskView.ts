@@ -8,7 +8,7 @@
 import { ordinal } from './leaguesGlance.ts';
 import { shortPlayerName } from './playerNameDisplay.ts';
 import { TEAM_COLORS } from './teamColors.ts';
-import type { DeskEvent, DeskGame, DeskLeague, DeskLegacyGame, DeskGlance, DeskLive, DeskMoves, DeskMove, DeskRecord } from './deskTypes.ts';
+import type { DeskEvent, DeskGame, DeskLeague, DeskLegacyGame, DeskGlance, DeskLive, DeskMoves, DeskMove, DeskRecord, DeskSnapshot } from './deskTypes.ts';
 
 export type DeskMode = 'beginner' | 'advanced';
 
@@ -192,9 +192,14 @@ export function gameViews(live: DeskLive | null, glance: DeskGlance | null, now:
 /** Strength of a team color over the dark game card; at this strength white, light grey and the live-clock blue all clear 4.5:1 for all 32 teams (deskContrast.test.ts). */
 export const GAME_TINT_ALPHA = 0.3;
 
-/** hsl(h s% l%) from lib/teamColors as hsla, for a tint over the dark game card. */
+/** A team colour at an alpha: hsl(h s% l%) from lib/teamColors or #rrggbb from lib/teamBlockColors. No colour: a faint white. */
 export function tint(color: string | null, alpha: number): string {
   const m = color?.match(/hsl\((\d+)\s+(\d+)%\s+(\d+)%\)/);
+  const hex = color?.match(/^#([0-9a-f]{6})$/i);
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  }
   return m ? `hsla(${m[1]}, ${m[2]}%, ${m[3]}%, ${alpha})` : `rgba(255,255,255,${alpha / 4})`;
 }
 
@@ -353,11 +358,15 @@ export interface DeskScreenState {
 
 export function screenState(glance: DeskGlance | null, live: DeskLive | null, glanceLoaded: boolean, glanceFailed: boolean): DeskScreenState {
   const leagues = glance?.leagues ?? [];
+  // The server sends the Pro upsell to EVERY Free account, with or without leagues, so an upsell says nothing about
+  // whether the account has a league. Zero cards, no failed cards and a read that worked is what "no leagues" means:
+  // the start choices show then, and the upsell is only for a Free account that has something to upgrade.
+  const noLeagues = glanceLoaded && leagues.length === 0 && !glance?.failed_leagues?.length && glance?.reason !== 'saved_leagues_unavailable';
   return {
     loading: !glance && !glanceLoaded && !glanceFailed,
-    noLeagues: glanceLoaded && leagues.length === 0 && !glance?.failed_leagues?.length && !glance?.upsell,
+    noLeagues,
     offseason: live?.state === 'offseason',
-    upsell: leagues.length === 0 && glance?.upsell ? glance.upsell : null,
+    upsell: leagues.length === 0 && !noLeagues && glance?.upsell ? glance.upsell : null,
     failedLeagues: (glance?.failed_leagues ?? []).map((f) => f.league_name).filter(Boolean),
   };
 }
@@ -408,3 +417,110 @@ export function liveFeedNote(live: DeskLive | null): string | null {
   if (skipped.length) return `Live plays for ${skipped.map((l) => l.league_name).join(', ')} are not available right now.`;
   return null;
 }
+
+/** The league the Today button opens: the one used last if it is still one of yours, else the first; null with no leagues (no button). */
+export function todayTarget(leagues: readonly { league_id: string; league_name: string }[], lastLeagueId: string | null | undefined): { leagueId: string; leagueName: string } | null {
+  if (!leagues.length) return null;
+  const pick = leagues.find((l) => l.league_id === lastLeagueId) ?? leagues[0];
+  return { leagueId: pick.league_id, leagueName: pick.league_name };
+}
+
+/** How one Desk panel stands: ok, soon (the server has not got this yet: 404 or the fields are missing), error (a real failure with nothing saved), loading. */
+export type PanelStatus = 'ok' | 'soon' | 'error' | 'loading';
+
+export interface DeskAvailability {
+  games: PanelStatus;
+  moves: PanelStatus;
+  players: PanelStatus;
+  /** One calm line when several panels are not there yet; the per-panel lines are then left out. */
+  shared: string | null;
+  gamesNote: string | null;
+  movesNote: string | null;
+  playersNote: string | null;
+}
+
+interface AvailabilityInput {
+  snapshot: DeskSnapshot;
+  loaded: Record<'glance' | 'moves' | 'live', boolean>;
+  failed: Record<'glance' | 'moves' | 'live', boolean>;
+  missing: Record<'glance' | 'moves' | 'live', boolean>;
+}
+
+/**
+ * Decides, panel by panel, whether something is simply not available from the server yet or really failed, so the Desk never shows
+ * a blank panel, a fake zero, "no games" or "no moves" when we just do not know. Offline and signed-out are separate (the Desk's own
+ * note and the sign-in screen); this only looks at what the server answered.
+ */
+export function deskAvailability(s: AvailabilityInput): DeskAvailability {
+  const { snapshot: snap, loaded, failed, missing } = s;
+  const leagues = snap.glance?.leagues ?? [];
+  const status = (part: 'glance' | 'moves' | 'live', hasData: boolean, fieldsOk: boolean): PanelStatus => {
+    if (missing[part]) return 'soon';
+    if (hasData) return fieldsOk ? 'ok' : 'soon';
+    if (failed[part]) return 'error';
+    return loaded[part] ? 'soon' : 'loading';
+  };
+  // Games: the live feed, else the older glance list. Either one is enough.
+  const liveGames = snap.live?.games;
+  const glanceGames = snap.glance?.nfl_games;
+  let games: PanelStatus;
+  if (liveGames || glanceGames) games = 'ok';
+  else if (snap.live && snap.live.state === 'offseason') games = 'ok';
+  else games = status('live', Boolean(snap.live), false);
+  const moves: PanelStatus = snap.moves?.state === 'unavailable' ? 'error' : status('moves', Boolean(snap.moves), snap.moves?.state != null);
+  const anyPlayingField = leagues.some((l) => Array.isArray(l.playing_today));
+  const players: PanelStatus = !snap.glance ? (failed.glance ? 'error' : missing.glance ? 'soon' : loaded.glance ? 'soon' : 'loading') : !leagues.length ? 'ok' : anyPlayingField ? 'ok' : 'soon';
+  const soon = [games, moves, players].filter((p) => p === 'soon').length;
+  const shared = soon >= 2 ? 'Live scores, moves and your players are not available right now. Pull down to check again.' : null;
+  const one = (p: PanelStatus, soonText: string, errText: string) => (shared ? null : p === 'soon' ? soonText : p === 'error' ? errText : null);
+  return {
+    games,
+    moves,
+    players,
+    shared,
+    gamesNote: one(games, 'Live scores are not available right now.', 'Scores could not load. Pull down to try again.'),
+    movesNote: one(moves, 'Moves are not available right now.', 'Moves could not load. Pull down to try again.'),
+    playersNote: one(players, 'Your players are not available right now.', 'Your players could not load. Pull down to try again.'),
+  };
+}
+
+/**
+ * The moves to show. The server's ranked list wins; until a server has it, the same waiver and trade advice the leagues read already
+ * carries (nothing invented, no ranking claimed). `ranked` is false for that fallback, which also cannot be checked off.
+ */
+export function movesToShow(moves: DeskMoves | null, glance: DeskGlance | null, missing: boolean): { list: DeskMove[]; ranked: boolean } {
+  if (moves || !missing) return { list: moves?.moves ?? [], ranked: true };
+  const list: DeskMove[] = [];
+  for (const l of glance?.leagues ?? []) {
+    const w = l.waiver;
+    if (w?.player_id && w.name) {
+      list.push({ id: `glance-w-${l.league_id}`, league_id: l.league_id, league_name: l.league_name, kind: 'waiver', headline: `Pick up ${shortPlayerName(w.name)}`, reason: w.reason, players: [{ player_id: w.player_id, name: w.name, team: w.team, position: w.position }] });
+    }
+    if (l.trade?.headline) {
+      list.push({ id: `glance-t-${l.league_id}`, league_id: l.league_id, league_name: l.league_name, kind: 'trade', headline: l.trade.headline, reason: l.trade.reason ?? (l.trade.partner_team_name ? `With ${l.trade.partner_team_name}` : undefined) });
+    }
+  }
+  return { list, ranked: false };
+}
+
+/** Who a move is about, with the team and position filled in from the leagues read or the live games when the move leaves them out. */
+export function movePlayer(move: DeskMove, glance: DeskGlance | null, live: DeskLive | null): { id: string; name: string; team: string | null; position: string | null } | null {
+  const p = move.players?.[0];
+  if (!p?.player_id) return null;
+  let team = p.team ?? null;
+  let position = p.position ?? null;
+  const fill = (x: { player_id?: string; team?: string; position?: string } | null | undefined) => {
+    if (x?.player_id !== p.player_id) return;
+    team = team ?? x.team ?? null;
+    position = position ?? x.position ?? null;
+  };
+  for (const l of glance?.leagues ?? []) {
+    fill(l.waiver);
+    (l.playing_today ?? []).forEach(fill);
+  }
+  for (const g of live?.games ?? []) (g.your_starters ?? []).forEach(fill);
+  return { id: p.player_id, name: p.name, team, position };
+}
+
+const MOVE_WORD: Record<string, string> = { lineup: 'Lineup', waiver: 'Waivers', trade: 'Trade' };
+export const moveKindWord = (kind: string): string => MOVE_WORD[kind] ?? 'Move';

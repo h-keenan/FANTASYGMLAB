@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { resolveLeagueLens } from '../lib/lensStore';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StyleSheet, View } from 'react-native';
@@ -42,7 +43,7 @@ export default function PortfolioFreeStanding() {
           setNoLeague(true);
           return;
         }
-        const dashboard = await api.getLeagueDashboard(last.leagueId);
+        const dashboard = await api.getLeagueDashboard(last.leagueId, { lens: await resolveLeagueLens(last.leagueId) });
         if (cancelled) return;
         setLeague(last);
         setSnapshot(dashboard.team_snapshot ?? null);
@@ -78,9 +79,9 @@ export default function PortfolioFreeStanding() {
       <SectionHeading title={PORTFOLIO_FREE_HEADING} caption={league.leagueName} />
       <DashboardStatRow
         items={[
-          { label: 'Record', value: portfolioRecordText(snapshot) },
-          { label: TERMS.thisSeason, value: formatRank(snapshot.power_rank, snapshot.power_rank_tied), why: 'power_rank' },
-          { label: TERMS.longTerm, value: formatRank(snapshot.franchise_rank, snapshot.franchise_rank_tied), why: 'franchise_rank' },
+          { label: 'Record', icon: 'flag-outline', value: portfolioRecordText(snapshot) },
+          { label: TERMS.thisSeason, icon: 'trophy-outline', value: formatRank(snapshot.power_rank, snapshot.power_rank_tied), why: 'power_rank' },
+          { label: TERMS.longTerm, icon: 'shield-outline', iconColor: colors.violet, value: formatRank(snapshot.franchise_rank, snapshot.franchise_rank_tied), why: 'franchise_rank' },
         ]}
       />
       <View style={styles.lockedHead}>

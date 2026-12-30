@@ -1,12 +1,13 @@
 import React, { useMemo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PixelRatio, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { setupBarStacks } from '../lib/setupBarLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
 import GlassCard from './GlassCard';
 import { MotionIn } from './Motion';
 import SimGlyph from './SimGlyph';
-import { SimMoreNote } from './SimMoreNote';
 import { SimTeamLogo } from './SimTeamIdentity';
 import Toggle from './Toggle';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -37,7 +38,7 @@ export function SetupCard({ id, summary, index = 0, count = 1, children }: { id:
           </View>
           <View style={styles.grow}>
             <AppText style={styles.cardTitle} accessibilityRole="header">{card.title}</AppText>
-            <AppText style={styles.cardSummary} numberOfLines={1}>{summary}</AppText>
+            <AppText style={styles.cardSummary}>{summary}</AppText>
           </View>
         </View>
         {children}
@@ -52,14 +53,14 @@ export function SetupField({ label, note, children }: { label: string; note?: st
     <View style={styles.field}>
       <AppText style={styles.fieldLabel}>{label}</AppText>
       {children}
-      {note ? <SimMoreNote>{note}</SimMoreNote> : null}
+      {note ? <AppText style={styles.note}>{note}</AppText> : null}
     </View>
   );
 }
 
 export function SetupNote({ children, testID }: { children: ReactNode; testID?: string }) {
   const { styles } = useStyles();
-  return <SimMoreNote testID={testID}>{children}</SimMoreNote>;
+  return <AppText style={styles.note} testID={testID}>{children}</AppText>;
 }
 
 export function SetupToggleGroup({ children }: { children: ReactNode }) {
@@ -73,7 +74,7 @@ export function SetupToggleRow({ label, note, value, onChange, first = false }: 
     <View style={[styles.toggleRow, first ? null : styles.toggleDivider]}>
       <View style={styles.grow}>
         <AppText style={styles.fieldLabel}>{label}</AppText>
-        <SimMoreNote>{note}</SimMoreNote>
+        <AppText style={styles.note}>{note}</AppText>
       </View>
       <Toggle value={value} onValueChange={onChange} label={label} />
     </View>
@@ -124,7 +125,7 @@ export function SetupSummaryCard({ headline, chips, detail }: { headline: string
             </View>
           ))}
         </View>
-        <SimMoreNote testID="sim-setup-summary">{detail}</SimMoreNote>
+        <AppText style={styles.note} testID="sim-setup-summary">{detail}</AppText>
       </GlassCard>
     </MotionIn>
   );
@@ -146,7 +147,7 @@ export function SetupStepper({ active, onSelect }: { active: number; onSelect: (
             accessibilityLabel={simSetupStepLabel(index)}
             style={[styles.step, on ? styles.stepOn : null]}
           >
-            <AppText style={[styles.stepText, on ? styles.stepTextOn : null]} numberOfLines={1}>{`${index + 1}  ${step.title}`}</AppText>
+            <AppText style={[styles.stepText, on ? styles.stepTextOn : null]}>{`${index + 1}  ${step.title}`}</AppText>
           </Pressable>
         );
       })}
@@ -166,14 +167,21 @@ export function SetupChoiceRow({ label, avatarName, selected, onPress }: { label
   );
 }
 
+/** True on a very narrow phone or with large text: the bar then wraps (the start button takes its own row) instead of clipping. */
+export function useSetupBarStacked(): boolean {
+  const { width } = useWindowDimensions();
+  return setupBarStacks(width, PixelRatio.getFontScale());
+}
+
 /** Pinned above the home indicator while the form scrolls. */
 export function SetupStickyBar({ children, warning }: { children: ReactNode; warning?: string | null }) {
   const { styles } = useStyles();
   const insets = useSafeAreaInsets();
+  const stacked = useSetupBarStacked();
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]} testID="sim-setup-bar">
       {warning ? <AppText style={styles.warning}>{warning}</AppText> : null}
-      <View style={styles.barRow}>{children}</View>
+      <View style={[styles.barRow, stacked ? styles.barRowStacked : null]}>{children}</View>
     </View>
   );
 }
@@ -185,6 +193,8 @@ function createStyles(colors: ThemeColors) {
     cardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     iconChip: { width: 36, height: 36, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.accent },
     cardTitle: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
+    // Setup notes are read in full: they carry the rules the player is choosing between, so they never collapse to one line.
+    note: { fontSize: FS.label, lineHeight: 18, color: colors.textSecondary },
     cardSummary: { fontSize: FS.label, color: colors.accent },
     field: { gap: spacing.sm },
     fieldLabel: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
@@ -195,13 +205,13 @@ function createStyles(colors: ThemeColors) {
     stepper: { flexDirection: 'row', gap: spacing.sm },
     step: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.segment, borderWidth: 1, borderColor: colors.glassBorder },
     stepOn: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
-    stepText: { fontSize: FS.label, fontWeight: '800', color: colors.textSecondary },
+    stepText: { fontSize: FS.label, fontWeight: '800', color: colors.textSecondary, textAlign: 'center' },
     stepTextOn: { color: colors.accent },
     choice: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.glassBorder },
     tiles: { gap: spacing.sm },
     tile: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.glassBorder },
     tileOn: { borderColor: colors.accent, borderWidth: 2 },
-    radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+    radio: { width: 20, height: 20, borderRadius: radii.sm, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
     radioOn: { borderColor: colors.accent, backgroundColor: colors.accent },
     tagline: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
     taglineOn: { color: colors.accent },
@@ -209,10 +219,11 @@ function createStyles(colors: ThemeColors) {
     kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.premium },
     headline: { fontSize: FS.titleSm, lineHeight: 24, fontWeight: '800', color: colors.textPrimary },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    chip: { paddingVertical: 4, paddingHorizontal: spacing.md,},
+    chip: { paddingVertical: spacing.xs, paddingHorizontal: spacing.md,},
     chipText: { fontSize: FS.label, fontWeight: '700', color: colors.accentOnTint },
     bar: { paddingTop: spacing.md, paddingHorizontal: spacing.lg, gap: spacing.sm, backgroundColor: colors.backgroundElevated, borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopColor: colors.glassDivider },
     barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    barRowStacked: { flexWrap: 'wrap' },
     warning: { fontSize: FS.label, color: colors.warning },
   });
 }

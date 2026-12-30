@@ -2,14 +2,17 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { useAuth } from "@/context/AuthContext";
-import { useValuationLens } from "@/context/ValuationLensContext";
+import { useValuationLens, type ValuationLens } from "@/context/ValuationLensContext";
 import { trackFeatureUse } from "@/lib/analytics";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { toUserErrorMessage } from "@/lib/errorMessages";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { api, type TradeHubResponse } from "@/lib/api";
 import { TradeHubContent } from "@/components/TradeHubContent";
-import { ErrorState, reloadPage } from "@/components/ErrorState";
+import { ErrorState } from "@/components/ErrorState";
 import { TradeHubSkeleton } from "@/components/TradeHubFilters";
 import { TradesTabBar } from "@/components/TradesTabBar";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
@@ -38,53 +41,12 @@ export default function TradeHubPage() {
     // already dedupes a genuine remount for the same league anyway.
   }, [session, leagueId]);
 
-  // Recommendation-compliance audit finding: this page used to hardcode
-  // "retool" regardless of the caller's declared Team Situation, so ideas
-  // were never generated under the user's own stated stance. The strategy
-  // now comes from the declared stance, but the server resolves it
-  // (strategy=auto, the same mapping GET .../team-stance returns), so the
-  // idea request no longer waits for a stance round trip first. A server
-  // that predates "auto" echoes it back unresolved; that case falls back to
-  // the old stance-then-ideas sequence.
-  const [tradeHub, setTradeHub] = useState<TradeHubResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
   useEffect(() => {
-    if (authLoading) return;
-    if (!session) {
-      router.replace("/");
-      return;
-    }
-    // First fetch waits only for the league type, so a redraft league is
-    // requested once (as Non-Dynasty), not once as Dynasty and again.
-    if (!lensReady) return;
-    let cancelled = false;
+    if (!authLoading && !session) router.replace("/");
+  }, [authLoading, session, router]);
 
-    // The 3-team ideas and Buy low / Sell high sections mount only after the hub renders and then fetch; start both now so
-    // they run beside the hub request (coalesced + briefly reused by lib/requestCache.ts) instead of after it.
-    if (!isEspnLeagueId(leagueId)) void api.getMultiTeamTradeIdeas(leagueId, lens).catch(() => undefined);
-    void api.getPlayerValueSignals().catch(() => undefined);
-
-    api
-      .getTradeHub(leagueId, "auto", lens)
-      .then(async (result) => {
-        if (result.team_strategy !== "auto") return result;
-        const stance = await api.getTeamStance(leagueId).catch(() => null);
-        return api.getTradeHub(leagueId, stance?.strategy || "retool", lens);
-      })
-      .then((result) => {
-        if (!cancelled) setTradeHub(result);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load Trade Hub.");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, session, leagueId, lens, lensReady, router]);
-
-  if (authLoading || (!tradeHub && !error)) {
+  // First fetch waits only for the league type, so a redraft league is requested once (as Non-Dynasty), not once as Dynasty and again.
+  if (authLoading || !session || !lensReady) {
     return (
       <main className="page-shell">
         <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_hub" />
@@ -92,20 +54,52 @@ export default function TradeHubPage() {
       </main>
     );
   }
+  return <TradeHubLoader leagueId={leagueId} leagueName={leagueName} lens={lens} highlightPlayerId={highlightPlayerId} />;
+}
 
-  if (error || !tradeHub) {
+function TradeHubLoader({ leagueId, leagueName, lens, highlightPlayerId }: { leagueId: string; leagueName: string; lens: ValuationLens; highlightPlayerId?: string }) {
+  // Recommendation-compliance audit finding: this page used to hardcode "retool" regardless of the caller's declared Team
+  // Situation. The strategy now comes from the declared stance, but the server resolves it (strategy=auto, the same mapping
+  // GET .../team-stance returns), so the idea request no longer waits for a stance round trip first. A server that predates "auto"
+  // echoes it back unresolved; that case falls back to the old stance-then-ideas sequence.
+  // The league is the subject and the lens a "read again": the board stays on screen while the new one loads, stamped with the
+  // lens it was made under (its share cards and sections ask for that lens, never the live one).
+  const load = useRefreshableLoad<{ lens: ValuationLens; hub: TradeHubResponse }>(
+    async (signal) => {
+      // The 3-team ideas and Buy low / Sell high sections mount only after the hub renders and then fetch; start both now so
+      // they run beside the hub request (coalesced + briefly reused by lib/requestCache.ts) instead of after it.
+      if (!isEspnLeagueId(leagueId)) void api.getMultiTeamTradeIdeas(leagueId, lens).catch(() => undefined);
+      void api.getPlayerValueSignals().catch(() => undefined);
+      let hub = await api.getTradeHub(leagueId, "auto", lens);
+      if (hub.team_strategy === "auto") {
+        const stance = await api.getTeamStance(leagueId).catch(() => null);
+        hub = await api.getTradeHub(leagueId, stance?.strategy || "retool", lens);
+      }
+      if (signal.aborted) throw new Error("aborted");
+      return { lens, hub };
+    },
+    leagueId,
+    lens,
+    (err) => toUserErrorMessage(err, "Couldn't load Trade Hub."),
+  );
+
+  if (load.state.status === "loading") {
     return (
-      <ErrorState message={error || "Could not load Trade Hub."} onRetry={reloadPage} />
+      <main className="page-shell">
+        <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_hub" />
+        <TradeHubSkeleton />
+      </main>
     );
   }
-
+  if (load.state.status === "error") return <ErrorState message={load.state.message} onRetry={load.retry} />;
   return (
     <TradeHubContent
-      leagueId={leagueId}
-      leagueName={leagueName}
-      data={tradeHub}
-      lens={lens}
-      highlightPlayerId={highlightPlayerId}
-    />
+        leagueId={leagueId}
+        leagueName={leagueName}
+        data={load.state.data.hub}
+        lens={load.state.data.lens}
+        highlightPlayerId={highlightPlayerId}
+        refreshNotice={load.state.refreshFailed ? <RefreshFailedStrip onRetry={load.retry} /> : null}
+      />
   );
 }

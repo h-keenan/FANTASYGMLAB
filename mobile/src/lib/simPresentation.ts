@@ -97,8 +97,8 @@ export function simGate(body: (SimEnvelope & { enabled?: boolean }) | null | und
 /** Customer-safe copy for the unavailable state. */
 export function simUnavailableCopy(): { title: string; subtitle: string } {
   return {
-    title: "Season Forecast is coming soon",
-    subtitle: "One tap will show your playoff odds, projected finish and title odds. It is not switched on yet. Check back soon.",
+    title: "Season Forecast is not available right now",
+    subtitle: "The rest of the app works as normal. Try again later.",
   };
 }
 

@@ -14,6 +14,8 @@
 import { bandSimNoRedTone, probabilityBand } from "./verdictTone.ts";
 import { SIM_WATCH_DEFAULTS } from "./simWatch.ts";
 import { gradeBand } from "./colorMeaning.ts";
+import { simErrorText } from "./simErrorText.ts";
+import { simStartsPlayoffs } from "./simLayout.ts";
 import type { SimAttributeGrade, SimGradeLetter } from "./simGrade";
 import type { SimAchievementsPayload, SimRecapAchievements } from "./simAchievements";
 import type { ReviewGlyph } from "./simReview";
@@ -784,6 +786,27 @@ export interface SimHistoryAsset {
 
 export type SimHistoryKind = "started" | "drafted" | "claimed" | "dropped" | "cut" | "traded" | "retired";
 
+const SIM_HISTORY_KIND_LABELS: Record<string, string> = {
+  started: "Started",
+  drafted: "Drafted",
+  claimed: "Claimed",
+  claim: "Claimed",
+  dropped: "Dropped",
+  drop: "Dropped",
+  cut: "Cut",
+  traded: "Traded",
+  trade: "Trade",
+  retired: "Retired",
+};
+
+/** Plain label for a history entry's kind ("claim" -> "Claimed"); an unknown kind is capitalised, never shown as a raw code. */
+export function simHistoryKindLabel(kind: string): string {
+  const known = SIM_HISTORY_KIND_LABELS[kind];
+  if (known) return known;
+  const spaced = kind.replace(/_/g, " ").trim();
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : "Move";
+}
+
 export interface SimHistoryEntry extends SimHistoryTeamRef {
   kind: SimHistoryKind;
   season: number;
@@ -1532,8 +1555,8 @@ export function simGameUnavailableCopy(cause: "off" | "storage" | "busy" | "plan
     };
   }
   return {
-    title: "Fantasy Sim is coming soon",
-    subtitle: "Draft a team, run a whole season against AI managers, and get graded. It is not switched on yet. Check back soon.",
+    title: "Fantasy Sim is not available right now",
+    subtitle: "The rest of the app works as normal. Try again later.",
   };
 }
 
@@ -1626,6 +1649,7 @@ export function simAdvanceLabel(game: Pick<SimGame, "phase" | "week" | "settings
   if (game.phase === "playoffs") return `Play playoff week ${game.week}`;
   if (game.phase === "complete") return "Season complete";
   if (game.phase === "offseason") return "Offseason";
+  if (simStartsPlayoffs(game)) return "Start the playoffs";
   return `Advance to week ${game.week + 1}`;
 }
 
@@ -1633,6 +1657,8 @@ export function simAdvanceLabel(game: Pick<SimGame, "phase" | "week" | "settings
 // Draft helpers
 
 export const SIM_QUEUE_MAX = 30;
+/** What to tell the person when the draft queue is full. */
+export const SIM_QUEUE_FULL_TEXT = `Your queue is full (${SIM_QUEUE_MAX}). Remove a player to add another.`;
 export const SIM_POSITIONS: SimPos[] = ["QB", "RB", "WR", "TE", "K", "DEF"];
 
 /** A position filter value: a real position or a flex eligibility group (server: game_view.players_page). */
@@ -2092,6 +2118,21 @@ export function simApplyTradeSeed(draft: SimTradeDraft, seed: SimTradeSeed, max:
   return next;
 }
 
+/** What to tell the person when a side of the trade is already full. Adding must never fail silently. */
+export function simTradeSideFullText(max: number = SIM_TRADE_MAX_PER_SIDE): string {
+  return `That side of the trade is full (${max}). Remove one to add another.`;
+}
+
+/** The side a seed could not be added to because it is full (null when the seed fits or only repeats what is already there). */
+export function simSeedBlockedSide(draft: SimTradeDraft, seed: SimTradeSeed, max: number = SIM_TRADE_MAX_PER_SIDE): "give" | "get" | null {
+  if (seed.fill) return null;
+  const switched = Boolean(seed.partner && seed.partner !== draft.partner);
+  const get = switched ? [] : draft.get;
+  if (seed.give && !draft.give.includes(seed.give) && draft.give.length >= max) return "give";
+  if (seed.get && !get.includes(seed.get) && get.length >= max) return "get";
+  return null;
+}
+
 export const SIM_TRADE_EMPTY: SimTradeDraft = { partner: null, give: [], get: [] };
 
 /** Trade builder reducer: switching partner clears the incoming side; sides cap at 3. */
@@ -2145,7 +2186,12 @@ export function simTradeDecisionLabel(decision: SimTradeDecision): string {
 /** Can the user send the offer right now (deadline, phase)? Returns the reason when not. */
 export function simTradeClosedReason(game: Pick<SimGame, "can_trade" | "phase" | "trade_deadline_week">): string | null {
   if (game.can_trade) return null;
+  // The words follow the real reason: the playoffs, the draft, the offseason and a finished season each close trades for their own
+  // reason; only a regular-season game past the deadline says "the deadline has passed".
   if (game.phase === "playoffs") return simGameReasonMessage("trades_closed");
+  if (game.phase === "draft") return "Trades open once the draft is done.";
+  if (game.phase === "offseason") return "Trades are closed until the next season starts.";
+  if (game.phase === "complete") return "This season is over, so trades are closed.";
   return simGameReasonMessage("trade_deadline_passed");
 }
 
@@ -2876,7 +2922,7 @@ export function simGameDeleteFailure(error: unknown): { message: string; tone: "
   if (e.status === 404) return { message: "That game was already deleted.", tone: "warning", remove: true, refresh: true };
   if (e.status === 409) return { message: "The game changed somewhere else. We reloaded your games. Try again.", tone: "warning", remove: false, refresh: true };
   if (e.status === 503 || e.code === "server_busy") return { message: "The simulator is busy right now. Try again in a few seconds.", tone: "warning", remove: false, refresh: false };
-  const message = e.message && !/^Request failed with status/.test(e.message) ? e.message : "Could not delete the game. Try again.";
+  const message = simErrorText(error, "Could not delete the game. Try again.");
   return { message, tone: "danger", remove: false, refresh: false };
 }
 

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { toneColor } from '../lib/verdictToneTheme';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
@@ -26,6 +27,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import CompactPlayerCard from './CompactPlayerCard';
 import { SkeletonText } from './Skeleton';
 import { Sheet } from './Sheet';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 
 interface Props {
   visible: boolean;
@@ -70,9 +72,9 @@ export default function ManagerProfileModal({ visible, onClose, leagueId, league
     staleTime: 5 * 60 * 1000,
   });
   const offer = (target: OpponentTradeTarget) => {
-    onClose();
+    // Close every pop-up and wait until they are really gone (their native dismissals), then change the page.
     // The target is on this manager's roster: Build an offer builds the package.
-    navigation.navigate('TradeOffer', { leagueId, leagueName, playerId: target.player_id });
+    closeOverlaysThen(() => navigation.navigate('TradeOffer', { leagueId, leagueName, playerId: target.player_id }));
   };
   const data = query.data;
   const sheet = sheetQuery.data && sheetQuery.data.ok && !sheetQuery.data.reason && sheetQuery.data.record ? sheetQuery.data : null;
@@ -85,8 +87,7 @@ export default function ManagerProfileModal({ visible, onClose, leagueId, league
   const upsell = data && !data.is_premium ? (
     <PressableScale
       onPress={() => {
-        onClose();
-        navigation.navigate('Paywall');
+        closeOverlaysThen(() => navigation.navigate('Paywall'));
       }}
     >
       <AppText style={styles.upsellTitle}>{data.upsell?.title ?? 'Manager Tendencies'}</AppText>
@@ -226,7 +227,7 @@ export default function ManagerProfileModal({ visible, onClose, leagueId, league
                   label: 'Overview',
                   render: () =>
                     sheetFailed ? (
-                      <AppText style={styles.muted}>Couldn&apos;t load this team.</AppText>
+                      <RefreshFailedStrip onRetry={() => void sheetQuery.refetch()} text="Couldn't load this team." />
                     ) : !sheet ? (
                       <SkeletonText label="team sheet" lines={4} />
                     ) : (
@@ -253,7 +254,7 @@ export default function ManagerProfileModal({ visible, onClose, leagueId, league
                   label: 'Roster',
                   render: () =>
                     !sheet ? (
-                      sheetFailed ? <AppText style={styles.muted}>Couldn&apos;t load this roster.</AppText> : <SkeletonText label="roster" lines={4} />
+                      sheetFailed ? <RefreshFailedStrip onRetry={() => void sheetQuery.refetch()} text="Couldn't load this roster." /> : <SkeletonText label="roster" lines={4} />
                     ) : roster.length === 0 ? (
                       <AppText style={styles.muted}>No players on this roster yet.</AppText>
                     ) : (
@@ -304,7 +305,7 @@ export default function ManagerProfileModal({ visible, onClose, leagueId, league
                   label: 'History',
                   render: () =>
                     !sheet ? (
-                      sheetFailed ? <AppText style={styles.muted}>Couldn&apos;t load season history.</AppText> : <SkeletonText label="history" lines={3} />
+                      sheetFailed ? <RefreshFailedStrip onRetry={() => void sheetQuery.refetch()} text="Couldn't load season history." /> : <SkeletonText label="history" lines={3} />
                     ) : (sheet.history ?? []).length === 0 ? (
                       <AppText style={styles.muted}>No past seasons in this league yet.</AppText>
                     ) : (

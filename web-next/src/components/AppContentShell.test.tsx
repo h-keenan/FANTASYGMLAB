@@ -68,7 +68,7 @@ describe("AppContentShell", () => {
       </AppContentShell>,
     );
     expect(screen.queryByText("Waivers page")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Not available for ESPN leagues yet." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Not available for ESPN leagues." })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "My Team" })).toHaveAttribute(
       "href",
       `/my-team/${encodeURIComponent("espn:42654852:2026")}?name=FFLR%20Test%20League`,

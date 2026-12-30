@@ -2,14 +2,18 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { useAuth } from "@/context/AuthContext";
+import { useValuationLens, type ValuationLens } from "@/context/ValuationLensContext";
 import { api, type LeagueRankingsResponse } from "@/lib/api";
 import { fetchMissingPlayersById, mergeSearchMatches } from "@/lib/leaguePlayerSearch";
 import { PlayerCompareContent } from "@/components/PlayerCompareContent";
 import { EmptyState } from "@/components/EmptyState";
-import { ErrorState, reloadPage } from "@/components/ErrorState";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { toUserErrorMessage } from "@/lib/errorMessages";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
+import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 
@@ -36,32 +40,11 @@ export default function PlayerComparePage() {
   const playerAId = searchParams.get("a") || "";
   const playerBId = searchParams.get("b") || "";
 
-  const [rankings, setRankings] = useState<LeagueRankingsResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { lens, lensReady } = useValuationLens(leagueId);
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!session) {
-      router.replace("/");
-      return;
-    }
-    if (!playerAId) return;
-    let cancelled = false;
-
-    api
-      .getLeagueRankings(leagueId)
-      .then(async (result) => {
-        const extras = await fetchMissingPlayersById(leagueId, "Dynasty", [playerAId, playerBId], result.players);
-        if (!cancelled) setRankings({ ...result, players: mergeSearchMatches(result.players, extras) });
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load Player Compare.");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, session, leagueId, playerAId, playerBId, router]);
+    if (!authLoading && !session) router.replace("/");
+  }, [authLoading, session, router]);
 
   if (!playerAId) {
     return (
@@ -75,29 +58,55 @@ export default function PlayerComparePage() {
       </main>
     );
   }
+  if (authLoading || !session || !lensReady) return <LoadingScreen label="Player Compare" layout="detail" />;
+  return <PlayerCompareLoader leagueId={leagueId} leagueName={leagueName} lens={lens} playerAId={playerAId} playerBId={playerBId} />;
+}
 
-  if (authLoading || (!rankings && !error)) {
-    return (
-      <LoadingScreen label="Player Compare" layout="detail" />
-    );
-  }
+function PlayerCompareLoader({
+  leagueId,
+  leagueName,
+  lens,
+  playerAId,
+  playerBId,
+}: {
+  leagueId: string;
+  leagueName: string;
+  lens: ValuationLens;
+  playerAId: string;
+  playerBId: string;
+}) {
+  // The league is the subject; a new value view or a new pair is a "read again", so the comparison stays on screen while the new
+  // values load. The pool carries the lens it was read under, and the comparison re-reads its two players from it by id.
+  const load = useRefreshableLoad<{ lens: ValuationLens; rankings: LeagueRankingsResponse }>(
+    async () => {
+      const result = await api.getLeagueRankings(leagueId, lens);
+      const extras = await fetchMissingPlayersById(leagueId, lens, [playerAId, playerBId], result.players);
+      return { lens, rankings: { ...result, players: mergeSearchMatches(result.players, extras) } };
+    },
+    leagueId,
+    `${lens}|${playerAId}|${playerBId}`,
+    (err) => toUserErrorMessage(err, "Couldn't load Player Compare."),
+  );
 
-  if (error || !rankings) {
-    return (
-      <ErrorState message={error || "Could not load Player Compare."} onRetry={reloadPage} />
-    );
-  }
+  if (load.state.status === "loading") return <LoadingScreen label="Player Compare" layout="detail" />;
+  if (load.state.status === "error") return <ErrorState message={load.state.message} onRetry={load.retry} />;
 
+  const { rankings } = load.state.data;
   const playerA = rankings.players.find((p) => p.player_id === playerAId) ?? null;
   if (!playerA) {
-    return (
-      <ErrorState message="That player isn't on the current rankings board." />
-    );
+    return <ErrorState message="That player isn't on the current rankings board." />;
   }
 
   const initialPlayerB = playerBId ? (rankings.players.find((p) => p.player_id === playerBId) ?? null) : null;
 
   return (
-    <PlayerCompareContent leagueId={leagueId} leagueName={leagueName} playerA={playerA} initialPlayerB={initialPlayerB} pool={rankings.players} />
+    <>
+      {load.state.refreshFailed ? (
+        <div className="px-4 pt-2">
+          <RefreshFailedStrip onRetry={load.retry} />
+        </div>
+      ) : null}
+      <PlayerCompareContent leagueId={leagueId} leagueName={leagueName} playerA={playerA} initialPlayerB={initialPlayerB} pool={rankings.players} lens={load.state.data.lens} />
+    </>
   );
 }

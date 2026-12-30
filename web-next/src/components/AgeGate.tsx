@@ -5,15 +5,16 @@ import { useState } from "react";
 import { BRAND_NAME as PRODUCT_NAME } from "@/lib/brand";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
+import { AGE_BLOCKED_MESSAGE } from "@/lib/ageBlock";
+import { isAgeBlocked, setAgeBlocked } from "@/lib/ageGateStorage";
 
 /**
  * Ports modules/age_gate.py's web COPPA gate: a neutral date-of-birth
  * entry, not an "I am 13+" checkbox (a self-attestation checkbox reads as
  * coaching the answer, not a real age check). Nothing about the entered
- * date is persisted anywhere — kept only in this component's React state,
- * lost on refresh, exactly like Streamlit's session-scoped behavior (the
- * Python docstring explicitly calls out that not surviving a refresh is an
- * accepted platform property, not a bug to fix).
+ * date of birth is persisted anywhere. An under-13 answer keeps only the time
+ * it was given, in this browser (lib/ageBlock.ts), so a reload and another
+ * birthday does not get past it.
  */
 
 const MINIMUM_AGE = 13;
@@ -32,13 +33,13 @@ export function AgeGate({ onConfirmed }: { onConfirmed: () => void }) {
   const [month, setMonth] = useState("");
   const [day, setDay] = useState("");
   const [year, setYear] = useState("");
-  const [blocked, setBlocked] = useState(false);
+  const [blocked, setBlocked] = useState(isAgeBlocked);
   const [error, setError] = useState<string | null>(null);
 
   if (blocked) {
     return (
       <p role="alert" className="text-sm" style={{ color: "var(--color-danger)" }}>
-        You must be at least {MINIMUM_AGE} years old to use {PRODUCT_NAME}. Nothing you entered has been saved.
+        {AGE_BLOCKED_MESSAGE}
       </p>
     );
   }
@@ -70,6 +71,7 @@ export function AgeGate({ onConfirmed }: { onConfirmed: () => void }) {
       return;
     }
     if (calculateAge(birthDate) < MINIMUM_AGE) {
+      setAgeBlocked();
       setBlocked(true);
       return;
     }

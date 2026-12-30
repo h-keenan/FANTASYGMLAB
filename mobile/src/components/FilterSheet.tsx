@@ -35,6 +35,8 @@ export type FilterSheetProps = {
   resultCount?: (draft: FilterValues) => number | null;
   /** Show removable chips for the active filters next to the trigger. Default true. */
   showChips?: boolean;
+  /** A 44pt icon-only trigger (same size and look as ExpandingSearch's icon) for a crowded control row; the spoken label is unchanged. */
+  iconOnly?: boolean;
   testID?: string;
 };
 
@@ -44,7 +46,7 @@ export type FilterSheetProps = {
  * a draft, closing discards. It extends FilterDropdownButton (one group per
  * pill) to many groups behind one control.
  */
-export default function FilterSheet({ title = 'Filters', groups, values, onApply, resultCount, showChips = true, testID }: FilterSheetProps) {
+export default function FilterSheet({ title = 'Filters', groups, values, onApply, resultCount, showChips = true, iconOnly = false, testID }: FilterSheetProps) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [open, setOpen] = useState(false);
@@ -64,12 +66,12 @@ export default function FilterSheet({ title = 'Filters', groups, values, onApply
             setDraft(values);
             setOpen(true);
           }}
-          style={[styles.trigger, count > 0 && styles.triggerOn]}
+          style={[styles.trigger, iconOnly && styles.triggerIcon, count > 0 && styles.triggerOn]}
         >
-          <Ionicons name="options-outline" size={16} color={count > 0 ? colors.accent : colors.textSecondary} />
-          <AppText style={[styles.triggerText, count > 0 && { color: colors.accent }]}>Filters</AppText>
+          <Ionicons name="options-outline" size={iconOnly ? 20 : 16} color={count > 0 ? colors.accent : colors.textSecondary} />
+          {iconOnly ? null : <AppText style={[styles.triggerText, count > 0 && { color: colors.accent }]}>Filters</AppText>}
           {count > 0 ? (
-            <View style={styles.badge}>
+            <View style={[styles.badge, iconOnly && styles.badgeIcon]}>
               <AppText style={styles.badgeText}>{count}</AppText>
             </View>
           ) : null}
@@ -150,9 +152,11 @@ function createStyles(colors: ThemeColors) {
       borderWidth: 1,
       borderColor: colors.borderStrong,
     },
+    triggerIcon: { width: 44, height: 44, paddingHorizontal: 0, justifyContent: 'center', borderRadius: 12, borderColor: colors.glassInputBorder, backgroundColor: colors.glassInput },
+    badgeIcon: { position: 'absolute', top: -6, right: -6 },
     triggerOn: { borderColor: colors.accent },
     triggerText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
-    badge: { minWidth: 20, height: 20, paddingHorizontal: 4, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    badge: { minWidth: 20, height: 20, paddingHorizontal: spacing.xs, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     badgeText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent },
     active: {
       flexDirection: 'row',

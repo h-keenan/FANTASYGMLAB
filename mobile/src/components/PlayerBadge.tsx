@@ -160,7 +160,7 @@ export function BadgeLegendButton({ kinds }: { kinds?: ReadonlyArray<BadgeKind> 
 
 const styles = StyleSheet.create({
   badge: { minWidth: 20, height: 20, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4 },
-  withDetail: { paddingLeft: 2, paddingRight: 4 },
+  withDetail: { paddingLeft: 2, paddingRight: spacing.xs },
   glyph: { fontSize: FS.caption, fontWeight: '700', lineHeight: 14 },
   detail: { fontSize: FS.caption, fontWeight: '700', lineHeight: 14 },
   more: { fontSize: FS.caption, fontWeight: '700' },

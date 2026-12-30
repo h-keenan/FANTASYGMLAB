@@ -272,6 +272,8 @@ export function NewsContent({
   onTabChange,
   leagueTab = null,
   allNewsHref = "/news",
+  alertsFailed = false,
+  onRetryAlerts,
 }: {
   data: NewsResponse;
   playerName?: string | null;
@@ -283,6 +285,9 @@ export function NewsContent({
   leagueTab?: ReactNode;
   /** Where "All news" goes from a one-player list: News with the league still carried. */
   allNewsHref?: string;
+  /** The roster-alerts read failed (the host page owns it): the digest says so with Retry instead of an empty "no news". */
+  alertsFailed?: boolean;
+  onRetryAlerts?: () => void;
 }) {
   const [filter, setFilter] = useState<NewsFilterKey>("all");
   const section = (
@@ -337,6 +342,9 @@ export function NewsContent({
           alerts={alerts?.items ?? []}
           general={data.items}
           reasonNote={alerts && alerts.items.length === 0 ? alertsReasonMessage(alerts.reason) : null}
+          alertsFailed={alertsFailed}
+          onRetryAlerts={onRetryAlerts}
+          hideQuietNote={sections.length === 0}
           filter={filter}
           filterControl={
             <FilterSheet
@@ -354,7 +362,7 @@ export function NewsContent({
       {playerName || tab === "league" || (alerts?.items.length ?? 0) > 0 ? null : (
         <div className="flex flex-col gap-2" data-testid="news-next-step">
           <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-            This is the league-wide feed. News on the players you own is in the Alerts section of Today.
+            This is the league-wide feed. News on the players you own is in the News row on Today.
           </p>
           <div>
             <LeagueLinkStep step="alerts" label="See news on your players" pickLabel="Pick a league for your alerts" />

@@ -1,11 +1,17 @@
 import { percentColor, toneColor as sharedToneColor } from '../lib/verdictToneTheme';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
+import { usePullRefresh } from '../lib/usePullRefresh';
+import { useLatestGate } from '../lib/useLatestGate';
+import { useValuationLens } from '../context/ValuationLensContext';
+import type { ValuationLens } from '../lib/api';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 
 import AppText from '../components/AppText';
+import ProgressiveRows from '../components/ProgressiveRows';
 import FreshnessLabel from '../components/FreshnessLabel';
 import { SkeletonPage } from '../components/Skeleton';
 import Button from '../components/Button';
@@ -78,11 +84,13 @@ export default function GamesScreen({ route, navigation }: Props) {
   }, [requestedTab]);
 
   useScreenHeaderTitle(navigation, 'Games', leagueName);
+  const refreshRef = useRef<(() => Promise<unknown>) | null>(null);
+  const pull = usePullRefresh(() => refreshRef.current?.());
 
   return (
     <View style={[styles.root, { paddingTop: headerHeight }]}>
       <GridBackground />
-      <ScrollView {...FOOTER_SCROLL} contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}>
+      <ScrollView {...FOOTER_SCROLL} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]} refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textSecondary} />}>
         <PageFamilyTabs family="league" active="games" leagueId={leagueId} leagueName={leagueName} padded={false} />
         <PageControlRow testID="games-controls">
           <ViewTabs<string>
@@ -93,9 +101,9 @@ export default function GamesScreen({ route, navigation }: Props) {
           />
         </PageControlRow>
         {tab === 'sim' ? (
-          <SeasonSim leagueId={leagueId} colors={colors} styles={styles} navigation={navigation} />
+          <SeasonSim leagueId={leagueId} colors={colors} styles={styles} navigation={navigation} refreshRef={refreshRef} />
         ) : (
-          <Pickem leagueId={leagueId} colors={colors} styles={styles} navigation={navigation} />
+          <Pickem leagueId={leagueId} colors={colors} styles={styles} navigation={navigation} refreshRef={refreshRef} />
         )}
       </ScrollView>
     </View>
@@ -107,6 +115,8 @@ type Shared = {
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
   navigation: Props['navigation'];
+  /** The page's pull to refresh calls whatever the active tab registers here. */
+  refreshRef: React.MutableRefObject<(() => Promise<unknown>) | null>;
 };
 
 function ReasonState({ reason, navigation }: { reason: string; navigation: Props['navigation'] }) {
@@ -121,28 +131,43 @@ function ReasonState({ reason, navigation }: { reason: string; navigation: Props
   );
 }
 
-function SeasonSim({ leagueId, colors, styles, navigation }: Shared) {
-  const [data, setData] = useState<GamesSeasonSimResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+function SeasonSim({ leagueId, colors, styles, navigation, refreshRef }: Shared) {
+  // What is held belongs to one league and lens: another league's or lens's odds are never shown under this one (a new key reads as loading).
+  const [held, setHeld] = useState<{ key: string; data: GamesSeasonSimResponse } | null>(null);
+  const [heldError, setHeldError] = useState<{ key: string; message: string } | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const { lens, lensReady } = useValuationLens(leagueId);
+  const gate = useLatestGate();
+  const key = `${leagueId}|${lens}`;
+  const data = held?.key === key ? held.data : null;
+  const error = heldError?.key === key ? heldError.message : null;
+  // Pull to refresh re-reads quietly: the simulation on screen stays until the new answer lands (or the read fails). A newer read retires this one's answer.
+  refreshRef.current = () => {
+    const isCurrent = gate.begin();
+    return api.getGamesSeasonSim(leagueId, { lens }).then(
+      (next) => { if (isCurrent()) { setHeldError(null); setHeld({ key, data: next }); } },
+      (err) => { if (isCurrent()) setHeldError({ key, message: toUserErrorMessage(err, 'Could not refresh the simulator.') }); },
+    );
+  };
 
   useEffect(() => {
-    let cancelled = false;
-    setError(null);
+    if (!lensReady) return undefined;
+    const isCurrent = gate.begin();
+    setHeldError(null);
     api
-      .getGamesSeasonSim(leagueId)
+      .getGamesSeasonSim(leagueId, { lens })
       .then((result) => {
-        if (!cancelled) setData(result);
+        if (isCurrent()) setHeld({ key, data: result });
       })
       .catch((err) => {
-        if (!cancelled) setError(toUserErrorMessage(err, 'Could not load the simulator.'));
+        if (isCurrent()) setHeldError({ key, message: toUserErrorMessage(err, 'Could not load the simulator.') });
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [leagueId, reloadToken]);
+    return () => gate.cancel();
+    // `key` is leagueId + lens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leagueId, lens, lensReady, reloadToken, gate]);
 
-  if (error) return <ErrorState title="Couldn't load the simulator" message={error} onRetry={() => setReloadToken((n) => n + 1)} />;
+  if (error && !data) return <ErrorState title="Couldn't load the simulator" message={error} onRetry={() => setReloadToken((n) => n + 1)} />;
   if (!data) return <SkeletonPage label="Games" layout="cards" family="league" />;
   if (data.reason || !data.my_team) return <ReasonState reason={data.reason || 'unavailable'} navigation={navigation} />;
 
@@ -151,6 +176,7 @@ function SeasonSim({ leagueId, colors, styles, navigation }: Shared) {
   const titleAvailable = data.title_odds?.available === true && mine.title_probability != null;
   return (
     <View style={styles.section}>
+      {error ? <RefreshFailedStrip onRetry={() => setReloadToken((n) => n + 1)} /> : null}
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} /> : null}
       <GlassCard open style={styles.card}>
         <View>
@@ -182,9 +208,9 @@ function SeasonSim({ leagueId, colors, styles, navigation }: Shared) {
         {!titleAvailable ? ` ${titleOddsUnavailableMessage(data.title_odds?.reason)}` : ''}
       </AppText>
 
-      <WhatIf leagueId={leagueId} data={data} colors={colors} styles={styles} navigation={navigation} />
+      <WhatIf key={key} leagueId={leagueId} lens={lens} data={data} colors={colors} styles={styles} navigation={navigation} />
 
-      <SectionHeading title="Playoff odds" caption="Same simulation for every team." />
+      <SectionHeading title="League playoff odds" caption="Same simulation for every team." />
       <GlassCard open style={styles.card2}>
         {data.teams.map((team, index) => (
           <View key={team.roster_id} style={[styles.teamRow, team.mine && styles.teamRowMine, index > 0 && styles.divider]}>
@@ -208,24 +234,33 @@ function SeasonSim({ leagueId, colors, styles, navigation }: Shared) {
   );
 }
 
-function WhatIf({ leagueId, data, colors, styles }: Shared & { data: GamesSeasonSimResponse }) {
+function WhatIf({ leagueId, lens, data, colors, styles }: Omit<Shared, 'refreshRef' | 'navigation'> & { navigation?: Shared['navigation']; lens: ValuationLens; data: GamesSeasonSimResponse }) {
   const [drops, setDrops] = useState<string[]>([]);
   const [adds, setAdds] = useState<RankedPlayer[]>([]);
   const [search, setSearch] = useState('');
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<GamesWhatIfResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const runGate = useLatestGate();
 
   const rosterIds = useMemo(() => new Set(data.roster.map((p) => p.player_id)), [data.roster]);
 
   // Server-side search over the whole league pool, not the top-300 rankings window.
-  const searchMatches = useLeaguePlayerSearch(leagueId, 'Dynasty', search);
+  const searchMatches = useLeaguePlayerSearch(leagueId, lens, search);
   const matches = useMemo(() => {
     const taken = new Set(adds.map((p) => p.player_id));
     return searchMatches
       .filter((p) => !rosterIds.has(p.player_id) && !taken.has(p.player_id))
       .slice(0, PLAYER_SEARCH_MAX_RESULTS);
   }, [searchMatches, adds, rosterIds]);
+
+  // A result belongs to the exact drop/add set it was run for: any change clears it, never leaving old odds beside a new set.
+  useEffect(() => {
+    runGate.cancel();
+    setResult(null);
+    setError(null);
+    setRunning(false);
+  }, [drops, adds, runGate]);
 
   if (!data.is_premium) {
     return (
@@ -246,13 +281,14 @@ function WhatIf({ leagueId, data, colors, styles }: Shared & { data: GamesSeason
     );
 
   const run = () => {
+    const isCurrent = runGate.begin();
     setRunning(true);
     setError(null);
     api
-      .postGamesWhatIf(leagueId, { add: adds.map((p) => p.player_id), drop: drops })
-      .then(setResult)
-      .catch((err) => setError(toUserErrorMessage(err, 'Could not run the what-if.')))
-      .finally(() => setRunning(false));
+      .postGamesWhatIf(leagueId, { add: adds.map((p) => p.player_id), drop: drops }, { lens })
+      .then((response) => { if (isCurrent()) setResult(response); })
+      .catch((err) => { if (isCurrent()) setError(toUserErrorMessage(err, 'Could not run the what-if.')); })
+      .finally(() => { if (isCurrent()) setRunning(false); });
   };
 
   const change = result?.change;
@@ -260,10 +296,10 @@ function WhatIf({ leagueId, data, colors, styles }: Shared & { data: GamesSeason
   const toneColor = tone === 'positive' ? colors.success : tone === 'negative' ? sharedToneColor(colors, 'negative') : colors.textTertiary;
   return (
     <View style={styles.section}>
-      <SectionHeading title="What if" caption={`Pro. Up to ${MAX_PLAYERS} players on each side.`} />
+      <SectionHeading title="What if (Pro)" caption={`Up to ${MAX_PLAYERS} players on each side.`} />
       <GlassCard open style={styles.card2}>
         <AppText style={styles.label}>DROP</AppText>
-        {data.roster.map((player) => (
+        <ProgressiveRows items={data.roster} rowHeight={64} renderItem={(player) => (
           <PlayerIdentityRow
             key={player.player_id}
             playerId={player.player_id}
@@ -277,7 +313,7 @@ function WhatIf({ leagueId, data, colors, styles }: Shared & { data: GamesSeason
             }
             onPress={() => toggleDrop(player.player_id)}
           />
-        ))}
+        )} />
       </GlassCard>
       <GlassCard open style={styles.card2}>
         <AppText style={styles.label}>ADD</AppText>
@@ -359,27 +395,41 @@ function ReasonText({ reason, styles }: { reason: string; styles: ReturnType<typ
   return <AppText style={styles.muted}>{gamesReasonMessage(reason)}</AppText>;
 }
 
-function Pickem({ leagueId, colors, styles, navigation }: Shared) {
+function Pickem({ leagueId, colors, styles, navigation, refreshRef }: Shared) {
   const [data, setData] = useState<GamesPickemResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [loadingWeek, setLoadingWeek] = useState(false);
+  // One ticket per week read: fast Prev/Next taps can only ever land the newest answer.
+  const gate = useLatestGate();
 
   const load = useCallback(
     (week?: number) => {
+      const isCurrent = gate.begin();
       setError(null);
-      api
+      setLoadingWeek(true);
+      return api
         .getGamesPickem(leagueId, week)
-        .then(setData)
-        .catch((err) => setError(toUserErrorMessage(err, "Could not load Pick'em.")));
+        .then((result) => {
+          if (isCurrent()) setData(result);
+        })
+        .catch((err) => {
+          if (isCurrent()) setError(toUserErrorMessage(err, "Could not load Pick'em."));
+        })
+        .finally(() => {
+          if (isCurrent()) setLoadingWeek(false);
+        });
     },
-    [leagueId],
+    [leagueId, gate],
   );
+  refreshRef.current = () => load(data?.week ?? undefined);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  if (error) return <ErrorState title="Couldn't load Pick'em" message={error} onRetry={() => load()} />;
+  // A failed week read keeps the page you were on (note + retry below); the error page is only for a first load with nothing to show.
+  if (error && data === null) return <ErrorState title="Couldn't load Pick'em" message={error ?? ''} onRetry={() => load()} />;
   if (!data) return <SkeletonPage label="Pick'em" layout="cards" family="league" />;
   if (!data.available) {
     return (
@@ -426,9 +476,9 @@ function Pickem({ leagueId, colors, styles, navigation }: Shared) {
   return (
     <View style={styles.section}>
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} /> : null}
-      <SectionHeading title={`Week ${week}`} caption="Pick winners before the week starts. No money, just bragging rights." />
+      <SectionHeading title={`Week ${week}`} caption={`${data.season ? `Season ${data.season}. ` : ''}Pick winners before the week starts. No money, just bragging rights.`} />
       <View style={styles.rowBetween}>
-        <Button label="Prev" variant="secondary" disabled={index <= 0} onPress={() => load(weeks[index - 1])} />
+        <Button label="Prev" variant="secondary" loading={loadingWeek} disabled={index <= 0 || loadingWeek} onPress={() => load(weeks[index - 1])} />
         <View style={styles.alignEnd}>
           <ToneBadge
             label={PICKEM_PHASE_LABEL[phase]}
@@ -439,10 +489,12 @@ function Pickem({ leagueId, colors, styles, navigation }: Shared) {
         <Button
           label="Next"
           variant="secondary"
-          disabled={index < 0 || index >= weeks.length - 1}
+          loading={loadingWeek}
+          disabled={index < 0 || index >= weeks.length - 1 || loadingWeek}
           onPress={() => load(weeks[index + 1])}
         />
       </View>
+      {error ? <RefreshFailedStrip onRetry={() => load(week)} /> : null}
       {saveError ? <AppText style={styles.error}>{saveError}</AppText> : null}
       {data.matchups.length === 0 ? (
         <EmptyState icon="calendar-outline" title="No matchups this week" />
@@ -465,11 +517,11 @@ function Pickem({ leagueId, colors, styles, navigation }: Shared) {
                     {/* team-tap-exempt: a pick'em choice, tapping selects the winner (picker rule), not a profile link */}
                     <TeamAvatar avatarId={team.avatar_url} name={team.team_name} size={28} />
                     <View style={styles.pickText}>
-                      <AppText style={styles.pickName} numberOfLines={1}>
+                      <AppText style={styles.pickName}>
                         {team.team_name}
                       </AppText>
                       {phase !== 'open' ? (
-                        <AppText style={[styles.pickPoints, won && { color: colors.successBright }]}>{team.points.toFixed(1)}</AppText>
+                        <AppText style={[styles.pickPoints, won && { color: colors.successText }]}>{team.points.toFixed(1)}</AppText>
                       ) : null}
                     </View>
                   </PressableScale>
@@ -487,7 +539,7 @@ function Pickem({ leagueId, colors, styles, navigation }: Shared) {
       )}
 
       <SectionHeading
-        title="Leaderboard"
+        title="Pick'em leaderboard"
         caption={data.leaderboard_scope === 'you' ? 'Showing your picks only.' : 'League members who made picks.'}
       />
       {data.leaderboard && data.leaderboard.length > 0 ? (
@@ -520,7 +572,7 @@ function Pickem({ leagueId, colors, styles, navigation }: Shared) {
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: colors.background },
+    root: { flex: 1, backgroundColor: 'transparent' }, // the page background (navigation/screens.tsx) shows through
     content: { paddingHorizontal: spacing.lg, paddingTop: PAGE_TOP_GAP, paddingBottom: spacing.lg },
     note: { fontSize: FS.caption, color: colors.textTertiary },
     section: { gap: spacing.md },
@@ -541,7 +593,8 @@ function createStyles(colors: ThemeColors) {
     muted: { fontSize: FS.label, color: colors.textSecondary },
     body: { fontSize: FS.body, color: colors.textPrimary },
     factor: { fontSize: FS.label, color: colors.textPrimary },
-    error: { fontSize: FS.label, color: colors.danger },
+    retryNote: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  error: { fontSize: FS.label, color: colors.danger },
     teamRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
     teamRowMine: { backgroundColor: colors.badgeBackground },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },

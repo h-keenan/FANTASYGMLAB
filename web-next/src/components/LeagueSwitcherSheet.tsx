@@ -1,5 +1,6 @@
 "use client";
 
+import { FriendLeaguesSection } from "@/components/friends/FriendLeaguesSection";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
@@ -25,7 +26,7 @@ import { Icon } from "@/components/ui/Icon";
  */
 export function LeagueSwitcherSheet({
   open,
-  onClose,
+  onClose: closeSheet,
   leagueId,
   leagueName,
   leagues,
@@ -44,6 +45,11 @@ export function LeagueSwitcherSheet({
   const pathname = usePathname();
   const { lens, setLens } = useValuationLens(leagueId);
   const [query, setQuery] = useState("");
+  // Closing clears the search, so the sheet never reopens filtered.
+  const onClose = () => {
+    setQuery("");
+    closeSheet();
+  };
   // The current league is always listed, even before (or without) the saved list resolving it.
   const rows = leagues.some((r) => r.league_id === leagueId) ? leagues : [{ league_id: leagueId, league_name: leagueName }, ...leagues];
   const shown = filterLeagues(rows, query, leagueId);
@@ -111,11 +117,12 @@ export function LeagueSwitcherSheet({
           <SwitcherLink href="/gm-game" glyph="FS" label="Fantasy Sim games" onDone={onClose} />
           <SwitcherLink href="/sample-league" glyph={<Icon name="star" size="sm" />} label="Try the sample league" onDone={onClose} />
         </Surface>
+        <FriendLeaguesSection onNavigate={onClose} />
         <div className="flex flex-col gap-1 pt-1">
           <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
-            Evaluation lens
+            Value view
           </span>
-          <PillRow variant="fill" ariaLabel="Evaluation lens" options={VALUATION_LENS_OPTIONS.map((o) => ({ label: o.label, value: o.value }))} active={lens} onSelect={(v) => setLens(v as typeof lens)} />
+          <PillRow variant="fill" ariaLabel="Value view" options={VALUATION_LENS_OPTIONS.map((o) => ({ label: o.label, value: o.value }))} active={lens} onSelect={(v) => setLens(v as typeof lens)} />
           {lensHint ? (
             <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
               {lensHint}

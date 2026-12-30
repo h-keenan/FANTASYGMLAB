@@ -1,12 +1,15 @@
 import { EMPTY_COPY } from '../lib/pageCopy';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import SectionHeading from '../components/SectionHeading';
-import { useFocusEffect } from '@react-navigation/native';
+import CompactModule from '../components/CompactModule';
+import ProgressiveRows from '../components/ProgressiveRows';
+import { abbreviatePlayerName } from '../lib/formatPlayerName';
+import { FINDER_MODULE_TITLES, picksParts, playersParts, wantBackParts } from '../lib/tradeFinderModules';
+import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 
 import Button from '../components/Button';
@@ -54,6 +57,8 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { valueEdgeBandColor } from '../lib/valueBandColor';
 import ErrorState from '../components/ErrorState';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
+import StanceUnreadStrip from '../components/StanceUnreadStrip';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 // Prop-driven now (TradesScreen owns the single `Trades` route and hosts
@@ -70,6 +75,10 @@ interface Props {
   /** PlayerDetail / Players "Find trades" (tap-depth audit #2): pre-selects
    * this player of yours once the roster loads and runs the search. */
   presetPlayerId?: string;
+  /** Changes on every "Find trades" tap (the route's params object), so the same player applies again each time. */
+  presetToken?: unknown;
+  /** True while this tab is the one showing (the Trades host keeps tabs mounted): a stale roster is re-read when it turns true. */
+  active?: boolean;
 }
 
 const CONFIDENCE_LEVELS: Record<string, number> = { high: 3, medium: 2, low: 1 };
@@ -202,6 +211,8 @@ function SelectableRow({
     </View>
   );
 }
+
+const NO_ROWS: never[] = [];
 
 function PickSelectRow({
   pick,
@@ -356,7 +367,7 @@ function ResultCard({
         />
         <View style={styles.exchangeGutter}>
           <View style={styles.swapDisc}>
-            <Ionicons name="swap-horizontal" size={16} color={colors.accent} />
+            <Icon name="swap" size="sm" color={colors.accent} />
           </View>
         </View>
         <ExchangeSide
@@ -393,14 +404,14 @@ function ResultCard({
  * modules.trade_hub_engine.generate_trade_finder_records), just restricted
  * to whatever the caller picks here instead of the unrestricted pool.
  */
-export default function TradeFinderScreen({ leagueId, leagueName, navigation, presetPlayerId }: Props) {
+export default function TradeFinderScreen({ leagueId, leagueName, navigation, presetPlayerId, presetToken, active = true }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
 
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { strategy } = useGmStance(leagueId);
-  const { lens } = useValuationLens(leagueId);
+  const { lens, lensReady } = useValuationLens(leagueId);
 
   const [roster, setRoster] = useState<LineupPlayer[]>([]);
   const [loadingRoster, setLoadingRoster] = useState(true);
@@ -408,6 +419,16 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   // Not a failure: Trade Finder is closed past the trade deadline.
   const [rosterNotice, setRosterNotice] = useState<string | null>(null);
   const [rosterReloadToken, setRosterReloadToken] = useState(0);
+  const loadedAt = useRef(0);
+  // The league and lens the roster values on screen belong to.
+  const loadedFor = useRef('');
+  // The same fact as state, so the "Find trades" preset waits for a roster that really loaded for this league and lens.
+  const [loadedKey, setLoadedKey] = useState('');
+  // Showing the tab again after a minute re-reads the roster (a trade or claim made elsewhere would otherwise stay out of date).
+  useEffect(() => {
+    if (active && loadedAt.current > 0 && Date.now() - loadedAt.current >= 60_000) setRosterReloadToken((n) => n + 1);
+  }, [active]);
+  const [pulling, setPulling] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [ownedPicks, setOwnedPicks] = useState<DraftPickAsset[]>([]);
   const [selectedPickIds, setSelectedPickIds] = useState<Set<string>>(new Set());
@@ -422,21 +443,39 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
 
   useFocusEffect(
     useCallback(() => {
+      if (!lensReady) return undefined;
       let cancelled = false;
+      const key = `${leagueId}:${lens}`;
       setRosterError(null);
       setRosterNotice(null);
+      // Nothing on screen belongs to this league and lens yet (first read, a lens change, or a retry after a failure): show
+      // loading, never "No roster found" or the old lens's values under the new label.
+      if (loadedFor.current !== key) setLoadingRoster(true);
+      // A failed read keeps the roster on screen only when it is this league's and this lens's.
+      const failRead = (message: string) => {
+        if (loadedFor.current !== key) setRoster([]);
+        setRosterError(message);
+      };
       (async () => {
         try {
           const result = await api.getLeagueMyTeam(leagueId, { lens });
           if (cancelled) return;
           if (result.reason) {
-            setRosterError("Couldn't load your roster for this league.");
+            failRead("Couldn't load your roster for this league.");
           } else if (result.trade_window?.trade_deadline_passed) {
             // Past the league's trade deadline Trade Finder stops searching
             // for in-season trades (GET .../my-team's additive trade_window).
             setRosterNotice(result.trade_window.message || 'Trade deadline has passed; trades reopen after the season.');
+            // This key's answer holds no roster: an earlier lens's players must not stay in state under it.
+            setRoster([]);
+            loadedFor.current = key;
+            setLoadedKey(key);
           } else {
-            setRoster([...result.starters, ...result.bench]);
+            // Most valuable first, like the website: the players worth offering lead.
+            loadedAt.current = Date.now();
+            loadedFor.current = key;
+            setLoadedKey(key);
+            setRoster([...result.starters, ...result.bench].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)));
             // Your own picks to offer — GET .../draft-picks already reflects
             // Sleeper's traded-picks ownership. Never fatal: a failed pick
             // fetch just leaves player-only search.
@@ -450,15 +489,21 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
             }
           }
         } catch (err) {
-          if (!cancelled) setRosterError(toUserErrorMessage(err, 'Failed to load your roster.'));
+          if (!cancelled) {
+            // Another lens's values never stay up under the new one: only a re-read of the same league and lens keeps the roster.
+            failRead(toUserErrorMessage(err, 'Failed to load your roster.'));
+          }
         } finally {
-          if (!cancelled) setLoadingRoster(false);
+          if (!cancelled) {
+            setLoadingRoster(false);
+            setPulling(false);
+          }
         }
       })();
       return () => {
         cancelled = true;
       };
-    }, [leagueId, lens, rosterReloadToken]),
+    }, [leagueId, lens, lensReady, rosterReloadToken]),
   );
 
   // An answer only applies to the exact package it was asked about: editing the package or the return scope, or switching league, retires
@@ -528,17 +573,28 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   // only when the player really is on your roster (otherwise this is just
   // the normal empty builder). Free users get the same server response a
   // manual search would (this screen's existing gating, unchanged).
-  const appliedPresetId = useRef<string | null>(null);
+  const listRef = useRef<FlatList<never>>(null);
+  useScrollToTop(listRef);
+  // After a search lands, the results sit below the three modules (the website's order): bring them into view.
+  const resultsY = useRef(0);
   useEffect(() => {
-    if (loadingRoster || !presetPlayerId || appliedPresetId.current === presetPlayerId) return;
-    appliedPresetId.current = presetPlayerId;
+    if (ideas !== null && !searching) listRef.current?.scrollToOffset({ offset: Math.max(0, resultsY.current - spacing.sm), animated: true });
+  }, [ideas, searching]);
+  // One apply per tap: keyed on the tap's token, not the player id, so tapping Find trades for the same player again applies again.
+  const appliedPreset = useRef<unknown>(null);
+  useEffect(() => {
+    const token = presetToken ?? presetPlayerId;
+    if (loadingRoster || !presetPlayerId || appliedPreset.current === token) return;
+    // Only a roster that really loaded for this league and lens counts: after a failed read the preset waits for the retry.
+    if (loadedKey !== `${leagueId}:${lens}`) return;
+    appliedPreset.current = token;
     if (!roster.some((p) => p.player_id === presetPlayerId)) return;
     setSelectedIds(new Set([presetPlayerId]));
     setSelectedPickIds(new Set());
     void search([presetPlayerId]);
     // `search` is recreated every render; the ref guard makes this one-shot.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadingRoster, presetPlayerId, roster]);
+  }, [loadingRoster, presetPlayerId, presetToken, roster, loadedKey, leagueId, lens]);
 
   const openPlayer = (asset: PresentationAsset) =>
     openQuickView(assetToRankedPlayer(asset), { leagueId, leagueName });
@@ -583,7 +639,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
     );
   }
 
-  if (rosterError) {
+  if (rosterError && roster.length === 0) {
     return (
       <View style={[styles.center]}>
         <ErrorState title="Couldn't load your roster" message={rosterError} onRetry={() => setRosterReloadToken((n) => n + 1)} />
@@ -594,131 +650,161 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   return (
     <View style={styles.container}>
       <GridBackground />
-      <FlatList {...FOOTER_SCROLL}
-        data={roster}
-        keyExtractor={(item) => item.player_id}
+      <FlatList
+        {...FOOTER_SCROLL}
+        ref={listRef}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); setRosterReloadToken((n) => n + 1); }} tintColor={colors.textSecondary} />}
+        data={NO_ROWS}
+        renderItem={null}
+        keyExtractor={(_, index) => String(index)}
         contentContainerStyle={[
           styles.listContent,
           { paddingTop: spacing.sm, paddingBottom: selectionCount > 0 ? spacing.lg : orbClearance + spacing.lg },
         ]}
+        // The page is a stack of modules (the website's order), not one long list: the roster rows mount in steps inside their module.
         ListHeaderComponent={
           <View>
-            <SectionHeading
-              title="What You'd Move"
-              info={
-                <InfoMark
-                  label="the Trade Finder"
-                  lines={[`Pick the players and draft picks you'd actually consider moving. The engine searches every other roster in ${leagueName} for plausible trades built around exactly that selection.`]}
-                />
-              }
-            />
-            <SectionHeading title="What you want back" topGap={12} />
-            <SegmentedTabBar<'any' | 'picks' | 'players'>
-              options={[
-                { key: 'any', label: 'Any return' },
-                { key: 'picks', label: 'Picks back' },
-                { key: 'players', label: 'Players back' },
-              ]}
-              active={returnScope}
-              onChange={(key) => {
-                retireSearch();
-                setReturnScope(key);
-                setIdeas(null);
-              }}
-            />
-            {ideas !== null && ideas.length === 0 && !searchError && !searching ? (
-              <View style={styles.resultsSection}>
-                <TradeFinderNoResults
-                  search={noResults.search}
-                  closest={noResults.closest}
-                  onRetry={() => void search()}
-                  renderIdea={(idea, index) => (
-                    <ResultCard
-                      key={`${idea.partner_team_name}-closest-${index}`}
-                      idea={idea}
-                      leagueId={leagueId}
-                      leagueName={leagueName}
-                      onPressPlayer={openPlayer}
-                      onPressPick={openPick}
+        {rosterError ? <RefreshFailedStrip onRetry={() => setRosterReloadToken((n) => n + 1)} /> : null}
+        <StanceUnreadStrip leagueId={leagueId} />
+        {roster.length > 0 && selectionCount === 0 ? <AppText style={styles.hint}>Select players or picks to start.</AppText> : null}
+        {roster.length === 0 ? (
+          <EmptyState icon="people-outline" title="No roster found" subtitle={EMPTY_COPY.tradeFinderNoRoster} />
+        ) : (
+          <>
+            <View style={styles.moduleGap}>
+              <CompactModule
+                id="trade-finder.players"
+                title={FINDER_MODULE_TITLES.players}
+                info={
+                  <InfoMark
+                    label="the Trade Finder"
+                    lines={[`Pick the players and draft picks you'd actually consider moving. The engine searches every other roster in ${leagueName} for plausible trades built around exactly that selection.`]}
+                  />
+                }
+                persist={false}
+                defaultOpen
+                parts={playersParts(
+                  roster.filter((p) => selectedIds.has(p.player_id)).map((p) => abbreviatePlayerName(p.name)),
+                  selectedIds.size,
+                  roster.length,
+                )}
+              >
+                <ProgressiveRows
+                  items={roster}
+                  renderItem={(item, index) => (
+                    <RosterRow
+                      key={item.player_id}
+                      player={item}
+                      selected={selectedIds.has(item.player_id)}
+                      onToggle={toggle}
+                      isFirst={index === 0}
+                      isLast={index === roster.length - 1}
                     />
                   )}
                 />
-              </View>
-            ) : ideas !== null ? (
-              <View style={styles.resultsSection}>
-                <SectionHeading title={searching ? 'Searching…' : `${ideas.length} plausible trade${ideas.length === 1 ? '' : 's'} found`} topGap={12} />
-                {searchError ? <AppText style={styles.error}>{searchError}</AppText> : null}
-                {!searching ? <TradeFinderSummary search={noResults.search} /> : null}
-                {ideas.map((idea, index) => (
-                  <View key={`${idea.partner_team_name}-${index}`}>
-                    <TradeFinderNoteRow note={idea.finder_note} />
-                    <ResultCard idea={idea} leagueId={leagueId} leagueName={leagueName} onPressPlayer={openPlayer} onPressPick={openPick} />
-                  </View>
-                ))}
-                {!searching ? (
-                  <TradeFinderClosestSection
-                    options={noResults.closest}
-                    renderIdea={(idea, index) => (
-                      <ResultCard
-                        key={`${idea.partner_team_name}-closest-${index}`}
-                        idea={idea}
-                        leagueId={leagueId}
-                        leagueName={leagueName}
-                        onPressPlayer={openPlayer}
-                        onPressPick={openPick}
-                      />
-                    )}
-                  />
-                ) : null}
-              </View>
-            ) : searchError ? (
-              <AppText style={styles.error}>{searchError}</AppText>
-            ) : null}
-            <SectionHeading title="Your roster" topGap={12} />
-          </View>
-        }
-        ListFooterComponent={
-          <>
+              </CompactModule>
+            </View>
+
             {ownedPicks.length > 0 ? (
-              <View>
-                <SectionHeading title={`Your Picks (up to ${TRADE_FINDER_MAX_PICKS})`} topGap={12} />
-                <PickGroupList
-                  picks={ownedPicks}
-                  selectedIds={selectedPickIds}
-                  renderPick={(pick, isLast) => {
-                    const selected = selectedPickIds.has(pick.pick_id);
-                    return (
-                      <PickSelectRow
-                        pick={pick}
-                        selected={selected}
-                        disabled={!selected && selectedPickIds.size >= TRADE_FINDER_MAX_PICKS}
-                        onToggle={() => togglePick(pick.pick_id)}
-                        isFirst
-                        isLast={isLast}
-                      />
-                    );
+              <View style={styles.moduleGap}>
+                <CompactModule id="trade-finder.picks" title={FINDER_MODULE_TITLES.picks} persist={false} defaultOpen parts={picksParts(selectedPickIds.size, ownedPicks.length, TRADE_FINDER_MAX_PICKS)}>
+                  <PickGroupList
+                    picks={ownedPicks}
+                    selectedIds={selectedPickIds}
+                    renderPick={(pick, isLast) => {
+                      const selected = selectedPickIds.has(pick.pick_id);
+                      return (
+                        <PickSelectRow
+                          pick={pick}
+                          selected={selected}
+                          disabled={!selected && selectedPickIds.size >= TRADE_FINDER_MAX_PICKS}
+                          onToggle={() => togglePick(pick.pick_id)}
+                          isFirst
+                          isLast={isLast}
+                        />
+                      );
+                    }}
+                  />
+                  <AppText style={styles.pickCap}>Up to {TRADE_FINDER_MAX_PICKS} picks per search.</AppText>
+                </CompactModule>
+              </View>
+            ) : null}
+
+            <View style={styles.moduleGap}>
+              <CompactModule id="trade-finder.want" title={FINDER_MODULE_TITLES.want} persist={false} parts={wantBackParts(returnScope)}>
+                <SegmentedTabBar<'any' | 'picks' | 'players'>
+                  options={[
+                    { key: 'any', label: 'Any return' },
+                    { key: 'picks', label: 'Picks back' },
+                    { key: 'players', label: 'Players back' },
+                  ]}
+                  active={returnScope}
+                  onChange={(key) => {
+                    retireSearch();
+                    setReturnScope(key);
+                    setIdeas(null);
                   }}
                 />
-              </View>
-            ) : null}
-            <ValuesCredit />
+              </CompactModule>
+            </View>
           </>
-        }
-        ListEmptyComponent={
-          <EmptyState icon="people-outline" title="No roster found" subtitle={EMPTY_COPY.tradeFinderNoRoster} />
-        }
-        renderItem={({ item, index }) => (
-          <RosterRow
-            player={item}
-            selected={selectedIds.has(item.player_id)}
-            onToggle={toggle}
-            isFirst={index === 0}
-            isLast={index === roster.length - 1}
-          />
         )}
+
+        <View onLayout={(e) => { resultsY.current = e.nativeEvent.layout.y; }}>
+        {ideas !== null && ideas.length === 0 && !searchError && !searching ? (
+          <View style={styles.resultsSection}>
+            <TradeFinderNoResults
+              search={noResults.search}
+              closest={noResults.closest}
+              onRetry={() => void search()}
+              renderIdea={(idea, index) => (
+                <ResultCard
+                  key={`${idea.partner_team_name}-closest-${index}`}
+                  idea={idea}
+                  leagueId={leagueId}
+                  leagueName={leagueName}
+                  onPressPlayer={openPlayer}
+                  onPressPick={openPick}
+                />
+              )}
+            />
+          </View>
+        ) : ideas !== null ? (
+          <View style={styles.resultsSection}>
+            <SectionHeading title={searching ? 'Searching…' : `${ideas.length} plausible trade${ideas.length === 1 ? '' : 's'} found`} topGap={12} />
+            {!searching ? <TradeFinderSummary search={noResults.search} /> : null}
+            {ideas.map((idea, index) => (
+              <View key={`${idea.partner_team_name}-${index}`}>
+                <TradeFinderNoteRow note={idea.finder_note} />
+                <ResultCard idea={idea} leagueId={leagueId} leagueName={leagueName} onPressPlayer={openPlayer} onPressPick={openPick} />
+              </View>
+            ))}
+            {!searching ? (
+              <TradeFinderClosestSection
+                options={noResults.closest}
+                renderIdea={(idea, index) => (
+                  <ResultCard
+                    key={`${idea.partner_team_name}-closest-${index}`}
+                    idea={idea}
+                    leagueId={leagueId}
+                    leagueName={leagueName}
+                    onPressPlayer={openPlayer}
+                    onPressPick={openPick}
+                  />
+                )}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        </View>
+        <ValuesCredit />
+          </View>
+        }
       />
 
       {/* Selection mode: ONE sticky submit below the list ("3 selected · Find trades"), clear of the orb. */}
+      {/* The search error sits right above the button it belongs to, never out of sight up the page. */}
+      {searchError && selectionCount > 0 ? <AppText style={styles.error} accessibilityRole="alert" testID="finder-search-error">{searchError}</AppText> : null}
       <SelectionActionBar count={selectionCount} verb="Find trades" busy={searching} onPress={() => search()} />
     </View>
   );
@@ -747,6 +833,8 @@ function createStyles(colors: ThemeColors) {
       marginBottom: spacing.sm,
     },
     resultsSection: { marginBottom: spacing.sm },
+    moduleGap: { marginBottom: spacing.sm },
+    pickCap: { fontSize: FS.bodySm, color: colors.textSecondary, marginTop: spacing.xs },
     // Roster selection list: one continuous grouped surface with hairline
     // dividers between rows (Magna Carta section 12) instead of a bordered
     // card per player — only the group's own first/last row rounds the
@@ -849,13 +937,18 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: spacing.xs + 2,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.hairline,
-      gap: spacing.lg,
+      // Two meters (label, bar, value) need ~185 each: on a phone they wrap onto two lines instead of running into each other.
+      flexWrap: 'wrap',
+      columnGap: spacing.lg,
+      rowGap: spacing.xs,
     },
-    meter: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+    meter: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
     meterLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
     meterSegments: { flexDirection: 'row', gap: 3 },
     meterSegment: { width: 14, height: 4, borderRadius: 2 },
     meterValue: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
-    error: { color: colors.danger, textAlign: 'center', marginBottom: spacing.sm },
+    // A failed search is a notice, not an injury or a loss: amber, never red.
+    error: { color: colors.warning, textAlign: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+    hint: { fontSize: FS.bodySm, color: colors.textSecondary, marginBottom: spacing.sm },
   });
 }

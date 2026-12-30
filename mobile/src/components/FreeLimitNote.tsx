@@ -1,4 +1,5 @@
 import React from 'react';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { useNavigation } from '@react-navigation/native';
@@ -28,7 +29,7 @@ export default function FreeLimitNote(props: Omit<FreeLimitInput, 'isGuest'>) {
   return (
     <View style={styles.row} accessibilityRole="summary">
       <AppText style={[typography.caption, { color: colors.textTertiary }]}>{note.text}</AppText>
-      <PressableScale accessibilityRole="button" onPress={() => navigation.navigate('Paywall')} hitSlop={LINK_HIT_SLOP}>
+      <PressableScale accessibilityRole="button" onPress={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} hitSlop={LINK_HIT_SLOP}>
         <AppText style={[typography.caption, styles.cta, { color: colors.premium }]}>{note.ctaLabel} <Icon name="chevron-right" size="sm" color={colors.premium} /></AppText>
       </PressableScale>
     </View>

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useReducer, useState } from 'react';
+import { useValuationLens } from '../context/ValuationLensContext';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 
@@ -7,7 +8,7 @@ import AppText from './AppText';
 import Button from './Button';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useGmStance } from '../context/GmStanceContext';
-import { api, type TeamStance } from '../lib/api';
+import { api, type TeamStance, type ValuationLens } from '../lib/api';
 import {
   DIRECTION_CHECKIN_INITIAL,
   directionChangedMessage,
@@ -29,8 +30,8 @@ import { useFirstRunPrompt } from '../lib/useFirstRunPrompt';
 import SeasonMomentSplash from './SeasonMomentSplash';
 
 /** The real standings the playoff splashes read: every team's record / seed / points, which one is mine, who I play. */
-async function readStandings(leagueId: string, playoffTeams: number | null): Promise<StandingsFacts | null> {
-  const [rankings, matchup] = await Promise.all([api.getLeagueTeamRankings(leagueId), api.getLeagueMatchup(leagueId)]);
+async function readStandings(leagueId: string, lens: ValuationLens, playoffTeams: number | null): Promise<StandingsFacts | null> {
+  const [rankings, matchup] = await Promise.all([api.getLeagueTeamRankings(leagueId, { lens }), api.getLeagueMatchup(leagueId, { lens })]);
   const myRosterId = matchup.my_team?.roster_id ?? null;
   if (!rankings.standings_available || !myRosterId) return null;
   return {
@@ -78,6 +79,7 @@ export default function DirectionCheckinCard({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [state, dispatch] = useReducer(directionCheckinReducer, DIRECTION_CHECKIN_INITIAL);
   const { setStance } = useGmStance(leagueId);
+  const { lens, lensReady } = useValuationLens(leagueId);
   const [calendar, setCalendar] = useState<SeasonCalendar | null>(null);
   const [standings, setStandings] = useState<StandingsFacts | null>(null);
   const [splashDone, setSplashDone] = useState(false);
@@ -103,9 +105,9 @@ export default function DirectionCheckinCard({
   const wantStandings = calendar !== null && needsStandings(calendar);
   const playoffTeams = calendar?.playoff_teams ?? null;
   useEffect(() => {
-    if (!wantStandings) return;
+    if (!wantStandings || !lensReady) return;
     let cancelled = false;
-    readStandings(leagueId, playoffTeams)
+    readStandings(leagueId, lens, playoffTeams)
       .then((facts) => {
         if (!cancelled) setStandings(facts);
       })
@@ -113,7 +115,7 @@ export default function DirectionCheckinCard({
     return () => {
       cancelled = true;
     };
-  }, [leagueId, wantStandings, playoffTeams]);
+  }, [leagueId, lens, lensReady, wantStandings, playoffTeams]);
 
   // One splash at a time: the most recent moment due (lib/seasonMomentsView.ts detectSeasonSplash).
   const halfwayPrompt = state.phase === 'ready' && state.prompt.moment === 'midseason' ? state.prompt : null;

@@ -31,6 +31,7 @@ import {
   SIM_PICK_CLOCK_SECONDS,
   clockExpired,
   clockSecondsLeft,
+  clockStartAfterReturn,
   clockText,
   shouldAutoDraftNow,
   type AutoDraftMode,
@@ -44,6 +45,7 @@ import { simBannerPush } from '../lib/simMoments';
 import { useSimCelebrations } from '../lib/useSimCelebrationsNative';
 import {
   SIM_QUEUE_MAX,
+  SIM_QUEUE_FULL_TEXT,
   simFmtPts,
   simProjText,
   simQueueReducer,
@@ -58,9 +60,11 @@ import {
   type SimDraftState,
   type SimGamePlayer,
 } from '../lib/simGame';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS, radii } from '../theme';
 import { playerSurname, shortPlayerName } from '../lib/playerNameDisplay';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
+import { createQueueSaver, type QueueSaveStatus, type QueueSaver } from '../lib/draftQueueSaver';
+import RefreshFailedStrip from './RefreshFailedStrip';
 
 type Panel = 'clock' | 'board' | 'queue' | 'recap';
 
@@ -70,6 +74,7 @@ type Panel = 'clock' | 'board' | 'queue' | 'recap';
  * Clock, Best (search, one filter/sort row), Queue and Recap (your roster by need and the pick log). The pick clock runs only on your turn; at zero,
  * and while AUTO DRAFT is on, your queue goes first and then your chosen mode picks. A pick resolves every AI pick up to your next turn in one call.
  */
+
 export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (recap: SimDraftRecap | null) => void }) {
   const { gameId, game, call } = ctx;
   const { colors } = useThemeMode();
@@ -98,6 +103,24 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const [attempt, setAttempt] = useState(0);
   const [fullBoard, setFullBoard] = useState(false);
   const queueLoaded = useRef(false);
+  // Saves the queue one request at a time, newest last, a few tries, then "not saved" with Retry (lib/draftQueueSaver.ts).
+  const [queueStatus, setQueueStatus] = useState<QueueSaveStatus>('saved');
+  const saver = useRef<QueueSaver | null>(null);
+  const callRef = useRef(call);
+  useEffect(() => {
+    callRef.current = call;
+  });
+  useEffect(() => {
+    const created = createQueueSaver({
+      send: async (ids) => Boolean(await callRef.current(() => api.putSimDraftQueue(gameId, ids))),
+      onStatus: setQueueStatus,
+    });
+    saver.current = created;
+    return () => {
+      created.dispose();
+      if (saver.current === created) saver.current = null;
+    };
+  }, [gameId]);
 
   // The first load, and after a conflict/retry.
   useEffect(() => {
@@ -113,7 +136,13 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         }
         setDraft(body.draft ?? null);
         setHint(body.hint ?? null);
-        dispatchQueue({ type: 'set', ids: body.draft?.queue ?? [] });
+        const serverQueue = body.draft?.queue ?? [];
+        // A refetch must not overwrite edits not yet saved.
+        const unsaved = queueLoaded.current && Boolean(saver.current?.hasUnsaved());
+        if (!unsaved) {
+          saver.current?.markSaved(serverQueue);
+          dispatchQueue({ type: 'set', ids: serverQueue });
+        }
         queueLoaded.current = true;
         if (body.draft) rememberPlayers(body.draft.your_roster, body.draft.picks);
         setLoadState('ready');
@@ -137,17 +166,10 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   }
 
   // Persist the queue shortly after it changes (auto-pick reads it server-side).
-  const saved = useRef<string>('');
   useEffect(() => {
     if (!queueLoaded.current) return;
-    const key = queue.ids.join(',');
-    if (key === saved.current) return;
-    const id = setTimeout(() => {
-      saved.current = key;
-      void call(() => api.putSimDraftQueue(gameId, queue.ids));
-    }, 500);
-    return () => clearTimeout(id);
-  }, [queue.ids, gameId, call]);
+    saver.current?.request(queue.ids);
+  }, [queue.ids]);
 
   // Best player still on the board by ADP: the bar's avatar line when the server has no pick suggestion for you.
   const [topAvailable, setTopAvailable] = useState<SimGamePlayer | null>(null);
@@ -210,8 +232,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         .then((next) => setHint(next.hint ?? null))
         .catch(() => {});
     } else {
-      // Rejected (player_taken / already_picked / conflict): roll the row back and reload a fresh board.
-      ctx.notify('That pick did not go through. The board was refreshed.', 'danger');
+      // Rejected (player_taken / already_picked / clock / offline): roll the row back and reload a fresh board. The call already said
+      // the real reason (someone else took him, the clock, no connection) in its own notice; a second generic red one would replace it.
       setAttempt((n) => n + 1);
       ctx.bump();
     }
@@ -240,7 +262,14 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   // The clock ticks once a second while the draft runs, and every turn of yours starts a fresh one (derived from the pick number).
   useEffect(() => {
     if (completeNow) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    let last = Date.now();
+    const id = setInterval(() => {
+      const t = Date.now();
+      // A gap between ticks means the app or tab was in the background: the clock kept counting, but the player gets a fair short grace on return.
+      if (t - last > 5000) setTurnStart((prev) => (prev.pickNo < 0 ? prev : { ...prev, at: clockStartAfterReturn(prev.at, t) }));
+      last = t;
+      setNow(t);
+    }, 1000);
     return () => clearInterval(id);
   }, [completeNow]);
   if (turnNow && draft && turnStart.pickNo !== draft.pick_no) setTurnStart({ pickNo: draft.pick_no, at: now });
@@ -323,19 +352,24 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
     onClock ? <SimDraftIconButton icon="checkmark" primary filled={queue.ids[0] === player.id} label={`Draft ${player.name}`} disabled={busy === 'pick'} onPress={() => pick(player)} /> : null;
   const boardChipsExtra = (player: SimGamePlayer) => {
     const inQueue = queue.ids.includes(player.id);
+    const full = !inQueue && queue.ids.length >= SIM_QUEUE_MAX;
     return (
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ selected: inQueue }}
-        accessibilityLabel={inQueue ? `Remove ${player.name} from queue` : `Queue ${player.name}`}
+        accessibilityLabel={inQueue ? `Remove ${player.name} from queue` : full ? `Queue is full, ${SIM_QUEUE_MAX} players` : `Queue ${player.name}`}
         hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
         onPress={() => {
+          if (full) {
+            ctx.notify(SIM_QUEUE_FULL_TEXT, 'warning');
+            return;
+          }
           setPlayers((prev) => ({ ...prev, [player.id]: player }));
           dispatchQueue({ type: inQueue ? 'remove' : 'add', id: player.id });
         }}
         style={[styles.queueChip, inQueue && { backgroundColor: colors.accentMuted }]}
       >
-        <AppText style={[styles.queueChipText, inQueue && { color: colors.accent }]}>{inQueue ? 'Queued' : '+ Queue'}</AppText>
+        <AppText style={[styles.queueChipText, inQueue && { color: colors.accent }]}>{inQueue ? 'Queued' : full ? 'Queue full' : '+ Queue'}</AppText>
       </Pressable>
     );
   };
@@ -448,6 +482,9 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const survival = simDraftSurvival(draft, survivalTargets, needPills);
   return (
     <View style={common.stack}>
+      {queueStatus === 'failed' ? (
+        <RefreshFailedStrip testID="queue-not-saved" text="Queue not saved. Auto-pick may use an older queue until it saves." onRetry={() => saver.current?.retry()} />
+      ) : null}
       {panel === 'clock' ? (
       <CompactModule
         id="draft.clock"
@@ -581,14 +618,14 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
     autoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    queueChip: { minHeight: 24, paddingHorizontal: 8, borderRadius: 12, justifyContent: 'center', backgroundColor: colors.glassInput },
+    queueChip: { minHeight: 24, paddingHorizontal: spacing.sm, borderRadius: radii.pill, justifyContent: 'center', backgroundColor: colors.glassInput },
     queueChipText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     needs: { flexDirection: 'row', gap: spacing.sm },
     need: {
       flex: 1,
       alignItems: 'center',
       paddingVertical: spacing.sm,
-      borderRadius: 12,
+      borderRadius: radii.pill,
       backgroundColor: colors.glass,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.glassBorder,

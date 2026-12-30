@@ -23,7 +23,7 @@ import { prefillToBuilder } from "@/lib/multiTeamIdeas";
 import { api, type DraftPickAsset, type RankedPlayer, type TeamProfile, type TradeAsset } from "@/lib/api";
 import { trackUse } from "@/lib/analytics";
 import { isServerBusyError } from "@/lib/busyRetry";
-import { mergeSearchMatches, useLeaguePlayerSearch } from "@/lib/leaguePlayerSearch";
+import { mergeSearchMatches, useAccumulatedPlayerSearch } from "@/lib/leaguePlayerSearch";
 import {
   MULTI_TEAM_MAX,
   MULTI_TEAM_MIN,
@@ -388,8 +388,9 @@ export function MultiTeamTradeContent({
   const addable = leagueTeams.filter((id) => !participants.includes(id));
   const ordered = orderParticipants(participants, myRosterId);
 
-  const searchMatches = useLeaguePlayerSearch(leagueId, lens, picker ? search : "");
-  const pool = useMemo(() => mergeSearchMatches(rankings, searchMatches), [rankings, searchMatches]);
+  // Matches found while the sheet is open stay available, so a player found by search and picked is not lost when the text clears.
+  const pickerSearch = useAccumulatedPlayerSearch(leagueId, lens, search, picker !== null);
+  const pool = useMemo(() => mergeSearchMatches(rankings, pickerSearch.players), [rankings, pickerSearch.players]);
   const playerById = useMemo(() => new Map(pool.map((p) => [p.player_id, p])), [pool]);
   const pickById = useMemo(() => new Map(picks.map((p) => [p.pick_id, p])), [picks]);
 
@@ -724,6 +725,8 @@ export function MultiTeamTradeContent({
           onApply={applySheet}
           onClose={() => setPicker(null)}
           onSearch={setSearch}
+          searching={pickerSearch.pending}
+          searchFailed={pickerSearch.failed}
           onInfo={(item) => openPlayer({ ...(item.ref as RankedPlayer), leagueId, leagueName, sourceLabel: "Trade Analyzer" })}
         />
       ) : null}

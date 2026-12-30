@@ -42,6 +42,7 @@ export const ALLOWED_FILES = new Set([
   "mobile/src/lib/look.ts",
   // founder decision 2026-12-28, app Desk only
   "mobile/src/components/desk/DeskBackdrop.tsx",
+  "mobile/src/components/desk/PhotoCard.tsx",
 ]);
 
 export const KINDS = {

@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { trackFeatureUse } from "@/lib/analytics";
 import {
   api,
-  ApiError,
   type LiveDraftDiscoveryResponse,
   type LiveDraftStateResponse,
 } from "@/lib/api";
@@ -24,6 +23,9 @@ import { LiveDraftContent } from "@/components/LiveDraftContent";
 // selected draft's status is "complete" (same gate that Streamlit route
 // applies before deciding whether to even register its polling fragment).
 const POLL_INTERVAL_MS = 12_000;
+
+const LIVE_DRAFT_REFRESH_FAILED = "Couldn't refresh the draft board. Showing the last picks we loaded.";
+const LIVE_DRAFT_LOAD_FAILED = "Couldn't load the draft board.";
 
 /**
  * The live draft room, hosted as the "Live room" tab of the Draft page (the standalone Live Draft page is retired and
@@ -56,10 +58,22 @@ export function LiveDraftRoom({
     trackFeatureUse("live_draft_opened", { leagueId });
   }, [leagueId]);
 
+  // The newest board, read by the poller without making it re-subscribe.
+  const stateRef = useRef<LiveDraftStateResponse | null>(null);
+  useEffect(() => {
+    stateRef.current = draftState;
+  }, [draftState]);
+  // One read at a time: a poll, a manual refresh and a draft switch never overlap, and an answer
+  // that was started for another draft (or lens) is dropped instead of overwriting this one.
+  const inFlightRef = useRef<AbortController | null>(null);
+
   const fetchSnapshot = useCallback(async () => {
-    if (!selectedDraftId) return;
+    if (!selectedDraftId || inFlightRef.current) return;
+    const controller = new AbortController();
+    inFlightRef.current = controller;
     try {
-      const result = await api.getLiveDraftState(leagueId, selectedDraftId, lens);
+      const result = await api.getLiveDraftState(leagueId, selectedDraftId, lens, controller.signal);
+      if (controller.signal.aborted) return;
       // coridian_, 2026-10-18: "Live draft needs to be locked." A Free
       // caller's discovery.is_premium already keeps LiveDraftContent from
       // ever rendering the board, but this poll still runs underneath it
@@ -84,48 +98,37 @@ export function LiveDraftRoom({
         })),
       });
       setStateError(null);
-    } catch (err) {
-      // Best-effort, same "keep showing the last valid board" degradation
-      // modules/live_draft_ui.py's Streamlit route applies on a transient
-      // Sleeper hiccup — a failed poll never blanks an already-loaded page.
-      if (!draftState) {
-        setStateError(
-          err instanceof ApiError ? err.message : "Could not load the live draft board.",
-        );
-      }
+    } catch {
+      if (controller.signal.aborted) return;
+      // A failed poll never blanks a loaded board (same degradation as the Streamlit route): the last
+      // board stays and a plain "could not refresh, Retry" strip shows above it.
+      setStateError(stateRef.current ? LIVE_DRAFT_REFRESH_FAILED : LIVE_DRAFT_LOAD_FAILED);
+    } finally {
+      if (inFlightRef.current === controller) inFlightRef.current = null;
     }
-  }, [leagueId, selectedDraftId, lens, draftState]);
+  }, [leagueId, selectedDraftId, lens]);
 
   useEffect(() => {
     if (!selectedDraftId) return;
-    let cancelled = false;
-    let interval: ReturnType<typeof setInterval> | null = null;
-
-    const run = async () => {
-      if (cancelled) return;
-      await fetchSnapshot();
+    const poll = () => {
+      // A hidden tab does not poll; a finished draft does not either (re-checked every tick, since a draft can finish mid-session).
+      if (typeof document !== "undefined" && document.hidden) return;
+      if (stateRef.current?.status === "complete") return;
+      void fetchSnapshot();
     };
-
-    run();
-    interval = setInterval(() => {
-      // Stop polling once the draft is complete — re-checked every tick
-      // instead of only at mount, since a draft can finish mid-session.
-      setDraftState((current) => {
-        if (current?.status === "complete" && interval) {
-          clearInterval(interval);
-          interval = null;
-        }
-        return current;
-      });
-      run();
-    }, POLL_INTERVAL_MS);
-
+    poll();
+    const interval = setInterval(poll, POLL_INTERVAL_MS);
+    const onVisible = () => {
+      if (!document.hidden) poll();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      cancelled = true;
-      if (interval) clearInterval(interval);
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+      inFlightRef.current?.abort();
+      inFlightRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedDraftId, lens]);
+  }, [selectedDraftId, fetchSnapshot]);
 
   return (
     <LiveDraftContent
@@ -136,7 +139,11 @@ export function LiveDraftRoom({
       onSelectDraft={(draftId) => {
         previousRanksRef.current = {};
         previousTeamRanksRef.current = {};
+        inFlightRef.current?.abort();
+        inFlightRef.current = null;
+        stateRef.current = null;
         setDraftState(null);
+        setStateError(null);
         setSelectedDraftId(draftId);
       }}
       state={draftState}

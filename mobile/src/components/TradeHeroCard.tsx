@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Icon } from './Icon';
 import { StyleSheet, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -7,6 +7,7 @@ import AppText from './AppText';
 import Button from './Button';
 import HeroCard from './HeroCard';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import PlayerName from './PlayerName';
 import Tag from './Tag';
 import { Collapse } from './Presence';
@@ -43,12 +44,15 @@ function HeroSide({ label, assets, testID }: { label: string; assets: Presentati
           </View>
         ) : (
           <View key={asset.player_id ?? `p-${index}`} style={styles.asset} testID="trade-hero-player">
+            {/* Photo, name and sub-line are one tap target that opens the player. */}
+            <PlayerTap player={{ id: asset.player_id ?? null, name: asset.name || 'Player', position: asset.position, team: asset.team, age: asset.age, tier: asset.tier }} style={styles.assetTap}>
             <PlayerAvatarSlot
               player={{ id: asset.player_id ?? null, name: asset.name || 'Player', position: asset.position, team: asset.team, age: asset.age, tier: asset.tier }}
               tier={index === 0 ? 'sheet' : 'card'}
             />
             <PlayerName name={asset.name} short style={styles.assetName} />
             <AppText style={styles.assetSub}>{tradeAssetSub(asset)}</AppText>
+            </PlayerTap>
           </View>
         ),
       )}
@@ -66,20 +70,26 @@ export default function TradeHeroCard({
   leagueId,
   leagueName,
   navigation,
+  highlighted = false,
 }: {
   idea: TradeIdea;
   leagueId: string;
   leagueName: string;
   navigation: NativeStackNavigationProp<RootStackParamList>;
+  /** Opened from a GM Plan idea about this hero: show its details open. */
+  highlighted?: boolean;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { showExplanations } = useDensity();
   const { lens } = useValuationLens(leagueId);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(highlighted);
+  useEffect(() => {
+    if (highlighted) setOpen(true);
+  }, [highlighted]);
   const [shareOpen, setShareOpen] = useState(false);
   const tone = tradeEdgeTone(idea.trade_gain, idea.value_edge_band);
-  const edgeColor = tone === 'positive' ? colors.successBright : tone === 'caution' ? colors.warning : colors.textPrimary;
+  const edgeColor = tone === 'positive' ? colors.successText : tone === 'caution' ? colors.warning : colors.textPrimary;
   const partner = tradePartnerTag(idea);
   const why = tradeFullRationale(idea);
   return (
@@ -88,6 +98,7 @@ export default function TradeHeroCard({
         enterScope="trade-hub"
         kicker={TRADE_HUB_COPY.heroKicker}
         title={idea.partner_team_name}
+        teamLink={{ leagueId, leagueName, rosterId: idea.partner_roster_id }}
         tag={tradeBandTag(idea.value_edge_band) ?? undefined}
         testID="trade-hero-card"
       >
@@ -111,7 +122,7 @@ export default function TradeHeroCard({
           </AppText>
         ) : null}
         <View style={styles.actions}>
-          <Button label={TRADE_HUB_COPY.sharePropose} onPress={() => setShareOpen(true)} />
+          <Button label="Share trade" trailingIcon="share" onPress={() => setShareOpen(true)} />
           <Button label={TRADE_HUB_COPY.details} variant="secondary" onPress={() => setOpen((value) => !value)} />
         </View>
       </HeroCard>
@@ -142,6 +153,7 @@ function createStyles(colors: ThemeColors) {
     sides: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
     side: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.sm },
     asset: { alignItems: 'center', gap: 4 },
+    assetTap: { alignItems: 'center', gap: 4 },
     assetName: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
     assetSub: { fontSize: FS.bodySm, color: colors.textSecondary, textAlign: 'center' },
     sideLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },

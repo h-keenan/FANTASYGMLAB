@@ -56,7 +56,7 @@ export function SimRaceChart({ model, height = 150, width = 340 }: { model: SimR
       {cutY != null ? (
         <>
           <Line x1={padX} x2={W - padX} y1={cutY} y2={cutY} stroke={colors.success} strokeWidth={1} strokeDasharray="5 4" opacity={0.7} />
-          <SvgText x={padX} y={cutY - 4} fontSize={9} fontWeight="800" fill={colors.success}>{`PLAYOFF CUT · TOP ${model.cutAfter}`}</SvgText>
+          <SvgText x={padX} y={cutY - 4} fontSize={FS.caption} fontWeight="800" fill={colors.success}>{`PLAYOFF CUT · TOP ${model.cutAfter}`}</SvgText>
         </>
       ) : null}
       {order.map((s) => {
@@ -73,12 +73,12 @@ export function SimRaceChart({ model, height = 150, width = 340 }: { model: SimR
       {model.peak && you ? (
         <>
           <Circle cx={x(model.peak.week)} cy={y(model.peak.rank)} r={5} fill={colors.premium} />
-          <SvgText x={Math.min(W - 40, Math.max(40, x(model.peak.week)))} y={y(model.peak.rank) - 9} textAnchor="middle" fontSize={9.5} fontWeight="800" fill={colors.premium}>{`Peak #${model.peak.rank}`}</SvgText>
+          <SvgText x={Math.min(W - 40, Math.max(40, x(model.peak.week)))} y={y(model.peak.rank) - 9} textAnchor="middle" fontSize={FS.caption} fontWeight="800" fill={colors.premium}>{`Peak #${model.peak.rank}`}</SvgText>
         </>
       ) : null}
       {last && you ? <Circle cx={x(last.week)} cy={y(last.rank)} r={6} fill={colors.background} stroke={roleColor('you', colors)} strokeWidth={3} /> : null}
       {model.weeks.map((w) => (
-        <SvgText key={w} x={x(w)} y={H + 10} textAnchor="middle" fontSize={9.5} fontWeight="700" fill={colors.textTertiary}>{String(w)}</SvgText>
+        <SvgText key={w} x={x(w)} y={H + 10} textAnchor="middle" fontSize={FS.caption} fontWeight="700" fill={colors.textTertiary}>{String(w)}</SvgText>
       ))}
     </Svg>
   );
@@ -180,7 +180,7 @@ export function SimFormRow({ arc }: { arc: SimArc }) {
         {form.letters.map((l) => {
           const color = simToneColor(l.tone, colors);
           return (
-            <View key={l.week} accessible accessibilityLabel={l.title} style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: withAlpha(color, 0.6), alignItems: 'center', justifyContent: 'center' }}>
+            <View key={l.week} accessible accessibilityLabel={l.title} style={{ width: 28, height: 28, borderRadius: radii.md, borderWidth: 2, borderColor: withAlpha(color, 0.6), alignItems: 'center', justifyContent: 'center' }}>
               <AppText style={{ color, fontSize: FS.label, fontWeight: '800' }}>{l.letter}</AppText>
             </View>
           );
@@ -302,14 +302,14 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8 },
     caption: { fontSize: FS.caption, color: colors.textTertiary },
-    pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4 },
+    pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: spacing.xs },
     pillText: { fontSize: FS.label, fontWeight: '800' },
-    pictureRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6, paddingHorizontal: 4, borderRadius: radii.md },
+    pictureRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6, paddingHorizontal: spacing.xs, borderRadius: radii.md },
     rank: { width: 20, fontSize: FS.body, fontWeight: '800' },
     cut: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 2 },
     cutLine: { flex: 1, height: 0, borderTopWidth: 2, borderStyle: 'dashed', opacity: 0.7 },
     pathRow: { flexDirection: 'row', gap: spacing.sm },
-    pathCell: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: spacing.sm, paddingHorizontal: 4, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border },
+    pathCell: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: spacing.sm, paddingHorizontal: spacing.xs, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border },
     award: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, borderWidth: 1 },
     rivalry: { gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, borderWidth: 1 },
   });

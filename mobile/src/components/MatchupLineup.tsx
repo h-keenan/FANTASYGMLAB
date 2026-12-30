@@ -1,3 +1,4 @@
+import ProgressiveRows from './ProgressiveRows';
 import TeamNameLink from './TeamNameLink';
 import { WeatherNoteLine } from './CaveatChip';
 import { weatherNote } from '../lib/computedSurface';
@@ -53,7 +54,7 @@ export function usePointPulses(slots: SlotComparison[]): Map<string, number> {
 function leadColor(colors: ThemeColors, value: number): string {
   if (Math.abs(value) < 0.05) return colors.textTertiary;
   // Trailing is muted, never red (owner rule: no red values); only leading is green.
-  return value > 0 ? colors.successBright : colors.textTertiary;
+  return value > 0 ? colors.successText : colors.textTertiary;
 }
 
 export function ComparisonHeader({
@@ -134,7 +135,7 @@ const STATUS_ICON: Record<string, IconName> = { live: 'dot', upcoming: 'dot-outl
 function dotColor(colors: ThemeColors, tone: ChipTone): string {
   switch (tone) {
     case 'success':
-      return colors.successBright;
+      return colors.successFill;
     case 'danger':
       return colors.danger;
     case 'warning':
@@ -197,7 +198,7 @@ function CompactSide({
       node
     );
   // verdict-color-ok: live-scoring projected-final move, not a usage state; below projection stays muted, never red
-  const trendColor = trend && trend.dir === 'up' ? colors.successBright : colors.textTertiary;
+  const trendColor = trend && trend.dir === 'up' ? colors.successText : colors.textTertiary;
   return (
     <PressableScale
       style={[
@@ -273,7 +274,7 @@ function PulseRing({ pulseKey }: { pulseKey: number }) {
   return (
     <Animated.View
       pointerEvents="none"
-      style={[StyleSheet.absoluteFillObject, { borderRadius: radii.md, borderWidth: 2, borderColor: colors.successBright, opacity }]}
+      style={[StyleSheet.absoluteFillObject, { borderRadius: radii.md, borderWidth: 2, borderColor: colors.successFill, opacity }]}
     />
   );
 }
@@ -373,7 +374,7 @@ function Legend() {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const items: [string, string, string][] = [
-    ['live', 'LIVE', colors.successBright],
+    ['live', 'LIVE', colors.successText],
     ['upcoming', 'UPCOMING', colors.accent],
     ['final', 'FINAL', colors.textTertiary],
     ['bye', 'BYE', colors.warning],
@@ -409,17 +410,23 @@ export function SlotList({
   return (
     <View style={{ gap: spacing.xs }}>
       <Legend />
-      {ordered.map((slot) => (
-        <SlotRow
-          key={slot.key}
-          slot={slot}
-          pulses={pulses}
-          onPressPlayer={onPressPlayer}
-          onEditMine={planEditIndex?.(slot)}
-          open={openKey === slot.key}
-          onToggle={() => setOpenKey((current) => (current === slot.key ? null : slot.key))}
-        />
-      ))}
+      <ProgressiveRows
+        items={ordered}
+        initial={6}
+        step={6}
+        rowHeight={72}
+        renderItem={(slot) => (
+          <SlotRow
+            key={slot.key}
+            slot={slot}
+            pulses={pulses}
+            onPressPlayer={onPressPlayer}
+            onEditMine={planEditIndex?.(slot)}
+            open={openKey === slot.key}
+            onToggle={() => setOpenKey((current) => (current === slot.key ? null : slot.key))}
+          />
+        )}
+      />
     </View>
   );
 }
@@ -441,7 +448,7 @@ function createStyles(colors: ThemeColors) {
     },
     compactGrid: { flexDirection: 'row', alignItems: 'center', gap: 2 },
     compactCenter: { width: 52, alignItems: 'center', gap: 4 },
-    side: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 3, borderRadius: radii.md },
+    side: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: spacing.xs, paddingHorizontal: 3, borderRadius: radii.md },
     sideName: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary, alignSelf: 'stretch' },
     sidePoints: { fontSize: FS.titleSm, fontWeight: '800', fontVariant: ['tabular-nums'] },
     statusRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
@@ -450,9 +457,9 @@ function createStyles(colors: ThemeColors) {
     empty: { fontSize: FS.caption, fontStyle: 'italic', color: colors.textTertiary },
     leadSmall: { fontSize: FS.caption, fontWeight: '800', fontVariant: ['tabular-nums'] },
     legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
-    center: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: 4 },
+    center: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xs },
     barTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: 'hidden' },
-    barFill: { height: '100%', backgroundColor: colors.successBright },
+    barFill: { height: '100%', backgroundColor: colors.successFill },
     lead: { fontSize: FS.caption, fontWeight: '800', minWidth: 44, textAlign: 'right', fontVariant: ['tabular-nums'] },
   });
 }

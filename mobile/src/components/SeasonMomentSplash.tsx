@@ -8,6 +8,7 @@ import { SeasonWrapped } from './SeasonWrapped';
 import { Sheet } from './Sheet';
 import Tag from './Tag';
 import TeamNameLink from './TeamNameLink';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { useGmStance } from '../context/GmStanceContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api, type TeamStance } from '../lib/api';
@@ -65,6 +66,7 @@ export default function SeasonMomentSplash({
   const [rawWrapped, setRawWrapped] = useState<unknown>(undefined);
   const [selected, setSelected] = useState<StanceValue | null>(() => (stanceChoice(prompt?.stance)?.value as StanceValue | undefined) ?? null);
   const changed = useRef(false);
+  const finishing = useRef(false);
 
   useEffect(() => {
     if (kind !== 'season_over') return;
@@ -90,11 +92,24 @@ export default function SeasonMomentSplash({
     }
   }
 
-  function finish(action: DirectionCheckinAction, then?: () => void) {
+  // Close the sheet, then (once its native dismissal is really over) navigate and hand control back. Closing the sheet and
+  // navigating in the same tick, or unmounting it through onFinished while it still slides out, makes iOS drop the dismissal
+  // and leave a dead touch layer (lib/afterOverlays.ts). The ref stops the sheet's own close path (closeAll calls onClose) from
+  // finishing a second time.
+  function leave(then: () => void) {
+    if (finishing.current) return;
+    finishing.current = true;
     setOpen(false);
+    closeOverlaysThen(then);
+  }
+
+  function finish(action: DirectionCheckinAction, then?: () => void) {
+    if (finishing.current) return;
     void record(action);
-    then?.();
-    onFinished();
+    leave(() => {
+      then?.();
+      onFinished();
+    });
   }
 
   const dismiss = () => finish(changed.current ? 'changed' : 'dismissed');
@@ -161,10 +176,12 @@ export default function SeasonMomentSplash({
     if (!view) return;
     if (kind === 'season_over') {
       const deck = normalizeWrappedDeck(rawWrapped);
-      setOpen(false);
+      if (finishing.current) return;
       void record('kept');
-      if (deck) setWrapped(deck);
-      else onFinished();
+      leave(() => {
+        if (deck) setWrapped(deck);
+        else onFinished();
+      });
       return;
     }
     finish('kept', () => onNavigate(kind === 'playoffs_start' ? 'Matchup' : 'Teams', { leagueId, leagueName }));

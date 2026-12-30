@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { NavSheet } from "./NavSheet";
 import { useAuth } from "@/context/AuthContext";
+import { api } from "@/lib/api";
 
 vi.mock("@/context/PlayerQuickViewContext", () => ({
   usePlayerQuickView: () => ({ openPlayer: vi.fn(), closePlayer: vi.fn() }),
@@ -11,6 +12,9 @@ vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, api: { ...actual.api, searchLeaguePlayers: vi.fn() } };
 });
+vi.mock("@/context/ValuationLensContext", () => ({
+  useValuationLens: () => ({ lens: "Non-Dynasty", setLens: vi.fn(), lensReady: true }),
+}));
 vi.mock("@/context/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard/league-1",
@@ -49,5 +53,15 @@ describe("NavSheet (More and Search share it)", () => {
     expect(screen.getAllByTestId("nav-sheet-row").some((row) => /Waivers/.test(row.textContent ?? ""))).toBe(true);
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("searches players under the league's own value view, and says so when the search fails beside page matches", async () => {
+    signedIn();
+    vi.mocked(api.searchLeaguePlayers).mockRejectedValue(new Error("offline"));
+    render(<NavSheet open onClose={() => {}} leagueId="league-1" leagueName="Revivalry" />);
+    fireEvent.change(screen.getByTestId("nav-sheet-search"), { target: { value: "waiver" } });
+    expect(await screen.findByRole("alert", undefined, { timeout: 2000 })).toBeInTheDocument();
+    expect(api.searchLeaguePlayers).toHaveBeenCalledWith("league-1", "waiver", "Non-Dynasty");
+    expect(screen.getAllByTestId("nav-sheet-row").length).toBeGreaterThan(0);
   });
 });

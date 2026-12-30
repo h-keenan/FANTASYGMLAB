@@ -18,12 +18,14 @@ export function TradeFinderNoResults({
   closest,
   leagueId,
   lens,
+  strategy,
   onRetry,
 }: {
   search?: TradeFinderSearch;
   closest?: TradeFinderClosestIdea[];
   leagueId: string;
   lens: string;
+  strategy?: string;
   onRetry?: () => void;
 }) {
   if (search?.status === "error") {
@@ -80,7 +82,7 @@ export function TradeFinderNoResults({
           </ul>
         ) : null}
       </EmptyState>
-      <TradeFinderClosestSection options={options} leagueId={leagueId} lens={lens} />
+      <TradeFinderClosestSection options={options} leagueId={leagueId} lens={lens} strategy={strategy} />
     </div>
   );
 }
@@ -115,10 +117,13 @@ export function TradeFinderClosestSection({
   options,
   leagueId,
   lens,
+  strategy = "retool",
 }: {
   options: TradeFinderClosestIdea[];
   leagueId: string;
   lens: string;
+  /** The stance the search ran under. */
+  strategy?: string;
 }) {
   if (options.length === 0) return null;
   return (
@@ -132,7 +137,7 @@ export function TradeFinderClosestSection({
       {options.map((idea, index) => (
         <div key={`${idea.partner_team_name}-${index}`} className="flex flex-col gap-2" data-testid="trade-finder-closest">
           <TradeFinderNoteRow note={idea.finder_note} fallbackLabel="Stretch" />
-          <TradeIdeaCardView idea={idea} leagueId={leagueId} strategy="retool" lens={lens} />
+          <TradeIdeaCardView idea={idea} leagueId={leagueId} strategy={strategy} lens={lens} cardImage={false} />
         </div>
       ))}
     </section>

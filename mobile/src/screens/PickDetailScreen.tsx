@@ -7,15 +7,14 @@ import { Ionicons } from '@expo/vector-icons';
 
 import AnimatedCard from '../components/AnimatedCard';
 import MeterRow from '../components/ConfidenceMeter';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import IconCircle from '../components/IconCircle';
 import SectionHeading from '../components/SectionHeading';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useThemeMode } from '../context/ThemeModeContext';
+import TeamNameLink from '../components/TeamNameLink';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
@@ -87,21 +86,22 @@ function MultiplierRow({
   );
 }
 
-function BucketBar({ label, percent, color }: { label: string; percent: number; color: string }) {
+function BucketBar({ label, percent, color }: { label: string; percent: number | null; color: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.bucketRow}>
       <AppText style={styles.bucketLabel}>{label}</AppText>
       <View style={styles.bucketTrack}>
-        <View style={[styles.bucketFill, { width: `${Math.max(2, percent)}%`, backgroundColor: color }]} />
+        {percent === null ? null : <View style={[styles.bucketFill, { width: `${Math.max(2, percent)}%`, backgroundColor: color }]} />}
       </View>
-      <AppText style={styles.bucketPercent}>{Math.round(percent)}%</AppText>
+      {/* Missing data is a dash, never 0%. */}
+      <AppText style={styles.bucketPercent}>{percent === null ? '—' : `${Math.round(percent)}%`}</AppText>
     </View>
   );
 }
 
-function StatCell({ label, value }: { label: string; value: string | number | null }) {
+function StatCell({ label, value, team }: { label: string; value: string | number | null; team?: { leagueId: string; leagueName: string; rosterId?: string | null } }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const display = value === null || value === undefined || value === '' ? '—' : value;
@@ -110,20 +110,25 @@ function StatCell({ label, value }: { label: string; value: string | number | nu
       <AppText style={styles.statCellLabel} numberOfLines={1}>
         {label}
       </AppText>
-      <AppText style={styles.statCellValue} numberOfLines={1}>
-        {display}
-      </AppText>
+      {team && team.rosterId && typeof value === 'string' && value ? (
+        // A fantasy team named here opens its team sheet (shared TeamNameLink); the name wraps, never cut off.
+        <TeamNameLink leagueId={team.leagueId} leagueName={team.leagueName} rosterId={team.rosterId} name={value} textStyle={styles.statCellValue} />
+      ) : (
+        <AppText style={styles.statCellValue}>
+          {display}
+        </AppText>
+      )}
     </View>
   );
 }
 
-function StatGrid({ items }: { items: Array<{ label: string; value: string | number | null }> }) {
+function StatGrid({ items, leagueId, leagueName }: { items: Array<{ label: string; value: string | number | null; rosterId?: string | null }>; leagueId: string; leagueName: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.statGrid}>
       {items.map((item, index) => (
-        <StatCell key={`${item.label}-${index}`} label={item.label} value={item.value} />
+        <StatCell key={`${item.label}-${index}`} label={item.label} value={item.value} team={item.rosterId ? { leagueId, leagueName, rosterId: item.rosterId } : undefined} />
       ))}
     </View>
   );
@@ -157,11 +162,7 @@ export default function PickDetailScreen({ route, navigation }: Props) {
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
       ),
     });
   }, [navigation, leagueId, styles]);
@@ -211,12 +212,14 @@ export default function PickDetailScreen({ route, navigation }: Props) {
         <AnimatedCard style={styles.card}>
           <SectionHeading title="Snapshot" icon="flash-outline" />
           <StatGrid
+            leagueId={leagueId}
+            leagueName={leagueName}
             items={[
               { label: 'Draft year', value: pick.season },
               { label: 'Round', value: pick.round },
               { label: 'Drafts out', value: yearsOut },
-              { label: 'Original team', value: pick.original_team_name },
-              { label: 'Held by', value: pick.owner_team_name },
+              { label: 'Original team', value: pick.original_team_name, rosterId: pick.original_roster_id },
+              { label: 'Held by', value: pick.owner_team_name, rosterId: pick.owner_roster_id },
               { label: 'Projected range', value: pick.projected_pick_range },
             ]}
           />
@@ -231,7 +234,8 @@ export default function PickDetailScreen({ route, navigation }: Props) {
                   <MeterRow
                     label="CONFIDENCE"
                     value={confidencePct === null ? '—' : `${identity.word} · ${Math.round(confidencePct)}%`}
-                    level={identity.word === 'High' ? 3 : identity.word === 'Moderate' ? 2 : 1}
+                    // No confidence reading: no segments lit and no word, never a "Low" meter beside a dash.
+                    level={confidencePct === null ? 0 : identity.word === 'High' ? 3 : identity.word === 'Moderate' ? 2 : 1}
                     color={identity.color}
                   />
                   <AppText style={styles.projectionRange}>{pick.projected_pick_range ?? '—'}</AppText>
@@ -251,7 +255,7 @@ export default function PickDetailScreen({ route, navigation }: Props) {
                     <BucketBar
                       key={bucket.key}
                       label={bucket.label}
-                      percent={(bucketValues[bucket.key] ?? 0) * 100}
+                      percent={bucketValues[bucket.key] == null ? null : (bucketValues[bucket.key] as number) * 100}
                       color={bucket.color}
                     />
                   ))}
@@ -307,7 +311,7 @@ export default function PickDetailScreen({ route, navigation }: Props) {
           </>
         ) : (
           <AppText style={styles.notice}>
-            The valuation breakdown for this pick isn't available. Update the app to see it.
+            We don't have a value breakdown for this pick yet.
           </AppText>
         )}
       </ScrollView>

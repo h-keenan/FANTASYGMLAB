@@ -179,7 +179,7 @@ def test_move_carries_players_route_and_short_names():
     by_kind = {m["kind"]: m for m in out["moves"]}
     assert by_kind["lineup"]["players"] == [{"player_id": "p1", "name": "J. Allen"}]
     assert by_kind["lineup"]["route"] == "matchup" and by_kind["waiver"]["route"] == "waivers" and by_kind["trade"]["route"] == "trade_hub"
-    assert by_kind["waiver"]["players"] == [{"player_id": "w1", "name": "W. Waiver"}]
+    assert by_kind["waiver"]["players"] == [{"player_id": "w1", "name": "W. Waiver", "team": "KC", "position": "WR"}]
     assert all(m["reason"] for m in out["moves"])
 
 

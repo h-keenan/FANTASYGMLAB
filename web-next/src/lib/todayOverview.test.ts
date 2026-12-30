@@ -169,6 +169,12 @@ test('data unavailable: rows never disappear, they go muted with a one-line reas
   assert.equal(partial.rows[4].status, 'No NFL week in progress');
 });
 
+test('trades: a failed full pass says so (never "Looking" forever, never a false "Nothing worth sending")', () => {
+  const failed = buildTodayOverview(quiet({ trade: { idea: null, ideasLoading: true, ideasFailed: true, tradeWindow: null } }));
+  assert.equal(failed.rows[2].status, "Couldn't check trade ideas");
+  assert.equal(failed.rows[2].state, 'muted');
+});
+
 test('trades: deadline passed is a muted status with no button; clinched and eliminated playoffs never go red', () => {
   const passed = buildTodayOverview(quiet({ trade: { idea: busy().trade.idea, ideasLoading: false, tradeWindow: { trade_deadline_week: 8, current_week: 9, trade_deadline_passed: true } } }));
   assert.equal(passed.rows[2].status, 'Trade deadline passed');

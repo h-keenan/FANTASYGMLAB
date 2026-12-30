@@ -1,12 +1,14 @@
-import React, { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 
-import { calculateAge, MINIMUM_AGE, setPassedAgeGate } from '../lib/ageGate';
+import { calculateAge, isAgeBlocked, MINIMUM_AGE, setAgeBlocked, setPassedAgeGate } from '../lib/ageGate';
+import { AGE_BLOCKED_MESSAGE } from '../lib/ageBlock';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, typography, type ThemeColors, FS } from '../theme';
 import Button from './Button';
 import Input from './Input';
+import KeyboardAvoid from './KeyboardAvoid';
 
 /**
  * Neutral date-of-birth gate shown once per device before LoginScreen's
@@ -16,8 +18,8 @@ import Input from './Input';
  * Google, guest all live behind the same LoginScreen), since none of them
  * otherwise collect an age at all.
  *
- * Nothing here is persisted for an under-13 result — no AsyncStorage write,
- * no account, no network call. A pass just sets a plain local boolean flag
+ * An under-13 result keeps only the time it was given, on this device (lib/ageBlock.ts):
+ * no date of birth, no account, no network call. A pass just sets a plain local boolean flag
  * (see lib/ageGate.ts) so a returning adult isn't asked again.
  */
 export default function AgeGate({ onPassed }: { onPassed: () => void }) {
@@ -26,7 +28,11 @@ export default function AgeGate({ onPassed }: { onPassed: () => void }) {
   const [month, setMonth] = useState('');
   const [day, setDay] = useState('');
   const [year, setYear] = useState('');
-  const [blocked, setBlocked] = useState(false);
+  // Null until this device's earlier answer is read, so the form never flashes in front of a standing block.
+  const [blocked, setBlocked] = useState<boolean | null>(null);
+  useEffect(() => {
+    void isAgeBlocked().then(setBlocked);
+  }, []);
   const [error, setError] = useState<string | null>(null);
 
   const submit = () => {
@@ -45,6 +51,7 @@ export default function AgeGate({ onPassed }: { onPassed: () => void }) {
     }
     const age = calculateAge(birthDate);
     if (age < MINIMUM_AGE) {
+      void setAgeBlocked();
       setBlocked(true);
       return;
     }
@@ -52,14 +59,13 @@ export default function AgeGate({ onPassed }: { onPassed: () => void }) {
     onPassed();
   };
 
+  if (blocked === null) return <View style={styles.root} />;
   if (blocked) {
     return (
       <View style={styles.root}>
         <View style={styles.card}>
           <AppText style={styles.title}>Age Requirement</AppText>
-          <AppText style={styles.body}>
-            You must be at least {MINIMUM_AGE} years old to use FantasyDesk. Nothing you entered has been saved.
-          </AppText>
+          <AppText style={styles.body}>{AGE_BLOCKED_MESSAGE}</AppText>
         </View>
       </View>
     );
@@ -67,7 +73,7 @@ export default function AgeGate({ onPassed }: { onPassed: () => void }) {
 
   return (
     <View style={styles.root}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoid>
         <View style={styles.card}>
           <AppText style={styles.title}>Before you continue</AppText>
           <AppText style={styles.body}>Please enter your date of birth.</AppText>
@@ -103,7 +109,7 @@ export default function AgeGate({ onPassed }: { onPassed: () => void }) {
           {error ? <AppText style={styles.error}>{error}</AppText> : null}
           <Button label="Continue" onPress={submit} disabled={!month || !day || !year} />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </View>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import HoldWhileClosing from './HoldWhileClosing';
 import AppText from './AppText';
 import Button from './Button';
 import StoryCarousel, { type StoryPage } from './StoryCarousel';
@@ -9,10 +10,12 @@ import { SimAwardsList, SimRivalryCard } from './SimArcParts';
 import { SimGameDayRows } from './SimGameDay';
 import { api } from '../lib/api';
 import CircularProgressRing from './CircularProgressRing';
-import { Confetti, CountUp, MotionIn } from './Motion';
-import { SimPlayerChip, SimPlayerLine, SimToneBadge, createSimStyles, type SimCtx } from './SimGameParts';
+import { Confetti, MotionIn } from './Motion';
+import TickNumber from './TickNumber';
+import { SimOpenersProvider, SimPlayerChip, SimPlayerLine, SimToneBadge, createSimStyles, type SimCtx } from './SimGameParts';
+import { shortPlayerName } from '../lib/playerNameDisplay';
 import { SimTeamIdentity, SimTeamLogo } from './SimTeamIdentity';
-import { SimFeedSheet } from './SimHomeParts';
+import { SimFaceTile, SimFeedSheet } from './SimHomeParts';
 import { SimMatchupSheet } from './SimGameLeague';
 import { simTransactionFeedItem, type SimFeedItem } from '../lib/simHomeView';
 import RecapCard from './RecapCard';
@@ -25,7 +28,7 @@ import { simAchievementDate, simRecapAchievementModel } from '../lib/simAchievem
 import { useThemeMode } from '../context/ThemeModeContext';
 import { simGradeOf } from '../lib/simGrade';
 import { simFmtPts, simPlayoffRoundLabel, simTeamNameMap, type SimArc, type SimGamePlayer, type SimRecapScore, type SimWeekRecap } from '../lib/simGame';
-import { positionColor, spacing, FS } from '../theme';
+import { positionColor, spacing, FS, radii } from '../theme';
 import {
   STORY_ITEMS,
   simLeagueHighlights,
@@ -73,14 +76,92 @@ function createStyles() {
     hero: { flex: 1, minHeight: 240, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     heroCompact: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.md },
     versus: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'stretch' },
-    fact: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, borderLeftWidth: 3 },
-    standing: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 10, borderLeftWidth: 3, borderLeftColor: 'transparent' },
+    fact: { borderRadius: radii.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderLeftWidth: 3 },
+    standing: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: spacing.sm, borderRadius: radii.sm, borderLeftWidth: 3, borderLeftColor: 'transparent' },
     cut: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 2 },
     cutLine: { flex: 1, height: 0, borderTopWidth: 1, borderStyle: 'dashed' },
-    chip: { flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingHorizontal: 12, paddingVertical: 5 },
+    chip: { flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingHorizontal: spacing.md, paddingVertical: 5 },
+    lowest: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, borderWidth: 1 },
   });
 }
 const styles = createStyles();
+
+// These live at module level on purpose. They used to be defined inside SimWeekRecapStory, so every render of the story
+// (the game screen hands it a new `ctx` after any change, the rivalry fetch lands, a page is tapped) gave each of them a
+// NEW identity: React unmounted and remounted every page under them, which replayed the entrance fades, the confetti and
+// the score count-up (the glitch when the recap opens and when the score animates).
+function RecapHeroZone({ compact = false, children }: { tone?: string; compact?: boolean; children: ReactNode }) {
+  return <View style={compact ? styles.heroCompact : styles.hero}>{children}</View>;
+}
+
+function RecapHero({ value, caption, color }: { value: ReactNode; caption?: string; color?: string }) {
+  const { colors } = useThemeMode();
+  const common = useMemo(() => createSimStyles(colors), [colors]);
+  return (
+    <View style={{ alignItems: 'center', gap: 4 }}>
+      {typeof value === 'string' ? <AppText style={{ fontSize: 56, lineHeight: 62, fontWeight: '800', color: color ?? colors.textPrimary, fontVariant: ['tabular-nums'] }}>{value}</AppText> : value}
+      {caption ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{caption}</AppText> : null}
+    </View>
+  );
+}
+
+function RecapFact({ label, children, accent }: { label: string; children: ReactNode; accent?: string }) {
+  const { colors } = useThemeMode();
+  const common = useMemo(() => createSimStyles(colors), [colors]);
+  return (
+    <View style={[common.rowBetween, styles.fact, { borderLeftColor: accent ?? colors.border, backgroundColor: colors.backgroundElevated ?? 'transparent' }]}>
+      <AppText style={[common.muted, { fontWeight: '800' }]}>{label}</AppText>
+      <AppText style={[common.bodyStrong, { flexShrink: 1, textAlign: 'right' }]}>{children}</AppText>
+    </View>
+  );
+}
+
+function RecapResultChip({ text, tone, testID }: { text: string; tone: 'success' | 'muted' | 'warning'; testID?: string }) {
+  const { colors } = useThemeMode();
+  const c = tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : colors.textSecondary;
+  return (
+    <View style={{ paddingVertical: 5 }}>
+      <AppText style={{ color: c, fontSize: FS.label, fontWeight: '800' }} testID={testID}>{text}</AppText>
+    </View>
+  );
+}
+
+function RecapTeam({ name }: { name: string }) {
+  return (
+    <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
+      <SimTeamIdentity name={name} size="hero" stacked bold={false} fontSize={13} />
+    </View>
+  );
+}
+
+/** The score of the week: fixed digits (tabular) that roll up from 0 on the UI thread, once. Reduced motion: the final number. The layout is the final number's from the first frame. */
+function RecapScore({ value, countKey, color, testID }: { value: number; countKey: string; color: string; testID?: string }) {
+  return <TickNumber variant="roll" countKey={countKey} value={value} decimals={1} testID={testID} style={{ fontSize: FS.hero, fontWeight: '800', color }} />;
+}
+
+/** The lowest scorer: the same row as the top performers (face, "I. McMahon", points), no projection column when there is no projection. */
+function RecapLowestScorer({ label, accent, p, proj, onOpen }: { label: string; accent: string; p: { name: string; pts: number; player: SimGamePlayer | null }; /** His projection for the week when the server sent one; null leaves the line out. */ proj: number | null; onOpen: (player: SimGamePlayer) => void }) {
+  const { colors } = useThemeMode();
+  const common = useMemo(() => createSimStyles(colors), [colors]);
+  const player = p.player;
+  if (!player) return <RecapFact label={label} accent={accent}>{`${shortPlayerName(p.name)} · ${simFmtPts(p.pts)}`}</RecapFact>;
+  const meta = [player.pos, player.team].filter(Boolean).join(' · ');
+  return (
+    <MotionIn>
+      <AppText style={[common.muted, { fontWeight: '800', color: accent }]}>{label}</AppText>
+      <View style={[styles.lowest, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="recap-lowest-scorer">
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {/* "I. McMahon": the short name is drawn, the tap still opens the real player. */}
+          <SimFaceTile player={{ ...player, name: shortPlayerName(player.name) }} size={44} row meta={meta} onOpen={() => onOpen(player)} />
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <AppText style={{ fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] }}>{simFmtPts(p.pts)}</AppText>
+          {proj != null ? <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>{`Proj ${simFmtPts(proj)}`}</AppText> : null}
+        </View>
+      </View>
+    </MotionIn>
+  );
+}
 
 export function recapFacts(recap: SimWeekRecap, ctx: SimCtx): SimRecapFacts {
   const g = ctx.game;
@@ -104,7 +185,7 @@ export default function SimWeekRecapStory({
   recap,
   index,
   total,
-  ctx,
+  ctx: outerCtx,
   onNext,
   onClose,
   onFixLineup,
@@ -119,10 +200,33 @@ export default function SimWeekRecapStory({
 }) {
   const { colors, isDark } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
+  // A player tapped on a page opens INSIDE the story's own Modal (a layer above the page, lib/nestedLayers.ts), never as a second
+  // top-level pop-up: that one hid the story (iOS shows one Modal at a time), so the recap vanished, the player card came up and the
+  // recap came back (a flash, and the page state was rebuilt). Here the page never moves; closing the card shows the same page.
+  const [recapPlayer, setRecapPlayer] = useState<SimGamePlayer | null>(null);
+  const [recapTeam, setRecapTeam] = useState<string | null>(null);
+  const ctx = useMemo<SimCtx>(
+    () => ({
+      ...outerCtx,
+      ...(outerCtx.renderPlayerSheet ? { openPlayer: setRecapPlayer } : null),
+      ...(outerCtx.renderTeamSheet ? { openTeam: setRecapTeam } : null),
+    }),
+    [outerCtx],
+  );
   const [detail, setDetail] = useState(false);
   const [fullTable, setFullTable] = useState(false);
   // The "Around the league" rows open what they summarize: a game (matchup sheet) or a trade (story sheet); a claim opens the player.
   const [leagueOpen, setLeagueOpen] = useState<{ kind: 'game'; g: SimRecapScore } | { kind: 'story'; item: SimFeedItem } | null>(null);
+  // The next recap starts on its own story, not in the full details or a sheet left open on the one before. Web twin.
+  const [seenRecap, setSeenRecap] = useState(`${index}:${recap.week}`);
+  if (seenRecap !== `${index}:${recap.week}`) {
+    setSeenRecap(`${index}:${recap.week}`);
+    setDetail(false);
+    setFullTable(false);
+    setLeagueOpen(null);
+    setRecapPlayer(null);
+    setRecapTeam(null);
+  }
   // The rivalry badge reads the head-to-head the engine records; Home carries it. Best effort: the awards page works without it.
   const [arcForRivalry, setArcForRivalry] = useState<SimArc | null>(null);
   const wantsRivalry = (recap.awards ?? []).length > 0;
@@ -145,7 +249,18 @@ export default function SimWeekRecapStory({
   const actions = simRecapStoryActions(last, { onNext, onClose });
   const title = recap.kind === 'playoff' ? `${simPlayoffRoundLabel(recap.week, ctx.game.settings)} recap` : `Week ${recap.week} recap`;
 
-  if (detail) return <SimWeekRecapView recap={recap} index={index} total={total} ctx={ctx} onNext={onNext} onClose={onClose} />;
+  // Hooks stay above the early return: "Full details" must not change how many run.
+  const colorOf = useAchievementColor();
+
+  if (detail) {
+    return (
+      <SimOpenersProvider ctx={ctx}>
+        <SimWeekRecapView recap={recap} index={index} total={total} ctx={ctx} onNext={onNext} onClose={onClose} />
+        {recapTeam ? outerCtx.renderTeamSheet?.(recapTeam, () => setRecapTeam(null), actions.dismiss) ?? null : null}
+        {recapPlayer ? outerCtx.renderPlayerSheet?.(recapPlayer, () => setRecapPlayer(null), actions.dismiss) ?? null : null}
+      </SimOpenersProvider>
+    );
+  }
 
   const finishLabel = !last ? 'Next round' : recap.season_complete ? (ctx.game.status === 'offseason' ? 'Go to the offseason' : ctx.game.settings.mode === 'dynasty' ? 'See your dynasty review' : 'See your final grade') : 'Back to your team';
   const finish = (
@@ -157,51 +272,14 @@ export default function SimWeekRecapStory({
   const result = simRecapResultModel(recap);
   const outcome = simRecapOutcome(recap, facts.youId);
   const game = recap.your_game;
+  const scoreKey = `recap-${ctx.gameId}-${recap.week}-${recap.kind}`;
+  const lowestId = result.kind === 'game' ? result.worst?.player?.id : undefined;
+  const lowestProj = lowestId ? simRecapProj(game?.starters.find((st) => st.player?.id === lowestId) ?? { proj: null }) : null;
   const youName = (facts.youId && facts.names[facts.youId]) || ctx.game.you?.name || 'You';
   const toneColor = (t: SimRecapOutcome['tone']) => (t === 'muted' ? colors.textSecondary : colors[t]);
   const tc = toneColor(outcome.tone);
   const gold = colors.premium;
-  const colorOf = useAchievementColor();
 
-  const HeroZone = ({ compact = false, children }: { tone?: string; compact?: boolean; children: ReactNode }) => (
-    <View style={compact ? styles.heroCompact : styles.hero}>
-      {children}
-    </View>
-  );
-  const Hero = ({ value, caption, color }: { value: ReactNode; caption?: string; color?: string }) => (
-    <View style={{ alignItems: 'center', gap: 4 }}>
-      <AppText style={{ fontSize: 56, lineHeight: 62, fontWeight: '800', color: color ?? colors.textPrimary }}>{value}</AppText>
-      {caption ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{caption}</AppText> : null}
-    </View>
-  );
-  const Fact = ({ label, children, accent }: { label: string; children: ReactNode; accent?: string }) => (
-    <View style={[common.rowBetween, styles.fact, { borderLeftColor: accent ?? colors.border, backgroundColor: colors.backgroundElevated ?? 'transparent' }]}>
-      <AppText style={[common.muted, { fontWeight: '800' }]}>{label}</AppText>
-      <AppText style={[common.bodyStrong, { flexShrink: 1, textAlign: 'right' }]}>{children}</AppText>
-    </View>
-  );
-  const performer = (label: string, p: { name: string; pts: number; player: SimGamePlayer | null }, accent: string) =>
-    p.player ? (
-      <MotionIn key={label}>
-        <AppText style={[common.muted, { fontWeight: '800', color: accent }]}>{label}</AppText>
-        <SimPlayerLine player={p.player} stats={[{ key: 'pts', label: 'Pts', value: simFmtPts(p.pts), tone: label === 'Best performer' ? 'success' : undefined }, ...gradeStat(p.player)]} onOpen={ctx.openPlayer} />
-      </MotionIn>
-    ) : (
-      <Fact key={label} label={label} accent={accent}>{`${p.name} · ${simFmtPts(p.pts)}`}</Fact>
-    );
-  const ResultChip = ({ text, tone, testID }: { text: string; tone: 'success' | 'muted' | 'warning'; testID?: string }) => {
-    const c = tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : colors.textSecondary;
-    return (
-      <View style={{ paddingVertical: 5 }}>
-        <AppText style={{ color: c, fontSize: FS.label, fontWeight: '800' }} testID={testID}>{text}</AppText>
-      </View>
-    );
-  };
-  const Team = ({ name }: { name: string }) => (
-    <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
-      <SimTeamIdentity name={name} size="hero" stacked bold={false} fontSize={13} />
-    </View>
-  );
   const standingsList = (rows: SimStandingsRow[], spots: number) => (
     <View accessibilityLabel="Standings">
       {rows.map((r, i) => {
@@ -240,7 +318,7 @@ export default function SimWeekRecapStory({
       const heroModel = simRecapHeroModel(recap, facts.youId);
       return (
         <>
-          <HeroZone tone={tc} compact={result.kind === 'game'}>
+          <RecapHeroZone tone={tc} compact={result.kind === 'game'}>
             <Confetti wonTitle={outcome.celebrate} />
             {outcome.trophy ? (
               <MotionIn>
@@ -257,27 +335,27 @@ export default function SimWeekRecapStory({
             {heroModel && result.kind === 'game' ? (
               <>
                 <View style={styles.versus} accessible accessibilityLabel={`${youName} ${simFmtPts(result.yours)}, ${result.opponent} ${simFmtPts(result.theirs)}`}>
-                  <Team name={youName} />
+                  <RecapTeam name={youName} />
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <CountUp value={result.yours} render={(t) => <AppText style={{ fontSize: FS.hero, lineHeight: Math.round(FS.hero * 1.1), fontWeight: '800', color: colors.textPrimary }} testID="recap-score-you">{t}</AppText>} />
+                    <RecapScore value={result.yours} countKey={`${scoreKey}-you`} color={colors.textPrimary} testID="recap-score-you" />
                     <AppText style={common.muted}>-</AppText>
-                    <CountUp value={result.theirs} render={(t) => <AppText style={{ fontSize: FS.hero, lineHeight: Math.round(FS.hero * 1.1), fontWeight: '800', color: colors.textSecondary }}>{t}</AppText>} />
+                    <RecapScore value={result.theirs} countKey={`${scoreKey}-them`} color={colors.textSecondary} />
                   </View>
-                  <Team name={result.opponent} />
+                  <RecapTeam name={result.opponent} />
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm }}>
-                  <ResultChip text={heroModel.chip.label} tone={heroModel.chip.tone} testID="recap-result-chip" />
-                  {heroModel.move ? <ResultChip text={heroModel.move.text} tone={heroModel.move.tone} testID="recap-move-chip" /> : null}
+                  <RecapResultChip text={heroModel.chip.label} tone={heroModel.chip.tone} testID="recap-result-chip" />
+                  {heroModel.move ? <RecapResultChip text={heroModel.move.text} tone={heroModel.move.tone} testID="recap-move-chip" /> : null}
                 </View>
                 {heroModel.context ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]} testID="recap-context">{heroModel.context}</AppText> : null}
                 {simRecapMoveLines(recap).map((line) => <AppText key={line} style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]} testID="recap-move-line">{line}</AppText>)}
               </>
             ) : null}
-          </HeroZone>
+          </RecapHeroZone>
           {result.kind === 'game' ? (
             <View style={{ gap: 8 }}>
               <SimGameDayRows recap={recap} ctx={ctx} youName={youName} inHero />
-              {result.worst ? performer('Lowest scorer', result.worst, colors.warning) : null}
+              {result.worst ? <RecapLowestScorer label="Lowest scorer" accent={colors.warning} p={result.worst} proj={lowestProj} onOpen={ctx.openPlayer} /> : null}
             </View>
           ) : null}
         </>
@@ -286,9 +364,9 @@ export default function SimWeekRecapStory({
     if (key === 'awards') {
       return (
         <>
-          <HeroZone tone={colors.premium} compact>
+          <RecapHeroZone tone={colors.premium} compact>
             <AppText style={{ fontSize: FS.hero, lineHeight: 48, fontWeight: '800', color: colors.premium, textAlign: 'center' }} testID="recap-awards-headline">{`Week ${recap.week} awards`}</AppText>
-          </HeroZone>
+          </RecapHeroZone>
           <SimAwardsList awards={recap.awards ?? []} youId={facts.youId} onOpenPlayer={ctx.openPlayer} />
           {arcForRivalry ? <SimRivalryCard arc={arcForRivalry} youName={youName} /> : null}
         </>
@@ -301,7 +379,7 @@ export default function SimWeekRecapStory({
       const mc = m.tone === 'muted' ? colors.textSecondary : colors[m.tone];
       return (
         <>
-          <HeroZone tone={mc}>
+          <RecapHeroZone tone={mc}>
             <Confetti wonTitle={m.celebrate} />
             {m.trophy ? (
               <MotionIn>
@@ -317,7 +395,7 @@ export default function SimWeekRecapStory({
               <AppText style={{ fontSize: FS.title, lineHeight: 30, fontWeight: '800', color: mc, textAlign: 'center' }} testID="recap-achievement-headline">{m.headline}</AppText>
             </MotionIn>
             {m.sub ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{m.sub}</AppText> : null}
-          </HeroZone>
+          </RecapHeroZone>
           <View style={{ gap: 8 }}>
             {m.items.slice(1, 1 + STORY_ITEMS).map((a, i, rows) => (
               <MotionIn key={a.id} index={i} count={rows.length}>
@@ -331,7 +409,7 @@ export default function SimWeekRecapStory({
               </MotionIn>
             ))}
             {m.banners.slice(0, 2).map((b) => (
-              <Fact key={b.kind} label={b.headline} accent={colorOf({ rarity: 'common', tone: b.tone, unlocked: true })}>{b.sub}</Fact>
+              <RecapFact key={b.kind} label={b.headline} accent={colorOf({ rarity: 'common', tone: b.tone, unlocked: true })}>{b.sub}</RecapFact>
             ))}
           </View>
         </>
@@ -342,11 +420,11 @@ export default function SimWeekRecapStory({
       const top = simTopStarters(game.starters);
       return (
         <>
-          <HeroZone>
+          <RecapHeroZone>
             {game.efficiency != null ? (
               <CircularProgressRing percent={Math.round(game.efficiency * 100)} size={96} strokeWidth={9} color={colors.accent} valueLabel={`${Math.round(game.efficiency * 100)}%`} />
             ) : (
-              <Hero value={simFmtPts(game.your_pts)} color={colors.accent} />
+              <RecapHero value={simFmtPts(game.your_pts)} color={colors.accent} />
             )}
             <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{game.optimal_pts != null ? 'Lineup efficiency' : 'Your lineup'}</AppText>
             <View style={[common.wrapRow, { justifyContent: 'center' }]} accessibilityLabel="Points by position">
@@ -360,7 +438,7 @@ export default function SimWeekRecapStory({
                 );
               })}
             </View>
-          </HeroZone>
+          </RecapHeroZone>
           <View>
             {top.map((s, i) => (
               <MotionIn key={`${s.slot}-${i}`} index={i} count={top.length}>
@@ -385,9 +463,9 @@ export default function SimWeekRecapStory({
       const bad = m.yours > 0 || facts.lineupWarnings > 0;
       return (
         <>
-          <HeroZone tone={bad ? colors.warning : colors.accent}>
-            <Hero value={hero} caption={m.yours > 0 ? 'of your players got hurt' : m.items.length > 0 ? 'injuries around the league' : 'lineup issues to fix'} color={bad ? colors.warning : undefined} />
-          </HeroZone>
+          <RecapHeroZone tone={bad ? colors.warning : colors.accent}>
+            <RecapHero value={hero} caption={m.yours > 0 ? 'of your players got hurt' : m.items.length > 0 ? 'injuries around the league' : 'lineup issues to fix'} color={bad ? colors.warning : undefined} />
+          </RecapHeroZone>
           <View style={{ gap: 8 }}>
             {m.items.map((inj, i) => (
               <MotionIn key={i} index={i} count={m.items.length}>
@@ -410,10 +488,10 @@ export default function SimWeekRecapStory({
       const h = simLeagueHighlights(recap, facts.names);
       return (
         <>
-          <HeroZone tone={colors.success}>
-            {h.hero?.value ? <CountUp value={Number(h.hero.value)} render={(t) => <Hero value={t} caption={h.hero?.who ? `Top score: ${h.hero.who}` : undefined} color={colors.success} />} /> : null}
+          <RecapHeroZone tone={colors.success}>
+            {h.hero?.value ? <RecapHero value={<TickNumber variant="roll" countKey={`${scoreKey}-top`} value={Number(h.hero.value)} decimals={1} style={{ fontSize: FS.hero, fontWeight: '800', color: colors.success }} />} caption={h.hero?.who ? `Top score: ${h.hero.who}` : undefined} color={colors.success} /> : null}
             {h.hero?.who ? <SimTeamLogo name={h.hero.who} size="card" /> : null}
-          </HeroZone>
+          </RecapHeroZone>
           <RecapCard
             model={recapCardModel({
               kicker: 'Around the league',
@@ -437,8 +515,8 @@ export default function SimWeekRecapStory({
               ),
             })}
           />
-          {leagueOpen?.kind === 'game' ? <SimMatchupSheet g={leagueOpen.g} names={facts.names} youId={facts.youId ?? undefined} week={recap.week} label={`Week ${recap.week}`} onClose={() => setLeagueOpen(null)} /> : null}
-          {leagueOpen?.kind === 'story' ? <SimFeedSheet item={leagueOpen.item} names={facts.names} onOpenPlayer={ctx.openPlayer} onClose={() => setLeagueOpen(null)} /> : null}
+          <HoldWhileClosing>{leagueOpen?.kind === 'game' ? <SimMatchupSheet g={leagueOpen.g} names={facts.names} youId={facts.youId ?? undefined} week={recap.week} label={`Week ${recap.week}`} onClose={() => setLeagueOpen(null)} /> : null}</HoldWhileClosing>
+          <HoldWhileClosing>{leagueOpen?.kind === 'story' ? <SimFeedSheet item={leagueOpen.item} names={facts.names} onOpenPlayer={ctx.openPlayer} onClose={() => setLeagueOpen(null)} /> : null}</HoldWhileClosing>
         </>
       );
     }
@@ -455,9 +533,9 @@ export default function SimWeekRecapStory({
       }
       return (
         <>
-          <HeroZone tone={you && you.seed != null ? colors.success : colors.accent}>
-            <Hero value={you ? you.rank : ''} caption={m.caption || undefined} color={you && you.seed != null ? colors.success : undefined} />
-          </HeroZone>
+          <RecapHeroZone tone={you && you.seed != null ? colors.success : colors.accent}>
+            <RecapHero value={you ? you.rank : ''} caption={m.caption || undefined} color={you && you.seed != null ? colors.success : undefined} />
+          </RecapHeroZone>
           {standingsList(m.compact, m.spots)}
           {m.rows.length > m.compact.length ? <Button label="Full standings" variant="secondary" onPress={() => setFullTable(true)} /> : null}
         </>
@@ -467,7 +545,7 @@ export default function SimWeekRecapStory({
       const m = simRecapSeasonModel(recap, facts);
       return (
         <>
-          <HeroZone tone={m.youChampion || outcome.variant === 'runner_up' ? gold : colors.accent}>
+          <RecapHeroZone tone={m.youChampion || outcome.variant === 'runner_up' ? gold : colors.accent}>
             <MotionIn>
               <TrophyIcon size={72} color={gold} />
             </MotionIn>
@@ -475,7 +553,7 @@ export default function SimWeekRecapStory({
             <AppText style={{ fontSize: FS.display, lineHeight: 42, fontWeight: '800', color: m.youChampion ? gold : colors.textPrimary, textAlign: 'center' }} testID="season-headline">{m.youChampion ? 'Champions' : m.championName ?? 'Season complete'}</AppText>
             {m.championName && !m.youChampion ? <SimTeamLogo name={m.championName} size="card" label /> : null}
             <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{m.youChampion ? `${youName} won it all.` : `You finished ${m.finish}.`}</AppText>
-          </HeroZone>
+          </RecapHeroZone>
           <RecapCard model={recapCardModel({ kicker: 'Season complete', rows: recapRowsFromItems(m.items) })} />
         </>
       );
@@ -484,12 +562,12 @@ export default function SimWeekRecapStory({
       const n = simNextWeekModel(recap, facts);
       return (
         <>
-          <HeroZone>
+          <RecapHeroZone>
             {n.opponent ? <SimTeamLogo name={n.opponent} size="hero" /> : null}
-            <Hero value={n.opponent ?? `Week ${n.week ?? ''}`} caption={n.week != null ? `Week ${n.week}${n.opponent ? ' opponent' : ''}` : undefined} />
+            <RecapHero value={n.opponent ?? `Week ${n.week ?? ''}`} caption={n.week != null ? `Week ${n.week}${n.opponent ? ' opponent' : ''}` : undefined} />
             {n.yours != null && n.theirs != null ? <AppText style={[common.bodyStrong, { textAlign: 'center', fontSize: FS.titleSm }]}>{`${simFmtPts(n.yours)} proj vs ${simFmtPts(n.theirs)}`}</AppText> : null}
             {n.edge ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{n.edge}</AppText> : null}
-          </HeroZone>
+          </RecapHeroZone>
           <RecapCard model={recapCardModel({ kicker: `Week ${n.week ?? ''} plan`.trim(), rows: recapRowsFromItems(n.notes.map((note) => ({ ...note, tone: note.label === 'Lineup' ? ('warning' as const) : undefined }))) })} />
         </>
       );
@@ -512,5 +590,21 @@ export default function SimWeekRecapStory({
         <Button label="Fix lineup" variant="secondary" onPress={onFixLineup} />
       ) : undefined,
   }));
-  return <StoryCarousel key={`${recap.week}-${recap.kind}`} title={title} pages={pages} onClose={actions.dismiss} testID="week-recap-story" />;
+  return (
+    <SimOpenersProvider ctx={ctx}>
+      <StoryCarousel
+        key={`${recap.week}-${recap.kind}`}
+        title={title}
+        pages={pages}
+        onClose={actions.dismiss}
+        testID="week-recap-story"
+        layer={
+          <>
+            {recapTeam ? outerCtx.renderTeamSheet?.(recapTeam, () => setRecapTeam(null), actions.dismiss) ?? null : null}
+            {recapPlayer ? outerCtx.renderPlayerSheet?.(recapPlayer, () => setRecapPlayer(null), actions.dismiss) ?? null : null}
+          </>
+        }
+      />
+    </SimOpenersProvider>
+  );
 }

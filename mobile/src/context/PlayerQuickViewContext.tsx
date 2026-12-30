@@ -1,10 +1,12 @@
-import React, { createContext, lazy, Suspense, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import React, { createContext, lazy, Suspense, useCallback, useContext, useMemo, useState } from 'react';
 
 // Lazy: the sheet (32 KB) is only mounted on a player tap, so its module is evaluated then, not at app launch.
 const PlayerQuickViewSheet = lazy(() => Promise.resolve(require('../components/PlayerQuickViewSheet')));
 import type { RankedPlayer } from '../lib/api';
 import { buildQuickViewRequest, type QuickViewRequest } from '../lib/playerQuickView';
 import { SymbolKeyHost } from '../components/PlayerBadge';
+import { createOnClosedQueue } from '../lib/onClosedQueue';
+import HoldWhileClosing from '../components/HoldWhileClosing';
 
 export interface OpenPlayerOptions {
   /** Omit on league-less surfaces (News): the sheet then shows only
@@ -31,34 +33,36 @@ const PlayerQuickViewContext = createContext<PlayerQuickViewContextValue>(NOOP);
  * sheet's "Full profile" action is the only path into PlayerDetail. */
 export function PlayerQuickViewProvider({ children }: { children: React.ReactNode }) {
   const [request, setRequest] = useState<QuickViewRequest | null>(null);
-  const onClosedRef = useRef<(() => void) | null>(null);
+  // Every opener's onClosed is held until the sheet closes (a second player opened over the first keeps the first's), then each runs once.
+  const [closedQueue] = useState(() => createOnClosedQueue());
 
   const openPlayer = useCallback((player: RankedPlayer, options?: OpenPlayerOptions) => {
     const next = buildQuickViewRequest(player, options, options?.sourceLabel);
-    onClosedRef.current = options?.onClosed ?? null;
-    if (next) setRequest(next);
-    else {
-      const callback = onClosedRef.current;
-      onClosedRef.current = null;
-      callback?.();
+    if (next) {
+      closedQueue.add(options?.onClosed);
+      setRequest(next);
+    } else if (options?.onClosed) {
+      // Nothing opens: this opener's pop-up comes straight back; other openers' callbacks keep waiting for the real close.
+      options.onClosed();
     }
-  }, []);
+  }, [closedQueue]);
   const closePlayer = useCallback(() => {
     setRequest(null);
-    const callback = onClosedRef.current;
-    onClosedRef.current = null;
-    callback?.();
-  }, []);
+    closedQueue.flush();
+  }, [closedQueue]);
   const value = useMemo(() => ({ openPlayer, closePlayer }), [openPlayer, closePlayer]);
 
   return (
     <PlayerQuickViewContext.Provider value={value}>
       {children}
-      {request ? (
-        <Suspense fallback={null}>
-          <PlayerQuickViewSheet key={request.player.player_id} request={request} onClose={closePlayer} />
-        </Suspense>
-      ) : null}
+      {/* Held while its Modal dismisses, so the native dismissal is a real signal (components/HoldWhileClosing.tsx). */}
+      <HoldWhileClosing>
+        {request ? (
+          <Suspense fallback={null}>
+            <PlayerQuickViewSheet key={request.player.player_id} request={request} onClose={closePlayer} />
+          </Suspense>
+        ) : null}
+      </HoldWhileClosing>
       <SymbolKeyHost />
     </PlayerQuickViewContext.Provider>
   );

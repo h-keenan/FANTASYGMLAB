@@ -95,7 +95,7 @@ export function TeamSheetFrame({
           ) : null}
         </View>
       </View>
-      <Tabs id={id} tabs={tabs} />
+      <Tabs id={id} tabs={tabs} resetKey={name} />
     </View>
   );
 }

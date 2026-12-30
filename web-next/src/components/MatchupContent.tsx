@@ -27,7 +27,8 @@ import { Button } from "@/components/Button";
 import { usePageHelp } from "@/components/PageHelpLines";
 import { PageTitle } from "@/components/PageTitle";
 import { EmptyState } from "@/components/EmptyState";
-import { reloadPage } from "@/components/ErrorState";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { leaguePlatformName } from "@/lib/leaguePlatform";
 import { PillRow } from "@/components/PillRow";
 import { NextSteps } from "@/components/NextSteps";
 import { PlannerBar, SwapSheet, useLineupPlanner } from "@/components/MatchupPlanner";
@@ -261,7 +262,7 @@ function WinProbabilityNote({ matchup, myPct }: { matchup: MatchupResponse; myPc
   ) : null;
 }
 
-function MatchupHero({ matchup, leagueId, ageSeconds, desk = false }: { matchup: MatchupResponse; leagueId?: string | null; ageSeconds?: number | null; desk?: boolean }) {
+function MatchupHero({ matchup, leagueId, ageSeconds, desk = false, onOpenLineup }: { matchup: MatchupResponse; leagueId?: string | null; ageSeconds?: number | null; desk?: boolean; onOpenLineup: () => void }) {
   const { openPlayer } = usePlayerQuickView();
   const { model, liveSections, myPct } = useMatchupHeroModel(matchup, leagueId, ageSeconds);
   return (
@@ -274,7 +275,7 @@ function MatchupHero({ matchup, leagueId, ageSeconds, desk = false }: { matchup:
         action={
           <Button
             fullWidth
-            onClick={() => document.querySelector('[data-testid="matchup-lineup"]')?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            onClick={onOpenLineup}
             data-testid="matchup-open-lineup"
           >
             Open lineup
@@ -438,16 +439,16 @@ function EdgeChips({ edges }: { edges: MatchupPositionEdge[] }) {
   );
 }
 
-function MatchupInsights({ matchup }: { matchup: MatchupResponse }) {
+function MatchupInsights({ matchup, platform }: { matchup: MatchupResponse; platform: string }) {
   const verdict = matchupVerdict(matchup);
   const actualEdges = matchup.position_edges?.actual ?? null;
   const edges = actualEdges ?? matchup.position_edges?.suggested ?? [];
   const explanation = edgeExplanation(edges);
   const basis = actualEdges
     ? hasKickedOff(matchup)
-      ? "Position edges: your Sleeper lineups, real points for started games plus projections."
-      : "Position edges: this week's projections for your Sleeper lineups."
-    : "Position edges: projections for each team's suggested lineup (Sleeper lineups aren't posted yet).";
+      ? `Position edges: your ${platform} lineups, real points for started games plus projections.`
+      : `Position edges: this week's projections for your ${platform} lineups.`
+    : `Position edges: projections for each team's suggested lineup (${platform} lineups aren't posted yet).`;
 
   return (
     <CompactModule
@@ -532,11 +533,12 @@ function LineupComparison({
   const slots = useMemo(() => compareLineupSlots(rows), [rows]);
   const [sort, setSort] = useState<SlotSortMode>("lineup");
   const desktop = useIsDesktop();
+  const platform = leaguePlatformName(leagueId);
   const caption = plan
-    ? "Tap one of your players to see who could take the slot. A planner only: make the final change in Sleeper."
+    ? `Tap one of your players to see who could take the slot. A planner only: make the final change in ${platform}.`
     : actual
-    ? "Lineups as set in Sleeper."
-    : "Our best lineup for each team, run the same way for both sides. A planner only: set your lineup in Sleeper.";
+    ? `Lineups as set in ${platform}.`
+    : `Our best lineup for each team, run the same way for both sides. A planner only: set your lineup in ${platform}.`;
 
   const totals = lineupTotals(rows);
   return (
@@ -615,7 +617,7 @@ function LineupComparison({
       {rows.length === 0 ? (
         <p className="text-sm py-4 text-center" style={{ color: "var(--color-text-muted)" }}>
           {actual
-            ? "Sleeper hasn't posted lineups for this week yet."
+            ? `${platform} hasn't posted lineups for this week yet.`
             : "No startable players on either roster right now."}
         </p>
       ) : (
@@ -752,7 +754,7 @@ function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: 
         </p>
       ) : null}
       <details className="text-xs">
-        <summary className="cursor-pointer font-bold" style={{ color: "var(--color-text-muted)" }}>
+        <summary className="flex min-h-11 cursor-pointer items-center font-bold" style={{ color: "var(--color-text-muted)" }}>
           Weekly range
         </summary>
         <div className="pt-2">
@@ -774,7 +776,7 @@ function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: 
   );
 }
 
-export function SuggestedMoves({ matchup }: { matchup: MatchupResponse }) {
+export function SuggestedMoves({ matchup, platform = "Sleeper" }: { matchup: MatchupResponse; platform?: string }) {
   const [expanded, setExpanded] = useState(false);
   const moves = matchup.suggested_moves ?? null;
   const actualStarters = matchup.my_team?.real_starters ?? [];
@@ -799,7 +801,7 @@ export function SuggestedMoves({ matchup }: { matchup: MatchupResponse }) {
             type="button"
             onClick={() => setExpanded((value) => !value)}
             aria-expanded={expanded}
-            className="self-start text-xs font-bold"
+            className="inline-flex min-h-11 items-center self-start text-xs font-bold"
             style={{ color: "var(--color-accent)" }}
           >
             {expanded ? "Show fewer" : `View all (${moves.length})`}
@@ -807,15 +809,15 @@ export function SuggestedMoves({ matchup }: { matchup: MatchupResponse }) {
         ) : null}
         {moves === null ? (
           <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-            Suggested moves appear once Sleeper has your lineup for this week.
+            Suggested moves appear once {platform} has your lineup for this week.
           </p>
         ) : moves.length === 0 ? (
-          <EmptyState title="Your Sleeper lineup already matches our suggested lineup." />
+          <EmptyState title={`Your ${platform} lineup already matches our suggested lineup.`} />
         ) : (
           <ul className="flex flex-col gap-2">
-            {shown.map((move) => (
+            {shown.map((move, index) => (
               <MoveCard
-                key={`${move.start.player_id}-${move.slot}`}
+                key={`${move.start.player_id || move.start.name || index}-${move.slot}`}
                 move={move}
                 slotLabel={moveSlotLabel(move, actualStarters)}
               />
@@ -827,7 +829,7 @@ export function SuggestedMoves({ matchup }: { matchup: MatchupResponse }) {
         </p>
         <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
           The suggested lineup ranks by this week&apos;s projected points (season-long value only breaks ties or fills in where a projection is missing); gains are projected points. FantasyDesk
-          can&apos;t change your Sleeper lineup, so make any swap in Sleeper.
+          can&apos;t change your {platform} lineup, so make any swap in {platform}.
         </p>
       </div>
     </CompactModule>
@@ -843,6 +845,7 @@ export function MatchupContent({
   lens = "Dynasty",
   ageSeconds,
   refreshing = false,
+  refreshFailed = false,
   onRefresh,
 }: {
   leagueName: string;
@@ -852,6 +855,8 @@ export function MatchupContent({
   /** Current age of the live scores (server as_of + time since received); omit to hide the indicator. */
   ageSeconds?: number | null;
   refreshing?: boolean;
+  /** The last refresh failed; the matchup on screen is the last good one. */
+  refreshFailed?: boolean;
   onRefresh?: () => void;
 }) {
   const router = useRouter();
@@ -897,11 +902,19 @@ export function MatchupContent({
   );
 
   const bestMove = matchup.best_ball ? null : bestSwapOf(matchup.suggested_moves);
+  const platform = leaguePlatformName(leagueId);
+  // On a phone the lineup only exists on the Compare tab, so "Open lineup" switches to it first, then scrolls once it is mounted.
+  const openLineup = () => {
+    setTab("compare");
+    const scroll = () => document.querySelector('[data-testid="matchup-lineup"]')?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    requestAnimationFrame(() => requestAnimationFrame(scroll));
+  };
 
   if (guillotine) {
     // No head-to-head in guillotine leagues: survival replaces win probability.
     return (
       <main className="page-shell">
+        {leagueId ? <PageTabBar family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} /> : null}
         <MatchupHeader week={guillotine.week ?? matchup.week} live={false} leagueName={leagueName} />
         <GuillotineCard data={guillotine} />
       </main>
@@ -911,12 +924,13 @@ export function MatchupContent({
   if (!ready) {
     const next = matchupNextAction(matchup.reason);
     const onNext = () => {
-      if (next.action === "retry") return reloadPage();
+      if (next.action === "retry") return onRefresh ? onRefresh() : router.refresh();
       if (next.action === "connect" || !leagueId) return router.push("/connect-league");
       return router.push(`/dashboard/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`);
     };
     return (
       <main className="page-shell">
+        {leagueId ? <PageTabBar family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} /> : null}
         <MatchupHeader week={matchup.week} live={false} leagueName={leagueName} />
         <EmptyState
           title={matchupReasonMessage(matchup.reason, matchup.playoff_bracket)}
@@ -951,7 +965,7 @@ export function MatchupContent({
     requestAnimationFrame(() => document.querySelector('[data-testid="matchup-lineup"]')?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
   };
   const hero = hasKickedOff(matchup) ? (
-    <MatchupHero matchup={shown} leagueId={leagueId} ageSeconds={ageSeconds} desk={desktop} />
+    <MatchupHero matchup={shown} leagueId={leagueId} ageSeconds={ageSeconds} desk={desktop} onOpenLineup={openLineup} />
   ) : (
     <>
       <MatchupSummaryHero hero={heroView} mine={mine} opponent={opponent} leagueId={leagueId} leagueName={leagueName} />
@@ -1006,7 +1020,7 @@ export function MatchupContent({
       {matchup.lineup_advice_message}
     </p>
   ) : (
-    <SuggestedMoves matchup={matchup} />
+    <SuggestedMoves matchup={matchup} platform={platform} />
   );
   const unmapped =
     matchup.unmapped_players && matchup.unmapped_players.length > 0 ? (
@@ -1021,6 +1035,7 @@ export function MatchupContent({
       {leagueId ? <PageTabBar family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} /> : null}
       <MatchupHeader week={matchup.week} live={matchup.game_state === "live"} leagueName={leagueName} />
       {matchup.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={matchup.sleeper_data_as_of} className="block text-xs" /> : null}
+      {refreshFailed && onRefresh ? <RefreshFailedStrip onRetry={onRefresh} /> : null}
       {desktop ? (
         // From 1024: hero + lineup comparison on the left, the live reads (players left, win odds, swing, plays) and the
         // insight modules on the right. Phone keeps the single stack below.
@@ -1035,7 +1050,7 @@ export function MatchupContent({
           </div>
           <div className="matchup-desk-aside">
             <MatchupDeskAside matchup={shown} leagueId={leagueId} ageSeconds={ageSeconds} />
-            <MatchupInsights matchup={shown} />
+            <MatchupInsights matchup={shown} platform={platform} />
           </div>
         </div>
       ) : (
@@ -1058,7 +1073,7 @@ export function MatchupContent({
                 {unmapped}
                 {bestSwap}
                 <div className="flex flex-col gap-[var(--page-gap)] min-w-0">{lineup}</div>
-                <MatchupInsights matchup={shown} />
+                <MatchupInsights matchup={shown} platform={platform} />
               </>
             ) : null}
             {tab === "moves" ? moves : null}

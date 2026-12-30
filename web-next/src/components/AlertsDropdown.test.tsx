@@ -90,7 +90,9 @@ describe("AlertsBell", () => {
     respond([alert({})]);
     renderBell();
     fireEvent.click(screen.getByRole("button", { name: "Alerts" }));
-    fireEvent.click(await screen.findByText("Ruled out"));
+    await screen.findByText("Ruled out");
+    // The row's own button is a full-cover overlay (a real tap anywhere on the row lands on it), not a wrapper around the player chip.
+    fireEvent.click(screen.getByRole("button", { name: "Mark as read: Ruled out" }));
     await waitFor(() => expect(api.markAlertRead).toHaveBeenCalledWith("L1", "k1"));
     expect(screen.queryByTestId("alerts-unread-badge")).toBeNull();
   });

@@ -1,9 +1,11 @@
 import { EMPTY_COPY } from '../lib/pageCopy';
+import { tradeIdeaKey, tradeIdeaKeys } from '../lib/tradeIdeaKey';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import FreshnessLabel from '../components/FreshnessLabel';
+import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -11,10 +13,13 @@ import Button from '../components/Button';
 import AnimatedCard from '../components/AnimatedCard';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
+import NotReadyState from '../components/NotReadyState';
+import { tradeHubReasonMessage } from '../lib/notReadyPages';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import MeterRow, { CONFIDENCE_LEVELS } from '../components/ConfidenceMeter';
 import DraftPickAssetRow from '../components/DraftPickAssetRow';
 import GridBackground from '../components/GridBackground';
-import SegmentedControl from '../components/SegmentedControl';
+import FilterDropdownButton from '../components/FilterDropdownButton';
 import { RowEnter } from '../components/Enter';
 import TradeHeroCard from '../components/TradeHeroCard';
 import { LargeTitle, SectionTitle } from '../components/TitleKit';
@@ -24,6 +29,7 @@ import InfoMark, { type InfoMarkLegendItem } from '../components/InfoMark';
 import FreeLimitNote from '../components/FreeLimitNote';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { tradeHubInfoLines } from '../lib/beginnerScreenHelp';
+import { applyChip, hubChips, ideaPositions, isChipActive, type HubFilter } from '../lib/tradeHubChips';
 import SkeletonBlock, { SkeletonRow } from '../components/Skeleton';
 import ManagerTendenciesChips from '../components/ManagerTendenciesChips';
 import DeadlineCard from '../components/DeadlineCard';
@@ -31,6 +37,8 @@ import TradeHubHoldCard from '../components/TradeHubHoldCard';
 import MultiTeamIdeasSection from '../components/MultiTeamIdeasSection';
 import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { useLatestGate } from '../lib/useLatestGate';
+import { usePullRefresh } from '../lib/usePullRefresh';
+import { tradeIdeaInvolvesPlayer } from '../lib/tradeIdeaTarget';
 import { TRADE_HUB_UPGRADE_LABEL, tradeHubGateBody, tradeHubGateTitle } from '../lib/tradeHubGate';
 import TradeIdeaCard, { impactTagConfig, type ImpactTagKey } from '../components/TradeIdeaCard';
 import TradeSharePreviewModal from '../components/TradeSharePreviewModal';
@@ -51,7 +59,7 @@ import {
   type TradeVerdict,
   type ValuationLens,
 } from '../lib/api';
-import { api } from '../lib/api';
+import { api, type DashboardResponse } from '../lib/api';
 import { trackUse } from '../lib/analytics';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { adsAvailable, showRewardedAd } from '../lib/ads';
@@ -61,10 +69,14 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { useOrbClearance } from '../lib/orbLayout';
 import { setSeenTradeIdeaCount } from '../lib/tradeHubSeen';
+import { dashboardTradeIdeaCount } from '../lib/tradeIdeaDot';
+import { queryClient } from '../lib/queryClient';
+import { queryKeys } from '../lib/queryKeys';
 import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
-import { FOOTER_SCROLL } from '../lib/footerScroll';
+import Animated from 'react-native-reanimated';
+import { useFooterScrollHandler } from '../lib/footerScrollUI';
 
 /**
  * Stand-in for a loading `TradeIdeaCard` — partner row (avatar + name/value
@@ -96,21 +108,22 @@ interface Props {
   leagueId: string;
   leagueName: string;
   navigation: TradeHubNavigation;
+  /** GM Plan "View details": the idea whose package holds this player opens highlighted. */
+  highlightPlayerId?: string;
+  /** The navigation that opened the tab: a repeat open of the same idea scrolls to it again. */
+  presetToken?: unknown;
 }
 
+/**
+ * How long a loaded set of ideas counts as fresh when the Hub regains focus. The server read is heavy and cached on the server,
+ * so the screen re-asks no sooner than this; a pull always re-asks.
+ */
+const IDEAS_FRESH_MS = 3 * 60_000;
 
-const NOT_READY_MESSAGES: Record<string, string> = {
-  no_sleeper_username_linked:
-    "Link your Sleeper username on the web app first. Trade Hub needs to know which roster is yours.",
-  sleeper_user_not_found: "Couldn't find that Sleeper account. Double-check the linked username on the web app.",
-  not_a_member_of_league: "You don't appear to own a team in this league.",
-  empty_roster: "This roster doesn't have any players yet.",
-  no_player_data: "Player data isn't available right now.",
-  // modules/league_calendar.py's TRADE_DEADLINE_PASSED_MESSAGE.
-  trade_deadline_passed: 'Trade deadline has passed; trades reopen after the season.',
-};
 
-export default function TradeHubScreen({ leagueId, leagueName, navigation }: Props) {
+const DEADLINE_PASSED_MESSAGE = 'Trade deadline has passed; trades reopen after the season.';
+
+export default function TradeHubScreen({ leagueId, leagueName, navigation, highlightPlayerId, presetToken }: Props) {
   const orbClearance = useOrbClearance();
 
   const { colors } = useThemeMode();
@@ -129,14 +142,18 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
   const [staleAsOf, setStaleAsOf] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // A re-read that failed while ideas are on screen: the ideas stay and a small strip offers Retry (lib/loadState.ts).
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const ideasRef = useRef<TradeIdea[] | null>(null);
   const [adUnlocks, setAdUnlocks] = useState(0);
   const [watchingAd, setWatchingAd] = useState(false);
-  // Filter chips in IdeaSummaryRow (null = "All" / the Trade Ideas total
+  // Filter chips in TradeHubFilters (null = "All" / the Trade Ideas total
   // tile). Client-side only — filters the same `ideas` the summary row
   // already counted, never re-requests or re-ranks anything.
   const [impactFilter, setImpactFilter] = useState<ImpactTagKey | null>(null);
   const [positionFilter, setPositionFilter] = useState<string | null>(null);
-  const { lens } = useValuationLens(leagueId);
+  const { lens, lensReady } = useValuationLens(leagueId);
 
   // "All Trades" — the concept sheet's second Trade Hub tab: browse ideas
   // across every roster in the league, not just the caller's own. Kept as
@@ -151,20 +168,31 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
   const [allTradesLoading, setAllTradesLoading] = useState(false);
   const [allTradesLoadingMore, setAllTradesLoadingMore] = useState(false);
   const [allTradesError, setAllTradesError] = useState<string | null>(null);
+  // A failed Load More: shown at the button, the ideas already shown stay.
+  const [allTradesMoreError, setAllTradesMoreError] = useState<string | null>(null);
   const [allTradesStarted, setAllTradesStarted] = useState(false);
 
   // One ticket per request: a lens, stance or league change retires the earlier request so a slow answer cannot overwrite the new one.
   const ideasGate = useLatestGate();
+  const loadedAt = useRef(0);
   const allTradesGate = useLatestGate();
 
   const load = useCallback(
-    async (nextStrategy: TeamStrategy | 'auto', nextAdUnlocks: number, nextLens: ValuationLens) => {
+    async (nextStrategy: TeamStrategy | 'auto', nextAdUnlocks: number, nextLens: ValuationLens, quiet = false) => {
       const isCurrent = ideasGate.begin();
-      setLoading(true);
+      // A quiet re-read (focus, pull) keeps the ideas on screen instead of swapping them for skeletons.
+      if (!quiet) {
+        // A new subject (stance, lens, first load): the earlier ideas are not this subject's, so start over.
+        ideasRef.current = null;
+        setIdeas(null);
+        setLoading(true);
+      } else setUpdating(true);
       setError(null);
+      setRefreshFailed(false);
       try {
         const result = await api.getTradeHubIdeas(leagueId, nextStrategy, nextAdUnlocks, nextLens);
         if (!isCurrent()) return;
+        loadedAt.current = Date.now();
         setStaleAsOf(result.sleeper_data_as_of ?? null);
         setHold(result.hold ?? null);
         setPostureSentence(result.posture_sentence ?? '');
@@ -172,18 +200,29 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
         setTeamStrategy(result.team_strategy);
         if (result.reason) {
           setNotReadyReason(result.reason);
+          ideasRef.current = null;
           setIdeas(null);
           setEntitlement(null);
         } else {
           setNotReadyReason(null);
+          ideasRef.current = result.ideas;
           setIdeas(result.ideas);
           setEntitlement(result.entitlement ?? null);
-          void setSeenTradeIdeaCount(leagueId, result.ideas.length);
+          // Stored in the unit the app menu's glyph compares (the Today read's trade count, lib/tradeIdeaDot.ts), so a viewed hub clears it.
+          const live = dashboardTradeIdeaCount(queryClient.getQueryData<DashboardResponse>(queryKeys.dashboard(leagueId, nextLens)));
+          void setSeenTradeIdeaCount(leagueId, live ?? result.ideas.length);
         }
       } catch (err) {
-        if (isCurrent()) setError(toUserErrorMessage(err, 'Failed to load Trade Hub ideas.'));
+        if (isCurrent()) {
+          // With ideas on screen a failed re-read keeps them (a strip with Retry); the error is for a page with nothing to show.
+          if (ideasRef.current) setRefreshFailed(true);
+          else setError(toUserErrorMessage(err, 'Failed to load Trade Hub ideas.'));
+        }
       } finally {
-        if (isCurrent()) setLoading(false);
+        if (isCurrent()) {
+          setLoading(false);
+          setUpdating(false);
+        }
       }
     },
     [ideasGate, leagueId],
@@ -194,9 +233,15 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
   // stance *change* still reloads; the initial unloaded -> loaded settle of
   // the stance context does not (the server already used that stance).
   const settledStrategy = stanceLoaded ? strategy : null;
+  const listRef = useRef<FlatList<any>>(null);
+  const footerScroll = useFooterScrollHandler(); // hide/show of the footer decided on the UI thread
+  // Tapping the active Trades tab scrolls this list to the top (the tab navigator's tabPress).
+  useScrollToTop(listRef);
   const lastSettledStrategy = useRef<TeamStrategy | null>(null);
   const hasRequested = useRef(false);
   useEffect(() => {
+    // Ideas are read under the league's own lens; wait until it is known so a redraft league never shows Dynasty ideas first.
+    if (!lensReady) return;
     const previous = lastSettledStrategy.current;
     lastSettledStrategy.current = settledStrategy;
     const isInitialSettle = hasRequested.current && previous === null && settledStrategy !== null;
@@ -204,8 +249,9 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
     if (isInitialSettle) return;
     setAdUnlocks(0);
     setImpactFilter(null);
+    setPositionFilter(null);
     void load('auto', 0, lens);
-  }, [load, settledStrategy, lens]);
+  }, [load, settledStrategy, lens, lensReady]);
 
   const onWatchAd = useCallback(async () => {
     if (watchingAd) return;
@@ -215,7 +261,8 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
     if (!earned) return;
     const next = adUnlocks + 1;
     setAdUnlocks(next);
-    void load('auto', next, lens);
+    // Quiet: the board, hero and filters stay while the extra ideas load.
+    void load('auto', next, lens, true);
   }, [adUnlocks, load, watchingAd, lens]);
 
   const loadAllTrades = useCallback(
@@ -231,6 +278,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
         setAllTradesLoadingMore(true);
       }
       setAllTradesError(null);
+      setAllTradesMoreError(null);
       try {
         const result = await api.getAllTrades(leagueId, {
           strategy,
@@ -245,7 +293,12 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
         setAllTradesHasMore(result.has_more);
         setAllTradesEntitlement(result.entitlement);
       } catch (err) {
-        if (isCurrent()) setAllTradesError(toUserErrorMessage(err, 'Failed to load All Trades.'));
+        if (isCurrent()) {
+          const message = toUserErrorMessage(err, 'Failed to load All Trades.');
+          // Load More failing keeps the ideas and shows at the button; only the first page failing is the page error.
+          if (options.reset) setAllTradesError(message);
+          else setAllTradesMoreError(message);
+        }
       } finally {
         if (isCurrent()) {
           setAllTradesLoading(false);
@@ -256,14 +309,26 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
     [allTradesGate, allTradesLoading, leagueId, strategy, lens, allTradesCursor, allTradesIdeas.length],
   );
 
+  // Pull to refresh re-asks for whichever view is showing; coming back to the Hub re-asks only once the ideas are older than the
+  // freshness window (the Trades tabs stay mounted, so a traded or dropped player would otherwise stay in a card).
+  const pull = usePullRefresh(() => (viewMode === 'for_you' ? load('auto', adUnlocks, lens, true) : loadAllTrades({ reset: true })));
+  useFocusEffect(
+    useCallback(() => {
+      if (!lensReady || viewMode !== 'for_you' || loadedAt.current === 0) return;
+      if (Date.now() - loadedAt.current >= IDEAS_FRESH_MS) void load('auto', adUnlocks, lens, true);
+      // adUnlocks is read as of this focus, not a trigger.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [load, lens, lensReady, viewMode]),
+  );
+
   const onSelectAllTrades = useCallback(() => {
     setViewMode('all_trades');
     if (!allTradesStarted) {
       setAllTradesStarted(true);
       void loadAllTrades({ reset: true });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allTradesStarted]);
+    // loadAllTrades is a dependency: it closes over the current lens and stance, and a stale copy loaded All Trades for the old lens.
+  }, [allTradesStarted, loadAllTrades]);
 
   // Strategy/lens changed while All Trades has already been viewed once —
   // start over from the first page rather than silently keep stale ideas
@@ -283,7 +348,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
   const showNotReady = Boolean(notReadyReason && (isForYou || notReadyReason === 'trade_deadline_passed'));
   const activeLoading = isForYou ? loading : allTradesLoading;
   const activeError = isForYou ? error : allTradesError;
-  // IdeaSummaryRow's chips filter this same `ideas` list by impact_tag —
+  // The filter chips filter this same `ideas` list by impact_tag —
   // client-side only, same data, same ranking, just a narrower view of it.
   const filteredIdeas = useMemo(() => {
     if (!ideas || (!impactFilter && !positionFilter)) return ideas;
@@ -300,17 +365,62 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
       ? []
       : (filteredIdeas ?? []).slice(heroIdea ? 1 : 0)
     : allTradesIdeas;
+  const activeKeys = tradeIdeaKeys(activeData);
+
+  // Bring the highlighted idea into view once the list holds it (the hero sits at the top already).
+  const highlightIndex = useMemo(() => {
+    if (!highlightPlayerId || !isForYou) return -1;
+    return activeData.findIndex((idea) => tradeIdeaInvolvesPlayer(idea, highlightPlayerId));
+  }, [activeData, highlightPlayerId, isForYou]);
+  useEffect(() => {
+    if (highlightIndex < 0) return;
+    const timer = setTimeout(() => listRef.current?.scrollToIndex({ index: highlightIndex, viewPosition: 0.15, animated: true }), 350);
+    return () => clearTimeout(timer);
+  }, [highlightIndex, presetToken]);
+  // Opened for one idea (Today, the deadline card, GM Plan) that the board no longer holds: say so, show the board.
+  const ideaNotFound = Boolean(
+    highlightPlayerId && isForYou && ideas && !loading && !error && !notReadyReason && !ideas.some((idea) => tradeIdeaInvolvesPlayer(idea, highlightPlayerId)),
+  );
   const impactFilterActiveWithNoResults = Boolean(
     isForYou && (impactFilter || positionFilter) && ideas && ideas.length > 0 && filteredIdeas && filteredIdeas.length === 0,
+  );
+
+  const sectionTitleNode = (
+          <SectionTitle
+    right={
+      <InfoMark
+        label={isForYou ? 'your trade ideas' : 'all trades'}
+        lines={[
+          isForYou
+            ? 'Trust check: every idea is re-verified against your league’s live rosters right before it’s shown, so it can never suggest a player who’s since been traded, dropped, or picked up elsewhere.'
+            : 'Real ideas across every roster in the league, not just yours.',
+          isForYou ? copy.help('tradeHubPosture') : null,
+        ]}
+        legend={isForYou ? impactLegend(colors) : undefined}
+      />
+    }
+  >
+    {isForYou ? (heroIdea ? TRADE_HUB_COPY.moreIdeas : 'Your trade ideas') : TRADE_HUB_COPY.allTrades}
+  </SectionTitle>
   );
 
   return (
     <View style={styles.root}>
       <GridBackground />
-      <FlatList {...FOOTER_SCROLL}
+      <Animated.FlatList
+      onScroll={footerScroll}
+      scrollEventThrottle={16}
+      refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textSecondary} />}
+      ref={listRef as any}
       style={styles.container}
       data={activeData}
-      keyExtractor={(_, index) => String(index)}
+      // The idea's own identity, not its position: opening a card, then a reload or filter, never moves its open state to another idea.
+      keyExtractor={(_, index) => activeKeys[index] ?? String(index)}
+      // The first screen shows the hero idea and a few cards; the rest render in small batches as the list is scrolled.
+      onScrollToIndexFailed={() => undefined}
+      initialNumToRender={3}
+      maxToRenderPerBatch={3}
+      windowSize={7}
       contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}
       ListHeaderComponent={
         <View>
@@ -319,36 +429,41 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
               <LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>
               <InfoMark label="Trade Hub" lines={tradeHubInfoLines(copy, postureSentence)} />
             </View>
-            <View style={styles.viewModeSwitch}>
-            <SegmentedControl<'for_you' | 'all_trades'>
-              options={[
-                { key: 'for_you', label: TRADE_HUB_COPY.forYou },
-                { key: 'all_trades', label: TRADE_HUB_COPY.allTrades },
-              ]}
-              active={viewMode}
-              onChange={(key) => (key === 'for_you' ? setViewMode('for_you') : onSelectAllTrades())}
+            {/* One small control (not a second tab row): the same two views, picked from a short sheet. */}
+            <FilterDropdownButton<string>
+              select
+              label="Show trades"
+              options={[TRADE_HUB_COPY.forYou, TRADE_HUB_COPY.allTrades]}
+              value={isForYou ? TRADE_HUB_COPY.forYou : TRADE_HUB_COPY.allTrades}
+              onChange={(next) => (next === TRADE_HUB_COPY.forYou ? setViewMode('for_you') : onSelectAllTrades())}
+              testID="trade-hub-view-select"
             />
-            </View>
           </View>
+          {refreshFailed && isForYou ? <RefreshFailedStrip onRetry={() => void load('auto', adUnlocks, lens, true)} /> : null}
+          {updating && isForYou ? <AppText style={styles.updatingNote}>Updating your ideas...</AppText> : null}
+          {ideaNotFound ? (
+            <AppText style={styles.updatingNote} testID="trade-idea-not-found">
+              That trade idea is no longer on your board. Here are your current ideas.
+            </AppText>
+          ) : null}
           {staleAsOf ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={staleAsOf} /> : null}
-          {heroIdea && activeData.length === 0 ? null : (
-          <SectionTitle
-            right={
-              <InfoMark
-                label={isForYou ? 'your trade ideas' : 'all trades'}
-                lines={[
-                  isForYou
-                    ? 'Trust check: every idea is re-verified against your league’s live rosters right before it’s shown, so it can never suggest a player who’s since been traded, dropped, or picked up elsewhere.'
-                    : 'Real ideas across every roster in the league, not just yours.',
-                  isForYou ? copy.help('tradeHubPosture') : null,
-                ]}
-                legend={isForYou ? impactLegend(colors) : undefined}
-              />
-            }
-          >
-            {isForYou ? (heroIdea ? TRADE_HUB_COPY.moreIdeas : 'Your trade ideas') : TRADE_HUB_COPY.allTrades}
-          </SectionTitle>
-          )}
+          {heroIdea ? (
+            <TradeHeroCard key={tradeIdeaKey(heroIdea)} idea={heroIdea} leagueId={leagueId} leagueName={leagueName} navigation={navigation} highlighted={tradeIdeaInvolvesPlayer(heroIdea, highlightPlayerId)} />
+          ) : null}
+          {isForYou && !activeLoading && !activeError && !notReadyReason && ideas && ideas.length > 0 ? (
+            <TradeHubFilters
+              ideas={ideas}
+              filter={{ impact: impactFilter, position: positionFilter }}
+              onChange={(next) => {
+                const kind = next.impact !== impactFilter ? 'impact' : 'position';
+                trackUse('trade_hub_filters', 'filter_changed', {
+                  props: { item_kind: kind, result: (kind === 'impact' ? next.impact : next.position) || 'all' },
+                });
+                setImpactFilter(next.impact);
+                setPositionFilter(next.position);
+              }}
+            />
+          ) : null}
           {isForYou && !activeLoading && !activeError && !notReadyReason && entitlement ? (
             <FreeLimitNote
               kind="window"
@@ -359,33 +474,13 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
               isPremium={entitlement.is_premium}
             />
           ) : null}
-          {heroIdea ? (
-            <TradeHeroCard key={heroIdea.partner_team_name} idea={heroIdea} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+          {isForYou && !activeLoading && !activeError ? (
+            <DeadlineCard window={tradeWindow} strategy={teamStrategy} />
           ) : null}
-          {isForYou && !activeLoading && !activeError && !notReadyReason && ideas ? (
-            <IdeaSummaryRow
-              ideas={ideas}
-              activeFilter={impactFilter}
-              onToggleFilter={(next) => {
-                trackUse('trade_hub_filters', 'filter_changed', {
-                  props: { item_kind: 'impact', result: next ?? 'all' },
-                });
-                setImpactFilter(next);
-              }}
-            />
+          {isForYou && !activeLoading && !activeError && hold ? (
+            <TradeHubHoldCard hold={hold} ideaCount={ideas?.length ?? 0} />
           ) : null}
-          {isForYou && !activeLoading && !activeError && !notReadyReason && ideas ? (
-            <PositionFilterRow
-              ideas={ideas}
-              active={positionFilter}
-              onSelect={(next) => {
-                trackUse('trade_hub_filters', 'filter_changed', {
-                  props: { item_kind: 'position', result: next ?? 'all' },
-                });
-                setPositionFilter(next);
-              }}
-            />
-          ) : null}
+          {!heroIdea || activeData.length > 0 ? sectionTitleNode : null}
           {activeLoading ? (
             <View style={styles.skeletonWrap}>
               <TradeIdeaSkeletonCard />
@@ -401,25 +496,24 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
               compact
             />
           ) : null}
-          {isForYou && !activeLoading && !activeError && postureSentence ? (
-            <View style={styles.postureBlock}>
-              <AppText style={styles.postureText}>{postureSentence}</AppText>
-            </View>
-          ) : null}
-          {isForYou && !activeLoading && !activeError ? (
-            <DeadlineCard window={tradeWindow} strategy={teamStrategy} />
-          ) : null}
-          {isForYou && !activeLoading && !activeError && hold ? (
-            <TradeHubHoldCard hold={hold} ideaCount={ideas?.length ?? 0} />
-          ) : null}
           {showNotReady && !(hold && notReadyReason === 'trade_deadline_passed') ? (
-            <EmptyState icon="time-outline" title="Not ready yet" subtitle={NOT_READY_MESSAGES[notReadyReason ?? ""] ?? "Couldn't build Trade Hub ideas for this league."} />
+            notReadyReason === 'trade_deadline_passed' ? (
+              <EmptyState icon="time-outline" title="Not ready yet" subtitle={DEADLINE_PASSED_MESSAGE} />
+            ) : (
+              <NotReadyState
+                reason={notReadyReason ?? ''}
+                message={tradeHubReasonMessage(notReadyReason ?? '') ?? "Couldn't build Trade Hub ideas for this league."}
+                onRetry={() => void load('auto', adUnlocks, lens)}
+              />
+            )
           ) : null}
         </View>
       }
       renderItem={({ item, index }) => (
         <RowEnter index={index} scope="trade-hub">
-          <TradeIdeaCard idea={item} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+          <View style={tradeIdeaInvolvesPlayer(item, highlightPlayerId) ? styles.highlighted : undefined} testID={tradeIdeaInvolvesPlayer(item, highlightPlayerId) ? 'trade-idea-highlighted' : undefined}>
+            <TradeIdeaCard idea={item} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+          </View>
         </RowEnter>
       )}
       ListEmptyComponent={
@@ -429,10 +523,17 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
               icon="filter-outline"
               title={`No ${impactFilter ? impactTagConfig(colors)[impactFilter]?.label ?? 'matching' : positionFilter} ideas`}
               subtitle="Clear the filter above to see every trade idea for this strategy."
+              actionLabel="Show all"
+              onPressAction={() => {
+                setImpactFilter(null);
+                setPositionFilter(null);
+              }}
             />
           ) : (
             <EmptyState
               icon="shuffle-outline"
+              actionLabel={isForYou ? 'Build your own in Trade Finder' : undefined}
+              onPressAction={isForYou ? () => navigation.navigate('Trades', { leagueId, leagueName, initialTab: 'search' }) : undefined}
               title={isForYou ? EMPTY_COPY.tradeIdeasNone : 'No trades yet'}
               subtitle={
                 isForYou
@@ -457,6 +558,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
           ) : (
             <AllTradesFooter
               loadingMore={allTradesLoadingMore}
+              error={allTradesMoreError}
               hasMore={allTradesHasMore}
               entitlement={allTradesEntitlement}
               onLoadMore={() => void loadAllTrades({ reset: false })}
@@ -475,12 +577,14 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
 
 function AllTradesFooter({
   loadingMore,
+  error,
   hasMore,
   entitlement,
   onLoadMore,
   onUpgrade,
 }: {
   loadingMore: boolean;
+  error: string | null;
   hasMore: boolean;
   entitlement: AllTradesEntitlement | null;
   onLoadMore: () => void;
@@ -508,7 +612,10 @@ function AllTradesFooter({
     );
   }
   return (
-    <Button label="Load More Teams" variant="secondary" onPress={onLoadMore} style={styles.loadMoreButton} />
+    <View>
+      {error ? <ErrorState title="Couldn't load more teams" message={error} onRetry={onLoadMore} compact /> : null}
+      {error ? null : <Button label="Load More Teams" variant="secondary" onPress={onLoadMore} style={styles.loadMoreButton} />}
+    </View>
   );
 }
 
@@ -598,123 +705,26 @@ function impactLegend(colors: ThemeColors): InfoMarkLegendItem[] {
  * (accentMuted fill + accent border) rather than inventing a new chip
  * style — this never changes which ideas exist or how they're ranked,
  * only which of the already-loaded ideas render below. */
-function IdeaSummaryRow({
-  ideas,
-  activeFilter,
-  onToggleFilter,
-}: {
-  ideas: TradeIdea[];
-  activeFilter: ImpactTagKey | null;
-  onToggleFilter: (filter: ImpactTagKey | null) => void;
-}) {
+/** The website's one filter row (TradeHubFilters): All (N), the impact tags on the board, then the positions. */
+function TradeHubFilters({ ideas, filter, onChange }: { ideas: TradeIdea[]; filter: HubFilter; onChange: (next: HubFilter) => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const counts = useMemo(() => {
-    let highImpact = 0;
-    let buyLow = 0;
-    let sellHigh = 0;
-    for (const idea of ideas) {
-      if (idea.impact_tag === 'high_impact') highImpact += 1;
-      else if (idea.impact_tag === 'buy_low') buyLow += 1;
-      else if (idea.impact_tag === 'sell_high') sellHigh += 1;
-    }
-    return { total: ideas.length, highImpact, buyLow, sellHigh };
-  }, [ideas]);
-
-  if (counts.total === 0) return null;
-
-  const tiles: Array<{
-    key: 'total' | ImpactTagKey;
-    value: number;
-    label: string;
-    icon: keyof typeof Ionicons.glyphMap;
-    color: string;
-  }> = [
-    { key: 'total', value: counts.total, label: 'Trade Ideas', icon: 'bulb-outline', color: colors.accent },
-    { key: 'high_impact', value: counts.highImpact, label: 'High Impact', icon: 'flash', color: colors.accent },
-    { key: 'buy_low', value: counts.buyLow, label: 'Buy Low', icon: 'trending-down', color: colors.success },
-    { key: 'sell_high', value: counts.sellHigh, label: 'Sell High', icon: 'trending-up', color: colors.accent },
-  ];
-
+  const chips = useMemo(() => hubChips(ideas), [ideas]);
+  if (chips.length === 0) return null;
   return (
-    <View style={styles.summaryBlock}>
-      <View style={styles.summaryRow}>
-        {tiles.map((tile) => {
-          const isActive = tile.key === 'total' ? activeFilter === null : activeFilter === tile.key;
-          return (
-            <PressableScale
-              key={tile.key}
-              style={[styles.summaryTile, isActive && styles.summaryTileActive]}
-              onPress={() =>
-                onToggleFilter(
-                  tile.key === 'total' ? null : activeFilter === tile.key ? null : (tile.key as ImpactTagKey),
-                )
-              }
-              accessibilityRole="button"
-              accessibilityState={{ selected: isActive }}
-              accessibilityLabel={`Filter trade ideas by ${tile.label}`}
-            >
-              <Ionicons name={tile.icon} size={16} color={tile.color} />
-              <AppText style={styles.summaryValue}>{tile.value}</AppText>
-              <AppText style={styles.summaryLabel} numberOfLines={1}>{tile.label}</AppText>
-            </PressableScale>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
-const POSITION_ORDER = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF', 'DL', 'LB', 'DB'];
-
-function ideaPositions(idea: TradeIdea): string[] {
-  const seen = new Set<string>();
-  for (const asset of [...idea.package.send, ...idea.package.receive]) {
-    if (asset.asset_type === 'player' && asset.position) seen.add(asset.position);
-  }
-  return [...seen];
-}
-
-/** Positions filter chips (All + each position on the board). */
-function PositionFilterRow({
-  ideas,
-  active,
-  onSelect,
-}: {
-  ideas: TradeIdea[];
-  active: string | null;
-  onSelect: (position: string | null) => void;
-}) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  const positions = useMemo(() => {
-    const all = new Set<string>();
-    for (const idea of ideas) for (const pos of ideaPositions(idea)) all.add(pos);
-    const rank = (pos: string) => (POSITION_ORDER.indexOf(pos) === -1 ? 99 : POSITION_ORDER.indexOf(pos));
-    return [...all].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-  }, [ideas]);
-  if (positions.length < 2) return null;
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.positionChipRow}
-      contentContainerStyle={styles.positionChipContent}
-      accessibilityLabel="Filter by position"
-    >
-      {positions.map((pos) => {
-        const isActive = active === pos;
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow} contentContainerStyle={styles.chipContent} accessibilityLabel="Filter trade ideas" testID="trade-hub-filters">
+      {chips.map((chip) => {
+        const active = isChipActive(filter, chip);
         return (
           <PressableScale
-            key={pos}
-            style={[styles.positionChip, isActive && styles.summaryTileActive]}
-            hitSlop={{ top: 4, bottom: 4 }}
-            onPress={() => onSelect(isActive ? null : pos)}
+            key={chip.key}
+            style={[styles.chip, active && styles.chipActive]}
+            onPress={() => onChange(applyChip(filter, chip))}
             accessibilityRole="button"
-            accessibilityState={{ selected: isActive }}
-            accessibilityLabel={`Filter trade ideas by ${pos}`}
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={chip.kind === 'position' ? `Position ${chip.label}` : `Filter trade ideas by ${chip.label}`}
           >
-            <AppText style={styles.summaryLabel}>{pos}</AppText>
+            <AppText style={[styles.chipText, active && styles.chipTextActive]}>{chip.label}</AppText>
           </PressableScale>
         );
       })}
@@ -724,6 +734,8 @@ function PositionFilterRow({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+  updatingNote: { fontSize: FS.bodySm, color: colors.textSecondary, marginBottom: spacing.sm },
+  highlighted: { borderWidth: 2, borderColor: colors.accent, borderRadius: radii.lg },
   gateCard: { alignItems: 'center', padding: spacing.lg, marginTop: spacing.xs },
   gateIconDisc: {
     width: 44,
@@ -740,7 +752,7 @@ function createStyles(colors: ThemeColors) {
     color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
-    marginTop: 4,
+    marginTop: spacing.xs,
     marginBottom: spacing.md,
   },
   gateButtonRow: { flexDirection: 'row', gap: spacing.sm, width: '100%' },
@@ -750,52 +762,19 @@ function createStyles(colors: ThemeColors) {
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
   disclaimer: { fontSize: FS.caption, color: colors.textTertiary, marginBottom: spacing.md },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  viewModeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.sm },
-  viewModeSwitch: { width: 216 },
+  viewModeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.sm },
   loadMoreButton: { alignSelf: 'center', marginTop: spacing.sm, marginBottom: spacing.xl, paddingHorizontal: spacing.xl },
   loading: { marginVertical: spacing.xl },
   skeletonWrap: { marginTop: spacing.sm },
   skeletonCard: { padding: spacing.md },
   skeletonValueBlock: { marginTop: spacing.md },
-  postureBlock: { marginBottom: spacing.sm, gap: 2 },
-  postureText: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
   notReadyText: { textAlign: 'center', color: colors.textSecondary, lineHeight: 20, marginTop: spacing.xl },
   empty: { textAlign: 'center', color: colors.textSecondary, marginTop: spacing.xl, lineHeight: 20 },
   card: { padding: 0, marginBottom: spacing.md },
-  summaryBlock: {
-    marginTop: spacing.sm,
-    marginBottom: spacing.md,
-    paddingVertical: spacing.md,
-    borderRadius: radii.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
-  },
-  summaryRow: { flexDirection: 'row' },
-  summaryTile: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-    paddingVertical: spacing.xs,
-    marginHorizontal: 2,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  // Filter-chip active state (this pass): same cyan-emphasis language as
-  // SegmentedTabBar's `segmentActive` (accentMuted fill + accent border) —
-  // reused rather than invented so "this chip is selected" reads
-  // identically everywhere in the app.
-  summaryTileActive: {
-    backgroundColor: colors.accentMuted,
-    borderColor: colors.accent,
-  },
-  summaryValue: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
-  summaryLabel: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary, textAlign: 'center' },
-  positionChipRow: { flexGrow: 0, marginBottom: spacing.md },
-  positionChipContent: { gap: spacing.sm, alignItems: 'center' },
-  positionChip: {
-    minHeight: 36,
-    minWidth: 52,
+  chipRow: { flexGrow: 0, marginBottom: spacing.md },
+  chipContent: { gap: spacing.sm, alignItems: 'center' },
+  chip: {
+    minHeight: 44,
     paddingHorizontal: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -803,5 +782,9 @@ function createStyles(colors: ThemeColors) {
     borderWidth: 1,
     borderColor: colors.hairline,
   },
+  // Same selected-chip language as SegmentedTabBar's active segment (accentMuted fill + accent border).
+  chipActive: { backgroundColor: colors.accentMuted, borderColor: colors.accent },
+  chipText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
+  chipTextActive: { color: colors.accent },
   });
 }

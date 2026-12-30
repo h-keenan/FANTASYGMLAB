@@ -47,8 +47,14 @@ export function freeTrialFor(product: TrialSourceProduct | null | undefined): Fr
   return null;
 }
 
-/** Mirrors RevenueCat's INTRO_ELIGIBILITY_STATUS without importing it (this file stays node-testable). */
-export type IntroEligibility = 'eligible' | 'ineligible' | 'unknown';
+/**
+ * Mirrors RevenueCat's INTRO_ELIGIBILITY_STATUS without importing it (this file stays node-testable):
+ *   eligible    ELIGIBLE: this store account can still use the free trial.
+ *   ineligible  INELIGIBLE: the store account already used it (iOS gives one trial per Apple ID).
+ *   no_offer    NO_INTRO_OFFER_EXISTS: the product has no intro offer at all, so there is nothing to say.
+ *   unknown     UNKNOWN / no answer.
+ */
+export type IntroEligibility = 'eligible' | 'ineligible' | 'no_offer' | 'unknown';
 
 /**
  * The trial to advertise to THIS user, or null. A store product can carry a free
@@ -66,9 +72,55 @@ export function freeTrialForUser(
 ): FreeTrial | null {
   const trial = freeTrialFor(product);
   if (!trial) return null;
-  if (eligibility === 'ineligible') return null;
+  if (eligibility === 'ineligible' || eligibility === 'no_offer') return null;
   if (platform === 'ios') return eligibility === 'eligible' ? trial : null;
   return trial;
+}
+
+/**
+ * What to tell the person about a trial, kept apart so no state is ever shown as another:
+ *   offer   they can have it: show the length and the price after it.
+ *   used    the store says this account already used it: say so plainly.
+ *   check   the product has a trial but the store would not say if this account can have it: never promise it.
+ *   none    no trial to talk about.
+ */
+export type TrialStatus =
+  | { kind: 'offer'; trial: FreeTrial }
+  | { kind: 'used' }
+  | { kind: 'check' }
+  | { kind: 'none' };
+
+export function trialStatusFor(
+  product: TrialSourceProduct | null | undefined,
+  eligibility: IntroEligibility | undefined,
+  platform: string,
+): TrialStatus {
+  const listed = freeTrialFor(product);
+  if (!listed) return { kind: 'none' };
+  const offer = freeTrialForUser(product, eligibility, platform);
+  if (offer) return { kind: 'offer', trial: offer };
+  if (eligibility === 'ineligible') return { kind: 'used' };
+  if (eligibility === 'no_offer') return { kind: 'none' };
+  return { kind: 'check' };
+}
+
+/** "7 days free, then $19.99/yr". Length and price come from the store product, never typed here. */
+export function trialOfferLine(trial: FreeTrial, priceString: string, priceSuffix: string): string {
+  const m = /^(\d+)-(day|week|month|year)$/.exec(trial.lengthLabel);
+  const length = m ? `${Number(m[1])} ${m[2]}${Number(m[1]) === 1 ? '' : 's'}` : trial.lengthLabel;
+  return `${length} free, then ${priceString}${priceSuffix}`;
+}
+
+/** The store account the trial is tied to, as people name it. */
+function accountWord(platform: string): string {
+  return platform === 'ios' ? 'Apple ID' : 'Google account';
+}
+
+/** The plain line for the used and check states; '' when there is nothing to say. */
+export function trialStatusNote(status: TrialStatus, platform: string): string {
+  if (status.kind === 'used') return `You've already used the free trial on this ${accountWord(platform)}.`;
+  if (status.kind === 'check') return `${platform === 'ios' ? 'The App Store' : 'Google Play'} will show if a free trial applies when you subscribe.`;
+  return '';
 }
 
 /** "Start 3-day free trial" */
@@ -87,4 +139,27 @@ export function trialEndLabel(iso: string | null | undefined, now: Date = new Da
   const end = new Date(iso);
   if (Number.isNaN(end.getTime()) || end.getTime() <= now.getTime()) return '';
   return `Trial ends ${end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+}
+
+/** Reads eligibility; any product the store answered "unknown" for (or a failed read) gets one more try after a pause. */
+export async function resolveEligibility(
+  read: () => Promise<Record<string, IntroEligibility>>,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<Record<string, IntroEligibility>> {
+  let first: Record<string, IntroEligibility> = {};
+  try {
+    first = await read();
+  } catch {
+    first = {};
+  }
+  const entries = Object.values(first);
+  if (entries.length > 0 && entries.every((value) => value !== 'unknown')) return first;
+  await wait(1200);
+  try {
+    const second = await read();
+    // Keep a definite first answer over an unknown second one.
+    return { ...second, ...Object.fromEntries(Object.entries(first).filter(([, v]) => v !== 'unknown')) };
+  } catch {
+    return first;
+  }
 }

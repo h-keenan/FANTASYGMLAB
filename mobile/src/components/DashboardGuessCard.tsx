@@ -9,7 +9,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { api, type GuessThePlayerResponse } from '../lib/api';
 import { guessThePlayerStreakCaption } from '../lib/guessThePlayerPrompt';
 import { requestGuessThePlayer } from '../lib/orbEvents';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS, radii } from '../theme';
 
 /**
  * Dashboard teaser for today's Guess the Player (sits beside League
@@ -78,7 +78,7 @@ function createStyles(colors: ThemeColors) {
     headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     title: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary, flexShrink: 1 },
     identityRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.backgroundElevated, borderWidth: 1, borderColor: colors.border },
+    avatar: { width: 40, height: 40, borderRadius: radii.lg, backgroundColor: colors.backgroundElevated, borderWidth: 1, borderColor: colors.border },
     identityText: { flex: 1, gap: 2 },
     hidden: { fontSize: FS.body, fontWeight: '700', color: colors.textTertiary },
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

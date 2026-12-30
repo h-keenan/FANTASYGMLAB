@@ -98,10 +98,6 @@ export function winPercent(odds: MatchupWinProbability | null | undefined): numb
   return odds?.available === true && odds.probability != null ? Math.round(odds.probability * 100) : null;
 }
 
-export function sleeperLeagueUrl(leagueId: string): string {
-  return `https://sleeper.com/leagues/${encodeURIComponent(leagueId)}`;
-}
-
 export function blockedLabel(reason: MatchupWhatIfCandidate["blocked_reason"]): string | null {
   if (reason === "bye") return "Bye";
   if (reason === "out") return "Out";

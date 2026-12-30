@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
+import GlassCard from './GlassCard';
 import { Ionicons } from '@expo/vector-icons';
 
 import Button from './Button';
@@ -13,12 +14,11 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 /**
  * The one empty state, matching web-next's EmptyState (2026-10-27 parity):
- * plain text (no card, rail or icon disc): a bold title, a muted one-line
- * reason and, when there is a next step, a small button. `icon` is kept so
- * callers compile; it is not drawn.
+ * no card: the icon in a soft accent ring (web StateIconRing), a bold title, a muted one-line
+ * reason and, when there is a next step, a small button.
  */
 export default function EmptyState({
-  icon: _icon,
+  icon,
   title,
   subtitle,
   actionLabel,
@@ -45,7 +45,12 @@ export default function EmptyState({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <View style={styles.container}>
+    <GlassCard style={styles.container}>
+      {icon ? (
+        <View style={styles.ring} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons name={icon} size={22} color={colors.accent} />
+        </View>
+      ) : null}
       <View style={styles.body}>
         <AppText style={styles.title}>{title}</AppText>
         {subtitle ? <AppText style={styles.subtitle}>{subtitle}</AppText> : null}
@@ -59,7 +64,7 @@ export default function EmptyState({
         ) : null}
         {helpTopic ? <HelpLink context={{ topic: helpTopic }} style={{ alignSelf: 'flex-start' }} /> : null}
       </View>
-    </View>
+    </GlassCard>
   );
 }
 
@@ -74,6 +79,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: spacing.lg,
       gap: spacing.md,
     },
+    ring: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted },
     body: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: spacing.xs },
     title: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     subtitle: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 19 },

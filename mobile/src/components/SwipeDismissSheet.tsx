@@ -1,5 +1,6 @@
+import { ModalSafeArea } from './ModalSafeArea';
 import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { Dimensions, Modal, ScrollView, StyleSheet, View, type ModalProps, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Dimensions, Modal, Platform, ScrollView, StyleSheet, View, type ModalProps, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -16,6 +17,10 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { BACKDROP_FADE_MS, MOTION_MS, REDUCED_FADE_MS, SPRING } from '../lib/motion';
 import { createNestedLayerHost, type NestedLayerHost } from '../lib/nestedLayers';
 import { useOverlay } from '../lib/useOverlay';
+import { bannerHosts } from '../lib/simBannerHost';
+import { BannerSlotContext } from './bannerSlot';
+import { DISMISS_FALLBACK_MS, nativeDismissals } from '../lib/nativeDismissals';
+import { SheetClosingContext } from './HoldWhileClosing';
 import { SHEET_PROFILE, SHEET_SCROLL_TOP_TOLERANCE_PX, classifySheetGesture, resolveSheetRelease, sheetDragPosition, type SheetGestureProfile } from '../lib/sheetGesture';
 import { radii, spacing } from '../theme';
 
@@ -203,7 +208,9 @@ export function SheetModal({
   if (ownHost.current === null) ownHost.current = createNestedLayerHost();
   const myHost = ownHost.current;
   const layerId = useId();
-  const open = Boolean(modalProps.visible);
+  // Held by HoldWhileClosing after its owner dropped it: hidden, but still mounted so its Modal can report the native dismissal.
+  const hold = useContext(SheetClosingContext);
+  const open = Boolean(modalProps.visible) && !(!nested && hold?.closing === true);
 
   // One pop-up at a time (lib/overlayStack.ts): opening another top-level Modal hides this one (React Native cannot
   // present two reliably), Android back returns to it, and the X (closeAll) closes everything. A nested layer never
@@ -215,7 +222,48 @@ export function SheetModal({
     enabled: open && !unmanaged,
   });
   const hiddenByStack = !nested && overlay.hidden;
-  const visible = open && !hiddenByStack;
+  const wantVisible = open && !hiddenByStack;
+  // Never present a Modal while another is still dismissing (UIKit drops the present and leaves a dead touch window), in either
+  // order: a covered sheet coming back as the top one leaves, or a new sheet opening as the old one leaves. A Modal that is
+  // already on screen is never hidden by this; only a not-yet-shown one waits (lib/nativeDismissals.ts).
+  useSyncExternalStore(nativeDismissals.subscribe, nativeDismissals.version, nativeDismissals.version);
+  const shown = useRef(false);
+  const waiting = wantVisible && !shown.current && nativeDismissals.pending() > 0;
+  const visible = wantVisible && !waiting;
+  const dismissId = useId();
+  // Visible -> not visible: the Modal stays mounted (React Native keeps it rendered on iOS) and reports `onDismiss` when UIKit is done.
+  // Unmounted while shown: no JS is left to report, so the tracker's timer stands in.
+  useEffect(() => {
+    if (nested) return;
+    if (!visible && shown.current) {
+      nativeDismissals.begin(dismissId, true);
+      // Android never reports onDismiss: the short timer stands in (not the 1.5 s stuck-Modal wait), same as HoldWhileClosing.
+      if (Platform.OS !== 'ios') {
+        const guard = setTimeout(() => nativeDismissals.done(dismissId), DISMISS_FALLBACK_MS);
+        shown.current = visible;
+        return () => clearTimeout(guard);
+      }
+    }
+    shown.current = visible;
+  }, [visible, nested, dismissId]);
+  useEffect(
+    () => () => {
+      if (shown.current) nativeDismissals.begin(dismissId, false);
+    },
+    [dismissId],
+  );
+  const BannerSlot = useContext(BannerSlotContext);
+  // The Sim's banners draw inside the topmost shown pop-up (lib/simBannerHost.ts); the app root draws them when none is shown.
+  useEffect(() => {
+    if (nested || !visible) return undefined;
+    bannerHosts.register(layerId);
+    return () => bannerHosts.unregister(layerId);
+  }, [nested, visible, layerId]);
+  // Held by an owner that dropped it, but nested: it is a layer of its host's Modal with no Modal (so no onDismiss) of its own, so it is gone at once.
+  useEffect(() => {
+    if (nested && hold?.closing) hold.dismissed();
+  }, [nested, hold]);
+  // A sheet that was held back shows as soon as the last dismissal finishes (the tracker's change re-renders it).
 
   // Nested: hand the content to the host while open; take it back when closed or unmounted.
   const closeRef = useRef(modalProps.onRequestClose);
@@ -237,14 +285,21 @@ export function SheetModal({
   const layers = myHost.layers();
 
   if (nested) return null;
+  const onModalDismiss = () => {
+    nativeDismissals.done(dismissId);
+    hold?.dismissed();
+    modalProps.onDismiss?.();
+  };
   const onRequestClose: NonNullable<ModalProps["onRequestClose"]> = (event) => {
     myHost.back(() => modalProps.onRequestClose?.(event));
   };
   return (
-    <Modal {...modalProps} visible={visible} onRequestClose={onRequestClose}>
+    <Modal {...modalProps} visible={visible} onRequestClose={onRequestClose} onDismiss={onModalDismiss}>
+      <ModalSafeArea>
       <NestedLayerContext.Provider value={myHost}>
         <GestureHandlerRootView style={styles.root}>
           {children}
+          {BannerSlot ? <BannerSlot who={layerId} /> : null}
           {layers.map((layer) => (
             <View key={layer.id} style={StyleSheet.absoluteFill} pointerEvents="box-none" testID="nested-layer">
               {layer.node as React.ReactNode}
@@ -252,6 +307,7 @@ export function SheetModal({
           ))}
         </GestureHandlerRootView>
       </NestedLayerContext.Provider>
+      </ModalSafeArea>
     </Modal>
   );
 }
@@ -298,8 +354,18 @@ export function SwipeDismissCard({
     // It started fully below the screen (see translateY's initial value); spring up. Opacity stays 1: the surface travels in from the edge.
     translateY.value = withSpring(0, SPRING.gentle);
   }, [enterFromBottom, reduceMotion, translateY, fade]);
+  const wasExiting = useRef(false);
   useEffect(() => {
-    if (!exiting) return;
+    if (!exiting) {
+      // A caller that reuses the card after an exit (exiting back to false) gets it back on screen, not left slid away.
+      if (wasExiting.current) {
+        wasExiting.current = false;
+        if (reduceMotion) fade.value = withTiming(1, { duration: REDUCED_FADE_MS });
+        else translateY.value = withSpring(0, SPRING.gentle);
+      }
+      return;
+    }
+    wasExiting.current = true;
     if (reduceMotion) fade.value = withTiming(0, { duration: REDUCED_FADE_MS });
     else translateY.value = withTiming(sheetHeight.value + 48, { duration: CLOSE_MS });
   }, [exiting, reduceMotion, translateY, sheetHeight, fade]);

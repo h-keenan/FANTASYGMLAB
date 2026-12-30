@@ -32,6 +32,7 @@ import {
   simToWeekLine,
   type SimToPrefs,
 } from "@/lib/simTo";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 
 export interface SimToRequest {
@@ -66,6 +67,7 @@ function writePrefs(prefs: SimToPrefs) {
 export function SimToSheet({ ctx, open, onClose, onRun }: { ctx: SimCtx; open: boolean; onClose: () => void; onRun: (request: SimToRequest) => void }) {
   const [options, setOptions] = useState<SimToOption[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [prefs, setPrefs] = useState<SimToPrefs>(() => (typeof window === "undefined" ? SIM_TO_DEFAULT_PREFS : readPrefs()));
   const update = (next: SimToPrefs) => {
     setPrefs(next);
@@ -90,12 +92,16 @@ export function SimToSheet({ ctx, open, onClose, onRun }: { ctx: SimCtx; open: b
     return () => {
       cancelled = true;
     };
-  }, [open, ctx.gameId, ctx.game.week, ctx.tick]);
+  }, [open, ctx.gameId, ctx.game.week, ctx.tick, attempt]);
   return (
     <Sheet open={open} onClose={onClose} title="Sim to..." description="Play several weeks at once. It stops early when you have something to decide.">
       <div className="flex flex-col gap-3" data-testid="sim-to-sheet">
-        {failed ? (
-          <p className="text-sm font-bold">{SIM_LOAD_ERROR.options}</p>
+        {failed && options ? <RefreshFailedStrip onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} /> : null}
+        {failed && !options ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-bold">{SIM_LOAD_ERROR.options}</p>
+            <Button variant="secondary" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>Try again</Button>
+          </div>
         ) : !options ? (
           <SkeletonRows count={3} />
         ) : options.length === 0 ? (
@@ -158,9 +164,10 @@ export function SimToResultView({
                 onClick={() => {
                   if (stop.fix === "premium") onGoPro();
                   else {
+                    // Close the result first (it resets to Home), then land on the tab that fixes the problem.
+                    onClose();
                     const tab = simToFixTab(stop);
                     if (tab) onTab(tab);
-                    onClose();
                   }
                 }}
               >

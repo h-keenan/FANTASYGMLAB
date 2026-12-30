@@ -1,7 +1,7 @@
 import { bandColor } from '../lib/verdictToneTheme';
 import GainSplit from '../components/GainSplit';
 import { offerGainLines } from '../lib/computedSurface';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useLatestGate } from '../lib/useLatestGate';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -57,7 +57,7 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const headerHeight = useHeaderHeight();
   const orbClearance = useOrbClearance();
-  const { lens } = useValuationLens(leagueId);
+  const { lens, lensReady } = useValuationLens(leagueId);
   const [result, setResult] = useState<TradeTargetResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,7 +69,6 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
     const isCurrent = gate.begin();
     setResult(null);
     setError(null);
-    trackUse('trade_offer_built', 'used');
     api
       .getTradeTargetOffers(leagueId, playerId, lens)
       .then((value) => {
@@ -80,9 +79,17 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
       });
   }, [gate, leagueId, playerId, lens]);
 
+  // Wait for the league's own lens (a read with the default one would be thrown away and repeated), and count the build once.
+  const trackedFor = useRef<string | null>(null);
   useEffect(() => {
+    if (!lensReady) return;
+    const key = `${leagueId}:${playerId}`;
+    if (trackedFor.current !== key) {
+      trackedFor.current = key;
+      trackUse('trade_offer_built', 'used');
+    }
     load();
-  }, [load]);
+  }, [load, lensReady, leagueId, playerId]);
 
   const acceptColor = (label: TradeTargetOffer['acceptance']['label']) =>
     bandColor(colors, label === 'Likely' ? 'good' : label === 'Possible' ? 'caution' : 'bad');
@@ -100,6 +107,7 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
   if (error) {
     return (
       <View style={[styles.root, { paddingTop: headerHeight + spacing.md }, styles.pad]}>
+        <GridBackground />
         <EmptyState icon="alert-circle-outline" title="Could not build an offer." subtitle={error} actionLabel="Try again" onPressAction={load} />
       </View>
     );
@@ -109,6 +117,7 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
   if (result.status === 'locked') {
     return (
       <View style={[styles.root, { paddingTop: headerHeight + spacing.md }, styles.pad]}>
+        <GridBackground />
         <PremiumLock
           title={result.upsell?.title ?? 'Build an offer for any player'}
           description={result.upsell?.body ?? 'Pick a player on another team and Pro builds the offer for you.'}

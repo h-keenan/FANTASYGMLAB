@@ -1,3 +1,6 @@
+import NotReadyState from '../components/NotReadyState';
+import { tradeAnalyzerReasonMessage } from '../lib/notReadyPages';
+import { dropAssetsNotOnPartner, heldAssetsLine, partnerChangeLine, remapHeldAssets, type HeldAssets } from '../lib/heldAssets';
 import { bandColor } from '../lib/verdictToneTheme';
 import { TRADE_SIDE_LABEL } from '../lib/tradeSideLabels';
 import ExchangeSide from '../components/ExchangeSide';
@@ -9,9 +12,9 @@ import { cautionDetail, verdictCautions } from '../lib/tradeCautions';
 import NextSteps from '../components/NextSteps';
 import ShareToCommunityToggle from '../components/ShareToCommunityToggle';
 import type { SharedTradeAssetInput } from '../lib/sharedTrades';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useScrollToTop } from '@react-navigation/native';
 import {
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -20,9 +23,12 @@ import {
 import PressableScale from '../components/PressableScale';
 import PostureChip from '../components/PostureChip';
 import AppText from '../components/AppText';
-import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
+import StanceUnreadStrip from '../components/StanceUnreadStrip';
+import { LENS_LABELS } from '../components/EvaluationLensHeaderButton';
 import Button from '../components/Button';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import LimitWall from '../components/LimitWall';
 import { limitWallForReason, type LimitWallModel } from '../lib/limitWall';
 import { useAuth } from '../context/AuthContext';
@@ -75,6 +81,7 @@ import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { pickToSheetItem, playerToSheetItem } from '../lib/tradeSheetItems';
 import { selectedItems, type SheetItem } from '../lib/tradeSheetPicker';
 import { offerPrefillKey, resolvePrefill, type OfferPrefill } from '../lib/tradeOffer';
+import { handoffApplied } from '../lib/tradesTabs';
 import { prefillKey } from '../lib/multiTeamIdeas';
 import type { MultiTransfer } from '../lib/multiTeamTrade';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
@@ -99,12 +106,16 @@ interface Props {
   /** PlayerDetail / Players "Add to Trade" (tap-depth audit #1): filed on
    * the right side once rosters load, owning team selected, and the active
    * side moved to the empty one. */
+  /** The navigation that opened this tab (the Trades route params): a new one re-applies a hand-off even with equal content. */
+  presetToken?: unknown;
   quickAddPlayer?: RankedPlayer;
   /** A built offer ("Build an offer"): loaded once into both sides so it can
    * be tweaked, regraded and shared. Ids not in this league are skipped. */
   offerPrefill?: OfferPrefill;
   /** A 3-team trade (a Trade Hub idea): opens the Multi-team builder with it loaded and graded. */
   multiPrefill?: MultiTransfer[];
+  /** True while this tab is the one showing (the Trades host keeps all tabs mounted): a stale roster is re-read when it turns true. */
+  active?: boolean;
 }
 type Side = 'send' | 'receive';
 
@@ -143,10 +154,6 @@ function playerScore(player: RankedPlayer): number {
 }
 
 const NOT_READY_MESSAGES: Record<string, string> = {
-  no_sleeper_username_linked:
-    "Link your Sleeper username on the web app first. The Trade Analyzer needs to know which roster is yours.",
-  sleeper_user_not_found: "Couldn't find that Sleeper account. Double-check the linked username on the web app.",
-  not_a_member_of_league: "You don't appear to own a team in this league.",
   assets_unresolved:
     'Some players or picks in this package could not be found, so no verdict was given (a verdict on part of a trade would be misleading). Remove them and try again.',
 };
@@ -161,13 +168,20 @@ interface OtherTeam {
 }
 
 const ALL_TEAMS_ID = '__all__';
+/** Rosters older than this are re-read when the Analyzer tab is shown again. */
+const ROSTERS_FRESH_MS = 60_000;
 
-export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, quickAddPlayer, offerPrefill, multiPrefill }: Props) {
+export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, presetToken, quickAddPlayer, offerPrefill, multiPrefill, active = true }: Props) {
 
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const loadedAt = useRef(0);
+  // The league and lens the values on screen belong to.
+  const loadedFor = useRef('');
   const [notReadyReason, setNotReadyReason] = useState<string | null>(null);
   const [myRosterIds, setMyRosterIds] = useState<Set<string>>(new Set());
   const [myRosterId, setMyRosterId] = useState('');
@@ -200,7 +214,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   const [quickMode, setQuickMode] = useState(false);
   // Read-only here: stance is changed from the header button only.
   const { strategy } = useGmStance(leagueId);
-  const { lens } = useValuationLens(leagueId);
+  const { lens, lensReady } = useValuationLens(leagueId);
   const [analyzing, setAnalyzing] = useState(false);
   const [verdict, setVerdict] = useState<TradeVerdict | null>(null);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
@@ -211,8 +225,22 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   const [roleNotesLocked, setRoleNotesLocked] = useState(false);
   const [assumptions, setAssumptions] = useState<VerdictAssumptions | null>(null);
   const [rosterOverflow, setRosterOverflow] = useState<RosterOverflow | null>(null);
+  // Said when a re-read of the rosters took a held player or pick out of the trade (cleared by the person's next edit).
+  const [heldNote, setHeldNote] = useState('');
 
   const orbClearance = useOrbClearance();
+
+  // The ONE way a verdict is retired: the verdict and everything that was said about it (role notes and their Pro lock, the
+  // planning note, the assumptions line, the roster-overflow note) go together, so a previous trade's notes never sit under
+  // a new trade. Every edit, stance or lens change, and partner change calls this and nothing else.
+  const clearVerdict = useCallback(() => {
+    setVerdict(null);
+    setPlanningNote('');
+    setRoleNotes([]);
+    setRoleNotesLocked(false);
+    setAssumptions(null);
+    setRosterOverflow(null);
+  }, []);
 
   // A verdict is analyzed under one stance/lens, so it goes stale the
   // moment either changes. The removed in-page strategy pills cleared it
@@ -220,8 +248,24 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   // watch both values instead. (No-op on first render — `verdict` starts
   // null.)
   useEffect(() => {
-    setVerdict(null);
-  }, [strategy, lens]);
+    clearVerdict();
+  }, [strategy, lens, clearVerdict]);
+  // The same for the partner: a verdict graded for one team never sits under another.
+  useEffect(() => {
+    clearVerdict();
+  }, [selectedTeamId, clearVerdict]);
+
+  // Another partner: what you receive must come from that team, so a player or pick it does not have is taken out, and said so.
+  const choosePartner = (rosterId: string) => {
+    setSelectedTeamId(rosterId);
+    const team = otherTeams.find((t) => t.rosterId === rosterId);
+    const change = dropAssetsNotOnPartner(heldRef.current, team ? rosterId : '', team?.playerIds ?? new Set<string>());
+    if (change.dropped.length > 0) {
+      setReceiveIds(change.held.receive);
+      setReceivePicks(change.held.receivePicks);
+    }
+    setHeldNote(partnerChangeLine(change.dropped, team?.teamName ?? ''));
+  };
 
   // Entering Quick Compare must never leave an ambiguous state: force
   // players-only (picks never entered Trade Calculator's pool), drop any
@@ -231,20 +275,36 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     if (!quickMode) return;
     setSendPicks([]);
     setReceivePicks([]);
-    setVerdict(null);
-  }, [quickMode]);
+    clearVerdict();
+  }, [quickMode, clearVerdict]);
 
   // Ids carried in by a deep link/prefill may be ranked below the top-300 window;
   // the load below resolves them by exact id. A ref so a new prefill does not refetch everything.
+  const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef);
   const prefillIdsRef = useRef<string[]>([]);
+  // What the trade holds right now, for the re-read to re-map by id (and to fetch held players ranked below the window).
+  const heldRef = useRef<HeldAssets<RankedPlayer, DraftPickAsset>>({ send: [], receive: [], sendPicks: [], receivePicks: [] });
+  // Whether a grade is on screen when a re-read lands: "the earlier grade was cleared" is only said when there was one.
+  const gradedRef = useRef(false);
+  gradedRef.current = verdict !== null;
+  heldRef.current = { send: sendIds, receive: receiveIds, sendPicks, receivePicks };
   prefillIdsRef.current = [
     quickAddPlayer?.player_id ?? '',
     ...(offerPrefill ? [...offerPrefill.send, ...offerPrefill.receive] : []),
     ...(multiPrefill ?? []).filter((t) => t.type === 'player').map((t) => t.id),
+    ...heldRef.current.send.map((p) => p.player_id),
+    ...heldRef.current.receive.map((p) => p.player_id),
   ].filter(Boolean);
 
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
+    // A new league lens (or "Try again" / "Check again") reads everything again: drop the last failure and the last "not ready" note first.
+    // The "not ready" note stays on screen until the new answer lands (cleared below only when the roster is found), so
+    // "Check again" never flashes the full page between answers.
+    setError(null);
+    setRefreshFailed(false);
     (async () => {
       try {
         const [myRoster, rankingsResult, usersResult, rostersResult, picksResult, teamProfilesResult, idpResult] = await Promise.all([
@@ -252,7 +312,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
           api.getLeagueRankings(leagueId, { lens, limit: 300 }),
           api.getLeagueUsers(leagueId),
           api.getLeagueRosters(leagueId),
-          api.getLeagueDraftPicks(leagueId).catch(() => ({ ok: true as const, picks: [], reason: 'unavailable' })),
+          api.getLeagueDraftPicks(leagueId, { lens }).catch(() => ({ ok: true as const, picks: [], reason: 'unavailable' })),
           // Same team-profiles endpoint TeamsScreen/MyTeamScreen use for
           // `TeamAvatar` — avatar_id already has the server's real
           // roster-metadata -> user-metadata fallback chain baked in
@@ -265,11 +325,14 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
         if (cancelled) return;
 
         let myId = '';
+        let mineNow: Set<string> | null = null;
         if (myRoster.reason) {
           setNotReadyReason(myRoster.reason);
         } else {
+          setNotReadyReason(null);
           const players = Array.isArray(myRoster.roster?.players) ? (myRoster.roster!.players as unknown[]) : [];
-          setMyRosterIds(new Set(players.map(String)));
+          mineNow = new Set(players.map(String));
+          setMyRosterIds(mineNow);
           myId = String(myRoster.roster?.roster_id ?? '');
           setMyRosterId(myId);
         }
@@ -300,9 +363,43 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
 
         const extras = await fetchMissingPlayersById(leagueId, lens, prefillIdsRef.current, rankingsResult.players);
         if (cancelled) return;
-        setRankings([...mergeSearchMatches(rankingsResult.players, extras), ...idpTradePoolPlayers(idpResult)]);
+        const nextRankings = [...mergeSearchMatches(rankingsResult.players, extras), ...idpTradePoolPlayers(idpResult)];
+        setRankings(nextRankings);
+        // Held players and picks take the new read's values by id; one no longer where the trade needs him is taken out, and said so.
+        if (mineNow) {
+          const remap = remapHeldAssets(heldRef.current, {
+            players: nextRankings,
+            picks: picksResult.reason ? null : picksResult.picks,
+            myPlayerIds: mineNow,
+            otherPlayerIds: new Set(teams.flatMap((team) => [...team.playerIds])),
+            myRosterId: myId,
+          }, (a, b) => {
+            const x = a as RankedPlayer & DraftPickAsset;
+            const y = b as RankedPlayer & DraftPickAsset;
+            return x.pick_id !== undefined ? x.score === y.score : playerScore(x) === playerScore(y) && x.overall_rating === y.overall_rating;
+          });
+          const clearedGrade = remap.repriced && gradedRef.current;
+          if (remap.changed) {
+            setSendIds(remap.held.send);
+            setReceiveIds(remap.held.receive);
+            setSendPicks(remap.held.sendPicks);
+            setReceivePicks(remap.held.receivePicks);
+            clearVerdict();
+          }
+          setHeldNote(heldAssetsLine({ ...remap, repriced: clearedGrade }));
+        }
+        loadedAt.current = Date.now();
+        loadedFor.current = `${leagueId}:${lens}`;
       } catch (err) {
-        if (!cancelled) setError(toUserErrorMessage(err, 'Failed to load trade data.'));
+        // A failed re-read keeps what is on screen (strip with Retry) only when it is this league's and this lens's data: another
+        // lens's values must never sit under the new label.
+        if (!cancelled) {
+          if (loadedAt.current > 0 && loadedFor.current === `${leagueId}:${lens}`) setRefreshFailed(true);
+          else {
+            loadedAt.current = 0;
+            setError(toUserErrorMessage(err, 'Failed to load trade data.'));
+          }
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -310,20 +407,32 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     return () => {
       cancelled = true;
     };
-  }, [leagueId, lens]);
+  }, [leagueId, lens, lensReady, reloadToken, clearVerdict]);
+  const reload = () => {
+    if (loadedAt.current === 0) setLoading(true);
+    setReloadToken((n) => n + 1);
+  };
+  // Showing the tab again after a while re-reads the rosters (a trade or claim made elsewhere would otherwise stay out of date).
+  useEffect(() => {
+    if (active && loadedAt.current > 0 && Date.now() - loadedAt.current >= ROSTERS_FRESH_MS) setReloadToken((n) => n + 1);
+  }, [active]);
 
   // "Add to Trade" quick-add — once per player id, after the first load
   // (needs myRosterIds/otherTeams to know whose player this is). Mirrors web
   // TradeAnalyzerContent's quickAddPlayerId; a player on no roster here is
   // simply not added (fail open). Prefers the freshly ranked row (current
   // lens score) over the one handed in by the caller.
-  const appliedQuickAddId = useRef<string | null>(null);
+  const appliedQuickAddId = useRef<unknown>(null);
   useEffect(() => {
     if (loading || !quickAddPlayer?.player_id) return;
-    if (appliedQuickAddId.current === quickAddPlayer.player_id) return;
-    appliedQuickAddId.current = quickAddPlayer.player_id;
+    const applied = { token: presetToken, id: quickAddPlayer.player_id };
+    if (appliedQuickAddId.current && handoffApplied(appliedQuickAddId.current as typeof applied, applied)) return;
+    appliedQuickAddId.current = applied;
     const placement = quickAddPlacement(quickAddPlayer.player_id, myRosterIds, otherTeams);
-    if (!placement) return;
+    if (!placement) {
+      setHeldNote('That player is not on a team in this league, so they were not added to the trade.');
+      return;
+    }
     const player = rankings.find((p) => p.player_id === quickAddPlayer.player_id) ?? quickAddPlayer;
     const addOnce = (prev: RankedPlayer[]) =>
       prev.some((p) => p.player_id === player.player_id) ? prev : [...prev, player];
@@ -333,15 +442,15 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
       setReceiveIds(addOnce);
       if (placement.partnerRosterId) setSelectedTeamId(placement.partnerRosterId);
     }
-    setVerdict(null);
-  }, [loading, quickAddPlayer, myRosterIds, otherTeams, rankings]);
+    clearVerdict();
+  }, [loading, quickAddPlayer, presetToken, myRosterIds, otherTeams, rankings, clearVerdict]);
 
   // "Build an offer" hand-off, once per offer, after the first load.
-  const appliedOfferKey = useRef<string | null>(null);
+  const appliedOfferKey = useRef<unknown>(null);
   useEffect(() => {
     if (loading || !offerPrefill) return;
-    const key = offerPrefillKey(offerPrefill);
-    if (appliedOfferKey.current === key) return;
+    const key = { token: presetToken, id: offerPrefillKey(offerPrefill) };
+    if (appliedOfferKey.current && handoffApplied(appliedOfferKey.current as typeof key, key)) return;
     appliedOfferKey.current = key;
     const resolved = resolvePrefill(offerPrefill, rankings, allPicks);
     setSendIds(resolved.send);
@@ -350,8 +459,8 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     setReceivePicks(resolved.receivePicks);
     const owner = otherTeams.find((team) => resolved.receive.some((p) => team.playerIds.has(p.player_id)));
     if (owner) setSelectedTeamId(owner.rosterId);
-    setVerdict(null);
-  }, [loading, offerPrefill, rankings, allPicks, otherTeams]);
+    clearVerdict();
+  }, [loading, offerPrefill, presetToken, rankings, allPicks, otherTeams, clearVerdict]);
 
   const hasAnyAssets =
     sendIds.length > 0 || receiveIds.length > 0 || sendPicks.length > 0 || receivePicks.length > 0;
@@ -404,7 +513,8 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
       setReceiveIds(players);
       setReceivePicks(pickList);
     }
-    setVerdict(null);
+    clearVerdict();
+    setHeldNote('');
     setSheetSide(null);
   };
 
@@ -416,7 +526,8 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
       setReceiveIds((prev) => prev.filter((p) => p.player_id !== id));
       setReceivePicks((prev) => prev.filter((p) => p.pick_id !== id));
     }
-    setVerdict(null);
+    clearVerdict();
+    setHeldNote('');
   };
 
   const applyCounterAction = () => {
@@ -441,7 +552,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
       if (!player) return;
       setReceiveIds((prev) => (prev.some((p) => p.player_id === player.player_id) ? prev : [...prev, player]));
     }
-    setVerdict(null);
+    clearVerdict();
   };
 
   // Quick Compare's instant readout — receive-side total minus send-side
@@ -485,6 +596,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   const receiveScaleAssets = [...receiveIds.map(scalePlayer), ...receivePicks.map(scalePick)];
   const canAnalyze = hasAnyAssets;
   const analyzeLabel = 'Analyze';
+  const lensLabel = LENS_LABELS.find((o) => o.value === lens)?.label ?? 'Dynasty';
 
   // An answer only applies to the exact trade, stance and lens it was asked about: any edit retires the outstanding request.
   const analyzeGate = useLatestGate();
@@ -533,7 +645,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
       } else {
         const wall = limitWallForReason(result.reason, { info: result.limit, isGuest });
         if (wall) setLimitWall(wall);
-        else setAnalyzeError(NOT_READY_MESSAGES[result.reason] ?? 'Could not analyze this trade.');
+        else setAnalyzeError(tradeAnalyzerReasonMessage(result.reason) ?? NOT_READY_MESSAGES[result.reason] ?? 'Could not analyze this trade.');
       }
     } catch (err) {
       if (isCurrent()) setAnalyzeError(toUserErrorMessage(err, 'Could not analyze this trade.'));
@@ -542,14 +654,17 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     }
   };
 
-  if (loading) {
+  // Values on screen belong to the league and lens they were read for; while another lens is still loading they are not shown
+  // under the new lens's label (a failed read of it falls through to the error below).
+  const valuesAreForAnotherLens = lensReady && loadedFor.current !== `${leagueId}:${lens}` && !error;
+  if (loading || valuesAreForAnotherLens) {
     return <SkeletonPage label="Trade Analyzer" layout="detail" family="trades" />;
   }
 
-  if (error) {
+  if (error && loadedAt.current === 0) {
     return (
       <View style={styles.center}>
-        <ErrorState title="Couldn't load the trade analyzer" message={error} />
+        <ErrorState title="Couldn't load the trade analyzer" message={error} onRetry={reload} />
       </View>
     );
   }
@@ -557,13 +672,20 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   if (notReadyReason) {
     return (
       <View style={styles.center}>
-        <EmptyState icon="time-outline" title="Not ready yet" subtitle={NOT_READY_MESSAGES[notReadyReason] ?? "Couldn't verify your roster in this league."} />
+        {refreshFailed ? <RefreshFailedStrip onRetry={reload} /> : null}
+        <NotReadyState
+          reason={notReadyReason}
+          message={tradeAnalyzerReasonMessage(notReadyReason) ?? NOT_READY_MESSAGES[notReadyReason] ?? "Couldn't verify your roster in this league."}
+          onRetry={reload}
+        />
       </View>
     );
   }
 
   const header = (
     <View>
+      {refreshFailed ? <RefreshFailedStrip onRetry={reload} /> : null}
+      {quickMode ? null : <StanceUnreadStrip leagueId={leagueId} />}
       <SectionHeading
         title={quickMode ? 'Quick Compare' : 'Trade Analyzer'}
         info={
@@ -571,7 +693,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
             label={quickMode ? 'Quick Compare' : 'the Trade Analyzer'}
             lines={[
               quickMode
-                ? `Raw asset value only: ${leagueName}'s "Dynasty" valuations. Doesn't yet weigh roster fit or strategy, unlike the full Trade Analyzer.`
+                ? `Raw asset value only: ${leagueName}'s "${lensLabel}" valuations. Does not weigh roster fit or strategy, unlike the full Trade Analyzer.`
                 : `The real accept / decline / counter verdict for ${leagueName}. Weighs asset value, starting lineup impact, roster needs, age, draft capital, and injury risk.`,
             ]}
           />
@@ -601,7 +723,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
               accessibilityRole="button"
               accessibilityState={{ selected: selectedTeamId === ALL_TEAMS_ID }}
               style={[styles.pill, selectedTeamId === ALL_TEAMS_ID && styles.pillActive]}
-              onPress={() => setSelectedTeamId(ALL_TEAMS_ID)}
+              onPress={() => choosePartner(ALL_TEAMS_ID)}
             >
               <AppText style={[styles.pillText, selectedTeamId === ALL_TEAMS_ID && styles.pillTextActive]}>Any team</AppText>
             </PressableScale>
@@ -611,7 +733,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
                 accessibilityState={{ selected: selectedTeamId === team.rosterId }}
                 key={team.rosterId}
                 style={[styles.teamPill, selectedTeamId === team.rosterId && styles.pillActive]}
-                onPress={() => setSelectedTeamId(team.rosterId)}
+                onPress={() => choosePartner(team.rosterId)}
               >
                 {/* team-tap-exempt: a partner picker pill, tapping selects the trade partner (picker rule); the selected team's sheet opens from the link below */}
                 <TeamAvatar avatarId={team.avatarId} name={team.ownerName} size={16} />
@@ -635,6 +757,8 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
           ) : null}
         </View>
       ) : null}
+
+      {heldNote ? <AppText style={styles.planningNote}>{heldNote}</AppText> : null}
 
       {verdict && !quickMode && !multiMode ? (
         <TradeVerdictHero
@@ -764,9 +888,10 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
       ...otherTeams.map((team) => ({ rosterId: team.rosterId, name: team.teamName, avatarId: team.avatarId, playerIds: team.playerIds })),
     ];
     return (
-      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoid style={styles.root}>
         <GridBackground />
         <ScrollView {...FOOTER_SCROLL}
+          ref={scrollRef}
           style={styles.container}
           contentContainerStyle={[styles.resultsList, { paddingBottom: orbClearance }]}
           keyboardShouldPersistTaps="handled"
@@ -798,17 +923,15 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
           />
           <ValuesCredit />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAvoid style={styles.root}>
       <GridBackground />
       <ScrollView {...FOOTER_SCROLL}
+        ref={scrollRef}
         style={styles.container}
         contentContainerStyle={[styles.resultsList, { paddingBottom: !quickMode && canAnalyze ? spacing.lg : orbClearance }]}
         keyboardShouldPersistTaps="handled"
@@ -845,7 +968,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
           }
         />
       ) : null}
-    </KeyboardAvoidingView>
+    </KeyboardAvoid>
   );
 }
 
@@ -1022,6 +1145,8 @@ function VerdictCard({
 
       <NextSteps title="Want other options?" steps={['trade-finder', 'trade-hub']} leagueId={leagueId} leagueName={leagueName} />
 
+      <AppText style={styles.replyNote}>Reply to your partner directly. There is no in-app accept.</AppText>
+
       <TradeSharePreviewModal
         visible={shareOpen}
         onClose={() => setShareOpen(false)}
@@ -1056,6 +1181,7 @@ function createStyles(colors: ThemeColors) {
     verdictBody: { gap: spacing.sm, marginBottom: spacing.md },
     verdictActions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch' },
     verdictAction: { flex: 1, minWidth: 0 },
+  replyNote: { fontSize: FS.caption, color: colors.textSecondary },
   root: { flex: 1, backgroundColor: 'transparent' },
   container: { flex: 1, backgroundColor: 'transparent', padding: spacing.lg },
   center: {
@@ -1098,8 +1224,10 @@ function createStyles(colors: ThemeColors) {
   },
   partnerBlock: { marginBottom: spacing.sm, gap: spacing.xs },
   partnerLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
-  partnerRow: { flexDirection: 'row', gap: spacing.xs, paddingVertical: 2 },
+  partnerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: 2 },
   pill: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: spacing.sm,
     paddingVertical: 6,
     borderRadius: radii.pill,
@@ -1111,6 +1239,7 @@ function createStyles(colors: ThemeColors) {
   // show next to the owner name — "All Teams" keeps the plain `pill` style
   // since it has no single team/avatar to show.
   teamPill: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -1155,7 +1284,7 @@ function createStyles(colors: ThemeColors) {
     gap: 6,
     alignSelf: 'flex-start',
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: spacing.xs,
     borderRadius: radii.pill,
     marginBottom: spacing.sm,
   },
@@ -1168,7 +1297,7 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: spacing.xs,
     borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.glassBorder,

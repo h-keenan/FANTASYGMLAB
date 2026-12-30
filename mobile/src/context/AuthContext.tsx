@@ -30,6 +30,7 @@ import {
   type AuthResult,
 } from '../lib/guestConversion';
 import { clearAuthenticatedQueryCache } from '../lib/queryClient';
+import { EXISTING_ACCOUNT_MESSAGE, normalizeEmail } from '../lib/emailSignIn';
 import { purgeAccountStorage, userStorage } from '../lib/userStorage';
 import { isForcedSignOut } from '../lib/sessionEnded';
 import { identifyRevenueCatUser, signOutRevenueCatUser } from '../lib/revenuecat';
@@ -46,7 +47,7 @@ interface AuthContextValue {
   session: Session | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUp: (email: string, password: string) => Promise<{ error: string | null }>;
+  signUp: (email: string, password: string) => Promise<{ error: string | null; signedIn?: boolean }>;
   /**
    * Requests a Supabase password-recovery email. No redirectTo override is
    * passed, so the recovery link uses the project's default Site URL — the
@@ -164,7 +165,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       lastHandledUserIdRef.current = await readStoredAuthScopeUserId(AsyncStorage);
       if (!isMounted) return;
 
-      const { data } = await supabase.auth.getSession();
+      // A rejected read is a signed-out start, never a loading state that never ends.
+      const data = await supabase.auth.getSession().then(
+        (r) => r.data,
+        () => ({ session: null }),
+      );
       if (!isMounted) return;
       const nextUserId = data.session?.user?.id ?? null;
       await handleAuthenticatedUserId(nextUserId);
@@ -248,13 +253,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       session,
       loading,
-      signIn: async (email, password) => {
+      signIn: async (rawEmail, password) => {
+        const email = normalizeEmail(rawEmail);
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         // Same login_completed as web's signIn (password sign-ins only; no-op while analytics is off).
         if (!error) trackLoginCompleted();
         return { error: error?.message ?? null };
       },
-      signUp: async (email, password) => {
+      signUp: async (rawEmail, password) => {
+        const email = normalizeEmail(rawEmail);
         // Without this, Supabase's confirmation link falls back to the
         // project's Site URL — the web app — which is a confusing surface
         // switch for someone who started signing up on mobile. This at
@@ -268,13 +275,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Same as web's signUp: a confirmation email pending is signup_started (an auto-confirmed session reports
         // signup_completed through detectAccountEvent), and Supabase's empty-identities reply means the account
         // already existed, which is not a new signup.
-        if (!error && !data.session && !(data.user && data.user.identities && data.user.identities.length === 0)) {
+        const alreadyExists = Boolean(data?.user && data.user.identities && data.user.identities.length === 0);
+        if (!error && !data.session && !alreadyExists) {
           trackSignupStarted();
         }
-        return { error: error?.message ?? null };
+        // An existing account answers with no error, no session and no email: say so (web's wording) instead of "check your email".
+        if (alreadyExists) return { error: EXISTING_ACCOUNT_MESSAGE, signedIn: false };
+        return { error: error?.message ?? null, signedIn: Boolean(data?.session) };
       },
-      resetPassword: async (email) => {
-        const { error } = await supabase.auth.resetPasswordForEmail(email);
+      resetPassword: async (rawEmail) => {
+        const { error } = await supabase.auth.resetPasswordForEmail(normalizeEmail(rawEmail));
         return { error: error?.message ?? null };
       },
       isGuest: canConvertGuestToAccount(session),

@@ -20,6 +20,7 @@ import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from './si
 import type { SimForecastResponse } from './simPresentation';
 import type { CandidateCompare, MoveRange } from './startSitRange';
 import type { OpponentProfileResponse } from './opponentProfile';
+import type { AgeCheckEnvelope, FriendCreateBody, FriendEnvelope, FriendOptions, FriendPreview, FriendReportBody, LearnProgressEnvelope } from './friendLeagues';
 import { env } from './env';
 import { maskShowcaseFields, setShowcaseModeEnabled, unmaskShowcaseFields } from './showcaseMode';
 import { withBackgroundRetry } from './backgroundRetry';
@@ -446,12 +447,18 @@ export interface TeamRanking {
   power_score?: number | null;
   franchise_rank: number | null;
   franchise_rank_tied: boolean;
+  franchise_score?: number | null;
   draft_capital_rank: number | null;
   draft_capital_rank_tied: boolean;
+  draft_capital_score?: number | null;
+  pick_count?: number | null;
+  first_rounders?: number | null;
   starter_rank: number | null;
   starter_rank_tied: boolean;
+  starter_score?: number | null;
   bench_rank: number | null;
   bench_rank_tied: boolean;
+  bench_score?: number | null;
   age_rank: number | null;
   age_rank_tied: boolean;
   average_age: number | null;
@@ -4708,9 +4715,9 @@ export const api = {
     authorizedFetch<LeagueTeamProfilesResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/team-profiles`,
     ).then(normalizeLeagueTeamProfiles),
-  getLeagueTeamRankings: (leagueId: string) =>
+  getLeagueTeamRankings: (leagueId: string, options: { lens: ValuationLens }) =>
     authorizedFetch<LeagueTeamRankingsResponse>(
-      `/v1/leagues/${encodeURIComponent(leagueId)}/team-rankings`,
+      `/v1/leagues/${encodeURIComponent(leagueId)}/team-rankings?lens=${encodeURIComponent(options.lens)}`,
     ),
   getManagerTendencies: (leagueId: string) =>
     authorizedFetch<ManagerTendenciesSummaryResponse>(
@@ -4728,7 +4735,7 @@ export const api = {
     authorizedFetch<OpponentProfileResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/teams/${encodeURIComponent(String(rosterId))}/profile`,
     ),
-  getLeaguePlayoffOdds: (leagueId: string, options?: { lens?: ValuationLens }) => {
+  getLeaguePlayoffOdds: (leagueId: string, options: { lens: ValuationLens }) => {
     const params = new URLSearchParams();
     if (options?.lens) params.set('lens', options.lens);
     const query = params.toString();
@@ -4741,7 +4748,7 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/commissioner/integrity?draft_order=${encodeURIComponent(draftOrder)}`,
     ).then(normalizeCommissionerIntegrity),
   // Lineup check: every team's set lineup vs best lineup this week (Pro).
-  getCommissionerLineups: (leagueId: string, lens: string = 'Dynasty') =>
+  getCommissionerLineups: (leagueId: string, lens: string) =>
     authorizedFetch<CommissionerLineupsResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/commissioner/lineups?lens=${encodeURIComponent(lens)}`,
     ).then(normalizeCommissionerLineups),
@@ -4753,14 +4760,17 @@ export const api = {
   // Trade veto calculator: a POST that grades a proposed trade on demand (not cacheable).
   postCommissionerVetoCheck: (leagueId: string, body: VetoCheckRequest) =>
     authorizedPost<VetoCheckResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/commissioner/veto-check`, body),
-  getGamesSeasonSim: (leagueId: string) =>
-    authorizedFetch<GamesSeasonSimResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/games/season-sim`),
-  postTradeOddsEffect: (leagueId: string, packages: TradeOddsPackageRequest[]) =>
+  getGamesSeasonSim: (leagueId: string, options: { lens: ValuationLens }) =>
+    authorizedFetch<GamesSeasonSimResponse>(
+      `/v1/leagues/${encodeURIComponent(leagueId)}/games/season-sim?lens=${encodeURIComponent(options.lens)}`,
+    ),
+  postTradeOddsEffect: (leagueId: string, packages: TradeOddsPackageRequest[], options: { lens: ValuationLens }) =>
     authorizedPost<TradeOddsEffectResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/trade-odds-effect`, {
       packages,
+      lens: options.lens,
     }),
-  postGamesWhatIf: (leagueId: string, body: { add: string[]; drop: string[] }) =>
-    authorizedPost<GamesWhatIfResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/games/season-sim/what-if`, body),
+  postGamesWhatIf: (leagueId: string, body: { add: string[]; drop: string[] }, options: { lens: ValuationLens }) =>
+    authorizedPost<GamesWhatIfResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/games/season-sim/what-if?lens=${encodeURIComponent(options.lens)}`, body),
   getGamesPickem: (leagueId: string, week?: number) =>
     authorizedFetch<GamesPickemResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/games/pickem${week ? `?week=${week}` : ''}`,
@@ -4795,6 +4805,41 @@ export const api = {
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/enter`, { method: "POST", jsonBody: {} }),
   deleteSimLobby: (code: string) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`, { method: "DELETE" }),
+  // Friends leagues (the beginner path): modules/sim/friends.py. Every answer is 200 with `ok` and a `reason`; production answers
+  // `friend_leagues_unavailable` until the feature is on, and the screens then show nothing new.
+  getFriendOptions: () => authorizedRequest<FriendOptions>("/v1/sim/friend-leagues/options"),
+  getMyFriendLeagues: () => authorizedRequest<FriendEnvelope>("/v1/sim/friend-leagues/mine"),
+  createFriendLeague: (body: FriendCreateBody) => authorizedRequest<FriendEnvelope>("/v1/sim/friend-leagues", { method: "POST", jsonBody: body }),
+  getFriendLeague: (code: string) => authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}`),
+  joinFriendLeague: (code: string, body: { team_name?: string; fav_team?: string }) =>
+    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/join`, { method: "POST", jsonBody: body }),
+  leaveFriendLeague: (code: string) =>
+    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/leave`, { method: "POST", jsonBody: {} }),
+  closeFriendLeague: (code: string) => authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}`, { method: "DELETE" }),
+  removeFriendMember: (code: string, seat: number) =>
+    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/members/${seat}`, { method: "DELETE" }),
+  practiceFriendLeague: (code: string) =>
+    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/practice`, { method: "POST", jsonBody: {} }),
+  reportFriendLeague: (code: string, body: FriendReportBody) =>
+    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/report`, { method: "POST", jsonBody: body }),
+  blockFriendMember: (code: string, seat: number) =>
+    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/blocks/${seat}`, { method: "POST", jsonBody: {} }),
+  unblockFriendMember: (code: string, seat: number) =>
+    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/blocks/${seat}`, { method: "DELETE" }),
+  // Only the month and year are sent. The server stores the result (13 or older, or not), never the birthday.
+  postAgeCheck: (body: { birth_month: number; birth_year: number }) => authorizedRequest<AgeCheckEnvelope>("/v1/sim/age-check", { method: "POST", jsonBody: body }),
+  getLearnProgress: () => authorizedRequest<LearnProgressEnvelope>("/v1/sim/learn-progress"),
+  putLearnProgress: (lessonKey: string) => authorizedRequest<LearnProgressEnvelope>("/v1/sim/learn-progress", { method: "PUT", jsonBody: { lesson_key: lessonKey } }),
+  // The logged-out invite page: no sign-in, rate limited per address by the server. Never throws; a failure is a reason.
+  previewFriendLeague: async (code: string): Promise<FriendPreview> => {
+    try {
+      const response = await fetch(`${env.apiBaseUrl}/v1/sim/friend-leagues/preview/${encodeURIComponent(code)}`);
+      const body = (await response.json()) as FriendPreview;
+      return body && typeof body === "object" && "ok" in body ? body : { ok: false, reason: "network" };
+    } catch {
+      return { ok: false, reason: "network" };
+    }
+  },
   getSimGameOptions: () => authorizedRequest<SimGameTypes.SimGameOptionsResponse>("/v1/sim/games/options"),
   getSimLeagueTeams: (leagueId: string) =>
     authorizedRequest<SimGameTypes.SimLeagueTeamsResponse>(`/v1/sim/games/league-teams?league_id=${encodeURIComponent(leagueId)}`),
@@ -4886,7 +4931,7 @@ export const api = {
   startSimSeason: (gameId: string) =>
     authorizedRequest<SimGameTypes.SimGameResponse>(simDynastyPaths(gameId).startSeason, { method: "POST", jsonBody: {} }),
   getSimDynasty: (gameId: string) => authorizedRequest<SimGameTypes.SimDynastyResponse>(simDynastyPaths(gameId).dynasty),
-  getLeagueDraftCenter: (leagueId: string, options?: { lens?: ValuationLens }) => {
+  getLeagueDraftCenter: (leagueId: string, options: { lens: ValuationLens }) => {
     const params = new URLSearchParams();
     if (options?.lens) params.set('lens', options.lens);
     const query = params.toString();
@@ -4894,7 +4939,7 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/draft-center${query ? `?${query}` : ''}`,
     );
   },
-  getLeagueMyTeam: (leagueId: string, options?: { lens?: ValuationLens }) => {
+  getLeagueMyTeam: (leagueId: string, options: { lens: ValuationLens }) => {
     const params = new URLSearchParams();
     if (options?.lens) params.set('lens', options.lens);
     const query = params.toString();
@@ -4902,7 +4947,7 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/my-team${query ? `?${query}` : ''}`,
     );
   },
-  getLeagueMyTeamNeeds: (leagueId: string, options?: { lens?: ValuationLens }) => {
+  getLeagueMyTeamNeeds: (leagueId: string, options: { lens: ValuationLens }) => {
     const params = new URLSearchParams();
     if (options?.lens) params.set('lens', options.lens);
     const query = params.toString();
@@ -4910,7 +4955,7 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/my-team-needs${query ? `?${query}` : ''}`,
     );
   },
-  getLeagueGuillotine: (leagueId: string, options?: { lens?: ValuationLens }) => {
+  getLeagueGuillotine: (leagueId: string, options: { lens: ValuationLens }) => {
     const params = new URLSearchParams();
     if (options?.lens) params.set('lens', options.lens);
     const query = params.toString();
@@ -4923,7 +4968,7 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/league-type`,
       { league_type: leagueType },
     ),
-  getLeagueKeepers: (leagueId: string, options?: { lens?: ValuationLens }) => {
+  getLeagueKeepers: (leagueId: string, options: { lens: ValuationLens }) => {
     const params = new URLSearchParams();
     if (options?.lens) params.set('lens', options.lens);
     const query = params.toString();
@@ -4938,7 +4983,7 @@ export const api = {
     ),
   getLiveActivity: (leagueId: string) =>
     authorizedFetch<LiveActivitySnapshot>(`/v1/leagues/${encodeURIComponent(leagueId)}/live-activity`),
-  getLeagueMatchup: (leagueId: string, options?: { lens?: ValuationLens }) => {
+  getLeagueMatchup: (leagueId: string, options: { lens: ValuationLens }) => {
     const params = new URLSearchParams();
     if (options?.lens) params.set('lens', options.lens);
     const query = params.toString();
@@ -4954,7 +4999,7 @@ export const api = {
     authorizedFetch<LeagueIdpValuesResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/idp/values${options.includeBelow ? '?include_below=true' : ''}`,
     ),
-  getLeagueRankings: (leagueId: string, options?: { lens?: ValuationLens; limit?: number }) => {
+  getLeagueRankings: (leagueId: string, options: { lens: ValuationLens; limit?: number }) => {
     const params = new URLSearchParams();
     if (options?.lens) params.set('lens', options.lens);
     params.set('limit', String(options?.limit ?? 300));
@@ -4964,7 +5009,7 @@ export const api = {
   },
   // Name search over the FULL valued pool (not the top-300 rankings window) so a
   // low-value rookie/backup is still findable. Same row shape as getLeagueRankings.
-  searchLeaguePlayers: (leagueId: string, query: string, options?: { lens?: ValuationLens; limit?: number; availableOnly?: boolean }) => {
+  searchLeaguePlayers: (leagueId: string, query: string, options: { lens: ValuationLens; limit?: number; availableOnly?: boolean }) => {
     const params = new URLSearchParams();
     params.set('q', query);
     if (options?.availableOnly) params.set('available_only', 'true');
@@ -4977,7 +5022,7 @@ export const api = {
   // Exact id lookup over the same full pool (max 25 ids, request order, unknown
   // ids omitted), for ids that arrive via deep links/prefills and may be ranked
   // below the getLeagueRankings window. Same row shape as searchLeaguePlayers.
-  getLeaguePlayersByIds: (leagueId: string, ids: string[], options?: { lens?: ValuationLens }) => {
+  getLeaguePlayersByIds: (leagueId: string, ids: string[], options: { lens: ValuationLens }) => {
     const params = new URLSearchParams();
     params.set('ids', ids.join(','));
     if (options?.lens) params.set('lens', options.lens);
@@ -4985,7 +5030,7 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/players/search?${params.toString()}`,
     ).then(normalizeLeagueRankings);
   },
-  getPlayerRankInLeague: (leagueId: string, playerId: string, options?: { lens?: ValuationLens }) => {
+  getPlayerRankInLeague: (leagueId: string, playerId: string, options: { lens: ValuationLens }) => {
     const params = new URLSearchParams();
     if (options?.lens) params.set('lens', options.lens);
     const query = params.toString();
@@ -4993,7 +5038,7 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/players/${encodeURIComponent(playerId)}/rank${query ? `?${query}` : ''}`,
     );
   },
-  getLeagueWaivers: (leagueId: string, options?: { lens?: ValuationLens; limit?: number }) => {
+  getLeagueWaivers: (leagueId: string, options: { lens: ValuationLens; limit?: number }) => {
     const params = new URLSearchParams();
     if (options?.lens) params.set('lens', options.lens);
     if (options?.limit) params.set('limit', String(options.limit));
@@ -5033,9 +5078,9 @@ export const api = {
     ),
   // `deferTradeIdeas` is the progressive first call: same payload minus the
   // (expensive) Top Trade Opportunity tile. Follow it with the plain call.
-  getLeagueDashboard: (leagueId: string, options?: { deferTradeIdeas?: boolean }) =>
+  getLeagueDashboard: (leagueId: string, options: { lens: ValuationLens; deferTradeIdeas?: boolean }) =>
     authorizedFetch<DashboardResponse>(
-      `/v1/leagues/${encodeURIComponent(leagueId)}/dashboard${options?.deferTradeIdeas ? '?defer_trade_ideas=true' : ''}`,
+      `/v1/leagues/${encodeURIComponent(leagueId)}/dashboard?lens=${encodeURIComponent(options.lens)}${options.deferTradeIdeas ? '&defer_trade_ideas=true' : ''}`,
     ),
   // "Guess the Player" mini-game (coridian_, 2026-10-19) — league-
   // independent, one shared daily pick for every signed-in user, so it
@@ -5086,7 +5131,7 @@ export const api = {
     leagueId: string,
     strategy: TeamStrategy | 'auto' = 'retool',
     adUnlocks = 0,
-    lens: ValuationLens = 'Dynasty',
+    lens: ValuationLens,
   ) =>
     authorizedFetch<TradeHubResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/trade-hub?strategy=${strategy}&ad_unlocks=${adUnlocks}&lens=${encodeURIComponent(lens)}`,
@@ -5098,7 +5143,7 @@ export const api = {
     leagueId: string,
     playerIds: string[],
     strategy: TeamStrategy = 'retool',
-    lens: ValuationLens = 'Dynasty',
+    lens: ValuationLens,
     /** Draft picks: `pickIds` are the caller's own DraftPickAsset.pick_id
      * values to offer (a picks-only selection is valid); `returnPicks` keeps
      * only packages that bring a partner pick back. */
@@ -5108,7 +5153,7 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/trade-finder?player_ids=${encodeURIComponent(playerIds.join(','))}&strategy=${strategy}&lens=${encodeURIComponent(lens)}${options.pickIds && options.pickIds.length > 0 ? `&pick_ids=${encodeURIComponent(options.pickIds.join(','))}` : ''}${options.returnPicks ? '&return_picks=true' : ''}${options.returnPlayers ? '&return_players=true' : ''}`,
     ),
   /** "Build an offer": 2-3 built packages to get a player off another team. Pro. */
-  getTradeTargetOffers: (leagueId: string, playerId: string, lens: ValuationLens = 'Dynasty') =>
+  getTradeTargetOffers: (leagueId: string, playerId: string, lens: ValuationLens) =>
     authorizedFetch<TradeTargetResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/trade-target?player_id=${encodeURIComponent(playerId)}&strategy=auto&lens=${encodeURIComponent(lens)}`,
     ),
@@ -5116,16 +5161,16 @@ export const api = {
     leagueId: string,
     options: {
       strategy?: TeamStrategy;
-      lens?: ValuationLens;
+      lens: ValuationLens;
       cursor?: number;
       pageSize?: number;
       shownCount?: number;
       adUnlocks?: number;
-    } = {},
+    },
   ) => {
     const params = new URLSearchParams({
       strategy: options.strategy ?? 'retool',
-      lens: options.lens ?? 'Dynasty',
+      lens: options.lens,
       cursor: String(options.cursor ?? 0),
       page_size: String(options.pageSize ?? 3),
       shown_count: String(options.shownCount ?? 0),
@@ -5262,7 +5307,7 @@ export const api = {
       moment_key: momentKey,
       action,
     }),
-  getGmPlan: (leagueId: string, options?: { lens?: ValuationLens }) => {
+  getGmPlan: (leagueId: string, options: { lens: ValuationLens }) => {
     const params = new URLSearchParams();
     if (options?.lens) params.set('lens', options.lens);
     const query = params.toString();
@@ -5350,7 +5395,7 @@ export const api = {
       sendPickIds?: string[];
       receivePickIds?: string[];
       strategy?: TeamStrategy;
-      lens?: ValuationLens;
+      lens: ValuationLens;
       partnerRosterId?: string;
     },
   ) =>
@@ -5360,11 +5405,11 @@ export const api = {
       send_pick_ids: body.sendPickIds ?? [],
       receive_pick_ids: body.receivePickIds ?? [],
       strategy: body.strategy ?? 'retool',
-      lens: body.lens ?? 'Dynasty',
+      lens: body.lens,
       partner_roster_id: body.partnerRosterId ?? '',
     }),
   // 3-team trade ideas (Pro; Free gets a locked count).
-  getMultiTeamTradeIdeas: (leagueId: string, lens: ValuationLens = 'Dynasty') =>
+  getMultiTeamTradeIdeas: (leagueId: string, lens: ValuationLens) =>
     authorizedRequest<MultiTeamIdeasResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/trade-ideas/multi?lens=${encodeURIComponent(lens)}`,
     ),
@@ -5373,7 +5418,7 @@ export const api = {
   // safe to retry even though it is a POST.
   postMultiTeamTradeAnalyzer: (
     leagueId: string,
-    body: { transfers: MultiTransfer[]; perspectiveRosterId?: string; lens?: ValuationLens },
+    body: { transfers: MultiTransfer[]; perspectiveRosterId?: string; lens: ValuationLens },
   ) =>
     authorizedRequest<MultiTeamTradeResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/trade-analyzer/multi`, {
       method: 'POST',
@@ -5381,10 +5426,10 @@ export const api = {
       jsonBody: {
         transfers: body.transfers,
         perspective_roster_id: body.perspectiveRosterId ?? '',
-        lens: body.lens ?? 'Dynasty',
+        lens: body.lens,
       },
     }),
-  getLeagueDraftPicks: (leagueId: string, options?: { lens?: ValuationLens }) => {
+  getLeagueDraftPicks: (leagueId: string, options: { lens: ValuationLens }) => {
     const params = new URLSearchParams();
     if (options?.lens) params.set('lens', options.lens);
     const query = params.toString();
@@ -5509,7 +5554,7 @@ export const api = {
     ),
   getLiveDraftDiscovery: (leagueId: string) =>
     authorizedFetch<LiveDraftDiscoveryResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/live-draft`),
-  getLiveDraftState: (leagueId: string, draftId: string, lens: ValuationLens = 'Dynasty') =>
+  getLiveDraftState: (leagueId: string, draftId: string, lens: ValuationLens) =>
     authorizedFetch<LiveDraftStateResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/live-draft/${encodeURIComponent(draftId)}?lens=${encodeURIComponent(lens)}`,
     ),
@@ -5525,7 +5570,7 @@ export const api = {
       receivePickKeys?: string[];
       sendPlayerIds?: string[];
       receivePlayerIds?: string[];
-      lens?: ValuationLens;
+      lens: ValuationLens;
     },
   ) =>
     authorizedPost<LiveDraftTradeEvaluatorResponse>(
@@ -5535,7 +5580,7 @@ export const api = {
         receive_pick_keys: body.receivePickKeys ?? [],
         send_player_ids: body.sendPlayerIds ?? [],
         receive_player_ids: body.receivePlayerIds ?? [],
-        lens: body.lens ?? 'Dynasty',
+        lens: body.lens,
       },
     ),
   /** Founder-only product analytics. The server enforces the real

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { applySwap, emptySlotsOf, plannerBase, sleeperLeagueUrl, slotIndexFor, winPercent } from './matchupPlanner.ts';
+import { applySwap, emptySlotsOf, plannerBase, slotIndexFor, winPercent } from './matchupPlanner.ts';
+import { leaguePlatformUrl } from './leaguePlatform.ts';
 
 const player = (id: string, slot: string) => ({ player_id: id, slot, name: id }) as never;
 
@@ -63,5 +64,5 @@ test('finds lineup indexes and formats win percent and the Sleeper link', () => 
   assert.equal(slotIndexFor(slots, 'empty', 'FLEX', 1), 2);
   assert.equal(winPercent({ available: true, probability: 0.644 }), 64);
   assert.equal(winPercent({ available: false }), null);
-  assert.equal(sleeperLeagueUrl('123'), 'https://sleeper.com/leagues/123');
+  assert.equal(leaguePlatformUrl('123'), 'https://sleeper.com/leagues/123');
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { useEffect, useState } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
@@ -52,7 +53,7 @@ function LoadedRecap({ league, recapsTab, week }: { league: { leagueId: string; 
         if (!cancelled) setRecap(result);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load League Recaps.");
+        if (!cancelled) setError(toUserErrorMessage(err, "Could not load League Recaps."));
       });
     return () => {
       cancelled = true;

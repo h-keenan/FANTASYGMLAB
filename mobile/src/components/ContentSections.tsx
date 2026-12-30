@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
-import GlassPanel from './GlassPanel';
+import GlassCard from './GlassCard';
 import { ExpandRow } from './ExpandRow';
 import { legalSectionIcon, splitBulletLeadIn } from '../lib/legalSections';
 
@@ -57,7 +57,7 @@ export default function ContentSections({ sections, collapsible = false }: { sec
     <>
       {sections.map((section, index) =>
         collapsible ? (
-          <GlassPanel key={section.title} style={styles.card}>
+          <GlassCard padding="none" key={section.title} style={styles.card}>
             <ExpandRow
               testID={`legal-section-${index}`}
               icon={legalSectionIcon(section.title)}
@@ -67,7 +67,7 @@ export default function ContentSections({ sections, collapsible = false }: { sec
             >
               <SectionBody section={section} styles={styles} />
             </ExpandRow>
-          </GlassPanel>
+          </GlassCard>
         ) : (
           <View key={section.title} style={styles.section}>
             <AppText style={styles.sectionTitle}>{section.title}</AppText>

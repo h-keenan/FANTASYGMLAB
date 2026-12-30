@@ -1,5 +1,6 @@
 // Pure presentation helpers for the Fantasy Sim draft room. Byte-identical in
 // web-next/src/lib and mobile/src/lib (scripts/check_lib_twins.mjs IDENTICAL).
+import { SIM_NEGATIVE_TONE } from "./simTone.ts";
 import { compactParts, type CompactPart } from "./compactModule";
 import { badgeFromTag, contextSuppressed, type BadgeInput, type BadgeKind } from "./playerBadges";
 import { playerSurname } from "./playerNameDisplay";
@@ -74,7 +75,7 @@ export interface SimDraftNeed {
 export function simDraftNeedPills(roster: Pick<SimGamePlayer, "pos">[], slots: SimSlot[]): SimDraftNeed[] {
   return simRosterNeeds(roster, slots).map((n) => ({
     ...n,
-    tone: n.starters === 0 ? "muted" : n.have === 0 ? "danger" : n.have < n.starters ? "warning" : "success",
+    tone: n.starters === 0 ? "muted" : n.have < n.starters ? SIM_NEGATIVE_TONE : "success",
   }));
 }
 
@@ -94,7 +95,7 @@ export function simDraftAdpDelta(adp: number | null | undefined, pickNo: number)
   const delta = Math.round(pickNo - adp);
   if (Math.abs(pickNo - adp) < 3) return null;
   // Taking a player whose ADP is earlier than the pick is value (steal).
-  return delta > 0 ? { delta, label: `+${delta}`, tone: "success" } : { delta, label: `${delta}`, tone: "danger" };
+  return delta > 0 ? { delta, label: `+${delta}`, tone: "success" } : { delta, label: `${delta}`, tone: SIM_NEGATIVE_TONE };
 }
 
 /**
@@ -231,6 +232,16 @@ export function simDraftBoardGrid(draft: Pick<SimDraftState, "order" | "picks" |
     );
   }
   return { teams, rows };
+}
+
+/** Row and column of a pick number on the grid (the pick on the clock, to scroll into view), or null when it is not on it. */
+export function simDraftGridFocus(grid: Pick<SimDraftGrid, "rows">, pickNo: number | null | undefined): { row: number; col: number } | null {
+  if (pickNo == null) return null;
+  for (let row = 0; row < grid.rows.length; row += 1) {
+    const col = grid.rows[row].findIndex((cell) => cell.pickNo === pickNo);
+    if (col >= 0) return { row, col };
+  }
+  return null;
 }
 
 /** "need RB/WR": the positions still short of their starter count, biggest hole first (at most three). Null when none. */

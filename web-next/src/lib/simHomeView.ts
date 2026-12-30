@@ -53,6 +53,11 @@ export interface SimStreak {
   words: string;
 }
 
+/** A streak in plain words: "Won 3 in a row" / "Lost 4 in a row" (never "-4 L streak"). */
+export function simStreakText(signed: number): string {
+  return `${signed > 0 ? "Won" : "Lost"} ${Math.abs(signed)} in a row`;
+}
+
 /** "W3" / "L2" (the engine's streak string) to a signed run. Runs under two are not a streak: null. */
 export function simParseStreak(raw: string | null | undefined): SimStreak | null {
   const m = /^\s*([WL])\s*(\d+)\s*$/i.exec(raw ?? "");
@@ -624,7 +629,8 @@ export function simOfferExpiry(expiresWeek: number, week: number): string {
 /** A short ppg/proj meta line for a face: "WR · 17.2 ppg" (falls back to the projection). */
 export function simFaceMeta(p: Pick<SimGamePlayer, "pos" | "ppg" | "projection" | "games">): string {
   if (typeof p.ppg === "number" && (p.games ?? 0) >= 1) return `${p.pos} · ${p.ppg.toFixed(1)} ppg`;
-  return `${p.pos} · ${(p.projection ?? 0).toFixed(1)} proj`;
+  // A missing projection is a dash, never a made-up 0.0.
+  return `${p.pos} · ${typeof p.projection === "number" ? p.projection.toFixed(1) : "-"} proj`;
 }
 
 /** The line above a team name on the Team tab: "Your team · Season 2" (the season only in a dynasty). */

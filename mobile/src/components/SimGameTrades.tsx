@@ -29,6 +29,7 @@ import { simTeamsByPower } from '../lib/simLeagueRosters';
 import { simGroupsToSheetItems } from '../lib/simTradeSheet';
 import { useSimLeagueRosters, type SimLeagueRostersState } from '../lib/useSimLeagueRosters';
 import { SimPlayerSheet } from './SimGamePlayers';
+import HoldWhileClosing from './HoldWhileClosing';
 import { SimMakeRoomSheet, type SimReserveState } from './SimGameReserves';
 import { selectedItems } from '../lib/tradeSheetPicker';
 import TradePickerSheet from './TradePickerSheet';
@@ -51,6 +52,8 @@ import {
   simSingletonMessage,
   SIM_KD_LOCKED_NOTE,
   simTradeClosedReason,
+  simSeedBlockedSide,
+  simTradeSideFullText,
   simCounterDeltaLine,
   simTradeKey,
   simTradePayload,
@@ -70,6 +73,7 @@ import {
 import type { ThemeColors } from '../theme';
 import { PresenceList, PresenceSwap } from './Presence';
 import TradeResolvedRow from './TradeResolvedRow';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 import { FS } from '../theme';
@@ -103,6 +107,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
   const [items, setItems] = useState<SimInboxItem[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<'accept' | 'decline' | null>(null);
   const [attempt, setAttempt] = useState(0);
   // Answered offers stay in the list a beat so the card can collapse into a "Trade completed" / "Declined" row (motion audit).
   const [resolved, setResolved] = useState<Record<string, SimResolvedOffer<SimInboxItem>>>({});
@@ -131,7 +136,9 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
     api
       .getSimInbox(gameId)
       .then((body) => {
-        if (!cancelled) setItems(body.items ?? []);
+        if (cancelled) return;
+        setItems(body.items ?? []);
+        setFailed(false);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -153,8 +160,10 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
     }
     if (spots === 1) {
       setBusyId(item.id);
+      setBusyAction('accept');
       const lineup = await api.getSimLineup(gameId).catch(() => null);
       setBusyId(null);
+      setBusyAction(null);
       if (!lineup?.slots) {
         ctx.notify('Could not load your roster. Try again.', 'danger');
         return;
@@ -169,13 +178,16 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
 
   async function respond(item: SimInboxItem, action: 'accept' | 'decline', room?: { make_room: string; make_room_to: SimMakeRoomTo }) {
     setBusyId(item.id);
+    setBusyAction(action);
     const at = Math.max(0, (items ?? []).findIndex((i) => i.id === item.id));
+    const before = items;
     if (action === 'decline') {
       setItems((prev) => (prev ? simWithout(prev, item.id) : prev)); // optimistic: a decline cannot fail the rules
       settleOffer(item, 'declined', at);
     }
     const body = await call(() => api.respondSimInbox(gameId, item.id, action, room));
     setBusyId(null);
+    setBusyAction(null);
     if (body) {
       if (action === 'accept') settleOffer(item, body.executed ? 'accepted' : 'declined', at);
       setItems(body.items ?? []);
@@ -184,7 +196,9 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
       void ctx.reloadGame();
     } else {
       unsettleOffer(item.id);
-      // offer_invalid and friends: refresh the list so the stale card goes away.
+      // The offer is still open: put it back right away (offline, a decline would otherwise make it vanish), then refresh the list
+      // so a card that really went stale (offer_invalid and friends) goes away.
+      if (action === 'decline' && before) setItems(before);
       api
         .getSimInbox(gameId)
         .then((b) => setItems(b.items ?? []))
@@ -192,7 +206,8 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
     }
   }
 
-  if (failed) {
+  // A failed re-read keeps the inbox on screen with a Retry strip; only with nothing loaded is it the error screen (lib/loadState.ts).
+  if (failed && !items) {
     return (
       <ErrorState
         title={SIM_LOAD_ERROR.inbox}
@@ -217,26 +232,29 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
   const me = teams?.find((t) => t.is_you);
   return (
     <View style={common.stack} accessibilityLabel="Trade offers">
-      {roomFor ? (
-        <SimMakeRoomSheet
-          incoming={roomFor.item.you_get.find((p) => !simIsPick(p)) as SimGamePlayer}
-          title="Make room for this trade"
-          blurb={`Your roster is full. Pick who to cut or move and the trade with ${roomFor.item.from.name} goes through at the same time.`}
-          roster={roomFor.roster}
-          state={roomFor.state}
-          onClose={() => setRoomFor(null)}
-          onPick={async (other, to) => {
-            const target = roomFor.item;
-            setRoomFor(null);
-            await respond(target, 'accept', { make_room: other.id, make_room_to: to });
-          }}
-        />
-      ) : null}
+      {failed ? <RefreshFailedStrip onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} /> : null}
+      <HoldWhileClosing>
+        {roomFor ? (
+          <SimMakeRoomSheet
+            incoming={roomFor.item.you_get.find((p) => !simIsPick(p)) as SimGamePlayer}
+            title="Make room for this trade"
+            blurb={`Your roster is full. Pick who to cut or move and the trade with ${roomFor.item.from.name} goes through at the same time.`}
+            roster={roomFor.roster}
+            state={roomFor.state}
+            onClose={() => setRoomFor(null)}
+            onPick={async (other, to) => {
+              const target = roomFor.item;
+              setRoomFor(null);
+              await respond(target, 'accept', { make_room: other.id, make_room_to: to });
+            }}
+          />
+        ) : null}
+      </HoldWhileClosing>
       <PresenceList
         items={shown}
         getKey={(item) => item.id}
         render={(item, index) => (
-          <MotionIn index={index} count={shown.length}><OfferCard item={item} ctx={ctx} me={me} partner={teams?.find((t) => t.team_id === item.from.team_id)} busy={busyId === item.id} canTrade={Boolean(ctx.game.can_trade)} roomSpots={spotsFor(item)} resolved={resolved[item.id]?.kind ?? null} onRespond={answer} onCounter={(o) => onCounterOffer(o.from.team_id, o.you_give.map((a) => a.id), o.you_get.map((a) => a.id))} /></MotionIn>
+          <MotionIn index={index} count={shown.length}><OfferCard item={item} ctx={ctx} me={me} partner={teams?.find((t) => t.team_id === item.from.team_id)} busy={busyId === item.id} busyAction={busyId === item.id ? busyAction : null} canTrade={Boolean(ctx.game.can_trade)} roomSpots={spotsFor(item)} resolved={resolved[item.id]?.kind ?? null} onRespond={answer} onCounter={(o) => onCounterOffer(o.from.team_id, o.you_give.map((a) => a.id), o.you_get.map((a) => a.id))} /></MotionIn>
         )}
       />
       <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />
@@ -245,7 +263,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
 }
 
 /** One AI offer: the shared offer card (faces, chips, Accept / Decline); an answered offer collapses into its "Trade completed" / "Declined" row. */
-function OfferCard({ item, busy, canTrade, roomSpots, resolved, onRespond, onCounter, ctx, me, partner }: { item: SimInboxItem; busy: boolean; canTrade: boolean; roomSpots: number; resolved: 'accepted' | 'declined' | null; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; onCounter: (item: SimInboxItem) => void; ctx: SimCtx; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam }) {
+function OfferCard({ item, busy, busyAction, canTrade, roomSpots, resolved, onRespond, onCounter, ctx, me, partner }: { item: SimInboxItem; busy: boolean; busyAction: 'accept' | 'decline' | null; canTrade: boolean; roomSpots: number; resolved: 'accepted' | 'declined' | null; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; onCounter: (item: SimInboxItem) => void; ctx: SimCtx; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam }) {
   const { colors } = useThemeMode();
   return (
     <FadeInView>
@@ -255,7 +273,7 @@ function OfferCard({ item, busy, canTrade, roomSpots, resolved, onRespond, onCou
           <TradeResolvedRow kind={resolved} label={resolved === 'accepted' ? `Trade completed with ${item.from.name}` : `Declined ${item.from.name}'s offer`} />
         </AccentCard>
       ) : (
-        <SimOfferCard item={item} week={ctx.game.week} me={me} partner={partner} busy={busy} canTrade={canTrade} roomSpots={roomSpots} onRespond={onRespond} onCounter={onCounter} onOpenPlayer={ctx.openPlayer} />
+        <SimOfferCard item={item} week={ctx.game.week} me={me} partner={partner} busy={busy} busyAction={busyAction} canTrade={canTrade} roomSpots={roomSpots} onRespond={onRespond} onCounter={onCounter} onOpenPlayer={ctx.openPlayer} />
       )}
       </PresenceSwap>
     </FadeInView>
@@ -305,14 +323,18 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const [draft, dispatch] = useReducer(simTradeReducer, SIM_TRADE_EMPTY);
   // A failed roster load must not leave the builder silently empty ("nothing to trade").
-  const [rosterFailed, setRosterFailed] = useState(false);
+  // Two reads, two flags: a failure of one never clears or hides the other, and data already on screen is kept.
+  const [mineFailed, setMineFailed] = useState(false);
+  const [partnerFailed, setPartnerFailed] = useState<string | null>(null);
   const [rosterAttempt, setRosterAttempt] = useState(0);
   const [partnerLoaded, setPartnerLoaded] = useState<{ partner: string; players: SimGamePlayer[] } | null>(null);
   const [mine, setMine] = useState<SimGamePlayer[]>([]);
   // The verdict is stored with the offer it answers, so a changed offer
   // never shows the old verdict.
   const [verdictFor, setVerdictFor] = useState<{ key: string; verdict: SimTradeVerdict | null } | null>(null);
-  const [previewing, setPreviewing] = useState(false);
+  // The offer a preview read is running for: the skeleton shows only while that is still the offer on screen, so changing or
+  // emptying the offer meanwhile never leaves it up.
+  const [previewFor, setPreviewFor] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sheetSide, setSheetSide] = useState<'give' | 'get' | null>(null);
   const [viewing, setViewing] = useState<SimGamePlayer | null>(null);
@@ -333,10 +355,10 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
       .then((b) => {
         if (cancelled) return;
         setMine([...(b.players ?? []), ...(b.ir ?? []), ...(b.taxi ?? [])]);
-        setRosterFailed(false);
+        setMineFailed(false);
       })
       .catch(() => {
-        if (!cancelled) setRosterFailed(true);
+        if (!cancelled) setMineFailed(true);
       });
     return () => {
       cancelled = true;
@@ -352,10 +374,10 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
       .then((b) => {
         if (cancelled) return;
         setPartnerLoaded({ partner: partnerId, players: [...(b.players ?? []), ...(b.ir ?? []), ...(b.taxi ?? [])] });
-        setRosterFailed(false);
+        setPartnerFailed(null);
       })
       .catch(() => {
-        if (!cancelled) setRosterFailed(true);
+        if (!cancelled) setPartnerFailed(partnerId);
       });
     return () => {
       cancelled = true;
@@ -366,8 +388,11 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
   // "Trade for him" from the Players tab: preselect the partner and the player.
   useEffect(() => {
     if (!seed) return;
+    // Adding to a side that is already full changes nothing, so say so instead of failing silently.
+    if (simSeedBlockedSide(draft, seed, maxPerSide)) ctx.notify(simTradeSideFullText(maxPerSide), 'warning');
     dispatch({ type: 'seed', seed, max: maxPerSide });
     onSeedUsed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seed, onSeedUsed, maxPerSide]);
 
   // Teams keep one kicker and one defense: say so as the offer is built (only when it really causes it), and do not ask the AI about a deal that cannot be sent.
@@ -381,10 +406,10 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
     if (!payload || closed || singletonMessage) return;
     let cancelled = false;
     const id = setTimeout(async () => {
-      setPreviewing(true);
+      setPreviewFor(key);
       const body = await call(() => api.previewSimTrade(gameId, payload));
       if (!cancelled) {
-        setPreviewing(false);
+        setPreviewFor((current) => (current === key ? null : current));
         setVerdictFor({ key, verdict: body?.verdict ?? null });
       }
     }, 300);
@@ -422,7 +447,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
           onRetryTeams();
         }} />;
   }
-  if (rosterFailed) {
+  if ((mineFailed && mine.length === 0) || (partnerFailed !== null && partnerFailed === draft.partner && partnerRoster.length === 0)) {
     return <ErrorState title={SIM_LOAD_ERROR.roster} message="Check your connection and try again." onRetry={() => setRosterAttempt((n) => n + 1)} />;
   }
   if (!teams) return <SkeletonCard rows={4} />;
@@ -488,7 +513,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
             onAdd={(side) => setSheetSide(side)}
             onRemove={(side, assetKey) => dispatch({ type: 'toggle', side, id: assetKey, max: maxPerSide })}
             footer={
-              <AppText style={[common.muted, fit.blocked || (fit.over && !soft) ? { color: colors.danger } : null]} testID="trade-fit">
+              <AppText style={[common.muted, fit.blocked || (fit.over && !soft) ? { color: colors.warning } : null]} testID="trade-fit">
                 Your roster after: {fit.after}/{game.settings.roster_limit}
                 {fit.blocked ? ': roster is full, so cut or trade someone first to add players' : fit.over ? (soft ? ` (over by ${fit.over})` : ` (cut ${fit.over} after the trade)`) : fit.room ? ` (${fit.room} open)` : ''}
               </AppText>
@@ -497,7 +522,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
               <View accessibilityLiveRegion="polite" style={common.stack}>
                 {singletonMessage ? <SimTradeWarning message={singletonMessage} /> : null}
                 {(game.settings.kd_v ?? 0) < 1 ? <AppText style={common.muted} testID="trade-kd-locked">{SIM_KD_LOCKED_NOTE}</AppText> : null}
-                {previewing && !verdict && !singletonMessage ? <SkeletonCard rows={2} /> : null}
+                {previewFor === key && simTradePayload(draft) && !verdict && !singletonMessage ? <SkeletonCard rows={2} /> : null}
                 {verdict && !singletonMessage ? (
                   <VerdictCard key={`${key}-${verdict.decision}`} verdict={verdict} />
                 ) : null}
@@ -564,6 +589,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
           }}
         />
       ) : null}
+      <HoldWhileClosing>
       {viewing ? (
         <SimPlayerSheet
           gameId={gameId}
@@ -573,6 +599,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
           actions={<Button size="sm" variant="ghost" label="‹ Back to picker" onPress={() => setViewing(null)} />}
         />
       ) : null}
+      </HoldWhileClosing>
     </View>
   );
 }

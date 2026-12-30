@@ -17,7 +17,7 @@ describe("FirstLeagueGuide", () => {
 
   it("keeps Sign in visible and shows all five steps", () => {
     render(<FirstLeagueGuide />);
-    expect(screen.getByTestId("guide-signin")).toHaveAttribute("href", "/#get-started");
+    expect(screen.getByTestId("guide-signin")).toHaveAttribute("href", "/#sign-in");
     for (const k of ["place", "redraft", "create", "people", "connect"]) expect(screen.getByTestId(`guide-step-${k}`)).toBeInTheDocument();
   });
 

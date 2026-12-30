@@ -18,7 +18,7 @@ export const CONNECT_FIND_USERNAME = "Find it in the Sleeper app: profile > your
 
 /** Up-front limit for a non-Sleeper platform. Same sentence the server sends as `platform_notice` on Today (services/mobile_api_service.py). */
 export function connectPlatformNotice(platformLabel: string): string {
-  return `Waiver and trade suggestions aren't available for ${platformLabel} leagues yet, so you'll only see what your imported roster can support.`;
+  return `Waiver and trade suggestions aren't available for ${platformLabel} leagues, so you'll only see what your imported roster can support.`;
 }
 
 export type ConnectPlatformKey = "sleeper" | "yahoo" | "espn" | "fleaflicker" | "mfl";

@@ -5,6 +5,7 @@ import AppText from './AppText';
 import Button from './Button';
 import Input from './Input';
 import ModalFormCard, { ModalFormActions, ModalFormHint, ModalFormTitle } from './ModalFormCard';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { useAuth } from '../context/AuthContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { isAppleAuthAvailable, signInWithApple } from '../lib/appleAuth';
@@ -72,7 +73,7 @@ export default function GuestCreateAccountModal({
       setFailure(result.failure ?? null);
       return;
     }
-    setNotice('Check your email to confirm your account. Your league stays connected once you do.');
+    setNotice('Check your email to confirm your account. The link opens in your browser. Your league stays connected once you do.');
   };
 
   const onApple = async () => {
@@ -94,8 +95,20 @@ export default function GuestCreateAccountModal({
   // account. Signing out drops the guest session, which the copy already warns about.
   const signInInstead = async () => {
     close();
-    await signOut();
+    // Signing out swaps the whole navigator: only once this modal's dismissal is over (lib/afterOverlays.ts).
+    closeOverlaysThen(() => void signOut());
   };
+
+  // After an email sign-up the form is done: one clear "check your email" state with a single Done, so a second tap cannot re-submit.
+  if (notice) {
+    return (
+      <ModalFormCard visible={visible} onClose={close}>
+        <ModalFormTitle>Check your email</ModalFormTitle>
+        <AppText style={styles.notice} testID="guest-create-account-done">{notice}</AppText>
+        <Button label="Done" onPress={close} testID="guest-create-account-done-button" />
+      </ModalFormCard>
+    );
+  }
 
   return (
     <ModalFormCard visible={visible} onClose={close}>
@@ -140,7 +153,6 @@ export default function GuestCreateAccountModal({
       {failure === 'email-exists' || failure === 'identity-exists' ? (
         <Button label="Sign in instead" variant="ghost" onPress={() => void signInInstead()} />
       ) : null}
-      {notice ? <AppText style={styles.notice}>{notice}</AppText> : null}
       <ModalFormActions
         onCancel={close}
         cancelDisabled={submitting}
@@ -157,6 +169,6 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     input: { marginBottom: spacing.sm },
     error: { fontSize: FS.label, color: colors.danger, marginTop: spacing.xs, lineHeight: 18 },
-    notice: { fontSize: FS.label, color: colors.success, marginTop: spacing.xs, lineHeight: 18 },
+    notice: { fontSize: FS.body, color: colors.textPrimary, marginBottom: spacing.md, lineHeight: 22 },
   });
 }

@@ -10,6 +10,8 @@ export const YAHOO_CONNECT_LABEL = "Connect Yahoo";
 export const YAHOO_WHY =
   "Sign in with Yahoo once so FantasyDesk can read your Yahoo leagues. Read-only: we never see your Yahoo password and can't change your lineup. Disconnect anytime.";
 export const YAHOO_UNAVAILABLE = "Connecting Yahoo isn't available right now.";
+/** The check for a Yahoo connection could not reach the server (offline): a retry, not "unavailable". */
+export const YAHOO_CHECK_FAILED = "Could not check your Yahoo connection. Check your connection and try again.";
 export const YAHOO_NO_LEAGUES = "We didn't find any Yahoo NFL leagues on that account for this season.";
 export const YAHOO_PICK_HEADING = "Pick your Yahoo league";
 

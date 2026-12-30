@@ -7,6 +7,7 @@ import Button from './Button';
 import { Collapse } from './Presence';
 import ExchangeSide from './ExchangeSide';
 import PlayerAvatar from './PlayerAvatar';
+import PlayerLine from './PlayerLine';
 import PressableScale from './PressableScale';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -14,7 +15,7 @@ import type { GmPlanOutlookItem, GmPlanTradeItem, PresentationAsset } from '../l
 import { abbreviatePlayerName } from '../lib/formatPlayerName';
 import { tradeIdeaGainPhrase, tradeIdeaNamesText } from '../lib/tradeIdeaSummary';
 import { deltaBand } from '../lib/verdictTone';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS, radii } from '../theme';
 
 type Person = { id: string | null; name: string; position?: string; team?: string };
 
@@ -73,7 +74,7 @@ export function TradeRow({ item, onViewDetails }: { item: GmPlanTradeItem; onVie
             {item.trade_confidence_label ? <ToneBadge size="xs" label={item.trade_confidence_label} color={colors.accent} /> : null}
           </View>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textTertiary} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textSecondary} />
       </PressableScale>
       <Collapse open={open}>
         <View style={s.detail}>
@@ -116,10 +117,14 @@ export function OutlookRow({ item }: { item: GmPlanOutlookItem }) {
           </AppText>
           <AppText style={s.swap}>{item.headline}</AppText>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textTertiary} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textSecondary} />
       </PressableScale>
       <Collapse open={open}>
         <View style={s.detail}>
+          {/* The collapsed row is one disclosure button, so the players it names open from here (one tap target each). */}
+          {item.players.filter((p) => p.player_id).map((p) => (
+            <PlayerLine key={p.player_id} playerId={p.player_id} name={p.name} position={p.position} team={p.team} tier="dense" />
+          ))}
           {item.why.map((line) => (
             <AppText key={line} style={s.why}>
               {'\u2022 '}
@@ -147,7 +152,7 @@ function createStyles(colors: ThemeColors) {
     detail: { gap: spacing.sm, paddingBottom: spacing.sm },
     detailFoot: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
     why: { flex: 1, fontSize: FS.caption, color: colors.textSecondary },
-    num: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: `${colors.accent}2E` },
+    num: { width: 20, height: 20, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: `${colors.accent}2E` },
     numText: { fontSize: FS.caption, fontWeight: '800', color: colors.accent },
   });
 }

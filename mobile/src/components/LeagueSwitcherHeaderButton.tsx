@@ -1,6 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
-import { Pressable, StyleSheet, TextInput } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,11 +8,11 @@ import { StackActions } from '@react-navigation/routers';
 
 import { navigationRef, switchLeagueKeepingScreen } from '../navigation/navigationRef';
 import { setLastLeague } from '../lib/lastLeague';
-import { maskShowcaseFields } from '../lib/showcaseMode';
-import { supabase } from '../lib/supabase';
+import { useSavedLeagues, type SavedLeagueRow } from '../lib/useSavedLeagues';
 import { filterLeagues, SWITCHER_SEARCH_FROM } from '../lib/appHeader';
+import { switcherGroups } from '../lib/switcherGroups';
 import LeagueCrest from './LeagueCrest';
-import DeskHeaderButton from './DeskHeaderButton';
+import { FriendLeaguesSection } from './friends/FriendLeaguesSection';
 import GlassCard from './GlassCard';
 import IconCircle from './IconCircle';
 import ListRow from './ListRow';
@@ -21,12 +20,8 @@ import ErrorState from './ErrorState';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissSheet';
-
-interface SavedLeagueRow {
-  id: string;
-  league_id: string;
-  league_name: string;
-}
+import { useKeyboardHeight } from '../lib/useKeyboardHeight';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 
 /**
  * coridian_: "the league switcher should be built into the header as well" —
@@ -43,58 +38,58 @@ interface SavedLeagueRow {
  * Because of that row the button now shows from one saved league up (it
  * used to need two); still hidden with zero.
  */
-function LeagueSwitcher({
+export function LeagueSwitcher({
   leagueId,
   leagueName,
+  controlled,
 }: {
   leagueId: string;
   leagueName: string;
+  /** Opened from LeagueHeaderMenu: no button of its own, and the sheet shows even with no saved leagues (it still offers Add a league). */
+  controlled?: { open: boolean; onClose: () => void };
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [open, setOpen] = useState(false);
-  const [savedLeagues, setSavedLeagues] = useState<SavedLeagueRow[]>([]);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const [openLocal, setOpenLocal] = useState(false);
+  const open = controlled ? controlled.open : openLocal;
   const [query, setQuery] = useState('');
+  const setOpen = (next: boolean) => {
+    // Closing clears the search, so the sheet never reopens filtered.
+    if (!next) setQuery('');
+    if (controlled && !next) controlled.onClose();
+    else setOpenLocal(next);
+  };
+  // One shared read for every tab's switcher and the orb menu (lib/useSavedLeagues.ts).
+  const { leagues: savedLeagues, failed, refetch: refetchLeagues } = useSavedLeagues();
+  const keyboardHeight = useKeyboardHeight(open);
+  const windowHeight = useWindowDimensions().height;
 
-  useEffect(() => {
-    let cancelled = false;
-    readSavedLeagues((withArchivedAt) =>
-      supabase.from('saved_leagues').select(savedLeagueColumns('id, league_id, league_name', withArchivedAt)),
-    ).then(({ data, error }) => {
-        if (cancelled) return;
-        if (error) {
-          setFailed(true);
-          return;
-        }
-        setFailed(false);
-        if (data) setSavedLeagues(maskShowcaseFields(data as SavedLeagueRow[]));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
-
-  if (savedLeagues.length < 1 && !failed) return null;
+  if (!controlled && savedLeagues.length < 1 && !failed) return null;
   // UI pass 7 (web twin: LeagueSwitcherSheet): the current league first, search from 6 leagues, names wrap (never ellipsized).
   const shownLeagues = filterLeagues(savedLeagues, query, leagueId);
 
-  const switchToLeague = (row: SavedLeagueRow) => {
+  // Close the switcher, then change the page only once its native dismissal is over (closeOverlaysThen): doing both in the same tick is what
+  // froze touches on iOS before. lib/afterOverlays.ts navigates anyway if the dismissal never reports.
+  const leaveThen = (task: () => void) => {
     setOpen(false);
+    closeOverlaysThen(task);
+  };
+  const switchToLeague = (row: SavedLeagueRow) => {
     const target = { leagueId: row.league_id, leagueName: row.league_name || 'League' };
     void setLastLeague(target);
-    switchLeagueKeepingScreen(target, leagueId);
+    leaveThen(() => switchLeagueKeepingScreen(target, leagueId));
   };
 
   return (
     <>
-      <PressableScale style={styles.button} onPress={() => setOpen(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Switch league">
-        <Ionicons name="swap-vertical" size={18} color={colors.textPrimary} />
-      </PressableScale>
+      {controlled ? null : (
+        <PressableScale style={styles.button} onPress={() => setOpen(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Switch league">
+          <Ionicons name="swap-vertical" size={18} color={colors.textPrimary} />
+        </PressableScale>
+      )}
       <SheetModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <SwipeDismissCard style={styles.sheet} onDismiss={() => setOpen(false)}>
+        <Pressable style={[styles.backdrop, { paddingBottom: keyboardHeight }]} onPress={() => setOpen(false)}>
+          <SwipeDismissCard style={[styles.sheet, keyboardHeight > 0 && { maxHeight: windowHeight - keyboardHeight - 96 }]} onDismiss={() => setOpen(false)}>
             <AppText style={styles.title}>Your leagues</AppText>
             {savedLeagues.length >= SWITCHER_SEARCH_FROM ? (
               <TextInput
@@ -108,10 +103,13 @@ function LeagueSwitcher({
               />
             ) : null}
             {failed ? (
-              <ErrorState compact title="Your other leagues didn't load" onRetry={() => setAttempt((n) => n + 1)} />
+              <ErrorState compact title="Your other leagues didn't load" onRetry={() => void refetchLeagues()} />
             ) : null}
-            <SheetScrollView style={styles.list}>
+            <SheetScrollView style={styles.list} keyboardShouldPersistTaps="handled">
               <GlassCard padding="none">
+                {shownLeagues.length === 0 && query.trim() !== '' ? (
+                  <AppText style={styles.noMatch} accessibilityLiveRegion="polite">{`No league matches “${query.trim()}”.`}</AppText>
+                ) : null}
                 {shownLeagues.map((row) => {
                   const active = row.league_id === leagueId;
                   return (
@@ -130,24 +128,38 @@ function LeagueSwitcher({
                   avatar={<IconCircle name="add" color={colors.accentOnTint} size={36} iconSize={18} />}
                   title="Add a league"
                   accessibilityLabel="Add a league"
-                  onPress={() => {
-                    setOpen(false);
-                    if (navigationRef.isReady()) {
-                      navigationRef.dispatch(StackActions.popTo('Home', { openAddLeague: true }));
-                    }
-                  }}
+                  onPress={() =>
+                    leaveThen(() => {
+                      if (navigationRef.isReady()) navigationRef.dispatch(StackActions.popTo('Home', { openAddLeague: true }));
+                    })
+                  }
                 />
                 <ListRow
-                  divider={false}
                   avatar={<IconCircle name="star-outline" color={colors.textSecondary} size={36} iconSize={18} />}
                   title="Try the sample league"
                   accessibilityLabel="Try the sample league"
-                  onPress={() => {
-                    setOpen(false);
-                    if (navigationRef.isReady()) navigationRef.dispatch(StackActions.push('SampleLeague'));
-                  }}
+                  onPress={() => leaveThen(() => navigationRef.isReady() && navigationRef.dispatch(StackActions.push('SampleLeague')))}
                 />
               </GlassCard>
+              {/* Group 2 (lib/switcherGroups.ts): the games. Sports join the list the same way. */}
+              {switcherGroups().filter((g) => g.key === 'games').map((g) => (
+                <View key={g.key} style={styles.group}>
+                  <AppText style={styles.groupCaption}>{g.caption}</AppText>
+                  <GlassCard padding="none">
+                    <ListRow
+                      divider={false}
+                      avatar={<IconCircle name="game-controller-outline" color={colors.accentOnTint} size={36} iconSize={18} />}
+                      title="Fantasy Sim"
+                      subtitle="Play a season against the computer"
+                      accessibilityLabel="Fantasy Sim games"
+                      onPress={() => leaveThen(() => navigationRef.isReady() && navigationRef.dispatch(StackActions.push('GmGame')))}
+                    />
+                  </GlassCard>
+                </View>
+              ))}
+              <FriendLeaguesSection
+                onOpen={(code) => leaveThen(() => navigationRef.isReady() && navigationRef.dispatch(StackActions.push('FriendLeagueHome', { code })))}
+              />
             </SheetScrollView>
           </SwipeDismissCard>
         </Pressable>
@@ -156,11 +168,10 @@ function LeagueSwitcher({
   );
 }
 
-/** Every league page's header: the way back to The Desk, then the league switcher (hidden with no saved leagues). */
+/** The league switcher (hidden with no saved leagues). */
 export default function LeagueSwitcherHeaderButton(props: { leagueId: string; leagueName: string }) {
   return (
     <>
-      <DeskHeaderButton />
       <LeagueSwitcher {...props} />
     </>
   );
@@ -194,6 +205,9 @@ function createStyles(colors: ThemeColors) {
     },
     title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
     list: { flexGrow: 0 },
+    group: { marginTop: spacing.lg, gap: spacing.sm },
+    noMatch: { fontSize: FS.bodySm, color: colors.textSecondary, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+    groupCaption: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     search: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: FS.bodyLg, color: colors.textPrimary, marginBottom: spacing.sm },
   });
 }

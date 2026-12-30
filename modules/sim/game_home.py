@@ -518,6 +518,13 @@ def _league_moves(snap: GameSnapshot, state: GameState) -> dict[str, Any]:
     return {"recent": recent, "spotlight": spotlight}
 
 
+def _lineup_detail(n: int) -> str:
+    """The lineup checklist line, with the verb agreeing with the count ("1 starter slot needs", "2 starter slots need")."""
+    if not n:
+        return "Every starter is healthy and playing."
+    return f"{n} starter slot{'s' if n != 1 else ''} need{'s' if n == 1 else ''} attention (out, on bye or empty)."
+
+
 def _checklist(
     snap: GameSnapshot, state: GameState, warnings: Sequence[Mapping[str, Any]], suggestions: Sequence[Mapping[str, Any]],
     alerts: Sequence[Mapping[str, Any]], inbox: int, cuts: int, window: str | None,
@@ -533,7 +540,7 @@ def _checklist(
     items.append({
         "id": "lineup", "label": "Set your lineup", "target": "team", "done": n == 0,
         "severity": "danger" if n else "ok",
-        "detail": (f"{n} starter slot{'s' if n != 1 else ''} need attention (out, on bye or empty)." if n else "Every starter is healthy and playing."),
+        "detail": _lineup_detail(n),
     })
     queued = len(state.claims)
     if suggestions:

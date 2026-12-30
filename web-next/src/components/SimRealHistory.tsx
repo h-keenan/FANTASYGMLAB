@@ -105,13 +105,13 @@ export function SimRealHistory({ playerId, asOf }: { playerId: string; asOf: num
           <p className="pqv-status-text">
             <strong>{summary.games}</strong> games · <strong>{summary.total.toFixed(1)}</strong> pts
             {summary.avg != null ? <> · <strong>{summary.avg.toFixed(1)}</strong> avg</> : null}
-            {summary.best ? <> · best Wk {summary.best.week} ({(summary.best.fantasy_points_ppr ?? 0).toFixed(1)})</> : null}
+            {summary.best ? <> · best Wk {summary.best.week} ({summary.best.fantasy_points_ppr == null ? "-" : summary.best.fantasy_points_ppr.toFixed(1)})</> : null}
           </p>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5">
             {summary.weeks.map((w) => (
               <li key={w.week} className="flex items-baseline justify-between rounded-md px-2 py-1 text-xs" style={{ background: "var(--glass-input-bg)" }}>
                 <span style={{ color: "var(--color-text-muted)" }}>Wk {w.week}</span>
-                <span className="font-bold tabular-nums">{(w.fantasy_points_ppr ?? 0).toFixed(1)}</span>
+                <span className="font-bold tabular-nums">{w.fantasy_points_ppr == null ? "-" : w.fantasy_points_ppr.toFixed(1)}</span>
               </li>
             ))}
           </ul>

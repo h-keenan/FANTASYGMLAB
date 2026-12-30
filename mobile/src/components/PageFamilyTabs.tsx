@@ -5,9 +5,11 @@ import { useNavigation } from '@react-navigation/native';
 import SegmentedTabBar from './SegmentedTabBar';
 import { pageTabFamily, activePageTab, type PageTabFamilyKey } from '../lib/pageFamilies';
 import { familyRoute, familyTabOptions } from '../lib/pageFamilyRoutes';
+import { useAppFooterOwnsOrb } from '../lib/appFooterChrome';
+import { familyTabKeysAfterFooter, footerTabTarget, teamStripTabKey } from '../lib/appFooter';
+import { goToFooterTab } from '../navigation/footerNavigation';
+import { haptic } from '../lib/haptic';
 import { useShowProTags } from '../lib/useShowProTags';
-import { useBottomPillContext } from '../lib/useBottomPillContext';
-import type { PillContext } from '../lib/bottomNav';
 import { PAGE_TOP_GAP, spacing } from '../theme';
 
 /**
@@ -16,9 +18,8 @@ import { PAGE_TOP_GAP, spacing } from '../theme';
  * (`replace`, so the back stack does not grow one entry per tab), except tabs the host handles itself (`onLocalSelect`
  * returns true), e.g. the Trades host's Hub / Finder / Analyzer panes.
  *
- * On a phone the app footer (components/AppFooter.tsx) shows these same tabs in its pill (web's pillOwnsTabs rule): this
- * registers them as the pill's page context and draws no row of its own while the pill owns them. Consolidated, not removed:
- * with no footer (tablet, footer off for the route) the row below renders as before.
+ * The bottom bar is always the same five items (Today, Team, Trades, League, More). The Team strip lists all four Team tabs (Roster,
+ * Players, Waivers, Matchup); the first three are kept-alive tabs it switches to in place. A strip with one tab left draws nothing.
  */
 export default function PageFamilyTabs({
   family,
@@ -39,34 +40,29 @@ export default function PageFamilyTabs({
 }) {
   const navigation = useNavigation<any>();
   const def = pageTabFamily(family);
-  const options = useMemo(() => familyTabOptions(family, leagueId), [family, leagueId]);
+  const footerShown = useAppFooterOwnsOrb();
+  const options = useMemo(() => familyTabKeysAfterFooter(family, familyTabOptions(family, leagueId), footerShown), [family, leagueId, footerShown]);
   const showPro = useShowProTags();
   const select = useCallback(
     (key: string) => {
       if (key === active) return;
       if (onLocalSelect?.(key)) return;
+      // Roster / Players / Waivers are kept-alive tabs: switch to them like the bar does (no slide, places kept).
+      const tabKey = family === 'team' ? teamStripTabKey(key) : null;
+      const tabTarget = tabKey ? footerTabTarget(tabKey, { leagueId, leagueName }) : null;
+      if (tabKey && tabTarget) {
+        haptic('select');
+        goToFooterTab(tabKey, tabTarget);
+        return;
+      }
       const tab = def.tabs.find((t) => t.key === key);
       if (!tab) return;
       const route = familyRoute(tab, leagueId, leagueName);
       navigation.replace(route.name, route.params);
     },
-    [active, onLocalSelect, def, leagueId, leagueName, navigation],
+    [active, onLocalSelect, def, family, leagueId, leagueName, navigation],
   );
-  const pillContext = useMemo<PillContext | null>(() => {
-    if (options.length < 2) return null;
-    return {
-      id: `family:${family}`,
-      label: def.label,
-      tabs: options.map((o) => {
-        const t = def.tabs.find((x) => x.key === o.key);
-        return { key: o.key, label: o.label, short: t?.short, pro: o.pro, glyph: o.glyph };
-      }),
-      activeKey: activePageTab(def, active),
-      onSelect: select,
-    };
-  }, [options, family, def, active, select]);
-  const pillOwnsTabs = useBottomPillContext(pillContext);
-  if (options.length < 2 || pillOwnsTabs) return null;
+  if (options.length < 2) return null;
   return (
     <View style={padded ? styles.wrap : styles.inline} accessibilityLabel={def.label}>
       <SegmentedTabBar<string>

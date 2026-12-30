@@ -79,7 +79,7 @@ export function Hero({
         <View style={styles.valueRow}>
           <AppText style={styles.value} testID="hero-value">{value}</AppText>
           {trend ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingBottom: 4 }} testID="hero-trend">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingBottom: spacing.xs }} testID="hero-trend">
               {trend.direction === 'up' || trend.direction === 'down' ? (
                 <Icon name={trend.direction === 'up' ? 'trend-up' : 'trend-down'} size="sm" color={toneColor(trend.tone, colors)} />
               ) : null}
@@ -277,7 +277,7 @@ function createStyles(colors: ThemeColors) {
     label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
     valueRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md },
     value: { fontSize: FS.display, lineHeight: 36, fontWeight: '800', color: colors.textPrimary },
-    trend: { fontSize: FS.bodySm, fontWeight: '800', paddingBottom: 4 },
+    trend: { fontSize: FS.bodySm, fontWeight: '800', paddingBottom: spacing.xs },
     spark: { marginLeft: 'auto', width: 96, height: 40 },
     context: { fontSize: FS.bodySm, color: colors.textSecondary },
     action: { flexDirection: 'row' },

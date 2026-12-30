@@ -26,7 +26,7 @@ const SIZES: Record<HeroSize, { value: number; label: number; tracking: number }
 /** Same green/red/neutral mapping TradeShareCard uses for its hero number,
  * so the inline treatment and the shared PNG agree on what a gain looks like. */
 export function tradeValueColor(delta: number, colors: ThemeColors): string {
-  return delta > 0 ? colors.successBright : colors.textSecondary;
+  return delta > 0 ? colors.successText : colors.textSecondary;
 }
 
 export function tradeValueLabel(delta: number): string {
@@ -65,7 +65,6 @@ export default function TradeValueHero({
         format={(n) => tradeValueLabel(Math.round(n))}
         style={[styles.value, { color: tone, fontSize: metrics.value, letterSpacing: metrics.tracking }]}
         numberOfLines={1}
-        adjustsFontSizeToFit
       />
       <AppText style={[styles.label, { fontSize: metrics.label }]}>{label}</AppText>
     </View>

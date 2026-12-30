@@ -105,6 +105,18 @@ export function clockSecondsLeft(startedAt: number, now: number, total: number =
   return Math.max(0, total - Math.floor((now - startedAt) / 1000));
 }
 
+/** Seconds of clock a player keeps when they come back to the draft after the app or tab was in the background. */
+export const SIM_RETURN_GRACE_SECONDS = 20;
+
+/**
+ * A pick clock that kept counting while the app was away must not auto-pick the instant the player returns. Coming back, the
+ * clock start moves forward just enough that at least the grace is left; a clock with more than the grace left is untouched.
+ */
+export function clockStartAfterReturn(startedAt: number, now: number, grace: number = SIM_RETURN_GRACE_SECONDS, total: number = SIM_PICK_CLOCK_SECONDS): number {
+  if (clockSecondsLeft(startedAt, now, total) >= grace) return startedAt;
+  return now - (total - grace) * 1000;
+}
+
 /** "01:12" for a clock reading. */
 export function clockText(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));

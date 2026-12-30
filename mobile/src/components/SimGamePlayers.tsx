@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
@@ -17,7 +17,8 @@ import { ReviewGlyphChip } from './SeasonReviewSections';
 import SegmentedTabBar from './SegmentedTabBar';
 import { SkeletonCard } from './Skeleton';
 import { SimDraftRow } from './SimDraftBoard';
-import { SimPager, SimToneBadge, createSimStyles, useSimDebounced } from './SimGameParts';
+import { subscribeSimPlayerSearchFocus, takeSimPlayerSearchFocus } from '../lib/simSearchFocus';
+import { SimToneBadge, createSimStyles, useSimDebounced } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import { stubPlayer } from '../lib/playerQuickView';
@@ -50,6 +51,7 @@ import {
   type SimPosFilter,
 } from '../lib/simGame';
 import { spacing, FS } from '../theme';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 /**
@@ -94,15 +96,26 @@ export function SimPlayerBrowser({
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const [filter, dispatch] = useReducer(simFilterReducer, simDefaultFilter({ status: fixedStatus ?? '', ...initial }));
   const [text, setText] = useState(filter.q);
+  // "Search players" in the game header / menu lands here with the cursor in the box (lib/simSearchFocus.ts).
+  const [focusNonce, setFocusNonce] = useState(() => (takeSimPlayerSearchFocus() ? 1 : 0));
+  useEffect(() => subscribeSimPlayerSearchFocus(() => setFocusNonce((n) => n + 1)), []);
   const debouncedText = useSimDebounced(text, PLAYER_SEARCH_DEBOUNCE_MS);
   const [items, setItems] = useState<SimGamePlayer[]>([]);
   const [total, setTotal] = useState(0);
-  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  // The last answer and the filter it was for: when the filter moves on, the rows (or error) on screen belong to the old one, so
+  // the list shows as loading again until the new answer lands, never the old filter's result at full strength.
+  const [answer, setAnswer] = useState<{ key: string | null; status: 'ready' | 'error' }>({ key: null, status: 'ready' });
   const [attempt, setAttempt] = useState(0);
+  // A failed re-read or "Show more" keeps the rows on screen with a Retry strip (lib/loadState.ts); only a failed read for a
+  // filter that has no rows of its own yet is an error, so another filter's rows are never shown as this one's.
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const itemsFilterKey = useRef<string | null>(null);
   // A new page or filter starts at the top window again (the window is keyed to the filter).
-  const windowKey = [filter.page, filter.pos, filter.sort, filter.q, filter.status].join('|');
+  // One "Show more" control: it reveals rows already loaded and, once they are all shown, loads the next server page and appends it.
+  const windowKey = [filter.pos, filter.sort, filter.q, filter.status].join('|');
   const [win, setWin] = useState({ key: windowKey, n: SIM_WINDOW_STEP });
   const visible = win.key === windowKey ? win.n : SIM_WINDOW_STEP;
+  const state: 'loading' | 'ready' | 'error' = answer.key !== windowKey ? 'loading' : answer.status;
   const suppressed = simSuppressedBadges(items);
   const rows = simWindow(items, visible);
 
@@ -112,20 +125,37 @@ export function SimPlayerBrowser({
 
   const query = useMemo(() => simFilterQuery({ ...filter, status: fixedStatus ?? filter.status }), [filter, fixedStatus]);
 
+  const lastRefresh = useRef(`${refreshKey}|${attempt}`);
   useEffect(() => {
     const controller = new AbortController();
-    setState((s) => (s === 'error' ? 'loading' : s));
+    const refreshed = lastRefresh.current !== `${refreshKey}|${attempt}`;
+    lastRefresh.current = `${refreshKey}|${attempt}`;
+    if (refreshed && filter.page > 1) {
+      // A pick / add / retry: start again from the first page so the rows already shown are not stale.
+      dispatch({ type: 'page', value: 1 });
+      return undefined;
+    }
+    setRefreshFailed(false);
     api
       .getSimGamePlayers(gameId, query, controller.signal)
       .then((body) => {
         if (controller.signal.aborted) return;
-        setItems(body.items ?? []);
+        const got = body.items ?? [];
+        setItems((prev) => {
+          if (filter.page <= 1) return got;
+          const seen = new Set(prev.map((p) => p.id));
+          return [...prev, ...got.filter((p) => !seen.has(p.id))];
+        });
         setTotal(body.total ?? 0);
-        setState('ready');
-        onItems?.(body.items ?? []);
+        // Only a read that put rows on screen counts as something to keep (an empty answer has nothing to protect).
+        itemsFilterKey.current = got.length > 0 || filter.page > 1 ? windowKey : null;
+        setAnswer({ key: windowKey, status: 'ready' });
+        onItems?.(got);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setState('error');
+        if (controller.signal.aborted) return;
+        if (itemsFilterKey.current === windowKey) setRefreshFailed(true);
+        else setAnswer({ key: windowKey, status: 'error' });
       });
     return () => controller.abort();
     // onItems is a stable setter from the caller; refetch on refreshKey / retry.
@@ -135,6 +165,8 @@ export function SimPlayerBrowser({
   return (
     <View style={common.stack}>
       <Input
+        key={`search-${focusNonce}`}
+        autoFocus={focusNonce > 0}
         value={text}
         onChangeText={setText}
         placeholder="Search players or NFL teams"
@@ -176,7 +208,7 @@ export function SimPlayerBrowser({
           subtitle="Check your connection and try again."
           actionLabel="Try again"
           onPressAction={() => {
-            setState('loading');
+            setAnswer({ key: null, status: 'ready' });
             setAttempt((n) => n + 1);
           }}
         />
@@ -184,6 +216,7 @@ export function SimPlayerBrowser({
         <EmptyState icon="search-outline" title={emptyTitle} subtitle="Try a different search or filter." />
       ) : (
         <View style={{ opacity: state === 'loading' ? 0.6 : 1 }}>
+          {refreshFailed ? <RefreshFailedStrip onRetry={() => setAttempt((n) => n + 1)} /> : null}
           <AppText style={common.muted} accessibilityLiveRegion="polite">
             {total} player{total === 1 ? '' : 's'}
           </AppText>
@@ -198,16 +231,22 @@ export function SimPlayerBrowser({
               actions={actions ? actions(player) : null}
             />
           ))}
-          {rows.remaining > 0 ? (
-            <Pressable onPress={() => setWin({ key: windowKey, n: visible + SIM_WINDOW_STEP })} accessibilityRole="button" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+          {rows.remaining > 0 || filter.page < simPageCount(total, SIM_PAGE_SIZE) ? (
+            <Pressable
+              onPress={() => {
+                if (rows.remaining <= 0) dispatch({ type: 'page', value: filter.page + 1 });
+                setWin({ key: windowKey, n: visible + SIM_WINDOW_STEP });
+              }}
+              accessibilityRole="button"
+              style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+            >
               <AppText style={{ fontSize: FS.bodySm, fontWeight: '800', color: colors.accent }}>
-                Show {Math.min(SIM_WINDOW_STEP, rows.remaining)} more on this page ({rows.remaining} left)
+                {`Show more (${Math.max(0, total - Math.min(visible, items.length))} left)`}
               </AppText>
             </Pressable>
           ) : null}
         </View>
       )}
-      <SimPager page={filter.page} pages={simPageCount(total, SIM_PAGE_SIZE)} onPage={(page) => dispatch({ type: 'page', value: page })} />
     </View>
   );
 }
@@ -243,11 +282,18 @@ export function SimPlayerSheet({ gameId, player, onClose, actions, startYear, se
 interface SimPlayerDetailState {
   data: SimPlayerDetailResponse | null;
   failed: boolean;
+  /** Read it again after a failure (the outlook section's "Try again"). */
+  retry?: () => void;
 }
 
 function useSimPlayerDetail(gameId: string, playerId: string): SimPlayerDetailState {
   const key = `${gameId}/${playerId}`;
   const [state, setState] = useState<SimPlayerDetailState & { key: string }>({ data: null, failed: false, key: '' });
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setState({ data: null, failed: false, key: '' });
+    setAttempt((n) => n + 1);
+  }, []);
   useEffect(() => {
     let cancelled = false;
     api
@@ -261,8 +307,8 @@ function useSimPlayerDetail(gameId: string, playerId: string): SimPlayerDetailSt
     return () => {
       cancelled = true;
     };
-  }, [gameId, playerId, key]);
-  return state.key === key ? state : { data: null, failed: false };
+  }, [gameId, playerId, key, attempt]);
+  return state.key === key ? { ...state, retry } : { data: null, failed: false };
 }
 
 /**
@@ -379,7 +425,7 @@ function SimOutlookSection({ player, detail, seasonLabel }: { player: SimGamePla
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const styles = useMemo(() => createStyles(), []);
   const body = detail.data;
-  if (detail.failed) return <EmptyState icon="alert-circle-outline" title={SIM_LOAD_ERROR.outlook} subtitle="Close the sheet and open him again." />;
+  if (detail.failed) return <EmptyState icon="alert-circle-outline" title={SIM_LOAD_ERROR.outlook} subtitle="Check your connection and try again." actionLabel={detail.retry ? 'Try again' : undefined} onPressAction={detail.retry} />;
   if (!body) return <SkeletonCard rows={2} />;
   const ros = body.ros ?? null;
   const series = simWeeklySeries(body);

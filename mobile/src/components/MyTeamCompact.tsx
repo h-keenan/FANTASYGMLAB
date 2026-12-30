@@ -15,7 +15,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { FacePlayer, GroupSummary, RankBar, StrengthTile, TileTone } from '../lib/myTeamCompact';
 import { ROOM_STRENGTH_COPY, type RoomBar } from '../lib/myTeamRooms';
 import GlassCard from './GlassCard';
-import { positionColor, radii, spacing, type ThemeColors, FS } from '../theme';
+import { positionBarColor, positionColor, radii, spacing, type ThemeColors, FS } from '../theme';
 
 const toneColor = (tone: TileTone, colors: ThemeColors): string => (tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : colors.accent);
 
@@ -34,7 +34,7 @@ export function FaceStack({ players, extra = 0 }: { players: readonly FacePlayer
         </View>
       ))}
       {extra > 0 ? (
-        <AppText style={{ marginLeft: 4, fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary }}>{`+${extra}`}</AppText>
+        <AppText style={{ marginLeft: spacing.xs, fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary }}>{`+${extra}`}</AppText>
       ) : null}
     </View>
   );
@@ -182,19 +182,20 @@ export function RoomStrength({ bars }: { bars: RoomBar[] }) {
   if (bars.length === 0) return null;
   const anyMedian = bars.some((b) => b.median !== null);
   return (
-    <GlassCard padding="md" testID="room-strength">
+    <GlassCard padding="md" style={styles.roomCard} testID="room-strength">
       <View style={styles.roomHead}>
         <AppText style={styles.roomTitle}>{ROOM_STRENGTH_COPY.title}</AppText>
         <AppText style={styles.roomCaption}>{ROOM_STRENGTH_COPY.caption}</AppText>
       </View>
       {bars.map((bar) => {
         const color = positionColor(bar.position, isDark, colors.accent);
+        const fill = positionBarColor(bar.position, isDark, colors.accent);
         return (
-          <View key={bar.position} style={{ gap: 4 }} testID={`room-bar-${bar.position}`}>
+          <View key={bar.position} style={styles.roomBar} testID={`room-bar-${bar.position}`}>
             <View style={styles.roomRow}>
               <AppText style={[styles.roomLabel, { color }]}>{bar.position}</AppText>
               <View style={styles.roomTrack} accessible accessibilityRole="image" accessibilityLabel={`${bar.position} room strength ${bar.value}`}>
-                <View style={[styles.roomFill, { width: `${Math.round(bar.fill * 100)}%`, backgroundColor: color }]} />
+                <View style={[styles.roomFill, { width: `${Math.round(bar.fill * 100)}%`, backgroundColor: fill }]} />
                 {bar.median !== null ? <View testID={`room-median-${bar.position}`} style={[styles.roomTick, { left: `${Math.round(Math.min(1, Math.max(0, bar.median / 100)) * 100)}%`, backgroundColor: colors.textSecondary }]} /> : null}
               </View>
               <AppText style={styles.roomValue}>{String(bar.value)}</AppText>
@@ -213,7 +214,7 @@ export function ValueSplit({ segments, line, colorFor }: { segments: { key: stri
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <View style={{ gap: 4, paddingHorizontal: 4 }} testID="value-split">
+    <View style={{ gap: 4, paddingHorizontal: spacing.xs }} testID="value-split">
       <AppText style={[styles.muted, { fontWeight: '800' }]}>Where your value sits</AppText>
       <View style={styles.splitBar} accessible accessibilityRole="image" accessibilityLabel={line}>
         {segments.map((s) => (
@@ -239,16 +240,18 @@ function createStyles(colors: ThemeColors) {
     headRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     headTitle: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
     tileRow: { flexDirection: 'row', gap: 6 },
-    tile: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6, paddingVertical: spacing.sm, paddingHorizontal: 4, borderRadius: radii.md, borderWidth: 1, borderColor: 'transparent', backgroundColor: colors.glassInset },
-    meter: { flexDirection: 'row', gap: 2, width: '100%', paddingHorizontal: 4 },
+    tile: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6, paddingVertical: spacing.sm, paddingHorizontal: spacing.xs, borderRadius: radii.md, borderWidth: 1, borderColor: 'transparent', backgroundColor: colors.glassInset },
+    meter: { flexDirection: 'row', gap: 2, width: '100%', paddingHorizontal: spacing.xs },
     meterSegment: { flex: 1, height: 4, borderRadius: 2 },
     body: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
     faceChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    faceChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 8 },
+    faceChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: spacing.sm, borderRadius: radii.pill, backgroundColor: colors.glassInset },
     faceChipText: { fontSize: FS.caption, fontWeight: '600', color: colors.textPrimary },
     roomHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
     roomTitle: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },
     roomCaption: { fontSize: FS.bodySm, color: colors.textSecondary },
+    roomCard: { gap: spacing.lg },
+    roomBar: { gap: spacing.xs },
     roomRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     roomLabel: { width: 32, fontSize: FS.bodySm, fontWeight: '700' },
     roomTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.border, justifyContent: 'center' },

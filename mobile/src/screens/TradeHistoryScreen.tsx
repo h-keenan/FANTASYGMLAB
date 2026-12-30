@@ -1,10 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { useFocusEffect } from '@react-navigation/native';
+import { onTradeOutcomeAnswered } from '../lib/tradeOutcomeAnswered';
 
 import TradeSummaryRow from '../components/TradeSummaryRow';
 import AppText from '../components/AppText';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import { SkeletonPage } from '../components/Skeleton';
 import CompactPlayerModule from '../components/CompactPlayerModule';
 import EmptyState from '../components/EmptyState';
@@ -55,6 +58,9 @@ const OUTCOME_LABEL: Record<Exclude<TradeOutcomeAnswer, 'still_pending'>, string
  * inconclusive read, simply shows no result section — never a fake
  * "checking..." placeholder promising something not yet decided.
  */
+/** Trade History re-reads when focused again after this long. */
+const HISTORY_FRESH_MS = 60_000;
+
 export default function TradeHistoryScreen({ navigation }: Props) {
   const orbClearance = useOrbClearance();
   const lastLeague = useLastLeague();
@@ -71,20 +77,31 @@ export default function TradeHistoryScreen({ navigation }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (isRefresh: boolean) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+  const loadedAt = useRef(0);
+  const outcomesRef = useRef<PastTradeOutcome[] | null>(null);
+  outcomesRef.current = outcomes;
+  // A re-read that failed with rows on screen: the rows stay under a small strip with Retry (lib/loadState.ts).
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const load = useCallback(async (mode: 'first' | 'pull' | 'quiet') => {
+    // Pull and quiet re-reads keep what is on screen; only the first load shows the skeleton, only a pull shows the spinner.
+    if (mode === 'pull') setRefreshing(true);
+    else if (outcomesRef.current === null) setLoading(true);
     setError(null);
-    // Fail soft: a missing shared-trades table must never break this screen.
-    api
+    setRefreshFailed(false);
+    // Fail soft: a missing shared-trades table must never break this screen. The pull waits for it so the spinner is honest.
+    const sharedRead = api
       .getSharedCommunityTrades()
       .then((r) => setShared({ available: Boolean(r.available), trades: r.trades }))
       .catch(() => {});
     try {
       const result = await api.getTradeOutcomeHistory();
       setOutcomes(result.outcomes);
+      loadedAt.current = Date.now();
+      if (mode === 'pull') await sharedRead;
     } catch (err) {
-      setError(toUserErrorMessage(err, 'Failed to load Trade History.'));
+      // With rows on screen a failed re-read keeps them; the error is for a page with nothing to show.
+      if (outcomesRef.current === null) setError(toUserErrorMessage(err, 'Failed to load Trade History.'));
+      else setRefreshFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -92,8 +109,15 @@ export default function TradeHistoryScreen({ navigation }: Props) {
   }, []);
 
   useEffect(() => {
-    void load(false);
+    void load('first');
   }, [load]);
+  // An answer to the "did this trade happen?" prompt shows here without a pull; coming back after a while re-reads too.
+  useEffect(() => onTradeOutcomeAnswered(() => void load('quiet')), [load]);
+  useFocusEffect(
+    useCallback(() => {
+      if (loadedAt.current > 0 && Date.now() - loadedAt.current >= HISTORY_FRESH_MS) void load('quiet');
+    }, [load]),
+  );
 
   if (loading) {
     return <SkeletonPage label="Trade History" layout="cards" family="trades" topInset={headerHeight} />;
@@ -107,9 +131,10 @@ export default function TradeHistoryScreen({ navigation }: Props) {
         data={outcomes ?? []}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load('pull')} />}
         ListHeaderComponent={
           <View style={styles.headerStack}>
+          {refreshFailed ? <RefreshFailedStrip onRetry={() => void load('quiet')} /> : null}
           <SectionHeading
             title="Trade history"
             info={
@@ -146,7 +171,7 @@ export default function TradeHistoryScreen({ navigation }: Props) {
         }
         ListFooterComponent={
           <>
-            {error ? <ErrorState compact title="Couldn't load Trade History" message={error} onRetry={() => void load(false)} /> : null}
+            {error ? <ErrorState compact title="Couldn't load Trade History" message={error} onRetry={() => void load('first')} /> : null}
             <SharedTradesFeed
               available={shared.available}
               trades={shared.trades}

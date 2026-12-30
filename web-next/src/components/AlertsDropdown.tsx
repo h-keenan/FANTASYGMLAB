@@ -11,6 +11,7 @@ import { alertsReasonMessage } from "@/lib/alertsPresentation";
 import { trackUse } from "@/lib/analytics";
 import { api, type AlertItem, type AlertsResponse } from "@/lib/api";
 import { ErrorState } from "@/components/ErrorState";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SkeletonList } from "@/components/Skeleton";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
@@ -42,6 +43,8 @@ export function AlertsBell({
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<AlertsResponse | null>(null);
   const [failed, setFailed] = useState(false);
+  // A reopen that could not refresh keeps the alerts already loaded and says so (lib/loadState.ts).
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [tapped, setTapped] = useState<ReadonlySet<string>>(() => new Set());
   const dataRef = useRef<AlertsResponse | null>(null);
 
@@ -58,6 +61,7 @@ export function AlertsBell({
 
   const load = useCallback(() => {
     setFailed(false);
+    setRefreshFailed(false);
     api
       .getLeagueAlerts(leagueId)
       .then((result) => {
@@ -67,6 +71,7 @@ export function AlertsBell({
       })
       .catch(() => {
         if (!dataRef.current) setFailed(true);
+        else setRefreshFailed(true);
       });
   }, [leagueId, userId]);
 
@@ -154,7 +159,10 @@ export function AlertsBell({
             <EmptyState title="All quiet" subtitle="No relevant news for your roster right now." />
           </div>
         ) : (
-          items.map((alert) => <AlertRow key={alert.alert_key} alert={alert} onOpen={markRead} />)
+          <>
+            {refreshFailed ? <RefreshFailedStrip onRetry={load} /> : null}
+            {items.map((alert) => <AlertRow key={alert.alert_key} alert={alert} onOpen={markRead} />)}
+          </>
         )}
       </Sheet>
     </>

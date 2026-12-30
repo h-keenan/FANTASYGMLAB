@@ -1,19 +1,24 @@
 import { TERMS } from '../lib/terms';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import NotReadyState from '../components/NotReadyState';
+import { myTeamReasonMessage } from '../lib/notReadyPages';
+import { useValuationLens } from '../context/ValuationLensContext';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import AfterFirstPaint from '../components/AfterFirstPaint';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
+import { shouldRefetchOnFocus } from '../lib/focusRefetch';
+import { STALE_TIME_MS } from '../lib/queryClient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import AnimatedCard from '../components/AnimatedCard';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import ErrorState from '../components/ErrorState';
 import FreshnessLabel from '../components/FreshnessLabel';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import PageFamilyTabs from '../components/PageFamilyTabs';
 import GridBackground from '../components/GridBackground';
 import { isActionableLineupIssue } from '../lib/lineupLock';
@@ -46,33 +51,17 @@ import { formatRank, rankFill } from '../lib/percentile';
 import { queryKeys } from '../lib/queryKeys';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { radii, spacing, TITLE_BLOCK_GAP, type ThemeColors, FS } from '../theme';
 import { openInsight } from '../lib/insightNav';
 import type { InsightKey } from '../lib/insightLinks';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
+import { useFooterScrollHandler } from '../lib/footerScrollUI';
+import Animated from 'react-native-reanimated';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MyTeam'>;
 
-const NO_LEAGUE_REASONS = new Set([
-  'no_sleeper_username_linked',
-  'sleeper_user_not_found',
-  'not_a_member_of_league',
-]);
-
-function reasonMessage(reason: string): string | null {
-  if (NO_LEAGUE_REASONS.has(reason)) {
-    return "Link your Sleeper account and join this league from Home to see your lineup.";
-  }
-  if (reason === 'empty_roster') {
-    return "Your roster in this league looks empty.";
-  }
-  if (reason === 'no_player_data') {
-    return "Player data isn't available right now. Try again in a bit.";
-  }
-  return null;
-}
 
 function toRankedPlayer(player: LineupPlayer) {
   return {
@@ -98,6 +87,10 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
+  // Tapping the open Team tab in the footer scrolls to the top (after popping the tab's stack to this page).
+  const scrollRef = useRef<ScrollView>(null) as React.RefObject<ScrollView>;
+  const footerScroll = useFooterScrollHandler(); // hide/show of the footer decided on the UI thread
+  useScrollToTop(scrollRef);
   const { colors } = useThemeMode();
   const [tab, setTab] = useState<MyTeamTab>('roster');
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -105,36 +98,39 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const queryClient = useQueryClient();
   // Gates the queries below until the persisted AsyncStorage cache has
   // finished hydrating back into the in-memory QueryClient.
-  const isRestoring = useIsRestoring();
+  const isRestoringCache = useIsRestoring();
+  // The league's valuation lens: every read here sends it and carries it in its cache key, and none starts until it is known (no Dynasty flash in a redraft league).
+  const { lens, lensReady } = useValuationLens(leagueId);
+  const isRestoring = isRestoringCache || !lensReady;
 
   const myTeamQuery = useQuery({
-    queryKey: queryKeys.myTeam(leagueId),
-    queryFn: () => api.getLeagueMyTeam(leagueId),
+    queryKey: queryKeys.myTeam(leagueId, lens),
+    queryFn: () => api.getLeagueMyTeam(leagueId, { lens }),
     enabled: !isRestoring,
   });
   // Best-effort enrichment (Team Snapshot's rank/archetype); shares the cache
   // entry Dashboard and Teams use.
   const teamRankingsQuery = useQuery({
-    queryKey: queryKeys.teamRankings(leagueId),
-    queryFn: () => api.getLeagueTeamRankings(leagueId),
+    queryKey: queryKeys.teamRankings(leagueId, lens),
+    queryFn: () => api.getLeagueTeamRankings(leagueId, { lens }),
     enabled: !isRestoring,
   });
   // Best-effort: per-position room statuses for the position tiles.
   const needsQuery = useQuery({
-    queryKey: queryKeys.myTeamNeeds(leagueId),
-    queryFn: () => api.getLeagueMyTeamNeeds(leagueId),
+    queryKey: queryKeys.myTeamNeeds(leagueId, lens),
+    queryFn: () => api.getLeagueMyTeamNeeds(leagueId, { lens }),
     enabled: !isRestoring,
   });
   // Best-effort: only keeper leagues return tags/candidates.
   // League settings (moved here from Today's More): the league-type override.
   const guillotineQuery = useQuery({
-    queryKey: queryKeys.guillotine(leagueId),
-    queryFn: () => api.getLeagueGuillotine(leagueId),
+    queryKey: queryKeys.guillotine(leagueId, lens),
+    queryFn: () => api.getLeagueGuillotine(leagueId, { lens }),
     enabled: !isRestoring,
   });
   const keepersQuery = useQuery({
-    queryKey: queryKeys.keepers(leagueId),
-    queryFn: () => api.getLeagueKeepers(leagueId),
+    queryKey: queryKeys.keepers(leagueId, lens),
+    queryFn: () => api.getLeagueKeepers(leagueId, { lens }),
     enabled: !isRestoring,
   });
   const keepers = keepersQuery.data?.is_keeper_league ? keepersQuery.data : null;
@@ -145,11 +141,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
       ),
     });
   }, [navigation, leagueId, styles]);
@@ -157,10 +149,31 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   // Re-check on regaining focus; cached data stays on screen throughout.
   useFocusEffect(
     useCallback(() => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myTeam(leagueId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.teamRankings(leagueId) });
-    }, [queryClient, leagueId]),
+      // Only what is older than its freshness window (or was invalidated by an edit): this tab stays mounted, so a plain
+      // invalidate here would refetch both requests on every return to it.
+      const now = Date.now();
+      for (const queryKey of [queryKeys.myTeam(leagueId, lens), queryKeys.teamRankings(leagueId, lens)]) {
+        if (shouldRefetchOnFocus(queryClient.getQueryState(queryKey), now, STALE_TIME_MS)) {
+          void queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
+        }
+      }
+    }, [queryClient, leagueId, lens]),
   );
+
+  // Pull down re-reads the roster and the league ranking behind it.
+  const [pullRefreshing, setPullRefreshing] = useState(false);
+  const refreshTeam = useCallback(async () => {
+    setPullRefreshing(true);
+    try {
+      await Promise.allSettled([
+        queryClient.refetchQueries({ queryKey: queryKeys.myTeam(leagueId, lens), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.teamRankings(leagueId, lens), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.myTeamNeeds(leagueId, lens), exact: true }),
+      ]);
+    } finally {
+      setPullRefreshing(false);
+    }
+  }, [queryClient, leagueId, lens]);
 
   const myTeamData = myTeamQuery.data;
   // Best ball: Sleeper sets the lineup itself, so the suggested
@@ -173,7 +186,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const starters: LineupPlayer[] = bestBall ? basis.activeBench : basis.starters;
   const activeBench: LineupPlayer[] = bestBall ? [] : basis.activeBench;
   const { irBench, taxiBench } = basis;
-  const notice = myTeamData?.reason ? reasonMessage(myTeamData.reason) : null;
+  const notice = myTeamData?.reason ? myTeamReasonMessage(myTeamData.reason) : null;
   const leagueSize = teamRankingsQuery.data?.teams.length ?? 0;
   const myTeam: TeamRanking | null = myTeamData?.roster_id
     ? teamRankingsQuery.data?.teams.find((team) => team.roster_id === myTeamData.roster_id) ?? null
@@ -248,7 +261,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   if (notice) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
-        <AppText style={styles.notice}>{notice}</AppText>
+        <NotReadyState reason={myTeamData?.reason ?? ''} message={notice} onRetry={() => void myTeamQuery.refetch()} />
       </View>
     );
   }
@@ -299,6 +312,9 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const lineupNotes = (
     <>
       {bestBall && myTeamData?.lineup_advice_message ? <AppText style={styles.bestBallNote}>{myTeamData.lineup_advice_message}</AppText> : null}
+      {!bestBall && myTeamData?.lineup_basis_label && myTeamData.lineup_basis && myTeamData.lineup_basis !== 'season_value' ? (
+        <AppText style={styles.disclaimer}>{myTeamData.lineup_basis_label}</AppText>
+      ) : null}
       {openSlotsText ? <AppText style={[styles.disclaimer, { color: colors.warning, marginBottom: 0 }]}>{openSlotsText}</AppText> : null}
     </>
   );
@@ -307,8 +323,9 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+      <Animated.ScrollView onScroll={footerScroll} scrollEventThrottle={16} ref={scrollRef as any} refreshControl={<RefreshControl refreshing={pullRefreshing} onRefresh={() => void refreshTeam()} />} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
         <PageFamilyTabs family="team" active="roster" leagueId={leagueId} leagueName={leagueName} padded={false} />
+        {myTeamQuery.isRefetchError && myTeamData ? <RefreshFailedStrip onRetry={() => void refreshTeam()} /> : null}
         {myTeamData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeamData.sleeper_data_as_of} /> : null}
 
         {/* ONE header row: the large title left, the Roster / Needs switch right. */}
@@ -345,10 +362,13 @@ export default function MyTeamScreen({ route, navigation }: Props) {
 
         {tab === 'roster' ? (
           <>
-            <HeroEnter scope="my-team-rooms">
-              <RoomStrength bars={roomBars} />
-            </HeroEnter>
-            {rosterTabs.map((t) => (
+            <View style={styles.roomsGap}>
+              <HeroEnter scope="my-team-rooms">
+                <RoomStrength bars={roomBars} />
+              </HeroEnter>
+            </View>
+            {rosterTabs.map((t, i) => {
+              const section = (
               <RosterSection
                 key={t.key}
                 testID={`roster-group-${t.key}`}
@@ -363,7 +383,10 @@ export default function MyTeamScreen({ route, navigation }: Props) {
                 notes={t.key === 'starters' ? lineupNotes : undefined}
                 after={t.key === 'starters' ? lineupAction : undefined}
               />
-            ))}
+              );
+              // The first group (starters) is what the page opens on; the rest mount right after it (components/AfterFirstPaint).
+              return i === 0 ? section : <AfterFirstPaint key={t.key} stage={i} settleMs={40} minHeight={120}>{section}</AfterFirstPaint>;
+            })}
             {keepers && (keepers.candidates ?? []).length > 0 ? (
               <ExpandRowGroup accent={colors.accent} testID="roster-groups">
                 <KeeperCandidatesRow keepers={keepers} leagueId={leagueId} />
@@ -398,7 +421,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
           </>
         )}
         <ValuesCredit freshness={['values', 'injuries']} />
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }
@@ -414,16 +437,17 @@ function KeeperCandidatesRow({ keepers, leagueId }: { keepers: KeepersResponse; 
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const queryClient = useQueryClient();
+  const { lens } = useValuationLens(leagueId);
   const onPenalty = useCallback(
     (key: string) => {
       const penalty = Number(key);
-      queryClient.setQueryData<KeepersResponse>(queryKeys.keepers(leagueId), (prev) =>
+      queryClient.setQueryData<KeepersResponse>(queryKeys.keepers(leagueId, lens), (prev) =>
         prev ? { ...prev, round_penalty: penalty } : prev,
       );
-      const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.keepers(leagueId) });
+      const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.keepers(leagueId, lens) });
       api.setKeeperRoundPenalty(leagueId, penalty).then(refresh).catch(refresh);
     },
-    [leagueId, queryClient],
+    [leagueId, lens, queryClient],
   );
   const candidates = keepers.candidates ?? [];
   return (
@@ -469,9 +493,10 @@ function createStyles(colors: ThemeColors) {
   root: { flex: 1, backgroundColor: 'transparent' },
   container: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
+  roomsGap: { marginVertical: spacing.md },
   tabBar: { marginBottom: spacing.md },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginTop: spacing.sm, marginBottom: TITLE_BLOCK_GAP },
   titleSwitch: { width: 176 },
   teamValueLine: { fontSize: FS.bodySm, color: colors.textSecondary, paddingHorizontal: spacing.xs },
   skeletonList: { padding: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm },
@@ -481,10 +506,10 @@ function createStyles(colors: ThemeColors) {
   roomMeterSegment: { flex: 1, height: 6, borderRadius: 3 },
   analysisBody: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20, paddingBottom: spacing.sm },
   analysisNotes: { marginTop: spacing.sm },
-  compBar: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', marginBottom: spacing.md },
+  compBar: { flexDirection: 'row', height: 12, borderRadius: radii.pill, overflow: 'hidden', marginBottom: spacing.md },
   compLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   compLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  compDot: { width: 8, height: 8, borderRadius: 4 },
+  compDot: { width: 8, height: 8, borderRadius: radii.pill },
   compLegendText: { fontSize: FS.label, color: colors.textSecondary },
   compLegendPct: { fontSize: FS.label, fontWeight: '800', color: colors.textPrimary },
   rosterEmpty: { fontSize: FS.bodySm, color: colors.textTertiary, paddingVertical: spacing.md },

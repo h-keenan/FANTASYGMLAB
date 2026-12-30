@@ -46,7 +46,7 @@ export default function WeeklyMatchupCard({
 
   const edgeColor =
     comparison.edge === 'you'
-      ? colors.successBright
+      ? colors.successText
       : comparison.edge === 'opponent'
         ? colors.danger
         : colors.textSecondary;
@@ -115,7 +115,7 @@ function createStyles(colors: ThemeColors) {
     cardHeaderRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs },
     cardIcon: { marginRight: spacing.xs },
     cardLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4 },
-    cardHeadline: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
+    cardHeadline: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
     matchupValueRow: {
       flexDirection: 'row',
       alignItems: 'center',

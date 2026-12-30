@@ -32,9 +32,9 @@ export function ConnectModeTabs({ children }: { children: ReactNode }) {
         active={mode}
         onSelect={(value) => setMode(value as ConnectMode)}
       />
-      {mode === "connect" ? (
-        children
-      ) : (
+      {/* The connect form stays mounted (hidden) while another tab shows, so a typed username or id is still there on return. */}
+      <div hidden={mode !== "connect"}>{children}</div>
+      {mode !== "connect" ? (
         <div className="flex flex-col gap-3">
           <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{current.blurb}</p>
           {mode === "sample" ? (
@@ -54,7 +54,7 @@ export function ConnectModeTabs({ children }: { children: ReactNode }) {
             </ButtonLink>
           )}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

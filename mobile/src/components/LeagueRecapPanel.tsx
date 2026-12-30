@@ -9,6 +9,7 @@ import { keepPreviousData, useIsRestoring, useQuery } from '@tanstack/react-quer
 import CompactModule from './CompactModule';
 import EmptyState from './EmptyState';
 import ManagerProfileModal from './ManagerProfileModal';
+import HoldWhileClosing from './HoldWhileClosing';
 import ModuleMore from './ModuleMore';
 import PlayerAccordionRow, { usePlayerAccordion } from './PlayerAccordionRow';
 import PlayerLine from './PlayerLine';
@@ -224,7 +225,15 @@ export default function LeagueRecapPanel({
     return (
       <View style={styles.root}>
         {weekStrip}
-        <EmptyState icon="newspaper-outline" title="Recap not ready yet" subtitle="Check back after this week's matchups finish scoring." />
+        <EmptyState
+          icon="newspaper-outline"
+          title="No recap yet"
+          subtitle="No completed week is ready for a recap yet. Open History for the recorded transaction timeline."
+          actionLabel="Open History"
+          onPressAction={() => setTab('history')}
+        />
+        <SeasonWrappedLauncher label="Your season, wrapped" load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />
+        <SeasonStatsLauncher load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />
       </View>
     );
   }
@@ -249,18 +258,20 @@ export default function LeagueRecapPanel({
         <SeasonStatsLauncher load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />
       </ScrollView>
       <RecapSharePreviewModal visible={shareOpen} onClose={() => setShareOpen(false)} leagueName={leagueName} recap={recap} rosterMap={rosterMap} />
-      {profile ? (
-        <ManagerProfileModal
-          visible
-          onClose={() => setProfile(null)}
-          leagueId={leagueId}
-          leagueName={leagueName}
-          rosterId={profile.rosterId}
-          teamName={profile.teamName}
-          ownerName={rosterMap[profile.rosterId]?.ownerName || null}
-          avatarId={rosterMap[profile.rosterId]?.avatarId || null}
-        />
-      ) : null}
+      <HoldWhileClosing>
+        {profile ? (
+          <ManagerProfileModal
+            visible
+            onClose={() => setProfile(null)}
+            leagueId={leagueId}
+            leagueName={leagueName}
+            rosterId={profile.rosterId}
+            teamName={profile.teamName}
+            ownerName={rosterMap[profile.rosterId]?.ownerName || null}
+            avatarId={rosterMap[profile.rosterId]?.avatarId || null}
+          />
+        ) : null}
+      </HoldWhileClosing>
     </View>
   );
 }
@@ -573,7 +584,7 @@ function createStyles(colors: ThemeColors) {
     summary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 19 },
     note: { fontSize: FS.caption, color: colors.textTertiary },
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    chip: { alignSelf: 'flex-start', minHeight: 24, paddingHorizontal: 8, borderRadius: radii.pill, justifyContent: 'center', backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.glassBorder },
+    chip: { alignSelf: 'flex-start', minHeight: 24, paddingHorizontal: spacing.sm, borderRadius: radii.pill, justifyContent: 'center', backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.glassBorder },
     chipText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     tradeCard: { gap: spacing.sm, padding: spacing.md, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
     tradeTitle: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },

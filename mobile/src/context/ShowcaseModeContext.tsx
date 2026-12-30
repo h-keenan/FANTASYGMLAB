@@ -89,6 +89,7 @@ function PrivacyModePill({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="Privacy mode on. Tap to turn off"
+      hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
       style={{
         position: 'absolute',
         alignSelf: 'center',

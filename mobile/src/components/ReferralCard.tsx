@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import { Platform, Share, StyleSheet, View } from 'react-native';
 
 import AnimatedCard from './AnimatedCard';
 import AppText from './AppText';
@@ -11,8 +11,9 @@ import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api, type ReferralStatusResponse } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
+import { referralShareContent } from '../lib/referralShare';
 import { referralHasData, referralProgressCopy, referralRewardCopy } from '../lib/referralCopy';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS, radii } from '../theme';
 
 /**
  * Account "Invite friends" card (port of web-next's ReferralCard), backed by
@@ -47,7 +48,7 @@ export default function ReferralCard() {
   const onShare = useCallback(async () => {
     if (!referral?.link) return;
     try {
-      await Share.share({ message: `Join me on FantasyDesk: ${referral.link}`, url: referral.link });
+      await Share.share(referralShareContent(referral.link, Platform.OS));
     } catch {
       // User dismissed or sharing unavailable; nothing to recover.
     }
@@ -114,7 +115,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { padding: spacing.md, gap: spacing.md },
     body: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
-    linkBox: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+    linkBox: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
     link: { fontSize: FS.bodySm, color: colors.textPrimary },
     statRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     label: { fontSize: FS.bodySm, color: colors.textSecondary },

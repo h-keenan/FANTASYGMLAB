@@ -1,8 +1,8 @@
+import { Ionicons } from '@expo/vector-icons';
 import { PickOpenContext, PlayerOpenContext, TapScopeContext, type PickTapRef } from './PlayerOpenContext';
 import PressableScale from './PressableScale';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import AccentCard from './AccentCard';
 import { Presence } from './Presence';
@@ -48,6 +48,7 @@ import { simSeeAllLabel } from '../lib/simLayout';
 import { radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
 import { ProgressFill } from './Motion';
 import { SheetCloseButton } from './SheetChrome';
+import Icon from './Icon';
 
 /** Semantic theme color for a presentation tone (never a raw hex). */
 export function simToneColor(tone: SimGameTone, colors: ThemeColors): string {
@@ -66,6 +67,9 @@ export function simToneColor(tone: SimGameTone, colors: ThemeColors): string {
 }
 
 /** What every game sub-screen needs from the controller (same shape as web). */
+/** Estimated height of one player row in a roster list that mounts progressively (the spacer under the rows already shown). One value for every such list. */
+export const SIM_PLAYER_ROW_HEIGHT = 76;
+
 export interface SimCtx {
   gameId: string;
   game: SimGame;
@@ -82,6 +86,14 @@ export interface SimCtx {
   openTeam: (teamId: string) => void;
   /** Opens the pick detail sheet (a tapped pick anywhere in the game). */
   openPick: (pick: PickTapRef) => void;
+  /**
+   * The game's player sheet (the shared quick view with the sim's own tabs and actions) as an element, for a surface that is itself
+   * a full-screen Modal (the recap story): the sheet is drawn INSIDE that Modal as a layer, so opening a player never hides the
+   * story and closing it shows the same page (lib/nestedLayers.ts). `leave` runs when an action leaves the surface (Add to trade).
+   */
+  renderPlayerSheet?: (player: SimGamePlayer, close: () => void, leave?: () => void) => ReactNode;
+  /** Same for a team's scouting sheet (a standings row on the recap): an in-story layer, never a second top-level Modal. */
+  renderTeamSheet?: (teamId: string, close: () => void, leave?: () => void) => ReactNode;
 }
 
 /** Shared status pill tinted from a presentation tone. */
@@ -161,7 +173,7 @@ export function SimProgressBar({ done, total, tone = 'accent', label }: { done: 
   const { colors } = useThemeMode();
   const pct = total > 0 ? Math.max(0, Math.min(100, (done / total) * 100)) : 0;
   return (
-    <View style={{ height: 6, borderRadius: 999, overflow: 'hidden', backgroundColor: colors.glassInset }} accessibilityRole="progressbar" accessibilityLabel={label ?? `${done} of ${total}`}>
+    <View style={{ height: 6, borderRadius: radii.pill, overflow: 'hidden', backgroundColor: colors.glassInset }} accessibilityRole="progressbar" accessibilityLabel={label ?? `${done} of ${total}`}>
       <ProgressFill percent={pct} color={simToneColor(tone, colors)} />
     </View>
   );
@@ -494,7 +506,7 @@ export function SimSideLabel({ side }: { side: 'give' | 'get' }) {
   const color = side === 'give' ? colors.textTertiary : simToneColor('success', colors); // Give is neutral grey, never red
   return (
     <View style={styles.sideLabel}>
-      <Ionicons name="swap-horizontal" size={14} color={color} />
+      <Icon name="swap" size="sm" color={color} />
       <AppText style={[styles.sideLabelText, { color }]}>{side === 'give' ? 'You give' : 'You get'}</AppText>
     </View>
   );
@@ -731,35 +743,6 @@ export function SimSeeAll({ hidden, expanded, onToggle, noun }: { hidden: number
   return (
     <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded }} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
       <AppText style={{ fontSize: FS.label, fontWeight: '800', color: colors.accent }}>{simSeeAllLabel(hidden, expanded, noun)}</AppText>
-    </Pressable>
-  );
-}
-
-/** A 40pt icon-only control for dense rows (queue, draft, change). The label is the accessible name. */
-export function SimIconButton({ label, onPress, pressed, primary = false, disabled = false, glyph }: { label: string; onPress: () => void; pressed?: boolean; primary?: boolean; disabled?: boolean; glyph: SimGlyphName }) {
-  const { colors } = useThemeMode();
-  const on = primary || pressed;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: pressed, disabled }}
-      hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
-      style={{
-        width: 40,
-        height: 36,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: radii.md,
-        borderWidth: 1,
-        borderColor: on ? colors.accent : colors.borderStrong ?? colors.border,
-        backgroundColor: primary || pressed ? colors.accentSoft ?? 'transparent' : 'transparent',
-        opacity: disabled ? 0.5 : 1,
-      }}
-    >
-      <SimGlyph name={glyph} color={on ? colors.accent : colors.textSecondary} size={16} />
     </Pressable>
   );
 }

@@ -5,12 +5,13 @@ import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
-import { KeyedByLens, useValuationLens } from "@/context/ValuationLensContext";
+import { KeyedByLens, useValuationLens, type ValuationLens } from "@/context/ValuationLensContext";
 import { trackFeatureUse } from "@/lib/analytics";
 import { api, type KeepersResponse, type MyTeamNeedsResponse, type MyTeamResponse, type TeamRanking } from "@/lib/api";
 import { useSiblingTabPrefetch } from "@/lib/useSiblingTabPrefetch";
 import { MyTeamContent } from "@/components/MyTeamContent";
-import { ErrorState, reloadPage } from "@/components/ErrorState";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
+import { ErrorState } from "@/components/ErrorState";
 import { SkeletonModule, SkeletonRegion, SkeletonStatusHeader } from "@/components/Skeleton";
 import { PageTitle } from "@/components/PageTitle";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
@@ -63,48 +64,42 @@ function MyTeamPageBody() {
     trackFeatureUse("my_team_opened", { leagueId });
   }, [session, leagueId]);
 
-  const [myTeam, setMyTeam] = useState<MyTeamResponse | null>(null);
-  useSiblingTabPrefetch(leagueId, lens, "my-team", lensReady && myTeam !== null);
-  // Best-effort supplements — a Strength & Pressure/Team Snapshot field
-  // simply doesn't render if either of these fails, same "degrade, don't
-  // block the lineup" contract the mobile MyTeamScreen follows for its own
-  // bonus Team Analytics section.
-  const [needs, setNeeds] = useState<MyTeamNeedsResponse | null>(null);
-  // GET .../team-rankings starts alongside the My Team request (it used to
-  // wait for `myTeam.roster_id`); this page picks its own team out of the
-  // result once both have landed.
-  const [teamRankings, setTeamRankings] = useState<TeamRanking[] | null>(null);
-  const [keepers, setKeepers] = useState<KeepersResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
   useEffect(() => {
-    if (authLoading) return;
-    if (!session) {
-      router.replace("/");
-      return;
-    }
-    // The first fetch does not wait for lens detection (see KeyedByLens / the Today page): it leaves at once; a redraft
-    // league flips the lens, the body remounts and fetches again, and the skeleton holds until `lensReady`.
+    if (!authLoading && !session) router.replace("/");
+  }, [authLoading, session, router]);
+
+  if (authLoading || !session) return <MyTeamSkeleton leagueName={leagueName} />;
+  return <MyTeamLoaded leagueId={leagueId} leagueName={leagueName} lens={lens} lensReady={lensReady} highlightPlayerId={highlightPlayerId} />;
+}
+
+function MyTeamLoaded({ leagueId, leagueName, lens, lensReady, highlightPlayerId }: { leagueId: string; leagueName: string; lens: ValuationLens; lensReady: boolean; highlightPlayerId?: string }) {
+  // The first fetch does not wait for lens detection (see KeyedByLens / the Today page): it leaves at once; a redraft
+  // league flips the lens, the body remounts and fetches again, and the skeleton holds until `lensReady`.
+  const subject = `${leagueId}|${lens}`;
+  const myTeamLoad = useRefreshableLoad<MyTeamResponse>(
+    (signal) => api.getMyTeam(leagueId, lens, signal),
+    subject,
+    0,
+    "Couldn't load My Team.",
+  );
+  // Supplements: the page still shows without them, but a failed read says so and can be retried (never a quiet "nothing to show").
+  const needsLoad = useRefreshableLoad<MyTeamNeedsResponse>(
+    (signal) => api.getMyTeamNeeds(leagueId, lens, signal),
+    subject,
+    0,
+    "Couldn't load your team's needs.",
+  );
+  // GET .../team-rankings starts alongside the My Team request; this page picks its own team out of the result once both have landed.
+  const rankingsLoad = useRefreshableLoad<TeamRanking[]>(
+    async (signal) => (await api.getTeamRankings(leagueId, lens, signal)).teams,
+    subject,
+    0,
+    "Couldn't load league rankings.",
+  );
+  const [keepers, setKeepers] = useState<KeepersResponse | null>(null);
+  const [keeperPenaltyError, setKeeperPenaltyError] = useState<string | null>(null);
+  useEffect(() => {
     let cancelled = false;
-
-    api
-      .getMyTeam(leagueId, lens)
-      .then((result) => {
-        if (!cancelled) setMyTeam(result);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load My Team.");
-      });
-
-    api
-      .getMyTeamNeeds(leagueId, lens)
-      .then((result) => {
-        if (!cancelled) setNeeds(result);
-      })
-      .catch(() => {
-        /* best-effort — Strength & Pressure/Position Groups just don't render */
-      });
-
     api
       .getKeepers(leagueId, lens)
       .then((result) => {
@@ -113,21 +108,15 @@ function MyTeamPageBody() {
       .catch(() => {
         /* best-effort: keeper tags/candidates just don't render */
       });
-
-    // Team Snapshot's ring/archetype/rank tiles.
-    api
-      .getTeamRankings(leagueId, lens)
-      .then((result) => {
-        if (!cancelled) setTeamRankings(result.teams);
-      })
-      .catch(() => {
-        /* best-effort */
-      });
-
     return () => {
       cancelled = true;
     };
-  }, [authLoading, session, leagueId, lens, router]);
+  }, [leagueId, lens]);
+
+  const myTeam = myTeamLoad.state.status === "ready" ? myTeamLoad.state.data : null;
+  const needs = needsLoad.state.status === "ready" ? needsLoad.state.data : null;
+  const teamRankings = rankingsLoad.state.status === "ready" ? rankingsLoad.state.data : null;
+  useSiblingTabPrefetch(leagueId, lens, "my-team", lensReady && myTeam !== null);
 
   const teamRanking: TeamRanking | null =
     myTeam?.roster_id && teamRankings
@@ -135,15 +124,18 @@ function MyTeamPageBody() {
       : null;
   const leagueSize = myTeam?.roster_id && teamRankings ? teamRankings.length : 0;
 
-  if (authLoading || (!myTeam && !error) || !lensReady) {
+  if (myTeamLoad.state.status === "loading" || !lensReady) {
     return <MyTeamSkeleton leagueName={leagueName} />;
   }
 
-  if (error || !myTeam) {
-    return (
-      <ErrorState message={error || "Could not load My Team."} onRetry={reloadPage} />
-    );
+  if (!myTeam) {
+    return <ErrorState message={myTeamLoad.state.status === "error" ? myTeamLoad.state.message : "Couldn't load My Team."} onRetry={myTeamLoad.retry} />;
   }
+  const supplementsFailed = needsLoad.state.status === "error" || rankingsLoad.state.status === "error";
+  const retrySupplements = () => {
+    if (needsLoad.state.status === "error") needsLoad.retry();
+    if (rankingsLoad.state.status === "error") rankingsLoad.retry();
+  };
 
   return (
     <MyTeamContent
@@ -154,15 +146,21 @@ function MyTeamPageBody() {
       teamRanking={teamRanking}
       leagueSize={leagueSize}
       keepers={keepers}
+      onRetrySupplements={supplementsFailed ? retrySupplements : undefined}
+      keeperPenaltyError={keeperPenaltyError}
       onKeeperRoundPenalty={(penalty) => {
-        // Optimistic: show the choice, then reload keeper numbers from the server.
+        // Optimistic: show the choice, then reload keeper numbers from the server. A save that fails puts the old
+        // value back and says so, so the pill never shows a penalty that was not stored.
+        const previous = keepers?.round_penalty ?? 0;
+        setKeeperPenaltyError(null);
         setKeepers((prev) => (prev ? { ...prev, round_penalty: penalty } : prev));
         api
           .setKeeperRoundPenalty(leagueId, penalty)
           .then(() => api.getKeepers(leagueId, lens))
           .then(setKeepers)
           .catch(() => {
-            /* best-effort: the next load shows the stored value */
+            setKeepers((prev) => (prev ? { ...prev, round_penalty: previous } : prev));
+            setKeeperPenaltyError("Couldn't save the round penalty. It's back to what it was.");
           });
       }}
       highlightPlayerId={highlightPlayerId}

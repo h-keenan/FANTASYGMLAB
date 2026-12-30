@@ -3,6 +3,7 @@
 import { PAGE_TITLES } from "@/lib/pageCopy";
 import { useEffect, useMemo, useState } from "react";
 
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { TradePickerSheet } from "@/components/TradePickerSheet";
 import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -34,7 +35,7 @@ import {
 } from "@/lib/playerComparePresentation";
 import { itemKey, type SheetItem } from "@/lib/tradeSheetPicker";
 import { conditionsFor } from "@/lib/tradeSheetPicker";
-import { mergeSearchMatches, useLeaguePlayerSearch } from "@/lib/leaguePlayerSearch";
+import { mergeSearchMatches, useAccumulatedPlayerSearch } from "@/lib/leaguePlayerSearch";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { PageTitle } from "@/components/PageTitle";
 import { PlayerName } from "@/components/PlayerName";
@@ -349,17 +350,25 @@ export function PlayerCompareContent({
   playerA: initialPlayerA,
   initialPlayerB,
   pool,
+  lens = "Dynasty",
 }: {
   leagueId: string;
   leagueName: string;
+  /** The league's value view (a redraft league reads Non-Dynasty); the pool and the name search must use the same one. */
+  lens?: string;
   playerA: RankedPlayer;
   initialPlayerB: RankedPlayer | null;
   pool: RankedPlayer[];
 }) {
   usePreloadWeeklyPointsChart();
   const { openPlayer } = usePlayerQuickView();
-  const [playerA, setPlayerA] = useState<RankedPlayer>(initialPlayerA);
-  const [playerB, setPlayerB] = useState<RankedPlayer | null>(initialPlayerB);
+  // The pair is the person's choice (held as picked); what is shown is that same pair read from the current pool by id, so a new
+  // read (another value view) shows the same players with the new values and never the old read's numbers.
+  const [pickedA, setPlayerA] = useState<RankedPlayer>(initialPlayerA);
+  const [pickedB, setPlayerB] = useState<RankedPlayer | null>(initialPlayerB);
+  const playerA = useMemo(() => pool.find((p) => p.player_id === pickedA.player_id) ?? pickedA, [pool, pickedA]);
+  const playerB = useMemo(() => (pickedB ? (pool.find((p) => p.player_id === pickedB.player_id) ?? pickedB) : null), [pool, pickedB]);
+  const playerBId = playerB?.player_id ?? null;
   const [picking, setPicking] = useState<"a" | "b" | null>(null);
   const [pickSearch, setPickSearch] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
@@ -377,6 +386,9 @@ export function PlayerCompareContent({
   const [scheduleA, setScheduleA] = useState<ScheduleWeek[]>([]);
   const [scheduleB, setScheduleB] = useState<ScheduleWeek[]>([]);
   const [scheduleLoadedFor, setScheduleLoadedFor] = useState<string | null>(null);
+  // The pair a read failed for (compared with the pair on screen, so a failure never carries over to a new pair), and the Retry counter.
+  const [failedFor, setFailedFor] = useState<{ models: string | null; weekly: string | null; schedule: string | null }>({ models: null, weekly: null, schedule: null });
+  const [readAttempt, setReadAttempt] = useState(0);
 
   // Recents live in localStorage, so read them after mount.
   useEffect(() => {
@@ -385,79 +397,85 @@ export function PlayerCompareContent({
   }, [leagueId]);
 
   useEffect(() => {
-    if (!playerB) return;
+    if (!playerBId) return;
     let cancelled = false;
-    Promise.all([api.getPlayerQuickView(playerA.player_id), api.getPlayerQuickView(playerB.player_id)])
+    Promise.all([api.getPlayerQuickView(playerA.player_id), api.getPlayerQuickView(playerBId)])
       .then(([a, b]) => {
         if (cancelled) return;
         setModelA(a.model);
         setModelB(b.model);
+        setFailedFor((f) => ({ ...f, models: null }));
       })
       .catch(() => {
         if (!cancelled) {
           setModelA(null);
           setModelB(null);
+          setFailedFor((f) => ({ ...f, models: `${playerA.player_id}|${playerBId}` }));
         }
       })
       .finally(() => {
-        if (!cancelled) setModelsLoadedFor(`${playerA.player_id}|${playerB.player_id}`);
+        if (!cancelled) setModelsLoadedFor(`${playerA.player_id}|${playerBId}`);
       });
     return () => {
       cancelled = true;
     };
-  }, [playerA.player_id, playerB]);
+  }, [playerA.player_id, playerBId, readAttempt]);
 
   useEffect(() => {
-    if (!playerB) return;
+    if (!playerBId) return;
     let cancelled = false;
-    Promise.all([api.getPlayerWeeklyStats(playerA.player_id), api.getPlayerWeeklyStats(playerB.player_id)])
+    Promise.all([api.getPlayerWeeklyStats(playerA.player_id), api.getPlayerWeeklyStats(playerBId)])
       .then(([a, b]) => {
         if (cancelled) return;
         setWeeksA(a.weeks);
         setWeeksB(b.weeks);
         setWeeklySeason(a.season);
+        setFailedFor((f) => ({ ...f, weekly: null }));
       })
       .catch(() => {
         if (!cancelled) {
           setWeeksA([]);
           setWeeksB([]);
           setWeeklySeason(null);
+          setFailedFor((f) => ({ ...f, weekly: `${playerA.player_id}|${playerBId}` }));
         }
       })
       .finally(() => {
-        if (!cancelled) setWeeklyLoadedFor(`${playerA.player_id}|${playerB.player_id}`);
+        if (!cancelled) setWeeklyLoadedFor(`${playerA.player_id}|${playerBId}`);
       });
     return () => {
       cancelled = true;
     };
-  }, [playerA.player_id, playerB]);
+  }, [playerA.player_id, playerBId, readAttempt]);
 
   useEffect(() => {
-    if (!playerB) return;
+    if (!playerBId) return;
     let cancelled = false;
-    Promise.all([api.getPlayerSchedule(playerA.player_id), api.getPlayerSchedule(playerB.player_id)])
+    Promise.all([api.getPlayerSchedule(playerA.player_id), api.getPlayerSchedule(playerBId)])
       .then(([a, b]) => {
         if (cancelled) return;
         setScheduleA(a.weeks ?? []);
         setScheduleB(b.weeks ?? []);
+        setFailedFor((f) => ({ ...f, schedule: null }));
       })
       .catch(() => {
         if (!cancelled) {
           setScheduleA([]);
           setScheduleB([]);
+          setFailedFor((f) => ({ ...f, schedule: `${playerA.player_id}|${playerBId}` }));
         }
       })
       .finally(() => {
-        if (!cancelled) setScheduleLoadedFor(`${playerA.player_id}|${playerB.player_id}`);
+        if (!cancelled) setScheduleLoadedFor(`${playerA.player_id}|${playerBId}`);
       });
     return () => {
       cancelled = true;
     };
-  }, [playerA.player_id, playerB]);
+  }, [playerA.player_id, playerBId, readAttempt]);
 
   // Typed searches also ask the server, so players below the loaded rankings window are found.
-  const searchMatches = useLeaguePlayerSearch(leagueId, "Dynasty", picking ? pickSearch : "");
-  const searchPool = useMemo(() => mergeSearchMatches(pool, searchMatches), [pool, searchMatches]);
+  const pickerSearch = useAccumulatedPlayerSearch(leagueId, lens, pickSearch, picking !== null);
+  const searchPool = useMemo(() => mergeSearchMatches(pool, pickerSearch.players), [pool, pickerSearch.players]);
   const sheetItems = useMemo(() => {
     if (!picking) return [];
     const skip = new Set(picking === "a" ? [playerB?.player_id] : [playerA.player_id]);
@@ -478,12 +496,28 @@ export function PlayerCompareContent({
   function choose(player: RankedPlayer) {
     if (picking === "a") setPlayerA(player);
     else setPlayerB(player);
+    // The pair lives in the address, so a refresh or Back keeps it and a shared link opens both players.
+    const nextA = picking === "a" ? player.player_id : playerA.player_id;
+    const nextB = picking === "a" ? playerB?.player_id : player.player_id;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("a", nextA);
+      if (nextB) url.searchParams.set("b", nextB);
+      window.history.replaceState(window.history.state, "", url);
+    } catch {
+      // The address is only a convenience; the comparison itself already updated.
+    }
     setRecentIds(rememberOpponent(leagueId, player.player_id));
     setPicking(null);
   }
 
   const loaded = (key: string | null, done: string | null) => key !== null && done === key;
   const loadingModels = pairKey !== null && !loaded(pairKey, modelsLoadedFor);
+  // Nothing of the previous pair shows under the new names: what was read for another pair is not used until this pair's answer lands.
+  const modelsReady = loaded(pairKey, modelsLoadedFor);
+  const shownModelA = modelsReady ? modelA : null;
+  const shownModelB = modelsReady ? modelB : null;
+  const readFailed = pairKey !== null && (failedFor.models === pairKey || failedFor.weekly === pairKey || failedFor.schedule === pairKey);
   const scheduleReady = loaded(pairKey, scheduleLoadedFor);
   const weeklyReady = loaded(pairKey, weeklyLoadedFor);
   const extrasA: CompareExtras = playerB
@@ -498,12 +532,12 @@ export function PlayerCompareContent({
     weeklySeason !== null &&
     (weeksA.some((week) => week.fantasy_points_ppr != null) || weeksB.some((week) => week.fantasy_points_ppr != null));
   const headlineRows = playerB ? buildHeadlineRows(playerA, playerB, extrasA, extrasB) : [];
-  const headlineTextRows = playerB ? buildHeadlineTextRows(modelA, modelB, extrasA, extrasB) : [];
-  const modelRows = playerB ? buildModelRows(modelA, modelB) : [];
+  const headlineTextRows = playerB ? buildHeadlineTextRows(shownModelA, shownModelB, extrasA, extrasB) : [];
+  const modelRows = playerB ? buildModelRows(shownModelA, shownModelB) : [];
   const showModelRows = playerB !== null && hasAnyValue(modelRows);
-  const roleRows = playerB ? buildTrendRows(modelA, modelB).filter((row) => row.label === "Role Trend") : [];
+  const roleRows = playerB ? buildTrendRows(shownModelA, shownModelB).filter((row) => row.label === "Role Trend") : [];
   const showRoleRows = playerB !== null && hasAnyTextValue(roleRows);
-  const narrative = playerB ? buildNarrativePair(modelA, modelB) : null;
+  const narrative = playerB ? buildNarrativePair(shownModelA, shownModelB) : null;
   const hasMore = showModelRows || showRoleRows || Boolean(narrative) || showWeeklyPoints;
 
   return (
@@ -530,6 +564,19 @@ export function PlayerCompareContent({
           <>
             {loadingModels ? (
               <SkeletonText label="the full breakdown" lines={3} />
+            ) : null}
+            {readFailed ? (
+              <RefreshFailedStrip
+                testId="compare-read-failed"
+                text="Some of this comparison could not be loaded, so some rows may be missing."
+                onRetry={() => {
+                  setFailedFor({ models: null, weekly: null, schedule: null });
+                  setModelsLoadedFor(null);
+                  setWeeklyLoadedFor(null);
+                  setScheduleLoadedFor(null);
+                  setReadAttempt((n) => n + 1);
+                }}
+              />
             ) : null}
 
             <section className="flex flex-col gap-2" aria-label="Head-to-head">
@@ -625,6 +672,8 @@ export function PlayerCompareContent({
           }}
           onClose={() => setPicking(null)}
           onSearch={setPickSearch}
+          searching={pickerSearch.pending}
+          searchFailed={pickerSearch.failed}
           onInfo={(item) => openPlayer({ ...(item.ref as RankedPlayer), leagueId, leagueName, sourceLabel: "Player Compare" })}
         />
       ) : null}

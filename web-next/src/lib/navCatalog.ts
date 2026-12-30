@@ -54,7 +54,7 @@ export interface NavCatalogPage {
 
 /* prettier-ignore */
 export const NAV_PAGES: readonly NavCatalogPage[] = [
-  { key: "dashboard", label: "Today", subtitle: "Personalized insights, recommendations, and alerts", group: "core", leagueScoped: true,
+  { key: "dashboard", label: "Today", subtitle: "Your insights, moves and alerts", group: "core", leagueScoped: true,
     tabs: [
       { label: "Alerts", subtitle: "Injuries, news, and important updates for your roster", keywords: ["injuries", "notifications", "updates", "unread", "bell"] },
     ] },
@@ -71,19 +71,19 @@ export const NAV_PAGES: readonly NavCatalogPage[] = [
       { label: "Rankings", subtitle: "Power rankings across the league", keywords: ["power rankings", "teams"] },
       { label: "Playoff Odds", subtitle: "Every team's chance at the playoffs", keywords: ["playoffs", "odds", "chance", "seeding"], pro: true },
     ] },
-  { key: "players", label: "Players", subtitle: "Search, rankings, player insights, and college prospects", group: "core", leagueScoped: true,
+  { key: "players", label: "Players", subtitle: "Search, rankings and prospects", group: "core", leagueScoped: true,
     tabs: [
       { label: "Prospects", subtitle: "Grade incoming college prospects", keywords: ["college", "scouting", "college scouting", "rookies", "draft class"] },
     ] },
 
-  { key: "trade-hub", label: "Trade Hub", subtitle: "Trade ideas, the finder, and a way to grade any deal", group: "tools", leagueScoped: true,
+  { key: "trade-hub", label: "Trade Hub", subtitle: "Ideas, the finder and a deal grader", group: "tools", leagueScoped: true,
     tabs: [
       { label: "Ideas", subtitle: "Trade ideas built for your roster", keywords: ["hub", "trade hub", "trade ideas", "trade block", "offers"] },
       { label: "Finder", subtitle: "Shop a player or pick and see what partners pay", keywords: ["trade finder", "shop", "search", "partners"], pro: true },
       { label: "Grade a trade", subtitle: "Is this offer fair? Grade any deal against your lineup", keywords: ["analyzer", "trade analyzer", "calculator", "make a trade", "grade", "evaluate", "fair", "offer"] },
       { label: "History", subtitle: "Trades you have shared and confirmed", keywords: ["trade history", "past trades"] },
     ] },
-  { key: "gm-plan", label: "GM Plan", subtitle: "Your roadmap, stance, and protected/watched players", group: "tools", leagueScoped: true,
+  { key: "gm-plan", label: "GM Plan", subtitle: "Your plan and watched players", group: "tools", leagueScoped: true,
     tabs: [
       { label: "Overview", subtitle: "Stance, roadmap, and plan snapshot", keywords: ["stance", "roadmap", "rebuild", "compete"] },
       { label: "Trades", subtitle: "Trade moves your plan calls for", keywords: ["trade window"] },
@@ -91,7 +91,7 @@ export const NAV_PAGES: readonly NavCatalogPage[] = [
       { label: "Watchlist", subtitle: "Players you are targeting", keywords: ["watching", "targets", "gm targets"] },
       { label: "Season Forecast", subtitle: "Your playoff odds, projected record and title odds, and what swings them", keywords: ["forecast", "playoff odds", "championship odds", "title odds", "projection", "projected record", "simulation", "fantasy sim", "rest of season"], pro: true },
     ] },
-  { key: "draft-center", label: "Draft", subtitle: "Your picks, draft stance, and the live draft room", group: "tools", leagueScoped: true,
+  { key: "draft-center", label: "Draft", subtitle: "Your picks and the live draft room", group: "tools", leagueScoped: true,
     tabs: [
       { label: "Overview", subtitle: "Draft stance and pick decisions", keywords: ["posture", "capital", "draft center"] },
       { label: "Picks", subtitle: "Every pick you own", keywords: ["draft picks", "order"], pro: true },
@@ -102,7 +102,7 @@ export const NAV_PAGES: readonly NavCatalogPage[] = [
       { label: "What-If Simulator", subtitle: "Add or drop players and see how your playoff odds change", keywords: ["simulator", "simulation", "playoff odds", "what if"] },
       { label: "Pick'em", subtitle: "Weekly pick'em in your league", keywords: ["pickem", "picks", "weekly"] },
     ] },
-  { key: "commissioner", label: "Commissioner", subtitle: "League integrity: lineups, tanking signals, trades", group: "tools", leagueScoped: true, pro: true },
+  { key: "commissioner", label: "Commissioner", subtitle: "Lineups, tanking signals, trades", group: "tools", leagueScoped: true, pro: true },
 
   { key: "gm-game", label: "Fantasy Sim", subtitle: "Draft a team and play a full season as GM", group: "general", leagueScoped: false },
   { key: "news", label: "News", subtitle: "NFL news and your league's weekly recap", group: "general", leagueScoped: false,

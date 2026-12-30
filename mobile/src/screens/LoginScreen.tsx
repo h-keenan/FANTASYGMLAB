@@ -1,16 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
+  BackHandler,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import Button from '../components/Button';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useOnboarding } from '../context/OnboardingContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AgeGate from '../components/AgeGate';
@@ -27,6 +29,7 @@ import { trackUse } from '../lib/analytics';
 import { SESSION_ENDED_NOTICE } from '../lib/sessionEnded';
 import { AUTH_PROMISE_LINE, SAMPLE_TRY_LABEL } from '../lib/sampleLeague';
 import { HAVE_ACCOUNT_LABEL, ONBOARDING_CARDS, WELCOME_CTA } from '../lib/onboardingFlow';
+import { continueWithEmail, PASSWORD_HINT } from '../lib/emailSignIn';
 import { useGoogleSignIn } from '../lib/useGoogleSignIn';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
@@ -44,12 +47,12 @@ function TextLink({ label, onPress, block = false, accent = false }: { label: st
       accessibilityRole="button"
       hitSlop={{ top: 12, bottom: 12, left: 24, right: 24 }}
       onPress={onPress}
-      style={block ? { marginBottom: spacing.md, minHeight: 24, justifyContent: 'center' } : undefined}
+      style={block ? { marginBottom: spacing.md, minHeight: 44, justifyContent: 'center' } : { minHeight: 44, justifyContent: 'center' }}
     >
       <AppText
         numberOfLines={block ? 1 : undefined}
         ellipsizeMode="middle"
-        style={{ textAlign: 'center', marginTop: block ? 0 : spacing.md, color: accent ? colors.accent : colors.textSecondary, fontSize: accent ? FS.bodyLg : FS.bodySm }}
+        style={{ textAlign: 'center', marginTop: 0, color: accent ? colors.accent : colors.textSecondary, fontSize: accent ? FS.bodyLg : FS.bodySm }}
       >
         {label}
       </AppText>
@@ -59,14 +62,14 @@ function TextLink({ label, onPress, block = false, accent = false }: { label: st
 
 export default function LoginScreen() {
   const { signIn, signUp, resetPassword, sessionEnded } = useAuth();
-  const { colors } = useThemeMode();
+  const { colors, isDark } = useThemeMode();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<{ navigate: (name: string) => void }>();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
-  const [step, setStep] = useState<'email' | 'password'>('email');
+  // One flow like the website's: email, then a password step that signs in or creates the account by itself.
+  const [step, setStep] = useState<'email' | 'password' | 'check-email'>('email');
   // First screen: a large visual, one headline, one line, "Get started" and a plain account link. Nothing at the top.
   const [welcome, setWelcome] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -78,6 +81,13 @@ export default function LoginScreen() {
   const [ageVerified, setAgeVerified] = useState<boolean | null>(null);
   const [legalPageKey, setLegalPageKey] = useState<string | null>(null);
   const google = useGoogleSignIn();
+  const { addLeagueRequested } = useOnboarding();
+  // Back from the signed-out sample's "Connect": say why the sign-in is being asked.
+  useFocusEffect(
+    React.useCallback(() => {
+      if (addLeagueRequested()) setNotice('Sign in or create an account to connect your league.');
+    }, [addLeagueRequested]),
+  );
 
   useEffect(() => {
     void isAppleAuthAvailable().then(setAppleAvailable);
@@ -91,31 +101,70 @@ export default function LoginScreen() {
   const shownError = error ?? google.error;
   const [appleBusy, setAppleBusy] = useState(false);
 
+  // A ref as well as state: the keyboard's Return can fire twice before the re-render that disables the button.
+  const submittingRef = useRef(false);
   const submit = async () => {
     setError(null);
     setNotice(null);
+    if (submitting || submittingRef.current) return;
+    if (!email.trim() || !password) return;
+    submittingRef.current = true;
     setSubmitting(true);
-    const result =
-      mode === 'signIn' ? await signIn(email, password) : await signUp(email, password);
-    setSubmitting(false);
-    trackUse('auth', mode === 'signIn' ? 'sign_in' : 'sign_up', {
-      props: { result: result.error ? 'error' : 'ok' },
-    });
-    if (result.error) {
-      setError(result.error);
+    // A thrown network failure must end in a message, never a spinner that stays on.
+    const outcome = await continueWithEmail({ email, password, signIn, signUp })
+      .catch((): Awaited<ReturnType<typeof continueWithEmail>> => ({ kind: 'error', message: 'We could not reach the server. Check your connection and try again.' }))
+      .finally(() => {
+        submittingRef.current = false;
+        setSubmitting(false);
+      });
+    trackUse('auth', outcome.kind === 'check-email' ? 'sign_up' : 'sign_in', { props: { result: outcome.kind === 'error' ? 'error' : 'ok' } });
+    if (outcome.kind === 'error') {
+      setError(outcome.message);
       return;
     }
-    if (mode === 'signUp') {
-      setNotice('Check your email to confirm your account, then sign in.');
-    }
+    // The app confirms age before this form, so it never passes the hook that produces this outcome.
+    if (outcome.kind === 'age-required') return;
+    // Signed in: the session change takes over. A new account that needs confirming gets its own screen.
+    if (outcome.kind === 'check-email') setStep('check-email');
   };
 
+  // Android Back steps back inside sign-in (check email, password, email, welcome) instead of leaving the app.
+  useEffect(() => {
+    if (ageVerified !== true) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (legalPageKey !== null) return false; // the legal sheet closes itself
+      if (welcome) return false;
+      if (resetMode) {
+        setResetMode(false);
+        setError(null);
+        setNotice(null);
+      } else if (step === 'check-email') {
+        setStep('password');
+      } else if (step === 'password') {
+        setStep('email');
+        setError(null);
+        setNotice(null);
+      } else {
+        setWelcome(true);
+      }
+      return true;
+    });
+    return () => sub.remove();
+  }, [ageVerified, welcome, resetMode, step, legalPageKey]);
+
+  const resetRef = useRef(false);
   const onResetPasswordPress = async () => {
     setError(null);
     setNotice(null);
+    if (resetSubmitting || resetRef.current || !email.trim()) return;
+    resetRef.current = true;
     setResetSubmitting(true);
-    const result = await resetPassword(email);
-    setResetSubmitting(false);
+    const result: { error: string | null } = await resetPassword(email)
+      .catch(() => ({ error: 'We could not reach the server. Check your connection and try again.' }))
+      .finally(() => {
+        resetRef.current = false;
+        setResetSubmitting(false);
+      });
     if (result.error) {
       setError(result.error);
       return;
@@ -123,7 +172,7 @@ export default function LoginScreen() {
     // Enumeration-safe: identical copy whether or not an account exists
     // for this email (mirrors Supabase's own /recover response).
     setNotice(
-      'If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.',
+      'If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder. The link opens in your browser, where you choose a new password; then come back here and sign in.',
     );
   };
 
@@ -158,6 +207,35 @@ export default function LoginScreen() {
     return <AgeGate onPassed={() => setAgeVerified(true)} />;
   }
 
+  const legalRow = (
+    <View style={styles.legalRow}>
+      <Pressable style={styles.legalTarget} onPress={() => setLegalPageKey('terms')} accessibilityRole="link" accessibilityLabel="Terms of Use">
+        <AppText style={styles.legalLink}>Terms of Use</AppText>
+      </Pressable>
+      <AppText style={styles.legalDivider}>·</AppText>
+      <Pressable style={styles.legalTarget} onPress={() => setLegalPageKey('privacy')} accessibilityRole="link" accessibilityLabel="Privacy Policy">
+        <AppText style={styles.legalLink}>Privacy Policy</AppText>
+      </Pressable>
+    </View>
+  );
+
+  const legalModal = (
+    <SheetModal visible={legalPageKey !== null} animationType="slide" onRequestClose={() => setLegalPageKey(null)}>
+        <SwipeDismissCard style={styles.root} onDismiss={() => setLegalPageKey(null)}>
+          <GridBackground />
+          <View style={[styles.legalModalHeader, { paddingTop: insets.top + spacing.md }]}>
+            <AppText style={styles.legalModalTitle}>{legalPageKey ? LEGAL_PAGES[legalPageKey]?.title : ''}</AppText>
+            <Pressable accessibilityRole="button" onPress={() => setLegalPageKey(null)} hitSlop={12}>
+              <AppText style={styles.legalModalClose}>Done</AppText>
+            </Pressable>
+          </View>
+          <SheetScrollView contentContainerStyle={styles.legalModalContent}>
+            {legalPageKey ? <ContentSections sections={LEGAL_PAGES[legalPageKey]?.sections ?? []} /> : null}
+          </SheetScrollView>
+        </SwipeDismissCard>
+      </SheetModal>
+  );
+
   if (welcome) {
     const card = ONBOARDING_CARDS.welcome;
     return (
@@ -172,20 +250,16 @@ export default function LoginScreen() {
         <View style={[styles.welcomeFooter, { paddingBottom: insets.bottom + spacing.lg }]}>
           <Button
             label={WELCOME_CTA}
-            onPress={() => {
-              setMode('signUp');
-              setWelcome(false);
-            }}
+            onPress={() => setWelcome(false)}
           />
           <TextLink
             label={HAVE_ACCOUNT_LABEL}
             accent
-            onPress={() => {
-              setMode('signIn');
-              setWelcome(false);
-            }}
+            onPress={() => setWelcome(false)}
           />
+          {legalRow}
         </View>
+        {legalModal}
       </View>
     );
   }
@@ -193,10 +267,14 @@ export default function LoginScreen() {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <KeyboardAvoidingView
-        style={styles.container}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoid style={styles.avoid}>
+        {/* Centered when it fits; scrolls on a short screen or with the keyboard up so no field or button is pushed off. */}
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
         <BrandMark width={112} style={styles.brandMark} />
         <AppText style={styles.title}>FantasyDesk</AppText>
         <AppText style={styles.subtitle}>
@@ -204,9 +282,9 @@ export default function LoginScreen() {
             ? 'Reset your password'
             : step === 'email'
               ? AUTH_PROMISE_LINE
-              : mode === 'signIn'
-                ? 'Enter your password to sign in'
-                : 'Choose a password to create your account'}
+              : step === 'check-email'
+                ? 'Check your email'
+                : 'Create your account or sign in'}
         </AppText>
 
         {shownError ? <AppText style={styles.error}>{shownError}</AppText> : null}
@@ -222,10 +300,12 @@ export default function LoginScreen() {
               keyboardType="email-address"
               textContentType="username"
               autoComplete="email"
+              returnKeyType="send"
+              onSubmitEditing={() => void onResetPasswordPress()}
               value={email}
               onChangeText={setEmail}
             />
-            <Button label="Send reset link" onPress={onResetPasswordPress} disabled={!email} loading={resetSubmitting} style={styles.button} />
+            <Button label="Send reset link" onPress={onResetPasswordPress} disabled={!email.trim()} loading={resetSubmitting} style={styles.button} />
             <TextLink
               label="Back to sign in"
               onPress={() => {
@@ -241,7 +321,8 @@ export default function LoginScreen() {
             {appleAvailable ? (
               <AppleAuthentication.AppleAuthenticationButton
                 buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+                // Apple's own rule: a white button on a dark page, a black one on a light page (white on white was invisible).
+                buttonStyle={isDark ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
                 cornerRadius={radii.sm}
                 style={styles.appleButton}
                 onPress={onApplePress}
@@ -276,73 +357,66 @@ export default function LoginScreen() {
               // of a credential pair, so saved-password autofill can misfire.
               textContentType="username"
               autoComplete="email"
+              returnKeyType="next"
+              onSubmitEditing={() => {
+                if (email.trim()) setStep('password');
+              }}
               value={email}
               onChangeText={setEmail}
             />
-            <Button label="Continue" variant="secondary" onPress={() => setStep('password')} disabled={!email} style={styles.button} />
-            <TextLink
-              label={mode === 'signIn' ? 'New here? Create an account' : 'Have an account? Sign in'}
-              onPress={() => setMode(mode === 'signIn' ? 'signUp' : 'signIn')}
-            />
+            <Button label="Continue" variant="secondary" onPress={() => setStep('password')} disabled={!email.trim()} style={styles.button} />
             {/* A way to look around above the fold: no account wall before any value (first-time-user audit F2). */}
             <TextLink label={SAMPLE_TRY_LABEL} onPress={() => navigation.navigate('SampleLeague')} />
           </>
+        ) : step === 'check-email' ? (
+          <>
+            <AppText style={styles.checkEmailBody}>
+              {`Confirmation link sent to ${email.trim()}. Confirm it, then sign in. The link opens in your browser; then come back here.`}
+            </AppText>
+            <Button
+              label="Back to sign in"
+              variant="secondary"
+              onPress={() => {
+                setStep('password');
+                setError(null);
+                setNotice(null);
+              }}
+              style={styles.button}
+            />
+          </>
         ) : (
           <>
-            <TextLink block label={`\u2190 ${email}`} onPress={() => { setStep('email'); setError(null); setNotice(null); }} />
+            <TextLink block label={`\u2190 ${email.trim()}`} onPress={() => { setStep('email'); setError(null); setNotice(null); }} />
+            <AppText style={styles.hint}>{PASSWORD_HINT}</AppText>
             <AppText style={styles.fieldLabel}>Password</AppText>
             <Input
               style={styles.input}
               accessibilityLabel="Password"
               secureTextEntry
-              textContentType={mode === 'signUp' ? 'newPassword' : 'password'}
-              autoComplete={mode === 'signUp' ? 'new-password' : 'password'}
+              textContentType="password"
+              autoComplete="password"
+              returnKeyType="go"
+              onSubmitEditing={() => void submit()}
               value={password}
               onChangeText={setPassword}
             />
-            <Button label={mode === 'signIn' ? 'Sign in' : 'Sign up'} onPress={submit} disabled={!email || !password} loading={submitting} style={styles.button} />
-            {mode === 'signIn' ? (
-              <TextLink
-                label="Forgot password?"
-                onPress={() => {
-                  setResetMode(true);
-                  setError(null);
-                  setNotice(null);
-                }}
-              />
-            ) : null}
+            <Button label="Continue" onPress={submit} disabled={!email.trim() || !password} loading={submitting} style={styles.button} />
             <TextLink
-              label={mode === 'signIn' ? 'New here? Create an account' : 'Have an account? Sign in'}
-              onPress={() => setMode(mode === 'signIn' ? 'signUp' : 'signIn')}
+              label="Forgot password?"
+              onPress={() => {
+                setResetMode(true);
+                setError(null);
+                setNotice(null);
+              }}
             />
           </>
         )}
 
-        <View style={styles.legalRow}>
-          <AppText style={styles.legalLink} onPress={() => setLegalPageKey('terms')}>
-            Terms of Use
-          </AppText>
-          <AppText style={styles.legalDivider}>·</AppText>
-          <AppText style={styles.legalLink} onPress={() => setLegalPageKey('privacy')}>
-            Privacy Policy
-          </AppText>
-        </View>
-      </KeyboardAvoidingView>
+        {legalRow}
+        </ScrollView>
+      </KeyboardAvoid>
 
-      <SheetModal visible={legalPageKey !== null} animationType="slide" onRequestClose={() => setLegalPageKey(null)}>
-        <SwipeDismissCard style={styles.root} onDismiss={() => setLegalPageKey(null)}>
-          <GridBackground />
-          <View style={[styles.legalModalHeader, { paddingTop: insets.top + spacing.md }]}>
-            <AppText style={styles.legalModalTitle}>{legalPageKey ? LEGAL_PAGES[legalPageKey]?.title : ''}</AppText>
-            <Pressable accessibilityRole="button" onPress={() => setLegalPageKey(null)} hitSlop={12}>
-              <AppText style={styles.legalModalClose}>Done</AppText>
-            </Pressable>
-          </View>
-          <SheetScrollView contentContainerStyle={styles.legalModalContent}>
-            {legalPageKey ? <ContentSections sections={LEGAL_PAGES[legalPageKey]?.sections ?? []} /> : null}
-          </SheetScrollView>
-        </SwipeDismissCard>
-      </SheetModal>
+      {legalModal}
     </View>
   );
 }
@@ -351,8 +425,9 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   root: { flex: 1, backgroundColor: 'transparent' },
   initialLoading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  avoid: { flex: 1 },
   container: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: spacing.xl,
   },
@@ -384,6 +459,8 @@ function createStyles(colors: ThemeColors) {
   dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   dividerText: { color: colors.textTertiary, fontSize: FS.label, marginHorizontal: spacing.sm },
   input: { marginBottom: spacing.md },
+  hint: { fontSize: FS.bodySm, color: colors.textSecondary, marginBottom: spacing.md },
+  checkEmailBody: { fontSize: FS.bodyLg, color: colors.textSecondary, textAlign: 'center', marginBottom: spacing.md },
   fieldLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary, marginBottom: spacing.xs },
   welcomeCopy: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.sm },
   welcomeTitle: { fontSize: FS.display, lineHeight: 40, fontWeight: '800', letterSpacing: -0.5, color: colors.textPrimary },
@@ -396,8 +473,10 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     marginTop: spacing.xl,
   },
+  // A 44pt target around each 13pt link.
+  legalTarget: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs },
   legalLink: {
-    color: colors.textTertiary,
+    color: colors.textSecondary,
     fontSize: FS.label,
     textDecorationLine: 'underline',
   },
@@ -421,7 +500,7 @@ function createStyles(colors: ThemeColors) {
     marginBottom: spacing.sm,
   },
   notice: {
-    color: colors.success,
+    color: colors.textSecondary,
     marginBottom: spacing.sm,
   },
   });

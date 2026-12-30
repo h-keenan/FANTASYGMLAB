@@ -134,4 +134,18 @@ describe("TradeSideSummary", () => {
     render(<TradeSideSummary label="You receive" tone="success" items={[]} onOpen={() => {}} onRemove={() => {}} hint="Add from any team" />);
     expect(screen.getByRole("button", { name: "You receive: add players or picks" })).toHaveTextContent("Add from any team");
   });
+
+  it("says Searching, not No matching, while the caller's server search runs", () => {
+    const { dialog } = open({ searching: true });
+    fireEvent.change(within(dialog).getByLabelText("Search players"), { target: { value: "zzz" } });
+    expect(within(dialog).getByRole("status", { name: /players/i })).toBeInTheDocument();
+    expect(within(dialog).queryByText("No matching players.")).not.toBeInTheDocument();
+  });
+
+  it("says the search failed instead of claiming nothing matches", () => {
+    const { dialog } = open({ searchFailed: true });
+    fireEvent.change(within(dialog).getByLabelText("Search players"), { target: { value: "zzz" } });
+    expect(within(dialog).getByText(/Couldn't search every player/)).toBeInTheDocument();
+    expect(within(dialog).queryByText("No matching players.")).not.toBeInTheDocument();
+  });
 });

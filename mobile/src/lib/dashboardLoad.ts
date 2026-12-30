@@ -1,10 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import type { DashboardResponse } from './api';
+import type { DashboardResponse, ValuationLens } from './api';
 import { queryKeys } from './queryKeys.ts';
 
 /** The two server reads behind Today (api.getLeagueDashboard), injected so this module stays testable without the RN runtime. */
-export type DashboardFetcher = (leagueId: string, options?: { deferTradeIdeas?: boolean }) => Promise<DashboardResponse>;
+export type DashboardFetcher = (leagueId: string, options: { lens: ValuationLens; deferTradeIdeas?: boolean }) => Promise<DashboardResponse>;
 
 /**
  * The Today read, progressive: a first call without the trade-idea search paints sooner, then the full call replaces it.
@@ -16,20 +16,29 @@ export async function loadDashboard(
   queryClient: QueryClient,
   fetchDashboard: DashboardFetcher,
   leagueId: string,
+  lens: ValuationLens,
 ): Promise<DashboardResponse> {
-  const firstPass = await fetchDashboard(leagueId, { deferTradeIdeas: true });
+  const firstPass = await fetchDashboard(leagueId, { lens, deferTradeIdeas: true });
   if (!firstPass.trade_ideas_deferred) return firstPass;
-  const key = queryKeys.dashboard(leagueId);
+  const key = queryKeys.dashboard(leagueId, lens);
   if (!firstPass.quiet && firstPass.items.length > 0 && !queryClient.getQueryData(key)) {
     queryClient.setQueryData(key, firstPass);
   }
   try {
-    return await fetchDashboard(leagueId);
+    return await fetchDashboard(leagueId, { lens });
   } catch (err) {
     const cached = queryClient.getQueryData<DashboardResponse>(key);
     if (cached) return cached;
     throw err;
   }
+}
+
+/**
+ * How long a Today answer counts as fresh. A first pass (no trade ideas yet) that was left behind, by a failed full call or an app
+ * closed half way, is never fresh: opening Today asks again instead of leaving "Couldn't check trade ideas" up.
+ */
+export function dashboardStaleTime(data: Pick<DashboardResponse, 'trade_ideas_deferred'> | undefined, normalMs: number): number {
+  return data?.trade_ideas_deferred ? 0 : normalMs;
 }
 
 /**
@@ -42,12 +51,14 @@ export async function prefetchLastLeagueDashboard(
   queryClient: QueryClient,
   fetchDashboard: DashboardFetcher,
   leagueId: string | null | undefined,
+  lens: ValuationLens | null | undefined,
 ): Promise<void> {
-  if (!leagueId) return;
+  // No remembered lens (first launch of this league): skip the warm-up rather than read with a guessed one.
+  if (!leagueId || !lens) return;
   try {
     await queryClient.prefetchQuery({
-      queryKey: queryKeys.dashboard(leagueId),
-      queryFn: () => loadDashboard(queryClient, fetchDashboard, leagueId),
+      queryKey: queryKeys.dashboard(leagueId, lens),
+      queryFn: () => loadDashboard(queryClient, fetchDashboard, leagueId, lens),
     });
   } catch {
     // Best-effort warm-up only.

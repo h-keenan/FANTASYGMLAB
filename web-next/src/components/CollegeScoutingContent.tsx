@@ -228,7 +228,7 @@ export function CollegeScoutingContent({
           <EmptyState title="No prospects yet" subtitle="Check back soon: the prospect pool is still growing." />
         ) : (
           <EmptyState
-            title="College Scouting isn't connected yet"
+            title="College Scouting isn't available right now"
             subtitle="The prospect catalog isn't reachable right now. Check back soon."
           />
         )

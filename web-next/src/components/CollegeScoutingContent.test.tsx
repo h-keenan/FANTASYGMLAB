@@ -142,7 +142,7 @@ describe("CollegeScoutingContent", () => {
   it("shows the unreachable-catalog state when catalog_available is false", () => {
     render(<CollegeScoutingContent data={response([], { catalog_available: false })} />);
 
-    expect(screen.getByText("College Scouting isn't connected yet")).toBeInTheDocument();
+    expect(screen.getByText("College Scouting isn't available right now")).toBeInTheDocument();
   });
 
   it("filters to Following through the server and shows its own empty state", async () => {

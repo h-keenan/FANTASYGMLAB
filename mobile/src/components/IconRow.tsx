@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AppText from './AppText';
 import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, FS } from '../theme';
+import { spacing, FS, radii } from '../theme';
 
 export type IconRowIcon = 'check' | 'alert' | 'info' | 'arrow' | 'clock' | 'flag';
 
@@ -48,6 +48,6 @@ export default function IconRow({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  chip: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  chip: { width: 20, height: 20, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0, fontSize: FS.bodySm, lineHeight: 20, paddingTop: 1 },
 });

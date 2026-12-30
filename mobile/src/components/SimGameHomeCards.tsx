@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import HoldWhileClosing from './HoldWhileClosing';
 import AppText from './AppText';
 import Button from './Button';
 import SimGlyph from './SimGlyph';
@@ -19,6 +20,7 @@ import ListRow from './ListRow';
 import { SimTeamLogo } from './SimTeamIdentity';
 import { SimFace, SimFeedList } from './SimHomeParts';
 import ToneBadge from './ToneBadge';
+import { DASHED_BORDER } from '../lib/dashedBorder';
 import { useThemeMode } from '../context/ThemeModeContext';
 import {
   simMarginLine,
@@ -55,16 +57,16 @@ function LinkButton({ label, onPress }: { label: string; onPress: () => void }) 
   return <Button label={label} variant="ghost" onPress={onPress} style={{ alignSelf: 'flex-start' }} />;
 }
 
-/** The one action under a player row: a claim, as a full-height button (the row above opens the player). */
+/** The claim as a small button at the end of the player's own row (it used to take a whole row under it); the row still opens the player. */
+/** Which player's Claim is reading the roster right now (that button shows its busy state; set by the Home page). */
+export const SimClaimBusyContext = React.createContext<string | null>(null);
+
 function ClaimAction({ player, onClaim }: { player: SimGamePlayer; onClaim: (p: SimGamePlayer) => void }) {
-  return (
-    <View style={styles0.claim}>
-      <Button label={`Claim ${simRowName(player)}`} size="sm" variant="secondary" onPress={() => onClaim(player)} />
-    </View>
-  );
+  const busyId = React.useContext(SimClaimBusyContext);
+  return <Button label="Claim" accessibilityLabel={`Claim ${simRowName(player)}`} size="sm" variant="secondary" loading={busyId === player.id} onPress={() => onClaim(player)} />;
 }
 
-const styles0 = StyleSheet.create({ claim: { alignItems: 'flex-end', paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }, note: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xs } });
+const styles0 = StyleSheet.create({ note: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xs } });
 
 /** Upcoming byes that leave a starter hole, with the bench cover or free agents to claim. */
 export function SimByeCard({ ctx, alerts, onTab, onClaim }: { ctx: SimCtx; alerts: SimByeAlert[]; onTab: OnTab; onClaim: (p: SimGamePlayer) => void }) {
@@ -104,16 +106,15 @@ export function SimByeCard({ ctx, alerts, onTab, onClaim }: { ctx: SimCtx; alert
               />
             ) : (
               fill.map((r) => (
-                <View key={r.id}>
-                  <ListRow
-                    avatar={<SimFace player={r} size={40} />}
-                    {...simCoverRowView(r, 'Free agent')}
-                    onPress={() => ctx.openPlayer(r)}
-                    accessibilityLabel={simCoverRowView(r, 'Free agent').spoken}
-                    divider={false}
-                  />
-                  <ClaimAction player={r} onClaim={onClaim} />
-                </View>
+                <ListRow
+                  key={r.id}
+                  avatar={<SimFace player={r} size={40} />}
+                  {...simCoverRowView(r, 'Free agent')}
+                  action={<ClaimAction player={r} onClaim={onClaim} />}
+                  onPress={() => ctx.openPlayer(r)}
+                  accessibilityLabel={simCoverRowView(r, 'Free agent').spoken}
+                  divider={false}
+                />
               ))
             )}
           </View>
@@ -153,12 +154,12 @@ export function SimWaiverCard({ ctx, suggestions, onClaim, onTab }: { ctx: SimCt
                 subtitle={v.subtitle}
                 value={v.value}
                 valueLabel={v.valueLabel}
+                action={<ClaimAction player={s.player} onClaim={onClaim} />}
                 onPress={() => ctx.openPlayer(s.player)}
                 accessibilityLabel={v.spoken}
                 divider={false}
               />
               {s.drop ? <AppText style={[common.muted, styles0.note]}>{`Your roster is full: drop ${simRowName(s.drop)} (${s.drop.pos})`}</AppText> : null}
-              <ClaimAction player={s.player} onClaim={onClaim} />
             </View>
           );
         })
@@ -276,7 +277,7 @@ export function SimStandingsCard({ ctx, standings, onTab }: { ctx: SimCtx; stand
               key={r.team_id}
               style={[
                 r.is_you && { backgroundColor: colors.accentMuted },
-                v.cut && { borderBottomWidth: 2, borderStyle: 'dashed', borderBottomColor: colors.success },
+                v.cut && { borderBottomWidth: 2, borderStyle: DASHED_BORDER, borderBottomColor: colors.success },
               ]}
             >
               <ListRow
@@ -322,19 +323,19 @@ export function SimHotColdCard({ ctx, hotCold, onClaim }: { ctx: SimCtx; hotCold
                 subtitle={v.subtitle}
                 value={v.value}
                 valueLabel={v.valueLabel}
+                action={claim ? <ClaimAction player={t.player} onClaim={onClaim} /> : undefined}
                 onPress={() => ctx.openPlayer(t.player)}
                 accessibilityLabel={v.spoken}
-                divider={!claim && idx < arr.length - 1}
+                divider={idx < arr.length - 1}
               />
-              {claim ? <ClaimAction player={t.player} onClaim={onClaim} /> : null}
             </View>
           );
         })}
       </View>
     );
   return (
-    <SimFold id="home.hotcold" glyph="hot" tone="danger" title="Hot and cold" parts={[{ key: 'hot', text: `${hot.length} hot`, tone: 'danger' }, { key: 'cold', text: `${cold.length} cold`, tone: 'accent' }, { key: 'wire', text: wire.length ? `${wire.length} on the wire` : '' }]}>
-      {strip(hot, 'hot', 'Heating up', 'danger')}
+    <SimFold id="home.hotcold" glyph="hot" tone="success" title="Hot and cold" parts={[{ key: 'hot', text: `${hot.length} hot`, tone: 'success' }, { key: 'cold', text: `${cold.length} cold`, tone: 'accent' }, { key: 'wire', text: wire.length ? `${wire.length} on the wire` : '' }]}>
+      {strip(hot, 'hot', 'Heating up', 'success')}
       {strip(cold, 'cold', 'Cooling off', 'accent')}
       {strip(wire, 'waiver', 'Hot on the wire', 'success', true)}
       <SimSeeAll hidden={hidden} expanded={all} onToggle={() => setAll((v) => !v)} />
@@ -363,7 +364,7 @@ export function SimLeagueMovesCard({ ctx, league, names, onTab }: { ctx: SimCtx;
   ) : null;
   const spotRow = spot ? simSpotlightRowView(spot) : null;
   return (
-    <SimFold id="home.league" glyph="league" tone="accent" title="Around the league" openOnPhone={Boolean(spot)} parts={[spot ? { key: 'spot', text: 'Trade to know', tone: 'accent', strong: true } : null, { key: 'mv', text: compactCount(league.recent.length, 'move'), tone: 'muted' }]}>
+    <SimFold id="home.leaguemoves" glyph="league" tone="accent" title="Around the league" openOnPhone={Boolean(spot)} parts={[spot ? { key: 'spot', text: 'Trade to know', tone: 'accent', strong: true } : null, { key: 'mv', text: compactCount(league.recent.length, 'move'), tone: 'muted' }]}>
       {spot && spotRow ? (
         <View testID="trade-spotlight">
           <ListRow
@@ -393,21 +394,23 @@ export function SimLeagueMovesCard({ ctx, league, names, onTab }: { ctx: SimCtx;
               />
             );
           })}
-          {spotOpen ? (
-            <SimSheet title={spot.headline} onClose={() => setSpotOpen(false)}>
-              <View style={common.stack} testID="trade-spotlight-sheet">
-                <AppText style={common.muted}>{`Trade to know · Week ${spot.week}`}</AppText>
-                <AppText style={common.body}>{spot.text}</AppText>
-                {spotTeams}
-                {spot.players.map((p) => (
-                  <View key={`${p.role}-${p.id}`} style={common.row}>
-                    <ToneBadge label={p.role} color={p.role === 'get' ? colors.success : colors.textTertiary} size="xs" />
-                    <SimPlayerChip player={p} size={32} quick />
-                  </View>
-                ))}
-              </View>
-            </SimSheet>
-          ) : null}
+          <HoldWhileClosing>
+            {spotOpen ? (
+              <SimSheet title={spot.headline} onClose={() => setSpotOpen(false)}>
+                <View style={common.stack} testID="trade-spotlight-sheet">
+                  <AppText style={common.muted}>{`Trade to know · Week ${spot.week}`}</AppText>
+                  <AppText style={common.body}>{spot.text}</AppText>
+                  {spotTeams}
+                  {spot.players.map((p) => (
+                    <View key={`${p.role}-${p.id}`} style={common.row}>
+                      <ToneBadge label={p.role} color={p.role === 'get' ? colors.success : colors.textTertiary} size="xs" />
+                      <SimPlayerChip player={p} size={32} quick />
+                    </View>
+                  ))}
+                </View>
+              </SimSheet>
+            ) : null}
+          </HoldWhileClosing>
         </View>
       ) : null}
       <SimFeedList items={moves} names={names} onOpenPlayer={ctx.openPlayer} onOpenTeam={ctx.openTeam} showWeek />

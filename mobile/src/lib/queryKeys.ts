@@ -22,11 +22,13 @@ import { userScopeKey } from './authScope.ts';
  * tracked, and AuthContext.tsx for the sign-out/account-switch cache
  * clearing that backs this up as defense in depth.
  */
+// Every league read that takes a valuation lens carries it as the LAST key segment (after the endpoint name), so a lens change
+// is a different cache entry and a redraft league's Non-Dynasty numbers never share an entry with Dynasty ones.
 export const queryKeys = {
-  dashboard: (leagueId: string) =>
-    [...userScopeKey(), 'league', leagueId, 'dashboard'] as const,
-  teamRankings: (leagueId: string) =>
-    [...userScopeKey(), 'league', leagueId, 'team-rankings'] as const,
+  dashboard: (leagueId: string, lens: string) =>
+    [...userScopeKey(), 'league', leagueId, 'dashboard', lens] as const,
+  teamRankings: (leagueId: string, lens: string) =>
+    [...userScopeKey(), 'league', leagueId, 'team-rankings', lens] as const,
   managerTendencies: (leagueId: string) =>
     [...userScopeKey(), 'league', leagueId, 'manager-tendencies'] as const,
   managerTendencyDetail: (leagueId: string, rosterId: string | number) =>
@@ -35,8 +37,10 @@ export const queryKeys = {
     [...userScopeKey(), 'league', leagueId, 'team-sheet', String(rosterId)] as const,
   teamProfile: (leagueId: string, rosterId: string | number) =>
     [...userScopeKey(), 'league', leagueId, 'team-profile', String(rosterId)] as const,
-  guillotine: (leagueId: string) => [...userScopeKey(), 'league', leagueId, 'guillotine'] as const,
-  matchup: (leagueId: string) => [...userScopeKey(), 'league', leagueId, 'matchup'] as const,
+  guillotine: (leagueId: string, lens: string) =>
+    [...userScopeKey(), 'league', leagueId, 'guillotine', lens] as const,
+  matchup: (leagueId: string, lens: string) =>
+    [...userScopeKey(), 'league', leagueId, 'matchup', lens] as const,
   // Dashboard's "new recap ready" module — also shared by Alerts,
   // LeagueDetail, RecapScreen's own default (current-recap) load, and
   // GmOrb's "Where to go" sheet, all via `useQuery`, same cache-first/
@@ -55,16 +59,19 @@ export const queryKeys = {
     [...userScopeKey(), 'league', leagueId, 'league-rosters'] as const,
   leagueInfo: (leagueId: string) => [...userScopeKey(), 'league', leagueId, 'info'] as const,
   // GET .../games/season-sim: the free season-odds baseline (playoff + title).
-  seasonSim: (leagueId: string) => [...userScopeKey(), 'league', leagueId, 'season-sim'] as const,
-  tradeOddsEffect: (leagueId: string, send: string, receive: string, hasPicks: boolean) =>
-    [...userScopeKey(), 'league', leagueId, 'trade-odds-effect', send, receive, hasPicks] as const,
-  playoffOdds: (leagueId: string) => [...userScopeKey(), 'league', leagueId, 'playoff-odds'] as const,
+  seasonSim: (leagueId: string, lens: string) =>
+    [...userScopeKey(), 'league', leagueId, 'season-sim', lens] as const,
+  tradeOddsEffect: (leagueId: string, lens: string, send: string, receive: string, hasPicks: boolean) =>
+    [...userScopeKey(), 'league', leagueId, 'trade-odds-effect', lens, send, receive, hasPicks] as const,
+  playoffOdds: (leagueId: string, lens: string) =>
+    [...userScopeKey(), 'league', leagueId, 'playoff-odds', lens] as const,
   draftOrderRule: (leagueId: string) => [...userScopeKey(), 'league', leagueId, 'draft-order-rule'] as const,
   commissionerIntegrity: (leagueId: string, draftOrder: string) =>
     [...userScopeKey(), 'league', leagueId, 'commissioner-integrity', draftOrder] as const,
   commissionerLineups: (leagueId: string, lens: string) =>
     [...userScopeKey(), 'league', leagueId, 'commissioner-lineups', lens] as const,
-  waivers: (leagueId: string) => [...userScopeKey(), 'league', leagueId, 'waivers'] as const,
+  waivers: (leagueId: string, lens: string) =>
+    [...userScopeKey(), 'league', leagueId, 'waivers', lens] as const,
   myRoster: (leagueId: string) => [...userScopeKey(), 'league', leagueId, 'my-roster'] as const,
   // GET .../rankings at the default lens: the GM orb's player-name search
   // pool (only names/ids are read from it, so the lens doesn't matter).
@@ -72,9 +79,12 @@ export const queryKeys = {
   // MyTeamScreen's suggested starters/bench — also the same endpoint
   // PlayerDetailScreen's roster-recommendation enrichment fetch hits, though
   // that one's still a plain fetch-on-mount (out of scope for this pass).
-  keepers: (leagueId: string) => [...userScopeKey(), 'league', leagueId, 'keepers'] as const,
-  myTeam: (leagueId: string) => [...userScopeKey(), 'league', leagueId, 'my-team'] as const,
-  myTeamNeeds: (leagueId: string) => [...userScopeKey(), 'league', leagueId, 'my-team-needs'] as const,
+  keepers: (leagueId: string, lens: string) =>
+    [...userScopeKey(), 'league', leagueId, 'keepers', lens] as const,
+  myTeam: (leagueId: string, lens: string) =>
+    [...userScopeKey(), 'league', leagueId, 'my-team', lens] as const,
+  myTeamNeeds: (leagueId: string, lens: string) =>
+    [...userScopeKey(), 'league', leagueId, 'my-team-needs', lens] as const,
   // PlayerDetailScreen's Stats tab payload — keyed by player id only (no
   // other params affect the response), but still user-scoped: the response
   // includes user-specific fields (e.g. premium-entitlement gating), so a
@@ -103,6 +113,10 @@ export const queryKeys = {
   portfolioExposure: () => [...userScopeKey(), 'portfolio', 'exposure'] as const,
   // GET /v1/me, read by the GM orb for the PRO tags on paid destinations.
   mePlan: () => [...userScopeKey(), 'me-plan'] as const,
+  // The signed-in person's active saved leagues (id, league id, name): ONE read the league switcher on every tab and the GM orb menu share.
+  savedLeagues: () => [...userScopeKey(), 'saved-leagues'] as const,
+  // The newest league alerts the GM orb counts unread ones from (a cached count, not a read per open).
+  orbAlerts: (leagueId: string) => [...userScopeKey(), 'league', leagueId, 'orb-alerts'] as const,
   founderAnalytics: (window: string) => [...userScopeKey(), 'founder-analytics', window] as const,
   portfolioLeague: (leagueId: string) => [...userScopeKey(), 'portfolio', 'league', leagueId] as const,
 };

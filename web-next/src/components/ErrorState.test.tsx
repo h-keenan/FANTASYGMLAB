@@ -37,3 +37,25 @@ describe("ErrorState", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("ErrorState compact", () => {
+  it("shows the reason it is given, with its own Try again", () => {
+    const onRetry = vi.fn();
+    render(<ErrorState compact message="That league name is not allowed." onRetry={onRetry} />);
+    expect(screen.getByTestId("error-state-compact")).toHaveTextContent("That league name is not allowed.");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the generic line for a raw exception", () => {
+    render(<ErrorState compact message="x.players is not iterable" />);
+    expect(screen.getByTestId("error-state-compact")).toHaveTextContent("Couldn't load this");
+    expect(screen.getByTestId("error-state-compact")).not.toHaveTextContent("iterable");
+  });
+
+  it("handles an expired session like the full state instead of looping Try again", () => {
+    render(<ErrorState compact message="Your session has expired. Sign in again." onRetry={vi.fn()} />);
+    expect(screen.getByTestId("error-state-session")).toBeTruthy();
+    expect(screen.queryByTestId("error-state-compact")).toBeNull();
+  });
+});

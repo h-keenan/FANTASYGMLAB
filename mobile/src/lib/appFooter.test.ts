@@ -2,16 +2,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FOOTER_MAX_WIDTH, footerActiveTab, footerClearance, footerEnabled, footerFamilyTarget, footerLeagueOf, footerRouteAllowed, footerTabTarget, footerTabs, tradesPaneTabKey } from './appFooter.ts';
+import { FOOTER_MAX_WIDTH, footerActiveTab, footerClearance, footerEnabled, footerFamilyTarget, familyTabKeysAfterFooter, footerLeagueOf, footerRouteAllowed, footerTabTarget, footerTabs, teamStripTabKey, tradesPaneTabKey } from './appFooter.ts';
 import { BAR_PILL_HEIGHT, barPillBottomOffset } from './bottomBarMetrics.ts';
 
 const L = { leagueId: '123', leagueName: 'The League' };
 const ESPN = { leagueId: 'espn:1:2026', leagueName: 'Imported' };
 
-test('tabs: league row and global row, every tab has an icon and a label', () => {
-  assert.deepEqual(footerTabs(true).map((t) => t.label), ['Today', 'Team', 'Trades', 'League']);
-  assert.deepEqual(footerTabs(false).map((t) => t.label), ['Desk', 'Moves', 'Play', 'Leagues']);
-  for (const t of [...footerTabs(true), ...footerTabs(false)]) assert.ok(t.glyph && t.label);
+test('tabs: ONE bar, the same five items everywhere, each with an icon and a label', () => {
+  assert.deepEqual(footerTabs().map((t) => t.label), ['Today', 'Team', 'Trades', 'League', 'More']); // web's shellTabs for a league
+  for (const t of footerTabs()) assert.ok(t.glyph && t.label);
 });
 
 test('league comes from route params only when both are present', () => {
@@ -20,30 +19,29 @@ test('league comes from route params only when both are present', () => {
   assert.equal(footerLeagueOf(undefined), null);
 });
 
-test('lit tab by route', () => {
-  assert.equal(footerActiveTab('Dashboard', true), 'today');
-  for (const r of ['MyTeam', 'Players', 'Waivers', 'Matchup', 'PlayerDetail']) assert.equal(footerActiveTab(r, true), 'team');
-  for (const r of ['Trades', 'TradeHistory', 'TradeOffer']) assert.equal(footerActiveTab(r, true), 'trades');
-  for (const r of ['Teams', 'Games', 'Commissioner']) assert.equal(footerActiveTab(r, true), 'league');
-  assert.equal(footerActiveTab('Desk', false), 'desk');
-  for (const r of ['DeskGame', 'DeskPlayers']) assert.equal(footerActiveTab(r, false), 'desk');
-  assert.equal(footerActiveTab('Moves', false), 'moves');
-  for (const r of ['Play', 'GmGame', 'SimLobby']) assert.equal(footerActiveTab(r, false), 'play');
-  assert.equal(footerActiveTab('Home', false), 'leagues');
-  assert.equal(footerActiveTab('News', false), null);
-  assert.equal(footerActiveTab('More', false), null);
-  assert.equal(footerActiveTab(undefined, false), null);
+test('lit tab by route follows the website sections', () => {
+  for (const r of ['Dashboard', 'LeagueDetail']) assert.equal(footerActiveTab(r), 'today', r);
+  for (const r of ['MyTeam', 'TeamRoster', 'Matchup', 'Players', 'PlayerDetail', 'PlayerCompare', 'Waivers', 'GmPlan', 'DraftCenter']) assert.equal(footerActiveTab(r), 'team', r);
+  for (const r of ['Trades', 'TradeHistory', 'TradeOffer']) assert.equal(footerActiveTab(r), 'trades', r);
+  for (const r of ['Teams', 'Games', 'Commissioner']) assert.equal(footerActiveTab(r), 'league', r);
+  // Anything that is not a section's own page lights More, as on the website.
+  for (const r of ['Home', 'Moves', 'Play', 'News', 'More', 'Desk']) assert.equal(footerActiveTab(r), 'more', r);
+  assert.equal(footerActiveTab(undefined), null);
 });
 
-test('tab targets: every tab goes somewhere, ESPN leagues only to supported screens', () => {
-  for (const t of footerTabs(true)) assert.ok(footerTabTarget(t.key, L), t.key);
-  for (const t of footerTabs(false)) assert.ok(footerTabTarget(t.key, null), t.key);
-  assert.equal(footerTabTarget('team', null), null);
-  assert.equal(footerTabTarget('trades', L)?.name, 'Trades');
+test('tab targets: page tabs go to the league, ESPN leagues only to supported screens; More opens the menu (no page)', () => {
+  const pages = footerTabs().filter((t) => t.key !== 'more');
+  assert.deepEqual(pages.map((t) => footerTabTarget(t.key, L)?.name), ['Dashboard', 'MyTeam', 'Trades', 'Teams']);
+  assert.equal(footerTabTarget('more', L), null);
+  for (const t of pages) assert.equal(footerTabTarget(t.key, null), null, `${t.key} needs a league`);
   const espnTrades = footerTabTarget('trades', ESPN);
   assert.equal(espnTrades?.name, 'Trades');
   assert.equal(espnTrades?.params?.initialTab, 'make');
-  assert.deepEqual(footerTabs(false).map((t) => footerTabTarget(t.key, null)?.name), ['Desk', 'Moves', 'Play', 'Home']);
+});
+
+test('Players and Waivers stay reachable: the Team strip keeps every tab while the bar is shown', () => {
+  const opts = ['roster', 'players', 'waivers', 'matchup'].map((key) => ({ key }));
+  assert.deepEqual(familyTabKeysAfterFooter('team', opts, true).map((o) => o.key), ['roster', 'players', 'waivers', 'matchup']);
 });
 
 test('family tabs open the same screens the in-page strip opens', () => {
@@ -62,9 +60,25 @@ test('where the footer is drawn', () => {
   assert.equal(footerEnabled({ ...base, windowWidth: FOOTER_MAX_WIDTH }), false);
   for (const r of ['Onboarding', 'GmGame', 'Paywall', 'TrialLapsed', 'Login']) assert.equal(footerRouteAllowed(r), false, r);
   assert.equal(footerEnabled({ ...base, routeName: undefined }), false);
+  // No league to go to (signed in, none connected): no bar.
+  assert.equal(footerEnabled({ ...base, hasLeague: false }), false);
+  assert.equal(footerEnabled({ ...base, hasLeague: true }), true);
 });
 
 test('clearance is the pill stack, smaller than the floating orb stack', () => {
   assert.equal(footerClearance(34, 24), barPillBottomOffset(34) + BAR_PILL_HEIGHT + 24);
   assert.ok(footerClearance(0, 24) < 112 + 24);
+});
+
+test('Team strip: Roster, Players, Waivers and Matchup all switch tabs in place', () => {
+  assert.equal(teamStripTabKey('roster'), 'team');
+  assert.equal(teamStripTabKey('players'), 'players');
+  assert.equal(teamStripTabKey('waivers'), 'waivers');
+  assert.equal(teamStripTabKey('matchup'), 'matchup');
+  assert.equal(teamStripTabKey('nope'), null);
+  assert.equal(footerTabTarget('matchup', L)?.name, 'Matchup');
+  assert.equal(footerTabTarget('matchup', null), null);
+  assert.equal(footerTabTarget('players', L)?.name, 'Players');
+  assert.equal(footerTabTarget('waivers', L)?.name, 'Waivers');
+  assert.equal(footerTabTarget('league', L)?.name, 'Teams');
 });

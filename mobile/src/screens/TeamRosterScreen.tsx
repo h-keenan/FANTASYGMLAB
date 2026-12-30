@@ -1,6 +1,9 @@
 import { TERMS } from '../lib/terms';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useValuationLens } from '../context/ValuationLensContext';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
+import { fetchMissingPlayersById, mergeSearchMatches } from '../lib/leaguePlayerSearch';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import ValueStat from '../components/ValueStat';
@@ -11,11 +14,10 @@ import { useHeaderHeight } from '@react-navigation/elements';
 
 import AnalyticsSection from '../components/AnalyticsSection';
 import AnimatedCard from '../components/AnimatedCard';
+import ProgressiveRows from '../components/ProgressiveRows';
 import { SkeletonPage } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import MetricCard from '../components/MetricCard';
 import OverallRatingBadge from '../components/OverallRatingBadge';
@@ -114,6 +116,9 @@ function buildRankMetrics(ranking: TeamRanking): RankMetric[] {
 
 type RosterSection = { title: string; data: RankedPlayer[] };
 
+/** How long a loaded roster is reused when the page is focused again. */
+const ROSTER_FOCUS_FRESH_MS = 60_000;
+
 export default function TeamRosterScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
@@ -122,44 +127,63 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
   const { showExplanations } = useDensity();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { ownerName, playerIds, leagueId, leagueName, rosterId } = route.params;
+  const { lens, lensReady } = useValuationLens(leagueId);
   const [players, setPlayers] = useState<RankedPlayer[]>([]);
   const [ranking, setRanking] = useState<TeamRanking | null>(null);
   const [leagueSize, setLeagueSize] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [pulling, setPulling] = useState(false);
 
   useScreenHeaderTitle(navigation, ownerName, leagueName);
 
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
       ),
     });
   }, [navigation, leagueId, styles]);
 
+  const loadedAt = useRef<{ key: string; base: string; at: number } | null>(null);
   useFocusEffect(
     useCallback(() => {
+      if (!lensReady) return undefined;
       let cancelled = false;
+
+      // Coming back to this page within the freshness window keeps what is on screen: no skeleton, no second read.
+      const baseKey = `${leagueId}|${lens}|${rosterId}`;
+      const loadKey = `${baseKey}|${reloadToken}`;
+      if (loadedAt.current && loadedAt.current.key === loadKey && Date.now() - loadedAt.current.at < ROSTER_FOCUS_FRESH_MS) return undefined;
 
       async function load() {
         setError(null);
-        setLoading(true);
+        // The skeleton is for the first load only; a later refresh keeps the rows already shown.
+        if (!loadedAt.current || loadedAt.current.base !== baseKey) setLoading(true);
         try {
+          // The roster is read again by its id (a trade or claim since the card was tapped changes it); the tapped list is the fallback.
+          const liveIds = await api
+            .getLeagueRosters(leagueId)
+            .then((res) => {
+              const mine = res.rosters.find((r) => String(r.roster_id) === String(rosterId));
+              return mine && Array.isArray(mine.players) && mine.players.length > 0 ? mine.players.map(String) : null;
+            })
+            .catch(() => null);
+          if (cancelled) return;
+          const ids = liveIds ?? playerIds;
           const [rankingsResult, summariesById, teamRankingsResult] = await Promise.all([
-            api.getLeagueRankings(leagueId, { limit: 300 }),
-            api.getPlayers(playerIds),
-            api.getLeagueTeamRankings(leagueId).catch(() => ({ ok: true as const, teams: [], reason: 'unavailable' })),
+            api.getLeagueRankings(leagueId, { lens, limit: 300 }),
+            api.getPlayers(ids),
+            api.getLeagueTeamRankings(leagueId, { lens }).catch(() => ({ ok: true as const, teams: [], reason: 'unavailable' })),
           ]);
           if (cancelled) return;
 
-          const rankedById = new Map(rankingsResult.players.map((p) => [p.player_id, p]));
-          const rows = playerIds
+          // Deep-bench players rank below the top-300 window: resolve them by id so their value and tier show, never a dash.
+          const extras = await fetchMissingPlayersById(leagueId, lens, ids, rankingsResult.players);
+          if (cancelled) return;
+          const rankedById = new Map(mergeSearchMatches(rankingsResult.players, extras).map((p) => [p.player_id, p]));
+          const rows = ids
             .map((playerId) => rankedById.get(playerId) ?? toRankedPlayer(playerId, summariesById[playerId]))
             .filter((row) => row.name !== null || rankedById.has(row.player_id))
             .sort((a, b) => positionSortKey(a.position) - positionSortKey(b.position));
@@ -168,12 +192,16 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
           setLeagueSize(teamRankingsResult.teams.length);
           const matchedRanking = teamRankingsResult.teams.find((team) => team.roster_id === rosterId) ?? null;
           setRanking(matchedRanking);
+          loadedAt.current = { key: loadKey, base: baseKey, at: Date.now() };
         } catch (err) {
           if (!cancelled) {
             setError(toUserErrorMessage(err, 'Failed to load roster.'));
           }
         } finally {
-          if (!cancelled) setLoading(false);
+          if (!cancelled) {
+            setLoading(false);
+            setPulling(false);
+          }
         }
       }
 
@@ -181,7 +209,7 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
       return () => {
         cancelled = true;
       };
-    }, [leagueId, playerIds, rosterId, reloadToken]),
+    }, [leagueId, lens, lensReady, playerIds, rosterId, reloadToken]),
   );
 
   const sections = useMemo<RosterSection[]>(() => {
@@ -201,7 +229,7 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
     return <SkeletonPage label="your roster" layout="list" family="team" topInset={headerHeight} />;
   }
 
-  if (error) {
+  if (error && players.length === 0) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <ErrorState title="Couldn't load this roster" message={error} onRetry={() => setReloadToken((n) => n + 1)} />
@@ -215,7 +243,9 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
       <ScrollView {...FOOTER_SCROLL}
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); setReloadToken((n) => n + 1); }} tintColor={colors.textSecondary} progressViewOffset={headerHeight} />}
       >
+        {error && players.length > 0 ? <RefreshFailedStrip onRetry={() => setReloadToken((n) => n + 1)} /> : null}
         <SectionHeading
           title={`${ownerName}'s roster`}
           info={<InfoMark label="this roster" lines={[`${ownerName}'s full roster in ${leagueName}. Real value, rank, and role data for every player they own, grouped by position.`]} />}
@@ -243,14 +273,18 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
               <View key={section.title} style={styles.positionGroup}>
                 <AppText style={styles.positionLabel}>{section.title}</AppText>
                 <AnimatedCard style={styles.groupCard}>
-                  {section.data.map((player, index) => (
-                    <RosterPlayerRow
-                      key={player.player_id}
-                      player={player}
-                      showDivider={index < section.data.length - 1}
-                      onPress={() => openQuickView(player, { leagueId, leagueName })}
-                    />
-                  ))}
+                  <ProgressiveRows
+                    items={section.data}
+                    rowHeight={68}
+                    renderItem={(player, index) => (
+                      <RosterPlayerRow
+                        key={player.player_id}
+                        player={player}
+                        showDivider={index < section.data.length - 1}
+                        onPress={() => openQuickView(player, { leagueId, leagueName })}
+                      />
+                    )}
+                  />
                 </AnimatedCard>
               </View>
             ))}

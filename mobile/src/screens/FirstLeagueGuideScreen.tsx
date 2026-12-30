@@ -1,3 +1,4 @@
+import { useOpenExternal } from '../components/useOpenExternal';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -5,7 +6,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import AppText from '../components/AppText';
 import Button from '../components/Button';
-import GlassPanel from '../components/GlassPanel';
+import GlassCard from '../components/GlassCard';
 import GridBackground from '../components/GridBackground';
 import PressableScale from '../components/PressableScale';
 import { useOnboarding } from '../context/OnboardingContext';
@@ -45,12 +46,13 @@ const STEP_ICONS: Record<GuideStepKey, TabIconName> = {
 type Styles = ReturnType<typeof createStyles>;
 
 function SourceLinks({ links, styles }: { links: readonly GuideSource[]; styles: Styles }) {
+  const openExternal = useOpenExternal();
   return (
     <>
       {links.map((l) => (
         <PressableScale
           key={l.url}
-          onPress={() => void Linking.openURL(l.url).catch(() => {})}
+          onPress={() => openExternal(l.url)}
           accessibilityRole="link"
           accessibilityLabel={`${l.label}. ${displayUrl(l.url)}`}
           style={styles.sourceLink}
@@ -123,7 +125,7 @@ function StepBody({ step, styles }: { step: GuideStep; styles: Styles }) {
 
 function GuideStepCard({ step, index, styles, colors }: { step: GuideStep; index: number; styles: Styles; colors: ThemeColors }) {
   return (
-    <GlassPanel style={styles.stepCard}>
+    <GlassCard style={styles.stepCard}>
       <ExpandRow
         testID={`guide-step-${step.key}`}
         leading={
@@ -142,7 +144,7 @@ function GuideStepCard({ step, index, styles, colors }: { step: GuideStep; index
       >
         <StepBody step={step} styles={styles} />
       </ExpandRow>
-    </GlassPanel>
+    </GlassCard>
   );
 }
 
@@ -182,13 +184,13 @@ export default function FirstLeagueGuideScreen({ navigation }: Props) {
           <GuideStepCard key={s.key} step={s} index={i} styles={styles} colors={colors} />
         ))}
 
-        <GlassPanel style={styles.panel}>
+        <GlassCard style={styles.panel}>
           <AppText style={styles.eyebrow}>{GUIDE_COPY.connectEyebrow}</AppText>
           <AppText style={styles.body}>{GUIDE_COPY.connectBody}</AppText>
           <Button label={GUIDE_COPY.connectCta} onPress={connect} />
           <Button label={GUIDE_COPY.practiceCta} variant="secondary" onPress={practice} />
           <AppText style={styles.caption}>{GUIDE_COPY.practiceNote}</AppText>
-        </GlassPanel>
+        </GlassCard>
       </ScrollView>
     </View>
   );
@@ -209,12 +211,12 @@ function createStyles(colors: ThemeColors) {
     defaultRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.sm },
     defaultDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     stepCard: { paddingHorizontal: spacing.md, backgroundColor: colors.glassInset },
-    badge: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    badge: { width: 44, height: 44, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     badgeText: { fontSize: FS.title, fontWeight: '800', color: colors.onAccent },
     platforms: { flexDirection: 'row', gap: spacing.sm },
-    platform: { flex: 1, minHeight: 44, alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glassInset },
+    platform: { flex: 1, minHeight: 44, alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 6, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glassInset },
     platformOn: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
-    platformMark: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted },
+    platformMark: { width: 36, height: 36, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted },
     platformMarkText: { fontWeight: '800', fontSize: FS.body, color: colors.accent },
     platformName: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
     platformNameOn: { color: colors.textPrimary },

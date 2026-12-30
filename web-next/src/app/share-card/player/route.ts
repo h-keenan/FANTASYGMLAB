@@ -57,7 +57,19 @@ export async function GET(request: Request): Promise<Response> {
     return jsonError(status, error instanceof Error ? error.message : "Could not load this player.");
   }
 
-  const player = (rankings.players ?? []).find((candidate) => candidate.player_id === playerId);
+  let player = (rankings.players ?? []).find((candidate) => candidate.player_id === playerId);
+  if (!player) {
+    // A player ranked below the window still has a profile (the page resolves him by exact id), so his card does too.
+    try {
+      const byId = await fetchJson<LeagueRankingsResponse>(
+        `/v1/leagues/${encodeURIComponent(leagueId)}/players/search?ids=${encodeURIComponent(playerId)}&lens=${encodeURIComponent(lens)}`,
+        authorization,
+      );
+      player = (byId.players ?? []).find((candidate) => candidate.player_id === playerId);
+    } catch {
+      // Falls through to the "not on the board" answer below.
+    }
+  }
   if (!player) return jsonError(404, "That player isn't on the current rankings board for this league.");
 
   try {

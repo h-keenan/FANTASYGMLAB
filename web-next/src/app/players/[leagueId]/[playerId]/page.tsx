@@ -2,13 +2,16 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { useAuth } from "@/context/AuthContext";
-import { useValuationLens } from "@/context/ValuationLensContext";
+import { useValuationLens, type ValuationLens } from "@/context/ValuationLensContext";
 import { fetchMissingPlayersById, mergeSearchMatches } from "@/lib/leaguePlayerSearch";
 import { api, type LeagueRankingsResponse } from "@/lib/api";
-import { ErrorState, reloadPage } from "@/components/ErrorState";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { toUserErrorMessage } from "@/lib/errorMessages";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
+import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { PlayerProfileContent, profileTabFromParam } from "@/components/PlayerProfileContent";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
@@ -38,57 +41,67 @@ export default function PlayerProfilePage() {
   const leagueId = decodeURIComponent(params.leagueId);
   const playerId = decodeURIComponent(params.playerId);
   const leagueName = searchParams.get("name") || UNNAMED_LEAGUE;
-  const { lens } = useValuationLens(leagueId);
-
-  const [rankings, setRankings] = useState<LeagueRankingsResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { lens, lensReady } = useValuationLens(leagueId);
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!session) {
-      router.replace("/");
-      return;
-    }
-    let cancelled = false;
+    if (!authLoading && !session) router.replace("/");
+  }, [authLoading, session, router]);
 
-    api
-      .getLeagueRankings(leagueId, lens)
-      .then(async (result) => {
-        // Exact id lookup: a player ranked below the window still has a profile.
-        const extras = await fetchMissingPlayersById(leagueId, lens, [playerId], result.players);
-        if (!cancelled) setRankings({ ...result, players: mergeSearchMatches(result.players, extras) });
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load this player's profile.");
-      });
+  // Hold the first read until the league type is known, so a redraft league's first paint is not Dynasty values.
+  if (authLoading || !session || !lensReady) return <LoadingScreen label="player profile" layout="detail" />;
+  return <PlayerProfileLoader leagueId={leagueId} leagueName={leagueName} lens={lens} playerId={playerId} initialTab={profileTabFromParam(searchParams.get("tab"))} />;
+}
 
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, session, leagueId, lens, playerId, router]);
+function PlayerProfileLoader({
+  leagueId,
+  leagueName,
+  lens,
+  playerId,
+  initialTab,
+}: {
+  leagueId: string;
+  leagueName: string;
+  lens: ValuationLens;
+  playerId: string;
+  initialTab: ReturnType<typeof profileTabFromParam>;
+}) {
+  // A different player is a different subject (starts over from loading); a new value view is a "read again" that keeps the page.
+  const load = useRefreshableLoad<{ lens: ValuationLens; rankings: LeagueRankingsResponse }>(
+    async () => {
+      const result = await api.getLeagueRankings(leagueId, lens);
+      // Exact id lookup: a player ranked below the window still has a profile.
+      const extras = await fetchMissingPlayersById(leagueId, lens, [playerId], result.players);
+      return { lens, rankings: { ...result, players: mergeSearchMatches(result.players, extras) } };
+    },
+    `${leagueId}|${playerId}`,
+    lens,
+    (err) => toUserErrorMessage(err, "Couldn't load this player's profile."),
+  );
 
-  if (authLoading || (!rankings && !error)) {
-    return <LoadingScreen label="player profile" layout="detail" />;
-  }
+  if (load.state.status === "loading") return <LoadingScreen label="player profile" layout="detail" />;
+  if (load.state.status === "error") return <ErrorState message={load.state.message} onRetry={load.retry} />;
 
-  if (error || !rankings) {
-    return (
-      <ErrorState message={error || "Could not load this player's profile."} onRetry={reloadPage} />
-    );
-  }
-
-  const player = rankings.players.find((candidate) => candidate.player_id === playerId) ?? null;
+  const player = load.state.data.rankings.players.find((candidate) => candidate.player_id === playerId) ?? null;
   if (!player) {
-    return (
-      <ErrorState message="That player isn't on the current rankings board for this league." />
-    );
+    return <ErrorState message="That player isn't on the current rankings board for this league." />;
   }
 
-  return <PlayerProfileContent
-      player={player}
-      leagueId={leagueId}
-      leagueName={leagueName}
-      lens={lens}
-      initialTab={profileTabFromParam(searchParams.get("tab"))}
-    />;
+  return (
+    <>
+      {load.state.refreshFailed ? (
+        <div className="px-4 pt-2">
+          <RefreshFailedStrip onRetry={load.retry} />
+        </div>
+      ) : null}
+      {/* Keyed by player: his stats, awards and trend never linger under another player's name. */}
+      <PlayerProfileContent
+        key={player.player_id}
+        player={player}
+        leagueId={leagueId}
+        leagueName={leagueName}
+        lens={load.state.data.lens}
+        initialTab={initialTab}
+      />
+    </>
+  );
 }

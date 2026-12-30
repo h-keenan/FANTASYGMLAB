@@ -128,11 +128,21 @@ export function quickAddPlacement(
   return { side: 'receive', partnerRosterId: owner.rosterId, focusSide: 'send' };
 }
 
+/** The Trades host's tab that is showing right now (it keeps its tabs mounted and switches locally, so the route's `initialTab`
+ * only says which tab it was OPENED on). Set by the host, read by the quick view; null when the host is not open. */
+let showingTradesPane: string | null = null;
+export function setShowingTradesPane(pane: string | null): void {
+  showingTradesPane = pane;
+}
+export function getShowingTradesPane(): string | null {
+  return showingTradesPane;
+}
+
 /**
- * True when the current route is the Trade Analyzer itself (the Trades host
- * on its "Make a Trade" tab), where "Add to Trade" on a quick view would be
- * redundant. The Trade Finder tab ("search") keeps it.
+ * True when the screen showing is the Trade Analyzer itself (the Trades host on its "Make a Trade" tab), where "Add to Trade"
+ * on a quick view would be redundant. Reads the pane that is showing, not the tab the route was opened on: a person who opened
+ * Trades on Trade Finder and then switched to the Analyzer is on the Analyzer, and the other way round.
  */
-export function isTradeAnalyzerRoute(routeName: string | null | undefined, initialTab?: string | null): boolean {
-  return routeName === 'Trades' && initialTab !== 'search';
+export function isTradeAnalyzerRoute(routeName: string | null | undefined, showingPane?: string | null): boolean {
+  return routeName === 'Trades' && showingPane === 'make';
 }

@@ -30,8 +30,6 @@ export const ALLOW = [
 ];
 const SPINNER_ALLOW = [
   { file: "mobile/src/components/Button.tsx", why: "button busy state" },
-  { file: "mobile/src/components/EspnLoginPanel.tsx", why: "button busy state" },
-  { file: "mobile/src/components/EspnLeagueImport.tsx", why: "button busy state" },
   { file: "mobile/src/components/GuessThePlayerPrompt.tsx", why: "submit busy state under real content" },
   { file: "mobile/src/components/GuessThePlayerNameMatchPrompt.tsx", why: "submit busy state under real content" },
   { file: "mobile/src/components/TradeOutcomePrompt.tsx", why: "answer busy state under real content" },

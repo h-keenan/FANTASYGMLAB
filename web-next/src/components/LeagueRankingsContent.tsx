@@ -1,6 +1,8 @@
 "use client";
 
-import { percentColorVar, toneColorVar } from "@/lib/verdictToneCss";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { toUserErrorMessage } from "@/lib/errorMessages";
+import { percentColorVar } from "@/lib/verdictToneCss";
 import { LeagueMore } from "@/components/LeagueMore";
 import { PageTabBar } from "@/components/PageTabBar";
 import { BEGINNER_HELP } from "@/lib/experienceCopy";
@@ -71,8 +73,11 @@ const ManagerProfileSheet = dynamic(() => import("@/components/ManagerProfileShe
  * thin wrapper — left for a future revision rather than guessed at here.
  */
 
-function rankBadgeColor(tone: "positive" | "negative" | "neutral" = "neutral"): string {
-  return tone === "positive" ? "var(--color-success)" : tone === "negative" ? toneColorVar("negative") : "var(--color-text-muted)";
+type RankBadgeTone = "positive" | "negative" | "neutral" | "injury";
+
+function rankBadgeColor(tone: RankBadgeTone = "neutral"): string {
+  // Red is for injuries only; any other negative reads amber.
+  return tone === "positive" ? "var(--color-success)" : tone === "injury" ? "var(--color-danger)" : tone === "negative" ? "var(--color-warning)" : "var(--color-text-muted)";
 }
 
 /** Rank boards stay scannable: a row shows its first few badges, the rest as "+N". */
@@ -106,7 +111,7 @@ export function RankingRow({
   isCurrent?: boolean;
   firstPlace?: boolean;
   secondary?: string[];
-  badges?: { label: string; tone?: "positive" | "negative" | "neutral" }[];
+  badges?: { label: string; tone?: RankBadgeTone }[];
   /** Opens the manager profile (Manager Tendencies) for this team. */
   onOpen?: () => void;
   /** With a roster id, the whole row opens the shared team sheet itself (no per-screen sheet wiring). */
@@ -232,7 +237,7 @@ function PlayoffOddsSection({ leagueId, leagueName, myRosterId, myTeam }: { leag
         setState("ready");
       })
       .catch((err) => {
-        setError(err instanceof Error ? err.message : "Could not calculate playoff odds.");
+        setError(toUserErrorMessage(err, "Couldn't calculate playoff odds. Try again."));
         setState("error");
       });
   };
@@ -254,7 +259,7 @@ function PlayoffOddsSection({ leagueId, leagueName, myRosterId, myTeam }: { leag
         <SkeletonText label="simulated outcomes" lines={2} />
       ) : null}
       {state === "error" ? (
-        <p className="text-sm" role="alert" style={{ color: "var(--color-danger)" }}>
+        <p className="text-sm" role="alert" style={{ color: "var(--color-warning)" }}>
           {error}
         </p>
       ) : null}
@@ -332,10 +337,10 @@ function RankBoardSection({ board, teams, myRosterId, onOpenManager }: { board: 
           const tied = Boolean(team[config.tiedField]);
           const score = team[config.scoreField] as number | null;
           const percentile = percentileFromRank(rank, ordered.length);
-          const badges: { label: string; tone?: "positive" | "negative" | "neutral" }[] = [];
+          const badges: { label: string; tone?: RankBadgeTone }[] = [];
           if (team.archetype_label) badges.push({ label: team.archetype_label, tone: "neutral" });
           if (team.health_flag && team.health_flag !== "Stable") {
-            badges.push({ label: team.health_flag, tone: "negative" });
+            badges.push({ label: team.health_flag, tone: "injury" });
           }
           (team.team_badges || []).forEach((label) => badges.push({ label, tone: teamBadgeTone(label) }));
           return (
@@ -379,10 +384,13 @@ export function LeagueRankingsContent({
   leagueName,
   data,
   myRosterId = "",
+  onRetryMyRoster,
 }: {
   leagueId: string;
   leagueName: string;
   data: LeagueTeamRankingsResponse;
+  /** Set when looking up the user's own roster failed: the page says so (the "You" highlight is missing) and offers Retry. */
+  onRetryMyRoster?: () => void;
   /** The signed-in user's own roster_id in this league, if resolvable —
    * powers the "You" highlight each board already shows elsewhere
    * (My Team's Team Snapshot, Matchup). Empty when it couldn't be resolved
@@ -420,6 +428,7 @@ export function LeagueRankingsContent({
         )}
       </div>
 
+      {onRetryMyRoster ? <RefreshFailedStrip text="Couldn't find your team, so it isn't highlighted." onRetry={onRetryMyRoster} testId="my-roster-failed" /> : null}
       {notReady ? (
         <EmptyState title="Rankings aren't ready yet" subtitle={teamRankingsReasonMessage(data.reason)} />
       ) : (

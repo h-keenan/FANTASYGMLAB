@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, espnCredentialFailureMessage, espnRouteSupported, importedPlatformLabel, isEspnLeagueId, leagueHomeRoute, notAvailableMessage } from './leaguePlatform.ts';
+import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, espnCredentialFailureMessage, espnRouteSupported, importedPlatformLabel, isEspnLeagueId, leagueHomeRoute, leaguePlatformName, leaguePlatformUrl, notAvailableMessage } from './leaguePlatform.ts';
 import { glanceEspnNote, glanceFailedNote } from './leaguesGlance.ts';
 
 test('recognises ESPN league ids by their prefix', () => {
@@ -14,7 +14,7 @@ test('recognises ESPN league ids by their prefix', () => {
 
 test('Yahoo leagues are imported leagues with their own label', () => {
   assert.equal(isEspnLeagueId('yahoo:461.l.12345:2026'), true);
-  assert.equal(notAvailableMessage('yahoo:461.l.12345:2026'), 'Not available for Yahoo leagues yet.');
+  assert.equal(notAvailableMessage('yahoo:461.l.12345:2026'), 'Not available for Yahoo leagues.');
 });
 
 test('Fleaflicker and MFL leagues are imported leagues with their own label', () => {
@@ -22,8 +22,8 @@ test('Fleaflicker and MFL leagues are imported leagues with their own label', ()
   assert.equal(isEspnLeagueId('mfl:10015:2025'), true);
   assert.equal(isEspnLeagueId('unknown:1:2025'), false);
   assert.equal(importedPlatformLabel('mfl:10015:2025'), 'MFL');
-  assert.equal(notAvailableMessage('fleaflicker:206154:2025'), 'Not available for Fleaflicker leagues yet.');
-  assert.equal(notAvailableMessage('espn:1:2026'), 'Not available for ESPN leagues yet.');
+  assert.equal(notAvailableMessage('fleaflicker:206154:2025'), 'Not available for Fleaflicker leagues.');
+  assert.equal(notAvailableMessage('espn:1:2026'), 'Not available for ESPN leagues.');
   assert.equal(leagueHomeRoute('mfl:10015:2025'), 'Dashboard');
 });
 
@@ -47,7 +47,7 @@ test('ESPN leagues get their own glance note, not the "Couldn\'t load" one', () 
     { league_id: '99', league_name: 'Broken', reason: 'unavailable' },
   ];
   assert.equal(glanceFailedNote(failed), "Couldn't load 1 league right now: Broken.");
-  assert.equal(glanceEspnNote(failed), 'Not available for ESPN leagues yet: ESPN Dynasty. Open it from My Team.');
+  assert.equal(glanceEspnNote(failed), 'Not available for ESPN leagues: ESPN Dynasty. Open it from My Team.');
   assert.equal(glanceEspnNote([failed[1]]), '');
 });
 
@@ -56,11 +56,19 @@ test('ESPN login copy explains both cookies and prefers the server message', () 
   assert.match(ESPN_COOKIE_STEPS.join(' '), /SWID/);
   assert.match(ESPN_LOGIN_WHY, /encrypted/);
   assert.equal(espnCredentialFailureMessage({ reason: 'x', message: 'Server says.' }), 'Server says.');
-  assert.match(espnCredentialFailureMessage({ reason: 'not_configured' }), /isn't available yet/);
+  assert.match(espnCredentialFailureMessage({ reason: 'not_configured' }), /isn't available right now/);
   assert.match(espnCredentialFailureMessage(null), /Check both values/);
 });
 
 test("Trade Hub only mounts the multi-team module for non-ESPN leagues (web TradeHubContent has the same guard)", () => {
   const source = readFileSync(join(process.cwd(), "src/screens/TradeHubScreen.tsx"), "utf8");
   assert.match(source, /isForYou && !isEspnLeagueId\(leagueId\) \? <MultiTeamIdeasSection/);
+});
+
+test("league platform name and link: Sleeper by default, the imported platform otherwise, a link only for Sleeper", () => {
+  assert.equal(leaguePlatformName("123"), "Sleeper");
+  assert.equal(leaguePlatformName("espn:1:2026"), "ESPN");
+  assert.equal(leaguePlatformUrl("123"), "https://sleeper.com/leagues/123");
+  assert.equal(leaguePlatformUrl("espn:1:2026"), null);
+  assert.equal(leaguePlatformUrl(null), null);
 });

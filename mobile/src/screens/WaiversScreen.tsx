@@ -1,4 +1,6 @@
 import { EMPTY_COPY } from '../lib/pageCopy';
+import NotReadyState from '../components/NotReadyState';
+import { waiversReasonMessage } from '../lib/notReadyPages';
 import { TERMS } from '../lib/terms';
 import type { TabIconName } from '../lib/tabIcons';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -7,6 +9,7 @@ import {
   Linking,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -16,8 +19,7 @@ import Button from '../components/Button';
 import AppText from '../components/AppText';
 import FreshnessLabel from '../components/FreshnessLabel';
 import PlayerName from '../components/PlayerName';
-import { isEspnLeagueId } from '../lib/leaguePlatform';
-import { sleeperLeagueUrl } from '../lib/matchupPlanner';
+import { isEspnLeagueId, leaguePlatformName, leaguePlatformUrl } from '../lib/leaguePlatform';
 import GlassCard from '../components/GlassCard';
 import Input from '../components/Input';
 import { sharedBidNote, sharedDropCandidate } from '../lib/waiverGroups';
@@ -27,20 +29,20 @@ import { LargeTitle, SectionTitle } from '../components/TitleKit';
 import { WAIVER_COPY, WAIVER_ROW_COPY, WAIVER_TAB_LABELS, waiverPositionChipLabel } from '../lib/waiverHeroView';
 import { moreCountLabel, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN } from '../lib/waiverPickView';
 import { Collapse } from '../components/Presence';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 
 import AnimatedCard from '../components/AnimatedCard';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
+import { fetchMissingPlayersById } from '../lib/leaguePlayerSearch';
 import { SkeletonRows, SkeletonList } from '../components/Skeleton';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import Chip from '../components/Chip';
-import { ViewTabs } from '../components/PageControlRow';
+import FilterDropdownButton from '../components/FilterDropdownButton';
 import PageFamilyTabs from '../components/PageFamilyTabs';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
 import GridBackground from '../components/GridBackground';
 import OverallRatingBadge from '../components/OverallRatingBadge';
 import PlayerIdentityRow from '../components/PlayerIdentityRow';
@@ -80,7 +82,7 @@ import { usePlayerListViewMode } from '../lib/viewModePreference';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { useValuationLens } from '../context/ValuationLensContext';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { radii, spacing, TITLE_BLOCK_GAP, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import Money from '../components/Money';
@@ -114,29 +116,14 @@ const REC_FILTER_OPTIONS: Array<{ key: WaiverRecFilter; label: string }> = [
   { key: 'Watch', label: 'Watch' },
 ];
 
-const NO_LEAGUE_REASONS = new Set([
-  'no_sleeper_username_linked',
-  'sleeper_user_not_found',
-  'not_a_member_of_league',
-]);
-
-function reasonMessage(reason: string): string | null {
-  if (NO_LEAGUE_REASONS.has(reason)) {
-    return "Link your Sleeper account and join this league from Home to see waivers.";
-  }
-  if (reason === 'empty_roster') {
-    return "Your roster in this league looks empty, so there's nothing to weigh adds against yet.";
-  }
-  if (reason === 'no_player_data') {
-    return "Player data isn't available right now. Try again in a bit.";
-  }
-  return null;
-}
 
 /** Section header used across every board on this screen — a plain
  * uppercase kicker plus an optional one-line caption underneath, replacing
  * a mix of ad hoc labels so "Priority Adds," "Best Available by Position,"
  * and "All Free Agents" all read as one family of section boundary. */
+/** A board fetched this recently is not fetched again when the Waivers tab regains focus. */
+const WAIVERS_FOCUS_FRESH_MS = 30 * 1000;
+
 export default function WaiversScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
@@ -146,6 +133,8 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName, playerId: deepLinkPlayerId } = route.params;
   const listRef = useRef<FlatList<WaiverPlayer | ExploreRow>>(null);
+  // Tapping the open Waivers tab in the footer scrolls the list to the top (after popping the tab's stack to this page).
+  useScrollToTop(listRef);
   const listWrapRef = useRef<View>(null);
   const scrollY = useRef(0);
   const handledDeepLink = useRef<string | null>(null);
@@ -153,7 +142,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const [openRowId, setOpenRowId] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [deepLinkMissing, setDeepLinkMissing] = useState(false);
-  const { lens } = useValuationLens(leagueId);
+  const { lens, lensReady } = useValuationLens(leagueId);
   const [staleAsOf, setStaleAsOf] = useState<string | null>(null);
   const [freeAgents, setFreeAgents] = useState<WaiverPlayer[] | null>(null);
   // IDP leagues only; empty otherwise.
@@ -189,7 +178,9 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeReason, setNoticeReason] = useState<string | null>(null);
   const [position, setPosition] = useState('ALL');
   const [search, setSearch] = useState('');
   const { viewMode, setViewMode } = usePlayerListViewMode('waivers');
@@ -199,18 +190,21 @@ export default function WaiversScreen({ route, navigation }: Props) {
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
       ),
     });
   }, [navigation, leagueId, styles]);
 
+  // The board loaded for (league, lens, reload) at this time. Waivers stays mounted in its tab, so coming back to it within
+  // the freshness window keeps what is on screen instead of fetching and re-rendering the whole board again.
+  const loadedAt = useRef<{ key: string; at: number } | null>(null);
   useFocusEffect(
     useCallback(() => {
+      // No read until the league's lens is known (web: lensReady), so a redraft league never paints Dynasty numbers first.
+      if (!lensReady) return undefined;
       let cancelled = false;
+      const loadKey = `${leagueId}|${lens}|${reloadToken}`;
+      if (loadedAt.current && loadedAt.current.key === loadKey && Date.now() - loadedAt.current.at < WAIVERS_FOCUS_FRESH_MS) return undefined;
       (async () => {
         try {
           setError(null);
@@ -238,17 +232,20 @@ export default function WaiversScreen({ route, navigation }: Props) {
               ? { faab: result.waiver_mode === 'reverse_standings' ? 'Reverse' : 'Rolling', faabLabel: 'Waivers' }
               : { faab: result.faab_remaining != null ? formatMoney(result.faab_remaining) : '—', faabAmount: result.faab_remaining ?? null, faabLabel: 'FAAB' }),
           });
-          setNotice(result.reason ? reasonMessage(result.reason) : null);
+          setNotice(result.reason ? waiversReasonMessage(result.reason) : null);
+          setNoticeReason(result.reason || null);
+          loadedAt.current = { key: loadKey, at: Date.now() };
         } catch (err) {
           if (!cancelled) setError(toUserErrorMessage(err, 'Failed to load waivers.'));
         } finally {
+          setPullRefreshing(false);
           if (!cancelled) setLoading(false);
         }
       })();
       return () => {
         cancelled = true;
       };
-    }, [leagueId, lens, reloadToken]),
+    }, [leagueId, lens, lensReady, reloadToken]),
   );
 
   // The loaded wire is the top 300 free agents; a typed search also asks the
@@ -287,29 +284,65 @@ export default function WaiversScreen({ route, navigation }: Props) {
     }).filter((entry): entry is { position: string; player: WaiverPlayer; count: number } => entry !== null);
   }, [freeAgents]);
 
-  // Watchlist = the user's Watchlist that are currently free agents here.
-  // Fetched lazily the first time the tab opens.
+  // Watchlist = the user's Watchlist that are currently free agents here. Read each time the tab opens and each time this page is
+  // focused again (a player added or removed on another page shows up); what is on screen stays until the new answer lands.
+  useFocusEffect(
+    useCallback(() => {
+      if (tab !== 'watchlist') return undefined;
+      let cancelled = false;
+      api
+        .getGmTargets(leagueId)
+        .then((result) => {
+          if (cancelled) return;
+          setTargetIds(result.targets.map((t) => t.player_id));
+          setTargetsFailed(false);
+        })
+        .catch(() => {
+          // A failed refresh keeps the list already shown; only a first load with nothing yet shows the failure.
+          if (!cancelled) setTargetsFailed((prev) => prev || targetIdsRef.current === null);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [tab, leagueId]),
+  );
+  const targetIdsRef = useRef<string[] | null>(null);
+  targetIdsRef.current = targetIds;
+
+  // A watched player who is a free agent but ranks below the loaded top 300 is resolved by id and checked against every roster in
+  // the league (free agent = on no roster), so the Watchlist never claims "none are free agents" for someone who is.
+  const [deepWatch, setDeepWatch] = useState<WaiverPlayer[]>([]);
+  const missingWatchKey = useMemo(() => {
+    if (!freeAgents || !targetIds) return '';
+    const have = new Set([...freeAgents, ...idpAgents].map((p) => p.player_id));
+    return targetIds.filter((id) => !have.has(id)).sort().join(',');
+  }, [freeAgents, idpAgents, targetIds]);
   useEffect(() => {
-    if (tab !== 'watchlist' || targetIds !== null) return;
+    if (!missingWatchKey || !lensReady) {
+      setDeepWatch([]);
+      return undefined;
+    }
     let cancelled = false;
-    api
-      .getGmTargets(leagueId)
-      .then((result) => {
-        if (!cancelled) setTargetIds(result.targets.map((t) => t.player_id));
+    const ids = missingWatchKey.split(',');
+    Promise.all([fetchMissingPlayersById(leagueId, lens, ids, []), api.getLeagueRosters(leagueId)])
+      .then(([found, rosters]) => {
+        if (cancelled) return;
+        const rostered = new Set<string>();
+        for (const roster of rosters.rosters) for (const id of Array.isArray(roster.players) ? roster.players : []) rostered.add(String(id));
+        setDeepWatch(found.filter((p) => !rostered.has(p.player_id)).map(waiverPlayerFromRankedPlayer));
       })
       .catch(() => {
-        if (!cancelled) setTargetsFailed(true);
+        if (!cancelled) setDeepWatch([]);
       });
     return () => {
       cancelled = true;
     };
-  }, [tab, targetIds, leagueId]);
-
+  }, [missingWatchKey, leagueId, lens, lensReady]);
   const watchlistPlayers = useMemo(() => {
     if (!freeAgents || !targetIds) return [];
     const ids = new Set(targetIds);
-    return freeAgents.filter((p) => ids.has(p.player_id));
-  }, [freeAgents, targetIds]);
+    return [...freeAgents.filter((p) => ids.has(p.player_id)), ...deepWatch.filter((p) => ids.has(p.player_id))];
+  }, [freeAgents, targetIds, deepWatch]);
 
   // `playerId` route param (web: ?playerId=): pick the tab that holds the
   // player, highlight their card briefly, scroll to it. Runs once per id, after
@@ -383,7 +416,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const renderFreeAgentItem = useCallback(
     ({ item, index }: { item: WaiverPlayer | ExploreRow; index: number }) =>
       'player' in item ? (
-        <ExploreAllRow row={item} onOpen={openPlayer} />
+        <ExploreAllRow row={item} onOpen={openPlayer} first={index === 0} last={index === exploreSorted.length - 1} />
       ) : (
       (() => {
         const row = (
@@ -400,7 +433,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
         return viewMode === 'grid' ? row : <RowEnter index={index} scope="waivers">{row}</RowEnter>;
       })()
     ),
-    [lastFilteredIndex, viewMode, highlightId, openPlayer, waiverBoard],
+    [lastFilteredIndex, viewMode, highlightId, openPlayer, waiverBoard, exploreSorted.length],
   );
 
   // The board's Best add is the screen's one hero; without a board the top Priority Add is. The rest are the list.
@@ -423,7 +456,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
           <WaiverRecommendationCard
             player={player}
             variant="compact"
-            addNowUrl={!isEspnLeagueId(leagueId) ? sleeperLeagueUrl(leagueId) : null}
+            addNowUrl={leaguePlatformUrl(leagueId)}
             rank={index + (topPriority ? 2 : 1)}
             showDivider={!(lastIsEnd && i === rows.length - 1)}
             onPress={() => openPlayer(player)}
@@ -435,9 +468,11 @@ export default function WaiversScreen({ route, navigation }: Props) {
       );
     });
 
-  return (
-    <View style={[styles.container, { paddingTop: headerHeight }]}>
-      <GridBackground />
+  // Everything above the list scrolls WITH it (header module, notices, tab row, view and filter controls): it is the list's own
+  // header, so the page is one scroll and nothing is a fixed strip eating the screen. Web twin: the page scrolls as one.
+  const showBody = !loading && !(error && !freeAgents);
+  const pageHead = (
+    <View style={styles.pageHead}>
       {/* ONE compact header module (summary: available, FAAB, team need). The explainer, the ranking note, the stat
           tiles, the beginner intro, the needs sentence + position badges and the Sleeper link all sit in its body, one
           tap away; the Sleeper link is also the module's action. Nothing was removed (coridian_: "look how much space is
@@ -465,25 +500,23 @@ export default function WaiversScreen({ route, navigation }: Props) {
             need: teamNeedStat({ needs_model: needsModel, needed_positions: neededPositions }),
             room: rosterRoomChip(rosterState),
           })}
-          action={
-            !isEspnLeagueId(leagueId) ? (
-              <PressableScale
-                onPress={() => void Linking.openURL(sleeperLeagueUrl(leagueId))}
-                accessibilityRole="link"
-                accessibilityLabel="Open your league in Sleeper to place a claim"
-                hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-              >
-                <TextWithArrow style={styles.sleeperLink} icon="arrow-up-right">Sleeper</TextWithArrow>
-              </PressableScale>
-            ) : undefined
-          }
         >
           <View style={styles.headerBody}>
-            <AppText style={styles.headerSubtitle}>Ranked by fit for your team.</AppText>
+            {/* In the body, not the header row: beside the need chip it squeezed the title to "Free...". The main card has its own Add now link. */}
+            {leaguePlatformUrl(leagueId) ? (
+              <PressableScale
+                onPress={() => void Linking.openURL(leaguePlatformUrl(leagueId) as string)}
+                accessibilityRole="link"
+                accessibilityLabel={`Open your league in ${leaguePlatformName(leagueId)} to place a claim`}
+                hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+              >
+                <TextWithArrow style={styles.sleeperLink} icon="arrow-up-right">{leaguePlatformName(leagueId)}</TextWithArrow>
+              </PressableScale>
+            ) : null}
             <AppText style={styles.headerSubtitle}>
               {`Free agents ranked for your roster, ordered by fit for ${
                 neededPositions.length > 0 ? `your needs at ${neededPositions.join(', ')}` : 'your team'
-              }, not just raw value. Tap any recommendation for the full breakdown. That's where you decide. FantasyDesk doesn't submit waiver claims for you; place the claim from your Sleeper league once you've decided.`}
+              }, not just raw value. Tap any recommendation for the full breakdown. That's where you decide. FantasyDesk doesn't submit waiver claims for you; place the claim from your ${leaguePlatformName(leagueId)} league once you've decided.`}
             </AppText>
             <DashboardStatRow
               items={[
@@ -514,9 +547,9 @@ export default function WaiversScreen({ route, navigation }: Props) {
       {deepLinkMissing ? (
         <AppText style={styles.notice}>That player isn&apos;t on your waiver list right now.</AppText>
       ) : null}
-      {notice ? <AppText style={styles.notice}>{notice}</AppText> : null}
+      {notice ? <NotReadyState reason={noticeReason ?? ''} message={notice} onRetry={() => setReloadToken((n) => n + 1)} /> : null}
       {defenseSlotOpen ? (
-        <AppText style={styles.notice}>{"Your D/ST slot is open. Team defenses are not ranked here yet, so check Sleeper's free agents for one."}</AppText>
+        <AppText style={styles.notice}>{`Your D/ST slot is open. Team defenses are not ranked here, so check ${leaguePlatformName(leagueId)}'s free agents for one.`}</AppText>
       ) : null}
 
       {/* ONE tab row (the Team family strip) and ONE compact control row: the view selector plus the filters
@@ -528,19 +561,13 @@ export default function WaiversScreen({ route, navigation }: Props) {
           <SegmentedControl<WaiverTab>
             options={TAB_OPTIONS.map((o) => ({ key: o.key, label: o.label }))}
             active={tab}
-            onChange={setTab}
+            onChange={(next) => {
+              setTab(next);
+              listRef.current?.scrollToOffset({ offset: 0, animated: false });
+            }}
             testID="waivers-view-select"
           />
         </View>
-        {tab === 'recommended' && secondaryPriority.length > 0 ? (
-          <ViewTabs<string>
-            label="Recommendation filter"
-            options={REC_FILTER_OPTIONS.map((o) => (o.key === 'all' ? 'All adds' : o.label))}
-            value={recFilter === 'all' ? 'All adds' : recFilter}
-            onChange={(label) => setRecFilter(label === 'All adds' ? 'all' : (label as WaiverRecFilter))}
-            testID="waivers-rec-filter"
-          />
-        ) : null}
         {tab === 'explore' ? (
           <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.positionChips} accessibilityLabel={WAIVER_ROW_COPY.positionFilter} testID="waiver-position-chips" {...swipeLockProps}>
@@ -552,22 +579,26 @@ export default function WaiversScreen({ route, navigation }: Props) {
           </>
         ) : null}
       </View>
+    </View>
+  );
 
-      {loading ? (
-        <SkeletonRows count={6} style={styles.loading} />
-      ) : error && !freeAgents ? (
-        <ErrorState
-          title="Couldn't load waivers"
-          message={error}
-          onRetry={() => {
-            setLoading(true);
-            setReloadToken((n) => n + 1);
-          }}
-        />
-      ) : (
+  return (
+    <View style={[styles.container, { paddingTop: headerHeight }]}>
+      <GridBackground />
+      {/* The list is always mounted: while loading, or when the first read failed, its header is the page head plus the skeleton or the error. */}
         <View ref={listWrapRef} collapsable={false} style={styles.listWrap}>
         <FlatList
           ref={listRef}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={pullRefreshing}
+              onRefresh={() => {
+                setPullRefreshing(true);
+                setReloadToken((n) => n + 1);
+              }}
+            />
+          }
           onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
             scrollY.current = e.nativeEvent.contentOffset.y;
             reportFooterScroll(e);
@@ -582,14 +613,31 @@ export default function WaiversScreen({ route, navigation }: Props) {
               listRef.current?.scrollToIndex({ index: info.index, viewPosition: 0.3, animated: true });
             }, 300);
           }}
-          ListFooterComponent={<ValuesCredit freshness={['values', 'injuries']} />}
-          key={`${tab}-${viewMode}`}
-          data={tab === 'explore' ? (waiverBoard ? exploreSorted : filtered) : tab === 'watchlist' ? watchlistPlayers : []}
+          ListFooterComponent={showBody ? <ValuesCredit freshness={['values', 'injuries']} /> : null}
+          initialNumToRender={5}
+          maxToRenderPerBatch={4}
+          windowSize={7}
+          key={`cols-${tab === 'explore' && viewMode === 'grid' && !waiverBoard ? 2 : 1}`}
+          data={!showBody ? [] : tab === 'explore' ? (waiverBoard ? exploreSorted : filtered) : tab === 'watchlist' ? watchlistPlayers : []}
           keyExtractor={(item) => ('player' in item ? item.player.player_id : item.player_id)}
           numColumns={tab === 'explore' && viewMode === 'grid' && !waiverBoard ? 2 : 1}
           columnWrapperStyle={tab === 'explore' && viewMode === 'grid' && !waiverBoard ? styles.gridRow : undefined}
           ListHeaderComponent={
-            tab === 'recommended' ? (
+            <>
+            {pageHead}
+            {error && freeAgents && !loading ? <RefreshFailedStrip onRetry={() => setReloadToken((n) => n + 1)} /> : null}
+            {loading ? (
+              <SkeletonRows count={6} style={styles.loading} />
+            ) : error && !freeAgents ? (
+              <ErrorState
+                title="Couldn't load waivers"
+                message={error}
+                onRetry={() => {
+                  setLoading(true);
+                  setReloadToken((n) => n + 1);
+                }}
+              />
+            ) : tab === 'recommended' ? (
               <View>
                 {waiverBoard ? <WaiverBoardSection board={waiverBoard} onOpen={openPlayer} /> : null}
                 {boardHeroId && !topPriority ? null : topPriority ? (
@@ -599,7 +647,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
                       <WaiverRecommendationCard
                         player={topPriority}
                         variant="primary"
-                        addNowUrl={!isEspnLeagueId(leagueId) ? sleeperLeagueUrl(leagueId) : null}
+                        addNowUrl={leaguePlatformUrl(leagueId)}
                         onPress={() => openPlayer(topPriority)}
                       />
                     </HighlightFrame>
@@ -613,7 +661,21 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 )}
                 {secondaryPriority.length > 0 ? (
                   <View style={styles.sectionBlock}>
-                    <SectionTitle right={topCountLabel(visibleSecondary.length) ? <AppText style={styles.moreCount}>{moreOpen ? `all ${visibleSecondary.length}` : topCountLabel(visibleSecondary.length)}</AppText> : undefined}>{WAIVER_COPY.moreOnTheWire}</SectionTitle>
+                    <SectionTitle
+                      right={
+                        <View style={styles.listFilterRight}>
+                          {topCountLabel(visibleSecondary.length) ? <AppText style={styles.moreCount}>{moreOpen ? `all ${visibleSecondary.length}` : topCountLabel(visibleSecondary.length)}</AppText> : null}
+                          <FilterDropdownButton<string>
+                            label="Recommendation filter"
+                            select
+                            options={REC_FILTER_OPTIONS.map((o) => (o.key === 'all' ? 'All adds' : o.label))}
+                            value={recFilter === 'all' ? 'All adds' : recFilter}
+                            onChange={(label) => setRecFilter(label === 'All adds' ? 'all' : (label as WaiverRecFilter))}
+                            testID="waivers-rec-filter"
+                          />
+                        </View>
+                      }
+                    >{WAIVER_COPY.moreOnTheWire}</SectionTitle>
                     {visibleSecondary.length === 0 ? (
                       <AppText style={styles.secondaryCaption}>None in this group.</AppText>
                     ) : (
@@ -697,16 +759,22 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 {targetsFailed ? <AppText style={styles.secondaryCaption}>Couldn't load your Watchlist.</AppText> : null}
                 {!targetsFailed && targetIds === null ? <SkeletonList label={TERMS.watchlist} count={3} /> : null}
               </View>
-            )
+            )}
+            </>
           }
           contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance }]}
           renderItem={renderFreeAgentItem}
           ListEmptyComponent={
-            tab === 'explore' ? (
+            !showBody ? null : tab === 'explore' ? (
               <EmptyState
                 icon="search-outline"
                 title="No free agents match"
                 subtitle="Try a different search term or position filter."
+                actionLabel="Clear filters"
+                onPressAction={() => {
+                  setSearch('');
+                  setPosition('ALL');
+                }}
               />
             ) : tab === 'watchlist' && targetIds !== null && !targetsFailed ? (
               <EmptyState
@@ -718,7 +786,6 @@ export default function WaiversScreen({ route, navigation }: Props) {
           }
         />
         </View>
-      )}
     </View>
   );
 }
@@ -1108,6 +1175,7 @@ function createStyles(colors: ThemeColors) {
   secondaryLockWrap: { marginTop: 0, marginBottom: spacing.lg },
   secondaryBoard: { marginTop: 0 },
   moreCount: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
+  listFilterRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   positionChips: { gap: spacing.sm, paddingVertical: spacing.xs },
   secondaryCaption: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18, marginBottom: spacing.md },
   // Name line first (full width), value + chips on a second line, so names
@@ -1136,12 +1204,15 @@ function createStyles(colors: ThemeColors) {
     borderBottomRightRadius: radii.md,
   },
   freeAgentDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  freeAgentStale: { opacity: 0.55 },
+  // Dim, but not so far that secondary text drops under 3:1 contrast in light mode.
+  freeAgentStale: { opacity: 0.75 },
   freeAgentIdentity: { alignSelf: 'stretch' },
   freeAgentTrailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: spacing.xs, paddingBottom: spacing.xs },
   freeAgentValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.accent },
   beginnerIntro: { paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
-  largeTitleGap: { marginBottom: spacing.sm },
+  largeTitleGap: { marginTop: spacing.sm, marginBottom: TITLE_BLOCK_GAP },
+  // The head sits inside the list's horizontal padding; its own rows (header module, controls) carry their own, so the tab strip can run edge to edge.
+  pageHead: { marginHorizontal: -spacing.lg },
   headerModule: { paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
   headerBody: { gap: spacing.sm },
   headerRow: {

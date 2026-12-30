@@ -1,5 +1,6 @@
 "use client";
 
+import { FriendLeaguesSection } from "@/components/friends/FriendLeaguesSection";
 import { rosterValueRankLabel } from "@/lib/computedSurface";
 import { PageTitle } from "@/components/PageTitle";
 import { InfoMark } from "@/components/ui/InfoMark";
@@ -206,7 +207,7 @@ function EspnLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) {
   return (
     <Surface padding="none">
       <p className="px-4 pt-3 pb-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        Portfolio isn&apos;t available for ESPN leagues yet. Open them from My Team instead.
+        Portfolio isn&apos;t available for ESPN leagues. Open them from My Team instead.
       </p>
       {leagues.map((league) => (
         <ListRow
@@ -498,6 +499,8 @@ export function PortfolioShell() {
   return (
     <main className="page-shell" data-portfolio-shell="">
       <PortfolioHeader title="Your leagues" />
+
+      <FriendLeaguesSection />
       <div className="flex flex-col gap-4">
         {Array.from({ length: PORTFOLIO_SHELL_SKELETON_COUNT }, (_, index) => (
           <PortfolioLeagueSkeleton key={index} />
@@ -517,8 +520,15 @@ export function PortfolioContent({
   windowSize = Number.MAX_SAFE_INTEGER,
   archivedLeagues = [],
   onArchiveChange,
+  savedLeagueCount,
+  refreshStrip,
 }: {
+  /** The "could not refresh, Retry" strip (RefreshFailedStrip) shown above data that stayed on screen after a failed refresh. */
+  refreshStrip?: React.ReactNode;
   data: PortfolioResponse;
+  /** How many leagues the account has saved, when the page knows. 0 means a Free account with nothing to upgrade yet:
+   * it gets the start choices, not the Pro box (the server sends that upsell to every Free account). */
+  savedLeagueCount?: number;
   /** Saved-league order (progressive loading); defaults to data.leagues' own order. */
   order?: string[];
   /** Saved leagues whose row hasn't arrived yet — rendered as skeleton cards in place. */
@@ -624,17 +634,21 @@ export function PortfolioContent({
   if (!data.is_premium) {
     return (
       <main className="page-shell">
+        {refreshStrip}
         <PageTitle page="Your leagues" />
         <div id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
-          <PortfolioFreeStanding />
+          <PortfolioFreeStanding noLeagues={savedLeagueCount === 0} />
         </div>
-        <PremiumUpsellCard
-          bare
-          kicker="Portfolio"
-          upsell={data.upsell}
-          fallbackTitle="See every league at a glance"
-          fallbackBody="Portfolio is a Pro feature. Free accounts keep one saved league, so there's nothing to aggregate yet. Upgrade to Pro to save every league you're in and see your record, rank, and top need or opportunity across all of them in one place."
-        />
+        {/* No league yet: the start choices above are the next step, not Pro. */}
+        {savedLeagueCount === 0 ? null : (
+          <PremiumUpsellCard
+            bare
+            kicker="Portfolio"
+            upsell={data.upsell}
+            fallbackTitle="See every league at a glance"
+            fallbackBody="Portfolio is a Pro feature. Free accounts keep one saved league, so there's nothing to aggregate yet. Upgrade to Pro to save every league you're in and see your record, rank, and top need or opportunity across all of them in one place."
+          />
+        )}
       </main>
     );
   }
@@ -642,6 +656,7 @@ export function PortfolioContent({
   if (activeCards.length === 0 && allFailedLeagues.length === 0 && pendingCards.length === 0) {
     return (
       <main className="page-shell">
+        {refreshStrip}
         <header className="flex flex-col gap-1">
           <LargeTitle>Your leagues</LargeTitle>
         </header>
@@ -656,6 +671,7 @@ export function PortfolioContent({
             <SampleLeagueLink />
           </div>
         </EmptyState>
+        <FriendLeaguesSection />
         <ArchivedLeaguesSection leagues={archivedList} busyLeagueId={restoringId} onRestore={handleRestore} />
         {archivedToast}
       </main>
@@ -664,6 +680,7 @@ export function PortfolioContent({
 
   return (
     <main className="page-shell">
+      {refreshStrip}
       {/* The Leagues / Exposure control leads the page, above the title (Apple pass). */}
       <SegmentedControl
         ariaLabel="League view"

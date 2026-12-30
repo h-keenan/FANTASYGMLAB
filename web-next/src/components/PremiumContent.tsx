@@ -9,6 +9,7 @@ import { trackFeatureUse } from "@/lib/analytics";
 import { useAuth } from "@/context/AuthContext";
 import { TrialAccountGate, isAccountRequiredError } from "@/components/TrialAccountGate";
 import { api, type BillingPlan } from "@/lib/api";
+import { BILLING_COPY } from "@/lib/billingSource";
 import { trialEndLabel } from "@/lib/trialCopy";
 import dynamic from "next/dynamic";
 
@@ -140,7 +141,7 @@ function TierPlans({ plans, publishableKey }: { plans: BillingPlan[]; publishabl
   );
 }
 
-function ManageBilling({ trialEndsAt }: { trialEndsAt?: string }) {
+function ManageBilling({ trialEndsAt, billingSource }: { trialEndsAt?: string; billingSource?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -152,11 +153,11 @@ function ManageBilling({ trialEndsAt }: { trialEndsAt?: string }) {
       window.location.href = result.portal_url;
     } catch (err) {
       setBusy(false);
-      setError(err instanceof Error ? err.message : "Could not open the billing portal.");
+      setError(err instanceof Error ? err.message : BILLING_COPY.portalError);
     }
   };
 
-  return <ProStatusCard sub={PRO_PAGE_COPY.subscriberSubWeb} trialLabel={trialEndLabel(trialEndsAt)} error={error} busy={busy} onManage={openPortal} />;
+  return <ProStatusCard sub={PRO_PAGE_COPY.subscriberSubWeb} trialLabel={trialEndLabel(trialEndsAt)} error={error} busy={busy} onManage={openPortal} billingSource={billingSource} />;
 }
 
 export function PremiumContent({
@@ -164,6 +165,7 @@ export function PremiumContent({
   plans,
   publishableKey,
   trialEndsAt,
+  billingSource,
   comparison,
 }: {
   /** From planOf(me.user): the page never renders this for an unreadable plan. */
@@ -171,6 +173,8 @@ export function PremiumContent({
   plans: BillingPlan[];
   publishableKey: string;
   trialEndsAt?: string;
+  /** me.user.billing_source: where the Pro plan is billed, so Manage goes to the right place. */
+  billingSource?: string;
   comparison?: PremiumComparisonRow[];
 }) {
   const isPro = planOf({ entitlement, profile_status: "ok" }) === "pro";
@@ -186,7 +190,7 @@ export function PremiumContent({
       <div className="premium-columns">
         {isPro ? (
           <div className="flex flex-col gap-3">
-            <ManageBilling trialEndsAt={trialEndsAt} />
+            <ManageBilling trialEndsAt={trialEndsAt} billingSource={billingSource} />
             <ProHave rows={rows} />
           </div>
         ) : (

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -107,7 +108,7 @@ export default function TrackRecordModule() {
       </CompactModule>
     );
   }
-  return record ? <TrackRecordView record={record} onUpgrade={() => navigation.navigate('Paywall')} /> : null;
+  return record ? <TrackRecordView record={record} onUpgrade={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} /> : null;
 }
 
 function createStyles(colors: ThemeColors) {

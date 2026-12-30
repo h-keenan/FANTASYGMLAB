@@ -3,6 +3,7 @@ import { StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from
 
 import AppText from './AppText';
 import ManagerProfileModal from './ManagerProfileModal';
+import HoldWhileClosing from './HoldWhileClosing';
 import PressableScale from './PressableScale';
 import TeamAvatar from './TeamAvatar';
 import { teamDisplayName, teamLinkInteractive, teamOpenLabel, TEAM_TAP_MIN } from '../lib/teamTap';
@@ -74,18 +75,21 @@ export default function TeamNameLink({
       >
         {content}
       </PressableScale>
-      {sheetOpen ? (
-        <ManagerProfileModal
-          visible
-          onClose={() => setSheetOpen(false)}
-          leagueId={leagueId}
-          leagueName={leagueName}
-          rosterId={rosterId}
-          teamName={shown}
-          ownerName={ownerName}
-          avatarId={avatarId}
-        />
-      ) : null}
+      {/* Held while its Modal dismisses, so the native dismissal is a real signal (components/HoldWhileClosing.tsx). */}
+      <HoldWhileClosing>
+        {sheetOpen ? (
+          <ManagerProfileModal
+            visible
+            onClose={() => setSheetOpen(false)}
+            leagueId={leagueId}
+            leagueName={leagueName}
+            rosterId={rosterId}
+            teamName={shown}
+            ownerName={ownerName}
+            avatarId={avatarId}
+          />
+        ) : null}
+      </HoldWhileClosing>
     </>
   );
 }

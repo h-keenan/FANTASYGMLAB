@@ -4,6 +4,7 @@
  * cards of prose. Pure; byte-identical twin of mobile/src/lib/simOffseasonSummary.ts. First page to apply the "Visual
  * identity" spec in docs/ui-patterns.md.
  */
+import { SIM_NEGATIVE_TONE } from "./simTone.ts";
 import { compactCount, type CompactPart } from "./compactModule";
 import { simFmtPts, simOrdinal, simPlayoffResultLabel, simReserveUsedLine, type SimGamePlayer, type SimOffseason, type SimOffseasonStage } from "./simGame";
 
@@ -50,7 +51,7 @@ export function offseasonSeasonParts(year: Archive | null, champion: { name: str
 export function offseasonRetireParts(retired: { is_yours: boolean }[]): CompactPart[] {
   if (retired.length === 0) return [{ key: "n", text: "Nobody retired", tone: "muted" }];
   const yours = retired.filter((r) => r.is_yours).length;
-  return [{ key: "n", text: `${retired.length} retired`, strong: true }, ...(yours ? [{ key: "y", text: `${yours} yours`, tone: "danger" as const, strong: true }] : [])];
+  return [{ key: "n", text: `${retired.length} retired`, strong: true }, ...(yours ? [{ key: "y", text: `${yours} yours`, tone: SIM_NEGATIVE_TONE, strong: true }] : [])];
 }
 
 export function offseasonAgingParts(movers: { delta: number }[]): CompactPart[] {
@@ -59,7 +60,7 @@ export function offseasonAgingParts(movers: { delta: number }[]): CompactPart[] 
   const fell = movers.filter((m) => m.delta <= -0.5).length;
   return [
     { key: "up", text: `${rose} up`, tone: rose ? "success" : "muted", strong: rose > 0 },
-    { key: "down", text: `${fell} down`, tone: fell ? "danger" : "muted", strong: fell > 0 },
+    { key: "down", text: `${fell} down`, tone: fell ? SIM_NEGATIVE_TONE : "muted", strong: fell > 0 },
   ];
 }
 
@@ -97,8 +98,8 @@ export function offseasonPositionMix(players: ReadonlyArray<Pick<SimGamePlayer, 
 export function offseasonRosterParts(r: { size: number; limit: number; cuts_needed: number }, players: ReadonlyArray<Pick<SimGamePlayer, "pos">>): CompactPart[] {
   const mix = offseasonPositionMix(players);
   return [
-    { key: "n", text: `${r.size}/${r.limit} spots`, strong: true, tone: r.cuts_needed > 0 ? "danger" : "success" },
-    r.cuts_needed > 0 ? { key: "cut", text: `cut ${r.cuts_needed}`, tone: "danger", strong: true } : { key: "ok", text: "ready", tone: "success" },
+    { key: "n", text: `${r.size}/${r.limit} spots`, strong: true, tone: r.cuts_needed > 0 ? SIM_NEGATIVE_TONE : "success" },
+    r.cuts_needed > 0 ? { key: "cut", text: `cut ${r.cuts_needed}`, tone: SIM_NEGATIVE_TONE, strong: true } : { key: "ok", text: "ready", tone: "success" },
     ...(mix ? [{ key: "mix", text: mix, tone: "muted" as const }] : []),
   ];
 }

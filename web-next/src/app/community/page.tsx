@@ -11,8 +11,12 @@ import {
 } from "@/lib/api";
 import { reactionFailed, toggleReactionInList } from "@/lib/communityTrades";
 import { CommunityTradesContent } from "@/components/CommunityTradesContent";
-import { ErrorState, reloadPage } from "@/components/ErrorState";
+import { ErrorState } from "@/components/ErrorState";
+import { loadData } from "@/lib/loadState";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { LoadingScreen } from "@/components/LoadingScreen";
+
+type CommunityRead = { trades: CommunityTradesResponse; optedOut: boolean };
 
 // Like Trade History/Portfolio, Community has no [leagueId] segment — the
 // whole point of this feed (docs/roadmap.md's Social/community layer) is
@@ -21,19 +25,35 @@ export default function CommunityPage() {
   const router = useRouter();
   const { session, loading: authLoading } = useAuth();
 
-  const [data, setData] = useState<CommunityTradesResponse | null>(null);
-  const [optedOut, setOptedOut] = useState(false);
   const [shared, setShared] = useState<SharedCommunityTradesResponse>({ ok: true, available: false, trades: [] });
-  const [error, setError] = useState<string | null>(null);
+  // Local edits on top of what was read: reactions flip in place, the opt-out switch is optimistic.
+  const [edits, setEdits] = useState<{ source: CommunityRead | null; trades: CommunityTradesResponse["trades"] | null; optedOut: boolean | null }>({ source: null, trades: null, optedOut: null });
 
   useEffect(() => {
     if (authLoading) return;
-    if (!session) {
-      router.replace("/");
-      return;
-    }
-    let cancelled = false;
+    if (!session) router.replace("/");
+  }, [authLoading, session, router]);
 
+  const ready = !authLoading && Boolean(session);
+  // The feed and its opt-out setting are one read with its own Try again (no page reload).
+  const feed = useRefreshableLoad<CommunityRead>(
+    () =>
+      ready
+        ? Promise.all([api.getCommunityTrades(), api.getCommunityPreferences()]).then(([trades, preferences]) => ({ trades, optedOut: preferences.opted_out }))
+        : new Promise<CommunityRead>(() => {}),
+    ready ? "feed" : "waiting",
+    0,
+    (err) => (err instanceof Error && err.message) || "Could not load the Community feed.",
+  );
+  const read = loadData(feed.state);
+  // Edits belong to the read they were made on: a fresh read starts clean.
+  const mine = edits.source === read ? edits : { source: read, trades: null, optedOut: null };
+  const data = read ? { ...read.trades, trades: mine.trades ?? read.trades.trades } : null;
+  const optedOut = mine.optedOut ?? read?.optedOut ?? false;
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
     // Fail soft: a missing shared-trades table must never break the page.
     api
       .getSharedCommunityTrades()
@@ -41,21 +61,10 @@ export default function CommunityPage() {
         if (!cancelled) setShared(result);
       })
       .catch(() => {});
-
-    Promise.all([api.getCommunityTrades(), api.getCommunityPreferences()])
-      .then(([tradesResult, preferencesResult]) => {
-        if (cancelled) return;
-        setData(tradesResult);
-        setOptedOut(preferencesResult.opted_out);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load the Community feed.");
-      });
-
     return () => {
       cancelled = true;
     };
-  }, [authLoading, session, router]);
+  }, [ready]);
 
   // Optimistic: the reaction endpoint returns no fresh counts (see services/mobile_api_service.py's
   // react_to_community_trade). toggleReaction is its own inverse, so a failed request toggles it back
@@ -65,7 +74,12 @@ export default function CommunityPage() {
     const key = `${outcomeId}:${emoji}`;
     if (inFlight.current.has(key)) return;
     inFlight.current.add(key);
-    const flip = () => setData((current) => (current ? { ...current, trades: toggleReactionInList(current.trades, outcomeId, emoji) } : current));
+    const flip = () =>
+      setEdits((current) => {
+        const base = current.source === read ? current : { source: read, trades: null, optedOut: null };
+        const trades = base.trades ?? read?.trades.trades ?? [];
+        return { ...base, trades: toggleReactionInList(trades, outcomeId, emoji) };
+      });
     flip();
     api
       .reactToCommunityTrade(outcomeId, emoji, active ? "remove" : "add")
@@ -74,7 +88,7 @@ export default function CommunityPage() {
       })
       .catch(flip)
       .finally(() => inFlight.current.delete(key));
-  }, []);
+  }, [read]);
 
   const handleDeleteShared = useCallback(async (id: string) => {
     // Remove from the list only once the server confirms, so a failed delete
@@ -92,20 +106,20 @@ export default function CommunityPage() {
   const handleReportShared = useCallback((id: string) => api.reportSharedCommunityTrade(id).catch(() => {}), []);
 
   const handleToggleOptOut = useCallback((nextOptedOut: boolean) => {
-    setOptedOut(nextOptedOut);
+    setEdits((current) => ({ ...(current.source === read ? current : { source: read, trades: null, optedOut: null }), optedOut: nextOptedOut }));
     return api.updateCommunityPreferences(nextOptedOut).catch(() => {
       // Revert on failure so the toggle never silently lies about state.
-      setOptedOut(!nextOptedOut);
+      setEdits((current) => ({ ...(current.source === read ? current : { source: read, trades: null, optedOut: null }), optedOut: !nextOptedOut }));
     });
-  }, []);
+  }, [read]);
 
-  if (authLoading || (!data && !error)) {
+  if (authLoading || feed.state.status === "loading") {
     return <LoadingScreen label="Community feed" layout="list" />;
   }
 
-  if (error || !data) {
+  if (feed.state.status === "error" || !data) {
     return (
-      <ErrorState message={error || "Could not load the Community feed."} onRetry={reloadPage} />
+      <ErrorState message={feed.state.status === "error" ? feed.state.message : "Could not load the Community feed."} onRetry={feed.retry} />
     );
   }
 

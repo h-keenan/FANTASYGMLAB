@@ -27,7 +27,7 @@ describe("ui pass 5 (C)", () => {
 
   it("D7: NoticeProvider wraps the navigator in App.tsx", () => {
     const app = readFileSync(path.join(APP, "../App.tsx"), "utf8");
-    expect(app).toMatch(/<NoticeProvider>\s*<RootNavigator \/>/);
+    expect(app).toMatch(/<NoticeProvider>\s*(<OfflineBanner>\s*)?<RootNavigator \/>/);
   });
 
   it("D4: the phone shell is on by default for every signed-in user; the kill switch stays", () => {

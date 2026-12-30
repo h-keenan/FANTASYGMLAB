@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -25,7 +26,7 @@ export default function TodayScoreStrip({ games }: { games: ReadonlyArray<DayGam
               const logo = g.fictional ? null : teamLogoUrl(side.code);
               return (
                 <View key={side.code} style={styles.team}>
-                  {logo ? <Image source={{ uri: logo }} style={styles.logo} accessible={false} /> : null}
+                  {logo ? <Image source={{ uri: logo }} style={styles.logo} contentFit="contain" cachePolicy="memory-disk" transition={0} recyclingKey={logo} accessible={false} /> : null}
                   <AppText style={styles.code}>{side.code}</AppText>
                   <AppText style={styles.score}>{side.score ?? ''}</AppText>
                 </View>

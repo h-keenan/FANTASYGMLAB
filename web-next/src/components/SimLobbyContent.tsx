@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLatestGate } from "@/lib/useLatestGate";
 
-import { Button } from "@/components/Button";
+import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { Input } from "@/components/Input";
@@ -14,6 +15,7 @@ import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { ListRow, SegmentedControl, Surface } from "@/components/ui/kit";
 import { Tag } from "@/components/ui/Tag";
 import { api } from "@/lib/api";
+import { simErrorText } from "@/lib/simErrorText";
 import {
   LOBBY_OPEN_LABEL,
   LOBBY_START_LABEL,
@@ -22,12 +24,11 @@ import {
   lobbyCodeReady,
   lobbyCreateBlock,
   lobbyEmptyCopy,
-  lobbyFreeSeasonLine,
+  lobbyCreateCard,
   lobbyJoinLink,
   lobbyMembersShown,
   lobbyNormalizeCode,
   lobbyOpenSeatsLine,
-  lobbyPremiumNote,
   lobbyReasonMessage,
   lobbySeatsFilled,
   lobbySeatsLine,
@@ -53,7 +54,7 @@ import {
 const muted = { color: "var(--color-text-secondary)" } as const;
 
 function failureText(error: unknown): string {
-  return error instanceof Error && error.message ? error.message : "Could not reach Fantasy Sim. Try again.";
+  return simErrorText(error, "Could not reach Fantasy Sim. Try again.");
 }
 
 function LobbyRow({ lobby, onOpen }: { lobby: SimLobby; onOpen: () => void }) {
@@ -117,7 +118,7 @@ export function SimLobbyHub() {
           </div>
         </form>
       </Surface>
-      <SegmentedControl ariaLabel="Week length" options={LOBBY_TABS} active={tab} onChange={(key) => { setLobbies(null); setTab(key); }} />
+      <SegmentedControl ariaLabel="Week length" options={LOBBY_TABS} active={tab} onChange={(key) => { setError(null); setLobbies(null); setTab(key); }} />
       {error ? (
         <ErrorState compact message={error} onRetry={() => { setError(null); setLobbies(null); setAttempt((n) => n + 1); }} />
       ) : lobbies === null ? (
@@ -162,7 +163,7 @@ export function SimLobbyCreate() {
     };
   }, [attempt]);
 
-  if (error) return <main className="page-shell"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
+  if (error && !options) return <main className="page-shell"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
   if (!options) return <main className="page-shell"><SkeletonCard lines={6} /></main>;
 
   const weekOptions = lobbyWeekOptions(options);
@@ -187,6 +188,7 @@ export function SimLobbyCreate() {
     }
   };
 
+  const createCard = lobbyCreateCard(options);
   return (
     <main className="page-shell flex flex-col gap-4">
       <h1 className="text-xl font-extrabold">New sim league</h1>
@@ -219,12 +221,14 @@ export function SimLobbyCreate() {
       </Surface>
       <Surface>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-bold">Creating a league needs Pro</h2>
-          <Tag label="Pro" tone="caution" />
+          <h2 className="text-base font-bold">{createCard.title}</h2>
+          {createCard.needsPro ? <Tag label="Pro" tone="caution" /> : null}
         </div>
-        <p className="mt-2 text-sm" style={muted}>{lobbyPremiumNote()}</p>
-        <p className="mt-2 text-sm font-semibold">{lobbyFreeSeasonLine(options)}</p>
+        <p className="mt-2 text-sm" style={muted}>{createCard.note}</p>
+        {createCard.line ? <p className="mt-2 text-sm font-semibold">{createCard.line}</p> : null}
+        {createCard.needsPro ? <div className="mt-3"><ButtonLink href="/premium" variant="secondary" fullWidth>See Pro</ButtonLink></div> : null}
       </Surface>
+      {error ? <p className="text-sm" style={muted} role="alert">{error}</p> : null}
       <Button fullWidth loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onClick={create}>Create league</Button>
     </main>
   );
@@ -240,6 +244,35 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [confirmStart, setConfirmStart] = useState(false);
+  const busyRef = useRef(false);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
+  // A background refresh that is still on its way when a join / start / leave begins (or a newer refresh starts) is ignored, so an
+  // older answer never lands on top of the lobby that action just returned.
+  const refreshGate = useLatestGate();
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
+
+  // Fresh when the tab comes back to the front, and while the lobby is still filling up a light refresh that pauses when the tab is hidden.
+  const waiting = Boolean(lobby && !lobby.started);
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = () => {
+      if (busyRef.current || document.visibilityState !== "visible") return;
+      const current = refreshGate.begin();
+      api.getSimLobby(code).then((res) => { if (!cancelled && current() && !busyRef.current && res.lobby) setLobby(res.lobby); }).catch(() => undefined);
+    };
+    const onVisible = () => refresh();
+    document.addEventListener("visibilitychange", onVisible);
+    const id = waiting ? window.setInterval(refresh, 15000) : null;
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      if (id) window.clearInterval(id);
+    };
+  }, [code, waiting, refreshGate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -260,6 +293,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const act = useCallback(async (run: () => Promise<SimLobbyEnvelope>, done: (res: SimLobbyEnvelope) => void) => {
     setBusy(true);
     setError(null);
+    refreshGate.cancel();
     try {
       const res = await run();
       if (res.ok || res.reason === "already_joined") done(res);
@@ -269,9 +303,10 @@ export function SimLobbyDetail({ code }: { code: string }) {
       } else setError(lobbyReasonMessage(res.reason));
     } catch (e) {
       setError(failureText(e));
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
-  }, []);
+  }, [refreshGate]);
 
   // Start (host) or re-open (member) the league: both answer with the lobby carrying the caller's own save, which is the draft.
   const openDraft = (run: () => Promise<SimLobbyEnvelope>) =>
@@ -287,8 +322,9 @@ export function SimLobbyDetail({ code }: { code: string }) {
     try {
       if (typeof navigator.share === "function") await navigator.share({ text });
       else await navigator.clipboard.writeText(text);
-    } catch {
-      // Dismissed or unavailable: the code and link are on screen.
+    } catch (e) {
+      // Closing the share sheet is not a failure; anything else says so (the code and link are on screen).
+      if (!(e instanceof DOMException && e.name === "AbortError")) setError("Couldn't share the link. The code is on screen to share by hand.");
     }
   };
 
@@ -296,9 +332,11 @@ export function SimLobbyDetail({ code }: { code: string }) {
     try {
       await navigator.clipboard.writeText(lobbyJoinLink(code));
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
-      // No clipboard permission: the link is selectable on screen.
+      // No clipboard permission: say so, the link is selectable on screen.
+      setError("Couldn't copy the link. Select it on screen and copy it by hand.");
     }
   };
 
@@ -351,9 +389,9 @@ export function SimLobbyDetail({ code }: { code: string }) {
       </Surface>
       <SectionHeading>Who is in</SectionHeading>
       <Surface padding="none">
-        {shown.map((m) => (
+        {shown.map((m, index) => (
           <ListRow
-            key={`${m.team_name}-${m.is_host}-${m.is_you}`}
+            key={`${index}-${m.team_name}`}
             avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
             title={m.team_name}
             subtitle={m.is_you ? (m.is_host ? "You, commissioner" : "You") : m.is_host ? "Commissioner" : undefined}
@@ -386,12 +424,27 @@ export function SimLobbyDetail({ code }: { code: string }) {
         </>
       ) : lobby.is_host ? (
         <>
-          <Button fullWidth loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage("not_enough_members")}
-            onClick={() => openDraft(() => api.startSimLobby(lobby.code))}>{LOBBY_START_LABEL}</Button>
+          {confirmStart ? (
+            <Surface>
+              <p className="text-sm" role="alert">Start now? {lobbyStatusNote(lobby)} Nobody else can join after this.</p>
+              <div className="mt-3 flex gap-2">
+                <Button fullWidth loading={busy} onClick={() => { setConfirmStart(false); openDraft(() => api.startSimLobby(lobby.code)); }}>Start the league</Button>
+                <Button fullWidth variant="ghost" onClick={() => setConfirmStart(false)}>Keep waiting</Button>
+              </div>
+            </Surface>
+          ) : (
+            <Button fullWidth loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage("not_enough_members")}
+              onClick={() => setConfirmStart(true)}>{LOBBY_START_LABEL}</Button>
+          )}
           {deleteControl}
         </>
       ) : (
-        <Button variant="secondary" loading={busy} onClick={() => act(() => api.leaveSimLobby(lobby.code), () => router.replace("/sim-lobby"))}>Leave league</Button>
+        <ConfirmInPlace variant="button" label="Leave league" mode="ask" prompt="Leave this league? Your team is removed and your seat opens up." confirmLabel="Leave" keepLabel="Stay" errorText="Could not leave the league."
+          onConfirm={async () => {
+            const res = await api.leaveSimLobby(lobby.code);
+            if (!res.ok) return false;
+            router.replace("/sim-lobby");
+          }} />
       )}
     </main>
   );

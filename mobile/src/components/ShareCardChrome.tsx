@@ -3,7 +3,7 @@ import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-n
 import AppText from './AppText';
 import QRCode from 'react-native-qrcode-svg';
 
-import { colors, radii, spacing } from '../theme';
+import { colors, radii, spacing, FS } from '../theme';
 import { SHARE_DOMAIN, SHARE_QR_URL } from '../lib/shareLinks';
 
 const CARD_WIDTH = 360;
@@ -28,7 +28,7 @@ export function ShareGlass({ style, children }: { style?: StyleProp<ViewStyle>; 
 /** 1-3 segment confidence meter, fixed palette (see ConfidenceMeter for the
  * in-app, themed twin). Level 1 = low, 2 = medium, 3 = high. */
 export function ShareConfidenceBars({ level, label }: { level: number; label: string }) {
-  const color = level >= 3 ? colors.successBright : level === 2 ? colors.premium : '#F59E0B';
+  const color = level >= 3 ? colors.successText : level === 2 ? colors.premium : '#F59E0B';
   return (
     <View style={styles.meter}>
       <View style={styles.meterBars}>
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   lockup: { width: LOCKUP_WIDTH, height: LOCKUP_HEIGHT },
-  kind: { fontSize: 9, fontWeight: '800', color: colors.accent, letterSpacing: 3, marginTop: 4 },
+  kind: { fontSize: 9, fontWeight: '800', color: colors.accent, letterSpacing: 3, marginTop: spacing.xs },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.sm },
   qrRow: {
     flexDirection: 'row',
@@ -136,9 +136,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   qrTextGroup: { flex: 1 },
-  qrDomain: { fontSize: 15, fontWeight: '800', color: colors.textPrimary },
+  qrDomain: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
   qrSubtitle: { fontSize: 10, color: colors.textSecondary, marginTop: 2 },
-  qrWrap: { padding: 4, backgroundColor: '#fff', borderRadius: radii.sm },
+  qrWrap: { padding: spacing.xs, backgroundColor: '#fff', borderRadius: radii.sm },
   meter: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: spacing.xs,
   },
   meterBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   meterBar: { width: 4, borderRadius: 1 },

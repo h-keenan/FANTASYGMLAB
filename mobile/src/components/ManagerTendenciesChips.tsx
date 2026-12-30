@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { useNavigation } from '@react-navigation/native';
@@ -54,7 +55,7 @@ export default function ManagerTendenciesChips({
       <PressableScale
         onPress={() => {
           trackUse('manager_tendencies', 'upsell_tapped', { leagueId, tier: 'free' });
-          navigation.navigate('Paywall');
+          closeOverlaysThen(() => navigation.navigate('Paywall'));
         }}
         hitSlop={6}
         accessibilityRole="link"

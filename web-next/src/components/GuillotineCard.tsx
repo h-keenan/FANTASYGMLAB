@@ -16,7 +16,10 @@ export function useGuillotine(leagueId: string | undefined, lens: string = "Dyna
 }
 
 export function useGuillotineState(leagueId: string | undefined, lens: string = "Dynasty") {
-  const [data, setData] = useState<GuillotineResponse | null>(null);
+  // The answer is held with the league and lens it was read for: another league's status is never shown as this one's while it loads.
+  const key = `${leagueId ?? ""}|${lens}`;
+  const [held, setHeld] = useState<{ key: string; data: GuillotineResponse } | null>(null);
+  const data = held && held.key === key ? held.data : null;
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
     if (!leagueId) return;
@@ -24,13 +27,13 @@ export function useGuillotineState(leagueId: string | undefined, lens: string = 
     api
       .getGuillotine(leagueId, lens)
       .then((result) => {
-        if (!cancelled) setData(result);
+        if (!cancelled) setHeld({ key, data: result });
       })
       .catch(bestEffort("guillotine_status")); // the card renders nothing on failure
     return () => {
       cancelled = true;
     };
-  }, [leagueId, lens, nonce]);
+  }, [leagueId, lens, nonce, key]);
   return { data, reload: () => setNonce((n) => n + 1) };
 }
 
@@ -51,14 +54,16 @@ export function LeagueTypeControl({
   onChanged: () => void;
 }) {
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   if (!data || !data.ok || data.league_type_override === undefined) return null;
   const select = (value: string) => {
     if (saving) return;
     setSaving(true);
+    setFailed(false);
     api
       .setLeagueType(leagueId, value as "guillotine" | "standard" | "auto")
       .then(onChanged)
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => setSaving(false));
   };
   return (
@@ -67,6 +72,11 @@ export function LeagueTypeControl({
         League type
       </span>
       <PillRow options={TYPE_OPTIONS} active={data.league_type_override ?? "auto"} onSelect={select} />
+      {failed ? (
+        <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
+          Couldn&apos;t change the league type. Try again.
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -77,7 +87,8 @@ const GLYPHS = ["record", "power", "franchise", "starter"] as const;
 export function GuillotineCard({ data }: { data: GuillotineResponse | null }) {
   const view = guillotineView(data);
   if (!view) return null;
-  const color = view.badge.tone === "success" ? "var(--color-success)" : "var(--color-danger)";
+  // Survival risk is a caution, not an injury or a destructive action: amber, never red.
+  const color = view.badge.tone === "success" ? "var(--color-success)" : "var(--color-warning)";
   return (
     <AccentCard accent={color} as="section" compact>
       <div className="flex items-center justify-between gap-2">

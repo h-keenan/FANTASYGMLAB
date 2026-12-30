@@ -5,6 +5,7 @@ import AppText from './AppText';
 import Button from './Button';
 import HeroCard from './HeroCard';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import PositionBadge from './PositionBadge';
 import Tag from './Tag';
 import { Collapse } from './Presence';
@@ -13,6 +14,7 @@ import { abbreviatePlayerName } from '../lib/formatPlayerName';
 import type { TagTone } from '../lib/uiPrimitives';
 import { heroPickView, maxPickGain, moreCountLabel, neverPlayedChip, pickDetailChips, pickRowView, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN, WAIVER_PICK_COPY, type PickTone } from '../lib/waiverPickView';
 import CompactPlayerCard from './CompactPlayerCard';
+import CompactModule from './CompactModule';
 import GlassCard from './GlassCard';
 import PlayerIdentityRow from './PlayerIdentityRow';
 import SectionHeading from './SectionHeading';
@@ -141,6 +143,7 @@ function BestAddHero({ item, reason, onOpen, styles, colors }: { item: WaiverBoa
   return (
     <HeroCard
       kicker={WAIVER_PICK_COPY.heroKicker}
+      player={{ id: item.player_id, name: item.name ?? 'Player', position: item.position, team: item.team, age: item.age, tier: item.tier }}
       title={view.title}
       subtitle={view.subtitle}
       leading={<PlayerAvatarSlot player={{ id: item.player_id, name: item.name ?? 'Player', position: item.position, team: item.team, age: item.age, tier: item.tier }} tier="sheet" />}
@@ -180,6 +183,7 @@ function PickCard({ item, maxGain, onOpen, styles, colors }: { item: WaiverBoard
   const neverPlayed = neverPlayedChip(item);
   return (
     <GlassCard padding="md" testID="board-item">
+      <PlayerTap player={{ id: item.player_id, name: item.name ?? 'Player', position: item.position, team: item.team, age: item.age, tier: item.tier }}>
       <View style={styles.pickHead}>
         <PlayerAvatarSlot player={{ id: item.player_id, name: item.name ?? 'Player', position: item.position, team: item.team, age: item.age, tier: item.tier }} tier="card" />
         <View style={styles.pickText}>
@@ -194,6 +198,7 @@ function PickCard({ item, maxGain, onOpen, styles, colors }: { item: WaiverBoard
           <AppText style={styles.pickSub}>{view.valueLabel}</AppText>
         </View>
       </View>
+      </PlayerTap>
       <View style={styles.chipRow}>
         {view.gain ? <Tag label={view.gain.label} tone={TAG_TONE[view.gain.tone]} testID="pick-gain" /> : null}
         {neverPlayed ? <Tag label={neverPlayed.label} tone={TAG_TONE[neverPlayed.tone]} testID="pick-never-played" /> : null}
@@ -266,10 +271,8 @@ export function WaiverBoardSection({ board, onOpen }: { board: WaiverBoard; onOp
       {board.best_move ? (
         <BestAddHero item={board.best_move} reason={bestMoveReason(board)} onOpen={onOpen} styles={styles} colors={colors} />
       ) : (
-        <GlassCard padding="md">
-          <AppText style={styles.heroTitle}>{hero.headline}</AppText>
-          <AppText style={styles.why}>{hero.sub}</AppText>
-        </GlassCard>
+        // Nothing beats the roster: ONE short line, then straight to the useful lists. The long explanation sits in the closed "Why" row below.
+        <AppText style={styles.heroTitle} testID="board-empty-line">{hero.headline}</AppText>
       )}
       <AppText style={styles.muted} testID="board-hero-chips">{hero.chips.join(' · ')}</AppText>
       {stash ? (
@@ -286,15 +289,23 @@ export function WaiverBoardSection({ board, onOpen }: { board: WaiverBoard; onOp
         <PickList key={c.key} category={c.key} label={c.label} items={c.items} count={c.count} onOpen={onOpen} styles={styles} colors={colors} />
       ))}
       {board.not_shown.length > 0 ? (
-        <GlassCard padding="md">
-          <AppText style={styles.cardTitle}>Not shown today</AppText>
+        <CompactModule
+          id="waivers.not-shown"
+          testID="board-not-shown"
+          title={board.total === 0 ? 'Why nothing made the list' : 'Not shown today'}
+          label={board.total === 0 ? 'Why nothing made the list' : 'Not shown today'}
+          icon="info"
+          tone="muted"
+          parts={[{ key: 'n', text: `${board.not_shown.length} ${board.not_shown.length === 1 ? 'reason' : 'reasons'}` }]}
+        >
+          {board.total === 0 ? <AppText style={styles.why}>{hero.sub}</AppText> : null}
           {board.not_shown.map((n) => (
             <AppText key={n.category} style={styles.why}>
               <AppText style={styles.pairName}>{`${BOARD_CHIP_LABEL[n.category]}. `}</AppText>
               {n.reason}
             </AppText>
           ))}
-        </GlassCard>
+        </CompactModule>
       ) : null}
     </View>
   );
@@ -331,12 +342,12 @@ export function exploreBoardRows(players: ReadonlyArray<WaiverPlayer>, board: Wa
 }
 
 /** One Explore-all row: the identity plus value, PPG, rank, schedule, gain and fit. */
-export function ExploreAllRow({ row, onOpen }: { row: ReturnType<typeof exploreRows>[number]; onOpen: (p: WaiverPlayer) => void }) {
+export function ExploreAllRow({ row, onOpen, first = false, last = false }: { row: ReturnType<typeof exploreRows>[number]; onOpen: (p: WaiverPlayer) => void; first?: boolean; last?: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const p = row.player;
   return (
-    <View style={styles.exploreRow} testID="explore-row">
+    <View style={[styles.exploreRow, first && styles.exploreRowFirst, last && styles.exploreRowLast]} testID="explore-row">
       <PlayerIdentityRow
         playerId={p.player_id}
         name={p.name}
@@ -405,6 +416,9 @@ function createStyles(colors: ThemeColors) {
     gainFill: { height: 7, borderRadius: 4 },
     detail: { gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     detailText: { fontSize: FS.body, lineHeight: 22, color: colors.textPrimary },
-    exploreRow: { gap: spacing.xs, paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    // One grouped glass surface made of the rows themselves (first/last round the corners): no blur per row in a scrolling list.
+    exploreRow: { gap: spacing.xs, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, backgroundColor: colors.glass, borderLeftWidth: StyleSheet.hairlineWidth * 1.5, borderRightWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+    exploreRowFirst: { borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopLeftRadius: radii.md, borderTopRightRadius: radii.md },
+    exploreRowLast: { borderBottomWidth: StyleSheet.hairlineWidth * 1.5, borderBottomColor: colors.glassBorder, borderBottomLeftRadius: radii.md, borderBottomRightRadius: radii.md },
   });
 }

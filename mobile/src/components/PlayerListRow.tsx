@@ -111,7 +111,8 @@ export default function PlayerListRow({
 }: PlayerListRowProps) {
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const dims = PLAYER_LIST_DENSITY[density];
+  // The founder's list density (2026-12-29): a 36pt photo (43 drawn) in the comfortable row, 28 in the compact one; the row height stays the 44pt touch target.
+  const dims = { ...PLAYER_LIST_DENSITY[density], avatar: density === 'compact' ? 28 : 36 };
   const edge = positionColor(position ?? '', isDark, colors.borderStrong);
   const slots = orderPlayerListStats(stats);
   // The chip and the status-like tags are glyph badges (one strip after the name); only non-status tags stay text pills.
@@ -225,13 +226,13 @@ export default function PlayerListRow({
                   <TapForWhy key={stat.key} metric={stat.why as WhyMetricId} spoken={`${stat.label} ${stat.value}`}>
                     <View style={styles.pill}>
                       <AppText style={styles.pillLabel}>{stat.label}</AppText>
-                      <AppText style={styles.pillValue}>{stat.value}</AppText>
+                      <AppText style={[styles.pillValue, stat.label === 'Value' && { color: colors.accent }]}>{stat.value}</AppText>
                     </View>
                   </TapForWhy>
                 ) : (
                   <View key={stat.key} style={styles.pill}>
                     <AppText style={styles.pillLabel}>{stat.label}</AppText>
-                    <AppText style={[styles.pillValue, stat.tone && { color: toneColor(stat.tone, colors, colors.textPrimary) }]}>{stat.value}</AppText>
+                    <AppText style={[styles.pillValue, stat.label === 'Value' && { color: colors.accent }, stat.tone && { color: toneColor(stat.tone, colors, colors.textPrimary) }]}>{stat.value}</AppText>
                   </View>
                 )
               ) : null,
@@ -256,7 +257,7 @@ function createStyles(colors: ThemeColors) {
       borderLeftWidth: 3,
       paddingLeft: spacing.sm,
       paddingRight: spacing.xs,
-      paddingVertical: 4,
+      paddingVertical: spacing.xs,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },
@@ -271,8 +272,8 @@ function createStyles(colors: ThemeColors) {
     meta: { fontSize: FS.caption, lineHeight: 16, color: colors.textTertiary },
     actions: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
     simInfo: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-    doneText: { fontSize: FS.caption, fontWeight: '800', color: colors.accent, paddingRight: 4 },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 4, paddingTop: 2, paddingBottom: 4 },
+    doneText: { fontSize: FS.caption, fontWeight: '800', color: colors.accent, paddingRight: spacing.xs },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 4, paddingTop: 2, paddingBottom: spacing.xs },
     chipGroup: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 4 },
     more: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     gaugeStat: { flexDirection: 'row', alignItems: 'center', gap: 4 },

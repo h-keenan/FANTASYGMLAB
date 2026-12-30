@@ -66,7 +66,6 @@ export const ALLOWED = {
   "web-next/src/components/ui/CompactModule.tsx": "device: module expanded state",
   "mobile/src/components/CompactModule.tsx": "device: module expanded state",
   "web-next/src/components/ui/PillOrb.tsx": "device: orb coachmark seen",
-  "mobile/src/components/GmOrb.tsx": "device: orb coachmark seen",
   "mobile/src/lib/orbPosition.ts": "device: orb position",
   "mobile/src/lib/viewModePreference.ts": "device: list or grid layout",
   "web-next/src/components/Tabs.tsx": "device: selected tab, session lifetime",

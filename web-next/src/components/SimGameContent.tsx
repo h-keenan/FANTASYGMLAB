@@ -1,5 +1,6 @@
 "use client";
 
+import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
@@ -25,6 +26,7 @@ import { SimActionBar } from "@/components/SimActionBar";
 import { SimGameHeader, SimStatusChips } from "@/components/SimGameHeader";
 import { simGameChrome } from "@/lib/simGameChrome";
 import { SimGameOrb } from "@/components/SimGameOrb";
+import { requestSimPlayerSearchFocus } from "@/lib/simSearchFocus";
 import { SimHub } from "@/components/SimHub";
 import { Sheet } from "@/components/ui/Sheet";
 import { simAttachAchievements } from "@/lib/simAchievements";
@@ -131,6 +133,7 @@ import {
   simSeasonText,
   simGatePreview,
   simPreviewBannerVisible,
+  simActionFailureMessage,
 } from "@/lib/simGame";
 import { useSimScrollKeeper } from "@/lib/useSimScrollKeeper";
 import { retargetLockedScroll } from "@/lib/scrollLock";
@@ -142,6 +145,8 @@ import { useSimDeltaReload, useSimGameCall } from "@/lib/useSimGameCall";
 import { useSimLeagueTeams } from "@/lib/useSimLeagueTeams";
 import { useSimLeagueChoices } from "@/lib/useSimLeagueChoices";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
+import { simErrorText } from "@/lib/simErrorText";
+import { saveSimSetupDraft, takeSimSetupDraft } from "@/lib/simSetupDraft";
 
 const UPSELL_FALLBACK = {
   title: "Your free season is complete",
@@ -171,6 +176,8 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   const [claims, setClaims] = useState<SimWaiverClaim[]>([]);
   const [tradeSeed, setTradeSeed] = useState<SimTradeSeed | null>(null);
   const [advancing, setAdvancing] = useState(false);
+  // A second Advance / Sim to tap before the first answers must do nothing (state alone is stale inside the same tick).
+  const advancingRef = useRef(false);
   const [simToOpen, setSimToOpen] = useState(false);
   const [simToResult, setSimToResult] = useState<SimToResponse | null>(null);
   const [simToRequest, setSimToRequest] = useState<SimToRequest | null>(null);
@@ -178,6 +185,16 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
+  // "Play with friends" shows only when the server answers the lobby options call cleanly (a missing or switched-off feature hides it).
+  const [lobbiesOn, setLobbiesOn] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => api.getSimLobbyOptions())
+      .then((res) => { if (!cancelled) setLobbiesOn(Boolean(res && res.ok)); })
+      .catch(() => { if (!cancelled) setLobbiesOn(false); });
+    return () => { cancelled = true; };
+  }, []);
   const [setupSeed, setSetupSeed] = useState<SimSetupState | null>(null);
 
   // One overlay at a time (lib/overlayStack.ts): a player card opened from a trade picker / claim sheet replaces it on screen
@@ -206,7 +223,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
       dispatch({ type: "gate", gate });
       if (gate.kind === "premium") setPreview(simGatePreview(gate));
       if (gate.kind === "blocked") notify(gate.message, "warning");
-      if (gate.kind === "unavailable" && gate.cause === "busy") notify("The simulator is busy right now. Try again in a few seconds.", "warning");
+      if (gate.kind === "unavailable") notify(simActionFailureMessage(null, gate), "warning");
     },
     [notify],
   );
@@ -223,9 +240,10 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         if (body.is_premium === true) dispatch({ type: "dismiss_paywall" });
       }
     } catch {
-      /* the next action reports the failure */
+      // The screen keeps the game it has; say the refresh did not land so the numbers are not silently stale.
+      notify("Couldn't refresh your game. What you see may be out of date.", SIM_NEGATIVE_TONE);
     }
-  }, [gameId]);
+  }, [gameId, notify]);
 
   // A small action's own response already carries the header slice it changed (`delta`), so right after one
   // the screen applies that and confirms with the server in the background instead of waiting on a second request.
@@ -233,7 +251,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
 
   const call = useSimGameCall(
     onGate,
-    (message) => notify(message, "danger"),
+    (message) => notify(message, SIM_NEGATIVE_TONE),
     () => {
       notify("The game changed somewhere else. We reloaded it. Try again.", "warning");
       void fetchGame();
@@ -276,7 +294,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         if (cancelled) return;
         const status = (error as { status?: number })?.status;
         if (status === 404) dispatch({ type: "gate", gate: { kind: "unavailable", cause: "off" } });
-        else dispatch({ type: "error", message: error instanceof Error ? error.message : "Could not load Fantasy Sim." });
+        else dispatch({ type: "error", message: simErrorText(error, "Could not load Fantasy Sim.") });
       }
     })();
     return () => {
@@ -289,9 +307,9 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
       const list = await api.listSimGames();
       setGames(list.games ?? []);
     } catch {
-      /* best effort */
+      notify("Couldn't refresh your saved games.", SIM_NEGATIVE_TONE);
     }
-  }, []);
+  }, [notify]);
 
   async function deleteSaved(id: string): Promise<boolean> {
     setDeletingId(id);
@@ -307,7 +325,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
       } else if (gate.kind === "unavailable" && gate.cause === "busy") {
         notify("The simulator is busy right now. Try again in a few seconds.", "warning");
       } else {
-        notify("Could not delete the game. Try again.", "danger");
+        notify("Could not delete the game. Try again.", SIM_NEGATIVE_TONE);
       }
     } catch (error) {
       const failure = simGameDeleteFailure(error);
@@ -380,20 +398,22 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   }, []);
 
   async function advance() {
-    if (!game) return;
+    if (!game || advancingRef.current) return;
     const blockers = simAdvanceBlockers(game, preview);
     if (blockers.some((b) => b.code === "paywalled")) {
       dispatch({ type: "gate", gate: { kind: "premium", upsell: null, preview } });
       return;
     }
     if (blockers.length) {
-      notify(blockers[0].message, "danger");
+      notify(blockers[0].message, SIM_NEGATIVE_TONE);
       dispatch({ type: "tab", tab: "team" });
       return;
     }
+    advancingRef.current = true;
     setAdvancing(true);
     setNotice(null);
     const res = await call(() => api.advanceSimGame(game.id, game.week));
+    advancingRef.current = false;
     setAdvancing(false);
     if (res?.recap && res.game) {
       setGameState(res.game);
@@ -407,17 +427,19 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   }
 
   async function runSimTo(request: SimToRequest) {
-    if (!game) return;
+    if (!game || advancingRef.current) return;
     const blockers = simAdvanceBlockers(game, preview);
     if (blockers.some((b) => b.code === "paywalled")) {
       dispatch({ type: "gate", gate: { kind: "premium", upsell: null, preview } });
       return;
     }
+    advancingRef.current = true;
     setAdvancing(true);
     setSimToRequest(request);
     setSimToBusy(request.option.label);
     setNotice(null);
     const res = await call(() => api.simToGame(game.id, { target: request.option.id, weeks: request.option.weeks, auto_set: request.autoSet, force_first: request.forceFirst, stops: request.stops }));
+    advancingRef.current = false;
     setAdvancing(false);
     setSimToBusy(null);
     if (!res) return;
@@ -511,13 +533,13 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
           title={copy.title}
           subtitle={copy.subtitle}
           actionLabel={flow.cause === "off" ? undefined : "Try again"}
-          onAction={flow.cause === "off" ? undefined : () => { dispatch({ type: "hub" }); setAttempt((n) => n + 1); }}
+          onAction={flow.cause === "off" ? undefined : () => { dispatch({ type: "loading" }); setAttempt((n) => n + 1); }}
         />
       </Shell>
     );
   }
   if (flow.view === "error") {
-    return <ErrorState message={flow.message || "Could not load Fantasy Sim."} onRetry={() => { dispatch({ type: "setup" }); setAttempt((n) => n + 1); }} />;
+    return <ErrorState message={flow.message || "Could not load Fantasy Sim."} onRetry={() => { dispatch({ type: "loading" }); setAttempt((n) => n + 1); }} />;
   }
 
   if (flow.view === "setup") {
@@ -632,6 +654,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         managing={managing}
         deletingId={deletingId}
         creating={creating}
+        showFriends={lobbiesOn}
         onManage={() => { setManaging(true); document.getElementById("sim-saved-games")?.scrollIntoView?.({ behavior: motionSafeScrollBehavior(), block: "start" }); }}
         onOpen={(id) => void openGame(id)}
         onDelete={deleteSaved}
@@ -711,7 +734,9 @@ function SetupForm({
 }) {
   const opts = options?.options;
   const defaults = useMemo(() => simSetupDefaults(options), [options]);
-  const [state, setState] = useState<SimSetupState>(initial ?? defaults);
+  // A setup saved when they left to connect a league (lib/simSetupDraft.ts) is picked up here, once.
+  const [start] = useState<SimSetupState | null>(() => initial ?? takeSimSetupDraft<SimSetupState>());
+  const [state, setState] = useState<SimSetupState>(start ?? defaults);
   const set = <K extends keyof SimSetupState>(key: K, value: SimSetupState[K]) => setState((prev) => ({ ...prev, [key]: value }));
   const league = state.start === "league";
   const leagueMode = options?.start_modes?.find((m) => m.id === "league");
@@ -726,7 +751,7 @@ function SetupForm({
   const dynastyNote = simSetupDynastyNote(state);
   const changed = simSetupAdvancedChanged(state, defaults);
   const block = simSetupBlock(state);
-  const [tab, setTab] = useState<SimSetupTab>(initial && simSetupAdvancedChanged(initial, defaults) > 0 ? "custom" : "quick");
+  const [tab, setTab] = useState<SimSetupTab>(start && simSetupAdvancedChanged(start, defaults) > 0 ? "custom" : "quick");
   const nameLabel = nameChoices.find((choice) => choice.value === state.nameChoice)?.label ?? "";
   const summaries = simSetupCardSummaries(state, state.nameChoice === SIM_NAME_CUSTOM ? state.name.trim() : nameLabel);
   const custom = tab === "custom";
@@ -769,13 +794,13 @@ function SetupForm({
         {league && leagues !== null && leagues.length === 0 ? (
           <div className="flex flex-col gap-2 items-start" data-testid="sim-connect-in-option">
             <SetupNote>{SIM_START_CONNECT_NOTE}</SetupNote>
-            <ButtonLink href="/connect-league" variant="secondary" size="sm">Connect a Sleeper league</ButtonLink>
+            <ButtonLink href="/connect-league" variant="secondary" size="sm" onClick={() => saveSimSetupDraft(state)}>Connect a Sleeper league</ButtonLink>
           </div>
         ) : null}
         {league && (leagues === null || leagues.length > 0) ? (
           <label className="flex flex-col gap-2 text-sm font-bold">
             Your league
-            <Select value={state.leagueId} onChange={(event) => setState((prev) => ({ ...prev, leagueId: event.target.value, rosterId: "" }))} aria-label="League to start from" disabled={leagues === null}>
+            <Select value={state.leagueId} onChange={(event) => { const leagueId = event.target.value; setState((prev) => ({ ...prev, leagueId, rosterId: "" })); }} aria-label="League to start from" disabled={leagues === null}>
               <option value="">{leagues === null ? "Loading your leagues..." : "Choose a league"}</option>
               {(leagues ?? []).map((row) => (
                 <option key={row.league_id} value={row.league_id}>{row.league_name || row.league_id}</option>
@@ -1190,7 +1215,7 @@ function GameScreen({
     {/* Phones: a 100dvh flex column. Compact header on top, content flex-1, and the action pill + bottom tab bar as an in-flow
         sticky footer (no position:fixed, no JS placement), so iOS Safari viewport quirks cannot float it. */}
     <div className={`flex flex-auto flex-col gap-3 max-md:gap-2 dock-clear md:pb-3`}>
-      <SimGameHeader game={game} onHub={onHub} onTeam={(id) => ctx.openTeam(id)} onMore={() => setMoreOpen(true)} bell={<SimNotificationBell notif={notif} onOpenTab={onTab} />} />
+      <SimGameHeader game={game} onHub={onHub} onTeam={(id) => ctx.openTeam(id)} onMore={() => setMoreOpen(true)} onSearch={() => { requestSimPlayerSearchFocus(); onTab("players"); }} bell={<SimNotificationBell notif={notif} onOpenTab={onTab} />} />
       <div className="hidden items-center justify-between gap-2 md:flex">
         <div className="flex min-w-0 flex-col">
           <button type="button" className="tap-link text-xs font-bold self-start" style={{ color: "var(--color-accent)" }} onClick={onHub}>

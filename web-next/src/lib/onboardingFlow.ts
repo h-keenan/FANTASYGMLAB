@@ -6,7 +6,7 @@
  * per platform (web: components/OnboardingCards.tsx, app: screens/OnboardingScreen.tsx).
  *
  * The first screen (welcome) is a large visual, one headline, one line, "Get started" and, when signing in applies, a plain
- * "I already have an account" link: nothing at the top. Order: welcome (what we do), sports (Football is live, the rest say "Coming soon" and cannot be picked), level
+ * "I already have an account" link: nothing at the top. Order: welcome (what we do), sports (only sports that work are shown, today just Football), level
  * (Beginner or Advanced), team. A beginner then walks the teaching cards (roles, how fantasy works, practice season);
  * an advanced user goes straight on. Both then see plans, then connect a league. A plain Skip is reachable on every step after the first
  * and skipping plans never blocks anyone.
@@ -76,8 +76,9 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   },
   sports: {
     eyebrow: "Your sports",
-    title: "Pick your sports",
-    body: "Football is live now. More sports are coming.",
+    // Football is the only live sport, so this card is information, not a choice (see the guard in onboardingFlow.test).
+    title: "Football is ready",
+    body: "Fantasy football, the NFL game.",
   },
   level: {
     eyebrow: "About you",
@@ -116,14 +117,15 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   },
 };
 
-/** Sports. Only Football is live; the rest are shown but cannot be picked, and nothing about them is stored. */
+/** Sports. Only the ones flagged `live` are shown (today Football); flip `live` to bring another back. Nothing about the others is stored. */
 export const SPORT_CHOICES: readonly { key: string; title: string; body: string; live: boolean }[] = [
   { key: "football", title: "Football", body: "NFL fantasy", live: true },
   { key: "basketball", title: "Basketball", body: "", live: false },
   { key: "baseball", title: "Baseball", body: "", live: false },
   { key: "hockey", title: "Hockey", body: "", live: false },
 ];
-export const SPORT_SOON_LABEL = "Coming soon";
+/** What the sports step shows: working sports only, so a reviewer never sees an unfinished option. */
+export const SPORTS_SHOWN = SPORT_CHOICES.filter((c) => c.live);
 
 /** `icon` is a semantic key; each platform draws its own glyph for it (app: Ionicons, web: inline SVG). */
 export type LevelChoiceIcon = "sprout" | "people";

@@ -45,6 +45,13 @@ export function PopupShell({
   const overlay = useOverlay({ title, onClose });
   const visible = !overlay.hidden;
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  // Remember what had focus when the pop-up opened and hand it back on close (Escape, X, backdrop, Back), like ui/Sheet.
+  useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null;
+    return () => {
+      if (previousFocus && previousFocus.isConnected) previousFocus.focus?.({ preventScroll: true });
+    };
+  }, []);
   useEffect(() => {
     if (visible) closeRef.current?.focus({ preventScroll: true });
   }, [visible]);

@@ -5,6 +5,7 @@ import AdpLine, { AdpCredit } from './AdpLine';
 import AnimatedCard from './AnimatedCard';
 import AppText from './AppText';
 import CompactModule from './CompactModule';
+import { PlayerTap } from './PlayerOpenContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { deltaText, ROOKIE_BOARD_NO_ADP_NOTE, ROOKIE_BOARD_TITLE, rookieBoardSummaryParts } from '../lib/adpPresentation';
 import type { RookieAdpBoard as RookieAdpBoardData } from '../lib/api';
@@ -24,7 +25,8 @@ export default function RookieAdpBoard({ board }: { board: RookieAdpBoardData | 
       {withAdp.length === 0 ? <AppText style={styles.credit}>{ROOKIE_BOARD_NO_ADP_NOTE}</AppText> : null}
       <AnimatedCard style={styles.card}>
         {board.rows.map((row, index) => (
-          <View key={row.player_id} style={[styles.row, index < board.rows.length - 1 && styles.divider]}>
+          <PlayerTap key={row.player_id} player={{ id: row.player_id, name: row.name, position: row.position, team: row.team }}>
+          <View style={[styles.row, index < board.rows.length - 1 && styles.divider]}>
             <AppText style={styles.name}>
               #{row.our_rank} {shortPlayerName(row.name)} · {row.position} {row.team || 'FA'}
             </AppText>
@@ -46,6 +48,7 @@ export default function RookieAdpBoard({ board }: { board: RookieAdpBoardData | 
               <AppText style={styles.muted}>No ADP yet</AppText>
             )}
           </View>
+          </PlayerTap>
         ))}
       </AnimatedCard>
       {board.source ? <AdpCredit asOf={board.source.as_of} style={styles.credit} /> : null}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { createSingleFlight } from "@/lib/latestRequest";
 
@@ -55,6 +56,7 @@ import {
   simLimitBlocks,
   simOverLimitNote,
 } from "@/lib/simGame";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 
 /** Lineup, bench and this week's matchup. Every change saves at once (PUT /lineup). */
@@ -64,6 +66,7 @@ let lastSimPlayersMode: "all" | "waivers" = "waivers";
 export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void }) {
   const { gameId, game, call } = ctx;
   const [lineup, setLineup] = useState<SimLineupResponse | null>(null);
+  // 'error' with a lineup already loaded is a failed refresh: the lineup stays with a Retry strip; only with none is it the error screen (lib/loadState.ts).
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [pickSlot, setPickSlot] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -177,9 +180,10 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
       </div>
     );
   }
-  if (state === "error" || !lineup?.slots) {
+  if (!lineup?.slots) {
     return <EmptyState title={SIM_LOAD_ERROR.lineup} subtitle="Check your connection and try again." actionLabel="Try again" onAction={() => { setState("loading"); setAttempt((n) => n + 1); }} />;
   }
+  const refreshFailed = state === "error";
 
   const slots = lineup.slots;
   const bench = lineup.bench ?? [];
@@ -203,9 +207,9 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
       />
 
       {overLimit ? (
-        <AccentCard accent={limitBlocks ? "var(--color-danger)" : "var(--color-warning)"} compact as="div">
+        <AccentCard accent="var(--color-warning)" compact as="div">
           <div className="flex items-start gap-2">
-            <ReviewGlyphChip glyph="injury" tone={limitBlocks ? "danger" : "warning"} size={24} />
+            <ReviewGlyphChip glyph="injury" tone="warning" size={24} />
             <p className={limitBlocks ? "text-sm font-bold flex-1 min-w-0" : "text-xs font-bold flex-1 min-w-0"} role={limitBlocks ? "alert" : "status"} data-testid="over-limit-note">
               {limitBlocks
                 ? `Roster over the limit: cut ${game.pending?.cuts_needed} player${game.pending?.cuts_needed === 1 ? "" : "s"} from your bench before you advance.`
@@ -214,6 +218,8 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
           </div>
         </AccentCard>
       ) : null}
+
+      {refreshFailed ? <RefreshFailedStrip onRetry={() => { setState("ready"); setAttempt((n) => n + 1); }} /> : null}
 
       {warnings.length > 0 ? (
         <AccentCard accent="var(--color-warning)" compact as="div">
@@ -268,7 +274,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
         title={<span className="inline-flex items-center gap-2"><SimGlyph name="bye" size={14} />Bench</span>}
         parts={simBenchParts(bench, lineup.roster_size, lineup.roster_limit)}
         wrapSummary
-        tone={overLimit ? "danger" : "muted"}
+        tone={overLimit ? SIM_NEGATIVE_TONE : "muted"}
         defaultOpen
       >
         <div className="flex min-w-0 flex-col gap-1">
@@ -461,23 +467,31 @@ export function SimPlayersTab({
   const { gameId, game, call } = ctx;
   const [mode, setModeState] = useState<"all" | "waivers">(() => lastSimPlayersMode);
   const setMode = (next: "all" | "waivers") => { lastSimPlayersMode = next; setModeState(next); };
-  const [roster, setRoster] = useState<SimGamePlayer[]>([]);
-  const [claiming, setClaiming] = useState<SimGamePlayer | null>(null);
+  const [claiming, setClaiming] = useState<{ player: SimGamePlayer; roster: SimGamePlayer[] } | null>(null);
+  const [claimBusyId, setClaimBusyId] = useState<string | null>(null);
+  const claimLoading = useRef(false);
   const teamId = game.you?.team_id;
 
-  useEffect(() => {
-    if (!teamId) return;
-    let cancelled = false;
-    api
-      .getSimGameTeam(gameId, teamId)
-      .then((body) => {
-        if (!cancelled) setRoster(body.players ?? []);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [gameId, teamId, ctx.tick]);
+  // Same guard as the home screen's Claim: the roster is read when Add is tapped, and a failed read is never an empty roster
+  // (that would queue a claim on a full roster with nobody to drop): stop and let them tap Add again.
+  async function startClaim(player: SimGamePlayer) {
+    if (claimLoading.current) return;
+    let roster: SimGamePlayer[] = [];
+    if (teamId) {
+      claimLoading.current = true;
+      setClaimBusyId(player.id);
+      try {
+        roster = (await api.getSimGameTeam(gameId, teamId)).players ?? [];
+      } catch {
+        ctx.notify("Your roster did not load, so the claim is on hold. Tap Add to try again.", SIM_NEGATIVE_TONE);
+        return;
+      } finally {
+        claimLoading.current = false;
+        setClaimBusyId(null);
+      }
+    }
+    setClaiming({ player, roster });
+  }
 
   async function cancel(claim: SimWaiverClaim) {
     const before = claims;
@@ -497,7 +511,7 @@ export function SimPlayersTab({
       return queuedIds.has(player.id) ? (
         <SimToneBadge label="Claim queued" tone="accent" />
       ) : (
-        <Button size="sm" variant="secondary" onClick={() => setClaiming(player)} aria-label={`Add ${player.name}`}>
+        <Button size="sm" variant="secondary" onClick={() => void startClaim(player)} disabled={claimBusyId !== null} aria-label={`Add ${player.name}`}>
           Add
         </Button>
       );
@@ -563,8 +577,8 @@ export function SimPlayersTab({
       {claiming ? (
         <ClaimSheet
           ctx={ctx}
-          player={claiming}
-          roster={roster}
+          player={claiming.player}
+          roster={claiming.roster}
           onClose={() => setClaiming(null)}
           onClaimed={setClaims}
           onQueued={(c) => setClaims([...claims.filter((x) => x.add.id !== c.add.id), c])}

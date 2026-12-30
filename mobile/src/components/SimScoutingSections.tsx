@@ -11,7 +11,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 
 import type { SimScoutingProfile } from '../lib/simGame';
 import { simCollegeCaption, simCollegeTiles, simCurveBand, simCurveCaption, simDraftLine, simMeasurableTiles, simOrdinal, simTagConfidenceLabel } from '../lib/simScouting';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Generated-prospect sections of the Fantasy Sim player sheet (twin of web's SimScoutingSections): scouting
@@ -94,6 +94,10 @@ function createStyles(colors: ThemeColors) {
     chip: {
       paddingHorizontal: spacing.sm,
       paddingVertical: 3,
+      borderRadius: radii.pill,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.glassBorder,
+      backgroundColor: colors.glass,
     },
     chipText: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
     body: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },

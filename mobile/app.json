@@ -18,7 +18,7 @@
       "entitlements": {
         "aps-environment": "production"
       },
-      "buildNumber": "50"
+      "buildNumber": "73"
     },
     "android": {
       "package": "com.fantasygmlab.app",
@@ -29,7 +29,19 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "fantasydesk.app", "pathPrefix": "/join/" },
+            { "scheme": "https", "host": "fantasydesk.app", "pathPrefix": "/try/" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 14
     },
     "web": {
       "favicon": "./assets/favicon.png"

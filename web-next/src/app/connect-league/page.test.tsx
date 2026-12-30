@@ -30,11 +30,11 @@ beforeEach(() => {
 // P0 UX audit, 2026-10-27: a signed-out visitor used to be dropped on "/"
 // with no way back to this exact page once they signed in.
 describe("ConnectLeaguePage signed-out redirect", () => {
-  it("stores the current path before bouncing to / so sign-in can return here", async () => {
+  it("stores the current path before bouncing to the landing connect step so sign-in can return here", async () => {
     vi.mocked(useAuth).mockReturnValue({ session: null, loading: false } as unknown as ReturnType<typeof useAuth>);
     render(<ConnectLeaguePage />);
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/#get-started"));
     expect(readProtectedReturnPath(window.localStorage)).toBe("/connect-league");
   });
 

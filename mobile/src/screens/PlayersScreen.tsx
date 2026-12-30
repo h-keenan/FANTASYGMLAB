@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCollegeInterest } from '../context/CollegeInterestContext';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ReSettle } from '../components/Motion';
 import PressableScale from '../components/PressableScale';
 import CompactModule from '../components/CompactModule';
@@ -13,6 +14,8 @@ import ExpandingSearch from '../components/ExpandingSearch';
 import PageControlRow, { ViewTabs } from '../components/PageControlRow';
 import CollegeScoutingPanel from '../components/CollegeScoutingPanel';
 import { needPositionsFrom, type ScoutingLens } from '../lib/scoutingLens';
+import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
+import { usePullRefresh } from '../lib/usePullRefresh';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -22,9 +25,7 @@ import { SkeletonList } from '../components/Skeleton';
 import FilterSheet from '../components/FilterSheet';
 import { singleValue, valuesFromSingles, type FilterGroup, type FilterValues } from '../lib/filterSheet';
 import GridBackground from '../components/GridBackground';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import OverallRatingBadge from '../components/OverallRatingBadge';
 import PlayerIdentityRow from '../components/PlayerIdentityRow';
 import PlayerAccordionRow, { usePlayerAccordion } from '../components/PlayerAccordionRow';
@@ -77,6 +78,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import ErrorState from '../components/ErrorState';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
+import Icon from '../components/Icon';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Players'>;
 type PlayersTab = 'players' | 'prospects';
@@ -94,14 +96,17 @@ function RowTradeActions({
   playerName,
   onAddToTrade,
   onFindTrades,
+  onCompare,
 }: {
   playerName: string;
   onAddToTrade?: () => void;
   onFindTrades?: () => void;
+  /** Opens Compare with this player as side A (web: "Compare with another player"; not offered for IDP rows). */
+  onCompare?: () => void;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  if (!onAddToTrade && !onFindTrades) return null;
+  if (!onAddToTrade && !onFindTrades && !onCompare) return null;
   return (
     <View style={styles.rowActions}>
       {onAddToTrade ? (
@@ -115,6 +120,17 @@ function RowTradeActions({
           <Ionicons name="swap-horizontal-outline" size={18} color={colors.accent} />
         </PressableScale>
       ) : null}
+      {onCompare ? (
+        <PressableScale
+          onPress={onCompare}
+          hitSlop={6}
+          style={styles.rowActionButton}
+          accessibilityRole="button"
+          accessibilityLabel={`Compare ${playerName} with another player`}
+        >
+          <Ionicons name="git-compare-outline" size={18} color={colors.accent} />
+        </PressableScale>
+      ) : null}
       {onFindTrades ? (
         <PressableScale
           onPress={onFindTrades}
@@ -123,7 +139,7 @@ function RowTradeActions({
           accessibilityRole="button"
           accessibilityLabel={`Find trades for ${playerName}`}
         >
-          <Ionicons name="search-outline" size={18} color={colors.accent} />
+          <Icon name="search" size="md" color={colors.accent} />
         </PressableScale>
       ) : null}
     </View>
@@ -155,6 +171,7 @@ function PlayerRankRow({
   onPress,
   onAddToTrade,
   onFindTrades,
+  onCompare,
   idpConfidence,
   sortFact,
   open = false,
@@ -173,13 +190,14 @@ function PlayerRankRow({
   onPress: () => void;
   onAddToTrade?: () => void;
   onFindTrades?: () => void;
+  onCompare?: () => void;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const injury = waiverInjuryDisplay(player.injury_status);
   const scoreText = player.score != null ? String(Math.round(player.score)) : '—';
   const tradeActions = (
-    <RowTradeActions playerName={player.name ?? 'this player'} onAddToTrade={onAddToTrade} onFindTrades={onFindTrades} />
+    <RowTradeActions playerName={player.name ?? 'this player'} onAddToTrade={onAddToTrade} onFindTrades={onFindTrades} onCompare={onCompare} />
   );
 
   if (grid) {
@@ -239,7 +257,7 @@ function PlayerRankRow({
   if (sortFact) extraFacts.push(sortFact);
   const injuryKind = badgeFromInjury(injury.label);
   return (
-    <View style={[isFirst && styles.playerRowFirst, isLast && styles.playerRowLast]}>
+    <View style={[styles.playerRow, isFirst && styles.playerRowFirst, isLast && styles.playerRowLast]}>
       <PlayerAccordionRow
         player={{ id: player.player_id, name: player.name ?? 'Player', position: player.position, team: player.team, age: player.age, tier: player.tier }}
         mode="desk"
@@ -258,10 +276,16 @@ function PlayerRankRow({
   );
 }
 
+/** How long the loaded rankings count as fresh when the page regains focus. */
+const PLAYERS_FRESH_MS = 60_000;
+
 export default function PlayersScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
+  // Tapping the open Players tab in the footer scrolls the list to the top (after popping the tab's stack to this page).
+  const listRef = useRef<FlatList>(null);
+  useScrollToTop(listRef);
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName } = route.params;
@@ -271,16 +295,16 @@ export default function PlayersScreen({ route, navigation }: Props) {
   useEffect(() => {
     if (requestedTab) setTab(requestedTab);
   }, [requestedTab]);
-  const { lens } = useValuationLens(leagueId);
+  const { lens, lensReady } = useValuationLens(leagueId);
   // Prospects' "For my league" overlay (needs + your pick slots), loaded the first time the tab opens; best-effort.
   const [scoutingLens, setScoutingLens] = useState<ScoutingLens | null>(null);
   useEffect(() => {
-    if (tab !== 'prospects' || scoutingLens) return;
+    if (tab !== 'prospects' || scoutingLens || !lensReady) return;
     let cancelled = false;
     Promise.all([
-      api.getLeagueDraftPicks(leagueId).then((r) => r.picks, () => [] as DraftPickAsset[]),
+      api.getLeagueDraftPicks(leagueId, { lens }).then((r) => r.picks, () => [] as DraftPickAsset[]),
       api.getMyRoster(leagueId).then((r) => String(r?.roster?.roster_id ?? ''), () => ''),
-      api.getLeagueMyTeamNeeds(leagueId).then((r) => r?.position_groups ?? null, () => null),
+      api.getLeagueMyTeamNeeds(leagueId, { lens }).then((r) => r?.position_groups ?? null, () => null),
     ]).then(([picks, rosterId, needs]) => {
       if (cancelled) return;
       const myPicks = rosterId ? picks.filter((pick) => pick.owner_roster_id === rosterId) : [];
@@ -289,7 +313,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [tab, leagueId, scoutingLens]);
+  }, [tab, leagueId, lens, lensReady, scoutingLens]);
   const [position, setPosition] = useState('ALL');
   const [ageFilter, setAgeFilter] = useState<PlayersAgeFilter>('ALL');
   const [statusFilter, setStatusFilter] = useState<PlayersStatusFilter>('ALL');
@@ -310,18 +334,21 @@ export default function PlayersScreen({ route, navigation }: Props) {
   const rosteredPlayerIds = ownership?.rosteredPlayerIds;
   const rosterOwnershipKnown = Boolean(rosteredPlayerIds && rosteredPlayerIds.size > 0);
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
-    api.getLeagueDraftPicks(leagueId).then(
+    api.getLeagueDraftPicks(leagueId, { lens }).then(
       (r) => { if (!cancelled) setPicks(r.picks); },
       () => { if (!cancelled) setPicks([]); },
     );
     return () => { cancelled = true; };
-  }, [leagueId]);
+  }, [leagueId, lens, lensReady]);
   const accordion = usePlayerAccordion();
   const { openId: accordionOpenId, toggle: toggleAccordionRow } = accordion;
   const onNavigateTrades = useCallback(
-    (player: RankedPlayer, initialTab: 'make' | 'search') =>
-      navigation.navigate('Trades', { leagueId, leagueName, initialTab, tradePlayer: player }),
+    (player: RankedPlayer, initialTab: 'make' | 'search' | 'compare') =>
+      initialTab === 'compare'
+        ? navigation.navigate('PlayerCompare', { player, leagueId, leagueName })
+        : navigation.navigate('Trades', { leagueId, leagueName, initialTab, tradePlayer: player }),
     [navigation, leagueId, leagueName],
   );
 
@@ -330,23 +357,41 @@ export default function PlayersScreen({ route, navigation }: Props) {
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
       ),
     });
   }, [navigation, leagueId, styles]);
 
+  // Pull to refresh and the return-to-page re-read keep the list on screen (no skeleton) and keep it if the read fails.
+  const loadedAt = useRef(0);
+  const quietRefresh = useCallback(async () => {
+    try {
+      const result = await api.getLeagueRankings(leagueId, { lens, limit: 300 });
+      setPlayers(result.players);
+      loadedAt.current = Date.now();
+    } catch {
+      // The list already on screen stays.
+    }
+  }, [leagueId, lens]);
+  const pull = usePullRefresh(quietRefresh);
+  useFocusEffect(
+    useCallback(() => {
+      if (lensReady && loadedAt.current > 0 && Date.now() - loadedAt.current >= PLAYERS_FRESH_MS) void quietRefresh();
+    }, [lensReady, quietRefresh]),
+  );
+
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
     setLoading(true);
     setError(null);
     (async () => {
       try {
         const result = await api.getLeagueRankings(leagueId, { lens, limit: 300 });
-        if (!cancelled) setPlayers(result.players);
+        if (!cancelled) {
+          setPlayers(result.players);
+          loadedAt.current = Date.now();
+        }
         // Optional: non-IDP leagues get `idp: false`; a failure leaves offense untouched.
         const idpResult = await api.getLeagueIdpValues(leagueId).catch(() => null);
         if (!cancelled) setIdp(idpResult);
@@ -359,7 +404,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, lens, reloadToken]);
+  }, [leagueId, lens, lensReady, reloadToken]);
 
   // Defenders only form the pool under a DL/LB/DB chip, so offensive ranks
   // never mix with the model-value scale.
@@ -470,7 +515,10 @@ export default function PlayersScreen({ route, navigation }: Props) {
     }).length;
   };
 
-  const viewSelect = (
+  // College football turned off in Settings: the Prospects view is not offered (it stays reachable if this screen was opened on it).
+  const { status: collegeInterest } = useCollegeInterest();
+  const showViewSelect = collegeInterest !== 'no' || tab === 'prospects';
+  const viewSelect = !showViewSelect ? null : (
     <ViewTabs<(typeof PLAYERS_VIEWS)[number]>
       options={PLAYERS_VIEWS}
       value={tab === 'prospects' ? 'Prospects' : 'Players'}
@@ -479,13 +527,41 @@ export default function PlayersScreen({ route, navigation }: Props) {
     />
   );
 
+  const picksModule = picks.length > 0 ? (
+          <CompactModule
+            id="players.picks"
+            title="Draft picks"
+            testID="players-picks"
+            parts={picksSummaryParts(picks.map((pick) => ({ label: pick.label, season: pick.season ?? null, score: pick.score ?? null })))}
+          >
+            <PickGroupList
+              picks={picks}
+              renderPick={(pick, isLast) => (
+                <DraftPickAssetRow
+                  pickId={pick.pick_id}
+                  round={pick.round}
+                  label={pick.label}
+                  projectedRange={pick.projected_pick_range}
+                  pickTier={pick.pick_tier}
+                  contextLine={pickProvenance(pick, { showOwner: true })}
+                  trailingValue={pick.score != null ? String(Math.round(pick.score)) : '—'}
+                  showChevron
+                  onPress={() => navigation.navigate('PickDetail', { pick, leagueId, leagueName })}
+                  showDivider={!isLast}
+                />
+              )}
+            />
+          </CompactModule>
+  ) : null;
+
   return (
     <View style={[styles.container, { paddingTop: headerHeight }]}>
       <GridBackground />
       <PageFamilyTabs family="team" active="players" leagueId={leagueId} leagueName={leagueName} />
       {tab === 'prospects' ? (
-        <ScrollView {...FOOTER_SCROLL} contentContainerStyle={[styles.prospectsContent, { paddingBottom: orbClearance }]}>
+        <ScrollView {...FOOTER_SCROLL} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.prospectsContent, { paddingBottom: orbClearance }]}>
           <CollegeScoutingPanel leading={viewSelect} lens={scoutingLens} />
+          {picksModule}
         </ScrollView>
       ) : (
       <>
@@ -511,13 +587,17 @@ export default function PlayersScreen({ route, navigation }: Props) {
           />}
         </PageControlRow>
       </View>
-      {error ? <ErrorState compact title="Couldn't load players" message={error} onRetry={() => setReloadToken((n) => n + 1)} /> : null}
-
-      {loading ? (
+      {/* One state at a time: loading, or the failure with its retry, or the list (whose own empty state is only for a real empty result). */}
+      {error ? (
+        <ErrorState compact title="Couldn't load players" message={error} onRetry={() => setReloadToken((n) => n + 1)} />
+      ) : loading ? (
         <SkeletonList label="players" count={7} />
       ) : (
         <ReSettle changeKey={`${activeSortOption.key}:${sortMode}:${sortedPlayers.slice(0, 24).map((p) => p.player_id).join(',')}`}>
         <FlatList {...FOOTER_SCROLL}
+          ref={listRef}
+          refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textSecondary} />}
+          keyboardShouldPersistTaps="handled"
           // Forces a clean remount on toggle — RN's FlatList explicitly does
           // not support changing `numColumns` on the fly (its own invariant
           // warning says to change `key` instead), since the internal row
@@ -529,41 +609,17 @@ export default function PlayersScreen({ route, navigation }: Props) {
           numColumns={viewMode === 'grid' ? 2 : 1}
           columnWrapperStyle={viewMode === 'grid' ? styles.gridRow : undefined}
           contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance }]}
-          initialNumToRender={16}
-          maxToRenderPerBatch={16}
-          windowSize={9}
+          initialNumToRender={5}
+          maxToRenderPerBatch={4}
+          windowSize={7}
           renderItem={renderPlayerItem}
           ListFooterComponent={
             <>
-            {picks.length > 0 ? (
-              <CompactModule
-                id="players.picks"
-                title="Draft picks"
-                testID="players-picks"
-                parts={picksSummaryParts(picks.map((pick) => ({ label: pick.label, season: pick.season ?? null, score: pick.score ?? null })))}
-              >
-                <PickGroupList
-                  picks={picks}
-                  renderPick={(pick, isLast) => (
-                    <DraftPickAssetRow
-                      pickId={pick.pick_id}
-                      round={pick.round}
-                      label={pick.label}
-                      projectedRange={pick.projected_pick_range}
-                      pickTier={pick.pick_tier}
-                      contextLine={pickProvenance(pick, { showOwner: true })}
-                      trailingValue={pick.score != null ? String(Math.round(pick.score)) : '—'}
-                      showChevron
-                      onPress={() => navigation.navigate('PickDetail', { pick, leagueId, leagueName })}
-                      showDivider={!isLast}
-                    />
-                  )}
-                />
-              </CompactModule>
-            ) : null}
+            {picksModule}
             {sortedPlayers.length > 0 ? (
               <>
                 {idpSelected ? <AppText style={styles.idpNote}>{idpMethodNote(idp)}</AppText> : null}
+                <AppText style={styles.idpNote} testID="players-result-count">{`${sortedPlayers.length} matching player${sortedPlayers.length === 1 ? '' : 's'}`}</AppText>
                 <AppText style={styles.idpNote}>{"Ranked by value for this league's scoring, roster, and format settings. OVR percentiles a player against others at their position; tap any player for the full breakdown."}</AppText>
                 <ValuesCredit freshness={['values', 'injuries']} />
               </>
@@ -575,6 +631,15 @@ export default function PlayersScreen({ route, navigation }: Props) {
               icon="search-outline"
               title="No players match"
               subtitle="Try a different search term or filter combination."
+              actionLabel="Clear filters"
+              onPressAction={() => {
+                setSearch('');
+                setPosition('ALL');
+                setAgeFilter('ALL');
+                setStatusFilter('ALL');
+                setAvailabilityFilter('ALL');
+                setRosterFilter('ALL');
+              }}
             />
           }
         />
@@ -601,7 +666,7 @@ type PlayerListItemProps = {
   leagueName: string;
   onToggleRow: (playerId: string) => void;
   onOpenPlayer: (player: RankedPlayer, options: { leagueId: string; leagueName: string }) => void;
-  onNavigateTrades: (player: RankedPlayer, initialTab: 'make' | 'search') => void;
+  onNavigateTrades: (player: RankedPlayer, initialTab: 'make' | 'search' | 'compare') => void;
 };
 
 /**
@@ -627,6 +692,7 @@ const PlayerListItem = React.memo(function PlayerListItem({
       onPress={() => onOpenPlayer(item, { leagueId, leagueName })}
       onAddToTrade={canAddToTrade ? () => onNavigateTrades(item, 'make') : undefined}
       onFindTrades={canFindTrades ? () => onNavigateTrades(item, 'search') : undefined}
+      onCompare={idpConfidence ? undefined : () => onNavigateTrades(item, 'compare')}
     />
   );
 });
@@ -657,11 +723,9 @@ function createStyles(colors: ThemeColors) {
   positionPillText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
   loading: { marginTop: spacing.xl },
   listContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  // One grouped glass surface made of the rows themselves (first/last round the corners): no blur per row in a scrolling list.
   playerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     backgroundColor: colors.glass,
-    paddingHorizontal: spacing.md,
     borderLeftWidth: StyleSheet.hairlineWidth * 1.5,
     borderRightWidth: StyleSheet.hairlineWidth * 1.5,
     borderColor: colors.glassBorder,

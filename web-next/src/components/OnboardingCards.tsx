@@ -1,11 +1,19 @@
 "use client";
 
+import { useFullScreenOverlay } from "@/lib/useFullScreenOverlay";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { Button, ButtonLink } from "@/components/Button";
 import { GUIDE_CARD_CTA, GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
 import { OnboardingPlans } from "@/components/OnboardingPlans";
+import { ModeChoice } from "@/components/friends/ModeChoice";
+import { useFriendOptions } from "@/components/friends/useFriendOptions";
+import { MODE_BODY, MODE_TITLE } from "@/lib/friendLeagues";
+import { exampleForTeam } from "@/lib/beginnerLessons";
+import { PhotoCard } from "@/components/ui/PhotoCard";
+import { GlyphWell } from "@/components/friends/FriendGlyph";
+import type { FriendGlyphName } from "@/lib/friendGlyphs";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
 import { ScoreboardHero } from "@/components/ui/ScoreboardHero";
 import { PhotoRow } from "@/components/ui/PhotoRow";
@@ -35,8 +43,7 @@ import {
   PRACTICE_WEB_PATH,
   ROLES,
   SKIP_LABEL,
-  SPORT_CHOICES,
-  SPORT_SOON_LABEL,
+  SPORTS_SHOWN,
   WELCOME_CTA,
   HAVE_ACCOUNT_LABEL,
   bucketForPath,
@@ -52,6 +59,7 @@ import {
 } from "@/lib/onboardingFlow";
 
 const SWIPE_THRESHOLD_PX = 50;
+const SPORT_GLYPH: Record<string, FriendGlyphName> = { football: "football", basketball: "basketball", baseball: "baseball", hockey: "hockey" };
 
 function TeamLogo({ code }: { code: string }) {
   const [failed, setFailed] = useState(false);
@@ -114,6 +122,10 @@ export function OnboardingCards({
   const steps = stepsForPath(path);
   const key: OnboardingStepKey = steps[Math.min(step, steps.length - 1)];
   const isLast = step >= steps.length - 1;
+  // Friends leagues: only when the server answers that they are on. Anything else leaves the practice card exactly as it was.
+  const friends = useFriendOptions(key !== "welcome");
+  const friendsOn = friends.status === "ready";
+  const modeCard = key === "practice" && friendsOn;
 
   useEffect(() => {
     trackOnboardingStepViewed(key, stepIndexFor(path, key));
@@ -183,15 +195,24 @@ export function OnboardingCards({
     else if (dx >= SWIPE_THRESHOLD_PX) go(step - 1);
   };
 
+  const { ref: overlayRef, onKeyDown: overlayKeyDown } = useFullScreenOverlay<HTMLDivElement>(skip, Boolean(portalRoot));
   if (!portalRoot) return null;
 
-  const card = ONBOARDING_CARDS[key];
+  const card = modeCard ? { ...ONBOARDING_CARDS[key], title: MODE_TITLE, body: MODE_BODY } : ONBOARDING_CARDS[key];
   const primaryLabel = key === "welcome" ? WELCOME_CTA : key === "team" ? continueWithTeamLabel(team) : key === "level" ? "Continue" : isLast ? FINISH_LABEL : NEXT_LABEL;
   const connectCard = key === "connect";
   const welcome = key === "welcome";
 
   return createPortal(
-    <div className="onboarding-shell" role="region" aria-label="Welcome tour">
+    <div
+      ref={overlayRef}
+      tabIndex={-1}
+      style={{ outline: "none" }}
+      onKeyDown={overlayKeyDown}
+      className={`onboarding-shell${friendsOn && !welcome ? " onboarding-shell--friends" : ""}`}
+      role="region"
+      aria-label="Welcome tour"
+    >
       <div
         className={`onboarding-content${welcome ? " onboarding-content--hero" : ""}`}
         onTouchStart={(e) => {
@@ -236,31 +257,28 @@ export function OnboardingCards({
               </div>
             ) : null}
 
-            {key === "sports" ? (
-              <ul className="ob-list" role="group" aria-label="Sports">
-                {SPORT_CHOICES.map((sport) => (
-                  <li
-                    key={sport.key}
-                    role={sport.live ? "checkbox" : undefined}
-                    aria-checked={sport.live ? true : undefined}
-                    aria-disabled={sport.live ? undefined : true}
-                    aria-label={sport.live ? `${sport.title}, selected` : `${sport.title}, ${SPORT_SOON_LABEL}`}
-                    className="ob-row"
-                    style={sport.live ? undefined : { color: "var(--color-text-secondary)" }}
-                  >
+            {key === "sports" && friendsOn ? (
+              <ul className="ob-choices" aria-label="Sports" data-testid="onboarding-sports-cards">
+                {SPORTS_SHOWN.map((sport) => (
+                  <li key={sport.key} className="ob-choice" data-selected="true">
+                    <GlyphWell name={SPORT_GLYPH[sport.key] ?? "football"} tone="accent" />
                     <span className="ob-row-text">
                       <span className="ob-row-title">{sport.title}</span>
                       {sport.body ? <span className="ob-row-body">{sport.body}</span> : null}
                     </span>
-                    {sport.live ? (
-                      <span className="ob-check" aria-hidden="true">
-                        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M3.5 8.5l3 3 6-7" />
-                        </svg>
-                      </span>
-                    ) : (
-                      <span className="ob-row-end">{SPORT_SOON_LABEL}</span>
-                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            {key === "sports" && !friendsOn ? (
+              <ul className="ob-list" aria-label="Sports">
+                {SPORTS_SHOWN.map((sport) => (
+                  <li key={sport.key} className="ob-row">
+                    <span className="ob-row-text">
+                      <span className="ob-row-title">{sport.title}</span>
+                      {sport.body ? <span className="ob-row-body">{sport.body}</span> : null}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -314,7 +332,17 @@ export function OnboardingCards({
                     </button>
                   ))}
                 </div>
-                {findTeam(team) ? (
+                {friendsOn && findTeam(team) && exampleForTeam(team) ? (
+                  <div data-testid="onboarding-team-example">
+                    <PhotoCard
+                      tall
+                      player={{ id: exampleForTeam(team)!.id, name: exampleForTeam(team)!.name, team: exampleForTeam(team)!.team, position: exampleForTeam(team)!.pos }}
+                      title={findTeam(team)!.name}
+                      sub={`Examples start with ${exampleForTeam(team)!.name}`}
+                      detail={`${exampleForTeam(team)!.pos} for the ${findTeam(team)!.name}`}
+                    />
+                  </div>
+                ) : findTeam(team) ? (
                   <div className="ob-list" data-testid="onboarding-team-confirm">
                     <PhotoRow last leading={<TeamLogo code={findTeam(team)!.code} />} title={findTeam(team)!.name} sub="Your starting team" />
                   </div>
@@ -343,7 +371,15 @@ export function OnboardingCards({
               </>
             ) : null}
 
-            {key === "practice" ? (
+            {modeCard ? (
+              <ModeChoice
+                onLeave={() => markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel")}
+                onPractice={startPractice}
+                onHaveLeague={() => go(steps.indexOf("connect"))}
+              />
+            ) : null}
+
+            {key === "practice" && !modeCard ? (
               <>
                 <ul className="ob-list" data-testid="onboarding-game-card">
                   {PRACTICE_POINTS.map((p) => (
@@ -403,7 +439,7 @@ export function OnboardingCards({
                   {BACK_LABEL}
                 </button>
               ) : null}
-              {connectCard || key === "plans" ? null : (
+              {connectCard || key === "plans" || modeCard ? null : (
                 <Button onClick={next} disabled={key === "level" && !path} className="flex-1" style={{ alignSelf: "auto" }}>
                   {primaryLabel}
                 </Button>

@@ -55,7 +55,7 @@ describe("verdict colour guard", () => {
         ),
       ) as string[];
     expect(scanTrade('const toneColor = tone === "danger" ? "var(--color-danger)" : "var(--color-success)";')).toHaveLength(1);
-    expect(scanTrade("backgroundColor: tone === 'danger' ? colors.danger : colors.successBright }")).toHaveLength(1);
+    expect(scanTrade("backgroundColor: tone === 'danger' ? colors.danger : colors.successText }")).toHaveLength(1);
     expect(scanTrade("const dot = side === 'send' ? colors.danger : colors.success;")).toHaveLength(1);
     expect(scanTrade('const toneColor = sideDotColor(tone);')).toHaveLength(0);
     // The "You send" dot of the shared TradeScale was pink/red (a quoted var(--color-danger) slipped past the Give rule).
@@ -98,9 +98,9 @@ describe("verdict colour guard", () => {
         ),
       ) as string[];
     const f = "screens/PlayerDetailScreen.tsx";
-    expect(scanAs(f, "const tint = rounded > 0 ? colors.successBright : rounded < 0 ? colors.danger : colors.textSecondary;")).toHaveLength(1);
+    expect(scanAs(f, "const tint = rounded > 0 ? colors.successText : rounded < 0 ? colors.danger : colors.textSecondary;")).toHaveLength(1);
     expect(scanAs(f, "const tintMuted = rising ? colors.successMuted : colors.dangerMuted;")).toHaveLength(1);
-    expect(scanAs(f, "const tint = rounded > 0 ? colors.successBright : rounded < 0 ? colors.deltaDown : colors.textSecondary;")).toHaveLength(0);
+    expect(scanAs(f, "const tint = rounded > 0 ? colors.successText : rounded < 0 ? colors.deltaDown : colors.textSecondary;")).toHaveLength(0);
     expect(scanAs(f, "const tintMuted = rising ? colors.successMuted : colors.warningMuted;")).toHaveLength(0);
   });
 

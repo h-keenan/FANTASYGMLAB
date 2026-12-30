@@ -12,6 +12,7 @@ import { SimCollapse } from './SimGameDynastyParts';
 import { SimStandingsList } from './SimGameLeague';
 import { SetupToggleRow } from './SimSetupParts';
 import { SimPlayerNameTap, SimSectionTitle, SimSheet, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import type { SimStandingRow, SimToOption, SimToResponse, SimToStops } from '../lib/simGame';
@@ -34,6 +35,7 @@ import {
   type SimToPrefs,
 } from '../lib/simTo';
 import { radii, spacing } from '../theme';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 export interface SimToRequest {
@@ -78,7 +80,10 @@ export function SimToSheet({ ctx, onClose, onRun }: { ctx: SimCtx; onClose: () =
       .then((body) => {
         if (cancelled) return;
         if (body.reason) setFailed(true);
-        else setOptions(body.options ?? []);
+        else {
+          setOptions(body.options ?? []);
+          setFailed(false);
+        }
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -91,7 +96,8 @@ export function SimToSheet({ ctx, onClose, onRun }: { ctx: SimCtx; onClose: () =
     <SimSheet title="Sim to..." onClose={onClose}>
       <View style={common.stack} testID="sim-to-sheet">
         <AppText style={common.small}>Play several weeks at once. It stops early when you have something to decide.</AppText>
-        {failed ? (
+        {failed && options ? <RefreshFailedStrip onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} /> : null}
+        {failed && !options ? (
           <ErrorState
             title={SIM_LOAD_ERROR.options}
             message="Check your connection and try again."
@@ -112,7 +118,7 @@ export function SimToSheet({ ctx, onClose, onRun }: { ctx: SimCtx; onClose: () =
               variant="secondary"
               onPress={() => {
                 onClose();
-                onRun({ option: o, autoSet: prefs.autoSet, stops: prefs.stops });
+                closeOverlaysThen(() => onRun({ option: o, autoSet: prefs.autoSet, stops: prefs.stops }));
               }}
             />
           ))
@@ -175,9 +181,10 @@ export function SimToResultView({
                 onPress={() => {
                   if (stop.fix === 'premium') onGoPro();
                   else {
+                    // Close the result first (it resets to Home), then land on the tab that fixes the problem.
+                    onClose();
                     const tab = simToFixTab(stop);
                     if (tab) onTab(tab);
-                    onClose();
                   }
                 }}
               />
@@ -317,6 +324,6 @@ function createStyles() {
     bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, borderWidth: 1 },
     barPrimary: { flex: 1 },
     tiles: { flexDirection: 'row', gap: spacing.sm },
-    tile: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: 12, borderWidth: 1 },
+    tile: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: radii.sm, borderWidth: 1 },
   });
 }

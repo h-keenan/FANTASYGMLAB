@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import PremiumPage from "./page";
@@ -73,5 +73,22 @@ describe("PremiumPage signed-in visitor", () => {
     render(<PremiumPage />);
 
     expect(await screen.findByText("network down")).toBeInTheDocument();
+  });
+
+  it("Try again reads again in place (no page reload) and then shows the page", async () => {
+    vi.mocked(useAuth).mockReturnValue(signedIn as unknown as ReturnType<typeof useAuth>);
+    vi.mocked(api.getMe).mockRejectedValueOnce(new Error("network down")).mockResolvedValue({
+      ok: true,
+      user: { id: "u1", email: "a@b.com", entitlement: "free", sleeper_username: "", profile_status: "ok", league_cap: 1 },
+      premium_benefits: [],
+    } as never);
+    vi.mocked(api.getBillingPlans).mockResolvedValue({ ok: true, plans: [], stripe_publishable_key: "pk_test" } as never);
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    render(<PremiumPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /try again/i }));
+    expect(await screen.findByText("PremiumContent")).toBeInTheDocument();
+    expect(reload).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });

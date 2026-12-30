@@ -1,12 +1,17 @@
 import type { TabIconName } from '../lib/tabIcons';
+import { useValuationLens } from '../context/ValuationLensContext';
+import { usePullRefresh } from '../lib/usePullRefresh';
 import { useNotice } from '../components/NoticeToast';
 import { ProjectionWeatherChip } from '../components/WeatherReasonChip';
-import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Linking,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
@@ -18,9 +23,7 @@ import { useIsRestoring, useQuery } from '@tanstack/react-query';
 
 import AnalyticsSection from '../components/AnalyticsSection';
 import AwardsStrip from '../components/AwardsStrip';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import InsightRow from '../components/InsightRow';
 import MetricCard from '../components/MetricCard';
@@ -31,15 +34,16 @@ import PlayerHero from '../components/PlayerHero';
 import PlayerSectionRows from '../components/PlayerSectionRows';
 import PlayerStatTiles from '../components/PlayerStatTiles';
 import PlayerTrendCard from '../components/PlayerTrendCard';
-import { byeTile, last4Tile, nextGameTile, peakRatingTile, playerSections, ppgTile, usageTile, valueTile, workloadTile, type PlayerTile } from '../lib/playerPage';
+import { byeTile, last4Tile, nextGameTile, peakRatingTile, playerSections, ppgTile, usageTile, workloadTile, type PlayerTile } from '../lib/playerPage';
 import ToneBadge from '../components/ToneBadge';
-import DecisionFitCard from '../components/DecisionFitCard';
 import PlayerSharePreviewModal from '../components/PlayerSharePreviewModal';
 import PlayerSnapshotCard, { type SnapshotItem } from '../components/PlayerSnapshotCard';
 import PlayerTags, { type PlayerTagSpec } from '../components/PlayerTags';
 import SectionHeading from '../components/SectionHeading';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import SkeletonBlock, { SkeletonCard, SkeletonRow } from '../components/Skeleton';
+import ErrorState from '../components/ErrorState';
+import { toUserErrorMessage } from '../lib/errorMessages';
 import SubRatingRow from '../components/SubRatingRow';
 import UsageBlock from '../components/UsageBlock';
 import SeasonStatsRows from '../components/SeasonStatsRows';
@@ -48,7 +52,11 @@ import { headlineRows } from '../lib/statRows';
 import ValuesCredit from '../components/ValuesCredit';
 import PlayerTrendsPanel from '../components/PlayerTrendsPanel';
 import { injuryTone } from '../lib/injuryDisplay';
-import { rookieBadge } from '../lib/playerQuickViewPresentation';
+import { showWatchToggle } from '../lib/playerWatchVisibility';
+import { rookieBadge, tierOpportunityMismatchCaption } from '../lib/playerQuickViewPresentation';
+import { useRefreshableLoad } from '../lib/useRefreshableLoad';
+import { loadData } from '../lib/loadState';
+import { isResolvingPlayer, resolvePlayer } from '../lib/resolvedPlayer';
 import { percentileColor, overallRatingColor, percentileLabel, percentileTrendIcon } from '../lib/percentile';
 import { playerSubRatings } from '../lib/subRatings';
 import {
@@ -60,6 +68,7 @@ import {
   type QuickViewBio,
   type QuickViewModel,
   type QuickViewStats,
+  type RankedPlayer,
   type ScheduleWeek,
   type UsageTrend,
 } from '../lib/api';
@@ -76,21 +85,23 @@ import InfoMark from '../components/InfoMark';
 import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
+import HoldWhileClosing from '../components/HoldWhileClosing';
 import GlassCard from '../components/GlassCard';
 import { ListRow, Surface } from '../components/kit';
 import { bioRows } from '../lib/playerHeroView';
 import { listRowDivider } from '../lib/uiPrimitives';
 import { Collapse } from '../components/Presence';
 import { toneColor } from '../lib/verdictToneTheme';
-import { FOOTER_SCROLL } from '../lib/footerScroll';
+import { reportFooterScroll } from '../lib/footerScroll';
+import HeaderBackdrop from '../components/HeaderBackdrop';
 
-export type DetailTab = 'stats' | 'trends' | 'schedule' | 'career' | 'model' | 'news';
+export type DetailTab = 'overview' | 'stats' | 'trends' | 'schedule' | 'career' | 'news';
 const TABS: Array<{ key: DetailTab; label: string; glyph: TabIconName }> = [
+  { key: 'overview', label: 'Overview', glyph: 'overview' },
   { key: 'stats', label: 'Stats', glyph: 'stats' },
   { key: 'trends', label: 'Trends', glyph: 'trends' },
   { key: 'schedule', label: 'Schedule', glyph: 'schedule' },
   { key: 'career', label: 'Career', glyph: 'career' },
-  { key: 'model', label: 'Model', glyph: 'model' },
   { key: 'news', label: 'News', glyph: 'news' },
 ];
 
@@ -289,7 +300,7 @@ function primeWindowLabel(window: QuickViewStats['prime_window']): string | null
 }
 
 function primeWindowColor(status: 'before' | 'in' | 'after', colors: ThemeColors): string {
-  if (status === 'in') return colors.successBright;
+  if (status === 'in') return colors.successText;
   if (status === 'before') return colors.accentSoft;
   return colors.textTertiary;
 }
@@ -505,24 +516,14 @@ function CareerSeasonCard({
 function CareerSection({ playerId }: { playerId: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [seasons, setSeasons] = useState<CareerSeason[] | null>(null);
   const [expandedIndex, setExpandedIndex] = useState(0);
+  // A failed read is an error with Retry (lib/loadState.ts), never "no history".
+  const { state, retry } = useRefreshableLoad(() => api.getPlayerCareer(playerId).then((r) => r.seasons), playerId, 0, "Couldn't load this player's career.");
+  const seasons = loadData(state);
 
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .getPlayerCareer(playerId)
-      .then((result) => {
-        if (!cancelled) setSeasons(result.seasons);
-      })
-      .catch(() => {
-        if (!cancelled) setSeasons([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [playerId]);
-
+  if (state.status === 'error') {
+    return <ErrorState title="Couldn't load the career" message={state.message} onRetry={retry} compact />;
+  }
   if (seasons === null) {
     // Shaped like the two most recent CareerSeasonCard entries (header +
     // stat-tile grid) rather than a bare spinner floating above an
@@ -648,7 +649,7 @@ function ScheduleRow({ week }: { week: ScheduleWeek }) {
         </View>
       ) : projection.note ? (
         <View style={styles.scheduleProjectionCol}>
-          <AppText style={styles.scheduleProjectionMuted} numberOfLines={2}>
+          <AppText style={styles.scheduleProjectionMuted}>
             {projection.note}
           </AppText>
         </View>
@@ -660,23 +661,12 @@ function ScheduleRow({ week }: { week: ScheduleWeek }) {
 function ScheduleSection({ playerId }: { playerId: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [weeks, setWeeks] = useState<ScheduleWeek[] | null>(null);
+  const { state, retry } = useRefreshableLoad(() => api.getPlayerSchedule(playerId).then((r) => r.weeks), playerId, 0, "Couldn't load this player's schedule.");
+  const weeks = loadData(state);
 
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .getPlayerSchedule(playerId)
-      .then((result) => {
-        if (!cancelled) setWeeks(result.weeks);
-      })
-      .catch(() => {
-        if (!cancelled) setWeeks([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [playerId]);
-
+  if (state.status === 'error') {
+    return <ErrorState title="Couldn't load the schedule" message={state.message} onRetry={retry} compact />;
+  }
   if (weeks === null) {
     // Row-shaped — matches ScheduleRow's own avatar-less row layout better
     // than a lone centered spinner over empty space.
@@ -868,7 +858,7 @@ function AgeFactorChip({ label, value }: { label: string; value: number | null }
   const styles = useMemo(() => createStyles(colors), [colors]);
   if (value === null || value === undefined || !Number.isFinite(value)) return null;
   const rounded = Math.round(value);
-  const tint = rounded > 0 ? colors.successBright : rounded < 0 ? colors.deltaDown : colors.textSecondary;
+  const tint = rounded > 0 ? colors.successText : rounded < 0 ? colors.deltaDown : colors.textSecondary;
   const signed = rounded > 0 ? `+${rounded}` : String(rounded);
   return (
     <View style={[styles.ageChip, { backgroundColor: `${tint}26`, borderColor: `${tint}70` }]}>
@@ -882,6 +872,7 @@ function AgeFactorChip({ label, value }: { label: string; value: number | null }
   );
 }
 
+/** The rating's parts, drawn inside the Overview tab's "Rating breakdown" row (which is the card and the title). */
 function ModelSection({ model }: { model: QuickViewModel }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -889,8 +880,7 @@ function ModelSection({ model }: { model: QuickViewModel }) {
   const trendColor = workloadTrendColor(colors)[trendKey] ?? colors.textSecondary;
   const trendDirection = workloadTrendDirection(trendKey);
   return (
-    <GlassCard radius="md" padding="lg">
-      <SectionHeading title="Model Breakdown" icon="analytics-outline" />
+    <View>
       {/* Market/Opportunity/Scarcity/Role/Durability — each a position
           percentile run through the same 0-99 curve and percentileColor
           tint as the headline OVR ring (see lib/subRatings + SubRatingRow),
@@ -930,7 +920,7 @@ function ModelSection({ model }: { model: QuickViewModel }) {
           <AppText style={styles.usageTrendDetail}>{model.usage_trend.detail}</AppText>
         </View>
       ) : null}
-    </GlassCard>
+    </View>
   );
 }
 
@@ -947,13 +937,23 @@ function statusTone(status: string | null | undefined): SnapshotItem['tone'] {
 // pure and unit-tested there. See its docstring for why a null injury_status
 // must never read as a confirmed "Healthy" success tone.
 
+/** Shown in place of a value that is still being fetched for a player opened from a stub (never a blank). */
+const LOADING_MARK = '...';
+
 export default function PlayerDetailScreen({ route, navigation }: Props) {
   const notify = useNotice();
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { player, leagueId, leagueName } = route.params;
+  const { player: routePlayer, leagueId, leagueName } = route.params;
+  // The league-adjusted player this page fetches; merged with the route object into the one `player` every part reads.
+  const [fetchedPlayer, setFetchedPlayer] = useState<RankedPlayer | null>(null);
+  const [fetchSettled, setFetchSettled] = useState(false);
+  const player = useMemo(() => resolvePlayer(routePlayer, fetchedPlayer), [routePlayer, fetchedPlayer]);
+  const resolving = isResolvingPlayer(routePlayer, fetchSettled);
+  // The same Value view as the screen this player was opened from (one lens per league, shared by every screen).
+  const { lens, lensReady } = useValuationLens(leagueId);
   // Gates this query until the persisted AsyncStorage cache has finished
   // hydrating back into the in-memory QueryClient — same guard
   // Dashboard/Matchup/Teams/MyTeam use, so it never fires before last
@@ -983,6 +983,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     queryFn: () => api.getPlayerSchedule(player.player_id),
     enabled: !isRestoring,
   });
+  const pull = usePullRefresh(() => Promise.all([quickViewQuery.refetch(), trendQuery.refetch(), scheduleQuery.refetch()]));
   const stats: QuickViewStats | null = quickViewQuery.data?.stats ?? null;
   const model: QuickViewModel | null = quickViewQuery.data?.model ?? null;
   const bio: QuickViewBio | null = quickViewQuery.data?.bio ?? null;
@@ -991,7 +992,21 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   // background refetch after data already painted never reverts this to
   // true, same as Dashboard/Matchup/Teams/MyTeam.
   const loading = isRestoring || quickViewQuery.isPending;
-  const [activeTab, setActiveTab] = useState<DetailTab>(route.params.initialTab ?? 'stats');
+  const [activeTab, setActiveTab] = useState<DetailTab>(route.params.initialTab ?? 'overview');
+  // The tab bar sits on the page until it reaches the header; only then does it take the header's own glass, edge to edge, so rows
+  // passing under it stay out of the labels without a box around the tabs.
+  const pageRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const tabBarY = useRef(0);
+  const [tabsPinned, setTabsPinned] = useState(false);
+  const onPageScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    reportFooterScroll(e);
+    setTabsPinned(tabBarY.current > 0 && e.nativeEvent.contentOffset.y > tabBarY.current);
+  };
+  const selectTab = (tab: DetailTab) => {
+    setActiveTab(tab);
+    // Changing tabs far down the page starts the new tab at its top, right under the pinned tabs.
+    if (tabsPinned) pageRef.current?.scrollTo({ y: tabBarY.current, animated: false });
+  };
   const [explorer, setExplorer] = useState<{ key: string; label: string } | null>(null);
   // Tiles with a percentile open the Percentile Explorer; others stay plain.
   const openExplorerPlayer = (other: ExplorerPlayer) => {
@@ -1023,9 +1038,9 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   const [untouchableBusy, setUntouchableBusy] = useState(false);
   const [rosterRec, setRosterRec] = useState<RosterRecommendation | null>(null);
   const [rank, setRank] = useState({
-    overall_rank: player.overall_rank,
-    position_rank: player.position_rank,
-    rank_unavailable_reason: player.rank_unavailable_reason,
+    overall_rank: routePlayer.overall_rank,
+    position_rank: routePlayer.position_rank,
+    rank_unavailable_reason: routePlayer.rank_unavailable_reason,
   });
   const [newsItems, setNewsItems] = useState<NewsItem[]>([]);
   const [newsModalOpen, setNewsModalOpen] = useState(false);
@@ -1047,11 +1062,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
       ),
     });
   }, [navigation, leagueId, styles]);
@@ -1076,11 +1087,14 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     // player shape with no rank fields to pass in route params, so this
     // screen always fetches the real league-adjusted rank itself instead of
     // trusting whatever (if anything) the tapped-from screen supplied.
+    if (!lensReady) return undefined;
     let cancelled = false;
     api
-      .getPlayerRankInLeague(leagueId, player.player_id)
+      .getPlayerRankInLeague(leagueId, player.player_id, { lens })
       .then((result) => {
         if (cancelled) return;
+        setFetchSettled(true);
+        setFetchedPlayer(result.player ?? null);
         if (!result.player) {
           // A bare "—" with no explanation read as a broken/glitched load
           // (coridian_: "occasional glitch where it doesn't load the
@@ -1101,6 +1115,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         });
       })
       .catch(() => {
+        if (!cancelled) setFetchSettled(true);
         // A real network/request failure — keep whatever the route params
         // already had (often nothing) rather than asserting a specific
         // reason we don't actually know; this is an enrichment fetch, not
@@ -1109,7 +1124,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, player.player_id]);
+  }, [leagueId, lens, lensReady, player.player_id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1127,9 +1142,10 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   }, [player.player_id]);
 
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
     api
-      .getLeagueMyTeam(leagueId)
+      .getLeagueMyTeam(leagueId, { lens })
       .then((result) => {
         if (cancelled || result.reason) return;
         setRosterRec(findRosterRecommendation(result.starters, result.bench, player.player_id));
@@ -1141,7 +1157,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, player.player_id]);
+  }, [leagueId, lens, lensReady, player.player_id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1252,8 +1268,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       value: rank.position_rank,
       descriptor: rank.position_rank != null && player.position ? `of ${player.position}s` : null,
     },
-    { key: 'age', label: 'Age', value: player.age, emphasis: 'supporting' },
-    { key: 'status', label: 'Status', value: player.status, tone: statusTone(player.status), emphasis: 'supporting' },
+    { key: 'age', label: 'Age', value: player.age ?? (resolving ? LOADING_MARK : null), emphasis: 'supporting' },
+    { key: 'status', label: 'Status', value: player.status ?? (resolving ? LOADING_MARK : null), tone: statusTone(player.status), emphasis: 'supporting' },
     {
       key: 'injury',
       label: 'Injury Status',
@@ -1263,7 +1279,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       // have no injury data, not a confirmed clean bill of health.
       // PlayerSnapshotCard already renders null as a plain "—", same as
       // Status/Age/Rank above when unknown.
-      value: player.injury_status,
+      value: player.injury_status ?? (resolving ? LOADING_MARK : null),
       tone: injuryTone(player.injury_status),
       emphasis: 'supporting',
     },
@@ -1271,7 +1287,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
 
   const rosterRecToneValue = rosterRec ? rosterRecTone(rosterRec) : null;
   const rosterRecColor = rosterRecToneValue ? rosterRecToneColor(rosterRecToneValue, colors) : colors.textTertiary;
-  const hasWatchControls = watching !== null;
+  // The website offers Watch only for a player who is not on your roster; a rostered player who is already watched keeps the toggle so he can be removed.
+  const hasWatchControls = showWatchToggle(watching, rosterOwnership ? tradeShortcuts.canFindTrades : null);
   const hasNews = newsItems.length > 0;
 
   // Below the tag-pill row: three light rows, top to bottom, per the
@@ -1281,7 +1298,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   // then the action buttons. Replaces the old stacked rosterRecCard (a full
   // bordered+background box) plus one combined actionRow that also crammed
   // the news pill in alongside the buttons.
-  const heroActions = (
+  const heroIdentityRows = (
     <>
       {leagueStatus && leagueStatus.kind !== 'mine' ? (
         <View style={styles.actionRow}>
@@ -1304,6 +1321,11 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
           <Ionicons name="share-outline" size={18} color={colors.textSecondary} />
         </PressableScale>
       </View>
+    </>
+  );
+  // Bench advice, news, watchlist, compare and the trade shortcuts: one tidy group under the stat tiles (website order).
+  const actionGroup = (
+    <>
       {rosterRec ? (
         <InsightRow
           icon={rosterRec.isStarter ? 'checkmark-circle-outline' : 'remove-circle-outline'}
@@ -1318,41 +1340,51 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
           <NewsImpactBadge items={newsItems} onPress={() => setNewsModalOpen(true)} />
         </View>
       ) : null}
-      {hasWatchControls ? (
-        <View style={styles.actionRow}>
-          <PressableScale
-            style={[styles.watchButton, watching && styles.watchButtonActive]}
-            onPress={toggleWatch}
-            disabled={watchBusy}
-          >
-            <AppText style={[styles.watchButtonText, watching && styles.watchButtonTextActive]}>
-              {watching ? '★ Watching' : '☆ Add to Watchlist'}
-            </AppText>
-          </PressableScale>
-          {watching ? (
+      <View style={styles.actionRow}>
+        {hasWatchControls ? (
+          <>
             <PressableScale
-              style={[styles.untouchableButton, untouchable && styles.untouchableButtonActive]}
-              hitSlop={5}
-              onPress={toggleUntouchable}
-              disabled={untouchableBusy}
-              accessibilityLabel={untouchable ? 'Remove untouchable flag' : 'Mark untouchable'}
+              style={[styles.watchButton, watching && styles.watchButtonActive]}
+              onPress={toggleWatch}
+              disabled={watchBusy}
+              accessibilityRole="button"
+              accessibilityLabel={watching ? `Remove ${player.name ?? 'this player'} from your Watchlist` : `Add ${player.name ?? 'this player'} to your Watchlist`}
+              accessibilityState={{ selected: Boolean(watching), busy: watchBusy }}
+              testID="player-watch-button"
             >
-              <Ionicons
-                name={untouchable ? 'lock-closed' : 'lock-open-outline'}
-                size={16}
-                color={untouchable ? colors.background : colors.textSecondary}
-              />
+              <AppText style={[styles.watchButtonText, watching && styles.watchButtonTextActive]}>
+                {watching ? '★ Watching' : '☆ Add to Watchlist'}
+              </AppText>
             </PressableScale>
-          ) : null}
-          <PressableScale
-            style={styles.compareButton}
-            onPress={() => navigation.navigate('PlayerCompare', { player, leagueId, leagueName })}
-          >
-            <Ionicons name="swap-vertical-outline" size={14} color={colors.accent} />
-            <AppText style={styles.compareButtonText}>Compare</AppText>
-          </PressableScale>
-        </View>
-      ) : null}
+            {watching ? (
+              <PressableScale
+                style={[styles.untouchableButton, untouchable && styles.untouchableButtonActive]}
+                hitSlop={5}
+                onPress={toggleUntouchable}
+                disabled={untouchableBusy}
+                accessibilityRole="button"
+                accessibilityLabel={untouchable ? 'Remove untouchable flag' : 'Mark untouchable'}
+              >
+                <Ionicons
+                  name={untouchable ? 'lock-closed' : 'lock-open-outline'}
+                  size={16}
+                  color={untouchable ? colors.background : colors.textSecondary}
+                />
+              </PressableScale>
+            ) : null}
+          </>
+        ) : null}
+        <PressableScale
+          style={styles.compareButton}
+          onPress={() => navigation.navigate('PlayerCompare', { player, leagueId, leagueName })}
+          accessibilityRole="button"
+          accessibilityLabel={`Compare ${player.name ?? 'this player'} with another player`}
+          testID="player-compare-button"
+        >
+          <Ionicons name="swap-vertical-outline" size={14} color={colors.accent} />
+          <AppText style={styles.compareButtonText}>Compare</AppText>
+        </PressableScale>
+      </View>
       {tradeShortcuts.canAddToTrade ? (
         <View style={styles.actionRow}>
           <PressableScale
@@ -1386,7 +1418,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
               accessibilityRole="button"
               accessibilityLabel={`Find trades for ${player.name ?? 'this player'}`}
             >
-              <Ionicons name="search-outline" size={14} color={colors.accent} />
+              <Icon name="search" size="sm" color={colors.accent} />
               <AppText style={styles.compareButtonText}>Find trades</AppText>
             </PressableScale>
           ) : null}
@@ -1430,6 +1462,9 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       onByeThisWeek={quickViewQuery.data?.identity?.on_bye_this_week ?? false}
       unavailable={quickViewQuery.data?.identity?.availability?.unavailable ?? false}
       rookie={rookieBadge(quickViewQuery.data?.bio)}
+      // Overall and position rank are on the page without a tap, as on the website's header.
+      overallRank={rank.overall_rank}
+      positionRank={rank.position_rank}
       overallRating={overallRating}
       ringColor={overallRating !== null ? overallRatingColor(overallRating, colors) : colors.accent}
       usageTrend={model?.usage_trend ?? null}
@@ -1438,14 +1473,9 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       expanded={snapshotExpanded}
       onToggleExpand={overallRating !== null ? () => setSnapshotExpanded((value) => !value) : undefined}
     >
-      {heroActions}
+      {heroIdentityRows}
     </PlayerHero>,
   );
-  // Decision Fit directly under the header as its own card (owner's PQV
-  // concept), not buried in the Model tab — it is the one-sentence "why".
-  if (model?.decision_fit_narrative) {
-    content.push(<DecisionFitCard key="decision-fit" narrative={model.decision_fit_narrative} />);
-  }
   // Snapshot (+ its rank-unavailable note) is tab-agnostic — same info
   // regardless of which tab is active — but per the more-authoritative QB
   // concept sheet (coridian_, 2026-09-25 follow-up), it renders BELOW the
@@ -1461,7 +1491,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   const snapshotNode = snapshotExpanded ? (
     <PlayerSnapshotCard
       key="snapshot"
-      valueScore={player.score != null ? Math.round(player.score) : null}
+      valueScore={player.score != null ? Math.round(player.score) : resolving ? LOADING_MARK : null}
       items={snapshotItems}
     />
   ) : null;
@@ -1471,25 +1501,23 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     </AppText>
   ) : null;
 
-  let tabBarIndex: number | null = null;
+  // The tabs sit right under the player and organize everything below them: nothing is stacked between the two, and every
+  // section belongs to one tab. They stay in reach while the page scrolls (stickyHeaderIndices).
+  const tabBarIndex = content.length;
+  content.push(
+    <View key="tabbar" style={styles.tabBarWrap} onLayout={(e) => { tabBarY.current = e.nativeEvent.layout.y; }} testID="player-tabs">
+      {tabsPinned ? <HeaderBackdrop /> : null}
+      <SegmentedTabBar options={TABS} active={activeTab} onChange={selectTab} />
+    </View>,
+  );
+  if (snapshotNode) content.push(snapshotNode);
+  if (rankNoteNode) content.push(rankNoteNode);
 
-  // Value trend, the stat tiles and the compact rows sit between the hero and the tab bar, so the page leads with
-  // identity, value, trend and what to do, and the tabs below hold the deep detail.
-  {
+  // Overview: value trend, the headline tiles, what to do, then the compact reads.
+  const overview: React.ReactNode[] = [];
+  if (activeTab === 'overview') {
     const trend = trendQuery.data ?? null;
-    const trendIdentity = quickViewQuery.data?.identity ?? null;
-    if (!loading) {
-      const identity = trendIdentity;
-      // The strip under the hero: value, workload, peak (this view has no trade price). The season row follows.
-      const usageTrend = model?.usage_trend ?? null;
-      const strip = [
-        valueTile(player.score ?? identity?.value_score ?? null),
-        workloadTile(usageTrend ? (usageTrend.direction === 'up' ? 'Rising' : 'Easing') : player.opportunity_label),
-        peakRatingTile(trend?.points ?? []),
-      ].filter((tile): tile is PlayerTile => tile !== null);
-      content.push(<PlayerStatTiles key="strip" tiles={strip} />);
-    }
-    content.push(
+    overview.push(
       <PlayerTrendCard
         key="trend"
         points={trend?.points ?? []}
@@ -1500,6 +1528,14 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       />,
     );
     if (!loading) {
+      // The strip under the trend: workload, peak (this view has no trade price). The stat tiles follow.
+      const usageTrend = model?.usage_trend ?? null;
+      const strip = [
+        // Value is in the header's tiles already: shown once.
+        workloadTile(usageTrend ? (usageTrend.direction === 'up' ? 'Rising' : 'Easing') : player.opportunity_label),
+        peakRatingTile(trend?.points ?? []),
+      ].filter((tile): tile is PlayerTile => tile !== null);
+      overview.push(<PlayerStatTiles key="strip" tiles={strip} />);
       const headline = headlineRows(stats ?? null, model?.usage_profile);
       const ppgRow = headline.find((row) => row.label === 'PPR PPG');
       const usageRow = headline.find((row) => row.label !== 'PPR PPG');
@@ -1511,7 +1547,9 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         last4Tile(model?.usage_trend ?? null),
         nextGameTile(scheduleQuery.data?.weeks ?? null, identity?.bye_week ?? null) ?? byeTile(identity?.bye_week ?? null),
       ].filter((tile): tile is PlayerTile => tile !== null);
-      content.push(<PlayerStatTiles key="tiles" tiles={tiles} />);
+      overview.push(<PlayerStatTiles key="tiles" tiles={tiles} />);
+      // Actions sit under the stat tiles, before the section rows (website order); Compare is always there.
+      overview.push(<GlassCard key="actions" testID="player-action-group"><View style={styles.actionGroup}>{actionGroup}</View></GlassCard>);
       const sections = playerSections({
         tier: player.tier,
         opportunityLabel: player.opportunity_label,
@@ -1521,22 +1559,26 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         primeLabel: primeWindowLabel(stats?.prime_window ?? null),
         contract: bio?.contract_status || null,
         score: player.score ?? identity?.value_score ?? null,
-      });
-      content.push(
+      })
+        // News is its own tab. This view has no trade price, so the last row is what the rating is made of.
+        .filter((section) => section.id !== 'news')
+        .map((section) => (section.id === 'trade' ? { ...section, title: 'Rating breakdown', summary: 'Market, opportunity, scarcity, role and durability' } : section));
+      overview.push(
         <PlayerSectionRows
           key="sections"
           sections={sections}
           bodies={{
-            scouting: model?.decision_fit_narrative ? (
-              <AppText style={styles.notice}>{model.decision_fit_narrative}</AppText>
-            ) : (
-              <AppText style={styles.notice}>No scouting read for this player yet.</AppText>
-            ),
-            news: (
-              <PlayerNewsSection
-                playerId={player.player_id}
-                availability={quickViewQuery.data?.identity?.availability ?? null}
-              />
+            scouting: (
+              <>
+                {model?.decision_fit_narrative ? <AppText style={styles.notice}>{model.decision_fit_narrative}</AppText> : null}
+                {model?.depth_chart_note ? <AppText style={styles.notice}>{model.depth_chart_note}</AppText> : null}
+                {tierOpportunityMismatchCaption(player.tier, player.opportunity_label) ? (
+                  <AppText style={styles.notice}>{tierOpportunityMismatchCaption(player.tier, player.opportunity_label)}</AppText>
+                ) : null}
+                {!model?.decision_fit_narrative && !model?.depth_chart_note && !tierOpportunityMismatchCaption(player.tier, player.opportunity_label) ? (
+                  <AppText style={styles.notice}>No scouting read for this player yet.</AppText>
+                ) : null}
+              </>
             ),
             contract: (
               <AppText style={styles.notice}>
@@ -1551,25 +1593,17 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
                   .join('\n') || 'No contract or age details for this player yet.'}
               </AppText>
             ),
-            trade: model ? <SubRatingRow ratings={playerSubRatings(model)} /> : <AppText style={styles.notice}>No model breakdown available for this player yet.</AppText>,
+            trade: model ? <ModelSection model={model} /> : <AppText style={styles.notice}>No model breakdown available for this player yet.</AppText>,
           }}
         />,
       );
     }
+    content.push(...overview);
   }
 
-  if (loading) {
-    // No tab bar exists yet during the initial fetch, so there's nothing
-    // for Snapshot to sit "below" — render it right after the hero same as
-    // before (still gated on snapshotExpanded, same as the non-loading
-    // branch below). Below that, a bare spinner used to float alone in the
-    // large empty area where the Stats tab's analytics cards are about to
-    // render (coridian_'s screenshot report) — these skeleton shapes stand
-    // in for that eventual Fantasy Output / Production / paired
-    // Usage+Efficiency layout instead, so the loading moment reads as
-    // "content is coming", not "the screen is stuck".
-    if (snapshotNode) content.push(snapshotNode);
-    if (rankNoteNode) content.push(rankNoteNode);
+  // Only the Overview and Stats bodies wait for the quick view; Schedule, Career, News and Trends have their own reads and show at once.
+  if (loading && (activeTab === 'overview' || activeTab === 'stats')) {
+    // Card shapes stand in for the tab's body, so the page reads as "content is coming" under tabs that are already in place.
     content.push(
       <View key="loading" style={styles.statsSkeletonWrap}>
         <SkeletonBlock width={120} height={13} style={styles.statsSkeletonLabel} />
@@ -1586,23 +1620,6 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       </View>,
     );
   } else {
-    // Always shown once loaded: the News tab needs neither stats nor a model
-    // (a rookie or free agent still has stories), and the Stats tab already
-    // renders nothing when there are no seasons.
-    const showTabs = true;
-    if (showTabs) {
-      tabBarIndex = content.length;
-      content.push(
-        <View key="tabbar" style={styles.tabBarWrap}>
-          <SegmentedTabBar options={TABS} active={activeTab} onChange={setActiveTab} />
-        </View>,
-      );
-    }
-    // Below the tab bar (or right after the hero when there's no stats/model
-    // to build tabs from at all) — see the QB-concept note above.
-    if (snapshotNode) content.push(snapshotNode);
-    if (rankNoteNode) content.push(rankNoteNode);
-
     if (activeTab === 'stats' && season) {
       const position = (player.position ?? '').toUpperCase();
       // One coherent stats presentation (same rows and Percentile Explorer as
@@ -1663,23 +1680,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       );
     }
 
-    if (activeTab === 'model') {
-      content.push(
-        model ? (
-          <ModelSection key="model-tab" model={model} />
-        ) : (
-          <AppText key="model-tab" style={styles.notice}>
-            No model breakdown available for this player yet.
-          </AppText>
-        ),
-      );
-    }
-
-    // Awards + Bio paired at the bottom (concept sheet's 2-column row)
-    // instead of Awards sitting alone above the tabs and Bio sitting alone
-    // below them — both are tab-agnostic "always visible" cards either way,
-    // so this only changes where they sit, not when they show.
-    if (awards.length > 0 || bio) {
+    // Who he is and what he has won belong with his career.
+    if (activeTab === 'career' && (awards.length > 0 || bio)) {
       content.push(
         <View key="awards-bio-row" style={styles.awardsBioRow}>
           {awards.length > 0 ? (
@@ -1695,22 +1697,34 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         </View>,
       );
     }
-    if (!season && !model && !stats?.college_available && !bio && awards.length === 0) {
+    if (quickViewQuery.isError && !quickViewQuery.data) {
+      // The player's main read failed and nothing was cached: say so with a way to retry, not "no stats yet".
+      content.push(
+        <ErrorState
+          key="load-error"
+          title="Couldn't load this player"
+          message={toUserErrorMessage(quickViewQuery.error, 'Try again in a moment.')}
+          onRetry={() => void quickViewQuery.refetch()}
+        />,
+      );
+    } else if (activeTab === 'stats' && !season && !stats?.college_available) {
       content.push(
         <AppText key="empty-notice" style={styles.notice}>
-          No additional stats available for this player yet.
+          No stats for this player yet.
         </AppText>,
       );
     }
   }
-  // Appended last so it never shifts the tab bar's stickyHeaderIndices slot.
   content.push(<ValuesCredit key="values-credit" freshness={['values', 'injuries']} />);
 
   return (
     <>
     <View style={styles.root}>
     <GridBackground />
-    <ScrollView {...FOOTER_SCROLL}
+    <ScrollView
+      ref={pageRef}
+      onScroll={onPageScroll}
+      scrollEventThrottle={16}
       // headerTransparent (RootNavigator) floats the native header above
       // this screen instead of reserving layout space for it, so the
       // ScrollView's own frame has to be pushed down by `useHeaderHeight()`
@@ -1724,23 +1738,31 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       // header (status-bar and title collision) instead of just below it.
       style={[styles.container, { marginTop: headerHeight }]}
       contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}
-      stickyHeaderIndices={tabBarIndex !== null ? [tabBarIndex] : undefined}
+      stickyHeaderIndices={[tabBarIndex]}
+      refreshControl={
+        <RefreshControl
+          refreshing={pull.refreshing}
+          onRefresh={pull.onRefresh}
+        />
+      }
     >
       {content}
     </ScrollView>
     </View>
-    {explorer ? (
-      <Suspense fallback={null}>
-      <PercentileExplorerSheet
-        playerId={player.player_id}
-        statKey={explorer.key}
-        statLabel={explorer.label}
-        leagueId={leagueId}
-        onClose={() => setExplorer(null)}
-        onOpenPlayer={openExplorerPlayer}
-      />
-      </Suspense>
-    ) : null}
+    <HoldWhileClosing>
+      {explorer ? (
+        <Suspense fallback={null}>
+        <PercentileExplorerSheet
+          playerId={player.player_id}
+          statKey={explorer.key}
+          statLabel={explorer.label}
+          leagueId={leagueId}
+          onClose={() => setExplorer(null)}
+          onOpenPlayer={openExplorerPlayer}
+        />
+        </Suspense>
+      ) : null}
+    </HoldWhileClosing>
     <NewsImpactModal visible={newsModalOpen} items={newsItems} onClose={() => setNewsModalOpen(false)} />
     <PlayerSharePreviewModal
       visible={shareOpen}
@@ -1764,11 +1786,12 @@ function createStyles(colors: ThemeColors) {
   headerButtonRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   root: { flex: 1 },
   container: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
+  content: { padding: spacing.lg, paddingBottom: spacing.xl * 4, gap: spacing.lg },
   // The injury/news pill used to live inside actionRow (flexWrap, sharing a
   // line with the buttons) — now its own row, positioned above actionRow, so
   // it never crowds or unpredictably wraps against the buttons.
   newsRow: { marginTop: spacing.sm },
+  actionGroup: { gap: spacing.sm },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
   // Primary CTA of this row (Magna Carta §17 button hierarchy /
   // Hierarchy Directive §14: one primary action per module) — solid accent
@@ -1824,7 +1847,7 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: spacing.xs,
     borderRadius: radii.pill,
     borderWidth: 1,
   },
@@ -1856,25 +1879,19 @@ function createStyles(colors: ThemeColors) {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  modalArticleTitle: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary, marginBottom: 4 },
-  modalArticleSummary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20, marginBottom: 4 },
+  modalArticleTitle: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary, marginBottom: spacing.xs },
+  modalArticleSummary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20, marginBottom: spacing.xs },
   modalArticleSource: { fontSize: FS.caption, color: colors.textTertiary },
   modalSpeculative: {
     fontSize: FS.caption,
     color: colors.premium,
     fontWeight: '700',
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
   cardSpaced: { marginTop: spacing.lg },
   bioHeading: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xs },
-  // Sticky segmented tab bar: an opaque fill (matching the page background)
-  // so scrolled-past content doesn't show through once this pins to the
-  // top, per the brief's "remain easily accessible as the user scrolls".
-  tabBarWrap: {
-    backgroundColor: colors.background,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
-  },
+  // Full bleed (undoes the page's side padding) so the glass it takes while pinned continues the header instead of drawing a box.
+  tabBarWrap: { marginHorizontal: -spacing.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   // Awards + Bio paired side-by-side per the concept sheet's bottom row —
   // each column is `flex: 1` so a lone section (no awards, or no bio) still
@@ -1953,7 +1970,7 @@ function createStyles(colors: ThemeColors) {
     paddingVertical: spacing.sm,
   },
   statCellLabelRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 2 },
-  statCellLabelIcon: { marginRight: 4 },
+  statCellLabelIcon: { marginRight: spacing.xs },
   statCellLabel: {
     flexShrink: 1,
     fontSize: FS.caption,
@@ -1978,7 +1995,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: spacing.xs,
   },
   percentLabel: { fontSize: FS.label, color: colors.textSecondary, flexShrink: 1 },
   percentValueGroup: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
@@ -2031,7 +2048,7 @@ function createStyles(colors: ThemeColors) {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  scheduleWeekCol: { width: 52 },
+  scheduleWeekCol: { minWidth: 52 },
   scheduleWeekLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
   scheduleOpponentCol: { flex: 1 },
   scheduleOpponent: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
@@ -2041,7 +2058,7 @@ function createStyles(colors: ThemeColors) {
   // Far-right projection slot — a supporting figure, sized/weighted well
   // below scheduleOpponent (the row's one dominant identity) so it never
   // reads as a second competing number.
-  scheduleProjectionCol: { width: 64, alignItems: 'flex-end', marginLeft: spacing.sm },
+  scheduleProjectionCol: { minWidth: 64, maxWidth: '40%', alignItems: 'flex-end', marginLeft: spacing.sm },
   scheduleProjectionLabel: {
     fontSize: FS.caption,
     fontWeight: '700',

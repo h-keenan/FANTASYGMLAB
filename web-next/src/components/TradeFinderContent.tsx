@@ -1,7 +1,9 @@
 import { EMPTY_COPY } from "@/lib/pageCopy";
 import { EmptyState } from "@/components/EmptyState";
 import { PlayerAccordionRow } from "@/components/ui/PlayerAccordionRow";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLatestGate } from "@/lib/useLatestGate";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 import {
   api,
@@ -174,13 +176,21 @@ function RosterPickRow({
   );
 }
 
+/** The exact search an answer belongs to. */
+function finderSearchKey(playerIds: Set<string>, pickIds: Set<string>, scope: string, strategy: string, lens: string): string {
+  return [[...playerIds].join(","), [...pickIds].join(","), scope, strategy, lens].join("|");
+}
+
 export function TradeFinderContent({
   leagueId,
   leagueName,
   myTeam,
   lens = "Dynasty",
   initialPlayerId,
+  refreshNotice,
 }: {
+  /** The "could not refresh" strip the page shows while the last good read stays on screen. */
+  refreshNotice?: ReactNode;
   leagueId: string;
   leagueName: string;
   myTeam: MyTeamResponse;
@@ -233,8 +243,32 @@ export function TradeFinderContent({
   // resolves, matching mobile's useGmStance AUTO_STRATEGY fallback.
   const [strategy, setStrategy] = useState("retool");
 
+  // An answer only applies to the exact search it was asked about: any change to the selection, the return scope, the stance or the
+  // lens retires the outstanding request, so a slow answer for the old search never lands under the new one.
+  // The auto search (a "Find trades" link) starts in the same tick its stance lands, so it runs one render before the key on screen
+  // catches up: the request carries its own key, and only a key that differs from it retires it.
+  const searchGate = useLatestGate();
+  const searchKey = finderSearchKey(selectedIds, selectedPickIds, returnScope, strategy, lens);
+  const [runningKey, setRunningKey] = useState("");
+  useEffect(() => {
+    if (runningKey === searchKey) return;
+    searchGate.cancel();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the retired request will never clear this itself
+    setSearching(false);
+  }, [searchGate, searchKey, runningKey]);
+  // Ideas are scored under one lens: a new lens drops them (the selection, which is by id, stays).
+  const [ideasLens, setIdeasLens] = useState(lens);
+  if (ideasLens !== lens) {
+    setIdeasLens(lens);
+    setIdeas(null);
+    setNoResults({ closest: [] });
+    setSearchError(null);
+  }
+
   const runSearch = useCallback(
     async (playerIds: Set<string>, pickIds: Set<string>, scope: "any" | "picks" | "players", strategyKey: string) => {
+      const isCurrent = searchGate.begin();
+      setRunningKey(finderSearchKey(playerIds, pickIds, scope, strategyKey, lens));
       setSearchError(null);
       setSearching(true);
       try {
@@ -243,6 +277,7 @@ export function TradeFinderContent({
           returnPicks: scope === "picks",
           returnPlayers: scope === "players",
         });
+        if (!isCurrent()) return;
         setIdeas(result.ideas);
         setNoResults({ search: result.search, closest: result.closest ?? [] });
         setPremiumUpsell({ locked: result.is_premium === false, upsell: result.upsell });
@@ -252,12 +287,12 @@ export function TradeFinderContent({
           setSearchError(result.message || TRADE_DEADLINE_PASSED_MESSAGE);
         }
       } catch (err) {
-        setSearchError(err instanceof Error ? err.message : "Could not search for trades.");
+        if (isCurrent()) setSearchError(toUserErrorMessage(err, "Could not search for trades."));
       } finally {
-        setSearching(false);
+        if (isCurrent()) setSearching(false);
       }
     },
-    [leagueId, lens],
+    [leagueId, lens, searchGate],
   );
 
   useEffect(() => {
@@ -367,6 +402,7 @@ export function TradeFinderContent({
       <header className="flex flex-col gap-1">
         <PageTitle page="Trade Finder" leagueName={leagueName} />
       </header>
+      {refreshNotice}
 
       {roster.length === 0 ? (
         <EmptyState title={EMPTY_COPY.tradeFinderNoRoster} />
@@ -465,7 +501,7 @@ export function TradeFinderContent({
           ) : null}
 
           {searchError ? (
-            <p role="alert" className="text-sm" style={{ color: "var(--color-danger)" }}>
+            <p role="alert" className="text-sm" style={{ color: "var(--color-warning)" }}>
               {searchError}
             </p>
           ) : null}
@@ -477,6 +513,7 @@ export function TradeFinderContent({
                 closest={noResults.closest}
                 leagueId={leagueId}
                 lens={lens}
+                strategy={strategy}
                 onRetry={() => void runSearch(selectedIds, selectedPickIds, returnScope, strategy)}
               />
             ) : (
@@ -485,10 +522,10 @@ export function TradeFinderContent({
                 {ideas.map((idea, index) => (
                   <div key={`${idea.partner_team_name}-${index}`} className="flex flex-col gap-2">
                     <TradeFinderNoteRow note={idea.finder_note} />
-                    <TradeIdeaCardView idea={idea} leagueId={leagueId} strategy="retool" lens={lens} />
+                    <TradeIdeaCardView idea={idea} leagueId={leagueId} strategy={strategy} lens={lens} cardImage={false} />
                   </div>
                 ))}
-                <TradeFinderClosestSection options={noResults.closest} leagueId={leagueId} lens={lens} />
+                <TradeFinderClosestSection options={noResults.closest} leagueId={leagueId} lens={lens} strategy={strategy} />
               </div>
             )
           ) : null}

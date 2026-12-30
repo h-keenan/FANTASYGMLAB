@@ -1,21 +1,23 @@
 import React from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { StyleSheet, View } from 'react-native';
 
+import FrostedBackdrop from './FrostedBackdrop';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { LOOK } from '../lib/look';
 
 /**
- * Backdrop for the transparent native-stack header (RootNavigator sets `headerTransparent`). A solid page-colored view fully covers the
- * status bar + header area, so scrolling rows never run through the title. The header's own height (status bar inset included) sizes
- * this view, so safe-area handling is inherited. A blur layer is added only when lib/look.ts says `surface: 'frosted'`.
+ * Backdrop for the transparent native-stack header (stackScreenOptions sets `headerTransparent`). It is the app's shared frosted
+ * fill (FrostedBackdrop, the same glass as the bottom bar and the sheets) with a hairline under it, so rows scrolling beneath the
+ * title and the status bar are blurred and tinted instead of printing through the words. The header's own height (status bar
+ * inset included) sizes this view, so safe-area handling is inherited. Web twin: the `.shell-header` frosted bar.
  */
 export default function HeaderBackdrop() {
-  const { colors, isDark } = useThemeMode();
+  const { colors } = useThemeMode();
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {LOOK.surface === 'frosted' && Platform.OS === 'ios' ? <BlurView intensity={40} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]} />
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="header-backdrop">
+      <FrostedBackdrop />
+      <View style={[styles.line, { backgroundColor: colors.hairline }]} />
     </View>
   );
 }
+
+const styles = StyleSheet.create({ line: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth } });

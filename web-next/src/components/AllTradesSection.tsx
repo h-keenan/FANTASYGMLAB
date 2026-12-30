@@ -1,5 +1,6 @@
 "use client";
 
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, type AllTradesEntitlement, type AllTradesResponse, type TradeIdea } from "@/lib/api";
@@ -63,7 +64,7 @@ export function AllTradesSection({ leagueId, strategy, lens }: { leagueId: strin
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Could not load All Trades.");
+        setError(toUserErrorMessage(err, "Could not load All Trades."));
         setLoading(false);
       });
     return () => {
@@ -78,7 +79,7 @@ export function AllTradesSection({ leagueId, strategy, lens }: { leagueId: strin
     try {
       accept(await request(cursor, shown.current), false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load more teams.");
+      setError(toUserErrorMessage(err, "Could not load more teams."));
     } finally {
       setLoadingMore(false);
     }
@@ -106,7 +107,7 @@ export function AllTradesSection({ leagueId, strategy, lens }: { leagueId: strin
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>Real ideas across every roster in the league, not just yours.</p>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         {ideas.map((idea, index) => (
-          <TradeIdeaCardView key={`${idea.partner_team_name}-${idea.recommendation_id ?? index}`} idea={idea} leagueId={leagueId} strategy={strategy} lens={lens} />
+          <TradeIdeaCardView key={`${idea.partner_team_name}-${idea.recommendation_id ?? index}`} idea={idea} leagueId={leagueId} strategy={strategy} lens={lens} cardImage={false} />
         ))}
       </div>
       {loadingMore ? <SkeletonCard lines={4} /> : null}

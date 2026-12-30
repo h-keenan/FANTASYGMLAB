@@ -9,11 +9,13 @@ import { PlayerAccordionRow, usePlayerAccordion } from "@/components/ui/PlayerAc
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import type { PlayerFact } from "@/lib/playerAnatomy";
 import { badgeFromInjury, type BadgeInput } from "@/lib/playerBadges";
-import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { Button } from "@/components/Button";
 
 import { MAX_FLIP_ROWS } from "@/lib/motion";
 import { useFlipList } from "@/lib/useFlipList";
-import { mergeSearchMatches, useLeaguePlayerSearch } from "@/lib/leaguePlayerSearch";
+import { mergeSearchMatches, useLeaguePlayerSearchState } from "@/lib/leaguePlayerSearch";
 
 import type { DraftPickAsset, LeagueIdpValuesResponse, LeagueRankingsResponse, RankedPlayer } from "@/lib/api";
 import {
@@ -169,20 +171,20 @@ function PlayerRow({
       onOpenProfile={() => openPlayer({ ...player, name: player.name || `Player ${player.player_id}`, sourceLabel: "Players", leagueId, leagueName })}
       primaryAction={
         trade ? (
-          <a href={trade} className="inline-flex items-center justify-center px-3 text-sm font-extrabold" style={{ minHeight: "var(--touch-target-min)", background: "var(--color-action)", color: "#1a1300", borderRadius: "var(--radius-control)" }}>
-            Trade ideas
-          </a>
+          <Link href={trade} className="inline-flex items-center justify-center px-3 text-sm font-extrabold" style={{ minHeight: "var(--touch-target-min)", background: "var(--color-action)", color: "#1a1300", borderRadius: "var(--radius-control)" }}>
+            Add to trade
+          </Link>
         ) : null
       }
     >
       {idpConfidence ? null : (
-        <a
+        <Link
           href={`/player-compare/${encodeURIComponent(leagueId)}?a=${encodeURIComponent(player.player_id)}&name=${encodeURIComponent(leagueName)}`}
-          className="tap-link text-xs font-bold"
-          style={{ color: "var(--color-accent)" }}
+          className="tap-link inline-flex items-center text-xs font-bold"
+          style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
         >
           Compare with another player
-        </a>
+        </Link>
       )}
     </PlayerAccordionRow>
   );
@@ -198,7 +200,10 @@ export function PlayersContent({
   lens = "Dynasty",
   initialTab = "players",
   onTabChange,
+  refreshNotice,
 }: {
+  /** The "could not refresh" strip the page shows while the last good read stays on screen. */
+  refreshNotice?: ReactNode;
   leagueId: string;
   leagueName: string;
   initialTab?: PlayersTab;
@@ -261,7 +266,8 @@ export function PlayersContent({
   const idpSelected = idpPlayers.length > 0 && isIdpPositionFilter(position);
   // The rankings window is the top 300; search also asks the server so a lower-ranked
   // player (e.g. a rookie backup) is still found rather than silently absent.
-  const searchMatches = useLeaguePlayerSearch(leagueId, lens, search);
+  const searchState = useLeaguePlayerSearchState(leagueId, lens, search);
+  const searchMatches = searchState.players;
   const windowPool = data.players;
   const offensePool = useMemo(() => mergeSearchMatches(windowPool, searchMatches), [windowPool, searchMatches]);
   const pool = idpSelected ? idpPlayers : offensePool;
@@ -292,7 +298,11 @@ export function PlayersContent({
     () => sortPlayers(filtered, activeSortOption.key, sortMode),
     [filtered, activeSortOption.key, sortMode],
   );
-  const visible = sorted.slice(0, PREVIEW_ROWS);
+  // "Show more" belongs to the list it was pressed on: a new search, filter or sort starts again at the first rows.
+  const listKey = [tab, search, position, ageFilter, statusFilter, availabilityFilter, rosterFilter, activeSortOption.key, sortMode, idpSelected].join("|");
+  const [grown, setGrown] = useState<{ key: string; limit: number }>({ key: listKey, limit: PREVIEW_ROWS });
+  const rowLimit = grown.key === listKey ? grown.limit : PREVIEW_ROWS;
+  const visible = sorted.slice(0, rowLimit);
   // Re-sorting / filtering glides the top rows to their new places (only the first MAX_FLIP_ROWS are marked).
   const listRef = useRef<HTMLDivElement>(null);
   useFlipList(listRef, visible.slice(0, MAX_FLIP_ROWS).map((player) => player.player_id).join(","));
@@ -335,6 +345,7 @@ export function PlayersContent({
     <main className="page-shell">
       {leagueId ? <PageTabBar family="team" active="players" leagueId={leagueId} leagueName={leagueName} /> : null}
       <PageTitle page="Players" leagueName={leagueName} />
+      {refreshNotice}
 
       {/* One control row (UI audit batch H): the Players / Prospects switch (College Scouting moved here in the 2026-11-16 nav
           consolidation; hidden when the college-football preference is off, unless a link opened it) plus, on Players, search and
@@ -384,7 +395,13 @@ export function PlayersContent({
         <ProspectsTab leagueId={leagueId} lens={lens} />
       ) : (
       <>
-          {visible.length === 0 ? (
+          {visible.length === 0 && search.trim() && searchState.pending ? (
+            <p role="status" className="text-sm" style={{ color: "var(--color-text-muted)" }}>Searching...</p>
+          ) : visible.length === 0 && search.trim() && searchState.failed ? (
+            <p role="alert" className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+              Couldn&apos;t search every player. Check your connection and try again.
+            </p>
+          ) : visible.length === 0 ? (
             <EmptyState
               title="No players match"
               subtitle="Try a different search or filter."
@@ -422,10 +439,15 @@ export function PlayersContent({
             </p>
           ) : null}
           {filtered.length > visible.length ? (
-            <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-              Showing the top {visible.length} of {filtered.length} matching players, sorted by {activeSortOption.label}
-              {activeSortOption.supportsPercentile && sortMode === "percentile" ? " percentile" : ""}.
-            </p>
+            <div className="flex flex-col items-start gap-2">
+              <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+                Showing the top {visible.length} of {filtered.length} matching players, sorted by {activeSortOption.label}
+                {activeSortOption.supportsPercentile && sortMode === "percentile" ? " percentile" : ""}.
+              </p>
+              <Button variant="secondary" size="sm" onClick={() => setGrown({ key: listKey, limit: rowLimit + PREVIEW_ROWS })}>
+                Show more
+              </Button>
+            </div>
           ) : (
             <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
               {filtered.length} matching player{filtered.length === 1 ? "" : "s"}.

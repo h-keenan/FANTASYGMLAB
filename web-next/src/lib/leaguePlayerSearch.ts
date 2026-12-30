@@ -54,10 +54,10 @@ export function useLeaguePlayerSearchState(
   leagueId: string,
   lens: string,
   query: string,
-): { players: RankedPlayer[]; pending: boolean } {
+): { players: RankedPlayer[]; pending: boolean; failed: boolean } {
   // Results are stored with the key they answer, so a short/changed query is
   // derived to [] at render time instead of calling setState inside the effect.
-  const [answer, setAnswer] = useState<{ key: string; players: RankedPlayer[] }>({ key: "", players: [] });
+  const [answer, setAnswer] = useState<{ key: string; players: RankedPlayer[]; failed?: boolean }>({ key: "", players: [] });
   const term = query.trim();
   const key = `${leagueId}|${lens}|${term}`;
   useEffect(() => {
@@ -70,7 +70,8 @@ export function useLeaguePlayerSearchState(
           if (!cancelled) setAnswer({ key, players: res.players });
         })
         .catch(() => {
-          if (!cancelled) setAnswer({ key, players: [] });
+          // A failed search is not "no matches": the caller says it could not search.
+          if (!cancelled) setAnswer({ key, players: [], failed: true });
         });
     }, PLAYER_SEARCH_DEBOUNCE_MS);
     return () => {
@@ -80,10 +81,31 @@ export function useLeaguePlayerSearchState(
   }, [leagueId, lens, term, key]);
   const active = Boolean(leagueId) && term.length >= PLAYER_SEARCH_MIN_CHARS;
   const answered = active && answer.key === key;
-  return { players: answered ? answer.players : EMPTY, pending: active && !answered };
+  return { players: answered ? answer.players : EMPTY, pending: active && !answered, failed: answered && Boolean(answer.failed) };
 }
 
 /** Players only; see useLeaguePlayerSearchState. */
 export function useLeaguePlayerSearch(leagueId: string, lens: string, query: string): RankedPlayer[] {
   return useLeaguePlayerSearchState(leagueId, lens, query).players;
+}
+
+/**
+ * Server search for a picker sheet that keeps every match it has found while the sheet is open (`active`). A player found
+ * by search and picked stays available after the search text changes or is cleared, so applying the selection never loses
+ * him; the sheet's own text filter decides which of them show. Closing the sheet (or a new league or lens) starts over.
+ */
+export function useAccumulatedPlayerSearch(
+  leagueId: string,
+  lens: string,
+  query: string,
+  active: boolean,
+): { players: RankedPlayer[]; pending: boolean; failed: boolean } {
+  const state = useLeaguePlayerSearchState(leagueId, lens, active ? query : "");
+  const scope = `${leagueId}|${lens}|${active ? "open" : "closed"}`;
+  const [held, setHeld] = useState<{ scope: string; source: RankedPlayer[]; players: RankedPlayer[] }>({ scope, source: state.players, players: EMPTY });
+  let current = held;
+  if (held.scope !== scope) current = { scope, source: state.players, players: EMPTY };
+  else if (held.source !== state.players) current = { scope, source: state.players, players: mergeSearchMatches(held.players, state.players) };
+  if (current !== held) setHeld(current);
+  return { players: current.players, pending: state.pending, failed: state.failed };
 }

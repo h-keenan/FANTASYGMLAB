@@ -1,4 +1,4 @@
-import React, { forwardRef } from 'react';
+import React, { forwardRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
@@ -6,6 +6,7 @@ import { haptic } from '../lib/haptic';
 import type { HapticIntent } from '../lib/hapticCore';
 import { PRESS, REDUCED_FADE_MS, SPRING, pressFeedback } from '../lib/motion';
 import { pressHaptic } from '../lib/pressHaptics';
+import { MIN_TARGET, minHitSlop } from '../lib/minHitSlop';
 
 /**
  * THE tappable (twin of web-next's global press rule, lib/motion.ts PRESS): a drop-in for TouchableOpacity that shows the one
@@ -38,8 +39,12 @@ export interface PressableScaleProps extends Omit<PressableProps, 'style'> {
   haptic?: HapticIntent | false;
 }
 
-const PressableScale = forwardRef<View, PressableScaleProps>(function PressableScale({ style, pressFeedback: feedback = true, haptic: hapticProp, disabled, onPress, onPressIn, onPressOut, ...rest }, ref) {
+const PressableScale = forwardRef<View, PressableScaleProps>(function PressableScale({ style, pressFeedback: feedback = true, haptic: hapticProp, disabled, onPress, onPressIn, onPressOut, onLayout, hitSlop, ...rest }, ref) {
   ensureReducedMotionWatch();
+  // Every control reaches a 44pt target: a small one grows its hit area (not its look) once its size is known.
+  // Only the size of a control that is too small is kept, so rows and full-size buttons never render a second time.
+  const [small, setSmall] = useState<{ w: number; h: number } | null>(null);
+  const slop = small ? minHitSlop(small.w, small.h, hitSlop as never) : (hitSlop as never);
   const intent = pressHaptic({ explicit: hapticProp, role: rest.accessibilityRole ?? rest.role });
   // The press animates (it used to snap): a `snappy` spring to scale .97 / opacity .88 on touch down, back on release.
   // Reduce Motion: no scale and a 120ms opacity fade only (pressFeedback decides the target values).
@@ -79,6 +84,15 @@ const PressableScale = forwardRef<View, PressableScaleProps>(function PressableS
         onPressOut?.(event);
       }}
       style={feedback ? [style, animatedStyle] : style}
+      hitSlop={slop}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setSmall((prev) => {
+          if (width >= MIN_TARGET && height >= MIN_TARGET) return null;
+          return prev && prev.w === width && prev.h === height ? prev : { w: width, h: height };
+        });
+        onLayout?.(event);
+      }}
       {...rest}
     />
   );

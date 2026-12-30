@@ -1,5 +1,6 @@
 "use client";
 
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { PageTitle } from "@/components/PageTitle";
 import { useEffect, useState, type ReactNode } from "react";
@@ -446,7 +447,7 @@ export function CommissionerContent({ leagueId, leagueName, lens }: { leagueId: 
         if (!cancelled) setState({ key, data, error: null });
       })
       .catch((err) => {
-        if (!cancelled) setState({ key, data: null, error: err instanceof Error ? err.message : "Could not load League integrity." });
+        if (!cancelled) setState({ key, data: null, error: toUserErrorMessage(err, "Could not load League integrity.") });
       });
     return () => {
       cancelled = true;

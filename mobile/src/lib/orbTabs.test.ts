@@ -1,6 +1,7 @@
 // Run with: node --experimental-strip-types --test src/lib/orbTabs.test.ts
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ALL_ROUTES } from '../navigation/routeTable.ts';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +27,7 @@ test('every tab opens a registered route, with a param the route accepts', () =>
     const screen = read('screens', `${SCREEN[parent]}.tsx`);
     for (const tab of tabs) {
       const route = tab.route ?? parent;
-      assert.match(navigator, new RegExp(`AppStack\\.Screen\\s+name="${route}"`), `${parent} > ${tab.label}`);
+      assert.ok(ALL_ROUTES.includes(route), `${parent} > ${tab.label}`);
       const decl = navigator.match(new RegExp(`^  ${route}: ([^\\n]*(?:\\n(?!  \\w+:)[^\\n]*)*)`, 'm'));
       assert.ok(decl, `${route} param list`);
       for (const [key, value] of Object.entries(tab.params ?? {})) {
@@ -95,7 +96,7 @@ test('every catalog page has an app route registered in the navigator and an orb
   for (const page of NAV_PAGES) {
     const route = ROUTE_BY_PAGE[page.key];
     assert.ok(route, `${page.key} has a route`);
-    assert.match(navigator, new RegExp(`AppStack\\.Screen\\s+name="${route}"`), `${page.key} -> ${route}`);
+    assert.ok(ALL_ROUTES.includes(route), `${page.key} -> ${route}`);
     assert.ok(orb.includes(`'${page.key}':`) || orb.includes(`  ${page.key}:`), `${page.key} has an orb icon`);
   }
 });

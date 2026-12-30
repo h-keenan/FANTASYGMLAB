@@ -6,6 +6,8 @@ import {
   biggestNeedPosition,
   clockExpired,
   clockSecondsLeft,
+  clockStartAfterReturn,
+  SIM_RETURN_GRACE_SECONDS,
   clockText,
   livePreviewPick,
   shouldAutoDraftNow,
@@ -115,5 +117,13 @@ describe("copy lint", () => {
   });
   it("names the two modes", () => {
     expect(AUTO_DRAFT_MODES.map((m) => m.label)).toEqual(["Best for my team", "Best value"]);
+  });
+});
+
+describe("clockStartAfterReturn", () => {
+  it("leaves a fair grace after the tab was away", () => {
+    expect(clockStartAfterReturn(0, 10_000)).toBe(0);
+    expect(clockSecondsLeft(clockStartAfterReturn(0, 200_000), 200_000)).toBe(SIM_RETURN_GRACE_SECONDS);
+    expect(clockSecondsLeft(clockStartAfterReturn(0, 80_000), 80_000)).toBe(SIM_RETURN_GRACE_SECONDS);
   });
 });

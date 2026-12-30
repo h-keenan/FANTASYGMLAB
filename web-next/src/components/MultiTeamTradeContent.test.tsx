@@ -13,7 +13,7 @@ vi.mock("@/lib/api", async () => {
 vi.mock("@/lib/shareCard/clientRender", () => ({ renderMultiTradeCardBlob: vi.fn() }));
 vi.mock("@/lib/leaguePlayerSearch", async () => {
   const actual = await vi.importActual<typeof import("@/lib/leaguePlayerSearch")>("@/lib/leaguePlayerSearch");
-  return { ...actual, useLeaguePlayerSearch: () => [] };
+  return { ...actual, useAccumulatedPlayerSearch: () => ({ players: [], pending: false, failed: false }) };
 });
 
 const post = api.postMultiTeamTradeAnalyzer as unknown as ReturnType<typeof vi.fn>;

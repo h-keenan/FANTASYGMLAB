@@ -9,6 +9,7 @@ import {
   lobbyCodeReady,
   lobbyCreateBlock,
   lobbyEmptyCopy,
+  lobbyCreateCard,
   lobbyFreeSeasonLine,
   lobbyJoinLink,
   lobbyMembersShown,
@@ -69,6 +70,10 @@ describe("simLobby copy", () => {
     expect(lobbyFreeSeasonLine(options)).toBe("Free season: unused");
     expect(lobbyFreeSeasonLine({ ...options, free_season_used: true })).toBe("Free season: used");
     expect(lobbyFreeSeasonLine({ ...options, is_premium: true })).toBe("Pro");
+    // "Needs Pro" is only said to an account that cannot create.
+    expect(lobbyCreateCard({ ...options, is_premium: true, can_create: true })).toMatchObject({ title: "Create a league", needsPro: false });
+    expect(lobbyCreateCard({ ...options, is_premium: false, can_create: true })).toMatchObject({ title: "Create a league", needsPro: false });
+    expect(lobbyCreateCard({ ...options, is_premium: false, free_season_used: true, can_create: false })).toMatchObject({ title: "Creating a league needs Pro", needsPro: true });
     expect(lobbyCreateBlock("  ")).not.toBeNull();
     expect(lobbyCreateBlock("Sunday Scaries")).toBeNull();
   });

@@ -13,6 +13,8 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export type StatStripItem = {
   label: string;
   icon?: IconName;
+  /** Tint for the icon (web's per-metric snapshot glyph color); defaults to the accent. */
+  iconColor?: string;
   value: string;
   /** Dollar amount that counts up/down (see MetricCard `amount`); `value` remains the text fallback. */
   amount?: number | null;
@@ -45,10 +47,11 @@ export default function DashboardStatRow({ items, style, info, dense = false }: 
         <MetricCard
           label={item.label}
           icon={item.icon}
+          iconColor={item.iconColor}
           value={item.value}
           amount={item.amount}
           valueColor={
-            item.valueColor ?? (item.tone === 'positive' ? colors.successBright : item.tone === 'risk' ? colors.warning : undefined)
+            item.valueColor ?? (item.tone === 'positive' ? colors.successText : item.tone === 'risk' ? colors.warning : undefined)
           }
           fill={item.fill}
           note={item.note}

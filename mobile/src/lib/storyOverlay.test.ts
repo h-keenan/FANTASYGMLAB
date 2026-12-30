@@ -43,7 +43,11 @@ test("the recap never replaces the stage page: both platforms keep it rendered u
     const src = readFileSync(file, "utf8");
     const at = src.indexOf("<SimWeekRecapStory recap={recap}");
     assert.ok(at > 0, file);
-    assert.match(src.slice(at, at + 700), /\{stageBody\}/, file);
+    if (file.startsWith("src/")) {
+      // The app holds the story in its own HoldWhileClosing slot, outside the stage chain: the stage page is rendered whatever the story does.
+      assert.match(src.slice(Math.max(0, at - 400), at), /<HoldWhileClosing>/, file);
+      assert.match(src, /\) : \(\s*stageBody\s*\)\}/, file);
+    } else assert.match(src.slice(at, at + 700), /\{stageBody\}/, file);
     assert.match(src, /const stageBody = \(/, file);
   }
 });

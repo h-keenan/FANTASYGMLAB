@@ -64,7 +64,8 @@ export function SimWeekRecapView({
   onNext: () => void;
   onClose: () => void;
 }) {
-  const names = simTeamNameMap(ctx.game.you ? [{ team_id: ctx.game.you.team_id, name: ctx.game.you.name }] : []);
+  // Your team plus every team the recap's standings name, so a champion that is not you is named.
+  const names = simTeamNameMap([...(ctx.game.you ? [{ team_id: ctx.game.you.team_id, name: ctx.game.you.name }] : []), ...(recap.standings ?? []).map((row) => ({ team_id: row.team_id, name: row.name }))]);
   const game = recap.your_game;
   const youId = ctx.game.you?.team_id;
   const title = recap.kind === "playoff" ? `${simPlayoffRoundLabel(recap.week, ctx.game.settings)} recap` : `Week ${recap.week} recap`;
@@ -288,14 +289,14 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
       <SectionHeading>
         <span className="inline-flex items-center gap-2"><ReviewGlyphChip glyph="rank" tone="accent" size={24} />Final standings</span>
       </SectionHeading>
-      <ol className="flex flex-col gap-2">
-        {view.standings.map((row, i) => (
-          <li key={row.team_id}>
-            <AccentCard accent={row.is_you ? "var(--color-accent)" : simToneColor(simPlayoffOutcomeTone(row.playoff_result))} compact as="div">
+      <AccentCard accent="var(--color-accent)" compact as="div">
+        <ol className="flex flex-col">
+          {view.standings.map((row, i) => (
+            <li key={row.team_id} className="py-2" style={i < view.standings.length - 1 ? { borderBottom: "1px solid var(--color-border-subtle, var(--color-border))" } : undefined}>
               {wide ? (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold break-words min-w-0">{i + 1}. {row.name}{row.is_you ? " (you)" : ""}</span>
+                    <span className={`text-sm break-words min-w-0 ${row.is_you ? "font-bold" : "font-semibold"}`}>{i + 1}. {row.name}{row.is_you ? " (you)" : ""}</span>
                     <span className="text-sm font-bold shrink-0 tabular-nums">{row.wins}-{row.losses}{row.ties ? `-${row.ties}` : ""}</span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
@@ -305,15 +306,15 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
                 </>
               ) : (
                 <div className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 break-words text-sm font-semibold">{i + 1}. {row.name}{row.is_you ? " (you)" : ""}</span>
+                  <span className={`min-w-0 flex-1 break-words text-sm ${row.is_you ? "font-bold" : "font-semibold"}`}>{i + 1}. {row.name}{row.is_you ? " (you)" : ""}</span>
                   <SimToneBadge label={simPlayoffResultLabel(row.playoff_result)} tone={simPlayoffOutcomeTone(row.playoff_result)} />
                   <span className="w-10 shrink-0 text-right text-sm font-bold tabular-nums">{row.wins}-{row.losses}{row.ties ? `-${row.ties}` : ""}</span>
                 </div>
               )}
-            </AccentCard>
-          </li>
-        ))}
-      </ol>
+            </li>
+          ))}
+        </ol>
+      </AccentCard>
     </section>
   );
   return (
@@ -340,7 +341,8 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         </div>
         {view.summaryText ? <p className="text-sm">{view.summaryText}</p> : null}
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={onNewGame}>Play again</Button>
+          {/* One primary action: Play again, on its own row. Everything else is secondary and sits below it. */}
+          <Button fullWidth onClick={onNewGame}>Play again</Button>
           <Button variant="secondary" onClick={onHub}>All games</Button>
           <SimReviewShareButton model={shareModel} sections={sections} gameId={gameId} />
           <SeasonWrappedLauncher label="Season Wrapped" itemId={gameId} variant="secondary" load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />

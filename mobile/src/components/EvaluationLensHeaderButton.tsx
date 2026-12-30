@@ -35,29 +35,47 @@ const LENS_OPTIONS: { value: ValuationLens; label: string; hint: string }[] = [
  * showing this button agrees on the same chosen lens instead of each one
  * defaulting to its own local "Dynasty" guess.
  */
-export default function EvaluationLensHeaderButton({ leagueId, sport }: { leagueId: string; sport?: string | null }) {
+export const LENS_LABELS = LENS_OPTIONS;
+
+export default function EvaluationLensHeaderButton({
+  leagueId,
+  sport,
+  controlled,
+}: {
+  leagueId: string;
+  sport?: string | null;
+  /** Opened from LeagueHeaderMenu: no button of its own. */
+  controlled?: { open: boolean; onClose: () => void };
+}) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { lens, setLens } = useValuationLens(leagueId);
-  const [open, setOpen] = useState(false);
+  const [openLocal, setOpenLocal] = useState(false);
+  const open = controlled ? controlled.open : openLocal;
+  const setOpen = (next: boolean) => {
+    if (controlled && !next) controlled.onClose();
+    else setOpenLocal(next);
+  };
   const current = LENS_OPTIONS.find((option) => option.value === lens);
   // The lens is a football idea: a sport without one omits the control. Football (and old rows with no sport) render exactly as before.
   if (!sportHasLens(headerContextFor(null, sport))) return null;
 
   return (
     <>
-      <PressableScale style={styles.button} onPress={() => setOpen(true)} hitSlop={8}>
-        <AppText style={styles.buttonText} numberOfLines={1}>
-          {current?.label ?? 'Dynasty'}
-        </AppText>
-        <Icon name="chevron-down" size="sm" color={colors.accent} />
-      </PressableScale>
+      {controlled ? null : (
+        <PressableScale style={styles.button} onPress={() => setOpen(true)} hitSlop={8}>
+          <AppText style={styles.buttonText} numberOfLines={1}>
+            {current?.label ?? 'Dynasty'}
+          </AppText>
+          <Icon name="chevron-down" size="sm" color={colors.accent} />
+        </PressableScale>
+      )}
       <SheetModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
           <SwipeDismissCard style={styles.sheet} onDismiss={() => setOpen(false)}>
-            <AppText style={styles.title}>Evaluation Lens</AppText>
+            <AppText style={styles.title}>Value view</AppText>
             <AppText style={styles.subtitle}>
-              Which score field decides value in these trades. It is a second axis from Team Situation, not a replacement for it.
+              How we put a value on players in trade ideas and grades. It is separate from your team direction.
             </AppText>
             {LENS_OPTIONS.map((option) => {
               const active = option.value === lens;

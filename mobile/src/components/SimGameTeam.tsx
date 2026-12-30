@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
+import ProgressiveRows from './ProgressiveRows';
 import PlayerName from './PlayerName';
 import Button from './Button';
 import ListRow from './ListRow';
@@ -25,7 +26,7 @@ import type { SimMoveHandle } from './SimMoveStrip';
 import CompactModule from './CompactModule';
 import { SimTeamProfileHero } from './SimTeamProfileHero';
 import { simBenchParts, simLineupParts } from '../lib/simSummaries';
-import { SimFold, SimPlayerChip, SimPlayerLine, SimRosterLine, SimSectionTitle, SimSheet, SimStat, SimTeamLink, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
+import { SIM_PLAYER_ROW_HEIGHT, SimFold, SimPlayerChip, SimPlayerLine, SimRosterLine, SimSectionTitle, SimSheet, SimStat, SimTeamLink, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import {
@@ -63,6 +64,7 @@ import {
 } from '../lib/simGame';
 import { positionColor, spacing, type ThemeColors, FS } from '../theme';
 import { playerSurname } from '../lib/playerNameDisplay';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 /** Lineup, bench and this week's matchup. Every change saves at once (PUT /lineup). */
@@ -75,6 +77,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [lineup, setLineup] = useState<SimLineupResponse | null>(null);
+  // 'error' with a lineup already loaded is a failed refresh: the lineup stays with a Retry strip; only with none is it the error screen (lib/loadState.ts).
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [pickSlot, setPickSlot] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -192,7 +195,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
       </View>
     );
   }
-  if (state === 'error' || !lineup?.slots) {
+  if (!lineup?.slots) {
     return (
       <ErrorState
         title={SIM_LOAD_ERROR.lineup}
@@ -204,6 +207,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
       />
     );
   }
+  const refreshFailed = state === 'error';
 
   const slots = lineup.slots;
   const bench = lineup.bench ?? [];
@@ -238,6 +242,8 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
           </View>
         </AccentCard>
       ) : null}
+
+      {refreshFailed ? <RefreshFailedStrip onRetry={() => { setState('ready'); setAttempt((n) => n + 1); }} /> : null}
 
       {warnings.length > 0 ? (
         <AccentCard accent={colors.warning} compact>
@@ -439,19 +445,23 @@ export function ClaimSheet({
         {!mustDrop ? (
           <Button size="sm" variant={dropId === '' ? 'primary' : 'secondary'} label="No drop" onPress={() => setDropId('')} style={{ alignSelf: 'flex-start' }} />
         ) : null}
-        {roster.map((p) => (
-          <SimPlayerLine
-            key={p.id}
-            player={p}
-            selected={dropId === p.id}
-            trailing={
-              <>
-                <SimStat label="Proj" value={simProjText(p)} />
-                <Button size="sm" variant={dropId === p.id ? 'primary' : 'secondary'} label={dropId === p.id ? 'Dropping' : 'Drop'} onPress={() => setDropId(dropId === p.id ? '' : p.id)} />
-              </>
-            }
-          />
-        ))}
+        <ProgressiveRows
+          items={roster}
+          rowHeight={SIM_PLAYER_ROW_HEIGHT}
+          renderItem={(p) => (
+            <SimPlayerLine
+              key={p.id}
+              player={p}
+              selected={dropId === p.id}
+              trailing={
+                <>
+                  <SimStat label="Proj" value={simProjText(p)} />
+                  <Button size="sm" variant={dropId === p.id ? 'primary' : 'secondary'} label={dropId === p.id ? 'Dropping' : 'Drop'} onPress={() => setDropId(dropId === p.id ? '' : p.id)} />
+                </>
+              }
+            />
+          )}
+        />
         {eligibleSlots.length > 0 ? (
           <View style={common.tight}>
             <AppText style={common.bodyStrong}>Start him if the claim wins (optional)</AppText>

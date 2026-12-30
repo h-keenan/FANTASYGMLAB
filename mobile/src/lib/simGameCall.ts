@@ -7,6 +7,7 @@
  * the call really succeeded, else null after reporting the gate, so callers
  * just `if (!body) return`. Mirrors web-next/src/lib/useSimGameCall.ts.
  */
+import { simErrorText } from './simErrorText.ts';
 import { simActionFailureMessage, simGameErrorGate, simGameGate, simIsTransientGate, type SimGameDelta, type SimGameEnvelope, type SimGameGate } from './simGame.ts';
 
 export const SIM_CALL_RETRY_MS = 700;
@@ -40,11 +41,7 @@ export async function runSimGameCall<T extends SimGameEnvelope>(fn: () => Promis
     } catch (error) {
       gate = simGameErrorGate(error);
       if (!gate) {
-        const message =
-          error instanceof Error && error.message && !/^Request failed/.test(error.message)
-            ? error.message
-            : 'Something went wrong. Try again.';
-        handlers.onError(message);
+        handlers.onError(simErrorText(error));
         return null;
       }
     }

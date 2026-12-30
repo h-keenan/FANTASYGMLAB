@@ -22,7 +22,7 @@ import { useSavedLeagues } from "@/lib/useSavedLeagues";
  * shows a compact retry row instead of silently vanishing. A brand-new account with no saved league gets the connect / sample-league next step
  * (first-time-user audit 2026-11-17: it used to see only the Pro upsell and no way forward).
  */
-export function PortfolioFreeStanding() {
+export function PortfolioFreeStanding({ noLeagues = false }: { /** The page already knows there are none: show the next step without waiting. */ noLeagues?: boolean } = {}) {
   const { rows, status } = useSavedLeagues(true);
   const first = rows[0] ?? null;
   const [snapshot, setSnapshot] = useState<TeamSnapshot | null>(null);
@@ -43,7 +43,7 @@ export function PortfolioFreeStanding() {
       cancelled = true;
     };
   }, [first, attempt]);
-  if (status === "ready" && !first) {
+  if (noLeagues || (status === "ready" && !first)) {
     return (
       <EmptyState title="No saved league yet" subtitle="Connect a league to see your record and rank here, or look around a sample league first.">
         <div className="mt-2 flex flex-col items-start gap-1">

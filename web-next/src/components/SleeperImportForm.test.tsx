@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SleeperImportForm } from "./SleeperImportForm";
@@ -55,12 +55,21 @@ describe("SleeperImportForm", () => {
     vi.mocked(trackFeatureUse).mockClear();
   });
 
+  it("Back and switching platform keep what was typed", () => {
+    render(<SleeperImportForm onLeagueChosen={vi.fn()} />);
+    openSleeper();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "gm_fan" } });
+    fireEvent.click(screen.getByRole("button", { name: "All platforms" }));
+    openSleeper();
+    expect(screen.getByRole("textbox")).toHaveValue("gm_fan");
+  });
+
   it("always shows an explanation of what Sleeper is, with a link to sleeper.com", () => {
     render(<SleeperImportForm onLeagueChosen={vi.fn()} />);
     openSleeper();
 
     // One trust line up front; the longer explanation is one tap away.
-    expect(screen.getByText(/never ask for your sleeper password/i)).toBeInTheDocument();
+    expect(within(screen.getByTestId("connect-step")).getByText(/never ask for your sleeper password/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /about sleeper/i }));
     expect(screen.getByText(/connects to your existing/i)).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /create a free one at sleeper\.com/i })[0]).toHaveAttribute(
@@ -298,6 +307,32 @@ describe("SleeperImportForm", () => {
 
     await waitFor(() => expect(onLeagueChosen).toHaveBeenCalledWith("league-solo", "Solo League"));
     expect(trackFeatureUse).toHaveBeenCalledWith("league_import_completed", { leagueId: "league-solo", props: { provider: "sleeper" } });
+  });
+
+  it("a single league saves once: the form stays busy until the route changes, so a second tap cannot save it again", async () => {
+    vi.mocked(api.lookupSleeperLeagues).mockResolvedValue({
+      ok: true,
+      status: "ok",
+      username: "someone",
+      leagues: [{ league_id: "league-solo", name: "Solo League", season: "2026", total_rosters: 12 }],
+      message: "",
+    });
+    vi.mocked(api.linkSleeperUsername).mockResolvedValue({ ok: true } as never);
+    vi.mocked(api.saveLeague).mockClear();
+    vi.mocked(api.lookupSleeperLeagues).mockClear();
+    vi.mocked(api.saveLeague).mockResolvedValue({ ok: true, reason: "", cap: 3 });
+    const onLeagueChosen = vi.fn();
+    render(<SleeperImportForm onLeagueChosen={onLeagueChosen} />);
+    openSleeper();
+    fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
+    const connect = screen.getByRole("button", { name: /^connect$/i });
+    fireEvent.click(connect);
+    await waitFor(() => expect(onLeagueChosen).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: /connect/i })).toBeDisabled();
+    fireEvent.submit(screen.getByPlaceholderText("e.g. gridiron_gm").closest("form")!);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(api.saveLeague).toHaveBeenCalledTimes(1);
+    expect(api.lookupSleeperLeagues).toHaveBeenCalledTimes(1);
   });
 
   it("fires league_import_completed with the real leagueId when a league is picked from a multi-league list", async () => {

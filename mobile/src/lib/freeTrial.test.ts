@@ -58,3 +58,50 @@ test('trialEndLabel shows only a future end', () => {
   assert.equal(trialEndLabel('2026-10-20T12:00:00Z', now), '');
   assert.equal(trialEndLabel(null, now), '');
 });
+
+import { resolveEligibility, trialOfferLine, trialStatusFor, trialStatusNote } from './freeTrial.ts';
+
+test('a brand-new Apple ID sees the trial with its length and the price after it', () => {
+  const status = trialStatusFor(IOS_TRIAL, 'eligible', 'ios');
+  assert.equal(status.kind, 'offer');
+  if (status.kind === 'offer') assert.equal(trialOfferLine(status.trial, '$19.99', '/yr'), '3 days free, then $19.99/yr');
+  const week = trialStatusFor({ introPrice: { price: 0, periodUnit: 'WEEK', periodNumberOfUnits: 1 } }, 'eligible', 'ios');
+  if (week.kind === 'offer') assert.equal(trialOfferLine(week.trial, '$4.99', '/mo'), '1 week free, then $4.99/mo');
+});
+
+test('used trial: the plain "already used" line, per store account', () => {
+  assert.deepEqual(trialStatusFor(IOS_TRIAL, 'ineligible', 'ios'), { kind: 'used' });
+  assert.equal(trialStatusNote({ kind: 'used' }, 'ios'), "You've already used the free trial on this Apple ID.");
+  assert.equal(trialStatusNote({ kind: 'used' }, 'android'), "You've already used the free trial on this Google account.");
+});
+
+test('no intro offer on the product is not "used" and says nothing', () => {
+  assert.deepEqual(trialStatusFor(IOS_TRIAL, 'no_offer', 'ios'), { kind: 'none' });
+  assert.deepEqual(trialStatusFor({ introPrice: null }, 'eligible', 'ios'), { kind: 'none' });
+  assert.equal(trialStatusNote({ kind: 'none' }, 'ios'), '');
+});
+
+test('unknown never promises a trial and points at the App Store', () => {
+  assert.equal(freeTrialForUser(IOS_TRIAL, 'unknown', 'ios'), null);
+  assert.deepEqual(trialStatusFor(IOS_TRIAL, 'unknown', 'ios'), { kind: 'check' });
+  assert.deepEqual(trialStatusFor(IOS_TRIAL, undefined, 'ios'), { kind: 'check' });
+  assert.equal(trialStatusNote({ kind: 'check' }, 'ios'), 'The App Store will show if a free trial applies when you subscribe.');
+  assert.equal(freeTrialForUser(IOS_TRIAL, 'no_offer', 'ios'), null);
+});
+
+test('eligibility: unknown is asked again once, a definite answer is kept, a failed read is retried', async () => {
+  const wait = async () => {};
+  let reads = 0;
+  const out = await resolveEligibility(async () => {
+    reads += 1;
+    return reads === 1 ? { a: 'unknown', b: 'ineligible' } : { a: 'eligible', b: 'unknown' };
+  }, wait);
+  assert.equal(reads, 2);
+  assert.deepEqual(out, { a: 'eligible', b: 'ineligible' });
+  let once = 0;
+  await resolveEligibility(async () => { once += 1; return { a: 'eligible' }; }, wait);
+  assert.equal(once, 1);
+  let failing = 0;
+  const recovered = await resolveEligibility(async () => { failing += 1; if (failing === 1) throw new Error('x'); return { a: 'eligible' }; }, wait);
+  assert.deepEqual(recovered, { a: 'eligible' });
+});

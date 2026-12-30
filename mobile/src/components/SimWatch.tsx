@@ -14,9 +14,12 @@ import { Collapse } from './Presence';
 import { SkeletonCard } from './Skeleton';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import type { SimGameCreateBody, SimPos } from '../lib/simGame';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+import ErrorState from './ErrorState';
+import HoldWhileClosing from './HoldWhileClosing';
 import {
   SIM_WATCH_TRADE_OPTIONS,
   SIM_WATCH_WAIVER_OPTIONS,
@@ -33,6 +36,7 @@ import {
   type SimWatchPlayer,
   type SimWatchReport,
   type SimWatchWhatIf,
+  simWatchProgress,
 } from '../lib/simWatch';
 import { normalizeWrappedDeck, type WrappedDeck } from '../lib/wrapped';
 
@@ -54,20 +58,20 @@ export function SimWatchSliders({ waivers, trades, onWaivers, onTrades }: { waiv
   const tradeNote = SIM_WATCH_TRADE_OPTIONS.find((o) => o.value === trades)?.note;
   return (
     <View style={styles.gap} testID="watch-sliders">
-      <View style={styles.card}>
+      <View style={styles.block}>
         <View style={styles.spread}>
           <AppText style={styles.cardTitle}>Lineups</AppText>
           <SimToneBadge label="Always on" tone="success" />
         </View>
         <AppText style={styles.body}>Best projected lineup every week.</AppText>
       </View>
-      <View style={styles.card}>
+      <View style={styles.block}>
         <AppText style={styles.cardTitle}>Waiver activity</AppText>
         <SegmentedTabBar<string> options={SIM_WATCH_WAIVER_OPTIONS.map((o) => ({ key: o.value, label: o.label }))} active={waivers} onChange={onWaivers} />
         {waiverNote ? <AppText style={styles.body}>{waiverNote}</AppText> : null}
         <View style={{ alignSelf: 'flex-start' }}><SimToneBadge label="Need-based" tone="accent" /></View>
       </View>
-      <View style={styles.card}>
+      <View style={styles.block}>
         <AppText style={styles.cardTitle}>Trade activity</AppText>
         <SegmentedTabBar<string> options={SIM_WATCH_TRADE_OPTIONS.map((o) => ({ key: o.value, label: o.label }))} active={trades} onChange={onTrades} />
         {tradeNote ? <AppText style={styles.body}>{tradeNote}</AppText> : null}
@@ -88,6 +92,8 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
   const [speed, setSpeed] = useState('1');
   const speedRef = useRef('1');
   const paused = useRef(false);
+  // Pause answers at once: the button says "Pausing" until the week in flight lands and the loop stops.
+  const [pausing, setPausing] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -98,10 +104,13 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
 
   async function play() {
     paused.current = false;
+    setPausing(false);
     setRunning(true);
     let game = ctx.game;
-    for (let i = 0; i < MAX_WEEKS && !paused.current; i += 1) {
+    for (let i = 0; i < MAX_WEEKS && !paused.current && mounted.current; i += 1) {
       const res = await ctx.call(() => api.advanceSimGame(game.id, game.week));
+      // Left the page (or the game) while a week was playing: stop, and never write that game's answer over whatever is open now.
+      if (!mounted.current) return;
       if (!res?.recap || !res.game) break;
       const recaps = [res.recap, ...(res.also_played ?? [])];
       const added = recaps.map(simWatchPlaybackLine).filter((l): l is SimWatchLine => l !== null);
@@ -117,23 +126,25 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
       const pause = SPEEDS.find((sp) => sp.value === speedRef.current)?.pause ?? 650;
       if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
     }
-    if (mounted.current) setRunning(false);
+    if (mounted.current) {
+      setRunning(false);
+      setPausing(false);
+    }
   }
 
   // The record comes from the same answer as each results row (the game the advance call returned), not from a re-render that may lag it.
   const you = latestYou ?? ctx.game.you;
-  const total = ctx.game.settings.regular_weeks || 14;
+  const progress = simWatchProgress(lines, ctx.game.settings, running);
   const started = lines.length > 0;
   const record = you ? `${you.wins}-${you.losses}${you.ties ? `-${you.ties}` : ''}` : '0-0';
-  const weeksPlayed = Math.min(total, lines.length);
   return (
     <View style={styles.gap} testID="watch-playback">
       <AppText style={styles.label}>{started ? 'WATCHING THE SEASON' : 'DRAFT & WATCH'}</AppText>
-      <AppText style={styles.hero}>{started ? `Week ${Math.min(total, weeksPlayed + (running ? 1 : 0))} of ${total}` : 'Your draft is in'}</AppText>
+      <AppText style={styles.hero}>{started ? progress.heading : 'Your draft is in'}</AppText>
       <View style={[styles.card, styles.center]}>
         <AppText style={styles.label}>RECORD</AppText>
         <AppText style={styles.record}>{record}</AppText>
-        <View style={styles.track}><View style={{ height: 8, borderRadius: 4, width: `${(weeksPlayed / total) * 100}%`, backgroundColor: colors.accent }} /></View>
+        <View style={styles.track}><View style={{ height: 8, borderRadius: 4, width: `${progress.fraction * 100}%`, backgroundColor: colors.accent }} /></View>
         <SegmentedTabBar<string>
           options={SPEEDS.map((sp) => ({ key: sp.value, label: sp.label }))}
           active={speed}
@@ -171,7 +182,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
           ))}
         </View>
       ) : null}
-      {running ? <Button label="Pause" variant="secondary" onPress={() => { paused.current = true; }} /> : <Button label={started ? 'Keep going' : 'Sim the season'} onPress={() => void play()} />}
+      {running ? <Button label={pausing ? 'Pausing after this week' : 'Pause'} variant="secondary" disabled={pausing} onPress={() => { paused.current = true; setPausing(true); }} /> : <Button label={started ? 'Keep going' : 'Sim the season'} onPress={() => void play()} />}
     </View>
   );
 }
@@ -180,7 +191,7 @@ function GradeChip({ grade, colors }: { grade: string; colors: ThemeColors }) {
   const good = /^[AB]/.test(grade);
   const color = good ? colors.success : colors.textSecondary;
   return (
-    <View style={{ minWidth: 40, height: 40, paddingHorizontal: 12, borderRadius: 20, borderWidth: 2, borderColor: good ? colors.success : colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ minWidth: 40, height: 40, paddingHorizontal: spacing.md, borderRadius: radii.lg, borderWidth: 2, borderColor: good ? colors.success : colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
       <AppText style={{ color, fontSize: FS.titleSm, fontWeight: '800' }}>{grade}</AppText>
     </View>
   );
@@ -214,6 +225,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
   const [planFromReport, setPlanFromReport] = useState<boolean | null>(null);
   const isPro = planFromReport ?? ctx.preview == null;
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [story, setStory] = useState(true);
   useEffect(() => {
     let cancelled = false;
@@ -232,7 +244,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
     return () => {
       cancelled = true;
     };
-  }, [ctx.gameId]);
+  }, [ctx.gameId, attempt]);
 
   const deck: WrappedDeck | null = useMemo(
     () => (report ? normalizeWrappedDeck({ kind: 'sim', partial: false, season_label: 'Draft & Watch', team_name: ctx.game.you?.name ?? '', cards: report.cards }) : null),
@@ -241,8 +253,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
 
   const rerun = (same: boolean) => onStartGame(simWatchRerunBody(ctx.game.settings, same) as SimGameCreateBody);
   const goPro = () => {
-    setStory(false);
-    navigation.navigate('Paywall');
+    closeOverlaysThen(() => navigation.navigate('Paywall'));
   };
   const actions = (
     <>
@@ -265,7 +276,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
     // The report could not be read or parsed: say so, and keep the next-run actions (the Pro upsell for Free) instead of a blank.
     return (
       <View style={styles.gap} testID="watch-report-error">
-        <AppText style={styles.muted}>Your season is saved, but the report card could not load. Try again in a moment.</AppText>
+        <ErrorState compact title="The report card did not load" message="Your season is saved." onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} />
         {actions}
         <Button label="All games" variant="ghost" onPress={onHub} />
       </View>
@@ -322,7 +333,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
         {actions}
         <Button label="All games" variant="ghost" onPress={onHub} />
       </View>
-      {deck && story ? <SeasonWrapped deck={deck} visible onClose={() => setStory(false)} lastFooter={actions} /> : null}
+      <HoldWhileClosing>{deck && story ? <SeasonWrapped deck={deck} visible onClose={() => setStory(false)} lastFooter={actions} /> : null}</HoldWhileClosing>
     </View>
   );
 }
@@ -335,6 +346,8 @@ function createStyles(colors: ThemeColors) {
     spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' },
     gradeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    // A settings block inside the setup card: a divider, not a card of its own (no card inside a card).
+    block: { gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.sm },
     cardTitle: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
     label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1, color: colors.textTertiary },

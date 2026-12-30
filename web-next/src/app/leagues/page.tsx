@@ -23,6 +23,7 @@ import {
 } from "@/lib/portfolioSnapshot";
 import { useDelayedFlag } from "@/lib/useDelayedFlag";
 import { ErrorState } from "@/components/ErrorState";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { LoadingScreen } from "@/components/LoadingScreen";
 
 const PORTFOLIO_LENS = "Dynasty";
@@ -65,6 +66,8 @@ export default function LeaguesHomePage() {
   // See ErrorState.tsx — bumped by "Try again" so a Safari-backgrounded
   // timeout has a real way back instead of a dead page.
   const [retryToken, setRetryToken] = useState(0);
+  // A failed refresh with a saved list on screen keeps the list and says so (lib/loadState.ts), with Retry.
+  const [refreshFailed, setRefreshFailed] = useState(false);
 
   useEffect(() => {
     if (authLoading) return;
@@ -111,6 +114,7 @@ export default function LeaguesHomePage() {
         if (cancelled) return;
         setIndex(result);
         setError(null);
+        setRefreshFailed(false);
         const savedLeagues = result.is_premium ? result.saved_leagues ?? [] : [];
         const plan = planFromSnapshot(snapshot, savedLeagues.map((league) => league.league_id), Date.now());
         shownIndex = result;
@@ -138,7 +142,9 @@ export default function LeaguesHomePage() {
       })
       .catch((err) => {
         // A failed refresh never takes the stale Portfolio off screen.
-        if (!cancelled && !snapshot) setError(err instanceof Error ? err.message : "Could not load your leagues.");
+        if (cancelled) return;
+        if (snapshot) setRefreshFailed(true);
+        else setError(err instanceof Error ? err.message : "Could not load your leagues.");
       });
 
     return () => {
@@ -176,6 +182,16 @@ export default function LeaguesHomePage() {
   const composed = composePortfolio(index, leagueStates);
   return (
     <PortfolioContent
+      refreshStrip={
+        refreshFailed ? (
+          <RefreshFailedStrip
+            onRetry={() => {
+              setRefreshFailed(false);
+              setRetryToken((token) => token + 1);
+            }}
+          />
+        ) : null
+      }
       data={composed.response}
       order={composed.order}
       pending={composed.pending}
@@ -184,6 +200,7 @@ export default function LeaguesHomePage() {
       onNearEnd={releaseMoreLeagues}
       windowSize={windowSize}
       archivedLeagues={index.archived_leagues}
+      savedLeagueCount={index.saved_leagues?.length}
       onArchiveChange={({ kind, needsReload }) => {
         // The saved snapshot would repaint a stale league on the next visit; the next index read is the truth.
         writePortfolioSnapshot(safeLocalStorage(), userId, PORTFOLIO_LENS, null);

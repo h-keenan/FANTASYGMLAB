@@ -1,5 +1,6 @@
 "use client";
 
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { toneColorVar } from "@/lib/verdictToneCss";
 import { useEffect, useState } from "react";
 
@@ -365,7 +366,7 @@ export function HistoryTab({
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Could not load League History.");
+        setError(toUserErrorMessage(err, "Could not load League History."));
       });
     return () => {
       cancelled = true;

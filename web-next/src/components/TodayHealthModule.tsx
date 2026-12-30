@@ -3,6 +3,8 @@
 import type { TeamSnapshot } from "@/lib/api";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { PlayerListRow } from "@/components/PlayerListRow";
+import { usePlayerOpener } from "@/components/ui/PlayerOpenContext";
+import { canOpenPlayer } from "@/lib/playerTap";
 import { injuryChipView } from "@/lib/injuryChip";
 import { TEAM_HEALTH_COPY, hasHealthContext, injuryImpactContextLine, teamHealthKeyInjuries, teamHealthTitle } from "@/lib/teamHealthView";
 
@@ -11,6 +13,7 @@ import { TEAM_HEALTH_COPY, hasHealthContext, injuryImpactContextLine, teamHealth
  * wording as the app's TeamHealthContextBlock (lib/teamHealthView.ts twin). Compact; taps open the detail.
  */
 export function TodayHealthModule({ snapshot }: { snapshot: TeamSnapshot | null | undefined }) {
+  const openPlayer = usePlayerOpener();
   if (!snapshot || !hasHealthContext(snapshot)) return null;
   const players = snapshot.top_injury_impact_players ?? [];
   const keyInjuries = teamHealthKeyInjuries(snapshot);
@@ -46,6 +49,8 @@ export function TodayHealthModule({ snapshot }: { snapshot: TeamSnapshot | null 
                     meta={[{ key: "team", text: p.team }, { key: "why", text: injuryImpactContextLine(p) }].filter((m) => m.text)}
                     chip={chip ? { label: chip.statusLabel, tone: chip.tone } : null}
                     hurt={Boolean(chip)}
+                    // The row opens the player like the avatar does elsewhere; a row with no id stays plain.
+                    onOpen={canOpenPlayer({ id: p.player_id, name: p.name }) ? () => openPlayer?.({ id: p.player_id, name: p.name, position: p.position, team: p.team }) : undefined}
                   />
                 );
               })}

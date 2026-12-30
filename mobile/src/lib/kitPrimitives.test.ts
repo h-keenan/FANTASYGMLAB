@@ -59,7 +59,8 @@ test('ListRow: 44pt, tappable row is a labelled button with a chevron, money ton
   assert.match(src, /minHeight: KIT_MIN_TARGET/);
   assert.match(src, /accessibilityRole="button"/);
   assert.match(src, /accessibilityLabel=\{accessibilityLabel \?\? listRowSpoken/);
-  assert.match(src, /chevron \?\? Boolean\(onPress\)/);
+  // a tappable row shows the chevron unless it carries its own end action (a Claim button) or chevron={false}
+  assert.match(src, /chevron \?\? \(Boolean\(onPress\) && !action\)/);
   assert.match(src, /money: \{ color: colors\.success \}/);
   assert.match(src, /importantForAccessibility="no-hide-descendants"/);
   assert.doesNotMatch(src, /danger/i);

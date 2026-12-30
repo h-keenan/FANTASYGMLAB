@@ -1,4 +1,7 @@
+import { leaguePlatformName } from '../lib/leaguePlatform';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { matchupReasonMessage } from '../lib/notReadyPages';
+import { useValuationLens } from '../context/ValuationLensContext';
 import { CaveatChip, WeatherNoteLine } from '../components/CaveatChip';
 import { edgeCountsLine, imputedCaveat, lineupBasisLine, weatherNote } from '../lib/computedSurface';
 import { AppState, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -10,7 +13,7 @@ import TickNumber from '../components/TickNumber';
 import { HeroEnter } from '../components/Enter';
 import PageStatusLine from '../components/PageStatusLine';
 import ErrorState from '../components/ErrorState';
-import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,9 +23,7 @@ import Button from '../components/Button';
 import InfoMark from '../components/InfoMark';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import EmptyState from '../components/EmptyState';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import PageFamilyTabs from '../components/PageFamilyTabs';
 import { SkeletonPage } from '../components/Skeleton';
 import { PlannerBar, SwapSheet, useLineupPlanner } from '../components/MatchupPlanner';
@@ -30,14 +31,18 @@ import GuillotineCard from '../components/GuillotineCard';
 import GridBackground from '../components/GridBackground';
 import { ComparisonHeader, SlotList } from '../components/MatchupLineup';
 import { PlayerCard } from '../components/PlayerCardKit';
+import { shouldRefetchOnFocus } from '../lib/focusRefetch';
+import { usePullRefresh } from '../lib/usePullRefresh';
 import { feedKey, liveFeedStore } from '../lib/liveFeed';
 import { playerCardFromStarter } from '../lib/playerCard';
 import PositionBadge from '../components/PositionBadge';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import DashboardStatRow from '../components/DashboardStatRow';
 import CompactModule from '../components/CompactModule';
+import AfterFirstPaint from '../components/AfterFirstPaint';
 import { MatchupHeroCard, type MatchupLiveSections } from '../components/MatchupModule';
 import { liveGamesFromStarters, mergeLivePlays } from '../lib/matchupLive';
+import { playersLeftFromMatchup } from '../lib/matchupPlayersLeft';
 import type { MatchupSwingPlayer } from '../lib/matchupModules';
 import { bandColor } from '../lib/verdictToneTheme';
 import { edgeChips, insightsParts, insightsValue, lineupParts, lineupValue, matchupCardModel, matchupSwingPlayers, movesParts, movesValue, swingInputsFromMatchup, teamsValuesParts, teamsValuesValue } from '../lib/matchupModules';
@@ -88,7 +93,8 @@ import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { matchupByeMessage } from '../lib/playoffBracket';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
@@ -106,19 +112,14 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Matchup'>;
  * every number for an edited lineup comes from POST .../matchup/what-if.
  */
 
-const NOT_READY_MESSAGES: Record<string, string> = {
-  no_sleeper_username_linked:
-    'Link your Sleeper username on the web app first. The matchup view needs to know which roster is yours.',
-  sleeper_user_not_found: "Couldn't find that Sleeper account. Double-check the linked username on the web app.",
-  not_a_member_of_league: "You don't appear to own a team in this league.",
-  empty_roster: "This roster doesn't have any players yet.",
-  no_player_data: "Player data isn't available right now. Try again in a bit.",
+// Reasons that are specific to the matchup read; the link, empty roster and no player data reasons come from lib/notReadyMessages.ts.
+const matchupOnlyMessages = (platform: string): Record<string, string> => ({
   no_current_week: "This league hasn't started a week yet.",
-  no_matchup_data: "Sleeper doesn't have matchups posted for this week yet.",
+  no_matchup_data: `${platform} doesn't have matchups posted for this week yet.`,
   roster_not_in_matchups: "Your roster isn't in this week's matchup list.",
   bye_week: "You're not paired against anyone this week.",
   opponent_roster_missing: "Couldn't load your opponent's roster right now. Try again in a bit.",
-};
+});
 
 const MOVES_PREVIEW_COUNT = 3;
 
@@ -160,7 +161,10 @@ export default function MatchupScreen({ route, navigation }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName } = route.params;
   const queryClient = useQueryClient();
-  const isRestoring = useIsRestoring();
+  const isRestoringCache = useIsRestoring();
+  // The league's valuation lens: every read here sends it and carries it in its cache key, and none starts until it is known (no Dynasty flash in a redraft league).
+  const { lens, lensReady } = useValuationLens(leagueId);
+  const isRestoring = isRestoringCache || !lensReady;
   // Shares its cache entry with DashboardScreen's own matchup fetch.
   // Live scores: while the server says games are live (`live`/`poll_after_seconds`) and
   // this screen is focused + the app foregrounded, refetch every 30-60 s (React Query also
@@ -168,14 +172,16 @@ export default function MatchupScreen({ route, navigation }: Props) {
   // cache paints first, then staleTime 0 while live forces the revalidation.
   const isFocused = useIsFocused();
   const scrollRef = useRef<ScrollView>(null);
+  // Matchup is a kept-alive tab root: tapping its tab again scrolls to the top (the tab's stack pops to this page first).
+  useScrollToTop(scrollRef);
   const lineupY = useRef(0);
   const failures = useRef(0);
   const retryAfter = useRef<number | undefined>(undefined);
   const matchupQuery = useQuery({
-    queryKey: queryKeys.matchup(leagueId),
+    queryKey: queryKeys.matchup(leagueId, lens),
     queryFn: async () => {
       try {
-        const result = await api.getLeagueMatchup(leagueId);
+        const result = await api.getLeagueMatchup(leagueId, { lens });
         // Derive Live feed events from consecutive polls (in-memory, per matchup).
         liveFeedStore.ingest(feedKey(leagueId, result.week), result, Date.now());
         failures.current = 0;
@@ -195,20 +201,25 @@ export default function MatchupScreen({ route, navigation }: Props) {
         : false,
     refetchIntervalInBackground: false,
   });
+  const pull = usePullRefresh(() => Promise.all([matchupQuery.refetch(), guillotineQuery.refetch()]));
   const [nowMs, setNowMs] = useState(() => Date.now());
+  // The tab stays mounted while another tab is open: a hidden Matchup keeps no clock and no foreground refetch (the focus effect below
+  // refreshes it when it comes back).
   useEffect(() => {
+    if (!isFocused) return undefined;
+    setNowMs(Date.now());
     const tick = setInterval(() => setNowMs(Date.now()), 5000);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void queryClient.invalidateQueries({ queryKey: queryKeys.matchup(leagueId) });
+      if (state === 'active') void queryClient.invalidateQueries({ queryKey: queryKeys.matchup(leagueId, lens) });
     });
     return () => {
       clearInterval(tick);
       sub.remove();
     };
-  }, [queryClient, leagueId]);
+  }, [queryClient, leagueId, lens, isFocused]);
   const guillotineQuery = useQuery({
-    queryKey: queryKeys.guillotine(leagueId),
-    queryFn: () => api.getLeagueGuillotine(leagueId),
+    queryKey: queryKeys.guillotine(leagueId, lens),
+    queryFn: () => api.getLeagueGuillotine(leagueId, { lens }),
     enabled: !isRestoring,
   });
   const guillotine = guillotineQuery.data?.is_guillotine ? guillotineQuery.data : null;
@@ -222,36 +233,46 @@ export default function MatchupScreen({ route, navigation }: Props) {
   const [tab, setTab] = useState<MatchupTab>('compare');
   const planner = useLineupPlanner(leagueId, matchupQuery.data ?? ({ best_ball: true } as MatchupResponse));
   const edited = planner.plan?.result;
-  // Today's "Swap" / "Fix all" open this screen with the planner already on that move (route params plan/out/in).
-  const autoPlanned = useRef(false);
-  const planRequest = parseMatchupPlan({ plan: route.params.plan, out: route.params.out, in: route.params.in });
+  // Today's "Swap" / "Fix all" open this screen with the planner already on that move (route params plan/out/in). The tab stays mounted,
+  // so a later open with new params must apply too: each params object is handled once, as soon as the matchup is ready.
+  const handledParams = useRef<object | null>(null);
+  const routeParams = route.params;
   useEffect(() => {
-    if (autoPlanned.current || !planRequest || !matchup || !matchup.ok || !matchup.my_team) return;
-    autoPlanned.current = true;
+    if (handledParams.current === routeParams) return;
+    const planRequest = parseMatchupPlan({ plan: routeParams.plan, out: routeParams.out, in: routeParams.in });
+    if (!planRequest) {
+      handledParams.current = routeParams;
+      return;
+    }
+    if (!matchup || !matchup.ok || !matchup.my_team) return;
+    handledParams.current = routeParams;
     const source = planRequest.kind === 'swap' && matchup.my_team.has_live_data ? 'actual' : 'suggested';
     setTab('compare');
     setView(source);
     planner.start(source, planRequest.kind === 'swap' && source === 'actual' ? { out: planRequest.out, in: planRequest.in } : undefined);
-  }, [planRequest, matchup, planner]);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [routeParams, matchup, planner]);
 
   useScreenHeaderTitle(navigation, 'Matchup', leagueName);
 
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
       ),
     });
   }, [navigation, leagueId, styles]);
 
   useFocusEffect(
     useCallback(() => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.matchup(leagueId) });
-    }, [queryClient, leagueId]),
+      // Only what is past its freshness window (30 s, none while live), invalidated, or failed: a plain invalidate refired the read on every tab return.
+      if (!lensReady) return;
+      const queryKey = queryKeys.matchup(leagueId, lens);
+      const live = queryClient.getQueryData<{ live?: boolean }>(queryKey)?.live === true;
+      if (shouldRefetchOnFocus(queryClient.getQueryState(queryKey), Date.now(), live ? 0 : 30_000)) {
+        void queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
+      }
+    }, [queryClient, leagueId, lens, lensReady]),
   );
 
   if (loading) {
@@ -272,8 +293,10 @@ export default function MatchupScreen({ route, navigation }: Props) {
       <View style={styles.root}>
         <GridBackground />
         <ScrollView {...FOOTER_SCROLL}
+          ref={scrollRef}
           style={styles.container}
           contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
+          refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
         >
         <PageFamilyTabs family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} padded={false} />
           <PageStatusLine context={guillotine.week != null ? <AppText style={styles.weekLabel}>Week {guillotine.week}</AppText> : null} testID="matchup-status-line" />
@@ -284,6 +307,8 @@ export default function MatchupScreen({ route, navigation }: Props) {
   }
 
   if (!matchup || !matchup.my_team || !matchup.opponent || !matchup.comparison) {
+    // A guillotine league has no head-to-head, so this empty state is only true once the guillotine read has said it is not one.
+    if (guillotineQuery.isPending) return <SkeletonPage label="Matchup" layout="detail" family="team" topInset={headerHeight} />;
     const reason = matchup?.reason ?? '';
     const next = matchupNextAction(reason);
     const onNext = () => {
@@ -298,7 +323,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
           title={
             reason === 'bye_week'
               ? matchupByeMessage(matchup?.playoff_bracket)
-              : (NOT_READY_MESSAGES[reason] ?? "Couldn't build this week's matchup for this league yet.")
+              : (matchupReasonMessage(reason) ?? matchupOnlyMessages(leaguePlatformName(leagueId))[reason] ?? "Couldn't build this week's matchup for this league yet.")
           }
           subtitle={next.subtitle}
           actionLabel={matchupActionLabel(next.action)}
@@ -360,10 +385,11 @@ export default function MatchupScreen({ route, navigation }: Props) {
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
         refreshControl={
-          <RefreshControl refreshing={matchupQuery.isRefetching} onRefresh={() => void matchupQuery.refetch()} />
+          <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />
         }
       >
         <PageFamilyTabs family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} padded={false} />
+        {matchupQuery.isRefetchError ? <RefreshFailedStrip onRetry={pull.onRefresh} /> : null}
         {matchup.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={matchup.sleeper_data_as_of} /> : null}
         <View style={styles.titleRow} testID="matchup-title-row">
           <LargeTitle>{MATCHUP_COPY.title}</LargeTitle>
@@ -447,6 +473,8 @@ export default function MatchupScreen({ route, navigation }: Props) {
             }
           />
         ) : null}
+        {/* The lineup table and insights are the bulk of this page's first render: they mount after the page has painted and slid in (components/AfterFirstPaint). */}
+        <AfterFirstPaint stage={1} minHeight={520}>
         <View onLayout={(e) => { lineupY.current = e.nativeEvent.layout.y; }}>
         <LineupComparison
           matchup={matchup}
@@ -458,7 +486,8 @@ export default function MatchupScreen({ route, navigation }: Props) {
           ageSeconds={matchup.as_of_age_seconds != null ? dataAgeSeconds(matchup.as_of_age_seconds, matchupQuery.dataUpdatedAt, nowMs) : null}
         />
         </View>
-        <Insights matchup={shown} />
+        <Insights matchup={shown} platform={leaguePlatformName(leagueId)} />
+        </AfterFirstPaint>
           </>
         ) : null}
         {planner.sheet && planner.plan ? (
@@ -480,6 +509,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
         ) : (
           <SuggestedMoves matchup={matchup} leagueId={leagueId} leagueName={leagueName} />
         )}
+        <AfterFirstPaint stage={2}>
         <PageStatusLine
           context={
             null
@@ -496,6 +526,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
         />
         <NextSteps title="Fix a weak spot" steps={['waivers', 'trade-hub', 'my-team']} leagueId={leagueId} leagueName={leagueName} />
         <ValuesCredit />
+        </AfterFirstPaint>
       </ScrollView>
     </View>
   );
@@ -615,6 +646,7 @@ function MatchupHero({
         ageSeconds: ageSeconds ?? null,
         projectedLine: null,
         playersLeft: hasKickedOff(matchup) ? playersLeft : null,
+        left: playersLeftFromMatchup(mine, opponent),
         projected: myProjected != null && opponentProjected != null ? { mine: myProjected.toFixed(1), opponent: opponentProjected.toFixed(1) } : null,
       }
     : undefined;
@@ -699,15 +731,18 @@ function TeamsValues({
       <DashboardStatRow
         style={{ marginBottom: 0 }}
         items={[
-          { label: 'Your value', value: formatSeasonValue(comparison.my_season_value) },
+          { label: 'Your value', icon: 'american-football-outline', iconColor: colors.success, value: formatSeasonValue(comparison.my_season_value) },
           {
             label: 'Proj margin',
+            icon: 'trophy-outline',
             value: margin != null ? formatSigned(margin) : 'n/a',
             tone: margin != null && signedTone(margin) === 'positive' ? 'positive' : undefined,
           },
-          { label: 'Their value', value: formatSeasonValue(comparison.opponent_season_value) },
+          { label: 'Their value', icon: 'american-football-outline', iconColor: colors.success, value: formatSeasonValue(comparison.opponent_season_value) },
           {
             label: 'Value margin',
+            icon: 'shield-outline',
+            iconColor: colors.violet,
             value: valueMargin,
             tone: comparison.edge === 'you' ? 'positive' : undefined,
           },
@@ -717,7 +752,7 @@ function TeamsValues({
   );
 }
 
-function Insights({ matchup }: { matchup: MatchupResponse }) {
+function Insights({ matchup, platform }: { matchup: MatchupResponse; platform: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const verdict = matchupVerdict(matchup);
@@ -726,9 +761,9 @@ function Insights({ matchup }: { matchup: MatchupResponse }) {
   const explanation = edgeExplanation(edges);
   const basis = actualEdges
     ? hasKickedOff(matchup)
-      ? 'Position edges: your Sleeper lineups, real points for started games plus projections.'
-      : 'Position edges: this week’s projections for your Sleeper lineups.'
-    : 'Position edges: projections for each team’s suggested lineup (Sleeper lineups aren’t posted yet).';
+      ? `Position edges: your ${platform} lineups, real points for started games plus projections.`
+      : `Position edges: this week’s projections for your ${platform} lineups.`
+    : `Position edges: projections for each team’s suggested lineup (${platform} lineups aren’t posted yet).`;
   return (
     <CompactModule
       id="matchup.insights"
@@ -818,12 +853,13 @@ function LineupComparison({
     : lineupComparisonRows(mine.starters, opponent.starters)), [plan, actual, mine, opponent, matchup]);
   const slots = useMemo(() => compareLineupSlots(rows), [rows]);
   const [sort, setSort] = useState<SlotSortMode>('lineup');
+  const platform = leaguePlatformName(leagueId);
   const caption =
     (plan
-      ? 'Tap one of your players to see who could take the slot. A planner only: make the final change in Sleeper.'
+      ? `Tap one of your players to see who could take the slot. A planner only: make the final change in ${platform}.`
       : actual
-      ? 'Lineups as set in Sleeper.'
-      : 'Our best lineup for each team, run the same way for both sides. A planner only: set your lineup in Sleeper.') +
+      ? `Lineups as set in ${platform}.`
+      : `Our best lineup for each team, run the same way for both sides. A planner only: set your lineup in ${platform}.`) +
     (hasKickedOff(matchup)
       ? ' Started games show real points; the rest show projections.'
       : ' Numbers are this week’s projections.');
@@ -877,7 +913,7 @@ function LineupComparison({
       )}
       {rows.length === 0 ? (
         <AppText style={styles.emptyNote}>
-          {actual ? 'Sleeper hasn’t posted lineups for this week yet.' : 'No startable players on either roster right now.'}
+          {actual ? `${platform} hasn’t posted lineups for this week yet.` : 'No startable players on either roster right now.'}
         </AppText>
       ) : (
         <View style={{ gap: spacing.md }}>
@@ -929,7 +965,7 @@ function MoveCard({ move, slotLabel, leagueId, leagueName }: { move: MatchupSugg
       <View style={styles.moveBody}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
           <PositionBadge position={move.slot} label={slotLabel} />
-          <AppText style={{ color: colors.successBright, fontSize: FS.label, fontWeight: '700' }}>{MATCHUP_COPY.start}</AppText>
+          <AppText style={{ color: colors.successText, fontSize: FS.label, fontWeight: '700' }}>{MATCHUP_COPY.start}</AppText>
         </View>
         <PlayerCard
           variant="compact"
@@ -1024,7 +1060,7 @@ function MoveCard({ move, slotLabel, leagueId, leagueName }: { move: MatchupSugg
           {move.range.lean.why}
         </AppText>
       ) : null}
-      <PressableScale onPress={() => setShowRange((open) => !open)} accessibilityRole="button" accessibilityState={{ expanded: showRange }}>
+      <PressableScale onPress={() => setShowRange((open) => !open)} hitSlop={LINK_HIT_SLOP} accessibilityRole="button" accessibilityState={{ expanded: showRange }}>
         <AppText style={styles.rangeToggle}>{showRange ? 'Hide weekly range' : 'Weekly range'}</AppText>
       </PressableScale>
       {showRange ? (
@@ -1049,6 +1085,7 @@ function SuggestedMoves({ matchup, leagueId, leagueName }: { matchup: MatchupRes
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [expanded, setExpanded] = useState(false);
+  const platform = leaguePlatformName(leagueId);
   const moves = matchup.suggested_moves ?? null;
   const actualStarters = matchup.my_team?.real_starters ?? [];
   const shown = moves ? (expanded ? moves : moves.slice(0, MOVES_PREVIEW_COUNT)) : [];
@@ -1067,15 +1104,10 @@ function SuggestedMoves({ matchup, leagueId, leagueName }: { matchup: MatchupRes
       parts={movesParts(moves ? moves.map((m) => ({ startName: m.start.name ?? 'player', gain: m.gain ?? null })) : null)}
     >
       <View style={{ gap: spacing.sm }}>
-      {hasMore ? (
-        <PressableScale onPress={() => setExpanded((value) => !value)} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
-          <AppText style={styles.viewAll}>{expanded ? 'Show fewer' : `View all (${moves!.length})`}</AppText>
-        </PressableScale>
-      ) : null}
       {moves === null ? (
-        <AppText style={styles.emptyNote}>Suggested moves appear once Sleeper has your lineup for this week.</AppText>
+        <AppText style={styles.emptyNote}>Suggested moves appear once {platform} has your lineup for this week.</AppText>
       ) : moves.length === 0 ? (
-        <AppText style={styles.emptyNote}>Your Sleeper lineup already matches our suggested lineup.</AppText>
+        <AppText style={styles.emptyNote}>Your {platform} lineup already matches our suggested lineup.</AppText>
       ) : (
         <View style={styles.moveList}>
           {shown.map((move) => (
@@ -1089,10 +1121,15 @@ function SuggestedMoves({ matchup, leagueId, leagueName }: { matchup: MatchupRes
           ))}
         </View>
       )}
+      {hasMore ? (
+        <PressableScale onPress={() => setExpanded((value) => !value)} hitSlop={LINK_HIT_SLOP} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+          <AppText style={styles.viewAll}>{expanded ? 'Show fewer' : `View all (${moves!.length})`}</AppText>
+        </PressableScale>
+      ) : null}
       <AppText style={styles.footnote}>{RANGE_CAPTION} Weather shows only when it changes a projection.</AppText>
       <AppText style={styles.footnote}>
         The suggested lineup ranks by this week’s projected points (season-long value only breaks ties or fills in where a projection is missing); gains are projected points. FantasyDesk can’t
-        change your Sleeper lineup, so make any swap in Sleeper.
+        change your {platform} lineup, so make any swap in {platform}.
       </AppText>
       </View>
     </CompactModule>
@@ -1102,7 +1139,7 @@ function SuggestedMoves({ matchup, leagueId, leagueName }: { matchup: MatchupRes
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     edgeChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-    edgeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
+    edgeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: spacing.xs },
     headerButtonRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     root: { flex: 1, backgroundColor: 'transparent' },
     container: { flex: 1, backgroundColor: 'transparent' },
@@ -1114,7 +1151,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.background,
       padding: spacing.xl,
     },
-    error: { color: colors.danger, textAlign: 'center' },
+    error: { color: colors.warning, textAlign: 'center' },
     notice: { color: colors.textSecondary, textAlign: 'center', lineHeight: 20 },
     bestBallNote: { color: colors.textSecondary, lineHeight: 20 },
     weekLabel: { fontSize: FS.body, fontWeight: '700', color: colors.textSecondary },
@@ -1123,8 +1160,8 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: 4,
     },
-    liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.successBright },
-    liveBadgeText: { fontSize: FS.caption, fontWeight: '700', color: colors.successBright },
+    liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.successFill },
+    liveBadgeText: { fontSize: FS.caption, fontWeight: '700', color: colors.successText },
     card: { padding: spacing.lg, gap: spacing.md },
     scoreRow: { flexDirection: 'row', alignItems: 'center' },
     scoreSide: { flex: 1, alignItems: 'center', gap: 2 },
@@ -1189,15 +1226,14 @@ function createStyles(colors: ThemeColors) {
     totalLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4, color: colors.textTertiary },
     totalValue: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     viewAll: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
-    moveList: { gap: spacing.sm },
+    moveList: { gap: 0 },
     moveTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    // A divider list inside the module (no card in a card).
     moveCard: {
       gap: spacing.sm,
-      padding: spacing.sm,
-      borderRadius: radii.md,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      backgroundColor: colors.glass,
+      paddingVertical: spacing.sm,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
     },
     moveSlot: { minWidth: 40, alignItems: 'center' },
     moveBody: { flex: 1, gap: 1, minWidth: 0 },

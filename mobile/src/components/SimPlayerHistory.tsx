@@ -1,7 +1,7 @@
+import { spacing } from '../theme';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import AccentCard from './AccentCard';
 import { SimBadgeChips } from './SimAchievements';
 import { InjuryHistorySection } from './PlayerDepthInjury';
 import { SimPlayerStory } from './SimPlayerStory';
@@ -16,7 +16,8 @@ import { createSimStyles } from './SimGameParts';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
-import { simSeasonText, type SimPlayerHistoryResponse } from '../lib/simGame';
+import { simFetchOnce } from '../lib/simFetchOnce';
+import { simHistoryKindLabel, simSeasonText, type SimPlayerHistoryResponse } from '../lib/simGame';
 import { simDraftSlotText, simHistoryText, simWhenLabel } from '../lib/simHistory';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
@@ -34,7 +35,10 @@ export function SimPlayerHistory({ gameId, playerId }: { gameId: string; playerI
 
   useEffect(() => {
     let cancelled = false;
-    api.getSimPlayerHistory(gameId, playerId).then(
+    // A different team or player starts clean: never the previous one's history under the new name.
+    setData(null);
+    setFailed(false);
+    simFetchOnce(`phist:${gameId}:${playerId}`, () => api.getSimPlayerHistory(gameId, playerId), Date.now(), attempt > 0).then(
       (body) => {
         if (cancelled) return;
         if (body.reason) setFailed(true);
@@ -72,7 +76,7 @@ export function SimPlayerHistory({ gameId, playerId }: { gameId: string; playerI
       {pqvRealWorld(true).showInjuryHistory && data.injuries ? <InjuryHistorySection record={data.injuries} idPrefix="simpqv" /> : null}
       <PqvSection title="Origin">
         {origin ? (
-          <AccentCard accent={colors.accent} compact>
+          <View style={common.stack}>
             <View style={common.row}>
               {origin.team_name ? <SimTeamLogo name={origin.team_name} size='row' /> : null}
               <View style={common.grow}>
@@ -81,7 +85,7 @@ export function SimPlayerHistory({ gameId, playerId }: { gameId: string; playerI
               </View>
             </View>
             <ToneBadge label={simWhenLabel(origin)} color={colors.textSecondary} size="xs" />
-          </AccentCard>
+          </View>
         ) : (
           <AppText style={common.small}>Not on a team when the game began.</AppText>
         )}
@@ -94,13 +98,13 @@ export function SimPlayerHistory({ gameId, playerId }: { gameId: string; playerI
         ) : (
           <View style={common.stack}>
             {entries.map((e, i) => (
-              <AccentCard key={i} accent={colors.borderStrong} compact>
+              <View key={i} style={[common.stack, i < entries.length - 1 && common.divider, { paddingBottom: spacing.sm }]}>
                 <View style={common.row}>
                   <ToneBadge label={simWhenLabel(e)} color={colors.textSecondary} size="xs" />
-                  <ToneBadge label={e.kind} color={colors.premium} size="xs" />
+                  <ToneBadge label={simHistoryKindLabel(e.kind)} color={colors.premium} size="xs" />
                 </View>
                 <AppText style={common.body}>{simHistoryText(e)}</AppText>
-              </AccentCard>
+              </View>
             ))}
           </View>
         )}
@@ -109,8 +113,8 @@ export function SimPlayerHistory({ gameId, playerId }: { gameId: string; playerI
       {seasons.length > 0 ? (
         <PqvSection title="Seasons with each team">
           <View style={common.stack}>
-            {seasons.map((s) => (
-              <AccentCard key={s.season} accent={colors.borderStrong} compact>
+            {seasons.map((s, i) => (
+              <View key={s.season} style={[common.stack, i < seasons.length - 1 && common.divider, { paddingBottom: spacing.sm }]}>
                 <View style={common.rowBetween}>
                   <AppText style={common.bodyStrong}>{simSeasonText(s) || `Season ${s.season}`}</AppText>
                   <AppText style={common.muted}>
@@ -125,7 +129,7 @@ export function SimPlayerHistory({ gameId, playerId }: { gameId: string; playerI
                     </AppText>
                   </View>
                 ))}
-              </AccentCard>
+              </View>
             ))}
           </View>
         </PqvSection>

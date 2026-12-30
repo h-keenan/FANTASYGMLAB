@@ -6,6 +6,7 @@ import { useState } from "react";
 import { HeroCard } from "@/components/ui/HeroCard";
 import { Tag } from "@/components/ui/Tag";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
+import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import { PlayerName } from "@/components/PlayerName";
 import { Button } from "@/components/Button";
 import { Collapse } from "@/components/ui/Presence";
@@ -44,15 +45,21 @@ function HeroSide({ label, assets, testId }: { label: string; assets: TradeAsset
             {asset.projected_range ? <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{asset.projected_range}</p> : null}
           </div>
         ) : (
-          <div key={asset.player_id ?? `p-${index}`} className="flex flex-col items-center gap-1" data-testid="trade-hero-player">
-            <PlayerAvatarSlot
-              player={{ id: asset.player_id ?? null, name: asset.name || "Player", position: asset.position, team: asset.team, age: asset.age, tier: asset.tier }}
-              tier={index === 0 ? "sheet" : "card"}
-              eager
-            />
-            <PlayerName name={asset.name} short as="p" className="text-body-lg font-bold" style={{ color: "var(--color-text-primary)" }} />
-            <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{tradeAssetSub(asset)}</p>
-          </div>
+          <PlayerTap
+            key={asset.player_id ?? `p-${index}`}
+            player={{ id: asset.player_id ?? null, name: asset.name || "Player", position: asset.position, team: asset.team, age: asset.age, tier: asset.tier }}
+            className="flex min-w-0 flex-col items-center gap-1 text-center"
+          >
+            <span className="flex flex-col items-center gap-1" data-testid="trade-hero-player">
+              <PlayerAvatarSlot
+                player={{ id: asset.player_id ?? null, name: asset.name || "Player", position: asset.position, team: asset.team, age: asset.age, tier: asset.tier }}
+                tier={index === 0 ? "sheet" : "card"}
+                eager
+              />
+              <PlayerName name={asset.name} short as="span" className="block text-body-lg font-bold" style={{ color: "var(--color-text-primary)" }} />
+              <span className="block text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{tradeAssetSub(asset)}</span>
+            </span>
+          </PlayerTap>
         ),
       )}
       <p className="text-label" style={{ color: "var(--color-text-secondary)" }}>{label}</p>

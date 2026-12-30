@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SimPlayerSheet } from "./SimGamePlayers";
 import { api } from "@/lib/api";
+import { simFetchOnceReset } from "@/lib/simFetchOnce";
 import type { SimGamePlayer, SimPlayerDetailResponse } from "@/lib/simGame";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/sim" }));
@@ -32,7 +33,7 @@ function detail(over: Partial<SimPlayerDetailResponse> = {}): SimPlayerDetailRes
 }
 
 describe("Fantasy Sim player sheet is the real Player Quick View", () => {
-  beforeEach(() => { vi.clearAllMocks(); window.sessionStorage.clear(); });
+  beforeEach(() => { vi.clearAllMocks(); window.sessionStorage.clear(); simFetchOnceReset(); });
 
   it("renders one rest-of-season line, no week-by-week list, and an initials avatar for a generated player", async () => {
     vi.mocked(api.getSimGamePlayer).mockResolvedValue(detail());

@@ -27,7 +27,7 @@ interface ExitNavigation<State> {
   reset: (state: State) => void;
 }
 
-/** Performs the exit. Call `complete` first so the gate flips; the reset still lands on The Desk if it was already flipped. */
+/** Performs the exit. Call `complete` first so the gate flips; the reset still lands on Leagues (which opens the default league) if it was already flipped. */
 export function leaveOnboarding<State>(
   navigation: ExitNavigation<State>,
   opts: { isReplay: boolean; complete?: () => void },
@@ -35,6 +35,6 @@ export function leaveOnboarding<State>(
   const action = onboardingExitAction({ isReplay: opts.isReplay, canGoBack: navigation.canGoBack() });
   opts.complete?.();
   if (action === 'go_back') navigation.goBack();
-  else navigation.reset({ index: 0, routes: [{ name: 'Desk' }] } as State);
+  else navigation.reset({ index: 0, routes: [{ name: 'Home' }] } as State);
   return action;
 }

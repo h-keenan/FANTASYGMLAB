@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo } from 'react';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import AppText from '../components/AppText';
 import GridBackground from '../components/GridBackground';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 
 import Button from '../components/Button';
+import { useOpenExternal } from '../components/useOpenExternal';
 import ContentSections, { type ContentSection } from '../components/ContentSections';
 import legalContent from '../data/legalContent.json';
 import { SUPPORT_EMAIL } from '../lib/support';
@@ -27,6 +28,7 @@ const PAGES = (legalContent as { lastUpdated: string; pages: Record<string, Lega
 const LAST_UPDATED = (legalContent as { lastUpdated: string }).lastUpdated;
 
 export default function LegalPageScreen({ route, navigation }: Props) {
+  const openExternal = useOpenExternal();
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
   const { colors } = useThemeMode();
@@ -57,7 +59,7 @@ export default function LegalPageScreen({ route, navigation }: Props) {
 
         <ContentSections sections={page.sections} collapsible />
 
-        <Button label={`Email ${SUPPORT_EMAIL}`} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => {})} />
+        <Button label={`Email ${SUPPORT_EMAIL}`} onPress={() => openExternal(`mailto:${SUPPORT_EMAIL}`)} />
 
         <AppText style={styles.lastUpdated}>Last updated {LAST_UPDATED}</AppText>
       </ScrollView>

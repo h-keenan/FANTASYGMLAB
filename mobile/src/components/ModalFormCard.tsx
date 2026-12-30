@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
+import KeyboardAvoid from './KeyboardAvoid';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
@@ -29,11 +30,12 @@ export default function ModalFormCard({
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <SheetModal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      {/* A Modal is not resized for the keyboard: lift the card (a form here used to sit under it). */}
+      <KeyboardAvoid style={styles.backdrop}>
         <SwipeDismissCard style={styles.card} onDismiss={onClose} handleOnly={handleOnly}>
           {children}
         </SwipeDismissCard>
-      </View>
+      </KeyboardAvoid>
     </SheetModal>
   );
 }
@@ -88,7 +90,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.cardBorder,
       padding: spacing.lg,
     },
-    title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
+    title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
     hint: { fontSize: FS.label, color: colors.textSecondary, marginBottom: spacing.md, lineHeight: 18 },
     actions: {
       flexDirection: 'row',

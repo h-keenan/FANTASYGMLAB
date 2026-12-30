@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { SurfaceChipPill } from "@/components/ui/SurfaceChips";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { planPhaseChips } from "@/lib/computedSurface";
@@ -7,6 +8,8 @@ import { TERMS } from "@/lib/terms";
 import { ModuleMore } from "@/components/ui/ModuleMore";
 import { FreeLimitNote } from "@/components/FreeLimitNote";
 import { ButtonLink } from "@/components/Button";
+import { reloadPage } from "@/components/ErrorState";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { EmptyState } from "@/components/EmptyState";
 import { AccentCard } from "@/components/AccentCard";
 import { CompactModule } from "@/components/ui/CompactModule";
@@ -22,8 +25,9 @@ import { ValueStat } from "@/components/ValueStat";
 import { SectionHeading } from "@/components/SectionHeading";
 import { InfoMark } from "@/components/ui/InfoMark";
 import { useRouter } from "next/navigation";
+import { Toast, ToastSlot } from "@/components/ui/Toast";
 import { useUndoableRemoval } from "@/components/ui/UndoToast";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { GM_PLAN_TABS, type GmPlanTab, isGmPlanTab, TeamSituationCard } from "@/components/GmPlanSections";
 import { deadlineBanner, type PlanSnapshotTile } from "@/lib/gmPlanSnapshot";
 import type { ReactNode } from "react";
@@ -62,6 +66,7 @@ import { PLAIN_COPY } from "@/lib/experienceCopy";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { ExchangeSide } from "@/components/TradeAssetExchange";
 import { formatTradeGain } from "@/lib/tradeHubPresentation";
+import { tradeIdeaTargetPlayerId } from "@/lib/tradeIdeaTarget";
 import { gmPlanReasonMessage } from "@/lib/gmPlanPresentation";
 import { buildProtectRows, splitProtectRows, type ProtectRow } from "@/lib/teamStancePresentation";
 import { groupTargetRows, targetContextLine, type GmTargetRow } from "@/lib/gmTargetsPresentation";
@@ -118,7 +123,7 @@ function RankFact({ item }: { item: GmPlanRankItem }) {
   const weakSpot = Boolean(item.relative_weak_spot);
   const tieNote = item.tied ? " (tied)" : "";
   return (
-    <FactCard accent={weakSpot ? "var(--color-danger)" : "var(--color-accent)"}>
+    <FactCard accent={weakSpot ? "var(--color-warning)" : "var(--color-accent)"}>
       <p className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
         {item.label}: {item.rank}
         {item.total_teams ? ` of ${item.total_teams}` : ""}
@@ -336,7 +341,7 @@ function ProtectPlayerRow({
         type="button"
         disabled={busy}
         onClick={() => onToggle(player.player_id, !isProtected)}
-        className="px-2 py-1 text-xs font-bold shrink-0"
+        className="min-h-[var(--touch-target-min)] px-2 py-1 text-xs font-bold shrink-0"
         style={
           isProtected
             ? {
@@ -397,19 +402,19 @@ function TargetRowView({
         </div>
       </div>
       <div className="flex items-center justify-between gap-2">
-        <a
+        <Link
           href={`/player-compare/${encodeURIComponent(leagueId)}?a=${encodeURIComponent(target.player_id)}&name=${encodeURIComponent(leagueName)}`}
-          className="px-2 py-1 text-xs font-bold"
-          style={{ color: "var(--color-accent)", border: "var(--border-width-default) solid var(--color-accent)" }}
+          className="inline-flex items-center px-2 py-1 text-xs font-bold"
+          style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)", border: "var(--border-width-default) solid var(--color-accent)" }}
         >
           Compare
-        </a>
+        </Link>
         <button
           type="button"
           onClick={() => setMoreOpen((v) => !v)}
           aria-expanded={moreOpen}
           aria-label={`More actions for ${name}`}
-          className="px-2 py-1 text-xs font-bold"
+          className="min-h-[var(--touch-target-min)] px-2 py-1 text-xs font-bold"
           style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-secondary)" }}
         >
           More <Icon name={moreOpen ? "chevron-up" : "chevron-down"} size="sm" />
@@ -420,7 +425,7 @@ function TargetRowView({
           <button
             type="button"
             onClick={() => onToggleUntouchable(target.player_id, !target.untouchable)}
-            className="px-2 py-1 text-xs font-bold"
+            className="min-h-[var(--touch-target-min)] px-2 py-1 text-xs font-bold"
             style={
               target.untouchable
                 ? { background: "var(--color-accent-strong)", color: "var(--color-on-accent)", border: "var(--border-width-default) solid var(--color-accent-strong)" }
@@ -432,7 +437,7 @@ function TargetRowView({
           <button
             type="button"
             onClick={() => onRemove(target.player_id)}
-            className="px-2 py-1 text-xs font-bold"
+            className="min-h-[var(--touch-target-min)] px-2 py-1 text-xs font-bold"
             style={{ color: "var(--color-text-secondary)", border: "var(--border-width-default) solid var(--color-border)" }}
           >
             Remove
@@ -443,6 +448,16 @@ function TargetRowView({
   );
 }
 
+/** Adding a player to the tracked list failed with the server's reason (carried so the note can say "full"). */
+class ProtectAddError extends Error {
+  constructor(
+    readonly reason: string | undefined,
+    readonly cap?: number | null,
+  ) {
+    super(reason || "not_available");
+  }
+}
+
 export function GmPlanContent({
   leagueId,
   leagueName,
@@ -451,6 +466,7 @@ export function GmPlanContent({
   myTeam,
   targets,
   rankings,
+  onRetryRankings,
   snapshot,
   initialTab,
   targetsLimit,
@@ -466,6 +482,8 @@ export function GmPlanContent({
   myTeam?: MyTeamResponse;
   targets?: GmTarget[];
   rankings?: LeagueRankingsResponse;
+  /** Read the plan again (the player list for the watchlist did not load). */
+  onRetryRankings?: () => void;
   /** Plan Snapshot tiles (lib/gmPlanSnapshot); omitted tiles never render. */
   snapshot?: PlanSnapshotTile[];
   initialTab?: GmPlanTab;
@@ -486,7 +504,22 @@ export function GmPlanContent({
   const [showRoster, setShowRoster] = useState(false);
   const [stance, setStanceState] = useState<TeamStance | "">(teamStance?.stance ?? "");
   const [trackedRows, setTrackedRows] = useState<GmTarget[]>(targets ?? []);
+  // The person's choices may load after the page first shows (a failed first read, then Retry): they are taken in once, when they
+  // first arrive, so the open tab and the rows opened under "More" stay put. After that this page's own edits are the truth.
+  const [seenChoices, setSeenChoices] = useState({ teamStance: Boolean(teamStance), targets: Boolean(targets) });
+  if ((teamStance && !seenChoices.teamStance) || (targets && !seenChoices.targets)) {
+    setSeenChoices({ teamStance: Boolean(teamStance), targets: Boolean(targets) });
+    if (teamStance && !seenChoices.teamStance) setStanceState(teamStance.stance ?? "");
+    if (targets && !seenChoices.targets) setTrackedRows(targets);
+  }
   const [busyPlayerId, setBusyPlayerId] = useState<string | null>(null);
+  // A change that did not save is put back AND said: nothing reverts silently.
+  const [saveNote, setSaveNote] = useState("");
+  useEffect(() => {
+    if (!saveNote) return undefined;
+    const timer = window.setTimeout(() => setSaveNote(""), 6000);
+    return () => window.clearTimeout(timer);
+  }, [saveNote]);
 
   const protectRows = useMemo(
     () => buildProtectRows(myTeam?.starters ?? [], myTeam?.bench ?? [], trackedRows),
@@ -517,6 +550,7 @@ export function GmPlanContent({
   const onPickStance = (value: string) => {
     const next = value as TeamStance;
     if (next === stance || !leagueId) return;
+    setSaveNote("");
     // Genuine optimistic update, result intentionally discarded — same
     // contract mobile's GmStanceContext.setStance uses.
     const previous = stance;
@@ -524,11 +558,13 @@ export function GmPlanContent({
     // A failed save reverts, unless the user has already picked something newer.
     void api.setTeamStance(leagueId, next).catch(() => {
       setStanceState((current) => (current === next ? previous : current));
+      setSaveNote("Could not save your team direction. It was put back. Please try again.");
     });
   };
 
   const onToggleProtect = (playerId: string, next: boolean) => {
     if (!leagueId) return;
+    setSaveNote("");
     setBusyPlayerId(playerId);
     const wasTracked = trackedRows.some((row) => row.player_id === playerId);
     const previous = trackedRows;
@@ -543,7 +579,7 @@ export function GmPlanContent({
       try {
         if (next && !wasTracked) {
           const addResult = await api.addGmTarget(leagueId, playerId, "team_stance");
-          if (!addResult.ok) throw new Error(addResult.reason || "not_available");
+          if (!addResult.ok) throw new ProtectAddError(addResult.reason, addResult.cap);
           // Audit finding, 2026-10-20: gm_target_added (already in
           // TRACKED_EVENTS, already labeled on the Founder Analytics
           // dashboard) had no caller anywhere -- this is the real "save a
@@ -561,8 +597,14 @@ export function GmPlanContent({
           const result = await api.setGmTargetUntouchable(leagueId, playerId, next);
           if (!result.ok) throw new Error(result.reason || "not_available");
         }
-      } catch {
+      } catch (err) {
         setTrackedRows(previous);
+        // Same words as the Watchlist star on a player card: a full Watchlist is a reason, not a mystery.
+        setSaveNote(
+          err instanceof ProtectAddError && err.reason === "at_cap"
+            ? `Watchlist is full (${err.cap ?? "limit reached"}). Remove a target before protecting another player.`
+            : "Could not update protected players. It was put back. Please try again.",
+        );
       } finally {
         setBusyPlayerId(null);
       }
@@ -571,16 +613,19 @@ export function GmPlanContent({
 
   const toggleUntouchable = (playerId: string, next: boolean) => {
     if (!leagueId) return;
+    setSaveNote("");
     setTrackedRows((prev) => prev.map((row) => (row.player_id === playerId ? { ...row, untouchable: next } : row)));
     api
       .setGmTargetUntouchable(leagueId, playerId, next)
       .then((result) => {
         if (!result.ok) {
           setTrackedRows((prev) => prev.map((row) => (row.player_id === playerId ? { ...row, untouchable: !next } : row)));
+          setSaveNote("Could not update protected players. It was put back. Please try again.");
         }
       })
       .catch(() => {
         setTrackedRows((prev) => prev.map((row) => (row.player_id === playerId ? { ...row, untouchable: !next } : row)));
+        setSaveNote("Could not update protected players. It was put back. Please try again.");
       });
   };
 
@@ -594,6 +639,7 @@ export function GmPlanContent({
         await api.removeGmTarget(leagueId, row.player_id);
       } catch {
         setTrackedRows((prev) => (prev.some((r) => r.player_id === row.player_id) ? prev : [row, ...prev]));
+        setSaveNote("Could not remove from your targets. It was put back. Please try again.");
       }
     },
     restore: (row) => setTrackedRows((prev) => (prev.some((r) => r.player_id === row.player_id) ? prev : [row, ...prev])),
@@ -619,7 +665,7 @@ export function GmPlanContent({
   const tradeHubHref = leagueId ? `/trade-hub/${base}?${q}` : undefined;
   const detailsHref = leagueId
     ? (item: GmPlanTradeItem) =>
-        `/trade-hub/${base}?${q}${item.their_player_id ? `&playerId=${encodeURIComponent(item.their_player_id)}` : ""}`
+        `/trade-hub/${base}?${q}${tradeIdeaTargetPlayerId(item) ? `&playerId=${encodeURIComponent(tradeIdeaTargetPlayerId(item) ?? "")}` : ""}`
     : undefined;
 
   const tradeArea = data.focus_areas?.find((area) => area.key === "trade_opportunities");
@@ -942,7 +988,10 @@ export function GmPlanContent({
         <section className="flex flex-col gap-2">
           <SectionHeading note="Considering or monitoring; not trade-protected.">{TERMS.watchlist}</SectionHeading>
           {targetsNote}
-          {!rankings || !leagueId ? null : watching.length === 0 ? (
+          {/* A watchlist that was never read is said by the strip on top; it is not an empty one. */}
+          {!leagueId || !seenChoices.targets ? null : !rankings && trackedRows.length > 0 ? (
+            <RefreshFailedStrip testId="watchlist-names-unread" text="Couldn't load the player details for your watchlist." onRetry={onRetryRankings ?? reloadPage} />
+          ) : (rankings ? watching.length === 0 : true) ? (
             <EmptyState
               title="Nothing here yet."
               subtitle="Add players you're considering from a player's profile."
@@ -970,6 +1019,9 @@ export function GmPlanContent({
         </section>
       ) : null}
       <ValuesCredit />
+      <ToastSlot show={Boolean(saveNote)}>
+        <Toast message={saveNote} tone="error" />
+      </ToastSlot>
       {undoToast}
     </main>
   );

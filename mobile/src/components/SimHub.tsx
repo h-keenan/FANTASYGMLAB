@@ -7,12 +7,14 @@ import Button from './Button';
 import CompactModule from './CompactModule';
 import ConfirmInPlace from './ConfirmInPlace';
 import EmptyState from './EmptyState';
+import GlassCard from './GlassCard';
 import { LetterGrade } from './LetterGrade';
 import { Sheet } from './Sheet';
 import SegmentedTabBar from './SegmentedTabBar';
 import { SimTeamLogo } from './SimTeamIdentity';
 import { SimProgressBar, simToneColor } from './SimGameParts';
 import ToneBadge from './ToneBadge';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from '../lib/simGame';
 import { simHubRow } from '../lib/simHub';
@@ -53,8 +55,8 @@ export default function SimHub({
   creating: boolean;
   onManage: () => void;
   onGoPro: () => void;
-  /** Opens the friend lobbies (public list, join with a code, create). */
-  onPlayWithFriends: () => void;
+  /** Opens the friend lobbies (public list, join with a code, create). Left out when the server has them switched off. */
+  onPlayWithFriends?: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => Promise<boolean>;
   onStart: (body: SimGameCreateBody) => void;
@@ -66,11 +68,15 @@ export default function SimHub({
   const first = simHubMode(games.length) === 'first';
   return (
     <>
-      <View style={styles.header}>
-        <AppText style={styles.pageTitle} accessibilityRole="header">Fantasy Sim</AppText>
+      {/* The page title is in the navigation bar, so it is not repeated here. One main button; friends is the quieter second one. */}
+      <GlassCard primary style={styles.stack}>
+        <View style={styles.tight}>
+          <AppText style={styles.pageTitle} accessibilityRole="header">Be the GM</AppText>
+          <AppText style={styles.body}>Draft a team and play a full season.</AppText>
+        </View>
         <Button label="New game" disabled={Boolean(block)} onPress={() => setSheetOpen(true)} />
-      </View>
-      <Button label="Play with friends" variant="secondary" onPress={onPlayWithFriends} />
+        {onPlayWithFriends ? <Button label="Play with friends" variant="ghost" onPress={onPlayWithFriends} /> : null}
+      </GlassCard>
       {block ? (
         <View style={styles.tight}>
           <AppText style={styles.body} testID="new-game-block">{block}</AppText>
@@ -89,7 +95,7 @@ export default function SimHub({
         testID="sim-hub-about"
       >
         <AppText style={styles.body}>
-          Draft a 12-team league against AI managers, set your lineup, work waivers and trades week by week, and take on the playoffs. At the end you get a grade. Nothing here touches your real leagues.
+          Draft a full league against AI managers, set your lineup, work waivers and trades week by week, and take on the playoffs. At the end you get a grade. Nothing here touches your real leagues.
         </AppText>
       </CompactModule>
       <View style={styles.stack}>
@@ -124,11 +130,11 @@ export default function SimHub({
         onClose={() => setSheetOpen(false)}
         onStart={(body) => {
           setSheetOpen(false);
-          onStart(body);
+          closeOverlaysThen(() => onStart(body));
         }}
         onCustomize={(seed) => {
           setSheetOpen(false);
-          onCustomize(seed);
+          closeOverlaysThen(() => onCustomize(seed));
         }}
       />
     </>
@@ -207,7 +213,6 @@ function NewGameSheet({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
     pageTitle: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     stack: { gap: spacing.md },
     tight: { gap: spacing.xs },

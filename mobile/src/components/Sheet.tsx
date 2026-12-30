@@ -1,14 +1,18 @@
-import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useContext, useEffect, useId, useMemo, useReducer, useRef, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
 import GlassEdges from './GlassEdges';
 import FrostedBackdrop from './FrostedBackdrop';
+import KeyboardAvoid from './KeyboardAvoid';
 import { SheetModal, SheetScrollView, SwipeDismissCard, useIsNestedSheet } from './SwipeDismissSheet';
+import { SheetClosingContext } from './HoldWhileClosing';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { BACKDROP_FADE_MS, MOTION_MS, REDUCED_FADE_MS } from '../lib/motion';
+import { DISMISS_FALLBACK_MS, DISMISS_MAX_MS, nativeDismissals } from '../lib/nativeDismissals';
+import { sheetPresenceInitial, sheetPresenceReduce, sheetPresented, sheetRenders } from '../lib/sheetPresence';
 import { useOverlay } from '../lib/useOverlay';
 import { useReducedMotion } from '../lib/useMotion';
 import { radii, scrim, spacing, tracking, type ThemeColors, FS } from '../theme';
@@ -47,12 +51,17 @@ export type SheetProps = {
  * the Modal, so keep anything that must survive in the CALLER's state, not inside
  * the sheet.
  */
-export function Sheet({ open, onClose, title, description, children, footer, hideTitle = false, scrollToY = null, testID }: SheetProps) {
+export function Sheet({ open: openProp, onClose, title, description, children, footer, hideTitle = false, scrollToY = null, testID }: SheetProps) {
   const scrollRef = useRef<ScrollView>(null);
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
+
+  // An owner that simply stops rendering this sheet holds it with HoldWhileClosing (components/HoldWhileClosing.tsx): the held element
+  // is unchanged, so the closing signal comes from that context and the sheet slides out like any other close.
+  const hold = useContext(SheetClosingContext);
+  const open = openProp && hold?.closing !== true;
 
   // Inside another pop-up's Modal it is a layer of that Modal and hides nothing (lib/nestedLayers.ts).
   const nested = useIsNestedSheet();
@@ -62,49 +71,72 @@ export function Sheet({ open, onClose, title, description, children, footer, hid
 
   // Motion: the Modal itself does not animate (animationType "none"). The card springs up from the bottom (gentle), the scrim fades
   // 180ms, and on close the card slides back down while the sheet stays mounted with the last content it showed.
-  // A swipe-dismiss already slid the card off screen, so it skips the exit.
-  const [mounted, setMounted] = useState(open);
-  const [leaving, setLeaving] = useState(false);
+  // A swipe-dismiss already slid the card off screen, so it skips the exit. After the slide the Modal is hidden but stays mounted
+  // until it reports the native dismissal (lib/sheetPresence.ts), so whatever waits on this pop-up waits on the real signal.
+  const [presence, dispatch] = useReducer(sheetPresenceReduce, open, sheetPresenceInitial);
+  const { mounted, leaving, retained } = presence;
   const swiped = useRef(false);
+  // Pending from the moment it starts closing (not only once its Modal hides), so anything waiting on the pop-ups to be gone also
+  // waits out the slide-out; ended by the Modal's real onDismiss.
+  const dismissId = useId();
   const kept = useRef({ title, description, children, footer, hideTitle, backTitle });
   if (open) kept.current = { title, description, children, footer, hideTitle, backTitle };
   const scrimOpacity = useSharedValue(open ? 0 : 1);
   useEffect(() => {
     if (open) {
       swiped.current = false;
-      setMounted(true);
-      setLeaving(false);
+      nativeDismissals.done(dismissId);
+      dispatch({ type: 'open' });
       scrimOpacity.value = withTiming(1, { duration: reduced ? REDUCED_FADE_MS : BACKDROP_FADE_MS });
       return;
     }
     if (!mounted) return;
+    if (!nested) nativeDismissals.begin(dismissId, true);
+    // A nested sheet is a layer of its host's Modal: there is no Modal of its own to wait for.
     if (swiped.current || reduced) {
-      setMounted(false);
+      dispatch({ type: 'hide', signal: !nested });
       return;
     }
-    setLeaving(true);
+    dispatch({ type: 'leave' });
     scrimOpacity.value = withTiming(0, { duration: BACKDROP_FADE_MS });
-    const timer = setTimeout(() => {
-      setMounted(false);
-      setLeaving(false);
-    }, MOTION_MS.fast);
+    const timer = setTimeout(() => dispatch({ type: 'hide', signal: !nested }), MOTION_MS.fast);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, reduced]);
+  const finished = useCallback(() => {
+    nativeDismissals.done(dismissId);
+    dispatch({ type: 'dismissed' });
+    hold?.dismissed();
+  }, [hold, dismissId]);
+  useEffect(() => () => nativeDismissals.done(dismissId), [dismissId]);
+  // The guard: a Modal that never presented (or whose dismissal never reports, Android has no onDismiss) must not keep this mounted.
+  useEffect(() => {
+    if (open || mounted) return;
+    // A nested sheet has no Modal of its own: nothing will report, it is already gone.
+    if (nested) {
+      if (hold?.closing) hold.dismissed();
+      return;
+    }
+    if (!retained) return;
+    const guard = setTimeout(finished, Platform.OS === 'ios' ? DISMISS_MAX_MS : DISMISS_FALLBACK_MS);
+    return () => clearTimeout(guard);
+  }, [open, mounted, retained, nested, hold, finished]);
   useEffect(() => {
     if (open && scrollToY != null) scrollRef.current?.scrollTo({ y: scrollToY, animated: false });
   }, [open, scrollToY]);
   const scrimStyle = useAnimatedStyle(() => ({ opacity: scrimOpacity.value }));
-  if (!open && !mounted) return null;
+  if (!sheetRenders(open, presence)) return null;
   const shown = open ? { title, description, children, footer, hideTitle, backTitle } : kept.current;
+  const presented = sheetPresented(open, presence);
 
   return (
-    <SheetModal unmanaged visible={!hidden} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+    <SheetClosingContext.Provider value={null}>
+    <SheetModal unmanaged visible={presented && !hidden} transparent animationType="none" onRequestClose={onClose} onDismiss={finished} statusBarTranslucent>
       <View style={styles.backdrop}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]} />
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={`Close ${shown.title}`} accessibilityRole="button" />
-        {/* iOS: lift the card above the keyboard (a sheet with a search field used to be covered by it); Android's window resizes itself. */}
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.avoid} pointerEvents="box-none">
+        {/* Lift the card above the keyboard (a sheet with a search field used to be covered by it), same on both platforms. */}
+        <KeyboardAvoid style={styles.avoid} pointerEvents="box-none">
         <SwipeDismissCard
           style={styles.sheet}
           onDismiss={() => {
@@ -135,9 +167,10 @@ export function Sheet({ open, onClose, title, description, children, footer, hid
           </SheetScrollView>
           {shown.footer ? <View style={[styles.footer, { paddingBottom: spacing.md + insets.bottom }]}>{shown.footer}</View> : null}
         </SwipeDismissCard>
-        </KeyboardAvoidingView>
+        </KeyboardAvoid>
       </View>
     </SheetModal>
+    </SheetClosingContext.Provider>
   );
 }
 

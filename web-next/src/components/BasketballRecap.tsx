@@ -1,5 +1,7 @@
 "use client";
 
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { LOAD_LOADING, loadFailed, loadRetrying, loadSucceeded, type LoadState } from "@/lib/loadState";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
@@ -17,7 +19,8 @@ import { shortPlayerName } from "@/lib/playerNameDisplay";
 import { shareCardCacheKey } from "@/lib/shareCard/cacheKey";
 import { useShareImage } from "@/lib/useShareImage";
 
-type Load = { status: "loading" } | { status: "error" } | { status: "unavailable" } | { status: "ready"; week: BasketballWeek };
+/** `null` data is the "not available" answer; a failed refresh keeps the recap on screen (lib/loadState.ts). */
+type Load = LoadState<BasketballWeek | null>;
 
 const chip = "text-caption font-bold rounded-full border px-2";
 
@@ -54,17 +57,17 @@ function ShareButton({ recap }: { recap: BbRecap }) {
 
 /** Basketball week recap, built only from settled picks. Mobile twin: screens/BasketballRecapScreen.tsx. */
 export function BasketballRecap() {
-  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [load, setLoad] = useState<Load>(LOAD_LOADING);
   const viewed = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
       const body = await api.basketball.getWeek();
-      if (isBasketballUnavailable(body)) return setLoad({ status: "unavailable" });
+      if (isBasketballUnavailable(body)) return setLoad(loadSucceeded(null));
       const week = basketballData(body);
-      setLoad(week ? { status: "ready", week } : { status: "error" });
+      setLoad((cur) => (week ? loadSucceeded(week) : loadFailed(cur, BB_RECAP_COPY.loadFailed)));
     } catch {
-      setLoad({ status: "error" });
+      setLoad((cur) => loadFailed(cur, BB_RECAP_COPY.loadFailed));
     }
   }, []);
 
@@ -73,7 +76,7 @@ export function BasketballRecap() {
     void refresh();
   }, [refresh]);
 
-  const recap = useMemo(() => (load.status === "ready" ? bbBuildRecap(load.week, shortPlayerName) : null), [load]);
+  const recap = useMemo(() => (load.status === "ready" && load.data ? bbBuildRecap(load.data, shortPlayerName) : null), [load]);
 
   useEffect(() => {
     if (recap && !viewed.current) {
@@ -86,11 +89,11 @@ export function BasketballRecap() {
   if (load.status === "error") {
     return (
       <main className="page-shell">
-        <ErrorState message={BB_RECAP_COPY.loadFailed} onRetry={() => { setLoad({ status: "loading" }); void refresh(); }} />
+        <ErrorState message={BB_RECAP_COPY.loadFailed} onRetry={() => { setLoad(LOAD_LOADING); void refresh(); }} />
       </main>
     );
   }
-  if (load.status === "unavailable") {
+  if (!load.data) {
     return (
       <main className="page-shell">
         <EmptyState title={BB_RECAP_COPY.unavailableTitle} subtitle={BB_RECAP_COPY.unavailableBody} centered />
@@ -106,6 +109,7 @@ export function BasketballRecap() {
           {BB_RECAP_COPY.back}
         </ButtonLink>
       </div>
+      {load.refreshFailed ? <RefreshFailedStrip onRetry={() => { setLoad((cur) => loadRetrying(cur)); void refresh(); }} /> : null}
       {!recap ? (
         <EmptyState title={BB_RECAP_COPY.emptyTitle} subtitle={BB_RECAP_COPY.emptyBody} centered />
       ) : (
@@ -126,9 +130,9 @@ export function BasketballRecap() {
               {recap.average}
             </p>
           </Surface>
-          <Surface padding="sm" className="flex flex-col gap-2">
-            {recap.rows.map((row) => (
-              <div key={row.playerId} className="glass-nested flex flex-col gap-1 p-3" data-testid="basketball-recap-row">
+          <Surface padding="sm" className="flex flex-col">
+            {recap.rows.map((row, index) => (
+              <div key={row.playerId} className="flex flex-col gap-1 px-1 py-3" style={index < recap.rows.length - 1 ? { borderBottom: "1px solid var(--color-border-subtle, var(--color-border))" } : undefined} data-testid="basketball-recap-row">
                 <PlayerLine name={row.name} position={row.pos} team={row.team} detail={row.game} value={row.pointsText} />
                 {row.best || row.repicked ? (
                   <div className="flex gap-2">

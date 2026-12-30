@@ -4,13 +4,14 @@ import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import { TERMS } from "@/lib/terms";
 import { PageTabBar } from "@/components/PageTabBar";
 import type { TabIconName } from "@/lib/tabIcons";
-import { isEspnLeagueId } from "@/lib/leaguePlatform";
-import { sleeperLeagueUrl } from "@/lib/matchupPlanner";
+import { leaguePlatformName, leaguePlatformUrl } from "@/lib/leaguePlatform";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import { ValueStat } from "@/components/ValueStat";
 import Link from "next/link";
 import { Button, ButtonLink } from "@/components/Button";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { WaiverTab } from "@/lib/pageTabs";
 
 import { api, type WaiverPlayer, type WaiverPriorityAdd, type WaiversResponse } from "@/lib/api";
@@ -83,8 +84,8 @@ import { Icon } from "@/components/ui/Icon";
  * claim/add API, so the disclosure below is kept (short line + ⓘ).
  */
 
-const DISCLOSURE_TEXT =
-  "FantasyDesk does not submit waiver claims for you. Place the claim in your Sleeper league once you've decided.";
+const disclosureText = (platform: string) =>
+  `FantasyDesk does not submit waiver claims for you. Place the claim in your ${platform} league once you've decided.`;
 
 
 
@@ -535,7 +536,9 @@ export function WaiversContent({
   leagueId?: string;
 }) {
   // Sleeper has no documented per-player add link, so "Add now" hands off to the league (same handoff as the claim note).
-  const addNowHref = leagueId && !isEspnLeagueId(leagueId) ? sleeperLeagueUrl(leagueId) : null;
+  const platform = leaguePlatformName(leagueId);
+  const platformUrl = leaguePlatformUrl(leagueId);
+  const addNowHref = platformUrl;
   // A GM Plan/Dashboard deep link to a player who isn't on the Recommended
   // tab opens Explore so the highlighted free agent is visible.
   const [tab, setTab] = useState<WaiverTab>(() => {
@@ -559,29 +562,19 @@ export function WaiversContent({
   const [openRowId, setOpenRowId] = useState<string | null>(highlightPlayerId ?? null);
   const [search, setSearch] = useState("");
   const [position, setPosition] = useState("ALL");
-  const [targetIds, setTargetIds] = useState<string[] | null>(null);
-  const [targetsFailed, setTargetsFailed] = useState(false);
   const copy = useExperienceCopy();
 
   const notice = data.reason ? waiversReasonMessage(data.reason) : null;
   const limitedNote = limitedDataNote(data.model_status);
 
-  // Watchlist are only fetched when the Watchlist tab is first opened.
-  useEffect(() => {
-    if (tab !== "watchlist" || targetIds !== null || !leagueId) return;
-    let cancelled = false;
-    api
-      .getGmTargets(leagueId)
-      .then((result) => {
-        if (!cancelled) setTargetIds(result.targets.map((t) => t.player_id));
-      })
-      .catch(() => {
-        if (!cancelled) setTargetsFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, targetIds, leagueId]);
+  // The Watchlist is read when its tab is open (a failed read says so and retries in place; leaving the tab and coming back reads again).
+  const watchlistLoad = useRefreshableLoad<string[]>(
+    async () => (tab === "watchlist" && leagueId ? (await api.getGmTargets(leagueId)).targets.map((t) => t.player_id) : []),
+    tab === "watchlist" && leagueId ? `watchlist:${leagueId}` : "idle",
+    0,
+    "Couldn't load your Watchlist.",
+  );
+  const targetIds = watchlistLoad.state.status === "ready" ? watchlistLoad.state.data : null;
 
   const priorityAdds = data.priority_adds;
   // The board's Best add is the page's one hero; without a board the top Priority Add is. The rest are the list.
@@ -707,9 +700,9 @@ export function WaiversContent({
           valueTone={waiversHeaderValue(teamNeedStat(data))?.tone}
           parts={waiversHeaderParts({ available: data.available_count ?? data.players.length, faabLabel: faabItem.label, faab: faabItem.value, need: teamNeedStat(data), room: rosterRoomChip(data.roster_state) })}
           action={
-            leagueId && !isEspnLeagueId(leagueId) ? (
-              <a href={sleeperLeagueUrl(leagueId)} target="_blank" rel="noopener noreferrer" className="tap-link text-sm font-bold" style={{ color: "var(--color-accent)" }}>
-                Sleeper <Icon name="arrow-up-right" size="sm" />
+            platformUrl ? (
+              <a href={platformUrl} target="_blank" rel="noopener noreferrer" className="tap-link inline-flex min-h-11 items-center text-sm font-bold" style={{ color: "var(--color-accent)" }}>
+                {platform} <Icon name="arrow-up-right" size="sm" />
               </a>
             ) : undefined
           }
@@ -740,27 +733,14 @@ export function WaiversContent({
               <span className="text-xs font-semibold" style={{ color: "var(--color-text-muted)" }}>
                 How Priority Adds rank
               </span>
-              <InfoMark label="how Priority Adds rank" lines={["Need fits and injury cover rank first, then value.", DISCLOSURE_TEXT]} />
+              <InfoMark label="how Priority Adds rank" lines={["Need fits and injury cover rank first, then value.", disclosureText(platform)]} />
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-x-3">
-              <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                Place claims in Sleeper — we don&apos;t submit them.
-              </p>
-              {leagueId && !isEspnLeagueId(leagueId) ? (
-                <a
-                  href={sleeperLeagueUrl(leagueId)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="tap-link text-sm font-bold"
-                  style={{ color: "var(--color-accent)" }}
-                >
-                  Open your league in Sleeper <Icon name="arrow-up-right" size="sm" />
-                </a>
-              ) : null}
-            </div>
+            <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+              Place claims in {platform}. We don&apos;t submit them.
+            </p>
             {data.team_defense?.empty_slot ? (
               <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                Your D/ST slot is open. Team defenses are not ranked here yet, so check Sleeper&apos;s free agents for one.
+                Your D/ST slot is open. Team defenses are not ranked here, so check {platform}&apos;s free agents for one.
               </p>
             ) : null}
             {data.injury_positions && data.injury_positions.length > 0 ? (
@@ -972,10 +952,8 @@ export function WaiversContent({
       {tab === "watchlist" ? (
         <section className="flex flex-col gap-3" aria-labelledby="watchlist-heading">
           <SectionTitle id="watchlist-heading">{WAIVER_COPY.watchlist}</SectionTitle>
-          {targetsFailed || !leagueId ? (
-            <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-              Couldn&apos;t load your Watchlist.
-            </p>
+          {watchlistLoad.state.status === "error" || !leagueId ? (
+            <RefreshFailedStrip text="Couldn't load your Watchlist." onRetry={watchlistLoad.retry} testId="watchlist-load-failed" />
           ) : targetIds === null ? (
             <SkeletonList label={TERMS.watchlist} count={3} />
           ) : watchlistPlayers.length === 0 ? (
@@ -990,7 +968,7 @@ export function WaiversContent({
           {leagueId ? (
             <Link
               href={`/gm-targets/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`}
-              className="text-sm font-bold self-start"
+              className="inline-flex min-h-11 items-center text-sm font-bold self-start"
               style={{ color: "var(--color-accent)" }}
             >
               Manage Watchlist <Icon name="arrow-right" size="sm" />

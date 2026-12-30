@@ -10,6 +10,7 @@ import { createSimStyles } from './SimGameParts';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
+import { simFetchOnce } from '../lib/simFetchOnce';
 import type { SimHistorySeason } from '../lib/simGame';
 import { simCareerSeasonParts, simCareerSeasonTitle } from '../lib/simHistory';
 import { simScoreTierTone, simWeekTier } from '../lib/simScoreTier';
@@ -25,10 +26,11 @@ export function SimSimSeasons({ gameId, playerId }: { gameId: string; playerId: 
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const [seasons, setSeasons] = useState<SimHistorySeason[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    api.getSimPlayerHistory(gameId, playerId).then(
+    simFetchOnce(`phist:${gameId}:${playerId}`, () => api.getSimPlayerHistory(gameId, playerId), Date.now(), attempt > 0).then(
       (body) => {
         if (cancelled) return;
         if (body.reason) setFailed(true);
@@ -41,9 +43,20 @@ export function SimSimSeasons({ gameId, playerId }: { gameId: string; playerId: 
     return () => {
       cancelled = true;
     };
-  }, [gameId, playerId]);
+  }, [gameId, playerId, attempt]);
 
-  if (failed) return <ErrorState title={SIM_LOAD_ERROR.simSeasons} message="Check your connection and try again." />;
+  if (failed) {
+    return (
+      <ErrorState
+        title={SIM_LOAD_ERROR.simSeasons}
+        message="Check your connection and try again."
+        onRetry={() => {
+          setFailed(false);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
   if (seasons == null) return <SkeletonCard rows={2} />;
   return (
     <PqvSection title="Sim seasons">

@@ -60,11 +60,11 @@ describe("simDraft helpers", () => {
   it("colors needs", () => {
     const slots = ["QB", "RB", "RB", "WR", "FLEX"] as never;
     const tones = Object.fromEntries(simDraftNeedPills([p("a", "RB")], slots).map((n) => [n.pos, n.tone]));
-    expect(tones).toMatchObject({ QB: "danger", RB: "warning", WR: "danger", TE: "muted" });
+    expect(tones).toMatchObject({ QB: "warning", RB: "warning", WR: "warning", TE: "muted" });
   });
   it("flags steals and reaches against the clock", () => {
     expect(simDraftAdpDelta(10, 16)).toEqual({ delta: 6, label: "+6", tone: "success" });
-    expect(simDraftAdpDelta(40, 16)).toEqual({ delta: -24, label: "-24", tone: "danger" });
+    expect(simDraftAdpDelta(40, 16)).toEqual({ delta: -24, label: "-24", tone: "warning" });
     expect(simDraftAdpDelta(15, 16)).toBeNull();
     expect(simDraftAdpDelta(null, 16)).toBeNull();
   });
@@ -133,8 +133,8 @@ describe("simDraft helpers", () => {
 describe("draft summary line, mini board and sorts", () => {
   const draft = (over = {}) => ({ status: "in_progress", pick_no: 2, total_picks: 192, on_the_clock: { team_id: "3", is_you: true }, picks_until_you: 0, your_pick_numbers: [2], ...over }) as never;
   const needs = [
-    { pos: "QB", have: 0, starters: 1, tone: "danger" },
-    { pos: "RB", have: 0, starters: 2, tone: "danger" },
+    { pos: "QB", have: 0, starters: 1, tone: "warning" },
+    { pos: "RB", have: 0, starters: 2, tone: "warning" },
     { pos: "WR", have: 2, starters: 2, tone: "success" },
   ] as never;
   it("on the clock: ONE short line (round/pick, you're up); needs are chips and progress lives on the board; no countdown or model number", () => {
@@ -190,7 +190,7 @@ describe("rookie draft summary, mini board and recent chips", () => {
 });
 
 describe("simDraftBarModel (pinned bar with the best-available avatar)", () => {
-  const needs = [{ pos: "RB" as const, have: 0, starters: 2, tone: "danger" as const }, { pos: "QB" as const, have: 1, starters: 1, tone: "success" as const }];
+  const needs = [{ pos: "RB" as const, have: 0, starters: 2, tone: "warning" as const }, { pos: "QB" as const, have: 1, starters: 1, tone: "success" as const }];
   it("carries avatar id, position, ADP and the letter grade, never a rating", () => {
     const model = simDraftBarModel({ name: "Jahmyr Gibbs", pos: "RB", team: "DET", adp: 5.1, headshot_id: "9509", grade: "A-" }, needs);
     expect(model).toMatchObject({ playerId: "9509", position: "RB", adp: "ADP 5", grade: "A-", fit: "Fills your RB need" });

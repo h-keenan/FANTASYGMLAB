@@ -6,6 +6,7 @@ import { ButtonLink } from "@/components/Button";
 import { ExchangeSide } from "@/components/TradeAssetExchange";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { ToneBadge } from "@/components/ToneBadge";
+import { PlayerLine } from "@/components/ui/PlayerLine";
 import { Collapse } from "@/components/ui/Presence";
 import { type GmPlanOutlookItem, type GmPlanTradeItem, type TradeAsset } from "@/lib/api";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
@@ -119,6 +120,14 @@ export function OutlookRow({ item }: { item: GmPlanOutlookItem }) {
         </svg>
       </button>
       <Collapse open={open}>
+        {/* The collapsed row is one disclosure button, so the players it names open from here (one tap target each). */}
+        {item.players.some((p) => p.player_id) ? (
+          <div className="flex flex-col pb-1" data-testid="plan-outlook-players">
+            {item.players.filter((p) => p.player_id).map((p) => (
+              <PlayerLine key={p.player_id} playerId={p.player_id} name={p.name} position={p.position} team={p.team} tier="dense" />
+            ))}
+          </div>
+        ) : null}
         <ul className="list-disc pb-2 pl-5 text-xs" style={{ color: "var(--color-text-secondary)" }}>
           {item.why.map((line) => (
             <li key={line}>{line}</li>

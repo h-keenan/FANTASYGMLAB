@@ -10,7 +10,7 @@
  * lib/leaguePlatform.ts.
  */
 
-export const ESPN_NOT_AVAILABLE_MESSAGE = 'Not available for ESPN leagues yet.';
+export const ESPN_NOT_AVAILABLE_MESSAGE = 'Not available for ESPN leagues.';
 
 /**
  * Fleaflicker ("fleaflicker:{id}:{season}") and MFL ("mfl:{id}:{season}")
@@ -26,13 +26,27 @@ export function importedPlatformLabel(leagueId: string | null | undefined): stri
   return IMPORTED_PLATFORM_LABELS[leagueId.split(':', 1)[0]] ?? '';
 }
 
+/**
+ * The one place a screen asks "which platform is this league on" (twin of web-next's helper): wording ("place the claim in
+ * Sleeper") and links ("Open in Sleeper") come only from here, so an imported league never shows Sleeper's name or a dead link.
+ */
+export function leaguePlatformName(leagueId: string | null | undefined): string {
+  return importedPlatformLabel(leagueId) || 'Sleeper';
+}
+
+/** Where to open this league on its own platform, or null when we have no link (every imported league). */
+export function leaguePlatformUrl(leagueId: string | null | undefined): string | null {
+  if (!leagueId || importedPlatformLabel(leagueId)) return null;
+  return `https://sleeper.com/leagues/${encodeURIComponent(leagueId)}`;
+}
+
 export function isEspnLeagueId(leagueId: string | null | undefined): boolean {
   return importedPlatformLabel(leagueId) !== '';
 }
 
-/** "Not available for MFL leagues yet." for the league's own platform. */
+/** "Not available for MFL leagues." for the league's own platform. */
 export function notAvailableMessage(leagueId: string | null | undefined): string {
-  return `Not available for ${importedPlatformLabel(leagueId) || 'ESPN'} leagues yet.`;
+  return `Not available for ${importedPlatformLabel(leagueId) || 'ESPN'} leagues.`;
 }
 
 /** League-scoped stack routes an ESPN league can open. Trades opens on its
@@ -112,6 +126,6 @@ export const ESPN_COOKIE_STEPS: readonly string[] = [
 /** Message for a failed credentials save/delete; the server's own message wins. */
 export function espnCredentialFailureMessage(result: { reason?: string; message?: string } | null | undefined): string {
   if (result?.message) return result.message;
-  if (result?.reason === "not_configured") return "Connecting private ESPN leagues isn't available yet.";
+  if (result?.reason === "not_configured") return "Connecting private ESPN leagues isn't available right now.";
   return "Couldn't save your ESPN login. Check both values and try again.";
 }

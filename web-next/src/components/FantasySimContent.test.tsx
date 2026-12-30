@@ -44,7 +44,7 @@ describe("FantasySimContent (Season Forecast forecast)", () => {
   it("shows a coming-soon state when the sim routes 404", async () => {
     vi.mocked(api.getSimForecast).mockRejectedValue(new ApiError(404, "Not found"));
     render(<FantasySimContent leagueId="9" leagueName="Test League" />);
-    expect(await screen.findByText("Season Forecast is coming soon")).toBeInTheDocument();
+    expect(await screen.findByText("Season Forecast is not available right now")).toBeInTheDocument();
   });
 
   it("shows an error with retry for a real failure", async () => {

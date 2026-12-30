@@ -10,7 +10,7 @@ import SectionHeading from './SectionHeading';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { TradeFinderClosestIdea, TradeFinderNote, TradeFinderSearch } from '../lib/api';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS, radii } from '../theme';
 
 /**
  * Trade Finder's "nothing realistic" state. A bare "no trades found" gave the
@@ -148,7 +148,7 @@ function createStyles(colors: ThemeColors) {
     wrap: { gap: spacing.sm },
     reasons: { gap: spacing.xs, paddingHorizontal: spacing.xs },
     reasonRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-    reasonGlyph: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+    reasonGlyph: { width: 20, height: 20, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center' },
     reason: { flex: 1, fontSize: FS.label, lineHeight: 19, color: colors.textSecondary },
     option: { gap: spacing.xs },
     noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },

@@ -13,7 +13,7 @@ import { BAR_METRICS } from '../lib/bottomBarMetrics';
 import { EASE, MOTION_MS } from '../lib/motion';
 import GlassEdges from './GlassEdges';
 import FrostedBackdrop from './FrostedBackdrop';
-import { radii, type ThemeColors, FS } from '../theme';
+import { radii, type ThemeColors, FS, spacing } from '../theme';
 import { usePresence } from '../lib/usePresence';
 import { haptic } from '../lib/haptic';
 
@@ -38,9 +38,9 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
   if (rawContext && rawContext !== keptRaw) setKeptRaw(rawContext);
   const context = live ?? (presence.mounted ? normalizePillContext(keptRaw) : null);
   const reduced = useReducedMotion();
-  const t = useSharedValue(0); // 0 = context segment, 1 = default row
   const hasContext = Boolean(live);
   const folded = hasContext || Boolean(contextOnly);
+  const t = useSharedValue(folded ? 0 : 1); // 0 = context segment, 1 = default row
   useEffect(() => {
     t.value = withTiming(folded ? 0 : 1, { duration: reduced ? MOTION_MS.fast : MOTION_MS.base, easing: Easing.bezier(...EASE.out) });
   }, [folded, reduced, t]);
@@ -79,7 +79,10 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
               showsHorizontalScrollIndicator={false}
               bounces={false}
               scrollEventThrottle={32}
-              onScroll={(e) => setContent((c) => (Math.abs(c.x - e.nativeEvent.contentOffset.x) > 1 ? { ...c, x: Math.round(e.nativeEvent.contentOffset.x) } : c))}
+              onScroll={(e) => {
+                const { x } = e.nativeEvent.contentOffset; // read now: the event is recycled before a late state updater runs
+                setContent((c) => (Math.abs(c.x - x) > 1 ? { ...c, x: Math.round(x) } : c));
+              }}
               onContentSizeChange={(w) => setContent((c) => (c.w === w ? c : { ...c, w }))}
               contentContainerStyle={styles.tabsContent}
             >
@@ -126,7 +129,7 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
           ) : null}
         </Animated.View>
       ) : null}
-      {contextOnly ? null : <Animated.View style={[styles.layer, context ? defaultStyle : null, hasContext && styles.layerOff]} pointerEvents={hasContext ? 'none' : 'auto'} accessibilityElementsHidden={hasContext} importantForAccessibility={hasContext ? 'no-hide-descendants' : 'auto'}>
+      {contextOnly ? null : <Animated.View style={[styles.layer, defaultStyle, hasContext && styles.layerOff]} pointerEvents={hasContext ? 'none' : 'auto'} accessibilityElementsHidden={hasContext} importantForAccessibility={hasContext ? 'no-hide-descendants' : 'auto'}>
         <View style={styles.fill}>{children}</View>
       </Animated.View>}
       </View>
@@ -139,7 +142,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     // Frosted capsule: FrostedBackdrop (one live blur, strong tint; solid under Reduce Transparency), web twin --pill-glass-bg.
     pill: {
-      borderRadius: 28,
+      borderRadius: radii.sheet,
       borderWidth: 1,
       borderColor: colors.glassBorder,
       backgroundColor: 'transparent', // FrostedBackdrop paints the fill (solid fallback included)
@@ -162,7 +165,7 @@ function createStyles(colors: ThemeColors) {
     fadeEnd: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 18 },
     fadeStart: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 18 },
     tab: { minHeight: target, paddingHorizontal: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, flexShrink: 0, flexGrow: 1 },
-    tabPro: { marginLeft: 4 },
+    tabPro: { marginLeft: spacing.xs },
     tabOn: { backgroundColor: colors.glassInset },
     tabText: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     tabTextOn: { color: colors.textPrimary },

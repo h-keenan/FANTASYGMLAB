@@ -10,6 +10,8 @@ import {
   biggestNeedPosition,
   clockExpired,
   clockSecondsLeft,
+  clockStartAfterReturn,
+  SIM_RETURN_GRACE_SECONDS,
   clockText,
   livePreviewPick,
   shouldAutoDraftNow,
@@ -87,4 +89,10 @@ test('copy lint: no em-dash, emoji, exclamation or Premium; Sleeper read-only is
   }
   assert.match(AUTO_DRAFT_COPY.sleeper, /Sleeper drafts are read-only/);
   assert.deepEqual(AUTO_DRAFT_MODES.map((m) => m.label), ['Best for my team', 'Best value']);
+});
+
+test('coming back from the background leaves a fair grace on the pick clock', () => {
+  assert.equal(clockStartAfterReturn(0, 10_000), 0);
+  assert.equal(clockSecondsLeft(clockStartAfterReturn(0, 200_000), 200_000), SIM_RETURN_GRACE_SECONDS);
+  assert.equal(clockSecondsLeft(clockStartAfterReturn(0, 80_000), 80_000), SIM_RETURN_GRACE_SECONDS);
 });

@@ -9,8 +9,8 @@ import PositionBadge from './PositionBadge';
 import { simToneColor } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
+import { simBestChipLabel, simDraftBestChips, type SimBestRead } from '../lib/simDraftBest';
 import {
-  simDraftBestByPosition,
   simDraftNeedPills,
   simDraftProgress,
   simDraftTeamEmblem,
@@ -54,7 +54,9 @@ export function SimDraftHero({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const progress = simDraftProgress(draft, teams);
   const needs = simDraftNeedPills(draft.your_roster, slots);
-  const [best, setBest] = useState<Record<string, SimGamePlayer | null>>({});
+  const [best, setBest] = useState<Record<string, SimBestRead>>({});
+  const [retryAt, setRetryAt] = useState(0);
+  const drafted = useMemo(() => new Set((draft.picks ?? []).map((pick) => pick.player.id)), [draft.picks]);
   const pickCount = draft.picks?.length ?? 0;
   const done = draft.status === 'complete';
 
@@ -64,22 +66,19 @@ export function SimDraftHero({
     Promise.all(
       positions.map((pos) =>
         Promise.resolve(api.getSimGamePlayers(gameId, `pos=${pos}&status=available&sort=adp&page=1&page_size=1`))
-          .then((body) => [pos, body?.items?.[0] ?? null] as const)
-          .catch(() => [pos, null] as const),
+          .then((body) => [pos, { kind: 'ok', player: body?.items?.[0] ?? null }] as const)
+          .catch(() => [pos, { kind: 'failed' }] as const),
       ),
     ).then((entries) => {
-      if (!cancelled) setBest(Object.fromEntries(entries));
+      if (!cancelled) setBest(Object.fromEntries(entries) as Record<string, SimBestRead>);
     });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameId, tick, pickCount, done]);
+  }, [gameId, tick, pickCount, done, retryAt]);
 
-  const strip = simDraftBestByPosition(
-    positions.map((pos) => best[pos]).filter((p): p is SimGamePlayer => Boolean(p)),
-    positions,
-  );
+  const strip = simDraftBestChips(best, drafted, positions);
 
   return (
     <View style={styles.wrap} testID="draft-hero">
@@ -93,23 +92,26 @@ export function SimDraftHero({
         <View style={styles.block}>
           <AppText style={styles.kicker}>Best available</AppText>
           <ScrollView horizontal {...swipeLockProps} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip} style={styles.stripBox}>
-            {strip.map(({ pos, player }) => (
-              <Pressable
-                key={pos}
-                disabled={!player}
-                onPress={() => player && onOpen(player)}
-                accessibilityRole="button"
-                accessibilityLabel={player ? `Best available ${pos}: ${player.name}` : `No ${pos} left`}
-                style={[styles.pickChip, { minWidth: 128, opacity: player ? 1 : 0.5 }]}
-              >
-                {player ? <PlayerAvatarSlot player={simPlayerAnatomyRef(player)} tier="dense" nonInteractive="the pick button around it opens the player" /> : null}
-                <PositionBadge position={pos} />
-                <View style={{ flexShrink: 1 }}>
-                  {player ? <PlayerName name={player.name} style={styles.chipName} /> : <AppText style={styles.chipName}>-</AppText>}
-                  <AppText style={styles.chipMeta}>ADP {simFmtValue(player?.adp)}</AppText>
-                </View>
-              </Pressable>
-            ))}
+            {strip.map((chip) => {
+              const { pos, player, status } = chip;
+              return (
+                <Pressable
+                  key={pos}
+                  disabled={status !== 'ready' && status !== 'failed'}
+                  onPress={() => (player ? onOpen(player) : status === 'failed' ? setRetryAt((n) => n + 1) : undefined)}
+                  accessibilityRole="button"
+                  accessibilityLabel={simBestChipLabel(chip)}
+                  style={[styles.pickChip, { minWidth: 128, opacity: player || status === 'failed' ? 1 : 0.5 }]}
+                >
+                  {player ? <PlayerAvatarSlot player={simPlayerAnatomyRef(player)} tier="dense" nonInteractive="the pick button around it opens the player" /> : null}
+                  <PositionBadge position={pos} />
+                  <View style={{ flexShrink: 1 }}>
+                    {player ? <PlayerName name={player.name} style={styles.chipName} /> : <AppText style={styles.chipName}>-</AppText>}
+                    <AppText style={styles.chipMeta}>{status === 'failed' ? 'Tap to retry' : status === 'none' ? 'None left' : status === 'loading' ? 'Updating' : `ADP ${simFmtValue(player?.adp)}`}</AppText>
+                  </View>
+                </Pressable>
+              );
+            })}
           </ScrollView>
         </View>
       ) : null}
@@ -141,7 +143,7 @@ function createStyles(colors: ThemeColors) {
     track: { height: 8, borderRadius: radii.pill, backgroundColor: colors.glass, overflow: 'hidden' },
     fill: { height: '100%', borderRadius: radii.pill, backgroundColor: colors.accent },
     etaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    etaBox: { minWidth: 48, height: 40, paddingHorizontal: 8, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
+    etaBox: { minWidth: 48, height: 40, paddingHorizontal: spacing.sm, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
     etaText: { fontSize: FS.titleSm, fontWeight: '800', fontVariant: ['tabular-nums'] },
     stripBox: { minHeight: 44, flexGrow: 0 },
     strip: { gap: spacing.sm, alignItems: 'center' },

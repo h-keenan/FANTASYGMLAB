@@ -8,7 +8,8 @@ const read = (rel: string) => readFileSync(resolve(process.cwd(), 'src', rel), '
 
 test('Sim trade builder: a failed roster load shows a retry, not an empty builder', () => {
   const src = read('components/SimGameTrades.tsx');
-  assert.match(src, /setRosterFailed\(true\)/);
+  assert.match(src, /setMineFailed\(true\)/);
+  assert.match(src, /setPartnerFailed\(partnerId\)/);
   assert.match(src, /<ErrorState[^>]*SIM_LOAD_ERROR\.roster[^>]*onRetry=/);
   assert.doesNotMatch(src.replace(/\s+/g, ' '), /getSimGameTeam\([^)]*\)[^;]{0,260}\.catch\(\(\) => \{\}\)/);
 });

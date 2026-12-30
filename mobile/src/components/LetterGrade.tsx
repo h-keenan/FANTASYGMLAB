@@ -19,7 +19,7 @@ import {
   type SimGradeInput,
   type SimGradeTone,
 } from '../lib/simGrade';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS, radii } from '../theme';
 
 /** The grade ramp: green A to slate F, never red (twin of web ui/LetterGrade.tsx). */
 function toneColor(tone: SimGradeTone, colors: ThemeColors): string {
@@ -82,7 +82,7 @@ export function GradeBar({ attribute }: { attribute: SimAttributeGrade }) {
     >
       <AppText style={{ width: 96, fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary }} importantForAccessibility="no">{attribute.label}</AppText>
       <View style={[styles.track, { backgroundColor: withAlpha(colors.textTertiary, 0.18) }]}>
-        <View style={{ width: `${simGradeFill(attribute.grade)}%`, height: '100%', backgroundColor: color, borderRadius: 999 }} />
+        <View style={{ width: `${simGradeFill(attribute.grade)}%`, height: '100%', backgroundColor: color, borderRadius: radii.pill }} />
       </View>
       <AppText style={{ width: 36, textAlign: 'right', fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary }} importantForAccessibility="no">{simAttributeText(attribute)}</AppText>
     </View>
@@ -130,9 +130,9 @@ export function GradeLegendButton() {
 }
 
 const styles = StyleSheet.create({
-  capsule: { paddingHorizontal: 8, borderRadius: 999, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  capsule: { paddingHorizontal: spacing.sm, borderRadius: radii.pill, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   barRow: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md },
-  track: { flex: 1, height: 8, borderRadius: 999, overflow: 'hidden' },
+  track: { flex: 1, height: 8, borderRadius: radii.pill, overflow: 'hidden' },
   legendRow: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   keyButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
 });

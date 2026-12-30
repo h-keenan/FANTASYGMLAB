@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { usePullRefresh } from '../lib/usePullRefresh';
 import { Linking, RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
+import { Surface } from '../components/kit';
 import { useHeaderHeight } from '@react-navigation/elements';
 
 import AccentCard from '../components/AccentCard';
@@ -12,6 +15,7 @@ import GridBackground from '../components/GridBackground';
 import { SkeletonPage } from '../components/Skeleton';
 import InfoMark from '../components/InfoMark';
 import SectionHeading from '../components/SectionHeading';
+import Button from '../components/Button';
 import NewsDigest from '../components/NewsDigest';
 import { NOT_READY_MESSAGES } from '../components/AlertsSection';
 import LeagueRecapPanel from '../components/LeagueRecapPanel';
@@ -36,6 +40,9 @@ import { NEWS_FILTERS, type NewsFilterKey } from '../lib/newsDigest';
 import { NEWS_COPY, newsEventLabel } from '../lib/newsFeedView';
 import SegmentedControl from '../components/SegmentedControl';
 import { LargeTitle } from '../components/TitleKit';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
+import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import ErrorState from '../components/ErrorState';
 import { RowEnter } from '../components/Enter';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
@@ -133,26 +140,50 @@ type NewsParams = RootStackParamList['News'];
  */
 export default function NewsScreen({ route }: { route?: { params?: NewsParams } }) {
   const params = route?.params;
+  // The page's name is the body's large title, so the header shows the league only (or nothing) and carries the same menu button as
+  // every league page: the league's own menu when a league is open, the plain app menu otherwise (pageOptions).
+  const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
+  useScreenHeaderTitle(navigation, 'News', params?.leagueName);
+  useEffect(() => {
+    if (!params?.leagueId) return;
+    const { leagueId, leagueName } = params;
+    navigation.setOptions({ headerRight: () => <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName ?? ''} /> });
+  }, [navigation, params?.leagueId, params?.leagueName]);
   const playerId = params?.playerId;
   const requestedTab = params?.initialTab;
   const [tab, setTab] = useState<NewsTab>(resolveNewsTab(requestedTab, playerId ? null : params?.leagueId));
   // Picked from the GM orb, a roundup push or an old Recaps link while News is already open.
+  // Every navigation to News is a new request, even with an equal tab (the orb's "My League" while News already sits on it after a local switch): the effect keys on the params object,
+  // which each navigate replaces; a re-render keeps the same object, so a local tab switch is never overridden (same rule as TradesScreen).
   useEffect(() => {
     if (requestedTab) setTab(requestedTab);
-  }, [requestedTab]);
-  if (!playerId && tab === 'league') {
-    return (
-      <NewsShell>
-        <MyLeagueNews params={params} section={<SectionSelect tab={tab} onTab={setTab} />} />
-      </NewsShell>
-    );
-  }
-  return <NflNews route={route} tab={tab} onTab={setTab} />;
+  }, [params]);
+  // Both panes stay mounted once opened and the other is hidden, so switching back keeps the NFL list, its scroll and its filter.
+  const [leagueVisited, setLeagueVisited] = useState(tab === 'league');
+  useEffect(() => {
+    if (tab === 'league') setLeagueVisited(true);
+  }, [tab]);
+  if (playerId) return <NflNews route={route} tab={tab} onTab={setTab} />;
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={tab === 'nfl' ? { flex: 1 } : { display: 'none' }}>
+        <NflNews route={route} tab={tab} onTab={setTab} />
+      </View>
+      {leagueVisited ? (
+        <View style={tab === 'league' ? { flex: 1 } : { display: 'none' }}>
+          <NewsShell>
+            <MyLeagueNews params={params} section={<SectionSelect tab={tab} onTab={setTab} />} />
+          </NewsShell>
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 /** The News section switch (NFL / My league): a shared SegmentedControl under the title row. */
 function SectionSelect({ tab, onTab }: { tab: NewsTab; onTab: (tab: NewsTab) => void }) {
   return (
+    <View style={{ flexBasis: 212, flexShrink: 1, minWidth: 150 }}>
     <SegmentedControl<NewsTab>
       testID="news-section-select"
       options={[
@@ -162,6 +193,7 @@ function SectionSelect({ tab, onTab }: { tab: NewsTab; onTab: (tab: NewsTab) => 
       active={tab}
       onChange={onTab}
     />
+    </View>
   );
 }
 
@@ -203,7 +235,7 @@ function MyLeagueNews({ params, section }: { params: NewsParams; section: React.
   }, [params?.leagueId]);
   const league = params?.leagueId ? { leagueId: params.leagueId, leagueName: params.leagueName ?? 'League' } : last;
   const sectionRow = (
-    <View style={styles.header}>
+    <View style={[styles.header, { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }]}>
       <LargeTitle>{NEWS_COPY.title}</LargeTitle>
       {section}
     </View>
@@ -247,6 +279,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
   // Filtered to one player when opened from the quick view's "See all news".
   const playerId = route?.params?.playerId;
   const playerName = route?.params?.playerName;
+  const navigation = useNavigation<{ setParams: (params: object) => void }>();
   const orbClearance = useOrbClearance();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -276,6 +309,8 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
   useEffect(() => {
     void load();
   }, [load]);
+  // Pulling down shows the spinner until the read settles (the page used to give no sign it had refreshed).
+  const pull = usePullRefresh(load);
 
   const sections = useMemo(() => groupByDate(items), [items]);
   const lastLeague = useLastLeague();
@@ -283,6 +318,8 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
   const [alerts, setAlerts] = useState<AlertsResponse | null>(null);
   const rosterLeagueId = lastLeague?.leagueId ?? null;
   useEffect(() => {
+    // Another league's roster alerts never stay under this one: a failed read leaves none, not the old league's.
+    setAlerts(null);
     if (playerId || !rosterLeagueId) return;
     let cancelled = false;
     api
@@ -302,14 +339,20 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
   return (
     <NewsShell>
       {playerId ? (
-        <SectionHeading
-          title="Player news"
-          info={<InfoMark label="player news" lines={[`Recent injury, role, transaction, and off-field items that mention ${playerName || 'this player'}.`]} />}
-        />
+        <>
+          <SectionHeading
+            title="Player news"
+            info={<InfoMark label="player news" lines={[`Recent injury, role, transaction, and off-field items that mention ${playerName || 'this player'}.`]} />}
+          />
+          <Button label="All news" variant="ghost" onPress={() => navigation.setParams({ playerId: undefined, playerName: undefined, initialTab: undefined })} testID="news-all" />
+        </>
       ) : (
         <View style={styles.controls} testID="news-controls">
           <View style={styles.titleRow}>
             <LargeTitle>{NEWS_COPY.title}</LargeTitle>
+            <SectionSelect tab={tab} onTab={onTab} />
+          </View>
+          <View style={styles.filterRow}>
             <FilterDropdownButton<string>
               select
               label="News type"
@@ -319,7 +362,6 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
               testID="news-type-select"
             />
           </View>
-          <SectionSelect tab={tab} onTab={onTab} />
         </View>
       )}
 
@@ -330,7 +372,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
           sections={sections}
           keyExtractor={(group, index) => `${group.eventType ?? 'other'}-${group.items[0]?.link ?? group.items[0]?.title ?? index}`}
           contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance }]}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
+          refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
           stickySectionHeadersEnabled={false}
           ListFooterComponent={
             !playerId && lastLeague ? (
@@ -348,7 +390,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
             </View>
           )}
           ListEmptyComponent={
-            !loading ? (
+            !loading && !error ? (
               <EmptyState
                 icon="newspaper-outline"
                 title={feedStatus?.state === 'warming_up' ? 'News is warming up' : 'No news right now'}
@@ -377,7 +419,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
                   </AccentCard>
                 ) : null}
                 {rest.length > 0 ? (
-                  <View style={styles.groupCard}>
+                  <Surface padding="none" style={styles.groupCard}>
                     {rest.map((item, itemIndex) => (
                       <NewsRow
                         key={item.link ?? `${item.title ?? 'item'}-${item.published_ts ?? 0}-${itemIndex}`}
@@ -385,7 +427,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
                         showDivider={itemIndex < rest.length - 1}
                       />
                     ))}
-                  </View>
+                  </Surface>
                 ) : null}
               </View>
               </RowEnter>
@@ -395,7 +437,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
       ) : (
         <ScrollView {...FOOTER_SCROLL}
           contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance }]}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
+          refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
         >
           <NewsDigest
             filter={newsFilter}
@@ -403,7 +445,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
             general={items}
             reasonNote={alerts && alerts.items.length === 0 && alerts.reason ? NOT_READY_MESSAGES[alerts.reason] ?? null : null}
           />
-          {!loading && items.length === 0 && !hasRosterNews ? (
+          {!loading && !error && items.length === 0 && !hasRosterNews ? (
             <EmptyState
               icon="newspaper-outline"
               title={feedStatus?.state === 'warming_up' ? 'News is warming up' : 'No news right now'}
@@ -495,7 +537,13 @@ export function NewsRow({
         </AppText>
       ) : null}
       {alsoReportedLine(item) ? <AppText style={styles.footerMeta}>{alsoReportedLine(item)}</AppText> : null}
-      {footerBits.length > 0 ? <AppText style={styles.footerMeta}>{footerBits.join(' · ')}</AppText> : null}
+      {footerBits.length > 0 || item.link ? (
+        <View style={styles.footerRow}>
+          <AppText style={[styles.footerMeta, styles.footerGrow]}>{footerBits.join(' · ')}</AppText>
+          {/* An arrow only when the row opens the article, like the website. */}
+          {item.link ? <Ionicons name="arrow-forward" size={14} color={colors.textTertiary} /> : null}
+        </View>
+      ) : null}
     </PressableScale>
   );
 }
@@ -512,6 +560,8 @@ function createRowStyles(colors: ThemeColors) {
     titleHero: { fontSize: FS.titleSm, fontWeight: fontWeights.bold },
     summary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
     footerMeta: { fontSize: FS.caption, color: colors.textTertiary, marginTop: spacing.xs },
+    footerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    footerGrow: { flex: 1 },
   });
 }
 
@@ -519,7 +569,8 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
     controls: { paddingHorizontal: spacing.lg, gap: spacing.sm, marginBottom: spacing.md },
-    titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+    titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+    filterRow: { flexDirection: 'row', marginTop: spacing.sm },
     listContent: { padding: spacing.lg, paddingTop: 0, paddingBottom: spacing.xl * 3 },
     sectionHeader: { paddingTop: spacing.sm, paddingBottom: spacing.xs },
     sectionHeaderText: {
@@ -531,7 +582,7 @@ function createStyles(colors: ThemeColors) {
     group: { marginBottom: spacing.md },
     groupHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
     heroGap: { marginBottom: spacing.sm },
-    groupCard: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    groupCard: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
     error: {
       color: colors.danger,
       paddingHorizontal: spacing.lg,

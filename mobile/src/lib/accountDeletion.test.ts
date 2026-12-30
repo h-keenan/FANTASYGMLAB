@@ -27,12 +27,12 @@ test('apple re-auth failure does not block deletion', async () => {
   assert.equal(out.error, null);
 });
 
-test('server refusal (billing cancel failed) surfaces its message', async () => {
+test('server refusal shows plain copy, not the server text', async () => {
   const out = await requestAccountDeletion({
     ...base,
     fetchFn: async () => resp(502, { ok: false, error: 'Could not cancel billing' }),
   });
-  assert.equal(out.error, 'Could not cancel billing');
+  assert.equal(out.error, 'We could not delete your account. Nothing was deleted. Try again in a moment.');
 });
 
 test('network failure returns an error, never throws', async () => {

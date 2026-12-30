@@ -5,7 +5,7 @@ import { ErrorState } from "./ErrorState";
 import { OfflineBanner } from "./OfflineBanner";
 import { SlowLoadNote } from "./SlowLoadNote";
 import { setTodayShownAt } from "@/lib/offlineToday";
-import {
+import { OFFLINE_BANNER_CHECKING,
   BACK_ONLINE_TEXT,
   LEAGUE_GONE_ACTION,
   OFFLINE_BANNER_TEXT,
@@ -36,6 +36,22 @@ describe("bad-day states", () => {
     act(() => void vi.advanceTimersByTime(3100));
     expect(screen.queryByTestId("offline-banner")).toBeNull();
     onLine.mockRestore();
+  });
+
+  it("offline banner Retry shows it is trying, then Still offline when the server does not answer, and never reloads", async () => {
+    vi.useRealTimers();
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    const onLine = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    render(<OfflineBanner />);
+    act(() => void window.dispatchEvent(new Event("offline")));
+    fireEvent.click(screen.getByTestId("offline-banner-retry"));
+    expect(screen.getByTestId("offline-banner-retry")).toHaveTextContent(OFFLINE_BANNER_CHECKING);
+    expect(await screen.findByTestId("offline-banner-still")).toBeTruthy();
+    expect(reload).not.toHaveBeenCalled();
+    onLine.mockRestore();
+    vi.unstubAllGlobals();
   });
 
   it("offline banner adds a Last updated line only while offline and only when Today has a stamp", () => {

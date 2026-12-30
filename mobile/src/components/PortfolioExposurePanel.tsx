@@ -94,10 +94,10 @@ export default function PortfolioExposurePanel() {
       <DashboardStatRow
         style={{ marginBottom: 0 }}
         items={[
-          ...(totalValue ? [{ label: 'Total value', value: totalValue }] : []),
-          { label: 'Leagues', value: String(exposure.league_count) },
-          { label: 'Players', value: String(exposure.player_count) },
-          { label: `Top ${exposure.concentration.top_n} share`, value: percent(exposure.concentration.top_share_of_value) },
+          ...(totalValue ? [{ label: 'Total value', icon: 'trophy-outline' as const, value: totalValue }] : []),
+          { label: 'Leagues', icon: 'shield-outline', iconColor: colors.violet, value: String(exposure.league_count) },
+          { label: 'Players', icon: 'american-football-outline', iconColor: colors.success, value: String(exposure.player_count) },
+          { label: `Top ${exposure.concentration.top_n} share`, icon: 'trophy-outline', value: percent(exposure.concentration.top_share_of_value) },
         ]}
       />
       {positions ? <AppText style={styles.muted}>{`By value: ${positions}`}</AppText> : null}
@@ -186,7 +186,7 @@ function createStyles(colors: ThemeColors) {
       borderWidth: 1,
       borderColor: colors.cardBorder,
       paddingHorizontal: spacing.sm,
-      paddingVertical: 4,
+      paddingVertical: spacing.xs,
     },
     countText: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     leagueList: { paddingLeft: spacing.xl, paddingBottom: spacing.xs, gap: 2 },

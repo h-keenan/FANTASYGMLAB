@@ -3,6 +3,7 @@
 import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
 import { useCallback, useEffect, useState } from "react";
 
+import { Button } from "@/components/Button";
 import { Select } from "@/components/Input";
 import { OptionRadioGroup } from "@/components/OptionRadioGroup";
 import { Toggle } from "@/components/Toggle";
@@ -24,6 +25,9 @@ import {
 import { supabase } from "@/lib/supabase";
 
 type SavedLeague = { league_id: string; league_name: string | null };
+
+/** Quiet hours cannot start and end at the same time: said out loud when the choice is refused. */
+const SAME_HOUR_MESSAGE = "Quiet hours need different start and end times, so that change was not made.";
 
 const BORDER = "var(--border-width-default) solid var(--color-border)";
 
@@ -47,23 +51,32 @@ function Row({ title, description, children }: { title: string; description?: st
  * Notification controls beyond the per-category switches: quiet hours, how
  * often, a daily digest for non-urgent updates and per-league mute. Same
  * settings, copy and defaults as the app's More > Notifications
- * (mobile/src/components/NotificationControls.tsx). Fails soft: renders
- * nothing if the preferences cannot be read.
+ * (mobile/src/components/NotificationControls.tsx). A failed read says
+ * so and offers Try again.
  */
 export function NotificationControls() {
   const [data, setData] = useState<NotificationPreferencesResponse | null>(null);
   const [leagues, setLeagues] = useState<SavedLeague[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A failed read says so and offers Try again (it used to render nothing, as if there were no controls).
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     api
       .getNotificationPreferences()
       .then((result) => {
-        if (!cancelled && result.ok) setData(result);
+        if (cancelled) return;
+        if (result.ok) {
+          setData(result);
+          setLoadFailed(false);
+        } else setLoadFailed(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setLoadFailed(true);
+      });
     readSavedLeagues<SavedLeague>((withArchivedAt) =>
       Promise.resolve(supabase.from("saved_leagues").select(savedLeagueColumns("league_id, league_name", withArchivedAt)).order("is_default", { ascending: false })),
     )
@@ -74,7 +87,7 @@ export function NotificationControls() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const save = useCallback(
     async (patch: NotificationPrefsPatch, optimistic: (current: NotificationPreferencesResponse) => NotificationPreferencesResponse) => {
@@ -100,6 +113,25 @@ export function NotificationControls() {
     [data],
   );
 
+  if (!data && loadFailed) {
+    return (
+      <div role="alert" className="flex flex-col items-start gap-2" data-testid="notification-controls-failed">
+        <p className="m-0 text-xs" style={{ color: "var(--color-warning)" }}>
+          Could not load your quiet hours and notification limits.
+        </p>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            setLoadFailed(false);
+            setAttempt((n) => n + 1);
+          }}
+        >
+          Try again
+        </Button>
+      </div>
+    );
+  }
   if (!data) return null;
   const { prefs } = data;
   const capKey = activeCapPreset(prefs, data.cap_presets, data.default_weekly_cap);
@@ -132,7 +164,11 @@ export function NotificationControls() {
                     disabled={saving}
                     onChange={(event) => {
                       const quiet_start = Number(event.target.value);
-                      if (quiet_start === prefs.quiet_end) return;
+                      if (quiet_start === prefs.quiet_end) {
+                        setError(SAME_HOUR_MESSAGE);
+                        return;
+                      }
+                      setError(null);
                       const timezone = deviceTimezone();
                       save({ quiet_start, quiet_end: prefs.quiet_end, ...(timezone ? { timezone } : {}) }, withPrefs({ quiet_start }));
                     }}
@@ -152,7 +188,11 @@ export function NotificationControls() {
                     disabled={saving}
                     onChange={(event) => {
                       const quiet_end = Number(event.target.value);
-                      if (quiet_end === prefs.quiet_start) return;
+                      if (quiet_end === prefs.quiet_start) {
+                        setError(SAME_HOUR_MESSAGE);
+                        return;
+                      }
+                      setError(null);
                       const timezone = deviceTimezone();
                       save({ quiet_start: prefs.quiet_start, quiet_end, ...(timezone ? { timezone } : {}) }, withPrefs({ quiet_end }));
                     }}
@@ -278,7 +318,7 @@ export function NotificationControls() {
       ) : null}
 
       {error ? (
-        <p role="alert" className="text-xs" style={{ color: "var(--color-danger)" }}>
+        <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
           {error}
         </p>
       ) : null}

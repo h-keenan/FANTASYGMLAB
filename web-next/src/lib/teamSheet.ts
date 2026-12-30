@@ -29,8 +29,9 @@ export function teamSheetLevelLabel(level: TeamSheetLevel): string {
   return level === "strength" ? "Strength" : level === "need" ? "Need" : "Solid";
 }
 
-export function teamSheetLevelTone(level: TeamSheetLevel): "success" | "danger" | "muted" {
-  return level === "strength" ? "success" : level === "need" ? "danger" : "muted";
+export function teamSheetLevelTone(level: TeamSheetLevel): "success" | "warning" | "muted" {
+  // A need is a gap to fill, not an injury or a loss: amber, never red.
+  return level === "strength" ? "success" : level === "need" ? "warning" : "muted";
 }
 
 /** "#3 of 12 · depth 2". */

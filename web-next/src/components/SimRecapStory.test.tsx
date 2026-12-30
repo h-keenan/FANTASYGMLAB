@@ -76,7 +76,7 @@ describe("SimWeekRecapStory", () => {
   it("result page states each fact once: no headline word, no subtitle, no L stamp, no second top-scorer or win-prob block", () => {
     render(<SimWeekRecapStory recap={{ ...recap, your_game: { ...recap.your_game!, result: "loss", your_pts: 93.3, opp_pts: 109.2, win_prob: 0.66 } } as unknown as SimWeekRecap} index={0} total={1} ctx={ctx} onNext={() => {}} onClose={() => {}} onFixLineup={() => {}} />);
     expect(screen.getByTestId("recap-result-chip")).toHaveTextContent("Upset loss · −15.9");
-    expect(screen.getByTestId("recap-context")).toHaveTextContent("You were 66% favourites");
+    expect(screen.getByTestId("recap-context")).toHaveTextContent("You were 66% favorites");
     expect(screen.getByTestId("recap-move-chip")).toHaveTextContent("▼ to 2nd");
     expect(screen.queryByTestId("recap-headline")).not.toBeInTheDocument();
     expect(screen.queryByTestId("week-stamp")).not.toBeInTheDocument();

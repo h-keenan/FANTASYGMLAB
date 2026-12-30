@@ -6,7 +6,7 @@ import ShareCardChrome, { CARD_WIDTH } from './ShareCardChrome';
 import { Ionicons } from '@expo/vector-icons';
 
 import type { RecapStory, WeeklyRecap } from '../lib/api';
-import { colors, radii, spacing } from '../theme';
+import { colors, radii, spacing, FS } from '../theme';
 
 const CARD_HEIGHT = 520;
 const MAX_STORIES = 3;
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   leagueName: { fontSize: 10, fontWeight: '700', color: colors.textSecondary, letterSpacing: 0.6, maxWidth: 120 },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.sm },
   kicker: { fontSize: 11, fontWeight: '700', color: colors.accent, letterSpacing: 0.8, marginTop: spacing.xs },
-  headline: { fontSize: 24, fontWeight: '800', color: colors.textPrimary, marginTop: 4 },
+  headline: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.xs },
   storiesGroup: { gap: spacing.md, marginTop: spacing.xs },
   storyLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   storyIconDisc: {
@@ -122,6 +122,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   storyTextGroup: { flex: 1 },
-  storyTitle: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
+  storyTitle: { fontSize: FS.label, fontWeight: '600', color: colors.textPrimary },
   storyMetric: { fontSize: 11, fontWeight: '700', marginTop: 1 },
 });

@@ -6,6 +6,7 @@ import HeroCard from './HeroCard';
 import PhotoRow from './PhotoRow';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
 import PressableScale from './PressableScale';
+import ProgressiveRows from './ProgressiveRows';
 import { Surface } from './kit';
 import { SectionTitle } from './TitleKit';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -34,6 +35,7 @@ function Hero({ story }: { story: NewsStoryView }) {
   return (
     <HeroCard
       testID="news-hero"
+      player={{ id: player.id, name: player.name, position: player.position, team: player.team, tier: player.tier }}
       kicker={story.onRoster ? NEWS_COPY.onRoster : undefined}
       title={shortPlayerName(player.name)}
       subtitle={meta || undefined}
@@ -59,8 +61,9 @@ export default function NewsFeed({ view }: { view: NewsFeedView }) {
       {view.sections.map((section) => (
         <View key={section.label} style={styles.section} testID="news-section">
           <SectionTitle>{section.label}</SectionTitle>
-          <Surface open padding="none" style={styles.card} testID="news-section-surface">
-            {section.stories.map((story, index) => {
+          <Surface padding="none" style={styles.card} testID="news-section-surface">
+            {/* A feed runs to 30 stories: the rows arrive in small steps, in the same card, with their final height held. */}
+            <ProgressiveRows items={section.stories} rowHeight={92} renderItem={(story, index) => {
               // An injury is the row's trailing chip (like the roster's status chip); other tags stay above the headline.
               const injury = story.eventTag?.tone === 'caution' ? story.eventTag : null;
               const tags = [...story.tags.filter((tag) => tag !== injury), ...(story.onRoster ? [{ label: NEWS_COPY.onRoster, tone: 'accent' as const }] : [])];
@@ -79,7 +82,7 @@ export default function NewsFeed({ view }: { view: NewsFeedView }) {
                   last={index === section.stories.length - 1}
                 />
               );
-            })}
+            }} />
           </Surface>
         </View>
       ))}
@@ -91,7 +94,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stack: { gap: spacing.lg },
     section: { gap: spacing.sm },
-    card: { paddingHorizontal: 0, paddingVertical: 0 },
+    card: { paddingHorizontal: spacing.md, paddingVertical: 0 },
     heroBody: { gap: spacing.xs },
     heroTitle: { fontSize: FS.title, lineHeight: 26, fontWeight: fontWeights.bold, color: colors.textPrimary },
     heroSummary: { fontSize: FS.body, lineHeight: 22, color: colors.textSecondary },

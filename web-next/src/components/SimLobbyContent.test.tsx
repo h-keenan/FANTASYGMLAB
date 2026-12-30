@@ -85,6 +85,16 @@ describe("create form", () => {
     expect(apiMock.createSimLobby).toHaveBeenCalledWith({ name: "Sunday Scaries", visibility: "public", week_hours: 72, teams: 10, team_name: undefined });
   });
 
+  it("keeps the form and shows the error inline when creating is refused", async () => {
+    apiMock.getSimLobbyOptions.mockResolvedValue(options);
+    apiMock.createSimLobby.mockResolvedValue({ ok: false, reason: "premium_required" });
+    render(<SimLobbyCreate />);
+    fireEvent.change(await screen.findByPlaceholderText("Sunday Scaries"), { target: { value: "Sunday Scaries" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create league" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Sunday Scaries")).toHaveValue("Sunday Scaries");
+  });
+
   it("blocks Create when the free season is spent", async () => {
     apiMock.getSimLobbyOptions.mockResolvedValue({ ...options, free_season_used: true, can_create: false });
     render(<SimLobbyCreate />);
@@ -169,6 +179,9 @@ describe("start league", () => {
     render(<SimLobbyDetail code="K7QX2M" />);
     expect(await screen.findByTestId("lobby-status-note")).toHaveTextContent("10 AI GMs fill the empty seats");
     fireEvent.click(screen.getByRole("button", { name: "Start league" }));
+    // Starting locks the lobby, so it asks first.
+    expect(apiMock.startSimLobby).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Start the league" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/gm-game?game=g-1"));
     expect(apiMock.startSimLobby).toHaveBeenCalledWith("K7QX2M");
     expect(screen.getByText("Started")).toBeInTheDocument();
@@ -180,6 +193,7 @@ describe("start league", () => {
     apiMock.startSimLobby.mockResolvedValue({ ok: false, reason: "not_host" });
     render(<SimLobbyDetail code="K7QX2M" />);
     fireEvent.click(await screen.findByRole("button", { name: "Start league" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start the league" }));
     expect(await screen.findByText("Only the host can do that.")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
   });

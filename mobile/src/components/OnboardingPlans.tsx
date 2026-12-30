@@ -4,7 +4,7 @@ import { PACKAGE_TYPE, type PurchasesPackage } from 'react-native-purchases';
 
 import AppText from './AppText';
 import Button from './Button';
-import GlassPanel from './GlassPanel';
+import GlassCard from './GlassCard';
 import GuestCreateAccountModal from './GuestCreateAccountModal';
 import PressableScale from './PressableScale';
 import { SkeletonCard } from './Skeleton';
@@ -28,6 +28,9 @@ import { planCtaLabel, plansTitle, termsLine, trialFor } from '../lib/onboarding
 import { packagePeriodLabel, packagePriceSuffix } from '../lib/paywallPackages';
 import { annualSavingsPercent } from '../lib/paywallCopy';
 import { FALLBACK_PREMIUM_COMPARISON, normalizePremiumComparison, type PremiumComparisonRow } from '../lib/premiumComparison';
+import TrialNote from './TrialNote';
+import { trialStatusFor } from '../lib/freeTrial';
+import { STILL_LOCKED_MESSAGE, UNLOCKING_MESSAGE } from '../lib/purchaseSync';
 import { getCurrentOffering, getIntroEligibility, purchasePackage, restorePurchases } from '../lib/revenuecat';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 
@@ -59,6 +62,7 @@ export default function OnboardingPlans({
   const [status, setStatus] = useState<Status>('idle');
   const [packages, setPackages] = useState<PurchasesPackage[]>([]);
   const [eligibility, setEligibility] = useState<Record<string, IntroEligibility>>({});
+  const [eligibilityReady, setEligibilityReady] = useState(false);
   const [comparison, setComparison] = useState<PremiumComparisonRow[]>(FALLBACK_PREMIUM_COMPARISON);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [purchasing, setPurchasing] = useState(false);
@@ -87,7 +91,9 @@ export default function OnboardingPlans({
       setSelectedId(preferred?.identifier ?? null);
       setStatus(list.length > 0 ? 'ready' : 'failed');
       void getIntroEligibility(list.map((p) => p.product.identifier)).then((r) => {
-        if (mounted.current) setEligibility(r);
+        if (!mounted.current) return;
+        setEligibility(r);
+        setEligibilityReady(true);
       });
     } catch {
       if (mounted.current) setStatus('failed');
@@ -115,6 +121,7 @@ export default function OnboardingPlans({
   const monthly = packages.find((p) => p.packageType === PACKAGE_TYPE.MONTHLY);
   const selected = packages.find((p) => p.identifier === selectedId) ?? null;
   const trial = selected ? trialFor(selected.product, eligibility[selected.product.identifier], Platform.OS) : null;
+  const trialStatus = selected ? trialStatusFor(selected.product, eligibility[selected.product.identifier], Platform.OS) : null;
   const suffix = selected ? packagePriceSuffix(selected.packageType) : '';
 
   const buy = async () => {
@@ -133,18 +140,22 @@ export default function OnboardingPlans({
       props: { result: outcome.purchased ? 'purchased' : outcome.cancelled ? 'cancelled' : 'error' },
     });
     if (outcome.purchased) onContinue();
-    else if (!outcome.cancelled) setError(outcome.errorMessage ?? 'Purchase failed. Please try again.');
+    else if (outcome.cancelled) return;
+    else if (outcome.followUp === 'unlocking') setError(UNLOCKING_MESSAGE);
+    else if (outcome.followUp === 'still_locked') setError(STILL_LOCKED_MESSAGE);
+    else setError(outcome.errorMessage ?? 'Purchase failed. Please try again.');
   };
 
   const restore = async () => {
     setError(null);
     setRestoring(true);
     try {
-      const ok = await restorePurchases();
+      const restored = await restorePurchases();
       if (!mounted.current) return;
       setRestoring(false);
-      trackUse('paywall', 'restore', { props: { result: ok ? 'restored' : 'none' } });
-      if (ok) onContinue();
+      trackUse('paywall', 'restore', { props: { result: restored.active ? 'restored' : 'none' } });
+      if (restored.active && restored.followUp && restored.followUp !== 'unlocked') setError(restored.followUp === 'unlocking' ? UNLOCKING_MESSAGE : STILL_LOCKED_MESSAGE);
+      else if (restored.active) onContinue();
       else setError('No active purchase found for this account.');
     } catch {
       if (!mounted.current) return;
@@ -163,7 +174,7 @@ export default function OnboardingPlans({
       </AppText>
       <AppText style={styles.body}>{ONBOARDING_CARDS.plans.body}</AppText>
 
-      <GlassPanel style={styles.table}>
+      <GlassCard padding="none" style={styles.table}>
         <View style={styles.tableRow}>
           <View style={styles.labelCell} />
           <AppText style={[styles.cell, styles.headCell]}>{PLANS_FREE_TITLE}</AppText>
@@ -176,7 +187,7 @@ export default function OnboardingPlans({
             <AppText style={[styles.cell, styles.proCell]}>{row.pro}</AppText>
           </View>
         ))}
-      </GlassPanel>
+      </GlassCard>
 
       {status === 'loading' || status === 'idle' ? <SkeletonCard /> : null}
 
@@ -195,7 +206,7 @@ export default function OnboardingPlans({
                 accessibilityState={{ selected: isSel, checked: isSel }}
                 accessibilityLabel={`${period}, ${pack.product.priceString}${suf}`}
               >
-                <GlassPanel style={isSel ? [styles.plan, styles.planOn] : styles.plan}>
+                <GlassCard padding="none" style={isSel ? [styles.plan, styles.planOn] : styles.plan}>
                   <View style={styles.planMain}>
                     <AppText style={styles.planTitle}>{period}</AppText>
                     {isAnnual(pack) ? <AppText style={styles.planBadge}>{saving ? `${PLANS_BEST_VALUE}, save ${saving}%` : PLANS_BEST_VALUE}</AppText> : null}
@@ -204,7 +215,7 @@ export default function OnboardingPlans({
                     {pack.product.priceString}
                     <AppText style={styles.planSuffix}>{suf}</AppText>
                   </AppText>
-                </GlassPanel>
+                </GlassCard>
               </PressableScale>
             );
           })}
@@ -226,6 +237,7 @@ export default function OnboardingPlans({
 
       {status === 'ready' && selected ? (
         <>
+          {trialStatus ? <TrialNote status={trialStatus} ready={eligibilityReady} priceString={selected.product.priceString} priceSuffix={suffix} /> : null}
           <Button label={planCtaLabel(trial)} onPress={() => void buy()} loading={purchasing} />
           <AppText style={styles.terms} testID="onboarding-plans-terms">
             {termsLine({ priceString: selected.product.priceString, priceSuffix: suffix, trial, platform: Platform.OS })}

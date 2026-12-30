@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 describe("SimGameTrades roster load", () => {
   const source = readFileSync(join(__dirname, "SimGameTrades.tsx"), "utf8");
   it("surfaces a failed roster load with a retry", () => {
-    expect(source).toMatch(/setRosterFailed\(true\)/);
+    expect(source).toMatch(/setMineFailed\(true\)/);
+    expect(source).toMatch(/setPartnerFailed\(partnerId\)/);
     expect(source).toMatch(/<ErrorState[^>]*SIM_LOAD_ERROR\.roster[^>]*onRetry=/);
   });
   it("no longer swallows getSimGameTeam failures", () => {

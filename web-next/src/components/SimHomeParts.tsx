@@ -1,5 +1,6 @@
 "use client";
 
+import { simProjectionText } from "@/lib/simProjection";
 import { useState } from "react";
 
 import { Button } from "@/components/Button";
@@ -14,7 +15,7 @@ import { Delta } from "@/components/ui/Delta";
 import { bandSimNoRedTone, percentBand } from "@/lib/verdictTone";
 import { simCrestSpec } from "@/lib/simCrest";
 import { simHeadshotId, type SimGamePlayer, type SimTransactionPlayer } from "@/lib/simGame";
-import {
+import {simStreakText,
   simFeedOpenLabel,
   simFeedRowView,
   simFeedTarget,
@@ -79,7 +80,7 @@ export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: (
         <span className={EYEBROW} style={{ ...EYEBROW_STYLE, color: "color-mix(in srgb, var(--color-accent) 70%, var(--color-text-primary))" }}>{model.eyebrow}</span>
         <h2 className="min-w-0 break-words text-headline font-extrabold leading-tight" style={{ textWrap: "balance" }}>{model.name}</h2>
         <div className="flex flex-wrap items-center gap-1.5">
-          {model.streak ? <Delta pill value={model.streak.signed} label={model.streak.signed > 0 ? "W streak" : "L streak"} testId="sim-hero-streak" /> : null}
+          {model.streak ? <span data-testid="sim-hero-streak" data-delta={model.streak.signed > 0 ? "up" : "down"}><ToneBadge label={simStreakText(model.streak.signed)} color={model.streak.signed > 0 ? "var(--color-success)" : "var(--color-warning)"} size="sm" /></span> : null}
           {model.rankLabel ? <ToneBadge label={model.rankLabel} color="var(--color-accent)" size="sm" /> : null}
           {model.playoff ? <SimChipPill chip={model.playoff} /> : null}
         </div>
@@ -150,14 +151,14 @@ export function SimThisWeekCard({
           <SimTeamLogo name={youName} size="card" />
           <span className="flex min-w-0 flex-col leading-tight">
             <span className="text-sm font-bold">You</span>
-            <span className="text-caption tabular-nums" style={{ color: "var(--color-text-muted)" }}>{`proj ${(model.youProj ?? 0).toFixed(1)}`}</span>
+            <span className="text-caption tabular-nums" style={{ color: "var(--color-text-muted)" }}>{`proj ${simProjectionText(model.youProj)}`}</span>
           </span>
         </div>
         <div className="flex min-w-0 flex-row-reverse items-center gap-2 text-right">
           <SimTeamLink teamId={model.opponentId} name={model.opponentName} size="card" hideName />
           <span className="flex min-w-0 flex-col leading-tight">
             <span className="whitespace-nowrap text-[clamp(0.7rem,3.6vw,0.875rem)] font-bold sm:text-sm">{model.opponentName}</span>
-            <span className="text-caption tabular-nums" style={{ color: "var(--color-text-muted)" }}>{`proj ${(model.oppProj ?? 0).toFixed(1)}`}</span>
+            <span className="text-caption tabular-nums" style={{ color: "var(--color-text-muted)" }}>{`proj ${simProjectionText(model.oppProj)}`}</span>
           </span>
         </div>
       </div>

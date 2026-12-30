@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { checkApiReachable } from "@/components/ServerUnreachableGate";
-import { BACK_ONLINE_TEXT, OFFLINE_BANNER_RETRY_LABEL, OFFLINE_BANNER_TEXT } from "@/lib/badDayCopy";
+import { BACK_ONLINE_TEXT, OFFLINE_BANNER_CHECKING, OFFLINE_BANNER_RETRY_LABEL, OFFLINE_BANNER_STILL_OFFLINE, OFFLINE_BANNER_TEXT } from "@/lib/badDayCopy";
+import { requestDataRefresh } from "@/lib/dataRefresh";
+import { recordServerOutcome } from "@/lib/serverReachability";
 import { getTodayShownAt, lastUpdatedText, subscribeTodayShownAt } from "@/lib/offlineToday";
 
 /**
@@ -22,7 +24,19 @@ function subscribeOnline(notify: () => void): () => void {
 
 export function OfflineBanner() {
   // Server snapshot is "online" so the first client render matches the server HTML.
-  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+  const browserOnline = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+  // The browser's flag can lag: a Retry the server answered counts as back online until the browser says offline again.
+  const [reached, setReached] = useState(false);
+  const [retryNote, setRetryNote] = useState<"checking" | "still" | null>(null);
+  const online = browserOnline || reached;
+  useEffect(() => {
+    const drop = () => {
+      setReached(false);
+      setRetryNote(null);
+    };
+    window.addEventListener("offline", drop);
+    return () => window.removeEventListener("offline", drop);
+  }, []);
   // When the Today on screen was loaded (lib/offlineToday.ts); the age line shows only while offline and only when there is one.
   const shownAt = useSyncExternalStore(subscribeTodayShownAt, getTodayShownAt, () => null);
   const [tick, setTick] = useState(() => Date.now());
@@ -47,10 +61,20 @@ export function OfflineBanner() {
       clearTimeout(hide);
     };
   }, [online]);
-  // "Retry" asks the server directly (the browser's online flag can lag); an answer reloads so every screen refetches.
+  // "Retry" asks the server directly (the browser's online flag can lag). Both answers are shown: "Checking..." then either
+  // "Back online" (failed reads try again, nothing reloads, typed text stays) or "Still offline".
   const retry = () => {
+    if (retryNote === "checking") return;
+    setRetryNote("checking");
     void checkApiReachable().then((ok) => {
-      if (ok) window.location.reload();
+      if (ok) {
+        setRetryNote(null);
+        setReached(true);
+        recordServerOutcome(true);
+        requestDataRefresh();
+      } else {
+        setRetryNote("still");
+      }
     });
   };
   if (online && !recovered) return null;
@@ -68,9 +92,14 @@ export function OfflineBanner() {
     >
       {online ? BACK_ONLINE_TEXT : OFFLINE_BANNER_TEXT}
       {!online ? (
-        <button type="button" onClick={retry} data-testid="offline-banner-retry" className="ml-3 font-bold underline" style={{ color: "var(--color-accent)" }}>
-          {OFFLINE_BANNER_RETRY_LABEL}
+        <button type="button" onClick={retry} disabled={retryNote === "checking"} data-testid="offline-banner-retry" className="ml-3 inline-flex min-h-[var(--touch-target-min)] items-center font-bold underline" style={{ color: "var(--color-accent)" }}>
+          {retryNote === "checking" ? OFFLINE_BANNER_CHECKING : OFFLINE_BANNER_RETRY_LABEL}
         </button>
+      ) : null}
+      {!online && retryNote === "still" ? (
+        <span role="status" data-testid="offline-banner-still" className="block text-xs font-normal">
+          {OFFLINE_BANNER_STILL_OFFLINE}
+        </span>
       ) : null}
       {!online && shownAt !== null ? (
         <span data-testid="offline-last-updated" className="block text-xs font-normal" style={{ color: "var(--color-text-muted)" }}>

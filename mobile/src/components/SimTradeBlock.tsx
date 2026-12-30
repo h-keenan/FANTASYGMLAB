@@ -16,6 +16,7 @@ import { api } from '../lib/api';
 import { simListStats } from '../lib/simDraft';
 import { simGradeCompare } from '../lib/simGrade';
 import { simBlockable, simIsPick, simPicksOf, type SimBlockResponse, type SimGamePlayer, type SimPickAsset, type SimPos, type SimTradeAsset } from '../lib/simGame';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 type Hint = SimPos | 'any';
@@ -32,6 +33,8 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [roster, setRoster] = useState<SimGamePlayer[]>([]);
+  const [rosterFailed, setRosterFailed] = useState(false);
+  const [rosterTry, setRosterTry] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const picks = useSimPicks(ctx);
@@ -62,12 +65,16 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
     let cancelled = false;
     api
       .getSimGameTeam(ctx.gameId, teamId)
-      .then((b) => !cancelled && setRoster([...(b.players ?? []), ...(b.ir ?? []), ...(b.taxi ?? [])]))
-      .catch(() => {});
+      .then((b) => {
+        if (cancelled) return;
+        setRoster([...(b.players ?? []), ...(b.ir ?? []), ...(b.taxi ?? [])]);
+        setRosterFailed(false);
+      })
+      .catch(() => !cancelled && setRosterFailed(true));
     return () => {
       cancelled = true;
     };
-  }, [ctx.gameId, teamId, ctx.tick]);
+  }, [ctx.gameId, teamId, ctx.tick, rosterTry]);
 
   const toggle = useCallback(
     async (assetId: string, on: boolean, hint: Hint = 'any') => {
@@ -86,7 +93,8 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
   const candidates = useMemo(() => roster.filter((p) => !onIds.has(p.id) && simBlockable(ctx.game.settings, p.pos)).sort((a, b) => simGradeCompare(a, b) || (b.ros_mean ?? 0) - (a.ros_mean ?? 0)), [roster, onIds, ctx.game.settings]);
   const myPicks = simPicksOf(picks, teamId).filter((p) => !onIds.has(p.id));
 
-  if (failed) {
+  // A failed re-read keeps the block on screen with a Retry strip; only with nothing loaded is it the error screen (lib/loadState.ts).
+  if (failed && !block) {
     return (
       <ErrorState
         title={SIM_LOAD_ERROR.block}
@@ -104,6 +112,7 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
   const full = mine.length >= (block.max_items ?? 8);
   return (
     <View style={common.stack} testID="sim-block">
+      {failed ? <RefreshFailedStrip onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} /> : null}
       <View style={common.stack} accessibilityLabel="My block">
         <SimSectionTitle glyph="trade" title="My block" caption="AI managers read your block when they write offers. Add a position you are looking for and they will try to send it." />
         <AppText style={common.small} testID="sim-block-summary">
@@ -133,6 +142,7 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
             </AccentCard>
           ))
         )}
+        {rosterFailed && roster.length === 0 ? <ErrorState compact title="Your roster did not load" onRetry={() => { setRosterFailed(false); setRosterTry((n) => n + 1); }} /> : null}
         <SimSectionTitle glyph="team" tone="muted" title="Add to your block" caption={full ? 'Your block is full. Remove one to add another.' : undefined} />
         {(showAll ? candidates : candidates.slice(0, 8)).map((p) => (
           <SimPlayerLine
@@ -171,7 +181,7 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
                   <AppText style={common.muted}>{i.why}</AppText>
                 </View>
               ))}
-              {ctx.game.can_trade ? <Button size="sm" variant="secondary" label={`Make an offer to ${t.name}`} onPress={() => onMakeOffer(t.team_id, t.items[0].asset.id)} /> : null}
+              {ctx.game.can_trade && t.items.length > 0 ? <Button size="sm" variant="secondary" label={`Make an offer to ${t.name}`} onPress={() => onMakeOffer(t.team_id, t.items[0].asset.id)} /> : null}
             </AccentCard>
           ))
         )}

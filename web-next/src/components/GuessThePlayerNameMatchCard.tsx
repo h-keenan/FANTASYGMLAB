@@ -10,6 +10,7 @@ import {
   type GuessThePlayerNameMatchCorrectPairing,
   type GuessThePlayerNameMatchResponse,
 } from "@/lib/api";
+import { nameMatchRevealLine } from "@/lib/guessThePlayerNameMatchReveal";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PositionBadge } from "@/components/PositionBadge";
 import { streakCaption } from "@/components/GuessThePlayerCard";
@@ -150,8 +151,8 @@ export function GuessThePlayerNameMatchCard({
           type="button"
           aria-label="Dismiss Name Match"
           onClick={dismiss}
-          className="shrink-0 text-sm"
-          style={{ color: "var(--color-text-muted)" }}
+          className="inline-flex shrink-0 items-center justify-center text-sm"
+          style={{ color: "var(--color-text-muted)", minWidth: "var(--touch-target-min)", minHeight: "var(--touch-target-min)" }}
         >
           <Icon name="close" size="sm" />
         </button>
@@ -235,7 +236,7 @@ export function GuessThePlayerNameMatchCard({
 
       {reveal ? (
         <p className="text-sm font-bold" style={{ color: reveal.correct ? "var(--color-success)" : "var(--color-warning)" }}>
-          {reveal.correct ? "Correct!" : "Not quite."} The lesser-known name actually had the better week!
+          {nameMatchRevealLine(reveal.correct, prompt?.slots, reveal.correctPairing)}
         </p>
       ) : null}
 
@@ -254,8 +255,8 @@ export function GuessThePlayerNameMatchCard({
             href={`/guess-the-player-leaderboard/${encodeURIComponent(leagueId)}${
               leagueName ? `?name=${encodeURIComponent(leagueName)}` : ""
             }`}
-            className="text-xs font-bold shrink-0"
-            style={{ color: "var(--color-accent)" }}
+            className="inline-flex items-center text-xs font-bold shrink-0"
+            style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
           >
             League Leaderboard <Icon name="arrow-right" size="sm" />
           </Link>

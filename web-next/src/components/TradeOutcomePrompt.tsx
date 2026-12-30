@@ -54,6 +54,7 @@ export function TradeOutcomePrompt() {
   // can never show the previous user's pending trade.
   const [pending, setPending] = useState<{ userId: string; queue: PendingTradeOutcome[] } | null>(null);
   const [answering, setAnswering] = useState(false);
+  const [answerFailed, setAnswerFailed] = useState(false);
   // Lazy read is hydration-safe: the server and the first client render
   // both have no session yet, so both render nothing either way.
   const [dismissed, setDismissed] = useState(isTradeOutcomePromptDismissed);
@@ -94,13 +95,15 @@ export function TradeOutcomePrompt() {
   const answer = async (outcome: TradeOutcomeAnswer) => {
     if (!current || answering) return;
     setAnswering(true);
+    setAnswerFailed(false);
     try {
       await api.answerTradeOutcome(current.id, outcome);
       trackUse("trade_outcome_prompt", "answered", { props: { result: outcome } });
       if (outcome !== "still_pending") emitTradeOutcomeAnswered();
       setPending((prev) => (prev ? { ...prev, queue: prev.queue.filter((item) => item.id !== current.id) } : prev));
     } catch {
-      // Leave it in the queue; the next visibility check asks again.
+      // Leave it in the queue (the next visibility check asks again) and say so, so a tap that did nothing is never silent.
+      setAnswerFailed(true);
     } finally {
       setAnswering(false);
     }
@@ -163,6 +166,11 @@ export function TradeOutcomePrompt() {
       </div>
 
       <div className="flex flex-col gap-2" aria-busy={answering}>
+        {answerFailed ? (
+          <p className="m-0 text-sm" role="alert" data-testid="trade-outcome-failed" style={{ color: "var(--color-text-secondary)" }}>
+            Could not save your answer. Try again.
+          </p>
+        ) : null}
         <div className="flex gap-2">
           <Button variant="primary" size="sm" className="flex-1" disabled={answering} onClick={() => void answer("yes")}>
             Yes, it happened

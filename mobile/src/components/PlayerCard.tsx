@@ -11,7 +11,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
 import OverallRatingBadge from './OverallRatingBadge';
@@ -23,6 +22,7 @@ import { bestAvailableCardVisual } from '../lib/bestAvailableCardVisual';
 import type { PlayerCardBackStat } from '../lib/playerCardBackStats';
 import { positionRankPrestige } from '../lib/positionRankPrestige';
 import { glowShadow, gradients, lightGradients, motion, radii, shadows, spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 export type { PlayerCardBackStat };
 
@@ -244,7 +244,7 @@ export default function PlayerCard({
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
-          <Ionicons name="open-outline" size={13} color={colors.textPrimary} />
+          <Icon name="arrow-up-right" size="sm" color={colors.textPrimary} />
         </PressableScale>
       ) : null}
     </AnimatedPressable>

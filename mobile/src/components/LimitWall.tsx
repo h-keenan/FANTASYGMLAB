@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -39,10 +40,11 @@ export default function LimitWall({ wall, feature }: { wall: LimitWallModel; fea
         <AppText style={styles.pro}>{wall.proLine}</AppText>
         <Button
           label={wall.ctaLabel}
+          trailingIcon="arrow-right"
           variant="primary"
           onPress={() => {
             trackUse(feature, 'upsell_tapped', { tier: 'free' });
-            navigation.navigate('Paywall');
+            closeOverlaysThen(() => navigation.navigate('Paywall'));
           }}
           style={styles.button}
         />

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 
+import { simErrorText } from "@/lib/simErrorText";
 import { SIM_DELTA_FRESH_MS, SIM_RECONCILE_MS, simActionFailureMessage, simApplyDelta, simGameErrorGate, simGameGate, simIsTransientGate, type SimGame, type SimGameDelta, type SimGameEnvelope, type SimGameGate } from "@/lib/simGame";
 
 export const SIM_CALL_RETRY_MS = 700;
@@ -45,10 +46,7 @@ export function useSimGameCall(
       } catch (error) {
         gate = simGameErrorGate(error);
         if (!gate) {
-          const message = error instanceof Error && error.message && !/^Request failed with status/.test(error.message)
-            ? error.message
-            : "Something went wrong. Try again.";
-          handlers.current.onError(message);
+          handlers.current.onError(simErrorText(error));
           return null;
         }
       }

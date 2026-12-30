@@ -98,4 +98,21 @@ describe("GET /share-card/player", () => {
     stubUpstream(200, { ok: true, players: [fixturePlayer] });
     expect((await getPlayerCard(request("/share-card/player?leagueId=L1&playerId=999"))).status).toBe(404);
   });
+
+  it("draws a player ranked below the window by looking him up by id", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        urls.push(url);
+        if (url.includes("/players/search?ids=")) return Response.json({ ok: true, players: [fixturePlayer] });
+        if (url.includes("/v1/")) return Response.json({ ok: true, players: [] });
+        return new Response("", { status: 404 });
+      }),
+    );
+    const response = await getPlayerCard(request(`/share-card/player?leagueId=L1&playerId=${fixturePlayer.player_id}`));
+    expect(response.status).toBe(200);
+    expect(urls.some((url) => url.includes(`/v1/leagues/L1/players/search?ids=${fixturePlayer.player_id}`))).toBe(true);
+  }, 60_000);
 });

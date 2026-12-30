@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import PortfolioPage from "./page";
@@ -141,5 +141,11 @@ describe("PortfolioPage", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.getByText("Signal a")).toBeInTheDocument();
     expect(screen.queryByText(/Could not load/i)).toBeNull();
+    // ...and it says the list may be stale, with a Retry that reads again.
+    expect(await screen.findByTestId("refresh-failed-strip")).toBeInTheDocument();
+    vi.mocked(api.getPortfolioIndex).mockResolvedValue(INDEX);
+    vi.mocked(api.getPortfolioLeague).mockImplementation(async (id) => response(id));
+    fireEvent.click(screen.getByTestId("refresh-failed-strip-retry"));
+    await waitFor(() => expect(screen.queryByTestId("refresh-failed-strip")).toBeNull());
   });
 });

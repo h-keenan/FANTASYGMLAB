@@ -13,16 +13,17 @@ import { Ionicons } from '@expo/vector-icons';
 import AnalyticsSection from '../components/AnalyticsSection';
 import ValueStat from '../components/ValueStat';
 import { SkeletonText } from '../components/Skeleton';
+import ErrorState from '../components/ErrorState';
 import OvrGauge from '../components/OvrGauge';
 import CompareSharePreviewModal from '../components/CompareSharePreviewModal';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import PlayerAvatar from '../components/PlayerAvatar';
 import TradePickerSheet from '../components/TradePickerSheet';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
+import { useValuationLens } from '../context/ValuationLensContext';
 import PositionBadge from '../components/PositionBadge';
+import PlayerTrendsPanel from '../components/PlayerTrendsPanel';
 import ValuesCredit from '../components/ValuesCredit';
 import { api, type RankedPlayer, type ScheduleWeek, type WeeklyStatPoint } from '../lib/api';
 import { mergeSearchMatches, useLeaguePlayerSearch } from '../lib/leaguePlayerSearch';
@@ -49,6 +50,10 @@ import {
   buildNarrativePair,
   buildStatusRows,
   buildValueRows,
+  comparePairKey,
+  heldFor,
+  mergeHeld,
+  type HeldCompare,
   compareRowWinner,
   type CompareRow,
   type CompareSide,
@@ -164,7 +169,7 @@ function HeadlineTextRowView({ row, isLast }: { row: HeadlineTextRow; isLast: bo
   const side = (value: string | null, wins: boolean, quiet: boolean) => (
     <View style={styles.rowValueColumn}>
       <View style={[styles.rowValuePill, wins && styles.rowValuePillWin]}>
-        <AppText style={[styles.rowValueText, wins && { color: colors.successBright }, quiet && { color: colors.textTertiary }]} numberOfLines={2}>
+        <AppText style={[styles.rowValueText, wins && { color: colors.successText }, quiet && { color: colors.textTertiary }]} numberOfLines={2}>
           {value || '—'}
         </AppText>
       </View>
@@ -302,6 +307,7 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   const { showExplanations } = useDensity();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { player: routePlayer, leagueId, leagueName } = route.params;
+  const { lens, lensReady } = useValuationLens(leagueId);
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const [playerA, setPlayerA] = useState<RankedPlayer>(routePlayer);
   const [playerB, setPlayerB] = useState<RankedPlayer | null>(null);
@@ -310,10 +316,17 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [candidates, setCandidates] = useState<RankedPlayer[]>([]);
-  const [sides, setSides] = useState<[CompareSide, CompareSide] | null>(null);
-  const [weeks, setWeeks] = useState<[WeeklyStatPoint[], WeeklyStatPoint[]] | null>(null);
-  const [schedules, setSchedules] = useState<[ScheduleWeek[], ScheduleWeek[]] | null>(null);
-  const [loadingCompare, setLoadingCompare] = useState(false);
+  // Everything read for a pair is held under that pair's key, so data of an
+  // earlier pair can never show for the current one, whatever order the reads land in.
+  const [held, setHeld] = useState<HeldCompare | null>(null);
+  const pairKey = playerB ? comparePairKey(playerA.player_id, playerB.player_id) : null;
+  const current = heldFor(held, pairKey);
+  const sides = current?.sides ?? null;
+  const weeks = current?.weeks ?? null;
+  const schedules = current?.schedules ?? null;
+  const compareFailed = Boolean(current?.failed);
+  const loadingCompare = Boolean(playerB) && !compareFailed && !sides;
+  const [compareAttempt, setCompareAttempt] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
 
   useScreenHeaderTitle(navigation, PAGE_TITLES.playerCompare, leagueName);
@@ -321,19 +334,16 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
       ),
     });
   }, [navigation, leagueId, leagueName, styles]);
 
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
     api
-      .getLeagueRankings(leagueId, { limit: 300 })
+      .getLeagueRankings(leagueId, { lens, limit: 300 })
       .then((result) => {
         if (!cancelled) setCandidates(result.players);
       })
@@ -346,45 +356,44 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId]);
+  }, [leagueId, lens, lensReady]);
 
   useEffect(() => {
     if (!playerB) {
-      setSides(null);
-      setWeeks(null);
-      setSchedules(null);
-      return;
+      setHeld(null);
+      return undefined;
     }
+    const key = comparePairKey(playerA.player_id, playerB.player_id);
     let cancelled = false;
-    setLoadingCompare(true);
+    setHeld({ key });
+    const patch = (next: Partial<HeldCompare>) => {
+      if (!cancelled) setHeld((prev) => mergeHeld(prev, key, next));
+    };
     Promise.all([api.getPlayerQuickView(playerA.player_id), api.getPlayerQuickView(playerB.player_id)])
-      .then(([a, b]) => {
-        if (cancelled) return;
-        setSides([
-          { player: playerA, overallRating: a.stats?.overall_rating ?? null, model: a.model },
-          { player: playerB, overallRating: b.stats?.overall_rating ?? null, model: b.model },
-        ]);
-      })
-      .catch(() => {
-        if (!cancelled) setSides(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingCompare(false);
-      });
+      .then(([a, b]) =>
+        patch({
+          failed: false,
+          sides: [
+            { player: playerA, overallRating: a.stats?.overall_rating ?? null, model: a.model },
+            { player: playerB, overallRating: b.stats?.overall_rating ?? null, model: b.model },
+          ],
+        }),
+      )
+      .catch(() => patch({ failed: true }));
     // PPG and the schedule are extras: a failure just leaves their rows blank.
     Promise.all([api.getPlayerWeeklyStats(playerA.player_id), api.getPlayerWeeklyStats(playerB.player_id)])
-      .then(([a, b]) => !cancelled && setWeeks([a.weeks, b.weeks]))
-      .catch(() => !cancelled && setWeeks(null));
+      .then(([a, b]) => patch({ weeks: [a.weeks, b.weeks] }))
+      .catch(() => undefined);
     Promise.all([api.getPlayerSchedule(playerA.player_id), api.getPlayerSchedule(playerB.player_id)])
-      .then(([a, b]) => !cancelled && setSchedules([a.weeks ?? [], b.weeks ?? []]))
-      .catch(() => !cancelled && setSchedules(null));
+      .then(([a, b]) => patch({ schedules: [a.weeks ?? [], b.weeks ?? []] }))
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [playerA, playerB]);
+  }, [playerA, playerB, compareAttempt]);
 
   // Typed searches also ask the server, so players below the loaded rankings window are found.
-  const searchMatches = useLeaguePlayerSearch(leagueId, 'Dynasty', picking ? pickSearch : '');
+  const searchMatches = useLeaguePlayerSearch(leagueId, lens, picking ? pickSearch : '');
   const searchPool = useMemo(() => mergeSearchMatches(candidates, searchMatches), [candidates, searchMatches]);
   const sheetItems = useMemo(() => {
     if (!picking) return [];
@@ -426,7 +435,9 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   const statusRows = sides ? buildStatusRows(sides[0], sides[1]) : [];
   const hasStatusRows = statusRows.some((row) => Boolean(row.a) || Boolean(row.b));
   const narrative = sides ? buildNarrativePair(sides[0], sides[1]) : null;
-  const hasMore = hasModelRows || hasStatusRows || Boolean(narrative && showExplanations);
+  // Both players' weekly points (already read for PPG) show as the app's one Points By Week panel, one per side.
+  const hasWeeklyPoints = Boolean(weeks && weeks.some((side) => side.some((week) => week.fantasy_points_ppr != null)));
+  const hasMore = hasModelRows || hasStatusRows || Boolean(narrative && showExplanations) || hasWeeklyPoints;
 
   return (
     <View style={[styles.root, { paddingTop: headerHeight }]}>
@@ -472,6 +483,7 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
               </View>
             ) : null}
             {loadingCompare && !sides ? <SkeletonText label="the comparison" lines={3} /> : null}
+            {compareFailed && !sides ? <ErrorState compact title="Couldn't load this comparison" message="Check your connection and try again." onRetry={() => setCompareAttempt((n) => n + 1)} /> : null}
             <GlassCard style={styles.gridCard}>
               <View style={styles.row}>
                 <PlayerName name={playerA.name} style={styles.gridName} />
@@ -512,6 +524,12 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
                     {narrative && showExplanations ? (
                       <AnalyticsSection title="Decision Fit" icon="chatbubble-ellipses-outline">
                         <NarrativeCompareBlock sideA={sides[0]} sideB={sides[1]} narrative={narrative} />
+                      </AnalyticsSection>
+                    ) : null}
+                    {hasWeeklyPoints ? (
+                      <AnalyticsSection title="Points By Week" icon="trending-up-outline">
+                        <PlayerTrendsPanel playerId={sides[0].player.player_id} yearsInLeague={null} heading={sides[0].player.name ?? undefined} />
+                        <PlayerTrendsPanel playerId={sides[1].player.player_id} yearsInLeague={null} heading={sides[1].player.name ?? undefined} />
                       </AnalyticsSection>
                     ) : null}
                   </>
@@ -588,7 +606,7 @@ function createStyles(colors: ThemeColors) {
   chipSection: { gap: spacing.sm, marginBottom: spacing.md },
   chipSectionTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  oppChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: 4, paddingLeft: 4, paddingRight: spacing.md, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
+  oppChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: spacing.xs, paddingLeft: spacing.xs, paddingRight: spacing.md, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
   oppName: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
   oppMeta: { fontSize: FS.caption, color: colors.textTertiary },
   gridCard: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
@@ -657,9 +675,9 @@ function createStyles(colors: ThemeColors) {
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  rowValuePillWin: { backgroundColor: `${colors.successBright}1F`, borderColor: colors.successBright },
+  rowValuePillWin: { backgroundColor: `${colors.successFill}1F`, borderColor: colors.successFill },
   rowValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
-  rowValueWin: { color: colors.successBright, fontWeight: '800' },
+  rowValueWin: { color: colors.successText, fontWeight: '800' },
   // Text-row value (Status/Injury Status/Role Trend) — smaller than the
   // numeric rowValue since these are often full words ("Questionable",
   // "Injured Reserve") rather than a compact number, and never gets the

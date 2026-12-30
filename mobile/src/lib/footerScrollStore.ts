@@ -9,6 +9,11 @@ type Machine = ReturnType<typeof nextFooterScroll>;
 const START: Machine = { hidden: false, lastY: 0, anchorY: 0, dir: 0 };
 let machine: Machine = START;
 const listeners = new Set<() => void>();
+/** The UI-thread mirror (lib/footerScrollUI.ts), registered by the footer; kept out of this file so it stays plain JS. */
+let mirror: { set: (hidden: boolean) => void; reset: () => void } | null = null;
+export function setFooterMirror(m: typeof mirror): void {
+  mirror = m;
+}
 
 export const footerScrollStore = {
   /** The footer is hidden by scrolling down. */
@@ -21,12 +26,16 @@ export const footerScrollStore = {
   report(y: number, pinned = false): void {
     const before = machine.hidden;
     machine = nextFooterScroll(machine, Math.max(0, y), pinned);
-    if (machine.hidden !== before) listeners.forEach((l) => l());
+    if (machine.hidden !== before) {
+      mirror?.set(machine.hidden);
+      listeners.forEach((l) => l());
+    }
   },
   /** A new page: back to shown, offset forgotten. */
   reset(): void {
     const before = machine.hidden;
     machine = START;
+    mirror?.reset();
     if (before) listeners.forEach((l) => l());
   },
 };

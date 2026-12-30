@@ -1,4 +1,5 @@
 import HelpLink from '../components/HelpLink';
+import { keepSelectedPackage } from '../lib/paywallSelection';
 import { PAYWALL_TRIAL_REASSURANCE, annualSavingsPercent } from '../lib/paywallCopy';
 import { PRO_PAGE_COPY, haveRows, planNote, proGroups, savingBadge } from '../lib/proPageView';
 import { planOf } from '../lib/plan';
@@ -17,7 +18,8 @@ import {
 } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
-import GridBackground from '../components/GridBackground';
+import AppBackground from '../components/AppBackground';
+import CardFrost from '../components/CardFrost';
 import { Collapse } from '../components/Presence';
 import { SectionTitle } from '../components/TitleKit';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -42,21 +44,24 @@ import {
   trackPremiumViewed,
 } from '../lib/milestoneAnalytics';
 import { useOrbClearance } from '../lib/orbLayout';
+import { STILL_LOCKED_MESSAGE, UNLOCKING_MESSAGE, UNLOCKING_RETRY_LABEL } from '../lib/purchaseSync';
 import {
   getCurrentOffering,
   getIntroEligibility,
   purchasePackage,
   restorePurchases,
+  syncPurchasesNow,
 } from '../lib/revenuecat';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/Button';
+import TrialNote from '../components/TrialNote';
 import GuestCreateAccountModal from '../components/GuestCreateAccountModal';
 import { GUEST_PURCHASE_CTA, GUEST_PURCHASE_HINT } from '../lib/guestConversion';
 import { leaveOnboarding } from '../lib/onboardingExit';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { packagePeriodLabel, packagePriceSuffix } from '../lib/paywallPackages';
-import { freeTrialForUser, thenPriceLine, trialCtaLabel, type IntroEligibility } from '../lib/freeTrial';
+import { freeTrialForUser, thenPriceLine, trialCtaLabel, trialStatusFor, type IntroEligibility } from '../lib/freeTrial';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -126,10 +131,14 @@ export default function PaywallScreen({ navigation, route }: Props) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [introEligibility, setIntroEligibility] = useState<Record<string, IntroEligibility>>({});
+  const [eligibilityReady, setEligibilityReady] = useState(false);
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
   const [purchased, setPurchased] = useState(false);
+  // The store charged but Pro is not on the account yet: 'unlocking' (retry) or 'still_locked' (plain message + Restore).
+  const [followUp, setFollowUp] = useState<'unlocking' | 'still_locked' | null>(null);
+  const [rechecking, setRechecking] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const mountedRef = useRef(true);
 
@@ -149,7 +158,9 @@ export default function PaywallScreen({ navigation, route }: Props) {
       setOffering(current);
       void getIntroEligibility((current?.availablePackages ?? []).map((pkg) => pkg.product.identifier)).then(
         (result) => {
-          if (mountedRef.current) setIntroEligibility(result);
+          if (!mountedRef.current) return;
+          setIntroEligibility(result);
+          setEligibilityReady(true);
         },
       );
       // Keyed off packageType (RevenueCat's own predefined-package enum), not
@@ -162,7 +173,8 @@ export default function PaywallScreen({ navigation, route }: Props) {
         current?.availablePackages.find((p) => p.identifier === 'annual') ??
         current?.availablePackages[0] ??
         null;
-      setSelectedId(preferred?.identifier ?? null);
+      // A refresh keeps the plan the person picked while it still exists; only a missing or first pick falls back to the default.
+      setSelectedId((picked) => keepSelectedPackage(picked, current?.availablePackages ?? [], preferred?.identifier ?? null));
       setLoadError(null);
     } catch {
       if (!mountedRef.current) return;
@@ -231,6 +243,11 @@ export default function PaywallScreen({ navigation, route }: Props) {
     selected ? introEligibility[selected.product.identifier] : undefined,
     Platform.OS,
   );
+  const trialStatus = trialStatusFor(
+    selected?.product,
+    selected ? introEligibility[selected.product.identifier] : undefined,
+    Platform.OS,
+  );
 
   useEffect(() => {
     trackUse('paywall', 'viewed', { tier: 'free' });
@@ -266,15 +283,36 @@ export default function PaywallScreen({ navigation, route }: Props) {
       return;
     }
     if (outcome.cancelled) return;
+    // The store took the money but Pro is not active yet: that is not a failed purchase, so never say "Purchase failed".
+    if (outcome.followUp === 'unlocking' || outcome.followUp === 'still_locked') {
+      setFollowUp(outcome.followUp);
+      return;
+    }
     setPurchaseError(outcome.errorMessage ?? 'Purchase failed. Please try again.');
+  };
+
+  const onRecheck = async () => {
+    setRechecking(true);
+    const result = await syncPurchasesNow();
+    setRechecking(false);
+    if (result.isPro) {
+      setFollowUp(null);
+      refreshAfterPlanChange();
+      setPurchased(true);
+    } else {
+      setFollowUp(result.reached ? 'still_locked' : 'unlocking');
+    }
   };
 
   const onRestore = async () => {
     setPurchaseError(null);
     setRestoring(true);
     let active = false;
+    let restoredFollowUp: 'unlocked' | 'unlocking' | 'still_locked' | null = null;
     try {
-      active = await restorePurchases();
+      const restored = await restorePurchases();
+      active = restored.active;
+      restoredFollowUp = restored.followUp;
     } catch {
       // Offline / store error: say so instead of leaving the button spinning.
       setRestoring(false);
@@ -283,7 +321,9 @@ export default function PaywallScreen({ navigation, route }: Props) {
     }
     setRestoring(false);
     trackUse('paywall', 'restore', { props: { result: active ? 'restored' : 'none' } });
-    if (active) {
+    if (active && restoredFollowUp && restoredFollowUp !== 'unlocked') {
+      setFollowUp(restoredFollowUp);
+    } else if (active) {
       refreshAfterPlanChange();
       setPurchased(true);
     } else {
@@ -294,7 +334,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
   if (purchased || (isPro && !loading)) {
     return (
       <View style={styles.root}>
-        <GridBackground />
+        <AppBackground />
         <ScrollView
           style={styles.container}
           contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance + spacing.xl }]}
@@ -302,9 +342,10 @@ export default function PaywallScreen({ navigation, route }: Props) {
           testID="pro-subscriber"
         >
           <View style={styles.statusCard}>
+            <CardFrost radius={radii.lg} />
             <View style={styles.statusRow}>
               <View style={styles.statusIcon}>
-                <Ionicons name="star-outline" size={26} color={colors.accent} />
+                <Icon name="star" size="lg" color={colors.accent} />
               </View>
               <View style={styles.statusText}>
                 <AppText style={styles.statusTitle} accessibilityRole="header">{PRO_PAGE_COPY.subscriberTitle}</AppText>
@@ -327,6 +368,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
           <View style={styles.haveBlock}>
             <SectionTitle>{PRO_PAGE_COPY.haveTitle}</SectionTitle>
             <View testID="pro-have" style={styles.plainList}>
+              <CardFrost radius={radii.lg} />
               {haveRows(comparison).map((row, i, rows) => (
                 <View key={row.key} style={[styles.compareRow, i === rows.length - 1 ? null : styles.compareRowRule]}>
                   <Ionicons name="checkmark-circle-outline" size={20} color={colors.success} />
@@ -346,7 +388,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.root}>
-    <GridBackground />
+    <AppBackground />
     <ScrollView
       style={styles.container}
       contentContainerStyle={[styles.content, { paddingBottom: orbClearance + STICKY_BAR_CLEARANCE, paddingTop: headerHeight }]}
@@ -374,6 +416,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
           enforced rows; the rest of what Pro gates folds behind "Show more". No trial wording here: a trial is
           mentioned only on the purchase bar, from the real store offer. */}
       <View style={styles.unlocks} testID="pro-preview">
+        <CardFrost radius={radii.lg} />
         <AppText style={styles.title} accessibilityRole="header">
           {trial ? `Try Pro free for ${trial.lengthLabel.replace('-day', ' days')}` : PRO_PAGE_COPY.heroTitle}
         </AppText>
@@ -434,7 +477,10 @@ export default function PaywallScreen({ navigation, route }: Props) {
           <Button variant="secondary" label="Try again" loading={retrying} onPress={onRetry} style={styles.retryButton} />
         </View>
       ) : packages.length === 0 ? (
-        <AppText style={styles.error}>No subscription plans are available right now.</AppText>
+        <View style={styles.loadErrorBlock}>
+          <AppText style={styles.error}>No subscription plans are available right now.</AppText>
+          <Button variant="secondary" label="Try again" loading={retrying} onPress={onRetry} style={styles.retryButton} />
+        </View>
       ) : (
         <>
           <SectionTitle>{PRO_PAGE_COPY.planTitle}</SectionTitle>
@@ -521,6 +567,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
         accessibilityRole="button"
         accessibilityState={{ busy: restoring, disabled: restoring }}
         onPress={restoring ? undefined : onRestore}
+        testID="paywall-restore"
         style={styles.skipFree}
         hitSlop={LINK_HIT_SLOP}
       >
@@ -558,6 +605,17 @@ export default function PaywallScreen({ navigation, route }: Props) {
       </AppText>
     </ScrollView>
     <View style={[styles.stickyBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]} testID="paywall-sticky-bar">
+      {followUp ? (
+        <View style={styles.errorRow} accessibilityRole="alert" testID="paywall-unlocking-note">
+          <Icon name="info" size="md" color={colors.accent} />
+          <View style={styles.followUpText}>
+            <AppText style={styles.followUpMessage}>{followUp === 'unlocking' ? UNLOCKING_MESSAGE : STILL_LOCKED_MESSAGE}</AppText>
+            {followUp === 'unlocking' ? (
+              <Button label={rechecking ? 'Checking' : UNLOCKING_RETRY_LABEL} variant="secondary" size="sm" onPress={() => void onRecheck()} loading={rechecking} disabled={rechecking} />
+            ) : null}
+          </View>
+        </View>
+      ) : null}
       {purchaseError ? (
         <View style={styles.errorRow} accessibilityRole="alert">
           <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
@@ -570,8 +628,12 @@ export default function PaywallScreen({ navigation, route }: Props) {
           <Button label={GUEST_PURCHASE_CTA} variant="primary" onPress={() => setCreateAccountOpen(true)} />
           <AppText style={styles.trialTerms}>{GUEST_PURCHASE_HINT}</AppText>
         </View>
-      ) : (
+      ) : followUp ? null : (
+        // Already paid and waiting on the unlock: never offer the trial or a second purchase.
         <>
+      {selected ? (
+        <TrialNote status={trialStatus} ready={eligibilityReady} priceString={selected.product.priceString} priceSuffix={packagePriceSuffix(selected.packageType)} />
+      ) : null}
       {selected ? (
         <View style={styles.stickyPriceRow}>
           <AppText style={styles.stickyPlan}>Pro {packagePeriodLabel(selected.packageType)}</AppText>
@@ -644,8 +706,8 @@ function createStyles(colors: ThemeColors) {
   },
   title: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
   subtitle: { fontSize: FS.bodySm, color: colors.textSecondary, marginBottom: spacing.sm, lineHeight: 20 },
-  unlocks: { marginBottom: spacing.lg },
-  statusCard: { gap: spacing.md, marginBottom: spacing.xl },
+  unlocks: { marginBottom: spacing.lg, padding: spacing.md, backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
+  statusCard: { gap: spacing.md, marginBottom: spacing.xl, padding: spacing.lg, backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   statusIcon: { alignItems: 'center', justifyContent: 'center' },
   statusText: { flex: 1, gap: 2 },
@@ -656,14 +718,14 @@ function createStyles(colors: ThemeColors) {
   previewHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.sm },
   previewTitle: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
   previewHint: { fontSize: FS.bodySm, color: colors.textSecondary },
-  plainList: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  plainList: { paddingHorizontal: spacing.md, backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
   compareRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: spacing.md, rowGap: 2, paddingVertical: spacing.md },
   compareRowRule: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   compareMain: { flexGrow: 1, flexShrink: 1, flexBasis: 120, gap: 2 },
   compareTitle: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
   compareFree: { fontSize: FS.bodySm, color: colors.textSecondary },
   compareProText: { fontSize: FS.bodySm, fontWeight: '600', color: colors.accent, flexShrink: 1 },
-  packageCard: { borderRadius: radii.md, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface, paddingHorizontal: spacing.md, paddingVertical: spacing.md, minHeight: 48 },
+  packageCard: { borderRadius: radii.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, paddingHorizontal: spacing.md, paddingVertical: spacing.md, minHeight: 48 },
   packageCardSelected: { borderWidth: 2, borderColor: colors.accent, paddingHorizontal: spacing.md - 1, paddingVertical: spacing.md - 1 },
   compareToggle: {
     flexDirection: 'row',
@@ -676,9 +738,9 @@ function createStyles(colors: ThemeColors) {
   stickyBar: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
-    backgroundColor: colors.background,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    backgroundColor: colors.glass,
+    borderTopWidth: StyleSheet.hairlineWidth * 1.5,
+    borderTopColor: colors.glassDivider,
   },
   stickyPriceRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.sm },
   stickyPlan: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
@@ -699,7 +761,7 @@ function createStyles(colors: ThemeColors) {
   bestValueBadgeText: { color: colors.success, fontSize: FS.bodySm, fontWeight: '600' },
   ctaGap: { marginTop: spacing.sm },
   trialTerms: { fontSize: FS.label, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm, lineHeight: 19 },
-  skipFree: { alignSelf: 'center', marginTop: spacing.lg },
+  skipFree: { alignSelf: 'center', marginTop: spacing.sm, minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: spacing.md },
   skipFreeText: { fontSize: FS.bodySm, color: colors.textSecondary, textDecorationLine: 'underline' },
   disclosure: {
     fontSize: FS.caption,
@@ -712,6 +774,9 @@ function createStyles(colors: ThemeColors) {
   // Amber, never red: the purchase error and the load errors share one tone (alert icon on the purchase error).
   error: { color: colors.warning, marginBottom: spacing.md },
   errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginBottom: spacing.sm },
+  followUpText: { flex: 1, gap: spacing.sm },
+  // In a column, flex:1 collapses the text to zero height (the unlocking message vanished above its button).
+  followUpMessage: { color: colors.warning, fontSize: FS.bodySm, lineHeight: 20 },
   errorText: { flex: 1, color: colors.warning, fontSize: FS.bodySm, lineHeight: 20 },
   loadErrorBlock: { marginBottom: spacing.md },
   retryButton: { alignSelf: 'flex-start' },

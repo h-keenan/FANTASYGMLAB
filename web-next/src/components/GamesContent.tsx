@@ -1,16 +1,20 @@
 "use client";
 
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
-import { percentColorVar, toneColorVar } from "@/lib/verdictToneCss";
+import { percentColorVar } from "@/lib/verdictToneCss";
 import { PageTabBar } from "@/components/PageTabBar";
 import { PageTitle } from "@/components/PageTitle";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useValuationLens, type ValuationLens } from "@/context/ValuationLensContext";
+import { useMemo, useRef, useState } from "react";
 import type { GamesTab } from "@/lib/pageTabs";
 
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { toUserErrorMessage } from "@/lib/errorMessages";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { Input } from "@/components/Input";
 import { RankingRow } from "@/components/LeagueRankingsContent";
 import { ViewTabs } from "@/components/ui/ViewTabs";
@@ -69,6 +73,10 @@ export function GamesContent({ leagueId, leagueName, initialTab }: { leagueId: s
     setSeenInitialTab(initialTab);
     if (initialTab) setTab(initialTab);
   }
+  // A panel mounts the first time its tab is opened and then stays (hidden when not shown), so What-if picks, its result
+  // and the Pick'em week survive switching tabs instead of being thrown away and re-read.
+  const [opened, setOpened] = useState<Record<Tab, boolean>>({ sim: (initialTab ?? "sim") === "sim", pickem: initialTab === "pickem" });
+  if (!opened[tab]) setOpened({ ...opened, [tab]: true });
   return (
     <main className="page-shell">
       {leagueId ? <PageTabBar family="league" active="games" leagueId={leagueId} leagueName={leagueName} /> : null}
@@ -83,7 +91,16 @@ export function GamesContent({ leagueId, leagueName, initialTab }: { leagueId: s
           onChange={(value) => setTab(value as Tab)}
         />
       </PageControlsRow>
-      {tab === "sim" ? <SeasonSimPanel leagueId={leagueId} /> : <PickemPanel leagueId={leagueId} />}
+      {opened.sim ? (
+        <div hidden={tab !== "sim"}>
+          <SeasonSimPanel leagueId={leagueId} />
+        </div>
+      ) : null}
+      {opened.pickem ? (
+        <div hidden={tab !== "pickem"}>
+          <PickemPanel leagueId={leagueId} />
+        </div>
+      ) : null}
     </main>
   );
 }
@@ -115,26 +132,24 @@ function Loading({ label }: { label: string }) {
 // ---------------------------------------------------------------------------
 
 function SeasonSimPanel({ leagueId }: { leagueId: string }) {
-  const [data, setData] = useState<GamesSeasonSimResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { lens, lensReady } = useValuationLens(leagueId);
+  if (!lensReady) return <Loading label="the simulation" />;
+  return <SeasonSimLoader leagueId={leagueId} lens={lens} />;
+}
 
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .getGamesSeasonSim(leagueId)
-      .then((result) => {
-        if (!cancelled) setData(result);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load the simulator.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [leagueId]);
+function SeasonSimLoader({ leagueId, lens }: { leagueId: string; lens: ValuationLens }) {
+  const { state, retry } = useRefreshableLoad<GamesSeasonSimResponse>(
+    (signal) => api.getGamesSeasonSim(leagueId, lens, signal),
+    `${leagueId}|${lens}`,
+    0,
+    "Couldn't load the simulator.",
+  );
+  if (state.status === "error") return <ErrorState message={state.message} onRetry={retry} />;
+  if (state.status === "loading") return <Loading label="the simulation" />;
+  return <SeasonSimView leagueId={leagueId} lens={lens} data={state.data} />;
+}
 
-  if (error) return <ErrorState message={error} onRetry={() => window.location.reload()} />;
-  if (!data) return <Loading label="the simulation" />;
+function SeasonSimView({ leagueId, lens, data }: { leagueId: string; lens: ValuationLens; data: GamesSeasonSimResponse }) {
   if (data.reason || !data.my_team) return <ReasonState reason={data.reason || "unavailable"} />;
 
   const mine = data.my_team;
@@ -168,7 +183,7 @@ function SeasonSimPanel({ leagueId }: { leagueId: string }) {
               Proj {mine.median_final_wins}-{mine.median_final_losses}
             </span>
             <span>Seed #{mine.median_seed}</span>
-            {status ? <ToneBadge label={status} color={mine.clinched ? "var(--color-success)" : "var(--color-danger)"} /> : null}
+            {status ? <ToneBadge label={status} color={mine.clinched ? "var(--color-success)" : "var(--color-warning)"} /> : null}
           </div>
         </div>
         <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="games-odds-note">
@@ -183,7 +198,7 @@ function SeasonSimPanel({ leagueId }: { leagueId: string }) {
         ) : null}
       </section>
 
-      <WhatIfSection leagueId={leagueId} data={data} />
+      <WhatIfSection leagueId={leagueId} lens={lens} data={data} />
 
       <CompactModule
         id="games.league-odds"
@@ -227,18 +242,19 @@ function SeasonSimPanel({ leagueId }: { leagueId: string }) {
   );
 }
 
-function WhatIfSection({ leagueId, data }: { leagueId: string; data: GamesSeasonSimResponse }) {
+function WhatIfSection({ leagueId, lens, data }: { leagueId: string; lens: ValuationLens; data: GamesSeasonSimResponse }) {
   const [drops, setDrops] = useState<string[]>([]);
   const [adds, setAdds] = useState<RankedPlayer[]>([]);
   const [search, setSearch] = useState("");
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<GamesWhatIfResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const runTicket = useRef(0);
 
   const rosterIds = useMemo(() => new Set(data.roster.map((p) => p.player_id)), [data.roster]);
 
   // Server-side search over the whole league pool, not the top-300 rankings window.
-  const searchMatches = useLeaguePlayerSearch(leagueId, "Dynasty", search);
+  const searchMatches = useLeaguePlayerSearch(leagueId, lens, search);
   const matches = useMemo(() => {
     const taken = new Set(adds.map((p) => p.player_id));
     return searchMatches.filter((p) => !rosterIds.has(p.player_id) && !taken.has(p.player_id)).slice(0, PLAYER_SEARCH_MAX_RESULTS);
@@ -256,19 +272,35 @@ function WhatIfSection({ leagueId, data }: { leagueId: string; data: GamesSeason
     );
   }
 
-  const toggleDrop = (id: string) =>
+  // A result belongs to the selection it was run for: changing the selection drops it (and any in-flight run's answer).
+  const clearResult = () => {
+    runTicket.current += 1;
+    setResult(null);
+    setError(null);
+    setRunning(false);
+  };
+  const toggleDrop = (id: string) => {
+    clearResult();
     setDrops((current) =>
       current.includes(id) ? current.filter((x) => x !== id) : current.length < MAX_PLAYERS ? [...current, id] : current,
     );
+  };
 
   const run = () => {
+    const ticket = ++runTicket.current;
     setRunning(true);
     setError(null);
     api
-      .postGamesWhatIf(leagueId, { add: adds.map((p) => p.player_id), drop: drops })
-      .then((response) => setResult(response))
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not run the what-if."))
-      .finally(() => setRunning(false));
+      .postGamesWhatIf(leagueId, { add: adds.map((p) => p.player_id), drop: drops }, lens)
+      .then((response) => {
+        if (ticket === runTicket.current) setResult(response);
+      })
+      .catch((err) => {
+        if (ticket === runTicket.current) setError(toUserErrorMessage(err, "Couldn't run the what-if. Try again."));
+      })
+      .finally(() => {
+        if (ticket === runTicket.current) setRunning(false);
+      });
   };
 
   const ready = adds.length > 0 || drops.length > 0;
@@ -307,7 +339,10 @@ function WhatIfSection({ leagueId, data }: { leagueId: string; data: GamesSeason
             tier={player.tier}
             injuryStatus={player.injury_status}
             trailing={
-              <Button size="sm" variant="secondary" onClick={() => setAdds((c) => c.filter((p) => p.player_id !== player.player_id))}>
+              <Button size="sm" variant="secondary" onClick={() => {
+                clearResult();
+                setAdds((c) => c.filter((p) => p.player_id !== player.player_id));
+              }}>
                 Remove
               </Button>
             }
@@ -339,6 +374,7 @@ function WhatIfSection({ leagueId, data }: { leagueId: string; data: GamesSeason
                     size="sm"
                     variant="secondary"
                     onClick={() => {
+                      clearResult();
                       setAdds((c) => [...c, player]);
                       setSearch("");
                     }}
@@ -358,7 +394,7 @@ function WhatIfSection({ leagueId, data }: { leagueId: string; data: GamesSeason
         Run what-if
       </Button>
       {error ? (
-        <p role="alert" className="text-xs" style={{ color: "var(--color-danger)" }}>
+        <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
           {error}
         </p>
       ) : null}
@@ -401,7 +437,7 @@ function RosterPickRow({
 function WhatIfResult({ result }: { result: GamesWhatIfResponse }) {
   const change = result.change!;
   const tone = whatIfTone(change);
-  const color = tone === "positive" ? "var(--color-success)" : tone === "negative" ? toneColorVar("negative") : "var(--color-text-muted)";
+  const color = tone === "positive" ? "var(--color-success)" : tone === "negative" ? "var(--color-warning)" : "var(--color-text-muted)";
   return (
     <div className="glass-surface flex flex-col gap-3 p-4" data-testid="what-if-result">
       <div className="flex items-center justify-between gap-3">
@@ -440,26 +476,27 @@ function WhatIfResult({ result }: { result: GamesWhatIfResponse }) {
 
 function PickemPanel({ leagueId }: { leagueId: string }) {
   const router = useRouter();
-  const [data, setData] = useState<GamesPickemResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // The week being asked for and a re-sync counter are the "read again" signal: a failed week change or re-sync never
+  // replaces the board on screen (it shows the shared strip with Retry), and only the newest request's answer lands.
+  const [requestedWeek, setRequestedWeek] = useState<number | undefined>(undefined);
+  const [sync, setSync] = useState(0);
+  const { state, retry } = useRefreshableLoad<GamesPickemResponse>(
+    (signal) => api.getGamesPickem(leagueId, requestedWeek, signal),
+    leagueId,
+    `${requestedWeek ?? "current"}:${sync}`,
+    "Couldn't load Pick'em.",
+  );
+  // A pick shows at once on top of the loaded week; the overlay belongs to that one answer and falls away when a newer one lands.
+  const [overlay, setOverlay] = useState<{ base: GamesPickemResponse; picks: [string, string][] } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const load = useCallback(
-    (week?: number) => {
-      api
-        .getGamesPickem(leagueId, week)
-        .then((result) => setData(result))
-        .catch((err) => setError(err instanceof Error ? err.message : "Could not load Pick'em."));
-    },
-    [leagueId],
-  );
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  if (error) return <ErrorState message={error} onRetry={() => window.location.reload()} />;
-  if (!data) return <Loading label="Pick'em" />;
+  if (state.status === "error") return <ErrorState message={state.message} onRetry={retry} />;
+  if (state.status === "loading") return <Loading label="Pick'em" />;
+  const loaded = state.data;
+  const data =
+    overlay && overlay.base === loaded && loaded.matchups
+      ? { ...loaded, matchups: overlay.picks.reduce((matchups, [matchupId, rosterId]) => withPick(matchups, matchupId, rosterId), loaded.matchups) }
+      : loaded;
   if (!data.available) {
     return (
       <EmptyState
@@ -474,21 +511,28 @@ function PickemPanel({ leagueId }: { leagueId: string }) {
 
   const week = data.week;
   const phase = data.phase;
+  // Moving to another week is in flight until its answer lands: the buttons wait, so two taps never race.
+  // Asking again for the week that just failed is still a new ask, so the button always does something.
+  const goToWeek = (next: number) => {
+    setRequestedWeek(next);
+    if (next === requestedWeek) retry();
+  };
+  const navigating = requestedWeek !== undefined && requestedWeek !== week && !state.refreshFailed;
   const pick = (matchup: GamesPickemMatchup, rosterId: string) => {
     if (phase !== "open") return;
     setSaveError(null);
-    setData((current) => (current && current.matchups ? { ...current, matchups: withPick(current.matchups, matchup.matchup_id, rosterId) } : current));
+    setOverlay((current) => ({ base: loaded, picks: [...(current?.base === loaded ? current.picks : []), [matchup.matchup_id, rosterId]] }));
     api
       .postGamesPick(leagueId, { week, matchup_id: matchup.matchup_id, roster_id: rosterId })
       .then((response) => {
         if (!response.ok) {
           setSaveError(response.reason === "locked" ? "This week just locked." : "Could not save that pick.");
-          load(week);
+          setSync((n) => n + 1);
         }
       })
       .catch(() => {
         setSaveError("Could not save that pick.");
-        load(week);
+        setSync((n) => n + 1);
       });
   };
 
@@ -496,13 +540,14 @@ function PickemPanel({ leagueId }: { leagueId: string }) {
   const index = weeks.indexOf(week);
   return (
     <div className="flex flex-col gap-8">
+      {state.refreshFailed ? <RefreshFailedStrip onRetry={retry} /> : null}
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block text-xs" /> : null}
       <section className="flex flex-col gap-3">
         <SectionHeading kicker={`Season ${data.season ?? ""}`} note="Pick winners before the week starts. No money, just bragging rights.">
           Week {week}
         </SectionHeading>
         <div className="flex items-center justify-between gap-3">
-          <Button size="sm" variant="secondary" disabled={index <= 0} onClick={() => load(weeks[index - 1])}>
+          <Button size="sm" variant="secondary" disabled={index <= 0 || navigating} onClick={() => goToWeek(weeks[index - 1])}>
             Prev
           </Button>
           <div className="flex items-center gap-2">
@@ -511,12 +556,12 @@ function PickemPanel({ leagueId }: { leagueId: string }) {
               Your picks {recordLabel(data.season_record)}
             </span>
           </div>
-          <Button size="sm" variant="secondary" disabled={index < 0 || index >= weeks.length - 1} onClick={() => load(weeks[index + 1])}>
+          <Button size="sm" variant="secondary" disabled={index < 0 || index >= weeks.length - 1 || navigating} onClick={() => goToWeek(weeks[index + 1])}>
             Next
           </Button>
         </div>
         {saveError ? (
-          <p role="alert" className="text-xs" style={{ color: "var(--color-danger)" }}>
+          <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
             {saveError}
           </p>
         ) : null}

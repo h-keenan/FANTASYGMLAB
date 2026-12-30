@@ -92,8 +92,9 @@ function createStyles(colors: ThemeColors) {
     stack: { gap: spacing.sm },
     grow: { flex: 1, minWidth: 0 },
     eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8 },
-    shopRow: { flexDirection: 'row', gap: spacing.sm },
-    shopper: { flex: 1, minWidth: 0, alignItems: 'center', gap: 4 },
+    shopRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+    // Two across at most on a phone: three shoppers in a row left each card too narrow for a team name.
+    shopper: { flexGrow: 1, flexBasis: '45%', minWidth: 120, alignItems: 'center', gap: 4 },
     shopName: { fontSize: FS.caption, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
     bold: { fontWeight: '800', color: colors.textPrimary },
     fit: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.sm, minHeight: 56, borderRadius: radii.md, backgroundColor: colors.glassInset },

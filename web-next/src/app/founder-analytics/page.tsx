@@ -1,5 +1,6 @@
 "use client";
 
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -53,7 +54,7 @@ export default function FounderAnalyticsPage() {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Could not load Founder Analytics.");
+          setError(toUserErrorMessage(err, "Could not load Founder Analytics."));
         }
       });
 

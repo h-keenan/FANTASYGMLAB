@@ -50,7 +50,7 @@ const PREVIEW: EspnLeaguePreviewResponse = {
   },
   features: [
     { feature: "My Team", status: "available", note: "" },
-    { feature: "Waivers", status: "not_available", note: "Not available for ESPN leagues yet." },
+    { feature: "Waivers", status: "not_available", note: "Not available for ESPN leagues." },
   ],
 };
 
@@ -103,7 +103,7 @@ describe("ESPN import in the Connect League flow", () => {
 
     await waitFor(() => expect(screen.getByText("FFLR Test League")).toBeInTheDocument());
     expect(screen.getByText(/28 of 32 rostered players matched/i)).toBeInTheDocument();
-    expect(screen.getByText(/not available for espn leagues yet:/i).parentElement).toHaveTextContent("Waivers");
+    expect(screen.getByText(/not available for espn leagues:/i).parentElement).toHaveTextContent("Waivers");
 
     const save = screen.getByRole("button", { name: /add this league/i });
     expect(save).toBeDisabled();
@@ -117,6 +117,22 @@ describe("ESPN import in the Connect League flow", () => {
       rosterId: "2",
       makeDefault: true,
     });
+  });
+
+  it("saves once however fast the button is tapped", async () => {
+    vi.mocked(api.previewEspnLeague).mockResolvedValueOnce(PREVIEW);
+    vi.mocked(api.saveLeague).mockResolvedValue({ ok: true, reason: "", cap: 1 });
+    openEspn();
+    fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "42654852" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    await waitFor(() => expect(screen.getByText("FFLR Test League")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("radio", { name: /boston buzzards/i }));
+    const save = screen.getByRole("button", { name: /add this league/i });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    await waitFor(() => expect(onLeagueChosen).toHaveBeenCalledTimes(1));
+    expect(api.saveLeague).toHaveBeenCalledTimes(1);
   });
 
   it("imports an MFL league through the shared form, listing players left unmatched", async () => {

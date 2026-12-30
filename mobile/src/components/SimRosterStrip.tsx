@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import PositionBadge from './PositionBadge';
 import { Collapse } from './Presence';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -69,11 +70,13 @@ export function SimRosterStrip({ roster, slots, rosterLimit, bench, onOpen }: { 
                   <AppText style={styles.none}>None yet</AppText>
                 ) : (
                   g.players.map((pl) => (
-                    <View key={pl.id} style={styles.line} testID="roster-strip-player">
-                      <PlayerAvatarSlot player={{ id: pl.id, name: pl.name, position: pl.pos, team: pl.team ?? null, headshotId: simHeadshotId(pl) }} tier="dense" onOpen={() => onOpen(pl)} />
-                      <AppText style={styles.name}>{pl.name}</AppText>
-                      <PositionBadge position={pl.pos} />
-                    </View>
+                    <PlayerTap key={pl.id} player={{ id: pl.id, name: pl.name, position: pl.pos, team: pl.team ?? null, headshotId: simHeadshotId(pl) }} onOpen={() => onOpen(pl)}>
+                      <View style={styles.line} testID="roster-strip-player">
+                        <PlayerAvatarSlot player={{ id: pl.id, name: pl.name, position: pl.pos, team: pl.team ?? null, headshotId: simHeadshotId(pl) }} tier="dense" />
+                        <AppText style={styles.name}>{pl.name}</AppText>
+                        <PositionBadge position={pl.pos} />
+                      </View>
+                    </PlayerTap>
                   ))
                 )}
               </View>
@@ -94,8 +97,8 @@ function createStyles(colors: ThemeColors) {
     needText: { fontSize: FS.caption, fontWeight: '800' },
     kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
     bench: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
-    slots: { flexDirection: 'row', columnGap: 4 },
-    cell: { flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', gap: 2 },
+    slots: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 4, rowGap: 6 },
+    cell: { flexGrow: 1, flexBasis: AVATAR + 8, minWidth: AVATAR + 8, minHeight: 44, alignItems: 'center', gap: 2 },
     empty: { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
     plus: { fontSize: FS.caption, fontWeight: '800' },
     slotLabel: { fontSize: FS.caption, fontWeight: '800' },

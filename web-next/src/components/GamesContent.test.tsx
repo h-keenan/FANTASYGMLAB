@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GamesContent } from "./GamesContent";
 import { api } from "@/lib/api";
+import { TERMS } from "@/lib/terms";
 import type { GamesPickemResponse, GamesSeasonSimResponse } from "@/lib/api";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/context/ValuationLensContext", () => ({ useValuationLens: () => ({ lens: "Dynasty", lensReady: true, setLens: vi.fn() }) }));
 
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
@@ -133,9 +135,32 @@ describe("GamesContent season sim", () => {
     expandAll();
     fireEvent.click(await screen.findByRole("button", { name: "Drop" }));
     fireEvent.click(screen.getByRole("button", { name: "Run what-if" }));
-    await waitFor(() => expect(api.postGamesWhatIf).toHaveBeenCalledWith("9", { add: [], drop: ["10"] }));
+    await waitFor(() => expect(api.postGamesWhatIf).toHaveBeenCalledWith("9", { add: [], drop: ["10"] }, "Dynasty"));
     expect(await screen.findByText("Raises your playoff odds by 9.0 points.")).toBeInTheDocument();
     expect(screen.getByText("+20 starter value")).toBeInTheDocument();
+  });
+
+  it("never leaves an old what-if result beside a changed selection, and keeps the picks across tab switches", async () => {
+    vi.mocked(api.getGamesSeasonSim).mockResolvedValue(sim());
+    vi.mocked(api.getGamesPickem).mockResolvedValue(pickem());
+    vi.mocked(api.postGamesWhatIf).mockResolvedValue({
+      ok: true, reason: "", is_premium: true, upsell: null, baseline: mine, scenario: { ...mine, playoff_probability: 71 },
+      change: { playoff_probability: 9, median_final_wins: 1, median_seed: -1, within_noise: false }, factors: [],
+    });
+    render(<GamesContent leagueId="9" leagueName="Test League" />);
+    await screen.findByTestId("games-odds-note");
+    expandAll();
+    fireEvent.click(await screen.findByRole("button", { name: "Drop" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run what-if" }));
+    expect(await screen.findByTestId("what-if-result")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Dropping" }));
+    expect(screen.queryByTestId("what-if-result")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Drop" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Pick'em" }));
+    await screen.findByRole("button", { name: /Bravo/ });
+    fireEvent.click(screen.getByRole("tab", { name: TERMS.whatIfSimulator }));
+    expect(screen.getByRole("button", { name: "Dropping" })).toBeInTheDocument();
+    expect(api.getGamesSeasonSim).toHaveBeenCalledTimes(1);
   });
 
   it("finds an add candidate through server search and excludes my roster", async () => {
@@ -180,6 +205,20 @@ describe("GamesContent pick'em", () => {
     fireEvent.click(bravo);
     expect(api.postGamesPick).toHaveBeenCalledWith("9", { week: 5, matchup_id: "1", roster_id: "2" });
     await waitFor(() => expect(screen.getByRole("button", { name: /Bravo/ })).toHaveAttribute("aria-pressed", "true"));
+  });
+
+  it("keeps the board on screen with a Retry strip when a week change fails, and retries without a reload", async () => {
+    vi.mocked(api.getGamesPickem).mockResolvedValueOnce(pickem()).mockRejectedValueOnce(new Error("Failed to fetch")).mockResolvedValueOnce(pickem({ week: 4 }));
+    await openPickem();
+    await screen.findByRole("button", { name: /Bravo/ });
+    fireEvent.click(screen.getByRole("button", { name: "Prev" }));
+    const strip = await screen.findByTestId("refresh-failed-strip");
+    expect(strip).toHaveTextContent(/Couldn't refresh/);
+    expect(screen.getByRole("button", { name: /Bravo/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+    fireEvent.click(screen.getByTestId("refresh-failed-strip-retry"));
+    await waitFor(() => expect(api.getGamesPickem).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(screen.getByText("Week 4")).toBeInTheDocument());
   });
 
   it("disables picking once the week is locked", async () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { NewsFeed } from "@/components/NewsFeed";
@@ -68,6 +69,9 @@ export function NewsDigest({
   reasonNote,
   filter,
   filterControl,
+  alertsFailed = false,
+  onRetryAlerts,
+  hideQuietNote = false,
 }: {
   /** Roster-matched alerts of the account's league; empty when there is none. */
   alerts: readonly DigestItem[];
@@ -78,6 +82,11 @@ export function NewsDigest({
   filter: NewsFilterKey;
   /** The News type select, drawn right of the headline chip under the roster strip. */
   filterControl?: ReactNode;
+  /** Reading the roster alerts failed: say so with Retry instead of "No news on your players" (a failed read is not an empty one). */
+  alertsFailed?: boolean;
+  onRetryAlerts?: () => void;
+  /** The page already shows its own "no news" state (nothing in the general feed either): skip the plain quiet-day line. */
+  hideQuietNote?: boolean;
 }) {
   const [playerKey, setPlayerKey] = useState<string | null>(null);
   const digest = useMemo(() => buildNewsDigest({ alerts, general, filter, playerKey }), [alerts, general, filter, playerKey]);
@@ -96,7 +105,9 @@ export function NewsDigest({
           {filterControl}
         </div>
       ) : null}
-      {digest.rows.length === 0 ? (
+      {alertsFailed && alerts.length === 0 ? (
+        <RefreshFailedStrip text="Couldn't load news on your players." onRetry={onRetryAlerts ?? (() => undefined)} testId="news-alerts-failed" />
+      ) : digest.rows.length === 0 && !(hideQuietNote && !reasonNote) ? (
         <p className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="news-roster-empty">
           {reasonNote ?? (hasRoster ? "No news on your players for this filter." : "No news on your players right now.")}
         </p>

@@ -12,6 +12,7 @@ import type { SimCtx } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import type { SimGamePlayer, SimGlyphName } from '../lib/simGame';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { simNoticeStore } from '../lib/simMoments';
 import {
   simBannerAdvanceCursor,
@@ -173,7 +174,7 @@ export function SimNotificationBell({ notif, onOpenTab }: { notif: ReturnType<ty
                       key={item.id}
                       onPress={() => {
                         setOpen(false);
-                        onOpenTab(simNotifTargetTab(item.target));
+                        closeOverlaysThen(() => onOpenTab(simNotifTargetTab(item.target)));
                       }}
                       accessibilityRole="button"
                       accessibilityLabel={`${item.headline}. ${simNotifTime(item)}`}
@@ -202,7 +203,7 @@ const styles = StyleSheet.create({
   badgeWrap: { position: 'absolute', top: 2, right: 0 },
   badge: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: FS.caption, fontWeight: '800', lineHeight: 14 },
-  groupLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, paddingBottom: 4 },
+  groupLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, paddingBottom: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 56, borderTopWidth: StyleSheet.hairlineWidth },
   iconWrap: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   headline: { flex: 1, fontSize: FS.bodySm },

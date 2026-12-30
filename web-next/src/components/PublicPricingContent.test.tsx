@@ -58,13 +58,13 @@ describe("PublicPricingContent", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Create your account" }));
     expect(readProtectedReturnPath(window.localStorage)).toBe("/premium");
-    expect(mockPush).toHaveBeenCalledWith("/");
+    expect(mockPush).toHaveBeenCalledWith("/#sign-in");
   });
 
   it("offers a plain sign-in link for an existing account", () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false });
     render(<PublicPricingContent />);
 
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/#sign-in");
   });
 });

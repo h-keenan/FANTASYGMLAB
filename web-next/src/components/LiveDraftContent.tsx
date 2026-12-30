@@ -12,6 +12,7 @@ import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { Collapse } from "@/components/ui/Presence";
 import { adpSignals, mySlotLabel, teamValueLine } from "@/lib/dataSurface";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PillRow } from "@/components/PillRow";
 import {
@@ -47,6 +48,7 @@ import {
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { PageTitle } from "@/components/PageTitle";
 import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SkeletonList } from "@/components/Skeleton";
 import { Icon } from "@/components/ui/Icon";
 
@@ -246,20 +248,20 @@ function RankingRowView({ row, leagueId, leagueName }: { row: LiveDraftRankingRo
               onClick={() => setShowBreakdown((value) => !value)}
               aria-expanded={showBreakdown}
               aria-label="Score breakdown"
-              className="text-sm font-extrabold underline decoration-dotted"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm font-extrabold underline decoration-dotted"
               style={{ color: "var(--color-accent)" }}
             >
               {formatLiveDraftScore(row.league_adjusted_draft_score)}
             </button>
           </ValueStat>
           <OvrGauge rating={row.overall_rating} size="sm" />
-          <a
+          <Link
             href={`/player-compare/${encodeURIComponent(leagueId)}?a=${encodeURIComponent(row.player_id)}&name=${encodeURIComponent(leagueName)}`}
-            className="px-2 py-1 text-xs font-bold max-sm:hidden"
+            className="inline-flex min-h-11 items-center px-2 text-xs font-bold max-sm:hidden"
             style={{ color: "var(--color-text-secondary)", border: "var(--border-width-default) solid var(--color-border)" }}
           >
             Compare
-          </a>
+          </Link>
         </div>
       </div>
       {signals && (signals.verdict || signals.riser !== null) ? (
@@ -270,13 +272,13 @@ function RankingRowView({ row, leagueId, leagueName }: { row: LiveDraftRankingRo
       <Collapse open={showBreakdown}>
         <div className="mt-2 flex flex-col gap-1.5 pl-11">
           <AdpDetailLine signals={signals} />
-          <a
+          <Link
             href={`/player-compare/${encodeURIComponent(leagueId)}?a=${encodeURIComponent(row.player_id)}&name=${encodeURIComponent(leagueName)}`}
-            className="self-start px-2 py-1 text-xs font-bold sm:hidden"
+            className="inline-flex min-h-11 items-center self-start px-2 text-xs font-bold sm:hidden"
             style={{ color: "var(--color-text-secondary)", border: "var(--border-width-default) solid var(--color-border)" }}
           >
             Compare
-          </a>
+          </Link>
         </div>
         <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 pl-11 text-xs" style={{ color: "var(--color-text-secondary)" }}>
           {SCORE_BREAKDOWN_FIELDS.map(({ key, label }) => (
@@ -507,19 +509,11 @@ export function LiveDraftContent({
         </header>
       )}
 
-      {/* coridian_, 2026-10-19: "at least put a coming soon tag on the live
-          draft section for now" — this page is real and functional, but
-          completely untested end-to-end against a live draft (see
-          docs/roadmap.md's open-initiatives entry). Not gated/disabled,
-          just honestly labeled while that testing pass is still pending. */}
       <div
         className="glass-input flex items-center gap-2 px-3 py-2 text-xs"
-        style={{ borderLeft: "var(--border-width-semantic) solid var(--color-warning)", color: "var(--color-text-secondary)" }}
+        style={{ color: "var(--color-text-secondary)" }}
       >
-        <span className="font-bold " style={{ color: "var(--color-warning)", letterSpacing: "var(--letter-spacing-badge)" }}>
-          Coming soon
-        </span>
-        <span>This page is still being tested end-to-end against a real live draft. Treat recommendations as a preview.</span>
+        <span>Recommendations are suggestions and can lag behind the live draft. Confirm picks in Sleeper.</span>
       </div>
 
       {liveOrPaused.length === 0 ? (
@@ -550,11 +544,7 @@ export function LiveDraftContent({
             </select>
           ) : null}
 
-          {stateError ? (
-            <p role="alert" style={{ color: "var(--color-danger)" }}>
-              {stateError}
-            </p>
-          ) : null}
+          {stateError ? <RefreshFailedStrip text={stateError} onRetry={onRefresh} /> : null}
 
           {!state ? (
             <SkeletonList label="the live draft board" count={6} />
@@ -756,7 +746,7 @@ export function LiveDraftContent({
                 <button
                   type="button"
                   onClick={onRefresh}
-                  className="px-3 py-2 text-sm font-bold"
+                  className="min-h-11 px-3 py-2 text-sm font-bold"
                   style={{ color: "var(--color-text-secondary)", border: "var(--border-width-default) solid var(--color-border)" }}
                 >
                   Refresh Draft

@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PressableScale from './PressableScale';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -15,6 +16,9 @@ import { reviewShareLines, type ReviewSection, type ReviewShareModel } from '../
 import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
 
 const PREVIEW_SCALE = 0.82;
+// Title, padding, the three buttons and the backdrop's own padding around the preview.
+const SHEET_CHROME_HEIGHT = 300;
+const MIN_PREVIEW_SCALE = 0.4;
 
 /** Preview + share sheet for the Season in Review PNG, with a plain-text fallback. */
 export default function SimReviewShareModal({
@@ -35,7 +39,11 @@ export default function SimReviewShareModal({
   textLines?: string[];
 }) {
   const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { height, width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // The preview shrinks to what is left of the screen (a small phone), so the buttons are never pushed off the bottom.
+  const scale = Math.max(MIN_PREVIEW_SCALE, Math.min(PREVIEW_SCALE, (height - insets.top - insets.bottom - SHEET_CHROME_HEIGHT) / SIM_REVIEW_CARD_HEIGHT, (width - spacing.lg * 4) / CARD_WIDTH));
+  const styles = useMemo(() => createStyles(colors, scale), [colors, scale]);
   const cardRef = useRef<View>(null);
   const [capturing, setCapturing] = useState(false);
 
@@ -83,13 +91,13 @@ export default function SimReviewShareModal({
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, scale: number) {
   return StyleSheet.create({
     backdrop: { flex: 1, backgroundColor: scrim, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
     sheet: { backgroundColor: colors.backgroundElevated, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.cardBorder, padding: spacing.lg, alignItems: 'center', width: '100%', maxWidth: 400 },
     title: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
-    previewWrap: { width: CARD_WIDTH * PREVIEW_SCALE, height: SIM_REVIEW_CARD_HEIGHT * PREVIEW_SCALE, overflow: 'hidden' },
-    previewScaled: { width: CARD_WIDTH, height: SIM_REVIEW_CARD_HEIGHT, transform: [{ scale: PREVIEW_SCALE }], transformOrigin: '0 0' },
+    previewWrap: { width: CARD_WIDTH * scale, height: SIM_REVIEW_CARD_HEIGHT * scale, overflow: 'hidden' },
+    previewScaled: { width: CARD_WIDTH, height: SIM_REVIEW_CARD_HEIGHT, transform: [{ scale }], transformOrigin: '0 0' },
     primary: { width: '100%', marginTop: spacing.md },
     secondary: { paddingVertical: spacing.sm, marginTop: spacing.xs },
     secondaryText: { color: colors.accent, fontSize: FS.label, fontWeight: '600' },

@@ -66,7 +66,8 @@ export function SimWeekRecapView({
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const names = simTeamNameMap(ctx.game.you ? [{ team_id: ctx.game.you.team_id, name: ctx.game.you.name }] : []);
+  // Your team plus every team the recap's standings name, so a champion that is not you is named. Web twin.
+  const names = simTeamNameMap([...(ctx.game.you ? [{ team_id: ctx.game.you.team_id, name: ctx.game.you.name }] : []), ...(recap.standings ?? []).map((row) => ({ team_id: row.team_id, name: row.name }))]);
   const game = recap.your_game;
   const youId = ctx.game.you?.team_id;
   const title = recap.kind === 'playoff' ? `${simPlayoffRoundLabel(recap.week, ctx.game.settings)} recap` : `Week ${recap.week} recap`;
@@ -342,8 +343,9 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
           </View>
         </SimPopIn>
         {view.summaryText ? <AppText style={common.body}>{view.summaryText}</AppText> : null}
+        {/* One primary action: Play again, on its own row. Everything else is secondary and sits below it. */}
+        <Button label="Play again" onPress={onNewGame} style={{ alignSelf: 'stretch' }} />
         <View style={common.wrapRow}>
-          <Button label="Play again" onPress={onNewGame} />
           <Button label="All games" variant="secondary" onPress={onHub} />
           <Button label="Share your season" variant="secondary" onPress={() => setSharing(true)} />
           <SeasonWrappedLauncher label="Season Wrapped" load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />
@@ -357,10 +359,10 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
       {dynasty || tab === 'standings' ? (
         <View style={common.stack} accessibilityLabel="Final standings">
           <SectionHeading title="Final standings" icon="analytics-outline" />
+          <AccentCard accent={colors.accent} compact>
           {view.standings.map((row, i) => (
-            <AccentCard key={row.team_id} accent={row.is_you ? colors.accent : simToneColor(simPlayoffOutcomeTone(row.playoff_result), colors)} compact>
-              <View style={common.row}>
-                <AppText style={[common.body, common.grow]} numberOfLines={1}>
+              <View key={row.team_id} style={[common.row, i < view.standings.length - 1 && common.divider, { paddingVertical: spacing.sm }]}>
+                <AppText style={[row.is_you ? common.bodyStrong : common.body, common.grow]}>
                   {i + 1}. {row.name}
                   {row.is_you ? ' (you)' : ''}
                 </AppText>
@@ -370,8 +372,8 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
                   {row.ties ? `-${row.ties}` : ''}
                 </AppText>
               </View>
-            </AccentCard>
           ))}
+          </AccentCard>
         </View>
       ) : (
         <SeasonReviewSections sections={sections} only={sections.filter((sec) => simReviewViewFor(sec.id) === tab).map((sec) => sec.id)} closed={SIM_REVIEW_COLLAPSED_ON_PHONE} />

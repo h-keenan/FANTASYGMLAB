@@ -12,6 +12,7 @@ import { PageTitle } from "@/components/PageTitle";
 import { useEffect, useState, type ReactNode } from "react";
 
 import type { MeResponse, PushCategory, ReferralStatusResponse } from "@/lib/api";
+import { SkeletonCard } from "@/components/Skeleton";
 import { TeamAvatar } from "@/components/TeamAvatar";
 import { ReferralCard } from "@/components/ReferralCard";
 import { OptionRadioGroup } from "@/components/OptionRadioGroup";
@@ -139,7 +140,7 @@ function ExplanationsSetting() {
         })}
       </div>
       {error ? (
-        <p role="alert" className="text-xs" style={{ color: "var(--color-danger)" }}>
+        <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
           {error}
         </p>
       ) : null}
@@ -245,6 +246,25 @@ function SettingsGroup({ id, title, children }: { id: string; title: string; chi
       <Surface padding="none" className="flex flex-col">{children}</Surface>
     </section>
   );
+}
+
+/** Said under a switch that was put back because the save failed (never a silent revert). */
+const CHANGE_NOT_SAVED = "Could not save that change, so it was set back. Try again.";
+
+/** One part of the page that did not load: what failed and its own Try again, in the warning tone (not red: nothing was lost). */
+function PartFailed({ title, message, onRetry, testId, bare = false }: { title: string; message: string; onRetry?: () => void; testId: string; bare?: boolean }) {
+  const body = (
+    <div role="alert" className="flex flex-col items-start gap-2 p-4" data-testid={testId}>
+      <p className="m-0 text-sm font-semibold">{title}</p>
+      <p className="m-0 text-xs" style={{ color: "var(--color-warning)" }}>{message}</p>
+      {onRetry ? (
+        <Button variant="secondary" size="sm" onClick={onRetry}>
+          Try again
+        </Button>
+      ) : null}
+    </div>
+  );
+  return bare ? body : <Surface padding="none">{body}</Surface>;
 }
 
 const ROW_DIVIDER = { borderTop: "var(--border-width-default) solid var(--color-border)" } as const;
@@ -445,7 +465,7 @@ function PlanRow({
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-xs px-4 pb-3" style={{ color: "var(--color-danger)" }}>
+        <p role="alert" className="text-xs px-4 pb-3" style={{ color: "var(--color-warning)" }}>
           {error}
         </p>
       ) : null}
@@ -458,9 +478,10 @@ function PushSettings({
   onTogglePushCategory,
 }: {
   pushCategories: Record<PushCategory, boolean>;
-  onTogglePushCategory: (category: PushCategory, enabled: boolean) => void;
+  onTogglePushCategory: (category: PushCategory, enabled: boolean) => void | Promise<void>;
 }) {
   const [togglingPush, setTogglingPush] = useState<PushCategory | null>(null);
+  const [pushNote, setPushNote] = useState<string | null>(null);
   const onCount = PUSH_CATEGORY_LABELS.filter((item) => pushCategories[item.value]).length;
   return (
     <ExpandSetting icon="bell" label="Push notifications" value={`${onCount} of ${PUSH_CATEGORY_LABELS.length} on`}>
@@ -478,13 +499,21 @@ function PushSettings({
                 label={item.label}
                 onChange={(next) => {
                   setTogglingPush(item.value);
-                  Promise.resolve(onTogglePushCategory(item.value, next)).finally(() => setTogglingPush(null));
+                  setPushNote(null);
+                  Promise.resolve(onTogglePushCategory(item.value, next))
+                    .catch(() => setPushNote(`${item.label}: ${CHANGE_NOT_SAVED}`))
+                    .finally(() => setTogglingPush(null));
                 }}
               />
             }
           />
         ))}
       </Surface>
+      {pushNote ? (
+        <p role="alert" className="text-xs" style={{ color: "var(--color-warning)" }}>
+          {pushNote}
+        </p>
+      ) : null}
       <WebPushToggle />
       <NotificationControls />
     </ExpandSetting>
@@ -521,7 +550,7 @@ function ActionRow({
         }}
       />
       {error ? (
-        <p role="alert" className="text-xs px-4 pb-3" style={{ color: "var(--color-danger)" }}>
+        <p role="alert" className="text-xs px-4 pb-3" style={{ color: "var(--color-warning)" }}>
           {error}
         </p>
       ) : null}
@@ -631,7 +660,7 @@ function HelpAndLegalGroup() {
               setReplaying(true);
             }}
           />,
-          <SettingsRow key="help" icon="help" label="Help & feedback" href={supportMailto({ topic: "account" }, "web")} testId="help-link" />,
+          <SettingsRow key="help" icon="mail" label="Help & feedback" href={supportMailto({ topic: "account" }, "web")} testId="help-link" />,
           <SettingsRow key="report" icon="help" label={REPORT_COPY.entry} copy={REPORT_COPY.entryHint} onPress={() => setReporting(true)} />,
           <ExpandSetting key="legal" icon="doc" label="Legal" flush>
             {LEGAL_LINKS.map((item) => (
@@ -648,9 +677,15 @@ function HelpAndLegalGroup() {
 
 export function AccountContent({
   user,
+  userError = null,
+  onRetryUser,
   communityOptedOut,
+  communityError = null,
+  onRetryCommunity,
   onToggleCommunityOptOut,
   pushCategories,
+  pushError = null,
+  onRetryPush,
   onTogglePushCategory,
   referral,
   referralError,
@@ -663,11 +698,21 @@ export function AccountContent({
 }: {
   /** League settings for the league My Team linked from (?league=); absent when Account is opened directly. */
   leagueSettings?: React.ReactNode;
-  user: MeResponse["user"];
-  communityOptedOut: boolean;
-  onToggleCommunityOptOut: (next: boolean) => void;
+  /** null while the account details are loading or failed (userError): the rest of the page, Sign out and Delete included, still shows. */
+  user: MeResponse["user"] | null;
+  userError?: string | null;
+  onRetryUser?: () => void;
+  /** null while loading or failed (communityError). */
+  communityOptedOut: boolean | null;
+  communityError?: string | null;
+  onRetryCommunity?: () => void;
+  /** Reject to say the change was not saved: the switch is put back and the row says so. */
+  onToggleCommunityOptOut: (next: boolean) => void | Promise<void>;
+  /** null while loading; with pushError set the Notifications group shows the failure and a Try again. */
   pushCategories: Record<PushCategory, boolean> | null;
-  onTogglePushCategory: (category: PushCategory, enabled: boolean) => void;
+  pushError?: string | null;
+  onRetryPush?: () => void;
+  onTogglePushCategory: (category: PushCategory, enabled: boolean) => void | Promise<void>;
   referral: ReferralStatusResponse | null;
   referralError: string | null;
   onRetryReferral: () => void;
@@ -678,7 +723,8 @@ export function AccountContent({
 }) {
   const [linkedUsername, setLinkedUsername] = useState<string | null>(null);
   const [togglingCommunity, setTogglingCommunity] = useState(false);
-  const sleeperUsername = linkedUsername ?? user.sleeper_username ?? "";
+  const [communityNote, setCommunityNote] = useState<string | null>(null);
+  const sleeperUsername = linkedUsername ?? user?.sleeper_username ?? "";
   const { level } = useExperienceLevel();
   const { density, themeMode } = useDisplayPreferences();
   const experienceValue = level === null ? "Not set" : EXPERIENCE_LEVEL_OPTIONS[level].title;
@@ -690,19 +736,27 @@ export function AccountContent({
         <PageTitle page="Account" />
       </header>
 
-      <ProfileHeader user={user} sleeperUsername={sleeperUsername} />
+      {user ? (
+        <>
+          <ProfileHeader user={user} sleeperUsername={sleeperUsername} />
 
-      <SettingsGroup id="account-identity-heading" title="Account">
-        <RowList>
-          {[
-            sleeperUsername ? null : <SettingsRow key="email" icon="mail" label="Email" value={user.email || "—"} />,
-            <SettingsRow key="sleeper" icon="user" label="Sleeper username" value={sleeperUsername ? undefined : "Not linked"}>
-              <SleeperUsernameRelink current={sleeperUsername} onLinked={setLinkedUsername} />
-            </SettingsRow>,
-            <PlanRow key="plan" plan={planOf(user)} trialEndsAt={user.trial_ends_at} billingSource={user.billing_source} onOpenBillingPortal={onOpenBillingPortal} />,
-          ]}
-        </RowList>
-      </SettingsGroup>
+          <SettingsGroup id="account-identity-heading" title="Account">
+            <RowList>
+              {[
+                sleeperUsername ? null : <SettingsRow key="email" icon="mail" label="Email" value={user.email || "—"} />,
+                <SettingsRow key="sleeper" icon="user" label="Sleeper username" value={sleeperUsername ? undefined : "Not linked"}>
+                  <SleeperUsernameRelink current={sleeperUsername} onLinked={setLinkedUsername} />
+                </SettingsRow>,
+                <PlanRow key="plan" plan={planOf(user)} trialEndsAt={user.trial_ends_at} billingSource={user.billing_source} onOpenBillingPortal={onOpenBillingPortal} />,
+              ]}
+            </RowList>
+          </SettingsGroup>
+        </>
+      ) : userError ? (
+        <PartFailed title="Your account details did not load" message={userError} onRetry={onRetryUser} testId="account-details-failed" />
+      ) : (
+        <SkeletonCard lines={3} />
+      )}
 
       {leagueSettings}
 
@@ -727,23 +781,50 @@ export function AccountContent({
         <SettingsGroup id="account-notifications-heading" title="Notifications">
           <PushSettings pushCategories={pushCategories} onTogglePushCategory={onTogglePushCategory} />
         </SettingsGroup>
+      ) : pushError ? (
+        <SettingsGroup id="account-notifications-heading" title="Notifications">
+          <PartFailed title="Your notification settings did not load" message={pushError} onRetry={onRetryPush} testId="notifications-failed" bare />
+        </SettingsGroup>
       ) : null}
 
       <SettingsGroup id="account-privacy-heading" title="Privacy & data">
         <RowList>
           {[
-            <SettingsRow key="community" icon="people" label="Show my trades in the Community Trade Feed">
-              <Toggle
-                label="Show my trades in the Community Trade Feed"
-                checked={!communityOptedOut}
-                disabled={togglingCommunity}
-                stateLabel={communityOptedOut ? "Off" : "On"}
-                onChange={(show) => {
-                  setTogglingCommunity(true);
-                  Promise.resolve(onToggleCommunityOptOut(!show)).finally(() => setTogglingCommunity(false));
-                }}
-              />
-            </SettingsRow>,
+            <div key="community">
+              <SettingsRow icon="people" label="Show my trades in the Community Trade Feed">
+                {communityOptedOut === null ? (
+                  communityError ? (
+                    <Button variant="secondary" size="sm" onClick={onRetryCommunity}>
+                      Try again
+                    </Button>
+                  ) : null
+                ) : (
+                  <Toggle
+                    label="Show my trades in the Community Trade Feed"
+                    checked={!communityOptedOut}
+                    disabled={togglingCommunity}
+                    stateLabel={communityOptedOut ? "Off" : "On"}
+                    onChange={(show) => {
+                      setTogglingCommunity(true);
+                      setCommunityNote(null);
+                      Promise.resolve(onToggleCommunityOptOut(!show))
+                        .catch(() => setCommunityNote(CHANGE_NOT_SAVED))
+                        .finally(() => setTogglingCommunity(false));
+                    }}
+                  />
+                )}
+              </SettingsRow>
+              {communityOptedOut === null && communityError ? (
+                <p role="alert" className="text-xs px-4 pb-3" style={{ color: "var(--color-warning)" }}>
+                  {communityError}
+                </p>
+              ) : null}
+              {communityNote ? (
+                <p role="alert" className="text-xs px-4 pb-3" style={{ color: "var(--color-warning)" }}>
+                  {communityNote}
+                </p>
+              ) : null}
+            </div>,
             <ActionRow key="export" icon="download" label="Export my data" busyLabel="Preparing export…" onRun={onExportData} fallbackError="Could not export your data." />,
             <DeleteAccountRow key="delete" onDeleteAccount={onDeleteAccount} />,
           ]}

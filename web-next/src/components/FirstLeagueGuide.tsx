@@ -8,6 +8,7 @@ import { TabGlyph } from "@/components/TabGlyph";
 import { ValueChip } from "@/components/ui/ExpandHeader";
 import { ExpandRow } from "@/components/ui/ExpandRow";
 import { trackFeatureUse } from "@/lib/analytics";
+import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
 import {
   DEFAULT_OPEN_STEP,
   GUIDE_COPY,
@@ -135,7 +136,7 @@ export function FirstLeagueGuide() {
     <div className="flex flex-col gap-4" data-testid="first-league-guide">
       <div className="flex items-center justify-between gap-3">
         <Link href="/" className="text-body font-bold" style={{ color: "var(--color-text-primary)" }}>FantasyDesk</Link>
-        <Link href="/#get-started" className="onboarding-signin inline-flex items-center" data-testid="guide-signin">
+        <Link href={LANDING_SIGNIN_PATH} onClick={() => rememberReturnPath()} className="onboarding-signin inline-flex items-center" data-testid="guide-signin">
           {GUIDE_COPY.signIn}
         </Link>
       </div>

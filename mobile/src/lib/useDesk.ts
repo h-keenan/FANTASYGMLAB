@@ -6,6 +6,9 @@ import { deskStore } from './deskData';
 import { pollIntervalMs } from './deskView';
 import type { DeskState } from './deskStore';
 
+/** How often a missing or failed part is tried again on its own. */
+export const SLOW_RETRY_MS = 5 * 60_000;
+
 /** The Desk's saved-then-fresh data. Hydrates from the device on first use, so the Desk draws from saved data at once. */
 export function useDeskState(): DeskState {
   useEffect(() => {
@@ -48,6 +51,18 @@ export function useDeskRefresh(parts: ('glance' | 'moves' | 'live')[], opts: { p
     }, every);
     return () => clearInterval(id);
   }, [focused, every, partsKey]);
+
+  // A part the server does not have yet (404) or that failed is retried slowly (and on pull-to-refresh and app resume above), never fast.
+  useEffect(() => {
+    if (!focused) return;
+    const id = setInterval(() => {
+      if (AppState.currentState !== 'active') return;
+      const s = deskStore.getState();
+      const due = (['glance', 'moves', 'live'] as const).filter((p) => partsKey.split(',').includes(p) && (s.missing[p] || s.failed[p]));
+      if (due.length) void deskStore.refresh([...due]);
+    }, SLOW_RETRY_MS);
+    return () => clearInterval(id);
+  }, [focused, partsKey]);
 
   return refresh;
 }

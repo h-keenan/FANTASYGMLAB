@@ -1,6 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import KeyboardAvoid from './KeyboardAvoid';
 import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import AppText from './AppText';
 import Button from './Button';
@@ -10,11 +13,13 @@ import ErrorState from './ErrorState';
 import GridBackground from './GridBackground';
 import Input from './Input';
 import LeagueCrest from './LeagueCrest';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import SectionHeading from './SectionHeading';
 import { SkeletonCard } from './Skeleton';
 import Tag from './Tag';
 import { ListRow, SegmentedControl, Surface } from './kit';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { api } from '../lib/api';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { useOrbClearance } from '../lib/orbLayout';
@@ -26,12 +31,11 @@ import {
   lobbyCodeReady,
   lobbyCreateBlock,
   lobbyEmptyCopy,
-  lobbyFreeSeasonLine,
+  lobbyCreateCard,
   lobbyJoinLink,
   lobbyMembersShown,
   lobbyNormalizeCode,
   lobbyOpenSeatsLine,
-  lobbyPremiumNote,
   lobbyReasonMessage,
   lobbySeatsFilled,
   lobbySeatsLine,
@@ -49,6 +53,8 @@ import {
   type SimLobbyTab,
   type SimLobbyVisibility,
 } from '../lib/simLobby';
+import { simErrorText } from '../lib/simErrorText';
+import type { RootStackParamList } from '../navigation/RootNavigator';
 import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -56,7 +62,7 @@ import { spacing, type ThemeColors, FS } from '../theme';
  * Copy and logic: lib/simLobby.ts. Platform difference: no Copy button (the app ships no clipboard module), the share sheet offers Copy.
  */
 function failureText(error: unknown): string {
-  return error instanceof Error && error.message ? error.message : 'Could not reach Fantasy Sim. Try again.';
+  return simErrorText(error, 'Could not reach Fantasy Sim. Try again.');
 }
 
 function useLobbyStyles() {
@@ -71,9 +77,11 @@ function LobbyScroll({ children }: { children: React.ReactNode }) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight + spacing.md }]} keyboardShouldPersistTaps="handled">
-        {children}
-      </ScrollView>
+      <KeyboardAvoid style={{ flex: 1 }}>
+        <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight + spacing.md }]} keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
+      </KeyboardAvoid>
     </View>
   );
 }
@@ -85,8 +93,12 @@ export function SimLobbyHubView({ onOpen, onCreate }: { onOpen: (code: string) =
   const [error, setError] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [attempt, setAttempt] = useState(0);
+  // The list is read again every time the page comes back into view (after Back from a league that was left or deleted, or a new one
+  // was created), keeping what is on screen until the new answer lands.
+  const focused = useIsFocused();
 
   useEffect(() => {
+    if (!focused) return undefined;
     let cancelled = false;
     api
       .listSimLobbies(lobbyTabHours(tab))
@@ -102,7 +114,7 @@ export function SimLobbyHubView({ onOpen, onCreate }: { onOpen: (code: string) =
     return () => {
       cancelled = true;
     };
-  }, [tab, attempt]);
+  }, [tab, attempt, focused]);
 
   const empty = lobbyEmptyCopy(tab);
   return (
@@ -118,8 +130,9 @@ export function SimLobbyHubView({ onOpen, onCreate }: { onOpen: (code: string) =
           <Button label="Find league" variant="secondary" disabled={!lobbyCodeReady(code)} onPress={() => onOpen(lobbyNormalizeCode(code))} />
         </View>
       </Surface>
-      <SegmentedControl options={LOBBY_TABS} active={tab} onChange={(key) => { setLobbies(null); setTab(key); }} />
-      {error ? (
+      <SegmentedControl options={LOBBY_TABS} active={tab} onChange={(key) => { setLobbies(null); setError(null); setTab(key); }} />
+      {error && lobbies !== null ? <RefreshFailedStrip onRetry={() => setAttempt((n) => n + 1)} /> : null}
+      {error && lobbies === null ? (
         <ErrorState compact message={error} onRetry={() => { setError(null); setLobbies(null); setAttempt((n) => n + 1); }} />
       ) : lobbies === null ? (
         <SkeletonCard />
@@ -146,6 +159,7 @@ export function SimLobbyHubView({ onOpen, onCreate }: { onOpen: (code: string) =
 
 export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) => void }) {
   const styles = useLobbyStyles();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [options, setOptions] = useState<SimLobbyOptions | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -226,14 +240,20 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
           </View>
         </View>
       </Surface>
-      <Surface open>
-        <View style={styles.titleRow}>
-          <AppText style={styles.cardTitle}>Creating a league needs Pro</AppText>
-          <Tag label="Pro" tone="caution" />
-        </View>
-        <AppText style={styles.body}>{lobbyPremiumNote()}</AppText>
-        <AppText style={styles.strong}>{lobbyFreeSeasonLine(options)}</AppText>
-      </Surface>
+      {(() => {
+        const card = lobbyCreateCard(options);
+        return (
+          <Surface open>
+            <View style={styles.titleRow}>
+              <AppText style={styles.cardTitle}>{card.title}</AppText>
+              {card.needsPro ? <Tag label="Pro" tone="caution" /> : null}
+            </View>
+            <AppText style={styles.body}>{card.note}</AppText>
+            {card.line ? <AppText style={styles.strong}>{card.line}</AppText> : null}
+            {card.needsPro ? <Button label="See Pro" variant="secondary" onPress={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} /> : null}
+          </Surface>
+        );
+      })()}
       {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
       <Button label="Create league" loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onPress={() => void create()} />
     </LobbyScroll>
@@ -249,6 +269,32 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
   const [teamName, setTeamName] = useState('');
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [confirmStart, setConfirmStart] = useState(false);
+  const focused = useIsFocused();
+  const busyRef = useRef(false);
+  busyRef.current = busy;
+
+  // Fresh on every return to this page, and while the lobby is still filling up, a light refresh that stops when the page is not in front.
+  const waiting = Boolean(lobby && !lobby.started);
+  useEffect(() => {
+    if (!focused) return undefined;
+    let cancelled = false;
+    const refresh = () => {
+      if (busyRef.current) return;
+      api
+        .getSimLobby(code)
+        .then((res) => {
+          if (!cancelled && res.lobby) setLobby(res.lobby);
+        })
+        .catch(() => undefined);
+    };
+    refresh();
+    const id = waiting ? setInterval(refresh, 15000) : null;
+    return () => {
+      cancelled = true;
+      if (id) clearInterval(id);
+    };
+  }, [code, focused, waiting]);
 
   useEffect(() => {
     let cancelled = false;
@@ -344,9 +390,9 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
       </Surface>
       <SectionHeading title="Who is in" />
       <Surface open padding="none">
-        {shown.map((m) => (
+        {shown.map((m, i) => (
           <ListRow
-            key={`${m.team_name}-${m.is_host}-${m.is_you}`}
+            key={`${i}-${m.team_name}`}
             avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
             title={m.team_name}
             subtitle={m.is_you ? (m.is_host ? 'You, commissioner' : 'You') : m.is_host ? 'Commissioner' : undefined}
@@ -377,12 +423,27 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
         </>
       ) : lobby.is_host ? (
         <>
-          <Button label={LOBBY_START_LABEL} loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage('not_enough_members')}
-            onPress={() => void openDraft(() => api.startSimLobby(lobby.code))} />
+          {confirmStart ? (
+            <Surface open>
+              <View style={styles.stack}>
+                <AppText style={styles.body} accessibilityRole="alert">{`Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</AppText>
+                <Button label="Start the league" loading={busy} onPress={() => { setConfirmStart(false); void openDraft(() => api.startSimLobby(lobby.code)); }} />
+                <Button label="Keep waiting" variant="ghost" onPress={() => setConfirmStart(false)} />
+              </View>
+            </Surface>
+          ) : (
+            <Button label={LOBBY_START_LABEL} loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage('not_enough_members')}
+              onPress={() => setConfirmStart(true)} />
+          )}
           {deleteControl}
         </>
       ) : (
-        <Button label="Leave league" variant="secondary" loading={busy} onPress={() => void act(() => api.leaveSimLobby(lobby.code), () => onGone())} />
+        <ConfirmInPlace label="Leave league" mode="ask" prompt="Leave this league? Your team is removed and your seat opens up." confirmLabel="Leave" keepLabel="Stay" errorText="Could not leave the league."
+          onConfirm={async () => {
+            const res = await api.leaveSimLobby(lobby.code);
+            if (!res.ok) return false;
+            onGone();
+          }} />
       )}
     </LobbyScroll>
   );
@@ -390,7 +451,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: colors.background },
+    root: { flex: 1, backgroundColor: 'transparent' }, // the page background (navigation/screens.tsx) shows through
     container: { flex: 1, backgroundColor: 'transparent' },
     content: { paddingHorizontal: spacing.lg, gap: spacing.md },
     flex: { flex: 1 },

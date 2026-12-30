@@ -1,0 +1,212 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
+
+import AppText from '../AppText';
+import Button from '../Button';
+import ConfirmInPlace from '../ConfirmInPlace';
+import EmptyState from '../EmptyState';
+import ErrorState from '../ErrorState';
+import PressableScale from '../PressableScale';
+import { Collapse } from '../Presence';
+import PhotoCard from '../desk/PhotoCard';
+import { SkeletonCard } from '../Skeleton';
+import { ListRow, Surface } from '../kit';
+import { useThemeMode } from '../../context/ThemeModeContext';
+import { api } from '../../lib/api';
+import { readFavoriteTeam } from '../../lib/favoriteTeam';
+import { LESSONS, exampleForTeam, lessonsDoneLine } from '../../lib/beginnerLessons';
+import {
+  CLOSE_COPY,
+  COUNTDOWN_BODY,
+  HOME_FRIENDS_LABEL,
+  HOME_INVITE_MORE,
+  HOME_LEARN_LABEL,
+  HOME_PRACTICE,
+  LEAVE_COPY,
+  MANAGE_TITLE,
+  REPORT_COPY,
+  draftCountdown,
+  friendReasonMessage,
+  friendsUnavailable,
+  whoJoinedLine,
+  type FriendLeague,
+} from '../../lib/friendLeagues';
+import { MemberRows, ReportPanel, type ReportTarget } from './FriendMembers';
+import { FriendScroll, MemberAvatar, PracticeNote, failureText, useFriendStyles } from './FriendParts';
+import Icon from '../Icon';
+
+/** Step 6: the league home. Countdown, friends, the practice draft, the five lessons, the practice note. Web twin: FriendLeagueHome.tsx. */
+export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft }: { code: string; onInvite: () => void; onLesson: (key: string) => void; onPractice: (gameId: string) => void; onLeft: () => void }) {
+  const styles = useFriendStyles();
+  const { colors } = useThemeMode();
+  const [league, setLeague] = useState<FriendLeague | null>(null);
+  const [done, setDone] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [options, setOptions] = useState(false);
+  const [report, setReport] = useState<ReportTarget | null>(null);
+  const [practicePlayer, setPracticePlayer] = useState(() => exampleForTeam('DET'));
+  useEffect(() => {
+    void readFavoriteTeam().then((t) => setPracticePlayer(exampleForTeam(t) ?? exampleForTeam('DET'))).catch(() => undefined);
+  }, []);
+  const countdown = useMemo(() => draftCountdown(new Date()), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getFriendLeague(code)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.league) setLeague(res.league);
+        else if (friendsUnavailable(res) || res.reason === 'league_not_found' || res.reason === 'not_member') setGone(true);
+        else setError(friendReasonMessage(res.reason));
+      })
+      .catch((e) => !cancelled && setError(failureText(e)));
+    api
+      .getLearnProgress()
+      .then((res) => !cancelled && res.ok && setDone(res.done ?? []))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [code, attempt]);
+
+  if (gone) return <FriendScroll><EmptyState icon="people-outline" title="League not found" subtitle={friendReasonMessage('league_not_found')} /></FriendScroll>;
+  if (error && !league) return <FriendScroll><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></FriendScroll>;
+  if (!league) return <FriendScroll><SkeletonCard /></FriendScroll>;
+
+  const practice = async () => {
+    const existing = league.practice.game_id;
+    if (existing) return onPractice(existing);
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.practiceFriendLeague(league.code);
+      const id = res.league?.practice.game_id;
+      if (res.ok && res.league && id) {
+        setLeague(res.league);
+        setBusy(false);
+        return onPractice(id);
+      }
+      setError(friendReasonMessage(res.reason));
+    } catch (e) {
+      setError(failureText(e));
+    }
+    setBusy(false);
+  };
+
+  const leave = async (call: () => Promise<{ ok: boolean; reason: string }>, fallback: string): Promise<boolean> => {
+    try {
+      const res = await call();
+      if (res.ok) {
+        onLeft();
+        return true;
+      }
+      setError(friendReasonMessage(res.reason) || fallback);
+    } catch (e) {
+      setError(failureText(e));
+    }
+    return false;
+  };
+
+  const first = league.members.slice(0, 4);
+  return (
+    <FriendScroll>
+      <View style={styles.rowBetween}>
+        <AppText style={[styles.pageTitle, styles.flex]} accessibilityRole="header">{league.name}</AppText>
+        <PressableScale onPress={() => setOptions((v) => !v)} accessibilityRole="button" accessibilityLabel={MANAGE_TITLE} accessibilityState={{ expanded: options }} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} testID="league-menu">
+          <Icon name="more" size="md" color={colors.textPrimary} />
+        </PressableScale>
+      </View>
+      {options ? (
+        <Surface open>
+          <View style={styles.stack} accessibilityLabel={MANAGE_TITLE}>
+            <Button label={`${REPORT_COPY.label} league name`} variant="secondary" onPress={() => { setReport({ kind: 'league_name', label: league.name }); setOptions(false); }} />
+            {league.is_commissioner ? (
+              <ConfirmInPlace label={CLOSE_COPY.label} mode="ask" prompt={CLOSE_COPY.prompt} confirmLabel={CLOSE_COPY.confirm} errorText={CLOSE_COPY.error} onConfirm={() => leave(() => api.closeFriendLeague(league.code), CLOSE_COPY.error)} />
+            ) : (
+              <ConfirmInPlace label={LEAVE_COPY.label} mode="ask" prompt={LEAVE_COPY.prompt} confirmLabel={LEAVE_COPY.confirm} errorText={LEAVE_COPY.error} onConfirm={() => leave(() => api.leaveFriendLeague(league.code), LEAVE_COPY.error)} />
+            )}
+          </View>
+        </Surface>
+      ) : null}
+      {report ? <ReportPanel code={league.code} target={report} onClose={() => setReport(null)} /> : null}
+
+      <Surface open>
+        <View style={styles.rowBetween}>
+          <View style={[styles.tight, styles.flex]}>
+            <AppText style={styles.cardTitle}>{countdown.title}</AppText>
+            <AppText style={styles.body}>{COUNTDOWN_BODY}</AppText>
+          </View>
+          <View style={[styles.ring, { borderColor: colors.accent, opacity: 0.4 + 0.6 * countdown.progress }]} accessible accessibilityRole="image" accessibilityLabel={countdown.a11y}>
+            <AppText style={styles.ringValue}>{countdown.value}</AppText>
+            <AppText style={styles.ringUnit}>{countdown.unit}</AppText>
+          </View>
+        </View>
+      </Surface>
+
+      <View style={styles.rowBetween}>
+        <AppText style={styles.cardTitle} accessibilityRole="header">{HOME_FRIENDS_LABEL}</AppText>
+        <PressableScale onPress={onInvite} accessibilityRole="link" accessibilityLabel={HOME_INVITE_MORE} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <AppText style={styles.link}>{HOME_INVITE_MORE}</AppText>
+        </PressableScale>
+      </View>
+      <Surface open onPress={() => setExpanded((v) => !v)} accessibilityLabel={`${whoJoinedLine(league)} ${expanded ? 'Hide' : 'Show'} everyone`}>
+        <View style={styles.stack}>
+          <View style={[styles.wrap, { alignItems: 'center' }]}>
+            {first.map((m) => <MemberAvatar key={m.seat} member={m} size={36} />)}
+            {league.seats_open > 0 ? <View style={styles.plus}><Icon name="plus" size="md" color={colors.textSecondary} /></View> : null}
+          </View>
+          <AppText style={styles.body}>{whoJoinedLine(league)}</AppText>
+        </View>
+      </Surface>
+      <Collapse open={expanded}>
+        <MemberRows league={league} onLeague={setLeague} onReport={setReport} onError={setError} />
+      </Collapse>
+
+      <AppText style={styles.cardTitle} accessibilityRole="header">{HOME_PRACTICE.section}</AppText>
+      <PhotoCard
+        tall
+        player={practicePlayer}
+        title={HOME_PRACTICE.title}
+        sub={HOME_PRACTICE.kicker}
+        detail={HOME_PRACTICE.body}
+        gauges={
+          <View style={[styles.pill, { backgroundColor: colors.accent }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <AppText style={[styles.pillText, { color: colors.onAccent }]}>{league.practice.game_id ? HOME_PRACTICE.again : HOME_PRACTICE.cta}</AppText>
+          </View>
+        }
+        onOpen={() => void practice()}
+        accessibilityLabel={league.practice.game_id ? HOME_PRACTICE.again : HOME_PRACTICE.cta}
+        testID="friends-practice-card"
+      />
+      {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
+
+      <View style={styles.rowBetween}>
+        <AppText style={styles.cardTitle} accessibilityRole="header">{HOME_LEARN_LABEL}</AppText>
+        <AppText style={styles.label}>{lessonsDoneLine(done)}</AppText>
+      </View>
+      <Surface open padding="none">
+        {LESSONS.map((l) => (
+          <ListRow
+            key={l.key}
+            title={l.title}
+            subtitle={`${l.minutes} min`}
+            avatar={
+              <View style={[styles.check, { borderColor: done.includes(l.key) ? colors.accent : colors.textSecondary, backgroundColor: done.includes(l.key) ? colors.accent : 'transparent' }]}>
+                {done.includes(l.key) ? <Icon name="check" size="sm" color={colors.onAccent} /> : null}
+              </View>
+            }
+            chevron
+            onPress={() => onLesson(l.key)}
+            accessibilityLabel={`${l.title}, ${l.minutes} minutes${done.includes(l.key) ? ', done' : ''}`}
+          />
+        ))}
+      </Surface>
+      <PracticeNote />
+    </FriendScroll>
+  );
+}

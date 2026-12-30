@@ -50,7 +50,7 @@ function mixHex(from: string, to: string, t: number): string {
 
 /** Reads the percentile's color off an amber -> gold -> green ramp so "9th" and
  * "91st" don't arrive in the same flat blue. Anchored on the existing palette
- * (warning/amber at 0, premium at 50, successBright at 100; never red) and interpolated
+ * (warning/amber at 0, premium at 50, successText at 100; never red) and interpolated
  * channel-wise rather than bucketed into three flat bands, so neighbouring
  * stats stay distinguishable instead of snapping at a cutoff. Anything
  * unrankable keeps the old accentSoft. */
@@ -60,7 +60,7 @@ export function percentileColor(percentile: number | null | undefined, colors: T
   }
   const clamped = Math.max(0, Math.min(100, percentile));
   if (clamped <= 50) return mixHex(colors.warning, colors.premium, clamped / 50);
-  return mixHex(colors.premium, colors.successBright, (clamped - 50) / 50);
+  return mixHex(colors.premium, colors.successText, (clamped - 50) / 50);
 }
 
 /** The OVR ring/badge tint: the web's `overallRatingTint`
@@ -69,7 +69,7 @@ export function percentileColor(percentile: number | null | undefined, colors: T
  * 100, read from the active theme so dark AND light values apply. No red
  * verdicts, so the floor is never `danger`. Differs from `percentileColor`
  * only at the top end (web uses `success`, percentile bars use
- * `successBright`), so OVR looks the same on both surfaces. */
+ * `successText`), so OVR looks the same on both surfaces. */
 export function overallRatingColor(rating: number | null | undefined, colors: ThemeColors): string {
   if (rating === null || rating === undefined || !Number.isFinite(rating)) return colors.accent;
   const { from, to, toPct } = overallRatingBlend(rating);

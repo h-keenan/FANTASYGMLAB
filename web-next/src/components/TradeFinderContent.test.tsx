@@ -511,6 +511,18 @@ describe("TradeFinderContent", () => {
       expect(screen.getByText("Rival GM")).toBeInTheDocument();
     });
 
+    it("keeps the link's search when the answer takes longer than the team direction to settle on screen", async () => {
+      vi.mocked(api.getTeamStance).mockResolvedValue({ ok: true, stance: "competing", strategy: "contender" });
+      let answer: (value: Awaited<ReturnType<typeof api.getTradeFinderIdeas>>) => void = () => undefined;
+      vi.mocked(api.getTradeFinderIdeas).mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+
+      render(<TradeFinderContent leagueId="123" leagueName="Dynasty Overlords" myTeam={myTeam({})} initialPlayerId="p2" />);
+      await act(async () => {});
+      await act(async () => answer({ ok: true, ideas: [idea({})], reason: "", is_premium: true, upsell: null }));
+
+      expect(screen.getByText("Rival GM")).toBeInTheDocument();
+    });
+
     it("shows the Pro upsell for a Free caller, same as a manual search", async () => {
       vi.mocked(api.getTradeFinderIdeas).mockResolvedValue({
         ok: true,
@@ -579,5 +591,46 @@ describe("TradeFinderContent trade deadline", () => {
     expect(screen.getByText("Build and search for a trade")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Find Realistic Trades/ })).not.toBeInTheDocument();
     expect(api.getTradeFinderIdeas).not.toHaveBeenCalled();
+  });
+});
+
+describe("TradeFinderContent: an answer belongs to the search it was asked for", () => {
+  beforeEach(() => {
+    proState.value = null;
+    vi.mocked(api.getTeamStance).mockResolvedValue({ ok: true, stance: "" });
+    vi.mocked(api.getLeagueDraftPicks).mockResolvedValue({ ok: true, picks: [], reason: "" });
+  });
+
+  it("a slow answer for a selection the person has since changed is never shown", async () => {
+    let resolveFirst!: (r: TradeFinderResponse) => void;
+    vi.mocked(api.getTradeFinderIdeas).mockReturnValueOnce(new Promise((res) => { resolveFirst = res; }));
+    render(<TradeFinderContent leagueId="123" leagueName="Dynasty Overlords" myTeam={myTeam({})} />);
+    await act(async () => {});
+    fireEvent.click(screen.getByText("My Running Back"));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Find Realistic Trades/ }));
+    });
+    // The selection changes while the first search is still out.
+    fireEvent.click(screen.getByText("Bench Guy"));
+    await act(async () => {
+      resolveFirst({ ok: true, ideas: [idea({})], reason: "", is_premium: true, upsell: null });
+    });
+    expect(screen.queryByText("Rival GM")).not.toBeInTheDocument();
+  });
+
+  it("a new lens drops ideas that were scored under the old one", async () => {
+    vi.mocked(api.getTradeFinderIdeas).mockResolvedValue({ ok: true, ideas: [idea({})], reason: "", is_premium: true, upsell: null });
+    const view = (lens: string) => <TradeFinderContent leagueId="123" leagueName="Dynasty Overlords" myTeam={myTeam({})} lens={lens} />;
+    const { rerender } = render(view("Dynasty"));
+    await act(async () => {});
+    fireEvent.click(screen.getByText("My Running Back"));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Find Realistic Trades/ }));
+    });
+    expect(screen.getByText("Rival GM")).toBeInTheDocument();
+    rerender(view("Non-Dynasty"));
+    expect(screen.queryByText("Rival GM")).not.toBeInTheDocument();
+    // The selection (by id) is still there.
+    expect(screen.getByRole("button", { name: /Find Realistic Trades/ })).not.toBeDisabled();
   });
 });

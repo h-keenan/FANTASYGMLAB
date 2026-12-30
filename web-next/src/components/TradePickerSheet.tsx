@@ -31,6 +31,7 @@ import {
 } from "@/lib/tradeSheetPicker";
 import { SheetHeader } from "@/components/ui/SheetChrome";
 import { Icon } from "@/components/ui/Icon";
+import { SkeletonText } from "@/components/Skeleton";
 
 /** Header / summary dot colour for a side: the user's own "danger" (You send) side is the shared neutral grey (never red), a "success" (You get) side stays green. */
 function sideDotColor(tone: "danger" | "success" | "neutral"): string {
@@ -66,6 +67,8 @@ export function TradePickerSheet<T = unknown>({
   renderPlayerRow,
   flexFilter = false,
   valueLabel,
+  searching = false,
+  searchFailed = false,
 }: {
   title: string;
   subtitle?: string;
@@ -92,6 +95,10 @@ export function TradePickerSheet<T = unknown>({
   renderPlayerRow?: (item: SheetItem<T>, control: { on: boolean; blocked: boolean; toggle: () => void }) => ReactNode;
   /** Offer a FLEX chip (RB / WR / TE) in the position filter. */
   flexFilter?: boolean;
+  /** The caller's server search for the typed text is still running: an empty list says "Searching" instead of "No matching". */
+  searching?: boolean;
+  /** The caller's server search failed: an empty list says so instead of claiming nothing matches. */
+  searchFailed?: boolean;
 }) {
   const [state, dispatch] = useReducer(sheetReducer, undefined, () => initialSheetState(initialSelected, firstTab(items, initialSelected), initialFilters));
   const titleId = useId();
@@ -269,7 +276,13 @@ export function TradePickerSheet<T = unknown>({
           <ul className="tps-list" aria-label={state.tab === "picks" ? "Picks" : "Players"} aria-hidden={filtersOpen || undefined} style={filtersOpen ? { visibility: "hidden" } : undefined}>
             {visible.length === 0 ? (
               <li className="py-6 text-center text-sm" style={{ color: "var(--color-text-muted)" }}>
-                {state.query || !filtersEmpty(state.filters) ? `No matching ${state.tab}.` : `No ${state.tab} available.`}
+                {state.tab === "players" && state.query && searching
+                  ? <SkeletonText label="players" lines={2} />
+                  : state.tab === "players" && state.query && searchFailed
+                    ? "Couldn't search every player. Check your connection and try again."
+                    : state.query || !filtersEmpty(state.filters)
+                      ? `No matching ${state.tab}.`
+                      : `No ${state.tab} available.`}
               </li>
             ) : (
               groups.map((group) => (
@@ -355,7 +368,7 @@ export function TradePickerSheet<T = unknown>({
             <p className="text-xs tabular-nums shrink-0" style={{ color: "var(--color-text-secondary)" }} aria-live="polite">
               {summary.count} selected
               {summary.total > 0 ? <span style={{ color: "var(--color-text-muted)" }}> · {Math.round(summary.total).toLocaleString()}</span> : null}
-              {atMax ? <span style={{ color: "var(--color-warning)" }}> · max</span> : null}
+              {atMax ? <span style={{ color: "var(--color-warning)" }}> · max {max}, remove one to add another</span> : null}
             </p>
             <Button fullWidth onClick={() => onApply(state.selected)}>
               {applyLabel(state.selected, initialSelected)}

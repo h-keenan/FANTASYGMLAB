@@ -77,7 +77,7 @@ export default function TradeSummaryRow({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [open, setOpen] = useState(false);
-  const toneColor = (tone: TradeChipTone) => (tone === 'success' ? colors.successBright : colors.textSecondary);
+  const toneColor = (tone: TradeChipTone) => (tone === 'success' ? colors.successText : colors.textSecondary);
   return (
     <AnimatedCard style={styles.card}>
       <View style={styles.top}>
@@ -87,7 +87,7 @@ export default function TradeSummaryRow({
           <SideStack players={receive} overlap={styles.overlap} />
         </View>
         <View style={styles.text}>
-          <AppText style={styles.swap} numberOfLines={1}>
+          <AppText style={styles.swap}>
             {swapText || partner}
           </AppText>
           <AppText style={styles.sub} numberOfLines={1}>

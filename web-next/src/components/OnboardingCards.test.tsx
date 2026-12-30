@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const trackUse = vi.hoisted(() => vi.fn());
@@ -78,19 +78,32 @@ describe("OnboardingCards", () => {
     expect(heading()).toBe(ONBOARDING_CARDS.level.title);
   });
 
-  it("sports: Football is checked, the others say Coming soon and cannot be picked", () => {
+  it("moves focus into the tour, Escape skips it, and focus goes back to what opened it", () => {
+    const opener = document.createElement("button");
+    document.body.appendChild(opener);
+    opener.focus();
+    const onDone = vi.fn();
+    const { unmount } = render(<OnboardingCards onDone={onDone} />);
+    const region = screen.getByRole("region", { name: "Welcome tour" });
+    expect(document.activeElement).toBe(region);
+    fireEvent.keyDown(region, { key: "Escape" });
+    expect(onDone).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  it("sports: only Football is shown, as plain information (no fake checkbox); no unfinished sport or soon wording", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     next();
-    expect(screen.getByRole("checkbox", { name: "Football, selected" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(within(screen.getByRole("list", { name: "Sports" })).getByText("Football")).toBeInTheDocument();
 
-    expect(screen.getAllByText("Coming soon").length).toBeGreaterThanOrEqual(3);
-    expect(screen.getByText("Football is live now. More sports are coming.")).toBeInTheDocument();
-    expect(screen.queryByText(/tell you when/i)).toBeNull();
-    for (const name of ["Basketball", "Baseball", "Hockey"]) {
-      const row = screen.getByLabelText(`${name}, Coming soon`);
-      expect(row).toHaveAttribute("aria-disabled", "true");
-      expect(row.tagName).not.toBe("BUTTON");
-    }
+    expect(screen.queryByText(/coming soon|more sports/i)).toBeNull();
+    expect(screen.getByText("Fantasy football, the NFL game.")).toBeInTheDocument();
+    expect(screen.queryByText("Basketball")).toBeNull();
+    expect(screen.queryByText("Baseball")).toBeNull();
+    expect(screen.queryByText("Hockey")).toBeNull();
   });
 
   it("the first screen has nothing at the top: no Sign in, no Skip, no step bar, no numbered boxes", () => {

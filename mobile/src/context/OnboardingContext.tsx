@@ -2,7 +2,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAuth } from './AuthContext';
-import { decideOnboardingComplete } from '../lib/onboardingGate';
+import {
+  SAVED_LEAGUES_CHECK_MS,
+  completeWhenLeagueCheckUnknown,
+  decideOnboardingComplete,
+  interpretSavedLeaguesCheck,
+  withinDeadline,
+  type SavedLeaguesCheck,
+} from '../lib/onboardingGate';
+import { supabase } from '../lib/supabase';
 import { userStorage } from '../lib/userStorage';
 
 /** Per-account flag (stored as `u:<userId>:fgl:onboarding-complete`, kept across sign-out; lib/accountScope.ts). */
@@ -39,6 +47,17 @@ interface OnboardingContextValue {
    * signup audit).
    */
   completeOnboardingViaGetStarted: () => void;
+  /**
+   * The same as `completeOnboardingViaGetStarted`, and Home opens its Add League sheet on arrival (the "Connect my league" button
+   * on the last step). A route param cannot carry this: finishing flips the flag and the stack remounts.
+   */
+  completeOnboardingToAddLeague: () => void;
+  /** One-shot: true the first time Home asks after `completeOnboardingToAddLeague`, false after. */
+  consumeAddLeagueAfterOnboarding: () => boolean;
+  /** The signed-out sample's "Connect": remember it, so Home opens the Add League sheet once the person has signed in. */
+  requestAddLeagueAfterSignIn: () => void;
+  /** True while that request is waiting (the sign-in screen says why it is asking). */
+  addLeagueRequested: () => boolean;
   /**
    * One-shot consume: true (and clears the signal) the first time this is
    * called after a genuine-first-run `completeOnboardingViaGetStarted`;
@@ -89,6 +108,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
   // the same app session (never persisted) — no screen needs a re-render
   // when this flips, only a later imperative read.
   const firstLeagueRoutingRef = useRef(false);
+  const addLeagueAfterRef = useRef(false);
   const plansSeenRef = useRef(false);
 
   useEffect(() => {
@@ -108,6 +128,25 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
         complete = decideOnboardingComplete({ scoped, legacy, accountCreatedAt: createdAt, now: Date.now() });
         // An older account adopts the device flag once, so it never repeats the tutorial.
         if (complete && scoped !== '1') void userStorage.set(KEY, '1');
+        // A reinstall or a new phone has no flag, but an account that already has saved leagues is not a first run:
+        // skip the tutorial (best-effort; a failed read leaves the normal first run).
+        if (!complete) {
+          let check: SavedLeaguesCheck = 'unknown';
+          try {
+            // A deadline, so a bad connection cannot hold the app on the loading screen.
+            check = interpretSavedLeaguesCheck(await withinDeadline(supabase.from('saved_leagues').select('id').limit(1), SAVED_LEAGUES_CHECK_MS));
+          } catch {
+            check = 'unknown';
+          }
+          if (check === 'has_leagues') {
+            complete = true;
+            void userStorage.set(KEY, '1');
+          } else if (check === 'unknown') {
+            // Could not tell. A long-standing account skips the tutorial (not saved, so the next launch checks again); a brand-new
+            // one keeps its first run (lib/onboardingGate.ts has the reasoning).
+            complete = completeWhenLeagueCheckUnknown(createdAt, Date.now());
+          }
+        }
       } catch {
         // Fail open: a broken read should never trap a user behind a tutorial gate that can't resolve.
         complete = true;
@@ -142,6 +181,22 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     completeOnboarding();
   };
 
+  const completeOnboardingToAddLeague = () => {
+    addLeagueAfterRef.current = true;
+    completeOnboardingViaGetStarted();
+  };
+
+  const requestAddLeagueAfterSignIn = () => {
+    addLeagueAfterRef.current = true;
+  };
+  const addLeagueRequested = () => addLeagueAfterRef.current;
+
+  const consumeAddLeagueAfterOnboarding = () => {
+    if (!addLeagueAfterRef.current) return false;
+    addLeagueAfterRef.current = false;
+    return true;
+  };
+
   const consumeFirstLeagueTeamStanceRouting = () => {
     if (!firstLeagueRoutingRef.current) return false;
     firstLeagueRoutingRef.current = false;
@@ -165,6 +220,10 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       onboardingComplete,
       completeOnboarding,
       completeOnboardingViaGetStarted,
+      completeOnboardingToAddLeague,
+      consumeAddLeagueAfterOnboarding,
+      requestAddLeagueAfterSignIn,
+      addLeagueRequested,
       consumeFirstLeagueTeamStanceRouting,
       trialOfferArmed,
       resolveTrialOffer,

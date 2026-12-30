@@ -45,7 +45,7 @@ export interface PlayerCardStat {
 function chipColor(colors: ThemeColors, tone: ChipTone): string {
   switch (tone) {
     case 'success':
-      return colors.successBright;
+      return colors.successText;
     case 'danger':
       return colors.danger;
     case 'warning':
@@ -202,7 +202,7 @@ function TileCard({ model, onPress, stats = [], trailing }: PlayerCardProps) {
 }
 
 function trendColor(colors: ThemeColors, dir: 'up' | 'down' | 'flat'): string {
-  return dir === 'up' ? colors.successBright : dir === 'down' ? colors.danger : colors.textTertiary;
+  return dir === 'up' ? colors.successText : dir === 'down' ? colors.danger : colors.textTertiary;
 }
 
 export function PlayerCardDetail({ model }: { model: PlayerCardModel }) {
@@ -235,7 +235,7 @@ function PulseOverlay({ pulseKey }: { pulseKey: number }) {
     opacity.setValue(0.85);
     Animated.timing(opacity, { toValue: 0, duration: 1400, useNativeDriver: true }).start();
   }, [pulseKey, opacity]);
-  return <Animated.View pointerEvents="none" style={[styles.pulse, { borderColor: colors.successBright, opacity }]} />;
+  return <Animated.View pointerEvents="none" style={[styles.pulse, { borderColor: colors.successFill, opacity }]} />;
 }
 
 function MatchupCard({ model, onPress, editing, mirror = false, emphasis = 'even', pulseKey = 0, detail, sideTag }: PlayerCardProps) {
@@ -343,7 +343,7 @@ function MatchupCard({ model, onPress, editing, mirror = false, emphasis = 'even
               styles.progressFill,
               {
                 width: `${Math.round(model.progress * 100)}%`,
-                backgroundColor: model.gameStatus === 'final' ? colors.textTertiary : colors.successBright,
+                backgroundColor: model.gameStatus === 'final' ? colors.textTertiary : colors.successFill,
               },
             ]}
           />
@@ -390,7 +390,7 @@ function createStyles(colors: ThemeColors) {
       gap: 6,
       paddingVertical: 10,
       paddingLeft: 15,
-      paddingRight: 12,
+      paddingRight: spacing.md,
       borderRadius: radii.md,
       borderWidth: 1,
       borderColor: colors.glassInputBorder,

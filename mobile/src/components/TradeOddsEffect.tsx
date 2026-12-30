@@ -1,4 +1,6 @@
 import { bandColor } from '../lib/verdictToneTheme';
+import { closeOverlaysThen } from '../lib/afterOverlays';
+import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
@@ -7,6 +9,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 
 import AppText from './AppText';
+import { Icon } from './Icon';
 import { api } from '../lib/api';
 import { tradeOddsView, type WhatIfTone } from '../lib/gamesPresentation';
 import { queryKeys } from '../lib/queryKeys';
@@ -51,6 +54,7 @@ export default function TradeOddsEffect({
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { lens, lensReady } = useValuationLens(leagueId);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const sendSplit = splitOddsAssets(send);
   const receiveSplit = splitOddsAssets(receive);
@@ -59,12 +63,14 @@ export default function TradeOddsEffect({
   const receiveKey = [...receiveSplit.ids].sort().join(',');
 
   const query = useQuery({
-    queryKey: queryKeys.tradeOddsEffect(leagueId, sendKey, receiveKey, hasPicks),
+    queryKey: queryKeys.tradeOddsEffect(leagueId, lens, sendKey, receiveKey, hasPicks),
     queryFn: () =>
-      api.postTradeOddsEffect(leagueId, [
-        { send_player_ids: sendSplit.ids, receive_player_ids: receiveSplit.ids, has_picks: hasPicks },
-      ]),
-    enabled: Boolean(sendKey || receiveKey),
+      api.postTradeOddsEffect(
+        leagueId,
+        [{ send_player_ids: sendSplit.ids, receive_player_ids: receiveSplit.ids, has_picks: hasPicks }],
+        { lens },
+      ),
+    enabled: lensReady && Boolean(sendKey || receiveKey),
     staleTime: 10 * 60 * 1000,
     retry: false,
   });
@@ -73,9 +79,9 @@ export default function TradeOddsEffect({
   if (!response) return null;
   if (response.reason === 'premium_required') {
     return (
-      <PressableScale onPress={() => navigation.navigate('Paywall')} testID="trade-odds-upsell">
+      <PressableScale onPress={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} testID="trade-odds-upsell">
         <AppText style={styles.caption}>
-          {response.upsell?.title ?? 'See how a trade moves your odds'}. <AppText style={styles.upgrade}>Pro</AppText>
+          {response.upsell?.title ?? 'See how a trade moves your odds'}. <AppText style={styles.upgrade}>Pro</AppText> <Icon name="arrow-right" size="sm" color={colors.premium} />
         </AppText>
       </PressableScale>
     );

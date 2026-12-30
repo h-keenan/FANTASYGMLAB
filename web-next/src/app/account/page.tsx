@@ -3,10 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
+import { loadData } from "@/lib/loadState";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
+
 import { useAuth } from "@/context/AuthContext";
-import { api, type MeResponse, type PushCategory, type ReferralStatusResponse } from "@/lib/api";
+import { api, type PushCategory } from "@/lib/api";
 import { AccountContent } from "@/components/AccountContent";
-import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { LeagueTypeControl, useGuillotineState } from "@/components/GuillotineCard";
 
@@ -40,22 +42,20 @@ export default function AccountPage() {
   const router = useRouter();
   const { session, loading: authLoading, signOut, deleteAccount } = useAuth();
 
-  const [me, setMe] = useState<MeResponse | null>(null);
-  const [communityOptedOut, setCommunityOptedOut] = useState(false);
-  // null = not loaded yet (or the fetch failed) — AccountContent hides the
-  // whole Push notifications block in that case rather than showing it
-  // with wrong/empty toggles. Not load-blocking for the rest of the page
-  // (fetched in a separate, non-awaited call below) since it's the one
-  // genuinely new preference surface this page adds.
-  const [pushCategories, setPushCategories] = useState<Record<PushCategory, boolean> | null>(null);
-  // null = not loaded yet (or the fetch failed, see referralError below) --
-  // ReferralCard treats this the same "fail soft, don't block the rest of
-  // the page" way as pushCategories above.
-  const [referral, setReferral] = useState<ReferralStatusResponse | null>(null);
-  const [referralError, setReferralError] = useState<string | null>(null);
-  const [referralRetryToken, setReferralRetryToken] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [retryToken, setRetryToken] = useState(0);
+  // Every part loads and fails on its own, each with its own Try again (lib/loadState.ts): one failed read never takes the page,
+  // Sign out or Delete account away. Until auth settles the reads wait (a never-answering promise keeps them "loading").
+  const userId = session?.user?.id ?? null;
+  const ready = !authLoading && userId !== null;
+  const subject = ready ? userId : "waiting";
+  const wait = <T,>(read: () => Promise<T>): Promise<T> => (ready ? read() : new Promise<T>(() => {}));
+  const meLoad = useRefreshableLoad(() => wait(() => api.getMe()), subject, 0, (err) => (err instanceof Error && err.message) || "Could not load your account.");
+  const communityLoad = useRefreshableLoad(() => wait(() => api.getCommunityPreferences()), subject, 0, "Could not load this setting.");
+  const pushLoad = useRefreshableLoad(() => wait(() => api.getPushPreferences()), subject, 0, "Could not load your notification settings.");
+  const referralLoad = useRefreshableLoad(() => wait(() => api.getMyReferralCode()), subject, 0, (err) => (err instanceof Error && err.message) || "Could not load your invite link.");
+
+  // Optimistic overrides on top of what was read; cleared when the read lands again.
+  const [communityOverride, setCommunityOverride] = useState<boolean | null>(null);
+  const [pushOverride, setPushOverride] = useState<Partial<Record<PushCategory, boolean>>>({});
   // My Team links here with ?league=<id>&name=<name> so the league-type setting stays reachable.
   const search = useSyncExternalStore(
     () => () => {},
@@ -67,67 +67,39 @@ export default function AccountPage() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!session) {
-      router.replace("/");
-      return;
-    }
-    let cancelled = false;
+    if (!session) router.replace("/");
+  }, [authLoading, session, router]);
 
-    Promise.all([api.getMe(), api.getCommunityPreferences()])
-      .then(([meResult, communityResult]) => {
-        if (cancelled) return;
-        setMe(meResult);
-        setCommunityOptedOut(communityResult.opted_out);
-        setError(null);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load your account.");
-      });
+  const communityData = loadData(communityLoad.state);
+  const communityOptedOut = communityOverride ?? (communityData ? communityData.opted_out : null);
+  const pushData = loadData(pushLoad.state);
+  const pushCategories: Record<PushCategory, boolean> | null = pushData ? { ...pushData.categories, ...pushOverride } : null;
+  const referral = loadData(referralLoad.state);
 
-    api
-      .getPushPreferences()
-      .then((result) => {
-        if (!cancelled) setPushCategories(result.categories);
-      })
-      .catch(() => {
-        // Fail soft — see the pushCategories comment above.
-      });
-
-    api
-      .getMyReferralCode()
-      .then((result) => {
-        if (!cancelled) {
-          setReferral(result);
-          setReferralError(null);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) setReferralError(err instanceof Error ? err.message : "Could not load your invite link.");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, session, router, retryToken, referralRetryToken]);
-
-  const handleToggleCommunityOptOut = useCallback((next: boolean) => {
-    setCommunityOptedOut(next);
-    return api.updateCommunityPreferences(next).catch(() => {
-      // Revert on failure so the toggle never silently lies about state.
-      setCommunityOptedOut(!next);
-    });
-  }, []);
-
-  const handleRetryReferral = useCallback(() => {
-    setReferralError(null);
-    setReferralRetryToken((token) => token + 1);
-  }, []);
+  // A failed save puts the switch back AND rejects, so the row can say it was set back (never a silent revert).
+  const handleToggleCommunityOptOut = useCallback(
+    (next: boolean) => {
+      setCommunityOverride(next);
+      return api.updateCommunityPreferences(next).then(
+        () => undefined,
+        (err: unknown) => {
+          setCommunityOverride(!next);
+          throw err;
+        },
+      );
+    },
+    [],
+  );
 
   const handleTogglePushCategory = useCallback((category: PushCategory, enabled: boolean) => {
-    setPushCategories((current) => (current ? { ...current, [category]: enabled } : current));
-    return api.updatePushPreference(category, enabled).catch(() => {
-      setPushCategories((current) => (current ? { ...current, [category]: !enabled } : current));
-    });
+    setPushOverride((current) => ({ ...current, [category]: enabled }));
+    return api.updatePushPreference(category, enabled).then(
+      () => undefined,
+      (err: unknown) => {
+        setPushOverride((current) => ({ ...current, [category]: !enabled }));
+        throw err;
+      },
+    );
   }, []);
 
   const handleOpenBillingPortal = useCallback(async () => {
@@ -158,32 +130,27 @@ export default function AccountPage() {
     void signOut().then(() => router.replace("/"));
   }, [signOut, router]);
 
-  if (authLoading || (!me && !error)) {
+  if (authLoading || !session) {
     return <LoadingScreen label="account" layout="detail" />;
   }
 
-  if (error || !me) {
-    return (
-      <ErrorState
-        message={error || "Could not load your account."}
-        onRetry={() => {
-          setError(null);
-          setRetryToken((token) => token + 1);
-        }}
-      />
-    );
-  }
-
+  const meData = loadData(meLoad.state);
   return (
     <AccountContent
-      user={me.user}
+      user={meData ? meData.user : null}
+      userError={meLoad.state.status === "error" ? meLoad.state.message : null}
+      onRetryUser={meLoad.retry}
       communityOptedOut={communityOptedOut}
+      communityError={communityLoad.state.status === "error" ? communityLoad.state.message : null}
+      onRetryCommunity={communityLoad.retry}
       onToggleCommunityOptOut={handleToggleCommunityOptOut}
       pushCategories={pushCategories}
+      pushError={pushLoad.state.status === "error" ? pushLoad.state.message : null}
+      onRetryPush={pushLoad.retry}
       onTogglePushCategory={handleTogglePushCategory}
       referral={referral}
-      referralError={referralError}
-      onRetryReferral={handleRetryReferral}
+      referralError={referralLoad.state.status === "error" ? referralLoad.state.message : null}
+      onRetryReferral={referralLoad.retry}
       onOpenBillingPortal={handleOpenBillingPortal}
       onExportData={handleExportData}
       onDeleteAccount={handleDeleteAccount}

@@ -128,10 +128,28 @@ describe("AppHeader signed-out landing Sign in", () => {
     window.removeEventListener(LANDING_SIGNIN_EVENT, heard);
   });
 
-  it("does not show it away from the landing", () => {
-    nav.pathname = "/news";
+  it("shows it on every public page too, as a link that goes to the sign-in step", () => {
+    for (const path of ["/news", "/methodology", "/sample-league", "/premium"]) {
+      nav.pathname = path;
+      const { unmount } = render(<AppHeader />);
+      expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/#sign-in");
+      unmount();
+    }
+  });
+
+  it("the account menu opens with focus inside, moves with arrow keys, closes on Escape and gives focus back", () => {
+    nav.pathname = "/methodology";
     render(<AppHeader />);
-    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+    const trigger = screen.getByRole("button", { name: "Account" });
+    fireEvent.click(trigger);
+    const items = screen.getAllByRole("menuitem");
+    expect(items[0]).toHaveTextContent("How We Evaluate");
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(items[0], { key: "ArrowDown" });
+    expect(document.activeElement).toBe(items[1]);
+    fireEvent.keyDown(items[1], { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it("does not show it when signed in", () => {

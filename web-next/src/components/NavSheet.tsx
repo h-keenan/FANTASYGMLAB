@@ -13,9 +13,10 @@ import { useAuth } from "@/context/AuthContext";
 import { useDisplayPreferences } from "@/context/DisplayPreferencesContext";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { BRAND_NAME } from "@/lib/brand";
+import { useValuationLens } from "@/context/ValuationLensContext";
 import { PLAYER_SEARCH_MAX_RESULTS, PLAYER_SEARCH_MIN_CHARS, useLeaguePlayerSearchState } from "@/lib/leaguePlayerSearch";
 import { FOUNDER_DESTINATION, isFounderSession, searchNavDestinations, useNavDestinations, type NavDestination } from "@/lib/navDestinations";
-import { NAV_SHEET_NO_LEAGUE_NOTE, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMatch, navSheetSearchCopy } from "@/lib/navSheet";
+import { NAV_SHEET_NO_LEAGUE_NOTE, NAV_SHEET_SEARCH_FAILED, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMatch, navSheetSearchCopy } from "@/lib/navSheet";
 import { useIsPro } from "@/lib/useIsPro";
 
 /**
@@ -50,8 +51,10 @@ export function NavSheet({
   const [query, setQuery] = useState("");
   const normalizedQuery = query.trim().toLowerCase();
   const copy = navSheetSearchCopy(Boolean(leagueId));
+  // The league's own value view, so a search result carries the value the rest of the app shows for that league.
+  const { lens } = useValuationLens(leagueId ?? "");
   // Server-side search over the whole league pool (not just the rankings window).
-  const playerSearch = useLeaguePlayerSearchState(leagueId ?? "", "Dynasty", query);
+  const playerSearch = useLeaguePlayerSearchState(leagueId ?? "", lens, query);
   const wantsPlayers = Boolean(leagueId) && normalizedQuery.length >= PLAYER_SEARCH_MIN_CHARS;
   const playerResults = useMemo(() => playerSearch.players.slice(0, PLAYER_SEARCH_MAX_RESULTS), [playerSearch.players]);
 
@@ -134,9 +137,19 @@ export function NavSheet({
                   ))}
                 </NavSection>
               ) : null}
+              {/* Pages matched, but the player search itself did not answer: say so rather than looking like no players match. */}
+              {wantsPlayers && playerSearch.failed && playerResults.length === 0 ? (
+                <p role="alert" className="text-sm" style={{ color: "var(--color-warning)" }}>
+                  {NAV_SHEET_SEARCH_FAILED}
+                </p>
+              ) : null}
             </>
           ) : wantsPlayers && playerSearch.pending ? (
             <SkeletonText label="players" lines={2} />
+          ) : wantsPlayers && playerSearch.failed ? (
+            <p role="alert" className="text-sm" style={{ color: "var(--color-warning)" }}>
+              {NAV_SHEET_SEARCH_FAILED}
+            </p>
           ) : (
             <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
               {navSheetNoMatch(Boolean(leagueId), query)}

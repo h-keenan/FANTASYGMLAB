@@ -1,5 +1,7 @@
+import { FriendLeaguesSection } from '../components/friends/FriendLeaguesSection';
 import ConfirmInPlace from '../components/ConfirmInPlace';
 import { useNotice } from '../components/NoticeToast';
+import { useOpenExternal } from '../components/useOpenExternal';
 import { funnelStepIndex } from '../lib/firstRunFlow';
 import { createSingleFlight } from '../lib/latestRequest';
 import { isProOrNull, planOf } from '../lib/plan';
@@ -12,7 +14,6 @@ import {
   Alert,
   FlatList,
   InteractionManager,
-  Linking,
   RefreshControl,
   SectionList,
   StyleSheet,
@@ -31,10 +32,8 @@ import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 
 import { SkeletonPage } from '../components/Skeleton';
-import BrandMark from '../components/BrandMark';
 import LeagueWarmupProgress from '../components/LeagueWarmupProgress';
 import EmptyState from '../components/EmptyState';
-import GlassPanel from '../components/GlassPanel';
 import GridBackground from '../components/GridBackground';
 import IconCircle from '../components/IconCircle';
 import GlassCard from '../components/GlassCard';
@@ -48,14 +47,17 @@ import PlatformBadge from '../components/PlatformBadge';
 import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs';
 import PlatformPicker from '../components/PlatformPicker';
 import { ApiError, api, type MeResponse, type SleeperLeagueOption } from '../lib/api';
+import { OFFLINE_ERROR_MESSAGE } from '../lib/badDayCopy';
 import { trackImport, trackUse } from '../lib/analytics';
 import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
 import { noteRealLeagueConnected } from '../lib/bridgeOfferDevice';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
-import { clearLastLeague, getLastLeague } from '../lib/lastLeague';
+import { clearLastLeague, getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { prefetchLastLeagueDashboard } from '../lib/dashboardLoad';
+import { resolveLeagueLens } from '../lib/lensStore';
 import { queryClient } from '../lib/queryClient';
+import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
 import { queryKeys } from '../lib/queryKeys';
 import { groupLeagueOptionsBySeason } from '../lib/leagueSeasonGroups';
 import TeamAvatar from '../components/TeamAvatar';
@@ -106,7 +108,11 @@ import {
   type SleeperConnectError,
 } from '../lib/sleeperConnectErrors';
 import Button from '../components/Button';
+import { useDialog } from '../components/DialogHost';
+import { GUEST_SIGN_OUT } from '../lib/guestSignOutCopy';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import { navigationRef } from '../navigation/navigationRef';
+import { connectSummary, type ConnectOutcome, type ConnectResult } from '../lib/connectResults';
 import { leagueCapMessage } from '../lib/leagueCap';
 import Input from '../components/Input';
 import HelpLink from '../components/HelpLink';
@@ -126,13 +132,17 @@ interface SavedLeague {
 
 export default function HomeScreen({ navigation, route }: Props) {
   const notify = useNotice();
+  const openExternal = useOpenExternal();
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { session, signOut } = useAuth();
+  const dialog = useDialog();
   const { showcaseMode } = useShowcaseMode();
-  const { consumeFirstLeagueTeamStanceRouting } = useOnboarding();
+  const { consumeFirstLeagueTeamStanceRouting, consumeAddLeagueAfterOnboarding } = useOnboarding();
+  // "Connect my league" on the last first-run step lands here with the Add League sheet to open (read once, on mount).
+  const [addLeagueFromOnboarding, setAddLeagueFromOnboarding] = useState(() => consumeAddLeagueAfterOnboarding());
   const [me, setMe] = useState<MeResponse['user'] | null>(null);
   const [leagues, setLeagues] = useState<SavedLeague[] | null>(null);
   // Archived leagues (saved_leagues.archived_at set): hidden from every list but still counted toward the plan cap.
@@ -151,6 +161,8 @@ export default function HomeScreen({ navigation, route }: Props) {
   const [addMessage, setAddMessage] = useState<string | null>(null);
   // The last lookup answered for only one of the two seasons (the list may be missing leagues).
   const [addPartial, setAddPartial] = useState(false);
+  // A note about the list (one season's lookup failed): information, not an error, so it is not red.
+  const [addNote, setAddNote] = useState<string | null>(null);
   // Structured Sleeper-lookup error (lib/sleeperConnectErrors, the single copy
   // source): username not found / no leagues / network each get guidance.
   const [addConnectError, setAddConnectError] = useState<SleeperConnectError | null>(null);
@@ -220,6 +232,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     setAddQuery('');
     setAddOptions(null);
     setAddMessage(null);
+    setAddNote(null);
     setAddConnectError(null);
     setAddCapMessage(null);
     setShowNoLeagueHelp(false);
@@ -251,7 +264,7 @@ export default function HomeScreen({ navigation, route }: Props) {
         .update({ league_name: trimmed })
         .eq('id', renamingLeague.id);
       if (error) {
-        notify.alert('Could not rename league', error.message);
+        notify.alert('Could not rename league', 'Please try again in a moment.');
         return;
       }
       setLeagues((prev) =>
@@ -259,6 +272,7 @@ export default function HomeScreen({ navigation, route }: Props) {
           league.id === renamingLeague.id ? { ...league, league_name: trimmed } : league,
         ),
       );
+      invalidateSavedLeagues();
       setRenamingLeague(null);
     } catch {
       notify.alert('Could not rename league', 'Please try again in a moment.');
@@ -275,6 +289,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     setLeaguesError(null);
     liveLanded.current = true;
     setGlanceReloadToken((token) => token + 1);
+    invalidateSavedLeagues();
 
     const [meResult, leaguesResult] = await Promise.allSettled([
       // Same cache entry the GM orb and PRO tags read (queryKeys.mePlan), so /me
@@ -295,7 +310,7 @@ export default function HomeScreen({ navigation, route }: Props) {
       setMeError(
         meResult.reason instanceof Error
           ? meResult.reason.message
-          : 'Could not reach the FantasyDesk API.',
+          : OFFLINE_ERROR_MESSAGE,
       );
     }
 
@@ -321,6 +336,13 @@ export default function HomeScreen({ navigation, route }: Props) {
       void userStorage.set(HOME_SNAPSHOT_KEY, serializeHomeSnapshot(liveLeagues, liveMe));
     }
   }, []);
+
+  // The spinner belongs to a real pull only: `loading` also covers the first load, when iOS would hold an empty gap above the page.
+  const [pulling, setPulling] = useState(false);
+  const onPull = useCallback(() => {
+    setPulling(true);
+    void load().finally(() => setPulling(false));
+  }, [load]);
 
   // Stale-while-revalidate: paint (and auto-route) from this device's last-known leagues + account at once; the live
   // reads in load() replace it. Only while no live answer has landed, so an old copy never overwrites fresh data.
@@ -387,6 +409,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     setLeagues((prev) => (prev ?? []).filter((league) => league.league_id !== leagueId));
     if (moved) setArchivedLeagues((prev) => [...prev, moved]);
     setGlanceReloadToken((token) => token + 1);
+    invalidateSavedLeagues();
     void getLastLeague().then((last) => (last?.leagueId === leagueId ? clearLastLeague() : undefined));
     showArchivedToast(leagueId);
     return { ok: true };
@@ -413,7 +436,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     }
   };
 
-  const saveLeague = async (input: { leagueId: string; leagueName?: string; username?: string }) => {
+  const saveLeague = async (input: { leagueId: string; leagueName?: string; username?: string }): Promise<ConnectOutcome> => {
     setAddBusy(true);
     setAddMessage(null);
     setAddCapMessage(null);
@@ -448,28 +471,30 @@ export default function HomeScreen({ navigation, route }: Props) {
             leagueName: input.leagueName,
             routeToTeamStance,
           });
-          return;
+          return 'saved';
         }
         await finishSave(input.leagueId, input.leagueName, routeToTeamStance);
-        return;
+        return 'saved';
       }
       if (result.reason === 'at_cap') {
         // Not an error state: the plan's league limit. Swap the picker for
         // the same upgrade card every other withheld-content surface uses.
         setAddOptions(null);
         setAddCapMessage(capMessageFor(result.cap));
-        return;
+        return 'at_cap';
       }
       setAddMessage(
         result.reason === 'league_not_found'
           ? "That league isn't on Sleeper. Check the league ID and try again."
           : (ESPN_SAVE_FAILURE_COPY[result.reason] ?? 'Could not save that league right now. Please try again in a moment.'),
       );
+      return 'failed';
     } catch (error) {
       trackImport('failed', 'sleeper', { reason: 'exception' });
       setAddMessage(
-        error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.',
+        error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE,
       );
+      return 'failed';
     } finally {
       setAddBusy(false);
     }
@@ -486,18 +511,27 @@ export default function HomeScreen({ navigation, route }: Props) {
     const plan = planSaves(addSelected, addOptions ?? []);
     if (plan.length === 0) return;
     const [first, ...rest] = plan;
-    await saveLeague({ leagueId: first.league.league_id, leagueName: first.league.name, username: addQuery.trim() });
+    const firstOutcome = await saveLeague({ leagueId: first.league.league_id, leagueName: first.league.name, username: addQuery.trim() });
+    // The rest are only tried once the first was saved: a refused first (plan limit, failure) is already shown in the picker.
+    if (firstOutcome !== 'saved' || rest.length === 0) return;
+    const results: ConnectResult[] = [{ name: first.league.name, outcome: 'saved' }];
     for (const { league } of rest) {
+      let outcome: ConnectOutcome = 'failed';
       try {
         const result = await api.saveLeague({ leagueId: league.league_id, leagueName: league.name, sleeperUsername: addQuery.trim() });
         trackUse('league_connect', result.ok ? 'completed' : 'failed', {
           props: { source_surface: 'sleeper', ...(result.ok ? {} : { reason: String(result.reason ?? 'unknown') }) },
         });
+        outcome = result.ok ? 'saved' : result.reason === 'at_cap' ? 'at_cap' : 'failed';
       } catch {
-        // The first league already opened; a failed extra is retried from Add a league.
+        outcome = 'failed';
       }
+      results.push({ name: league.name, outcome });
     }
-    if (rest.length > 0) await load();
+    await load();
+    // Say which were added and which were not, and why (a neutral note that stays until dismissed, not an error).
+    const summary = connectSummary(results);
+    if (summary) notify(summary, 'info', { sticky: true });
   };
 
   const findLeagues = async () => {
@@ -512,6 +546,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     }
     setAddBusy(true);
     setAddMessage(null);
+    setAddNote(null);
     setAddConnectError(null);
     setAddCapMessage(null);
     trackImport('started', 'sleeper');
@@ -524,7 +559,7 @@ export default function HomeScreen({ navigation, route }: Props) {
       setAddSelected(defaultLeagueSelection(result.leagues));
       // One season's lookup failed: the list may be missing leagues. Say so above the picker; searching again retries.
       setAddPartial(Boolean(result.ok && result.partial && result.leagues.length > 1));
-      if (result.ok && result.partial && result.leagues.length > 1 && result.partial_message) setAddMessage(result.partial_message);
+      if (result.ok && result.partial && result.leagues.length > 1 && result.partial_message) setAddNote(result.partial_message);
       if (result.ok && result.leagues.length === 1) {
         // One league: no list to pick from, connect it straight away.
         await saveLeague({ leagueId: result.leagues[0].league_id, leagueName: result.leagues[0].name, username: trimmed });
@@ -552,7 +587,7 @@ export default function HomeScreen({ navigation, route }: Props) {
         setAddConnectError(describeSleeperConnectError({ status: 'network', username: trimmed }));
       } else {
         setAddMessage(
-          error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.',
+          error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE,
         );
       }
     } finally {
@@ -585,7 +620,10 @@ export default function HomeScreen({ navigation, route }: Props) {
   const isRestoring = useIsRestoring();
   useEffect(() => {
     if (isRestoring) return;
-    void getLastLeague().then((last) => prefetchLastLeagueDashboard(queryClient, api.getLeagueDashboard, last?.leagueId));
+    // The league's remembered lens (lib/lensStore.ts) rides along; with none yet, the league is read once for it (shared with Today's lens provider), never guessed.
+    void getLastLeague().then(async (last) =>
+      prefetchLastLeagueDashboard(queryClient, api.getLeagueDashboard, last?.leagueId, last ? await resolveLeagueLens(last.leagueId).catch(() => null) : null),
+    );
   }, [isRestoring]);
 
   // Premium launch warm-up for "All leagues at a glance": restore the saved copy and start the (slow) server read, but only
@@ -620,13 +658,14 @@ export default function HomeScreen({ navigation, route }: Props) {
   // place of the Add league button, -> Paywall) is what they land on, not a
   // form the server would refuse. Also stops the auto-jump below from
   // bouncing the user straight back into a league.
-  const openAddLeague = route.params?.openAddLeague === true;
+  const openAddLeague = route.params?.openAddLeague === true || addLeagueFromOnboarding;
   // `focus: 'standing'` (the retired Portfolio route, header links): stay on Home and scroll to the standing section.
   const focusStanding = route.params?.focus === 'standing';
   useEffect(() => {
     if (!openAddLeague || !leagues) return;
     autoNavigated.current = true;
     navigation.setParams({ openAddLeague: undefined });
+    setAddLeagueFromOnboarding(false);
     if (atLeagueCap) return;
     setAddQuery(me?.sleeper_username ?? '');
     setAddOpen(true);
@@ -646,22 +685,32 @@ export default function HomeScreen({ navigation, route }: Props) {
       // auto-navigates on load, with no race between two effects over which
       // fires first.
       const lapseExpiration = await lapsedTrialExpiration();
-      if (lapseExpiration && (await getShownTrialLapseExpiration()) !== lapseExpiration) {
-        await setShownTrialLapseExpiration(lapseExpiration);
+      const showLapse = Boolean(lapseExpiration && (await getShownTrialLapseExpiration()) !== lapseExpiration);
+      if (lapseExpiration && showLapse) await setShownTrialLapseExpiration(lapseExpiration);
+      // Opened on purpose from the menu: the interstitial opens over this list and closes back to it.
+      if (showLapse && navigation.canGoBack()) {
         navigation.navigate('TrialLapsed');
         return;
       }
 
-      // Two or more leagues: stay here, the "Your standing" section below the league list is the cross-league view.
-      if (leagues.length > 1) return;
+      // Opened on purpose from the menu ("Your leagues", there is a screen under it): stay here, it is the all-leagues view.
+      if (navigation.canGoBack()) return;
+      // Opened first (launch with no stored league, or after first-run): the last league, else the default league, else the first.
+      // Replaces Home so Back from Today leaves the app instead of landing on a list.
       const last = await getLastLeague();
       const target =
         (last ? leagues.find((league) => league.league_id === last.leagueId) : null) ??
         leagues.find((league) => league.is_default) ??
+        leagues[0] ??
         null;
       if (target) {
-        openLeague(target.league_id, target.league_name || 'League');
+        void setLastLeague({ leagueId: target.league_id, leagueName: target.league_name || 'League' });
+        navigation.replace('Dashboard', { leagueId: target.league_id, leagueName: target.league_name || 'League' });
+        // The league first, the interstitial over it: "Not now" (and the paywall's close) then land on the league, not on this list.
+        if (showLapse) setTimeout(() => navigationRef.isReady() && navigationRef.navigate('TrialLapsed' as never), 0);
+        return;
       }
+      if (showLapse) navigation.navigate('TrialLapsed');
     })();
   }, [leagues, navigation]);
 
@@ -698,49 +747,52 @@ export default function HomeScreen({ navigation, route }: Props) {
         data={leagues ?? []}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.accent} />}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPull} progressViewOffset={headerHeight} tintColor={colors.accent} />}
         ListHeaderComponent={
           <>
-            <GlassPanel style={styles.header}>
-              <View style={styles.headerRow}>
-                <View style={styles.brandRow}>
-                  <BrandMark width={44} />
-                  <View style={styles.brandText}>
-                    <AppText style={styles.brandName}>FantasyDesk</AppText>
-                    <AppText style={styles.email} numberOfLines={1} ellipsizeMode="middle">
-                      {session?.user.is_anonymous
-                        ? 'Guest'
-                        : maskShowcaseText('email', session?.user.email)}
-                    </AppText>
-                  </View>
-                </View>
-              </View>
-              {/* Its own row: the armed label ("Tap again to confirm") needs the width, and a long email must not squeeze it. */}
-              <ConfirmInPlace label="Sign out" buttonVariant="ghost" size="sm" style={styles.signOutRow} onConfirm={() => signOut()} />
-              {me ? (
-                <PressableScale accessibilityRole="button"
-                  disabled={planOf(me) === 'pro'}
-                  onPress={() => (me.profile_status === 'error' ? void load() : navigation.navigate('Paywall'))}
-                  style={[
-                    styles.entitlementPill,
-                    me.profile_status !== 'error' && styles.entitlementPillPremium,
-                  ]}
-                >
-                  <AppText
-                    style={[
-                      styles.entitlementText,
-                      me.profile_status !== 'error' && styles.entitlementTextPremium,
-                    ]}
+            {/* One slim row: who is signed in, the plan, Sign out. The logo is already in the header, so it is not repeated here. */}
+            <GlassCard style={styles.header} testID="leagues-account-row">
+              <View style={styles.accountText}>
+                <AppText style={styles.email} numberOfLines={1} ellipsizeMode="middle">
+                  {session?.user.is_anonymous ? 'Guest' : maskShowcaseText('email', session?.user.email)}
+                </AppText>
+                {me ? (
+                  <PressableScale
+                    accessibilityRole="button"
+                    disabled={planOf(me) === 'pro'}
+                    hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+                    onPress={() => (me.profile_status === 'error' ? void load() : navigation.navigate('Paywall'))}
+                    style={styles.planTag}
                   >
-                    {me.profile_status === 'error'
-                      ? "Couldn't verify your plan: tap to retry"
-                      : planOf(me) === 'pro'
-                        ? 'Pro'
-                        : 'Free: Upgrade'}
-                  </AppText>
-                </PressableScale>
-              ) : null}
-            </GlassPanel>
+                    {me.profile_status === 'error' ? (
+                      <AppText style={styles.planText}>{"Couldn't check your plan. Tap to retry"}</AppText>
+                    ) : (
+                      <ToneBadge label={planOf(me) === 'pro' ? 'Pro' : 'Free: Upgrade'} color={colors.premium} />
+                    )}
+                  </PressableScale>
+                ) : null}
+              </View>
+              {session?.user.is_anonymous ? (
+                // A guest cannot get this account back after signing out: say so before it happens.
+                <Button
+                  label="Sign out"
+                  variant="ghost"
+                  size="sm"
+                  onPress={() =>
+                    dialog.confirm({
+                      title: GUEST_SIGN_OUT.title,
+                      message: GUEST_SIGN_OUT.message,
+                      actions: [
+                        { text: GUEST_SIGN_OUT.confirm, style: 'destructive', onPress: () => void signOut() },
+                        { text: GUEST_SIGN_OUT.cancel, style: 'cancel' },
+                      ],
+                    })
+                  }
+                />
+              ) : (
+                <ConfirmInPlace label="Sign out" buttonVariant="ghost" size="sm" onConfirm={() => signOut()} />
+              )}
+            </GlassCard>
 
             {meError ? (
               <ErrorState compact title="Couldn't load your account" message={meError} onRetry={() => void load()} />
@@ -776,9 +828,6 @@ export default function HomeScreen({ navigation, route }: Props) {
               <LeaguesGlanceSection state="active" reloadToken={glanceReloadToken} savedLeagueCount={leagues?.length ?? 0} />
             ) : null}
 
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleWrap}><SectionTitle>Your leagues</SectionTitle></View>
-            </View>
             {!atLeagueCap && me ? (
               <FreeLimitNote
                 kind="cap"
@@ -813,6 +862,7 @@ export default function HomeScreen({ navigation, route }: Props) {
               />
             )}
             <ArchivedLeaguesSection leagues={archivedLeagues} busyLeagueId={restoringId} onRestore={handleRestore} />
+            <FriendLeaguesSection onOpen={(code) => navigation.navigate('FriendLeagueHome', { code })} />
             {/* Portfolio, folded into Home (2026-11-16 nav consolidation): standing, exposure and free standing,
                 Pro-gated exactly as the page was. Only for people with leagues to compare. */}
             {leagues && leagues.length > 0 ? (
@@ -838,7 +888,8 @@ export default function HomeScreen({ navigation, route }: Props) {
           </>
         }
         ListEmptyComponent={
-          <View>
+          // A failed read already shows its error with Retry above the list: no second "couldn't load" here.
+          leaguesError ? null : <View>
           {!leaguesError ? <ConnectModeTabs mode={connectMode} onChange={setConnectMode} /> : null}
           {!leaguesError && connectMode !== 'connect' ? (
             <ConnectModePanel
@@ -979,13 +1030,12 @@ export default function HomeScreen({ navigation, route }: Props) {
                   <>
                     <AppText style={styles.noLeagueText}>{CONNECT_FIND_USERNAME}</AppText>
                     <AppText style={styles.noLeagueText}>
-                      FantasyDesk is a GM assistant for a league you already have on Sleeper. It
-                      doesn&apos;t create or host leagues itself. Create a free league in the Sleeper app
-                      (or at sleeper.com), then come back here and search your Sleeper username.
+                      This connects a league you already have on Sleeper. To start one, create a free league in
+                      the Sleeper app (or at sleeper.com), then come back here and search your Sleeper username.
                     </AppText>
-                    <PressableScale accessibilityRole="button" style={styles.noLeagueButton} onPress={() => void Linking.openURL('https://sleeper.com')}>
+                    <PressableScale accessibilityRole="button" style={styles.noLeagueButton} onPress={() => openExternal('https://sleeper.com')}>
                       <AppText style={styles.noLeagueButtonText}>Open Sleeper</AppText>
-                      <Ionicons name="open-outline" size={14} color={colors.accent} />
+                      <Icon name="arrow-up-right" size="sm" color={colors.accent} />
                     </PressableScale>
                   </>
                 ) : (
@@ -1020,7 +1070,16 @@ export default function HomeScreen({ navigation, route }: Props) {
             <ModalFormHint>{CONNECT_TRUST_LINE}</ModalFormHint>
             <Input
               value={addQuery}
-              onChangeText={setAddQuery}
+              onChangeText={(text) => {
+                setAddQuery(text);
+                // The list belongs to the username it was found for: editing the name clears it, so no stale league can be connected.
+                if (addOptions) {
+                  setAddOptions(null);
+                  setAddSelected([]);
+                  setAddPartial(false);
+                  setAddNote(null);
+                }
+              }}
               placeholder="Sleeper username or league ID"
               autoCapitalize="none"
               autoCorrect={false}
@@ -1051,6 +1110,7 @@ export default function HomeScreen({ navigation, route }: Props) {
               </View>
             ) : null}
             {addMessage ? <AppText style={styles.addError}>{addMessage}</AppText> : null}
+            {addNote ? <AppText style={styles.addErrorHint}>{addNote}</AppText> : null}
             {addOptions && addOptions.length > 1 && addPartial ? (
               <Button label="Check again" variant="secondary" onPress={() => void findLeagues()} style={styles.sampleLeagueButton} />
             ) : null}
@@ -1197,36 +1257,15 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   container: { flex: 1, backgroundColor: 'transparent' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
-  header: {
-    marginHorizontal: spacing.lg,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  brandRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  brandText: { flex: 1, minWidth: 0 },
-  signOutRow: { alignSelf: 'flex-start', marginTop: spacing.sm },
-  brandName: { ...typography.label, color: colors.textSecondary, letterSpacing: 0.4 },
-  email: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary, marginTop: 2 },
-  entitlementPill: {
-    alignSelf: 'flex-start',
-    marginTop: spacing.md,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-    backgroundColor: colors.accentMuted,
-  },
-  entitlementPillPremium: {
-    backgroundColor: colors.premiumMuted,
-  },
-  entitlementText: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
-  entitlementTextPremium: { color: colors.premium },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg, paddingVertical: spacing.sm },
+  accountText: { flex: 1, minWidth: 0, gap: 4 },
+  email: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
+  planTag: { alignSelf: 'flex-start' },
+  planText: { fontSize: FS.label, color: colors.textSecondary },
   signOut: { color: colors.danger, fontSize: FS.body, fontWeight: '500' },
-  titleWrap: { paddingHorizontal: spacing.lg, marginBottom: spacing.md },
+  titleWrap: { marginBottom: spacing.md },
   quickActions: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
     marginBottom: spacing.xl,
   },
   sectionHeader: {
@@ -1235,7 +1274,7 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'space-between',
     paddingRight: spacing.sm,
   },
-  sectionTitleWrap: { paddingHorizontal: spacing.xl },
+  sectionTitleWrap: { flexShrink: 1 },
   capLock: { marginBottom: spacing.sm },
   glanceTeaser: { marginTop: spacing.xl },
   standingSection: { marginTop: spacing.xl },

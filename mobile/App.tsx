@@ -16,14 +16,15 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { AuthProvider } from './src/context/AuthContext';
 import OfflineBanner from './src/components/OfflineBanner';
 import ServerUnreachableScreen from './src/components/ServerUnreachableScreen';
-import { SimNoticeBannerHost, SimPickBannerHost } from './src/components/SimMoments';
+import { BannerSlotContext } from './src/components/bannerSlot';
+import { SimBannerLayer } from './src/components/SimMoments';
 import { NoticeProvider } from './src/components/NoticeToast';
 import { DialogProvider } from './src/components/DialogHost';
 import { useLiveActivitySync } from './src/lib/useLiveActivitySync';
 import { CollegeInterestProvider } from './src/context/CollegeInterestContext';
 import { DensityProvider } from './src/context/DensityContext';
 import { ExperienceLevelProvider } from './src/context/ExperienceLevelContext';
-import { GmStanceProvider } from './src/context/GmStanceContext';
+import { GmStanceProvider, GmStanceSaveNotice } from './src/context/GmStanceContext';
 import { OnboardingProvider } from './src/context/OnboardingContext';
 import { ValuationLensProvider } from './src/context/ValuationLensContext';
 import { ShowcaseModeProvider } from './src/context/ShowcaseModeContext';
@@ -68,7 +69,8 @@ export default function App() {
 }
 
 function AppContent() {
-  const [fontsLoaded] = useFonts({
+  // A font that fails to load must not keep the splash up forever: the app goes on with the system font (an unregistered family falls back to it).
+  const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
@@ -76,11 +78,12 @@ function AppContent() {
     Inter_800ExtraBold,
   });
 
+  const fontsSettled = fontsLoaded || fontError != null;
   const onLayoutRootView = useCallback(async () => {
-    if (fontsLoaded) {
+    if (fontsSettled) {
       await SplashScreen.hideAsync();
     }
-  }, [fontsLoaded]);
+  }, [fontsSettled]);
 
   useEffect(() => {
     scheduleRevenueCatConfigure(); // after the first frame; readers in lib/revenuecat wait for it
@@ -96,7 +99,7 @@ function AppContent() {
     };
   }, []);
 
-  if (!fontsLoaded) {
+  if (!fontsSettled) {
     return null;
   }
 
@@ -136,15 +139,18 @@ function AppContent() {
                       <OnboardingProvider>
                         <CollegeInterestProvider>
                           <LiveActivitySync />
+                          <BannerSlotContext.Provider value={SimBannerLayer}>
                           <DialogProvider>
                           <NoticeProvider>
-                            <RootNavigator />
-                            <OfflineBanner />
+                            <OfflineBanner>
+                              <RootNavigator />
+                            </OfflineBanner>
                             <ServerUnreachableScreen />
-                            <SimPickBannerHost />
-                            <SimNoticeBannerHost />
+                            <GmStanceSaveNotice />
+                            <SimBannerLayer who="root" />
                           </NoticeProvider>
                           </DialogProvider>
+                          </BannerSlotContext.Provider>
                         </CollegeInterestProvider>
                       </OnboardingProvider>
                     </AuthProvider>

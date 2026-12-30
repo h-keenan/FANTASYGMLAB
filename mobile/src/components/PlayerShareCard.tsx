@@ -9,7 +9,7 @@ import PlayerAvatar from './PlayerAvatar';
 import SubRatingRow from './SubRatingRow';
 import TierBadge from './TierBadge';
 import type { SubRating } from '../lib/subRatings';
-import { colors, radii, spacing } from '../theme';
+import { colors, radii, spacing, FS } from '../theme';
 import { resolvePlayerTier } from '../lib/playerTier';
 import { overallRatingColor } from '../lib/percentile';
 import CircularProgressRing from './CircularProgressRing';
@@ -131,7 +131,7 @@ const PlayerShareCard = forwardRef<View, {
             <View style={styles.statCell}>
               <AppText style={styles.statLabel}>USAGE TREND</AppText>
               <AppText
-                style={[styles.statValue, { color: usageTrend.direction === 'up' ? colors.successBright : toneColor(colors, 'negative') }]}
+                style={[styles.statValue, { color: usageTrend.direction === 'up' ? colors.successText : toneColor(colors, 'negative') }]}
               >
                 {`${usageTrend.direction === 'up' ? '+' : '-'}${Math.abs(Math.round(usageTrend.trend_pct))}%`}
               </AppText>
@@ -174,8 +174,8 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
   },
-  name: { fontSize: 24, fontWeight: '800', color: colors.textPrimary, lineHeight: 27, marginTop: spacing.md },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 4 },
+  name: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, lineHeight: 27, marginTop: spacing.md },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
   positionPill: {
     backgroundColor: colors.backgroundElevated,
     borderRadius: radii.pill,

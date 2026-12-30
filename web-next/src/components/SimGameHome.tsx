@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
@@ -11,6 +13,7 @@ import { SimGlyph } from "@/components/SimGlyph";
 import { SimMoreNote } from "@/components/SimMoreNote";
 import {
   SimByeCard,
+  SimClaimBusyContext,
   SimHotColdCard,
   SimInboxCard,
   SimInjuriesCard,
@@ -33,6 +36,7 @@ import { useSimAutoSet } from "@/components/useSimAutoSet";
 import { ClaimSheet } from "@/components/simLazy";
 import { SimRealismBanner } from "@/components/SimRealism";
 import { SkeletonCard } from "@/components/Skeleton";
+import { simFetchOnce } from "@/lib/simFetchOnce";
 import { api } from "@/lib/api";
 import {
   simChecklistProgress,
@@ -107,7 +111,7 @@ export function SimHomeTab({
   const [league, setLeague] = useState<SimLeagueResponse | null>(null);
   useEffect(() => {
     let cancelled = false;
-    Promise.resolve(api.getSimLeague(gameId))
+    simFetchOnce(`league:${gameId}:${ctx.tick}`, () => Promise.resolve(api.getSimLeague(gameId)))
       .then((body) => {
         if (!cancelled && body && !body.reason) setLeague(body);
       })
@@ -127,13 +131,23 @@ export function SimHomeTab({
     ),
   );
 
+  const claimLoading = useRef(false);
+  const [claimBusyId, setClaimBusyId] = useState<string | null>(null);
   async function claim(player: SimGamePlayer) {
+    if (claimLoading.current) return;
     let roster: SimGamePlayer[] = [];
     if (teamId) {
+      claimLoading.current = true;
+      setClaimBusyId(player.id);
       try {
         roster = (await api.getSimGameTeam(gameId, teamId)).players ?? [];
       } catch {
-        roster = [];
+        // A failed roster read is never an empty roster (that would claim with nobody to drop): stop here and let them click Claim again.
+        ctx.notify("Your roster did not load, so the claim is on hold. Click Claim to try again.", SIM_NEGATIVE_TONE);
+        return;
+      } finally {
+        claimLoading.current = false;
+        setClaimBusyId(null);
       }
     }
     setClaiming({ player, roster });
@@ -153,6 +167,8 @@ export function SimHomeTab({
   }
 
   const names = { ...leagueNames, ...Object.fromEntries((home.standings?.rows ?? []).map((r) => [r.team_id, r.name])) };
+  // A re-read that failed (after the week moved on, say) keeps the last Home on screen and says so, with Retry.
+  const staleStrip = failed ? <RefreshFailedStrip testId="sim-home-refresh-failed" onRetry={() => { setFailed(null); setAttempt((n) => n + 1); }} /> : null;
   const sheet = claiming ? (
     <ClaimSheet ctx={ctx} player={claiming.player} roster={claiming.roster} onClose={() => setClaiming(null)} onClaimed={(next) => { setClaims(next); ctx.bump(); }} />
   ) : null;
@@ -191,7 +207,9 @@ export function SimHomeTab({
   // league). Desktop keeps one two-column page: identity + game on the left, the league story + arc on the right.
   if (!wide) {
     return (
+      <SimClaimBusyContext.Provider value={claimBusyId}>
       <div className="flex flex-col gap-3" data-testid="sim-home">
+        {staleStrip}
         <SimRealismBanner ctx={ctx} />
         {heroNode}
         {weekNode}
@@ -216,11 +234,14 @@ export function SimHomeTab({
         {sheet}
         {arcSheet}
       </div>
+      </SimClaimBusyContext.Provider>
     );
   }
   return (
+    <SimClaimBusyContext.Provider value={claimBusyId}>
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start" data-testid="sim-home">
       <div className="flex flex-col gap-4">
+        {staleStrip}
         <SimRealismBanner ctx={ctx} />
         {heroNode}
         {weekNode}
@@ -244,6 +265,7 @@ export function SimHomeTab({
       {sheet}
       {arcSheet}
     </div>
+    </SimClaimBusyContext.Provider>
   );
 }
 
@@ -259,14 +281,15 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
     );
   }
   const prob = matchup.win_prob ?? 0.5;
-  const youProj = matchup.you_projection ?? 0;
-  const oppProj = matchup.opp_projection ?? 0;
+  // A missing projection stays missing (shown as a dash), never a made-up 0.0.
+  const youProj = matchup.you_projection ?? null;
+  const oppProj = matchup.opp_projection ?? null;
   const labels = simSlotLabels(matchup.rows);
   const flagged = (matchup.you_flagged ?? 0) + (matchup.opp_flagged ?? 0);
   return <MatchupBody ctx={ctx} matchup={matchup} onTab={onTab} prob={prob} youProj={youProj} oppProj={oppProj} labels={labels} flagged={flagged} />;
 }
 
-function MatchupBody({ ctx, matchup, onTab, prob, youProj, oppProj, labels, flagged }: { ctx: SimCtx; matchup: SimHomeMatchup; onTab: (tab: SimTab) => void; prob: number; youProj: number; oppProj: number; labels: string[]; flagged: number }) {
+function MatchupBody({ ctx, matchup, onTab, prob, youProj, oppProj, labels, flagged }: { ctx: SimCtx; matchup: SimHomeMatchup; onTab: (tab: SimTab) => void; prob: number; youProj: number | null; oppProj: number | null; labels: string[]; flagged: number }) {
   const opp = matchup.opponent!;
   const [showLineups, setShowLineups] = useState<boolean | null>(null);
   const lineupsOpen = showLineups ?? true;

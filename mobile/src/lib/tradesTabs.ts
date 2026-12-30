@@ -23,3 +23,18 @@ export const TRADES_TAB_OPTIONS: Array<{ key: TradesTab; label: string; glyph: T
   { key: 'search', label: familyLabel('trade_finder'), glyph: 'finder', pro: true },
   { key: 'make', label: familyLabel('trade_analyzer'), glyph: 'analyzer' },
 ];
+
+/**
+ * The tab one navigation to Trades asks for. A highlighted player alone means the Hub board. Pure, so the
+ * "every navigation is a new request" rule is testable: the host re-runs it whenever the params object is new.
+ */
+export function tabForNavigation(params: { initialTab?: TradesTab; highlightPlayerId?: string } | null | undefined): TradesTab | null {
+  if (params?.initialTab) return params.initialTab;
+  if (params?.highlightPlayerId) return 'block';
+  return null;
+}
+
+/** A hand-off (quick add, offer) already applied for this navigation and content: same token and same id means skip. */
+export function handoffApplied(prev: { token: unknown; id: string }, next: { token: unknown; id: string }): boolean {
+  return prev.token === next.token && prev.id === next.id;
+}

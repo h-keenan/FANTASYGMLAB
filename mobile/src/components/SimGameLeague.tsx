@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 
+import HoldWhileClosing from './HoldWhileClosing';
 import AccentCard from './AccentCard';
 import GlassCard from './GlassCard';
 import ListRow from './ListRow';
@@ -15,6 +16,7 @@ import { SimLeaguePlayersView, SimLeagueTeamsView } from './SimLeagueWho';
 import { SkeletonCard } from './Skeleton';
 import { SimSectionTitle, SimSheet, SimTeamLink, SimTeamOpenContext, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
 import ToneBadge from './ToneBadge';
+import { DASHED_BORDER } from '../lib/dashedBorder';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import {
@@ -36,6 +38,8 @@ import { spacing, FS } from '../theme';
 import { PresenceSwap } from './Presence';
 import { ReorderRow } from './Motion';
 import { MAX_FLIP_ROWS, staggerDelay } from '../lib/motion';
+import RefreshFailedStrip from './RefreshFailedStrip';
+import { useRefreshableLoad } from '../lib/useRefreshableLoad';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 type View_ = 'standings' | 'scores' | 'feed' | 'teams' | 'players';
@@ -54,7 +58,7 @@ export function SimStandingsList({ rows, playoffTeams }: { rows: SimStandingRow[
               <View
                 style={[
                   row.is_you && { backgroundColor: colors.accentMuted },
-                  v.cut && { borderBottomWidth: 2, borderStyle: 'dashed', borderBottomColor: colors.success },
+                  v.cut && { borderBottomWidth: 2, borderStyle: DASHED_BORDER, borderBottomColor: colors.success },
                 ]}
               >
                 <ListRow
@@ -84,6 +88,8 @@ export function SimStandingsList({ rows, playoffTeams }: { rows: SimStandingRow[
  */
 export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; names: Record<string, string>; youId?: string; onOpen: () => void }) {
   const { colors } = useThemeMode();
+  // On a small phone the fixed centre column left the team names about 50pt each: the centre narrows and its numbers step down.
+  const narrow = useWindowDimensions().width < 400;
   const mine = g.home === youId || g.away === youId;
   const mineTone = !mine || !g.winner ? 'accent' : g.winner === youId ? 'success' : 'muted';
   const status = simMatchupStatus(g);
@@ -99,9 +105,9 @@ export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; na
   );
   const score = (t: ReturnType<typeof side>) => (
     t.pts == null ? (
-      <AppText style={{ fontSize: FS.title, fontWeight: '600', color: colors.textPrimary }}>-</AppText>
+      <AppText style={{ fontSize: narrow ? FS.bodyLg : FS.title, fontWeight: '600', color: colors.textPrimary }}>-</AppText>
     ) : (
-      <CountUp value={t.pts} render={(text) => <AppText style={{ fontSize: FS.title, fontWeight: t.won ? '900' : '600', color: t.won ? colors.success : t.lost ? colors.textTertiary : colors.textPrimary }}>{text}</AppText>} />
+      <CountUp value={t.pts} render={(text) => <AppText style={{ fontSize: narrow ? FS.bodyLg : FS.title, fontWeight: t.won ? '900' : '600', color: t.won ? colors.success : t.lost ? colors.textTertiary : colors.textPrimary }}>{text}</AppText>} />
     )
   );
   return (
@@ -114,7 +120,7 @@ export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; na
       <AccentCard accent={mine ? simToneColor(mineTone, colors) : colors.borderStrong} compact>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           {team(left)}
-          <View style={{ width: 150, alignItems: 'center', gap: 4 }}>
+          <View style={{ width: narrow ? 112 : 150, alignItems: 'center', gap: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm }}>
               {score(left)}
               <AppText style={{ color: colors.textTertiary }}>–</AppText>
@@ -188,7 +194,7 @@ function Scoreboard({ game, schedule, names }: { game: SimCtx['game']; schedule:
           </MotionIn>
         ))
       )}
-      {open ? <SimMatchupSheet g={open} names={names} youId={youId} week={week} label={label} onClose={() => setOpen(null)} /> : null}
+      <HoldWhileClosing>{open ? <SimMatchupSheet g={open} names={names} youId={youId} week={week} label={label} onClose={() => setOpen(null)} /> : null}</HoldWhileClosing>
     </View>
   );
 }
@@ -199,48 +205,25 @@ export function SimLeagueTab({ ctx }: { ctx: SimCtx }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const [view, setView] = useState<View_>('standings');
-  const [league, setLeague] = useState<SimLeagueResponse | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const [rosterAttempt, setRosterAttempt] = useState(0);
   // One request for every team's roster, only once Teams or Players is opened.
   const rosters = useSimLeagueRosters(gameId, ctx.tick, rosterAttempt, view === 'teams' || view === 'players');
-
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .getSimLeague(gameId)
-      .then((body) => {
-        if (cancelled) return;
-        if (body.reason) setFailed(true);
-        else setLeague(body);
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [gameId, ctx.tick, attempt]);
+  // A failed re-read after a tick keeps the standings on screen with a Retry strip (lib/loadState.ts).
+  const { state: leagueLoad, retry } = useRefreshableLoad<SimLeagueResponse>(async () => {
+    const body = await api.getSimLeague(gameId);
+    if (body.reason) throw new Error(body.reason);
+    return body;
+  }, gameId, ctx.tick);
+  const league = leagueLoad.status === 'ready' ? leagueLoad.data : null;
 
   const names = useMemo(() => simTeamNameMap(league?.teams), [league?.teams]);
 
-  if (failed) {
-    return (
-      <ErrorState
-        title={SIM_LOAD_ERROR.league}
-        message="Check your connection and try again."
-        onRetry={() => {
-          setFailed(false);
-          setAttempt((n) => n + 1);
-        }}
-      />
-    );
-  }
+  if (leagueLoad.status === 'error') return <ErrorState title={SIM_LOAD_ERROR.league} message={leagueLoad.message} onRetry={retry} />;
   if (!league) return <SkeletonCard rows={6} />;
 
   return (
     <View style={common.stack}>
+      {leagueLoad.status === 'ready' && leagueLoad.refreshFailed ? <RefreshFailedStrip onRetry={retry} /> : null}
       <SegmentedTabBar<View_>
         options={[
           { key: 'standings', label: 'Standings', glyph: 'standings' },

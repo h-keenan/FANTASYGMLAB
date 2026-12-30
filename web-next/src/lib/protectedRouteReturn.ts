@@ -99,9 +99,9 @@ function safeLocalStorage(): Storage | null {
 
 /** Stores the current path (path + search + hash) so a protected page's
  * sign-out redirect can be undone later. No-op outside the browser. */
-export function storeCurrentPathForReturnAfterSignIn(): void {
+export function storeCurrentPathForReturnAfterSignIn(returnTo?: string): void {
   if (typeof window === "undefined") return;
-  storeProtectedReturnPath(safeLocalStorage(), window.location.pathname + window.location.search + window.location.hash);
+  storeProtectedReturnPath(safeLocalStorage(), returnTo ?? window.location.pathname + window.location.search + window.location.hash);
 }
 
 /** Convenience pair for LandingAuthIsland's existing-user branch: read once,

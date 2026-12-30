@@ -115,22 +115,24 @@ export function DashboardTeamStats({
   const open = (key: InsightKey) => openInsight(onNavigate, key, leagueId, leagueName);
   const ofTeams = teams && teams.length > 1 ? `of ${teams.length} teams` : null;
   const leagueAge = leagueAverageAge(teams);
-  const rank = (label: string, icon: StatStripItem['icon'], value: number | null | undefined, tied: boolean, onPress: () => void): StatStripItem => ({
+  const rank = (label: string, icon: StatStripItem['icon'], iconColor: string, value: number | null | undefined, tied: boolean, onPress: () => void): StatStripItem => ({
     label,
     icon,
+    iconColor,
     value: value != null ? formatRank(value, tied) : '—',
     note: value != null ? ofTeams : null,
     fill: rankFill(value, teams && teams.length > 1 ? teams.length : null),
     onPress,
   });
   const items: StatStripItem[] = [
-    rank(TERMS.thisSeason, 'trophy-outline', snapshot.power_rank, !!snapshot.power_rank_tied, open('power')),
-    rank(TERMS.longTerm, 'shield-outline', snapshot.franchise_rank, !!snapshot.franchise_rank_tied, open('franchise')),
-    rank('Starter Strength', 'link-outline', snapshot.starter_rank, !!snapshot.starter_rank_tied, open('starter')),
-    rank('Bench Strength', 'layers-outline', snapshot.bench_rank, !!snapshot.bench_rank_tied, open('bench')),
+    rank(TERMS.thisSeason, 'trophy-outline', colors.accent, snapshot.power_rank, !!snapshot.power_rank_tied, open('power')),
+    rank(TERMS.longTerm, 'shield-outline', colors.violet, snapshot.franchise_rank, !!snapshot.franchise_rank_tied, open('franchise')),
+    rank('Starter Strength', 'link-outline', colors.success, snapshot.starter_rank, !!snapshot.starter_rank_tied, open('starter')),
+    rank('Bench Strength', 'layers-outline', colors.opportunity, snapshot.bench_rank, !!snapshot.bench_rank_tied, open('bench')),
     {
       label: copy.label('averageAge', 'Avg Age'),
       icon: 'hourglass-outline',
+      iconColor: colors.textSecondary,
       value: snapshot.average_age != null ? snapshot.average_age.toFixed(1) : '—',
       note: snapshot.average_age != null && leagueAge ? `League avg ${leagueAge}` : null,
       onPress: open('age'),
@@ -154,7 +156,7 @@ export function DashboardTeamStats({
  */
 export function DashboardMore({ children }: { children?: React.ReactNode }) {
   return (
-    <CompactModule id="today.more" title="More" testID="dashboard-more" tone="muted" parts={[{ key: 'a', text: 'Quick actions, standings' }]}>
+    <CompactModule id="today.more" title="More" testID="dashboard-more" tone="muted" parts={[{ key: "a", text: "Also today, quick actions, standings" }]}>
       {children}
     </CompactModule>
   );

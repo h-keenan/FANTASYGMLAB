@@ -81,11 +81,11 @@ test('simRecapStoryActions: the finish button advances while recaps are queued a
   assert.equal(simRecapStoryActions(true, { onNext: 'next', onClose: 'close' }).finish, 'close');
 });
 
-test('result hero: one chip (outcome, margin, context), favourites line only with a win probability, standings move', () => {
+test('result hero: one chip (outcome, margin, context), favorites line only with a win probability, standings move', () => {
   const lost: any = { ...recap, standings: [{ rank: 3, rank_prev: 2, team_id: '9', is_you: true }], your_game: { ...recap.your_game, result: 'loss', your_pts: 93.3, opp_pts: 109.2, win_prob: 0.66 } };
   const h = simRecapHeroModel(lost, '9')!;
   assert.deepEqual(h.chip, { label: 'Upset loss \u00b7 \u221215.9', tone: 'warning' });
-  assert.equal(h.context, 'You were 66% favourites');
+  assert.equal(h.context, 'You were 66% favorites');
   assert.deepEqual(h.move, { text: '\u25bc to 3rd', tone: 'warning' });
   const w = simRecapHeroModel(recap, '9')!;
   assert.equal(w.chip.label, 'Win \u00b7 +18.7');

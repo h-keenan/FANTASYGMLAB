@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { createSingleFlight } from '../lib/latestRequest';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -12,6 +12,7 @@ import TeamAvatar from './TeamAvatar';
 import Button from './Button';
 import { IMPORT_STEP_ORDER, importStepProgress, importStepTitle, connectPlatformNotice, type ImportStepKey } from '../lib/connectFlow';
 import { ApiError, api, type EspnLeaguePreviewResponse, type YahooLeagueOption } from '../lib/api';
+import { OFFLINE_ERROR_MESSAGE } from '../lib/badDayCopy';
 import YahooConnectStep from './YahooConnectStep';
 import { yahooReasonMessage } from '../lib/yahooConnect';
 import { trackImport, trackUse } from '../lib/analytics';
@@ -54,6 +55,7 @@ export function platformHelpText(platform: ImportPlatform): string {
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 import Input from './Input';
+import LeagueWarmupProgress from './LeagueWarmupProgress';
 import { EspnLoginPanel, EspnLoginStatus } from './EspnLoginPanel';
 
 /**
@@ -94,6 +96,8 @@ export default function EspnLeagueImport({
   const [loginSaved, setLoginSaved] = useState(false);
   // The ID step comes first; the season step runs the lookup; the team step is the preview.
   const [formStep, setFormStep] = useState<'id' | 'season'>('id');
+  // A just-saved league the server is still warming: show the real progress (same as the Sleeper path) before opening it cold.
+  const [warming, setWarming] = useState<{ key: string; name: string } | null>(null);
 
   // Whether an ESPN login is already saved, so the user sees (and can remove) it.
   useEffect(() => {
@@ -127,7 +131,7 @@ export default function EspnLeagueImport({
       setPreview(result);
       if (!result.ok) setMessage(result.message);
     } catch (error) {
-      setMessage(error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.');
+      setMessage(error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE);
       trackImport('failed', platform, { reason: 'exception' });
     } finally {
       setBusy(false);
@@ -165,7 +169,7 @@ export default function EspnLeagueImport({
       setPreview(result);
       if (!result.ok) setMessage(result.message);
     } catch (error) {
-      setMessage(error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.');
+      setMessage(error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE);
       if (platform === 'espn') trackUse('league_import', 'failed', { props: { result: 'espn_error' } });
       trackImport('failed', platform, { reason: 'exception' });
     } finally {
@@ -188,6 +192,10 @@ export default function EspnLeagueImport({
       trackImport(result.ok ? 'completed' : 'failed', platform, { reason: result.ok ? '' : result.reason, leagueId: key });
       if (result.ok) {
         void noteRealLeagueConnected();
+        if (result.warming) {
+          setWarming({ key, name });
+          return;
+        }
         onSaved(key, name);
         return;
       }
@@ -197,11 +205,13 @@ export default function EspnLeagueImport({
       }
       setMessage(ESPN_SAVE_FAILURE_COPY[result.reason] ?? 'Could not save that league right now. Please try again in a moment.');
     } catch (error) {
-      setMessage(error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.');
+      setMessage(error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE);
     } finally {
       setBusy(false);
     }
   };
+
+  if (warming) return <LeagueWarmupProgress leagueId={warming.key} onDone={() => onSaved(warming.key, warming.name)} />;
 
   if (preview?.league) {
     const diagnostics = preview.diagnostics;
@@ -263,38 +273,35 @@ export default function EspnLeagueImport({
             </ScrollView>
           </>
         ) : null}
-        <View style={styles.featureCard}>
-          <AppText style={styles.featureText}>
-            <AppText style={styles.featureStrong}>Works for {copy.label} leagues: </AppText>
-            {available.map((item) => item.feature).join(', ')}.
-          </AppText>
-          <AppText style={styles.featureText}>
-            <AppText style={styles.featureStrong}>Not available for {copy.label} leagues yet: </AppText>
-            {unavailable.map((item) => item.feature).join(', ')}.
-          </AppText>
-        </View>
+        {available.length > 0 || unavailable.length > 0 ? (
+          <View style={styles.featureCard}>
+            {available.length > 0 ? (
+              <AppText style={styles.featureText}>
+                <AppText style={styles.featureStrong}>Works for {copy.label} leagues: </AppText>
+                {available.map((item) => item.feature).join(', ')}.
+              </AppText>
+            ) : null}
+            {unavailable.length > 0 ? (
+              <AppText style={styles.featureText}>
+                <AppText style={styles.featureStrong}>Not available for {copy.label} leagues: </AppText>
+                {unavailable.map((item) => item.feature).join(', ')}.
+              </AppText>
+            ) : null}
+          </View>
+        ) : null}
         {message ? <AppText style={styles.error}>{message}</AppText> : null}
         <View style={styles.actions}>
-          <PressableScale
-            style={styles.cancelButton}
+          <Button
+            label="Back"
+            variant="ghost"
             disabled={busy}
             onPress={() => {
               setPreview(null);
               setMessage(null);
               setRosterId('');
             }}
-          >
-            <AppText style={styles.cancelText}>Back</AppText>
-          </PressableScale>
-          {preview.ok ? (
-            <PressableScale
-              style={[styles.primaryButton, !rosterId && styles.primaryButtonDisabled]}
-              disabled={busy || !rosterId}
-              onPress={() => void save()}
-            >
-              {busy ? <ActivityIndicator size="small" color={colors.onAccent} /> : <AppText style={styles.primaryText}>Add league</AppText>}
-            </PressableScale>
-          ) : null}
+          />
+          {preview.ok ? <Button label="Add league" loading={busy} disabled={!rosterId} onPress={() => void save()} /> : null}
         </View>
       </View>
     );
@@ -313,9 +320,7 @@ export default function EspnLeagueImport({
           }}
         />
         <View style={styles.actions}>
-          <PressableScale style={styles.cancelButton} onPress={() => setCanConnect(false)}>
-            <AppText style={styles.cancelText}>Use a different league</AppText>
-          </PressableScale>
+          <Button label="Use a different league" variant="ghost" onPress={() => setCanConnect(false)} />
         </View>
       </View>
     );
@@ -327,9 +332,7 @@ export default function EspnLeagueImport({
         {message ? <AppText style={styles.error}>{message}</AppText> : null}
         <YahooConnectStep onPick={(league) => void pickYahooLeague(league)} disabled={busy} />
         <View style={styles.actions}>
-          <PressableScale style={styles.cancelButton} onPress={onCancel} disabled={busy}>
-            <AppText style={styles.cancelText}>Cancel</AppText>
-          </PressableScale>
+          <Button label="Cancel" variant="ghost" onPress={onCancel} disabled={busy} />
         </View>
       </View>
     );
@@ -364,9 +367,7 @@ export default function EspnLeagueImport({
         {message ? <AppText style={styles.error}>{message}</AppText> : null}
         <Button label="Next" onPress={goToSeason} />
         <View style={styles.actions}>
-          <PressableScale style={styles.cancelButton} onPress={onCancel}>
-            <AppText style={styles.cancelText}>Cancel</AppText>
-          </PressableScale>
+          <Button label="Cancel" variant="ghost" onPress={onCancel} />
         </View>
       </View>
     );
@@ -389,31 +390,24 @@ export default function EspnLeagueImport({
             <AppText key={step} style={styles.featureText}>{`${index + 1}. ${step}`}</AppText>
           ))}
           {onTrySample ? (
-            <PressableScale onPress={onTrySample} accessibilityRole="button" accessibilityLabel="Try a sample league">
-              <AppText style={styles.retryText}>Try a sample league</AppText>
-            </PressableScale>
+            <Button label="Try a sample league" variant="ghost" onPress={onTrySample} />
           ) : null}
         </View>
       ) : null}
       {isPrivate ? (
-        <PressableScale onPress={() => void findLeague()} disabled={busy} accessibilityRole="button" accessibilityLabel="Retry">
-          <AppText style={styles.retryText}>Try again</AppText>
-        </PressableScale>
+        <Button label="Try again" variant="ghost" onPress={() => void findLeague()} disabled={busy} accessibilityLabel="Retry" />
       ) : null}
       <View style={styles.actions}>
-        <PressableScale
-          style={styles.cancelButton}
+        <Button
+          label="Change league ID"
+          variant="ghost"
           onPress={() => {
             setFormStep('id');
             setMessage(null);
           }}
           disabled={busy}
-        >
-          <AppText style={styles.cancelText}>Change league ID</AppText>
-        </PressableScale>
-        <PressableScale style={styles.primaryButton} onPress={() => void findLeague()} disabled={busy}>
-          {busy ? <ActivityIndicator size="small" color={colors.onAccent} /> : <AppText style={styles.primaryText}>Find league</AppText>}
-        </PressableScale>
+        />
+        <Button label="Find league" loading={busy} onPress={() => void findLeague()} />
       </View>
     </View>
   );
@@ -468,20 +462,7 @@ function createStyles(colors: ThemeColors) {
     },
     featureText: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 19 },
     featureStrong: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary },
-    retryText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent, marginTop: spacing.sm },
-    error: { fontSize: FS.label, color: colors.warning, marginTop: spacing.sm, lineHeight: 18 },
+    error: { fontSize: FS.label, color: colors.danger, marginTop: spacing.sm, marginBottom: spacing.md, lineHeight: 18 },
     actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.md },
-    cancelButton: { paddingHorizontal: spacing.md, paddingVertical: 10 },
-    cancelText: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
-    primaryButton: {
-      backgroundColor: colors.accent,
-      paddingHorizontal: spacing.lg,
-      paddingVertical: 10,
-      borderRadius: radii.sm,
-      minWidth: 64,
-      alignItems: 'center',
-    },
-    primaryButtonDisabled: { opacity: 0.5 },
-    primaryText: { fontSize: FS.body, fontWeight: '700', color: colors.onAccent },
   });
 }

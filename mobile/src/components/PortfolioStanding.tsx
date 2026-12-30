@@ -1,5 +1,6 @@
 import InfoMark from './InfoMark';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import PositionBadge from './PositionBadge';
 import { rosterValueRankLabel } from '../lib/computedSurface';
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
@@ -440,7 +441,7 @@ function EspnLeaguesNote({
       <View style={styles.failedNoteIcon}><Icon name="info" size="sm" color={colors.textSecondary} /></View>
       <View style={styles.noteBody}>
         <AppText style={styles.failedNoteText}>
-          Portfolio isn&apos;t available for ESPN leagues yet. Open them from My Team instead.
+          Portfolio isn&apos;t available for ESPN leagues. Open them from My Team instead.
         </AppText>
         {leagues.map((league) => (
           <View key={league.league_id} style={styles.noteLeagueRow}>
@@ -612,12 +613,14 @@ function PortfolioLeagueCard({
           ) : null}
         </PressableScale>
         {topAsset ? (
+          <PlayerTap player={{ id: topAsset.player_id, name: topAsset.name ?? '', position: topAsset.position, team: topAsset.team, tier: topAsset.tier }}>
           <View style={styles.topAssetRow} testID="portfolio-top-asset">
             <PlayerAvatarSlot player={{ id: topAsset.player_id, name: topAsset.name ?? '', position: topAsset.position, team: topAsset.team, tier: topAsset.tier }} tier="row" />
             <AppText style={styles.topAssetKicker}>TOP ASSET</AppText>
             <AppText style={styles.topAssetName}>{topAsset.name}</AppText>
             {topAsset.position ? <PositionBadge position={topAsset.position} /> : null}
           </View>
+          </PlayerTap>
         ) : null}
         {signals.length > 0 ? (
           <View>
@@ -718,7 +721,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: 4,
       paddingHorizontal: spacing.sm,
-      paddingVertical: 4,
+      paddingVertical: spacing.xs,
       borderRadius: radii.pill,
       borderWidth: 1,
       borderColor: colors.glassBorder,

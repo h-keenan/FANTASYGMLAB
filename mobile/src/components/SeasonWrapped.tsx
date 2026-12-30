@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +13,8 @@ import Button from './Button';
 import PlayerAvatar from './PlayerAvatar';
 import { SheetCloseButton } from './SheetChrome';
 import { SheetModal } from './SwipeDismissSheet';
+import HoldWhileClosing from './HoldWhileClosing';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { CARD_WIDTH } from './ShareCardChrome';
 import WrappedShareCard, { WRAPPED_SHARE_HEIGHT } from './WrappedShareCard';
 import SeasonWrappedDeck from './SeasonWrappedDeck';
@@ -237,7 +240,7 @@ function CardBody({ card, colors, styles, onUnlock }: { card: WrappedCard; color
             {[1, Math.ceil(view.teams / 2), view.teams].map((r) => (
               <React.Fragment key={r}>
                 <Line x1={-6} x2={w + 6} y1={y(r)} y2={y(r)} stroke={colors.border} strokeDasharray="3 4" />
-                <SvgText x={-4} y={y(r) - 3} fontSize={9} fill={colors.textTertiary}>{r === 1 ? '1st' : `${r}th`}</SvgText>
+                <SvgText x={-4} y={y(r) - 3} fontSize={FS.caption} fill={colors.textTertiary}>{r === 1 ? '1st' : `${r}th`}</SvgText>
               </React.Fragment>
             ))}
             <Polyline points={pts} fill="none" stroke={colors.accent} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
@@ -325,7 +328,7 @@ function CardBody({ card, colors, styles, onUnlock }: { card: WrappedCard; color
     case 'persona':
       return (
         <View style={[styles.panel, styles.center]} testID="wrapped-persona">
-          <View style={styles.lockDisc}><Ionicons name={view.glyph === 'check' ? 'checkmark' : view.glyph === 'target' ? 'locate' : view.glyph === 'clock' ? 'time' : 'swap-horizontal'} size={26} color={colors.accent} /></View>
+          <View style={styles.glyphDisc}><Ionicons name={view.glyph === 'check' ? 'checkmark' : view.glyph === 'target' ? 'locate' : view.glyph === 'clock' ? 'time' : 'swap-horizontal'} size={26} color={colors.accent} /></View>
           <AppText style={styles.personaName}>{view.name}</AppText>
           {view.lines.map((l) => <AppText key={l} style={styles.muted}>{l}</AppText>)}
           {view.runnerUp ? <Chip label={view.runnerUp} tone="neutral" colors={colors} /> : null}
@@ -341,6 +344,9 @@ function LegacySeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wra
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [index, setIndex] = useState(0);
   const [sharing, setSharing] = useState(false);
+  const insets = useSafeAreaInsets();
+  // The tap zones stop where the footer starts (its height changes with the last card's actions), so they never cover a button.
+  const [footerH, setFooterH] = useState(90);
   const shareRef = useRef<View>(null);
   const last = deck.cards.length - 1;
   const card = deck.cards[Math.min(index, last)];
@@ -348,8 +354,7 @@ function LegacySeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wra
   const model = useMemo(() => wrappedShareModel(card, deck), [card, deck]);
   const go = (d: number) => setIndex((i) => Math.max(0, Math.min(last, i + d)));
   const onUnlock = () => {
-    onClose();
-    navigation.navigate('Paywall');
+    closeOverlaysThen(() => navigation.navigate('Paywall'));
   };
   const onShare = async () => {
     setSharing(true);
@@ -368,7 +373,7 @@ function LegacySeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wra
   };
   return (
     <SheetModal visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent overlayTitle="Season Wrapped">
-      <View style={styles.screen} testID="season-wrapped">
+      <View style={[styles.screen, { paddingTop: insets.top + spacing.sm }]} testID="season-wrapped">
         <View style={styles.top}>
           <View style={styles.segments}>
             {deck.cards.map((c, i) => (
@@ -387,9 +392,9 @@ function LegacySeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wra
             <CardBody card={card} colors={colors} styles={styles} onUnlock={onUnlock} />
           </View>
         </ScrollView>
-        <Pressable style={[styles.tap, { left: 0 }]} onPress={() => go(-1)} accessibilityLabel="Previous card" />
-        <Pressable style={[styles.tap, { right: 0 }]} onPress={() => go(1)} accessibilityLabel="Next card" />
-        <View style={styles.footer}>
+        <Pressable style={[styles.tap, { left: 0, top: insets.top + 56, bottom: footerH }]} onPress={() => go(-1)} accessibilityLabel="Previous card" />
+        <Pressable style={[styles.tap, { right: 0, top: insets.top + 56, bottom: footerH }]} onPress={() => go(1)} accessibilityLabel="Next card" />
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]} onLayout={(e) => setFooterH(e.nativeEvent.layout.height)}>
           {index === last && lastFooter ? <View style={{ gap: spacing.sm, marginBottom: spacing.sm }}>{lastFooter}</View> : null}
           {locked ? null : <Button label="Share this card" variant="secondary" onPress={onShare} loading={sharing} />}
         </View>
@@ -405,7 +410,8 @@ function LegacySeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wra
  */
 export function SeasonWrapped(props: { deck: WrappedDeck; visible: boolean; onClose: () => void; lastFooter?: React.ReactNode }) {
   const slides = useMemo(() => wrappedSlides(props.deck), [props.deck]);
-  if (slides) return props.visible ? <SeasonWrappedDeck deck={props.deck} slides={slides} onClose={props.onClose} /> : null;
+  // Held while its Modal dismisses, so the native dismissal is a real signal (components/HoldWhileClosing.tsx).
+  if (slides) return <HoldWhileClosing>{props.visible ? <SeasonWrappedDeck deck={props.deck} slides={slides} onClose={props.onClose} /> : null}</HoldWhileClosing>;
   return <LegacySeasonWrapped {...props} />;
 }
 
@@ -433,14 +439,14 @@ export function SeasonWrappedLauncher({ label, load, variant = 'secondary' }: { 
     <View style={{ gap: 4 }}>
       <Button label={label} variant={variant} onPress={open} loading={busy} />
       {note ? <AppText style={{ color: colors.textTertiary, fontSize: FS.caption }}>{note}</AppText> : null}
-      {deck ? <SeasonWrapped deck={deck} visible onClose={close} /> : null}
+      <HoldWhileClosing>{deck ? <SeasonWrapped deck={deck} visible onClose={close} /> : null}</HoldWhileClosing>
     </View>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: colors.background, paddingTop: 54 },
+    screen: { flex: 1, backgroundColor: colors.background },
     top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg },
     segments: { flex: 1, flexDirection: 'row', gap: 4 },
     segment: { flex: 1, height: 4, borderRadius: radii.pill },
@@ -448,11 +454,13 @@ function createStyles(colors: ThemeColors) {
     eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1.2, color: colors.textTertiary },
     title: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary, lineHeight: 40 },
     sub: { fontSize: FS.bodySm, color: colors.textSecondary },
-    tap: { position: 'absolute', top: 110, bottom: 90, width: '25%' },
-    footer: { padding: spacing.lg, paddingBottom: 34 },
+    tap: { position: 'absolute', width: '25%' },
+    footer: { padding: spacing.lg },
     panel: { backgroundColor: colors.sheetBacking, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.md },
     locked: { alignItems: 'center', borderColor: colors.premium },
-    lockDisc: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', },
+    // Rings and pill as on web (SeasonWrapped.tsx there): the lock in premium, the takeaway glyph in accent, grades in their own tone.
+    lockDisc: { width: 36, height: 36, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.premium, alignItems: 'center', justifyContent: 'center' },
+    glyphDisc: { width: 56, height: 56, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentMuted, alignItems: 'center', justifyContent: 'center' },
     proTag: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1.2, color: colors.premium },
     bar: { height: 8, borderRadius: radii.pill, backgroundColor: colors.backgroundElevated, alignSelf: 'stretch' },
     center: { alignItems: 'center', gap: spacing.sm },
@@ -470,9 +478,9 @@ function createStyles(colors: ThemeColors) {
     rowValue: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
     dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     dot: { width: 12, height: 12, borderRadius: radii.pill, borderWidth: 2, borderColor: colors.accent },
-    netPill: { textAlign: 'center', fontSize: FS.caption, fontWeight: '700', paddingVertical: 4, overflow: 'hidden' },
+    netPill: { textAlign: 'center', fontSize: FS.caption, fontWeight: '700', paddingVertical: spacing.xs, paddingHorizontal: spacing.md, borderRadius: radii.pill, backgroundColor: colors.glassInset, overflow: 'hidden' },
     track: { height: 8, borderRadius: radii.pill, backgroundColor: colors.backgroundElevated },
-    gradeDisc: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center' },
+    gradeDisc: { width: 68, height: 68, borderRadius: radii.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
     gradeLetter: { fontSize: FS.display, fontWeight: '800' },
     personaName: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
   });

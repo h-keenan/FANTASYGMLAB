@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import HoldWhileClosing from './HoldWhileClosing';
 import AppText from './AppText';
-import Button from './Button';
 import Delta from './Delta';
+import Button from './Button';
 import GlassCard from './GlassCard';
 import ListRow from './ListRow';
 import PlayerAvatar from './PlayerAvatar';
@@ -13,10 +14,11 @@ import { SimRaceBlock } from './SimArcParts';
 import { SimPlayerChip, SimProgressBar, SimSheet, SimTeamLink, simToneColor } from './SimGameParts';
 import { SimTeamLogo } from './SimTeamIdentity';
 import ToneBadge from './ToneBadge';
+import { simProjectionText } from '../lib/simProjection';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { bandSimNoRedTone, percentBand } from '../lib/verdictTone';
 import { simHeadshotId, type SimArc, type SimGamePlayer, type SimTransactionPlayer } from '../lib/simGame';
-import { simFeedOpenLabel, simFeedRowView, simFeedTarget, type SimArcModel, type SimChip, type SimFeedItem, type SimHeroModel, type SimMilestoneModel, type SimThisWeekModel } from '../lib/simHomeView';
+import { simStreakText, simFeedOpenLabel, simFeedRowView, simFeedTarget, type SimArcModel, type SimChip, type SimFeedItem, type SimHeroModel, type SimMilestoneModel, type SimThisWeekModel } from '../lib/simHomeView';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
 /** Fantasy Sim identity home (phase 1). Mirrors web-next components/SimHomeParts.tsx; the view models live in lib/simHomeView.ts. */
@@ -67,7 +69,7 @@ export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: (
         <AppText style={[styles.eyebrow, { color: colors.accent }]}>{model.eyebrow}</AppText>
         <AppText style={styles.heroName} accessibilityRole="header">{model.name}</AppText>
         <View style={styles.chips}>
-          {model.streak ? <Delta pill value={model.streak.signed} label={model.streak.signed > 0 ? 'W streak' : 'L streak'} testID="sim-hero-streak" /> : null}
+          {model.streak ? <View testID="sim-hero-streak"><ToneBadge label={simStreakText(model.streak.signed)} color={model.streak.signed > 0 ? colors.success : colors.warning} /></View> : null}
           {model.rankLabel ? <ToneBadge label={model.rankLabel} color={colors.accent} /> : null}
           {model.playoff ? <SimChipPill chip={model.playoff} /> : null}
         </View>
@@ -120,13 +122,13 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
             <SimTeamLogo name={youName} size="card" />
             <View style={styles.grow}>
               <AppText style={styles.sideName} numberOfLines={1}>You</AppText>
-              <AppText style={styles.caption}>{`proj ${(model.youProj ?? 0).toFixed(1)}`}</AppText>
+              <AppText style={styles.caption}>{`proj ${simProjectionText(model.youProj)}`}</AppText>
             </View>
           </View>
           <View style={[styles.side, styles.sideRight]}>
             <View style={[styles.grow, { alignItems: 'flex-end' }]}>
-              <AppText style={[styles.sideName, { textAlign: 'right' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{model.opponentName}</AppText>
-              <AppText style={styles.caption}>{`proj ${(model.oppProj ?? 0).toFixed(1)}`}</AppText>
+              <AppText style={[styles.sideName, { textAlign: 'right' }]}>{model.opponentName}</AppText>
+              <AppText style={styles.caption}>{`proj ${simProjectionText(model.oppProj)}`}</AppText>
             </View>
             <SimTeamLink teamId={model.opponentId} name={model.opponentName} size="card" hideName />
           </View>
@@ -220,7 +222,7 @@ export function SimFeedList({ items, names, onOpenPlayer, onOpenTeam, showWeek =
   return (
     <>
       {items.map((item, i) => <SimFeedRow key={item.id} item={item} names={names} onOpen={open} last={i === items.length - 1} showWeek={showWeek} />)}
-      {story ? <SimFeedSheet item={story} names={names} onOpenPlayer={onOpenPlayer} onClose={() => setStory(null)} /> : null}
+      <HoldWhileClosing>{story ? <SimFeedSheet item={story} names={names} onOpenPlayer={onOpenPlayer} onClose={() => setStory(null)} /> : null}</HoldWhileClosing>
     </>
   );
 }

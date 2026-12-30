@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
 import { Input, Select } from "@/components/Input";
 import { PillRow } from "@/components/PillRow";
 import { SimDraftGlyph } from "@/components/SimDraftGlyphs";
-import { SimPager, SimPlayerLine, useSimDebounced, useSimWide } from "@/components/SimGameParts";
+import { SimPlayerLine, useSimDebounced, useSimWide } from "@/components/SimGameParts";
 import { SkeletonRows } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { PLAYER_SEARCH_DEBOUNCE_MS } from "@/lib/leaguePlayerSearch";
@@ -25,6 +25,7 @@ import {
   type SimPlayerSort,
   type SimPosFilter,
 } from "@/lib/simGame";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 import { Icon } from "@/components/ui/Icon";
 
@@ -132,9 +133,14 @@ export function SimDraftBoard({
   const [total, setTotal] = useState(0);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
+  // A failed re-read or "Show more" keeps the rows on screen with a Retry strip (lib/loadState.ts); only a failed read for a
+  // filter that has no rows of its own yet is an error, so another filter's rows are never shown as this one's.
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const itemsFilterKey = useRef<string | null>(null);
   const wide = useSimWide();
   // A new page or filter starts at the top window again (the window is keyed to the filter).
-  const windowKey = [filter.page, filter.pos, filter.sort, filter.q, filter.status].join("|");
+  // One "Show more" control: it reveals rows already loaded, then loads the next page and appends it.
+  const windowKey = [filter.pos, filter.sort, filter.q, filter.status].join("|");
   const [win, setWin] = useState({ key: windowKey, n: SIM_WINDOW_STEP });
   const visible = win.key === windowKey ? win.n : SIM_WINDOW_STEP;
   const setVisible = (update: (n: number) => number) => setWin({ key: windowKey, n: update(visible) });
@@ -145,19 +151,44 @@ export function SimDraftBoard({
 
   const query = useMemo(() => simFilterQuery({ ...filter, status: "available" }), [filter]);
 
+  // A new filter, sort, search or page shows the loading state (the old rows dim) instead of sitting there as if it had answered.
+  const lastQuery = useRef(query);
+  const lastRefresh = useRef(`${refreshKey}|${attempt}`);
   useEffect(() => {
     const controller = new AbortController();
+    const changed = lastQuery.current !== query;
+    lastQuery.current = query;
+    if (changed) setState("loading");
+    const refreshed = lastRefresh.current !== `${refreshKey}|${attempt}`;
+    lastRefresh.current = `${refreshKey}|${attempt}`;
+    if (refreshed && filter.page > 1) {
+      // A pick / add / retry: start again from the first page so the rows already shown are not stale.
+      dispatch({ type: "page", value: 1 });
+      return undefined;
+    }
+    setRefreshFailed(false);
     api
       .getSimGamePlayers(gameId, query, controller.signal)
       .then((body) => {
         if (controller.signal.aborted) return;
-        setItems(body.items ?? []);
+        const got = body.items ?? [];
+        setItems((prev) => {
+          if (filter.page <= 1) return got;
+          const seen = new Set(prev.map((p) => p.id));
+          return [...prev, ...got.filter((p) => !seen.has(p.id))];
+        });
         setTotal(body.total ?? 0);
+        // Only a read that put rows on screen counts as something to keep (an empty answer has nothing to protect).
+        itemsFilterKey.current = got.length > 0 || filter.page > 1 ? windowKey : null;
         setState("ready");
-        onItems?.(body.items ?? []);
+        onItems?.(got);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setState("error");
+        if (controller.signal.aborted) return;
+        if (itemsFilterKey.current === windowKey) {
+          setRefreshFailed(true);
+          setState("ready");
+        } else setState("error");
       });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -209,25 +240,28 @@ export function SimDraftBoard({
         <EmptyState title="No players left that match" subtitle="Try a different search or filter." />
       ) : (
         <div className="flex flex-col" style={{ opacity: state === "loading" ? 0.6 : 1 }}>
+          {refreshFailed ? <RefreshFailedStrip onRetry={() => setAttempt((n) => n + 1)} /> : null}
           <p className="text-xs pb-1" style={{ color: "var(--color-text-muted)" }} aria-live="polite">
             {total} player{total === 1 ? "" : "s"} left
           </p>
           {rows.shown.map((player) => (
             <SimDraftRow key={player.id} player={player} suppressBadges={suppressed} onOpen={onOpen} week={week} drafted={draftedIds?.includes(player.id)} actions={actions ? actions(player) : null} chipsExtra={chipsExtra ? chipsExtra(player) : undefined} />
           ))}
-          {rows.remaining > 0 ? (
+          {rows.remaining > 0 || filter.page < simPageCount(total, SIM_PAGE_SIZE) ? (
             <button
               type="button"
               className="tap-link self-center text-sm font-bold"
               style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
-              onClick={() => setVisible((n) => n + SIM_WINDOW_STEP)}
+              onClick={() => {
+                if (rows.remaining <= 0) dispatch({ type: "page", value: filter.page + 1 });
+                setVisible((n) => n + SIM_WINDOW_STEP);
+              }}
             >
-              Show {Math.min(SIM_WINDOW_STEP, rows.remaining)} more on this page ({rows.remaining} left)
+              {`Show more (${Math.max(0, total - Math.min(wide ? items.length : visible, items.length))} left)`}
             </button>
           ) : null}
         </div>
       )}
-      <SimPager page={filter.page} pages={simPageCount(total, SIM_PAGE_SIZE)} onPage={(page) => dispatch({ type: "page", value: page })} />
     </section>
   );
 }
