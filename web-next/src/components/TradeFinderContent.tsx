@@ -176,6 +176,11 @@ function RosterPickRow({
   );
 }
 
+/** The exact search an answer belongs to. */
+function finderSearchKey(playerIds: Set<string>, pickIds: Set<string>, scope: string, strategy: string, lens: string): string {
+  return [[...playerIds].join(","), [...pickIds].join(","), scope, strategy, lens].join("|");
+}
+
 export function TradeFinderContent({
   leagueId,
   leagueName,
@@ -240,13 +245,17 @@ export function TradeFinderContent({
 
   // An answer only applies to the exact search it was asked about: any change to the selection, the return scope, the stance or the
   // lens retires the outstanding request, so a slow answer for the old search never lands under the new one.
+  // The auto search (a "Find trades" link) starts in the same tick its stance lands, so it runs one render before the key on screen
+  // catches up: the request carries its own key, and only a key that differs from it retires it.
   const searchGate = useLatestGate();
-  const searchKey = [Array.from(selectedIds).join(","), Array.from(selectedPickIds).join(","), returnScope, strategy, lens].join("|");
+  const searchKey = finderSearchKey(selectedIds, selectedPickIds, returnScope, strategy, lens);
+  const [runningKey, setRunningKey] = useState("");
   useEffect(() => {
+    if (runningKey === searchKey) return;
     searchGate.cancel();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the retired request will never clear this itself
     setSearching(false);
-  }, [searchGate, searchKey]);
+  }, [searchGate, searchKey, runningKey]);
   // Ideas are scored under one lens: a new lens drops them (the selection, which is by id, stays).
   const [ideasLens, setIdeasLens] = useState(lens);
   if (ideasLens !== lens) {
@@ -259,6 +268,7 @@ export function TradeFinderContent({
   const runSearch = useCallback(
     async (playerIds: Set<string>, pickIds: Set<string>, scope: "any" | "picks" | "players", strategyKey: string) => {
       const isCurrent = searchGate.begin();
+      setRunningKey(finderSearchKey(playerIds, pickIds, scope, strategyKey, lens));
       setSearchError(null);
       setSearching(true);
       try {

@@ -119,6 +119,14 @@ describe("Trade Analyzer: what the person built survives what changes under it",
     expect(vi.mocked(api.postTradeAnalyzer).mock.calls[0][1]).toMatchObject({ lens: "Non-Dynasty", receivePlayerIds: ["a2"] });
   });
 
+  it("rosters that did not load never read as players who left", () => {
+    const { rerender } = render(ui());
+    addReceive("Alpha Two");
+    rerender(ui({ lens: "Non-Dynasty", rankings: [...RANKINGS], rosters: [] }));
+    expect(screen.getByRole("button", { name: "Remove Alpha Two" })).toBeInTheDocument();
+    expect(screen.queryByTestId("held-note")).not.toBeInTheDocument();
+  });
+
   it("a player who left the partner's roster in the new read is taken out and named", () => {
     const { rerender } = render(ui());
     fireEvent.change(screen.getByLabelText("Trading with"), { target: { value: "2" } });

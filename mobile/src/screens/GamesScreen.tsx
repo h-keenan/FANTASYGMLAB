@@ -132,30 +132,40 @@ function ReasonState({ reason, navigation }: { reason: string; navigation: Props
 }
 
 function SeasonSim({ leagueId, colors, styles, navigation, refreshRef }: Shared) {
-  const [data, setData] = useState<GamesSeasonSimResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // What is held belongs to one league and lens: another league's or lens's odds are never shown under this one (a new key reads as loading).
+  const [held, setHeld] = useState<{ key: string; data: GamesSeasonSimResponse } | null>(null);
+  const [heldError, setHeldError] = useState<{ key: string; message: string } | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const { lens, lensReady } = useValuationLens(leagueId);
-  // Pull to refresh re-reads quietly: the simulation on screen stays until the new answer lands (or the read fails).
-  refreshRef.current = () =>
-    api.getGamesSeasonSim(leagueId, { lens }).then((next) => { setError(null); setData(next); }, (err) => setError(toUserErrorMessage(err, 'Could not refresh the simulator.')));
+  const gate = useLatestGate();
+  const key = `${leagueId}|${lens}`;
+  const data = held?.key === key ? held.data : null;
+  const error = heldError?.key === key ? heldError.message : null;
+  // Pull to refresh re-reads quietly: the simulation on screen stays until the new answer lands (or the read fails). A newer read retires this one's answer.
+  refreshRef.current = () => {
+    const isCurrent = gate.begin();
+    return api.getGamesSeasonSim(leagueId, { lens }).then(
+      (next) => { if (isCurrent()) { setHeldError(null); setHeld({ key, data: next }); } },
+      (err) => { if (isCurrent()) setHeldError({ key, message: toUserErrorMessage(err, 'Could not refresh the simulator.') }); },
+    );
+  };
 
   useEffect(() => {
     if (!lensReady) return undefined;
-    let cancelled = false;
-    setError(null);
+    const isCurrent = gate.begin();
+    setHeldError(null);
     api
       .getGamesSeasonSim(leagueId, { lens })
       .then((result) => {
-        if (!cancelled) setData(result);
+        if (isCurrent()) setHeld({ key, data: result });
       })
       .catch((err) => {
-        if (!cancelled) setError(toUserErrorMessage(err, 'Could not load the simulator.'));
+        if (isCurrent()) setHeldError({ key, message: toUserErrorMessage(err, 'Could not load the simulator.') });
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [leagueId, lens, lensReady, reloadToken]);
+    return () => gate.cancel();
+    // `key` is leagueId + lens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leagueId, lens, lensReady, reloadToken, gate]);
 
   if (error && !data) return <ErrorState title="Couldn't load the simulator" message={error} onRetry={() => setReloadToken((n) => n + 1)} />;
   if (!data) return <SkeletonPage label="Games" layout="cards" family="league" />;
@@ -198,7 +208,7 @@ function SeasonSim({ leagueId, colors, styles, navigation, refreshRef }: Shared)
         {!titleAvailable ? ` ${titleOddsUnavailableMessage(data.title_odds?.reason)}` : ''}
       </AppText>
 
-      <WhatIf leagueId={leagueId} lens={lens} data={data} colors={colors} styles={styles} navigation={navigation} />
+      <WhatIf key={key} leagueId={leagueId} lens={lens} data={data} colors={colors} styles={styles} navigation={navigation} />
 
       <SectionHeading title="League playoff odds" caption="Same simulation for every team." />
       <GlassCard open style={styles.card2}>
@@ -231,6 +241,7 @@ function WhatIf({ leagueId, lens, data, colors, styles }: Omit<Shared, 'refreshR
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<GamesWhatIfResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const runGate = useLatestGate();
 
   const rosterIds = useMemo(() => new Set(data.roster.map((p) => p.player_id)), [data.roster]);
 
@@ -245,9 +256,11 @@ function WhatIf({ leagueId, lens, data, colors, styles }: Omit<Shared, 'refreshR
 
   // A result belongs to the exact drop/add set it was run for: any change clears it, never leaving old odds beside a new set.
   useEffect(() => {
+    runGate.cancel();
     setResult(null);
     setError(null);
-  }, [drops, adds]);
+    setRunning(false);
+  }, [drops, adds, runGate]);
 
   if (!data.is_premium) {
     return (
@@ -268,13 +281,14 @@ function WhatIf({ leagueId, lens, data, colors, styles }: Omit<Shared, 'refreshR
     );
 
   const run = () => {
+    const isCurrent = runGate.begin();
     setRunning(true);
     setError(null);
     api
       .postGamesWhatIf(leagueId, { add: adds.map((p) => p.player_id), drop: drops }, { lens })
-      .then(setResult)
-      .catch((err) => setError(toUserErrorMessage(err, 'Could not run the what-if.')))
-      .finally(() => setRunning(false));
+      .then((response) => { if (isCurrent()) setResult(response); })
+      .catch((err) => { if (isCurrent()) setError(toUserErrorMessage(err, 'Could not run the what-if.')); })
+      .finally(() => { if (isCurrent()) setRunning(false); });
   };
 
   const change = result?.change;

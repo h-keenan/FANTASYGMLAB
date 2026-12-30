@@ -584,6 +584,7 @@ export function TradeAnalyzerContent({
   multiPrefill,
   picksUnread = false,
   refreshNotice,
+  onHeldPlayerIds,
 }: {
   leagueId: string;
   leagueName: string;
@@ -610,6 +611,8 @@ export function TradeAnalyzerContent({
   picksUnread?: boolean;
   /** The "could not refresh" strip the page shows while the last good read stays on screen. */
   refreshNotice?: ReactNode;
+  /** Tells the page who is in the trade, so a re-read also asks for held players ranked below the top window. */
+  onHeldPlayerIds?: (ids: string[]) => void;
 }) {
   const reasonMessage = myRoster.reason ? tradeAnalyzerReasonMessage(myRoster.reason) : null;
   const myRosterId = String((myRoster.roster?.roster_id as string | number | undefined) ?? "");
@@ -673,7 +676,8 @@ export function TradeAnalyzerContent({
   const [seenRead, setSeenRead] = useState({ rankings, picks, lens });
   if (seenRead.rankings !== rankings || seenRead.picks !== picks || seenRead.lens !== lens) {
     setSeenRead({ rankings, picks, lens });
-    const otherIds = new Set(otherTeams.flatMap((team) => [...team.playerIds]));
+    // No other team in the read means the rosters did not load: who holds whom is unknown, so nothing is called "gone".
+    const otherIds = new Set(otherTeams.length > 0 ? otherTeams.flatMap((team) => [...team.playerIds]) : receivePlayers.map((p) => p.player_id));
     const remap = remapHeldAssets(
       { send: sendPlayers, receive: receivePlayers, sendPicks, receivePicks },
       { players: rankings, picks: picksUnread ? null : picks, myPlayerIds: myRosterIds, otherPlayerIds: otherIds, myRosterId },
@@ -690,8 +694,12 @@ export function TradeAnalyzerContent({
       setReceivePicks(remap.held.receivePicks);
     }
     if (remap.changed || seenRead.lens !== lens) clearVerdict();
-    setHeldNote(heldAssetsLine(remap));
+    setHeldNote(heldAssetsLine({ ...remap, repriced: remap.repriced && verdict !== null }));
   }
+
+  useEffect(() => {
+    onHeldPlayerIds?.([...sendPlayers, ...receivePlayers].map((p) => p.player_id));
+  }, [onHeldPlayerIds, sendPlayers, receivePlayers]);
 
   // Two teams (this builder) or a 3 to 6 team trade (MultiTeamTradeContent).
   // Imported (ESPN, MFL, ...) leagues only get the two team Analyzer.

@@ -71,6 +71,9 @@ type Panel = "clock" | "board" | "queue" | "recap";
  * turn; at zero, and while AUTO DRAFT is on, your queue goes first and then your chosen mode picks. A
  * pick resolves every AI pick up to your next turn in one call.
  */
+/** Automatic tries after a failed queue save (a new edit starts over). */
+const QUEUE_SAVE_RETRIES = 2;
+
 export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (recap: SimDraftRecap | null) => void }) {
   const { gameId, game, call } = ctx;
   const wide = useSimWide();
@@ -98,6 +101,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const [fullBoard, setFullBoard] = useState(false);
   const queueLoaded = useRef(false);
   const [queueSaveTry, setQueueSaveTry] = useState(0);
+  const queueSaveFails = useRef({ key: "", count: 0 });
   // The queue as last saved (or read from the server), and the queue on screen: a refetch must not overwrite edits not yet saved.
   const saved = useRef<string>("");
   const queueNow = useRef<string[]>([]);
@@ -173,7 +177,11 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       // Saved only once the server says so: a failed save is tried again, so auto-pick never drafts from an older queue than the one shown.
       void call(() => api.putSimDraftQueue(gameId, queue.ids)).then((body) => {
         if (body) saved.current = key;
-        else retryTimer = setTimeout(() => setQueueSaveTry((n) => n + 1), 4000);
+        // Tried again a few times only: each failure is announced, and a refusal (the draft moved on) would never succeed.
+        else if (queueSaveFails.current.key !== key || queueSaveFails.current.count < QUEUE_SAVE_RETRIES) {
+          queueSaveFails.current = { key, count: queueSaveFails.current.key === key ? queueSaveFails.current.count + 1 : 1 };
+          retryTimer = setTimeout(() => setQueueSaveTry((n) => n + 1), 4000);
+        }
       });
     }, 500);
     return () => {

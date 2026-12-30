@@ -103,7 +103,11 @@ export function createStanceStore<S extends string, T extends string>(deps: Stan
       // Only undo our own pick; a newer one stays.
       if (picks.get(leagueId) === token) {
         if (previous) entries.set(leagueId, previous);
-        else entries.delete(leagueId);
+        else {
+          // Nothing was known before this pick (it was made before the first read landed): the stance is unknown again, so mark it failed and let the retry offer show.
+          entries.delete(leagueId);
+          failedAt.set(leagueId, now());
+        }
         emit();
       }
       for (const listener of [...failListeners]) listener(leagueId);

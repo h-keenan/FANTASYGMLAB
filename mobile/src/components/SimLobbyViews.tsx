@@ -126,7 +126,7 @@ export function SimLobbyHubView({ onOpen, onCreate }: { onOpen: (code: string) =
           <Button label="Find league" variant="secondary" disabled={!lobbyCodeReady(code)} onPress={() => onOpen(lobbyNormalizeCode(code))} />
         </View>
       </Surface>
-      <SegmentedControl options={LOBBY_TABS} active={tab} onChange={(key) => { setLobbies(null); setTab(key); }} />
+      <SegmentedControl options={LOBBY_TABS} active={tab} onChange={(key) => { setLobbies(null); setError(null); setTab(key); }} />
       {error ? (
         <ErrorState compact message={error} onRetry={() => { setError(null); setLobbies(null); setAttempt((n) => n + 1); }} />
       ) : lobbies === null ? (

@@ -58,6 +58,7 @@ import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { valueEdgeBandColor } from '../lib/valueBandColor';
 import ErrorState from '../components/ErrorState';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
+import StanceUnreadStrip from '../components/StanceUnreadStrip';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 // Prop-driven now (TradesScreen owns the single `Trades` route and hosts
@@ -465,6 +466,8 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
             // Past the league's trade deadline Trade Finder stops searching
             // for in-season trades (GET .../my-team's additive trade_window).
             setRosterNotice(result.trade_window.message || 'Trade deadline has passed; trades reopen after the season.');
+            // This key's answer holds no roster: an earlier lens's players must not stay in state under it.
+            setRoster([]);
             loadedFor.current = key;
             setLoadedKey(key);
           } else {
@@ -662,6 +665,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
         ListHeaderComponent={
           <View>
         {rosterError ? <RefreshFailedStrip onRetry={() => setRosterReloadToken((n) => n + 1)} /> : null}
+        <StanceUnreadStrip leagueId={leagueId} />
         {roster.length > 0 && selectionCount === 0 ? <AppText style={styles.hint}>Select players or picks to start.</AppText> : null}
         {roster.length === 0 ? (
           <EmptyState icon="people-outline" title="No roster found" subtitle={EMPTY_COPY.tradeFinderNoRoster} />

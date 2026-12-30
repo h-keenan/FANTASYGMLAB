@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { useValuationLens } from "@/context/ValuationLensContext";
@@ -70,6 +70,9 @@ interface GmPlanData {
 
 function GmPlanLoader({ leagueId, leagueName, lens, tabParam }: { leagueId: string; leagueName: string; lens: string; tabParam: string | null }) {
   // The league is the subject and the lens a "read again": the plan stays on screen while the new values load.
+  // The person's own choices (team direction, watchlist) keep their last good read for this league: a re-read that fails never shows
+  // them as "nothing chosen".
+  const lastOwn = useRef<{ leagueId: string; teamStance: TeamStanceResponse | null; targets: GmTargetsResponse | null } | null>(null);
   const load = useRefreshableLoad<GmPlanData>(
     async () => {
       // Revision 20 (2026-10-18): GM Plan absorbed Team Situation (stance + Protected Players) and Watchlist (the Watching list)
@@ -85,11 +88,14 @@ function GmPlanLoader({ leagueId, leagueName, lens, tabParam }: { leagueId: stri
         api.getMyTeamNeeds(leagueId, lens).catch(() => null),
         api.getLeaguePlayoffOdds(leagueId, lens).catch(() => null),
       ]);
+      const before = lastOwn.current?.leagueId === leagueId ? lastOwn.current : null;
+      const own = { leagueId, teamStance: teamStance ?? before?.teamStance ?? null, targets: targets ?? before?.targets ?? null };
+      lastOwn.current = own;
       return {
         gmPlan,
         myTeam,
-        teamStance,
-        targets,
+        teamStance: own.teamStance,
+        targets: own.targets,
         rankings,
         teamRankings: teamRankings?.teams ?? null,
         oddsTeams: odds?.teams ?? null,
@@ -105,6 +111,7 @@ function GmPlanLoader({ leagueId, leagueName, lens, tabParam }: { leagueId: stri
   if (load.state.status === "error") return <ErrorState message={load.state.message} onRetry={load.retry} />;
 
   const { gmPlan, myTeam, teamStance, targets, rankings, teamRankings, oddsTeams, needsModel } = load.state.data;
+  const ownUnread = !teamStance || !targets;
   const rosterId = myTeam.roster_id;
   const snapshot = buildPlanSnapshot(
     teamRankings?.find((team) => team.roster_id === rosterId) ?? null,
@@ -114,12 +121,14 @@ function GmPlanLoader({ leagueId, leagueName, lens, tabParam }: { leagueId: stri
 
   return (
     <>
-      {load.state.refreshFailed ? (
+      {load.state.refreshFailed || ownUnread ? (
         <div className="px-4 pt-2">
-          <RefreshFailedStrip onRetry={load.retry} />
+          <RefreshFailedStrip onRetry={load.retry} text={load.state.refreshFailed ? undefined : "Couldn't load your team direction or watchlist."} />
         </div>
       ) : null}
+      {/* Remounts once the person's choices do load, because the page edits its own copy of them. */}
       <GmPlanContent
+        key={ownUnread ? "partial" : "full"}
         snapshot={snapshot}
         initialTab={isGmPlanTab(tabParam) ? tabParam : undefined}
         leagueId={leagueId}

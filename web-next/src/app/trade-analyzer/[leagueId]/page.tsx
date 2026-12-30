@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { useValuationLens, type ValuationLens } from "@/context/ValuationLensContext";
@@ -124,6 +124,13 @@ function TradeAnalyzerLoader({
 }) {
   // The subject is the league: a lens change is a "read again" (tick), so the trade being built stays on screen while the values
   // are read again. The loaded data says which lens it was read under, and the builder re-maps what it holds by id when it lands.
+  // Who is in the trade right now, so a re-read values a held player ranked below the top window too.
+  const heldIds = useRef<string[]>([]);
+  const onHeldPlayerIds = useCallback((ids: string[]) => {
+    heldIds.current = ids;
+  }, []);
+  // A re-read whose rosters fail keeps the last good ones for this league: the partner list never vanishes under a trade.
+  const lastRosters = useRef<{ leagueId: string; rosters: LoadedData["rosters"] } | null>(null);
   const load = useRefreshableLoad<LoadedData>(
     async (signal) => {
       const [myRoster, rankingsResult, picksResult, rostersResult, teamProfilesResult, idpResult] = await Promise.all([
@@ -134,20 +141,21 @@ function TradeAnalyzerLoader({
         // imports) - same graceful-empty fallback mobile's own screen uses,
         // so a roster-browse list with no picks never blocks the page.
         api.getLeagueDraftPicks(leagueId, lens, signal).catch(() => ({ ok: true as const, picks: [], reason: "unavailable" })),
-        api.getLeagueRosters(leagueId).catch(() => ({ ok: true as const, rosters: [] })),
+        api.getLeagueRosters(leagueId).catch(() => null),
         api.getLeagueTeamProfiles(leagueId).catch(() => ({ ok: true as const, profiles: {} })),
         // IDP leagues only (`idp: false` otherwise); a failure leaves offense untouched.
         api.getLeagueIdpValues(leagueId, { includeBelow: true }).catch(() => null),
       ]);
       // Ids that arrive via URL (quick-add, bridge, offer prefill) may be ranked below the window.
-      const extras = await fetchMissingPlayersById(leagueId, lens, urlPlayerIds, rankingsResult.players);
+      const extras = await fetchMissingPlayersById(leagueId, lens, [...urlPlayerIds, ...heldIds.current], rankingsResult.players);
+      if (rostersResult) lastRosters.current = { leagueId, rosters: rostersResult.rosters };
       return {
         lens,
         myRoster,
         rankings: [...mergeSearchMatches(rankingsResult.players, extras), ...idpTradePoolPlayers(idpResult)],
         picks: picksResult.picks,
         picksUnread: Boolean(picksResult.reason),
-        rosters: rostersResult.rosters,
+        rosters: rostersResult?.rosters ?? (lastRosters.current?.leagueId === leagueId ? lastRosters.current.rosters : []),
         teamProfiles: teamProfilesResult.profiles,
       };
     },
@@ -178,6 +186,7 @@ function TradeAnalyzerLoader({
         offerPrefill={offerPrefill}
         multiPrefill={multiPrefill}
         lens={data.lens}
+        onHeldPlayerIds={onHeldPlayerIds}
         refreshNotice={load.state.refreshFailed ? <RefreshFailedStrip onRetry={load.retry} /> : null}
       />
   );

@@ -110,6 +110,8 @@ interface Props {
   navigation: TradeHubNavigation;
   /** GM Plan "View details": the idea whose package holds this player opens highlighted. */
   highlightPlayerId?: string;
+  /** The navigation that opened the tab: a repeat open of the same idea scrolls to it again. */
+  presetToken?: unknown;
 }
 
 /**
@@ -121,7 +123,7 @@ const IDEAS_FRESH_MS = 3 * 60_000;
 
 const DEADLINE_PASSED_MESSAGE = 'Trade deadline has passed; trades reopen after the season.';
 
-export default function TradeHubScreen({ leagueId, leagueName, navigation, highlightPlayerId }: Props) {
+export default function TradeHubScreen({ leagueId, leagueName, navigation, highlightPlayerId, presetToken }: Props) {
   const orbClearance = useOrbClearance();
 
   const { colors } = useThemeMode();
@@ -374,7 +376,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation, highl
     if (highlightIndex < 0) return;
     const timer = setTimeout(() => listRef.current?.scrollToIndex({ index: highlightIndex, viewPosition: 0.15, animated: true }), 350);
     return () => clearTimeout(timer);
-  }, [highlightIndex]);
+  }, [highlightIndex, presetToken]);
   // Opened for one idea (Today, the deadline card, GM Plan) that the board no longer holds: say so, show the board.
   const ideaNotFound = Boolean(
     highlightPlayerId && isForYou && ideas && !loading && !error && !notReadyReason && !ideas.some((idea) => tradeIdeaInvolvesPlayer(idea, highlightPlayerId)),

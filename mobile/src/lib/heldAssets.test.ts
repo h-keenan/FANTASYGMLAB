@@ -96,3 +96,25 @@ test('a partner change takes out receive assets the new partner does not have', 
   assert.equal(partnerChangeLine(r.dropped, 'Team Two'), "Taken out of this trade because they are not on Team Two's roster: Py, Pick k2.");
   assert.equal(dropAssetsNotOnPartner(held, '', new Set()).held, held);
 });
+
+test('a value-only move is reported as repriced and says plainly that the grade was cleared', () => {
+  const result = remapHeldAssets(
+    { send: [player('a', 10)], receive: [], sendPicks: [], receivePicks: [] },
+    { players: [player('a', 99)], picks: [], myPlayerIds: new Set(['a']), otherPlayerIds: new Set() },
+    (x, y) => (x as { score: number }).score === (y as { score: number }).score,
+  );
+  assert.equal(result.changed, true);
+  assert.equal(result.repriced, true);
+  assert.deepEqual(result.dropped, []);
+  assert.match(heldAssetsLine(result), /Values moved .* Grade the trade again\./);
+});
+
+test('an unchanged re-read is not repriced and says nothing', () => {
+  const a = player('a', 10);
+  const result = remapHeldAssets(
+    { send: [a], receive: [], sendPicks: [], receivePicks: [] },
+    { players: [a], picks: [], myPlayerIds: new Set(['a']), otherPlayerIds: new Set() },
+  );
+  assert.equal(result.repriced, false);
+  assert.equal(heldAssetsLine(result), '');
+});

@@ -511,6 +511,18 @@ describe("TradeFinderContent", () => {
       expect(screen.getByText("Rival GM")).toBeInTheDocument();
     });
 
+    it("keeps the link's search when the answer takes longer than the team direction to settle on screen", async () => {
+      vi.mocked(api.getTeamStance).mockResolvedValue({ ok: true, stance: "competing", strategy: "contender" });
+      let answer: (value: Awaited<ReturnType<typeof api.getTradeFinderIdeas>>) => void = () => undefined;
+      vi.mocked(api.getTradeFinderIdeas).mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+
+      render(<TradeFinderContent leagueId="123" leagueName="Dynasty Overlords" myTeam={myTeam({})} initialPlayerId="p2" />);
+      await act(async () => {});
+      await act(async () => answer({ ok: true, ideas: [idea({})], reason: "", is_premium: true, upsell: null }));
+
+      expect(screen.getByText("Rival GM")).toBeInTheDocument();
+    });
+
     it("shows the Pro upsell for a Free caller, same as a manual search", async () => {
       vi.mocked(api.getTradeFinderIdeas).mockResolvedValue({
         ok: true,
