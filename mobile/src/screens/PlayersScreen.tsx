@@ -527,6 +527,33 @@ export default function PlayersScreen({ route, navigation }: Props) {
     />
   );
 
+  const picksModule = picks.length > 0 ? (
+          <CompactModule
+            id="players.picks"
+            title="Draft picks"
+            testID="players-picks"
+            parts={picksSummaryParts(picks.map((pick) => ({ label: pick.label, season: pick.season ?? null, score: pick.score ?? null })))}
+          >
+            <PickGroupList
+              picks={picks}
+              renderPick={(pick, isLast) => (
+                <DraftPickAssetRow
+                  pickId={pick.pick_id}
+                  round={pick.round}
+                  label={pick.label}
+                  projectedRange={pick.projected_pick_range}
+                  pickTier={pick.pick_tier}
+                  contextLine={pickProvenance(pick, { showOwner: true })}
+                  trailingValue={pick.score != null ? String(Math.round(pick.score)) : '—'}
+                  showChevron
+                  onPress={() => navigation.navigate('PickDetail', { pick, leagueId, leagueName })}
+                  showDivider={!isLast}
+                />
+              )}
+            />
+          </CompactModule>
+  ) : null;
+
   return (
     <View style={[styles.container, { paddingTop: headerHeight }]}>
       <GridBackground />
@@ -534,6 +561,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
       {tab === 'prospects' ? (
         <ScrollView {...FOOTER_SCROLL} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.prospectsContent, { paddingBottom: orbClearance }]}>
           <CollegeScoutingPanel leading={viewSelect} lens={scoutingLens} />
+          {picksModule}
         </ScrollView>
       ) : (
       <>
@@ -587,35 +615,11 @@ export default function PlayersScreen({ route, navigation }: Props) {
           renderItem={renderPlayerItem}
           ListFooterComponent={
             <>
-            {picks.length > 0 ? (
-              <CompactModule
-                id="players.picks"
-                title="Draft picks"
-                testID="players-picks"
-                parts={picksSummaryParts(picks.map((pick) => ({ label: pick.label, season: pick.season ?? null, score: pick.score ?? null })))}
-              >
-                <PickGroupList
-                  picks={picks}
-                  renderPick={(pick, isLast) => (
-                    <DraftPickAssetRow
-                      pickId={pick.pick_id}
-                      round={pick.round}
-                      label={pick.label}
-                      projectedRange={pick.projected_pick_range}
-                      pickTier={pick.pick_tier}
-                      contextLine={pickProvenance(pick, { showOwner: true })}
-                      trailingValue={pick.score != null ? String(Math.round(pick.score)) : '—'}
-                      showChevron
-                      onPress={() => navigation.navigate('PickDetail', { pick, leagueId, leagueName })}
-                      showDivider={!isLast}
-                    />
-                  )}
-                />
-              </CompactModule>
-            ) : null}
+            {picksModule}
             {sortedPlayers.length > 0 ? (
               <>
                 {idpSelected ? <AppText style={styles.idpNote}>{idpMethodNote(idp)}</AppText> : null}
+                <AppText style={styles.idpNote} testID="players-result-count">{`${sortedPlayers.length} matching player${sortedPlayers.length === 1 ? '' : 's'}`}</AppText>
                 <AppText style={styles.idpNote}>{"Ranked by value for this league's scoring, roster, and format settings. OVR percentiles a player against others at their position; tap any player for the full breakdown."}</AppText>
                 <ValuesCredit freshness={['values', 'injuries']} />
               </>
@@ -627,6 +631,15 @@ export default function PlayersScreen({ route, navigation }: Props) {
               icon="search-outline"
               title="No players match"
               subtitle="Try a different search term or filter combination."
+              actionLabel="Clear filters"
+              onPressAction={() => {
+                setSearch('');
+                setPosition('ALL');
+                setAgeFilter('ALL');
+                setStatusFilter('ALL');
+                setAvailabilityFilter('ALL');
+                setRosterFilter('ALL');
+              }}
             />
           }
         />

@@ -770,6 +770,11 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 icon="search-outline"
                 title="No free agents match"
                 subtitle="Try a different search term or position filter."
+                actionLabel="Clear filters"
+                onPressAction={() => {
+                  setSearch('');
+                  setPosition('ALL');
+                }}
               />
             ) : tab === 'watchlist' && targetIds !== null && !targetsFailed ? (
               <EmptyState
