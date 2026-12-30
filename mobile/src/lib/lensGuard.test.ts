@@ -28,9 +28,12 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+// Hooks that take the lens as an argument and hand it to a lens-aware read; same rule as the api methods.
+const LENS_HOOKS = ['useLeaguePlayerSearch'];
+
 function lensMethods(): string[] {
   const source = readFileSync(join(ROOT, 'lib', 'api.ts'), 'utf8');
-  const names: string[] = [];
+  const names: string[] = [...LENS_HOOKS];
   for (const match of source.matchAll(/^ {2}(\w+): \(([\s\S]*?)\) =>/gm)) {
     if (/\blens\b/.test(match[2]) && !/default_lens/.test(match[2])) names.push(match[1]);
   }
@@ -62,7 +65,7 @@ test('every league read that takes a lens is called with one', () => {
   const offenders: string[] = [];
   for (const file of walk(ROOT)) {
     const rel = relative(ROOT, file);
-    if (rel === join('lib', 'api.ts')) continue;
+    if (rel === join('lib', 'api.ts') || LENS_HOOKS.some((hook) => rel.endsWith(`${hook}.ts`) || rel.endsWith(`${hook}.tsx`))) continue;
     const source = readFileSync(file, 'utf8');
     for (const name of methods) {
       for (const match of source.matchAll(new RegExp(`\\b${name}\\(`, 'g'))) {

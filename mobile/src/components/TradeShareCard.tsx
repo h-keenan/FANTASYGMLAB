@@ -30,7 +30,7 @@ const WARNING = '#F59E0B';
  * (favorable green, fair neutral, overpay warm, major overpay red). */
 function bandColor(band: string, fallback: string): string {
   const key = band.trim().toLowerCase();
-  if (key === 'favorable') return colors.successBright;
+  if (key === 'favorable') return colors.successText;
   if (key === 'fair') return colors.textPrimary;
   if (key === 'slight overpay') return '#F59E0B';
   if (key === 'major overpay') return colors.danger;

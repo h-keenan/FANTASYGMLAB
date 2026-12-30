@@ -205,6 +205,7 @@ export default function MoreScreen({ navigation, route }: Props) {
   // Web Account "Identity" card parity (email / Sleeper username / plan),
   // from the same /v1/me the web card reads. Failure just hides the values.
   const [me, setMe] = useState<MeResponse['user'] | null>(null);
+  const [meAttempt, setMeAttempt] = useState(0);
   useEffect(() => {
     if (isGuest) return;
     let cancelled = false;
@@ -217,7 +218,7 @@ export default function MoreScreen({ navigation, route }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [isGuest]);
+  }, [isGuest, meAttempt]);
   const [deleting, setDeleting] = useState(false);
   const [openRow, setOpenRow] = useState<string | null>(null);
 
@@ -474,6 +475,8 @@ export default function MoreScreen({ navigation, route }: Props) {
   // subscribers go to the web account page, whose Manage Billing opens the Stripe portal.
   const manage = manageBilling(me?.billing_source, 'app');
   const onManageSubscription = () => {
+    // The plan could not be read: asking again is the only honest action (never open store settings for a plan we cannot see).
+    if (planOf(me) === 'unknown') return setMeAttempt((n) => n + 1);
     if (planOf(me) === 'free') return navigation.navigate('Paywall');
     if (manage.action === 'web_account') return openExternal(`${PUBLIC_SITE_URL}${WEB_ACCOUNT_PATH}`);
     return openStoreSubscriptionSettings();
@@ -538,7 +541,7 @@ export default function MoreScreen({ navigation, route }: Props) {
               .catch(() => ({ error: DELETE_ACCOUNT_FAILED }))
               .finally(() => setDeleting(false));
             if (error) {
-              notify.alert('Could not delete account', error || DELETE_ACCOUNT_FAILED);
+              notify.sticky('Could not delete account', error || DELETE_ACCOUNT_FAILED);
             }
             // On success there's nothing else to do here - clearing the
             // session flips RootNavigator back to the Auth stack on its own.
@@ -645,8 +648,8 @@ export default function MoreScreen({ navigation, route }: Props) {
                 icon="card-outline"
                 iconColor={plan === 'pro' ? colors.premium : colors.textSecondary}
                 label="Plan"
-                description={plan === 'pro' && manage.note ? manage.note : trialEndLabel(trialEnd) || undefined}
-                value={`${planName} · ${plan === 'free' ? 'Upgrade' : plan === 'pro' && manage.action === 'web_account' ? manage.label : 'Manage'}`}
+                description={plan === 'unknown' ? 'We could not confirm your plan. Nothing has changed.' : plan === 'pro' && manage.note ? manage.note : trialEndLabel(trialEnd) || undefined}
+                value={`${planName} · ${plan === 'unknown' ? 'Try again' : plan === 'free' ? 'Upgrade' : plan === 'pro' && manage.action === 'web_account' ? manage.label : 'Manage'}`}
                 onPress={onManageSubscription}
                 showDivider={false}
               />

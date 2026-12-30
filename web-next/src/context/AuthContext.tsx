@@ -1,5 +1,6 @@
 "use client";
 
+import { EXISTING_ACCOUNT_MESSAGE, normalizeEmail } from "@/lib/emailSignIn";
 import type { Session } from "@supabase/supabase-js";
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
@@ -279,7 +280,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       isGuest: Boolean(session?.user?.is_anonymous),
       callbackNotice,
-      signIn: async (email, password) => {
+      signIn: async (rawEmail, password) => {
+        const email = normalizeEmail(rawEmail);
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         // Real login/signup instrumentation: these events existed in the
         // canonical taxonomy (modules.launch_analytics.TRACKED_EVENTS) but
@@ -289,7 +291,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!error) trackFeatureUse("login_completed", { dedupe: false });
         return { error: error?.message ?? null };
       },
-      signUp: async (email, password) => {
+      signUp: async (rawEmail, password) => {
+        const email = normalizeEmail(rawEmail);
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -312,7 +315,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (data.user && data.user.identities && data.user.identities.length === 0) {
           // Anti-enumeration path: this is an EXISTING account, not a new
           // signup -- no signup event for it.
-          return { error: "An account with this email already exists. Try signing in instead.", signedIn: false };
+          return { error: EXISTING_ACCOUNT_MESSAGE, signedIn: false };
         }
         // signed in immediately (email auto-confirm on) vs. confirmation
         // email pending -- both are a genuinely new account, so both are
@@ -346,7 +349,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo } });
         return { error: error?.message ?? null };
       },
-      upgradeGuestWithEmail: async (email, password) => {
+      upgradeGuestWithEmail: async (rawEmail, password) => {
+        const email = normalizeEmail(rawEmail);
         const emailRedirectTo = typeof window !== "undefined" ? window.location.origin : undefined;
         storeReturnPath(safeLocalStorage(), currentLocationPath());
         const { data, error } = await supabase.auth.updateUser({ email, password }, { emailRedirectTo });
@@ -393,8 +397,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await supabase.auth.signOut();
         return { error: null };
       },
-      resetPassword: async (email) => {
-        const { error } = await supabase.auth.resetPasswordForEmail(email);
+      resetPassword: async (rawEmail) => {
+        const { error } = await supabase.auth.resetPasswordForEmail(normalizeEmail(rawEmail));
         return { error: error?.message ?? null };
       },
       recoveryPending,

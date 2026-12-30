@@ -3,9 +3,10 @@ import { useValuationLens } from '../context/ValuationLensContext';
 import TeamNameLink from '../components/TeamNameLink';
 import TeamAvatar from '../components/TeamAvatar';
 import { cardRows, signalPills, signalSpokenLabel, strategyTone } from '../lib/draftSignals';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import AppText from '../components/AppText';
+import { showBlockingError, showRefreshFailedNote } from '../lib/failedReloadRule';
 import ErrorState from '../components/ErrorState';
 import SectionHeading from '../components/SectionHeading';
 import { useFocusEffect } from '@react-navigation/native';
@@ -107,6 +108,11 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [pulling, setPulling] = useState(false);
+  // True once Draft Center has data on screen: a later failed re-read then keeps it instead of swapping in an error page.
+  const [hasData, setHasData] = useState(false);
+  // The Live room tab is decided by a best-effort discovery read; the strip waits for it (placeholder of the same height) so it never changes width after painting.
+  const [discoveryDone, setDiscoveryDone] = useState(false);
   const [picks, setPicks] = useState<DraftPickAsset[]>([]);
   const [myRosterId, setMyRosterId] = useState('');
   const [pickScope, setPickScope] = useState<PickScope>('mine');
@@ -144,11 +150,15 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
             setPartnerCards(result.partner_cards);
             setReason(result.reason);
           }
+          setHasData(true);
           setLoading(false);
+          setPulling(false);
         } catch (err) {
           if (!cancelled) {
             setError(toUserErrorMessage(err, 'Failed to load Draft Center.'));
             setLoading(false);
+            setPulling(false);
+            setDiscoveryDone(true);
           }
           return;
         }
@@ -170,7 +180,9 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
           .getLiveDraftDiscovery(leagueId)
           .catch(() => null)
           .then((discovery) => {
-            if (!cancelled) setLiveDraft(hasLiveDraft(discovery?.drafts));
+            if (cancelled) return;
+            setLiveDraft(hasLiveDraft(discovery?.drafts));
+            setDiscoveryDone(true);
           });
         // Best-effort roster needs for the Top prospects module's fit tags; no needs just means no tags.
         void api
@@ -187,9 +199,11 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   );
   const retry = useCallback(() => {
     setError(null);
-    setLoading(true);
+    if (!hasDataRef.current) setLoading(true);
     setReloadToken((n) => n + 1);
   }, []);
+  const hasDataRef = useRef(false);
+  hasDataRef.current = hasData;
 
   // The Prospects tab's league overlay: your needs (when loaded) and your own pick slots.
   const prospectsLens = useMemo<ScoutingLens | null>(() => {
@@ -225,7 +239,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
     return <SkeletonPage label="Draft" layout="list" topInset={headerHeight} />;
   }
 
-  if (error) {
+  if (showBlockingError(error, hasData)) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <ErrorState title="Couldn't load the draft center" message={error} onRetry={retry} />
@@ -239,9 +253,11 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+      <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); setReloadToken((n) => n + 1); }} tintColor={colors.textSecondary} progressViewOffset={headerHeight} />}>
+        {showRefreshFailedNote(error, hasData) ? <AppText style={styles.refreshNote}>Couldn't refresh. Showing what loaded earlier.</AppText> : null}
         <View style={styles.scopeRow}>
-          <SegmentedTabBar<DraftTab>
+          {!discoveryDone ? <View style={styles.tabPlaceholder} /> : <SegmentedTabBar<DraftTab>
             options={[
               { key: 'overview', label: 'Overview', glyph: 'overview' },
               ...(locked ? [] : [{ key: 'picks' as const, label: 'Picks', glyph: 'picks' as const }]),
@@ -250,7 +266,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
             ]}
             active={tab}
             onChange={setTab}
-          />
+          />}
         </View>
         {tab === 'overview' ? (
           <View style={styles.prospectsModule}>
@@ -633,6 +649,8 @@ function createStyles(colors: ThemeColors) {
   postureChips: { flexDirection: 'row', gap: spacing.xs, marginLeft: 'auto' },
   postureNote: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 21 },
   scopeRow: { marginBottom: spacing.sm },
+  tabPlaceholder: { height: 44 },
+  refreshNote: { color: colors.textSecondary, textAlign: 'center', fontSize: FS.caption, marginBottom: spacing.sm },
   prospectsModule: { marginTop: spacing.sm },
   lockedModule: { marginTop: spacing.lg },
   pickSeasonLabel: {

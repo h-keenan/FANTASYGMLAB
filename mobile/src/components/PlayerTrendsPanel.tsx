@@ -36,9 +36,12 @@ function priorSeasonsFromExperience(yearsInLeague: string | null): number | null
 export default function PlayerTrendsPanel({
   playerId,
   yearsInLeague,
+  heading = 'Points By Week',
 }: {
   playerId: string;
   yearsInLeague: string | null;
+  /** Section title; Compare passes each player's name over the shared Points By Week group. */
+  heading?: string;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -84,7 +87,7 @@ export default function PlayerTrendsPanel({
 
   return (
     <View>
-      <SectionHeading title="Points By Week" icon="trending-up-outline" />
+      <SectionHeading title={heading} icon="trending-up-outline" />
       {yearOptions.length > 1 ? (
         <View style={styles.yearRow}>
           {yearOptions.map((year) => (

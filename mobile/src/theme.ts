@@ -115,7 +115,10 @@ const darkColors = {
   dangerStrong: '#c4262e', // solid fill under white text on the Delete button; web --color-danger-strong
   dangerMuted: 'rgba(239,68,68,0.15)',
   success: '#25cc61',
-  successBright: '#4ADE80',
+  // Fill-only green (dots, bars, rims, tints). Never a text colour: use successText.
+  successFill: '#4ADE80',
+  // Text-safe green with its own dark and light values (light = the deep success green, 5.5:1 on the page).
+  successText: '#4ADE80',
   // Money text (FAAB, prices, budgets). Same green family as success but its own token so
   // money is always green without reading as a win/healthy judgment; synced to web --color-money.
   money: '#4ade80',
@@ -234,7 +237,8 @@ const lightColors = {
   dangerStrong: '#ab0a1c',
   dangerMuted: 'rgba(225,30,50,0.2)',
   success: '#066626',
-  successBright: '#22C55E',
+  successFill: '#22C55E',
+  successText: '#066626',
   money: '#0b6a2c',
   successMuted: 'rgba(10,150,60,0.22)',
   warning: '#8f4200',

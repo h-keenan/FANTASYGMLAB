@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
+import { RealInsetsContext } from './ModalSafeArea';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { BACK_ONLINE_TEXT, OFFLINE_BANNER_RETRY_LABEL, OFFLINE_BANNER_TEXT } from '../lib/badDayCopy';
 import { isOffline, reportRequestOutcome, subscribeConnectivity } from '../lib/connectivity';
@@ -90,9 +91,11 @@ export default function OfflineBanner({ children }: { children?: React.ReactNode
   return (
     <View style={styles.frame}>
       {banner}
-      <SafeAreaInsetsContext.Provider value={below}>
-        <View style={styles.body}>{children}</View>
-      </SafeAreaInsetsContext.Provider>
+      <RealInsetsContext.Provider value={insets}>
+        <SafeAreaInsetsContext.Provider value={below}>
+          <View style={styles.body}>{children}</View>
+        </SafeAreaInsetsContext.Provider>
+      </RealInsetsContext.Provider>
     </View>
   );
 }

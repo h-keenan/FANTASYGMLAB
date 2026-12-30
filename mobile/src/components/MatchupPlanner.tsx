@@ -172,7 +172,7 @@ export function useLineupPlanner(leagueId: string, matchup: MatchupResponse) {
 }
 
 function toneColor(colors: ThemeColors, tone: 'pro' | 'con' | 'neutral'): string {
-  if (tone === 'pro') return colors.successBright;
+  if (tone === 'pro') return colors.successText;
   if (tone === 'con') return colors.danger;
   return colors.textTertiary;
 }

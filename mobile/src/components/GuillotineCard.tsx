@@ -15,7 +15,7 @@ export default function GuillotineCard({ data }: { data: GuillotineResponse | nu
   const { colors } = useThemeMode();
   const view = guillotineView(data);
   if (!view) return null;
-  const color = view.badge.tone === 'success' ? colors.successBright : colors.danger;
+  const color = view.badge.tone === 'success' ? colors.successText : colors.danger;
   return (
     <AccentCard accent={color} compact>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

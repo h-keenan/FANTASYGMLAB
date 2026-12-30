@@ -12,6 +12,7 @@ import { gameViews, playerViews } from '../lib/deskView';
 import type { DeskGame } from '../lib/deskTypes';
 import { NFL_TEAMS, teamNickname } from '../lib/onboardingFlow';
 import { shortPlayerName } from '../lib/playerNameDisplay';
+import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { stubPlayer } from '../lib/playerQuickView';
 import { setLastLeague } from '../lib/lastLeague';
 import { useDeskRefresh, useDeskState } from '../lib/useDesk';
@@ -27,6 +28,7 @@ const nickname = (code: string) => {
  */
 export default function GameDetailScreen() {
   const navigation = useNavigation<any>();
+  const { openPlayer: openQuickView } = usePlayerQuickView();
   const route = useRoute<any>();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
@@ -85,7 +87,11 @@ export default function GameDetailScreen() {
                   accessibilityLabel={`${s.name}${row?.points ? `, ${row.points} points` : ''}`}
                   accessibilityHint="Opens the player page"
                   onOpen={() => {
-                    if (!lg) return;
+                    // No league on record for this player: the quick view still opens (without league value context).
+                    if (!lg) {
+                      openQuickView(stubPlayer({ player_id: s.player_id, name: s.name, position: s.position, team: s.team }));
+                      return;
+                    }
                     void setLastLeague({ leagueId: lg.league_id, leagueName: lg.league_name });
                     navigation.navigate('PlayerDetail', { player: stubPlayer({ player_id: s.player_id, name: s.name, position: s.position, team: s.team }), leagueId: lg.league_id, leagueName: lg.league_name });
                   }}

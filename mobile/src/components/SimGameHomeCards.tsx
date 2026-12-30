@@ -334,8 +334,8 @@ export function SimHotColdCard({ ctx, hotCold, onClaim }: { ctx: SimCtx; hotCold
       </View>
     );
   return (
-    <SimFold id="home.hotcold" glyph="hot" tone="danger" title="Hot and cold" parts={[{ key: 'hot', text: `${hot.length} hot`, tone: 'danger' }, { key: 'cold', text: `${cold.length} cold`, tone: 'accent' }, { key: 'wire', text: wire.length ? `${wire.length} on the wire` : '' }]}>
-      {strip(hot, 'hot', 'Heating up', 'danger')}
+    <SimFold id="home.hotcold" glyph="hot" tone="success" title="Hot and cold" parts={[{ key: 'hot', text: `${hot.length} hot`, tone: 'success' }, { key: 'cold', text: `${cold.length} cold`, tone: 'accent' }, { key: 'wire', text: wire.length ? `${wire.length} on the wire` : '' }]}>
+      {strip(hot, 'hot', 'Heating up', 'success')}
       {strip(cold, 'cold', 'Cooling off', 'accent')}
       {strip(wire, 'waiver', 'Hot on the wire', 'success', true)}
       <SimSeeAll hidden={hidden} expanded={all} onToggle={() => setAll((v) => !v)} />

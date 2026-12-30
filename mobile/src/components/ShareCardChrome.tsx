@@ -28,7 +28,7 @@ export function ShareGlass({ style, children }: { style?: StyleProp<ViewStyle>; 
 /** 1-3 segment confidence meter, fixed palette (see ConfidenceMeter for the
  * in-app, themed twin). Level 1 = low, 2 = medium, 3 = high. */
 export function ShareConfidenceBars({ level, label }: { level: number; label: string }) {
-  const color = level >= 3 ? colors.successBright : level === 2 ? colors.premium : '#F59E0B';
+  const color = level >= 3 ? colors.successText : level === 2 ? colors.premium : '#F59E0B';
   return (
     <View style={styles.meter}>
       <View style={styles.meterBars}>

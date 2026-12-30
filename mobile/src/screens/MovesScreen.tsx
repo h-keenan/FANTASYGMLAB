@@ -128,7 +128,7 @@ type MoveListRow = { kind: 'move'; key: string; move: DeskMove } | { kind: 'sect
 const RowGap = () => <View style={{ height: spacing.md }} />;
 
 function MoveRow({ move, player, onOpen, onToggle, now: t }: { move: DeskMove; player: PhotoCardPlayer | null; onOpen: () => void; onToggle?: () => void; now: number }) {
-  const { colors, isDark } = usePanel();
+  const { colors } = usePanel();
   const by = move.deadline?.at ? kickoffText(move.deadline.at, t) : null;
   return (
     <PhotoCard
@@ -143,7 +143,7 @@ function MoveRow({ move, player, onOpen, onToggle, now: t }: { move: DeskMove; p
       leading={
         onToggle ? (
           <PressableScale onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(move.done) }} accessibilityLabel={`${move.headline}, ${move.league_name}`} accessibilityHint={move.done ? 'Double tap to mark not done' : 'Double tap to check off'} style={styles.check} testID={`move-check-${move.id}`}>
-            <Ionicons name={move.done ? 'checkmark-circle' : 'ellipse-outline'} size={28} color={move.done ? (isDark ? colors.successBright : colors.success) : colors.textSecondary} />
+            <Ionicons name={move.done ? 'checkmark-circle' : 'ellipse-outline'} size={28} color={move.done ? (colors.successText) : colors.textSecondary} />
           </PressableScale>
         ) : undefined
       }

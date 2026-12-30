@@ -8,7 +8,7 @@ import ModuleMore from '../components/ModuleMore';
 import Button from '../components/Button';
 import type { TabIconName } from '../lib/tabIcons';
 import FreeLimitNote from '../components/FreeLimitNote';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import { Ionicons } from '@expo/vector-icons';
@@ -68,6 +68,7 @@ import {
   type RankedPlayer,
   type TeamRanking,
 } from '../lib/api';
+import { tradeIdeaTargetPlayerId } from '../lib/tradeIdeaTarget';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { buildPlanSnapshot, deadlineWeek, type PlanSnapshotTile } from '../lib/gmPlanSnapshot';
 import { normalizeGmPlanTab } from '../lib/homeRedirects';
@@ -119,6 +120,9 @@ const TILE_ICON: Record<'power' | 'capital' | 'odds' | 'record', IconName> = {
  * GmPlanContent.
  */
 
+/** How long a loaded GM Plan counts as fresh when the page regains focus. */
+const GM_PLAN_FRESH_MS = 30_000;
+
 export default function GmPlanScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
@@ -143,6 +147,8 @@ export default function GmPlanScreen({ route, navigation }: Props) {
   // The server's Watchlist cap for Free (GET .../gm-targets), for the note.
   const [targetsMeta, setTargetsMeta] = useState<{ freeLimit?: number; isPremium?: boolean }>({});
   const [ranked, setRanked] = useState<Map<string, RankedPlayer>>(new Map());
+  const [targetsFailed, setTargetsFailed] = useState(false);
+  const loadedAt = useRef(0);
   const [busyPlayerId, setBusyPlayerId] = useState<string | null>(null);
   const [tradeWindow, setTradeWindow] = useState<GmPlanResponse['trade_window']>(undefined);
   const [needsModel, setNeedsModel] = useState<NeedsModel | null>(null);
@@ -167,11 +173,13 @@ export default function GmPlanScreen({ route, navigation }: Props) {
       setError(null);
       if (isRefresh) setRefreshing(true);
       try {
+        // The plan and the roster are what the page is; the watch list and the rankings (values on rows) are best-effort,
+        // so one failed side read never blanks the page or shows a false "nothing here".
         const [planResult, myTeam, targetsResult, rankings] = await Promise.all([
           api.getGmPlan(leagueId, { lens }),
           api.getLeagueMyTeam(leagueId, { lens }),
-          api.getGmTargets(leagueId),
-          api.getLeagueRankings(leagueId, { lens }),
+          api.getGmTargets(leagueId).catch(() => null),
+          api.getLeagueRankings(leagueId, { lens }).catch(() => null),
         ]);
         // A slower answer for the previous league (or an earlier pull) must not land under this one.
         if (!isCurrent()) return;
@@ -181,9 +189,13 @@ export default function GmPlanScreen({ route, navigation }: Props) {
         setRoster(
           [...myTeam.starters, ...myTeam.bench].filter((p) => (seen.has(p.player_id) ? false : (seen.add(p.player_id), true))),
         );
-        setTargets(targetsResult.targets);
-        setTargetsMeta({ freeLimit: targetsResult.free_limit, isPremium: targetsResult.is_premium });
-        setRanked(new Map(rankings.players.map((p) => [p.player_id, p])));
+        setTargetsFailed(targetsResult === null);
+        if (targetsResult) {
+          setTargets(targetsResult.targets);
+          setTargetsMeta({ freeLimit: targetsResult.free_limit, isPremium: targetsResult.is_premium });
+        }
+        if (rankings) setRanked(new Map(rankings.players.map((p) => [p.player_id, p])));
+        loadedAt.current = Date.now();
 
         // Best-effort snapshot sources: a tile just doesn't render if a call fails.
         const [teamsResult, oddsResult, needsResult] = await Promise.all([
@@ -209,10 +221,19 @@ export default function GmPlanScreen({ route, navigation }: Props) {
     [gate, leagueId, lens],
   );
 
+  // Same freshness rule as Matchup: coming back from Compare, a sheet or Trades re-reads only what is older than the window
+  // (none while there is no plan yet, or the last read failed); a lens or league change always reads (load changes identity).
+  const loadedFor = useRef<typeof load | null>(null);
   useFocusEffect(
     useCallback(() => {
       if (!lensReady) return;
+      const sameInputs = loadedFor.current === load;
+      const fresh = plan !== null && !error && Date.now() - loadedAt.current < GM_PLAN_FRESH_MS;
+      if (sameInputs && fresh) return;
+      loadedFor.current = load;
       void load(false);
+      // plan/error are read as of this focus, not triggers.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [load, lensReady]),
   );
 
@@ -324,7 +345,8 @@ export default function GmPlanScreen({ route, navigation }: Props) {
   const tradeArea = plan?.focus_areas.find((a) => a.key === 'trade_opportunities');
   const tradeItems = (tradeArea?.items ?? []).filter((i): i is GmPlanTradeItem => 'partner_team_name' in i);
   const otherAreas = (plan?.focus_areas ?? []).filter((a) => a.key !== 'trade_opportunities');
-  const openTradeHub = () => navigation.navigate('Trades', { leagueId, leagueName, initialTab: 'block' });
+  const openTradeHub = (item?: GmPlanTradeItem) =>
+    navigation.navigate('Trades', { leagueId, leagueName, initialTab: 'block', highlightPlayerId: item ? tradeIdeaTargetPlayerId(item) : undefined });
 
   const gateNotice = locked ? (
     <>
@@ -394,7 +416,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
         title="No trade ideas right now"
         subtitle={tradeArea?.watch_for || 'Check back as rosters change.'}
         actionLabel="Open Trade Hub"
-        onPressAction={openTradeHub}
+        onPressAction={() => openTradeHub()}
       />
     ) : (
       <CappedList
@@ -412,7 +434,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
               navigation={navigation}
             />
           ) : (
-            <TradeIdeaCard key={`trade-${index}`} item={item} onViewDetails={openTradeHub} />
+            <TradeIdeaCard key={`trade-${index}`} item={item} onViewDetails={() => openTradeHub(item)} />
           )
         ))}
       />
@@ -586,7 +608,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                 <AppText style={styles.caption}>Pick the stance that fits your team right now.</AppText>
               )}
               {weekAhead !== null ? (
-                <PressableScale accessibilityRole="button" style={styles.banner} onPress={openTradeHub}>
+                <PressableScale accessibilityRole="button" style={styles.banner} onPress={() => openTradeHub()}>
                   <ToneBadge label={`Week ${weekAhead}`} color={colors.accent} />
                   <View style={styles.bannerText}>
                     <AppText style={styles.bannerTitle}>Trade deadline: Week {weekAhead}</AppText>
@@ -627,7 +649,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                           initial={4}
                           step={4}
                           rowHeight={150}
-                          renderItem={(item, idx) => <TradeRow key={`${item.my_player_id}-${item.their_player_id}-${idx}`} item={item} onViewDetails={openTradeHub} />}
+                          renderItem={(item, idx) => <TradeRow key={`${item.my_player_id}-${item.their_player_id}-${idx}`} item={item} onViewDetails={() => openTradeHub(item)} />}
                         />
                       </View>
                     );
@@ -678,7 +700,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
           <>
             <CompactModule id="gmplan.trades.ideas" title="Trade ideas" icon="trades" value={tradeItems.length > 0 ? String(tradeItems.length) : undefined} parts={tradeIdeasParts()} defaultOpen>
               {tradeCards()}
-              <ModuleMore label="View all trade ideas" onPress={openTradeHub} />
+              <ModuleMore label="View all trade ideas" onPress={() => openTradeHub()} />
             </CompactModule>
             {!gateNotice ? otherAreas.map((area) => <FocusAreaSection key={area.key} focusArea={area} />) : null}
           </>
@@ -700,6 +722,8 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                   <AnimatedCard style={styles.listCard}>
                     <ProgressiveRows items={protectedRows} rowHeight={72} renderItem={(p, i) => protectRow(p, i === protectedRows.length - 1)} />
                   </AnimatedCard>
+                ) : targetsFailed ? (
+                  <ErrorState title="Couldn't load your protected players" message="Check your connection and try again." onRetry={() => void load(false)} />
                 ) : (
                   <EmptyState
                     icon="lock-open-outline"
@@ -730,7 +754,9 @@ export default function GmPlanScreen({ route, navigation }: Props) {
           <>
             <SectionHeading title={TERMS.watchlist} icon="eye-outline" caption="Considering or monitoring; not trade-protected." />
             {targetsNote}
-            {watching.length === 0 ? (
+            {targetsFailed && watching.length === 0 ? (
+              <ErrorState title="Couldn't load your watch list" message="Check your connection and try again." onRetry={() => void load(false)} />
+            ) : watching.length === 0 ? (
               <EmptyState
                 icon="eye-outline"
                 title="Nothing here yet"
@@ -909,7 +935,7 @@ function FocusAreaBody({ focusArea }: { focusArea: GmPlanFocusArea }) {
       {focusArea.framing ? <AppText style={styles.caption}>{focusArea.framing}</AppText> : null}
 
       {focusArea.status === 'no_signal' ? (
-        <AnimatedCard style={styles.listCard}>
+        <View style={styles.listBare}>
           <InsightRow
             icon="information-circle-outline"
             color={colors.textSecondary}
@@ -917,9 +943,9 @@ function FocusAreaBody({ focusArea }: { focusArea: GmPlanFocusArea }) {
             detail={focusArea.watch_for}
             last
           />
-        </AnimatedCard>
+        </View>
       ) : (
-        <AnimatedCard style={styles.listCard}>
+        <View style={styles.listBare}>
           {focusArea.items.map((item, index) => {
             const last = index === focusArea.items.length - 1;
             if ('outlook_topic' in item) return <OutlookRow key={`${focusArea.key}-${index}`} item={item} />;
@@ -976,7 +1002,7 @@ function FocusAreaBody({ focusArea }: { focusArea: GmPlanFocusArea }) {
             }
             return null;
           })}
-        </AnimatedCard>
+        </View>
       )}
     </>
   );
@@ -996,7 +1022,7 @@ function createStyles(colors: ThemeColors) {
     container: { flex: 1, backgroundColor: 'transparent' },
     scrollContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl },
     skeleton: { marginBottom: spacing.md },
-    error: { color: colors.danger, textAlign: 'center', marginBottom: spacing.sm },
+    error: { color: colors.textSecondary, textAlign: 'center', marginBottom: spacing.sm },
     tabs: { marginBottom: spacing.md },
     stack: { gap: spacing.sm },
     overviewStack: { gap: layout.sectionGap },
@@ -1060,6 +1086,8 @@ function createStyles(colors: ThemeColors) {
     tradeFooter: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
     section: { marginBottom: spacing.lg },
     listCard: { paddingVertical: spacing.xs, marginBottom: spacing.sm },
+    // A plain list inside a module (the module is the card).
+    listBare: { marginBottom: spacing.xs },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     identity: { flex: 1 },

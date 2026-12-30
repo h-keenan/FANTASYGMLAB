@@ -20,7 +20,7 @@ import {
   JOIN_TEAM_LABEL,
   NO_MONEY_NOTE,
   PREVIEW_BODY,
-  AGE_RECHECK_MESSAGE, friendReasonMessage,
+  AGE_RECHECK_MESSAGE, friendReasonMessage, friendReasonTitle,
   friendsUnavailable,
   previewLine,
   previewTitle,
@@ -59,7 +59,7 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
   if (!preview.ok) {
     return (
       <main className="page-shell">
-        <EmptyState title="Try again in a moment" subtitle={friendReasonMessage(preview.reason)} centered />
+        <EmptyState title={friendReasonTitle(preview.reason)} subtitle={friendReasonMessage(preview.reason)} centered />
       </main>
     );
   }

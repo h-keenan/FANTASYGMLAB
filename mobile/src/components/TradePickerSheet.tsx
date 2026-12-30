@@ -347,7 +347,7 @@ function FilterGroup({ title, children, styles }: { title: string; children: Rea
 
 /** Dot colour for a side: the user's own "danger" (You send) side is the shared neutral grey (never red); "success" (You get) stays green. */
 function sideDotColor(colors: ThemeColors, tone: 'danger' | 'success' | 'neutral'): string {
-  return tone === 'danger' ? colors.textTertiary : tone === 'success' ? colors.successBright : colors.accent;
+  return tone === 'danger' ? colors.textTertiary : tone === 'success' ? colors.successText : colors.accent;
 }
 
 /**

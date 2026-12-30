@@ -55,7 +55,7 @@ import { noteRealLeagueConnected } from '../lib/bridgeOfferDevice';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
 import { clearLastLeague, getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { prefetchLastLeagueDashboard } from '../lib/dashboardLoad';
-import { readStoredLens } from '../lib/lensStore';
+import { resolveLeagueLens } from '../lib/lensStore';
 import { queryClient } from '../lib/queryClient';
 import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
 import { queryKeys } from '../lib/queryKeys';
@@ -111,6 +111,8 @@ import Button from '../components/Button';
 import { useDialog } from '../components/DialogHost';
 import { GUEST_SIGN_OUT } from '../lib/guestSignOutCopy';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import { navigationRef } from '../navigation/navigationRef';
+import { connectSummary, type ConnectOutcome, type ConnectResult } from '../lib/connectResults';
 import { leagueCapMessage } from '../lib/leagueCap';
 import Input from '../components/Input';
 import HelpLink from '../components/HelpLink';
@@ -159,6 +161,8 @@ export default function HomeScreen({ navigation, route }: Props) {
   const [addMessage, setAddMessage] = useState<string | null>(null);
   // The last lookup answered for only one of the two seasons (the list may be missing leagues).
   const [addPartial, setAddPartial] = useState(false);
+  // A note about the list (one season's lookup failed): information, not an error, so it is not red.
+  const [addNote, setAddNote] = useState<string | null>(null);
   // Structured Sleeper-lookup error (lib/sleeperConnectErrors, the single copy
   // source): username not found / no leagues / network each get guidance.
   const [addConnectError, setAddConnectError] = useState<SleeperConnectError | null>(null);
@@ -228,6 +232,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     setAddQuery('');
     setAddOptions(null);
     setAddMessage(null);
+    setAddNote(null);
     setAddConnectError(null);
     setAddCapMessage(null);
     setShowNoLeagueHelp(false);
@@ -259,7 +264,7 @@ export default function HomeScreen({ navigation, route }: Props) {
         .update({ league_name: trimmed })
         .eq('id', renamingLeague.id);
       if (error) {
-        notify.alert('Could not rename league', error.message);
+        notify.alert('Could not rename league', 'Please try again in a moment.');
         return;
       }
       setLeagues((prev) =>
@@ -431,7 +436,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     }
   };
 
-  const saveLeague = async (input: { leagueId: string; leagueName?: string; username?: string }) => {
+  const saveLeague = async (input: { leagueId: string; leagueName?: string; username?: string }): Promise<ConnectOutcome> => {
     setAddBusy(true);
     setAddMessage(null);
     setAddCapMessage(null);
@@ -466,28 +471,30 @@ export default function HomeScreen({ navigation, route }: Props) {
             leagueName: input.leagueName,
             routeToTeamStance,
           });
-          return;
+          return 'saved';
         }
         await finishSave(input.leagueId, input.leagueName, routeToTeamStance);
-        return;
+        return 'saved';
       }
       if (result.reason === 'at_cap') {
         // Not an error state: the plan's league limit. Swap the picker for
         // the same upgrade card every other withheld-content surface uses.
         setAddOptions(null);
         setAddCapMessage(capMessageFor(result.cap));
-        return;
+        return 'at_cap';
       }
       setAddMessage(
         result.reason === 'league_not_found'
           ? "That league isn't on Sleeper. Check the league ID and try again."
           : (ESPN_SAVE_FAILURE_COPY[result.reason] ?? 'Could not save that league right now. Please try again in a moment.'),
       );
+      return 'failed';
     } catch (error) {
       trackImport('failed', 'sleeper', { reason: 'exception' });
       setAddMessage(
         error instanceof ApiError ? error.message : OFFLINE_ERROR_MESSAGE,
       );
+      return 'failed';
     } finally {
       setAddBusy(false);
     }
@@ -504,18 +511,27 @@ export default function HomeScreen({ navigation, route }: Props) {
     const plan = planSaves(addSelected, addOptions ?? []);
     if (plan.length === 0) return;
     const [first, ...rest] = plan;
-    await saveLeague({ leagueId: first.league.league_id, leagueName: first.league.name, username: addQuery.trim() });
+    const firstOutcome = await saveLeague({ leagueId: first.league.league_id, leagueName: first.league.name, username: addQuery.trim() });
+    // The rest are only tried once the first was saved: a refused first (plan limit, failure) is already shown in the picker.
+    if (firstOutcome !== 'saved' || rest.length === 0) return;
+    const results: ConnectResult[] = [{ name: first.league.name, outcome: 'saved' }];
     for (const { league } of rest) {
+      let outcome: ConnectOutcome = 'failed';
       try {
         const result = await api.saveLeague({ leagueId: league.league_id, leagueName: league.name, sleeperUsername: addQuery.trim() });
         trackUse('league_connect', result.ok ? 'completed' : 'failed', {
           props: { source_surface: 'sleeper', ...(result.ok ? {} : { reason: String(result.reason ?? 'unknown') }) },
         });
+        outcome = result.ok ? 'saved' : result.reason === 'at_cap' ? 'at_cap' : 'failed';
       } catch {
-        // The first league already opened; a failed extra is retried from Add a league.
+        outcome = 'failed';
       }
+      results.push({ name: league.name, outcome });
     }
-    if (rest.length > 0) await load();
+    await load();
+    // Say which were added and which were not, and why (a neutral note that stays until dismissed, not an error).
+    const summary = connectSummary(results);
+    if (summary) notify(summary, 'info', { sticky: true });
   };
 
   const findLeagues = async () => {
@@ -530,6 +546,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     }
     setAddBusy(true);
     setAddMessage(null);
+    setAddNote(null);
     setAddConnectError(null);
     setAddCapMessage(null);
     trackImport('started', 'sleeper');
@@ -542,7 +559,7 @@ export default function HomeScreen({ navigation, route }: Props) {
       setAddSelected(defaultLeagueSelection(result.leagues));
       // One season's lookup failed: the list may be missing leagues. Say so above the picker; searching again retries.
       setAddPartial(Boolean(result.ok && result.partial && result.leagues.length > 1));
-      if (result.ok && result.partial && result.leagues.length > 1 && result.partial_message) setAddMessage(result.partial_message);
+      if (result.ok && result.partial && result.leagues.length > 1 && result.partial_message) setAddNote(result.partial_message);
       if (result.ok && result.leagues.length === 1) {
         // One league: no list to pick from, connect it straight away.
         await saveLeague({ leagueId: result.leagues[0].league_id, leagueName: result.leagues[0].name, username: trimmed });
@@ -603,9 +620,9 @@ export default function HomeScreen({ navigation, route }: Props) {
   const isRestoring = useIsRestoring();
   useEffect(() => {
     if (isRestoring) return;
-    // The league's remembered lens (lib/lensStore.ts) rides along; with none yet, the warm-up is skipped instead of guessing Dynasty.
+    // The league's remembered lens (lib/lensStore.ts) rides along; with none yet, the league is read once for it (shared with Today's lens provider), never guessed.
     void getLastLeague().then(async (last) =>
-      prefetchLastLeagueDashboard(queryClient, api.getLeagueDashboard, last?.leagueId, last ? await readStoredLens(last.leagueId) : null),
+      prefetchLastLeagueDashboard(queryClient, api.getLeagueDashboard, last?.leagueId, last ? await resolveLeagueLens(last.leagueId).catch(() => null) : null),
     );
   }, [isRestoring]);
 
@@ -668,8 +685,10 @@ export default function HomeScreen({ navigation, route }: Props) {
       // auto-navigates on load, with no race between two effects over which
       // fires first.
       const lapseExpiration = await lapsedTrialExpiration();
-      if (lapseExpiration && (await getShownTrialLapseExpiration()) !== lapseExpiration) {
-        await setShownTrialLapseExpiration(lapseExpiration);
+      const showLapse = Boolean(lapseExpiration && (await getShownTrialLapseExpiration()) !== lapseExpiration);
+      if (lapseExpiration && showLapse) await setShownTrialLapseExpiration(lapseExpiration);
+      // Opened on purpose from the menu: the interstitial opens over this list and closes back to it.
+      if (showLapse && navigation.canGoBack()) {
         navigation.navigate('TrialLapsed');
         return;
       }
@@ -687,7 +706,11 @@ export default function HomeScreen({ navigation, route }: Props) {
       if (target) {
         void setLastLeague({ leagueId: target.league_id, leagueName: target.league_name || 'League' });
         navigation.replace('Dashboard', { leagueId: target.league_id, leagueName: target.league_name || 'League' });
+        // The league first, the interstitial over it: "Not now" (and the paywall's close) then land on the league, not on this list.
+        if (showLapse) setTimeout(() => navigationRef.isReady() && navigationRef.navigate('TrialLapsed' as never), 0);
+        return;
       }
+      if (showLapse) navigation.navigate('TrialLapsed');
     })();
   }, [leagues, navigation]);
 
@@ -805,9 +828,6 @@ export default function HomeScreen({ navigation, route }: Props) {
               <LeaguesGlanceSection state="active" reloadToken={glanceReloadToken} savedLeagueCount={leagues?.length ?? 0} />
             ) : null}
 
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleWrap}><SectionTitle>Your leagues</SectionTitle></View>
-            </View>
             {!atLeagueCap && me ? (
               <FreeLimitNote
                 kind="cap"
@@ -868,7 +888,8 @@ export default function HomeScreen({ navigation, route }: Props) {
           </>
         }
         ListEmptyComponent={
-          <View>
+          // A failed read already shows its error with Retry above the list: no second "couldn't load" here.
+          leaguesError ? null : <View>
           {!leaguesError ? <ConnectModeTabs mode={connectMode} onChange={setConnectMode} /> : null}
           {!leaguesError && connectMode !== 'connect' ? (
             <ConnectModePanel
@@ -1049,7 +1070,16 @@ export default function HomeScreen({ navigation, route }: Props) {
             <ModalFormHint>{CONNECT_TRUST_LINE}</ModalFormHint>
             <Input
               value={addQuery}
-              onChangeText={setAddQuery}
+              onChangeText={(text) => {
+                setAddQuery(text);
+                // The list belongs to the username it was found for: editing the name clears it, so no stale league can be connected.
+                if (addOptions) {
+                  setAddOptions(null);
+                  setAddSelected([]);
+                  setAddPartial(false);
+                  setAddNote(null);
+                }
+              }}
               placeholder="Sleeper username or league ID"
               autoCapitalize="none"
               autoCorrect={false}
@@ -1080,6 +1110,7 @@ export default function HomeScreen({ navigation, route }: Props) {
               </View>
             ) : null}
             {addMessage ? <AppText style={styles.addError}>{addMessage}</AppText> : null}
+            {addNote ? <AppText style={styles.addErrorHint}>{addNote}</AppText> : null}
             {addOptions && addOptions.length > 1 && addPartial ? (
               <Button label="Check again" variant="secondary" onPress={() => void findLeagues()} style={styles.sampleLeagueButton} />
             ) : null}

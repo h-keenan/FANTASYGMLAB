@@ -131,7 +131,7 @@ const PlayerShareCard = forwardRef<View, {
             <View style={styles.statCell}>
               <AppText style={styles.statLabel}>USAGE TREND</AppText>
               <AppText
-                style={[styles.statValue, { color: usageTrend.direction === 'up' ? colors.successBright : toneColor(colors, 'negative') }]}
+                style={[styles.statValue, { color: usageTrend.direction === 'up' ? colors.successText : toneColor(colors, 'negative') }]}
               >
                 {`${usageTrend.direction === 'up' ? '+' : '-'}${Math.abs(Math.round(usageTrend.trend_pct))}%`}
               </AppText>

@@ -36,3 +36,10 @@ test('the shared hook listens on Android too', () => {
   assert.match(source, /keyboardDidShow/);
   assert.doesNotMatch(source, /Platform\.OS !== 'ios'/);
 });
+
+test('the form scroll wrappers (friends, lobbies, Sim setup) sit inside the shared keyboard piece', () => {
+  for (const name of ['components/friends/FriendParts.tsx', 'components/SimLobbyViews.tsx', 'screens/GmGameScreen.tsx']) {
+    const source = readFileSync(join(ROOT, name), 'utf8');
+    assert.match(source, /<KeyboardAvoid\b/, `${name} must wrap its form scroll in KeyboardAvoid`);
+  }
+});

@@ -1,4 +1,5 @@
 import { userStorage } from './userStorage';
+import { registerAccountCacheReset } from './accountCaches';
 import { api, type ValuationLens } from './api';
 
 const KEY_PREFIX = 'fgl:league-lens:';
@@ -35,8 +36,29 @@ export async function writeStoredLens(leagueId: string, lens: ValuationLens): Pr
 export async function resolveLeagueLens(leagueId: string): Promise<ValuationLens> {
   const remembered = await readStoredLens(leagueId);
   if (remembered) return remembered;
-  const response = await api.getLeague(leagueId);
-  const detected: ValuationLens = response.default_lens === 'Non-Dynasty' ? 'Non-Dynasty' : 'Dynasty';
-  void writeStoredLens(leagueId, detected);
-  return detected;
+  return detectLeagueLens(leagueId);
+}
+
+const inFlightDetection = new Map<string, Promise<ValuationLens>>();
+registerAccountCacheReset(() => inFlightDetection.clear());
+
+/**
+ * Reads the league once for its server-decided lens. Callers asking while a read is in flight (Home's launch warm-up and the
+ * lens provider on Today) share that one request; a failure is dropped at once so a retry asks again.
+ */
+export function detectLeagueLens(leagueId: string): Promise<ValuationLens> {
+  const pending = inFlightDetection.get(leagueId);
+  if (pending) return pending;
+  const promise = api
+    .getLeague(leagueId)
+    .then((response) => {
+      const detected: ValuationLens = response.default_lens === 'Non-Dynasty' ? 'Non-Dynasty' : 'Dynasty';
+      void writeStoredLens(leagueId, detected);
+      return detected;
+    })
+    .finally(() => {
+      if (inFlightDetection.get(leagueId) === promise) inFlightDetection.delete(leagueId);
+    });
+  inFlightDetection.set(leagueId, promise);
+  return promise;
 }

@@ -45,7 +45,7 @@ function createStyles(colors: ThemeColors) {
     faces: { flexDirection: 'row', alignItems: 'center' },
     overlap: { marginLeft: -spacing.md },
     gain: { flexShrink: 1 },
-    gainValue: { fontSize: FS.display, lineHeight: 40, fontWeight: '700', color: colors.successBright, fontVariant: ['tabular-nums'] },
+    gainValue: { fontSize: FS.display, lineHeight: 40, fontWeight: '700', color: colors.successText, fontVariant: ['tabular-nums'] },
     gainLabel: { fontSize: FS.bodySm, color: colors.textSecondary },
   });
 }

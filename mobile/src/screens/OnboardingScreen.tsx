@@ -224,13 +224,16 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const { completeOnboarding, completeOnboardingViaGetStarted, completeOnboardingToAddLeague, markPlansSeen } = useOnboarding();
   const { setLevel: saveExperienceLevel } = useExperienceLevel();
   const scrollRef = useRef<ScrollView>(null);
-  const [index, setIndex] = useState(0);
-  const prevIndex = useRef(0);
+  const isReplay = isReplayRoute(route);
+  // The sign-in screen already showed the welcome (same hero, copy and Get started), so a first run begins at its next step.
+  // A replay of the feature slides starts at its own first slide.
+  const startIndex = isReplay ? 0 : 1;
+  const [index, setIndex] = useState(startIndex);
+  const prevIndex = useRef(startIndex);
   const direction: 'next' | 'back' = index >= prevIndex.current ? 'next' : 'back';
   useEffect(() => {
     prevIndex.current = index;
   }, [index]);
-  const isReplay = isReplayRoute(route);
   const [path, setPath] = useState<OnboardingPath | null>(null);
   const [team, setTeam] = useState<string | null>(null);
   const [failedLogos, setFailedLogos] = useState<readonly string[]>([]);
@@ -681,6 +684,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         ref={scrollRef}
         horizontal
         pagingEnabled
+        contentOffset={{ x: startIndex * width, y: 0 }}
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onMomentumScrollEnd}
         style={styles.scroll}

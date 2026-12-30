@@ -483,7 +483,6 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 <TextWithArrow style={styles.sleeperLink} icon="arrow-up-right">Sleeper</TextWithArrow>
               </PressableScale>
             ) : null}
-            <AppText style={styles.headerSubtitle}>Ranked by fit for your team.</AppText>
             <AppText style={styles.headerSubtitle}>
               {`Free agents ranked for your roster, ordered by fit for ${
                 neededPositions.length > 0 ? `your needs at ${neededPositions.join(', ')}` : 'your team'

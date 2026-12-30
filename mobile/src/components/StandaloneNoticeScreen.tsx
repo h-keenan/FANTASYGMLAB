@@ -18,8 +18,9 @@ export default function StandaloneNoticeScreen({
 }: {
   title: string;
   body: string;
-  actionLabel: string;
-  onAction: () => void;
+  /** Omit both when there is nothing the button could do: a notice never shows a dead button. */
+  actionLabel?: string;
+  onAction?: () => void;
   detail?: string;
 }) {
   const scheme = useColorScheme();
@@ -38,6 +39,7 @@ export default function StandaloneNoticeScreen({
       </Text>
       <Text style={[styles.body, { color: colors.textSecondary }]}>{body}</Text>
       {detail ? <Text style={[styles.detail, { color: colors.textTertiary }]}>{detail}</Text> : null}
+      {actionLabel && onAction ? (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={actionLabel}
@@ -46,6 +48,7 @@ export default function StandaloneNoticeScreen({
       >
         <Text style={[styles.buttonText, { color: colors.onAccent }]}>{actionLabel}</Text>
       </Pressable>
+      ) : null}
     </View>
   );
 }

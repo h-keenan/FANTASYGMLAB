@@ -5,6 +5,7 @@ import { percentColorVar, toneColorVar } from "@/lib/verdictToneCss";
 import { PageTabBar } from "@/components/PageTabBar";
 import { PageTitle } from "@/components/PageTitle";
 import { useRouter } from "next/navigation";
+import { useValuationLens, type ValuationLens } from "@/context/ValuationLensContext";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GamesTab } from "@/lib/pageTabs";
 
@@ -117,11 +118,13 @@ function Loading({ label }: { label: string }) {
 function SeasonSimPanel({ leagueId }: { leagueId: string }) {
   const [data, setData] = useState<GamesSeasonSimResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { lens, lensReady } = useValuationLens(leagueId);
 
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
     api
-      .getGamesSeasonSim(leagueId)
+      .getGamesSeasonSim(leagueId, lens)
       .then((result) => {
         if (!cancelled) setData(result);
       })
@@ -131,7 +134,7 @@ function SeasonSimPanel({ leagueId }: { leagueId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId]);
+  }, [leagueId, lens, lensReady]);
 
   if (error) return <ErrorState message={error} onRetry={() => window.location.reload()} />;
   if (!data) return <Loading label="the simulation" />;
@@ -183,7 +186,7 @@ function SeasonSimPanel({ leagueId }: { leagueId: string }) {
         ) : null}
       </section>
 
-      <WhatIfSection leagueId={leagueId} data={data} />
+      <WhatIfSection leagueId={leagueId} lens={lens} data={data} />
 
       <CompactModule
         id="games.league-odds"
@@ -227,7 +230,7 @@ function SeasonSimPanel({ leagueId }: { leagueId: string }) {
   );
 }
 
-function WhatIfSection({ leagueId, data }: { leagueId: string; data: GamesSeasonSimResponse }) {
+function WhatIfSection({ leagueId, lens, data }: { leagueId: string; lens: ValuationLens; data: GamesSeasonSimResponse }) {
   const [drops, setDrops] = useState<string[]>([]);
   const [adds, setAdds] = useState<RankedPlayer[]>([]);
   const [search, setSearch] = useState("");
@@ -238,7 +241,7 @@ function WhatIfSection({ leagueId, data }: { leagueId: string; data: GamesSeason
   const rosterIds = useMemo(() => new Set(data.roster.map((p) => p.player_id)), [data.roster]);
 
   // Server-side search over the whole league pool, not the top-300 rankings window.
-  const searchMatches = useLeaguePlayerSearch(leagueId, "Dynasty", search);
+  const searchMatches = useLeaguePlayerSearch(leagueId, lens, search);
   const matches = useMemo(() => {
     const taken = new Set(adds.map((p) => p.player_id));
     return searchMatches.filter((p) => !rosterIds.has(p.player_id) && !taken.has(p.player_id)).slice(0, PLAYER_SEARCH_MAX_RESULTS);
@@ -265,7 +268,7 @@ function WhatIfSection({ leagueId, data }: { leagueId: string; data: GamesSeason
     setRunning(true);
     setError(null);
     api
-      .postGamesWhatIf(leagueId, { add: adds.map((p) => p.player_id), drop: drops })
+      .postGamesWhatIf(leagueId, { add: adds.map((p) => p.player_id), drop: drops }, lens)
       .then((response) => setResult(response))
       .catch((err) => setError(err instanceof Error ? err.message : "Could not run the what-if."))
       .finally(() => setRunning(false));

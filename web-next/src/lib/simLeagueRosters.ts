@@ -1,9 +1,10 @@
 // Shared (web + mobile twin): pure helpers for the Fantasy Sim "who has who" views. The League tab's Teams and
 // Players views and the trade partner list all read one GET /league/rosters payload, so these run on it client side.
 
+import { SIM_NEGATIVE_TONE } from "./simTone.ts";
 import type { SimGamePlayer, SimLeagueRosterTeam, SimPos } from "./simGame";
 
-export type SimTeamChipTone = "danger" | "success";
+export type SimTeamChipTone = "warning" | "success";
 
 export interface SimTeamChip {
   key: string;
@@ -15,7 +16,7 @@ export interface SimTeamChip {
 /** "Needs QB" / "Deep RB" chips for a team card: what it lacks vs where it has spare depth to trade from. */
 export function simTeamChips(team: Pick<SimLeagueRosterTeam, "needs" | "surplus">): SimTeamChip[] {
   return [
-    ...team.needs.map((pos): SimTeamChip => ({ key: `need-${pos}`, label: `Needs ${pos}`, pos, tone: "danger" })),
+    ...team.needs.map((pos): SimTeamChip => ({ key: `need-${pos}`, label: `Needs ${pos}`, pos, tone: SIM_NEGATIVE_TONE as "warning" })),
     ...team.surplus.map((pos): SimTeamChip => ({ key: `deep-${pos}`, label: `Deep ${pos}`, pos, tone: "success" })),
   ];
 }

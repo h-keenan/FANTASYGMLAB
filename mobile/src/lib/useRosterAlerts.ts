@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useIsRestoring, useQuery } from '@tanstack/react-query';
+import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, type AlertItem, type RoundupNotice } from './api';
 import { alertReadSync, currentAlertReadUserId } from './alertReads';
@@ -21,6 +21,7 @@ export function useRosterAlerts(leagueId: string, options: { enabled?: boolean }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const isRestoring = useIsRestoring();
+  const queryClient = useQueryClient();
   // Shares its cache entry with Dashboard/Recap/GmOrb's own recap fetches (queryKeys.recap).
   const recapQuery = useQuery({
     queryKey: queryKeys.recap(leagueId),
@@ -42,13 +43,15 @@ export function useRosterAlerts(leagueId: string, options: { enabled?: boolean }
         const userId = await currentAlertReadUserId();
         setItems(await alertReadSync.reconcile(userId, leagueId, result.items));
         setRoundupNotice(result.roundup_notice ?? null);
+        // The menu's unread count reads the same feed under its own key: re-ask it so it never shows a count Today already cleared.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.orbAlerts(leagueId) });
       }
     } catch (err) {
       setError(toUserErrorMessage(err, 'Failed to load alerts.'));
     } finally {
       setLoading(false);
     }
-  }, [leagueId]);
+  }, [leagueId, queryClient]);
 
   useEffect(() => {
     if (enabled) void load();
@@ -61,9 +64,11 @@ export function useRosterAlerts(leagueId: string, options: { enabled?: boolean }
   const markRead = useCallback(
     (alertKey: string) => {
       setItems((prev) => prev.map((row) => (row.alert_key === alertKey && !row.read ? { ...row, read: true } : row)));
-      void currentAlertReadUserId().then((userId) => alertReadSync.markRead(userId, leagueId, alertKey));
+      void currentAlertReadUserId()
+        .then((userId) => alertReadSync.markRead(userId, leagueId, alertKey))
+        .finally(() => void queryClient.invalidateQueries({ queryKey: queryKeys.orbAlerts(leagueId) }));
     },
-    [leagueId],
+    [leagueId, queryClient],
   );
 
   const ready = !loading && !error && !notReadyReason;

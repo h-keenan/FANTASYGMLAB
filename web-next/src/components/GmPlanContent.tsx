@@ -62,6 +62,7 @@ import { PLAIN_COPY } from "@/lib/experienceCopy";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { ExchangeSide } from "@/components/TradeAssetExchange";
 import { formatTradeGain } from "@/lib/tradeHubPresentation";
+import { tradeIdeaTargetPlayerId } from "@/lib/tradeIdeaTarget";
 import { gmPlanReasonMessage } from "@/lib/gmPlanPresentation";
 import { buildProtectRows, splitProtectRows, type ProtectRow } from "@/lib/teamStancePresentation";
 import { groupTargetRows, targetContextLine, type GmTargetRow } from "@/lib/gmTargetsPresentation";
@@ -619,7 +620,7 @@ export function GmPlanContent({
   const tradeHubHref = leagueId ? `/trade-hub/${base}?${q}` : undefined;
   const detailsHref = leagueId
     ? (item: GmPlanTradeItem) =>
-        `/trade-hub/${base}?${q}${item.their_player_id ? `&playerId=${encodeURIComponent(item.their_player_id)}` : ""}`
+        `/trade-hub/${base}?${q}${tradeIdeaTargetPlayerId(item) ? `&playerId=${encodeURIComponent(tradeIdeaTargetPlayerId(item) ?? "")}` : ""}`
     : undefined;
 
   const tradeArea = data.focus_areas?.find((area) => area.key === "trade_opportunities");

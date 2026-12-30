@@ -164,7 +164,7 @@ export default function TickNumber({
     const glyphStyle: StyleProp<TextStyle> = [
       { fontVariant: ['tabular-nums'] },
       style,
-      flashing === 'up' && { color: colors.successBright },
+      flashing === 'up' && { color: colors.successText },
       flashing === 'down' && { color: colors.danger },
     ];
     const chars = Array.from(text);
@@ -188,7 +188,7 @@ export default function TickNumber({
     <AppText
       testID={testID}
       numberOfLines={numberOfLines}
-      style={[{ fontVariant: ['tabular-nums'] }, style, flashing === 'up' && { color: colors.successBright }, flashing === 'down' && { color: colors.danger }]}
+      style={[{ fontVariant: ['tabular-nums'] }, style, flashing === 'up' && { color: colors.successText }, flashing === 'down' && { color: colors.danger }]}
     >
       {shown == null ? '—' : format ? format(shown) : shown.toFixed(decimals)}
     </AppText>

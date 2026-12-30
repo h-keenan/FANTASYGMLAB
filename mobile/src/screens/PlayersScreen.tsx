@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCollegeInterest } from '../context/CollegeInterestContext';
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ReSettle } from '../components/Motion';
 import PressableScale from '../components/PressableScale';
 import CompactModule from '../components/CompactModule';
@@ -14,7 +14,8 @@ import ExpandingSearch from '../components/ExpandingSearch';
 import PageControlRow, { ViewTabs } from '../components/PageControlRow';
 import CollegeScoutingPanel from '../components/CollegeScoutingPanel';
 import { needPositionsFrom, type ScoutingLens } from '../lib/scoutingLens';
-import { useScrollToTop } from '@react-navigation/native';
+import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
+import { usePullRefresh } from '../lib/usePullRefresh';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -95,14 +96,17 @@ function RowTradeActions({
   playerName,
   onAddToTrade,
   onFindTrades,
+  onCompare,
 }: {
   playerName: string;
   onAddToTrade?: () => void;
   onFindTrades?: () => void;
+  /** Opens Compare with this player as side A (web: "Compare with another player"; not offered for IDP rows). */
+  onCompare?: () => void;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  if (!onAddToTrade && !onFindTrades) return null;
+  if (!onAddToTrade && !onFindTrades && !onCompare) return null;
   return (
     <View style={styles.rowActions}>
       {onAddToTrade ? (
@@ -114,6 +118,17 @@ function RowTradeActions({
           accessibilityLabel={`Add ${playerName} to a trade`}
         >
           <Ionicons name="swap-horizontal-outline" size={18} color={colors.accent} />
+        </PressableScale>
+      ) : null}
+      {onCompare ? (
+        <PressableScale
+          onPress={onCompare}
+          hitSlop={6}
+          style={styles.rowActionButton}
+          accessibilityRole="button"
+          accessibilityLabel={`Compare ${playerName} with another player`}
+        >
+          <Ionicons name="git-compare-outline" size={18} color={colors.accent} />
         </PressableScale>
       ) : null}
       {onFindTrades ? (
@@ -156,6 +171,7 @@ function PlayerRankRow({
   onPress,
   onAddToTrade,
   onFindTrades,
+  onCompare,
   idpConfidence,
   sortFact,
   open = false,
@@ -174,13 +190,14 @@ function PlayerRankRow({
   onPress: () => void;
   onAddToTrade?: () => void;
   onFindTrades?: () => void;
+  onCompare?: () => void;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const injury = waiverInjuryDisplay(player.injury_status);
   const scoreText = player.score != null ? String(Math.round(player.score)) : '—';
   const tradeActions = (
-    <RowTradeActions playerName={player.name ?? 'this player'} onAddToTrade={onAddToTrade} onFindTrades={onFindTrades} />
+    <RowTradeActions playerName={player.name ?? 'this player'} onAddToTrade={onAddToTrade} onFindTrades={onFindTrades} onCompare={onCompare} />
   );
 
   if (grid) {
@@ -259,6 +276,9 @@ function PlayerRankRow({
   );
 }
 
+/** How long the loaded rankings count as fresh when the page regains focus. */
+const PLAYERS_FRESH_MS = 60_000;
+
 export default function PlayersScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
@@ -325,8 +345,10 @@ export default function PlayersScreen({ route, navigation }: Props) {
   const accordion = usePlayerAccordion();
   const { openId: accordionOpenId, toggle: toggleAccordionRow } = accordion;
   const onNavigateTrades = useCallback(
-    (player: RankedPlayer, initialTab: 'make' | 'search') =>
-      navigation.navigate('Trades', { leagueId, leagueName, initialTab, tradePlayer: player }),
+    (player: RankedPlayer, initialTab: 'make' | 'search' | 'compare') =>
+      initialTab === 'compare'
+        ? navigation.navigate('PlayerCompare', { player, leagueId, leagueName })
+        : navigation.navigate('Trades', { leagueId, leagueName, initialTab, tradePlayer: player }),
     [navigation, leagueId, leagueName],
   );
 
@@ -340,6 +362,24 @@ export default function PlayersScreen({ route, navigation }: Props) {
     });
   }, [navigation, leagueId, styles]);
 
+  // Pull to refresh and the return-to-page re-read keep the list on screen (no skeleton) and keep it if the read fails.
+  const loadedAt = useRef(0);
+  const quietRefresh = useCallback(async () => {
+    try {
+      const result = await api.getLeagueRankings(leagueId, { lens, limit: 300 });
+      setPlayers(result.players);
+      loadedAt.current = Date.now();
+    } catch {
+      // The list already on screen stays.
+    }
+  }, [leagueId, lens]);
+  const pull = usePullRefresh(quietRefresh);
+  useFocusEffect(
+    useCallback(() => {
+      if (lensReady && loadedAt.current > 0 && Date.now() - loadedAt.current >= PLAYERS_FRESH_MS) void quietRefresh();
+    }, [lensReady, quietRefresh]),
+  );
+
   useEffect(() => {
     if (!lensReady) return undefined;
     let cancelled = false;
@@ -348,7 +388,10 @@ export default function PlayersScreen({ route, navigation }: Props) {
     (async () => {
       try {
         const result = await api.getLeagueRankings(leagueId, { lens, limit: 300 });
-        if (!cancelled) setPlayers(result.players);
+        if (!cancelled) {
+          setPlayers(result.players);
+          loadedAt.current = Date.now();
+        }
         // Optional: non-IDP leagues get `idp: false`; a failure leaves offense untouched.
         const idpResult = await api.getLeagueIdpValues(leagueId).catch(() => null);
         if (!cancelled) setIdp(idpResult);
@@ -525,6 +568,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
         <ReSettle changeKey={`${activeSortOption.key}:${sortMode}:${sortedPlayers.slice(0, 24).map((p) => p.player_id).join(',')}`}>
         <FlatList {...FOOTER_SCROLL}
           ref={listRef}
+          refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textSecondary} />}
           keyboardShouldPersistTaps="handled"
           // Forces a clean remount on toggle — RN's FlatList explicitly does
           // not support changing `numColumns` on the fly (its own invariant
@@ -609,7 +653,7 @@ type PlayerListItemProps = {
   leagueName: string;
   onToggleRow: (playerId: string) => void;
   onOpenPlayer: (player: RankedPlayer, options: { leagueId: string; leagueName: string }) => void;
-  onNavigateTrades: (player: RankedPlayer, initialTab: 'make' | 'search') => void;
+  onNavigateTrades: (player: RankedPlayer, initialTab: 'make' | 'search' | 'compare') => void;
 };
 
 /**
@@ -635,6 +679,7 @@ const PlayerListItem = React.memo(function PlayerListItem({
       onPress={() => onOpenPlayer(item, { leagueId, leagueName })}
       onAddToTrade={canAddToTrade ? () => onNavigateTrades(item, 'make') : undefined}
       onFindTrades={canFindTrades ? () => onNavigateTrades(item, 'search') : undefined}
+      onCompare={idpConfidence ? undefined : () => onNavigateTrades(item, 'compare')}
     />
   );
 });

@@ -18,3 +18,9 @@ export function noticeToneFor(title: string): NoticeTone {
   if (/\b(sent|saved|copied|done|updated)\b/i.test(title)) return 'success';
   return 'info';
 }
+
+/** Long messages stay long enough to read (about 60ms a character past a short line); never less than the tone's base time. */
+export function noticeDurationMs(tone: NoticeTone, message: string): number {
+  const extra = Math.max(0, message.length - 40) * 60;
+  return Math.min(NOTICE_MS[tone] + extra, 15000);
+}

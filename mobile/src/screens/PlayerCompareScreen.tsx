@@ -23,6 +23,7 @@ import TradePickerSheet from '../components/TradePickerSheet';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { useValuationLens } from '../context/ValuationLensContext';
 import PositionBadge from '../components/PositionBadge';
+import PlayerTrendsPanel from '../components/PlayerTrendsPanel';
 import ValuesCredit from '../components/ValuesCredit';
 import { api, type RankedPlayer, type ScheduleWeek, type WeeklyStatPoint } from '../lib/api';
 import { mergeSearchMatches, useLeaguePlayerSearch } from '../lib/leaguePlayerSearch';
@@ -164,7 +165,7 @@ function HeadlineTextRowView({ row, isLast }: { row: HeadlineTextRow; isLast: bo
   const side = (value: string | null, wins: boolean, quiet: boolean) => (
     <View style={styles.rowValueColumn}>
       <View style={[styles.rowValuePill, wins && styles.rowValuePillWin]}>
-        <AppText style={[styles.rowValueText, wins && { color: colors.successBright }, quiet && { color: colors.textTertiary }]} numberOfLines={2}>
+        <AppText style={[styles.rowValueText, wins && { color: colors.successText }, quiet && { color: colors.textTertiary }]} numberOfLines={2}>
           {value || '—'}
         </AppText>
       </View>
@@ -429,7 +430,9 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   const statusRows = sides ? buildStatusRows(sides[0], sides[1]) : [];
   const hasStatusRows = statusRows.some((row) => Boolean(row.a) || Boolean(row.b));
   const narrative = sides ? buildNarrativePair(sides[0], sides[1]) : null;
-  const hasMore = hasModelRows || hasStatusRows || Boolean(narrative && showExplanations);
+  // Both players' weekly points (already read for PPG) show as the app's one Points By Week panel, one per side.
+  const hasWeeklyPoints = Boolean(weeks && weeks.some((side) => side.some((week) => week.fantasy_points_ppr != null)));
+  const hasMore = hasModelRows || hasStatusRows || Boolean(narrative && showExplanations) || hasWeeklyPoints;
 
   return (
     <View style={[styles.root, { paddingTop: headerHeight }]}>
@@ -516,6 +519,12 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
                     {narrative && showExplanations ? (
                       <AnalyticsSection title="Decision Fit" icon="chatbubble-ellipses-outline">
                         <NarrativeCompareBlock sideA={sides[0]} sideB={sides[1]} narrative={narrative} />
+                      </AnalyticsSection>
+                    ) : null}
+                    {hasWeeklyPoints ? (
+                      <AnalyticsSection title="Points By Week" icon="trending-up-outline">
+                        <PlayerTrendsPanel playerId={sides[0].player.player_id} yearsInLeague={null} heading={sides[0].player.name ?? undefined} />
+                        <PlayerTrendsPanel playerId={sides[1].player.player_id} yearsInLeague={null} heading={sides[1].player.name ?? undefined} />
                       </AnalyticsSection>
                     ) : null}
                   </>
@@ -661,9 +670,9 @@ function createStyles(colors: ThemeColors) {
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  rowValuePillWin: { backgroundColor: `${colors.successBright}1F`, borderColor: colors.successBright },
+  rowValuePillWin: { backgroundColor: `${colors.successFill}1F`, borderColor: colors.successFill },
   rowValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
-  rowValueWin: { color: colors.successBright, fontWeight: '800' },
+  rowValueWin: { color: colors.successText, fontWeight: '800' },
   // Text-row value (Status/Injury Status/Role Trend) — smaller than the
   // numeric rowValue since these are often full words ("Questionable",
   // "Injured Reserve") rather than a compact number, and never gets the

@@ -3,6 +3,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 
 import { useAuth } from './AuthContext';
 import { decideOnboardingComplete } from '../lib/onboardingGate';
+import { supabase } from '../lib/supabase';
 import { userStorage } from '../lib/userStorage';
 
 /** Per-account flag (stored as `u:<userId>:fgl:onboarding-complete`, kept across sign-out; lib/accountScope.ts). */
@@ -46,6 +47,10 @@ interface OnboardingContextValue {
   completeOnboardingToAddLeague: () => void;
   /** One-shot: true the first time Home asks after `completeOnboardingToAddLeague`, false after. */
   consumeAddLeagueAfterOnboarding: () => boolean;
+  /** The signed-out sample's "Connect": remember it, so Home opens the Add League sheet once the person has signed in. */
+  requestAddLeagueAfterSignIn: () => void;
+  /** True while that request is waiting (the sign-in screen says why it is asking). */
+  addLeagueRequested: () => boolean;
   /**
    * One-shot consume: true (and clears the signal) the first time this is
    * called after a genuine-first-run `completeOnboardingViaGetStarted`;
@@ -116,6 +121,19 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
         complete = decideOnboardingComplete({ scoped, legacy, accountCreatedAt: createdAt, now: Date.now() });
         // An older account adopts the device flag once, so it never repeats the tutorial.
         if (complete && scoped !== '1') void userStorage.set(KEY, '1');
+        // A reinstall or a new phone has no flag, but an account that already has saved leagues is not a first run:
+        // skip the tutorial (best-effort; a failed read leaves the normal first run).
+        if (!complete) {
+          try {
+            const { data } = await supabase.from('saved_leagues').select('id').limit(1);
+            if (Array.isArray(data) && data.length > 0) {
+              complete = true;
+              void userStorage.set(KEY, '1');
+            }
+          } catch {
+            // keep the first run
+          }
+        }
       } catch {
         // Fail open: a broken read should never trap a user behind a tutorial gate that can't resolve.
         complete = true;
@@ -155,6 +173,11 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     completeOnboardingViaGetStarted();
   };
 
+  const requestAddLeagueAfterSignIn = () => {
+    addLeagueAfterRef.current = true;
+  };
+  const addLeagueRequested = () => addLeagueAfterRef.current;
+
   const consumeAddLeagueAfterOnboarding = () => {
     if (!addLeagueAfterRef.current) return false;
     addLeagueAfterRef.current = false;
@@ -186,6 +209,8 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       completeOnboardingViaGetStarted,
       completeOnboardingToAddLeague,
       consumeAddLeagueAfterOnboarding,
+      requestAddLeagueAfterSignIn,
+      addLeagueRequested,
       consumeFirstLeagueTeamStanceRouting,
       trialOfferArmed,
       resolveTrialOffer,

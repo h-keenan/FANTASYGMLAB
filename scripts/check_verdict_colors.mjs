@@ -4,7 +4,7 @@
 // verdictToneTheme.ts in the app). A verdict sentence is neutral text; semantic colour is only on small chips. This
 // fails CI when a line that talks about a win chance, odds, probability or verdict hard-codes a semantic or red colour:
 //
-//   1. a semantic token (var(--color-danger|success|warning), colors.danger|success|successBright|warning) on the same
+//   1. a semantic token (var(--color-danger|success|warning), colors.danger|success|successText|successFill|warning) on the same
 //      line as winPercent / winChance / odds / probability / verdict / favored words;
 //   2. a raw red hex (#ef4444, #dc2626, #f87171, #b91c1c, ...) on such a line;
 //   3. an inline win-percent threshold ladder (winPercent >= 55 ? "success" ...) instead of percentBand;
@@ -26,7 +26,7 @@ const TREES = ["web-next/src", "mobile/src"];
 const SKIP_FILE = /(verdictTone(Css|Theme)?\.ts|check_verdict_colors|verdictColors?\.test|\.test\.|theme\.ts|globals\.css|design_tokens|\.generated\.)/;
 
 const WORDS = /\b(win(?:Pct|Percent|Prob\w*|Chance)|odds|probab\w*|verdict\w*|favou?red|onTrack|title_probability|playoff_probability)\b|win_prob|winprob/i;
-const SEMANTIC = /var\(--color-(danger|success|warning)\)|\bcolors\.(danger|success|successBright|warning)\b/;
+const SEMANTIC = /var\(--color-(danger|success|warning)\)|\bcolors\.(danger|success|successText|successFill|warning)\b/;
 const RED_HEX = /#(ef4444|dc2626|f87171|b91c1c|ff3b30|e11d48|f43f5e|ff4d4f)\b/i;
 const LADDER = /(winPercent|winPct|\bpct|\bwp|probability)\s*(>=|<=|>|<)\s*[\d.]+\s*\?\s*["'](success|danger|warning)["']/;
 const MAPPED = /(probabilityBand|percentBand|verdictBand|deltaBand|bandColor|bandColorVar|probabilityColor|percentColor|verdictColor|probabilityColorVar|percentColorVar|verdictColorVar|bandSimTone|bandCompactTone)/;

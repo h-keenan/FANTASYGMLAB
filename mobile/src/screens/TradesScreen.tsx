@@ -38,7 +38,7 @@ const TRADES_FAMILY_KEY: Record<TradesTab, string> = { block: 'trade_hub', searc
  * calls up front, but switching tabs back and forth doesn't re-fetch either.
  */
 export default function TradesScreen({ route, navigation }: Props) {
-  const { leagueId, leagueName, initialTab, tradePlayer, offerPrefill, multiPrefill } = route.params;
+  const { leagueId, leagueName, initialTab, tradePlayer, offerPrefill, multiPrefill, highlightPlayerId } = route.params;
   const headerHeight = useHeaderHeight();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -99,7 +99,7 @@ export default function TradesScreen({ route, navigation }: Props) {
       <View style={styles.contentArea}>
         {visitedTabs.has('block') ? (
           <View style={[styles.tabPane, activeTab !== 'block' && styles.tabPaneHidden]}>
-            <TradeHubScreen leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+            <TradeHubScreen leagueId={leagueId} leagueName={leagueName} navigation={navigation} highlightPlayerId={highlightPlayerId} />
           </View>
         ) : null}
         {visitedTabs.has('search') ? (

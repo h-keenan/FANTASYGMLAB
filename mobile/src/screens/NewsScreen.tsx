@@ -155,14 +155,26 @@ export default function NewsScreen({ route }: { route?: { params?: NewsParams } 
   useEffect(() => {
     if (requestedTab) setTab(requestedTab);
   }, [requestedTab]);
-  if (!playerId && tab === 'league') {
-    return (
-      <NewsShell>
-        <MyLeagueNews params={params} section={<SectionSelect tab={tab} onTab={setTab} />} />
-      </NewsShell>
-    );
-  }
-  return <NflNews route={route} tab={tab} onTab={setTab} />;
+  // Both panes stay mounted once opened and the other is hidden, so switching back keeps the NFL list, its scroll and its filter.
+  const [leagueVisited, setLeagueVisited] = useState(tab === 'league');
+  useEffect(() => {
+    if (tab === 'league') setLeagueVisited(true);
+  }, [tab]);
+  if (playerId) return <NflNews route={route} tab={tab} onTab={setTab} />;
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={tab === 'nfl' ? { flex: 1 } : { display: 'none' }}>
+        <NflNews route={route} tab={tab} onTab={setTab} />
+      </View>
+      {leagueVisited ? (
+        <View style={tab === 'league' ? { flex: 1 } : { display: 'none' }}>
+          <NewsShell>
+            <MyLeagueNews params={params} section={<SectionSelect tab={tab} onTab={setTab} />} />
+          </NewsShell>
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 /** The News section switch (NFL / My league): a shared SegmentedControl under the title row. */
