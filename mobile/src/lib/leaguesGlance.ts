@@ -1,4 +1,5 @@
 import { planOf } from './plan.ts';
+import { importedPlatformNames } from './portfolioUnreadable.ts';
 /**
  * "All leagues at a glance" (My Leagues screen) — the response types for
  * GET /v1/leagues-glance (services/mobile_api_service.py, built per league
@@ -201,12 +202,14 @@ export function glanceFailedNote(failed: LeagueGlanceFailedLeague[]): string {
  * summary yet. Not a failure, so kept out of glanceFailedNote. */
 export const ESPN_NOT_SUPPORTED = 'espn_not_supported';
 
-/** "Not available for ESPN leagues: A. Open them from My Team." */
+/** "Not available for ESPN leagues: A. Open them from My Team." (the platform named is the leagues' own: MFL, Yahoo, ...) */
 export function glanceEspnNote(failed: LeagueGlanceFailedLeague[]): string {
   const espn = failed.filter((league) => league.reason === ESPN_NOT_SUPPORTED);
   if (espn.length === 0) return '';
   const names = espn.map((league) => league.league_name).join(', ');
-  return `Not available for ESPN leagues: ${names}. Open ${espn.length === 1 ? 'it' : 'them'} from My Team.`;
+  const platforms = importedPlatformNames(espn.map((league) => league.league_id));
+  const label = platforms.length === 0 ? 'imported' : platforms.length === 1 ? platforms[0] : `${platforms.slice(0, -1).join(', ')} and ${platforms[platforms.length - 1]}`;
+  return `Not available for ${label} leagues: ${names}. Open ${espn.length === 1 ? 'it' : 'them'} from My Team.`;
 }
 
 /** "Draft still in progress for 1 league: A." */

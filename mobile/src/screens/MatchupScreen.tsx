@@ -55,7 +55,7 @@ import SegmentedControl from '../components/SegmentedControl';
 import Tag from '../components/Tag';
 import { LargeTitle } from '../components/TitleKit';
 import { BestSwapCard, MatchupSummaryHero } from '../components/MatchupSummary';
-import { MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupSwapView, matchupWeekTag, type MatchupTab } from '../lib/matchupView';
+import { MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupSwapView, matchupWeekTag, resolveLineupView, type MatchupTab } from '../lib/matchupView';
 import ValuesCredit from '../components/ValuesCredit';
 import {
   type MatchupStarter,
@@ -337,7 +337,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
   const mine = matchup.my_team;
   const opponent = matchup.opponent;
   const bestBall = matchup.best_ball === true;
-  const activeView: LineupView = bestBall ? 'actual' : (view ?? (mine.has_live_data ? 'actual' : 'suggested'));
+  const activeView: LineupView = bestBall ? 'actual' : resolveLineupView(view, Boolean(mine.has_live_data));
   // While planning, the scoreboard and position edges show the edited
   // lineup (the API's numbers); everything else stays the real matchup.
   const shown: MatchupResponse = edited?.win_probability

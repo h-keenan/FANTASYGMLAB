@@ -21,6 +21,7 @@ import {
   writePortfolioSnapshot,
   type PortfolioSnapshot,
 } from "@/lib/portfolioSnapshot";
+import { savedLeaguesUnavailable } from "@/lib/portfolioUnreadable";
 import { useDelayedFlag } from "@/lib/useDelayedFlag";
 import { ErrorState } from "@/components/ErrorState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
@@ -113,6 +114,11 @@ export default function LeaguesHomePage() {
       .getPortfolioIndex(PORTFOLIO_LENS, controller.signal)
       .then((result) => {
         if (cancelled) return;
+        // The server could not read the saved leagues: with a saved list on screen that is a failed refresh, not an empty account.
+        if (snapshot && savedLeaguesUnavailable(result)) {
+          setRefreshFailed(true);
+          return;
+        }
         setIndex(result);
         setError(null);
         setRefreshFailed(false);
@@ -183,6 +189,7 @@ export default function LeaguesHomePage() {
   const composed = composePortfolio(index, leagueStates);
   return (
     <PortfolioContent
+      onRetryIndex={() => setRetryToken((token) => token + 1)}
       refreshStrip={
         refreshFailed ? (
           <RefreshFailedStrip

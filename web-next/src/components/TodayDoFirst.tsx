@@ -9,10 +9,16 @@ import type { Decision } from "@/lib/decisionQueue";
 import { TODAY_COPY, todayAlsoRows, todayAlsoSub, todayDoFirstView, todayHandledSub, type TodayHeroPlayer } from "@/lib/todayHeroView";
 import type { OverviewRow } from "@/lib/todayOverview";
 import { thisWeekHref } from "@/lib/thisWeek";
+import { availableLeagueHref } from "@/lib/leaguePlatform";
 import { ListRow, Surface } from "@/components/ui/kit";
 
 /** Where a ranked decision's one button opens. Mobile twin: components/TodayDoFirst.tsx (decisionRoute). */
 export function decisionHref(d: Decision, leagueId: string, leagueName: string): string {
+  // A page this league cannot open (an imported league has no Waivers, Trade Ideas or GM Plan) lands on My Team instead.
+  return availableLeagueHref(rawDecisionHref(d, leagueId, leagueName)) ?? `/my-team/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`;
+}
+
+function rawDecisionHref(d: Decision, leagueId: string, leagueName: string): string {
   const p = d.primary;
   if (d.kind === "lineup" && d.swaps[0]) return swapHref(d.swaps[0], leagueId, leagueName);
   if (p.target === "matchup") return thisWeekHref("matchup", leagueId, leagueName);

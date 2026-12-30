@@ -11,6 +11,7 @@ import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { markAlertReadSynced } from "@/lib/alertReadSync";
 import type { TopMoveRow } from "@/lib/todayRail";
 import { Icon } from "@/components/ui/Icon";
+import { availableLeagueHref } from "@/lib/leaguePlatform";
 
 const KICKER = { color: "var(--color-text-muted)", letterSpacing: "0.08em" } as const;
 
@@ -66,9 +67,11 @@ export function TodayTopMovesRail({ rows, leagueId, leagueName, tradeHref, userI
           })}
         </ul>
       )}
+      {availableLeagueHref(planHref) ? (
       <Link href={planHref} className="tap-link mt-auto flex min-w-0 items-center text-body-sm font-bold" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)", textDecoration: "none" }} data-testid="today-rail-see-all">
         See all <Icon name="arrow-right" size="sm" />
       </Link>
+      ) : null}
     </section>
   );
 }

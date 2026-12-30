@@ -21,6 +21,7 @@ import { TODAY_COPY, todayAlsoRows, todayPriorityFromSwap } from "@/lib/todayHer
 import { BeginnerWeeklyCard } from "@/components/BeginnerWeeklyCard";
 import { SwitchToFullToolsPrompt } from "@/components/SwitchToFullToolsPrompt";
 import { TodayOverview, swapHref } from "@/components/TodayOverview";
+import { availableLeagueHref } from "@/lib/leaguePlatform";
 import { TodayTopMovesRail, TodayTopMovesRailSkeleton } from "@/components/TodayTopMovesRail";
 import { buildTopMovesRail } from "@/lib/todayRail";
 import { buildDoThisFirst } from "@/lib/todayFirst";
@@ -166,9 +167,12 @@ export function DashboardContent({
   const ideaItem = idea ? tradeItems[ideas.indexOf(idea)] : null;
   const id = encodeURIComponent(leagueId);
   const tradeHubHref = `/trade-hub/${id}${query}`;
-  const ideaHref = ideaItem
-    ? gamePlanTileHref(GAME_PLAN_INTERNAL_ROUTES[ideaItem.destination] ?? "trade-hub", leagueId, leagueName, resolveGamePlanTargetPlayerId(ideaItem))
-    : tradeHubHref;
+  // Imported leagues have no Trade Ideas or Finder: the Analyzer is their trades page.
+  const ideaHref = availableLeagueHref(
+    ideaItem
+      ? gamePlanTileHref(GAME_PLAN_INTERNAL_ROUTES[ideaItem.destination] ?? "trade-hub", leagueId, leagueName, resolveGamePlanTargetPlayerId(ideaItem))
+      : tradeHubHref,
+  ) ?? `/trade-analyzer/${id}${query}`;
 
   const bestMove = todayMatchupMove(queue.all.find((d) => d.kind === "lineup")?.swaps);
   const shownMove = sampleToday ? sampleToday.move : bestMove;

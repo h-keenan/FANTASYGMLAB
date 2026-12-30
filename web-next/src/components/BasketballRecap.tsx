@@ -96,6 +96,7 @@ export function BasketballRecap() {
   if (!load.data) {
     return (
       <main className="page-shell">
+        {load.refreshFailed ? <RefreshFailedStrip onRetry={() => { setLoad((cur) => loadRetrying(cur)); void refresh(); }} /> : null}
         <EmptyState title={BB_RECAP_COPY.unavailableTitle} subtitle={BB_RECAP_COPY.unavailableBody} centered />
       </main>
     );

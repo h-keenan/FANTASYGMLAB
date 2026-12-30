@@ -14,7 +14,8 @@ import type { TeamRanking } from '../lib/api';
  * League activity and the two mini-games (Guess the Player, Name match), collapsed to ONE line each, on the League tab (they are league color and play, not
  * decisions, so they no longer sit on Today). A line opens its full card. Web twin: components/LeagueMore.tsx.
  */
-export default function LeagueMore({ teams, leagueId, leagueName, onOpenRecap }: { teams: TeamRanking[] | null | undefined; leagueId: string; leagueName: string; onOpenRecap: () => void }) {
+/** `onOpenRecap` is omitted for a league that has no weekly recap (an imported league), so the activity card shows without a link. */
+export default function LeagueMore({ teams, leagueId, leagueName, onOpenRecap }: { teams: TeamRanking[] | null | undefined; leagueId: string; leagueName: string; onOpenRecap?: () => void }) {
   const hasActivity = Boolean(teams && leaguePulseHighlights(teams).length > 0);
   return (
     <CompactModule

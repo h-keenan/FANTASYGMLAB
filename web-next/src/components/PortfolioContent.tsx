@@ -40,7 +40,9 @@ import { SkeletonBlock } from "@/components/Skeleton";
 import { PORTFOLIO_CARD_MIN_HEIGHT, PORTFOLIO_SHELL_SKELETON_COUNT } from "@/lib/portfolioLoader";
 import { ArchivedLeaguesSection, LeagueArchiveMenu, type ArchiveResult } from "@/components/LeagueArchive";
 import { useUndoableRemoval } from "@/components/ui/UndoToast";
-import { ARCHIVE_COPY } from "@/lib/archivedLeagues";
+import { ARCHIVE_COPY, restoreWithNotice } from "@/lib/archivedLeagues";
+import { importedLeaguesNote, savedLeaguesUnavailable, SAVED_LEAGUES_UNAVAILABLE_COPY } from "@/lib/portfolioUnreadable";
+import { ErrorState } from "@/components/ErrorState";
 import { clearLastLeague } from "@/lib/lastLeagueHint";
 import { resetSavedLeaguesCache } from "@/lib/savedLeaguesShare";
 
@@ -67,8 +69,8 @@ import { resetSavedLeaguesCache } from "@/lib/savedLeaguesShare";
  */
 
 function recordLabel(league: PortfolioLeague): string {
-  if (league.wins == null && league.losses == null) return "";
-  const base = `${league.wins ?? 0}-${league.losses ?? 0}`;
+  if (league.wins == null || league.losses == null) return "";
+  const base = `${league.wins}-${league.losses}`;
   return league.ties ? `${base}-${league.ties}` : base;
 }
 
@@ -207,7 +209,7 @@ function EspnLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) {
   return (
     <Surface padding="none">
       <p className="px-4 pt-3 pb-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        Portfolio isn&apos;t available for ESPN leagues. Open them from My Team instead.
+        {importedLeaguesNote(leagues.map((league) => league.league_id))}
       </p>
       {leagues.map((league) => (
         <ListRow
@@ -522,7 +524,10 @@ export function PortfolioContent({
   onArchiveChange,
   savedLeagueCount,
   refreshStrip,
+  onRetryIndex,
 }: {
+  /** Reads the saved-leagues index again (the "could not read your leagues" state's Try again). */
+  onRetryIndex?: () => void;
   /** The "could not refresh, Retry" strip (RefreshFailedStrip) shown above data that stayed on screen after a failed refresh. */
   refreshStrip?: React.ReactNode;
   data: PortfolioResponse;
@@ -552,6 +557,8 @@ export function PortfolioContent({
   const [archivedNow, setArchivedNow] = useState<PortfolioSavedLeague[]>([]);
   const [restoredIds, setRestoredIds] = useState<string[]>([]);
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  // A restore (Undo or the Restore button) that did not work: said in the Archived section, where Restore stays to try again.
+  const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
   const archivedNowIds = archivedNow.map((league) => league.league_id);
   const archivedList = [
     ...archivedLeagues.filter((league) => !restoredIds.includes(league.league_id) && !archivedNowIds.includes(league.league_id)),
@@ -577,7 +584,7 @@ export function PortfolioContent({
     message: () => ARCHIVE_COPY.toast,
     // The archive is already saved when the toast appears; Undo restores it.
     commit: () => {},
-    restore: (leagueId) => void restoreOne(leagueId),
+    restore: (leagueId) => void restoreWithNotice(restoreOne, leagueId, setRestoreNotice),
   });
 
   const archiveOne = async (leagueId: string, leagueName: string): Promise<ArchiveResult> => {
@@ -601,7 +608,7 @@ export function PortfolioContent({
   const handleRestore = async (leagueId: string) => {
     setRestoringId(leagueId);
     try {
-      await restoreOne(leagueId);
+      await restoreWithNotice(restoreOne, leagueId, setRestoreNotice);
     } finally {
       setRestoringId(null);
     }
@@ -653,6 +660,19 @@ export function PortfolioContent({
     );
   }
 
+  // The server could not read the saved leagues (HTTP 200, empty lists): say so, never "No saved leagues yet".
+  if (savedLeaguesUnavailable(data)) {
+    return (
+      <main className="page-shell">
+        {refreshStrip}
+        <header className="flex flex-col gap-1">
+          <LargeTitle>Your leagues</LargeTitle>
+        </header>
+        <ErrorState bare message={SAVED_LEAGUES_UNAVAILABLE_COPY.message} onRetry={onRetryIndex} />
+      </main>
+    );
+  }
+
   if (activeCards.length === 0 && allFailedLeagues.length === 0 && pendingCards.length === 0) {
     return (
       <main className="page-shell">
@@ -672,7 +692,7 @@ export function PortfolioContent({
           </div>
         </EmptyState>
         <FriendLeaguesSection />
-        <ArchivedLeaguesSection leagues={archivedList} busyLeagueId={restoringId} onRestore={handleRestore} />
+        <ArchivedLeaguesSection leagues={archivedList} busyLeagueId={restoringId} onRestore={handleRestore} notice={restoreNotice} />
         {archivedToast}
       </main>
     );
@@ -753,7 +773,7 @@ export function PortfolioContent({
       <AddLeagueRow />
         </>
       )}
-      <ArchivedLeaguesSection leagues={archivedList} busyLeagueId={restoringId} onRestore={handleRestore} />
+      <ArchivedLeaguesSection leagues={archivedList} busyLeagueId={restoringId} onRestore={handleRestore} notice={restoreNotice} />
       {archivedToast}
     </main>
   );

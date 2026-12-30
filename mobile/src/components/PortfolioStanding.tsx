@@ -54,6 +54,10 @@ import { ESPN_NOT_SUPPORTED } from '../lib/leaguesGlance';
 import { winShare } from '../lib/percentile';
 import { queryKeys } from '../lib/queryKeys';
 import { toUserErrorMessage } from '../lib/errorMessages';
+import { SAVED_LEAGUES_UNAVAILABLE_COPY, SavedLeaguesUnreadableError, importedLeaguesNote, requireReadableSavedLeagues } from '../lib/portfolioUnreadable';
+import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
+import ConfirmInPlace from './ConfirmInPlace';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -63,8 +67,8 @@ import TextWithArrow from './TextWithArrow';
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
 function recordLabel(league: PortfolioLeague): string {
-  if (league.wins == null && league.losses == null) return '';
-  const base = `${league.wins ?? 0}-${league.losses ?? 0}`;
+  if (league.wins == null || league.losses == null) return '';
+  const base = `${league.wins}-${league.losses}`;
   return league.ties ? `${base}-${league.ties}` : base;
 }
 
@@ -117,6 +121,15 @@ const PortfolioStanding = forwardRef<PortfolioStandingHandle>(function Portfolio
   const unlockRef = useRef<() => void>(() => undefined);
   useImperativeHandle(ref, () => ({ unlock: () => unlockRef.current() }), []);
   const [view, setView] = useState<'leagues' | 'exposure'>('leagues');
+  // Failed leagues the person removed from here ("Not your league? Remove").
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
+  const removeFailedLeague = useCallback(async (leagueId: string): Promise<boolean> => {
+    const result = await api.removeSavedLeague(leagueId);
+    if (!result.ok) return false;
+    setRemovedIds((prev) => [...prev, leagueId]);
+    invalidateSavedLeagues();
+    return true;
+  }, []);
 
   // The persisted AsyncStorage cache restores asynchronously — gating on it
   // (same convention as DashboardScreen) keeps this query from firing (and
@@ -131,7 +144,9 @@ const PortfolioStanding = forwardRef<PortfolioStandingHandle>(function Portfolio
   // processes instead of sharing one).
   const indexQuery = useQuery({
     queryKey: queryKeys.portfolioIndex(),
-    queryFn: ({ signal }) => api.getPortfolioIndex(signal),
+    // An answer that says the saved leagues could not be read is a failed read (the last good list stays, a retry is offered),
+    // never "No saved leagues yet".
+    queryFn: async ({ signal }) => requireReadableSavedLeagues(await api.getPortfolioIndex(signal)),
     enabled: !isRestoring,
   });
   const index = indexQuery.data ?? null;
@@ -208,7 +223,9 @@ const PortfolioStanding = forwardRef<PortfolioStandingHandle>(function Portfolio
   const loading = isRestoring || indexQuery.isPending;
   const error =
     indexQuery.isError && !index
-      ? toUserErrorMessage(indexQuery.error, 'Failed to load your portfolio.')
+      ? indexQuery.error instanceof SavedLeaguesUnreadableError
+        ? SAVED_LEAGUES_UNAVAILABLE_COPY.message
+        : toUserErrorMessage(indexQuery.error, 'Failed to load your portfolio.')
       : null;
 
   const openLeague = useCallback(
@@ -287,16 +304,17 @@ const PortfolioStanding = forwardRef<PortfolioStandingHandle>(function Portfolio
   // scary "Couldn't load" note as a genuine failure (no linked account,
   // league gone, Sleeper down). Split the two so a drafting league gets a
   // calm, informational note instead.
-  const draftingLeagues = composed.failedLeagues.filter((league) => league.reason === 'empty_roster');
+  const shownFailedLeagues = composed.failedLeagues.filter((league) => !removedIds.includes(league.league_id));
+  const draftingLeagues = shownFailedLeagues.filter((league) => league.reason === 'empty_roster');
   // ESPN leagues have no Portfolio summary yet (modules/espn_leagues.py) —
   // informational, not a failure.
-  const espnLeagues = composed.failedLeagues.filter((league) => league.reason === ESPN_NOT_SUPPORTED);
-  const realFailedLeagues = composed.failedLeagues.filter(
+  const espnLeagues = shownFailedLeagues.filter((league) => league.reason === ESPN_NOT_SUPPORTED);
+  const realFailedLeagues = shownFailedLeagues.filter(
     (league) => league.reason !== 'empty_roster' && league.reason !== ESPN_NOT_SUPPORTED,
   );
   const rows = composed.rows;
 
-  if (rows.length === 0 && composed.failedLeagues.length === 0) {
+  if (rows.length === 0 && shownFailedLeagues.length === 0) {
     return (
       <EmptyState
         icon="layers-outline"
@@ -312,6 +330,7 @@ const PortfolioStanding = forwardRef<PortfolioStandingHandle>(function Portfolio
 
   return (
     <View>
+      {indexQuery.isRefetchError ? <RefreshFailedStrip onRetry={() => void indexQuery.refetch()} /> : null}
       <View style={styles.infoNoteWrap}>
         <SegmentedTabBar
           options={[
@@ -347,7 +366,7 @@ const PortfolioStanding = forwardRef<PortfolioStandingHandle>(function Portfolio
               <EspnLeaguesNote leagues={espnLeagues} colors={colors} styles={styles} onOpen={(league) => navigation.navigate('MyTeam', { leagueId: league.league_id, leagueName: league.league_name })} />
             ) : null}
             {realFailedLeagues.length > 0 ? (
-              <FailedLeaguesNote leagues={realFailedLeagues} colors={colors} styles={styles} onRetry={retryLeague} />
+              <FailedLeaguesNote leagues={realFailedLeagues} colors={colors} styles={styles} onRetry={retryLeague} onRemove={removeFailedLeague} />
             ) : null}
           </>
         ) : null}
@@ -441,7 +460,7 @@ function EspnLeaguesNote({
       <View style={styles.failedNoteIcon}><Icon name="info" size="sm" color={colors.textSecondary} /></View>
       <View style={styles.noteBody}>
         <AppText style={styles.failedNoteText}>
-          Portfolio isn&apos;t available for ESPN leagues. Open them from My Team instead.
+          {importedLeaguesNote(leagues.map((league) => league.league_id))}
         </AppText>
         {leagues.map((league) => (
           <View key={league.league_id} style={styles.noteLeagueRow}>
@@ -463,35 +482,52 @@ function FailedLeaguesNote({
   colors,
   styles,
   onRetry,
+  onRemove,
 }: {
   leagues: PortfolioFailedLeague[];
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
   onRetry?: (leagueId: string) => void;
+  onRemove: (leagueId: string) => Promise<boolean>;
 }) {
-  const names = leagues.map((league) => league.league_name).join(', ');
   const plural = leagues.length === 1 ? 'league' : 'leagues';
   return (
     <View style={styles.failedNote}>
       <Ionicons name="alert-circle-outline" size={14} color={colors.textSecondary} style={styles.failedNoteIcon} />
-      <AppText style={styles.failedNoteText}>
-        {`Couldn't load ${leagues.length} ${plural} right now: ${names}. Everything else below is up to date.`}
-      </AppText>
-      {onRetry
-        ? leagues
-            .filter((league) => league.reason === 'unavailable')
-            .map((league) => (
+      <View style={styles.noteBody}>
+        <AppText style={styles.failedNoteText}>
+          {`Couldn't load ${leagues.length} ${plural} right now. Everything else below is up to date.`}
+        </AppText>
+        {leagues.map((league) => (
+          <View key={league.league_id} style={styles.noteLeagueRow}>
+            <AppText style={styles.failedNoteText} numberOfLines={1}>
+              {league.league_name}
+            </AppText>
+            {onRetry && league.reason === 'unavailable' ? (
               <PressableScale
-                key={league.league_id}
                 onPress={() => onRetry(league.league_id)}
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel={`Retry ${league.league_name}`}
+                accessibilityLabel={`Try again, ${league.league_name}`}
               >
                 <AppText style={[styles.failedNoteText, { color: colors.accent, fontWeight: '700' }]}>Try again</AppText>
               </PressableScale>
-            ))
-        : null}
+            ) : null}
+            <ConfirmInPlace
+              variant="button"
+              mode="ask"
+              size="sm"
+              buttonVariant="ghost"
+              label="Not your league? Remove"
+              ariaLabel={`Remove ${league.league_name}`}
+              prompt="Remove this league?"
+              confirmLabel="Remove"
+              errorText="Could not remove it. Try again."
+              onConfirm={() => onRemove(league.league_id)}
+            />
+          </View>
+        ))}
+      </View>
     </View>
   );
 }

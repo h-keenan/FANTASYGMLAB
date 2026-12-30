@@ -104,8 +104,9 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
       </GlassCard>
     );
   }
-  const pct = model.winProb == null ? 50 : Math.round(model.winProb * 100);
-  const band = bandSimNoRedTone(percentBand(pct));
+  // No projection from the server: no win bar and no percentage (the neutral tone only colours the header dot).
+  const pct = model.winProb == null ? null : Math.round(model.winProb * 100);
+  const band = bandSimNoRedTone(percentBand(pct ?? 50));
   const tone = band;
   return (
     <GlassCard open testID="sim-this-week">
@@ -134,9 +135,11 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
           </View>
         </View>
         {model.winLabel ? <View style={{ alignItems: 'center' }}><ToneBadge label={model.winLabel} color={simToneColor(tone, colors)} /></View> : null}
-        <View style={[styles.track, { backgroundColor: colors.glassInset }]} accessibilityLabel={`${pct}% win chance`}>
-          <View style={[styles.fill, { width: `${pct}%`, backgroundColor: simToneColor(tone, colors) }]} />
-        </View>
+        {pct == null ? null : (
+          <View style={[styles.track, { backgroundColor: colors.glassInset }]} accessibilityLabel={`${pct}% win chance`}>
+            <View style={[styles.fill, { width: `${pct}%`, backgroundColor: simToneColor(tone, colors) }]} />
+          </View>
+        )}
         {model.faces.length > 0 ? (
           <View style={styles.faces} testID="sim-this-week-faces">
             {model.faces.map((p) => <SimFace key={p.id} player={p} size={40} onOpen={onOpenPlayer} />)}

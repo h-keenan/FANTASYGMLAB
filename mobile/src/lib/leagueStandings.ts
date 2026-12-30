@@ -22,7 +22,9 @@ export function standingsTitle(season: string | null | undefined): string {
 }
 
 export function standingRecord(team: Pick<StandingTeam, "wins" | "losses" | "ties">): string {
-  return `${team.wins ?? 0}-${team.losses ?? 0}${team.ties ? `-${team.ties}` : ""}`;
+  // A team with no record is "N/A", never an invented "0-0".
+  if (team.wins == null || team.losses == null) return "N/A";
+  return `${team.wins}-${team.losses}${team.ties ? `-${team.ties}` : ""}`;
 }
 
 export function sortByStanding<T extends { standing_rank?: number | null }>(teams: readonly T[]): T[] {

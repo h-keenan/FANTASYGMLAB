@@ -140,10 +140,12 @@ function RankFact({ item }: { item: GmPlanRankItem }) {
 }
 
 function RecordFact({ item }: { item: GmPlanRecordItem }) {
+  // No record from the server: say nothing rather than "0-0".
+  if (item.wins == null || item.losses == null) return null;
   return (
     <FactCard accent="var(--color-accent)">
       <p className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
-        Record: {item.wins ?? 0}-{item.losses ?? 0}
+        Record: {item.wins}-{item.losses}
         {item.ties ? `-${item.ties}` : ""}
       </p>
     </FactCard>

@@ -267,6 +267,7 @@ export const IDENTICAL = [
 // Same code, differing only in comments / import specifiers / quote style.
 export const MIRRORED = [
   "basketballFixtures.ts", // made-up My week test data; quote style differs
+  "portfolioUnreadable.ts", // imports ./leaguePlatform (mobile needs the .ts extension)
   "archivedLeagues.ts", // imports ./leaguePlatform (mobile needs the .ts extension for node strip-types tests)
   "useAfterFullDashboard.ts",
   "offlineToday.ts", // Last updated age wording + shown-at stamp (mobile import needs the .ts extension)
