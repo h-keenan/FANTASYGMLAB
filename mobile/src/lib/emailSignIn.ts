@@ -20,13 +20,13 @@ export function isConnectionError(message: string): boolean {
   return /network request failed|failed to fetch|load failed|networkerror|timed? ?out|abort/i.test(message);
 }
 
-/** 'age-required': the sign-in failed, an account might have to be created, and the caller has not yet confirmed the person's age. */
 /** Any other auth error shown to a person (reset link, Google/Apple, new password): a lost connection reads in plain words. */
 export function plainAuthError(message: string | null | undefined): string | null {
   if (message == null) return null;
   return isConnectionError(message) ? AUTH_OFFLINE_MESSAGE : message;
 }
 
+/** 'age-required': the sign-in failed, an account might have to be created, and the caller has not yet confirmed the person's age. */
 export type EmailAuthOutcome = { kind: 'signed-in' } | { kind: 'check-email' } | { kind: 'age-required' } | { kind: 'error'; message: string };
 
 export async function continueWithEmail(args: {

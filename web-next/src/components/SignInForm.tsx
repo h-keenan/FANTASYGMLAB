@@ -73,7 +73,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
   const notice = localNotice ?? callbackNotice?.message ?? (sessionEnded ? SESSION_ENDED_NOTICE : null);
   // Set once linking failed and the user must opt in to a plain sign-in.
   const [plainOAuthChosen, setPlainOAuth] = useState(false);
-  const plainOAuth = plainOAuthChosen || Boolean(callbackNotice);
+  const plainOAuth = plainOAuthChosen || (Boolean(callbackNotice) && callbackNotice?.fallback !== "link-failed");
   const [step, setStep] = useState<"email" | "password" | "check-email">("email");
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   // Provider waiting on the age gate (Google/Apple skip the password step, so

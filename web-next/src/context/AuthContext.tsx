@@ -9,6 +9,7 @@ import { billingRequest } from "@/lib/billingClient";
 import {
   GUEST_DATA_NOT_MERGED_NOTICE,
   IDENTITY_EXISTS_NOTICE,
+  LINK_FAILED_NOTICE,
   LINK_UNAVAILABLE_NOTICE,
   classifyEmailUpgradeResult,
   classifyUpgradeError,
@@ -77,7 +78,7 @@ interface AuthContextValue {
   ) => Promise<{ error: string | null; outcome: GuestEmailUpgradeOutcome }>;
   /** Set when returning from a failed provider link (e.g. identity already
    * exists / manual linking disabled). */
-  callbackNotice: { fallback: "link-unavailable" | "identity-exists"; message: string } | null;
+  callbackNotice: { fallback: "link-unavailable" | "identity-exists" | "link-failed"; message: string } | null;
   signInAsGuest: () => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   /** Account page (2026-10-19) — self-service account deletion, Apple App
@@ -189,6 +190,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } else if (kind === "link-unavailable") {
       setCallbackNotice({ fallback: "link-unavailable", message: LINK_UNAVAILABLE_NOTICE });
       clearReturnPath(safeLocalStorage());
+    } else {
+      // An expired or already-used email link, or a provider that was cancelled: say so instead of showing a blank sign-in.
+      setCallbackNotice({ fallback: "link-failed", message: LINK_FAILED_NOTICE });
     }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
