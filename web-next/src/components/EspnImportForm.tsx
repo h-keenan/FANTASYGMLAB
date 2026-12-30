@@ -1,5 +1,6 @@
 "use client";
 
+import { LeagueWarmupProgress } from "@/components/LeagueWarmupProgress";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
@@ -214,6 +215,7 @@ export function EspnImportForm({
     }
   };
 
+  const [warming, setWarming] = useState<{ leagueId: string; name: string } | null>(null);
   const saveLeague = async () => {
     if (!preview?.league || !rosterId) return;
     const { league_key: key, name } = preview.league;
@@ -233,6 +235,11 @@ export function EspnImportForm({
       }
       trackImportCompleted(importProviderOf(platform), key);
       setStatus("idle");
+      // The server is still warming this league: show the real progress (same as the Sleeper path) before opening it cold.
+      if (result.warming) {
+        setWarming({ leagueId: key, name });
+        return;
+      }
       onLeagueChosen(key, name);
     } catch (error) {
       setStatus("idle");
@@ -240,6 +247,10 @@ export function EspnImportForm({
       trackImportFailed(importProviderOf(platform), "exception", error);
     }
   };
+
+  if (warming) {
+    return <LeagueWarmupProgress leagueId={warming.leagueId} onDone={() => onLeagueChosen(warming.leagueId, warming.name)} />;
+  }
 
   if (atCap) {
     return (

@@ -55,6 +55,7 @@ export function platformHelpText(platform: ImportPlatform): string {
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 import Input from './Input';
+import LeagueWarmupProgress from './LeagueWarmupProgress';
 import { EspnLoginPanel, EspnLoginStatus } from './EspnLoginPanel';
 
 /**
@@ -95,6 +96,8 @@ export default function EspnLeagueImport({
   const [loginSaved, setLoginSaved] = useState(false);
   // The ID step comes first; the season step runs the lookup; the team step is the preview.
   const [formStep, setFormStep] = useState<'id' | 'season'>('id');
+  // A just-saved league the server is still warming: show the real progress (same as the Sleeper path) before opening it cold.
+  const [warming, setWarming] = useState<{ key: string; name: string } | null>(null);
 
   // Whether an ESPN login is already saved, so the user sees (and can remove) it.
   useEffect(() => {
@@ -189,6 +192,10 @@ export default function EspnLeagueImport({
       trackImport(result.ok ? 'completed' : 'failed', platform, { reason: result.ok ? '' : result.reason, leagueId: key });
       if (result.ok) {
         void noteRealLeagueConnected();
+        if (result.warming) {
+          setWarming({ key, name });
+          return;
+        }
         onSaved(key, name);
         return;
       }
@@ -203,6 +210,8 @@ export default function EspnLeagueImport({
       setBusy(false);
     }
   };
+
+  if (warming) return <LeagueWarmupProgress leagueId={warming.key} onDone={() => onSaved(warming.key, warming.name)} />;
 
   if (preview?.league) {
     const diagnostics = preview.diagnostics;

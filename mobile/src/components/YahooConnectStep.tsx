@@ -6,6 +6,7 @@ import AppText from './AppText';
 import Button from './Button';
 import PressableScale from './PressableScale';
 import { SkeletonRows } from './Skeleton';
+import { useDialog } from './DialogHost';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api, ApiError, type YahooLeagueOption } from '../lib/api';
 import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
@@ -13,6 +14,7 @@ import {
   YAHOO_CONNECT_LABEL,
   YAHOO_NO_LEAGUES,
   YAHOO_PICK_HEADING,
+  YAHOO_CHECK_FAILED,
   YAHOO_UNAVAILABLE,
   YAHOO_WHY,
   parseYahooReturn,
@@ -23,7 +25,7 @@ import {
 /** Where the API callback sends the app after Yahoo's sign-in (modules/yahoo_connect.py APP_RETURN_URL). */
 const YAHOO_APP_RETURN = 'fantasygmlab://yahoo';
 
-type Phase = 'checking' | 'unavailable' | 'connect' | 'loading' | 'pick';
+type Phase = 'checking' | 'unavailable' | 'statusFailed' | 'connect' | 'loading' | 'pick';
 
 /**
  * Yahoo half of the Add League sheet (EspnLeagueImport platform="yahoo"); web twin: components/YahooConnectStep.tsx.
@@ -38,14 +40,19 @@ export default function YahooConnectStep({ onPick, disabled }: { onPick: (league
   const [message, setMessage] = useState<string | null>(null);
   const [leagues, setLeagues] = useState<YahooLeagueOption[]>([]);
   const [busy, setBusy] = useState(false);
+  // The list could not be read (offline, server error): the pick phase offers Retry, never just a dead end with Disconnect.
+  const [listFailed, setListFailed] = useState(false);
+  const dialog = useDialog();
 
   const loadLeagues = useCallback(async () => {
     setPhase('loading');
+    setListFailed(false);
     try {
       const result = await api.listYahooLeagues();
       if (!result.ok) {
         setMessage(yahooReasonMessage(result.reason, result.message));
         setLeagues([]);
+        setListFailed(!yahooNeedsConnect(result.reason));
         setPhase(yahooNeedsConnect(result.reason) ? 'connect' : 'pick');
         return;
       }
@@ -53,10 +60,12 @@ export default function YahooConnectStep({ onPick, disabled }: { onPick: (league
       setPhase('pick');
     } catch (error) {
       setMessage(error instanceof ApiError ? error.message : yahooReasonMessage('yahoo_unavailable'));
+      setListFailed(true);
       setPhase('pick');
     }
   }, []);
 
+  const [statusAttempt, setStatusAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     api
@@ -67,11 +76,12 @@ export default function YahooConnectStep({ onPick, disabled }: { onPick: (league
         else if (status.connected) void loadLeagues();
         else setPhase('connect');
       })
-      .catch(() => live && setPhase('unavailable'));
+      // The status request itself failed (offline): that is "could not check", with a Retry, not "Yahoo is unavailable".
+      .catch(() => live && setPhase('statusFailed'));
     return () => {
       live = false;
     };
-  }, [loadLeagues]);
+  }, [loadLeagues, statusAttempt]);
 
   const connect = async () => {
     setBusy(true);
@@ -118,6 +128,14 @@ export default function YahooConnectStep({ onPick, disabled }: { onPick: (league
   if (phase === 'unavailable') {
     return <AppText style={styles.error}>{YAHOO_UNAVAILABLE}</AppText>;
   }
+  if (phase === 'statusFailed') {
+    return (
+      <View testID="yahoo-status-failed">
+        <AppText style={styles.error}>{YAHOO_CHECK_FAILED}</AppText>
+        <Button label="Try again" variant="secondary" onPress={() => { setPhase('checking'); setStatusAttempt((n) => n + 1); }} />
+      </View>
+    );
+  }
   if (phase === 'connect') {
     return (
       <View testID="yahoo-connect">
@@ -133,6 +151,7 @@ export default function YahooConnectStep({ onPick, disabled }: { onPick: (league
       <AppText style={styles.kicker}>{YAHOO_PICK_HEADING}</AppText>
       {message ? <AppText style={styles.error}>{message}</AppText> : null}
       {leagues.length === 0 && !message ? <AppText style={styles.hint}>{YAHOO_NO_LEAGUES}</AppText> : null}
+      {listFailed ? <Button label="Try again" variant="secondary" onPress={() => void loadLeagues()} testID="yahoo-retry" /> : null}
       {leagues.map((league) => (
         <PressableScale
           key={league.league_key}
@@ -146,7 +165,21 @@ export default function YahooConnectStep({ onPick, disabled }: { onPick: (league
           <AppText style={styles.meta}>{`${league.season} season · ${league.team_count} teams`}</AppText>
         </PressableScale>
       ))}
-      <Button label="Disconnect Yahoo" variant="ghost" onPress={() => void disconnect()} disabled={busy} />
+      <Button
+        label="Disconnect Yahoo"
+        variant="ghost"
+        disabled={busy}
+        onPress={() =>
+          dialog.confirm({
+            title: 'Disconnect Yahoo?',
+            message: 'Your saved Yahoo leagues stay in FantasyDesk. You can connect again any time.',
+            actions: [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Disconnect', style: 'destructive', onPress: () => void disconnect() },
+            ],
+          })
+        }
+      />
     </View>
   );
 }
