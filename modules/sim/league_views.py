@@ -28,7 +28,7 @@ def summary(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: s
         "id": row["id"], "name": row["name"], "ranked": bool(row.get("ranked")), "status": row["status"], "teams": teams,
         "season_days": int(row.get("season_days") or SEASON_DAYS), "cadence_hours": int(row["cadence_hours"]),
         "people": len(members), "ai_seats": max(0, teams - len(members)), "seats_open": max(0, teams - len(members)),
-        "opens_at": row.get("opens_at"), "starts_at": row.get("starts_at"), "game_time_utc": parse_time(row["starts_at"]).strftime("%H:%M"),
+        "opens_at": row.get("opens_at"), "starts_at": row.get("starts_at"), "game_time_utc": _game_time(row),
         "is_member": mine is not None, "team_name": mine["team_name"] if mine else None,
         "name_hidden": bool(mine and mine.get("name_review") == "hidden"),
         "day": int(row.get("tick_no") or 0), "next_due_at": row.get("next_due_at"),
@@ -36,13 +36,19 @@ def summary(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: s
     }
 
 
+def _game_time(row: Mapping[str, Any]) -> str:
+    """The time of day games run: the hour the league started, unless its commissioner moved it (``game_time`` is only ever set on a friend league)."""
+
+    return str(row.get("game_time") or parse_time(row["starts_at"]).strftime("%H:%M"))
+
+
 def _friend_summary(row: Mapping[str, Any]) -> dict[str, Any]:
-    """Friend leagues say what they are and how long a week is; a ranked league's answer is unchanged."""
+    """Friend leagues say what they are, how long a week is and whether they are paused; a ranked league's answer is unchanged."""
 
     if row.get("variant") != "private":
         return {}
     hours = int(row["cadence_hours"])
-    return {"kind": "friends", "week_label": {24: "Fast", 48: "Standard", 72: "Slow"}.get(hours, "")}
+    return {"kind": "friends", "week_label": {24: "Fast", 48: "Standard", 72: "Slow"}.get(hours, ""), "paused": bool(row.get("paused_at"))}
 
 
 def _player(snap: GameSnapshot, state: GameState, pid: str) -> dict[str, Any]:
@@ -122,7 +128,7 @@ def home(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str,
                    "season_days": season_days, "day": min(season_days, max(1, state.week)), "week": state.week, "phase": _phase(snap, state),
                    "playoff_teams": int(snap.settings.playoff_teams),
                    **_friend_summary(row), **({"cadence_hours": int(row["cadence_hours"])} if row.get("variant") == "private" else {}),
-                   "game_time_utc": parse_time(row["starts_at"]).strftime("%H:%M"), "next_due_at": due,
+                   "game_time_utc": _game_time(row), "next_due_at": due,
                    "commands_close_at": iso(parse_time(due) - timedelta(minutes=CUTOFF_MINUTES)) if due else None,
                    "champion": names[state.champion] if state.champion else None, "champion_team_id": state.champion or None},
         "you": {"team_id": tid, "team_name": mine["team_name"] if mine else None,

@@ -321,8 +321,8 @@ def build_router(deps: SimApiDeps) -> APIRouter:
 
     # The league routes also serve friend leagues (SIM_FRIEND_SHARED_ENABLED): a friend league is only ever shown to its members.
     if (deps.leagues_enabled or league_core.leagues_enabled)() or friend_on():
-        add_league_routes(router, require_user=deps.require_user, backend_factory=league_backend,
-                          **({"now": deps.league_now} if deps.league_now else {}))
+        add_league_routes(router, require_user=deps.require_user, backend_factory=league_backend, friend_enabled=friend_on,
+                          lobby_backend_factory=lobby_backend, **({"now": deps.league_now} if deps.league_now else {}))
 
     @router.get("/forecast")
     def get_forecast(league_id: str = "", roster_id: str = "", user: dict[str, Any] = Depends(deps.require_user)):
