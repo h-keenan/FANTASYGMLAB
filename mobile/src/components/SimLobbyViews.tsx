@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import AppText from './AppText';
@@ -254,6 +254,32 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
   const [teamName, setTeamName] = useState('');
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [confirmStart, setConfirmStart] = useState(false);
+  const focused = useIsFocused();
+  const busyRef = useRef(false);
+  busyRef.current = busy;
+
+  // Fresh on every return to this page, and while the lobby is still filling up, a light refresh that stops when the page is not in front.
+  const waiting = Boolean(lobby && !lobby.started);
+  useEffect(() => {
+    if (!focused) return undefined;
+    let cancelled = false;
+    const refresh = () => {
+      if (busyRef.current) return;
+      api
+        .getSimLobby(code)
+        .then((res) => {
+          if (!cancelled && res.lobby) setLobby(res.lobby);
+        })
+        .catch(() => undefined);
+    };
+    refresh();
+    const id = waiting ? setInterval(refresh, 15000) : null;
+    return () => {
+      cancelled = true;
+      if (id) clearInterval(id);
+    };
+  }, [code, focused, waiting]);
 
   useEffect(() => {
     let cancelled = false;
@@ -382,12 +408,27 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
         </>
       ) : lobby.is_host ? (
         <>
-          <Button label={LOBBY_START_LABEL} loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage('not_enough_members')}
-            onPress={() => void openDraft(() => api.startSimLobby(lobby.code))} />
+          {confirmStart ? (
+            <Surface open>
+              <View style={styles.stack}>
+                <AppText style={styles.body} accessibilityRole="alert">{`Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</AppText>
+                <Button label="Start the league" loading={busy} onPress={() => { setConfirmStart(false); void openDraft(() => api.startSimLobby(lobby.code)); }} />
+                <Button label="Keep waiting" variant="ghost" onPress={() => setConfirmStart(false)} />
+              </View>
+            </Surface>
+          ) : (
+            <Button label={LOBBY_START_LABEL} loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage('not_enough_members')}
+              onPress={() => setConfirmStart(true)} />
+          )}
           {deleteControl}
         </>
       ) : (
-        <Button label="Leave league" variant="secondary" loading={busy} onPress={() => void act(() => api.leaveSimLobby(lobby.code), () => onGone())} />
+        <ConfirmInPlace label="Leave league" mode="ask" prompt="Leave this league? Your team is removed and your seat opens up." confirmLabel="Leave" keepLabel="Stay" errorText="Could not leave the league."
+          onConfirm={async () => {
+            const res = await api.leaveSimLobby(lobby.code);
+            if (!res.ok) return false;
+            onGone();
+          }} />
       )}
     </LobbyScroll>
   );
