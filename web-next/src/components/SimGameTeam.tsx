@@ -475,7 +475,8 @@ export function SimPlayersTab({
   // Same guard as the home screen's Claim: the roster is read when Add is tapped, and a failed read is never an empty roster
   // (that would queue a claim on a full roster with nobody to drop): stop and let them tap Add again.
   async function startClaim(player: SimGamePlayer) {
-    if (claimLoading.current) return;
+    // One claim per player: a player already queued (the list is the server's) is not queued a second time.
+    if (claimLoading.current || claims.some((c) => c.add.id === player.id)) return;
     let roster: SimGamePlayer[] = [];
     if (teamId) {
       claimLoading.current = true;

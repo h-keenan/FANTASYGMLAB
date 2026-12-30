@@ -66,6 +66,7 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { DifficultyTiles, SetupCard, SetupField, SetupNote, SetupStepper, SetupStickyBar, SetupSummaryCard, SetupToggleGroup, SetupToggleRow } from "@/components/SimSetupParts";
 import { MotionIn } from "@/components/Motion";
 import { simHubPresets } from "@/lib/simHubPresets";
+import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from "@/lib/simQueuedClaims";
 import { SIM_DIFFICULTY_FOOTNOTE, SIM_SETUP_STEPS, SIM_SETUP_TABS, simSetupCardSummaries, simSetupChips, simSetupHeadline, type SimSetupTab } from "@/lib/simSetupView";
 import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { overlayStack } from "@/lib/overlayStack";
@@ -173,7 +174,13 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   const [sheetTeam, setSheetTeam] = useState<string | null>(null);
   const [sheetPick, setSheetPick] = useState<PickTapRef | null>(null);
   const [draftRecap, setDraftRecap] = useState<{ recap: SimDraftRecap | null } | null>(null);
-  const [claims, setClaims] = useState<SimWaiverClaim[]>([]);
+  // Queued claims come from the game's own players read (lib/simQueuedClaims.ts), so a refresh or reopened game still lists them.
+  const claimsGameId = game && (game.status === "in_season" || game.status === "playoffs") ? game.id : "";
+  const [claims, setClaims] = useSimQueuedClaims(
+    useCallback((signal: AbortSignal) => api.getSimGamePlayers(claimsGameId, SIM_QUEUED_CLAIMS_QUERY, signal), [claimsGameId]),
+    claimsGameId,
+    tick,
+  );
   const [tradeSeed, setTradeSeed] = useState<SimTradeSeed | null>(null);
   const [advancing, setAdvancing] = useState(false);
   // A second Advance / Sim to tap before the first answers must do nothing (state alone is stale inside the same tick).

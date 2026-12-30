@@ -23,6 +23,7 @@ import { closeOverlaysThen } from '../lib/afterOverlays';
 import { requestSimPlayerSearchFocus } from '../lib/simSearchFocus';
 import { barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { simHubPresets } from '../lib/simHubPresets';
+import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from '../lib/simQueuedClaims';
 import SimActionBar from '../components/SimActionBar';
 import { SimGameHeader, SimStatusChips } from '../components/SimGameHeader';
 import { SimNotificationBell, useSimNotifications } from '../components/SimNotificationBell';
@@ -185,7 +186,13 @@ export default function GmGameScreen({ navigation, route }: Props) {
   const [simToResult, setSimToResult] = useState<SimToResponse | null>(null);
   const [simToRequest, setSimToRequest] = useState<SimToRequest | null>(null);
   const [simToBusy, setSimToBusy] = useState<string | null>(null);
-  const [claims, setClaims] = useState<SimWaiverClaim[]>([]);
+  // Queued claims come from the game's own players read (lib/simQueuedClaims.ts), so a refresh or reopened game still lists them.
+  const claimsGameId = game && (game.status === 'in_season' || game.status === 'playoffs') ? game.id : '';
+  const [claims, setClaims] = useSimQueuedClaims(
+    useCallback((signal: AbortSignal) => api.getSimGamePlayers(claimsGameId, SIM_QUEUED_CLAIMS_QUERY, signal), [claimsGameId]),
+    claimsGameId,
+    tick,
+  );
   const [tradeSeed, setTradeSeed] = useState<SimTradeSeed | null>(null);
   const [advancing, setAdvancing] = useState(false);
   // A second Advance / Sim to tap before the first answers must do nothing (state alone is stale inside the same tick).
