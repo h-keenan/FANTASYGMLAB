@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { createSingleFlight } from "@/lib/latestRequest";
 
 import { PillMorph } from "@/components/ui/PillMorph";
 import { simFooterTabs, simPillPlan, type PillContext } from "@/lib/bottomNav";
@@ -24,7 +25,7 @@ export function SimOffseasonBar({ ctx, onTab, orb, tab }: { ctx: SimCtx; onTab?:
   const { gameId, call } = ctx;
   const [off, setOff] = useState<SimOffseason | null>(null);
   const [busy, setBusy] = useState(false);
-  const running = useRef(false);
+  const [flight] = useState(() => createSingleFlight());
   const [confirmAuto, setConfirmAuto] = useState(false);
   // The bar (page tabs, action) always stays. A slow or failed offseason read shows inside it with a retry; it never removes the bar.
   const [loadState, setLoadState] = useState<"loading" | "failed" | "ready">("loading");
@@ -59,12 +60,16 @@ export function SimOffseasonBar({ ctx, onTab, orb, tab }: { ctx: SimCtx; onTab?:
   const run = useCallback(
     async (fn: () => Promise<SimOffseasonResponse>, message?: (body: SimOffseasonResponse) => string, action?: SimStageAction) => {
       // One stage action at a time: a second tap in the same frame (state is stale there) must not send it twice.
-      if (running.current) return;
-      running.current = true;
-      setBusy(true);
-      const body = await call(fn);
-      running.current = false;
-      setBusy(false);
+      const started = flight.run(async () => {
+        setBusy(true);
+        try {
+          return await call(fn);
+        } finally {
+          setBusy(false);
+        }
+      });
+      if (!started) return;
+      const body = await started;
       if (body) {
         if (body.offseason) setOff(body.offseason);
         if (body.game) ctx.setGame(body.game);
@@ -74,7 +79,7 @@ export function SimOffseasonBar({ ctx, onTab, orb, tab }: { ctx: SimCtx; onTab?:
         if (text) ctx.notify(text, "success");
       }
     },
-    [call, ctx, onTab],
+    [call, ctx, onTab, flight],
   );
 
   const pending = !off;

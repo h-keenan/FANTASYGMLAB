@@ -374,7 +374,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         dispatch({ type: "open", game: body.game });
       }
     },
-    [call, games],
+    [call, games, setClaims],
   );
 
   /** Funnel: `firstWeek` is the first week played, `weeks` how many were played; season_finished once per game. */
