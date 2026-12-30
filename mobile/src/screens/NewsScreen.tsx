@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import { Ionicons } from '@expo/vector-icons';
 import { usePullRefresh } from '../lib/usePullRefresh';
 import { Linking, RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
@@ -313,31 +314,40 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
   useEffect(() => {
     void load();
   }, [load]);
-  // Pulling down shows the spinner until the read settles (the page used to give no sign it had refreshed).
-  const pull = usePullRefresh(load);
 
   const sections = useMemo(() => groupByDate(items), [items]);
   const lastLeague = useLastLeague();
   // The roster-matched alerts of the league the person last opened: the digest's "your players" section.
   const [alerts, setAlerts] = useState<AlertsResponse | null>(null);
   const rosterLeagueId = lastLeague?.leagueId ?? null;
+  // The digest is its own read: a failure says so with its own Try again, and never blocks the league-wide feed.
+  const [alertsFailed, setAlertsFailed] = useState(false);
+  const [alertsAttempt, setAlertsAttempt] = useState(0);
+  const alertsRef = useRef<{ league: string | null; alive: boolean }>({ league: null, alive: true });
+  const loadAlerts = useCallback(async () => {
+    if (playerId || !rosterLeagueId) return;
+    const forLeague = rosterLeagueId;
+    try {
+      const result = await api.getLeagueAlerts(forLeague, 30);
+      if (alertsRef.current.league !== forLeague || !alertsRef.current.alive) return;
+      setAlerts(result);
+      setAlertsFailed(false);
+    } catch {
+      if (alertsRef.current.league === forLeague && alertsRef.current.alive) setAlertsFailed(true);
+    }
+  }, [playerId, rosterLeagueId]);
   useEffect(() => {
+    alertsRef.current = { league: rosterLeagueId, alive: true };
     // Another league's roster alerts never stay under this one: a failed read leaves none, not the old league's.
     setAlerts(null);
-    if (playerId || !rosterLeagueId) return;
-    let cancelled = false;
-    api
-      .getLeagueAlerts(rosterLeagueId, 30)
-      .then((result) => {
-        if (!cancelled) setAlerts(result);
-      })
-      .catch(() => {
-        /* the league-wide feed still loads; the digest just has no roster section */
-      });
+    setAlertsFailed(false);
+    void loadAlerts();
     return () => {
-      cancelled = true;
+      alertsRef.current.alive = false;
     };
-  }, [playerId, rosterLeagueId]);
+  }, [loadAlerts, alertsAttempt, rosterLeagueId]);
+  // Pulling down shows the spinner until both reads settle (the page used to give no sign it had refreshed).
+  const pull = usePullRefresh(() => Promise.all([load(), loadAlerts()]));
   const hasRosterNews = (alerts?.items.length ?? 0) > 0;
 
   return (
@@ -443,6 +453,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
           contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance }]}
           refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
         >
+          {alertsFailed ? <RefreshFailedStrip text="Couldn't load news on your players." onRetry={() => setAlertsAttempt((n) => n + 1)} testID="news-roster-failed" /> : null}
           <NewsDigest
             filter={newsFilter}
             alerts={alerts?.items ?? []}
