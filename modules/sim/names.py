@@ -43,12 +43,22 @@ def _plain(text: str) -> str:
     return "".join(c for c in folded if not unicodedata.combining(c) and unicodedata.category(c) != "Cf")
 
 
-def name_allowed(text: str) -> bool:
+def has_link(text: str) -> bool:
+    return bool(_LINK.search(_plain(text)))
+
+
+def has_phone(text: str) -> bool:
+    return bool(_PHONE.search(_plain(text)))
+
+
+def name_allowed(text: str, *, fine: tuple[str, ...] = ()) -> bool:
+    """``fine``: extra lower-case phrases that contain a refused word but are fine (a longer text, such as a chat message, meets more real names)."""
+
     plain = _plain(text)
     if _LINK.search(plain) or _PHONE.search(plain):
         return False
-    for fine in _FINE:
-        plain = plain.replace(fine, " ")
+    for phrase in (*_FINE, *fine):
+        plain = plain.replace(phrase, " ")
     for form in (plain, plain.translate(_DIGITS)):
         words = re.findall(r"[a-z]+", form)
         singles = re.sub(r"(?<![a-z])([a-z])[^a-z]+(?=[a-z](?![a-z]))", r"\1", form)  # "f u c k" is one word
@@ -75,4 +85,4 @@ def clean_name(value: object, limit: int, *, default: str = "", field: str = "na
     return text
 
 
-__all__ = ["REFUSED", "clean_name", "name_allowed"]
+__all__ = ["REFUSED", "clean_name", "has_link", "has_phone", "name_allowed"]
