@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { clearLastLeague, getLastLeague } from '../lib/lastLeague';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import { useNotice } from '../components/NoticeToast';
@@ -292,6 +293,8 @@ export default function MoreScreen({ navigation, route }: Props) {
               const result = await api.removeSavedLeague(league.league_id);
               if (result.ok) {
                 setSavedLeagues((prev) => prev.filter((row) => row.league_id !== league.league_id));
+                // A removed league must not stay the one the app reopens on (Home does the same when it archives one).
+                void getLastLeague().then((last) => (last?.leagueId === league.league_id ? clearLastLeague() : undefined));
               } else {
                 notify.alert('Could not remove league', 'Please try again in a moment.');
               }
@@ -647,14 +650,22 @@ export default function MoreScreen({ navigation, route }: Props) {
               key={league.id}
               leading={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={32} />}
               label={league.league_name || league.league_id}
-              description="Not your league? Remove"
-              onPress={() => onRemoveLeague(league)}
-              disabled={removingLeagueId === league.league_id}
+              description="Open this league"
+              // Tapping the row opens the league (as on Home); removing is its own small action with a confirm.
+              onPress={() => navigation.navigate('Dashboard', { leagueId: league.league_id, leagueName: league.league_name || 'League' })}
               right={
                 removingLeagueId === league.league_id ? (
                   <ActivityIndicator size="small" color={colors.textSecondary} />
                 ) : (
-                  <IconCircle name="trash-outline" color={colors.textSecondary} />
+                  <Pressable
+                    onPress={() => onRemoveLeague(league)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${league.league_name || league.league_id} from saved leagues`}
+                    style={styles.removeLeague}
+                    testID="saved-league-remove"
+                  >
+                    <IconCircle name="trash-outline" color={colors.textSecondary} />
+                  </Pressable>
                 )
               }
               showDivider
@@ -1106,6 +1117,7 @@ function SettingsRow({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: 'transparent' },
+    removeLeague: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: spacing.lg },
     sectionLabel: {
