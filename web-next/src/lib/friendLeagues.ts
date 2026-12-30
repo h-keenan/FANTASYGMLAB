@@ -314,6 +314,11 @@ export function friendReasonMessage(reason: string, field?: string): string {
   return REASONS[reason] ?? "Something went wrong. Try again.";
 }
 
+/** The heading for a failed invite preview: only a dropped connection says "try again"; the other reasons will not change by asking. */
+export function friendReasonTitle(reason: string): string {
+  return reason === "network" ? "Try again in a moment" : reason === "league_full" ? "This league is full" : reason === "league_not_found" ? "League not found" : reason === "removed_from_league" ? "You cannot join this league" : "This invite is not available";
+}
+
 /** Reasons that mean "show the upgrade card" (the existing upsell pattern), not an error line. */
 export function isUpsellReason(reason: string): boolean {
   return reason === "premium_required" || reason === "lobby_limit_reached";

@@ -95,7 +95,7 @@ export default function SimHub({
         testID="sim-hub-about"
       >
         <AppText style={styles.body}>
-          Draft a 12-team league against AI managers, set your lineup, work waivers and trades week by week, and take on the playoffs. At the end you get a grade. Nothing here touches your real leagues.
+          Draft a full league against AI managers, set your lineup, work waivers and trades week by week, and take on the playoffs. At the end you get a grade. Nothing here touches your real leagues.
         </AppText>
       </CompactModule>
       <View style={styles.stack}>

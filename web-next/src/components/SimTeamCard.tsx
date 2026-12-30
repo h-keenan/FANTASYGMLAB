@@ -80,7 +80,7 @@ export function SimTeamCard({
         <ul className="flex flex-wrap gap-1" aria-label="Needs and depth">
           {chips.map((c) => (
             <li key={c.key}>
-              <ToneBadge label={c.label} color={simToneColor(c.tone === "danger" ? "danger" : "success")} size="xs" />
+              <ToneBadge label={c.label} color={simToneColor(c.tone)} size="xs" />
             </li>
           ))}
         </ul>
