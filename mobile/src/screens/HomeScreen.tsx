@@ -828,9 +828,6 @@ export default function HomeScreen({ navigation, route }: Props) {
               <LeaguesGlanceSection state="active" reloadToken={glanceReloadToken} savedLeagueCount={leagues?.length ?? 0} />
             ) : null}
 
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleWrap}><SectionTitle>Your leagues</SectionTitle></View>
-            </View>
             {!atLeagueCap && me ? (
               <FreeLimitNote
                 kind="cap"
@@ -891,7 +888,8 @@ export default function HomeScreen({ navigation, route }: Props) {
           </>
         }
         ListEmptyComponent={
-          <View>
+          // A failed read already shows its error with Retry above the list: no second "couldn't load" here.
+          leaguesError ? null : <View>
           {!leaguesError ? <ConnectModeTabs mode={connectMode} onChange={setConnectMode} /> : null}
           {!leaguesError && connectMode !== 'connect' ? (
             <ConnectModePanel

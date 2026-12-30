@@ -18,7 +18,7 @@ import {
   JOIN_TEAM_LABEL,
   NO_MONEY_NOTE,
   PREVIEW_BODY,
-  AGE_RECHECK_MESSAGE, friendReasonMessage,
+  AGE_RECHECK_MESSAGE, friendReasonMessage, friendReasonTitle,
   friendsUnavailable,
   previewLine,
   previewTitle,
@@ -115,7 +115,7 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
       <FriendScroll>
         <EmptyState
           icon="people-outline"
-          title="Try again in a moment"
+          title={friendReasonTitle(preview.reason)}
           subtitle={friendReasonMessage(preview.reason)}
           actionLabel={retryable ? 'Try again' : undefined}
           onPressAction={
