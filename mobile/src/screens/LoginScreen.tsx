@@ -3,6 +3,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
@@ -198,9 +199,16 @@ export default function LoginScreen() {
     <View style={styles.root}>
       <GridBackground />
       <KeyboardAvoidingView
-        style={styles.container}
+        style={styles.avoid}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        {/* Centered when it fits; scrolls on a short screen or with the keyboard up so no field or button is pushed off. */}
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
         <BrandMark width={112} style={styles.brandMark} />
         <AppText style={styles.title}>FantasyDesk</AppText>
         <AppText style={styles.subtitle}>
@@ -331,6 +339,7 @@ export default function LoginScreen() {
             Privacy Policy
           </AppText>
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
 
       <SheetModal visible={legalPageKey !== null} animationType="slide" onRequestClose={() => setLegalPageKey(null)}>
@@ -355,8 +364,9 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   root: { flex: 1, backgroundColor: 'transparent' },
   initialLoading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  avoid: { flex: 1 },
   container: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: spacing.xl,
   },
