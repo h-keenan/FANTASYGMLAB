@@ -23,7 +23,6 @@ import {
 import PressableScale from '../components/PressableScale';
 import PostureChip from '../components/PostureChip';
 import AppText from '../components/AppText';
-import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import { LENS_LABELS } from '../components/EvaluationLensHeaderButton';

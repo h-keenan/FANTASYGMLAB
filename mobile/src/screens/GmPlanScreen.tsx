@@ -72,6 +72,9 @@ import { tradeHubRouteParams, tradeIdeaTargetPlayerId } from '../lib/tradeIdeaTa
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { buildPlanSnapshot, deadlineWeek, type PlanSnapshotTile } from '../lib/gmPlanSnapshot';
 import { normalizeGmPlanTab } from '../lib/homeRedirects';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
+import { useNotice } from '../components/NoticeToast';
+import { createPendingRemovals } from '../lib/pendingRemovals';
 import { useGmStance } from '../context/GmStanceContext';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
@@ -160,7 +163,10 @@ export default function GmPlanScreen({ route, navigation }: Props) {
     });
   }, []);
   // Targets removed and still inside the Undo window (or being committed): a reload from the server must not bring them back.
-  const pendingRemovals = useRef<Set<string>>(new Set());
+  const removals = useRef(createPendingRemovals()).current;
+  const notify = useNotice();
+  // The league and lens the plan on screen was read for: another lens's plan is never shown under the new one.
+  const planFor = useRef('');
   const [tradeWindow, setTradeWindow] = useState<GmPlanResponse['trade_window']>(undefined);
   const [needsModel, setNeedsModel] = useState<NeedsModel | null>(null);
 
@@ -181,7 +187,11 @@ export default function GmPlanScreen({ route, navigation }: Props) {
   const load = useCallback(
     async (isRefresh: boolean) => {
       const isCurrent = gate.begin();
+      const key = `${leagueId}:${lens}`;
+      const startedAt = removals.mark();
       setError(null);
+      // Nothing on screen belongs to this league and lens yet: show loading, not the previous lens's plan.
+      if (planFor.current !== key) setLoading(true);
       if (isRefresh) setRefreshing(true);
       try {
         // The plan and the roster are what the page is; the watch list and the rankings (values on rows) are best-effort,
@@ -194,6 +204,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
         ]);
         // A slower answer for the previous league (or an earlier pull) must not land under this one.
         if (!isCurrent()) return;
+        planFor.current = key;
         setPlan(planResult);
         setTradeWindow(planResult.trade_window ?? myTeam.trade_window);
         const seen = new Set<string>();
@@ -202,7 +213,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
         );
         setTargetsFailed(targetsResult === null);
         if (targetsResult) {
-          setTargets(targetsResult.targets.filter((t) => !pendingRemovals.current.has(t.player_id)));
+          setTargets(targetsResult.targets.filter((t) => !removals.isHidden(t.player_id, startedAt)));
           setTargetsMeta({ freeLimit: targetsResult.free_limit, isPremium: targetsResult.is_premium });
         }
         if (rankings) setRanked(new Map(rankings.players.map((p) => [p.player_id, p])));
@@ -221,7 +232,11 @@ export default function GmPlanScreen({ route, navigation }: Props) {
         const odds: PlayoffOddsTeam | null = oddsResult?.teams?.find((t) => t.roster_id === rosterId) ?? null;
         setSnapshot(buildPlanSnapshot(teams.find((t) => t.roster_id === rosterId) ?? null, teams.length, odds));
       } catch (err) {
-        if (isCurrent()) setError(toUserErrorMessage(err, 'Failed to load GM Plan.'));
+        if (isCurrent()) {
+          // A failed re-read of the SAME league and lens keeps the plan (strip with Retry); another lens's plan never stays up.
+          if (planFor.current !== key) setPlan(null);
+          setError(toUserErrorMessage(err, 'Failed to load GM Plan.'));
+        }
       } finally {
         if (isCurrent()) {
           setLoading(false);
@@ -229,7 +244,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
         }
       }
     },
-    [gate, leagueId, lens],
+    [gate, leagueId, lens, removals],
   );
 
   // Same freshness rule as Matchup: coming back from Compare, a sheet or Trades re-reads only what is older than the window
@@ -282,32 +297,34 @@ export default function GmPlanScreen({ route, navigation }: Props) {
           if (!result.ok) throw new Error(result.reason || 'not_available');
         }
       } catch {
-        // Undo only this row: another row's change made meanwhile stays.
+        // Undo only this row: another row's change made meanwhile stays, and the person is told it did not save.
+        notify.alert('Could not update protected players', 'It was put back. Please try again.');
         setTargets((prev) => (previousRow ? prev.map((t) => (t.player_id === playerId ? previousRow : t)) : prev.filter((t) => t.player_id !== playerId)));
       } finally {
         markBusy(playerId, false);
       }
     },
-    [leagueId, targets, markBusy],
+    [leagueId, targets, markBusy, notify],
   );
 
   // Removing a target is trivial to put back, so it is instant with an Undo
   // toast; the server call only runs once the undo window closes.
   const restoreTarget = useCallback(
     (row: GmTarget) => {
-      pendingRemovals.current.delete(row.player_id);
+      removals.restore(row.player_id);
       setTargets((prev) => (prev.some((t) => t.player_id === row.player_id) ? prev : [row, ...prev]));
     },
-    [],
+    [removals],
   );
   const { schedule: scheduleRemoval, toast: undoToast } = useUndoableRemoval<GmTarget>({
     message: (row) => `Removed ${ranked.get(row.player_id)?.name ?? 'target'} from your targets.`,
     commit: async (row) => {
       try {
         await api.removeGmTarget(leagueId, row.player_id);
-        pendingRemovals.current.delete(row.player_id);
+        removals.committed(row.player_id);
       } catch {
         restoreTarget(row);
+        notify.alert('Could not remove from your targets', 'It was put back. Please try again.');
       }
     },
     restore: restoreTarget,
@@ -316,11 +333,11 @@ export default function GmPlanScreen({ route, navigation }: Props) {
     (playerId: string) => {
       const row = targets.find((t) => t.player_id === playerId);
       if (!row) return;
-      pendingRemovals.current.add(playerId);
+      removals.remove(playerId);
       setTargets((prev) => prev.filter((t) => t.player_id !== playerId));
       scheduleRemoval(row);
     },
-    [targets, scheduleRemoval],
+    [targets, scheduleRemoval, removals],
   );
 
   if (loading) {
@@ -509,7 +526,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: orbClearance }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />}
       >
-        {error ? <AppText style={styles.error}>{error}</AppText> : null}
+        {error ? <RefreshFailedStrip onRetry={() => void load(true)} /> : null}
         <View style={styles.tabs}>
           <ViewTabs<string>
             label="GM Plan section"
@@ -1039,7 +1056,6 @@ function createStyles(colors: ThemeColors) {
     container: { flex: 1, backgroundColor: 'transparent' },
     scrollContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl },
     skeleton: { marginBottom: spacing.md },
-    error: { color: colors.textSecondary, textAlign: 'center', marginBottom: spacing.sm },
     tabs: { marginBottom: spacing.md },
     stack: { gap: spacing.sm },
     overviewStack: { gap: layout.sectionGap },

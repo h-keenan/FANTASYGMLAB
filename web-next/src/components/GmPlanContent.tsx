@@ -488,6 +488,8 @@ export function GmPlanContent({
   const [stance, setStanceState] = useState<TeamStance | "">(teamStance?.stance ?? "");
   const [trackedRows, setTrackedRows] = useState<GmTarget[]>(targets ?? []);
   const [busyPlayerId, setBusyPlayerId] = useState<string | null>(null);
+  // A change that did not save is put back AND said: nothing reverts silently.
+  const [saveNote, setSaveNote] = useState("");
 
   const protectRows = useMemo(
     () => buildProtectRows(myTeam?.starters ?? [], myTeam?.bench ?? [], trackedRows),
@@ -518,6 +520,7 @@ export function GmPlanContent({
   const onPickStance = (value: string) => {
     const next = value as TeamStance;
     if (next === stance || !leagueId) return;
+    setSaveNote("");
     // Genuine optimistic update, result intentionally discarded — same
     // contract mobile's GmStanceContext.setStance uses.
     const previous = stance;
@@ -525,11 +528,13 @@ export function GmPlanContent({
     // A failed save reverts, unless the user has already picked something newer.
     void api.setTeamStance(leagueId, next).catch(() => {
       setStanceState((current) => (current === next ? previous : current));
+      setSaveNote("Could not save your team direction. It was put back. Please try again.");
     });
   };
 
   const onToggleProtect = (playerId: string, next: boolean) => {
     if (!leagueId) return;
+    setSaveNote("");
     setBusyPlayerId(playerId);
     const wasTracked = trackedRows.some((row) => row.player_id === playerId);
     const previous = trackedRows;
@@ -564,6 +569,7 @@ export function GmPlanContent({
         }
       } catch {
         setTrackedRows(previous);
+        setSaveNote("Could not update protected players. It was put back. Please try again.");
       } finally {
         setBusyPlayerId(null);
       }
@@ -572,16 +578,19 @@ export function GmPlanContent({
 
   const toggleUntouchable = (playerId: string, next: boolean) => {
     if (!leagueId) return;
+    setSaveNote("");
     setTrackedRows((prev) => prev.map((row) => (row.player_id === playerId ? { ...row, untouchable: next } : row)));
     api
       .setGmTargetUntouchable(leagueId, playerId, next)
       .then((result) => {
         if (!result.ok) {
           setTrackedRows((prev) => prev.map((row) => (row.player_id === playerId ? { ...row, untouchable: !next } : row)));
+          setSaveNote("Could not update protected players. It was put back. Please try again.");
         }
       })
       .catch(() => {
         setTrackedRows((prev) => prev.map((row) => (row.player_id === playerId ? { ...row, untouchable: !next } : row)));
+        setSaveNote("Could not update protected players. It was put back. Please try again.");
       });
   };
 
@@ -595,6 +604,7 @@ export function GmPlanContent({
         await api.removeGmTarget(leagueId, row.player_id);
       } catch {
         setTrackedRows((prev) => (prev.some((r) => r.player_id === row.player_id) ? prev : [row, ...prev]));
+        setSaveNote("Could not remove from your targets. It was put back. Please try again.");
       }
     },
     restore: (row) => setTrackedRows((prev) => (prev.some((r) => r.player_id === row.player_id) ? prev : [row, ...prev])),
@@ -971,6 +981,11 @@ export function GmPlanContent({
         </section>
       ) : null}
       <ValuesCredit />
+      {saveNote ? (
+        <p role="alert" className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+          {saveNote}
+        </p>
+      ) : null}
       {undoToast}
     </main>
   );

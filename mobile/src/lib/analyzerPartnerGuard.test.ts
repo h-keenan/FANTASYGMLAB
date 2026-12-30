@@ -8,13 +8,16 @@ test('the Analyzer clears its verdict when the partner changes', () => {
   const app = readFileSync(join(import.meta.dirname, '..', 'screens', 'TradeAnalyzerScreen.tsx'), 'utf8');
   assert.match(app, /clearVerdict\(\);\s*\}, \[selectedTeamId, clearVerdict\]\)/);
   const web = readFileSync(join(import.meta.dirname, '..', '..', '..', 'web-next', 'src', 'components', 'TradeAnalyzerContent.tsx'), 'utf8');
-  assert.match(web, /setSelectedTeamId\(event\.target\.value\);[^}]*setVerdict\(null\)/);
+  assert.match(web, /setSelectedTeamId\(event\.target\.value\);[^}]*clearVerdict\(\)/);
 });
 
 /** Guard: the Analyzer retires a verdict in ONE place, together with its role notes, planning note, assumptions and overflow note. */
 test('the Analyzer never clears a verdict on its own', () => {
   const app = readFileSync(join(import.meta.dirname, '..', 'screens', 'TradeAnalyzerScreen.tsx'), 'utf8');
   assert.equal((app.match(/setVerdict\(null\)/g) ?? []).length, 1, 'only clearVerdict itself may call setVerdict(null)');
+  const web = readFileSync(join(import.meta.dirname, '..', '..', '..', 'web-next', 'src', 'components', 'TradeAnalyzerContent.tsx'), 'utf8');
+  assert.equal((web.match(/setVerdict\(null\)/g) ?? []).length, 1, 'web: only clearVerdict itself may call setVerdict(null)');
+  assert.match(web, /function clearVerdict\(\) \{[^}]*setRoleNotes\(\[\]\);[^}]*setRoleNotesLocked\(false\);[^}]*setPlanningNote/);
   const body = app.slice(app.indexOf('const clearVerdict = useCallback'), app.indexOf('}, []);', app.indexOf('const clearVerdict = useCallback')));
   for (const setter of ['setVerdict(null)', "setPlanningNote('')", 'setRoleNotes([])', 'setRoleNotesLocked(false)', 'setAssumptions(null)', 'setRosterOverflow(null)']) {
     assert.ok(body.includes(setter), `clearVerdict must reset ${setter}`);
