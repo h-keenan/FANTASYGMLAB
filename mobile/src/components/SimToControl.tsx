@@ -12,6 +12,7 @@ import { SimCollapse } from './SimGameDynastyParts';
 import { SimStandingsList } from './SimGameLeague';
 import { SetupToggleRow } from './SimSetupParts';
 import { SimPlayerNameTap, SimSectionTitle, SimSheet, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import type { SimStandingRow, SimToOption, SimToResponse, SimToStops } from '../lib/simGame';
@@ -112,7 +113,7 @@ export function SimToSheet({ ctx, onClose, onRun }: { ctx: SimCtx; onClose: () =
               variant="secondary"
               onPress={() => {
                 onClose();
-                onRun({ option: o, autoSet: prefs.autoSet, stops: prefs.stops });
+                closeOverlaysThen(() => onRun({ option: o, autoSet: prefs.autoSet, stops: prefs.stops }));
               }}
             />
           ))

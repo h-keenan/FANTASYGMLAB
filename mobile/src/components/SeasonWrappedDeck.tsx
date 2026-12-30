@@ -18,6 +18,7 @@ import { createRecapStyles, RecapDraftSlide, RecapPersonaSlide, RecapTradesSlide
 import WrappedShareCard, { WRAPPED_POSTER_HEIGHT, WRAPPED_SHARE_HEIGHT, WrappedPosterShareCard } from './WrappedShareCard';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { EASE, MOTION_MS } from '../lib/motion';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 import { wrappedShareModel, wrappedShareText, wrappedShortName, type WrappedDeck, type WrappedPlayer, type WrappedTone } from '../lib/wrapped';
@@ -287,7 +288,7 @@ function MovesSlide({ body, colors, styles }: { body: Body<'moves'>; colors: The
         <Rise i={0}>
           <GlassCard open padding="md" style={{ gap: spacing.sm }}>
             <AppText style={styles.name}>{WRAPPED_COPY.tradeLocked}</AppText>
-            <Button label={WRAPPED_COPY.unlock} variant="primary" onPress={() => navigation.navigate('Paywall')} />
+            <Button label={WRAPPED_COPY.unlock} variant="primary" onPress={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} />
           </GlassCard>
         </Rise>
       ) : null}

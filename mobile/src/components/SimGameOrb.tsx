@@ -8,6 +8,7 @@ import { Sheet } from './Sheet';
 import TabIcon from './TabIcon';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { activeBottomTab, bottomTabBadgeText, simGameBottomTabs, simOrbAriaLabel, SIM_NAV_META } from '../lib/bottomNav';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { requestOrbSearch } from '../lib/orbEvents';
 import type { SimTab } from '../lib/simGameFlow';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -49,6 +50,11 @@ export default function SimGameOrb({
   const currentTab = tabs.find((t) => t.key === current) ?? tabs[0];
   const badge = bottomTabBadgeText(inbox);
   const close = () => setOpen(false);
+  // Close the menu, then run the action only once it is really gone (a page change in the same tick as the dismissal froze touches on iOS).
+  const go = (action: () => void) => {
+    close();
+    closeOverlaysThen(action);
+  };
   const toneColor = (key: string) => colors[SIM_NAV_META[key]?.tone ?? 'accent'];
 
   return (
@@ -78,8 +84,7 @@ export default function SimGameOrb({
               <Pressable
                 key={t.key}
                 onPress={() => {
-                  close();
-                  onTab(t.key as SimTab);
+                  go(() => onTab(t.key as SimTab));
                 }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isCurrent }}
@@ -101,8 +106,7 @@ export default function SimGameOrb({
           })}
           <Pressable
             onPress={() => {
-              close();
-              onMore();
+              go(onMore);
             }}
             accessibilityRole="button"
             accessibilityLabel="More: rules, reset the week, or leave this game"
@@ -119,8 +123,7 @@ export default function SimGameOrb({
           {onSimTo ? (
             <Pressable
               onPress={() => {
-                close();
-                setTimeout(onSimTo, 250);
+                go(onSimTo);
               }}
               accessibilityRole="button"
               accessibilityLabel="Sim to..."
@@ -133,8 +136,7 @@ export default function SimGameOrb({
           ) : null}
           <Pressable
             onPress={() => {
-              close();
-              setTimeout(requestOrbSearch, 250);
+              go(requestOrbSearch);
             }}
             accessibilityRole="button"
             accessibilityLabel="Search players and pages"
@@ -145,8 +147,7 @@ export default function SimGameOrb({
           </Pressable>
           <Pressable
             onPress={() => {
-              close();
-              onHub();
+              go(onHub);
             }}
             accessibilityRole="button"
             accessibilityLabel="All games"
@@ -157,8 +158,7 @@ export default function SimGameOrb({
           </Pressable>
           <Pressable
             onPress={() => {
-              close();
-              onAppHome();
+              go(onAppHome);
             }}
             accessibilityRole="button"
             accessibilityLabel="Back to FantasyDesk home"

@@ -14,6 +14,7 @@ import SegmentedTabBar from './SegmentedTabBar';
 import { SimTeamLogo } from './SimTeamIdentity';
 import { SimProgressBar, simToneColor } from './SimGameParts';
 import ToneBadge from './ToneBadge';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from '../lib/simGame';
 import { simHubRow } from '../lib/simHub';
@@ -129,11 +130,11 @@ export default function SimHub({
         onClose={() => setSheetOpen(false)}
         onStart={(body) => {
           setSheetOpen(false);
-          onStart(body);
+          closeOverlaysThen(() => onStart(body));
         }}
         onCustomize={(seed) => {
           setSheetOpen(false);
-          onCustomize(seed);
+          closeOverlaysThen(() => onCustomize(seed));
         }}
       />
     </>

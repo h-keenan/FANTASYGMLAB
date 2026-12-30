@@ -12,6 +12,7 @@ import type { SimCtx } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import type { SimGamePlayer, SimGlyphName } from '../lib/simGame';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { simNoticeStore } from '../lib/simMoments';
 import {
   simBannerAdvanceCursor,
@@ -173,7 +174,7 @@ export function SimNotificationBell({ notif, onOpenTab }: { notif: ReturnType<ty
                       key={item.id}
                       onPress={() => {
                         setOpen(false);
-                        onOpenTab(simNotifTargetTab(item.target));
+                        closeOverlaysThen(() => onOpenTab(simNotifTargetTab(item.target)));
                       }}
                       accessibilityRole="button"
                       accessibilityLabel={`${item.headline}. ${simNotifTime(item)}`}

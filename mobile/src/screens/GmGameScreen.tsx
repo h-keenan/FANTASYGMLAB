@@ -18,6 +18,7 @@ import PremiumLock from '../components/PremiumLock';
 import SectionHeading from '../components/SectionHeading';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import BottomPill from '../components/BottomPill';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { simHubPresets } from '../lib/simHubPresets';
 import SimActionBar from '../components/SimActionBar';
@@ -200,7 +201,9 @@ export default function GmGameScreen({ navigation, route }: Props) {
   const [setupSeed, setSetupSeed] = useState<SimSetupState | null>(null);
 
   const notify = useCallback((message: string, tone: SimGameTone = 'warning') => setNotice(message ? { message, tone } : null), []);
-  const goPaywall = useCallback(() => navigation.navigate('Paywall'), [navigation]);
+  const goPaywall = useCallback(() => {
+    closeOverlaysThen(() => navigation.navigate('Paywall'));
+  }, [navigation]);
 
   const onGate = useCallback(
     (gate: SimGameGate) => {

@@ -14,6 +14,7 @@ import { Collapse } from './Presence';
 import { SkeletonCard } from './Skeleton';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import type { SimGameCreateBody, SimPos } from '../lib/simGame';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -242,8 +243,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
 
   const rerun = (same: boolean) => onStartGame(simWatchRerunBody(ctx.game.settings, same) as SimGameCreateBody);
   const goPro = () => {
-    setStory(false);
-    navigation.navigate('Paywall');
+    closeOverlaysThen(() => navigation.navigate('Paywall'));
   };
   const actions = (
     <>
