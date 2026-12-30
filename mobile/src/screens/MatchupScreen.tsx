@@ -958,7 +958,7 @@ function MoveCard({ move, slotLabel, leagueId, leagueName }: { move: MatchupSugg
       <View style={styles.moveBody}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
           <PositionBadge position={move.slot} label={slotLabel} />
-          <AppText style={{ color: colors.successBright, fontSize: FS.label, fontWeight: '700' }}>{MATCHUP_COPY.start}</AppText>
+          <AppText style={{ color: colors.successText, fontSize: FS.label, fontWeight: '700' }}>{MATCHUP_COPY.start}</AppText>
         </View>
         <PlayerCard
           variant="compact"
@@ -1152,8 +1152,8 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: 4,
     },
-    liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.successBright },
-    liveBadgeText: { fontSize: FS.caption, fontWeight: '700', color: colors.successBright },
+    liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.successFill },
+    liveBadgeText: { fontSize: FS.caption, fontWeight: '700', color: colors.successText },
     card: { padding: spacing.lg, gap: spacing.md },
     scoreRow: { flexDirection: 'row', alignItems: 'center' },
     scoreSide: { flex: 1, alignItems: 'center', gap: 2 },

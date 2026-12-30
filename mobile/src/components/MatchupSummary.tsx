@@ -176,7 +176,7 @@ function createStyles(colors: ThemeColors) {
     top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     headline: { flex: 1, fontSize: FS.bodySm, color: colors.textSecondary },
     gain: { alignItems: 'flex-end' },
-    gainValue: { fontSize: FS.headline, lineHeight: 30, fontWeight: '700', color: colors.successBright, fontVariant: ['tabular-nums'] },
+    gainValue: { fontSize: FS.headline, lineHeight: 30, fontWeight: '700', color: colors.successText, fontVariant: ['tabular-nums'] },
     gainLabel: { fontSize: FS.label, color: colors.textSecondary },
     reason: { fontSize: FS.body, lineHeight: 22, color: colors.textPrimary },
     actions: { flexDirection: 'row', gap: spacing.sm },

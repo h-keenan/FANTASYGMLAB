@@ -296,7 +296,7 @@ function primeWindowLabel(window: QuickViewStats['prime_window']): string | null
 }
 
 function primeWindowColor(status: 'before' | 'in' | 'after', colors: ThemeColors): string {
-  if (status === 'in') return colors.successBright;
+  if (status === 'in') return colors.successText;
   if (status === 'before') return colors.accentSoft;
   return colors.textTertiary;
 }
@@ -875,7 +875,7 @@ function AgeFactorChip({ label, value }: { label: string; value: number | null }
   const styles = useMemo(() => createStyles(colors), [colors]);
   if (value === null || value === undefined || !Number.isFinite(value)) return null;
   const rounded = Math.round(value);
-  const tint = rounded > 0 ? colors.successBright : rounded < 0 ? colors.deltaDown : colors.textSecondary;
+  const tint = rounded > 0 ? colors.successText : rounded < 0 ? colors.deltaDown : colors.textSecondary;
   const signed = rounded > 0 ? `+${rounded}` : String(rounded);
   return (
     <View style={[styles.ageChip, { backgroundColor: `${tint}26`, borderColor: `${tint}70` }]}>

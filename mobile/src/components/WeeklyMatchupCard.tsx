@@ -46,7 +46,7 @@ export default function WeeklyMatchupCard({
 
   const edgeColor =
     comparison.edge === 'you'
-      ? colors.successBright
+      ? colors.successText
       : comparison.edge === 'opponent'
         ? colors.danger
         : colors.textSecondary;

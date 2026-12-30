@@ -83,7 +83,7 @@ export default function TradeHeroCard({
   const [open, setOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const tone = tradeEdgeTone(idea.trade_gain, idea.value_edge_band);
-  const edgeColor = tone === 'positive' ? colors.successBright : tone === 'caution' ? colors.warning : colors.textPrimary;
+  const edgeColor = tone === 'positive' ? colors.successText : tone === 'caution' ? colors.warning : colors.textPrimary;
   const partner = tradePartnerTag(idea);
   const why = tradeFullRationale(idea);
   return (

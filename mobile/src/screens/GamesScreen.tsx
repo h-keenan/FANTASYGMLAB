@@ -473,7 +473,7 @@ function Pickem({ leagueId, colors, styles, navigation }: Shared) {
                         {team.team_name}
                       </AppText>
                       {phase !== 'open' ? (
-                        <AppText style={[styles.pickPoints, won && { color: colors.successBright }]}>{team.points.toFixed(1)}</AppText>
+                        <AppText style={[styles.pickPoints, won && { color: colors.successText }]}>{team.points.toFixed(1)}</AppText>
                       ) : null}
                     </View>
                   </PressableScale>

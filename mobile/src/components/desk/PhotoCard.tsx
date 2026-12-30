@@ -63,7 +63,7 @@ export default function PhotoCard({
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
-  const { panel, colors, isDark } = usePanel();
+  const { panel, colors } = usePanel();
   const [failed, setFailed] = React.useState<string | null>(null);
   const source = player ? avatarChain({ playerId: player.id, name: player.name, team: player.team, position: player.position }).find((s) => s.kind !== 'monogram' && s.key !== failed) : undefined;
   const logo = !source && player?.team ? avatarChain({ playerId: player.team, team: player.team, position: 'DEF' }).find((s) => s.kind === 'teamLogo') : undefined;
@@ -101,7 +101,7 @@ export default function PhotoCard({
           {gauges ? <View style={styles.gauges}>{gauges}</View> : null}
           {detail ? <AppText style={[styles.detail, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>{detail}</AppText> : null}
         </View>
-        {trailing ? <AppText style={[styles.trailing, trailingMuted ? styles.trailingTime : null, { color: trailingMuted ? colors.textSecondary : isDark ? colors.successBright : colors.success }]} maxFontSizeMultiplier={1.2}>{trailing}</AppText> : null}
+        {trailing ? <AppText style={[styles.trailing, trailingMuted ? styles.trailingTime : null, { color: trailingMuted ? colors.textSecondary : colors.successText }]} maxFontSizeMultiplier={1.2}>{trailing}</AppText> : null}
       </Body>
     </View>
   );

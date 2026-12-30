@@ -164,7 +164,7 @@ function HeadlineTextRowView({ row, isLast }: { row: HeadlineTextRow; isLast: bo
   const side = (value: string | null, wins: boolean, quiet: boolean) => (
     <View style={styles.rowValueColumn}>
       <View style={[styles.rowValuePill, wins && styles.rowValuePillWin]}>
-        <AppText style={[styles.rowValueText, wins && { color: colors.successBright }, quiet && { color: colors.textTertiary }]} numberOfLines={2}>
+        <AppText style={[styles.rowValueText, wins && { color: colors.successText }, quiet && { color: colors.textTertiary }]} numberOfLines={2}>
           {value || '—'}
         </AppText>
       </View>
@@ -661,9 +661,9 @@ function createStyles(colors: ThemeColors) {
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  rowValuePillWin: { backgroundColor: `${colors.successBright}1F`, borderColor: colors.successBright },
+  rowValuePillWin: { backgroundColor: `${colors.successFill}1F`, borderColor: colors.successFill },
   rowValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
-  rowValueWin: { color: colors.successBright, fontWeight: '800' },
+  rowValueWin: { color: colors.successText, fontWeight: '800' },
   // Text-row value (Status/Injury Status/Role Trend) — smaller than the
   // numeric rowValue since these are often full words ("Questionable",
   // "Injured Reserve") rather than a compact number, and never gets the

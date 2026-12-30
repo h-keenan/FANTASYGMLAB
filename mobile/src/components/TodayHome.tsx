@@ -186,7 +186,7 @@ export function TodayLineupMeters({ rows, week, onSeeAll }: { rows: ReadonlyArra
                     <AppText style={styles.muted} numberOfLines={1}>{[r.slot, r.team, r.injury, r.sub].filter(Boolean).join(' · ')}</AppText>
                   </View>
                   <View style={styles.lineupValue}>
-                    {r.value != null ? <AppText style={[styles.lineupPoints, { color: r.valueKind === 'points' ? (r.onPace === false ? colors.textPrimary : colors.successBright) : colors.textPrimary }]}>{r.value}</AppText> : null}
+                    {r.value != null ? <AppText style={[styles.lineupPoints, { color: r.valueKind === 'points' ? (r.onPace === false ? colors.textPrimary : colors.successText) : colors.textPrimary }]}>{r.value}</AppText> : null}
                     {r.fill != null ? (
                       <View style={styles.meter} accessibilityRole="progressbar" accessibilityLabel={caption ?? 'projected'} accessibilityValue={{ min: 0, max: 100, now: Math.round(r.fill * 100) }}>
                         <View style={[styles.meterFill, { width: `${Math.round(r.fill * 100)}%`, backgroundColor: fillColor }]} />
@@ -287,7 +287,7 @@ export function TodayOtherLeagues({ rows, onOpen }: { rows: ReadonlyArray<OtherL
                 <AppText style={styles.lineupName}>{r.name}</AppText>
                 {line ? <AppText style={styles.muted}>{line}</AppText> : null}
               </View>
-              {r.state ? <AppText style={[styles.state, { color: r.state === 'winning' ? colors.successBright : colors.warning }]}>{r.state === 'winning' ? 'Winning' : 'Behind'}</AppText> : null}
+              {r.state ? <AppText style={[styles.state, { color: r.state === 'winning' ? colors.successText : colors.warning }]}>{r.state === 'winning' ? 'Winning' : 'Behind'}</AppText> : null}
               <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
             </PressableScale>
           );
@@ -310,7 +310,7 @@ function createStyles(colors: ThemeColors) {
     gaugeName: { fontSize: FS.bodySm, fontWeight: fontWeights.semibold, color: colors.textPrimary },
     gaugeProj: { fontSize: FS.body, fontWeight: fontWeights.bold, color: colors.textPrimary },
     gaugeCaption: { fontSize: FS.bodySm, color: colors.textSecondary },
-    bid: { fontSize: FS.bodyLg, fontWeight: fontWeights.bold, color: colors.successBright },
+    bid: { fontSize: FS.bodyLg, fontWeight: fontWeights.bold, color: colors.successText },
     tierRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     lineupRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, minHeight: 64 },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },

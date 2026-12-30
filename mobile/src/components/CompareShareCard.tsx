@@ -214,5 +214,5 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   rowValue: { flex: 1, fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
-  rowValueWin: { color: colors.successBright, fontWeight: '800' },
+  rowValueWin: { color: colors.successText, fontWeight: '800' },
 });
