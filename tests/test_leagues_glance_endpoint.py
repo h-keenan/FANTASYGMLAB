@@ -63,8 +63,6 @@ def _stub_supabase_and_news(monkeypatch, mobile_api_service, saved_rows):
     monkeypatch.setattr(mobile_api_service.account_store, "fetch_saved_leagues", lambda *a, **k: (saved_rows, ""))
     monkeypatch.setattr(mobile_api_service, "_fetch_team_stance", lambda *a, **k: "")
     monkeypatch.setattr(mobile_api_service, "_fetch_gm_target_player_ids", lambda *a, **k: ((), ()))
-    # The cache key follows the versions of files in data/, which other test processes can rewrite between two requests here.
-    monkeypatch.setattr(mobile_api_service.league_value_settings, "league_state_fingerprint", lambda league_id, _db: f"state-{league_id}")
     monkeypatch.setattr(mobile_api_service.news_cache, "schedule_news_cache_refresh", lambda: None)
     monkeypatch.setattr(mobile_api_service.news_cache, "load_cached_news_pool", lambda: [])
     # The Desk extras have their own tests below; default them to "nothing" so these never touch Sleeper.
