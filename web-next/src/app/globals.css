@@ -5770,7 +5770,10 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .desk-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: calc(var(--page-gap) * 1.5) var(--page-gap); align-items: start; }
   .desk-tiles > * { min-width: 0; }
   .desk-tiles:empty { display: none; }
-  .desk-tiles .desk-wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); overflow: visible; }
+  .desk-tiles .desk-wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); overflow: visible; }
+  /* A tile fills its grid cell; a long name shortens or wraps instead of pushing into the next tile. */
+  .desk-tiles .desk-wrap > *, .desk-side .desk-wrap > * { min-width: 0; }
+  .desk-tiles .desk-tile, .desk-side .desk-tile { min-width: 0; width: 100%; }
   /* Nothing to put beside the main column: back to the reading width, centred. */
   .desk > .desk-side:empty, .desk > .desk-main:empty { display: none; }
   .desk:has(> .desk-main:empty):has(> .desk-side:empty):not(:has(> .desk-foot)) { display: none; }

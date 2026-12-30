@@ -481,7 +481,7 @@ function FreeAgentRow({ player }: { player: WaiverPlayer }) {
 /** Small tile used by Position Snapshot and the Stash / depth / FAAB rows. */
 function PlayerTile({ position, player, note }: { position: string; player: WaiverPlayer; note?: string }) {
   return (
-    <PlayerIdentityTrigger identity={{ ...player, sourceLabel: "Waivers" }} className="min-w-[8.5rem]">
+    <PlayerIdentityTrigger identity={{ ...player, sourceLabel: "Waivers" }} className="desk-tile min-w-[8.5rem]">
       <div className="glass-surface flex flex-col items-center gap-1 p-3">
         <PositionBadge position={position} />
         <PlayerAvatar playerId={player.player_id} name={player.name} position={player.position} team={player.team} tier={player.tier} size={40} />
