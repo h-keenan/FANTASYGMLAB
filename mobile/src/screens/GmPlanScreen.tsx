@@ -8,7 +8,7 @@ import ModuleMore from '../components/ModuleMore';
 import Button from '../components/Button';
 import type { TabIconName } from '../lib/tabIcons';
 import FreeLimitNote from '../components/FreeLimitNote';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import { Ionicons } from '@expo/vector-icons';
@@ -119,6 +119,9 @@ const TILE_ICON: Record<'power' | 'capital' | 'odds' | 'record', IconName> = {
  * GmPlanContent.
  */
 
+/** How long a loaded GM Plan counts as fresh when the page regains focus. */
+const GM_PLAN_FRESH_MS = 30_000;
+
 export default function GmPlanScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
@@ -143,6 +146,8 @@ export default function GmPlanScreen({ route, navigation }: Props) {
   // The server's Watchlist cap for Free (GET .../gm-targets), for the note.
   const [targetsMeta, setTargetsMeta] = useState<{ freeLimit?: number; isPremium?: boolean }>({});
   const [ranked, setRanked] = useState<Map<string, RankedPlayer>>(new Map());
+  const [targetsFailed, setTargetsFailed] = useState(false);
+  const loadedAt = useRef(0);
   const [busyPlayerId, setBusyPlayerId] = useState<string | null>(null);
   const [tradeWindow, setTradeWindow] = useState<GmPlanResponse['trade_window']>(undefined);
   const [needsModel, setNeedsModel] = useState<NeedsModel | null>(null);
@@ -167,11 +172,13 @@ export default function GmPlanScreen({ route, navigation }: Props) {
       setError(null);
       if (isRefresh) setRefreshing(true);
       try {
+        // The plan and the roster are what the page is; the watch list and the rankings (values on rows) are best-effort,
+        // so one failed side read never blanks the page or shows a false "nothing here".
         const [planResult, myTeam, targetsResult, rankings] = await Promise.all([
           api.getGmPlan(leagueId, { lens }),
           api.getLeagueMyTeam(leagueId, { lens }),
-          api.getGmTargets(leagueId),
-          api.getLeagueRankings(leagueId, { lens }),
+          api.getGmTargets(leagueId).catch(() => null),
+          api.getLeagueRankings(leagueId, { lens }).catch(() => null),
         ]);
         // A slower answer for the previous league (or an earlier pull) must not land under this one.
         if (!isCurrent()) return;
@@ -181,9 +188,13 @@ export default function GmPlanScreen({ route, navigation }: Props) {
         setRoster(
           [...myTeam.starters, ...myTeam.bench].filter((p) => (seen.has(p.player_id) ? false : (seen.add(p.player_id), true))),
         );
-        setTargets(targetsResult.targets);
-        setTargetsMeta({ freeLimit: targetsResult.free_limit, isPremium: targetsResult.is_premium });
-        setRanked(new Map(rankings.players.map((p) => [p.player_id, p])));
+        setTargetsFailed(targetsResult === null);
+        if (targetsResult) {
+          setTargets(targetsResult.targets);
+          setTargetsMeta({ freeLimit: targetsResult.free_limit, isPremium: targetsResult.is_premium });
+        }
+        if (rankings) setRanked(new Map(rankings.players.map((p) => [p.player_id, p])));
+        loadedAt.current = Date.now();
 
         // Best-effort snapshot sources: a tile just doesn't render if a call fails.
         const [teamsResult, oddsResult, needsResult] = await Promise.all([
@@ -209,10 +220,19 @@ export default function GmPlanScreen({ route, navigation }: Props) {
     [gate, leagueId, lens],
   );
 
+  // Same freshness rule as Matchup: coming back from Compare, a sheet or Trades re-reads only what is older than the window
+  // (none while there is no plan yet, or the last read failed); a lens or league change always reads (load changes identity).
+  const loadedFor = useRef<typeof load | null>(null);
   useFocusEffect(
     useCallback(() => {
       if (!lensReady) return;
+      const sameInputs = loadedFor.current === load;
+      const fresh = plan !== null && !error && Date.now() - loadedAt.current < GM_PLAN_FRESH_MS;
+      if (sameInputs && fresh) return;
+      loadedFor.current = load;
       void load(false);
+      // plan/error are read as of this focus, not triggers.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [load, lensReady]),
   );
 
@@ -700,6 +720,8 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                   <AnimatedCard style={styles.listCard}>
                     <ProgressiveRows items={protectedRows} rowHeight={72} renderItem={(p, i) => protectRow(p, i === protectedRows.length - 1)} />
                   </AnimatedCard>
+                ) : targetsFailed ? (
+                  <ErrorState title="Couldn't load your protected players" message="Check your connection and try again." onRetry={() => void load(false)} />
                 ) : (
                   <EmptyState
                     icon="lock-open-outline"
@@ -730,7 +752,9 @@ export default function GmPlanScreen({ route, navigation }: Props) {
           <>
             <SectionHeading title={TERMS.watchlist} icon="eye-outline" caption="Considering or monitoring; not trade-protected." />
             {targetsNote}
-            {watching.length === 0 ? (
+            {targetsFailed && watching.length === 0 ? (
+              <ErrorState title="Couldn't load your watch list" message="Check your connection and try again." onRetry={() => void load(false)} />
+            ) : watching.length === 0 ? (
               <EmptyState
                 icon="eye-outline"
                 title="Nothing here yet"
@@ -996,7 +1020,7 @@ function createStyles(colors: ThemeColors) {
     container: { flex: 1, backgroundColor: 'transparent' },
     scrollContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl },
     skeleton: { marginBottom: spacing.md },
-    error: { color: colors.danger, textAlign: 'center', marginBottom: spacing.sm },
+    error: { color: colors.textSecondary, textAlign: 'center', marginBottom: spacing.sm },
     tabs: { marginBottom: spacing.md },
     stack: { gap: spacing.sm },
     overviewStack: { gap: layout.sectionGap },
