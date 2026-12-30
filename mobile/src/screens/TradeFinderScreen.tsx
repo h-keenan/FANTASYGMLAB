@@ -50,6 +50,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { useOrbClearance } from '../lib/orbLayout';
 import { toUserErrorMessage } from '../lib/errorMessages';
+import { tradeHubReasonMessage } from '../lib/notReadyPages';
 import SelectionActionBar from '../components/SelectionActionBar';
 import { TRADE_FINDER_MAX_PICKS, keepAvailable, ownedPicksForRoster, toggleCappedSelection } from '../lib/tradeFinderPicks';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -431,6 +432,8 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   const [pulling, setPulling] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [ownedPicks, setOwnedPicks] = useState<DraftPickAsset[]>([]);
+  // The picks read failed: say so with Try again (player-only search still works) instead of hiding the picks.
+  const [picksFailed, setPicksFailed] = useState(false);
   const [selectedPickIds, setSelectedPickIds] = useState<Set<string>>(new Set());
   const [returnScope, setReturnScope] = useState<'any' | 'picks' | 'players'>('any');
   const [searching, setSearching] = useState(false);
@@ -478,7 +481,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
           const result = await api.getLeagueMyTeam(leagueId, { lens });
           if (cancelled) return;
           if (result.reason) {
-            failRead("Couldn't load your roster for this league.");
+            failRead(tradeHubReasonMessage(result.reason) ?? "Couldn't load your roster for this league.");
           } else if (result.trade_window?.trade_deadline_passed) {
             // Past the league's trade deadline Trade Finder stops searching
             // for in-season trades (GET .../my-team's additive trade_window).
@@ -509,6 +512,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
                 .getLeagueDraftPicks(leagueId, { lens })
                 .then((pickResult) => {
                   if (cancelled) return;
+                  setPicksFailed(false);
                   const owned = ownedPicksForRoster(pickResult.picks ?? [], result.roster_id);
                   setOwnedPicks(owned);
                   const stillOwned = keepAvailable(selectionRef.current.picks, owned.map((pick) => pick.pick_id));
@@ -518,7 +522,9 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
                     setIdeas(null);
                   }
                 })
-                .catch(() => {});
+                .catch(() => {
+                  if (!cancelled) setPicksFailed(true);
+                });
             }
           }
         } catch (err) {
@@ -687,6 +693,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
         ListHeaderComponent={
           <View>
         {rosterError ? <RefreshFailedStrip onRetry={() => setRosterReloadToken((n) => n + 1)} /> : null}
+        {picksFailed && !rosterError ? <RefreshFailedStrip text="Couldn't load your picks." testID="trade-finder-picks-failed" onRetry={() => setRosterReloadToken((n) => n + 1)} /> : null}
         <StanceUnreadStrip leagueId={leagueId} />
         {roster.length > 0 && selectionCount === 0 ? <AppText style={styles.hint}>Select players or picks to start.</AppText> : null}
         {roster.length === 0 ? (

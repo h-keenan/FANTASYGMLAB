@@ -35,6 +35,12 @@ import {
   visibleDraftPicks,
   type PickScope,
 } from "@/lib/draftCenterPresentation";
+import {
+  DRAFT_CENTER_NOT_READY_ACTION,
+  DRAFT_CENTER_NOT_READY_SUBTITLE,
+  DRAFT_CENTER_NOT_READY_TITLE,
+  draftCenterNotReady,
+} from "@/lib/draftCenterReason";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { RookieAdpBoard } from "@/components/RookieAdpBoard";
 import { StructuredRow, StructuredRowList } from "@/components/ui/StructuredRow";
@@ -85,6 +91,7 @@ export function DraftCenterContent({
   rosterFailed = false,
   onRetryRoster,
   liveDiscoveryPending = false,
+  onRetry,
 }: {
   /** With it, the posture cells link to the rankings / plan that explain them. */
   leagueId?: string;
@@ -98,6 +105,8 @@ export function DraftCenterContent({
   /** Reading "which team is mine" failed: My Picks says so with Retry instead of quietly showing the whole league. */
   rosterFailed?: boolean;
   onRetryRoster?: () => void;
+  /** Read Draft Center again (the "not ready yet" note offers it as Try again). */
+  onRetry?: () => void;
   /** The live-draft discovery has not answered yet: a `?tab=live` link waits on the Live room instead of showing Overview and jumping. */
   liveDiscoveryPending?: boolean;
   myRosterId: string;
@@ -148,6 +157,8 @@ export function DraftCenterContent({
   const leagueSize = useMemo(() => leagueSizeFromPicks(pickList), [pickList]);
 
   const { posture, posture_reason: postureReason, decision_cards: decisionCards, partner_cards: partnerCards } = data;
+  // The server answered with a reason (rankings or player data not built yet): say so, with Try again, in place of the empty sections.
+  const notReady = draftCenterNotReady(data);
 
   return (
     <main className="page-shell page-shell-desk">
@@ -193,7 +204,15 @@ export function DraftCenterContent({
           fallbackBody="Your draft stance, league-wide pick decision signals, pick values and the best trade partners for your picks are Pro. Go Pro to unlock them."
         />
       ) : null}
-          {!proLock ? (
+          {notReady && !proLock ? (
+            <EmptyState
+              title={DRAFT_CENTER_NOT_READY_TITLE}
+              subtitle={DRAFT_CENTER_NOT_READY_SUBTITLE}
+              actionLabel={onRetry ? DRAFT_CENTER_NOT_READY_ACTION : undefined}
+              onAction={onRetry}
+            />
+          ) : null}
+          {!proLock && !notReady ? (
       <div className="desk-tall">
       <CompactModule
         id="draft.posture"
@@ -275,7 +294,7 @@ export function DraftCenterContent({
       </CompactModule>
       </div>
       ) : null}
-          {!proLock ? (
+          {!proLock && !notReady ? (
             <>
               <RookieAdpBoard board={data.rookie_adp_board} />
               <DraftCardSection id="decision-signals-heading" title="League Draft Decision Signals" cards={decisionCards} myRosterId={myRosterId} leagueId={leagueId} />

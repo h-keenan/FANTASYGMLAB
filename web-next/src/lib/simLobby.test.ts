@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  lobbyActionAnswer,
   LOBBY_MEMBERS_SHOWN,
   LOBBY_TABS,
   lobbyCodeReady,
@@ -113,5 +114,15 @@ describe("simLobby copy", () => {
       readFileSync(join(process.cwd(), "src", "lib", "simLobby.ts"), "utf8").split("\n").filter((l) => !l.trim().startsWith("//") && !l.trim().startsWith("*") && !l.trim().startsWith("/*")).join("\n"),
     ].join("\n");
     expect(text).not.toMatch(/—|…|\p{Extended_Pictographic}/u);
+  });
+
+  it("already joined with no lobby reads the lobby once; any other answer is left alone", async () => {
+    const lobby = { code: "K7QX2M" } as never;
+    const read = async () => ({ ok: true, reason: "", lobby });
+    expect((await lobbyActionAnswer({ ok: false, reason: "already_joined" }, read)).lobby).toBe(lobby);
+    const joined = { ok: true, reason: "", lobby: { code: "OTHER1" } as never };
+    expect(await lobbyActionAnswer(joined, read)).toBe(joined);
+    const full = { ok: false, reason: "lobby_full" };
+    expect(await lobbyActionAnswer(full, read)).toBe(full);
   });
 });

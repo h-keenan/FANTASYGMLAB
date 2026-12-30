@@ -36,6 +36,7 @@ import {
   lobbyJoinLink,
   lobbyMembersShown,
   lobbyNormalizeCode,
+  lobbyActionAnswer,
   lobbyOpenSeatsLine,
   lobbyGoneCopy,
   lobbyReasonMessage,
@@ -57,6 +58,7 @@ import {
   type SimLobbyVisibility,
 } from '../lib/simLobby';
 import { simErrorText } from '../lib/simErrorText';
+import { useLatestGate } from '../lib/useLatestGate';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { spacing, type ThemeColors, FS } from '../theme';
 
@@ -277,6 +279,9 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
   const focused = useIsFocused();
   const busyRef = useRef(false);
   busyRef.current = busy;
+  // A refresh still on its way when a join / start / leave begins (or a newer refresh starts) is ignored, so an older answer
+  // never lands on top of the lobby that action just returned.
+  const refreshGate = useLatestGate();
 
   // Fresh on every return to this page, and while the lobby is still filling up, a light refresh that stops when the page is not in front.
   const waiting = Boolean(lobby && !lobby.started);
@@ -285,10 +290,11 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
     let cancelled = false;
     const refresh = () => {
       if (busyRef.current) return;
+      const current = refreshGate.begin();
       api
         .getSimLobby(code)
         .then((res) => {
-          if (cancelled) return;
+          if (cancelled || !current() || busyRef.current) return;
           if (res.lobby) setLobby(res.lobby);
           // The host deleted it while it was open: say so now, not when the next action fails.
           else if (res.reason === 'lobby_not_found') setNotFound('deleted');
@@ -301,7 +307,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
       cancelled = true;
       if (id) clearInterval(id);
     };
-  }, [code, focused, waiting]);
+  }, [code, focused, waiting, refreshGate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -322,8 +328,9 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
   const act = useCallback(async (run: () => Promise<SimLobbyEnvelope>, done: (res: SimLobbyEnvelope) => void) => {
     setBusy(true);
     setError(null);
+    refreshGate.cancel();
     try {
-      const res = await run();
+      const res = await lobbyActionAnswer(await run(), () => api.getSimLobby(code));
       if (res.reason === 'lobby_not_found') setNotFound('deleted');
       else if (res.ok || res.reason === 'already_joined') done(res);
       else {
@@ -334,7 +341,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
       setError(failureText(e));
     }
     setBusy(false);
-  }, []);
+  }, [refreshGate, code]);
 
   // Start (host) or re-open (member): both answer with the lobby carrying the caller's own save, which is the draft.
   const openDraft = (run: () => Promise<SimLobbyEnvelope>) =>

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  lobbyActionAnswer,
   LOBBY_TABS,
   lobbyCodeReady,
   lobbyCreateBlock,
@@ -85,4 +86,14 @@ test('a deleted league says it was deleted, a bad code says it does not match', 
   assert.match(lobbyGoneCopy('deleted').subtitle, /host deleted/);
   assert.equal(lobbyGoneCopy('never_found').title, 'League not found');
   assert.equal(lobbyGoneCopy('never_found').subtitle, lobbyReasonMessage('lobby_not_found'));
+});
+
+test('already joined with no lobby reads the lobby once; any other answer is left alone', async () => {
+  const lobby = { code: 'K7QX2M' } as never;
+  const read = async () => ({ ok: true, reason: '', lobby });
+  assert.equal((await lobbyActionAnswer({ ok: false, reason: 'already_joined' }, read)).lobby, lobby);
+  const joined = { ok: true, reason: '', lobby: { code: 'OTHER1' } as never };
+  assert.equal(await lobbyActionAnswer(joined, read), joined);
+  const full = { ok: false, reason: 'lobby_full' };
+  assert.equal(await lobbyActionAnswer(full, read), full);
 });
