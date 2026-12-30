@@ -1353,3 +1353,456 @@ the list. `GET /v1/sim/leagues/{id}/reactions` answers `{ok, reason, reactions}`
 
 Web and app twins: `lib/simReactions.ts` (byte-identical, in `scripts/check_lib_twins.mjs`), `components/SimReactions.tsx`, drawn by the league
 day page (`SimLeaguesContent.tsx`, `SimLeagueViews.tsx`).
+
+## The Gauntlet (`SIM_GAUNTLET_ENABLED`, default off; `docs/supabase_sim_gauntlet.sql`, NOT RUN anywhere yet)
+
+Server only; the pages come next. One giant FREE tournament per rank season (`league_ranks.season_of`): nothing is sold, there is no cash or prize
+of value. The champion's reward is a stored result (a finish per person); badges come later and will read it through
+`gauntlet.yield_finished_result`. Code: `modules/sim/gauntlet_rules.py` (pure rules), `gauntlet.py` (worker, cuts, pool hooks),
+`gauntlet_store.py`, `gauntlet_views.py` (the answers), routes in `league_api.py`. No second league engine: every pool is a shared league.
+
+The approved picture (sheet C): "1,000 entered, 200 go on", a ladder 1,000, 200, 50, 10, 1, a pool table with a "Top 2 advance" line, "Day 10 of 14 . Free",
+"Pool 37", a "Review lineup" button. Every number in it is a field below (`ladder`, `field`, `schedule.pool_day`, `you.pool.pool_no`,
+`rules.summary`); the pool table is the existing `GET /leagues/{league_id}` answer for `you.pool.league_id`.
+
+Off (the default): all six routes answer 404, `run_pass` and the worker do nothing extra (no `gauntlet` key in the pass answer, no query), and every existing
+answer is byte for byte what it was (the ranked golden in `tests/test_sim_commissioner.py` is untouched). Missing tables hide the feature: the
+routes answer 200 `{ok: false, reason: "gauntlet_unavailable"}` and the worker pass reports `gauntlet: {available: false}`; neither can stop a ranked or
+friend league.
+
+**SQL order.** Apply `docs/supabase_sim_leagues.sql` first (it makes `sim_leagues`, the members, events, ticks, checkpoints and snapshots every pool plays
+on; `docs/supabase_sim_gauntlet.sql` then widens the `variant` check to allow `'gauntlet'`). Nothing else has to come first. Re-runnable, row level
+security on, service role only, account deletion table by table at the bottom of the file.
+
+### The rules as built
+
+| Rule | Value |
+|---|---|
+| Season | one Gauntlet per rank season; sign-up opens that season's first Monday 00:00 UTC |
+| Sign-up | free, one entry per person (`user_id` unique), a team name through the same name checks as a ranked league; closes 2 hours before the start (the pools are drawn then, so people can see their pool and set a draft queue); no sign-up change in the last minute before the draw |
+| Minimum | 20 people (`MIN_ENTRANTS`). Fewer: the Gauntlet is put off, a status (`state: "put_off"`), not an error; nobody is put in a pool |
+| Pools | `ceil(people / 10)` pools of 10 teams. The people are shuffled by a stored seed and dealt one at a time round the pools, so pool sizes differ by at most one person; AI GMs fill every empty seat |
+| Pool stage | each pool is a league with `variant: "gauntlet"`, `ranked: false`, 10 teams, 14 regular nights: the same automatic draft (at the start), the same nightly tick at 01:00 UTC, the lineup sets itself when a person is away, an AI GM takes a seat after two missed nights |
+| Start | Thursday 01:00 UTC of the first week; night 1 is a day later; pool night 14 is 14 days after the start |
+| Cut 0 | after night 14 the top 2 of each pool go on (the existing standings order and tiebreakers: win percentage, points for, head to head, fewer points against, the fixed coin) |
+| Knockout | 3 nights across ALL pools: a surviving team plays with its own pool roster and its score that night (the sum of its lineup's player points, the same sum the engine uses for a game) is its points; best scores go on |
+| Ladder | `[F0, K1, K2, 1]` with `F0 = 2 * pools`, `K1 = min(F0 - 1, max(3, ceil(F0 / 4)))`, `K2 = min(K1 - 1, max(2, ceil(K1 / 5)))`. 1,000 people: 100 pools, 200, 50, 10, 1. 4 pools: 8, 3, 2, 1. 2 pools (the minimum): 4, 3, 2, 1. Always strictly falling, never ends early, never leaves nobody |
+| Knockout ties | most important first, all fixed: higher night score (2 decimals); the better finish in the pool; more points across the pool nights; then a fixed hash of the Gauntlet seed, the night, the pool and the team. No coin flip a re-run could change |
+| Last night | knockout night 3 is 17 days after the start (a Sunday 01:00 UTC), inside the rank season |
+| AI GMs | they can advance; every count says how many people and how many AI GMs are in the field. A bot is never presented as a person (`is_person` is false, `ai_gms` is its own number) |
+| Leaving | before the draw: free, the entry is deleted. After it: the team goes to an AI GM from the next night (the seat goes to autopilot as in ranked leagues), the person gets no finish and no longer sees the pool as theirs |
+| Ranks | pool leagues are `ranked: false`: nothing finalises them, so they never reach ranks, ranked history, points or the leaderboard, and they never appear in `/leagues`, `/leagues/mine` or `/lobbies/mine`. A person can be in a ranked league and the Gauntlet at once |
+
+Pool nights and knockout nights are the engine's weeks 1 to 17 (`season_days: 17`): weeks 15, 16 and 17 are knockout nights 1, 2 and 3. A pool never
+plays or shows its own playoff bracket: its table is frozen after night 14, `playoff_status` on each standings row is `in` for the top 2 and `out`
+for the rest (`playoff_seed` is null), `league.phase` is `regular`, then `knockout`, then `complete`, `tonight` is `{kind: "knockout"}`, and
+`league.champion` is null. A pool whose teams are all out is closed (`status: "complete"`) when the cut is made.
+
+### Times and the worker
+
+All times are UTC instants (`2027-01-07T01:00:00Z`), never a clock time without a date. For season 0 (opens Mon 2027-01-04): sign-up opens Mon 00:00,
+closes and draws Wed 23:00, pools start Thu 01:00, nights run 01:00 daily, pool night 14 is Thu Jan 21, knockout nights Fri Jan 22, Sat Jan 23, Sun Jan 24.
+
+The league worker pass (`python -m modules.sim.league_worker`, the one-minute timer) does the rest when `SIM_GAUNTLET_ENABLED` is on:
+
+1. opens the season's Gauntlet when missing (unique per season; two workers make one; nothing opens before rank season 0 or after a season's sign-up would be over);
+2. while open, refreshes `entered_n` (so a read never counts every entrant);
+3. at `closes_at`, puts it off (under 20) or draws: pool leagues (fixed ids: `uuid5(gauntlet id, pool no)`, `slot_key = gauntlet:<id>:<pool no>`), seats in
+   batches, then marks it `playing` last. A draw that stopped halfway finds what it wrote. Pool drafts are spread over minutes (20 pools a minute) so one pass
+   is never 100 drafts;
+4. the ordinary league pass starts and ticks the pools (nothing new in `claim_due`); a pool's own tick writes its night's rows BEFORE its league row moves on
+   (`gauntlet.after_tick`, from `league_core._bookkeep`): night 14 writes the pool's final table, a knockout night writes each surviving team's score. A pool
+   does not play night N+1 until the cut of night N exists (`tick_gate`), and a pool with no team left stops;
+5. the cut of a night is made only when EVERY pool still in has played it. It is a pure function of the stored rows; the cut row (unique per Gauntlet and
+   night) is the commit point; its follow-up (results, closing dead pools, `cut_done`, champion) is idempotent and `cut_done` is written last. A pass killed
+   anywhere resumes to the same rows (the tests kill a pass at each stage and compare every stored row with an unbroken run). A lagging pool holds the cut:
+   `cuts: [{night, result: "waiting"}]` in the pass answer, and the page shows the night as not yet cut.
+
+Two workers at once are safe: leases on pools (as for every league), unique keys on every row, conditional updates on `cut_done`.
+
+### Tables
+
+`sim_gauntlets` (one per season; `status` open, playing, complete, put_off; `entered_n`, `pools_n`, `teams_n`, `steps`, `counts`, `cut_done`, `champion`),
+`sim_gauntlet_entrants` (who signed up: `entered` or `left`), `sim_gauntlet_scores` (night 0: each pool team's final table row; nights 1 to 3: each team's
+score), `sim_gauntlet_cuts` (the ranked field of each cut, `order`, the first `keep` go on), `sim_gauntlet_results` (one finish per person). Pools are rows
+in the existing `sim_leagues` with their members, events and checkpoints. Nothing else was added to an existing table.
+
+### Finishes (stored results)
+
+One row per person, written when they go out or win, never twice: `champion` ("Champion"), `final` ("Final 10" = reached knockout night 3, lost there; the number is
+`steps[2]`), `night_2` ("Knockout night 2": went out on night 2), `night_1` ("Knockout night 1"), `pool` ("Pool stage"). Each carries `place` and `of` (place in the
+last field they played: pool rank of 10, or rank of that night's field), the pool and pool rank, the pool record (pool finishes only) and the field counts
+(`people_entered`, `teams`, `people_in_field`, `ai_gms_in_field`). People who left after the draw have none. `gauntlet.yield_finished_result(store, user_id, now)` returns
+a person's unread finish to the ONE call that moves it from unread (`claimed_at` null) to read, and None to every later call, the same shape as
+`daily_play.yield_finished_daily_result`; the routes never consume it, so the results page can always show it.
+
+### Routes (all under `/v1/sim/gauntlet`, signed in; 404 when the flag is off)
+
+Writes answer 200 `{ok, reason, message, ...}` in plain words, are safe to repeat and safe to double tap; a team name that is not allowed is 422 like a ranked
+league. Answers contain no account id, no seed, no lineup. Names: a hidden or reported name reads `Team N` (N is the team id inside its pool), as in every league.
+
+| Route | What |
+|---|---|
+| `GET /gauntlet` | the viewer's state: `state` one of `none`, `signup`, `waiting`, `pool_stage`, `knockout`, `finished`, `put_off`; `times`, `rules`, `field`, `ladder`, `schedule`, `you`, `next_night`, `champion`, `message` |
+| `POST /gauntlet/enter` | `{team_name}` (optional; default "Your Team"). `ok` with `entered: true, changed`; reasons `gauntlet_not_open`, `gauntlet_put_off`, `signup_closed` |
+| `POST /gauntlet/leave` | before the draw deletes the entry; after it hands the team to an AI GM. Reasons `starting_now` (the minute before the draw: "Try again in a minute"), `gauntlet_finished`. Leaving when not in is `ok` with `changed: false` |
+| `GET /gauntlet/pool` | `{pool: {league_id, pool_no, name, team_id, team_name, status, day, next_due_at, started, advance_per_pool, pool_nights}}` or `reason: "no_pool"`; `league_id` is what the existing league home, lineup and players pages take |
+| `GET /gauntlet/night/{1,2,3}?page=&page_size=` | the knockout night board, paged (size 1 to 50, default 25) with `me` (the viewer's own place, even off the page) and `cut_line`; reasons `night_not_found`, `night_not_ready` |
+| `GET /gauntlet/results` | past Gauntlets, newest first: the champion team and the viewer's own finish |
+
+Existing league routes work on a pool by `league_id` (home, lineup, free agents, commands, report-name). A pool is only ever shown to its members (a stranger gets
+`league_not_found`, as for a friend league); `POST /leagues/{id}/leave` on a pool answers `leave_from_gauntlet`; `join` on a pool is refused. Name reporting works in a
+pool exactly as in a ranked league (`POST /leagues/{league_id}/report-name`, three different people hide a name for everyone).
+
+`state` fields: `field` is the honest count (`people`, `ai_gms`, `teams`, `pools`; `basis` is `signup` while open (a projection, `projected: true`, refreshed each minute, `counted_at`),
+`draw` after the draw, `cut` after the first cut, when it counts who is still in). `ladder` is the picture's steps `pools, night_1, night_2, night_3, champion`, each
+`{key, label, teams, people, ai_gms, status: done|current|upcoming, projected}` (`people` and `ai_gms` are null until a cut has counted them; an under-minimum field has no ladder).
+`you.status` is `not_entered`, `entered` (sign-up), `in_pools`, `alive` (through a cut), `out`, `left`, `champion`, `put_off`; `you.pool` is the pool block above; `you.pool_result` is `{rank, wins, losses,
+ties, advanced}` once the pools are cut; `you.finish` is the stored result. `next_night` says what the next cut is and when.
+
+Example, a 1,000 person Gauntlet on pool night 14, signed in as a person in pool 73 (the picture's numbers):
+
+```json
+{
+  "ok": true,
+  "reason": "",
+  "state": "pool_stage",
+  "season": 0,
+  "name": "The Gauntlet",
+  "free": true,
+  "times": {
+    "opens_at": "2027-01-04T00:00:00Z",
+    "closes_at": "2027-01-06T23:00:00Z",
+    "starts_at": "2027-01-07T01:00:00Z",
+    "first_night_at": "2027-01-08T01:00:00Z",
+    "pool_stage_ends_at": "2027-01-21T01:00:00Z",
+    "knockout_at": [
+      "2027-01-22T01:00:00Z",
+      "2027-01-23T01:00:00Z",
+      "2027-01-24T01:00:00Z"
+    ],
+    "ends_at": "2027-01-24T01:00:00Z"
+  },
+  "rules": {
+    "pool_size": 10,
+    "pool_nights": 14,
+    "advance_per_pool": 2,
+    "knockout_nights": 3,
+    "min_entrants": 20,
+    "team_name_max": 40,
+    "free": true,
+    "steps": [
+      200,
+      50,
+      10,
+      1
+    ],
+    "summary": "Top 2 of each pool go on. Then 3 knockout nights."
+  },
+  "field": {
+    "people": 1000,
+    "ai_gms": 0,
+    "teams": 1000,
+    "pools": 100,
+    "projected": false,
+    "people_entered": 1000,
+    "basis": "draw",
+    "counted_at": null
+  },
+  "ladder": [
+    {
+      "key": "pools",
+      "label": "Pools",
+      "teams": 1000,
+      "people": 1000,
+      "ai_gms": 0,
+      "status": "current",
+      "projected": false
+    },
+    {
+      "key": "night_1",
+      "label": "Night 1",
+      "teams": 200,
+      "people": null,
+      "ai_gms": null,
+      "status": "upcoming",
+      "projected": false
+    },
+    {
+      "key": "night_2",
+      "label": "Night 2",
+      "teams": 50,
+      "people": null,
+      "ai_gms": null,
+      "status": "upcoming",
+      "projected": false
+    },
+    {
+      "key": "night_3",
+      "label": "Night 3",
+      "teams": 10,
+      "people": null,
+      "ai_gms": null,
+      "status": "upcoming",
+      "projected": false
+    },
+    {
+      "key": "champion",
+      "label": "Champion",
+      "teams": 1,
+      "people": null,
+      "ai_gms": null,
+      "status": "upcoming",
+      "projected": false
+    }
+  ],
+  "pools": 100,
+  "champion": null,
+  "you": {
+    "entered": true,
+    "left": false,
+    "team_name": "Team 7",
+    "status": "in_pools",
+    "pool": {
+      "league_id": "daf3d6b8-9391-5108-84ff-749fa02fe146",
+      "pool_no": 73,
+      "name": "Gauntlet pool 73",
+      "team_id": "4",
+      "team_name": "Team 7",
+      "status": "playing",
+      "day": 14,
+      "next_due_at": "2027-01-07T01:03:00Z",
+      "started": true,
+      "page": "league_home"
+    },
+    "alive": true,
+    "pool_result": null,
+    "finish": null
+  },
+  "schedule": {
+    "pool_day": 10,
+    "pool_nights": 14
+  },
+  "next_night": {
+    "night": 0,
+    "label": "Pool stage ends",
+    "at": "2027-01-21T01:00:00Z"
+  },
+  "message": "Pool stage: top 2 of each pool go on."
+}
+```
+
+Enter, repeat (a double tap), and closed:
+
+```json
+{
+  "ok": true,
+  "reason": "",
+  "entered": true,
+  "changed": true,
+  "team_name": "Pike Street Owls",
+  "entrants": 1,
+  "message": "You are in The Gauntlet."
+}
+```
+```json
+{
+  "ok": true,
+  "reason": "",
+  "entered": true,
+  "changed": false,
+  "team_name": "Pike Street Owls",
+  "message": "You are in The Gauntlet."
+}
+```
+```json
+{
+  "ok": false,
+  "reason": "signup_closed",
+  "message": "Sign-up for The Gauntlet has closed."
+}
+```
+
+Put off (a status, 12 people entered, 20 needed): `state` is `put_off`, `put_off: {needed: 20, entered: 12}`, `message` says so in plain words and `you.status` is `put_off`.
+
+Leave after the pools are drawn:
+
+```json
+{
+  "ok": true,
+  "reason": "",
+  "left": true,
+  "changed": true,
+  "message": "You are out of The Gauntlet. An AI GM runs your team from the next night."
+}
+```
+
+Knockout night board, provisional while the night is being played (`final: false`, `advanced: null`, 150 of 200 teams scored; a team not yet scored has `score: null` and sorts last), then final after the cut (`cut_line.score` is the lowest score that went on, `next_best_out` the best score that did not). `rank` is the position in the whole field, `pool_rank` the team's finish in its pool, `line` is `advance` or `out`:
+
+```json
+{
+  "ok": true,
+  "reason": "",
+  "night": 1,
+  "label": "Knockout night 1",
+  "final": false,
+  "played": 150,
+  "field": 200,
+  "keep": 50,
+  "cut_line": {
+    "after_rank": 50,
+    "score": null,
+    "next_best_out": null
+  },
+  "at": "2027-01-22T01:00:00Z",
+  "total": 200,
+  "page": 1,
+  "page_size": 3,
+  "items": [
+    {
+      "rank": 1,
+      "pool_no": 4,
+      "team_id": "6",
+      "name": "P4 T6",
+      "is_person": true,
+      "is_you": false,
+      "score": 149.9,
+      "pool_rank": 2,
+      "advanced": null,
+      "line": "advance"
+    },
+    {
+      "rank": 2,
+      "pool_no": 3,
+      "team_id": "4",
+      "name": "P3 T4",
+      "is_person": true,
+      "is_you": false,
+      "score": 146.48,
+      "pool_rank": 2,
+      "advanced": null,
+      "line": "advance"
+    }
+  ],
+  "me": null,
+  "people": null,
+  "ai_gms": null
+}
+```
+```json
+{
+  "ok": true,
+  "reason": "",
+  "night": 1,
+  "label": "Knockout night 1",
+  "final": true,
+  "played": 200,
+  "field": 200,
+  "keep": 50,
+  "cut_line": {
+    "after_rank": 50,
+    "score": 108.47,
+    "next_best_out": 105.54
+  },
+  "at": "2027-01-22T01:00:00Z",
+  "total": 200,
+  "page": 1,
+  "page_size": 3,
+  "items": [
+    {
+      "rank": 1,
+      "pool_no": 4,
+      "team_id": "6",
+      "name": "P4 T6",
+      "is_person": true,
+      "is_you": false,
+      "score": 149.9,
+      "pool_rank": 2,
+      "advanced": true,
+      "line": "advance"
+    },
+    {
+      "rank": 2,
+      "pool_no": 85,
+      "team_id": "1",
+      "name": "P85 T1",
+      "is_person": true,
+      "is_you": false,
+      "score": 146.94,
+      "pool_rank": 2,
+      "advanced": true,
+      "line": "advance"
+    }
+  ],
+  "me": null,
+  "people": 200,
+  "ai_gms": 0
+}
+```
+
+Results (a champion of a 20 person Gauntlet; `record` is null for knockout finishes):
+
+```json
+{
+  "ok": true,
+  "reason": "",
+  "results": [
+    {
+      "season": 0,
+      "name": "The Gauntlet",
+      "status": "complete",
+      "finished_at": "2027-01-24T01:00:00Z",
+      "people_entered": 20,
+      "teams": 20,
+      "pools": 2,
+      "steps": [
+        4,
+        3,
+        2,
+        1
+      ],
+      "champion": {
+        "pool_no": 1,
+        "team_id": "6",
+        "name": "Team 12",
+        "is_person": true,
+        "is_you": true,
+        "score": 117.32
+      },
+      "you": {
+        "season": 0,
+        "finish": "champion",
+        "label": "Champion",
+        "place": 1,
+        "of": 2,
+        "pool_no": 1,
+        "pool_rank": 1,
+        "team_name": "Team 12",
+        "record": null,
+        "counts": {
+          "people_entered": 20,
+          "teams": 20,
+          "people_in_field": 2,
+          "ai_gms_in_field": 0
+        }
+      }
+    }
+  ]
+}
+```
+
+### Scale and reads
+
+A page never loads a pool's game state. Reads per answer, every `select` counted (in-memory backend, 1,000 people in 100 pools, knockout night 1 being played, viewer on the
+board): `GET /gauntlet` 7, `/pool` 3, `/night/1` 6, `/results` 2 to 4; the same numbers as for a 20 person Gauntlet, so nothing grows with the number of pools
+(`test_a_page_reads_a_bounded_number_of_rows_however_many_pools_there_are`). The cut reads the pools' league rows (25 per read), the stored night rows (200 pools per read) and the
+members of the pools in the field, and takes about 0.2 seconds at 1,000 teams (in-memory).
+
+Measured once, in-memory backend, synthetic player pool, one process, 1,000 people in 100 pools (a full Gauntlet, sign-up to champion, no errors): the draw 0.2 s; starting the pools
+9 to 31 s per pass of 20 pools (6 passes); one pool night for all 100 pools 46 to 87 s per pass; knockout night 1 (100 pools) 67 s, night 2 (45 pools) 32 s, night 3 (8 pools) 5 s;
+each cut about 0.2 s. The in-memory backend scans its lists on every read, so these grow as the tables fill and are pessimistic; the engine's own cost is about 0.16 s per pool and night
+(2 pools, 0.33 s a pass). A night for 100 pools is therefore well inside the 120 second lease on a real database only if a tick takes under about a second; a slower night simply continues in the
+next passes (leases lapse and are re-claimed, ticks are idempotent), it never double plays.
+
+Known limit: the cut waits for EVERY pool. A pool that never plays its night (a stuck runner) holds the whole Gauntlet at that night until it does; the worker pass shows it as
+`waiting`. There is deliberately no timeout that would cut without it.

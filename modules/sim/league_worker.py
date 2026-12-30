@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 from urllib.parse import urlparse
 
-from modules.sim import friend_clock, friend_league, friend_trades
+from modules.sim import friend_clock, friend_league, friend_trades, gauntlet_rules
 from modules.sim import league_core as core
 from modules.sim.league_store import LeagueStore, ServiceRoleLeagueBackend
 from modules.sim.store import SimStoreError
@@ -46,15 +46,15 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
          pool_loader: core.PoolLoader | None = None, now: Callable[[], datetime] | None = None, out: Any = None) -> int:
     env = environ if environ is not None else os.environ
     out = out or sys.stdout
-    ranked, friends = core.leagues_enabled(env), friend_league.enabled(env)  # either flag keeps the clock running
-    if not (ranked or friends):
+    ranked, friends, gauntlet = core.leagues_enabled(env), friend_league.enabled(env), gauntlet_rules.enabled(env)  # any of the flags keeps the clock running
+    if not (ranked or friends or gauntlet):
         print(json.dumps({"enabled": False}), file=out)
         return 0
     try:
         league_store = store or real_store(env)
         league_store.ready()
         moment = (now or (lambda: datetime.now(timezone.utc)))()
-        result = core.run_pass(league_store, moment, pool_loader or real_pool_loader(), open_weekly=ranked)
+        result = core.run_pass(league_store, moment, pool_loader or real_pool_loader(), open_weekly=ranked, gauntlet_on=gauntlet)
     except SimStoreError:
         print(json.dumps({"enabled": True, "error": "league tables are not available yet"}), file=out)
         return 1

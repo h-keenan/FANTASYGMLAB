@@ -17,6 +17,7 @@ from modules.sim import friend_commissioner as commissioner
 from modules.sim import friend_league
 from modules.sim import friend_trades as trades
 from modules.sim import friend_trades_view as trades_view
+from modules.sim import gauntlet_rules, gauntlet_views
 from modules.sim import league_core as core
 from modules.sim import league_reactions
 from modules.sim import league_results as results
@@ -32,8 +33,10 @@ def _now() -> datetime:
 def add_league_routes(
     router: APIRouter, *, require_user: Callable[..., dict[str, Any]], backend_factory: Callable[[], Any] | None = None,
     now: Callable[[], datetime] = _now, friend_enabled: Callable[[], bool] | None = None, lobby_backend_factory: Callable[[], Any] | None = None,
+    gauntlet_enabled: Callable[[], bool] | None = None,
 ) -> None:
     friend_on = friend_enabled or friend_league.enabled
+    gauntlet_on = gauntlet_enabled or gauntlet_rules.enabled
     def store() -> LeagueStore:
         if backend_factory is None:
             raise SimStoreError(NOT_READY)
@@ -69,7 +72,7 @@ def add_league_routes(
     @guarded
     def my_leagues(user: dict[str, Any] = Depends(require_user)):
         uid, s = uid_of(user), store()
-        rows = s.by_ids([str(m["league_id"]) for m in s.memberships(uid)])
+        rows = [r for r in s.by_ids([str(m["league_id"]) for m in s.memberships(uid)]) if r.get("variant") != "gauntlet"]  # a Gauntlet pool is reached from The Gauntlet
         mem = s.members([str(r["id"]) for r in rows])
         return core.reply(leagues=[views.summary(r, mem[str(r["id"])], uid) for r in rows])
 
@@ -108,7 +111,7 @@ def add_league_routes(
         uid, s = uid_of(user), store()
         out = core.join_league(s, league_id, uid, str((body or {}).get("team_name") or ""), now())
         row, members = loaded(s, league_id)
-        private = row is not None and row.get("variant") == "private"  # a friend league shows nothing to someone who is not in it
+        private = row is not None and row.get("variant") in ("private", "gauntlet")  # a friend league or a Gauntlet pool shows nothing to someone who is not in it
         inside = any(str(m["user_id"]) == uid and m.get("status") not in GONE for m in members)
         out["league"] = views.summary(row, members, uid) if row is not None and (inside or not private) else None
         return out
@@ -125,7 +128,8 @@ def add_league_routes(
         row, members = loaded(s, league_id)
         inside = any(str(m["user_id"]) == uid and m.get("status") not in GONE for m in members)
         private = row is not None and row.get("variant") == "private"  # a friend league is only ever shown to its members, one answer otherwise
-        if row is None or not inside and (row["status"] != "open" or private):
+        hidden = row is not None and row.get("variant") in ("private", "gauntlet")  # so is a Gauntlet pool
+        if row is None or not inside and (row["status"] != "open" or hidden):
             return core.reply("league_not_found")
         if row["status"] in ("open", "cancelled"):
             extras = {"friend": friend_league.league_extras(row, members, uid, s)} if private else {}
@@ -202,6 +206,41 @@ def add_league_routes(
         if not isinstance(muted, bool):
             raise HTTPException(status_code=422, detail="muted must be true or false.")
         return reaction_call(lambda s: league_reactions.mute(s, uid_of(user), muted, now()))
+
+    # The Gauntlet (modules/sim/gauntlet_views.py): 404 unless SIM_GAUNTLET_ENABLED; a missing table only hides the feature.
+    def gauntlet_call(call: Callable[[LeagueStore], dict[str, Any]]) -> dict[str, Any]:
+        if not gauntlet_on():
+            raise HTTPException(status_code=404, detail="Not Found")
+        try:
+            return call(store())
+        except SimStoreError:
+            return gauntlet_views.say("gauntlet_unavailable", message="The Gauntlet is not available yet.")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @router.get("/gauntlet")
+    def gauntlet_state(user: dict[str, Any] = Depends(require_user)):
+        return gauntlet_call(lambda s: gauntlet_views.state(s, uid_of(user), now()))
+
+    @router.post("/gauntlet/enter")
+    def gauntlet_enter(body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):
+        return gauntlet_call(lambda s: gauntlet_views.enter(s, uid_of(user), (body or {}).get("team_name"), now()))
+
+    @router.post("/gauntlet/leave")
+    def gauntlet_leave(user: dict[str, Any] = Depends(require_user)):
+        return gauntlet_call(lambda s: gauntlet_views.leave(s, uid_of(user), now()))
+
+    @router.get("/gauntlet/pool")
+    def gauntlet_pool(user: dict[str, Any] = Depends(require_user)):
+        return gauntlet_call(lambda s: gauntlet_views.pool(s, uid_of(user), now()))
+
+    @router.get("/gauntlet/night/{night}")
+    def gauntlet_night(night: int, page: int = 1, page_size: int = 25, user: dict[str, Any] = Depends(require_user)):
+        return gauntlet_call(lambda s: gauntlet_views.board(s, uid_of(user), night, page, page_size, now()))
+
+    @router.get("/gauntlet/results")
+    def gauntlet_results(user: dict[str, Any] = Depends(require_user)):
+        return gauntlet_call(lambda s: gauntlet_views.results(s, uid_of(user), now()))
 
     @router.post("/leagues/{league_id}/commands")
     @guarded
