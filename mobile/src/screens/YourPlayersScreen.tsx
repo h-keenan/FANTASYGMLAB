@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from '../components/AppText';
 import PhotoCard from '../components/desk/PhotoCard';
-import { DeskNote, usePanel } from '../components/desk/DeskParts';
+import { DeskNote, DeskSkeleton, usePanel } from '../components/desk/DeskParts';
 import { footerClearance } from '../lib/appFooter';
 import { playerViews } from '../lib/deskView';
 import { stubPlayer } from '../lib/playerQuickView';
@@ -35,6 +35,9 @@ export default function YourPlayersScreen() {
     }
   }, [refresh]);
   const glance = state.snapshot.glance;
+  // Same three states as Moves: loading, failed, and only then "nothing today".
+  const loading = !glance && !state.loaded.glance && !state.failed.glance;
+  const failed = !glance && state.failed.glance;
   const players = useMemo(() => playerViews(glance?.leagues ?? [], Date.now()), [glance]);
   return (
     <FlatList
@@ -49,7 +52,15 @@ export default function YourPlayersScreen() {
         </AppText>
       }
       ListHeaderComponentStyle={styles.header}
-      ListEmptyComponent={<DeskNote text="None of your players are live or playing today." />}
+      ListEmptyComponent={
+        loading ? (
+          <DeskSkeleton beginner />
+        ) : failed ? (
+          <DeskNote text="Your players did not load. Pull down to try again." />
+        ) : (
+          <DeskNote text="None of your players are live or playing today." />
+        )
+      }
       initialNumToRender={10}
       windowSize={7}
       testID="your-players-screen"
