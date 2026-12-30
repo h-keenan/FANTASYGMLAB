@@ -151,7 +151,7 @@ describe('the profile', () => {
     assert.equal(monthYear('nope'), '');
     assert.equal(sinceText('2026-11'), 'since Nov 2026');
     assert.deepEqual(profileStats(profile()).map((s) => `${s.label}:${s.value}`), ['Leagues:9', 'Titles:1', 'Best finish:Champion', 'Best grade:A']);
-    assert.deepEqual(profileStats(profile({ best_grade: null, best_finish: { result: 'missed', label: 'x' } })).slice(2).map((s) => s.value), ['None yet', 'None']);
+    assert.deepEqual(profileStats(profile({ best_grade: null, best_finish: { result: 'missed', label: 'x' } })).slice(2).map((s) => s.value), ['None yet', 'None yet']);
     assert.equal(finishShort('lost_round_2'), 'Playoffs');
   });
   it('previews four badges until expanded', () => {

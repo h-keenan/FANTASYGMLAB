@@ -117,7 +117,7 @@ export function SimRealismSheet({ ctx, open, onClose }: { ctx: SimCtx; open: boo
 export function SimRealismModule({ ctx }: { ctx: SimCtx }) {
   const [open, setOpen] = useState(false);
   const info = ctx.game.rules;
-  if (!info) return null;
+  if (!info || ctx.game.daily) return null; // the update is off in a Daily Season: never show a button the server refuses
   const pending = simRealismPending(ctx.game);
   return (
     <>
