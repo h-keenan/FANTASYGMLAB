@@ -1,13 +1,15 @@
 import type { TabIconName } from '../lib/tabIcons';
 import { useNotice } from '../components/NoticeToast';
 import { ProjectionWeatherChip } from '../components/WeatherReasonChip';
-import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Linking,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
@@ -84,15 +86,16 @@ import { bioRows } from '../lib/playerHeroView';
 import { listRowDivider } from '../lib/uiPrimitives';
 import { Collapse } from '../components/Presence';
 import { toneColor } from '../lib/verdictToneTheme';
-import { FOOTER_SCROLL } from '../lib/footerScroll';
+import { reportFooterScroll } from '../lib/footerScroll';
+import HeaderBackdrop from '../components/HeaderBackdrop';
 
-export type DetailTab = 'stats' | 'trends' | 'schedule' | 'career' | 'model' | 'news';
+export type DetailTab = 'overview' | 'stats' | 'trends' | 'schedule' | 'career' | 'news';
 const TABS: Array<{ key: DetailTab; label: string; glyph: TabIconName }> = [
+  { key: 'overview', label: 'Overview', glyph: 'overview' },
   { key: 'stats', label: 'Stats', glyph: 'stats' },
   { key: 'trends', label: 'Trends', glyph: 'trends' },
   { key: 'schedule', label: 'Schedule', glyph: 'schedule' },
   { key: 'career', label: 'Career', glyph: 'career' },
-  { key: 'model', label: 'Model', glyph: 'model' },
   { key: 'news', label: 'News', glyph: 'news' },
 ];
 
@@ -884,6 +887,7 @@ function AgeFactorChip({ label, value }: { label: string; value: number | null }
   );
 }
 
+/** The rating's parts, drawn inside the Overview tab's "Rating breakdown" row (which is the card and the title). */
 function ModelSection({ model }: { model: QuickViewModel }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -891,8 +895,7 @@ function ModelSection({ model }: { model: QuickViewModel }) {
   const trendColor = workloadTrendColor(colors)[trendKey] ?? colors.textSecondary;
   const trendDirection = workloadTrendDirection(trendKey);
   return (
-    <GlassCard radius="md" padding="lg">
-      <SectionHeading title="Model Breakdown" icon="analytics-outline" />
+    <View>
       {/* Market/Opportunity/Scarcity/Role/Durability — each a position
           percentile run through the same 0-99 curve and percentileColor
           tint as the headline OVR ring (see lib/subRatings + SubRatingRow),
@@ -932,7 +935,7 @@ function ModelSection({ model }: { model: QuickViewModel }) {
           <AppText style={styles.usageTrendDetail}>{model.usage_trend.detail}</AppText>
         </View>
       ) : null}
-    </GlassCard>
+    </View>
   );
 }
 
@@ -993,7 +996,21 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   // background refetch after data already painted never reverts this to
   // true, same as Dashboard/Matchup/Teams/MyTeam.
   const loading = isRestoring || quickViewQuery.isPending;
-  const [activeTab, setActiveTab] = useState<DetailTab>(route.params.initialTab ?? 'stats');
+  const [activeTab, setActiveTab] = useState<DetailTab>(route.params.initialTab ?? 'overview');
+  // The tab bar sits on the page until it reaches the header; only then does it take the header's own glass, edge to edge, so rows
+  // passing under it stay out of the labels without a box around the tabs.
+  const pageRef = useRef<ScrollView>(null);
+  const tabBarY = useRef(0);
+  const [tabsPinned, setTabsPinned] = useState(false);
+  const onPageScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    reportFooterScroll(e);
+    setTabsPinned(tabBarY.current > 0 && e.nativeEvent.contentOffset.y > tabBarY.current);
+  };
+  const selectTab = (tab: DetailTab) => {
+    setActiveTab(tab);
+    // Changing tabs far down the page starts the new tab at its top, right under the pinned tabs.
+    if (tabsPinned) pageRef.current?.scrollTo({ y: tabBarY.current, animated: false });
+  };
   const [explorer, setExplorer] = useState<{ key: string; label: string } | null>(null);
   // Tiles with a percentile open the Percentile Explorer; others stay plain.
   const openExplorerPlayer = (other: ExplorerPlayer) => {
@@ -1475,13 +1492,23 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     </AppText>
   ) : null;
 
-  let tabBarIndex: number | null = null;
+  // The tabs sit right under the player and organize everything below them: nothing is stacked between the two, and every
+  // section belongs to one tab. They stay in reach while the page scrolls (stickyHeaderIndices).
+  const tabBarIndex = content.length;
+  content.push(
+    <View key="tabbar" style={styles.tabBarWrap} onLayout={(e) => { tabBarY.current = e.nativeEvent.layout.y; }} testID="player-tabs">
+      {tabsPinned ? <HeaderBackdrop /> : null}
+      <SegmentedTabBar options={TABS} active={activeTab} onChange={selectTab} />
+    </View>,
+  );
+  if (snapshotNode) content.push(snapshotNode);
+  if (rankNoteNode) content.push(rankNoteNode);
 
-  // Value trend, the stat tiles and the compact rows sit between the hero and the tab bar, so the page leads with
-  // identity, value, trend and what to do, and the tabs below hold the deep detail.
-  {
+  // Overview: value trend, the headline tiles, what to do, then the compact reads.
+  const overview: React.ReactNode[] = [];
+  if (activeTab === 'overview') {
     const trend = trendQuery.data ?? null;
-    content.push(
+    overview.push(
       <PlayerTrendCard
         key="trend"
         points={trend?.points ?? []}
@@ -1499,7 +1526,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         workloadTile(usageTrend ? (usageTrend.direction === 'up' ? 'Rising' : 'Easing') : player.opportunity_label),
         peakRatingTile(trend?.points ?? []),
       ].filter((tile): tile is PlayerTile => tile !== null);
-      content.push(<PlayerStatTiles key="strip" tiles={strip} />);
+      overview.push(<PlayerStatTiles key="strip" tiles={strip} />);
       const headline = headlineRows(stats ?? null, model?.usage_profile);
       const ppgRow = headline.find((row) => row.label === 'PPR PPG');
       const usageRow = headline.find((row) => row.label !== 'PPR PPG');
@@ -1511,9 +1538,9 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         last4Tile(model?.usage_trend ?? null),
         nextGameTile(scheduleQuery.data?.weeks ?? null, identity?.bye_week ?? null) ?? byeTile(identity?.bye_week ?? null),
       ].filter((tile): tile is PlayerTile => tile !== null);
-      content.push(<PlayerStatTiles key="tiles" tiles={tiles} />);
+      overview.push(<PlayerStatTiles key="tiles" tiles={tiles} />);
       // Actions sit under the stat tiles, before the section rows (website order); Compare is always there.
-      content.push(<GlassCard key="actions" testID="player-action-group"><View style={styles.actionGroup}>{actionGroup}</View></GlassCard>);
+      overview.push(<GlassCard key="actions" testID="player-action-group"><View style={styles.actionGroup}>{actionGroup}</View></GlassCard>);
       const sections = playerSections({
         tier: player.tier,
         opportunityLabel: player.opportunity_label,
@@ -1523,8 +1550,11 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         primeLabel: primeWindowLabel(stats?.prime_window ?? null),
         contract: bio?.contract_status || null,
         score: player.score ?? identity?.value_score ?? null,
-      });
-      content.push(
+      })
+        // News is its own tab. This view has no trade price, so the last row is what the rating is made of.
+        .filter((section) => section.id !== 'news')
+        .map((section) => (section.id === 'trade' ? { ...section, title: 'Rating breakdown', summary: 'Market, opportunity, scarcity, role and durability' } : section));
+      overview.push(
         <PlayerSectionRows
           key="sections"
           sections={sections}
@@ -1541,12 +1571,6 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
                 ) : null}
               </>
             ),
-            news: (
-              <PlayerNewsSection
-                playerId={player.player_id}
-                availability={quickViewQuery.data?.identity?.availability ?? null}
-              />
-            ),
             contract: (
               <AppText style={styles.notice}>
                 {[
@@ -1560,25 +1584,16 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
                   .join('\n') || 'No contract or age details for this player yet.'}
               </AppText>
             ),
-            trade: model ? <SubRatingRow ratings={playerSubRatings(model)} /> : <AppText style={styles.notice}>No model breakdown available for this player yet.</AppText>,
+            trade: model ? <ModelSection model={model} /> : <AppText style={styles.notice}>No model breakdown available for this player yet.</AppText>,
           }}
         />,
       );
     }
+    content.push(...overview);
   }
 
   if (loading) {
-    // No tab bar exists yet during the initial fetch, so there's nothing
-    // for Snapshot to sit "below" — render it right after the hero same as
-    // before (still gated on snapshotExpanded, same as the non-loading
-    // branch below). Below that, a bare spinner used to float alone in the
-    // large empty area where the Stats tab's analytics cards are about to
-    // render (coridian_'s screenshot report) — these skeleton shapes stand
-    // in for that eventual Fantasy Output / Production / paired
-    // Usage+Efficiency layout instead, so the loading moment reads as
-    // "content is coming", not "the screen is stuck".
-    if (snapshotNode) content.push(snapshotNode);
-    if (rankNoteNode) content.push(rankNoteNode);
+    // Card shapes stand in for the tab's body, so the page reads as "content is coming" under tabs that are already in place.
     content.push(
       <View key="loading" style={styles.statsSkeletonWrap}>
         <SkeletonBlock width={120} height={13} style={styles.statsSkeletonLabel} />
@@ -1595,23 +1610,6 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       </View>,
     );
   } else {
-    // Always shown once loaded: the News tab needs neither stats nor a model
-    // (a rookie or free agent still has stories), and the Stats tab already
-    // renders nothing when there are no seasons.
-    const showTabs = true;
-    if (showTabs) {
-      tabBarIndex = content.length;
-      content.push(
-        <View key="tabbar" style={styles.tabBarWrap}>
-          <SegmentedTabBar options={TABS} active={activeTab} onChange={setActiveTab} />
-        </View>,
-      );
-    }
-    // Below the tab bar (or right after the hero when there's no stats/model
-    // to build tabs from at all) — see the QB-concept note above.
-    if (snapshotNode) content.push(snapshotNode);
-    if (rankNoteNode) content.push(rankNoteNode);
-
     if (activeTab === 'stats' && season) {
       const position = (player.position ?? '').toUpperCase();
       // One coherent stats presentation (same rows and Percentile Explorer as
@@ -1672,23 +1670,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       );
     }
 
-    if (activeTab === 'model') {
-      content.push(
-        model ? (
-          <ModelSection key="model-tab" model={model} />
-        ) : (
-          <AppText key="model-tab" style={styles.notice}>
-            No model breakdown available for this player yet.
-          </AppText>
-        ),
-      );
-    }
-
-    // Awards + Bio paired at the bottom (concept sheet's 2-column row)
-    // instead of Awards sitting alone above the tabs and Bio sitting alone
-    // below them — both are tab-agnostic "always visible" cards either way,
-    // so this only changes where they sit, not when they show.
-    if (awards.length > 0 || bio) {
+    // Who he is and what he has won belong with his career.
+    if (activeTab === 'career' && (awards.length > 0 || bio)) {
       content.push(
         <View key="awards-bio-row" style={styles.awardsBioRow}>
           {awards.length > 0 ? (
@@ -1714,22 +1697,24 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
           onRetry={() => void quickViewQuery.refetch()}
         />,
       );
-    } else if (!season && !model && !stats?.college_available && !bio && awards.length === 0) {
+    } else if (activeTab === 'stats' && !season && !stats?.college_available) {
       content.push(
         <AppText key="empty-notice" style={styles.notice}>
-          No additional stats available for this player yet.
+          No stats for this player yet.
         </AppText>,
       );
     }
   }
-  // Appended last so it never shifts the tab bar's stickyHeaderIndices slot.
   content.push(<ValuesCredit key="values-credit" freshness={['values', 'injuries']} />);
 
   return (
     <>
     <View style={styles.root}>
     <GridBackground />
-    <ScrollView {...FOOTER_SCROLL}
+    <ScrollView
+      ref={pageRef}
+      onScroll={onPageScroll}
+      scrollEventThrottle={16}
       // headerTransparent (RootNavigator) floats the native header above
       // this screen instead of reserving layout space for it, so the
       // ScrollView's own frame has to be pushed down by `useHeaderHeight()`
@@ -1743,7 +1728,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       // header (status-bar and title collision) instead of just below it.
       style={[styles.container, { marginTop: headerHeight }]}
       contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}
-      stickyHeaderIndices={tabBarIndex !== null ? [tabBarIndex] : undefined}
+      stickyHeaderIndices={[tabBarIndex]}
       refreshControl={
         <RefreshControl
           refreshing={quickViewQuery.isRefetching}
@@ -1899,14 +1884,8 @@ function createStyles(colors: ThemeColors) {
   },
   cardSpaced: { marginTop: spacing.lg },
   bioHeading: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xs },
-  // Sticky segmented tab bar: an opaque fill (matching the page background)
-  // so scrolled-past content doesn't show through once this pins to the
-  // top, per the brief's "remain easily accessible as the user scrolls".
-  tabBarWrap: {
-    backgroundColor: colors.background,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
-  },
+  // Full bleed (undoes the page's side padding) so the glass it takes while pinned continues the header instead of drawing a box.
+  tabBarWrap: { marginHorizontal: -spacing.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   // Awards + Bio paired side-by-side per the concept sheet's bottom row —
   // each column is `flex: 1` so a lone section (no awards, or no bio) still

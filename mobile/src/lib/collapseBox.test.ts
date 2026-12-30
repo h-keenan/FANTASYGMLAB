@@ -13,7 +13,9 @@ const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter((f)
 function conditionalAnimatedStyles(source: string): string[] {
   const names = [...source.matchAll(/const (\w+) = useAnimatedStyle\(/g)].map((m) => m[1]);
   const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-  return names.filter((name) => new RegExp(`(\\?[^;\\n]*|&&\\s*)(?<![.\\w])${name}\\b(?!\\s*=)`).test(code.replace(new RegExp(`const ${name} = useAnimatedStyle\\(`), '')));
+  const uses = code.replace(/const \w+ = useAnimatedStyle\(/g, '');
+  // A `<` in between means a whole element is conditional, which is fine. Not `styles.name` or a `name=` prop: only the animated style itself after a `?` or `&&`.
+  return names.filter((name) => new RegExp(`(\\?[^;\\n<,]*(?:\\[[^\\]\\n<]*)?|&&\\s*)(?<![.\\w])${name}\\b(?!\\s*=)`).test(uses));
 }
 
 describe('collapseBox', () => {

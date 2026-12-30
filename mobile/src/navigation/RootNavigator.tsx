@@ -102,7 +102,7 @@ export type RootStackParamList = {
     leagueId: string;
     leagueName: string;
     /** Tab to open on (the quick view's "See all news" opens 'news'). */
-    initialTab?: 'stats' | 'trends' | 'schedule' | 'career' | 'model' | 'news';
+    initialTab?: 'stats' | 'trends' | 'schedule' | 'career' | 'news';
   };
   PlayerCompare: { player: RankedPlayer; leagueId: string; leagueName: string };
   GmTargets: { leagueId: string; leagueName: string };
