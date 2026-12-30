@@ -140,7 +140,7 @@ describe("PremiumContent", () => {
 
     fireEvent.click(screen.getAllByRole("button", { name: "Subscribe" })[0]);
 
-    expect(await screen.findByLabelText("Close checkout")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Close Checkout")).toBeInTheDocument();
     expect(api.startBillingCheckout).toHaveBeenCalledWith("pro", "annual", undefined, "embedded");
   });
 

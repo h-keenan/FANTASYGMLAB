@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { EmbeddedCheckoutModal } from "@/components/EmbeddedCheckoutModal";
@@ -10,13 +10,16 @@ vi.mock("@stripe/react-stripe-js", () => ({
 }));
 
 describe("EmbeddedCheckoutModal layout", () => {
-  it("sizes the overlay in dvh and makes the form region the scroll area, so the submit button is reachable on iOS Safari", () => {
-    render(<EmbeddedCheckoutModal clientSecret="cs_x" publishableKey="pk_test_x" onClose={() => {}} />);
-    const overlay = document.body.lastElementChild as HTMLElement;
-    expect(overlay.style.height).toBe("100dvh");
-    const form = screen.getByTestId("stripe-form");
-    expect(form.closest(".overflow-y-auto")).not.toBeNull();
-    expect(screen.getByLabelText("Close checkout")).toBeInTheDocument();
+  it("is a named modal dialog on the shared Sheet, the form is its scroll area, and Escape closes it", () => {
+    const onClose = vi.fn();
+    render(<EmbeddedCheckoutModal clientSecret="cs_x" publishableKey="pk_test_x" onClose={onClose} />);
+    const dialog = screen.getByRole("dialog", { name: "Checkout" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(screen.getByTestId("stripe-form").closest(".ui-sheet-body")).not.toBeNull();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(screen.getByLabelText("Close Checkout")).toBeInTheDocument();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(onClose).toHaveBeenCalled();
   });
 
   it("shows a config message instead of a form when there is no publishable key", () => {
