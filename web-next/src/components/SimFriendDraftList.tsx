@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { Button } from "@/components/Button";
-import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { Input } from "@/components/Input";
 import { LeaguePlayerPhoto } from "@/components/SimLeagueParts";

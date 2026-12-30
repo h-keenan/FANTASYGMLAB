@@ -4,7 +4,10 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import Button from './Button';
 import SectionHeading from './SectionHeading';
+import ListRow from './ListRow';
 import SegmentedTabBar from './SegmentedTabBar';
+import { ExpandRow } from './ExpandRow';
+import { Sheet } from './Sheet';
 import { SetupField, SetupToggleGroup, SetupToggleRow } from './SimSetupParts';
 import Surface from './GlassCard';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -20,7 +23,9 @@ import {
   FRIEND_SETTINGS_SHOW,
   FRIEND_SETTINGS_TITLE,
   friendChangeLines,
+  friendChangesShown,
   friendChoiceText,
+  friendChosenNote,
   friendControl,
   friendEditBody,
   friendEditOutcome,
@@ -81,15 +86,38 @@ export function FriendSettingsFields({ options, values, errors, onChange }: { op
     }
     flush();
     const opts = friendFieldOptions(f);
+    const note = friendChosenNote(f, values[f.key] ?? f.default);
     rows.push(
       <SetupField key={f.key} label={f.label}>
-        <SegmentedTabBar<string> scrollable={opts.length > 3 || !f.choices} options={opts} active={String(values[f.key] ?? f.default)} onChange={(key) => onChange(f.key, friendParseValue(f, key))} />
+        {friendControl(f) === 'picker' ? (
+          <FriendPicker field={f} value={values[f.key] ?? f.default} onChange={(v) => onChange(f.key, v)} />
+        ) : (
+          <SegmentedTabBar<string> options={opts} active={String(values[f.key] ?? f.default)} onChange={(key) => onChange(f.key, friendParseValue(f, key))} />
+        )}
+        {note ? <AppText style={styles.body} testID={`friend-note-${f.key}`}>{note}</AppText> : null}
         <Problem text={errors[f.key]} />
       </SetupField>,
     );
   }
   flush();
   return <View style={styles.stackLg} testID="friend-settings-fields">{rows}</View>;
+}
+
+/** A choice whose words would not fit a phone: one row that opens the list in a sheet. */
+function FriendPicker({ field, value, onChange }: { field: FriendField; value: FriendValue; onChange: (v: FriendValue) => void }) {
+  const [open, setOpen] = useState(false);
+  const options = friendFieldOptions(field);
+  const current = options.find((o) => o.key === String(value))?.label ?? field.label;
+  return (
+    <>
+      <Button label={current} variant="secondary" onPress={() => setOpen(true)} />
+      <Sheet open={open} onClose={() => setOpen(false)} title={field.label}>
+        {options.map((o) => (
+          <ListRow key={o.key} title={o.label} value={String(value) === o.key ? 'Chosen' : undefined} onPress={() => { onChange(friendParseValue(field, o.key)); setOpen(false); }} />
+        ))}
+      </Sheet>
+    </>
+  );
 }
 
 function NotAvailable({ options }: { options: FriendOptions }) {
@@ -129,7 +157,6 @@ export function FriendSettingsBlock({ options, values, teams, hours, errors, gen
 
 export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, action }: { view: FriendSettingsView; title?: string; action?: ReactNode }) {
   const styles = useFriendStyles();
-  const [open, setOpen] = useState(false);
   return (
     <Surface>
       <View style={styles.stack} testID="friend-settings-summary">
@@ -138,13 +165,16 @@ export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, act
           {action}
         </View>
         <AppText style={styles.body}>{view.headline}</AppText>
-        <Button label="All settings" variant="ghost" expanded={open} onPress={() => setOpen((v) => !v)} />
-        {open ? view.items.map((i) => (
-          <View key={i.key} style={styles.tight}>
-            <AppText style={styles.label}>{i.label}</AppText>
-            <AppText style={styles.text}>{i.text}</AppText>
+        <ExpandRow title="All settings" label="All settings" testID="friend-all-settings">
+          <View style={styles.stack}>
+            {view.items.map((i) => (
+              <View key={i.key} style={styles.tight}>
+                <AppText style={styles.label}>{i.label}</AppText>
+                <AppText style={styles.text}>{i.text}</AppText>
+              </View>
+            ))}
           </View>
-        )) : null}
+        </ExpandRow>
       </View>
     </Surface>
   );
@@ -204,7 +234,8 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
 
 export function FriendChanges({ changes }: { changes: FriendChange[] | undefined }) {
   const styles = useFriendStyles();
-  const lines = friendChangeLines(changes);
+  const [all, setAll] = useState(false);
+  const { shown: lines, hidden } = friendChangesShown(friendChangeLines(changes), all);
   return (
     <View style={styles.stack} testID="friend-changes">
       <SectionHeading title={FRIEND_CHANGES_TITLE} />
@@ -213,8 +244,8 @@ export function FriendChanges({ changes }: { changes: FriendChange[] | undefined
           <AppText style={styles.body}>{FRIEND_CHANGES_EMPTY}</AppText>
         ) : (
           <View style={styles.stack}>
-            {lines.map((l) => (
-              <View key={l.key} style={styles.tight}>
+            {lines.map((l, i) => (
+              <View key={l.key} style={[styles.tight, i > 0 ? styles.divided : null]}>
                 <AppText style={styles.text}>{l.text}</AppText>
                 <AppText style={styles.caption}>{l.when}</AppText>
               </View>
@@ -222,6 +253,7 @@ export function FriendChanges({ changes }: { changes: FriendChange[] | undefined
           </View>
         )}
       </Surface>
+      {hidden > 0 || all ? <Button label={all ? 'Show fewer' : `Show all ${lines.length + hidden}`} variant="ghost" onPress={() => setAll((v) => !v)} /> : null}
     </View>
   );
 }
@@ -231,6 +263,7 @@ function createStyles(colors: ThemeColors) {
     stack: { gap: spacing.md },
     stackLg: { gap: spacing.lg },
     tight: { gap: spacing.xs },
+    divided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md },
     between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     cardTitle: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
     body: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
