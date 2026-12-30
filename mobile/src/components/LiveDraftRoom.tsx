@@ -1,3 +1,4 @@
+import { LIVE_DRAFT_LOAD_FAILED, LIVE_DRAFT_REFRESH_FAILED } from '../lib/liveDraftRefresh';
 import TeamNameLink from './TeamNameLink';
 import RefreshFailedStrip from './RefreshFailedStrip';
 import { useLatestGate } from '../lib/useLatestGate';
@@ -111,9 +112,6 @@ function leanPlayer(row: {
  * evaluator). Embedded as the "Live room" tab of Draft Center (it only exists while a draft is live), so it renders
  * its content inline and leaves the scrolling, background and header to the host screen.
  */
-/** Consecutive failed polls before the board says it is out of date. */
-const POLL_MISSES_BEFORE_STALE = 3;
-
 export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: string; leagueName: string }) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { openPlayer: openQuickView } = usePlayerQuickView();
@@ -136,12 +134,11 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
   stateRef.current = state;
   // One ticket per poll: a slow answer for an earlier poll or another draft can never land after a newer one.
   const pollGate = useLatestGate();
-  // Polls that failed in a row while a board is on screen; after a few the board says it is out of date.
-  const misses = useRef(0);
   // The poll timer skips a beat while a read is still out: on a slow connection a new poll would otherwise retire every earlier one
   // and the board would never update.
   const reading = useRef(false);
-  const [pollStale, setPollStale] = useState(false);
+  // The last refresh failed while a board is on screen: said at once in a quiet strip, cleared by the next good read.
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
@@ -163,11 +160,10 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
     };
   }, [leagueId, retryTick]);
 
-  // A different value lens (or league) is a different board: the misses counted and the "out of date" note belong to the old one,
+  // A different value lens (or league) is a different board: the "could not refresh" note belongs to the old one,
   // and a rank "movement" against another lens's ranks would be false.
   useEffect(() => {
-    misses.current = 0;
-    setPollStale(false);
+    setRefreshFailed(false);
     prevRanks.current = {};
     prevTeamRanks.current = {};
   }, [leagueId, lens]);
@@ -179,8 +175,7 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
     try {
       const result = await api.getLiveDraftState(leagueId, selectedDraftId, lens);
       if (!isCurrent()) return;
-      misses.current = 0;
-      setPollStale(false);
+      setRefreshFailed(false);
       // A Free caller gets a locked response with no rankings at all.
       if (!result.is_premium) {
         setState(result);
@@ -202,12 +197,9 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
       setStateError(null);
     } catch (err) {
       if (!isCurrent()) return;
-      // Keep showing the last valid board on a transient failure, but say so once it has missed a few polls in a row.
-      if (!stateRef.current) setStateError(toUserErrorMessage(err, 'Could not load the live draft board.'));
-      else {
-        misses.current += 1;
-        if (misses.current >= POLL_MISSES_BEFORE_STALE) setPollStale(true);
-      }
+      // Keep showing the last valid board (and every pick on it) on a failure, and say so at once.
+      if (!stateRef.current) setStateError(toUserErrorMessage(err, LIVE_DRAFT_LOAD_FAILED));
+      else setRefreshFailed(true);
     } finally {
       if (isCurrent()) reading.current = false;
     }
@@ -240,8 +232,7 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
     prevTeamRanks.current = {};
     pollGate.cancel();
     reading.current = false;
-    misses.current = 0;
-    setPollStale(false);
+    setRefreshFailed(false);
     setState(null);
     setSelectedDraftId(draftId);
   };
@@ -362,7 +353,7 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
                 }
                 onRefresh={() => void refreshNow()}
                 refreshing={refreshing}
-                stale={pollStale}
+                refreshFailed={refreshFailed}
               />
             ) : null}
           </>
@@ -385,7 +376,7 @@ function DraftBoard({
   onCompare,
   onRefresh,
   refreshing,
-  stale,
+  refreshFailed,
 }: {
   state: LiveDraftStateResponse;
   leagueId: string;
@@ -398,7 +389,7 @@ function DraftBoard({
   onCompare: (row: Parameters<typeof leanPlayer>[0]) => void;
   onRefresh: () => void;
   refreshing: boolean;
-  stale: boolean;
+  refreshFailed: boolean;
 }) {
   const chips = [
     state.status,
@@ -566,8 +557,8 @@ function DraftBoard({
         <LiveDraftTradeEvaluator leagueId={leagueId} draftId={selectedDraftId} draftedRows={state.pick_rows} lens={lens} />
       ) : null}
 
-      {stale ? (
-        <RefreshFailedStrip onRetry={onRefresh} text={`Live updates paused. This board is as of ${state.last_updated}.`} testID="live-draft-stale" />
+      {refreshFailed ? (
+        <RefreshFailedStrip onRetry={onRefresh} text={LIVE_DRAFT_REFRESH_FAILED} testID="live-draft-stale" />
       ) : null}
       <View style={styles.refreshRow}>
         <Button label="Refresh Draft" variant="secondary" onPress={onRefresh} loading={refreshing} disabled={refreshing} style={styles.flex} />

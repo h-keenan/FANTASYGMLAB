@@ -136,9 +136,9 @@ export function LineupCheckView({ data, leagueId, leagueName }: { data: Commissi
 }
 
 /** Self-loading section for the Commissioner page. Renders nothing for a Free user (the integrity upsell above covers it). */
-export function LineupCheck({ leagueId, leagueName, lens }: { leagueId: string; leagueName?: string; lens?: string }) {
+export function LineupCheck({ leagueId, leagueName, lens }: { leagueId: string; leagueName?: string; lens: string }) {
   const [state, setState] = useState<{ key: string; data: CommissionerLineupsResponse | null; error: boolean }>({ key: "", data: null, error: false });
-  const key = `${leagueId}|${lens ?? ""}`;
+  const key = `${leagueId}|${lens}`;
   useEffect(() => {
     let cancelled = false;
     api

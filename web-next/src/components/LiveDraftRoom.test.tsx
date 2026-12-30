@@ -75,4 +75,18 @@ describe("LiveDraftRoom polling", () => {
     expect(screen.getByTestId("error").textContent).toMatch(/Couldn't refresh the draft board/);
     expect(screen.getByTestId("error").textContent).not.toMatch(/fetch/i);
   });
+
+  it("clears the failed-refresh note on the next good read and never blanks the board in between", async () => {
+    getLiveDraftState.mockResolvedValueOnce(board("d1", 3)).mockRejectedValueOnce(new Error("Failed to fetch")).mockResolvedValue(board("d1", 4));
+    render(<LiveDraftRoom leagueId="L" leagueName="N" discovery={discovery} lens="Dynasty" />);
+    await flush();
+    await act(async () => vi.advanceTimersByTime(12_000));
+    await flush();
+    expect(screen.getByTestId("error").textContent).toMatch(/Couldn't refresh the draft board/);
+    expect(screen.getByTestId("board").textContent).toBe("d1:3");
+    await act(async () => vi.advanceTimersByTime(12_000));
+    await flush();
+    expect(screen.getByTestId("error").textContent).toBe("");
+    expect(screen.getByTestId("board").textContent).toBe("d1:4");
+  });
 });

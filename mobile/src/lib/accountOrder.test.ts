@@ -35,7 +35,7 @@ test('Delete account is a row of Privacy & data (like the website), not a separa
 });
 
 test('every row the page had is still there', () => {
-  for (const label of ['Sleeper username', 'label="Plan"', 'GM Plan', 'Trade History', 'Guess the Player Leaderboard', 'Export My Data', 'Privacy mode', 'Replay the tour', 'Help &amp; feedback|Help & feedback', 'Legal']) {
+  for (const label of ['Sleeper username', 'label="Plan"', 'GM Plan', 'Trade History', 'Guess the Player Leaderboard', 'EXPORT_DATA_LABEL', 'Privacy mode', 'Replay the tour', 'Help &amp; feedback|Help & feedback', 'Legal']) {
     assert.match(source, new RegExp(label), `${label} row`);
   }
 });

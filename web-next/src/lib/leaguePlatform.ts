@@ -103,6 +103,16 @@ export function espnUnavailableLeagueId(pathname: string | null | undefined): st
   return isEspnLeagueId(leagueId) ? leagueId : null;
 }
 
+/** Whether `/<segment>/<leagueId>` opens for this league, rather than the "Not available" page. For links that offer a page. */
+export function leaguePageAvailable(segment: string, leagueId: string): boolean {
+  return espnUnavailableLeagueId(`/${segment}/${encodeURIComponent(leagueId)}`) === null;
+}
+
+/** The first Trades page a league can open: Ideas, or Grade a trade for an imported league (as the app's footer does). */
+export function tradesHomeSegment(leagueId: string): "trade-hub" | "trade-analyzer" {
+  return leaguePageAvailable("trade-hub", leagueId) ? "trade-hub" : "trade-analyzer";
+}
+
 /** Where opening a league lands: the Dashboard, for every platform (imported
  * leagues show what their data supports; see docs/platform-import-status.md). */
 export function leagueHomePath(leagueId: string, leagueName: string): string {

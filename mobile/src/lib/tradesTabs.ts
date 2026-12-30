@@ -7,7 +7,7 @@
  *
  * Pure data, no react-native imports, so it runs under node:test.
  */
-import { pageTabFamily } from './pageFamilies.ts';
+import { importedTradesTabNotice, pageTabFamily } from './pageFamilies.ts';
 import type { TabIconName } from './tabIcons';
 
 export type TradesTab = 'block' | 'search' | 'make';
@@ -37,4 +37,14 @@ export function tabForNavigation(params: { initialTab?: TradesTab; highlightPlay
 /** A hand-off (quick add, offer) already applied for this navigation and content: same token and same id means skip. */
 export function handoffApplied(prev: { token: unknown; id: string }, next: { token: unknown; id: string }): boolean {
   return prev.token === next.token && prev.id === next.id;
+}
+
+/**
+ * The note shown above Grade a trade when an imported league is opened on Ideas or Finder (a deep link, a
+ * highlighted player): those tabs are not offered for it, so say why instead of silently showing another tab. Null for
+ * Sleeper, and null when nothing was asked for (simply opening Trades is not a request for a missing tab).
+ */
+export function importedTradesNotice(platformLabel: string, requested: TradesTab | null | undefined): string | null {
+  if (!platformLabel || !requested) return null;
+  return requested === 'make' ? null : importedTradesTabNotice(platformLabel);
 }

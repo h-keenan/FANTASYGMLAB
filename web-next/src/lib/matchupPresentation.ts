@@ -10,6 +10,7 @@
  */
 
 import { notReadyReasonMessage } from "./notReadyMessages";
+import { MATCHUP_EMPTY_ROSTER, MATCHUP_LINK_ACCOUNT, MATCHUP_NOT_ON_TEAM, matchupNoDataMessage } from "./notReadyCopy";
 import { PLAIN_COPY } from "./experienceCopy";
 import { matchupByeMessage } from "./playoffBracket";
 import type {
@@ -36,10 +37,9 @@ import type {
  * generic copy here preserves that distinction instead of flattening it.
  */
 const MATCHUP_REASON_MESSAGES: Record<string, string> = {
-  not_a_member_of_league: "You don't appear to own a team in this league.",
-  empty_roster: "This roster doesn't have any players yet.",
+  not_a_member_of_league: MATCHUP_NOT_ON_TEAM,
+  empty_roster: MATCHUP_EMPTY_ROSTER,
   no_current_week: "This league hasn't started a week yet.",
-  no_matchup_data: "Sleeper doesn't have matchups posted for this week yet.",
   roster_not_in_matchups: "Your roster isn't in this week's matchup list.",
   bye_week: "You're not paired against anyone this week.",
   opponent_roster_missing: "Couldn't load your opponent's roster right now. Try again in a bit.",
@@ -50,13 +50,14 @@ const DEFAULT_MATCHUP_MESSAGE = "Couldn't build this week's matchup for this lea
 /** `no_sleeper_username_linked` / `sleeper_user_not_found` / `no_player_data`
  * still resolve through the shared classification (same copy every other
  * page already uses for those three) — only the reasons above diverge. */
-export function matchupReasonMessage(reason: string, playoffBracket?: unknown): string {
+export function matchupReasonMessage(reason: string, playoffBracket?: unknown, platformName = "Sleeper"): string {
   // "Bye" is only said when the league's real playoff bracket says bye (lib/playoffBracket).
   if (reason === "bye_week") return matchupByeMessage(playoffBracket);
+  if (reason === "no_matchup_data") return matchupNoDataMessage(platformName);
   const specific = MATCHUP_REASON_MESSAGES[reason];
   if (specific) return specific;
   const shared = notReadyReasonMessage(reason, {
-    linkAccount: "Link your Sleeper account and join this league to see this week's matchup.",
+    linkAccount: MATCHUP_LINK_ACCOUNT,
   });
   return shared ?? DEFAULT_MATCHUP_MESSAGE;
 }

@@ -23,13 +23,13 @@ test('GM Plan: removals use the ordered pending-removals store, never a set clea
   assert.ok(src.includes('<RefreshFailedStrip'), 'a failed re-read of the same lens uses the shared strip');
 });
 
-test('Live draft: evaluator answers pass the latest gate, and a lens change resets the poll misses', () => {
+test('Live draft: evaluator answers pass the latest gate, and a lens change clears the failed-refresh note', () => {
   const evaluator = read('components', 'LiveDraftTradeEvaluator.tsx');
   assert.match(evaluator, /evalGate\.begin\(\)/);
   assert.match(evaluator, /if \(!isCurrent\(\)\) return;/);
   assert.match(evaluator, /evalGate\.cancel\(\);\s*setEvaluating\(false\);\s*\}, \[evalGate, selectionKey\]\)/);
   const room = read('components', 'LiveDraftRoom.tsx');
-  assert.match(room, /misses\.current = 0;\s*setPollStale\(false\);\s*prevRanks\.current = \{\};\s*prevTeamRanks\.current = \{\};\s*\}, \[leagueId, lens\]\)/);
+  assert.match(room, /setRefreshFailed\(false\);\s*prevRanks\.current = \{\};\s*prevTeamRanks\.current = \{\};\s*\}, \[leagueId, lens\]\)/);
 });
 
 test('GM orb: every close clears the earlier close timer, and rows that navigate wait for the menu to close', () => {

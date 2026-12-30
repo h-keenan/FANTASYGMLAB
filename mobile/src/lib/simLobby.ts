@@ -200,6 +200,14 @@ export function lobbyReasonMessage(reason: string): string {
   return REASONS[reason] ?? "Something went wrong. Try again.";
 }
 
+/** What a lobby page says when its league cannot be opened: the code never matched, or the host deleted it while it was open. */
+export type LobbyGone = "never_found" | "deleted";
+
+export function lobbyGoneCopy(gone: LobbyGone): { title: string; subtitle: string } {
+  if (gone === "deleted") return { title: "This league was deleted", subtitle: "The host deleted this league, so it is gone for everyone." };
+  return { title: "League not found", subtitle: lobbyReasonMessage("lobby_not_found") };
+}
+
 export function lobbyStatusChip(lobby: Pick<SimLobby, "started">): string {
   return lobby.started ? "Started" : "Waiting";
 }

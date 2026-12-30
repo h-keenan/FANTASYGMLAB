@@ -1,3 +1,4 @@
+import { leaguePageAvailable } from "@/lib/leaguePlatform";
 import { ButtonLink } from "@/components/Button";
 import { SectionHeading } from "@/components/SectionHeading";
 import { Icon } from "@/components/ui/Icon";
@@ -40,11 +41,14 @@ export function NextSteps({
   leagueName: string;
 }) {
   if (!leagueId) return null;
+  // Never offer a page this league cannot open (an imported league has no Trade Ideas, Finder, Waivers or GM Plan).
+  const open = steps.filter((step) => leaguePageAvailable(STEPS[step].segment, leagueId));
+  if (open.length === 0) return null;
   return (
     <section className="flex flex-col gap-2" aria-labelledby="next-steps-title" data-testid="next-steps">
       <SectionHeading id="next-steps-title">{title}</SectionHeading>
       <div className="flex flex-wrap gap-2">
-        {steps.map((step) => (
+        {open.map((step) => (
           <ButtonLink key={step} variant="secondary" size="sm" href={nextStepHref(step, leagueId, leagueName)}>
             {STEPS[step].label} <Icon name="arrow-right" size="sm" />
           </ButtonLink>

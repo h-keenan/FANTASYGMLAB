@@ -1,4 +1,4 @@
-import { EMPTY_COPY } from '../lib/pageCopy';
+import { EMPTY_COPY, WAIVER_PRO_GATE_NOTE } from '../lib/pageCopy';
 import NotReadyState from '../components/NotReadyState';
 import { waiversReasonMessage } from '../lib/notReadyPages';
 import { TERMS } from '../lib/terms';
@@ -75,8 +75,9 @@ import { listRowIndex, locateWaiverPlayer, WAIVER_HIGHLIGHT_MS } from '../lib/wa
 import HighlightFrame from '../components/HighlightFrame';
 import { useOrbClearance } from '../lib/orbLayout';
 import { positionRankPrestige } from '../lib/positionRankPrestige';
-import { rankedPlayerFromWaiverPlayer, waiverPlayerFromRankedPlayer } from '../lib/playerStubs';
-import { useLeaguePlayerSearch } from '../lib/leaguePlayerSearch';
+import { rankedPlayerFromWaiverPlayer } from '../lib/playerStubs';
+import { waiverPlayerFromRankedPlayer, waiverPoolWithSearch } from '../lib/waiverSearch';
+import { useLeaguePlayerSearchState } from '../lib/leaguePlayerSearch';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { usePlayerListViewMode } from '../lib/viewModePreference';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -252,19 +253,19 @@ export default function WaiversScreen({ route, navigation }: Props) {
   // server (free agents only) so a deeper free agent is still findable. IDP
   // free agents are already loaded in full, so they need no server search.
   const idpTab = isIdpPositionFilter(position);
-  const searchMatches = useLeaguePlayerSearch(idpTab ? '' : leagueId, lens, search, { availableOnly: true });
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const searchState = useLeaguePlayerSearchState(idpTab ? '' : leagueId, lens, search, { availableOnly: true, attempt: searchAttempt });
+  const searchMatches = searchState.players;
+  const ownRosterIds = useMemo(() => new Set((droppable?.players ?? []).map((p) => p.player_id)), [droppable]);
   const filtered = useMemo(() => {
     if (!freeAgents) return [];
     const query = search.trim().toLowerCase();
     let pool = idpTab ? idpAgents : freeAgents;
-    if (!idpTab && searchMatches.length > 0) {
-      const seen = new Set(pool.map((p) => p.player_id));
-      pool = [...pool, ...searchMatches.filter((p) => !seen.has(p.player_id)).map(waiverPlayerFromRankedPlayer)];
-    }
+    if (!idpTab) pool = waiverPoolWithSearch(pool, searchMatches, ownRosterIds);
     return pool
       .filter((p) => position === 'ALL' || p.position === position)
       .filter((p) => !query || (p.name ?? '').toLowerCase().includes(query));
-  }, [freeAgents, idpAgents, idpTab, position, search, searchMatches]);
+  }, [freeAgents, idpAgents, idpTab, position, search, searchMatches, ownRosterIds]);
   const positionOptions = useMemo(() => withIdpPositionOptions(POSITIONS, idpAgents), [idpAgents]);
   // Mirrors modules/waivers_ui.py's render_free_agent_summary_cards: prefer
   // non-stale players with a real score as the pool, falling back to the
@@ -747,6 +748,9 @@ export default function WaiversScreen({ route, navigation }: Props) {
                     autoCapitalize="none"
                   />
                 </GlassCard>
+                {searchState.failed ? (
+                  <RefreshFailedStrip text="Couldn't search every free agent." onRetry={() => setSearchAttempt((n) => n + 1)} testID="waiver-search-failed" />
+                ) : null}
                 {waiverBoard ? (
                   <ExploreAllHeader board={waiverBoard} count={filtered.length} sort={exploreSort} onSort={setExploreSort} />
                 ) : (
@@ -765,7 +769,9 @@ export default function WaiversScreen({ route, navigation }: Props) {
           contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance }]}
           renderItem={renderFreeAgentItem}
           ListEmptyComponent={
-            !showBody ? null : tab === 'explore' ? (
+            !showBody ? null : tab === 'explore' && searchState.pending ? (
+              <SkeletonList label="matching free agents" count={3} />
+            ) : tab === 'explore' && searchState.failed ? null : tab === 'explore' ? (
               <EmptyState
                 icon="search-outline"
                 title="No free agents match"
@@ -824,7 +830,7 @@ function SecondaryWaiverBoard({
       <View style={styles.secondaryLockWrap}>
         <PremiumLock
           title="Full waiver board and FAAB shortlist"
-          description={"Priority Adds stay free: Pro adds stash candidates, watchlist depth, and a FAAB shortlist so you don't miss the next claim." + (usageGated ? ' Pro also adds usage trends and role flags to each pickup.' : '')}
+          description={WAIVER_PRO_GATE_NOTE + (usageGated ? ' Pro also adds usage trends and role flags to each pickup.' : '')}
         />
       </View>
     );

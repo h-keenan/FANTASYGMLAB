@@ -1,3 +1,4 @@
+import { watchlistFullNotice } from '../lib/watchlistFull';
 import type { TabIconName } from '../lib/tabIcons';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { usePullRefresh } from '../lib/usePullRefresh';
@@ -83,6 +84,7 @@ import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import PlayerNewsSection from '../components/PlayerNewsSection';
 import InfoMark from '../components/InfoMark';
 import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
+import { eventBadgeColors } from '../lib/eventBadgeColors';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
 import HoldWhileClosing from '../components/HoldWhileClosing';
@@ -109,19 +111,6 @@ type Props = NativeStackScreenProps<RootStackParamList, 'PlayerDetail'>;
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
-// Same event taxonomy NewsScreen badges with — tone here maps to "good /
-// bad / neutral" per coridian_'s ask rather than News's own icon set:
-// speculative always reads as "pending" regardless of event type, since an
-// unconfirmed injury or trade rumor isn't yet a confirmed positive/negative.
-function newsImpactColor(colors: ThemeColors): Record<string, string> {
-  return {
-    'injury/status': colors.danger,
-    transaction: colors.textSecondary,
-    'role/depth chart': colors.success,
-    'off-field/drama': colors.danger,
-  };
-}
-
 const NEWS_IMPACT_LABEL: Record<string, string> = {
   'injury/status': 'Injury News',
   transaction: 'Transaction',
@@ -135,7 +124,7 @@ function NewsImpactBadge({ items, onPress }: { items: NewsItem[]; onPress: () =>
   if (items.length === 0) return null;
   const top = items[0];
   const pending = top.speculative;
-  const color = pending ? colors.premium : newsImpactColor(colors)[top.event_type ?? ''] ?? colors.textSecondary;
+  const color = pending ? colors.premium : eventBadgeColors(colors)[top.event_type ?? ''] ?? colors.textSecondary;
   const label = pending ? 'Pending' : NEWS_IMPACT_LABEL[top.event_type ?? ''] ?? 'In The News';
   // "Pending" reads as an unresolved/awaiting-confirmation state (matches the
   // concept sheet's action-row pill for this exact case) — a clock icon says
@@ -1190,7 +1179,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         if (result.ok) {
           setWatching(true);
         } else if (result.reason === 'at_cap') {
-          notify.alert('Watchlist is full', `You've hit the cap for this league (${result.cap ?? 'limit reached'}). Remove a target before adding another.`);
+          const full = watchlistFullNotice(result.cap, 'adding');
+          notify.alert(full.title, full.body);
         } else {
           notify.alert('Could not update Watchlist', 'Please try again in a moment.');
         }

@@ -54,18 +54,20 @@ export function useLeaguePlayerSearchState(
   leagueId: string,
   lens: string,
   query: string,
+  options?: { availableOnly?: boolean; /** Bumped by the caller's Try again: reads the same search once more. */ attempt?: number },
 ): { players: RankedPlayer[]; pending: boolean; failed: boolean } {
   // Results are stored with the key they answer, so a short/changed query is
   // derived to [] at render time instead of calling setState inside the effect.
   const [answer, setAnswer] = useState<{ key: string; players: RankedPlayer[]; failed?: boolean }>({ key: "", players: [] });
   const term = query.trim();
-  const key = `${leagueId}|${lens}|${term}`;
+  const availableOnly = options?.availableOnly === true;
+  const attempt = options?.attempt ?? 0;
+  const key = `${leagueId}|${lens}|${availableOnly}|${term}|${attempt}`;
   useEffect(() => {
     if (!leagueId || term.length < PLAYER_SEARCH_MIN_CHARS) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      api
-        .searchLeaguePlayers(leagueId, term, lens)
+      (availableOnly ? api.searchLeaguePlayers(leagueId, term, lens, undefined, true) : api.searchLeaguePlayers(leagueId, term, lens))
         .then((res) => {
           if (!cancelled) setAnswer({ key, players: res.players });
         })
@@ -78,15 +80,15 @@ export function useLeaguePlayerSearchState(
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [leagueId, lens, term, key]);
+  }, [leagueId, lens, term, key, availableOnly]);
   const active = Boolean(leagueId) && term.length >= PLAYER_SEARCH_MIN_CHARS;
   const answered = active && answer.key === key;
   return { players: answered ? answer.players : EMPTY, pending: active && !answered, failed: answered && Boolean(answer.failed) };
 }
 
 /** Players only; see useLeaguePlayerSearchState. */
-export function useLeaguePlayerSearch(leagueId: string, lens: string, query: string): RankedPlayer[] {
-  return useLeaguePlayerSearchState(leagueId, lens, query).players;
+export function useLeaguePlayerSearch(leagueId: string, lens: string, query: string, options?: { availableOnly?: boolean }): RankedPlayer[] {
+  return useLeaguePlayerSearchState(leagueId, lens, query, options).players;
 }
 
 /**

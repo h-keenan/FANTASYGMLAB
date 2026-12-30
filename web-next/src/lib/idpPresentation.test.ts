@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import type { IdpValueRow, LeagueIdpValuesResponse } from "./api";
 import {
   hasIdpValues,
   idpMethodNote,
+  idpRowSummary,
   idpRowsAsRankedPlayers,
   isIdpPositionFilter,
   playersPositionOptions,
@@ -55,7 +57,7 @@ describe("idpPresentation", () => {
 
   it("adapts rows to RankedPlayer with the value as score and the lineup family as position", () => {
     const [player] = idpRowsAsRankedPlayers(IDP);
-    expect(player).toMatchObject({ player_id: "d1", position: "DL", score: 2706, overall_rank: null, tier: null });
+    expect(player).toMatchObject({ player_id: "d1", position: "DL", score: 2706, overall_rank: 1, position_rank: 1, tier: null });
     expect(player.stats?.map((s) => s.key)).toEqual(["idp_ppg", "idp_por"]);
     expect(player.stats?.[0].value).toBe(15.54);
   });
@@ -99,5 +101,25 @@ describe("trade pool", () => {
     expect(idpTradePoolPlayers(null)).toEqual([]);
     expect(tradePositionOptions(BASE, [{ position: "QB" }])).toEqual(BASE);
     expect(tradePositionOptions(BASE, idpTradePoolPlayers(idp))).toEqual([...BASE, "DL", "LB", "DB"]);
+  });
+
+  it("gives each defender his rank among defenders and his rank at his position, with points on the row", () => {
+    const rows = idpRowsAsRankedPlayers({
+      ...IDP,
+      players: [row({ player_id: "a", family: "DL", idp_rank: 1 }), row({ player_id: "b", family: "LB", idp_rank: 2 }), row({ player_id: "c", family: "DL", idp_rank: 3 })],
+    });
+    expect(rows.map((r) => [r.overall_rank, r.position_rank])).toEqual([[1, 1], [2, 1], [3, 2]]);
+    expect(idpRowSummary(rows[0])).toEqual({ ppg: 15.54, pointsOverReplacement: "+53.0" });
+    expect(idpRowSummary({ stats: [] })).toEqual({ ppg: null, pointsOverReplacement: null });
+    expect(idpRowSummary({})).toEqual({ ppg: null, pointsOverReplacement: null });
+  });
+
+  it("both Players pages feed defender rank and points to the shared row", () => {
+    for (const file of ["../components/PlayersContent.tsx", "../../../mobile/src/screens/PlayersScreen.tsx"]) {
+      const src = readFileSync(new URL(file, `file://${__dirname}/`), "utf8");
+      expect(src, file).toContain("idpRowSummary(player)");
+      expect(src, file).toMatch(/positionRank=\{idpConfidence/);
+      expect(src, file).toMatch(/ppg=\{idpSummary/);
+    }
   });
 });

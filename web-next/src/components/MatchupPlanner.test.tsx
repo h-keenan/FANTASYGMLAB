@@ -121,6 +121,29 @@ describe("Matchup lineup planner", () => {
     expect(screen.queryByRole("button", { name: "Edit lineup" })).toBeNull();
   });
 
+  it("sends the league's own lens with the lineup update and with a slot's options", async () => {
+    post.mockResolvedValue(whatIf(60));
+    render(<MatchupContent leagueName="L" leagueId="9" lens="Non-Dynasty" matchup={matchup()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit lineup" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(post.mock.calls[0][1].lens).toBe("Non-Dynasty");
+    fireEvent.click(screen.getByRole("button", { name: "Swap Wes Receiver" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(post.mock.calls[1][1]).toMatchObject({ lens: "Non-Dynasty", edit_index: expect.any(Number) });
+  });
+
+  it("drops a plan graded under another lens when the lens changes", async () => {
+    post.mockResolvedValue(whatIf(60));
+    const { rerender } = render(<MatchupContent leagueName="L" leagueId="9" lens="Dynasty" matchup={matchup()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit lineup" }));
+    await waitFor(() => expect(screen.getByTestId("matchup-hero")).toHaveTextContent("Win chance 60%"));
+    rerender(<MatchupContent leagueName="L" leagueId="9" lens="Non-Dynasty" matchup={matchup()} />);
+    expect(screen.getByRole("button", { name: "Edit lineup" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit lineup" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(post.mock.calls[1][1].lens).toBe("Non-Dynasty");
+  });
+
   it("edits a slot, shows pros and cons, updates the win bar, and resets", async () => {
     post.mockResolvedValueOnce(whatIf(60));
     render(<MatchupContent leagueName="L" leagueId="9" matchup={matchup()} />);

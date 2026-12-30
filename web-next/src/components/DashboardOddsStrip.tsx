@@ -34,13 +34,13 @@ export function oddsStripItems(data: GamesSeasonSimResponse | null): StatStripIt
   ];
 }
 
-export function DashboardOddsStrip({ leagueId, leagueName }: { leagueId: string; leagueName: string }) {
+export function DashboardOddsStrip({ leagueId, leagueName, lens }: { leagueId: string; leagueName: string; lens: string }) {
   const [data, setData] = useState<GamesSeasonSimResponse | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     api
-      .getGamesSeasonSim(leagueId)
+      .getGamesSeasonSim(leagueId, lens)
       .then((result) => {
         if (!cancelled) setData(result);
       })
@@ -48,7 +48,7 @@ export function DashboardOddsStrip({ leagueId, leagueName }: { leagueId: string;
     return () => {
       cancelled = true;
     };
-  }, [leagueId]);
+  }, [leagueId, lens]);
 
   const items = oddsStripItems(data);
   if (!items || !data) return null;
@@ -82,13 +82,13 @@ export function DashboardOddsStrip({ leagueId, leagueName }: { leagueId: string;
  * odds tiles out itself (the Dashboard's My Team grid). `items` is null until
  * the simulator has something real to say.
  */
-export function useSeasonOdds(leagueId: string, enabled = true): { items: StatStripItem[] | null; caption: string; sim: GamesSeasonSimResponse | null } {
+export function useSeasonOdds(leagueId: string, lens: string, enabled = true): { items: StatStripItem[] | null; caption: string; sim: GamesSeasonSimResponse | null } {
   const [data, setData] = useState<GamesSeasonSimResponse | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
     api
-      .getGamesSeasonSim(leagueId)
+      .getGamesSeasonSim(leagueId, lens)
       .then((result) => {
         if (!cancelled) setData(result);
       })
@@ -96,7 +96,7 @@ export function useSeasonOdds(leagueId: string, enabled = true): { items: StatSt
     return () => {
       cancelled = true;
     };
-  }, [leagueId, enabled]);
+  }, [leagueId, lens, enabled]);
   const items = oddsStripItems(data);
   const caption =
     items && data

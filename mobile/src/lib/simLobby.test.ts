@@ -6,6 +6,7 @@ import {
   lobbyCodeReady,
   lobbyCreateBlock,
   lobbyCreateCard,
+  lobbyGoneCopy,
   lobbyJoinLink,
   lobbyMembersShown,
   lobbyNormalizeCode,
@@ -77,4 +78,11 @@ test('the create card tells the truth for Free with a free season, Free without,
   assert.equal(pro.needsPro, false);
   assert.equal(pro.line, null);
   for (const c of [free, spent, pro]) assert.doesNotMatch(`${c.title} ${c.note}`, /—|…/u);
+});
+
+test('a deleted league says it was deleted, a bad code says it does not match', () => {
+  assert.equal(lobbyGoneCopy('deleted').title, 'This league was deleted');
+  assert.match(lobbyGoneCopy('deleted').subtitle, /host deleted/);
+  assert.equal(lobbyGoneCopy('never_found').title, 'League not found');
+  assert.equal(lobbyGoneCopy('never_found').subtitle, lobbyReasonMessage('lobby_not_found'));
 });

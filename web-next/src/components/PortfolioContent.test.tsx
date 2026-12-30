@@ -5,6 +5,9 @@ import { PortfolioContent, PortfolioShell } from "./PortfolioContent";
 import { PORTFOLIO_CARD_MIN_HEIGHT, PORTFOLIO_SHELL_SKELETON_COUNT } from "@/lib/portfolioLoader";
 import { api, type BriefingItem, type PortfolioLeague, type PortfolioResponse } from "@/lib/api";
 
+vi.mock("@/context/ValuationLensContext", () => ({
+  useValuationLens: () => ({ lens: "Dynasty", setLens: () => {}, lensReady: true }),
+}));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return {

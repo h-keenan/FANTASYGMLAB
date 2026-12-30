@@ -45,20 +45,8 @@ import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import ErrorState from '../components/ErrorState';
 import { RowEnter } from '../components/Enter';
+import { eventBadgeColors } from '../lib/eventBadgeColors';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
-
-// Semantic mapping matches the Today alerts section exactly: amber = injury/risk (never red), cyan =
-// transaction/GM intelligence, green = role upside, gray = everything else. Per Magna Carta §3 an
-// event-type badge must mean the same class of thing everywhere in the app, so this stays in lockstep with
-// Alerts rather than inventing a News-specific palette.
-export function eventBadgeColors(colors: ThemeColors): Record<string, string> {
-  return {
-    'injury/status': colors.warning,
-    transaction: colors.accent,
-    'role/depth chart': colors.success,
-    'off-field/drama': colors.textSecondary,
-  };
-}
 
 /** Sentence-case event label ("Injury", "Roster move"); shared with the web feed through lib/newsFeedView.ts. */
 export function eventTypeLabel(eventType: string | null): string {

@@ -6,6 +6,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Button from './Button';
 import SectionHeading from './SectionHeading';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import { espnRouteSupported, isEspnLeagueId } from '../lib/leaguePlatform';
 import { spacing } from '../theme';
 
 /**
@@ -31,6 +32,12 @@ export const NEXT_STEPS: Record<
   'gm-plan': { label: 'Open your GM Plan', route: 'GmPlan' },
 };
 
+/** Never offer a page this league cannot open: an imported league has no Trade Ideas, Finder, Waivers or GM Plan. */
+export function openNextSteps(steps: NextStepKey[], leagueId: string): NextStepKey[] {
+  if (!isEspnLeagueId(leagueId)) return steps;
+  return steps.filter((step) => espnRouteSupported(NEXT_STEPS[step].route) && step !== 'trade-hub' && step !== 'trade-finder');
+}
+
 export default function NextSteps({
   title = 'What to do next',
   steps,
@@ -43,17 +50,18 @@ export default function NextSteps({
   leagueName: string;
 }) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  if (!leagueId) return null;
+  const open = openNextSteps(steps, leagueId);
+  if (!leagueId || open.length === 0) return null;
   return (
     <View style={styles.wrap} testID="next-steps">
       <SectionHeading title={title} />
-      <View style={steps.length === 2 ? styles.row : styles.column}>
-        {steps.map((step) => (
+      <View style={open.length === 2 ? styles.row : styles.column}>
+        {open.map((step) => (
           <Button
             key={step}
             variant="secondary"
             size="sm"
-            style={steps.length === 2 ? styles.cell : undefined}
+            style={open.length === 2 ? styles.cell : undefined}
             label={NEXT_STEPS[step].label}
             trailingIcon="arrow-right"
             onPress={() => {

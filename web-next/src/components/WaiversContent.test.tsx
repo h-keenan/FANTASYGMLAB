@@ -1,5 +1,5 @@
 import type React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { StatStrip, WaiversContent } from "./WaiversContent";
@@ -744,5 +744,70 @@ describe("WaiversContent surfaced computed fields", () => {
     fireEvent.click(expand);
     expect(screen.getAllByTestId("waiver-rec-row").length).toBe(5);
     expect(screen.getByTestId("more-adds-expand")).toHaveTextContent("Show fewer");
+  });
+
+  describe("free-agent search beyond the loaded list", () => {
+    const deep = {
+      player_id: "deep9",
+      name: "Deep Cut",
+      position: "WR",
+      team: "DEN",
+      age: 25,
+      status: "Active",
+      injury_status: null,
+      tier: "backup",
+      opportunity_label: null,
+      score: 120,
+      position_rank: null,
+      overall_rank: null,
+      rank_unavailable_reason: null,
+    };
+    const rankings = (players: unknown[]) => ({ ok: true, reason: "", players }) as never;
+    const openExplore = (props: Partial<React.ComponentProps<typeof WaiversContent>> = {}, data: WaiversResponse = BASE_RESPONSE) => {
+      renderOpen(<WaiversContent leagueName="L" leagueId="L9" lens="Non-Dynasty" data={data} {...props} />);
+      fireEvent.click(screen.getByRole("tab", { name: "Explore" }));
+    };
+
+    it("asks the server for free agents only, under the league's lens, and shows a deeper match", async () => {
+      const spy = vi.spyOn(api, "searchLeaguePlayers").mockResolvedValue(rankings([deep]));
+      openExplore();
+      fireEvent.change(screen.getByPlaceholderText("Search free agents"), { target: { value: "Deep" } });
+      expect(await screen.findByText("Deep Cut")).toBeInTheDocument();
+      expect(spy).toHaveBeenCalledWith("L9", "Deep", "Non-Dynasty", undefined, true);
+      spy.mockRestore();
+    });
+
+    it("never adds a player already on the user's roster as a free agent", async () => {
+      const spy = vi.spyOn(api, "searchLeaguePlayers").mockResolvedValue(rankings([deep]));
+      const data = { ...BASE_RESPONSE, droppable_players: { players: [{ ...DROP_SUGGESTION.drop, player_id: "deep9" }], total: 1, protected_count: 0, candidates_checked: 1, locked_count: 0 } } as unknown as WaiversResponse;
+      openExplore({}, data);
+      fireEvent.change(screen.getByPlaceholderText("Search free agents"), { target: { value: "Deep" } });
+      await waitFor(() => expect(spy).toHaveBeenCalled());
+      await screen.findByText("No free agents match.");
+      expect(screen.queryByText("Deep Cut")).not.toBeInTheDocument();
+      spy.mockRestore();
+    });
+
+    it("says it is searching, and that a search failed, instead of saying no players match", async () => {
+      let reject: (e: Error) => void = () => {};
+      const spy = vi.spyOn(api, "searchLeaguePlayers").mockImplementation(() => new Promise((_, r) => { reject = r; }));
+      openExplore();
+      fireEvent.change(screen.getByPlaceholderText("Search free agents"), { target: { value: "Zzzz" } });
+      expect(await screen.findByRole("status", { name: "Loading matching free agents" })).toBeInTheDocument();
+      expect(screen.queryByText("No free agents match.")).not.toBeInTheDocument();
+      await waitFor(() => expect(spy).toHaveBeenCalled());
+      reject(new Error("offline"));
+      expect(await screen.findByTestId("waiver-search-failed")).toBeInTheDocument();
+      expect(screen.queryByText("No free agents match.")).not.toBeInTheDocument();
+      spy.mockRestore();
+    });
+
+    it("draws a long wire a page at a time", () => {
+      const many = Array.from({ length: 130 }, (_, i) => player({ player_id: `fa${i}`, name: `Free Agent ${i}`, score: 1000 - i }));
+      openExplore({}, { ...BASE_RESPONSE, players: many });
+      expect(screen.getByText("Showing 60 of 130 available players.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+      expect(screen.getByText("Showing 120 of 130 available players.")).toBeInTheDocument();
+    });
   });
 });

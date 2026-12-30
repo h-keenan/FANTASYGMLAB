@@ -76,6 +76,7 @@ function DashboardTab() {
         leagueName={SAMPLE_LEAGUE_NAME}
         data={data}
         teamRankings={teamRankings}
+        lens="Dynasty"
         sample={{ onBlockedLink: () => setBlocked(true) }}
       />
     </section>

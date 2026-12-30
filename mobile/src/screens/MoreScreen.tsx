@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { EXPORT_DATA_LABEL } from '../lib/pageCopy';
 import Constants from 'expo-constants';
 import { clearLastLeague, getLastLeague } from '../lib/lastLeague';
 import { useValuationLens } from '../context/ValuationLensContext';
@@ -927,7 +928,7 @@ export default function MoreScreen({ navigation, route }: Props) {
           <SettingsRow
             icon="download-outline"
             iconColor={colors.textSecondary}
-            label="Export My Data"
+            label={EXPORT_DATA_LABEL}
             onPress={onExportData}
             disabled={exporting}
             right={exporting ? <ActivityIndicator size="small" color={colors.textSecondary} /> : undefined}

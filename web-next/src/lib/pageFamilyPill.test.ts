@@ -21,4 +21,15 @@ describe("pageFamilyPill", () => {
     expect(familyPillContext("trades", "trade_history", "9", "L").tabs.find((t) => t.key === "trade_history")?.href).toBe("/trade-history?league=9&name=L");
     expect(routeFamilyPillContext("/trade-history", "9", "L")?.activeKey).toBe("trade_history");
   });
+  it("never offers Ideas or Finder for an imported league, and still offers them for Sleeper", () => {
+    const imported = familyPillContext("trades", "trade_analyzer", "espn:1:2026", "L");
+    expect(imported.tabs.map((t) => t.key)).toEqual(["trade_analyzer", "trade_history"]);
+    expect(imported.activeKey).toBe("trade_analyzer");
+    expect(familyPillContext("trades", "trade_hub", "123", "L").tabs.map((t) => t.key)).toEqual(["trade_hub", "trade_finder", "trade_analyzer", "trade_history"]);
+    // Other families are untouched.
+    expect(familyPillContext("team", "roster", "espn:1:2026", "L").tabs).toHaveLength(4);
+  });
+  it("a deep link to a hidden tab still lights a tab that exists", () => {
+    expect(routeFamilyPillContext("/trade-hub/espn:1:2026", "espn:1:2026", "L")?.activeKey).toBe("trade_analyzer");
+  });
 });

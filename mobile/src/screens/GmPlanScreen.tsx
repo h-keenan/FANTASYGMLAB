@@ -1,3 +1,4 @@
+import { watchlistFullNotice } from '../lib/watchlistFull';
 import { TERMS } from '../lib/terms';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { SurfaceChipPill } from '../components/SurfaceChips';
@@ -125,6 +126,16 @@ const TILE_ICON: Record<'power' | 'capital' | 'odds' | 'record', IconName> = {
 
 /** How long a loaded GM Plan counts as fresh when the page regains focus. */
 const GM_PLAN_FRESH_MS = 30_000;
+
+/** Adding a player to the tracked list failed with the server's reason (carried so the alert can say the Watchlist is full). */
+class ProtectAddError extends Error {
+  constructor(
+    readonly reason: string | undefined,
+    readonly cap?: number | null,
+  ) {
+    super(reason || 'not_available');
+  }
+}
 
 export default function GmPlanScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
@@ -290,15 +301,18 @@ export default function GmPlanScreen({ route, navigation }: Props) {
       try {
         if (next && !tracked) {
           const added = await api.addGmTarget(leagueId, playerId, 'team_stance');
-          if (!added.ok) throw new Error(added.reason || 'not_available');
+          if (!added.ok) throw new ProtectAddError(added.reason, added.cap);
         }
         if (next || tracked) {
           const result = await api.setGmTargetUntouchable(leagueId, playerId, next);
           if (!result.ok) throw new Error(result.reason || 'not_available');
         }
-      } catch {
-        // Undo only this row: another row's change made meanwhile stays, and the person is told it did not save.
-        notify.alert('Could not update protected players', 'It was put back. Please try again.');
+      } catch (err) {
+        // Undo only this row: another row's change made meanwhile stays, and the person is told why it did not save.
+        if (err instanceof ProtectAddError && err.reason === 'at_cap') {
+          const full = watchlistFullNotice(err.cap, 'protecting');
+          notify.alert(full.title, full.body);
+        } else notify.alert('Could not update protected players', 'It was put back. Please try again.');
         setTargets((prev) => (previousRow ? prev.map((t) => (t.player_id === playerId ? previousRow : t)) : prev.filter((t) => t.player_id !== playerId)));
       } finally {
         markBusy(playerId, false);

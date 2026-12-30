@@ -1,5 +1,6 @@
 "use client";
 
+import { EXPORT_DATA_LABEL } from "@/lib/pageCopy";
 import { planOf, type Plan } from "@/lib/plan";
 import {
   APP_STORE_SUBSCRIPTIONS_URL,
@@ -826,7 +827,7 @@ export function AccountContent({
                 </p>
               ) : null}
             </div>,
-            <ActionRow key="export" icon="download" label="Export my data" busyLabel="Preparing export…" onRun={onExportData} fallbackError="Could not export your data." />,
+            <ActionRow key="export" icon="download" label={EXPORT_DATA_LABEL} busyLabel="Preparing export…" onRun={onExportData} fallbackError="Could not export your data." />,
             <DeleteAccountRow key="delete" onDeleteAccount={onDeleteAccount} />,
           ]}
         </RowList>

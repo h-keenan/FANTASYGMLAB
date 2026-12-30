@@ -39,7 +39,7 @@ import { needPositionsFrom, type ScoutingLens } from '../lib/scoutingLens';
 import { api, type RookieAdpBoard as RookieAdpBoardData, type DraftCard, type DraftPickAsset, type DraftPosture } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { useOrbClearance } from '../lib/orbLayout';
-import { formatRank, percentileFromRank } from '../lib/percentile';
+import { formatRank, metricRingColor, percentileFromRank } from '../lib/percentile';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useThemeMode } from '../context/ThemeModeContext';
 import PremiumLock from '../components/PremiumLock';
@@ -523,7 +523,7 @@ function CapitalCell({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const percentile = leagueSize ? percentileFromRank(rank, leagueSize) : null;
   const first = rank === 1;
-  const ringColor = percentile === null ? colors.accent : percentile < 67 ? colors.warning : colors.success;
+  const ringColor = metricRingColor(percentile, colors);
   return (
     <TileShell style={[styles.tile, first && styles.tileFirst]} onPress={onPress} accessibilityLabel={`${label}, ${formatRank(rank, tied)}${note ? `, ${note}` : ''}`}>
       <View style={styles.tileLabelRow}>

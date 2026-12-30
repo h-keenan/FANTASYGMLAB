@@ -42,7 +42,6 @@ export const ALLOWED = {
   "web-next/src/components/StartHereCard.tsx": "keyed: fd:start-here:v1:<user>",
   "mobile/src/components/StartHereCard.tsx": "keyed: fd:start-here:v1:<user>",
   "web-next/src/lib/onboardingProgress.ts": "keyed: fgl:onboarding:<step>:<user>",
-  "web-next/src/components/SinceLastVisitStrip.tsx": "keyed: fd:last-visit:v1:<user>:<league>",
   "web-next/src/app/leagues/page.tsx": "keyed: portfolio snapshot fd:portfolio:v1:<user>:<lens>, purged on sign-out",
   "mobile/src/lib/alertReads.ts": "keyed: AsyncStorage binding of the pending alert reads (scope = user:league inside the store)",
   "mobile/src/lib/effectsPrefs.ts": "device: AsyncStorage binding of the effects preferences",

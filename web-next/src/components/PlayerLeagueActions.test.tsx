@@ -16,11 +16,12 @@ vi.mock("@/lib/api", async () => {
       getGmTargets: vi.fn(),
       addGmTarget: vi.fn(),
       removeGmTarget: vi.fn(),
+      setGmTargetUntouchable: vi.fn(),
     },
   };
 });
 
-function renderActions(playerId: string, hideAddToTrade = false) {
+function renderActions(playerId: string, hideAddToTrade = false, showUntouchable = false) {
   return render(
     <PlayerLeagueActions
       leagueId="L1"
@@ -28,6 +29,7 @@ function renderActions(playerId: string, hideAddToTrade = false) {
       playerId={playerId}
       sourceSurface="player_quick_view"
       hideAddToTrade={hideAddToTrade}
+      showUntouchable={showUntouchable}
     />,
   );
 }
@@ -53,6 +55,7 @@ describe("PlayerLeagueActions", () => {
     vi.mocked(api.getGmTargets).mockReset();
     vi.mocked(api.addGmTarget).mockReset();
     vi.mocked(api.removeGmTarget).mockReset();
+    vi.mocked(api.setGmTargetUntouchable).mockReset();
     vi.mocked(api.getMyRoster).mockResolvedValue({ ok: true, roster: { roster_id: 1, players: ["mine-1"] }, reason: "" });
     vi.mocked(api.getGmTargets).mockResolvedValue({ ok: true, targets: [] });
   });
@@ -195,7 +198,7 @@ describe("PlayerLeagueActions", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "☆ Add to Watchlist" }));
     });
-    expect(screen.getByRole("status")).toHaveTextContent("Watchlist is full (25)");
+    expect(screen.getByRole("status")).toHaveTextContent("Watchlist is full (25). Remove a target before adding another.");
     expect(screen.getByRole("button", { name: "☆ Add to Watchlist" })).toBeInTheDocument();
   });
 
@@ -206,5 +209,76 @@ describe("PlayerLeagueActions", () => {
     expect(screen.queryByRole("link", { name: "Add to Trade" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Find trades" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Watchlist/ })).toBeNull();
+  });
+
+  describe("untouchable lock (player page only)", () => {
+    const watched = (untouchable: boolean) => vi.mocked(api.getGmTargets).mockResolvedValue({ ok: true, targets: [{ player_id: "other-1", source_surface: "x", created_at: null, untouchable }] });
+
+    it("is hidden on the quick view and while not watching", async () => {
+      watched(false);
+      const { unmount } = renderActions("other-1");
+      await act(async () => {});
+      expect(screen.queryByTestId("player-untouchable-button")).toBeNull();
+      unmount();
+      vi.mocked(api.getGmTargets).mockResolvedValue({ ok: true, targets: [] });
+      renderActions("other-1", false, true);
+      await act(async () => {});
+      expect(screen.queryByTestId("player-untouchable-button")).toBeNull();
+    });
+
+    it("marks and unmarks with the shared API and shows the saved state", async () => {
+      watched(true);
+      vi.mocked(api.setGmTargetUntouchable).mockResolvedValue({ ok: true, reason: "" });
+      renderActions("other-1", false, true);
+      await act(async () => {});
+      const button = screen.getByTestId("player-untouchable-button");
+      expect(button).toHaveTextContent("Unmark untouchable");
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      expect(api.setGmTargetUntouchable).toHaveBeenCalledWith("L1", "other-1", false);
+      expect(screen.getByTestId("player-untouchable-button")).toHaveTextContent("Mark untouchable");
+    });
+
+    it("ignores a second tap while the first is saving", async () => {
+      watched(false);
+      let finish: (v: Awaited<ReturnType<typeof api.setGmTargetUntouchable>>) => void = () => undefined;
+      vi.mocked(api.setGmTargetUntouchable).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+      renderActions("other-1", false, true);
+      await act(async () => {});
+      const button = screen.getByTestId("player-untouchable-button");
+      await act(async () => {
+        fireEvent.click(button);
+        fireEvent.click(button);
+      });
+      expect(api.setGmTargetUntouchable).toHaveBeenCalledTimes(1);
+      expect(button).toBeDisabled();
+      await act(async () => finish({ ok: true, reason: "" }));
+      expect(screen.getByTestId("player-untouchable-button")).not.toBeDisabled();
+    });
+
+    it("puts the flag back and says so when saving fails", async () => {
+      watched(false);
+      vi.mocked(api.setGmTargetUntouchable).mockRejectedValue(new Error("down"));
+      renderActions("other-1", false, true);
+      await act(async () => {});
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("player-untouchable-button"));
+      });
+      expect(screen.getByTestId("player-untouchable-button")).toHaveTextContent("Mark untouchable");
+      expect(screen.getByRole("status")).toHaveTextContent("Could not update untouchable");
+    });
+
+    it("reads the flag again when the tab comes back after a change in GM Plan", async () => {
+      watched(false);
+      renderActions("other-1", false, true);
+      await act(async () => {});
+      expect(screen.getByTestId("player-untouchable-button")).toHaveTextContent("Mark untouchable");
+      watched(true);
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(screen.getByTestId("player-untouchable-button")).toHaveTextContent("Unmark untouchable");
+    });
   });
 });

@@ -61,6 +61,7 @@ function RankingsLoader({ leagueId, leagueName, lens }: { leagueId: string; leag
       leagueId={leagueId}
       leagueName={leagueName}
       data={rankings.state.data}
+      lens={lens}
       myRosterId={mine.state.status === "ready" ? mine.state.data : ""}
       onRetryMyRoster={mine.state.status === "error" ? mine.retry : undefined}
     />

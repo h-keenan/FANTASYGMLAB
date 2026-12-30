@@ -9,16 +9,16 @@ import TradeAnalyzerScreen from './TradeAnalyzerScreen';
 import TradeFinderScreen from './TradeFinderScreen';
 import TradeHubScreen from './TradeHubScreen';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
-import { TRADES_TAB_OPTIONS, tabForNavigation, type TradesTab } from '../lib/tradesTabs';
+import { importedTradesNotice, tabForNavigation, type TradesTab } from '../lib/tradesTabs';
 import { setShowingTradesPane } from '../lib/tradeShortcuts';
-import { isEspnLeagueId } from '../lib/leaguePlatform';
+import { importedPlatformLabel, isEspnLeagueId } from '../lib/leaguePlatform';
+import AppText from '../components/AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { FS, spacing, type ThemeColors } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Trades'>;
 
-const TAB_OPTIONS = TRADES_TAB_OPTIONS;
 /** The host's panes as keys of the shared Trades family strip (lib/pageFamilies.ts). */
 const TRADES_FAMILY_KEY: Record<TradesTab, string> = { block: 'trade_hub', search: 'trade_finder', make: 'trade_analyzer' };
 
@@ -44,11 +44,10 @@ export default function TradesScreen({ route, navigation }: Props) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  // ESPN leagues (lib/leaguePlatform.ts) only have Trade Analyzer: Trade
-  // Hub and Finder need Sleeper-only league data, so their tabs aren't
-  // offered at all rather than opening onto an error.
+  // Imported leagues (lib/leaguePlatform.ts) only have Trade Analyzer: Ideas and Finder need Sleeper-only league data, so
+  // the strip does not offer them (the shared list in lib/pageFamilies.ts) and a request for one is explained below.
   const espn = isEspnLeagueId(leagueId);
-  const tabOptions = espn ? TAB_OPTIONS.filter((option) => option.key === 'make') : TAB_OPTIONS;
+  const hiddenTabNotice = importedTradesNotice(importedPlatformLabel(leagueId), tabForNavigation(route.params));
   const firstTab: TradesTab = espn ? 'make' : (initialTab ?? 'block');
   const [activeTab, setActiveTab] = useState<TradesTab>(firstTab);
   const [visitedTabs, setVisitedTabs] = useState<Set<TradesTab>>(() => new Set<TradesTab>([firstTab]));
@@ -105,6 +104,11 @@ export default function TradesScreen({ route, navigation }: Props) {
           }}
         />
       </View>
+      {hiddenTabNotice ? (
+        <View style={styles.noticeWrap} testID="trades-imported-notice">
+          <AppText style={styles.noticeText}>{hiddenTabNotice}</AppText>
+        </View>
+      ) : null}
       <View style={styles.contentArea}>
         {visitedTabs.has('block') ? (
           <View style={[styles.tabPane, activeTab !== 'block' && styles.tabPaneHidden]}>
@@ -148,6 +152,8 @@ function createStyles(colors: ThemeColors) {
     root: { flex: 1, backgroundColor: 'transparent' },
     topSection: { backgroundColor: 'transparent' },
     tabBarWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md },
+    noticeWrap: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+    noticeText: { fontSize: FS.bodySm, color: colors.textSecondary },
     contentArea: { flex: 1 },
     tabPane: { flex: 1 },
     // display: 'none' (not unmounting) is what keeps each tab's state/scroll

@@ -1,5 +1,6 @@
 "use client";
 
+import { LIVE_DRAFT_LOAD_FAILED, LIVE_DRAFT_REFRESH_FAILED } from "@/lib/liveDraftRefresh";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { trackFeatureUse } from "@/lib/analytics";
@@ -24,8 +25,6 @@ import { LiveDraftContent } from "@/components/LiveDraftContent";
 // applies before deciding whether to even register its polling fragment).
 const POLL_INTERVAL_MS = 12_000;
 
-const LIVE_DRAFT_REFRESH_FAILED = "Couldn't refresh the draft board. Showing the last picks we loaded.";
-const LIVE_DRAFT_LOAD_FAILED = "Couldn't load the draft board.";
 
 /**
  * The live draft room, hosted as the "Live room" tab of the Draft page (the standalone Live Draft page is retired and

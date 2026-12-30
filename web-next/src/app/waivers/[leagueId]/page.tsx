@@ -67,5 +67,5 @@ function WaiversLoader({ leagueId, leagueName, lens, highlightPlayerId, initialT
   useSiblingTabPrefetch(leagueId, lens, "waivers", state.status === "ready");
   if (state.status === "loading") return <LoadingScreen label="Waivers" layout="list" family="team" />;
   if (state.status === "error") return <ErrorState message={state.message} onRetry={retry} />;
-  return <WaiversContent leagueName={leagueName} data={state.data} highlightPlayerId={highlightPlayerId} initialTab={initialTab} leagueId={leagueId} />;
+  return <WaiversContent leagueName={leagueName} data={state.data} highlightPlayerId={highlightPlayerId} initialTab={initialTab} leagueId={leagueId} lens={lens} />;
 }

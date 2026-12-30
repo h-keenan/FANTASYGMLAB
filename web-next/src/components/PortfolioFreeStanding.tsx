@@ -14,6 +14,7 @@ import { api, type TeamSnapshot } from "@/lib/api";
 import { formatRank } from "@/lib/leagueRankingsPresentation";
 import { PORTFOLIO_FREE_HEADING, PORTFOLIO_LOCKED_HEADING, PORTFOLIO_LOCKED_ROWS, portfolioRecordText } from "@/lib/portfolioFree";
 import { TERMS } from "@/lib/terms";
+import { useValuationLens } from "@/context/ValuationLensContext";
 import { useSavedLeagues } from "@/lib/useSavedLeagues";
 
 /**
@@ -25,16 +26,20 @@ import { useSavedLeagues } from "@/lib/useSavedLeagues";
 export function PortfolioFreeStanding({ noLeagues = false }: { /** The page already knows there are none: show the next step without waiting. */ noLeagues?: boolean } = {}) {
   const { rows, status } = useSavedLeagues(true);
   const first = rows[0] ?? null;
-  const [snapshot, setSnapshot] = useState<TeamSnapshot | null>(null);
+  // Ranks are read under the league's own lens; an answer for another lens never shows.
+  const { lens, lensReady } = useValuationLens(first?.league_id ?? "");
+  const readKey = first ? `${first.league_id}|${lens}` : "";
+  const [read, setRead] = useState<{ key: string; snapshot: TeamSnapshot | null } | null>(null);
+  const snapshot = read && read.key === readKey ? read.snapshot : null;
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!first) return;
+    if (!first || !lensReady) return;
     let cancelled = false;
     api
-      .getDashboard(first.league_id)
+      .getDashboard(first.league_id, lens)
       .then((res) => {
-        if (!cancelled) setSnapshot(res.team_snapshot);
+        if (!cancelled) setRead({ key: readKey, snapshot: res.team_snapshot });
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -42,7 +47,7 @@ export function PortfolioFreeStanding({ noLeagues = false }: { /** The page alre
     return () => {
       cancelled = true;
     };
-  }, [first, attempt]);
+  }, [first, lens, lensReady, readKey, attempt]);
   if (noLeagues || (status === "ready" && !first)) {
     return (
       <EmptyState title="No saved league yet" subtitle="Connect a league to see your record and rank here, or look around a sample league first.">

@@ -1,5 +1,6 @@
 import type { BottomTab } from "@/lib/bottomNav";
 import { pathOwnsBottomStack, pathOwnsPhoneChrome } from "@/lib/bottomNav";
+import { tradesHomeSegment } from "@/lib/leaguePlatform";
 import { PAGE_TITLE_BY_SEGMENT } from "@/lib/navDestinations";
 import { HOME_PATH } from "@/lib/retiredRoutes";
 import { TERMS } from "@/lib/terms";
@@ -59,7 +60,7 @@ export function shellTabs(ctx: ShellContext): BottomTab[] {
     return [
       { key: "today", label: "Today", glyph: "home", href: `/dashboard/${id}${q}` },
       { key: "team", label: "Team", glyph: "team", href: `/my-team/${id}${q}` },
-      { key: "trades", label: "Trades", glyph: "trades", href: `/trade-hub/${id}${q}` },
+      { key: "trades", label: "Trades", glyph: "trades", href: `/${tradesHomeSegment(ctx.leagueId)}/${id}${q}` },
       { key: "league", label: "League", glyph: "league", href: `/league-rankings/${id}${q}` },
       { key: "more", label: "More", glyph: "more" },
     ];
@@ -141,7 +142,10 @@ export function shellParent(pathname: string | null | undefined, ctx: ShellConte
   const id = ctx.leagueId ? encodeURIComponent(ctx.leagueId) : "";
   const parts = (pathname || "").split("/").filter(Boolean);
   if (segment === "players" && parts.length > 2 && ctx.leagueId) return { label: PAGE_TITLE_BY_SEGMENT.players ?? "Players", href: `/players/${id}${q}` };
-  const parentSeg = PARENT_SEGMENT[segment];
+  const mapped = PARENT_SEGMENT[segment];
+  // Under Trades the parent is the first Trades page this league can open; when that is this very page, it is a tab root.
+  const parentSeg = mapped === "trade-hub" && ctx.leagueId ? tradesHomeSegment(ctx.leagueId) : mapped;
+  if (parentSeg === segment) return null;
   if (parentSeg && ctx.leagueId) {
     return { label: PAGE_TITLE_BY_SEGMENT[parentSeg] ?? "Back", href: `/${parentSeg}/${id}${q}` };
   }

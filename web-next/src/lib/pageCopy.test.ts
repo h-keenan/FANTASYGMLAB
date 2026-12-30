@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { EMPTY_COPY, PAGE_TITLES } from "./pageCopy";
+import { EMPTY_COPY, EXPORT_DATA_LABEL, PAGE_TITLES, WAIVER_PRO_GATE_NOTE } from "./pageCopy";
 
 const root = path.resolve(__dirname, "../../..");
 const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
@@ -12,7 +12,7 @@ describe("pageCopy", () => {
   });
 
   it("has no em-dashes", () => {
-    expect(JSON.stringify([PAGE_TITLES, EMPTY_COPY])).not.toContain("—");
+    expect(JSON.stringify([PAGE_TITLES, EMPTY_COPY, EXPORT_DATA_LABEL, WAIVER_PRO_GATE_NOTE])).not.toContain("—");
   });
 
   it("app Dashboard header uses the shared Today term, not a raw Dashboard string", () => {
@@ -35,6 +35,19 @@ describe("pageCopy", () => {
       "mobile/src/screens/TradeHubScreen.tsx",
     ]) {
       expect(read(rel), rel).toMatch(/pageCopy/);
+    }
+  });
+
+  it("each platform's screens read the unified sentences from the shared module", () => {
+    for (const [rel, name] of [
+      ["web-next/src/components/PlayerLeagueActions.tsx", "watchlistFull"],
+      ["mobile/src/components/PlayerLeagueActions.tsx", "watchlistFull"],
+      ["web-next/src/components/WaiversContent.tsx", "WAIVER_PRO_GATE_NOTE"],
+      ["mobile/src/screens/WaiversScreen.tsx", "WAIVER_PRO_GATE_NOTE"],
+      ["web-next/src/components/AccountContent.tsx", "EXPORT_DATA_LABEL"],
+      ["mobile/src/screens/MoreScreen.tsx", "EXPORT_DATA_LABEL"],
+    ]) {
+      expect(read(rel), rel).toContain(name);
     }
   });
 });

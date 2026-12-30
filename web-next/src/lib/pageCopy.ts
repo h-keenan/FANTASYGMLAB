@@ -13,3 +13,9 @@ export const EMPTY_COPY = {
   tradeFinderNoRoster: "Nothing to shop yet in this league.",
   tradeIdeasNone: "No trade ideas right now",
 } as const;
+
+/** The free-plan note on Waivers: what stays free and what Pro adds. */
+export const WAIVER_PRO_GATE_NOTE =
+  "Priority Adds stay free. Pro adds stash candidates, watchlist depth and a FAAB shortlist so you don't miss the next claim.";
+
+export const EXPORT_DATA_LABEL = "Export my data";

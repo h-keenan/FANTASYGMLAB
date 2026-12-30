@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { watchlistFullText } from "@/lib/watchlistFull";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/ui/kit";
 import { api } from "@/lib/api";
@@ -46,6 +47,7 @@ export function PlayerLeagueActions({
   playerId,
   sourceSurface,
   hideAddToTrade = false,
+  showUntouchable = false,
 }: {
   leagueId: string;
   leagueName: string;
@@ -54,6 +56,8 @@ export function PlayerLeagueActions({
    * "player_detail"). */
   sourceSurface: string;
   hideAddToTrade?: boolean;
+  /** The player page only: a lock beside "Watching" that marks the player untouchable (same flag as the app and GM Plan). */
+  showUntouchable?: boolean;
 }) {
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [ownership, setOwnership] = useState<RosterOwnership | null>(null);
@@ -61,6 +65,9 @@ export function PlayerLeagueActions({
   const [onMyRoster, setOnMyRoster] = useState<boolean | null>(null);
   const [watching, setWatching] = useState<boolean | null>(null);
   const [watchBusy, setWatchBusy] = useState(false);
+  const [untouchable, setUntouchable] = useState(false);
+  const [untouchableBusy, setUntouchableBusy] = useState(false);
+  const untouchableLock = useRef(false);
   const [watchMessage, setWatchMessage] = useState<string | null>(null);
   const key = `${leagueId}:${playerId}`;
 
@@ -98,7 +105,11 @@ export function PlayerLeagueActions({
         if (!mine) {
           try {
             const targets = await api.getGmTargets(leagueId);
-            if (!cancelled) setWatching(targets.targets.some((target) => target.player_id === playerId));
+            if (!cancelled) {
+              const target = targets.targets.find((t) => t.player_id === playerId);
+              setWatching(Boolean(target));
+              setUntouchable(Boolean(target?.untouchable));
+            }
           } catch {
             if (!cancelled) setWatching(null);
           }
@@ -113,6 +124,51 @@ export function PlayerLeagueActions({
     };
   }, [leagueId, playerId, key]);
 
+  // The flag can change in GM Plan while this page sits in another tab: read it again when the tab comes back to the front.
+  useEffect(() => {
+    if (!showUntouchable || watching !== true) return undefined;
+    let cancelled = false;
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || untouchableLock.current) return;
+      Promise.resolve()
+        .then(() => api.getGmTargets(leagueId))
+        .then((targets) => {
+          if (cancelled || untouchableLock.current) return;
+          const target = targets.targets.find((t) => t.player_id === playerId);
+          setWatching(Boolean(target));
+          setUntouchable(Boolean(target?.untouchable));
+        })
+        .catch(() => undefined);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [showUntouchable, watching, leagueId, playerId]);
+
+  async function toggleUntouchable() {
+    if (untouchableLock.current) return;
+    untouchableLock.current = true;
+    const next = !untouchable;
+    setUntouchableBusy(true);
+    setWatchMessage(null);
+    setUntouchable(next);
+    try {
+      const result = await api.setGmTargetUntouchable(leagueId, playerId, next);
+      if (!result.ok) {
+        setUntouchable(!next);
+        setWatchMessage("Could not update untouchable. Please try again in a moment.");
+      }
+    } catch {
+      setUntouchable(!next);
+      setWatchMessage("Could not update untouchable. Please try again in a moment.");
+    } finally {
+      untouchableLock.current = false;
+      setUntouchableBusy(false);
+    }
+  }
+
   async function toggleWatch() {
     if (watching === null || watchBusy) return;
     setWatchBusy(true);
@@ -121,14 +177,13 @@ export function PlayerLeagueActions({
       if (watching) {
         await api.removeGmTarget(leagueId, playerId);
         setWatching(false);
+        setUntouchable(false);
       } else {
         const result = await api.addGmTarget(leagueId, playerId, sourceSurface);
         if (result.ok) {
           setWatching(true);
         } else if (result.reason === "at_cap") {
-          setWatchMessage(
-            `Watchlist is full (${result.cap ?? "limit reached"}). Remove a target before adding another.`,
-          );
+          setWatchMessage(watchlistFullText(result.cap, "adding"));
         } else {
           setWatchMessage("Could not update Watchlist. Please try again in a moment.");
         }
@@ -196,9 +251,23 @@ export function PlayerLeagueActions({
           );
         }
         return (
-          <Button key={key} variant="secondary" fullWidth className={className} onClick={() => void toggleWatch()} disabled={watchBusy} aria-pressed={Boolean(watching)}>
-            {watching ? "★ Watching" : "☆ Add to Watchlist"}
-          </Button>
+          <Fragment key={key}>
+            <Button variant="secondary" fullWidth className={className} onClick={() => void toggleWatch()} disabled={watchBusy} aria-pressed={Boolean(watching)}>
+              {watching ? "★ Watching" : "☆ Add to Watchlist"}
+            </Button>
+            {showUntouchable && watching ? (
+              <Button
+                variant="secondary"
+                fullWidth
+                onClick={() => void toggleUntouchable()}
+                disabled={untouchableBusy}
+                aria-pressed={untouchable}
+                data-testid="player-untouchable-button"
+              >
+                {untouchable ? "Unmark untouchable" : "Mark untouchable"}
+              </Button>
+            ) : null}
+          </Fragment>
         );
       })}
       {watchMessage ? (

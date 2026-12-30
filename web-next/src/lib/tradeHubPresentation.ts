@@ -11,6 +11,7 @@
 
 import { shareLink } from "./shareLinks";
 import { notReadyReasonMessage } from "./notReadyMessages";
+import { TRADE_HUB_EMPTY_ROSTER, TRADE_HUB_LINK_ACCOUNT } from "./notReadyCopy";
 import { badgeTone, type ValueTone } from "./tradeValueBands.generated";
 import type { RecordTradeShareAsset, RecordTradeShareBody, TradeAsset, TradeIdea } from "./api";
 
@@ -147,8 +148,8 @@ export const TRADE_DEADLINE_PASSED_MESSAGE = "Trade deadline has passed; trades 
 export function tradeHubReasonMessage(reason: string): string | null {
   if (reason === "trade_deadline_passed") return TRADE_DEADLINE_PASSED_MESSAGE;
   return notReadyReasonMessage(reason, {
-    linkAccount: "Link your Sleeper account and join this league from Home to see trade ideas for your roster.",
-    emptyRoster: "Your roster in this league looks empty, so there's nothing to build trade ideas around yet.",
+    linkAccount: TRADE_HUB_LINK_ACCOUNT,
+    emptyRoster: TRADE_HUB_EMPTY_ROSTER,
   });
 }
 

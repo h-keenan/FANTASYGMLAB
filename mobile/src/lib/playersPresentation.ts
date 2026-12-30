@@ -170,6 +170,23 @@ export function findPlayersStat(player: RankedPlayer, key: string): RankedPlayer
   return player.stats?.find((stat) => stat.key === key);
 }
 
+/**
+ * THE Value order, shared by web and the app: higher value first, a missing value last, and a tie broken by name then
+ * player id, so the same list reads in the same order on both platforms and between visits (never the server's order).
+ */
+export function compareByValue(a: RankedPlayer, b: RankedPlayer): number {
+  const av = a.score ?? null;
+  const bv = b.score ?? null;
+  if (av == null && bv != null) return 1;
+  if (av != null && bv == null) return -1;
+  if (av != null && bv != null && av !== bv) return bv - av;
+  // Plain code-unit comparison, not localeCompare: the same answer on every engine.
+  const an = (a.name ?? "").toLowerCase();
+  const bn = (b.name ?? "").toLowerCase();
+  if (an !== bn) return an < bn ? -1 : 1;
+  return a.player_id < b.player_id ? -1 : a.player_id > b.player_id ? 1 : 0;
+}
+
 /** Sorts `players` descending by `sortKey` — Madden's "sort the board by any
  * column" convention, not the server's default score-descending order
  * (`filterPlayers` above deliberately never re-sorts; this is the one place
@@ -197,10 +214,11 @@ export function sortPlayers(
   return [...players].sort((a, b) => {
     const av = metric(a);
     const bv = metric(b);
-    if (av == null && bv == null) return 0;
-    if (av == null) return 1;
-    if (bv == null) return -1;
-    return bv - av;
+    if (av != null && bv != null && av !== bv) return bv - av;
+    if (av == null && bv != null) return 1;
+    if (av != null && bv == null) return -1;
+    // Equal (or both missing): the Value order decides, so a tie never depends on the order the server sent.
+    return compareByValue(a, b);
   });
 }
 

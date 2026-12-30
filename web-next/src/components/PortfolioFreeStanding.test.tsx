@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { PortfolioFreeStanding } from "@/components/PortfolioFreeStanding";
 
+vi.mock("@/context/ValuationLensContext", () => ({
+  useValuationLens: () => ({ lens: "Dynasty", setLens: () => {}, lensReady: true }),
+}));
 vi.mock("@/lib/useSavedLeagues", () => ({ useSavedLeagues: () => ({ rows: [], status: "ready", reload: () => {} }) }));
 vi.mock("@/lib/api", () => ({ api: { getDashboard: vi.fn() } }));
 

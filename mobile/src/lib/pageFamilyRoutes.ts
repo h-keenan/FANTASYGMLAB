@@ -6,7 +6,7 @@
  * get the tabs whose screen they can open (lib/leaguePlatform.ts ESPN_SUPPORTED_ROUTES), so a tab never opens onto
  * "Not available".
  */
-import { PAGE_TAB_FAMILIES, pageTabFamily, type PageTabDef, type PageTabFamilyKey } from './pageFamilies.ts';
+import { PAGE_TAB_FAMILIES, familyTabsFor, pageTabFamily, type PageTabDef, type PageTabFamilyKey } from './pageFamilies.ts';
 import { espnRouteSupported, isEspnLeagueId } from './leaguePlatform.ts';
 import type { TabIconName } from './tabIcons.ts';
 
@@ -50,13 +50,9 @@ export type FamilyTabOption = { key: string; label: string; glyph: TabIconName; 
 /** The strip's options for a league: all tabs for Sleeper, only openable ones for imported leagues. */
 export function familyTabOptions(family: PageTabFamilyKey, leagueId: string): FamilyTabOption[] {
   const imported = isEspnLeagueId(leagueId);
-  return pageTabFamily(family)
-    .tabs.filter((tab) => {
-      if (!imported) return true;
-      // The Trades host only has Trade Analyzer for imported leagues (Hub and Finder need Sleeper data).
-      if (family === 'trades') return tab.key === 'trade_analyzer';
-      return espnRouteSupported(familyRoute(tab, leagueId, '').name);
-    })
+  // Ideas and Finder are hidden for imported leagues by the one shared list (lib/pageFamilies.ts); the rest need a screen they can open.
+  return familyTabsFor(pageTabFamily(family), imported)
+    .filter((tab) => !imported || espnRouteSupported(familyRoute(tab, leagueId, '').name))
     .map((tab) => ({ key: tab.key, label: tab.label, glyph: tab.glyph as TabIconName, pro: tab.pro }));
 }
 

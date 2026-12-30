@@ -61,6 +61,7 @@ import { api, type DraftPickAsset, type LeagueIdpValuesResponse, type RankedPlay
 import {
   IDP_CONFIDENCE_LABEL,
   idpMethodNote,
+  idpRowSummary,
   idpRowsAsRankedPlayers,
   isIdpPositionFilter,
   playersPositionOptions,
@@ -252,6 +253,10 @@ function PlayerRankRow({
   // List layout: the shared inline-accordion player row (compact two-line row, one open at a time, swells into a tile).
   const extraFacts: PlayerFact[] = [];
   if (player.position && player.position_rank) extraFacts.push({ key: 'posrank', label: 'Pos rank', value: `${player.position}${player.position_rank}` });
+  // Defenders: the projected points ride the one meta line ("8.4 ppg"), the points over replacement open with the row, and the
+  // rank at his position is the value caption. The same on the web (lib/idpPresentation.ts idpRowSummary).
+  const idpSummary = idpConfidence ? idpRowSummary(player) : null;
+  if (idpSummary?.pointsOverReplacement) extraFacts.push({ key: 'idp_por', label: 'Pts vs repl', value: idpSummary.pointsOverReplacement });
   if (idpConfidence) extraFacts.push({ key: 'basis', label: 'Basis', value: IDP_CONFIDENCE_LABEL[idpConfidence] ?? idpConfidence });
   if (player.usage_trend) extraFacts.push({ key: 'usage', label: 'Usage', value: player.usage_trend.label ?? 'Trending' });
   if (sortFact) extraFacts.push(sortFact);
@@ -264,6 +269,8 @@ function PlayerRankRow({
         shortName
         value={player.score ?? null}
         ovr={idpConfidence ? null : player.overall_rating ?? null}
+        positionRank={idpConfidence ? player.position_rank ?? null : undefined}
+        ppg={idpSummary?.ppg ?? undefined}
         extraFacts={extraFacts}
         badges={injuryKind ? [{ kind: injuryKind, detail: injury.label }] : []}
         open={open}
@@ -437,7 +444,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
   const sortOptions = useMemo(() => buildPlayersSortOptions(filtered), [filtered]);
   const activeSortOption: PlayersSortOption = sortOptions.find((option) => option.key === sortKey) ?? sortOptions[0];
   const sortedPlayers = useMemo(
-    () => (activeSortOption.key === VALUE_SORT_KEY ? filtered : sortPlayers(filtered, activeSortOption.key, sortMode)),
+    () => sortPlayers(filtered, activeSortOption.key, sortMode),
     [filtered, activeSortOption.key, sortMode],
   );
   const lastIndex = sortedPlayers.length - 1;

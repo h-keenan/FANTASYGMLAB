@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   hasIdpValues,
   idpMethodNote,
+  idpRowSummary,
   idpRowsAsRankedPlayers,
   isIdpPositionFilter,
   playersPositionOptions,
@@ -86,4 +87,18 @@ test('trade pool: below-replacement defenders carry a null score, non-IDP is emp
   assert.deepEqual(idpTradePoolPlayers({ ok: true, idp: false, players: [] } as never), []);
   assert.deepEqual(tradePositionOptions(BASE, [{ position: 'QB' }]), BASE);
   assert.deepEqual(tradePositionOptions(BASE, pool), [...BASE, 'DL', 'LB', 'DB']);
+});
+
+test('each defender carries his rank among defenders, his rank at his position and his points', () => {
+  const rows = idpRowsAsRankedPlayers({
+    ...IDP,
+    players: [
+      { ...IDP.players[0], player_id: 'a', family: 'DL' as const, idp_rank: 1 },
+      { ...IDP.players[0], player_id: 'b', family: 'LB' as const, idp_rank: 2 },
+      { ...IDP.players[0], player_id: 'c', family: 'DL' as const, idp_rank: 3 },
+    ],
+  });
+  assert.deepEqual(rows.map((r) => [r.overall_rank, r.position_rank]), [[1, 1], [2, 1], [3, 2]]);
+  assert.deepEqual(idpRowSummary(rows[0]), { ppg: 15.54, pointsOverReplacement: '+53.0' });
+  assert.deepEqual(idpRowSummary({}), { ppg: null, pointsOverReplacement: null });
 });

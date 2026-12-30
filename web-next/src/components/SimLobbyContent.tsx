@@ -30,6 +30,7 @@ import {
   lobbyMembersShown,
   lobbyNormalizeCode,
   lobbyOpenSeatsLine,
+  lobbyGoneCopy,
   lobbyReasonMessage,
   lobbySeatsFilled,
   lobbySeatsLine,
@@ -349,7 +350,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   if (notFound) {
     return (
       <main className="page-shell">
-        <EmptyState title={notFound === "deleted" ? "This league was deleted" : "League not found"} subtitle={notFound === "deleted" ? "The host deleted this league, so it is gone for everyone." : lobbyReasonMessage("lobby_not_found")} actionLabel="Public leagues" onAction={() => router.push("/sim-lobby")} centered />
+        <EmptyState title={lobbyGoneCopy(notFound).title} subtitle={lobbyGoneCopy(notFound).subtitle} actionLabel="Public leagues" onAction={() => router.push("/sim-lobby")} centered />
       </main>
     );
   }
