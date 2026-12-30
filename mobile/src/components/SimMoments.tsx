@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { SimDraftPick } from '../lib/simGame';
 import { SIM_BANNER_FADE_MS, simNoticeAnnouncement, simNoticeStore, simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerRemainingMs, simBannerSwipedUp, simBoardRows, simMomentShortName, simPickBoardNote, simPickMomentGrade, simWeekStamp, type SimBannerNotice, type SimMomentTone } from '../lib/simMoments';
+import { bannerDrawnBy, bannerHosts, bannerTopOffset } from '../lib/simBannerHost';
 import { useReducedMotion } from '../lib/useMotion';
 import { useSimCelebrations } from '../lib/useSimCelebrationsNative';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -30,8 +31,17 @@ let bannerProps: BannerProps | null = null;
 const bannerListeners = new Set<() => void>();
 function publishBanner(next: BannerProps | null) {
   bannerProps = next;
+  if (next === null) pickHeight = null;
   bannerListeners.forEach((l) => l());
 }
+// The pick banner's measured height (it grows when expanded), so the notice banner sits under it instead of at a guessed offset.
+let pickHeight: number | null = null;
+function publishPickHeight(next: number | null) {
+  if (pickHeight === next) return;
+  pickHeight = next;
+  bannerListeners.forEach((l) => l());
+}
+
 const subscribeBanner = (l: () => void) => {
   bannerListeners.add(l);
   return () => {
@@ -52,17 +62,29 @@ export function SimPickBanner(props: BannerProps) {
   return null;
 }
 
-/** Mounted once at the app root: draws the banner the Sim draft published, if any. */
-export function SimPickBannerHost() {
+/**
+ * The banner layer: the draft-pick banner and the notice banner, drawn by exactly one surface (lib/simBannerHost.ts): the app root
+ * when no pop-up is shown, otherwise the topmost shown pop-up (SheetModal mounts one inside its Modal), so a banner is never hidden
+ * under a sheet or the recap story and never drawn twice.
+ */
+export function SimBannerLayer({ who }: { who: 'root' | string }) {
   const props = useSyncExternalStore(subscribeBanner, () => bannerProps, () => null);
-  return props ? <SimPickBannerCard {...props} /> : null;
-}
-
-/** Mounted once at the app root: draws the pinned notice banner (every Sim action notice and waiver result) from the shared store. */
-export function SimNoticeBannerHost() {
+  const heightNow = useSyncExternalStore(subscribeBanner, () => pickHeight, () => null);
   const queue = useSyncExternalStore(simNoticeStore.subscribe, simNoticeStore.get, () => simNoticeStore.get());
-  const pickUp = useSyncExternalStore(subscribeBanner, () => bannerProps !== null, () => false);
-  return queue.length ? <SimNoticeBannerCard queue={queue} onQueue={(next) => simNoticeStore.set(next)} belowPick={pickUp} /> : null;
+  const top = useSyncExternalStore(bannerHosts.subscribe, bannerHosts.top, () => null);
+  const insets = useSafeAreaInsets();
+  const [surfaceTop, setSurfaceTop] = useState(0);
+  const surface = useRef<View>(null);
+  const measure = () => surface.current?.measureInWindow((_x, y) => setSurfaceTop(y));
+  if (!bannerDrawnBy(top, who) || (!props && queue.length === 0)) return null;
+  const base = bannerTopOffset({ insetTop: insets.top, surfaceTop, gap: spacing.sm, pickHeight: null });
+  const noticeTop = bannerTopOffset({ insetTop: insets.top, surfaceTop, gap: spacing.sm, pickHeight: props ? heightNow : null });
+  return (
+    <View ref={surface} onLayout={measure} style={StyleSheet.absoluteFill} pointerEvents="box-none" testID={`banner-layer-${who === 'root' ? 'root' : 'modal'}`}>
+      {props ? <SimPickBannerCard {...props} top={base} /> : null}
+      {queue.length ? <SimNoticeBannerCard queue={queue} onQueue={(next) => simNoticeStore.set(next)} top={noticeTop} /> : null}
+    </View>
+  );
 }
 
 /**
@@ -71,9 +93,8 @@ export function SimNoticeBannerHost() {
  * region. `queue` is newest first with the "+N more" chip; X clears the visible one, swipe up all; it dismisses itself 6s after the
  * last notice arrived (paused while touched, never past 8s).
  */
-function SimNoticeBannerCard({ queue, onQueue, belowPick }: { queue: readonly SimBannerNotice[]; onQueue: (next: SimBannerNotice[]) => void; belowPick: boolean }) {
+function SimNoticeBannerCard({ queue, onQueue, top }: { queue: readonly SimBannerNotice[]; onQueue: (next: SimBannerNotice[]) => void; top: number }) {
   const { colors } = useThemeMode();
-  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const visible = queue[0] ?? null;
   const id = visible?.id ?? null;
@@ -151,7 +172,7 @@ function SimNoticeBannerCard({ queue, onQueue, belowPick }: { queue: readonly Si
   );
   const dismissVisible = () => onQueue(simBannerDismissVisible(queue));
   return (
-    <View style={[styles.bannerWrap, { top: insets.top + spacing.sm + (belowPick ? 96 : 0) }]} pointerEvents="box-none">
+    <View style={[styles.bannerWrap, { top }]} pointerEvents="box-none">
       <View style={[styles.banner, { borderColor: tint }]} testID="notice-banner" accessibilityLiveRegion="polite" role="status" {...swipe.panHandlers}>
         <Animated.View style={[styles.bannerRow, { opacity: fade }]}>
           {visible.onOpen ? (
@@ -196,12 +217,14 @@ function SimNoticeBannerCard({ queue, onQueue, belowPick }: { queue: readonly Si
   );
 }
 
-function SimPickBannerCard({ queue, board, onQueue }: BannerProps) {
+function SimPickBannerCard({ queue, board, onQueue, top }: BannerProps & { top: number }) {
   const { colors } = useThemeMode();
-  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const visible = queue[0] ?? null;
   const pickNo = visible?.pick_no ?? null;
+  useEffect(() => {
+    if (!visible) publishPickHeight(null);
+  }, [visible]);
   const [expanded, setExpanded] = useState(false);
   const [touched, setTouched] = useState(false);
   const shownAt = useRef<number | null>(null);
@@ -268,8 +291,8 @@ function SimPickBannerCard({ queue, board, onQueue }: BannerProps) {
   const more = simBannerMoreCount(queue.length);
   const rows = simBoardRows(board, visible, true);
   return (
-    <View style={[styles.bannerWrap, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
-      <View style={styles.banner} testID="pick-banner" accessibilityLiveRegion="polite" role="status" {...swipe.panHandlers}>
+    <View style={[styles.bannerWrap, { top }]} pointerEvents="box-none">
+      <View style={styles.banner} onLayout={(e: LayoutChangeEvent) => publishPickHeight(Math.round(e.nativeEvent.layout.height))} testID="pick-banner" accessibilityLiveRegion="polite" role="status" {...swipe.panHandlers}>
         <Animated.View style={[styles.bannerRow, { opacity: fade }]}>
           <Pressable
             onPress={() => setExpanded((v) => !v)}

@@ -16,6 +16,8 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { BACKDROP_FADE_MS, MOTION_MS, REDUCED_FADE_MS, SPRING } from '../lib/motion';
 import { createNestedLayerHost, type NestedLayerHost } from '../lib/nestedLayers';
 import { useOverlay } from '../lib/useOverlay';
+import { bannerHosts } from '../lib/simBannerHost';
+import { SimBannerLayer } from './SimMoments';
 import { DISMISS_FALLBACK_MS, nativeDismissals } from '../lib/nativeDismissals';
 import { SheetClosingContext } from './HoldWhileClosing';
 import { SHEET_PROFILE, SHEET_SCROLL_TOP_TOLERANCE_PX, classifySheetGesture, resolveSheetRelease, sheetDragPosition, type SheetGestureProfile } from '../lib/sheetGesture';
@@ -249,6 +251,12 @@ export function SheetModal({
     },
     [dismissId],
   );
+  // The Sim's banners draw inside the topmost shown pop-up (lib/simBannerHost.ts); the app root draws them when none is shown.
+  useEffect(() => {
+    if (nested || !visible) return undefined;
+    bannerHosts.register(layerId);
+    return () => bannerHosts.unregister(layerId);
+  }, [nested, visible, layerId]);
   // Held by an owner that dropped it, but nested: it is a layer of its host's Modal with no Modal (so no onDismiss) of its own, so it is gone at once.
   useEffect(() => {
     if (nested && hold?.closing) hold.dismissed();
@@ -288,6 +296,7 @@ export function SheetModal({
       <NestedLayerContext.Provider value={myHost}>
         <GestureHandlerRootView style={styles.root}>
           {children}
+          <SimBannerLayer who={layerId} />
           {layers.map((layer) => (
             <View key={layer.id} style={StyleSheet.absoluteFill} pointerEvents="box-none" testID="nested-layer">
               {layer.node as React.ReactNode}
