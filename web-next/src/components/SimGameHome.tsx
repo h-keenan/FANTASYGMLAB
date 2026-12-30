@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
@@ -11,6 +11,7 @@ import { SimGlyph } from "@/components/SimGlyph";
 import { SimMoreNote } from "@/components/SimMoreNote";
 import {
   SimByeCard,
+  SimClaimBusyContext,
   SimHotColdCard,
   SimInboxCard,
   SimInjuriesCard,
@@ -127,13 +128,23 @@ export function SimHomeTab({
     ),
   );
 
+  const claimLoading = useRef(false);
+  const [claimBusyId, setClaimBusyId] = useState<string | null>(null);
   async function claim(player: SimGamePlayer) {
+    if (claimLoading.current) return;
     let roster: SimGamePlayer[] = [];
     if (teamId) {
+      claimLoading.current = true;
+      setClaimBusyId(player.id);
       try {
         roster = (await api.getSimGameTeam(gameId, teamId)).players ?? [];
       } catch {
-        roster = [];
+        // A failed roster read is never an empty roster (that would claim with nobody to drop): stop here and let them click Claim again.
+        ctx.notify("Your roster did not load, so the claim is on hold. Click Claim to try again.", "danger");
+        return;
+      } finally {
+        claimLoading.current = false;
+        setClaimBusyId(null);
       }
     }
     setClaiming({ player, roster });
@@ -191,6 +202,7 @@ export function SimHomeTab({
   // league). Desktop keeps one two-column page: identity + game on the left, the league story + arc on the right.
   if (!wide) {
     return (
+      <SimClaimBusyContext.Provider value={claimBusyId}>
       <div className="flex flex-col gap-3" data-testid="sim-home">
         <SimRealismBanner ctx={ctx} />
         {heroNode}
@@ -216,9 +228,11 @@ export function SimHomeTab({
         {sheet}
         {arcSheet}
       </div>
+      </SimClaimBusyContext.Provider>
     );
   }
   return (
+    <SimClaimBusyContext.Provider value={claimBusyId}>
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start" data-testid="sim-home">
       <div className="flex flex-col gap-4">
         <SimRealismBanner ctx={ctx} />
@@ -244,6 +258,7 @@ export function SimHomeTab({
       {sheet}
       {arcSheet}
     </div>
+    </SimClaimBusyContext.Provider>
   );
 }
 

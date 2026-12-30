@@ -534,6 +534,10 @@ function CutdownStage({ off, ctx, onTrade, onTeam }: { off: SimOffseason; ctx: S
       ctx.notify(`Cut ${player.name}.`, "success");
       ctx.bump();
       await ctx.reloadGame();
+    } else {
+      // The failure itself was already announced; refetch so the list shows what the server really has.
+      ctx.bump();
+      await ctx.reloadGame();
     }
   }
 

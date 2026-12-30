@@ -16,7 +16,7 @@ import {
 import { SimFace, SimFeedList } from "@/components/SimHomeParts";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { ToneBadge } from "@/components/ToneBadge";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import {
   simMarginLine,
   simPlayoffStatusLabel,
@@ -56,10 +56,14 @@ function LinkButton({ children, onClick }: { children: React.ReactNode; onClick:
 }
 
 /** The one action under a player row: a claim, as a full-height button (the row above opens the player). */
+/** Which player's Claim is reading the roster right now (that button shows its busy state; set by the Home page). */
+export const SimClaimBusyContext = createContext<string | null>(null);
+
 function ClaimAction({ player, onClaim, variant = "secondary" }: { player: SimGamePlayer; onClaim: (p: SimGamePlayer) => void; variant?: "primary" | "secondary" }) {
+  const busyId = useContext(SimClaimBusyContext);
   return (
     <div className="flex justify-end px-4 pb-2">
-      <Button size="sm" variant={variant} onClick={() => onClaim(player)} aria-label={`Claim ${player.name}`}>{`Claim ${simRowName(player)}`}</Button>
+      <Button size="sm" variant={variant} loading={busyId === player.id} onClick={() => onClaim(player)} aria-label={`Claim ${player.name}`}>{`Claim ${simRowName(player)}`}</Button>
     </div>
   );
 }
