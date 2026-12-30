@@ -1713,9 +1713,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 /* Menu (Menu.tsx): a solid popover list under its trigger. */
 .ui-menu { position: relative; display: inline-flex; }
 .ui-menu-trigger { display: inline-flex; align-items: center; min-height: var(--touch-target-min); min-width: var(--touch-target-min); justify-content: center; background: transparent; border: 0; color: inherit; cursor: pointer; }
-.ui-menu-list { position: absolute; top: calc(100% + var(--space-xs)); z-index: 60; min-width: 12rem; display: flex; flex-direction: column; background: var(--color-surface-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
-.ui-menu-list[data-align="end"] { right: 0; }
-.ui-menu-list[data-align="start"] { left: 0; }
+.ui-menu-list { position: fixed; z-index: var(--z-overlay-menu, 80); min-width: 12rem; display: flex; flex-direction: column; background: var(--color-surface-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
 .ui-menu-item { display: flex; align-items: center; min-height: var(--touch-target-min); padding: var(--space-sm) var(--space-lg); color: var(--color-text-primary); font: inherit; font-size: var(--text-body); text-align: left; background: transparent; border: 0; border-bottom: var(--border-width-default) solid var(--color-border); cursor: pointer; }
 .ui-menu-item:last-child { border-bottom: 0; }
 .ui-menu-item[data-destructive="true"] { color: var(--color-danger); }
