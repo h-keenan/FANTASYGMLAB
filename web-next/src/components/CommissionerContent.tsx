@@ -3,7 +3,7 @@
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { PageTitle } from "@/components/PageTitle";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
@@ -437,12 +437,15 @@ export function CommissionerContent({ leagueId, leagueName, lens }: { leagueId: 
     };
   }, [leagueId]);
   // Changing it saves server-side and re-reads the integrity data for the new rule while the page stays up.
+  const latestSave = useRef(0);
   const setDraftOrder = (value: DraftOrderRule) => {
     const previous = saved;
+    const mine = ++latestSave.current;
     setSaved({ leagueId, rule: value });
     setSaveFailed(false);
     // A failed save must not leave the screen showing a rule the server never stored, and it says so.
     api.setDraftOrderRule(leagueId, value).catch(() => {
+      if (mine !== latestSave.current) return; // a newer choice took over: nothing on screen went back
       setSaved((current) => (current && current.leagueId === leagueId && current.rule === value ? previous : current));
       setSaveFailed(true);
     });

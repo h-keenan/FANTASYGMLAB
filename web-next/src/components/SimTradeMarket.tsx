@@ -7,6 +7,7 @@ import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SimTeamLink, simToneColor, type SimCtx } from "@/components/SimGameParts";
 import { ToneBadge } from "@/components/ToneBadge";
 import { api } from "@/lib/api";
+import { REFRESH_FAILED_TEXT } from "@/lib/loadState";
 import type { SimLeagueRosterTeam, SimTeamBlock } from "@/lib/simGame";
 import { simBestFits, simShoppers } from "@/lib/simHomeView";
 
@@ -53,9 +54,11 @@ export function SimTradeMarket({ ctx, teams, onOffer }: { ctx: SimCtx; teams: Si
   }, [blocks, teams]);
   const fits = useMemo(() => simBestFits(teams), [teams]);
   if (shoppers.length === 0 && fits.length === 0 && !blockFailed) return null;
+  // Say only what is true: a block read earlier stays up, roster needs stand in for one never read, or there is nothing to show.
+  const blockFailedText = blocks.length > 0 ? REFRESH_FAILED_TEXT : shoppers.length > 0 ? "Couldn't read the trade block. These chips come from the rosters." : "Couldn't read the trade block.";
   return (
     <div className="flex flex-col gap-3" data-testid="sim-trade-market">
-      {blockFailed ? <RefreshFailedStrip text="Couldn't read the trade block. These chips come from the rosters." onRetry={() => { setBlockFailed(false); setAttempt((n) => n + 1); }} testId="sim-block-read-failed" /> : null}
+      {blockFailed ? <RefreshFailedStrip text={blockFailedText} onRetry={() => { setBlockFailed(false); setAttempt((n) => n + 1); }} testId="sim-block-read-failed" /> : null}
       {shoppers.length > 0 ? (
         <section className="flex flex-col gap-2" aria-label="Who is shopping">
           <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>Who is shopping</span>

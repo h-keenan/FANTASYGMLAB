@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CommissionerContent } from "./CommissionerContent";
@@ -93,6 +93,19 @@ describe("CommissionerContent", () => {
     await screen.findByText("Tanker");
     fireEvent.click(screen.getByText("Worst record"));
     expect((await screen.findByTestId("draft-order-save-failed")).textContent).toMatch(/Couldn't save the draft order rule/);
+  });
+
+  it("a first save that fails after a newer choice was made neither reverts nor complains about it", async () => {
+    vi.mocked(api.getCommissionerIntegrity).mockResolvedValue(body());
+    let failFirst: (err: Error) => void = () => undefined;
+    vi.mocked(api.setDraftOrderRule).mockImplementationOnce(() => new Promise((_, reject) => { failFirst = reject; })).mockResolvedValue({ ok: true } as never);
+    render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
+    await screen.findByText("Tanker");
+    fireEvent.click(screen.getByText("Worst record"));
+    fireEvent.click(screen.getByText("Lottery"));
+    await act(async () => failFirst(new Error("offline")));
+    expect(screen.queryByTestId("draft-order-save-failed")).toBeNull();
+    expect(screen.getByText("Lottery").closest("[aria-pressed], [aria-checked], [aria-selected]")?.outerHTML).toMatch(/aria-(pressed|checked|selected)="true"/);
   });
 
   it("re-requests with the draft-order rule the commissioner picks", async () => {

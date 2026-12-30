@@ -1,5 +1,5 @@
 import TeamNameLink from '../components/TeamNameLink';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -87,12 +87,15 @@ export default function CommissionerScreen({ route, navigation }: Props) {
   const draftOrder: DraftOrderRule = ruleQuery.data ?? 'unknown';
   const [saveFailed, setSaveFailed] = useState(false);
   // Changing it saves server-side and re-keys the integrity read (a refetch with the new rule).
+  const latestSave = useRef(0);
   const setDraftOrder = (value: DraftOrderRule) => {
+    const mine = ++latestSave.current;
     const previous = queryClient.getQueryData<DraftOrderRule>(queryKeys.draftOrderRule(leagueId));
     setSaveFailed(false);
     queryClient.setQueryData(queryKeys.draftOrderRule(leagueId), value);
     // A failed save must not leave the screen showing a rule the server never stored.
     api.setDraftOrderRule(leagueId, value).catch(() => {
+      if (mine !== latestSave.current) return; // a newer choice took over: nothing on screen went back
       setSaveFailed(true);
       if (queryClient.getQueryData(queryKeys.draftOrderRule(leagueId)) === value) {
         queryClient.setQueryData(queryKeys.draftOrderRule(leagueId), previous ?? 'unknown');
