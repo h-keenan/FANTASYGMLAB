@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  lessonFinishAction,
   FRIEND_INVITE_SIZES,
   FRIEND_UNAVAILABLE,
   ageCheckBody,
@@ -147,4 +148,14 @@ test('the unavailable path: production answers friend_leagues_unavailable and no
   assert.deepEqual(myLeaguesFrom(null), []);
   assert.deepEqual(myLeaguesFrom({ ok: true, reason: '', leagues: [{ code: 'K7M2QX' } as never] }).length, 1);
   assert.deepEqual(myLeaguesFrom({ ok: true, reason: '' }), []);
+});
+
+test('finishing a lesson goes back to the home under it, else puts a home in its place', () => {
+  const home = { name: 'FriendLeagueHome', params: { code: 'ab12cd' } };
+  assert.equal(lessonFinishAction([home, { name: 'Lesson' }], 'AB12CD'), 'back');
+  assert.equal(lessonFinishAction([{ name: 'Home' }, home, { name: 'Lesson' }], 'ab12cd'), 'back');
+  assert.equal(lessonFinishAction([{ name: 'Home' }, { name: 'Lesson' }], 'ab12cd'), 'replace');
+  assert.equal(lessonFinishAction([{ name: 'FriendLeagueHome', params: { code: 'zzzzzz' } }, { name: 'Lesson' }], 'ab12cd'), 'replace');
+  // The lesson itself (last route) never counts as the home.
+  assert.equal(lessonFinishAction([{ name: 'FriendLeagueHome', params: { code: 'ab12cd' } }], 'ab12cd'), 'replace');
 });

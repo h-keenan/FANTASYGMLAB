@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { View } from 'react-native';
 
 import AppText from '../AppText';
@@ -43,6 +44,7 @@ export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft,
   const [done, setDone] = useState<string[]>([]);
   const [learnFailed, setLearnFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [gone, setGone] = useState<FriendGoneReason | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -55,33 +57,46 @@ export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft,
   }, []);
   const countdown = useMemo(() => draftCountdown(new Date()), []);
 
+  // One read of the league and the lesson progress. It runs on mount, on every return to this page (friends join, a lesson gets
+  // finished, practice state moves while it is behind another screen), on a pull, and on Retry. A refresh keeps what is on screen:
+  // a failed one adds a quiet strip with Try again instead of replacing the page.
+  const focused = useIsFocused();
+  const alive = useRef(true);
   useEffect(() => {
-    let cancelled = false;
-    api
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const load = useCallback(async () => {
+    const leagueRead = api
       .getFriendLeague(code)
       .then((res) => {
-        if (cancelled) return;
-        if (res.league) setLeague(res.league);
-        else if (friendsUnavailable(res) || res.reason === 'league_not_found' || res.reason === 'not_member') setGone(goneReason(res.reason));
-        else setError(friendReasonMessage(res.reason));
+        if (!alive.current) return;
+        if (res.league) {
+          setLeague(res.league);
+          setLoadError(null);
+        } else if (friendsUnavailable(res) || res.reason === 'league_not_found' || res.reason === 'not_member') setGone(goneReason(res.reason));
+        else setLoadError(friendReasonMessage(res.reason));
       })
-      .catch((e) => !cancelled && setError(failureText(e)));
-    api
+      .catch((e) => alive.current && setLoadError(failureText(e)));
+    const learnRead = api
       .getLearnProgress()
       .then((res) => {
-        if (cancelled) return;
+        if (!alive.current) return;
         // A failed read is not "no lessons done": keep what we had and say so, with Retry.
         if (res.ok) setDone(res.done ?? []);
         setLearnFailed(!res.ok);
       })
-      .catch(() => !cancelled && setLearnFailed(true));
-    return () => {
-      cancelled = true;
-    };
-  }, [code, attempt]);
+      .catch(() => alive.current && setLearnFailed(true));
+    await Promise.all([leagueRead, learnRead]);
+  }, [code]);
+  useEffect(() => {
+    if (focused) void load();
+  }, [focused, load, attempt]);
 
   if (gone) return <FriendLeagueGone reason={gone} onBack={onLeft} onOpenInvite={onJoin} />;
-  if (error && !league) return <FriendScroll><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></FriendScroll>;
+  if ((loadError || error) && !league) return <FriendScroll><ErrorState compact message={loadError ?? error ?? ''} onRetry={() => { setError(null); setLoadError(null); setAttempt((n) => n + 1); }} /></FriendScroll>;
   if (!league) return <FriendScroll><SkeletonCard /></FriendScroll>;
 
   const practice = async () => {
@@ -120,7 +135,8 @@ export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft,
 
   const first = league.members.slice(0, 4);
   return (
-    <FriendScroll>
+    <FriendScroll onRefresh={load}>
+      {loadError ? <RefreshFailedStrip onRetry={() => { setLoadError(null); setAttempt((n) => n + 1); }} testID="friend-home-refresh-failed" /> : null}
       <View style={styles.rowBetween}>
         <AppText style={[styles.pageTitle, styles.flex]} accessibilityRole="header">{league.name}</AppText>
         <PressableScale onPress={() => setOptions((v) => !v)} accessibilityRole="button" accessibilityLabel={MANAGE_TITLE} accessibilityState={{ expanded: options }} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} testID="league-menu">
