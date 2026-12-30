@@ -59,6 +59,22 @@ def classify_store_error(message: str) -> str:
 TRANSIENT_CODES = frozenset({"timeout", "http_5xx", "unreachable"})
 
 
+BUSY_MESSAGE = "The simulator is busy. Try again in a moment."
+TRANSIENT_CODES = frozenset({"timeout", "http_5xx", "unreachable", "log_inconsistent"})
+
+
+def raise_if_busy(exc: "SimStoreError") -> None:
+    """Storage that is down for a moment is not "not set up": answer 503 so a page says "try again" and reads again on its own.
+
+    The pages read ``sim_storage_unavailable`` as "this feature is switched off" (they hide, or say it is not open yet, and stop
+    reading), which is right for tables that are missing and wrong for a timeout or a 5xx that is gone a second later."""
+
+    if getattr(exc, "code", "") in TRANSIENT_CODES:
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=503, detail=BUSY_MESSAGE, headers={"Retry-After": "5"}) from None
+
+
 class SimStoreError(Exception):
     """Storage is unreachable or the sim_* tables are not set up.
 

@@ -105,7 +105,7 @@ from modules.sim.personas import PERSONAS
 from modules.sim.rng import WorldRng
 from modules.sim.names import clean_name
 from modules.sim.league_store import LeagueStore
-from modules.sim.store import SimStoreError
+from modules.sim.store import SimStoreError, raise_if_busy
 from modules.sim.team_roles import PROJ_CEIL, week_one_roles
 from modules.sim.team_roles import soft_ceiling as tr_soft_ceiling
 from modules.sim.types import FLEX_SLOTS, GAME_POSITIONS, POSITIONS, SimInputsError
@@ -1688,7 +1688,8 @@ def add_lobby_routes(
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             try:
                 return fn(*args, **kwargs)
-            except SimStoreError:
+            except SimStoreError as exc:
+                raise_if_busy(exc)
                 return lobby.reply("sim_storage_unavailable")
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from None

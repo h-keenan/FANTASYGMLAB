@@ -23,7 +23,7 @@ from modules.sim import league_reactions
 from modules.sim import league_results as results
 from modules.sim import league_views as views
 from modules.sim.league_store import GONE, NOT_READY, LeagueStore
-from modules.sim.store import SimStoreError
+from modules.sim.store import SimStoreError, raise_if_busy
 
 
 def _now() -> datetime:
@@ -47,7 +47,8 @@ def add_league_routes(
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             try:
                 return fn(*args, **kwargs)
-            except SimStoreError:
+            except SimStoreError as exc:
+                raise_if_busy(exc)
                 return core.reply("sim_storage_unavailable", message=NOT_READY)
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from None
@@ -130,6 +131,9 @@ def add_league_routes(
         private = row is not None and row.get("variant") == "private"  # a friend league is only ever shown to its members, one answer otherwise
         hidden = row is not None and row.get("variant") in ("private", "gauntlet")  # so is a Gauntlet pool
         if row is None or not inside and (row["status"] != "open" or hidden):
+            out = next((m for m in members if str(m["user_id"]) == uid and m.get("status") in GONE), None) if private else None
+            if out is not None:  # somebody the commissioner removed (or handed to an AI GM) is told so, not "not found"
+                return commissioner.say("removed_from_league" if out.get("status") == "removed" else "left_league")
             return core.reply("league_not_found")
         if row["status"] in ("open", "cancelled"):
             extras = {"friend": friend_league.league_extras(row, members, uid, s)} if private else {}

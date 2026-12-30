@@ -54,6 +54,7 @@ MESSAGES = {
     "seat_taken": "Someone else took that seat first.",
     "no_open_seats": "This league has no open seat.",
     "removed_from_league": "You were removed from this league. The commissioner can invite you back.",
+    "left_league": "You are not in this league now. An AI GM runs your old team.",
     "not_active_member": "That person is not an active manager in this league.",
     "cannot_transfer_self": "You are already the commissioner.",
     "commissioner_unavailable": "Commissioner tools are not set up yet.",

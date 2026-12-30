@@ -16,7 +16,7 @@ from typing import Any, Callable
 from fastapi import APIRouter, Body, Depends, HTTPException
 
 from modules.sim import daily_play as play
-from modules.sim.store import SimStoreError
+from modules.sim.store import SimStoreError, raise_if_busy
 
 
 def add_daily_routes(router: APIRouter, *, require_user: Callable[..., dict[str, Any]], ctx_factory: Callable[[], play.DailyCtx]) -> None:
@@ -25,7 +25,8 @@ def add_daily_routes(router: APIRouter, *, require_user: Callable[..., dict[str,
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             try:
                 return fn(*args, **kwargs)
-            except SimStoreError:
+            except SimStoreError as exc:
+                raise_if_busy(exc)
                 return play.unavailable()
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from None
