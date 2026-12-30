@@ -477,3 +477,26 @@ Ranked by supported out-of-sample gain, then breadth, then risk. "OOS" = 2024-25
 `REPLAY_REPO=<repo> REPLAY_DATA=<dir with nv/ and dp/> REPLAY_OUT=<dir> python docs/audits/historical-replay/code/<script>`:
 `ideas_run.py --variant base --seasons 2021 --sizes 12,10,14` (one process per season), `grades_run.py --variant base --per-league 200`, `pick_cal.py`, `leak_check.py`, `analyze_grades.py`, `analyze_ideas.py [tune <variants>]`, `make_charts.py <dir>`.
 Variants: `ceiling:0.15`, `budget:0`, `handshakes:off`, `roles:off` (ideas); `floor:0.3`, `redund:qb:0.5`, `pick1e:4800`, `pickall:0.85`, `age:old:0.85`, `age:rb:0.8` (grades). Seeds are fixed, so the same leagues and trades regenerate.
+
+## 9. Addendum 2026-12-30: does the served Hub order hold up when picks are priced? (result: keep the current order)
+
+Question: the Hub order uses `market_edge`, which counts players only, so a pick given up or received is neither a cost nor a credit. Does ordering by that edge only when the read is complete (candidate B) beat the current order (A)?
+
+* Candidates (fixed before the full run): **A** current main; **B** edge counts only when `market_edge_complete`, otherwise neutral with `trade_gain` as the late tie-break; **C** no market edge (`DYNASTYGM_HUB_EDGE_ORDER_V1=0`). Each is the real `order_trade_hub_visible_ideas` applied to each team's 8 replay ideas, top 3 taken (diversity step uses player ids and partner names rebuilt from the idea rows).
+* Data and run: public nflverse and DynastyProcess inputs rebuilt (DynastyProcess commit nearest before each date), branch code, seed 11, 10/12/14-team leagues, 3 formats, 3 dates, 2021-25: 12,700 ideas, 1,610 team-dates (967 in 2021-23 as development, 643 in 2024-25 as holdout). Code: `code/hub_order_candidates.py`; summary: `results/hub_order_candidates.csv` (levels, paired differences, 95% bootstrap over team-dates, share of boards whose top 3 differs).
+* Metrics per served top-3 idea, user side: rest-of-season lineup points (`u_ros`); one-year-later whole-package value change (`u_valchg1`: end-state value received minus sent, picks priced as the rookie they became, minus the start value with picks at the DynastyProcess pick value of that date). The value metric is 2021-24 only (no +1y snapshot for 2025), so the holdout value rows are 2024 only.
+* Reproduction of the published ordering result (idea_rank top 3 vs market-value delta top 3, ROS points per idea): holdout **+5.8 (95% +3.7 to +7.9)** vs published +5.2; development on the 2026-11 pinned engine **+3.8 (+2.3 to +5.3)** vs published +5.1 (+3.7 to +6.4). On today's engine the development figure is +1.4 (-0.1 to +3.3): the engine's own list order improved since the pinned commit, which shrinks the gap that comparison measures. Reproduces within reason; that comparison is not A vs B.
+
+| B minus A | period | n team-dates | ROS lineup pts (95%) | value change +1y (95%) |
+|---|---|---|---|---|
+| all | development | 967 | -3.4 (-4.6 to -2.2) | +14 (-18 to +45) |
+| all | holdout | 643 | -3.2 (-4.7 to -1.8) | +41 (-3 to +88) |
+| contenders | development | 363 | -2.3 (-4.3 to -0.3) | -21 (-75 to +32) |
+| contenders | holdout | 246 | -2.3 (-4.5 to 0.0) | +56 (-19 to +139) |
+| rebuilders | development | 297 | -3.0 (-4.9 to -1.3) | +30 (-22 to +86) |
+| rebuilders | holdout | 188 | -2.4 (-4.6 to -0.4) | +50 (-13 to +114) |
+
+C minus A is also negative on lineup points (all: -3.0 development, -1.8 holdout; contenders -3.5 and -2.1). B's top 3 differs from A's on 58% (development) and 56% (holdout) of boards; 99% of boards carry at least one pick idea, so there are almost no players-only boards to split on (split by "A's top 3 holds a pick idea" is in the CSV).
+
+* **Decision rule applied: keep A.** B costs contenders lineup points in both periods (intervals exclude zero in development, touch zero in holdout) and gives rebuilders no value gain outside the noise (+30 and +50, intervals span zero). C is no better. Leaving the order alone is the result. The order code change was reverted on this branch; nothing else in the Hub changes.
+* Limits: synthetic leagues and static-roster hindsight lineups; the value metric has 322 to 600 usable team-dates because rookies for late picks are not yet known; only B as specified was tested, no thresholds were tuned. A posture-dependent rule is not supported by this evidence (no posture shows a gain outside the noise).

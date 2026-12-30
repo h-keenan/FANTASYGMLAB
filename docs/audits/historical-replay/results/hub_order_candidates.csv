@@ -1,0 +1,289 @@
+period,posture,boards,metric,cand,kind,mean,lo,hi,n
+dev 2021-23,contender,A top 3 players only,u_ros,A,level,10.474,1.793,19.838,46
+dev 2021-23,contender,A top 3 players only,u_ros,B,level,7.952,-0.485,16.894,46
+dev 2021-23,contender,A top 3 players only,u_ros,C,level,4.355,-2.64,11.557,46
+dev 2021-23,contender,A top 3 players only,u_ros,B-A,paired,-2.521,-5.169,-0.157,46
+dev 2021-23,contender,A top 3 players only,u_ros,C-A,paired,-6.118,-11.723,-1.134,46
+dev 2021-23,contender,A top 3 players only,u_valchg1,A,level,148.083,-30.52,338.394,46
+dev 2021-23,contender,A top 3 players only,u_valchg1,B,level,88.008,-103.444,282.828,46
+dev 2021-23,contender,A top 3 players only,u_valchg1,C,level,84.894,-105.928,267.148,46
+dev 2021-23,contender,A top 3 players only,u_valchg1,B-A,paired,-60.076,-183.82,44.867,46
+dev 2021-23,contender,A top 3 players only,u_valchg1,C-A,paired,-63.189,-199.783,72.03,46
+dev 2021-23,contender,A top 3 players only,share_top3_differs,B vs A,share,0.196,,,46
+dev 2021-23,contender,A top 3 players only,share_top3_differs,C vs A,share,0.63,,,46
+dev 2021-23,contender,A top 3 includes a pick idea,u_ros,A,level,12.835,9.053,16.74,317
+dev 2021-23,contender,A top 3 includes a pick idea,u_ros,B,level,10.527,6.805,14.241,317
+dev 2021-23,contender,A top 3 includes a pick idea,u_ros,C,level,9.769,5.922,13.769,317
+dev 2021-23,contender,A top 3 includes a pick idea,u_ros,B-A,paired,-2.309,-4.654,-0.067,317
+dev 2021-23,contender,A top 3 includes a pick idea,u_ros,C-A,paired,-3.067,-5.526,-0.69,317
+dev 2021-23,contender,A top 3 includes a pick idea,u_valchg1,A,level,-111.212,-211.76,-4.101,317
+dev 2021-23,contender,A top 3 includes a pick idea,u_valchg1,B,level,-126.953,-225.213,-25.648,317
+dev 2021-23,contender,A top 3 includes a pick idea,u_valchg1,C,level,-138.895,-234.592,-38.256,317
+dev 2021-23,contender,A top 3 includes a pick idea,u_valchg1,B-A,paired,-15.741,-75.531,43.667,317
+dev 2021-23,contender,A top 3 includes a pick idea,u_valchg1,C-A,paired,-27.684,-94.872,35.904,317
+dev 2021-23,contender,A top 3 includes a pick idea,share_top3_differs,B vs A,share,0.662,,,317
+dev 2021-23,contender,A top 3 includes a pick idea,share_top3_differs,C vs A,share,0.795,,,317
+dev 2021-23,contender,all boards,u_ros,A,level,12.536,8.93,15.879,363
+dev 2021-23,contender,all boards,u_ros,B,level,10.201,6.816,13.445,363
+dev 2021-23,contender,all boards,u_ros,C,level,9.083,5.642,12.283,363
+dev 2021-23,contender,all boards,u_ros,B-A,paired,-2.336,-4.268,-0.312,363
+dev 2021-23,contender,all boards,u_ros,C-A,paired,-3.453,-5.754,-1.276,363
+dev 2021-23,contender,all boards,u_valchg1,A,level,-78.354,-172.979,11.8,363
+dev 2021-23,contender,all boards,u_valchg1,B,level,-99.713,-191.159,-10.679,363
+dev 2021-23,contender,all boards,u_valchg1,C,level,-110.536,-198.237,-23.022,363
+dev 2021-23,contender,all boards,u_valchg1,B-A,paired,-21.359,-74.77,32.003,363
+dev 2021-23,contender,all boards,u_valchg1,C-A,paired,-32.183,-90.94,25.959,363
+dev 2021-23,contender,all boards,share_top3_differs,B vs A,share,0.603,,,363
+dev 2021-23,contender,all boards,share_top3_differs,C vs A,share,0.774,,,363
+dev 2021-23,rebuilder,A top 3 players only,u_ros,A,level,7.333,0.221,14.928,115
+dev 2021-23,rebuilder,A top 3 players only,u_ros,B,level,3.344,-4.397,11.273,115
+dev 2021-23,rebuilder,A top 3 players only,u_ros,C,level,-0.259,-7.802,7.825,115
+dev 2021-23,rebuilder,A top 3 players only,u_ros,B-A,paired,-3.989,-7.211,-0.836,115
+dev 2021-23,rebuilder,A top 3 players only,u_ros,C-A,paired,-7.592,-11.308,-4.025,115
+dev 2021-23,rebuilder,A top 3 players only,u_valchg1,A,level,26.925,-165.746,223.167,115
+dev 2021-23,rebuilder,A top 3 players only,u_valchg1,B,level,21.495,-177.079,229.317,115
+dev 2021-23,rebuilder,A top 3 players only,u_valchg1,C,level,54.615,-145.154,253.664,115
+dev 2021-23,rebuilder,A top 3 players only,u_valchg1,B-A,paired,-5.43,-55.767,40.397,115
+dev 2021-23,rebuilder,A top 3 players only,u_valchg1,C-A,paired,27.69,-50.073,104.118,115
+dev 2021-23,rebuilder,A top 3 players only,share_top3_differs,B vs A,share,0.235,,,115
+dev 2021-23,rebuilder,A top 3 players only,share_top3_differs,C vs A,share,0.774,,,115
+dev 2021-23,rebuilder,A top 3 includes a pick idea,u_ros,A,level,-8.76,-13.269,-3.966,182
+dev 2021-23,rebuilder,A top 3 includes a pick idea,u_ros,B,level,-11.2,-15.805,-6.369,182
+dev 2021-23,rebuilder,A top 3 includes a pick idea,u_ros,C,level,-8.054,-12.561,-2.897,182
+dev 2021-23,rebuilder,A top 3 includes a pick idea,u_ros,B-A,paired,-2.44,-4.611,-0.445,182
+dev 2021-23,rebuilder,A top 3 includes a pick idea,u_ros,C-A,paired,0.706,-2.004,3.515,182
+dev 2021-23,rebuilder,A top 3 includes a pick idea,u_valchg1,A,level,199.996,64.718,336.029,182
+dev 2021-23,rebuilder,A top 3 includes a pick idea,u_valchg1,B,level,252.834,131.27,384.594,182
+dev 2021-23,rebuilder,A top 3 includes a pick idea,u_valchg1,C,level,120.323,1.427,245.145,182
+dev 2021-23,rebuilder,A top 3 includes a pick idea,u_valchg1,B-A,paired,52.838,-21.13,134.762,182
+dev 2021-23,rebuilder,A top 3 includes a pick idea,u_valchg1,C-A,paired,-79.672,-163.791,6.524,182
+dev 2021-23,rebuilder,A top 3 includes a pick idea,share_top3_differs,B vs A,share,0.571,,,182
+dev 2021-23,rebuilder,A top 3 includes a pick idea,share_top3_differs,C vs A,share,0.824,,,182
+dev 2021-23,rebuilder,all boards,u_ros,A,level,-2.529,-6.678,1.35,297
+dev 2021-23,rebuilder,all boards,u_ros,B,level,-5.568,-9.943,-1.433,297
+dev 2021-23,rebuilder,all boards,u_ros,C,level,-5.036,-9.419,-0.832,297
+dev 2021-23,rebuilder,all boards,u_ros,B-A,paired,-3.039,-4.855,-1.289,297
+dev 2021-23,rebuilder,all boards,u_ros,C-A,paired,-2.507,-4.831,-0.354,297
+dev 2021-23,rebuilder,all boards,u_valchg1,A,level,132.982,19.329,244.545,297
+dev 2021-23,rebuilder,all boards,u_valchg1,B,level,163.258,49.128,275.824,297
+dev 2021-23,rebuilder,all boards,u_valchg1,C,level,94.881,-17.038,205.522,297
+dev 2021-23,rebuilder,all boards,u_valchg1,B-A,paired,30.276,-22.244,85.593,297
+dev 2021-23,rebuilder,all boards,u_valchg1,C-A,paired,-38.101,-97.81,23.046,297
+dev 2021-23,rebuilder,all boards,share_top3_differs,B vs A,share,0.441,,,297
+dev 2021-23,rebuilder,all boards,share_top3_differs,C vs A,share,0.805,,,297
+dev 2021-23,retool,A top 3 players only,u_ros,A,level,0.089,-5.416,5.805,62
+dev 2021-23,retool,A top 3 players only,u_ros,B,level,-1.855,-7.866,4.28,62
+dev 2021-23,retool,A top 3 players only,u_ros,C,level,-1.716,-7.877,4.843,62
+dev 2021-23,retool,A top 3 players only,u_ros,B-A,paired,-1.945,-4.885,0.866,62
+dev 2021-23,retool,A top 3 players only,u_ros,C-A,paired,-1.805,-5.248,1.492,62
+dev 2021-23,retool,A top 3 players only,u_valchg1,A,level,-156.823,-349.332,25.307,62
+dev 2021-23,retool,A top 3 players only,u_valchg1,B,level,-133.554,-332.46,59.014,62
+dev 2021-23,retool,A top 3 players only,u_valchg1,C,level,-150.573,-346.407,41.936,62
+dev 2021-23,retool,A top 3 players only,u_valchg1,B-A,paired,23.269,-50.951,105.529,62
+dev 2021-23,retool,A top 3 players only,u_valchg1,C-A,paired,6.25,-86.844,101.652,62
+dev 2021-23,retool,A top 3 players only,share_top3_differs,B vs A,share,0.306,,,62
+dev 2021-23,retool,A top 3 players only,share_top3_differs,C vs A,share,0.774,,,62
+dev 2021-23,retool,A top 3 includes a pick idea,u_ros,A,level,6.248,1.715,10.938,245
+dev 2021-23,retool,A top 3 includes a pick idea,u_ros,B,level,0.514,-3.45,4.882,245
+dev 2021-23,retool,A top 3 includes a pick idea,u_ros,C,level,3.13,-1.075,7.933,245
+dev 2021-23,retool,A top 3 includes a pick idea,u_ros,B-A,paired,-5.734,-8.706,-2.803,245
+dev 2021-23,retool,A top 3 includes a pick idea,u_ros,C-A,paired,-3.118,-6.1,-0.329,245
+dev 2021-23,retool,A top 3 includes a pick idea,u_valchg1,A,level,-67.657,-172.063,39.746,245
+dev 2021-23,retool,A top 3 includes a pick idea,u_valchg1,B,level,-25.164,-130.99,79.345,245
+dev 2021-23,retool,A top 3 includes a pick idea,u_valchg1,C,level,-65.166,-172.271,42.984,245
+dev 2021-23,retool,A top 3 includes a pick idea,u_valchg1,B-A,paired,42.492,-23.302,114.159,245
+dev 2021-23,retool,A top 3 includes a pick idea,u_valchg1,C-A,paired,2.491,-67.051,72.723,245
+dev 2021-23,retool,A top 3 includes a pick idea,share_top3_differs,B vs A,share,0.792,,,245
+dev 2021-23,retool,A top 3 includes a pick idea,share_top3_differs,C vs A,share,0.922,,,245
+dev 2021-23,retool,all boards,u_ros,A,level,5.004,1.492,8.811,307
+dev 2021-23,retool,all boards,u_ros,B,level,0.035,-3.507,3.453,307
+dev 2021-23,retool,all boards,u_ros,C,level,2.151,-1.586,5.997,307
+dev 2021-23,retool,all boards,u_ros,B-A,paired,-4.969,-7.304,-2.758,307
+dev 2021-23,retool,all boards,u_ros,C-A,paired,-2.853,-5.227,-0.549,307
+dev 2021-23,retool,all boards,u_valchg1,A,level,-85.664,-177.19,12.771,307
+dev 2021-23,retool,all boards,u_valchg1,B,level,-47.054,-140.209,43.699,307
+dev 2021-23,retool,all boards,u_valchg1,C,level,-82.414,-172.633,14.932,307
+dev 2021-23,retool,all boards,u_valchg1,B-A,paired,38.61,-21.139,95.541,307
+dev 2021-23,retool,all boards,u_valchg1,C-A,paired,3.25,-56.277,63.932,307
+dev 2021-23,retool,all boards,share_top3_differs,B vs A,share,0.694,,,307
+dev 2021-23,retool,all boards,share_top3_differs,C vs A,share,0.893,,,307
+dev 2021-23,all,A top 3 players only,u_ros,A,level,5.967,1.31,10.339,223
+dev 2021-23,all,A top 3 players only,u_ros,B,level,2.849,-1.757,7.35,223
+dev 2021-23,all,A top 3 players only,u_ros,C,level,0.288,-4.466,5.014,223
+dev 2021-23,all,A top 3 players only,u_ros,B-A,paired,-3.118,-5.122,-1.299,223
+dev 2021-23,all,A top 3 players only,u_ros,C-A,paired,-5.679,-8.031,-3.386,223
+dev 2021-23,all,A top 3 players only,u_valchg1,A,level,0.83,-129.516,125.602,223
+dev 2021-23,all,A top 3 players only,u_valchg1,B,level,-7.893,-138.947,121.784,223
+dev 2021-23,all,A top 3 players only,u_valchg1,C,level,3.813,-119.572,129.855,223
+dev 2021-23,all,A top 3 players only,u_valchg1,B-A,paired,-8.723,-51.571,32.584,223
+dev 2021-23,all,A top 3 players only,u_valchg1,C-A,paired,2.983,-57.293,60.384,223
+dev 2021-23,all,A top 3 players only,share_top3_differs,B vs A,share,0.247,,,223
+dev 2021-23,all,A top 3 players only,share_top3_differs,C vs A,share,0.744,,,223
+dev 2021-23,all,A top 3 includes a pick idea,u_ros,A,level,5.383,2.878,7.821,744
+dev 2021-23,all,A top 3 includes a pick idea,u_ros,B,level,1.915,-0.651,4.325,744
+dev 2021-23,all,A top 3 includes a pick idea,u_ros,C,level,3.223,0.755,5.788,744
+dev 2021-23,all,A top 3 includes a pick idea,u_ros,B-A,paired,-3.469,-4.93,-1.993,744
+dev 2021-23,all,A top 3 includes a pick idea,u_ros,C-A,paired,-2.161,-3.716,-0.506,744
+dev 2021-23,all,A top 3 includes a pick idea,u_valchg1,A,level,-20.74,-84.014,45.049,744
+dev 2021-23,all,A top 3 includes a pick idea,u_valchg1,B,level,-0.529,-61.918,66.929,744
+dev 2021-23,all,A top 3 includes a pick idea,u_valchg1,C,level,-51.205,-112.502,9.449,744
+dev 2021-23,all,A top 3 includes a pick idea,u_valchg1,B-A,paired,20.211,-17.861,58.544,744
+dev 2021-23,all,A top 3 includes a pick idea,u_valchg1,C-A,paired,-30.465,-71.787,11.102,744
+dev 2021-23,all,A top 3 includes a pick idea,share_top3_differs,B vs A,share,0.683,,,744
+dev 2021-23,all,A top 3 includes a pick idea,share_top3_differs,C vs A,share,0.844,,,744
+dev 2021-23,all,all boards,u_ros,A,level,5.518,3.443,7.808,967
+dev 2021-23,all,all boards,u_ros,B,level,2.13,0.007,4.412,967
+dev 2021-23,all,all boards,u_ros,C,level,2.546,0.337,4.879,967
+dev 2021-23,all,all boards,u_ros,B-A,paired,-3.388,-4.572,-2.208,967
+dev 2021-23,all,all boards,u_ros,C-A,paired,-2.972,-4.337,-1.656,967
+dev 2021-23,all,all boards,u_valchg1,A,level,-15.766,-74.648,41.839,967
+dev 2021-23,all,all boards,u_valchg1,B,level,-2.227,-61.532,52.202,967
+dev 2021-23,all,all boards,u_valchg1,C,level,-38.517,-95.394,16.467,967
+dev 2021-23,all,all boards,u_valchg1,B-A,paired,13.539,-17.75,45.096,967
+dev 2021-23,all,all boards,u_valchg1,C-A,paired,-22.751,-55.999,12.376,967
+dev 2021-23,all,all boards,share_top3_differs,B vs A,share,0.582,,,967
+dev 2021-23,all,all boards,share_top3_differs,C vs A,share,0.821,,,967
+holdout 2024-25,contender,A top 3 players only,u_ros,A,level,9.904,2.377,17.077,42
+holdout 2024-25,contender,A top 3 players only,u_ros,B,level,6.95,-1.667,14.96,42
+holdout 2024-25,contender,A top 3 players only,u_ros,C,level,7.068,0.224,14.269,42
+holdout 2024-25,contender,A top 3 players only,u_ros,B-A,paired,-2.954,-6.482,-0.245,42
+holdout 2024-25,contender,A top 3 players only,u_ros,C-A,paired,-2.837,-6.59,0.324,42
+holdout 2024-25,contender,A top 3 players only,u_valchg1,A,level,6.351,-215.053,232.406,19
+holdout 2024-25,contender,A top 3 players only,u_valchg1,B,level,-40.389,-323.553,212.995,19
+holdout 2024-25,contender,A top 3 players only,u_valchg1,C,level,-146.564,-408.154,97.25,19
+holdout 2024-25,contender,A top 3 players only,u_valchg1,B-A,paired,-46.74,-146.806,6.356,19
+holdout 2024-25,contender,A top 3 players only,u_valchg1,C-A,paired,-152.915,-319.628,-17.239,19
+holdout 2024-25,contender,A top 3 players only,share_top3_differs,B vs A,share,0.167,,,42
+holdout 2024-25,contender,A top 3 players only,share_top3_differs,C vs A,share,0.548,,,42
+holdout 2024-25,contender,A top 3 includes a pick idea,u_ros,A,level,12.024,6.554,17.653,204
+holdout 2024-25,contender,A top 3 includes a pick idea,u_ros,B,level,9.828,4.609,14.98,204
+holdout 2024-25,contender,A top 3 includes a pick idea,u_ros,C,level,10.116,5.334,14.997,204
+holdout 2024-25,contender,A top 3 includes a pick idea,u_ros,B-A,paired,-2.196,-4.865,0.296,204
+holdout 2024-25,contender,A top 3 includes a pick idea,u_ros,C-A,paired,-1.908,-5.231,1.102,204
+holdout 2024-25,contender,A top 3 includes a pick idea,u_valchg1,A,level,-247.625,-398.065,-97.092,102
+holdout 2024-25,contender,A top 3 includes a pick idea,u_valchg1,B,level,-172.558,-325.192,-19.098,102
+holdout 2024-25,contender,A top 3 includes a pick idea,u_valchg1,C,level,-178.903,-336.475,-23.828,102
+holdout 2024-25,contender,A top 3 includes a pick idea,u_valchg1,B-A,paired,75.067,-14.075,177.228,102
+holdout 2024-25,contender,A top 3 includes a pick idea,u_valchg1,C-A,paired,68.722,-39.12,179.596,102
+holdout 2024-25,contender,A top 3 includes a pick idea,share_top3_differs,B vs A,share,0.652,,,204
+holdout 2024-25,contender,A top 3 includes a pick idea,share_top3_differs,C vs A,share,0.784,,,204
+holdout 2024-25,contender,all boards,u_ros,A,level,11.662,6.9,16.637,246
+holdout 2024-25,contender,all boards,u_ros,B,level,9.337,4.81,14.001,246
+holdout 2024-25,contender,all boards,u_ros,C,level,9.595,5.355,13.996,246
+holdout 2024-25,contender,all boards,u_ros,B-A,paired,-2.326,-4.515,-0.035,246
+holdout 2024-25,contender,all boards,u_ros,C-A,paired,-2.067,-4.81,0.63,246
+holdout 2024-25,contender,all boards,u_valchg1,A,level,-207.745,-336.274,-78.882,121
+holdout 2024-25,contender,all boards,u_valchg1,B,level,-151.804,-290.837,-14.467,121
+holdout 2024-25,contender,all boards,u_valchg1,C,level,-173.825,-308.624,-35.478,121
+holdout 2024-25,contender,all boards,u_valchg1,B-A,paired,55.941,-18.997,138.897,121
+holdout 2024-25,contender,all boards,u_valchg1,C-A,paired,33.919,-64.403,134.692,121
+holdout 2024-25,contender,all boards,share_top3_differs,B vs A,share,0.569,,,246
+holdout 2024-25,contender,all boards,share_top3_differs,C vs A,share,0.744,,,246
+holdout 2024-25,rebuilder,A top 3 players only,u_ros,A,level,6.566,-0.733,14.204,86
+holdout 2024-25,rebuilder,A top 3 players only,u_ros,B,level,5.809,-2.059,13.158,86
+holdout 2024-25,rebuilder,A top 3 players only,u_ros,C,level,6.069,-1.228,13.309,86
+holdout 2024-25,rebuilder,A top 3 players only,u_ros,B-A,paired,-0.757,-3.601,2.027,86
+holdout 2024-25,rebuilder,A top 3 players only,u_ros,C-A,paired,-0.498,-3.027,2.142,86
+holdout 2024-25,rebuilder,A top 3 players only,u_valchg1,A,level,10.69,-253.02,251.235,42
+holdout 2024-25,rebuilder,A top 3 players only,u_valchg1,B,level,93.618,-178.573,350.951,42
+holdout 2024-25,rebuilder,A top 3 players only,u_valchg1,C,level,122.296,-126.427,337.974,42
+holdout 2024-25,rebuilder,A top 3 players only,u_valchg1,B-A,paired,82.928,10.221,163.643,42
+holdout 2024-25,rebuilder,A top 3 players only,u_valchg1,C-A,paired,111.606,-0.414,242.914,42
+holdout 2024-25,rebuilder,A top 3 players only,share_top3_differs,B vs A,share,0.221,,,86
+holdout 2024-25,rebuilder,A top 3 players only,share_top3_differs,C vs A,share,0.721,,,86
+holdout 2024-25,rebuilder,A top 3 includes a pick idea,u_ros,A,level,-9.142,-15.764,-3.167,102
+holdout 2024-25,rebuilder,A top 3 includes a pick idea,u_ros,B,level,-13.004,-20.156,-6.724,102
+holdout 2024-25,rebuilder,A top 3 includes a pick idea,u_ros,C,level,-9.116,-15.016,-3.709,102
+holdout 2024-25,rebuilder,A top 3 includes a pick idea,u_ros,B-A,paired,-3.863,-7.143,-1.059,102
+holdout 2024-25,rebuilder,A top 3 includes a pick idea,u_ros,C-A,paired,0.026,-4.175,4.08,102
+holdout 2024-25,rebuilder,A top 3 includes a pick idea,u_valchg1,A,level,113.984,-92.631,316.271,51
+holdout 2024-25,rebuilder,A top 3 includes a pick idea,u_valchg1,B,level,136.24,-62.681,342.087,51
+holdout 2024-25,rebuilder,A top 3 includes a pick idea,u_valchg1,C,level,132.155,-77.561,341.86,51
+holdout 2024-25,rebuilder,A top 3 includes a pick idea,u_valchg1,B-A,paired,22.256,-71.94,118.937,51
+holdout 2024-25,rebuilder,A top 3 includes a pick idea,u_valchg1,C-A,paired,18.171,-131.637,177.258,51
+holdout 2024-25,rebuilder,A top 3 includes a pick idea,share_top3_differs,B vs A,share,0.647,,,102
+holdout 2024-25,rebuilder,A top 3 includes a pick idea,share_top3_differs,C vs A,share,0.765,,,102
+holdout 2024-25,rebuilder,all boards,u_ros,A,level,-1.956,-6.866,3.096,188
+holdout 2024-25,rebuilder,all boards,u_ros,B,level,-4.398,-9.53,0.815,188
+holdout 2024-25,rebuilder,all boards,u_ros,C,level,-2.17,-6.708,2.32,188
+holdout 2024-25,rebuilder,all boards,u_ros,B-A,paired,-2.442,-4.627,-0.359,188
+holdout 2024-25,rebuilder,all boards,u_ros,C-A,paired,-0.214,-2.738,2.385,188
+holdout 2024-25,rebuilder,all boards,u_valchg1,A,level,67.335,-87.587,221.142,93
+holdout 2024-25,rebuilder,all boards,u_valchg1,B,level,116.992,-46.557,274.715,93
+holdout 2024-25,rebuilder,all boards,u_valchg1,C,level,127.703,-27.841,287.23,93
+holdout 2024-25,rebuilder,all boards,u_valchg1,B-A,paired,49.656,-13.194,114.207,93
+holdout 2024-25,rebuilder,all boards,u_valchg1,C-A,paired,60.367,-32.308,166.265,93
+holdout 2024-25,rebuilder,all boards,share_top3_differs,B vs A,share,0.452,,,188
+holdout 2024-25,rebuilder,all boards,share_top3_differs,C vs A,share,0.745,,,188
+holdout 2024-25,retool,A top 3 players only,u_ros,A,level,13.407,4.989,21.463,54
+holdout 2024-25,retool,A top 3 players only,u_ros,B,level,10.671,1.372,19.616,54
+holdout 2024-25,retool,A top 3 players only,u_ros,C,level,12.726,3.967,21.527,54
+holdout 2024-25,retool,A top 3 players only,u_ros,B-A,paired,-2.736,-7.347,1.623,54
+holdout 2024-25,retool,A top 3 players only,u_ros,C-A,paired,-0.681,-4.213,3.529,54
+holdout 2024-25,retool,A top 3 players only,u_valchg1,A,level,141.69,-99.66,367.931,28
+holdout 2024-25,retool,A top 3 players only,u_valchg1,B,level,68.248,-193.849,308.315,28
+holdout 2024-25,retool,A top 3 players only,u_valchg1,C,level,73.021,-200.561,334.878,28
+holdout 2024-25,retool,A top 3 players only,u_valchg1,B-A,paired,-73.443,-199.305,37.687,28
+holdout 2024-25,retool,A top 3 players only,u_valchg1,C-A,paired,-68.669,-282.629,124.317,28
+holdout 2024-25,retool,A top 3 players only,share_top3_differs,B vs A,share,0.352,,,54
+holdout 2024-25,retool,A top 3 players only,share_top3_differs,C vs A,share,0.87,,,54
+holdout 2024-25,retool,A top 3 includes a pick idea,u_ros,A,level,6.204,0.798,11.782,155
+holdout 2024-25,retool,A top 3 includes a pick idea,u_ros,B,level,0.451,-4.671,5.496,155
+holdout 2024-25,retool,A top 3 includes a pick idea,u_ros,C,level,2.392,-3.461,8.039,155
+holdout 2024-25,retool,A top 3 includes a pick idea,u_ros,B-A,paired,-5.754,-9.458,-1.998,155
+holdout 2024-25,retool,A top 3 includes a pick idea,u_ros,C-A,paired,-3.812,-7.335,-0.404,155
+holdout 2024-25,retool,A top 3 includes a pick idea,u_valchg1,A,level,-17.39,-162.469,132.097,80
+holdout 2024-25,retool,A top 3 includes a pick idea,u_valchg1,B,level,30.408,-148.439,208.521,80
+holdout 2024-25,retool,A top 3 includes a pick idea,u_valchg1,C,level,-24.313,-176.635,135.236,80
+holdout 2024-25,retool,A top 3 includes a pick idea,u_valchg1,B-A,paired,47.798,-46.297,152.736,80
+holdout 2024-25,retool,A top 3 includes a pick idea,u_valchg1,C-A,paired,-6.923,-102.11,82.983,80
+holdout 2024-25,retool,A top 3 includes a pick idea,share_top3_differs,B vs A,share,0.768,,,155
+holdout 2024-25,retool,A top 3 includes a pick idea,share_top3_differs,C vs A,share,0.942,,,155
+holdout 2024-25,retool,all boards,u_ros,A,level,8.065,3.515,12.614,209
+holdout 2024-25,retool,all boards,u_ros,B,level,3.091,-1.459,7.784,209
+holdout 2024-25,retool,all boards,u_ros,C,level,5.062,0.237,9.909,209
+holdout 2024-25,retool,all boards,u_ros,B-A,paired,-4.974,-8.318,-2.016,209
+holdout 2024-25,retool,all boards,u_ros,C-A,paired,-3.003,-5.983,-0.175,209
+holdout 2024-25,retool,all boards,u_valchg1,A,level,23.853,-99.856,150.062,108
+holdout 2024-25,retool,all boards,u_valchg1,B,level,40.218,-100.725,177.602,108
+holdout 2024-25,retool,all boards,u_valchg1,C,level,0.922,-129.202,136.969,108
+holdout 2024-25,retool,all boards,u_valchg1,B-A,paired,16.365,-56.098,94.85,108
+holdout 2024-25,retool,all boards,u_valchg1,C-A,paired,-22.931,-110.563,60.3,108
+holdout 2024-25,retool,all boards,share_top3_differs,B vs A,share,0.66,,,209
+holdout 2024-25,retool,all boards,share_top3_differs,C vs A,share,0.923,,,209
+holdout 2024-25,all,A top 3 players only,u_ros,A,level,9.366,4.768,14.216,182
+holdout 2024-25,all,A top 3 players only,u_ros,B,level,7.515,2.737,12.498,182
+holdout 2024-25,all,A top 3 players only,u_ros,C,level,8.274,3.724,12.82,182
+holdout 2024-25,all,A top 3 players only,u_ros,B-A,paired,-1.851,-3.932,0.15,182
+holdout 2024-25,all,A top 3 players only,u_ros,C-A,paired,-1.092,-3.017,0.76,182
+holdout 2024-25,all,A top 3 players only,u_valchg1,A,level,50.978,-85.009,195.317,89
+holdout 2024-25,all,A top 3 players only,u_valchg1,B,level,57.028,-89.682,211.479,89
+holdout 2024-25,all,A top 3 players only,u_valchg1,C,level,49.397,-96.088,193.925,89
+holdout 2024-25,all,A top 3 players only,u_valchg1,B-A,paired,6.051,-53.117,61.9,89
+holdout 2024-25,all,A top 3 players only,u_valchg1,C-A,paired,-1.581,-102.828,91.898,89
+holdout 2024-25,all,A top 3 players only,share_top3_differs,B vs A,share,0.247,,,182
+holdout 2024-25,all,A top 3 players only,share_top3_differs,C vs A,share,0.725,,,182
+holdout 2024-25,all,A top 3 includes a pick idea,u_ros,A,level,5.384,1.929,8.968,461
+holdout 2024-25,all,A top 3 includes a pick idea,u_ros,B,level,1.623,-1.592,5.017,461
+holdout 2024-25,all,A top 3 includes a pick idea,u_ros,C,level,3.264,-0.027,6.723,461
+holdout 2024-25,all,A top 3 includes a pick idea,u_ros,B-A,paired,-3.761,-5.778,-2.027,461
+holdout 2024-25,all,A top 3 includes a pick idea,u_ros,C-A,paired,-2.12,-4.297,-0.042,461
+holdout 2024-25,all,A top 3 includes a pick idea,u_valchg1,A,level,-89.424,-188.481,7.174,233
+holdout 2024-25,all,A top 3 includes a pick idea,u_valchg1,B,level,-35.279,-138.624,70.717,233
+holdout 2024-25,all,A top 3 includes a pick idea,u_valchg1,C,level,-57.739,-148.444,44.489,233
+holdout 2024-25,all,A top 3 includes a pick idea,u_valchg1,B-A,paired,54.145,-2.429,110.338,233
+holdout 2024-25,all,A top 3 includes a pick idea,u_valchg1,C-A,paired,31.685,-37.244,100.36,233
+holdout 2024-25,all,A top 3 includes a pick idea,share_top3_differs,B vs A,share,0.69,,,461
+holdout 2024-25,all,A top 3 includes a pick idea,share_top3_differs,C vs A,share,0.833,,,461
+holdout 2024-25,all,all boards,u_ros,A,level,6.511,3.864,9.22,643
+holdout 2024-25,all,all boards,u_ros,B,level,3.291,0.64,5.98,643
+holdout 2024-25,all,all boards,u_ros,C,level,4.682,1.964,7.4,643
+holdout 2024-25,all,all boards,u_ros,B-A,paired,-3.22,-4.71,-1.812,643
+holdout 2024-25,all,all boards,u_ros,C-A,paired,-1.829,-3.438,-0.267,643
+holdout 2024-25,all,all boards,u_valchg1,A,level,-50.617,-130.93,30.908,322
+holdout 2024-25,all,all boards,u_valchg1,B,level,-9.766,-94.702,75.829,322
+holdout 2024-25,all,all boards,u_valchg1,C,level,-28.127,-111.739,60.428,322
+holdout 2024-25,all,all boards,u_valchg1,B-A,paired,40.852,-3.01,87.666,322
+holdout 2024-25,all,all boards,u_valchg1,C-A,paired,22.49,-27.13,74.249,322
+holdout 2024-25,all,all boards,share_top3_differs,B vs A,share,0.565,,,643
+holdout 2024-25,all,all boards,share_top3_differs,C vs A,share,0.802,,,643
