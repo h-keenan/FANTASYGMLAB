@@ -13,6 +13,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Surface } from "@/components/ui/kit";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
+import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
 import { readFavoriteTeam } from "@/lib/favoriteTeam";
 import {
   JOIN_AGE_NOTE,
@@ -163,7 +164,7 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
       {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
       <Button fullWidth loading={busy} disabled={needAge} onClick={() => void join()}>{`Join ${leagueName}`}</Button>
       {session ? null : (
-        <Link href="/" className="min-h-11 content-center text-center text-sm font-semibold" style={{ color: "var(--color-accent)" }}>{JOIN_SIGN_IN}</Link>
+        <Link href={LANDING_SIGNIN_PATH} onClick={() => rememberReturnPath()} className="min-h-11 content-center text-center text-sm font-semibold" style={{ color: "var(--color-accent)" }}>{JOIN_SIGN_IN}</Link>
       )}
     </main>
   );

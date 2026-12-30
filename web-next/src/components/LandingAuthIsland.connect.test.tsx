@@ -54,6 +54,13 @@ describe("LandingAuthIsland signed-out connect door", () => {
     expect(screen.getByTestId("connect-hero")).toBeInTheDocument();
   });
 
+  it("opens straight on the account form for a #sign-in deep link", () => {
+    window.location.hash = "#sign-in";
+    render(<LandingAuthIsland />);
+    window.location.hash = "";
+    expect(screen.getByTestId("connect-hero")).toBeInTheDocument();
+  });
+
   it("shows the connect form (not the quiz) once asked, under an h2 so the page keeps one h1", () => {
     render(<LandingAuthIsland />);
     act(() => { window.dispatchEvent(new Event(LANDING_CONNECT_EVENT)); });

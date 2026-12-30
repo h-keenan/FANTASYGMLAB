@@ -26,6 +26,7 @@ import { trackOnboarding, trackOnboardingStepViewed } from "@/lib/onboardingAnal
 import { maskSavedLeagueRows } from "@/lib/privacy";
 import { LANDING_FRONT_DOOR } from "@/lib/landingFrontDoor";
 import { LANDING_CONNECT_EVENT, LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
+import { landingEntryFromHash } from "@/lib/landingEntry";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 
 /**
@@ -49,7 +50,7 @@ function subscribeHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
 }
-const readGetStartedHash = () => window.location.hash === "#get-started";
+const readLandingEntry = () => landingEntryFromHash(window.location.hash) ?? "";
 
 export function LandingAuthSlotPlaceholder() {
   // 8.25rem = the measured height of the signed-out sign-in card at phone
@@ -308,9 +309,13 @@ export function LandingAuthIsland() {
   // The connect flow is collapsed under the hero (one screen: headline, platform buttons, New to fantasy, one connect
   // line) and opens only when asked: "Connect it", "Mac & Windows", the header's Sign in, or a #get-started deep link.
   const [connectAsked, setConnectOpen] = useState(false);
-  const hashAsked = useSyncExternalStore(subscribeHash, readGetStartedHash, () => false);
+  const hashEntry = useSyncExternalStore(subscribeHash, readLandingEntry, () => "");
+  const hashAsked = hashEntry !== "";
   const connectOpen = connectAsked || hashAsked;
-  const [signInRequested, setSignInRequested] = useState(false);
+  const [signInAsked, setSignInRequested] = useState(false);
+  const signInRequested = signInAsked || hashEntry === "signin";
+  // A deep link (#get-started / #sign-in) scrolls to the form once, when it first renders.
+  const hashScrolled = useRef(false);
   const scrollOnOpen = useRef(false);
   const heroRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -334,6 +339,10 @@ export function LandingAuthIsland() {
   useEffect(() => {
     if (!showHero || !connectOpen) return;
     const node = heroRef.current;
+    if (hashAsked && !hashScrolled.current) {
+      hashScrolled.current = true;
+      scrollOnOpen.current = true;
+    }
     if (node && scrollOnOpen.current) {
       scrollOnOpen.current = false;
       node.scrollIntoView?.({ behavior: motionSafeScrollBehavior(), block: "start" });
@@ -348,7 +357,7 @@ export function LandingAuthIsland() {
       setConnectSeen(true);
     }
     return () => observer?.disconnect();
-  }, [showHero, connectOpen, loading, checkingSavedLeagues]);
+  }, [showHero, connectOpen, hashAsked, loading, checkingSavedLeagues]);
   useEffect(() => {
     if (showHero ? connectSeen : connectViewed) trackOnboardingStepViewed("connect", funnelStepIndex("connect"));
   }, [showHero, connectSeen, connectViewed]);
