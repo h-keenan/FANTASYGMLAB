@@ -1,3 +1,4 @@
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { leaguePlatformName, leaguePlatformUrl } from '../lib/leaguePlatform';
 import ConfirmInPlace from './ConfirmInPlace';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -142,11 +143,17 @@ export function useLineupPlanner(leagueId: string, matchup: MatchupResponse) {
           current && current.index === index ? { index, data: result.candidates ?? null, error: null } : current,
         );
       } catch (err) {
-        setSheet({ index, data: null, error: err instanceof Error ? err.message : 'Couldn’t load options.' });
+        // Only the sheet still open on this slot hears about the failure: one the user closed (or moved to another slot) stays closed.
+        setSheet((current) => (current && current.index === index ? { index, data: null, error: err instanceof Error ? err.message : 'Couldn’t load options.' } : current));
       }
     },
     [plan, leagueId],
   );
+
+  /** The last lineup update failed: ask again for the lineup now on screen. */
+  const retry = useCallback(() => {
+    if (plan) void evaluate(plan.slots, plan.source);
+  }, [plan, evaluate]);
 
   const pick = useCallback(
     (candidate: MatchupWhatIfCandidate) => {
@@ -166,6 +173,7 @@ export function useLineupPlanner(leagueId: string, matchup: MatchupResponse) {
     resetToSuggested: () => begin('suggested', true),
     exit,
     openSlot,
+    retry,
     pick,
     closeSheet: () => setSheet(null),
   };
@@ -337,7 +345,9 @@ export function PlannerBar({
   onEdit,
   onReset,
   onDone,
+  onRetry,
 }: {
+  onRetry?: () => void;
   editing: boolean;
   busy: boolean;
   error: string | null;
@@ -370,7 +380,9 @@ export function PlannerBar({
           <AppText style={styles.link}>Open in {leaguePlatformName(leagueId)}</AppText>
         </PressableScale>
       ) : null}
-      {error ? (
+      {error && onRetry ? (
+        <RefreshFailedStrip text={error} onRetry={onRetry} testID="planner-failed" />
+      ) : error ? (
         <AppText style={[styles.barNote, { color: colors.warning }]}>{error}</AppText>
       ) : changed ? (
         <AppText style={styles.barNote}>

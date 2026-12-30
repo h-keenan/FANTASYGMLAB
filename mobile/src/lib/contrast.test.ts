@@ -70,7 +70,7 @@ for (const [name, positions] of [['darkColors', 'positionColors'], ['lightColors
   test(`${name}: position, grade, delta, category and meaning colors clear 4.5:1 on every app surface`, () => {
     const c = block(name);
     const table = positionTable(positions);
-    const entries: Array<[string, string]> = [...MEANING.map((k): [string, string] => [k, c[k]]), ...Object.entries(table)];
+    const entries: [string, string][] = [...MEANING.map((k): [string, string] => [k, c[k]]), ...Object.entries(table)];
     assert.ok(entries.length > 25);
     for (const [label, hex] of entries) for (const s of SURFACES) assert.ok(contrastRatio(rgb(hex), rgb(c[s])) >= 4.5, `${label} ${hex} on ${s}: ${contrastRatio(rgb(hex), rgb(c[s])).toFixed(2)}`);
   });

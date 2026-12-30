@@ -595,6 +595,7 @@ function LineupComparison({
           onEdit={() => planner!.start(view)}
           onReset={() => planner!.resetToSuggested()}
           onDone={() => planner!.exit()}
+          onRetry={() => planner!.retry()}
         />
       ) : bestBall ? null : (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1009,6 +1010,7 @@ export function MatchupContent({
           slot={planner.plan.slots[planner.sheet.index]?.slot ?? ""}
           onPick={planner.pick}
           onClose={planner.closeSheet}
+          onRetry={() => void planner.openSlot(planner.sheet!.index)}
         />
       ) : null}
     </>

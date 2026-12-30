@@ -193,6 +193,18 @@ describe("Matchup lineup planner", () => {
   });
 
   // Today's Swap / Fix all open the Matchup page with the planner already on the move.
+  it("a failed lineup update says so with a Retry that asks again for the lineup on screen", async () => {
+    post.mockRejectedValueOnce(new Error("offline"));
+    render(<MatchupContent leagueName="L" leagueId="9" matchup={matchup()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit lineup" }));
+    expect(await screen.findByTestId("planner-failed")).toBeInTheDocument();
+    post.mockResolvedValueOnce(whatIf(60));
+    fireEvent.click(screen.getByTestId("planner-failed-retry"));
+    await waitFor(() => expect(screen.queryByTestId("planner-failed")).toBeNull());
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post.mock.calls[1][1].lineup).toEqual(post.mock.calls[0][1].lineup);
+  });
+
   it("opens on the suggested lineup for ?plan=all (Fix all)", async () => {
     post.mockResolvedValue(whatIf(60));
     window.history.pushState({}, "", "/matchup/9?plan=all");

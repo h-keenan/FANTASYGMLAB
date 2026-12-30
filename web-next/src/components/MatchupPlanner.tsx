@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { useCallback, useRef, useState, Fragment } from "react";
 
 import {
@@ -166,6 +167,11 @@ export function useLineupPlanner(leagueId: string, lens: string, matchup: Matchu
     [plan, leagueId, lens],
   );
 
+  /** The last lineup update failed: ask again for the lineup now on screen (never leaves the old win chance under the new lineup). */
+  const retry = useCallback(() => {
+    if (plan) void evaluate(plan.slots, plan.source);
+  }, [plan, evaluate]);
+
   const pick = useCallback(
     (candidate: MatchupWhatIfCandidate) => {
       if (!plan || !sheet || !candidate.selectable) return;
@@ -177,7 +183,7 @@ export function useLineupPlanner(leagueId: string, lens: string, matchup: Matchu
     [plan, sheet, evaluate, leagueId],
   );
 
-  return { plan, sheet, start, resetToSuggested, exit, openSlot, pick, closeSheet: () => setSheet(null) };
+  return { plan, sheet, start, resetToSuggested, exit, openSlot, retry, pick, closeSheet: () => setSheet(null) };
 }
 
 const TONE_COLOR = {
@@ -285,11 +291,13 @@ export function SwapSheet({
   slot,
   onPick,
   onClose,
+  onRetry,
 }: {
   sheet: SheetState;
   slot: string;
   onPick: (candidate: MatchupWhatIfCandidate) => void;
   onClose: () => void;
+  onRetry?: () => void;
 }) {
   const candidates = sheet.data?.candidates ?? [];
   return (
@@ -299,9 +307,13 @@ export function SwapSheet({
             {slotDisplayLabel(slot)} options
           </h2>
           {sheet.error ? (
-            <p className="text-sm" style={{ color: "var(--color-warning)" }} role="alert">
-              {sheet.error}
-            </p>
+            onRetry ? (
+              <RefreshFailedStrip text={sheet.error} onRetry={onRetry} testId="swap-sheet-failed" />
+            ) : (
+              <p className="text-sm" style={{ color: "var(--color-warning)" }} role="alert">
+                {sheet.error}
+              </p>
+            )
           ) : !sheet.data ? (
             <SkeletonText label="swap options" lines={3} />
           ) : sheet.data.slot_locked ? (
@@ -351,7 +363,9 @@ export function PlannerBar({
   onEdit,
   onReset,
   onDone,
+  onRetry,
 }: {
+  onRetry?: () => void;
   editing: boolean;
   busy: boolean;
   error: string | null;
@@ -390,7 +404,9 @@ export function PlannerBar({
           Done
         </Button>
       </div>
-      {error ? (
+      {error && onRetry ? (
+        <RefreshFailedStrip text={error} onRetry={onRetry} testId="planner-failed" />
+      ) : error ? (
         <p className="text-xs" style={{ color: "var(--color-warning)" }} role="alert">
           {error}
         </p>

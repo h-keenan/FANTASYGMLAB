@@ -1,10 +1,11 @@
+import RefreshFailedStrip from './RefreshFailedStrip';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import ErrorState from './ErrorState';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { keepPreviousData, useIsRestoring, useQuery } from '@tanstack/react-query';
+import { useIsRestoring, useQuery } from '@tanstack/react-query';
 
 import CompactModule from './CompactModule';
 import EmptyState from './EmptyState';
@@ -87,14 +88,18 @@ export default function LeagueRecapPanel({
     queryFn: () => api.getLeagueRecap(leagueId, { ...(selectedWeek != null ? { week: selectedWeek } : null), me: true }),
     enabled: !isRestoring,
     // A week switch shows the new week's skeleton; the previous response stays as placeholder so the guards below have data.
-    placeholderData: keepPreviousData,
+    // Another WEEK of this league only: never another league's recap.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey.includes(leagueId) ? previous : undefined),
   });
+  const retryRecap = () => void recapQuery.refetch();
   const recapData = recapQuery.data;
   const recap: WeeklyRecap | null = recapData?.recap ?? null;
   const maxCompletedWeek = recapData?.max_completed_week ?? 0;
   const myRosterId = recapData?.my_roster_id ?? '';
   const notReady = recapData != null && !recapData.recap;
   const loading = isRestoring || recapQuery.isFetching;
+  // The picked week failed to load while the previous week's recap is still held: the label and the body must both stay on that week, with Retry.
+  const weekFailed = recapQuery.isError && recapQuery.isPlaceholderData && recapData != null;
   const error = recapQuery.isError && !recapData ? toUserErrorMessage(recapQuery.error, 'Failed to load recap.') : null;
 
   // Marks this exact recap (by fingerprint-based recap_id) as opened on this device so Today's "new recap" module goes away.
@@ -209,7 +214,7 @@ export default function LeagueRecapPanel({
   }
 
   const chips = recapWeekChips(maxCompletedWeek);
-  const activeWeek = String(selectedWeek ?? recap?.week ?? maxCompletedWeek);
+  const activeWeek = String(weekFailed ? (recap?.week ?? maxCompletedWeek) : (selectedWeek ?? recap?.week ?? maxCompletedWeek));
   // Tabs on their own row (never squeezed by the week select); which league and which week share the line under them.
   const weekStrip = (
     <>
@@ -218,6 +223,7 @@ export default function LeagueRecapPanel({
         <AppText style={styles.leagueName} testID="recap-league-name">{leagueName}</AppText>
         <WeekSelect weeks={chips.map((c) => Number(c.value))} value={Number(activeWeek)} onChange={setSelectedWeek} />
       </View>
+      {weekFailed ? <RefreshFailedStrip text={`Couldn't load that week. Showing week ${recap?.week ?? maxCompletedWeek}.`} onRetry={retryRecap} testID="recap-week-failed" /> : null}
     </>
   );
 
