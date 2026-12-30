@@ -19,7 +19,7 @@ import Button from '../components/Button';
 import AppText from '../components/AppText';
 import FreshnessLabel from '../components/FreshnessLabel';
 import PlayerName from '../components/PlayerName';
-import { isEspnLeagueId, leaguePlatformUrl } from '../lib/leaguePlatform';
+import { isEspnLeagueId, leaguePlatformName, leaguePlatformUrl } from '../lib/leaguePlatform';
 import GlassCard from '../components/GlassCard';
 import Input from '../components/Input';
 import { sharedBidNote, sharedDropCandidate } from '../lib/waiverGroups';
@@ -503,20 +503,20 @@ export default function WaiversScreen({ route, navigation }: Props) {
         >
           <View style={styles.headerBody}>
             {/* In the body, not the header row: beside the need chip it squeezed the title to "Free...". The main card has its own Add now link. */}
-            {!isEspnLeagueId(leagueId) ? (
+            {leaguePlatformUrl(leagueId) ? (
               <PressableScale
                 onPress={() => void Linking.openURL(leaguePlatformUrl(leagueId) as string)}
                 accessibilityRole="link"
-                accessibilityLabel="Open your league in Sleeper to place a claim"
+                accessibilityLabel={`Open your league in ${leaguePlatformName(leagueId)} to place a claim`}
                 hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
               >
-                <TextWithArrow style={styles.sleeperLink} icon="arrow-up-right">Sleeper</TextWithArrow>
+                <TextWithArrow style={styles.sleeperLink} icon="arrow-up-right">{leaguePlatformName(leagueId)}</TextWithArrow>
               </PressableScale>
             ) : null}
             <AppText style={styles.headerSubtitle}>
               {`Free agents ranked for your roster, ordered by fit for ${
                 neededPositions.length > 0 ? `your needs at ${neededPositions.join(', ')}` : 'your team'
-              }, not just raw value. Tap any recommendation for the full breakdown. That's where you decide. FantasyDesk doesn't submit waiver claims for you; place the claim from your Sleeper league once you've decided.`}
+              }, not just raw value. Tap any recommendation for the full breakdown. That's where you decide. FantasyDesk doesn't submit waiver claims for you; place the claim from your ${leaguePlatformName(leagueId)} league once you've decided.`}
             </AppText>
             <DashboardStatRow
               items={[
@@ -549,7 +549,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
       ) : null}
       {notice ? <NotReadyState reason={noticeReason ?? ''} message={notice} onRetry={() => setReloadToken((n) => n + 1)} /> : null}
       {defenseSlotOpen ? (
-        <AppText style={styles.notice}>{"Your D/ST slot is open. Team defenses are not ranked here, so check Sleeper's free agents for one."}</AppText>
+        <AppText style={styles.notice}>{`Your D/ST slot is open. Team defenses are not ranked here, so check ${leaguePlatformName(leagueId)}'s free agents for one.`}</AppText>
       ) : null}
 
       {/* ONE tab row (the Team family strip) and ONE compact control row: the view selector plus the filters
