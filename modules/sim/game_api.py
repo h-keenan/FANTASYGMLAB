@@ -898,7 +898,9 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
             raise ValueError("sort must be one of: " + ", ".join(view.SORTS))
         body = _memo_view(state, ("players", q, pos, status, team, sort, page, page_size), lambda: view.players_page(
             snap, state, q=q, pos=pos, status=status, team=team, sort=sort, page=page, page_size=page_size, seed=seedof(row, state)))
-        return {**_env(pro, state), **body}
+        # Additive: the waiver claims queued this week (the same rows POST/DELETE /waivers answer with), so a client that was
+        # closed and reopened still shows them. Read live, never from the memoised page; an older server simply lacks the key.
+        return {**_env(pro, state), **body, "queued_claims": view.pending_claims(snap, state)}
 
     @router.get("/games/{game_id}/players/{pid}")
     @guarded
