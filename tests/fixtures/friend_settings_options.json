@@ -1,0 +1,222 @@
+{
+ "fields": [
+  {
+   "key": "scoring",
+   "label": "Scoring",
+   "choices": [
+    {
+     "id": "ppr",
+     "text": "PPR (a point per catch)"
+    },
+    {
+     "id": "half",
+     "text": "Half PPR (half a point per catch)"
+    },
+    {
+     "id": "std",
+     "text": "Standard (no points for catches)"
+    }
+   ],
+   "default": "half"
+  },
+  {
+   "key": "te_premium",
+   "label": "Tight end bonus",
+   "choices": [
+    {
+     "id": 0.0,
+     "text": "None"
+    },
+    {
+     "id": 0.5,
+     "text": "+0.5 per tight end catch"
+    },
+    {
+     "id": 1.0,
+     "text": "+1 per tight end catch"
+    }
+   ],
+   "default": 0.0
+  },
+  {
+   "key": "superflex",
+   "label": "Superflex",
+   "choices": [
+    {
+     "id": false,
+     "text": "Off: one starting quarterback"
+    },
+    {
+     "id": true,
+     "text": "On: one starting spot can be a second quarterback"
+    }
+   ],
+   "default": false
+  },
+  {
+   "key": "wr_slots",
+   "label": "Wide receivers",
+   "choices": [
+    {
+     "id": 2,
+     "text": "2 starting wide receivers"
+    },
+    {
+     "id": 3,
+     "text": "3 starting wide receivers"
+    }
+   ],
+   "default": 2
+  },
+  {
+   "key": "flex_type",
+   "label": "Flex spot",
+   "choices": [
+    {
+     "id": "flex",
+     "text": "Running back, wide receiver or tight end"
+    },
+    {
+     "id": "rb_wr",
+     "text": "Running back or wide receiver only"
+    }
+   ],
+   "default": "flex"
+  },
+  {
+   "key": "include_k",
+   "label": "Kicker",
+   "choices": [
+    {
+     "id": true,
+     "text": "Each team starts a kicker"
+    },
+    {
+     "id": false,
+     "text": "No kickers"
+    }
+   ],
+   "default": true
+  },
+  {
+   "key": "include_def",
+   "label": "Team defense",
+   "choices": [
+    {
+     "id": true,
+     "text": "Each team starts a team defense"
+    },
+    {
+     "id": false,
+     "text": "No team defenses"
+    }
+   ],
+   "default": false
+  },
+  {
+   "key": "tiebreaker",
+   "label": "Tiebreaker",
+   "choices": [
+    {
+     "id": "points_for",
+     "text": "Most points scored"
+    },
+    {
+     "id": "head_to_head",
+     "text": "Head to head record first"
+    }
+   ],
+   "default": "points_for"
+  },
+  {
+   "key": "bench",
+   "label": "Bench",
+   "min": 4,
+   "max": 10,
+   "default": 8
+  },
+  {
+   "key": "difficulty",
+   "label": "AI managers",
+   "choices": [
+    {
+     "id": "easy",
+     "text": "Easy"
+    },
+    {
+     "id": "normal",
+     "text": "Normal"
+    },
+    {
+     "id": "hard",
+     "text": "Hard"
+    }
+   ],
+   "default": "normal"
+  }
+ ],
+ "team_counts": [
+  8,
+  10,
+  12,
+  14
+ ],
+ "week_hours": [
+  {
+   "hours": 24,
+   "label": "Fast"
+  },
+  {
+   "hours": 48,
+   "label": "Standard"
+  },
+  {
+   "hours": 72,
+   "label": "Slow"
+  }
+ ],
+ "defaults": {
+  "scoring": "half",
+  "te_premium": 0.0,
+  "superflex": false,
+  "wr_slots": 2,
+  "flex_type": "flex",
+  "include_k": true,
+  "include_def": false,
+  "tiebreaker": "points_for",
+  "bench": 8,
+  "difficulty": "normal"
+ },
+ "not_available": [
+  {
+   "key": "draft_and_watch",
+   "label": "Draft & Watch",
+   "reason": "Draft & Watch plays your team for you, so it cannot run in a league with other people."
+  },
+  {
+   "key": "import_league",
+   "label": "Start from a real league",
+   "reason": "A league built from a real league you import is a solo season, not a league shared with friends."
+  },
+  {
+   "key": "dynasty",
+   "label": "Dynasty and multi-season leagues",
+   "reason": "Shared leagues are one season of redraft for now. Dynasty is a solo mode."
+  },
+  {
+   "key": "undo",
+   "label": "Undo and skipping ahead",
+   "reason": "Time moves on the league clock, so there is no undo."
+  },
+  {
+   "key": "auto_lineup",
+   "label": "Automatic lineups for everyone",
+   "reason": "In a shared league every manager sets their own lineup. If someone is away, it is set for them."
+  },
+  {
+   "key": "draft_slot",
+   "label": "Choose your draft slot",
+   "reason": "The draft order is drawn by lot when the league starts."
+  }
+ ]
+}

@@ -11,12 +11,39 @@ import { ErrorState } from "@/components/ErrorState";
 import { Input } from "@/components/Input";
 import { LeagueCrest } from "@/components/LeagueCrest";
 import { SectionHeading } from "@/components/SectionHeading";
+import { FriendDraftList } from "@/components/SimFriendDraftList";
+import { FriendDrafting } from "@/components/SimFriendLeagueParts";
+import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary } from "@/components/SimFriendSettings";
 import { SkeletonCard } from "@/components/Skeleton";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { ListRow, SegmentedControl, Surface } from "@/components/ui/kit";
 import { Tag } from "@/components/ui/Tag";
 import { api } from "@/lib/api";
 import { simErrorText } from "@/lib/simErrorText";
+import {
+  FRIEND_CREATE_NOTE,
+  FRIEND_COMMISSIONER,
+  FRIEND_LEFT_BODY,
+  FRIEND_LEFT_TITLE,
+  FRIEND_OPENING,
+  FRIEND_SETTINGS_EDIT,
+  FRIEND_WEEK_NOTE,
+  FRIEND_DRAFT_POLL_MS,
+  friendChangedValues,
+  friendInitialValues,
+  friendLeaguePath,
+  friendLobbyWeekNote,
+  friendMainAction,
+  friendOptionsOn,
+  friendPoolScoring,
+  friendRefusal,
+  friendStage,
+  friendStatusNote,
+  lobbyOpenTarget,
+  type FriendOptions,
+  type FriendRefusal,
+  type FriendValue,
+} from "@/lib/simFriendLeague";
 import {
   LOBBY_OPEN_LABEL,
   LOBBY_START_LABEL,
@@ -130,7 +157,10 @@ export function SimLobbyHub() {
       ) : (
         <Surface padding="none">
           {lobbies.map((lobby) => (
-            <LobbyRow key={lobby.code} lobby={lobby} onOpen={() => router.push(`/sim-lobby/${lobby.code}`)} />
+            <LobbyRow key={lobby.code} lobby={lobby} onOpen={() => {
+              const target = lobbyOpenTarget(lobby);
+              router.push(target.kind === "league" ? friendLeaguePath(target.id) : `/sim-lobby/${target.code}`);
+            }} />
           ))}
         </Surface>
       )}
@@ -149,6 +179,8 @@ export function SimLobbyCreate() {
   const [name, setName] = useState("");
   const [teamName, setTeamName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [settings, setSettings] = useState<Record<string, FriendValue> | null>(null);
+  const [refusal, setRefusal] = useState<FriendRefusal>({ byField: {}, general: "" });
 
   useEffect(() => {
     let cancelled = false;
@@ -173,19 +205,30 @@ export function SimLobbyCreate() {
   const seatCount = teams ?? options.default_teams;
   const week = weekOptions.find((w) => w.hours === weekHours) ?? weekOptions[0];
   const block = lobbyCreateBlock(name) ?? (options.can_create ? null : lobbyReasonMessage("premium_required"));
+  const friend: FriendOptions | null = friendOptionsOn(options) ? options.friend_settings : null;
+  const settingValues = friend ? (settings ?? friendInitialValues(friend)) : {};
 
   const create = async () => {
     setBusy(true);
     setError(null);
+    setRefusal({ byField: {}, general: "" });
+    const chosen = friend ? friendChangedValues(friend, settingValues) : {};
     try {
-      const res: SimLobbyEnvelope = await api.createSimLobby({ name: name.trim(), visibility, week_hours: weekHours, teams: seatCount, team_name: teamName.trim() || undefined });
+      const res: SimLobbyEnvelope = await api.createSimLobby({
+        name: name.trim(), visibility, week_hours: weekHours, teams: seatCount, team_name: teamName.trim() || undefined,
+        ...(Object.keys(chosen).length ? { settings: chosen } : {}),
+      });
       if (res.ok && res.lobby) router.replace(`/sim-lobby/${res.lobby.code}`);
       else {
-        setError(lobbyReasonMessage(res.reason));
+        const refused = friend ? friendRefusal(res, null, friend.fields) : null;
+        if (refused && (refused.general || Object.keys(refused.byField).length)) setRefusal(refused);
+        else setError(lobbyReasonMessage(res.reason));
         setBusy(false);
       }
     } catch (e) {
-      setError(failureText(e));
+      const refused = friend ? friendRefusal(null, e, friend.fields) : null;
+      if (refused && (refused.general || Object.keys(refused.byField).length)) setRefusal(refused);
+      else setError(failureText(e));
       setBusy(false);
     }
   };
@@ -202,7 +245,7 @@ export function SimLobbyCreate() {
       <div className="flex flex-col gap-2">
         <SectionHeading>Week length</SectionHeading>
         <SegmentedControl ariaLabel="Week length" options={weekOptions.map((w) => ({ key: w.key, label: w.label }))} active={String(weekHours)} onChange={(key) => setHours(Number(key))} />
-        {week ? <p className="text-sm" style={muted}>{lobbyWeekNote(week.hours, week.days)}</p> : null}
+        {week ? <p className="text-sm" style={muted}>{friend ? FRIEND_WEEK_NOTE(week.hours) : lobbyWeekNote(week.hours, week.days)}</p> : null}
       </div>
       <Surface>
         <div className="flex flex-col gap-3">
@@ -221,6 +264,13 @@ export function SimLobbyCreate() {
           </div>
         </div>
       </Surface>
+      {friend ? (
+        <>
+          <FriendSettingsBlock options={friend} values={settingValues} teams={seatCount} hours={weekHours} errors={refusal.byField} general={refusal.general}
+            onChange={(key, value) => { setSettings({ ...settingValues, [key]: value }); setRefusal((r) => ({ ...r, byField: { ...r.byField, [key]: "" } })); }} />
+          <p className="text-sm" style={muted}>{FRIEND_CREATE_NOTE}</p>
+        </>
+      ) : null}
       <Surface>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-base font-bold">{createCard.title}</h2>
@@ -247,6 +297,9 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [confirmStart, setConfirmStart] = useState(false);
+  const [upsell, setUpsell] = useState<{ title: string; body: string } | null>(null);
+  const [editing, setEditing] = useState<"closed" | "loading" | FriendOptions>("closed");
+  const [editError, setEditError] = useState<string | null>(null);
   const busyRef = useRef(false);
   useEffect(() => {
     busyRef.current = busy;
@@ -258,7 +311,9 @@ export function SimLobbyDetail({ code }: { code: string }) {
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
 
   // Fresh when the tab comes back to the front, and while the lobby is still filling up a light refresh that pauses when the tab is hidden.
-  const waiting = Boolean(lobby && !lobby.started);
+  const stage = lobby ? friendStage(lobby) : "own_copy";
+  const waiting = Boolean(lobby && (!lobby.started || stage === "drafting"));
+  const pollMs = stage === "drafting" ? FRIEND_DRAFT_POLL_MS : 15000;
   useEffect(() => {
     let cancelled = false;
     const refresh = () => {
@@ -276,13 +331,19 @@ export function SimLobbyDetail({ code }: { code: string }) {
     };
     const onVisible = () => refresh();
     document.addEventListener("visibilitychange", onVisible);
-    const id = waiting ? window.setInterval(refresh, 15000) : null;
+    const id = waiting ? window.setInterval(refresh, pollMs) : null;
     return () => {
       cancelled = true;
       document.removeEventListener("visibilitychange", onVisible);
       if (id) window.clearInterval(id);
     };
-  }, [code, waiting, refreshGate]);
+  }, [code, waiting, pollMs, refreshGate]);
+
+  // The shared league is playing: its own pages take over (home, lineup, free agents, standings).
+  const leagueId = lobby?.league_id ?? null;
+  useEffect(() => {
+    if (stage === "open" && leagueId) router.replace(friendLeaguePath(leagueId));
+  }, [stage, leagueId, router]);
 
   useEffect(() => {
     let cancelled = false;
@@ -303,6 +364,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const act = useCallback(async (run: () => Promise<SimLobbyEnvelope>, done: (res: SimLobbyEnvelope) => void) => {
     setBusy(true);
     setError(null);
+    setUpsell(null);
     refreshGate.cancel();
     try {
       let res = await run();
@@ -310,10 +372,11 @@ export function SimLobbyDetail({ code }: { code: string }) {
       if (res.reason === "already_joined" && !res.lobby) res = { ...res, lobby: (await api.getSimLobby(code)).lobby ?? undefined };
       if (res.reason === "lobby_not_found") setNotFound("deleted");
       else if (res.ok || res.reason === "already_joined") done(res);
-      else if (res.lobby) {
-        setLobby(res.lobby);
+      else {
+        if (res.lobby) setLobby(res.lobby);
+        if (res.reason === "premium_required" && res.upsell) setUpsell(res.upsell);
         setError(lobbyReasonMessage(res.reason));
-      } else setError(lobbyReasonMessage(res.reason));
+      }
     } catch (e) {
       setError(failureText(e));
     } finally {
@@ -357,6 +420,27 @@ export function SimLobbyDetail({ code }: { code: string }) {
   if (error && !lobby) return <main className="page-shell"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
   if (!lobby) return <main className="page-shell"><SkeletonCard lines={6} /></main>;
 
+  if (stage === "left") {
+    return <main className="page-shell"><EmptyState title={FRIEND_LEFT_TITLE} subtitle={FRIEND_LEFT_BODY} actionLabel="Public leagues" onAction={() => router.push("/sim-lobby")} centered /></main>;
+  }
+  if (stage === "open") return <main className="page-shell"><p className="text-sm" role="status" style={muted}>{FRIEND_OPENING}</p></main>;
+  const friendLobby = stage === "before" || stage === "drafting";
+  const startEdit = async () => {
+    setEditError(null);
+    setEditing("loading");
+    try {
+      const res = await api.getSimLobbyOptions();
+      if (friendOptionsOn(res)) setEditing(res.friend_settings);
+      else {
+        setEditing("closed");
+        setEditError(lobbyReasonMessage("friend_leagues_unavailable"));
+      }
+    } catch (e) {
+      setEditing("closed");
+      setEditError(failureText(e));
+    }
+  };
+  const reloadLobby = () => api.getSimLobby(code).then((res) => res.lobby && setLobby(res.lobby)).catch(() => undefined);
   const { shown, hidden } = lobbyMembersShown(lobby.members, expanded);
   const deleteControl = (
     <ConfirmInPlace variant="button" label="Delete league" mode="ask" prompt="Delete this league for everyone?" confirmLabel="Delete" errorText="Could not delete the league."
@@ -366,53 +450,26 @@ export function SimLobbyDetail({ code }: { code: string }) {
         router.replace("/sim-lobby");
       }} />
   );
-  return (
-    <main className="page-shell flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-extrabold">{lobby.name}</h1>
-        <div className="flex items-center gap-2">
-          <Tag label={lobbyStatusChip(lobby)} tone={lobby.started ? "positive" : "neutral"} />
-          <Tag label={lobbyWeekChip(lobby.week_hours)} tone="accent" />
-        </div>
+  const drafting = stage === "drafting";
+  // A commissioner's lobby: Share link is the main button until a second person is in, then Start (one main button on screen).
+  const mainIsStart = friendLobby && friendMainAction(lobby) === "start";
+  const startNode = confirmStart ? (
+    <div className="mt-3">
+      <p className="text-sm" role="alert">{friendLobby ? `Start now? The draft runs by itself from everyone's list, and nobody else can join after this.` : `Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</p>
+      <div className="mt-3 flex gap-2">
+        <Button fullWidth loading={busy} onClick={() => { setConfirmStart(false); openDraft(() => api.startSimLobby(lobby.code)); }}>Start the league</Button>
+        <Button fullWidth variant="ghost" onClick={() => setConfirmStart(false)}>Keep waiting</Button>
       </div>
-      <Surface variant="primary">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <span className="text-label font-semibold" style={muted}>Invite code</span>
-          <span className="text-4xl font-extrabold tabular-nums" style={{ letterSpacing: "0.18em" }} data-testid="lobby-code">{lobby.code}</span>
-          <span className="text-sm select-all" style={muted}>{lobbyJoinLink(lobby.code)}</span>
-          <div className="flex w-full gap-2">
-            <Button className="flex-1" onClick={share}>Share link</Button>
-            <Button variant="secondary" onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
-          </div>
-        </div>
-      </Surface>
-      <Surface>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-bold">Seats filled</h2>
-          <span className="text-base font-bold tabular-nums">{lobbySeatsFilled(lobby)}</span>
-        </div>
-        <p className="mt-1 text-sm" style={muted}>{lobbyWeekNote(lobby.week_hours, lobby.season_days)}</p>
-        {lobby.is_member ? <p className="mt-1 text-sm" style={muted} data-testid="lobby-status-note">{lobbyStatusNote(lobby)}</p> : null}
-      </Surface>
-      <SectionHeading>Who is in</SectionHeading>
-      <Surface padding="none">
-        {shown.map((m, index) => (
-          <ListRow
-            key={`${index}-${m.team_name}`}
-            avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
-            title={m.team_name}
-            subtitle={m.is_you ? (m.is_host ? "You, commissioner" : "You") : m.is_host ? "Commissioner" : undefined}
-            trailing={m.is_host ? <Tag label="Host" tone="accent" /> : undefined}
-          />
-        ))}
-        {lobby.seats_open > 0 ? <ListRow title={lobbyOpenSeatsLine(lobby.seats_open)} /> : null}
-      </Surface>
-      {hidden > 0 || expanded ? (
-        <Button variant="ghost" onClick={() => setExpanded((v) => !v)}>{expanded ? "Show fewer" : `Show all ${lobby.members.length}`}</Button>
-      ) : null}
-      {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
-      {!lobby.is_member ? (
-        <Surface>
+    </div>
+  ) : (
+    <Button className="mt-3" fullWidth variant={friendLobby && !mainIsStart ? "secondary" : "primary"} loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage("not_enough_members")}
+      onClick={() => setConfirmStart(true)}>{LOBBY_START_LABEL}</Button>
+  );
+  // Someone who opened an invite came to join: in a friend league that is the first card, and the code to pass on waits until they are in.
+  const visiting = friendLobby && !lobby.is_member && !drafting;
+  const errorNode = error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null; // a refused join says why right under its button
+  const joinNode = (
+    <Surface>
           <div className="flex flex-col gap-3">
             <label className="flex flex-col gap-2 text-sm font-semibold">
               Your team name
@@ -424,6 +481,86 @@ export function SimLobbyDetail({ code }: { code: string }) {
             </Button>
           </div>
         </Surface>
+  );
+  const startInSeats = friendLobby && lobby.is_host && lobby.is_member && !lobby.started;
+  return (
+    <main className="page-shell flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-extrabold">{lobby.name}</h1>
+        <div className="flex items-center gap-2">
+          <Tag label={lobbyStatusChip(lobby)} tone={lobby.started ? "positive" : "neutral"} />
+          <Tag label={lobbyWeekChip(lobby.week_hours)} tone="accent" />
+        </div>
+      </div>
+      {drafting ? <FriendDrafting /> : null}
+      {visiting ? joinNode : null}
+      {visiting ? errorNode : null}
+      {drafting || visiting ? null : <Surface variant="primary">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <span className="text-label font-semibold" style={muted}>Invite code</span>
+          <span className="text-4xl font-extrabold tabular-nums" style={{ letterSpacing: "0.18em" }} data-testid="lobby-code">{lobby.code}</span>
+          <span className="text-sm select-all" style={muted}>{lobbyJoinLink(lobby.code)}</span>
+          <div className="flex w-full gap-2">
+            <Button className="flex-1" variant={startInSeats && mainIsStart ? "secondary" : "primary"} onClick={share}>Share link</Button>
+            <Button variant="ghost" onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
+          </div>
+        </div>
+      </Surface>}
+      <Surface>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-bold">Seats filled</h2>
+          <span className="text-base font-bold tabular-nums">{lobbySeatsFilled(lobby)}</span>
+        </div>
+        {friendLobby ? (drafting ? null : <p className="mt-1 text-sm" style={muted} data-testid="lobby-status-note">{lobby.is_member ? friendStatusNote(lobby) : friendLobbyWeekNote(lobby)}</p>) : (
+          <>
+            <p className="mt-1 text-sm" style={muted}>{lobbyWeekNote(lobby.week_hours, lobby.season_days)}</p>
+            {lobby.is_member ? <p className="mt-1 text-sm" style={muted} data-testid="lobby-status-note">{lobbyStatusNote(lobby)}</p> : null}
+          </>
+        )}
+        {startInSeats ? startNode : null}
+      </Surface>
+      <SectionHeading>Who is in</SectionHeading>
+      <Surface padding="none">
+        {shown.map((m, index) => (
+          <ListRow
+            key={`${index}-${m.team_name}`}
+            avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
+            title={m.team_name}
+            subtitle={friendLobby ? (m.is_you ? "You" : undefined) : m.is_you ? (m.is_host ? "You, commissioner" : "You") : m.is_host ? "Commissioner" : undefined}
+            trailing={m.is_host ? <Tag label={friendLobby ? FRIEND_COMMISSIONER : "Host"} tone="accent" /> : undefined}
+          />
+        ))}
+        {lobby.seats_open > 0 ? <ListRow title={lobbyOpenSeatsLine(lobby.seats_open)} /> : null}
+      </Surface>
+      {hidden > 0 || expanded ? (
+        <Button variant="ghost" onClick={() => setExpanded((v) => !v)}>{expanded ? "Show fewer" : `Show all ${lobby.members.length}`}</Button>
+      ) : null}
+      {visiting ? null : errorNode}
+      {upsell ? (
+        <Surface>
+          <h2 className="text-base font-bold">{upsell.title}</h2>
+          <p className="mt-1 text-sm" style={muted}>{upsell.body}</p>
+          <div className="mt-3"><ButtonLink href="/premium" variant="secondary" fullWidth>See Pro</ButtonLink></div>
+        </Surface>
+      ) : null}
+      {friendLobby && lobby.settings ? (
+        <>
+          {editing !== "closed" && editing !== "loading" && stage === "before" ? (
+            <FriendSettingsEditor options={editing} lobby={lobby} teamCounts={editing.team_counts.filter((n) => n >= lobby.seats_filled)}
+              onClose={() => setEditing("closed")}
+              onSaved={(next) => { if (next) setLobby(next); else void reloadLobby(); setEditing("closed"); }}
+              onStale={(message) => { setEditing("closed"); setEditError(message); void reloadLobby(); }} />
+          ) : (
+            <FriendSettingsSummary view={lobby.settings}
+              action={lobby.is_host && stage === "before" && lobby.settings.editable ? <Button size="sm" variant="secondary" loading={editing === "loading"} onClick={() => void startEdit()}>{FRIEND_SETTINGS_EDIT}</Button> : undefined} />
+          )}
+          {editError ? <p role="alert" className="text-sm" style={muted}>{editError}</p> : null}
+          {lobby.is_member && stage === "before" ? <FriendDraftList code={lobby.code} scoring={friendPoolScoring(lobby)} locked={false} /> : null}
+          {lobby.is_member ? <FriendChanges changes={lobby.changes} /> : null}
+        </>
+      ) : null}
+      {drafting ? null : !lobby.is_member ? (
+        visiting ? null : joinNode
       ) : lobby.started ? (
         <>
           <Button fullWidth loading={busy} onClick={() => lobby.game_id ? router.push(`/gm-game?game=${encodeURIComponent(lobby.game_id)}`) : openDraft(() => api.enterSimLobby(lobby.code))}>{LOBBY_OPEN_LABEL}</Button>
@@ -431,18 +568,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
         </>
       ) : lobby.is_host ? (
         <>
-          {confirmStart ? (
-            <Surface>
-              <p className="text-sm" role="alert">Start now? {lobbyStatusNote(lobby)} Nobody else can join after this.</p>
-              <div className="mt-3 flex gap-2">
-                <Button fullWidth loading={busy} onClick={() => { setConfirmStart(false); openDraft(() => api.startSimLobby(lobby.code)); }}>Start the league</Button>
-                <Button fullWidth variant="ghost" onClick={() => setConfirmStart(false)}>Keep waiting</Button>
-              </div>
-            </Surface>
-          ) : (
-            <Button fullWidth loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage("not_enough_members")}
-              onClick={() => setConfirmStart(true)}>{LOBBY_START_LABEL}</Button>
-          )}
+          {friendLobby ? null : <Surface>{startNode}</Surface>}
           {deleteControl}
         </>
       ) : (

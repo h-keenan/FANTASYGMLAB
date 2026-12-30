@@ -642,7 +642,7 @@ of the week. No undo across an Advance. -> `{"game": game, "reverted": n}`.
 
 ### `GET /v1/sim/preview/players` (signed-out)
 No auth, no Pro check, no state. `?q=&pos=&sort=&page=&page_size=&scoring=ppr` ->
-`{"ok": true, "reason": "", "players": [player-lite], "total", "page", "page_size", "scoring"}` with projection, value, age, NFL team, bye. Cached pool; a plain 404 when the flag is off.
+`{"ok": true, "reason": "", "players": [player-lite], "total", "page", "page_size", "scoring"}` with projection, value, age, NFL team, bye. Cached pool; a plain 404 when the flag is off. `ids=a,b` (at most 60) returns only those players, so a page can name a saved list.
 
 ## GM game: decisions, internals and ops
 
@@ -1054,7 +1054,7 @@ Every route answers `{ok, reason, ...}`; a missing table answers `reason: "sim_s
   shared lobby only), `league_status` (`drafting` | `playing` | `complete`), `changes` (members only), `season_weeks`, `left`.
 - `POST /lobbies/{code}/settings` (host, before the start): any of `settings`, `teams`, `week_hours`. Returns `changed` (`[{field,label,from_text,to_text}]`)
   and the lobby. Reasons: `not_host`, `lobby_started`, `teams_below_members`, `setting_not_available`.
-- `POST /lobbies/{code}/draft-queue` `{pids}` (member, before the start). `POST /lobbies/{code}/start` (host) makes the league; the league timer
+- `POST /lobbies/{code}/draft-queue` `{pids}` (member, before the start). `GET` of the same path returns the caller's own saved list `{pids, locked}` (members only, never anybody else's; kept out of the lobby view on purpose). `POST /lobbies/{code}/start` (host) makes the league; the league timer
   drafts within a minute. `POST /lobbies/{code}/leave` after the start hands the seat to an AI GM; `DELETE` of a started shared lobby is refused.
 - `GET /leagues/{id}` for a friend league adds `friend` (`kind`, `is_host`, `host_team`, `settings`, `changes`) and `league.cadence_hours`,
   `league.week_label`. A non-member gets `league_not_found`, the same as for an id that does not exist.

@@ -109,13 +109,13 @@ describe("shellParent (back label)", () => {
   it("walks a Fantasy Sim league page back up one page at a time, in or out of a real league", () => {
     for (const c of [ctx, { leagueId: null, leagueName: "" }]) {
       expect(shellParent("/sim-leagues/r1/lineup", c)).toEqual({ label: "League", href: "/sim-leagues/r1" });
-      expect(shellParent("/sim-leagues/r1", c)).toEqual({ label: "Ranked leagues", href: "/sim-leagues" });
+      expect(shellParent("/sim-leagues/r1", c)).toEqual({ label: "Leagues", href: "/sim-leagues" });
       expect(shellParent("/sim-leagues", c)).toEqual({ label: "Fantasy Sim", href: "/gm-game" });
-      expect(shellParent("/sim-leagues/leaderboard", c)).toEqual({ label: "Ranked leagues", href: "/sim-leagues" });
+      expect(shellParent("/sim-leagues/leaderboard", c)).toEqual({ label: "Leagues", href: "/sim-leagues" });
       expect(shellParent("/sim-leagues/profile/abc", c)).toEqual({ label: "Leaderboard", href: "/sim-leagues/leaderboard" });
       expect(shellParent("/sim-daily/profile/abc", c)).toEqual({ label: "Leaderboard", href: "/sim-daily/leaderboard" });
       expect(shellParent("/sim-daily/leaderboard", c)).toEqual({ label: "Fantasy Sim", href: "/gm-game" });
-      expect(shellParent("/sim-lobby/x", c)).toEqual({ label: "Public leagues", href: "/sim-lobby" });
+      expect(shellParent("/sim-lobby/x", c)).toEqual({ label: "Leagues", href: "/sim-lobby" });
     }
   });
   it("has no back on a tab root or in the game", () => {
