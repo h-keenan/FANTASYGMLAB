@@ -646,6 +646,16 @@ export function TradeAnalyzerContent({
   const [roleNotesLocked, setRoleNotesLocked] = useState(false);
   const [assumptions, setAssumptions] = useState<VerdictAssumptions | null>(null);
   const [rosterOverflow, setRosterOverflow] = useState<RosterOverflow | null>(null);
+  // The ONE way a verdict is retired: the verdict and everything said about it (role notes and their Pro lock, planning note,
+  // assumptions, roster-overflow note) go together, so a previous trade's notes never sit under a new trade.
+  function clearVerdict() {
+    setVerdict(null);
+    setPlanningNote("");
+    setRoleNotes([]);
+    setRoleNotesLocked(false);
+    setAssumptions(null);
+    setRosterOverflow(null);
+  }
   // Two teams (this builder) or a 3 to 6 team trade (MultiTeamTradeContent).
   // Imported (ESPN, MFL, ...) leagues only get the two team Analyzer.
   const [tradeMode, setTradeMode] = useState<TradeMode>(multiPrefill?.length ? "multi" : "two");
@@ -658,7 +668,7 @@ export function TradeAnalyzerContent({
     if (next === "quick") {
       setSendPicks([]);
       setReceivePicks([]);
-      setVerdict(null);
+      clearVerdict();
     }
     setTradeMode(next);
   }
@@ -714,7 +724,7 @@ export function TradeAnalyzerContent({
       setReceivePlayers(players);
       setReceivePicks(pickList);
     }
-    setVerdict(null);
+    clearVerdict();
     setAnalyzeError(null);
     setSheetSide(null);
   }
@@ -797,13 +807,13 @@ export function TradeAnalyzerContent({
   function removePlayer(side: "send" | "receive", playerId: string) {
     if (side === "send") setSendPlayers((prev) => prev.filter((p) => p.player_id !== playerId));
     else setReceivePlayers((prev) => prev.filter((p) => p.player_id !== playerId));
-    setVerdict(null);
+    clearVerdict();
   }
 
   function removePick(side: "send" | "receive", pickId: string) {
     if (side === "send") setSendPicks((prev) => prev.filter((p) => p.pick_id !== pickId));
     else setReceivePicks((prev) => prev.filter((p) => p.pick_id !== pickId));
-    setVerdict(null);
+    clearVerdict();
   }
 
   // An answer only applies to the exact trade it was asked about: any edit to the assets or the partner retires the
@@ -879,7 +889,7 @@ export function TradeAnalyzerContent({
       if (!player) return;
       setReceivePlayers((prev) => (prev.some((p) => p.player_id === player.player_id) ? prev : [...prev, player]));
     }
-    setVerdict(null);
+    clearVerdict();
     setAnalyzeError(null);
   }
 
@@ -976,7 +986,7 @@ export function TradeAnalyzerContent({
             onChange={(event) => {
               setSelectedTeamId(event.target.value);
               // A verdict graded for one partner never sits under another.
-              setVerdict(null);
+              clearVerdict();
             }}
           >
             <option value={ALL_TEAMS_ID}>Any team</option>

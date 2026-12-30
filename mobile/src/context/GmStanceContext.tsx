@@ -1,33 +1,18 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
+import { useNotice } from '../components/NoticeToast';
+import { createStanceStore, type StanceStore } from '../lib/gmStanceStore';
 import { api, teamStrategyForStance, type TeamStance, type TeamStrategy } from '../lib/api';
-
-interface StanceEntry {
-  /** Raw Team Situation declaration — '' when nothing's been declared yet. */
-  stance: TeamStance | '';
-  /** Mapped via teamStrategyForStance — what the real age-curve valuation
-   * math (and every screen that predates this merge) actually consumes. */
-  strategy: TeamStrategy;
-  isSet: boolean;
-}
 
 /** What the app shows while nothing has been declared — teamStrategyForStance('')'s
  * own fallback, and what every pre-merge caller of this context already
  * expected as the "nothing chosen" default. */
 export const AUTO_STRATEGY: TeamStrategy = 'retool';
 
-interface GmStanceContextValue {
-  /** Undefined until a first load resolves for this league. */
-  getStance: (leagueId: string) => StanceEntry | undefined;
-  /** Fetch-or-return-cached; safe to call from multiple screens at once — a
-   * single in-flight request is shared rather than one per caller. */
-  loadStance: (leagueId: string) => Promise<StanceEntry>;
-  /** Optimistic local update + best-effort persist, mirrored to every
-   * screen reading this league's stance through the context. */
-  setStance: (leagueId: string, stance: TeamStance) => void;
-}
+type Store = StanceStore<TeamStance, TeamStrategy>;
 
-const GmStanceContext = createContext<GmStanceContextValue | undefined>(undefined);
+const GmStanceContext = createContext<Store | undefined>(undefined);
 
 /**
  * GM Stance / Team Situation merge (product decision, 2026-09-26): this
@@ -51,77 +36,39 @@ const GmStanceContext = createContext<GmStanceContextValue | undefined>(undefine
  * current lens is... conflict between two different pages" (coridian_).
  */
 export function GmStanceProvider({ children }: { children: React.ReactNode }) {
-  const [stances, setStances] = useState<Record<string, StanceEntry>>({});
-  const stancesRef = useRef(stances);
-  stancesRef.current = stances;
-  const inFlight = useRef<Record<string, Promise<StanceEntry>>>({});
-
-  const getStance = useCallback((leagueId: string) => stancesRef.current[leagueId], []);
-
-  const loadStance = useCallback((leagueId: string): Promise<StanceEntry> => {
-    const cached = stancesRef.current[leagueId];
-    if (cached) return Promise.resolve(cached);
-    const pending = inFlight.current[leagueId];
-    if (pending) return pending;
-
-    const request = api
-      .getTeamStance(leagueId)
-      .then((result) => {
-        const stance = result.stance || '';
-        // Prefer the real backend-computed strategy (result.strategy) now
-        // that GET /team-stance returns it — teamStrategyForStance is a
-        // client-side fallback only, for an older API build that omits it.
-        const entry: StanceEntry = {
-          stance,
-          strategy: result.strategy ?? teamStrategyForStance(stance),
-          isSet: Boolean(stance),
-        };
-        setStances((prev) => ({ ...prev, [leagueId]: entry }));
-        return entry;
-      })
-      .catch(() => {
-        const fallback: StanceEntry = { stance: '', strategy: AUTO_STRATEGY, isSet: false };
-        setStances((prev) => ({ ...prev, [leagueId]: fallback }));
-        return fallback;
-      })
-      .finally(() => {
-        delete inFlight.current[leagueId];
-      });
-    inFlight.current[leagueId] = request;
-    return request;
-  }, []);
-
-  const setStance = useCallback((leagueId: string, stance: TeamStance) => {
-    // Genuine optimistic UI: the new strategy must render immediately, before
-    // api.setTeamStance's request round-trips (its result is intentionally
-    // discarded below) — this is the one real remaining use of the client-side
-    // teamStrategyForStance mirror; see its definition in lib/api.ts.
-    let previous: (typeof stances)[string] | undefined;
-    setStances((prev) => {
-      previous = prev[leagueId];
-      return { ...prev, [leagueId]: { stance, strategy: teamStrategyForStance(stance), isSet: true } };
-    });
-    // A failed save reverts, unless the user has already picked something newer.
-    void api.setTeamStance(leagueId, stance).catch(() => {
-      setStances((prev) => {
-        if (prev[leagueId]?.stance !== stance) return prev;
-        const rest = { ...prev };
-        if (previous) rest[leagueId] = previous;
-        else delete rest[leagueId];
-        return rest;
-      });
-    });
-  }, []);
-
-  const value = useMemo<GmStanceContextValue>(
-    () => ({ getStance, loadStance, setStance }),
-    [getStance, loadStance, setStance],
+  // One store for the app's life. The context value is the store itself (never changes); consumers subscribe to their
+  // own league's entry with useSyncExternalStore, so a stance loading or changing re-renders exactly the screens reading it.
+  const [store] = useState<Store>(() =>
+    createStanceStore<TeamStance, TeamStrategy>({
+      read: (leagueId) => api.getTeamStance(leagueId),
+      write: (leagueId, stance) => api.setTeamStance(leagueId, stance),
+      strategyFor: teamStrategyForStance,
+    }),
   );
 
-  return <GmStanceContext.Provider value={value}>{children}</GmStanceContext.Provider>;
+  // A read that failed is retried when the app comes back to the foreground (the store rate-limits it).
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') store.retryFailed();
+    });
+    return () => subscription.remove();
+  }, [store]);
+
+  return <GmStanceContext.Provider value={store}>{children}</GmStanceContext.Provider>;
 }
 
-function useGmStanceContext(): GmStanceContextValue {
+/** Mounted inside NoticeProvider: a Team Situation save that did not go through says so (the store has already put the old value back). */
+export function GmStanceSaveNotice() {
+  const store = useGmStanceStore();
+  const notify = useNotice();
+  useEffect(
+    () => store.onSaveFailed(() => notify.alert('Could not save your team direction', 'It was put back. Please try again.')),
+    [store, notify],
+  );
+  return null;
+}
+
+function useGmStanceStore(): Store {
   const context = useContext(GmStanceContext);
   if (!context) {
     throw new Error('useGmStance must be used within a GmStanceProvider');
@@ -129,21 +76,37 @@ function useGmStanceContext(): GmStanceContextValue {
   return context;
 }
 
-/** One league's stance, kicking off a load on first use and re-rendering
- * this screen whenever any screen changes it. */
+/** One league's stance, kicking off a load on first use and re-rendering this screen whenever that league's stance changes
+ * on any screen. `loadFailed` is true when the read failed: the stance is then unknown, not "not set". */
 export function useGmStance(leagueId: string) {
-  const context = useGmStanceContext();
-  const entry = context.getStance(leagueId);
+  const store = useGmStanceStore();
+  const entry = useSyncExternalStore(
+    store.subscribe,
+    () => store.getEntry(leagueId),
+    () => store.getEntry(leagueId),
+  );
+  const loadFailed = useSyncExternalStore(
+    store.subscribe,
+    () => store.hasLoadFailed(leagueId),
+    () => store.hasLoadFailed(leagueId),
+  );
 
+  // Runs on mount and when the league changes only: a failure re-renders but never re-runs this, so it cannot loop.
   useEffect(() => {
-    void context.loadStance(leagueId);
-  }, [context, leagueId]);
+    void store.load(leagueId);
+  }, [store, leagueId]);
+
+  const setStance = useCallback((next: TeamStance) => store.set(leagueId, next), [store, leagueId]);
+  const retry = useCallback(() => void store.load(leagueId, { force: true }), [store, leagueId]);
 
   return {
     stance: entry?.stance ?? '',
     strategy: entry?.strategy ?? AUTO_STRATEGY,
+    // Unknown (still loading, or the read failed) is never reported as "no stance declared".
     isSet: entry?.isSet ?? true,
     loaded: entry !== undefined,
-    setStance: useCallback((next: TeamStance) => context.setStance(leagueId, next), [context, leagueId]),
+    loadFailed,
+    setStance,
+    retry,
   };
 }

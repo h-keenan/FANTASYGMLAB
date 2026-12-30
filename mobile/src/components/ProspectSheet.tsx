@@ -16,6 +16,7 @@ import WeeklyPointsChart from './WeeklyPointsChart';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { api, type CollegeProspect } from '../lib/api';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { stubPlayer } from '../lib/playerQuickView';
 import {
   ADP_EMPTY_REASON,
@@ -121,7 +122,11 @@ export default function ProspectSheet({
   useEffect(() => {
     if (!handOffId) return;
     onClose();
-    openPlayer(stubPlayer({ player_id: handOffId, name: prospect.name, position: prospect.position, team: profile?.prospect?.nfl_team }), { sourceLabel: 'Drafted prospect' });
+    // The player sheet is another pop-up: it waits until this one is really gone (lib/afterOverlays.ts) instead of racing its dismissal.
+    // Not cancelled on unmount: closing this sheet unmounts it, and the hand-off must still happen.
+    closeOverlaysThen(() =>
+      openPlayer(stubPlayer({ player_id: handOffId, name: prospect.name, position: prospect.position, team: profile?.prospect?.nfl_team }), { sourceLabel: 'Drafted prospect' }),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handOffId]);
 

@@ -48,7 +48,9 @@ import { injuryTone } from '../lib/injuryDisplay';
 import { cleanInjuryLabel } from '../lib/playerAvailability';
 import { getLastLeague } from '../lib/lastLeague';
 import { closeOverlaysThen } from '../lib/afterOverlays';
-import { isTradeAnalyzerRoute } from '../lib/tradeShortcuts';
+import ErrorState from './ErrorState';
+import { toUserErrorMessage } from '../lib/errorMessages';
+import { getShowingTradesPane, isTradeAnalyzerRoute } from '../lib/tradeShortcuts';
 import { type ExplorerPlayer } from '../lib/percentileExplorer';
 import { overallRatingColor } from '../lib/percentile';
 import { resolvePlayerTier } from '../lib/playerTier';
@@ -110,7 +112,7 @@ export function Section({ title, icon, right, children }: { title: string; icon?
 function insideTradeAnalyzer(): boolean {
   if (!navigationRef.isReady()) return false;
   const route = navigationRef.getCurrentRoute();
-  return isTradeAnalyzerRoute(route?.name, (route?.params as { initialTab?: string } | undefined)?.initialTab);
+  return isTradeAnalyzerRoute(route?.name, getShowingTradesPane());
 }
 
 /** The Fantasy Sim's own tab contents inside the Player Quick View (see `simSections`). */
@@ -308,7 +310,7 @@ export default function PlayerQuickViewSheet({
       <SkeletonBlock height={90} />
     </View>
   ) : !remote || (isSim && (detailQuery.isError || !detail)) ? null : detailQuery.isError || !detail ? ( // a sim player's own tabs stand alone: the real record is a bonus there
-    <AppText style={styles.muted}>Couldn&apos;t load this player&apos;s detail right now.</AppText>
+    <ErrorState compact title="Couldn't load this player's detail" message={toUserErrorMessage(detailQuery.error, "This player's detail did not load.")} onRetry={() => void detailQuery.refetch()} />
   ) : null;
 
   // Leaving for another page: close EVERY pop-up (this one and any it was opened from), wait until they are gone, then navigate.

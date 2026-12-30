@@ -10,6 +10,7 @@ import TradeFinderScreen from './TradeFinderScreen';
 import TradeHubScreen from './TradeHubScreen';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { TRADES_TAB_OPTIONS, type TradesTab } from '../lib/tradesTabs';
+import { setShowingTradesPane } from '../lib/tradeShortcuts';
 import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors } from '../theme';
@@ -56,6 +57,11 @@ export default function TradesScreen({ route, navigation }: Props) {
     setActiveTab(tab);
     setVisitedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
   }, []);
+  // The quick view reads which pane is showing (not the one the route opened on) to decide whether "Add to Trade" is redundant.
+  useEffect(() => {
+    setShowingTradesPane(activeTab);
+    return () => setShowingTradesPane(null);
+  }, [activeTab]);
   // Picked from the GM orb while Trades is already open.
   useEffect(() => {
     if (initialTab && !espn) onChangeTab(initialTab);

@@ -421,6 +421,8 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   const loadedAt = useRef(0);
   // The league and lens the roster values on screen belong to.
   const loadedFor = useRef('');
+  // The same fact as state, so the "Find trades" preset waits for a roster that really loaded for this league and lens.
+  const [loadedKey, setLoadedKey] = useState('');
   // Showing the tab again after a minute re-reads the roster (a trade or claim made elsewhere would otherwise stay out of date).
   useEffect(() => {
     if (active && loadedAt.current > 0 && Date.now() - loadedAt.current >= 60_000) setRosterReloadToken((n) => n + 1);
@@ -442,22 +444,34 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
     useCallback(() => {
       if (!lensReady) return undefined;
       let cancelled = false;
+      const key = `${leagueId}:${lens}`;
       setRosterError(null);
       setRosterNotice(null);
+      // Nothing on screen belongs to this league and lens yet (first read, a lens change, or a retry after a failure): show
+      // loading, never "No roster found" or the old lens's values under the new label.
+      if (loadedFor.current !== key) setLoadingRoster(true);
+      // A failed read keeps the roster on screen only when it is this league's and this lens's.
+      const failRead = (message: string) => {
+        if (loadedFor.current !== key) setRoster([]);
+        setRosterError(message);
+      };
       (async () => {
         try {
           const result = await api.getLeagueMyTeam(leagueId, { lens });
           if (cancelled) return;
           if (result.reason) {
-            setRosterError("Couldn't load your roster for this league.");
+            failRead("Couldn't load your roster for this league.");
           } else if (result.trade_window?.trade_deadline_passed) {
             // Past the league's trade deadline Trade Finder stops searching
             // for in-season trades (GET .../my-team's additive trade_window).
             setRosterNotice(result.trade_window.message || 'Trade deadline has passed; trades reopen after the season.');
+            loadedFor.current = key;
+            setLoadedKey(key);
           } else {
             // Most valuable first, like the website: the players worth offering lead.
             loadedAt.current = Date.now();
-            loadedFor.current = `${leagueId}:${lens}`;
+            loadedFor.current = key;
+            setLoadedKey(key);
             setRoster([...result.starters, ...result.bench].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)));
             // Your own picks to offer — GET .../draft-picks already reflects
             // Sleeper's traded-picks ownership. Never fatal: a failed pick
@@ -474,8 +488,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
         } catch (err) {
           if (!cancelled) {
             // Another lens's values never stay up under the new one: only a re-read of the same league and lens keeps the roster.
-            if (loadedFor.current !== `${leagueId}:${lens}`) setRoster([]);
-            setRosterError(toUserErrorMessage(err, 'Failed to load your roster.'));
+            failRead(toUserErrorMessage(err, 'Failed to load your roster.'));
           }
         } finally {
           if (!cancelled) {
@@ -569,6 +582,8 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   useEffect(() => {
     const token = presetToken ?? presetPlayerId;
     if (loadingRoster || !presetPlayerId || appliedPreset.current === token) return;
+    // Only a roster that really loaded for this league and lens counts: after a failed read the preset waits for the retry.
+    if (loadedKey !== `${leagueId}:${lens}`) return;
     appliedPreset.current = token;
     if (!roster.some((p) => p.player_id === presetPlayerId)) return;
     setSelectedIds(new Set([presetPlayerId]));
@@ -576,7 +591,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
     void search([presetPlayerId]);
     // `search` is recreated every render; the ref guard makes this one-shot.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadingRoster, presetPlayerId, presetToken, roster]);
+  }, [loadingRoster, presetPlayerId, presetToken, roster, loadedKey, leagueId, lens]);
 
   const openPlayer = (asset: PresentationAsset) =>
     openQuickView(assetToRankedPlayer(asset), { leagueId, leagueName });

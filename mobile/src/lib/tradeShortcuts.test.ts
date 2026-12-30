@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 
 import {
   isTradeAnalyzerRoute,
+  setShowingTradesPane,
+  getShowingTradesPane,
   playerLeagueStatus,
   playerLeagueStatusLabel,
   quickAddPlacement,
@@ -66,10 +68,20 @@ test('quickAddPlacement: unrostered or empty id fails open', () => {
 
 test('isTradeAnalyzerRoute: only the Analyzer tab of the Trades host', () => {
   assert.equal(isTradeAnalyzerRoute('Trades', 'make'), true);
-  assert.equal(isTradeAnalyzerRoute('Trades', undefined), true);
+  assert.equal(isTradeAnalyzerRoute('Trades', undefined), false, 'pane unknown: keep the shortcut');
   assert.equal(isTradeAnalyzerRoute('Trades', 'search'), false);
+  assert.equal(isTradeAnalyzerRoute('Trades', 'block'), false);
   assert.equal(isTradeAnalyzerRoute('Waivers', 'make'), false);
   assert.equal(isTradeAnalyzerRoute(undefined), false);
+});
+
+test('the showing pane is what the quick view reads, and it clears when the host closes', () => {
+  setShowingTradesPane('make');
+  assert.equal(isTradeAnalyzerRoute('Trades', getShowingTradesPane()), true);
+  setShowingTradesPane('search');
+  assert.equal(isTradeAnalyzerRoute('Trades', getShowingTradesPane()), false);
+  setShowingTradesPane(null);
+  assert.equal(isTradeAnalyzerRoute('Trades', getShowingTradesPane()), false);
 });
 
 test('playerLeagueStatus is null until ownership is known', () => {

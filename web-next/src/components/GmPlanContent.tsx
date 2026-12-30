@@ -22,8 +22,9 @@ import { ValueStat } from "@/components/ValueStat";
 import { SectionHeading } from "@/components/SectionHeading";
 import { InfoMark } from "@/components/ui/InfoMark";
 import { useRouter } from "next/navigation";
+import { Toast, ToastSlot } from "@/components/ui/Toast";
 import { useUndoableRemoval } from "@/components/ui/UndoToast";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { GM_PLAN_TABS, type GmPlanTab, isGmPlanTab, TeamSituationCard } from "@/components/GmPlanSections";
 import { deadlineBanner, type PlanSnapshotTile } from "@/lib/gmPlanSnapshot";
 import type { ReactNode } from "react";
@@ -488,6 +489,13 @@ export function GmPlanContent({
   const [stance, setStanceState] = useState<TeamStance | "">(teamStance?.stance ?? "");
   const [trackedRows, setTrackedRows] = useState<GmTarget[]>(targets ?? []);
   const [busyPlayerId, setBusyPlayerId] = useState<string | null>(null);
+  // A change that did not save is put back AND said: nothing reverts silently.
+  const [saveNote, setSaveNote] = useState("");
+  useEffect(() => {
+    if (!saveNote) return undefined;
+    const timer = window.setTimeout(() => setSaveNote(""), 6000);
+    return () => window.clearTimeout(timer);
+  }, [saveNote]);
 
   const protectRows = useMemo(
     () => buildProtectRows(myTeam?.starters ?? [], myTeam?.bench ?? [], trackedRows),
@@ -518,6 +526,7 @@ export function GmPlanContent({
   const onPickStance = (value: string) => {
     const next = value as TeamStance;
     if (next === stance || !leagueId) return;
+    setSaveNote("");
     // Genuine optimistic update, result intentionally discarded — same
     // contract mobile's GmStanceContext.setStance uses.
     const previous = stance;
@@ -525,11 +534,13 @@ export function GmPlanContent({
     // A failed save reverts, unless the user has already picked something newer.
     void api.setTeamStance(leagueId, next).catch(() => {
       setStanceState((current) => (current === next ? previous : current));
+      setSaveNote("Could not save your team direction. It was put back. Please try again.");
     });
   };
 
   const onToggleProtect = (playerId: string, next: boolean) => {
     if (!leagueId) return;
+    setSaveNote("");
     setBusyPlayerId(playerId);
     const wasTracked = trackedRows.some((row) => row.player_id === playerId);
     const previous = trackedRows;
@@ -564,6 +575,7 @@ export function GmPlanContent({
         }
       } catch {
         setTrackedRows(previous);
+        setSaveNote("Could not update protected players. It was put back. Please try again.");
       } finally {
         setBusyPlayerId(null);
       }
@@ -572,16 +584,19 @@ export function GmPlanContent({
 
   const toggleUntouchable = (playerId: string, next: boolean) => {
     if (!leagueId) return;
+    setSaveNote("");
     setTrackedRows((prev) => prev.map((row) => (row.player_id === playerId ? { ...row, untouchable: next } : row)));
     api
       .setGmTargetUntouchable(leagueId, playerId, next)
       .then((result) => {
         if (!result.ok) {
           setTrackedRows((prev) => prev.map((row) => (row.player_id === playerId ? { ...row, untouchable: !next } : row)));
+          setSaveNote("Could not update protected players. It was put back. Please try again.");
         }
       })
       .catch(() => {
         setTrackedRows((prev) => prev.map((row) => (row.player_id === playerId ? { ...row, untouchable: !next } : row)));
+        setSaveNote("Could not update protected players. It was put back. Please try again.");
       });
   };
 
@@ -595,6 +610,7 @@ export function GmPlanContent({
         await api.removeGmTarget(leagueId, row.player_id);
       } catch {
         setTrackedRows((prev) => (prev.some((r) => r.player_id === row.player_id) ? prev : [row, ...prev]));
+        setSaveNote("Could not remove from your targets. It was put back. Please try again.");
       }
     },
     restore: (row) => setTrackedRows((prev) => (prev.some((r) => r.player_id === row.player_id) ? prev : [row, ...prev])),
@@ -971,6 +987,9 @@ export function GmPlanContent({
         </section>
       ) : null}
       <ValuesCredit />
+      <ToastSlot show={Boolean(saveNote)}>
+        <Toast message={saveNote} tone="error" />
+      </ToastSlot>
       {undoToast}
     </main>
   );

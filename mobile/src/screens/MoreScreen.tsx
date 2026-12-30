@@ -246,8 +246,9 @@ export default function MoreScreen({ navigation, route }: Props) {
     try {
       await api.updateCommunityPreferences(next);
     } catch {
-      // Revert so the switch never lies about the saved state.
+      // Revert so the switch never lies about the saved state, and say so.
       setCommunityOptedOut(!next);
+      notify.alert('Could not save that setting', 'It was put back. Please try again.');
     } finally {
       setTogglingCommunity(false);
     }

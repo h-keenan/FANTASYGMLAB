@@ -17,6 +17,7 @@ import {
   type LiveDraftTradeAsset,
   type ValuationLens,
 } from '../lib/api';
+import { useLatestGate } from '../lib/useLatestGate';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import {
   fairnessBandTone,
@@ -203,7 +204,25 @@ export default function LiveDraftTradeEvaluator({
   const canEvaluate =
     (sendPicks.size > 0 || sendPlayers.size > 0) && (receivePicks.size > 0 || receivePlayers.size > 0) && !overlap;
 
+  // An answer only applies to the exact picks, players, draft and lens it was asked about: any change retires the outstanding
+  // request, so a slow answer for the old selection never lands under the new one.
+  const evalGate = useLatestGate();
+  const selectionKey = [
+    [...sendPicks].sort().join(','),
+    [...receivePicks].sort().join(','),
+    [...sendPlayers].sort().join(','),
+    [...receivePlayers].sort().join(','),
+    leagueId,
+    draftId,
+    lens,
+  ].join('|');
+  useEffect(() => {
+    evalGate.cancel();
+    setEvaluating(false);
+  }, [evalGate, selectionKey]);
+
   async function evaluate() {
+    const isCurrent = evalGate.begin();
     setEvaluating(true);
     clearVerdict();
     try {
@@ -214,6 +233,7 @@ export default function LiveDraftTradeEvaluator({
         receivePlayerIds: [...receivePlayers],
         lens,
       });
+      if (!isCurrent()) return;
       if (response.reason === 'stale_picks') {
         setStaleKeys(response.stale_pick_keys);
       } else if (response.reason === 'assets_not_found') {
@@ -231,9 +251,9 @@ export default function LiveDraftTradeEvaluator({
         });
       }
     } catch (err) {
-      setEvalError(toUserErrorMessage(err, 'Could not evaluate this trade.'));
+      if (isCurrent()) setEvalError(toUserErrorMessage(err, 'Could not evaluate this trade.'));
     } finally {
-      setEvaluating(false);
+      if (isCurrent()) setEvaluating(false);
     }
   }
 

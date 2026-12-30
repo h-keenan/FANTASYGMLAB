@@ -52,3 +52,9 @@ export const tradeHubReasonMessage = (reason: string): string | null =>
     linkAccount: 'Link your Sleeper account and join this league to see trade ideas.',
     emptyRoster: "This roster doesn't have any players yet.",
   });
+
+export const tradeAnalyzerReasonMessage = (reason: string): string | null =>
+  notReadyReasonMessage(reason, {
+    linkAccount: 'Link your Sleeper account and join this league to use the Trade Analyzer. It needs to know which roster is yours.',
+    emptyRoster: "This roster doesn't have any players yet.",
+  });

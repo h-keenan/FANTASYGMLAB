@@ -26,3 +26,46 @@ export function decideOnboardingComplete(input: OnboardingGateInput): boolean {
   if (Number.isNaN(created)) return true;
   return input.now - created > NEW_ACCOUNT_WINDOW_MS;
 }
+
+/**
+ * The "does this account already have saved leagues" check that skips the tutorial after a reinstall. It is a network read, and the
+ * app waits on its answer before showing anything, so it gets a deadline: a bad connection must not leave the app on the loading screen.
+ * (The client's own PostgREST timeout is 15s and does not cover a slow token refresh; this is shorter and covers both.)
+ */
+export const SAVED_LEAGUES_CHECK_MS = 8000;
+
+export type SavedLeaguesCheck = 'has_leagues' | 'none' | 'unknown';
+
+/** What a saved_leagues read told us. A failed or timed-out read is "unknown", never "none". */
+export function interpretSavedLeaguesCheck(result: { data?: unknown; error?: unknown } | 'timeout'): SavedLeaguesCheck {
+  if (result === 'timeout' || result.error) return 'unknown';
+  if (!Array.isArray(result.data)) return 'unknown';
+  return result.data.length > 0 ? 'has_leagues' : 'none';
+}
+
+/**
+ * When the check could not be answered, which way to go for an account with no local flag. The two mistakes are not equal:
+ * a brand-new account sent past the tutorial misses its only guided start, while a long-standing account sent through it is
+ * asked to sit through something it has seen. So an account created inside the new-account window keeps the first run, and any
+ * older account skips it (without saving the flag, so the next launch with a connection checks again).
+ */
+export function completeWhenLeagueCheckUnknown(accountCreatedAt: string | null | undefined, now: number): boolean {
+  const created = accountCreatedAt ? Date.parse(accountCreatedAt) : NaN;
+  if (Number.isNaN(created)) return true;
+  return now - created > NEW_ACCOUNT_WINDOW_MS;
+}
+
+/** Resolves with the promise's value, or 'timeout' after `ms`. The timer is always cleared. */
+export async function withinDeadline<T>(promise: PromiseLike<T>, ms: number): Promise<T | 'timeout'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.resolve(promise),
+      new Promise<'timeout'>((resolve) => {
+        timer = setTimeout(() => resolve('timeout'), ms);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}

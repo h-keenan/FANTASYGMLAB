@@ -5,6 +5,7 @@ import AppText from './AppText';
 import Button from './Button';
 import Input from './Input';
 import ModalFormCard, { ModalFormActions, ModalFormHint, ModalFormTitle } from './ModalFormCard';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { useAuth } from '../context/AuthContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { isAppleAuthAvailable, signInWithApple } from '../lib/appleAuth';
@@ -94,7 +95,8 @@ export default function GuestCreateAccountModal({
   // account. Signing out drops the guest session, which the copy already warns about.
   const signInInstead = async () => {
     close();
-    await signOut();
+    // Signing out swaps the whole navigator: only once this modal's dismissal is over (lib/afterOverlays.ts).
+    closeOverlaysThen(() => void signOut());
   };
 
   // After an email sign-up the form is done: one clear "check your email" state with a single Done, so a second tap cannot re-submit.

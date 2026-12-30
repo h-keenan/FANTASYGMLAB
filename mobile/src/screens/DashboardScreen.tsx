@@ -20,6 +20,7 @@ import AnimatedCard from '../components/AnimatedCard';
 import Button from '../components/Button';
 import SkeletonBlock, { SkeletonCard, SkeletonTodayHero } from '../components/Skeleton';
 import ErrorState from '../components/ErrorState';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import StaleNote from '../components/StaleNote';
 import TodayOfflinePill from '../components/TodayOfflinePill';
 import { setTodayShownAt } from '../lib/offlineToday';
@@ -750,7 +751,10 @@ export default function DashboardScreen({ route, navigation }: Props) {
         <DismissibleModule leagueId={leagueId} id="matchup" label="this week's matchup">
         <TodayMatchupCard line={matchupLine} matchup={matchup} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={() => navigate('Matchup', { leagueId, leagueName })} move={heroDecision ? undefined : bestMove ? { text: bestMove.text, onPress: () => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' }) } : null} />
         </DismissibleModule>
+      ) : matchupQuery.isError ? (
+        <ErrorState compact title="Couldn't load your matchup" message={toUserErrorMessage(matchupQuery.error, 'Check your connection and try again.')} onRetry={() => void matchupQuery.refetch()} />
       ) : null}
+      {matchupQuery.isError && matchupLine ? <RefreshFailedStrip onRetry={() => void matchupQuery.refetch()} testID="today-matchup-refresh-failed" /> : null}
 
       {/* Moves (the approved Today picture): the ranked decisions as photo cards, the top one first. At most three; "See all" is every league. */}
       {!matchupQuery.isPending && queue.all.length > 0 ? (

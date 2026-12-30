@@ -2,7 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAuth } from './AuthContext';
-import { decideOnboardingComplete } from '../lib/onboardingGate';
+import {
+  SAVED_LEAGUES_CHECK_MS,
+  completeWhenLeagueCheckUnknown,
+  decideOnboardingComplete,
+  interpretSavedLeaguesCheck,
+  withinDeadline,
+  type SavedLeaguesCheck,
+} from '../lib/onboardingGate';
 import { supabase } from '../lib/supabase';
 import { userStorage } from '../lib/userStorage';
 
@@ -124,14 +131,20 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
         // A reinstall or a new phone has no flag, but an account that already has saved leagues is not a first run:
         // skip the tutorial (best-effort; a failed read leaves the normal first run).
         if (!complete) {
+          let check: SavedLeaguesCheck = 'unknown';
           try {
-            const { data } = await supabase.from('saved_leagues').select('id').limit(1);
-            if (Array.isArray(data) && data.length > 0) {
-              complete = true;
-              void userStorage.set(KEY, '1');
-            }
+            // A deadline, so a bad connection cannot hold the app on the loading screen.
+            check = interpretSavedLeaguesCheck(await withinDeadline(supabase.from('saved_leagues').select('id').limit(1), SAVED_LEAGUES_CHECK_MS));
           } catch {
-            // keep the first run
+            check = 'unknown';
+          }
+          if (check === 'has_leagues') {
+            complete = true;
+            void userStorage.set(KEY, '1');
+          } else if (check === 'unknown') {
+            // Could not tell. A long-standing account skips the tutorial (not saved, so the next launch checks again); a brand-new
+            // one keeps its first run (lib/onboardingGate.ts has the reasoning).
+            complete = completeWhenLeagueCheckUnknown(createdAt, Date.now());
           }
         }
       } catch {
