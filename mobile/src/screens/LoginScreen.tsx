@@ -1,7 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,6 +8,7 @@ import {
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import Button from '../components/Button';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -198,10 +197,7 @@ export default function LoginScreen() {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <KeyboardAvoidingView
-        style={styles.avoid}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoid style={styles.avoid}>
         {/* Centered when it fits; scrolls on a short screen or with the keyboard up so no field or button is pushed off. */}
         <ScrollView
           contentContainerStyle={styles.container}
@@ -341,7 +337,7 @@ export default function LoginScreen() {
           </Pressable>
         </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
 
       <SheetModal visible={legalPageKey !== null} animationType="slide" onRequestClose={() => setLegalPageKey(null)}>
         <SwipeDismissCard style={styles.root} onDismiss={() => setLegalPageKey(null)}>

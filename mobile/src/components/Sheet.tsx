@@ -1,11 +1,12 @@
 import React, { useCallback, useContext, useEffect, useId, useMemo, useReducer, useRef, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
 import GlassEdges from './GlassEdges';
 import FrostedBackdrop from './FrostedBackdrop';
+import KeyboardAvoid from './KeyboardAvoid';
 import { SheetModal, SheetScrollView, SwipeDismissCard, useIsNestedSheet } from './SwipeDismissSheet';
 import { SheetClosingContext } from './HoldWhileClosing';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -134,8 +135,8 @@ export function Sheet({ open: openProp, onClose, title, description, children, f
       <View style={styles.backdrop}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]} />
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={`Close ${shown.title}`} accessibilityRole="button" />
-        {/* iOS: lift the card above the keyboard (a sheet with a search field used to be covered by it); Android's window resizes itself. */}
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.avoid} pointerEvents="box-none">
+        {/* Lift the card above the keyboard (a sheet with a search field used to be covered by it), same on both platforms. */}
+        <KeyboardAvoid style={styles.avoid} pointerEvents="box-none">
         <SwipeDismissCard
           style={styles.sheet}
           onDismiss={() => {
@@ -166,7 +167,7 @@ export function Sheet({ open: openProp, onClose, title, description, children, f
           </SheetScrollView>
           {shown.footer ? <View style={[styles.footer, { paddingBottom: spacing.md + insets.bottom }]}>{shown.footer}</View> : null}
         </SwipeDismissCard>
-        </KeyboardAvoidingView>
+        </KeyboardAvoid>
       </View>
     </SheetModal>
     </SheetClosingContext.Provider>

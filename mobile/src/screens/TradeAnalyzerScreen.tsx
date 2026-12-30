@@ -12,7 +12,6 @@ import type { SharedTradeAssetInput } from '../lib/sharedTrades';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useScrollToTop } from '@react-navigation/native';
 import {
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -24,6 +23,7 @@ import AppText from '../components/AppText';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import Button from '../components/Button';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import LimitWall from '../components/LimitWall';
 import { limitWallForReason, type LimitWallModel } from '../lib/limitWall';
 import { useAuth } from '../context/AuthContext';
@@ -776,7 +776,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
       ...otherTeams.map((team) => ({ rosterId: team.rosterId, name: team.teamName, avatarId: team.avatarId, playerIds: team.playerIds })),
     ];
     return (
-      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoid style={styles.root}>
         <GridBackground />
         <ScrollView {...FOOTER_SCROLL}
           ref={scrollRef}
@@ -811,15 +811,12 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
           />
           <ValuesCredit />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAvoid style={styles.root}>
       <GridBackground />
       <ScrollView {...FOOTER_SCROLL}
         ref={scrollRef}
@@ -859,7 +856,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
           }
         />
       ) : null}
-    </KeyboardAvoidingView>
+    </KeyboardAvoid>
   );
 }
 

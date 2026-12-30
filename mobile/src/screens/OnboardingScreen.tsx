@@ -33,6 +33,7 @@ import type { ConnectMode } from '../lib/connectFlow';
 import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 import { teamLogoUrl } from '../lib/avatarFallback';
+import { useAndroidKeyboardHeight } from '../lib/useKeyboardHeight';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { readFavoriteTeam, writeFavoriteTeam } from '../lib/favoriteTeam';
 import { trackOnboarding, trackOnboardingStepViewed } from '../lib/onboardingAnalytics';
@@ -218,6 +219,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
+  const keyboardInset = useAndroidKeyboardHeight();
   const { width } = useWindowDimensions();
   const { completeOnboarding, completeOnboardingViaGetStarted, markPlansSeen } = useOnboarding();
   const { setLevel: saveExperienceLevel } = useExperienceLevel();
@@ -687,9 +689,10 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           <ScrollView
             key={key}
             style={{ width }}
-            contentContainerStyle={!isReplay && key === 'welcome' ? styles.slideWelcome : styles.slide}
+            contentContainerStyle={[!isReplay && key === 'welcome' ? styles.slideWelcome : styles.slide, keyboardInset > 0 ? { paddingBottom: keyboardInset } : null]}
             showsVerticalScrollIndicator={false}
-            // First tap on a button (Join, Find) must act, not just dismiss the keyboard; the focused code box scrolls above the keyboard.
+            // First tap on a button (Join, Find) must act, not just dismiss the keyboard; the focused code box scrolls above the keyboard
+            // (iOS: automaticallyAdjustKeyboardInsets; Android, edge-to-edge: the keyboardInset padding above).
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
           >
