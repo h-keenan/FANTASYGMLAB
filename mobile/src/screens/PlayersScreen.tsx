@@ -95,14 +95,17 @@ function RowTradeActions({
   playerName,
   onAddToTrade,
   onFindTrades,
+  onCompare,
 }: {
   playerName: string;
   onAddToTrade?: () => void;
   onFindTrades?: () => void;
+  /** Opens Compare with this player as side A (web: "Compare with another player"; not offered for IDP rows). */
+  onCompare?: () => void;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  if (!onAddToTrade && !onFindTrades) return null;
+  if (!onAddToTrade && !onFindTrades && !onCompare) return null;
   return (
     <View style={styles.rowActions}>
       {onAddToTrade ? (
@@ -114,6 +117,17 @@ function RowTradeActions({
           accessibilityLabel={`Add ${playerName} to a trade`}
         >
           <Ionicons name="swap-horizontal-outline" size={18} color={colors.accent} />
+        </PressableScale>
+      ) : null}
+      {onCompare ? (
+        <PressableScale
+          onPress={onCompare}
+          hitSlop={6}
+          style={styles.rowActionButton}
+          accessibilityRole="button"
+          accessibilityLabel={`Compare ${playerName} with another player`}
+        >
+          <Ionicons name="git-compare-outline" size={18} color={colors.accent} />
         </PressableScale>
       ) : null}
       {onFindTrades ? (
@@ -156,6 +170,7 @@ function PlayerRankRow({
   onPress,
   onAddToTrade,
   onFindTrades,
+  onCompare,
   idpConfidence,
   sortFact,
   open = false,
@@ -174,13 +189,14 @@ function PlayerRankRow({
   onPress: () => void;
   onAddToTrade?: () => void;
   onFindTrades?: () => void;
+  onCompare?: () => void;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const injury = waiverInjuryDisplay(player.injury_status);
   const scoreText = player.score != null ? String(Math.round(player.score)) : '—';
   const tradeActions = (
-    <RowTradeActions playerName={player.name ?? 'this player'} onAddToTrade={onAddToTrade} onFindTrades={onFindTrades} />
+    <RowTradeActions playerName={player.name ?? 'this player'} onAddToTrade={onAddToTrade} onFindTrades={onFindTrades} onCompare={onCompare} />
   );
 
   if (grid) {
@@ -325,8 +341,10 @@ export default function PlayersScreen({ route, navigation }: Props) {
   const accordion = usePlayerAccordion();
   const { openId: accordionOpenId, toggle: toggleAccordionRow } = accordion;
   const onNavigateTrades = useCallback(
-    (player: RankedPlayer, initialTab: 'make' | 'search') =>
-      navigation.navigate('Trades', { leagueId, leagueName, initialTab, tradePlayer: player }),
+    (player: RankedPlayer, initialTab: 'make' | 'search' | 'compare') =>
+      initialTab === 'compare'
+        ? navigation.navigate('PlayerCompare', { player, leagueId, leagueName })
+        : navigation.navigate('Trades', { leagueId, leagueName, initialTab, tradePlayer: player }),
     [navigation, leagueId, leagueName],
   );
 
@@ -609,7 +627,7 @@ type PlayerListItemProps = {
   leagueName: string;
   onToggleRow: (playerId: string) => void;
   onOpenPlayer: (player: RankedPlayer, options: { leagueId: string; leagueName: string }) => void;
-  onNavigateTrades: (player: RankedPlayer, initialTab: 'make' | 'search') => void;
+  onNavigateTrades: (player: RankedPlayer, initialTab: 'make' | 'search' | 'compare') => void;
 };
 
 /**
@@ -635,6 +653,7 @@ const PlayerListItem = React.memo(function PlayerListItem({
       onPress={() => onOpenPlayer(item, { leagueId, leagueName })}
       onAddToTrade={canAddToTrade ? () => onNavigateTrades(item, 'make') : undefined}
       onFindTrades={canFindTrades ? () => onNavigateTrades(item, 'search') : undefined}
+      onCompare={idpConfidence ? undefined : () => onNavigateTrades(item, 'compare')}
     />
   );
 });
