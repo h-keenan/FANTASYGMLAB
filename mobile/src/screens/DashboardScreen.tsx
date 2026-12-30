@@ -613,6 +613,11 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // The best trade: the biggest positive gain. An idea that costs the user value is never the headline (lib/todayView.ts).
   const ideas = tradeItems.map(todayTradeIdea);
   const idea = bestTradeIdea(ideas);
+  // The first pass leaves the trade search out (trade_ideas_deferred): while the full pass is out the ideas are loading; once it has
+  // settled and the data on screen is still the first pass, that read failed. Never reads as "Nothing worth sending". Web twin: tradeIdeasFailed.
+  const tradeIdeasDeferred = Boolean(dashboardData?.trade_ideas_deferred);
+  const tradeIdeasLoading = tradeIdeasDeferred && dashboardQuery.fetchStatus !== 'idle';
+  const tradeIdeasFailed = tradeIdeasDeferred && !tradeIdeasLoading;
   const bestMove = todayMatchupMove(queue.all.find((d) => d.kind === 'lineup')?.swaps);
   const watchItems = [...grouped.watch, ...grouped.opportunity];
   // The six-row "This week" overview (lib/todayOverview.ts): always the same rows; nothing is estimated here.
@@ -628,7 +633,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       roster: matchup?.my_team?.starters ?? null,
     },
     waiver: { decision: waiverDecision, bid: waiverBidLine(waiversQuery.data, waiverDecision?.players[0]?.id), verdict: waiverVerdictFor(waiversQuery.data, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiversQuery.data), board: boardTile(waiversQuery.data?.waiver_board), readState: waiversQuery.data ? 'ready' : waiversQuery.isError ? 'unavailable' : 'pending' },
-    trade: { idea: deadlinePassed ? null : idea, ideasLoading: false, tradeWindow: dashboardData?.trade_window },
+    trade: { idea: deadlinePassed ? null : idea, ideasLoading: tradeIdeasLoading, ideasFailed: tradeIdeasFailed, tradeWindow: dashboardData?.trade_window },
     news: { items: rosterAlerts.items, unavailableReason: rosterAlerts.loading ? 'Reading your news' : rosterAlerts.unavailable, nowMs: Date.now() },
     nextWeek: { currentWeek: dashboardData?.this_week?.week ?? dashboardData?.trade_window?.current_week ?? null, byes: byeEntries(watchItems) },
     playoffs: { standing, teamRank: teamSnapshot && teamSnapshot.power_rank != null ? { value: formatRank(teamSnapshot.power_rank, teamSnapshot.power_rank_tied), of: teamRankings && teamRankings.length > 1 ? teamRankings.length : null } : null },
