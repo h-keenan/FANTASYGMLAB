@@ -119,6 +119,22 @@ describe("ESPN import in the Connect League flow", () => {
     });
   });
 
+  it("saves once however fast the button is tapped", async () => {
+    vi.mocked(api.previewEspnLeague).mockResolvedValueOnce(PREVIEW);
+    vi.mocked(api.saveLeague).mockResolvedValue({ ok: true, reason: "", cap: 1 });
+    openEspn();
+    fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "42654852" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    await waitFor(() => expect(screen.getByText("FFLR Test League")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("radio", { name: /boston buzzards/i }));
+    const save = screen.getByRole("button", { name: /add this league/i });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    await waitFor(() => expect(onLeagueChosen).toHaveBeenCalledTimes(1));
+    expect(api.saveLeague).toHaveBeenCalledTimes(1);
+  });
+
   it("imports an MFL league through the shared form, listing players left unmatched", async () => {
     vi.mocked(api.previewImportedLeague).mockResolvedValue({
       ...PREVIEW,
