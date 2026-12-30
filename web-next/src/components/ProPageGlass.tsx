@@ -3,10 +3,11 @@
 import { useState, type ReactNode } from "react";
 
 import { FeatureIncludedGlyph, PlanTierGlyph } from "@/components/PremiumGlyph";
-import { Button } from "@/components/Button";
+import { Button, ButtonLink } from "@/components/Button";
 import { PhotoRow } from "@/components/ui/PhotoRow";
 import { Collapse } from "@/components/ui/Presence";
 import { PRO_PAGE_COPY, haveRows, proGroups, type ProRowInput } from "@/lib/proPageView";
+import { APPLE_SUBSCRIPTIONS_URL, BILLING_COPY, GOOGLE_SUBSCRIPTIONS_URL, manageBilling } from "@/lib/billingSource";
 
 /**
  * The Pro page glass modules (twin of the app's PaywallScreen sections; every sentence, grouping and order comes
@@ -76,7 +77,8 @@ export function ProUnlocks({ rows }: { rows: ProRowInput[] }) {
 }
 
 /** Subscriber status: the plan, a trial-end chip when there is a real one, and the one manage action. */
-export function ProStatusCard({ sub, trialLabel, error, busy, onManage }: { sub: string; trialLabel: string; error: string | null; busy: boolean; onManage: () => void }) {
+export function ProStatusCard({ sub, trialLabel, error, busy, onManage, billingSource }: { sub: string; trialLabel: string; error: string | null; busy: boolean; onManage: () => void; billingSource?: unknown }) {
+  const manage = manageBilling(billingSource, "web");
   return (
     <section className="glass-surface glass-surface--primary premium-glow-card flex flex-col gap-3 p-4" data-testid="pro-status">
       <div className="flex items-center gap-3">
@@ -98,9 +100,25 @@ export function ProStatusCard({ sub, trialLabel, error, busy, onManage }: { sub:
           {error}
         </p>
       ) : null}
-      <Button variant="primary" type="button" onClick={onManage} loading={busy} fullWidth>
-        {busy ? "Opening…" : PRO_PAGE_COPY.manageWeb}
-      </Button>
+      {manage.action === "store_settings" ? (
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink href={APPLE_SUBSCRIPTIONS_URL} variant="primary" target="_blank" rel="noopener noreferrer">
+            {BILLING_COPY.openAppStore}
+          </ButtonLink>
+          <ButtonLink href={GOOGLE_SUBSCRIPTIONS_URL} variant="primary" target="_blank" rel="noopener noreferrer">
+            {BILLING_COPY.openGooglePlay}
+          </ButtonLink>
+        </div>
+      ) : (
+        <Button variant="primary" type="button" onClick={onManage} loading={busy} fullWidth>
+          {busy ? "Opening…" : manage.label}
+        </Button>
+      )}
+      {manage.note ? (
+        <p className="m-0 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+          {manage.note}
+        </p>
+      ) : null}
     </section>
   );
 }

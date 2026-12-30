@@ -72,5 +72,5 @@ export default function PremiumPage() {
     return <ErrorState message="We could not confirm your plan right now. Nothing about your subscription has changed." onRetry={reloadPage} />;
   }
 
-  return <PremiumContent entitlement={plan === "pro" ? "premium" : "free"} plans={plans.plans} publishableKey={plans.stripe_publishable_key} trialEndsAt={me.user.trial_ends_at} comparison={normalizePremiumComparison(me.premium_comparison)} />;
+  return <PremiumContent entitlement={plan === "pro" ? "premium" : "free"} plans={plans.plans} publishableKey={plans.stripe_publishable_key} trialEndsAt={me.user.trial_ends_at} billingSource={me.user.billing_source} comparison={normalizePremiumComparison(me.premium_comparison)} />;
 }
