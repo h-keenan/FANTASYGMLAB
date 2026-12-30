@@ -77,6 +77,7 @@ import { dropRepeatedSentences, shortSummary } from "@/lib/verdictText";
 import { ShareToCommunityToggle } from "@/components/ShareToCommunityToggle";
 import { NextSteps } from "@/components/NextSteps";
 import { ValuesCredit } from "@/components/ValuesCredit";
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { PageTitle } from "@/components/PageTitle";
 import { MultiTeamTradeContent, TradeModeToggle, type TradeMode } from "@/components/MultiTeamTradeContent";
 import { TradeValueBar } from "@/components/TradeValueBar";
@@ -299,7 +300,7 @@ function VerdictCard({
     <div className="flex flex-col gap-3" data-testid="verdict-body">
       <ImpactTiles verdict={verdict} />
 
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+      <div className="desk-stack grid grid-cols-1 gap-2 md:grid-cols-2">
         {summary ? (
           <FactRow label={whyLabel} color="var(--color-information)" summary={summary} testId="verdict-why">
             {verdict.band !== verdict.ui_verdict ? <strong>{verdict.band}</strong> : null}
@@ -1014,11 +1015,17 @@ export function TradeAnalyzerContent({
   // Selection mode: once assets are picked the footer's primary IS the submit ("3 selected · Analyze trade").
   const footerPrimary = quickMode ? undefined : selectionPrimary({ count: canAnalyze ? sendAssets.length + receiveAssets.length : 0, verb: "Analyze trade", glyph: "analyzer", busy: analyzing, onPress: () => void analyze() });
 
+  // The right column only exists when there is a real card for it (a verdict, a quick read, a limit or error, a note); the partner line and the hint stay under the trade scale.
+  const sideHasCard = Boolean((verdict && !quickMode) || (quickMode && hasAnyAssets) || limitWall || analyzeError || planningNote || roleNotes.length || (roleNotesLocked && !roleNotes.length));
   const activeTeamLabel = otherTeams.find((t) => t.rosterId === selectedTeamId)?.label ?? "team";
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_analyzer" primary={footerPrimary} />
+      <DeskColumns
+        sideSize="wide"
+        main={
+      <>
       <header className="flex flex-col gap-1">
         <PageTitle page={quickMode ? "Quick Compare" : "Trade Analyzer"} leagueName={leagueName} />
         {multiTeamAvailable ? <TradeModeToggle mode={tradeMode} onChange={changeTradeMode} /> : null}
@@ -1140,6 +1147,18 @@ export function TradeAnalyzerContent({
         />
       ) : null}
 
+      {quickMode && !hasAnyAssets ? (
+        <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>Add players on both sides for an instant value read.</p>
+      ) : null}
+      {!sideHasCard && hasAnyAssets && !quickMode ? (
+        <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
+          When both sides are ready, tap Analyze for the verdict.
+        </p>
+      ) : null}
+      </>
+        }
+        side={
+      <>
       {quickMode ? (
         hasAnyAssets ? (
           <div className="flex flex-col gap-2" data-testid="quick-compare">
@@ -1149,9 +1168,7 @@ export function TradeAnalyzerContent({
               Raw asset value only. Doesn&apos;t weigh roster fit or strategy; use Full Analysis for the verdict.
             </p>
           </div>
-        ) : (
-          <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>Add players on both sides for an instant value read.</p>
-        )
+        ) : null
       ) : null}
 
       {/* Only when there is something to show: an empty wrapper still takes a full page gap above and below it. */}
@@ -1228,11 +1245,15 @@ export function TradeAnalyzerContent({
           }}
         />
         </>
-      ) : hasAnyAssets && !quickMode ? (
+      ) : sideHasCard && hasAnyAssets && !quickMode ? (
         <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
           When both sides are ready, tap Analyze for the verdict.
         </p>
       ) : null}
+      </>
+        }
+        foot={
+      <>
       {sheetSide ? (
         <TradePickerSheet
           key={sheetSide}
@@ -1257,6 +1278,9 @@ export function TradeAnalyzerContent({
       ) : null}
 
       <ValuesCredit />
+      </>
+        }
+      />
     </main>
   );
 }

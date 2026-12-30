@@ -5716,7 +5716,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 
 /* Matchup: from 1024 the hero + lineup comparison on the left, the live reads (players left, win odds, swing, insights) on the right. */
 .matchup-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--page-gap); }
-.matchup-desk { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--page-gap); align-items: start; }
+.matchup-desk { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: calc(var(--page-gap) * 1.5) var(--page-gap); align-items: start; }
 .matchup-desk-main, .matchup-desk-aside { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
 .players-left-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 12px 16px; }
 
@@ -5727,6 +5727,59 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .myteam-grid > * { grid-column: 1 / -1; min-width: 0; }
   .myteam-grid > [data-testid="team-hero"] { grid-column: span 5; align-self: start; }
   .myteam-grid > [data-testid="roster-tab"], .myteam-grid > [data-testid="needs-tab"] { grid-column: span 7; }
+}
+
+/* Desktop width (components/ui/DeskColumns.tsx). `.page-shell-desk` is the app width from 1440 only (below it a page is the reading width it
+   always was: at 1280 the content beside the sidebar is about 980px, so a split would make the main column narrower than today). From 1440 `.desk` is main + side or two columns; below 1440 its wrappers are `display: contents`, so the children stay direct
+   children of the shell with the same DOM order and spacing. */
+@media (min-width: 1440px) {
+  .page-shell.page-shell-desk { max-width: var(--content-max); }
+}
+.desk, .desk-main, .desk-side, .desk-foot, .desk-tiles { display: contents; }
+/* A placeholder for a side column: only loading skeletons use it, so a phone never gets the extra block. */
+.desk-only { display: none; }
+@media (min-width: 1440px) {
+  .desk {
+    --desk-side: 18rem;
+    --desk-top: 3rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--desk-side);
+    gap: var(--page-gap);
+    align-items: start;
+    width: 100%;
+  }
+  .desk[data-side="wide"] { --desk-side: minmax(0, 22rem); }
+  .desk[data-side="half"] { --desk-side: minmax(0, 1fr); }
+  .desk-main, .desk-side { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
+  .desk[data-side="rail"] > .desk-side {
+    position: sticky;
+    top: var(--desk-top);
+    max-height: calc(100dvh - var(--desk-top) - var(--page-gap));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .desk-foot { display: flex; flex-direction: column; gap: var(--page-gap); grid-column: 1 / -1; min-width: 0; }
+  .desk-side .desk-stack { grid-template-columns: minmax(0, 1fr); }
+  .desk-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: calc(var(--page-gap) * 1.5) var(--page-gap); align-items: start; }
+  .desk-tiles > * { min-width: 0; }
+  .desk-tiles:empty { display: none; }
+  .desk-tiles .desk-wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); overflow: visible; }
+  /* A tile fills its grid cell; a long name shortens or wraps instead of pushing into the next tile. */
+  .desk-tiles .desk-wrap > *, .desk-side .desk-wrap > * { min-width: 0; }
+  .desk-tiles .desk-tile, .desk-side .desk-tile { min-width: 0; width: 100%; }
+  /* Nothing to put beside the main column: back to the reading width, centred. */
+  .desk > .desk-side:empty, .desk > .desk-main:empty { display: none; }
+  .desk:has(> .desk-main:empty):has(> .desk-side:empty):not(:has(> .desk-foot)) { display: none; }
+  .desk:has(> .desk-side:empty), .desk:has(> .desk-main:empty) { grid-template-columns: minmax(0, 1fr); max-width: var(--prose-max); margin-inline: auto; }
+  .desk[data-solo="full"]:has(> .desk-side:empty) { max-width: none; }
+  .desk[data-solo="full"]:has(> .desk-side:empty) > .desk-main > :not(.desk-wide) { max-width: var(--prose-max); width: 100%; }
+  .desk-only { display: block; }
+  /* Tile strips (Position snapshot, shortlists) wrap inside the side column instead of scrolling sideways by a tile. */
+  .desk-side .desk-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  .desk-prose { max-width: var(--prose-max); }
+  .desk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--page-gap); align-items: start; }
+  .desk-grid.desk-tight { row-gap: 0; }
+  .desk-grid > .desk-span { grid-column: 1 / -1; }
 }
 
 /* Trade scale (ui/TradeScale): the "+" tile collapses away when the offer is ready for Send / Tweak and grows back on Tweak.

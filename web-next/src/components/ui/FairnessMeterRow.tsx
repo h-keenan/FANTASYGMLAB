@@ -19,7 +19,7 @@ const TONE: Record<FactTone, string> = {
 export function FairnessMeterRow({ meter, ariaLabel }: { meter: FairnessMeter; ariaLabel?: string }) {
   const glide = `${MOTION_MS.base}ms ${easeCss("out")}`;
   return (
-    <div className="flex items-center gap-2" data-testid="fairness-meter">
+    <div className="flex items-center gap-2 min-[1440px]:gap-3" data-testid="fairness-meter">
       <div className="relative h-2 flex-1 rounded-full" style={{ background: "rgba(255,255,255,0.12)" }} role="img" aria-label={ariaLabel ?? meter.description}>
         {/* Fill from the centre to the marker: two half-width bars scaled out from the centre (transform only). */}
         <span

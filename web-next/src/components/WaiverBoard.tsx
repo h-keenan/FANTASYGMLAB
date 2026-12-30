@@ -356,7 +356,7 @@ export function WaiverExploreTable({ players, board, limit = 60 }: { players: Re
   const rows = useMemo(() => sortExplore(exploreRows(players, board), sort, true).slice(0, limit), [players, board, sort, limit]);
   const th = "text-caption  font-bold text-right px-2 py-1 whitespace-nowrap";
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="explore-all-heading" data-testid="waiver-explore-table">
+    <section className="desk-wide flex flex-col gap-2" aria-labelledby="explore-all-heading" data-testid="waiver-explore-table">
       <SectionHeading><span id="explore-all-heading">Explore all {players.length}</span></SectionHeading>
       <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
         Value gained is measured against your cheapest cut{board?.cut?.name ? ` (${board.cut.name})` : ""}. Roster % is not tracked, so it is not shown.

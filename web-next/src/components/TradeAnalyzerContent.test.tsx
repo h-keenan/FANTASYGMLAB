@@ -199,6 +199,22 @@ describe("TradeAnalyzerContent", () => {
     expect(screen.getByRole("tab", { name: "Grade a trade", selected: true })).toBeInTheDocument();
   });
 
+  it("keeps the side column empty (one centred column) until there is a verdict, and puts the verdict in it", async () => {
+    vi.mocked(api.postTradeAnalyzer).mockResolvedValue({ ok: true, verdict: VERDICT, reason: "" });
+    renderPage();
+    const side = () => screen.getByRole("main").querySelector(".desk > .desk-side") as HTMLElement;
+    expect(side().childNodes.length).toBe(0);
+    addVia("You send", "My RB");
+    addVia("You receive", "Their WR");
+    expect(side().childNodes.length).toBe(0);
+    expect(screen.getByText("When both sides are ready, tap Analyze for the verdict.").closest(".desk-main")).not.toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Analyze$/ }));
+    });
+    await screen.findByTestId("verdict-assumptions-line").catch(() => null);
+    await waitFor(() => expect(side().childNodes.length).toBeGreaterThan(0));
+  });
+
   it("opens the sheet from a side, scoped to that side's pool, and adds the selection with one Apply", () => {
     renderPage();
 

@@ -43,7 +43,7 @@ export default function WaiversPage() {
   // Hold the first fetch until the league type is known (see ValuationLensContext), so a redraft
   // league is requested once as Non-Dynasty, not once as Dynasty and again after detection.
   if (authLoading || !session || !lensReady) {
-    return <LoadingScreen label="Waivers" layout="list" family="team" />;
+    return <LoadingScreen label="Waivers" layout="list" family="team" wide />;
   }
   return (
     <WaiversLoader
@@ -65,7 +65,7 @@ function WaiversLoader({ leagueId, leagueName, lens, highlightPlayerId, initialT
     "Couldn't load Waivers.",
   );
   useSiblingTabPrefetch(leagueId, lens, "waivers", state.status === "ready");
-  if (state.status === "loading") return <LoadingScreen label="Waivers" layout="list" family="team" />;
+  if (state.status === "loading") return <LoadingScreen label="Waivers" layout="list" family="team" wide />;
   if (state.status === "error") return <ErrorState message={state.message} onRetry={retry} />;
   return <WaiversContent leagueName={leagueName} data={state.data} highlightPlayerId={highlightPlayerId} initialTab={initialTab} leagueId={leagueId} lens={lens} />;
 }

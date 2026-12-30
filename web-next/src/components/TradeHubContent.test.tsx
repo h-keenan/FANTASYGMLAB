@@ -126,6 +126,20 @@ describe("TradeHubContent For You / All Trades tabs (the app's Trade Hub views)"
   });
 });
 
+describe("TradeHubContent desktop rows", () => {
+  it("keeps the DOM order top idea, ideas, 3-team ideas and puts each in its own desk row", () => {
+    const two = { ...RESPONSE, ideas: [idea({ recommendation_id: "a" }), idea({ partner_team_name: "Other GM", recommendation_id: "b" })] };
+    render(<TradeHubContent leagueId="123" leagueName="L" data={two} lens="Dynasty" />);
+    const desks = Array.from(screen.getByRole("main").querySelectorAll(":scope > .desk"));
+    expect(desks).toHaveLength(3);
+    expect(desks[0].querySelector(".desk-main [data-testid='trade-hub-hero']")).not.toBeNull();
+    expect(desks[1].querySelector(".desk-main .desk-wide")).not.toBeNull();
+    expect(desks[2].querySelector(".desk-main [data-testid='multi-team-ideas-stub']")).not.toBeNull();
+    const order = Array.from(screen.getByRole("main").querySelectorAll("[data-testid='trade-hub-hero'], .desk-wide, [data-testid='multi-team-ideas-stub']"));
+    expect(order.map((el) => el.getAttribute("data-testid") ?? "ideas")).toEqual(["trade-hub-hero", "ideas", "multi-team-ideas-stub"]);
+  });
+});
+
 describe("TradeHubContent", () => {
   it("shows the 3-team ideas section for the league and lens, but not for imported leagues", () => {
     const { unmount } = render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={RESPONSE} lens="Rebuild" />);
