@@ -71,3 +71,48 @@ test('checking a move off is instant and rolls back when the server refuses', as
   assert.equal(await ok.setMoveDone('a', true), true);
   assert.equal(ok.getState().snapshot.moves?.state, 'all_done');
 });
+
+const TWO_MOVES = {
+  state: 'moves', open_count: 2,
+  moves: [
+    { id: 'a', league_id: 'L', league_name: 'N', kind: 'lineup', headline: 'Start one' },
+    { id: 'b', league_id: 'L', league_name: 'N', kind: 'lineup', headline: 'Start two' },
+  ],
+};
+
+test('quick check-offs are sent one after another', async () => {
+  const log: string[] = [];
+  let active = 0;
+  const store = mk({
+    fetchMoves: async () => TWO_MOVES,
+    postDone: async (id: string) => {
+      active += 1;
+      assert.equal(active, 1);
+      log.push(id);
+      await new Promise((r) => setTimeout(r, 5));
+      active -= 1;
+      return { ok: true };
+    },
+  });
+  await store.refresh(['moves']);
+  const results = await Promise.all([store.setMoveDone('a', true), store.setMoveDone('b', true)]);
+  assert.deepEqual(results, [true, true]);
+  assert.deepEqual(log, ['a', 'b']);
+});
+
+test('a refused check-off puts back only its own move', async () => {
+  const store = mk({
+    fetchMoves: async () => TWO_MOVES,
+    postDone: async (id: string) => {
+      if (id === 'a') throw err500;
+      return { ok: true };
+    },
+  });
+  await store.refresh(['moves']);
+  const results = await Promise.all([store.setMoveDone('a', true), store.setMoveDone('b', true)]);
+  assert.deepEqual(results, [false, true]);
+  const moves = store.getState().snapshot.moves?.moves ?? [];
+  assert.equal(moves.find((m) => m.id === 'a')?.done, undefined);
+  assert.equal(moves.find((m) => m.id === 'b')?.done, true);
+  assert.equal(store.getState().snapshot.moves?.open_count, 1);
+});
