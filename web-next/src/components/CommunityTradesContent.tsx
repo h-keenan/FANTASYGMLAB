@@ -174,7 +174,7 @@ export function CommunityTradesContent({
     available: boolean;
     trades: SharedCommunityTrade[];
     onDelete: (id: string) => void | boolean | Promise<unknown>;
-    onReport: (id: string) => void | Promise<unknown>;
+    onReport: (id: string) => void | boolean | Promise<unknown>;
   };
 }) {
   const [togglingOptOut, setTogglingOptOut] = useState(false);

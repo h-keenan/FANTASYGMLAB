@@ -21,6 +21,7 @@ import {
   COMMUNITY_REACT_FAILED,
   reactionAction,
   reactionFailed,
+  reportFailed,
   toggleReactionInList,
 } from '../lib/communityTrades';
 import { useLastLeague } from '../lib/useLastLeague';
@@ -162,7 +163,13 @@ export default function CommunityScreen({ navigation }: Props) {
                 setShared((cur) => (cur ? { ...cur, trades: cur.trades.filter((t) => t.id !== id) } : cur));
                 return true;
               }}
-              onReport={(id) => void api.reportSharedCommunityTrade(id).catch(() => {})}
+              onReport={async (id) => {
+                try {
+                  return !reportFailed(await api.reportSharedCommunityTrade(id));
+                } catch {
+                  return false;
+                }
+              }}
             />
           </>
         ) : null}
