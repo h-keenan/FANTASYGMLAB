@@ -4,7 +4,6 @@ import { View } from 'react-native';
 import AppText from '../AppText';
 import Button from '../Button';
 import ConfirmInPlace from '../ConfirmInPlace';
-import EmptyState from '../EmptyState';
 import ErrorState from '../ErrorState';
 import PressableScale from '../PressableScale';
 import { Collapse } from '../Presence';
@@ -32,17 +31,19 @@ import {
   type FriendLeague,
 } from '../../lib/friendLeagues';
 import { MemberRows, ReportPanel, type ReportTarget } from './FriendMembers';
-import { FriendScroll, MemberAvatar, PracticeNote, failureText, useFriendStyles } from './FriendParts';
+import { FriendLeagueGone, FriendScroll, MemberAvatar, PracticeNote, failureText, goneReason, useFriendStyles, type FriendGoneReason } from './FriendParts';
 import Icon from '../Icon';
+import RefreshFailedStrip from '../RefreshFailedStrip';
 
 /** Step 6: the league home. Countdown, friends, the practice draft, the five lessons, the practice note. Web twin: FriendLeagueHome.tsx. */
-export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft }: { code: string; onInvite: () => void; onLesson: (key: string) => void; onPractice: (gameId: string) => void; onLeft: () => void }) {
+export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft, onJoin }: { code: string; onInvite: () => void; onLesson: (key: string) => void; onPractice: (gameId: string) => void; onLeft: () => void; onJoin: () => void }) {
   const styles = useFriendStyles();
   const { colors } = useThemeMode();
   const [league, setLeague] = useState<FriendLeague | null>(null);
   const [done, setDone] = useState<string[]>([]);
+  const [learnFailed, setLearnFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [gone, setGone] = useState(false);
+  const [gone, setGone] = useState<FriendGoneReason | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -61,20 +62,25 @@ export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft 
       .then((res) => {
         if (cancelled) return;
         if (res.league) setLeague(res.league);
-        else if (friendsUnavailable(res) || res.reason === 'league_not_found' || res.reason === 'not_member') setGone(true);
+        else if (friendsUnavailable(res) || res.reason === 'league_not_found' || res.reason === 'not_member') setGone(goneReason(res.reason));
         else setError(friendReasonMessage(res.reason));
       })
       .catch((e) => !cancelled && setError(failureText(e)));
     api
       .getLearnProgress()
-      .then((res) => !cancelled && res.ok && setDone(res.done ?? []))
-      .catch(() => undefined);
+      .then((res) => {
+        if (cancelled) return;
+        // A failed read is not "no lessons done": keep what we had and say so, with Retry.
+        if (res.ok) setDone(res.done ?? []);
+        setLearnFailed(!res.ok);
+      })
+      .catch(() => !cancelled && setLearnFailed(true));
     return () => {
       cancelled = true;
     };
   }, [code, attempt]);
 
-  if (gone) return <FriendScroll><EmptyState icon="people-outline" title="League not found" subtitle={friendReasonMessage('league_not_found')} /></FriendScroll>;
+  if (gone) return <FriendLeagueGone reason={gone} onBack={onLeft} onOpenInvite={onJoin} />;
   if (error && !league) return <FriendScroll><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></FriendScroll>;
   if (!league) return <FriendScroll><SkeletonCard /></FriendScroll>;
 
@@ -187,8 +193,9 @@ export function FriendLeagueHome({ code, onInvite, onLesson, onPractice, onLeft 
 
       <View style={styles.rowBetween}>
         <AppText style={styles.cardTitle} accessibilityRole="header">{HOME_LEARN_LABEL}</AppText>
-        <AppText style={styles.label}>{lessonsDoneLine(done)}</AppText>
+        {learnFailed ? null : <AppText style={styles.label}>{lessonsDoneLine(done)}</AppText>}
       </View>
+      {learnFailed ? <RefreshFailedStrip text="Couldn't load your lesson progress." onRetry={() => { setLearnFailed(false); setAttempt((n) => n + 1); }} testID="learn-progress-failed" /> : null}
       <Surface open padding="none">
         {LESSONS.map((l) => (
           <ListRow

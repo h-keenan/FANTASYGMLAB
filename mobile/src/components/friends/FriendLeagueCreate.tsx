@@ -50,6 +50,7 @@ export function FriendLeagueCreate({ onCreated }: { onCreated: (code: string) =>
   const [ageBlocked, setAgeBlocked] = useState(false);
 
   if (state.status === 'loading') return <FriendScroll><SkeletonCard /></FriendScroll>;
+  if (state.status === 'error') return <FriendScroll><ErrorState compact message="Couldn't check friends leagues. Check your connection and try again." onRetry={state.reload} /></FriendScroll>;
   if (state.status === 'unavailable') {
     return (
       <FriendScroll>
