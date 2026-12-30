@@ -13,7 +13,6 @@ import GridBackground from '../components/GridBackground';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import PlayerLine from '../components/PlayerLine';
 import { SkeletonRows } from '../components/Skeleton';
-import { withAlpha } from '../components/ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { trackUse } from '../lib/analytics';
 import { api } from '../lib/api';
@@ -98,9 +97,10 @@ export default function BasketballRecapScreen() {
                 </View>
                 <AppText style={styles.average} testID="basketball-recap-average">{recap.average}</AppText>
               </GlassCard>
-              <GlassCard padding="sm" style={{ gap: spacing.sm }}>
-                {recap.rows.map((row) => (
-                  <View key={row.playerId} style={[styles.row, row.best && { borderColor: withAlpha(colors.premium, 0.6) }]} testID="basketball-recap-row">
+              <GlassCard padding="sm">
+                {/* Rows divided inside the one card: no card inside a card. The best pick is marked by its tag. */}
+                {recap.rows.map((row, index) => (
+                  <View key={row.playerId} style={[styles.row, index < recap.rows.length - 1 && styles.rowDivider]} testID="basketball-recap-row">
                     <PlayerLine name={row.name} position={row.pos} team={row.team} detail={row.game} value={row.pointsText} />
                     {row.best || row.repicked ? (
                       <View style={styles.tags}>
@@ -153,7 +153,8 @@ function createStyles(colors: ThemeColors) {
     total: { fontSize: FS.display, fontWeight: '700', color: colors.textPrimary },
     count: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary, paddingBottom: spacing.xs },
     average: { fontSize: FS.bodySm, color: colors.textSecondary },
-    row: { gap: spacing.xs, padding: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glassInset },
+    row: { gap: spacing.xs, paddingVertical: spacing.md, paddingHorizontal: spacing.xs },
+    rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     tags: { flexDirection: 'row', gap: spacing.sm },
     tag: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
     tagText: { fontSize: FS.caption, fontWeight: '700' },

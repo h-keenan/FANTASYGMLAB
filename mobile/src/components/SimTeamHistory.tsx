@@ -1,7 +1,7 @@
+import { spacing } from '../theme';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import AccentCard from './AccentCard';
 import { SimBadgeChips, SimTrophyRow } from './SimAchievements';
 import { simTeamBadges, simTeamTrophies } from '../lib/simAchievements';
 import AppText from './AppText';
@@ -95,8 +95,8 @@ export function SimTeamHistory({ gameId, teamId }: { gameId: string; teamId: str
       {seasons.length > 0 ? (
         <View style={common.stack} accessibilityLabel="Record by season">
           <SimSectionTitle glyph="standings" title="Record by season" />
-          {seasons.map((s) => (
-            <AccentCard key={s.season} accent={s.champion ? colors.premium : colors.borderStrong} compact>
+          {seasons.map((s, i) => (
+            <View key={s.season} style={[common.stack, i < seasons.length - 1 && common.divider, { paddingBottom: spacing.sm }]}>
               <View style={common.rowBetween}>
                 <AppText style={common.bodyStrong}>{simSeasonText(s) || `Season ${s.season}`}</AppText>
                 <View style={common.row}>
@@ -107,7 +107,7 @@ export function SimTeamHistory({ gameId, teamId }: { gameId: string; teamId: str
               <AppText style={common.muted}>
                 {s.pf.toFixed(1)} PF · {s.pa.toFixed(1)} PA
               </AppText>
-            </AccentCard>
+            </View>
           ))}
         </View>
       ) : null}
@@ -136,13 +136,13 @@ export function SimTeamHistory({ gameId, teamId }: { gameId: string; teamId: str
           <AppText style={common.muted}>No moves yet.</AppText>
         ) : (
           shown.map((m, i) => (
-            <AccentCard key={i} accent={colors.borderStrong} compact>
+            <View key={i} style={[common.stack, i < shown.length - 1 && common.divider, { paddingBottom: spacing.sm }]}>
               <View style={common.row}>
                 <ToneBadge label={simWhenLabel(m)} color={colors.textSecondary} size="xs" />
                 <ToneBadge label={simHistoryKindLabel(m.kind)} color={colors.premium} size="xs" />
               </View>
               <AppText style={common.body}>{simTeamMoveText(m)}</AppText>
-            </AccentCard>
+            </View>
           ))
         )}
         {moves.length > 8 ? <Button label={allMoves ? 'Show fewer' : `Show all ${moves.length}`} variant="secondary" onPress={() => setAllMoves((v) => !v)} /> : null}

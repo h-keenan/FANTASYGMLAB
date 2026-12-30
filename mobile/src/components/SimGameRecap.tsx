@@ -342,8 +342,9 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
           </View>
         </SimPopIn>
         {view.summaryText ? <AppText style={common.body}>{view.summaryText}</AppText> : null}
+        {/* One primary action: Play again, on its own row. Everything else is secondary and sits below it. */}
+        <Button label="Play again" onPress={onNewGame} style={{ alignSelf: 'stretch' }} />
         <View style={common.wrapRow}>
-          <Button label="Play again" onPress={onNewGame} />
           <Button label="All games" variant="secondary" onPress={onHub} />
           <Button label="Share your season" variant="secondary" onPress={() => setSharing(true)} />
           <SeasonWrappedLauncher label="Season Wrapped" load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />
@@ -357,10 +358,10 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
       {dynasty || tab === 'standings' ? (
         <View style={common.stack} accessibilityLabel="Final standings">
           <SectionHeading title="Final standings" icon="analytics-outline" />
+          <AccentCard accent={colors.accent} compact>
           {view.standings.map((row, i) => (
-            <AccentCard key={row.team_id} accent={row.is_you ? colors.accent : simToneColor(simPlayoffOutcomeTone(row.playoff_result), colors)} compact>
-              <View style={common.row}>
-                <AppText style={[common.body, common.grow]}>
+              <View key={row.team_id} style={[common.row, i < view.standings.length - 1 && common.divider, { paddingVertical: spacing.sm }]}>
+                <AppText style={[row.is_you ? common.bodyStrong : common.body, common.grow]}>
                   {i + 1}. {row.name}
                   {row.is_you ? ' (you)' : ''}
                 </AppText>
@@ -370,8 +371,8 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
                   {row.ties ? `-${row.ties}` : ''}
                 </AppText>
               </View>
-            </AccentCard>
           ))}
+          </AccentCard>
         </View>
       ) : (
         <SeasonReviewSections sections={sections} only={sections.filter((sec) => simReviewViewFor(sec.id) === tab).map((sec) => sec.id)} closed={SIM_REVIEW_COLLAPSED_ON_PHONE} />

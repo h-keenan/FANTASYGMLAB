@@ -50,20 +50,20 @@ export function SimWatchSliders({ waivers, trades, onWaivers, onTrades }: { waiv
   const tradeNote = SIM_WATCH_TRADE_OPTIONS.find((o) => o.value === trades)?.note;
   return (
     <div className="flex flex-col gap-3" data-testid="watch-sliders">
-      <div className="glass-surface flex flex-col gap-1 p-4">
+      <div className="flex flex-col gap-1 pt-3" style={{ borderTop: "1px solid var(--color-border-subtle, var(--color-border))" }}>
         <div className="flex items-start justify-between gap-2">
           <span className="text-base font-extrabold">Lineups</span>
           <SimToneBadge label="Always on" tone="success" />
         </div>
         <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>Best projected lineup every week.</p>
       </div>
-      <div className="glass-surface flex flex-col gap-2 p-4">
+      <div className="flex flex-col gap-2 pt-3" style={{ borderTop: "1px solid var(--color-border-subtle, var(--color-border))" }}>
         <span className="text-base font-extrabold">Waiver activity</span>
         <PillRow ariaLabel="Waivers" variant="fill" options={SIM_WATCH_WAIVER_OPTIONS.map((o) => ({ label: o.label, value: o.value }))} active={waivers} onSelect={onWaivers} />
         {waiverNote ? <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{waiverNote}</p> : null}
         <span className="self-start"><SimToneBadge label="Need-based" tone="accent" /></span>
       </div>
-      <div className="glass-surface flex flex-col gap-2 p-4">
+      <div className="flex flex-col gap-2 pt-3" style={{ borderTop: "1px solid var(--color-border-subtle, var(--color-border))" }}>
         <span className="text-base font-extrabold">Trade activity</span>
         <PillRow ariaLabel="Trades" variant="fill" options={SIM_WATCH_TRADE_OPTIONS.map((o) => ({ label: o.label, value: o.value }))} active={trades} onSelect={onTrades} />
         {tradeNote ? <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{tradeNote}</p> : null}

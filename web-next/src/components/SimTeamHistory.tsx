@@ -5,7 +5,6 @@ import { simTeamBadges, simTeamTrophies } from "@/lib/simAchievements";
 
 import { useEffect, useState } from "react";
 
-import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
 import { SimSectionTitle } from "@/components/SimGameParts";
 import { SkeletonCard } from "@/components/Skeleton";
@@ -90,8 +89,8 @@ function TeamHistory({ gameId, teamId }: { gameId: string; teamId: string }) {
           <SimSectionTitle glyph="standings" tone="success">Record by season</SimSectionTitle>
           <ul className="flex flex-col gap-1">
             {seasons.map((s) => (
-              <li key={s.season}>
-                <AccentCard accent={s.champion ? "var(--color-premium)" : "var(--color-border-strong)"} compact as="div">
+              <li key={s.season} className="border-b pb-2 last:border-b-0 last:pb-0" style={{ borderColor: "var(--color-border-subtle, var(--color-border))" }}>
+                <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-extrabold">{simSeasonText(s) || `Season ${s.season}`}</span>
                     <span className="flex items-center gap-2">
@@ -100,7 +99,7 @@ function TeamHistory({ gameId, teamId }: { gameId: string; teamId: string }) {
                     </span>
                   </div>
                   <p className="text-xs tabular-nums" style={{ color: "var(--color-text-secondary)" }}>{s.pf.toFixed(1)} PF · {s.pa.toFixed(1)} PA</p>
-                </AccentCard>
+                </div>
               </li>
             ))}
           </ul>
@@ -128,14 +127,14 @@ function TeamHistory({ gameId, teamId }: { gameId: string; teamId: string }) {
         ) : (
           <ul className="flex flex-col gap-2">
             {shown.map((m, i) => (
-              <li key={i}>
-                <AccentCard accent="var(--color-border-strong)" compact as="div">
+              <li key={i} className="border-b pb-2 last:border-b-0 last:pb-0" style={{ borderColor: "var(--color-border-subtle, var(--color-border))" }}>
+                <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2">
                     <ToneBadge label={simWhenLabel(m)} color="var(--color-text-secondary)" size="xs" />
                     <ToneBadge label={simHistoryKindLabel(m.kind)} color="var(--color-premium)" size="xs" />
                   </div>
                   <p className="text-sm">{simTeamMoveText(m)}</p>
-                </AccentCard>
+                </div>
               </li>
             ))}
           </ul>

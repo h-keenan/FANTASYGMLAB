@@ -58,20 +58,20 @@ export function SimWatchSliders({ waivers, trades, onWaivers, onTrades }: { waiv
   const tradeNote = SIM_WATCH_TRADE_OPTIONS.find((o) => o.value === trades)?.note;
   return (
     <View style={styles.gap} testID="watch-sliders">
-      <View style={styles.card}>
+      <View style={styles.block}>
         <View style={styles.spread}>
           <AppText style={styles.cardTitle}>Lineups</AppText>
           <SimToneBadge label="Always on" tone="success" />
         </View>
         <AppText style={styles.body}>Best projected lineup every week.</AppText>
       </View>
-      <View style={styles.card}>
+      <View style={styles.block}>
         <AppText style={styles.cardTitle}>Waiver activity</AppText>
         <SegmentedTabBar<string> options={SIM_WATCH_WAIVER_OPTIONS.map((o) => ({ key: o.value, label: o.label }))} active={waivers} onChange={onWaivers} />
         {waiverNote ? <AppText style={styles.body}>{waiverNote}</AppText> : null}
         <View style={{ alignSelf: 'flex-start' }}><SimToneBadge label="Need-based" tone="accent" /></View>
       </View>
-      <View style={styles.card}>
+      <View style={styles.block}>
         <AppText style={styles.cardTitle}>Trade activity</AppText>
         <SegmentedTabBar<string> options={SIM_WATCH_TRADE_OPTIONS.map((o) => ({ key: o.value, label: o.label }))} active={trades} onChange={onTrades} />
         {tradeNote ? <AppText style={styles.body}>{tradeNote}</AppText> : null}
@@ -346,6 +346,8 @@ function createStyles(colors: ThemeColors) {
     spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' },
     gradeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    // A settings block inside the setup card: a divider, not a card of its own (no card inside a card).
+    block: { gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.sm },
     cardTitle: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
     label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1, color: colors.textTertiary },

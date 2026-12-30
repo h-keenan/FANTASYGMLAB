@@ -130,9 +130,9 @@ export function BasketballRecap() {
               {recap.average}
             </p>
           </Surface>
-          <Surface padding="sm" className="flex flex-col gap-2">
-            {recap.rows.map((row) => (
-              <div key={row.playerId} className="glass-nested flex flex-col gap-1 p-3" data-testid="basketball-recap-row">
+          <Surface padding="sm" className="flex flex-col">
+            {recap.rows.map((row, index) => (
+              <div key={row.playerId} className="flex flex-col gap-1 px-1 py-3" style={index < recap.rows.length - 1 ? { borderBottom: "1px solid var(--color-border-subtle, var(--color-border))" } : undefined} data-testid="basketball-recap-row">
                 <PlayerLine name={row.name} position={row.pos} team={row.team} detail={row.game} value={row.pointsText} />
                 {row.best || row.repicked ? (
                   <div className="flex gap-2">
