@@ -7,7 +7,6 @@ import { SimTeamLogo } from './SimTeamIdentity';
 import SimGlyph from './SimGlyph';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { simCompactSeason, simCompactWeek, simStatusChips } from '../lib/bottomNav';
-import { requestOrbSearch } from '../lib/orbEvents';
 import { simFmtRecord, type SimGame } from '../lib/simGame';
 import type { SimTab } from '../lib/simGameFlow';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -19,7 +18,7 @@ import { radii, spacing, type ThemeColors, FS } from '../theme';
  * the overflow menu (More: rules, reset week, delete). Mirrors web-next's
  * SimGameHeader; the text comes from the shared lib/bottomNav twin.
  */
-export function SimGameHeader({ game, onHub, onTeam, onMore, bell }: { game: SimGame; onHub: () => void; onTeam: (teamId: string) => void; onMore: () => void; bell?: React.ReactNode }) {
+export function SimGameHeader({ game, onHub, onTeam, onMore, onSearch, bell }: { game: SimGame; onHub: () => void; onTeam: (teamId: string) => void; onMore: () => void; /** Search finds players of THIS game (the Players tab and its search box), not the real NFL. */ onSearch: () => void; bell?: React.ReactNode }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const you = game.you;
@@ -58,7 +57,7 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, bell }: { game: Sim
           <View style={styles.spacer} />
         )}
         {bell}
-        <Pressable onPress={requestOrbSearch} accessibilityRole="button" accessibilityLabel="Search players and pages" style={styles.icon}>
+        <Pressable onPress={onSearch} accessibilityRole="button" accessibilityLabel="Search players in this game" style={styles.icon}>
           <Icon name="search" size="md" color={colors.textSecondary} />
         </Pressable>
         <Pressable onPress={onMore} accessibilityRole="button" accessibilityLabel="Game menu: rules, reset week, delete" style={styles.icon}>

@@ -1269,7 +1269,7 @@ function GameScreen({
   return (
     <SimRowAccordion>
     <View style={styles.stack}>
-      <SimGameHeader game={game} onHub={onHub} onTeam={ctx.openTeam} onMore={() => onTab('more')} bell={<SimNotificationBell notif={notif} onOpenTab={onTab} />} />
+      <SimGameHeader game={game} onHub={onHub} onTeam={ctx.openTeam} onMore={() => onTab('more')} onSearch={() => onTab('players')} bell={<SimNotificationBell notif={notif} onOpenTab={onTab} />} />
       {inSeason && !recap && !paywalled && !watch ? <SimStatusChips game={game} onTab={onTab} /> : null}
 
       {simPreviewBannerVisible(preview, flow.tab, stage) ? <SimPreviewBanner preview={preview} /> : null}
