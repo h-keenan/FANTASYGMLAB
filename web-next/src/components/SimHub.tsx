@@ -13,7 +13,7 @@ import { CompactModule } from "@/components/ui/CompactModule";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { LetterGrade } from "@/components/ui/LetterGrade";
 import { Sheet } from "@/components/ui/Sheet";
-import { simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from "@/lib/simGame";
+import { simCanManageGames, simGameDeletePrompt, simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite, type SimGameOptionsResponse, type SimSetupState } from "@/lib/simGame";
 import { simHubRow } from "@/lib/simHub";
 import { simHubEmptyHint, simHubGameName, simHubMode, simHubPresetChips, simHubPresets, type SimPresetId } from "@/lib/simHubPresets";
 import type { SimGradeInput } from "@/lib/simGrade";
@@ -76,7 +76,7 @@ export function SimHub({
           <p className="text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="new-game-block">{block}</p>
           <div className="flex flex-wrap items-center gap-2">
             {isPremium === false ? <ButtonLink href="/premium" variant="primary" size="sm">Go Pro</ButtonLink> : null}
-            <Button variant="secondary" size="sm" onClick={onManage}>Manage games / delete one</Button>
+            {simCanManageGames(isPremium) ? <Button variant="secondary" size="sm" onClick={onManage}>Manage games / delete one</Button> : null}
           </div>
         </div>
       ) : null}
@@ -110,7 +110,7 @@ export function SimHub({
                   variant="icon"
                   overlay="parent"
                   label={`Delete game: ${simGameLiteLine(g)}`}
-                  prompt="Delete this game? It can't be undone."
+                  prompt={simGameDeletePrompt(isPremium, options?.free_season_used)}
                   confirmLabel="Delete"
                   keepLabel="Keep"
                   errorText="Could not delete it. Try again."

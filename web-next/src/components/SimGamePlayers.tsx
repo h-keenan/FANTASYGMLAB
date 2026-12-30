@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { simAsOfSeason } from "@/lib/simAsOf";
 import { PlayerQuickView, StatGroup, type SimPqvSections } from "@/components/PlayerQuickView";
@@ -40,6 +40,7 @@ import {
   simOwnerTone,
   simRoleBadge,
   simPageCount,
+  simShowMoreStep,
   simPlayerStatusLabel,
   type SimGamePlayer,
   type SimPlayerDetailResponse,
@@ -99,6 +100,9 @@ export function SimPlayerBrowser({
   // the list shows as loading again until the new answer lands, never the old filter's result at full strength.
   const [answer, setAnswer] = useState<{ key: string | null; status: "ready" | "error" }>({ key: null, status: "ready" });
   const [attempt, setAttempt] = useState(0);
+  // A later page is being read ("Show more" waits for it), and a bump that asks for the same page again after it failed.
+  const [pageBusy, setPageBusy] = useState(false);
+  const [pageRetry, setPageRetry] = useState(0);
   // A failed re-read or "Show more" keeps the rows on screen with a Retry strip (lib/loadState.ts); only a failed read for a
   // filter that has no rows of its own yet is an error, so another filter's rows are never shown as this one's.
   const [refreshFailed, setRefreshFailed] = useState(false);
@@ -131,10 +135,12 @@ export function SimPlayerBrowser({
       return undefined;
     }
     setRefreshFailed(false);
+    setPageBusy(filter.page > 1);
     api
       .getSimGamePlayers(gameId, query, controller.signal)
       .then((body) => {
         if (controller.signal.aborted) return;
+        setPageBusy(false);
         const got = body.items ?? [];
         setItems((prev) => {
           if (filter.page <= 1) return got;
@@ -149,13 +155,14 @@ export function SimPlayerBrowser({
       })
       .catch(() => {
         if (controller.signal.aborted) return;
+        setPageBusy(false);
         if (itemsFilterKey.current === windowKey) setRefreshFailed(true);
         else setAnswer({ key: windowKey, status: "error" });
       });
     return () => controller.abort();
     // onItems is a stable setter from the caller; refetch on refreshKey / retry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameId, query, refreshKey, attempt]);
+  }, [gameId, query, refreshKey, attempt, pageRetry]);
 
   const state: "loading" | "ready" | "error" = answer.key !== windowKey ? "loading" : answer.status;
   const suppressed = simSuppressedBadges(items);
@@ -225,7 +232,7 @@ export function SimPlayerBrowser({
         <EmptyState title={emptyTitle} subtitle="Try a different search or filter." />
       ) : (
         <div className="flex flex-col" style={{ opacity: state === "loading" ? 0.6 : 1 }}>
-          {refreshFailed ? <RefreshFailedStrip onRetry={() => setAttempt((n) => n + 1)} /> : null}
+          {refreshFailed ? <RefreshFailedStrip onRetry={() => (filter.page > 1 ? setPageRetry((n) => n + 1) : setAttempt((n) => n + 1))} /> : null}
           <p className="text-xs pb-1" style={{ color: "var(--color-text-muted)" }} aria-live="polite">
             {total} player{total === 1 ? "" : "s"}
           </p>
@@ -240,17 +247,20 @@ export function SimPlayerBrowser({
               actions={actions ? actions(player) : null}
             />
           ))}
-          {rows.remaining > 0 || filter.page < simPageCount(total, SIM_PAGE_SIZE) ? (
+          {rows.remaining > 0 || Math.ceil(items.length / SIM_PAGE_SIZE) < simPageCount(total, SIM_PAGE_SIZE) ? (
             <button
               type="button"
               className="tap-link self-center text-sm font-bold"
               style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
+              disabled={pageBusy}
               onClick={() => {
-                if (rows.remaining <= 0) dispatch({ type: "page", value: filter.page + 1 });
-                setVisible((n) => n + SIM_WINDOW_STEP);
+                const step = simShowMoreStep({ loaded: items.length, remaining: rows.remaining, page: filter.page, total, busy: pageBusy });
+                if (step.page !== null) dispatch({ type: "page", value: step.page });
+                if (step.retry) setPageRetry((n) => n + 1);
+                if (step.reveal) setVisible((n) => n + SIM_WINDOW_STEP);
               }}
             >
-              {`Show more (${Math.max(0, total - Math.min(wide ? items.length : visible, items.length))} left)`}
+              {pageBusy ? "Loading" : `Show more (${Math.max(0, total - Math.min(wide ? items.length : visible, items.length))} left)`}
             </button>
           ) : null}
         </div>
@@ -292,11 +302,18 @@ export function SimPlayerSheet({ gameId, player, onClose, actions, startYear, se
 interface SimPlayerDetailState {
   data: SimPlayerDetailResponse | null;
   failed: boolean;
+  /** Read it again after a failure (the outlook section's "Try again"). */
+  retry?: () => void;
 }
 
 function useSimPlayerDetail(gameId: string, playerId: string): SimPlayerDetailState {
   const [state, setState] = useState<SimPlayerDetailState & { key: string }>({ data: null, failed: false, key: "" });
   const key = `${gameId}/${playerId}`;
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setState({ data: null, failed: false, key: "" });
+    setAttempt((n) => n + 1);
+  }, []);
   useEffect(() => {
     let cancelled = false;
     api
@@ -310,8 +327,8 @@ function useSimPlayerDetail(gameId: string, playerId: string): SimPlayerDetailSt
     return () => {
       cancelled = true;
     };
-  }, [gameId, playerId, key]);
-  return state.key === key ? state : { data: null, failed: false };
+  }, [gameId, playerId, key, attempt]);
+  return state.key === key ? { ...state, retry } : { data: null, failed: false };
 }
 
 /**
@@ -424,7 +441,7 @@ function SimProfileSection({ player }: { player: SimGamePlayer }) {
 
 function SimOutlookSection({ player, detail, seasonLabel }: { player: SimGamePlayer; detail: SimPlayerDetailState; seasonLabel?: string | null }) {
   const body = detail.data;
-  if (detail.failed) return <EmptyState title={SIM_LOAD_ERROR.outlook} subtitle="Close the sheet and open him again." />;
+  if (detail.failed) return <EmptyState title={SIM_LOAD_ERROR.outlook} subtitle="Check your connection and try again." actionLabel={detail.retry ? "Try again" : undefined} onAction={detail.retry} />;
   if (!body) return <SkeletonRows count={2} />;
   const ros = body.ros ?? null;
   const series = simWeeklySeries(body);

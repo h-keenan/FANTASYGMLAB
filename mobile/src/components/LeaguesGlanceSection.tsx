@@ -17,6 +17,7 @@ import PremiumLock from './PremiumLock';
 import SkeletonBlock from './Skeleton';
 import { api } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
+import { usePlanVersion } from '../lib/planChange';
 import { glanceAfterRefresh, glanceSkeletonCount } from '../lib/glanceCache';
 import RefreshFailedStrip from './RefreshFailedStrip';
 import { glanceCache } from '../lib/glanceStore';
@@ -81,6 +82,8 @@ export default function LeaguesGlanceSection({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retryToken, setRetryToken] = useState(0);
+  // A purchase made anywhere re-reads the overview, so the Pro teaser clears without leaving the screen.
+  const planVersion = usePlanVersion();
 
   useEffect(() => {
     if (state !== 'active') return;
@@ -112,7 +115,7 @@ export default function LeaguesGlanceSection({
       cancelled = true;
       task.cancel();
     };
-  }, [state, reloadToken, retryToken]);
+  }, [state, reloadToken, retryToken, planVersion]);
 
   const openModule = useCallback(
     (league: LeagueGlance, module: GlanceModule) => {

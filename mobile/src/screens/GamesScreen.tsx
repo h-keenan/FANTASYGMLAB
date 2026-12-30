@@ -60,6 +60,7 @@ import { PAGE_TOP_GAP, radii, spacing, type ThemeColors, FS } from '../theme';
 import GlassCard from '../components/GlassCard';
 import { TERMS } from '../lib/terms';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
+import { usePlanVersion } from '../lib/planChange';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Games'>;
 type Tab = 'sim' | 'pickem';
@@ -138,6 +139,8 @@ function SeasonSim({ leagueId, colors, styles, navigation, refreshRef }: Shared)
   const [reloadToken, setReloadToken] = useState(0);
   const { lens, lensReady } = useValuationLens(leagueId);
   const gate = useLatestGate();
+  // A purchase made anywhere re-reads the simulator, so a Pro lock clears without leaving the screen.
+  const planVersion = usePlanVersion();
   const key = `${leagueId}|${lens}`;
   const data = held?.key === key ? held.data : null;
   const error = heldError?.key === key ? heldError.message : null;
@@ -165,7 +168,7 @@ function SeasonSim({ leagueId, colors, styles, navigation, refreshRef }: Shared)
     return () => gate.cancel();
     // `key` is leagueId + lens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leagueId, lens, lensReady, reloadToken, gate]);
+  }, [leagueId, lens, lensReady, reloadToken, gate, planVersion]);
 
   if (error && !data) return <ErrorState title="Couldn't load the simulator" message={error} onRetry={() => setReloadToken((n) => n + 1)} />;
   if (!data) return <SkeletonPage label="Games" layout="cards" family="league" />;

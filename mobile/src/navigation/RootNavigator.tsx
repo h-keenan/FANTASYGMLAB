@@ -55,7 +55,8 @@ export type RootStackParamList = {
   /** `openAddLeague`: opens Home's Add League sheet on arrival (the header
    * league switcher's "Add a league" row). */
   /** `focus: 'standing'` scrolls to the cross-league standing section (the retired Portfolio page). */
-  Home: { openAddLeague?: boolean; focus?: 'standing' } | undefined;
+  /** `connectPlatform`: with `openAddLeague`, opens the sheet on that platform's connect step (a saved league whose login ended). */
+  Home: { openAddLeague?: boolean; connectPlatform?: 'yahoo' | 'espn'; focus?: 'standing' } | undefined;
   /** The retired Desk: a deep link or old saved state that names it is sent to the league dashboard (navigation/openToday.tsx). */
   Desk: undefined;
   /** Moves across every league (Today's "See all") and Play (from the menu). */

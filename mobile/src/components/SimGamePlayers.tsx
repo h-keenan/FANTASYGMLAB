@@ -42,6 +42,7 @@ import {
   simOwnerTone,
   simRoleBadge,
   simPageCount,
+  simShowMoreStep,
   simPlayerStatusLabel,
   type SimGamePlayer,
   type SimPlayerDetailResponse,
@@ -106,6 +107,9 @@ export function SimPlayerBrowser({
   // the list shows as loading again until the new answer lands, never the old filter's result at full strength.
   const [answer, setAnswer] = useState<{ key: string | null; status: 'ready' | 'error' }>({ key: null, status: 'ready' });
   const [attempt, setAttempt] = useState(0);
+  // A later page is being read ("Show more" waits for it), and a bump that asks for the same page again after it failed.
+  const [pageBusy, setPageBusy] = useState(false);
+  const [pageRetry, setPageRetry] = useState(0);
   // A failed re-read or "Show more" keeps the rows on screen with a Retry strip (lib/loadState.ts); only a failed read for a
   // filter that has no rows of its own yet is an error, so another filter's rows are never shown as this one's.
   const [refreshFailed, setRefreshFailed] = useState(false);
@@ -136,10 +140,12 @@ export function SimPlayerBrowser({
       return undefined;
     }
     setRefreshFailed(false);
+    setPageBusy(filter.page > 1);
     api
       .getSimGamePlayers(gameId, query, controller.signal)
       .then((body) => {
         if (controller.signal.aborted) return;
+        setPageBusy(false);
         const got = body.items ?? [];
         setItems((prev) => {
           if (filter.page <= 1) return got;
@@ -154,13 +160,14 @@ export function SimPlayerBrowser({
       })
       .catch(() => {
         if (controller.signal.aborted) return;
+        setPageBusy(false);
         if (itemsFilterKey.current === windowKey) setRefreshFailed(true);
         else setAnswer({ key: windowKey, status: 'error' });
       });
     return () => controller.abort();
     // onItems is a stable setter from the caller; refetch on refreshKey / retry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameId, query, refreshKey, attempt]);
+  }, [gameId, query, refreshKey, attempt, pageRetry]);
 
   return (
     <View style={common.stack}>
@@ -216,7 +223,7 @@ export function SimPlayerBrowser({
         <EmptyState icon="search-outline" title={emptyTitle} subtitle="Try a different search or filter." />
       ) : (
         <View style={{ opacity: state === 'loading' ? 0.6 : 1 }}>
-          {refreshFailed ? <RefreshFailedStrip onRetry={() => setAttempt((n) => n + 1)} /> : null}
+          {refreshFailed ? <RefreshFailedStrip onRetry={() => (filter.page > 1 ? setPageRetry((n) => n + 1) : setAttempt((n) => n + 1))} /> : null}
           <AppText style={common.muted} accessibilityLiveRegion="polite">
             {total} player{total === 1 ? '' : 's'}
           </AppText>
@@ -231,17 +238,20 @@ export function SimPlayerBrowser({
               actions={actions ? actions(player) : null}
             />
           ))}
-          {rows.remaining > 0 || filter.page < simPageCount(total, SIM_PAGE_SIZE) ? (
+          {rows.remaining > 0 || Math.ceil(items.length / SIM_PAGE_SIZE) < simPageCount(total, SIM_PAGE_SIZE) ? (
             <Pressable
+              disabled={pageBusy}
               onPress={() => {
-                if (rows.remaining <= 0) dispatch({ type: 'page', value: filter.page + 1 });
-                setWin({ key: windowKey, n: visible + SIM_WINDOW_STEP });
+                const step = simShowMoreStep({ loaded: items.length, remaining: rows.remaining, page: filter.page, total, busy: pageBusy });
+                if (step.page !== null) dispatch({ type: 'page', value: step.page });
+                if (step.retry) setPageRetry((n) => n + 1);
+                if (step.reveal) setWin({ key: windowKey, n: visible + SIM_WINDOW_STEP });
               }}
               accessibilityRole="button"
               style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
             >
               <AppText style={{ fontSize: FS.bodySm, fontWeight: '800', color: colors.accent }}>
-                {`Show more (${Math.max(0, total - Math.min(visible, items.length))} left)`}
+                {pageBusy ? 'Loading' : `Show more (${Math.max(0, total - Math.min(visible, items.length))} left)`}
               </AppText>
             </Pressable>
           ) : null}

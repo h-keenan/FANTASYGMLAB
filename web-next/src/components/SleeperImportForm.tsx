@@ -82,6 +82,7 @@ export function SleeperImportForm({
   onStartSession,
   accountSlot,
   openAccount = false,
+  initialPlatform = null,
 }: {
   onLeagueChosen: (leagueId: string, leagueName: string) => void;
   /** The caller already renders its own "Try a sample league" button under this
@@ -93,11 +94,13 @@ export function SleeperImportForm({
   accountSlot?: ReactNode;
   /** Expand the account row (the landing header's Sign in button asked for it). */
   openAccount?: boolean;
+  /** Open straight on this platform's step (a saved Yahoo / ESPN league whose login ended sends people here). */
+  initialPlatform?: ConnectPlatformKey | null;
 }) {
   // Back from Yahoo's sign-in (the API callback redirects to /connect-league?yahoo=connected|error): reopen the Yahoo step.
   // This form is only rendered client-side behind the session gate, so reading the URL here cannot mismatch hydration.
   const [platform, setPlatform] = useState<ConnectPlatformKey | null>(() =>
-    typeof window !== "undefined" && parseYahooReturn(window.location.search) ? "yahoo" : null,
+    typeof window !== "undefined" && parseYahooReturn(window.location.search) ? "yahoo" : initialPlatform,
   );
   const [helpOpen, setHelpOpen] = useState(false);
   const [accountToggled, setAccountOpen] = useState(false);

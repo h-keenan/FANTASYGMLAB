@@ -485,4 +485,5 @@ def test_request_login_reaches_the_sync_route_and_serves_only_that_user(api, mon
     assert mine.status_code == 200 and len(mine.json()["rosters"]) == 2
     espn_leagues._SNAPSHOT_CACHE.clear()  # keep the per-user entry out of the second call
     theirs = api.client.get(f"/v1/leagues/{KEY}/rosters", headers={"Authorization": "Bearer token-b"})
-    assert theirs.status_code == 200 and theirs.json()["rosters"] == []
+    # No data for them, and now a plain reason (private league, connect your login) instead of an empty 200.
+    assert theirs.status_code == 409 and theirs.json()["reason"] == "private_league" and "rosters" not in theirs.json()

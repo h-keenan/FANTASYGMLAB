@@ -9267,7 +9267,17 @@ def test_portfolio_free_user_gets_an_upsell_and_never_builds_summaries(monkeypat
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
 
-    with patch_http("get", side_effect=[auth_user_response, profile_response]):
+    empty_response = Mock(status_code=200)
+    empty_response.json.return_value = []
+
+    # Answered by URL: the saved-leagues prefetch runs beside the profile read, so call order is not fixed, and a profile
+    # read that got no answer would (correctly) be an unverified plan, not a Free one.
+    def _by_url(url, *args, **kwargs):
+        if "/auth/v1/user" in str(url):
+            return auth_user_response
+        return profile_response if "profiles" in str(url) else empty_response
+
+    with patch_http("get", side_effect=_by_url):
         response = client.get(
             "/v1/portfolio",
             headers={"Authorization": "Bearer good-token"},

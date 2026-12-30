@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { StyleSheet, View } from 'react-native';
 
@@ -18,6 +18,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { api, type PlayoffOddsTeam } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { isProOrNull } from '../lib/plan';
+import { usePlanVersion } from '../lib/planChange';
 import { percentColor } from '../lib/verdictToneTheme';
 import { layout, spacing, type ThemeColors, FS } from '../theme';
 
@@ -45,16 +46,23 @@ export default function PlayoffOddsSection({ leagueId, leagueName, myRosterId }:
   const [weeksRemaining, setWeeksRemaining] = useState<number | null>(null);
   const [slopeFitted, setSlopeFitted] = useState(false);
 
+  // A purchase made anywhere re-reads the plan: the lock clears and the section asks again (it re-locks only if still Free).
+  const planVersion = usePlanVersion();
+  const seenPlanVersion = useRef(planVersion);
   // A confirmed Free account sees the Pro lock at once: no Calculate tap just to learn the section is locked.
   useEffect(() => {
     let cancelled = false;
+    if (seenPlanVersion.current !== planVersion) {
+      seenPlanVersion.current = planVersion;
+      setLocked(null);
+    }
     api.getMe().then((me) => {
       if (!cancelled && isProOrNull(me?.user) === false) setLocked((cur) => cur ?? { title: '', body: '' });
     }).catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [planVersion]);
 
   const calculate = () => {
     setState('loading');

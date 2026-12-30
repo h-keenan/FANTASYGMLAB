@@ -228,7 +228,7 @@ export function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooL
       <ConfirmDialog
         open={confirmDisconnect}
         title="Disconnect Yahoo?"
-        message="Your saved Yahoo leagues stay in FantasyDesk. You can connect again any time."
+        message="Your saved Yahoo leagues stay in FantasyDesk but stop loading until you connect again."
         confirmLabel="Disconnect"
         destructive
         onConfirm={() => { setConfirmDisconnect(false); void disconnect(); }}

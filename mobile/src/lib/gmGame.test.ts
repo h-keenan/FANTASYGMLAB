@@ -13,7 +13,7 @@ import { runSimGameCall } from './simGameCall.ts';
 import { ROUTE_BY_PAGE } from './orbTabs.ts';
 import { NAV_PAGES } from './navCatalog.ts';
 import { paidPreview } from './paidPreviews.ts';
-import { simSetupBody, simSetupDefaults, simStartNotice, simApplyDelta, simOptimisticClaim, simWithout, simGameDeleteConfirm, simGameDeleteFailure, simHeadshotId, simNewGameBlock, simPlayerInitials, simSlotRepeatsPosition } from './simGame.ts';
+import { simSetupBody, simSetupDefaults, simStartNotice, simApplyDelta, simOptimisticClaim, simWithout, simGameDeleteConfirm, simGameDeleteFailure, simGameDeletePrompt, simCanManageGames, simHeadshotId, simNewGameBlock, simPlayerInitials, simSlotRepeatsPosition } from './simGame.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (...p: string[]) => readFileSync(join(here, '..', ...p), 'utf8');
@@ -210,4 +210,14 @@ test('a full trade side or a full draft queue can be told apart from a no-op, so
   const ids = Array.from({ length: SIM_QUEUE_MAX }, (_, i) => `p${i}`);
   assert.equal(simQueueReducer({ ids }, { type: 'add', id: 'extra' }).ids.length, SIM_QUEUE_MAX);
   assert.match(SIM_QUEUE_FULL_TEXT, /full \(30\)/);
+});
+
+test('sim delete prompt: Free is told there is no new free season; Pro unchanged; unknown plan claims nothing false', () => {
+  assert.match(simGameDeletePrompt(false, true), /does not give you another free season/);
+  assert.equal(simGameDeletePrompt(true, false), "Delete this game? It can't be undone.");
+  assert.match(simGameDeletePrompt(undefined), /If you are on Free/);
+  assert.equal(simCanManageGames(true), true);
+  assert.equal(simCanManageGames(false), false);
+  assert.equal(simCanManageGames(undefined), false);
+  assert.doesNotMatch(simNewGameBlock(3, 3, undefined) ?? '', /delete one/);
 });

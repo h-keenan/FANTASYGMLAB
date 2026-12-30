@@ -919,9 +919,14 @@ def _external_not_available_reason(league_id: str) -> str:
 
 def _league_missing_error(league_id: str) -> Exception:
     """The error for a league read that came back empty: a recorded Sleeper outage / rate limit / bad response is a retryable
-    ProviderError (503/429/502), anything else is the usual 404. Never touches the network."""
+    ProviderError (503/429/502), a saved Yahoo / private ESPN league whose login is missing or refused is a 409 with the platform's
+    own reason (reconnect_needed, private_league, espn_login_rejected), anything else is the usual 404. Never touches the network."""
 
-    return sleeper.diagnose_league_failure(league_id) or HTTPException(status_code=404, detail="League not found.")
+    return (
+        sleeper.diagnose_league_failure(league_id)
+        or external_leagues.diagnose_login_failure(league_id)
+        or HTTPException(status_code=404, detail="League not found.")
+    )
 
 
 @app.exception_handler(provider_errors.ProviderError)
@@ -1212,6 +1217,15 @@ def require_user(
     return normalized
 
 
+# "No login" is only worth remembering for the burst of requests one page fires. Each worker process keeps its own memo, so a longer
+# one would keep telling someone who just reconnected to reconnect again.
+_NO_LOGIN_MEMO_SECONDS = 5.0
+
+
+def _login_memo_fresh(cached: tuple[float, Any] | None, seconds: float) -> bool:
+    return bool(cached) and time.time() - cached[0] < (seconds if cached[1] else _NO_LOGIN_MEMO_SECONDS)
+
+
 _ESPN_LOGIN_MEMO: dict[str, tuple[float, tuple[str, Any] | None]] = {}
 _ESPN_LOGIN_MEMO_SECONDS = 120.0
 
@@ -1223,7 +1237,7 @@ def _resolve_espn_login(token: str) -> tuple[str, Any] | None:
 
     memo_key = hashlib.sha256(token.encode("utf-8")).hexdigest()
     cached = _ESPN_LOGIN_MEMO.get(memo_key)
-    if cached and time.time() - cached[0] < _ESPN_LOGIN_MEMO_SECONDS:
+    if _login_memo_fresh(cached, _ESPN_LOGIN_MEMO_SECONDS):
         return cached[1]
     config = auth_supabase.get_supabase_config()
     found: tuple[str, Any] | None = None
@@ -1255,13 +1269,18 @@ async def _bind_espn_login(authorization: str | None = Header(default=None)) -> 
     if scheme.lower() != "bearer" or not token.strip():
         return
     clean = token.strip()
-    espn_leagues.bind_request_login(espn_leagues.RequestLogin(lambda: _resolve_espn_login(clean)))
+    memo_key = hashlib.sha256(clean.encode("utf-8")).hexdigest()
+    espn_leagues.bind_request_login(
+        espn_leagues.RequestLogin(lambda: _resolve_espn_login(clean), forget=lambda: _ESPN_LOGIN_MEMO.pop(memo_key, None))
+    )
 
 
 app.router.dependencies.append(Depends(_bind_espn_login))
 
 
 _YAHOO_LOGIN_MEMO: dict[str, tuple[float, tuple[str, str] | None]] = {}
+# Why a token's last Yahoo lookup found no login (keyed like the memo): not_connected, reconnect_needed, or an outage code.
+_YAHOO_LOGIN_REASON: dict[str, str] = {}
 _YAHOO_LOGIN_MEMO_SECONDS = 60.0
 
 
@@ -1272,20 +1291,24 @@ def _resolve_yahoo_login(token: str) -> tuple[str, str] | None:
 
     memo_key = hashlib.sha256(token.encode("utf-8")).hexdigest()
     cached = _YAHOO_LOGIN_MEMO.get(memo_key)
-    if cached and time.time() - cached[0] < _YAHOO_LOGIN_MEMO_SECONDS:
+    if _login_memo_fresh(cached, _YAHOO_LOGIN_MEMO_SECONDS):
         return cached[1]
     config = auth_supabase.get_supabase_config()
     found: tuple[str, str] | None = None
+    reason = "unavailable"  # not a login problem unless Yahoo says so below
     if auth_supabase.is_configured(config):
         user, _error = auth_supabase.fetch_auth_user_cached(config, token)
         user_id = str((user or {}).get("id") or "")
         if user_id:
-            yahoo_token, _reason = yahoo_connect.get_access_token(config, token, user_id=user_id)
+            yahoo_token, why = yahoo_connect.get_access_token(config, token, user_id=user_id)
             if yahoo_token:
                 found = (user_id, yahoo_token)
+            reason = why or "unavailable"
     if len(_YAHOO_LOGIN_MEMO) > 512:
         _YAHOO_LOGIN_MEMO.clear()
+        _YAHOO_LOGIN_REASON.clear()
     _YAHOO_LOGIN_MEMO[memo_key] = (time.time(), found)
+    _YAHOO_LOGIN_REASON[memo_key] = reason
     return found
 
 
@@ -1299,7 +1322,14 @@ async def _bind_yahoo_login(authorization: str | None = Header(default=None)) ->
     if scheme.lower() != "bearer" or not token.strip():
         return
     clean = token.strip()
-    yahoo_leagues.bind_request_login(yahoo_leagues.RequestLogin(lambda: _resolve_yahoo_login(clean)))
+    memo_key = hashlib.sha256(clean.encode("utf-8")).hexdigest()
+    yahoo_leagues.bind_request_login(
+        yahoo_leagues.RequestLogin(
+            lambda: _resolve_yahoo_login(clean),
+            reason=lambda: _YAHOO_LOGIN_REASON.get(memo_key),
+            forget=lambda: _YAHOO_LOGIN_MEMO.pop(memo_key, None),
+        )
+    )
 
 
 app.router.dependencies.append(Depends(_bind_yahoo_login))
@@ -1461,6 +1491,46 @@ def _fetch_profile_fields(config: dict, user_id: str, access_token: str) -> dict
 
 
 _TRIAL_COLUMN_MISSING = False
+
+
+class _PlanUnverified(Exception):
+    """The caller's plan could not be read; Sim reports a retryable error for it."""
+
+
+class _GatePlanUnverified(_PlanUnverified):
+    """A Pro gate could not tell the plan (the profile read failed): the route answers a retryable 503, never the paywall.
+    A subclass so Sim's own handler for the base class (a 200 "plan_unverified" body) is untouched."""
+
+
+PLAN_UNVERIFIED_MESSAGE = "We couldn't check your plan just now. Try again in a moment."
+
+
+def _profile_is_pro(profile: dict[str, Any]) -> bool:
+    """The one Pro check for a profile read at a gated route. A read that failed (status "error", entitlement defaulted to
+    "free") is not proof of a Free account, so it raises instead of counting as Free; it never counts as Pro either.
+    A profile without a status (no signed-in id to read) is a plain Free caller as before."""
+
+    _require_verified_profile(profile)
+    return premium.is_at_least(profile.get("entitlement"), premium.PRO)
+
+
+def _require_verified_profile(profile: dict[str, Any]) -> None:
+    """Raise _GatePlanUnverified when the profile read failed. For routes that read the plan's entitlement or caps directly."""
+
+    if profile.get("status") == "error":
+        raise _GatePlanUnverified()
+
+
+@app.exception_handler(_GatePlanUnverified)
+async def _gate_plan_unverified_handler(request: Request, _exc: _GatePlanUnverified):
+    # The profile read failed, so a paying account must not be shown the paywall (or a Free-sized answer). A retryable 503 with a
+    # plain sentence is what every client already shows as "couldn't load, try again".
+    logger.warning("plan_unverified on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=503,
+        content={"ok": False, "error": PLAN_UNVERIFIED_MESSAGE, "reason": "plan_unverified", "retryable": True},
+        headers={"Retry-After": "2"},
+    )
 
 
 def _referral_comp_active(config: dict, user_id: str, access_token: str) -> bool:
@@ -2834,6 +2904,7 @@ def disconnect_yahoo(user: dict[str, Any] = Depends(require_user)) -> dict[str, 
     except yahoo_credentials.YahooCredentialError as exc:
         return {"ok": False, "reason": exc.reason, "message": exc.message}
     _YAHOO_LOGIN_MEMO.clear()
+    _YAHOO_LOGIN_REASON.clear()
     return {"ok": True, "connected": False}
 
 
@@ -3024,6 +3095,7 @@ def create_manual_league(body: ManualLeagueRequest, user: dict[str, Any] = Depen
         return _manual_error(exc)
 
     profile = _fetch_profile_fields(config, user_id, access_token)
+    _require_verified_profile(profile)
     cap = saved_leagues.max_leagues_for_entitlement(profile.get("entitlement"))
     existing, error = account_store.fetch_rows(
         config, access_token, saved_leagues.LEAGUES_TABLE, user_id=user_id, extra_query="select=league_id"
@@ -3204,6 +3276,7 @@ def save_league(
         return {"ok": False, "reason": "not_available", "cap": 0}
 
     profile = _fetch_profile_fields(config, user_id, access_token)
+    _require_verified_profile(profile)
     cap = saved_leagues.max_leagues_for_entitlement(profile.get("entitlement"))
 
     existing, error = account_store.fetch_rows(
@@ -3779,7 +3852,13 @@ def get_league_users(league_id: str = Depends(require_league_access), _user: dic
 
 @app.get("/v1/leagues/{league_id}/rosters")
 def get_league_rosters(league_id: str = Depends(require_league_access), _user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
-    return {"ok": True, "rosters": sleeper.get_rosters(league_id)}
+    rosters = sleeper.get_rosters(league_id)
+    if not rosters:
+        # Only a saved Yahoo / private ESPN league whose login is missing or refused turns an empty read into an error.
+        failure = external_leagues.diagnose_login_failure(league_id)
+        if failure is not None:
+            raise failure
+    return {"ok": True, "rosters": rosters}
 
 
 @app.get("/v1/leagues/{league_id}/team-profiles")
@@ -4538,7 +4617,7 @@ def get_league_playoff_odds(
             detail="lens must be one of: " + ", ".join(league_value_settings.VALUATION_LENS_TO_SCORE_FIELD),
         )
 
-    if not _is_pro_caller(user):
+    if not _require_pro(user):
         return {
             "ok": True,
             "reason": "premium_required",
@@ -4601,7 +4680,7 @@ def get_games_season_sim(
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
-    is_premium = premium.is_at_least(profile.get("entitlement"), premium.PRO)
+    is_premium = _profile_is_pro(profile)
     base = {"ok": True, "is_premium": is_premium, "upsell": None if is_premium else _GAMES_WHAT_IF_UPSELL}
 
     odds = _shared_playoff_odds(league_id, lens)
@@ -4687,7 +4766,7 @@ def post_games_what_if(
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
-    if not premium.is_at_least(profile.get("entitlement"), premium.PRO):
+    if not _profile_is_pro(profile):
         return {"ok": True, "reason": "", "is_premium": False, "upsell": _GAMES_WHAT_IF_UPSELL}
 
     def not_ready(reason: str) -> dict[str, Any]:
@@ -4951,7 +5030,7 @@ def post_trade_odds_effect(
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
-    if not premium.is_at_least(profile.get("entitlement"), premium.PRO):
+    if not _profile_is_pro(profile):
         return {"ok": True, "reason": "premium_required", "is_premium": False, "upsell": _TRADE_ODDS_UPSELL, "results": []}
 
     def not_ready(reason: str) -> dict[str, Any]:
@@ -5250,7 +5329,7 @@ def get_league_draft_center(
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
-    if not premium.is_at_least(profile.get("entitlement"), premium.PRO):
+    if not _profile_is_pro(profile):
         return {
             "ok": True,
             "reason": "premium_required",
@@ -5804,6 +5883,9 @@ def _resolve_my_espn_roster(
         return None, "espn_team_not_selected"
     rosters = sleeper.get_rosters(league_id)
     if not rosters:
+        failure = external_leagues.diagnose_login_failure(league_id)
+        if failure is not None:
+            raise failure
         return None, "league_not_found"
     for roster in rosters:
         if str(roster.get("roster_id") or "") == roster_id:
@@ -5839,7 +5921,7 @@ def get_league_live_draft_discovery(
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
-    is_premium = premium.is_at_least(profile.get("entitlement"), premium.PRO)
+    is_premium = _profile_is_pro(profile)
 
     league = sleeper.get_league(league_id)
     if not league:
@@ -6161,7 +6243,7 @@ def get_league_live_draft_state(
     # other endpoint in this file) but before any of the real valuation
     # work below, so a Free caller never pays for the live-draft poll's
     # real cost just to be told to upgrade.
-    if not premium.is_at_least(profile.get("entitlement"), premium.PRO):
+    if not _profile_is_pro(profile):
         return {"ok": True, "reason": "", "state": None, "is_premium": False, "upsell": _LIVE_DRAFT_UPSELL}
 
     settings = league_value_settings.detect_league_value_settings_from_payload(league)
@@ -8904,7 +8986,7 @@ def get_league_roundup(
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
-    is_pro = premium.is_at_least(profile.get("entitlement"), premium.PRO)
+    is_pro = _profile_is_pro(profile)
     my_roster, roster_reason = _resolve_my_roster(user, league_id, profile=profile)
     if not my_roster:
         return not_ready(roster_reason or "no_roster")
@@ -9142,10 +9224,14 @@ def _manager_tendencies_gate(user: dict[str, Any]) -> bool:
     """Premium (PRO) gate, same tier and same check as GM Plan / Live Draft
     / the full League Pulse and Trade Hub lists. Checked before any Sleeper
     scan so a Free caller never pays for the multi-season transaction read.
-    An unverifiable plan stays closed here (revenue protection); Fantasy Sim
-    uses _sim_is_pro, which reports it as a retryable error instead."""
+    An unverifiable plan raises _GatePlanUnverified (a retryable 503), never
+    "Free": a paying account must not meet the paywall or a Free limit. Fantasy
+    Sim uses _sim_is_pro, which reports it as its own retryable body."""
 
-    return _caller_plan(user) == "pro"
+    plan = _caller_plan(user)
+    if plan == "unknown":
+        raise _GatePlanUnverified()
+    return plan == "pro"
 
 
 _PLAYOFF_ODDS_UPSELL = {
@@ -9187,13 +9273,18 @@ def _role_notes_fields(assets: list[dict[str, Any]], *, pro: bool) -> dict[str, 
 def _is_pro_caller(user: dict[str, Any]) -> bool:
     """Server-side Pro check for Playoff Odds / Draft Center / College
     Scouting (owner decision 2026-10-23). Trialing accounts are stored as
-    Pro, so they pass. Checked before any computation or catalog read."""
+    Pro, so they pass. Checked before any computation or catalog read.
+    Content trims (Pro-only fields on a Free-capable answer) use this and stay
+    closed when the plan cannot be read; routes that lock or limit a Free
+    caller use _require_pro, which reports an unreadable plan as retryable."""
+
+    return _caller_plan(user) == "pro"
+
+
+def _require_pro(user: dict[str, Any]) -> bool:
+    """The Pro check for a route that locks or limits Free callers: raises _GatePlanUnverified when the plan could not be read."""
 
     return _manager_tendencies_gate(user)
-
-
-class _PlanUnverified(Exception):
-    """The caller's plan could not be read; Sim reports a retryable error for it."""
 
 
 def _sim_is_pro(user: dict[str, Any]) -> bool:
@@ -9304,7 +9395,7 @@ def get_league_manager_tendencies(
             "seasons": [],
         }
     if not sleeper.get_league(league_id):
-        raise HTTPException(status_code=404, detail="League not found.")
+        raise _league_missing_error(league_id)
     profile = manager_tendencies.league_tendencies_cached(league_id)
     return {
         "ok": True,
@@ -9340,7 +9431,7 @@ def get_manager_tendencies(
             "transactions": {},
         }
     if not sleeper.get_league(league_id):
-        raise HTTPException(status_code=404, detail="League not found.")
+        raise _league_missing_error(league_id)
     profile = manager_tendencies.league_tendencies_cached(league_id)
     detail = manager_tendencies.manager_detail(profile, int(roster_id))
     if detail is None:
@@ -10731,7 +10822,7 @@ def get_track_record(user: dict[str, Any] = Depends(require_user)) -> dict[str, 
     if not user_id:
         return decision_log.build_track_record([], [], is_pro=False)
     profile = _fetch_profile_fields(config, user_id, token)
-    is_pro = premium.is_at_least(profile.get("entitlement"), premium.PRO)
+    is_pro = _profile_is_pro(profile)
     trades = _rest_rows(
         config,
         TRADE_OUTCOMES_TABLE,
@@ -11269,7 +11360,7 @@ def get_player_percentile_explorer(
     a Free caller gets `reason: "pro_required"` and no distribution.
     """
 
-    if stat in usage_trends.ADVANCED_EXPLORER_STATS and not _is_pro_caller(user):
+    if stat in usage_trends.ADVANCED_EXPLORER_STATS and not _require_pro(user):
         return {
             "ok": True, "stat": stat, "pool": pool, "reason": "pro_required", "scopes": ["season"],
             "bins": [], "nearby": [], "player": None, "gating": dict(usage_trends.PRO_GATE),
@@ -13132,7 +13223,7 @@ def get_gm_targets(league_id: str = Depends(resolve_league_path_id), user: dict[
     # The plan's cap, so clients can say "Free: 2 of 3" without carrying a
     # copy of the number (same limit add_gm_target enforces below).
     profile = _fetch_profile_fields(config, user_id, access_token)
-    is_pro = premium.is_at_least(profile.get("entitlement"), premium.PRO)
+    is_pro = _profile_is_pro(profile)
     return {
         "ok": True,
         "targets": [_project_gm_target(row) for row in rows],
@@ -13171,7 +13262,7 @@ def add_gm_target(
     profile = _fetch_profile_fields(config, user_id, access_token) if user_id else {"entitlement": "free"}
     cap = (
         gm_targets.MAX_TARGETS_PREMIUM
-        if premium.is_at_least(profile.get("entitlement"), premium.PRO)
+        if _profile_is_pro(profile)
         else gm_targets.MAX_TARGETS_FREE
     )
 
@@ -13445,7 +13536,7 @@ def submit_scouting_report(
             ),
         )
 
-    if not _is_pro_caller(user):
+    if not _require_pro(user):
         return {"ok": False, "reason": "premium_required", "is_premium": False, "upsell": _COLLEGE_SCOUTING_UPSELL}
 
     config = auth_supabase.get_supabase_config()
@@ -13505,7 +13596,7 @@ def add_prospect_to_watchlist(
 ) -> dict[str, Any]:
     """Follow a prospect on the caller's personal watchlist. Idempotent."""
 
-    if not _is_pro_caller(user):
+    if not _require_pro(user):
         return {"ok": False, "reason": "premium_required", "is_premium": False, "upsell": _COLLEGE_SCOUTING_UPSELL}
 
     config = auth_supabase.get_supabase_config()
@@ -14608,7 +14699,7 @@ def get_league_dashboard(
     # missing frontend null-check. One shared builder so all of them match
     # the full response's exact shape (web-next/src/lib/api.ts's
     # DashboardResponse) instead of drifting independently again.
-    is_premium = premium.is_at_least(profile.get("entitlement"), premium.PRO)
+    is_premium = _profile_is_pro(profile)
 
     def _empty_dashboard_response(reason_value: str) -> dict[str, Any]:
         return {
@@ -14960,7 +15051,7 @@ def _compute_dashboard_body(
     # priority-ordered Today's Game Plan list rather than the pre-
     # reorganization raw tile list web slices, since that's the exact
     # sequence this response actually displays.
-    is_premium = premium.is_at_least(profile.get("entitlement"), premium.PRO)
+    is_premium = _profile_is_pro(profile)
     all_items = list(briefing.items)
     visible_items = all_items if is_premium else all_items[:FREE_DASHBOARD_VISIBLE_ITEMS]
     headline_id = ""
@@ -15427,7 +15518,7 @@ def _portfolio_context(lens: str, user: dict[str, Any]) -> tuple[dict[str, Any] 
         )
         prefetch_executor.shutdown(wait=False)
         profile = _fetch_profile_fields(config, user_id, access_token)
-    is_premium = premium.is_at_least(profile.get("entitlement"), premium.PRO)
+    is_premium = _profile_is_pro(profile)
 
     if not is_premium:
         return {
@@ -15692,6 +15783,7 @@ def get_portfolio_exposure(lens: str = "Dynasty", user: dict[str, Any] = Depends
     user_id = str(user.get("id") or "")
     access_token = str(user.get("_access_token") or "")
     profile = _fetch_profile_fields(config, user_id, access_token) if user_id else {}
+    _require_verified_profile(profile)
     if not premium.has_cross_league_exposure(profile.get("entitlement")):
         return {
             "ok": True,
@@ -16298,7 +16390,7 @@ def _leagues_glance_core(lens: str, user: dict[str, Any]) -> tuple[dict[str, Any
     user_id = str(user.get("id") or "")
     access_token = str(user.get("_access_token") or "")
     profile = _fetch_profile_fields(config, user_id, access_token) if user_id else {}
-    is_premium = premium.is_at_least(profile.get("entitlement"), premium.PRO)
+    is_premium = _profile_is_pro(profile)
 
     base = {
         "ok": True,
@@ -16876,7 +16968,7 @@ def get_gm_plan(
     if my_roster is None:
         return {"ok": True, "quiet": True, "focus_areas": [], "reason": reason, "is_premium": False, "upsell": None}
 
-    is_premium = premium.is_at_least(profile.get("entitlement"), premium.PRO)
+    is_premium = _profile_is_pro(profile)
     if not is_premium:
         return {
             "ok": True,
@@ -18057,7 +18149,7 @@ def get_commissioner_integrity(
 
     if draft_order not in league_integrity.DRAFT_RULES:
         raise HTTPException(status_code=422, detail="draft_order must be one of: " + ", ".join(league_integrity.DRAFT_RULES))
-    if not _is_pro_caller(user):
+    if not _require_pro(user):
         return {"ok": True, "reason": "premium_required", "is_premium": False,
                 "teams": [], "collusion": [], "inactive": [], "upsell": _COMMISSIONER_UPSELL}
     if external_leagues.is_external_league_key(league_id):
@@ -18091,7 +18183,7 @@ def get_commissioner_lineups(
         )
     base: dict[str, Any] = {"ok": True, "is_premium": True, "upsell": None, "reason": "", "week": None,
                             "projection_ready": False, "teams": [], "limits": commissioner_lineups.LIMITS}
-    if not _is_pro_caller(user):
+    if not _require_pro(user):
         return {**base, "is_premium": False, "reason": "premium_required", "upsell": _COMMISSIONER_UPSELL}
     if external_leagues.is_external_league_key(league_id):
         return {**base, "reason": "unsupported_platform"}
@@ -18192,7 +18284,7 @@ def post_commissioner_veto_check(
             status_code=422,
             detail="lens must be one of: " + ", ".join(league_value_settings.VALUATION_LENS_TO_SCORE_FIELD),
         )
-    if not _is_pro_caller(user):
+    if not _require_pro(user):
         return {"ok": True, "status": "locked", "is_premium": False, "upsell": _COMMISSIONER_UPSELL}
     if external_leagues.is_external_league_key(league_id):
         return {"ok": True, "status": "unsupported_platform", "is_premium": True, "upsell": None}
@@ -20863,7 +20955,7 @@ def _league_waivers_payload(
         except Exception:
             faab_strategy = ""
     priority_adds: list[dict[str, Any]] = []
-    is_premium = premium.is_at_least(profile.get("entitlement"), premium.PRO)
+    is_premium = _profile_is_pro(profile)
     for row in frame_records(priority_df):
         guidance = faab.faab_guidance_for_free_agent(
             row,
@@ -21270,7 +21362,7 @@ def get_trade_hub_ideas(
         posture=posture,
     )
 
-    is_premium = premium.is_at_least(profile.get("entitlement"), premium.PRO)
+    is_premium = _profile_is_pro(profile)
     ranked = _project_and_enrich_trade_idea_cards(records, league_id=league_id, lens=lens)
     approved_count = len(ranked)
     if is_premium:
@@ -21427,7 +21519,7 @@ def get_trade_hub_idea_share_card(
     # revealed pool (i.e. one it was actually shown) -- the board above is
     # the FULL, unredacted idea set, so without this any hidden idea could be
     # pulled out as a branded PNG by guessing/enumerating recommendation ids.
-    if idea is not None and not premium.is_at_least(profile.get("entitlement"), premium.PRO):
+    if idea is not None and not _profile_is_pro(profile):
         if not free_tier_ledger.is_idea_revealed(user_id, recommendation_id):
             raise HTTPException(status_code=404, detail="Unlock this idea to share it.")
 
@@ -21505,7 +21597,7 @@ def get_trade_finder_ideas(
     # 2026-10-17: "streamlit had proper premium bqarriers." Checked before
     # the selected-players validation below since a free user can't use
     # this feature at all, regardless of what they selected.
-    is_premium = premium.is_at_least(profile.get("entitlement"), premium.PRO)
+    is_premium = _profile_is_pro(profile)
     if not is_premium:
         return {"ok": True, "ideas": [], "reason": "", "is_premium": False, "upsell": _TRADE_FINDER_UPSELL}
 
@@ -21687,7 +21779,7 @@ def get_trade_target_offers(
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
-    if not premium.is_at_least(profile.get("entitlement"), premium.PRO):
+    if not _profile_is_pro(profile):
         return {"ok": True, "status": "locked", "offers": [], "is_premium": False, "upsell": _TRADE_TARGET_UPSELL}
 
     my_roster, reason = _resolve_my_roster(user, league_id, profile=profile)
@@ -21785,7 +21877,7 @@ def get_league_all_trades(
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
-    is_premium = premium.is_at_least(profile.get("entitlement"), premium.PRO)
+    is_premium = _profile_is_pro(profile)
 
     league = sleeper.get_league(league_id)
     if not league:

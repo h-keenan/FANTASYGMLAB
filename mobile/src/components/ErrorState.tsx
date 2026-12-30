@@ -17,7 +17,9 @@ import {
   SESSION_EXPIRED_ACTION,
   SESSION_EXPIRED_BODY,
   SESSION_EXPIRED_TITLE,
+  LOGIN_NEEDED_COPY,
   classifyErrorMessage,
+  loginNeededFor,
 } from '../lib/badDayCopy';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors, FS } from '../theme';
@@ -52,6 +54,26 @@ export default function ErrorState({
   const kind = message ? classifyErrorMessage(message) : 'other';
   if (message === FREE_LEAGUE_CAP_MESSAGE) {
     return <PremiumLock title="Your Free plan includes one league" description={message} feature="free_league_cap" />;
+  }
+  // A saved Yahoo / private ESPN league whose login ended: "Try again" cannot fix it, so offer the connect step itself.
+  // The connect flow ends by opening the league again, which loads it fresh.
+  const loginPlatform = message ? loginNeededFor(message) : null;
+  if (loginPlatform) {
+    const copy = LOGIN_NEEDED_COPY[loginPlatform];
+    return (
+      <View style={[styles.container, compact && styles.compact]} accessibilityRole="alert" testID={`error-state-login-${loginPlatform}`}>
+        <IconCircle name="lock-closed-outline" color={colors.warning} size={compact ? 40 : 56} iconSize={compact ? 20 : 26} />
+        <AppText style={styles.title}>{copy.title}</AppText>
+        <AppText style={styles.message}>{copy.body}</AppText>
+        <Button
+          label={copy.action}
+          onPress={() => {
+            if (navigationRef.isReady()) navigationRef.navigate('Home', { openAddLeague: true, connectPlatform: loginPlatform });
+          }}
+          style={styles.button}
+        />
+      </View>
+    );
   }
   // Bad days with a better next step than "Try again": the session ended (clean re-login) or the league is gone (pick another).
   if ((kind === 'session' || kind === 'league_gone') && !compact) {
