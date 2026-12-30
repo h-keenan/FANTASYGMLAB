@@ -1,6 +1,6 @@
 import { TERMS } from '../lib/terms';
 import { useValuationLens } from '../context/ValuationLensContext';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
@@ -114,6 +114,9 @@ function buildRankMetrics(ranking: TeamRanking): RankMetric[] {
 
 type RosterSection = { title: string; data: RankedPlayer[] };
 
+/** How long a loaded roster is reused when the page is focused again. */
+const ROSTER_FOCUS_FRESH_MS = 60_000;
+
 export default function TeamRosterScreen({ route, navigation }: Props) {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const orbClearance = useOrbClearance();
@@ -140,14 +143,20 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
     });
   }, [navigation, leagueId, styles]);
 
+  const loadedAt = useRef<{ key: string; at: number } | null>(null);
   useFocusEffect(
     useCallback(() => {
       if (!lensReady) return undefined;
       let cancelled = false;
 
+      // Coming back to this page within the freshness window keeps what is on screen: no skeleton, no second read.
+      const loadKey = `${leagueId}|${lens}|${rosterId}|${reloadToken}`;
+      if (loadedAt.current && loadedAt.current.key === loadKey && Date.now() - loadedAt.current.at < ROSTER_FOCUS_FRESH_MS) return undefined;
+
       async function load() {
         setError(null);
-        setLoading(true);
+        // The skeleton is for the first load only; a later refresh keeps the rows already shown.
+        if (!loadedAt.current || loadedAt.current.key !== loadKey) setLoading(true);
         try {
           const [rankingsResult, summariesById, teamRankingsResult] = await Promise.all([
             api.getLeagueRankings(leagueId, { lens, limit: 300 }),
@@ -166,6 +175,7 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
           setLeagueSize(teamRankingsResult.teams.length);
           const matchedRanking = teamRankingsResult.teams.find((team) => team.roster_id === rosterId) ?? null;
           setRanking(matchedRanking);
+          loadedAt.current = { key: loadKey, at: Date.now() };
         } catch (err) {
           if (!cancelled) {
             setError(toUserErrorMessage(err, 'Failed to load roster.'));

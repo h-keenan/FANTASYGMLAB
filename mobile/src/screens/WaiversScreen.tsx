@@ -297,23 +297,30 @@ export default function WaiversScreen({ route, navigation }: Props) {
     }).filter((entry): entry is { position: string; player: WaiverPlayer; count: number } => entry !== null);
   }, [freeAgents]);
 
-  // Watchlist = the user's Watchlist that are currently free agents here.
-  // Fetched lazily the first time the tab opens.
-  useEffect(() => {
-    if (tab !== 'watchlist' || targetIds !== null) return;
-    let cancelled = false;
-    api
-      .getGmTargets(leagueId)
-      .then((result) => {
-        if (!cancelled) setTargetIds(result.targets.map((t) => t.player_id));
-      })
-      .catch(() => {
-        if (!cancelled) setTargetsFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, targetIds, leagueId]);
+  // Watchlist = the user's Watchlist that are currently free agents here. Read each time the tab opens and each time this page is
+  // focused again (a player added or removed on another page shows up); what is on screen stays until the new answer lands.
+  useFocusEffect(
+    useCallback(() => {
+      if (tab !== 'watchlist') return undefined;
+      let cancelled = false;
+      api
+        .getGmTargets(leagueId)
+        .then((result) => {
+          if (cancelled) return;
+          setTargetIds(result.targets.map((t) => t.player_id));
+          setTargetsFailed(false);
+        })
+        .catch(() => {
+          // A failed refresh keeps the list already shown; only a first load with nothing yet shows the failure.
+          if (!cancelled) setTargetsFailed((prev) => prev || targetIdsRef.current === null);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [tab, leagueId]),
+  );
+  const targetIdsRef = useRef<string[] | null>(null);
+  targetIdsRef.current = targetIds;
 
   const watchlistPlayers = useMemo(() => {
     if (!freeAgents || !targetIds) return [];
