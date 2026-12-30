@@ -299,6 +299,7 @@ def test_replay_tools_are_off_for_everyone_inside_a_daily_season():
     # the same tools still work in an ordinary game
     own = rig.post("/games", "pro", user_slot=2).json()["game"]["id"]
     assert rig.post(f"/games/{own}/revert-week", "pro").json()["reason"] != "not_in_daily_season"
+    assert "daily" not in rig.get(f"/games/{own}", "pro").json()["game"]  # only a daily game carries the field
 
 
 # ------------------------------------------------------------------ the secret seed
@@ -315,6 +316,7 @@ def test_the_seed_is_in_no_response_and_no_log(caplog):
     seen += [done, rig.get(f"/games/{gid}/result").json(), rig.get(f"/games/{gid}/wrapped").json(), rig.get("/daily/leaderboard").json(),
              rig.get("/daily/leaderboard?which=yesterday").json(), rig.get("/daily").json()]
     assert rig.get(f"/games/{gid}").json()["game"]["seed"] is None
+    assert rig.get(f"/games/{gid}").json()["game"]["daily"] is True
     assert_no_seed(*seen)
     assert str(SEED) not in caplog.text
     assert "daily" not in json.dumps(rig.get("/games", "a").json())  # not in the person's own game list either
