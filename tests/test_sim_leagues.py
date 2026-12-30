@@ -569,6 +569,17 @@ def test_ids_from_the_outside_cannot_reach_the_storage_query_and_the_log_names_n
 # ------------------------------------------------- the lobby and the free agents (read-only views)
 
 
+def test_a_finished_league_names_its_champion_and_which_team_it_was():
+    store, lid = started(("ann", "Ann FC"), ("ben", "Ben FC"))
+    play_season(store, lid)
+    backend = store.b
+    home = make_client(backend, [night(20)]).get(f"/v1/sim/leagues/{lid}", headers=hdr("ann")).json()
+    league = home["league"]
+    assert league["status"] == "complete" and league["champion"] and league["champion_team_id"] in {r["team_id"] for r in home["standings"]}
+    assert next(r for r in home["standings"] if r["team_id"] == league["champion_team_id"])["name"] == league["champion"]
+    assert home["tonight"] is None
+
+
 def test_the_lobby_lists_people_then_open_ai_seats_and_never_ids_or_queues():
     backend = InMemoryLeagueBackend()
     store, lid = new_league(("ann", "Ann FC"), ("ben", "Ben FC"), backend=backend)
