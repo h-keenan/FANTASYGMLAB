@@ -139,6 +139,7 @@ import { useSimGameRequest } from '../lib/useSimGameRequest';
 import { useSimLeagueTeams } from '../lib/useSimLeagueTeamPicker';
 import { useSimSavedLeagues } from '../lib/useSimSavedLeagues';
 import { simErrorText } from '../lib/simErrorText';
+import { saveSimSetupDraft, takeSimSetupDraft } from '../lib/simSetupDraft';
 import { spacing, type ThemeColors, FS, radii } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
@@ -748,7 +749,11 @@ export default function GmGameScreen({ navigation, route }: Props) {
         initial={setupSeed}
         onCreate={createGame}
         onBack={() => { setSetupSeed(null); dispatch({ type: 'hub' }); }}
-        onConnect={() => navigation.navigate('Home', { openAddLeague: true })}
+        onConnect={(draft) => {
+          // The filled-in setup waits for them: it is restored when the setup form opens again.
+          saveSimSetupDraft(draft);
+          navigation.navigate('Home', { openAddLeague: true });
+        }}
         top={
           <>
             {flow.paywall ? <PaywallCard flow={flow} onDismiss={() => dispatch({ type: 'dismiss_paywall' })} /> : null}
@@ -879,7 +884,7 @@ function SetupForm({
   onCreate: (body: SimGameCreateBody) => void;
   onBack: () => void;
   /** Opens the Add League sheet. Only the "Use my league" option offers it. */
-  onConnect: () => void;
+  onConnect: (draft: SimSetupState) => void;
   /** Paywall / notice banners shown above the form. */
   top?: React.ReactNode;
 }) {
@@ -888,8 +893,10 @@ function SetupForm({
   const headerHeight = useHeaderHeight();
   const opts = options?.options;
   const defaults = useMemo(() => simSetupDefaults(options), [options]);
-  const [state, setState] = useState<SimSetupState>(initial ?? defaults);
-  const [tab, setTab] = useState<SimSetupTab>(initial && simSetupAdvancedChanged(initial, defaults) > 0 ? 'custom' : 'quick');
+  // A setup saved when they left to connect a league (lib/simSetupDraft.ts) is picked up here, once.
+  const [start] = useState<SimSetupState | null>(() => initial ?? takeSimSetupDraft<SimSetupState>());
+  const [state, setState] = useState<SimSetupState>(start ?? defaults);
+  const [tab, setTab] = useState<SimSetupTab>(start && simSetupAdvancedChanged(start, defaults) > 0 ? 'custom' : 'quick');
   const set = <K extends keyof SimSetupState>(key: K, value: SimSetupState[K]) => setState((prev) => ({ ...prev, [key]: value }));
   const canImport = options?.start_modes?.find((m) => m.id === 'league')?.available ?? false;
   const league = state.start === 'league';
@@ -941,7 +948,7 @@ function SetupForm({
               {leagues !== null && leagues.length === 0 ? (
                 <>
                   <SetupNote>{SIM_START_CONNECT_NOTE}</SetupNote>
-                  <Button size="sm" variant="secondary" label="Connect a Sleeper league" onPress={onConnect} />
+                  <Button size="sm" variant="secondary" label="Connect a Sleeper league" onPress={() => onConnect(state)} />
                 </>
               ) : null}
               {(leagues ?? []).map((row) => (

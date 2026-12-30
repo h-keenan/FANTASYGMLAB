@@ -145,6 +145,7 @@ import { useSimLeagueTeams } from "@/lib/useSimLeagueTeams";
 import { useSimLeagueChoices } from "@/lib/useSimLeagueChoices";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 import { simErrorText } from "@/lib/simErrorText";
+import { saveSimSetupDraft, takeSimSetupDraft } from "@/lib/simSetupDraft";
 
 const UPSELL_FALLBACK = {
   title: "Your free season is complete",
@@ -731,7 +732,9 @@ function SetupForm({
 }) {
   const opts = options?.options;
   const defaults = useMemo(() => simSetupDefaults(options), [options]);
-  const [state, setState] = useState<SimSetupState>(initial ?? defaults);
+  // A setup saved when they left to connect a league (lib/simSetupDraft.ts) is picked up here, once.
+  const [start] = useState<SimSetupState | null>(() => initial ?? takeSimSetupDraft<SimSetupState>());
+  const [state, setState] = useState<SimSetupState>(start ?? defaults);
   const set = <K extends keyof SimSetupState>(key: K, value: SimSetupState[K]) => setState((prev) => ({ ...prev, [key]: value }));
   const league = state.start === "league";
   const leagueMode = options?.start_modes?.find((m) => m.id === "league");
@@ -746,7 +749,7 @@ function SetupForm({
   const dynastyNote = simSetupDynastyNote(state);
   const changed = simSetupAdvancedChanged(state, defaults);
   const block = simSetupBlock(state);
-  const [tab, setTab] = useState<SimSetupTab>(initial && simSetupAdvancedChanged(initial, defaults) > 0 ? "custom" : "quick");
+  const [tab, setTab] = useState<SimSetupTab>(start && simSetupAdvancedChanged(start, defaults) > 0 ? "custom" : "quick");
   const nameLabel = nameChoices.find((choice) => choice.value === state.nameChoice)?.label ?? "";
   const summaries = simSetupCardSummaries(state, state.nameChoice === SIM_NAME_CUSTOM ? state.name.trim() : nameLabel);
   const custom = tab === "custom";
@@ -789,7 +792,7 @@ function SetupForm({
         {league && leagues !== null && leagues.length === 0 ? (
           <div className="flex flex-col gap-2 items-start" data-testid="sim-connect-in-option">
             <SetupNote>{SIM_START_CONNECT_NOTE}</SetupNote>
-            <ButtonLink href="/connect-league" variant="secondary" size="sm">Connect a Sleeper league</ButtonLink>
+            <ButtonLink href="/connect-league" variant="secondary" size="sm" onClick={() => saveSimSetupDraft(state)}>Connect a Sleeper league</ButtonLink>
           </div>
         ) : null}
         {league && (leagues === null || leagues.length > 0) ? (
