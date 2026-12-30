@@ -1,5 +1,6 @@
 import type { PillContext, PillContextAction } from "@/lib/bottomNav";
-import { activePageTab, pageTabFamily, pageTabForSegment, type PageTabFamilyKey } from "@/lib/pageFamilies";
+import { activePageTab, familyTabsFor, pageTabFamily, pageTabForSegment, type PageTabFamilyKey } from "@/lib/pageFamilies";
+import { isEspnLeagueId } from "@/lib/leaguePlatform";
 import type { TabIconName } from "@/lib/tabIcons";
 
 /**
@@ -18,7 +19,8 @@ export function familyPillContext(
   const def = pageTabFamily(family);
   const name = encodeURIComponent(leagueName);
   const id = encodeURIComponent(leagueId);
-  const options = def.tabs.map((tab) => ({
+  const visible = familyTabsFor(def, isEspnLeagueId(leagueId));
+  const options = visible.map((tab) => ({
     key: tab.key,
     label: tab.label,
     short: tab.short,
@@ -35,7 +37,7 @@ export function familyPillContext(
     label: def.label,
     // Each tab is a route: the pill renders them as links (client navigation), so there is nothing to do on select.
     tabs: options,
-    activeKey: activePageTab(def, active),
+    activeKey: activePageTab({ ...def, tabs: visible }, active),
     onSelect: () => {},
     primary,
   };

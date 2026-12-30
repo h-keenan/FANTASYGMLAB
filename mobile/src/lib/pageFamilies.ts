@@ -73,6 +73,23 @@ export function activePageTab(family: PageTabFamily, active: string): string {
   return family.tabs.some((t) => t.key === active) ? active : (family.tabs[0]?.key ?? "");
 }
 
+/**
+ * Tabs an imported (ESPN, Fleaflicker, MFL, Yahoo) league is never offered, on web and in the app: Trade Ideas and
+ * Trade Finder read Sleeper-only league data, so their pages answer "Not available" for such a league. One list, so
+ * neither platform shows a tab that opens onto a dead end. A deep link to one still lands on an explanation.
+ */
+export const IMPORTED_HIDDEN_TAB_KEYS: ReadonlySet<string> = new Set(["trade_hub", "trade_finder"]);
+
+/** The family's tabs for a league: all of them for Sleeper, without the hidden ones for an imported league. */
+export function familyTabsFor(family: PageTabFamily, imported: boolean): readonly PageTabDef[] {
+  return imported ? family.tabs.filter((t) => !IMPORTED_HIDDEN_TAB_KEYS.has(t.key)) : family.tabs;
+}
+
+/** What the Trades page says when it is opened on Ideas or Finder for an imported league, and shows Grade a trade instead. */
+export function importedTradesTabNotice(platformLabel: string): string {
+  return `Trade Ideas and Trade Finder are not available for ${platformLabel} leagues yet. Grade a trade works for this league.`;
+}
+
 /** The nav-catalog page that is the Today tab of the bottom bar (it is not a family member). */
 const TODAY_PAGE = "dashboard";
 

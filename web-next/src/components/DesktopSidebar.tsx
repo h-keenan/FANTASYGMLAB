@@ -19,7 +19,8 @@ import { NavDestinationGlyph } from "@/components/NavDestinationGlyph";
 import { useIsPro } from "@/lib/useIsPro";
 import { FOUNDER_DESTINATION, isFounderSession, useNavDestinations, type NavDestination } from "@/lib/navDestinations";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
-import { PAGE_TAB_FAMILIES, pageTabForSegment } from "@/lib/pageFamilies";
+import { PAGE_TAB_FAMILIES, familyTabsFor, pageTabForSegment } from "@/lib/pageFamilies";
+import { isEspnLeagueId } from "@/lib/leaguePlatform";
 
 /**
  * Desktop-width persistent left nav — coridian_, 2026-10-17: "desktop side
@@ -61,7 +62,7 @@ export function DesktopSidebar() {
   if (leagueId && currentFamily) {
     const family = PAGE_TAB_FAMILIES.find((f) => f.key === currentFamily.key);
     const host = family?.tabs.find((t) => sidebarKeys.has(t.segment));
-    const missing = family?.tabs.filter((t) => !sidebarKeys.has(t.segment)) ?? [];
+    const missing = (family ? familyTabsFor(family, isEspnLeagueId(leagueId)) : []).filter((t) => !sidebarKeys.has(t.segment));
     if (host && missing.length > 0) {
       familyExtras[host.segment] = missing.map((t) => ({ label: t.label, segment: t.segment, path: `/${t.segment}/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}` }));
     }
