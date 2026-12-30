@@ -54,6 +54,7 @@ import PlayerTrendsPanel from '../components/PlayerTrendsPanel';
 import { injuryTone } from '../lib/injuryDisplay';
 import { showWatchToggle } from '../lib/playerWatchVisibility';
 import { rookieBadge, tierOpportunityMismatchCaption } from '../lib/playerQuickViewPresentation';
+import { isResolvingPlayer, resolvePlayer } from '../lib/resolvedPlayer';
 import { percentileColor, overallRatingColor, percentileLabel, percentileTrendIcon } from '../lib/percentile';
 import { playerSubRatings } from '../lib/subRatings';
 import {
@@ -65,6 +66,7 @@ import {
   type QuickViewBio,
   type QuickViewModel,
   type QuickViewStats,
+  type RankedPlayer,
   type ScheduleWeek,
   type UsageTrend,
 } from '../lib/api';
@@ -954,13 +956,21 @@ function statusTone(status: string | null | undefined): SnapshotItem['tone'] {
 // pure and unit-tested there. See its docstring for why a null injury_status
 // must never read as a confirmed "Healthy" success tone.
 
+/** Shown in place of a value that is still being fetched for a player opened from a stub (never a blank). */
+const LOADING_MARK = '...';
+
 export default function PlayerDetailScreen({ route, navigation }: Props) {
   const notify = useNotice();
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { player, leagueId, leagueName } = route.params;
+  const { player: routePlayer, leagueId, leagueName } = route.params;
+  // The league-adjusted player this page fetches; merged with the route object into the one `player` every part reads.
+  const [fetchedPlayer, setFetchedPlayer] = useState<RankedPlayer | null>(null);
+  const [fetchSettled, setFetchSettled] = useState(false);
+  const player = useMemo(() => resolvePlayer(routePlayer, fetchedPlayer), [routePlayer, fetchedPlayer]);
+  const resolving = isResolvingPlayer(routePlayer, fetchSettled);
   // The same Value view as the screen this player was opened from (one lens per league, shared by every screen).
   const { lens, lensReady } = useValuationLens(leagueId);
   // Gates this query until the persisted AsyncStorage cache has finished
@@ -1047,9 +1057,9 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   const [untouchableBusy, setUntouchableBusy] = useState(false);
   const [rosterRec, setRosterRec] = useState<RosterRecommendation | null>(null);
   const [rank, setRank] = useState({
-    overall_rank: player.overall_rank,
-    position_rank: player.position_rank,
-    rank_unavailable_reason: player.rank_unavailable_reason,
+    overall_rank: routePlayer.overall_rank,
+    position_rank: routePlayer.position_rank,
+    rank_unavailable_reason: routePlayer.rank_unavailable_reason,
   });
   const [newsItems, setNewsItems] = useState<NewsItem[]>([]);
   const [newsModalOpen, setNewsModalOpen] = useState(false);
@@ -1102,6 +1112,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       .getPlayerRankInLeague(leagueId, player.player_id, { lens })
       .then((result) => {
         if (cancelled) return;
+        setFetchSettled(true);
+        setFetchedPlayer(result.player ?? null);
         if (!result.player) {
           // A bare "—" with no explanation read as a broken/glitched load
           // (coridian_: "occasional glitch where it doesn't load the
@@ -1122,6 +1134,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         });
       })
       .catch(() => {
+        if (!cancelled) setFetchSettled(true);
         // A real network/request failure — keep whatever the route params
         // already had (often nothing) rather than asserting a specific
         // reason we don't actually know; this is an enrichment fetch, not
@@ -1274,8 +1287,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       value: rank.position_rank,
       descriptor: rank.position_rank != null && player.position ? `of ${player.position}s` : null,
     },
-    { key: 'age', label: 'Age', value: player.age, emphasis: 'supporting' },
-    { key: 'status', label: 'Status', value: player.status, tone: statusTone(player.status), emphasis: 'supporting' },
+    { key: 'age', label: 'Age', value: player.age ?? (resolving ? LOADING_MARK : null), emphasis: 'supporting' },
+    { key: 'status', label: 'Status', value: player.status ?? (resolving ? LOADING_MARK : null), tone: statusTone(player.status), emphasis: 'supporting' },
     {
       key: 'injury',
       label: 'Injury Status',
@@ -1285,7 +1298,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       // have no injury data, not a confirmed clean bill of health.
       // PlayerSnapshotCard already renders null as a plain "—", same as
       // Status/Age/Rank above when unknown.
-      value: player.injury_status,
+      value: player.injury_status ?? (resolving ? LOADING_MARK : null),
       tone: injuryTone(player.injury_status),
       emphasis: 'supporting',
     },
@@ -1497,7 +1510,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   const snapshotNode = snapshotExpanded ? (
     <PlayerSnapshotCard
       key="snapshot"
-      valueScore={player.score != null ? Math.round(player.score) : null}
+      valueScore={player.score != null ? Math.round(player.score) : resolving ? LOADING_MARK : null}
       items={snapshotItems}
     />
   ) : null;
