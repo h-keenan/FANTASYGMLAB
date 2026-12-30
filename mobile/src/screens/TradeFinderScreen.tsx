@@ -466,6 +466,8 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
             // Past the league's trade deadline Trade Finder stops searching
             // for in-season trades (GET .../my-team's additive trade_window).
             setRosterNotice(result.trade_window.message || 'Trade deadline has passed; trades reopen after the season.');
+            // This key's answer holds no roster: an earlier lens's players must not stay in state under it.
+            setRoster([]);
             loadedFor.current = key;
             setLoadedKey(key);
           } else {

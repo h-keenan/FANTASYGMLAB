@@ -21,3 +21,16 @@ test('What-if runs are gated and the selection change retires an in-flight run',
   assert.match(whatIf, /runGate\.cancel\(\)/);
   assert.match(whatIf, /setRunning\(false\)/);
 });
+
+test('an offseason action keeps a failed board read flagged, so the old filter rows never show under the new one', () => {
+  const off = readFileSync(new URL('../components/SimGameOffseason.tsx', import.meta.url), 'utf8');
+  assert.match(off, /refreshFailed: cur\.refreshFailed/);
+});
+
+test('an unavailable basketball week keeps the refresh-failed strip', () => {
+  for (const file of ['BasketballScreen', 'BasketballRecapScreen']) {
+    const s = readFileSync(new URL(`../screens/${file}.tsx`, import.meta.url), 'utf8');
+    const block = s.slice(s.indexOf('if (!load.data)'), s.indexOf('if (!load.data)') + 700);
+    assert.match(block, /load\.refreshFailed \? <RefreshFailedStrip/, file);
+  }
+});

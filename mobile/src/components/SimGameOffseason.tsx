@@ -130,7 +130,8 @@ export function SimGameOffseason({ ctx, onTrade, onTeam }: { ctx: SimCtx; onTrad
   const apply = useCallback(
     (body: SimOffseasonResponse) => {
       const next = body.offseason;
-      if (next) setLoad((cur) => (cur.status === 'ready' ? loadSucceeded({ off: next, boardPos: cur.data.boardPos }) : cur));
+      // An action's answer updates the stage, but it was not read for the picked filter: a board that failed to load for that filter stays flagged (its own re-read, started below by the bump, clears it).
+      if (next) setLoad((cur) => (cur.status === 'ready' ? { ...loadSucceeded({ off: next, boardPos: cur.data.boardPos }), refreshFailed: cur.refreshFailed } : cur));
       if (body.game) ctx.setGame(body.game);
       ctx.bump();
     },
