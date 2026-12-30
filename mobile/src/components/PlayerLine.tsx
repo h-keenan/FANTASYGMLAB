@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import type { AvatarTier } from '../lib/playerAnatomy';
 import PlayerName from './PlayerName';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -38,18 +39,17 @@ export default function PlayerLine({
   const meta = [position, team, detail].filter(Boolean).join(' · ');
   const valueColor = valueTone === 'positive' ? colors.success : valueTone === 'caution' ? colors.warning : colors.textSecondary;
   return (
+    // The whole line opens the player (photo, name and sub-line are one tap target); a line with no player id stays plain.
+    <PlayerTap player={{ id: playerId, name, position, team }}>
     <View style={styles.row} testID="player-line">
-      <PlayerAvatarSlot
-        player={{ id: playerId, name, position, team }}
-        tier={tier}
-        nonInteractive={!playerId ? 'an asset without a player id (a pick or a name only row) has no quick view to open' : undefined}
-      />
+      <PlayerAvatarSlot player={{ id: playerId, name, position, team }} tier={tier} />
       <View style={styles.text}>
         <PlayerName name={name} short style={styles.name} />
         {meta ? <AppText style={styles.meta}>{meta}</AppText> : null}
       </View>
       {value ? <AppText style={[styles.value, { color: valueColor }]}>{value}</AppText> : null}
     </View>
+    </PlayerTap>
   );
 }
 

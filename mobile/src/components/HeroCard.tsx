@@ -6,6 +6,8 @@ import StatTiles, { StatTile } from './StatTiles';
 import AppText from './AppText';
 import Button from './Button';
 import Tag from './Tag';
+import { PlayerTap } from './PlayerOpenContext';
+import type { PlayerRef } from '../lib/playerAnatomy';
 import { HeroEnter } from './Enter';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { teamBlockColor, teamBlockInk } from '../lib/teamBlockColors';
@@ -39,6 +41,7 @@ export default function HeroCard({
   enterScope,
   team,
   blockColor,
+  player,
 }: {
   kicker?: string;
   title: string;
@@ -57,11 +60,23 @@ export default function HeroCard({
   team?: string | null;
   /** A fixed header colour (the labelled sample league's made-up team); wins over `team`. */
   blockColor?: string | null;
+  /** The player this card is about: the photo, kicker, name and sub-line together open his quick view (the tag stays separate). */
+  player?: PlayerRef;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const block = blockColor ?? teamBlockColor(team);
   const ink = block ? teamBlockInk(block) : null;
+  const identity = (
+    <>
+      {leading}
+      <View style={styles.headerText}>
+        {kicker ? <AppText style={[styles.kicker, ink ? { color: ink } : null]}>{kicker}</AppText> : null}
+        <AppText style={[styles.title, ink ? { color: ink } : null]}>{title}</AppText>
+        {subtitle ? <AppText style={[styles.subtitle, ink ? { color: ink } : null]}>{subtitle}</AppText> : null}
+      </View>
+    </>
+  );
   const tags = tag ? (
     <Tag label={tag.label} tone={tag.tone} />
   ) : null;
@@ -70,12 +85,7 @@ export default function HeroCard({
       <GlassCard variant="primary" testID={testID}>
         <View style={styles.inner}>
           <View style={[styles.header, block ? { backgroundColor: block, padding: layout.cardPadding, marginTop: -layout.cardPadding, marginHorizontal: -layout.cardPadding, borderTopLeftRadius: radii.lg - 1, borderTopRightRadius: radii.lg - 1 } : null]} testID={block ? 'hero-team-block' : undefined}>
-            {leading}
-            <View style={styles.headerText}>
-              {kicker ? <AppText style={[styles.kicker, ink ? { color: ink } : null]}>{kicker}</AppText> : null}
-              <AppText style={[styles.title, ink ? { color: ink } : null]}>{title}</AppText>
-              {subtitle ? <AppText style={[styles.subtitle, ink ? { color: ink } : null]}>{subtitle}</AppText> : null}
-            </View>
+            {player ? <PlayerTap player={player} style={styles.identity}>{identity}</PlayerTap> : identity}
             {tags}
           </View>
           {stats && stats.length > 0 ? (
@@ -102,6 +112,7 @@ function createStyles(colors: ThemeColors) {
     inner: { gap: layout.innerGap },
     header: { flexDirection: 'row', alignItems: 'center', gap: layout.innerGap },
     headerText: { flex: 1, minWidth: 0 },
+    identity: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: layout.innerGap },
     kicker: { fontSize: FS.bodySm, fontWeight: fontWeights.semibold, color: colors.textSecondary },
     title: { fontSize: FS.title, lineHeight: 26, fontWeight: fontWeights.bold, color: colors.textPrimary },
     subtitle: { fontSize: FS.bodySm, color: colors.textSecondary },

@@ -35,6 +35,7 @@ function Hero({ story }: { story: NewsStoryView }) {
   return (
     <HeroCard
       testID="news-hero"
+      player={{ id: player.id, name: player.name, position: player.position, team: player.team, tier: player.tier }}
       kicker={story.onRoster ? NEWS_COPY.onRoster : undefined}
       title={shortPlayerName(player.name)}
       subtitle={meta || undefined}

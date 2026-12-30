@@ -7,6 +7,7 @@ import AppText from './AppText';
 import Button from './Button';
 import HeroCard from './HeroCard';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import PlayerName from './PlayerName';
 import Tag from './Tag';
 import { Collapse } from './Presence';
@@ -43,12 +44,15 @@ function HeroSide({ label, assets, testID }: { label: string; assets: Presentati
           </View>
         ) : (
           <View key={asset.player_id ?? `p-${index}`} style={styles.asset} testID="trade-hero-player">
+            {/* Photo, name and sub-line are one tap target that opens the player. */}
+            <PlayerTap player={{ id: asset.player_id ?? null, name: asset.name || 'Player', position: asset.position, team: asset.team, age: asset.age, tier: asset.tier }} style={styles.assetTap}>
             <PlayerAvatarSlot
               player={{ id: asset.player_id ?? null, name: asset.name || 'Player', position: asset.position, team: asset.team, age: asset.age, tier: asset.tier }}
               tier={index === 0 ? 'sheet' : 'card'}
             />
             <PlayerName name={asset.name} short style={styles.assetName} />
             <AppText style={styles.assetSub}>{tradeAssetSub(asset)}</AppText>
+            </PlayerTap>
           </View>
         ),
       )}
@@ -142,6 +146,7 @@ function createStyles(colors: ThemeColors) {
     sides: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
     side: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.sm },
     asset: { alignItems: 'center', gap: 4 },
+    assetTap: { alignItems: 'center', gap: 4 },
     assetName: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
     assetSub: { fontSize: FS.bodySm, color: colors.textSecondary, textAlign: 'center' },
     sideLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },

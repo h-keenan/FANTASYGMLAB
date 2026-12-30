@@ -7,6 +7,7 @@ import Button from './Button';
 import FreeLimitNote from './FreeLimitNote';
 import InfoMark from './InfoMark';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import PlayerName from './PlayerName';
 import PressableScale from './PressableScale';
 import SectionHeading from './SectionHeading';
@@ -132,8 +133,14 @@ export default function TodayOverview({
 
   const renderDetail = (d: OverviewDetail, i: number) => (
     <View key={`${d.text}-${i}`} style={styles.detail} testID="overview-detail">
-      {d.player ? <PlayerAvatarSlot player={ref(d.player)} tier="row" /> : null}
-      <AppText style={styles.detailText}>{d.text}</AppText>
+      {d.player ? (
+        <PlayerTap player={ref(d.player)} style={styles.detailTap}>
+          <PlayerAvatarSlot player={ref(d.player)} tier="row" />
+          <AppText style={styles.detailText}>{d.text}</AppText>
+        </PlayerTap>
+      ) : (
+        <AppText style={styles.detailText}>{d.text}</AppText>
+      )}
       {d.swap ? <Button label="Swap" size="sm" variant="secondary" onPress={() => onNavigate('Matchup', swapParams(leagueId, leagueName, d.swap))} /> : null}
     </View>
   );
@@ -575,6 +582,7 @@ function createStyles(colors: ThemeColors) {
     panel: { width: '100%', gap: spacing.sm, padding: layout.cardPadding, ...cardSurface(colors) },
     panelAction: { flexDirection: 'row' },
     detail: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    detailTap: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     detailText: { flex: 1, minWidth: 0, color: colors.textSecondary, fontSize: FS.bodySm },
     statusText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     bigWrap: { minWidth: 0, flexShrink: 1 },

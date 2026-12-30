@@ -8,6 +8,7 @@ import ErrorState from './ErrorState';
 import GlassCard from './GlassCard';
 import ListRow from './ListRow';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import { Sheet } from './Sheet';
 import { SkeletonModule, SkeletonRegion } from './Skeleton';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -50,8 +51,8 @@ export function SeasonStatsCards({ view }: { view: SeasonStatsView }) {
             {bench.misses.length ? (
               <GlassCard padding="none">
                 {bench.misses.map((m, i) => (
+                  <PlayerTap key={`${m.player.id}-${i}`} player={{ id: m.player.id, headshotId: m.player.headshot_id, name: m.player.name, position: m.player.pos, team: m.player.team }}>
                   <ListRow
-                    key={`${m.player.id}-${i}`}
                     avatar={<PlayerAvatarSlot player={{ id: m.player.id, headshotId: m.player.headshot_id, name: m.player.name, position: m.player.pos, team: m.player.team }} tier="row" />}
                     title={wrappedShortName(m.player.name)}
                     subtitle={m.line}
@@ -59,6 +60,7 @@ export function SeasonStatsCards({ view }: { view: SeasonStatsView }) {
                     valueTone="money"
                     divider={listRowDivider(i, bench.misses.length)}
                   />
+                  </PlayerTap>
                 ))}
               </GlassCard>
             ) : null}

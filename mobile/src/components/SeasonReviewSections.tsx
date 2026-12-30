@@ -9,6 +9,7 @@ import CompactModule from './CompactModule';
 import GlassCard from './GlassCard';
 import ListRow from './ListRow';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import { SimTeamLogo } from './SimTeamIdentity';
 import { listRowDivider } from '../lib/uiPrimitives';
 import PositionBadge from './PositionBadge';
@@ -242,8 +243,8 @@ function TallyGroup({ group }: { group: ReviewTallyGroup }) {
       <AppText style={{ fontSize: FS.caption, fontWeight: fontWeights.bold, color: colors.textTertiary }}>{group.title}</AppText>
       <GlassCard padding="none">
         {group.rows.map((r, i) => (
+          <PlayerTap key={`${r.id}-${i}`} player={r.player ? { id: r.player.id, headshotId: r.player.headshot_id, name: r.player.name, position: r.player.pos, team: r.player.team } : { id: null, name: r.name }}>
           <ListRow
-            key={`${r.id}-${i}`}
             avatar={r.player
               ? <PlayerAvatarSlot player={{ id: r.player.id, headshotId: r.player.headshot_id, name: r.player.name, position: r.player.pos, team: r.player.team }} tier="row" />
               : <SimTeamLogo name={r.name} size="row" />}
@@ -253,6 +254,7 @@ function TallyGroup({ group }: { group: ReviewTallyGroup }) {
             valueLabel={r.count === 1 ? 'time' : 'times'}
             divider={listRowDivider(i, group.rows.length)}
           />
+          </PlayerTap>
         ))}
       </GlassCard>
     </View>

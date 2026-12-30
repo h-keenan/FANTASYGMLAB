@@ -250,6 +250,7 @@ export default function WaiverRecommendationCard({
       <View style={styles.primaryStack}>
       <HeroCard
         enterScope="waivers"
+        player={{ id: player.player_id, name: player.name || 'Unknown player', position: player.position, team: player.team, tier: player.tier }}
         kicker={waiverHeroKicker(player.steal_available)}
         title={abbreviatePlayerName(player.name) || 'Unknown player'}
         subtitle={waiverHeroSub(player)}

@@ -5,6 +5,7 @@ import AppText from './AppText';
 import Button from './Button';
 import HeroCard from './HeroCard';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import PositionBadge from './PositionBadge';
 import Tag from './Tag';
 import { Collapse } from './Presence';
@@ -142,6 +143,7 @@ function BestAddHero({ item, reason, onOpen, styles, colors }: { item: WaiverBoa
   return (
     <HeroCard
       kicker={WAIVER_PICK_COPY.heroKicker}
+      player={{ id: item.player_id, name: item.name ?? 'Player', position: item.position, team: item.team, age: item.age, tier: item.tier }}
       title={view.title}
       subtitle={view.subtitle}
       leading={<PlayerAvatarSlot player={{ id: item.player_id, name: item.name ?? 'Player', position: item.position, team: item.team, age: item.age, tier: item.tier }} tier="sheet" />}
@@ -181,6 +183,7 @@ function PickCard({ item, maxGain, onOpen, styles, colors }: { item: WaiverBoard
   const neverPlayed = neverPlayedChip(item);
   return (
     <GlassCard padding="md" testID="board-item">
+      <PlayerTap player={{ id: item.player_id, name: item.name ?? 'Player', position: item.position, team: item.team, age: item.age, tier: item.tier }}>
       <View style={styles.pickHead}>
         <PlayerAvatarSlot player={{ id: item.player_id, name: item.name ?? 'Player', position: item.position, team: item.team, age: item.age, tier: item.tier }} tier="card" />
         <View style={styles.pickText}>
@@ -195,6 +198,7 @@ function PickCard({ item, maxGain, onOpen, styles, colors }: { item: WaiverBoard
           <AppText style={styles.pickSub}>{view.valueLabel}</AppText>
         </View>
       </View>
+      </PlayerTap>
       <View style={styles.chipRow}>
         {view.gain ? <Tag label={view.gain.label} tone={TAG_TONE[view.gain.tone]} testID="pick-gain" /> : null}
         {neverPlayed ? <Tag label={neverPlayed.label} tone={TAG_TONE[neverPlayed.tone]} testID="pick-never-played" /> : null}

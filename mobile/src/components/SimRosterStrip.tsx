@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import PositionBadge from './PositionBadge';
 import { Collapse } from './Presence';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -69,11 +70,13 @@ export function SimRosterStrip({ roster, slots, rosterLimit, bench, onOpen }: { 
                   <AppText style={styles.none}>None yet</AppText>
                 ) : (
                   g.players.map((pl) => (
-                    <View key={pl.id} style={styles.line} testID="roster-strip-player">
-                      <PlayerAvatarSlot player={{ id: pl.id, name: pl.name, position: pl.pos, team: pl.team ?? null, headshotId: simHeadshotId(pl) }} tier="dense" onOpen={() => onOpen(pl)} />
-                      <AppText style={styles.name}>{pl.name}</AppText>
-                      <PositionBadge position={pl.pos} />
-                    </View>
+                    <PlayerTap key={pl.id} player={{ id: pl.id, name: pl.name, position: pl.pos, team: pl.team ?? null, headshotId: simHeadshotId(pl) }} onOpen={() => onOpen(pl)}>
+                      <View style={styles.line} testID="roster-strip-player">
+                        <PlayerAvatarSlot player={{ id: pl.id, name: pl.name, position: pl.pos, team: pl.team ?? null, headshotId: simHeadshotId(pl) }} tier="dense" />
+                        <AppText style={styles.name}>{pl.name}</AppText>
+                        <PositionBadge position={pl.pos} />
+                      </View>
+                    </PlayerTap>
                   ))
                 )}
               </View>

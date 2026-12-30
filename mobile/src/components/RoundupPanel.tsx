@@ -328,11 +328,13 @@ function BeatStarterCard({ items }: { items: RoundupBeatStarterItem[] }) {
             value={formatPoints(item.points)}
             valueTone="positive"
           />
-          <View style={styles.beatRow}>
-            <PlayerAvatarSlot player={{ id: item.beat.player_id, name: item.beat.name, position: item.beat.position }} tier="dense" />
-            <AppText style={styles.beatNote}>{beatStarterNote(item)}</AppText>
-            <AppText style={[styles.beatMargin, { color: colors.success }]}>{beatMarginLabel(item)}</AppText>
-          </View>
+          <PlayerTap player={{ id: item.beat.player_id, name: item.beat.name, position: item.beat.position }}>
+            <View style={styles.beatRow}>
+              <PlayerAvatarSlot player={{ id: item.beat.player_id, name: item.beat.name, position: item.beat.position }} tier="dense" />
+              <AppText style={styles.beatNote}>{beatStarterNote(item)}</AppText>
+              <AppText style={[styles.beatMargin, { color: colors.success }]}>{beatMarginLabel(item)}</AppText>
+            </View>
+          </PlayerTap>
         </View>
       ))}
     </BenchCard>

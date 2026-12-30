@@ -15,6 +15,9 @@
 //   5. Avatars always carry identity (the photo fallback chain, lib/avatarFallback.ts): every <PlayerAvatar> must pass
 //      `name` (and ideally `position`/`team`) and every <TeamAvatar> must pass `name`, so a missing photo becomes a monogram and
 //      never an empty circle. Files marked "exempt:" in RAW_ALLOWLIST (identity hidden on purpose) are skipped.
+//   6. A tappable <PlayerAvatarSlot> must not sit beside that player's name outside a <PlayerTap>: the photo would open the
+//      player while the name and the rest of the row do nothing (the old Today "Your lineup" row). Wrap the row (or its identity
+//      block: photo, name, sub-line) in <PlayerTap>; the slot inside it goes plain by itself. Mobile only for now (WEB_TAP_RULE).
 //
 // Usage: node scripts/check_player_tap.mjs   (exit 1 on any violation)
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -37,10 +40,10 @@ const TEMPLATE_FILES = [
 ];
 // Files allowed to render a raw <PlayerAvatar>/<PlayerName>: path (relative to repo root) -> reason.
 export const RAW_ALLOWLIST = {
-  "web-next/src/components/ui/PlayerLine.tsx": "the line's avatar is the tappable PlayerAvatarSlot (opens the quick view); the short name is that same player's label, so a second tap target on it would only repeat the avatar's",
-  "mobile/src/components/PlayerLine.tsx": "the line's avatar is the tappable PlayerAvatarSlot (opens the quick view); the short name is that same player's label, so a second tap target on it would only repeat the avatar's",
-  "web-next/src/components/TradeHeroCard.tsx": "the hero side stacks each player's tappable PlayerAvatarSlot (opens the quick view) above the short name; the name is the same player's label, so a second tap target on it would only repeat the avatar's",
-  "mobile/src/components/TradeHeroCard.tsx": "the hero side stacks each player's tappable PlayerAvatarSlot (opens the quick view) above the short name; the name is the same player's label, so a second tap target on it would only repeat the avatar's",
+  "web-next/src/components/ui/PlayerLine.tsx": "TODO web: only the avatar opens the quick view today; wrap the whole line in PlayerTap like mobile (the name must open the player too)",
+  "mobile/src/components/PlayerLine.tsx": "the whole line is one PlayerTap (photo, short name and sub-line open the quick view); the name is plain text inside that tap target",
+  "web-next/src/components/TradeHeroCard.tsx": "TODO web: only the avatar opens the quick view today; wrap photo, name and sub-line in PlayerTap like mobile",
+  "mobile/src/components/TradeHeroCard.tsx": "each hero side wraps photo, short name and sub-line in one PlayerTap (opens the quick view); the name is plain text inside that tap target",
   "web-next/src/components/ui/PhotoRow.tsx": "the whole row is the tap target (href / onPress to the surface the row summarises, e.g. waivers); the photo is a non-interactive part of that row, so a nested player tap would fight the row link",
   "mobile/src/components/PhotoRow.tsx": "the whole row is the tap target (href / onPress to the surface the row summarises, e.g. waivers); the photo is a non-interactive part of that row, so a nested player tap would fight the row link",
   "web-next/src/components/player/PlayerHeroPanel.tsx": "the hero of the player's own page (public SEO page and in-app profile): the photo and name ARE the page, there is no other player sheet to open",
@@ -144,6 +147,32 @@ function tagEnd(src, start) {
   return src.length;
 }
 
+/** Ranges [start, end) of every <PlayerTap ...>...</PlayerTap> block in the source. */
+function playerTapRanges(src) {
+  const ranges = [];
+  const re = /<PlayerTap(?=[\s>])/g;
+  let m;
+  while ((m = re.exec(src))) {
+    const end = tagEnd(src, m.index);
+    if (src[end - 2] === "/") continue;
+    let depth = 1;
+    const scan = /<PlayerTap(?=[\s>])|<\/PlayerTap>/g;
+    scan.lastIndex = end;
+    let n;
+    while ((n = scan.exec(src))) {
+      if (n[0].startsWith("</")) depth--;
+      else if (src[tagEnd(src, n.index) - 2] !== "/") depth++;
+      if (depth === 0) { ranges.push([m.index, n.index]); break; }
+    }
+  }
+  return ranges;
+}
+
+// Text that names a player right after the avatar (the shared name components, a shortened-name helper, or a `name` field).
+const NAME_NEARBY = /<PlayerName\b|\b(?:shortPlayerName|abbreviatePlayerName|wrappedShortName|playerSurname)\(|\.name\b|\bname\}/;
+// The rule runs on mobile only until the web tree is brought in line (see the report that introduced it).
+export const WEB_TAP_RULE = false;
+
 function lineOf(src, idx) {
   return src.slice(0, idx).split("\n").length;
 }
@@ -179,6 +208,23 @@ export function checkSource(rel, src) {
       while ((m = re.exec(src))) {
         const tag = src.slice(m.index, tagEnd(src, m.index));
         if (!props.some((pr) => new RegExp(`\\b${pr}=`).test(tag))) errors.push(`${rel}:${lineOf(src, m.index)} <${tagName}> needs ${props.map((x) => `\`${x}\``).join(" or ")} so a missing photo falls back to a monogram, not an empty circle`);
+      }
+    }
+  }
+  // 6: a tappable avatar slot beside a name must be inside a PlayerTap.
+  if ((WEB_TAP_RULE || rel.startsWith("mobile/")) && !TEMPLATE_FILES.includes(rel) && !/\/PlayerAvatarSlot\.tsx$/.test(rel)) {
+    const taps = playerTapRanges(src);
+    const re = /<PlayerAvatarSlot(?=[\s/>])/g;
+    let m;
+    while ((m = re.exec(src))) {
+      const end = tagEnd(src, m.index);
+      const tag = src.slice(m.index, end);
+      if (/nonInteractive/.test(tag) || /\bonOpen=/.test(tag)) continue;
+      if (taps.some(([a, b]) => m.index > a && m.index < b)) continue;
+      // Other avatar tags in the window carry `name` as a prop, not as shown text: drop them before looking for a name.
+      const nearby = src.slice(end, end + 600).replace(/<PlayerAvatarSlot[\s\S]*?\/>/g, "");
+      if (NAME_NEARBY.test(nearby)) {
+        errors.push(`${rel}:${lineOf(src, m.index)} tappable <PlayerAvatarSlot> sits beside the player's name outside a <PlayerTap>: wrap the row (or photo + name + sub-line) in <PlayerTap> so the name opens the player too`);
       }
     }
   }

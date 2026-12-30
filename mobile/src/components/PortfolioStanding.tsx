@@ -1,5 +1,6 @@
 import InfoMark from './InfoMark';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import PositionBadge from './PositionBadge';
 import { rosterValueRankLabel } from '../lib/computedSurface';
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
@@ -612,12 +613,14 @@ function PortfolioLeagueCard({
           ) : null}
         </PressableScale>
         {topAsset ? (
+          <PlayerTap player={{ id: topAsset.player_id, name: topAsset.name ?? '', position: topAsset.position, team: topAsset.team, tier: topAsset.tier }}>
           <View style={styles.topAssetRow} testID="portfolio-top-asset">
             <PlayerAvatarSlot player={{ id: topAsset.player_id, name: topAsset.name ?? '', position: topAsset.position, team: topAsset.team, tier: topAsset.tier }} tier="row" />
             <AppText style={styles.topAssetKicker}>TOP ASSET</AppText>
             <AppText style={styles.topAssetName}>{topAsset.name}</AppText>
             {topAsset.position ? <PositionBadge position={topAsset.position} /> : null}
           </View>
+          </PlayerTap>
         ) : null}
         {signals.length > 0 ? (
           <View>

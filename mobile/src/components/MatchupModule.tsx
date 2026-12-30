@@ -224,7 +224,8 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
               const mine = play.side === 'mine';
               const meta = [play.clock, play.soFar ? 'so far' : feedAgeLabel(play.at, now), play.approx && !play.soFar ? 'approx.' : null, `for ${mine ? mineName : opponentName}`].filter(Boolean).join(' · ');
               return (
-                <View key={play.id} style={styles.bigRow} testID="matchup-big-play-item">
+                <PlayerTap key={play.id} player={{ id: play.playerId ?? undefined, name: play.name }}>
+                <View style={styles.bigRow} testID="matchup-big-play-item">
                   <PlayerAvatar playerId={play.playerId ?? ''} size={32} name={play.name} />
                   <View style={styles.swingText}>
                     <AppText style={styles.swingNameText}>{`${playerSurname(play.name) || play.name} · ${play.detail}`}</AppText>
@@ -234,6 +235,7 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
                     {feedPointsLabel(play.points)}
                   </AppText>
                 </View>
+                </PlayerTap>
               );
             })
           )}

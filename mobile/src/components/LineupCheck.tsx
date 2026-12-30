@@ -9,6 +9,7 @@ import { ExpandRow, ExpandRowGroup } from './ExpandRow';
 import IconRow from './IconRow';
 import InfoMark from './InfoMark';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import SectionHeading from './SectionHeading';
 import TeamAvatar from './TeamAvatar';
 import TeamNameLink from './TeamNameLink';
@@ -90,7 +91,8 @@ function TeamRow({ team, leagueId, leagueName, styles }: { team: LineupCheckTeam
         <View style={styles.group}>
           <AppText style={styles.groupTitle}>Starters they set</AppText>
           {team.starters.map((s, i) => (
-            <View key={`${s.player_id}-${i}`} style={styles.starter}>
+            <PlayerTap key={`${s.player_id}-${i}`} player={{ id: s.player_id, name: s.name ?? 'Unknown player', position: s.position, team: s.team }}>
+            <View style={styles.starter}>
               <PlayerAvatarSlot player={{ id: s.player_id, name: s.name ?? 'Unknown player', position: s.position, team: s.team }} tier="row" />
               <AppText style={styles.starterName}>
                 <AppText style={styles.muted}>{s.slot ? `${s.slot} ` : ''}</AppText>
@@ -100,6 +102,7 @@ function TeamRow({ team, leagueId, leagueName, styles }: { team: LineupCheckTeam
               {s.locked ? <ToneBadge label="Locked" color={toneColor('muted')} /> : null}
               <AppText style={styles.points}>{formatPoints(s.points)}</AppText>
             </View>
+            </PlayerTap>
           ))}
         </View>
       ) : null}

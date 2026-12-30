@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import ListRow from './ListRow';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { PlayerTap } from './PlayerOpenContext';
 import SectionHeading from './SectionHeading';
 import PlainList from './PlainList';
 import type { DayLineupRow } from '../lib/todayDay';
@@ -22,9 +23,9 @@ export default function TodayLineupList({ rows }: { rows: ReadonlyArray<DayLineu
       <SectionHeading title="Your lineup" sentenceCase />
       <PlainList>
         {rows.map((r, i) => (
+          <PlayerTap key={r.key} player={{ id: r.playerId, name: r.name, position: r.position, team: r.team, tier: null }}>
           <ListRow
-            key={r.key}
-            avatar={<PlayerAvatarSlot player={{ id: r.playerId, name: r.name, position: r.position, team: r.team, tier: null }} tier="row" nonInteractive="the row names the player" />}
+            avatar={<PlayerAvatarSlot player={{ id: r.playerId, name: r.name, position: r.position, team: r.team, tier: null }} tier="row" />}
             title={r.name}
             subtitle={[r.slot, r.injury, r.sub].filter(Boolean).join(' · ')}
             value={r.value ?? undefined}
@@ -32,6 +33,7 @@ export default function TodayLineupList({ rows }: { rows: ReadonlyArray<DayLineu
             divider={listRowDivider(i, rows.length)}
             testID="today-lineup-row"
           />
+          </PlayerTap>
         ))}
       </PlainList>
     </View>

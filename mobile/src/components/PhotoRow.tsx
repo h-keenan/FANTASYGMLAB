@@ -4,6 +4,7 @@ import Icon from './Icon';
 
 import AppText from './AppText';
 import PlayerAvatar from './PlayerAvatar';
+import { PlayerTap } from './PlayerOpenContext';
 import { AVATAR_BASE_SIZE } from '../lib/playerAnatomy';
 import PressableScale from './PressableScale';
 import Tag from './Tag';
@@ -70,7 +71,7 @@ export default function PhotoRow({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const Wrapper = onPress ? PressableScale : View;
-  return (
+  const row = (
     <Wrapper
       testID={testID}
       style={[styles.row, !last && styles.divider]}
@@ -115,6 +116,11 @@ export default function PhotoRow({
       ) : null}
     </Wrapper>
   );
+  // A row with a player photo and no action of its own opens that player (the row that links somewhere else keeps its link).
+  if (!onPress && photo?.playerId) {
+    return <PlayerTap player={{ id: photo.playerId, name: photo.name, position: photo.position, team: photo.team, tier: photo.tier }}>{row}</PlayerTap>;
+  }
+  return row;
 }
 
 function createStyles(colors: ThemeColors) {
