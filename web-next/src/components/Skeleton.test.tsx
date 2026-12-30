@@ -63,3 +63,20 @@ describe("shared skeleton set", () => {
     expect(reduced).not.toBeNull();
   });
 });
+
+describe("wide loading skeletons", () => {
+  it("a wide list skeleton uses the wide shell and the same main + side wrappers as the page", () => {
+    render(<LoadingScreen label="Waivers" layout="list" family="team" wide />);
+    const page = screen.getByTestId("skeleton-page");
+    expect(page.className).toContain("page-shell-wide");
+    expect(page.querySelector(".desk > .desk-main")).not.toBeNull();
+    expect(page.querySelector(".desk > .desk-side .desk-only")).not.toBeNull();
+  });
+
+  it("a page that is not wide keeps the reading-width shell and has no desk wrappers", () => {
+    render(<LoadingScreen label="Players" layout="list" family="team" />);
+    const page = screen.getByTestId("skeleton-page");
+    expect(page.className).not.toContain("page-shell-wide");
+    expect(page.querySelector(".desk")).toBeNull();
+  });
+});

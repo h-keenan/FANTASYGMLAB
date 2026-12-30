@@ -5736,6 +5736,46 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .myteam-grid > [data-testid="roster-tab"], .myteam-grid > [data-testid="needs-tab"] { grid-column: span 7; }
 }
 
+/* Desktop width (components/ui/DeskColumns.tsx). `.page-shell-wide` is the app width from 1024 only (below it a page is the reading width it
+   always was). From 1280 `.desk` is main + side or two columns; below 1280 its wrappers are `display: contents`, so the children stay direct
+   children of the shell with the same DOM order and spacing. */
+@media (min-width: 1024px) {
+  .page-shell.page-shell-wide { max-width: var(--content-max); }
+}
+.desk, .desk-main, .desk-side, .desk-foot { display: contents; }
+/* A placeholder for a side column: only loading skeletons use it, so a phone never gets the extra block. */
+.desk-only { display: none; }
+@media (min-width: 1280px) {
+  .desk {
+    --desk-side: 17rem;
+    --desk-top: 3rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--desk-side);
+    gap: var(--page-gap);
+    align-items: start;
+    width: 100%;
+  }
+  .desk[data-side="wide"] { --desk-side: minmax(0, 22rem); }
+  .desk[data-side="half"] { --desk-side: minmax(0, 1fr); }
+  .desk-main, .desk-side { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
+  .desk[data-side="rail"] > .desk-side {
+    position: sticky;
+    top: var(--desk-top);
+    max-height: calc(100dvh - var(--desk-top) - var(--page-gap));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .desk-foot { display: block; grid-column: 1 / -1; }
+  /* Nothing to put beside the main column: back to the reading width, centred. */
+  .desk > .desk-side:empty { display: none; }
+  .desk:has(> .desk-side:empty) { grid-template-columns: minmax(0, 1fr); max-width: var(--prose-max); margin-inline: auto; }
+  .desk[data-solo="full"]:has(> .desk-side:empty) { max-width: none; }
+  .desk[data-solo="full"]:has(> .desk-side:empty) > .desk-main > :not(.desk-wide) { max-width: var(--prose-max); width: 100%; margin-inline: auto; }
+  .desk-only { display: block; }
+  .desk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--page-gap); align-items: start; }
+  .desk-grid > .desk-span { grid-column: 1 / -1; }
+}
+
 /* Trade scale (ui/TradeScale): the "+" tile collapses away when the offer is ready for Send / Tweak and grows back on Tweak.
    Reduced motion: it simply appears or disappears. */
 .scale-collapse { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 240ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 180ms ease-out; }

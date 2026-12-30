@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { SlowLoadNote } from "@/components/SlowLoadNote";
 import { pageTabFamily, type PageTabFamilyKey } from "@/lib/pageFamilies";
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { Tile } from "@/components/ui/Tile";
 import { ALSO_TODAY_KEYS, type AlsoTodayKey } from "@/lib/todayFirst";
 import { avatarSize, type AvatarTier } from "@/lib/playerAnatomy";
@@ -271,6 +272,28 @@ export function SkeletonRegion({ label, children, className = "" }: { label: str
   );
 }
 
+function SkeletonListBody() {
+  return (
+    <>
+      <SkeletonBlock height={44} radius="var(--radius-control)" />
+      <div className="glass-surface p-2">
+        <SkeletonPlayerRows count={7} />
+      </div>
+    </>
+  );
+}
+
+/** The right column of a wide page while it loads: hidden below 1280px, where the page has no right column. */
+function SkeletonRail() {
+  return (
+    <div className="desk-only glass-surface flex flex-col gap-3 p-4" style={{ minHeight: "14rem" }}>
+      <SkeletonBlock width="50%" height={16} />
+      <SkeletonBlock width="100%" height={60} />
+      <SkeletonBlock width="100%" height={60} />
+    </div>
+  );
+}
+
 export type SkeletonLayout = "dashboard" | "list" | "detail" | "cards";
 
 /**
@@ -279,10 +302,10 @@ export type SkeletonLayout = "dashboard" | "list" | "detail" | "cards";
  * then rebuilds. `list`: player rows (Players, Waivers, Roster); `dashboard`: status header + modules (Today, Team);
  * `cards`: trade cards (Trade Hub / Finder / History); `detail`: hero + modules (a player or league page).
  */
-export function SkeletonPage({ label, layout = "dashboard", family }: { label: string; layout?: SkeletonLayout; family?: PageTabFamilyKey }) {
+export function SkeletonPage({ label, layout = "dashboard", family, wide = false }: { label: string; layout?: SkeletonLayout; family?: PageTabFamilyKey; wide?: boolean }) {
   const tabs = family ? pageTabFamily(family).tabs.length : 0;
   return (
-    <main className="page-shell" aria-busy="true" data-testid="skeleton-page" data-layout={layout}>
+    <main className={wide ? "page-shell page-shell-wide" : "page-shell"} aria-busy="true" data-testid="skeleton-page" data-layout={layout}>
       <SkeletonRegion label={label} className="flex flex-col gap-[var(--page-gap,1rem)]">
         <SkeletonHeader />
         {tabs > 0 ? <SkeletonTabs count={tabs} /> : null}
@@ -295,27 +318,34 @@ export function SkeletonPage({ label, layout = "dashboard", family }: { label: s
           </>
         ) : null}
         {layout === "list" ? (
-          <>
-            <SkeletonBlock height={44} radius="var(--radius-control)" />
-            <div className="glass-surface p-2">
-              <SkeletonPlayerRows count={7} />
-            </div>
-          </>
+          wide ? (
+            <DeskColumns main={<SkeletonListBody />} side={<SkeletonRail />} />
+          ) : (
+            <SkeletonListBody />
+          )
         ) : null}
         {layout === "cards" ? (
-          <>
-            <SkeletonTradeCard />
-            <SkeletonTradeCard />
-            <SkeletonTradeCard assets={1} />
-          </>
+          wide ? (
+            <DeskColumns sideSize="half" main={<><SkeletonTradeCard /><SkeletonTradeCard /></>} side={<SkeletonTradeCard assets={1} />} />
+          ) : (
+            <>
+              <SkeletonTradeCard />
+              <SkeletonTradeCard />
+              <SkeletonTradeCard assets={1} />
+            </>
+          )
         ) : null}
         {layout === "detail" ? (
-          <>
-            <SkeletonHero />
-            <SkeletonModule />
-            <SkeletonModule />
-            <SkeletonModule />
-          </>
+          wide ? (
+            <DeskColumns sideSize="wide" main={<><SkeletonHero /><SkeletonModule /></>} side={<><SkeletonModule /><SkeletonModule /></>} />
+          ) : (
+            <>
+              <SkeletonHero />
+              <SkeletonModule />
+              <SkeletonModule />
+              <SkeletonModule />
+            </>
+          )
         ) : null}
       </SkeletonRegion>
     </main>
