@@ -22,3 +22,12 @@ describe("light overrides of :root custom properties", () => {
     }
   });
 });
+
+describe("frosted blur", () => {
+  it.each(FILES)("%s never hand-writes the -webkit- twin", (file) => {
+    // With both written, the production CSS optimizer keeps only the -webkit- one, so Chrome, Firefox and Android get no blur and the
+    // page reads through every pop-up. The build adds the prefix itself. (`@supports` conditions may still name it.)
+    const css = readFileSync(join(process.cwd(), file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/@supports[^{]*\{/g, "");
+    expect(css).not.toContain("-webkit-backdrop-filter");
+  });
+});
