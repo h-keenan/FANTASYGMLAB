@@ -1,3 +1,4 @@
+import { ModalSafeArea } from './ModalSafeArea';
 import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Dimensions, Modal, Platform, ScrollView, StyleSheet, View, type ModalProps, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView, type NativeGesture } from 'react-native-gesture-handler';
@@ -294,6 +295,7 @@ export function SheetModal({
   };
   return (
     <Modal {...modalProps} visible={visible} onRequestClose={onRequestClose} onDismiss={onModalDismiss}>
+      <ModalSafeArea>
       <NestedLayerContext.Provider value={myHost}>
         <GestureHandlerRootView style={styles.root}>
           {children}
@@ -305,6 +307,7 @@ export function SheetModal({
           ))}
         </GestureHandlerRootView>
       </NestedLayerContext.Provider>
+      </ModalSafeArea>
     </Modal>
   );
 }

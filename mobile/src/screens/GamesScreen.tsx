@@ -1,5 +1,6 @@
 import { percentColor, toneColor as sharedToneColor } from '../lib/verdictToneTheme';
 import { useValuationLens } from '../context/ValuationLensContext';
+import type { ValuationLens } from '../lib/api';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
@@ -186,7 +187,7 @@ function SeasonSim({ leagueId, colors, styles, navigation }: Shared) {
         {!titleAvailable ? ` ${titleOddsUnavailableMessage(data.title_odds?.reason)}` : ''}
       </AppText>
 
-      <WhatIf leagueId={leagueId} data={data} colors={colors} styles={styles} navigation={navigation} />
+      <WhatIf leagueId={leagueId} lens={lens} data={data} colors={colors} styles={styles} navigation={navigation} />
 
       <SectionHeading title="League playoff odds" caption="Same simulation for every team." />
       <GlassCard open style={styles.card2}>
@@ -212,7 +213,7 @@ function SeasonSim({ leagueId, colors, styles, navigation }: Shared) {
   );
 }
 
-function WhatIf({ leagueId, data, colors, styles }: Shared & { data: GamesSeasonSimResponse }) {
+function WhatIf({ leagueId, lens, data, colors, styles }: Shared & { lens: ValuationLens; data: GamesSeasonSimResponse }) {
   const [drops, setDrops] = useState<string[]>([]);
   const [adds, setAdds] = useState<RankedPlayer[]>([]);
   const [search, setSearch] = useState('');
@@ -223,7 +224,7 @@ function WhatIf({ leagueId, data, colors, styles }: Shared & { data: GamesSeason
   const rosterIds = useMemo(() => new Set(data.roster.map((p) => p.player_id)), [data.roster]);
 
   // Server-side search over the whole league pool, not the top-300 rankings window.
-  const searchMatches = useLeaguePlayerSearch(leagueId, 'Dynasty', search);
+  const searchMatches = useLeaguePlayerSearch(leagueId, lens, search);
   const matches = useMemo(() => {
     const taken = new Set(adds.map((p) => p.player_id));
     return searchMatches
@@ -253,7 +254,7 @@ function WhatIf({ leagueId, data, colors, styles }: Shared & { data: GamesSeason
     setRunning(true);
     setError(null);
     api
-      .postGamesWhatIf(leagueId, { add: adds.map((p) => p.player_id), drop: drops })
+      .postGamesWhatIf(leagueId, { add: adds.map((p) => p.player_id), drop: drops }, { lens })
       .then(setResult)
       .catch((err) => setError(toUserErrorMessage(err, 'Could not run the what-if.')))
       .finally(() => setRunning(false));

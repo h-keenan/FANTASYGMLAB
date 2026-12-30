@@ -4,6 +4,8 @@
  * request. Calls with the same key inside a short window share one in-flight / just-finished promise; a failed read is dropped
  * at once so a retry asks again. Pure: the clock is passed in.
  */
+import { registerAccountCacheReset } from './accountCaches.ts';
+
 const WINDOW_MS = 3000;
 const MAX_ENTRIES = 40;
 
@@ -28,3 +30,6 @@ export function simFetchOnce<T>(key: string, load: () => Promise<T>, now: number
 export function simFetchOnceReset(): void {
   entries.clear();
 }
+
+// Sign-out and account switch clear it through the one account purge.
+registerAccountCacheReset(simFetchOnceReset);

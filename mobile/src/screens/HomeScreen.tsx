@@ -55,7 +55,7 @@ import { noteRealLeagueConnected } from '../lib/bridgeOfferDevice';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
 import { clearLastLeague, getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { prefetchLastLeagueDashboard } from '../lib/dashboardLoad';
-import { readStoredLens } from '../lib/lensStore';
+import { resolveLeagueLens } from '../lib/lensStore';
 import { queryClient } from '../lib/queryClient';
 import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
 import { queryKeys } from '../lib/queryKeys';
@@ -603,9 +603,9 @@ export default function HomeScreen({ navigation, route }: Props) {
   const isRestoring = useIsRestoring();
   useEffect(() => {
     if (isRestoring) return;
-    // The league's remembered lens (lib/lensStore.ts) rides along; with none yet, the warm-up is skipped instead of guessing Dynasty.
+    // The league's remembered lens (lib/lensStore.ts) rides along; with none yet, the league is read once for it (shared with Today's lens provider), never guessed.
     void getLastLeague().then(async (last) =>
-      prefetchLastLeagueDashboard(queryClient, api.getLeagueDashboard, last?.leagueId, last ? await readStoredLens(last.leagueId) : null),
+      prefetchLastLeagueDashboard(queryClient, api.getLeagueDashboard, last?.leagueId, last ? await resolveLeagueLens(last.leagueId).catch(() => null) : null),
     );
   }, [isRestoring]);
 

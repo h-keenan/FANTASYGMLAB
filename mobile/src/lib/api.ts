@@ -4769,8 +4769,8 @@ export const api = {
       packages,
       lens: options.lens,
     }),
-  postGamesWhatIf: (leagueId: string, body: { add: string[]; drop: string[] }) =>
-    authorizedPost<GamesWhatIfResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/games/season-sim/what-if`, body),
+  postGamesWhatIf: (leagueId: string, body: { add: string[]; drop: string[] }, options: { lens: ValuationLens }) =>
+    authorizedPost<GamesWhatIfResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/games/season-sim/what-if?lens=${encodeURIComponent(options.lens)}`, body),
   getGamesPickem: (leagueId: string, week?: number) =>
     authorizedFetch<GamesPickemResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/games/pickem${week ? `?week=${week}` : ''}`,

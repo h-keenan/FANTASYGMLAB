@@ -1,3 +1,4 @@
+import { ModalSafeArea } from './ModalSafeArea';
 import React, { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
@@ -53,6 +54,7 @@ function DialogView({ options, onClose }: { options: DialogOptions | null; onClo
   const hasDestructive = others.some((a) => a.style === 'destructive');
   return (
     <Modal visible transparent animationType="fade" onRequestClose={() => (cancel ? run(cancel) : onClose())} statusBarTranslucent>
+      <ModalSafeArea>
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => (cancel ? run(cancel) : onClose())} accessibilityLabel="Close" accessibilityRole="button" />
         <View style={styles.card} accessibilityViewIsModal accessibilityRole="alert" testID="dialog">
@@ -72,6 +74,7 @@ function DialogView({ options, onClose }: { options: DialogOptions | null; onClo
           </View>
         </View>
       </View>
+      </ModalSafeArea>
     </Modal>
   );
 }

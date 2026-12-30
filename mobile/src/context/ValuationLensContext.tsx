@@ -1,10 +1,16 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-import { api, type ValuationLens } from '../lib/api';
-import { readStoredLens, writeStoredLens } from '../lib/lensStore';
+import { type ValuationLens } from '../lib/api';
+import { registerAccountCacheReset } from '../lib/accountCaches';
+import { markLensConfirmed, markLensGuessed } from '../lib/lensGuess';
+import { detectLeagueLens, readStoredLens } from '../lib/lensStore';
 
 /** Longest a screen waits for the league's own format before it reads with the default lens (a failed league read must not hold a page forever). */
 const LENS_DETECTION_MAX_WAIT_MS = 4000;
+
+const LENS_RETRY_BASE_MS = 1000;
+const LENS_RETRY_MAX_MS = 15000;
+const LENS_DETECTION_MAX_RETRIES = 6;
 
 export const DEFAULT_LENS: ValuationLens = 'Dynasty';
 
@@ -44,6 +50,10 @@ export function ValuationLensProvider({ children }: { children: React.ReactNode 
   const [detectedDefaults, setDetectedDefaults] = useState<Record<string, ValuationLens>>({});
   const [settled, setSettled] = useState<Record<string, true>>({});
   const attempted = useRef<Set<string>>(new Set());
+  /** Leagues whose real lens is known (detected or remembered); read by the cap timer, which must not guess when it is. */
+  const known = useRef<Set<string>>(new Set());
+  const timers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const epoch = useRef(0);
 
   const getLens = useCallback(
     (leagueId: string) => lenses[leagueId] ?? detectedDefaults[leagueId] ?? DEFAULT_LENS,
@@ -55,31 +65,71 @@ export function ValuationLensProvider({ children }: { children: React.ReactNode 
     [lenses, detectedDefaults, settled],
   );
 
+  const later = useCallback((fn: () => void, ms: number) => {
+    const timer = setTimeout(() => {
+      timers.current.delete(timer);
+      fn();
+    }, ms);
+    timers.current.add(timer);
+  }, []);
+
+  // Sign-out and account switch: nothing chosen or detected for one account may be read by the next.
+  useEffect(() => {
+    const unregister = registerAccountCacheReset(() => {
+      epoch.current += 1;
+      timers.current.forEach(clearTimeout);
+      timers.current.clear();
+      attempted.current.clear();
+      known.current.clear();
+      setLenses({});
+      setDetectedDefaults({});
+      setSettled({});
+    });
+    return () => {
+      unregister();
+      timers.current.forEach(clearTimeout);
+      timers.current.clear();
+    };
+  }, []);
+
   const ensureDetectedDefault = useCallback((leagueId: string) => {
     if (!leagueId || attempted.current.has(leagueId)) return;
     attempted.current.add(leagueId);
-    const settle = () => setSettled((prev) => (prev[leagueId] ? prev : { ...prev, [leagueId]: true }));
-    const timer = setTimeout(settle, LENS_DETECTION_MAX_WAIT_MS);
+    const myEpoch = epoch.current;
+    const live = () => epoch.current === myEpoch;
+    // Reads wait at most this long for the real lens; after that they go out under the default, which is only a GUESS (never persisted).
+    later(() => {
+      if (!live()) return;
+      if (!known.current.has(leagueId)) markLensGuessed(leagueId, DEFAULT_LENS);
+      setSettled((prev) => (prev[leagueId] ? prev : { ...prev, [leagueId]: true }));
+    }, LENS_DETECTION_MAX_WAIT_MS);
     // What an earlier visit detected is the right lens for this launch's first read; the league read below confirms it.
     void readStoredLens(leagueId).then((remembered) => {
-      if (remembered) setDetectedDefaults((prev) => (prev[leagueId] ? prev : { ...prev, [leagueId]: remembered }));
+      if (!remembered || !live()) return;
+      known.current.add(leagueId);
+      setDetectedDefaults((prev) => (prev[leagueId] ? prev : { ...prev, [leagueId]: remembered }));
     });
-    api
-      .getLeague(leagueId)
-      .then((response) => {
-        const detected: ValuationLens = response.default_lens === 'Non-Dynasty' ? 'Non-Dynasty' : 'Dynasty';
-        void writeStoredLens(leagueId, detected);
-        setDetectedDefaults((prev) => (prev[leagueId] === detected ? prev : { ...prev, [leagueId]: detected }));
-      })
-      .catch(() => {
-        // Best-effort: stays on DEFAULT_LENS. Allow a later retry.
-        attempted.current.delete(leagueId);
-      })
-      .finally(() => {
-        clearTimeout(timer);
-        settle();
-      });
-  }, []);
+    // A failed league read retries with backoff while mounted; a late answer switches every reader to the real lens.
+    const attempt = (n: number) => {
+      detectLeagueLens(leagueId)
+        .then((detected) => {
+          if (!live()) return;
+          known.current.add(leagueId);
+          markLensConfirmed(leagueId, detected);
+          setDetectedDefaults((prev) => (prev[leagueId] === detected ? prev : { ...prev, [leagueId]: detected }));
+          setSettled((prev) => (prev[leagueId] ? prev : { ...prev, [leagueId]: true }));
+        })
+        .catch(() => {
+          if (!live() || n >= LENS_DETECTION_MAX_RETRIES) {
+            // Out of retries: allow a later screen to start over.
+            if (live()) attempted.current.delete(leagueId);
+            return;
+          }
+          later(() => attempt(n + 1), Math.min(LENS_RETRY_BASE_MS * 2 ** n, LENS_RETRY_MAX_MS));
+        });
+    };
+    attempt(0);
+  }, [later]);
 
   const setLens = useCallback((leagueId: string, lens: ValuationLens) => {
     setLenses((prev) => ({ ...prev, [leagueId]: lens }));

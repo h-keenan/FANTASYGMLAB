@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import type { GamesPickemResponse, GamesSeasonSimResponse } from "@/lib/api";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/context/ValuationLensContext", () => ({ useValuationLens: () => ({ lens: "Dynasty", lensReady: true, setLens: vi.fn() }) }));
 
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
@@ -133,7 +134,7 @@ describe("GamesContent season sim", () => {
     expandAll();
     fireEvent.click(await screen.findByRole("button", { name: "Drop" }));
     fireEvent.click(screen.getByRole("button", { name: "Run what-if" }));
-    await waitFor(() => expect(api.postGamesWhatIf).toHaveBeenCalledWith("9", { add: [], drop: ["10"] }));
+    await waitFor(() => expect(api.postGamesWhatIf).toHaveBeenCalledWith("9", { add: [], drop: ["10"] }, "Dynasty"));
     expect(await screen.findByText("Raises your playoff odds by 9.0 points.")).toBeInTheDocument();
     expect(screen.getByText("+20 starter value")).toBeInTheDocument();
   });
