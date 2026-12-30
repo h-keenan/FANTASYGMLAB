@@ -17219,7 +17219,9 @@ def get_gm_plan(
                 usage_roles_pro=_is_pro_caller(user),
                 posture=posture,
             )
-        except (TypeError, ValueError, model_status.KeeperPricingUnavailable):
+        except (TypeError, ValueError):
+            # A keeper league whose round penalty cannot be read is NOT "no trade ideas": let it reach the retryable
+            # 503 handler instead of telling the person nothing is worth doing.
             trade_idea_records = []
 
     roster_settings = my_roster.get("settings") or {}
