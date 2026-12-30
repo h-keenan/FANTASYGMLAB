@@ -28,7 +28,7 @@ describe("SimDraftHero best available", () => {
     mocked.getSimGamePlayers.mockImplementation((...args: string[]) => (String(args[1]).startsWith("pos=QB") ? Promise.reject(new Error("down")) : Promise.resolve({ items: [] })));
     mount();
     const failed = await screen.findByRole("button", { name: "Could not load the best QB. Tap to try again" });
-    expect(failed).toHaveTextContent("Retry");
+    expect(failed).toHaveTextContent("Try again");
     expect(screen.getByLabelText("No RB left")).toHaveTextContent("None left");
   });
 

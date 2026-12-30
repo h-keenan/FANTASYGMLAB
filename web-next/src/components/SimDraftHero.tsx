@@ -64,7 +64,7 @@ export function SimDraftHero({
   const onClock = Boolean(draft.on_the_clock?.is_you) && draft.status === "in_progress";
   const accent = onClock ? "var(--color-action)" : "var(--color-accent)";
   const needs = simDraftNeedPills(draft.your_roster, slots);
-  // A failed read is its own state ("Retry"); "none left" is only said when a read worked and found nobody.
+  // A failed read is its own state ("Try again"); "none left" is only said when a read worked and found nobody.
   const [best, setBest] = useState<Record<string, SimBestRead>>({});
   const [retryAt, setRetryAt] = useState(0);
   const drafted = useMemo(() => new Set((draft.picks ?? []).map((pick) => pick.player.id)), [draft.picks]);
@@ -129,7 +129,7 @@ export function SimDraftHero({
                     <span className="flex min-w-0 flex-col leading-tight">
                       {player ? <PlayerName name={player.name} className="text-xs font-bold" /> : <span className="text-xs font-bold">-</span>}
                       <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>
-                        {status === "failed" ? "Retry" : status === "none" ? "None left" : status === "loading" ? "Updating" : `ADP ${simFmtValue(player?.adp)}`}
+                        {status === "failed" ? "Try again" : status === "none" ? "None left" : status === "loading" ? "Updating" : `ADP ${simFmtValue(player?.adp)}`}
                       </span>
                     </span>
                   </button>
