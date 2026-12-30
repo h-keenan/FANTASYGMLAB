@@ -55,6 +55,7 @@ import {
   simLimitBlocks,
   simOverLimitNote,
 } from "@/lib/simGame";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 
 /** Lineup, bench and this week's matchup. Every change saves at once (PUT /lineup). */
@@ -64,6 +65,7 @@ let lastSimPlayersMode: "all" | "waivers" = "waivers";
 export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void }) {
   const { gameId, game, call } = ctx;
   const [lineup, setLineup] = useState<SimLineupResponse | null>(null);
+  // 'error' with a lineup already loaded is a failed refresh: the lineup stays with a Retry strip; only with none is it the error screen (lib/loadState.ts).
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [pickSlot, setPickSlot] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -177,9 +179,10 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
       </div>
     );
   }
-  if (state === "error" || !lineup?.slots) {
+  if (!lineup?.slots) {
     return <EmptyState title={SIM_LOAD_ERROR.lineup} subtitle="Check your connection and try again." actionLabel="Try again" onAction={() => { setState("loading"); setAttempt((n) => n + 1); }} />;
   }
+  const refreshFailed = state === "error";
 
   const slots = lineup.slots;
   const bench = lineup.bench ?? [];
@@ -214,6 +217,8 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
           </div>
         </AccentCard>
       ) : null}
+
+      {refreshFailed ? <RefreshFailedStrip onRetry={() => { setState("ready"); setAttempt((n) => n + 1); }} /> : null}
 
       {warnings.length > 0 ? (
         <AccentCard accent="var(--color-warning)" compact as="div">

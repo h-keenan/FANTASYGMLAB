@@ -1,5 +1,7 @@
 "use client";
 
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { LOAD_LOADING, loadFailed, loadRetrying, loadSucceeded, type LoadState } from "@/lib/loadState";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
@@ -37,7 +39,8 @@ import {
 
 import "./basketball.css";
 
-type Load = { status: "loading" } | { status: "error"; message: string } | { status: "unavailable" } | { status: "ready"; week: BasketballWeek };
+/** `null` data is the "not available" answer; a failed refresh keeps the week on screen (lib/loadState.ts). */
+type Load = LoadState<BasketballWeek | null>;
 
 function PlayerCard({ card, pick, onOpen }: { card: BbCardView; pick: BasketballPick; onOpen: (p: BasketballPick) => void }) {
   return (
@@ -106,7 +109,7 @@ function PlayerCard({ card, pick, onOpen }: { card: BbCardView; pick: Basketball
 /** Basketball "My week": the per-player pick cards and the pick sheet. Mobile twin: screens/BasketballScreen.tsx. */
 export function BasketballContent() {
   const { level } = useExperienceLevel();
-  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [load, setLoad] = useState<Load>(LOAD_LOADING);
   const [open, setOpen] = useState<string | null>(null);
   const [info, setInfo] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -117,11 +120,11 @@ export function BasketballContent() {
   const refresh = useCallback(async () => {
     try {
       const body = await api.basketball.getWeek();
-      if (isBasketballUnavailable(body)) return setLoad({ status: "unavailable" });
+      if (isBasketballUnavailable(body)) return setLoad(loadSucceeded(null));
       const week = basketballData(body);
-      setLoad(week ? { status: "ready", week } : { status: "error", message: BB_COPY.loadFailed });
+      setLoad((cur) => (week ? loadSucceeded(week) : loadFailed(cur, BB_COPY.loadFailed)));
     } catch (e) {
-      setLoad({ status: "error", message: bbActionMessage(e) === BB_COPY.actionFailed ? BB_COPY.loadFailed : bbActionMessage(e) });
+      setLoad((cur) => loadFailed(cur, bbActionMessage(e) === BB_COPY.actionFailed ? BB_COPY.loadFailed : bbActionMessage(e)));
     }
   }, []);
 
@@ -153,7 +156,7 @@ export function BasketballContent() {
         const out = bbPickOutcome(await call());
         if ("pick" in out) {
           const next = out.pick;
-          setLoad((cur) => (cur.status === "ready" ? { status: "ready", week: bbReplacePick(cur.week, next) } : cur));
+          setLoad((cur) => (cur.status === "ready" && cur.data ? loadSucceeded(bbReplacePick(cur.data, next)) : cur));
           trackUse("basketball", event);
           setOpen(null);
         } else {
@@ -174,11 +177,11 @@ export function BasketballContent() {
   if (load.status === "error") {
     return (
       <main className="page-shell bb-scope">
-        <ErrorState message={load.message} onRetry={() => { setLoad({ status: "loading" }); void refresh(); }} />
+        <ErrorState message={load.message} onRetry={() => { setLoad(LOAD_LOADING); void refresh(); }} />
       </main>
     );
   }
-  if (load.status === "unavailable") {
+  if (!load.data) {
     return (
       <main className="page-shell bb-scope">
         <EmptyState title={BB_COPY.unavailableTitle} subtitle={BB_COPY.unavailableBody} centered />
@@ -186,7 +189,7 @@ export function BasketballContent() {
     );
   }
 
-  const week = load.week;
+  const week = load.data;
   const screen = bbScreen(week);
   const openPick = open ? week.picks.find((p) => p.player_id === open) ?? null : null;
   const empty =
@@ -206,6 +209,7 @@ export function BasketballContent() {
           How it works
         </Button>
       </div>
+      {load.refreshFailed ? <RefreshFailedStrip onRetry={() => { setLoad((cur) => loadRetrying(cur)); void refresh(); }} /> : null}
       {empty ? (
         <EmptyState title={empty.title} subtitle={empty.body} centered />
       ) : (

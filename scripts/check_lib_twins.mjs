@@ -29,6 +29,9 @@ import { fileURLToPath } from "node:url";
 // Byte-identical in both trees (generated files and imports-free pure modules).
 export const IDENTICAL = [
   "autoDraft.ts",
+  "loadState.ts",
+  "useRefreshableLoad.ts",
+  "guessThePlayerNameMatchReveal.ts",
   "ageBlock.ts",
   "notReadyMessages.ts",
   "reportProblem.ts",

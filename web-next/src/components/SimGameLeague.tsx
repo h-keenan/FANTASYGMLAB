@@ -31,6 +31,8 @@ import {
 } from "@/lib/simGame";
 import { PresenceSwap } from "@/components/ui/Presence";
 import { useFlipList } from "@/lib/useFlipList";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 
 type View = "standings" | "scores" | "feed" | "teams" | "players";
@@ -185,39 +187,27 @@ function Scoreboard({ game, schedule, names }: { game: SimCtx["game"]; schedule:
 export function SimLeagueTab({ ctx }: { ctx: SimCtx }) {
   const { gameId, game } = ctx;
   const [view, setView] = useState<View>("standings");
-  const [league, setLeague] = useState<SimLeagueResponse | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const [rosterAttempt, setRosterAttempt] = useState(0);
   // One request for every team's roster, only once Teams or Players is opened.
   const rosters = useSimLeagueRosters(gameId, ctx.tick, rosterAttempt, view === "teams" || view === "players");
-
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .getSimLeague(gameId)
-      .then((body) => {
-        if (cancelled) return;
-        if (body.reason) setFailed(true);
-        else setLeague(body);
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [gameId, ctx.tick, attempt]);
+  // A failed re-read after a tick keeps the standings on screen with a Retry strip (lib/loadState.ts).
+  const { state: leagueLoad, retry } = useRefreshableLoad<SimLeagueResponse>(async () => {
+    const body = await api.getSimLeague(gameId);
+    if (body.reason) throw new Error(body.reason);
+    return body;
+  }, gameId, ctx.tick);
+  const league = leagueLoad.status === "ready" ? leagueLoad.data : null;
 
   const names = useMemo(() => simTeamNameMap(league?.teams), [league?.teams]);
 
-  if (failed) {
-    return <EmptyState title={SIM_LOAD_ERROR.league} subtitle="Check your connection and try again." actionLabel="Try again" onAction={() => { setFailed(false); setAttempt((n) => n + 1); }} />;
+  if (leagueLoad.status === "error") {
+    return <EmptyState title={SIM_LOAD_ERROR.league} subtitle={leagueLoad.message} actionLabel="Try again" onAction={retry} />;
   }
   if (!league) return <SkeletonCard lines={6} />;
 
   return (
     <div className="flex flex-col gap-3">
+      {leagueLoad.status === "ready" && leagueLoad.refreshFailed ? <RefreshFailedStrip onRetry={retry} /> : null}
       <PillRow
         ariaLabel="League view"
         variant="fill"

@@ -38,6 +38,8 @@ import { spacing, FS } from '../theme';
 import { PresenceSwap } from './Presence';
 import { ReorderRow } from './Motion';
 import { MAX_FLIP_ROWS, staggerDelay } from '../lib/motion';
+import RefreshFailedStrip from './RefreshFailedStrip';
+import { useRefreshableLoad } from '../lib/useRefreshableLoad';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 type View_ = 'standings' | 'scores' | 'feed' | 'teams' | 'players';
@@ -203,48 +205,25 @@ export function SimLeagueTab({ ctx }: { ctx: SimCtx }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const [view, setView] = useState<View_>('standings');
-  const [league, setLeague] = useState<SimLeagueResponse | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const [rosterAttempt, setRosterAttempt] = useState(0);
   // One request for every team's roster, only once Teams or Players is opened.
   const rosters = useSimLeagueRosters(gameId, ctx.tick, rosterAttempt, view === 'teams' || view === 'players');
-
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .getSimLeague(gameId)
-      .then((body) => {
-        if (cancelled) return;
-        if (body.reason) setFailed(true);
-        else setLeague(body);
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [gameId, ctx.tick, attempt]);
+  // A failed re-read after a tick keeps the standings on screen with a Retry strip (lib/loadState.ts).
+  const { state: leagueLoad, retry } = useRefreshableLoad<SimLeagueResponse>(async () => {
+    const body = await api.getSimLeague(gameId);
+    if (body.reason) throw new Error(body.reason);
+    return body;
+  }, gameId, ctx.tick);
+  const league = leagueLoad.status === 'ready' ? leagueLoad.data : null;
 
   const names = useMemo(() => simTeamNameMap(league?.teams), [league?.teams]);
 
-  if (failed) {
-    return (
-      <ErrorState
-        title={SIM_LOAD_ERROR.league}
-        message="Check your connection and try again."
-        onRetry={() => {
-          setFailed(false);
-          setAttempt((n) => n + 1);
-        }}
-      />
-    );
-  }
+  if (leagueLoad.status === 'error') return <ErrorState title={SIM_LOAD_ERROR.league} message={leagueLoad.message} onRetry={retry} />;
   if (!league) return <SkeletonCard rows={6} />;
 
   return (
     <View style={common.stack}>
+      {leagueLoad.status === 'ready' && leagueLoad.refreshFailed ? <RefreshFailedStrip onRetry={retry} /> : null}
       <SegmentedTabBar<View_>
         options={[
           { key: 'standings', label: 'Standings', glyph: 'standings' },

@@ -20,6 +20,7 @@ import {
   guessThePlayerStreakCaption,
   shouldShowGuessThePlayerNameMatchPrompt,
 } from '../lib/guessThePlayerNameMatchPrompt';
+import { nameMatchRevealLine } from '../lib/guessThePlayerNameMatchReveal';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors } from '../theme';
 import AutoPopupSheet, { useAutoPopup } from './AutoPopupSheet';
@@ -75,9 +76,8 @@ export default function GuessThePlayerNameMatchPrompt() {
       const result = await api.getGuessThePlayerNameMatch();
       applyResponse(result);
     } catch {
-      // Silent on failure — this is a bonus daily extra, never something
-      // that should block or interrupt the rest of the app.
-      setResponse(null);
+      // Silent on failure: this is a bonus daily extra, never something that should block or interrupt the rest of the app.
+      // A failed refetch (back from background, offline) keeps what is on screen, so an open sheet is never torn down mid-reveal.
     }
   };
 
@@ -224,7 +224,7 @@ export default function GuessThePlayerNameMatchPrompt() {
 
           {reveal ? (
             <AppText style={[styles.resultText, { color: reveal.correct ? colors.success : colors.warning }]}>
-              {reveal.correct ? 'Correct!' : 'Not quite.'} The lesser-known name actually had the better week!
+              {nameMatchRevealLine(reveal.correct, prompt.slots, reveal.correctPairing)}
             </AppText>
           ) : null}
 

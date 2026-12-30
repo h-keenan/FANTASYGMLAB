@@ -10,6 +10,7 @@ import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import GlassCard from '../components/GlassCard';
 import GridBackground from '../components/GridBackground';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import PlayerLine from '../components/PlayerLine';
 import { SkeletonRows } from '../components/Skeleton';
 import { withAlpha } from '../components/ToneBadge';
@@ -18,12 +19,14 @@ import { trackUse } from '../lib/analytics';
 import { api } from '../lib/api';
 import { basketballData, isBasketballUnavailable, type BasketballWeek } from '../lib/basketball';
 import { BB_RECAP_COPY, bbBuildRecap } from '../lib/basketballRecap';
+import { LOAD_LOADING, loadFailed, loadRetrying, loadSucceeded, type LoadState } from '../lib/loadState';
 import { abbreviatePlayerName } from '../lib/formatPlayerName';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { useOrbClearance } from '../lib/orbLayout';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
-type Load = { status: 'loading' } | { status: 'error' } | { status: 'unavailable' } | { status: 'ready'; week: BasketballWeek };
+/** `null` data is the "not available" answer; a failed refresh keeps the recap on screen (lib/loadState.ts). */
+type Load = LoadState<BasketballWeek | null>;
 
 /** Basketball week recap, built only from settled picks. Twin of web components/BasketballRecap.tsx. */
 export default function BasketballRecapScreen() {
@@ -31,7 +34,7 @@ export default function BasketballRecapScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const headerHeight = useHeaderHeight();
   const orbClearance = useOrbClearance();
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [load, setLoad] = useState<Load>(LOAD_LOADING);
   const [refreshing, setRefreshing] = useState(false);
   const [sharing, setSharing] = useState(false);
   const viewed = useRef(false);
@@ -39,11 +42,11 @@ export default function BasketballRecapScreen() {
   const refresh = useCallback(async () => {
     try {
       const body = await api.basketball.getWeek();
-      if (isBasketballUnavailable(body)) return setLoad({ status: 'unavailable' });
+      if (isBasketballUnavailable(body)) return setLoad(loadSucceeded(null));
       const week = basketballData(body);
-      setLoad(week ? { status: 'ready', week } : { status: 'error' });
+      setLoad((cur) => (week ? loadSucceeded(week) : loadFailed(cur, BB_RECAP_COPY.loadFailed)));
     } catch {
-      setLoad({ status: 'error' });
+      setLoad((cur) => loadFailed(cur, BB_RECAP_COPY.loadFailed));
     }
   }, []);
 
@@ -53,7 +56,7 @@ export default function BasketballRecapScreen() {
     }, [refresh]),
   );
 
-  const recap = useMemo(() => (load.status === 'ready' ? bbBuildRecap(load.week, abbreviatePlayerName) : null), [load]);
+  const recap = useMemo(() => (load.status === 'ready' && load.data ? bbBuildRecap(load.data, abbreviatePlayerName) : null), [load]);
   if (recap && !viewed.current) {
     viewed.current = true;
     trackUse('basketball', 'recap_viewed');
@@ -73,8 +76,8 @@ export default function BasketballRecapScreen() {
   );
 
   if (load.status === 'loading') return shell(<SkeletonRows />);
-  if (load.status === 'error') return shell(<ErrorState message={BB_RECAP_COPY.loadFailed} onRetry={() => { setLoad({ status: 'loading' }); void refresh(); }} />);
-  if (load.status === 'unavailable') return shell(<EmptyState icon="basketball-outline" title={BB_RECAP_COPY.unavailableTitle} subtitle={BB_RECAP_COPY.unavailableBody} />);
+  if (load.status === 'error') return shell(<ErrorState message={BB_RECAP_COPY.loadFailed} onRetry={() => { setLoad(LOAD_LOADING); void refresh(); }} />);
+  if (!load.data) return shell(<EmptyState icon="basketball-outline" title={BB_RECAP_COPY.unavailableTitle} subtitle={BB_RECAP_COPY.unavailableBody} />);
 
   return (
     <>
@@ -82,6 +85,7 @@ export default function BasketballRecapScreen() {
         <>
           {/* The page name once (the header carries no title) and no Back button: the header's back already goes there. */}
           <AppText style={styles.title} accessibilityRole="header">{BB_RECAP_COPY.title}</AppText>
+          {load.refreshFailed ? <RefreshFailedStrip onRetry={() => { setLoad((cur) => loadRetrying(cur)); void refresh(); }} /> : null}
           {!recap ? (
             <EmptyState icon="basketball-outline" title={BB_RECAP_COPY.emptyTitle} subtitle={BB_RECAP_COPY.emptyBody} />
           ) : (

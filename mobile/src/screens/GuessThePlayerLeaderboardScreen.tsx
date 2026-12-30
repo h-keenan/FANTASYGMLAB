@@ -1,7 +1,7 @@
 import { PAGE_TITLES } from '../lib/pageCopy';
 import { useNotice } from '../components/NoticeToast';
 import { shareReferralInvite } from '../lib/referralInvite';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -13,6 +13,7 @@ import { SkeletonPage } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import GridBackground from '../components/GridBackground';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import InfoMark from '../components/InfoMark';
 import SectionHeading from '../components/SectionHeading';
 import SegmentedTabBar from '../components/SegmentedTabBar';
@@ -20,6 +21,7 @@ import ToneBadge from '../components/ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api, type GuessThePlayerLeaderboardEntry, type GuessThePlayerLeaderboardResponse } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
+import { LOAD_LOADING, loadFailed, loadRetrying, loadSucceeded, type LoadState } from '../lib/loadState';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { spacing, type ThemeColors, FS } from '../theme';
@@ -46,8 +48,9 @@ export default function GuessThePlayerLeaderboardScreen({ route, navigation }: P
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName } = route.params;
-  const [data, setData] = useState<GuessThePlayerLeaderboardResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // A failed refetch keeps the loaded board on screen with a Retry strip (lib/loadState.ts); another league starts over.
+  const [load, setLoad] = useState<LoadState<GuessThePlayerLeaderboardResponse>>(LOAD_LOADING);
+  const loadedLeague = useRef(leagueId);
   const [mode, setMode] = useState<Mode>('stat_line');
   const [tick, setTick] = useState(0);
   const notify = useNotice();
@@ -65,15 +68,17 @@ export default function GuessThePlayerLeaderboardScreen({ route, navigation }: P
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
+      if (loadedLeague.current !== leagueId) {
+        loadedLeague.current = leagueId;
+        setLoad(LOAD_LOADING);
+      }
       api
         .getGuessThePlayerLeaderboard(leagueId)
         .then((result) => {
-          if (cancelled) return;
-          setData(result);
-          setError(null);
+          if (!cancelled) setLoad(loadSucceeded(result));
         })
         .catch((err) => {
-          if (!cancelled) setError(toUserErrorMessage(err, 'Could not load the leaderboard.'));
+          if (!cancelled) setLoad((cur) => loadFailed(cur, toUserErrorMessage(err, 'Could not load the leaderboard.')));
         });
       return () => {
         cancelled = true;
@@ -81,15 +86,15 @@ export default function GuessThePlayerLeaderboardScreen({ route, navigation }: P
     }, [leagueId, tick]),
   );
 
-  if (!data && !error) return <SkeletonPage label="the leaderboard" layout="list" topInset={headerHeight} />;
-  if (error || !data) {
+  if (load.status === 'loading') return <SkeletonPage label="the leaderboard" layout="list" topInset={headerHeight} />;
+  if (load.status === 'error') {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <ErrorState
           title="Couldn't load the leaderboard"
-          message={error}
+          message={load.message}
           onRetry={() => {
-            setError(null);
+            setLoad(LOAD_LOADING);
             setTick((n) => n + 1);
           }}
         />
@@ -97,6 +102,7 @@ export default function GuessThePlayerLeaderboardScreen({ route, navigation }: P
     );
   }
 
+  const data = load.data;
   const entries = data[mode].entries;
 
   return (
@@ -104,6 +110,7 @@ export default function GuessThePlayerLeaderboardScreen({ route, navigation }: P
       <GridBackground />
       <ScrollView {...FOOTER_SCROLL} contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance }]}>
         <SegmentedTabBar options={MODE_OPTIONS} active={mode} onChange={setMode} />
+        {load.refreshFailed ? <RefreshFailedStrip onRetry={() => { setLoad((cur) => loadRetrying(cur)); setTick((n) => n + 1); }} /> : null}
         <SectionHeading
           title={PAGE_TITLES.leagueLeaderboard}
           icon="trophy-outline"

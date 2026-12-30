@@ -66,6 +66,7 @@ import {
 } from "@/lib/simGame";
 import { PresenceList, PresenceSwap } from "@/components/ui/Presence";
 import { TradeResolvedRow } from "@/components/ui/TradeResolvedRow";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 import { Icon } from "@/components/ui/Icon";
 
@@ -101,6 +102,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
   const { gameId, call } = ctx;
   const [items, setItems] = useState<SimInboxItem[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   // Answered offers stay in the list a beat so the card can collapse into a "Trade completed" / "Declined" row (motion audit).
   const [resolved, setResolved] = useState<Record<string, SimResolvedOffer<SimInboxItem>>>({});
@@ -129,7 +131,9 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
     api
       .getSimInbox(gameId)
       .then((body) => {
-        if (!cancelled) setItems(body.items ?? []);
+        if (cancelled) return;
+        setItems(body.items ?? []);
+        setFailed(false);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -137,7 +141,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
     return () => {
       cancelled = true;
     };
-  }, [gameId, ctx.tick]);
+  }, [gameId, ctx.tick, attempt]);
 
   // Accepting an offer that would push the roster past the limit asks who to cut or move first (the Make room sheet), and the
   // server does that and the trade in one call. The offer card already warned about it.
@@ -190,7 +194,8 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
     }
   }
 
-  if (failed) return <EmptyState title={SIM_LOAD_ERROR.inbox} subtitle="Check your connection and try again." />;
+  // A failed re-read keeps the inbox on screen with a Retry strip; only with nothing loaded is it the error screen (lib/loadState.ts).
+  if (failed && !items) return <EmptyState title={SIM_LOAD_ERROR.inbox} subtitle="Check your connection and try again." actionLabel="Try again" onAction={() => { setFailed(false); setAttempt((n) => n + 1); }} />;
   if (!items) return <SkeletonCard lines={4} />;
   const shown = simKeepResolved(items, resolved);
   if (shown.length === 0) {
@@ -204,6 +209,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
   const me = teams?.find((t) => t.is_you);
   return (
     <div className="flex flex-col gap-3">
+      {failed ? <RefreshFailedStrip onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} /> : null}
       {roomFor ? (
         <SimMakeRoomSheet
           incoming={roomFor.item.you_get.find((p) => !simIsPick(p)) as SimGamePlayer}
@@ -473,7 +479,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
             onAdd={(side: TradeScaleSide) => setSheetSide(side)}
             onRemove={(side, assetKey) => dispatch({ type: "toggle", side, id: assetKey, max: maxPerSide })}
             footer={
-              <p className="text-xs" style={{ color: fit.blocked || (fit.over && !soft) ? "var(--color-danger)" : "var(--color-text-muted)" }} data-testid="trade-fit">
+              <p className="text-xs" style={{ color: fit.blocked || (fit.over && !soft) ? "var(--color-warning)" : "var(--color-text-muted)" }} data-testid="trade-fit">
                 Your roster after: {fit.after}/{game.settings.roster_limit}
                 {fit.blocked ? ": roster is full, so cut or trade someone first to add players" : fit.over ? (soft ? ` (over by ${fit.over})` : ` (cut ${fit.over} after the trade)`) : fit.room ? ` (${fit.room} open)` : ""}
               </p>

@@ -78,9 +78,8 @@ export default function GuessThePlayerPrompt() {
       const result = await api.getGuessThePlayer();
       applyResponse(result);
     } catch {
-      // Silent on failure — this is a bonus daily extra, never something
-      // that should block or interrupt the rest of the app.
-      setResponse(null);
+      // Silent on failure: this is a bonus daily extra, never something that should block or interrupt the rest of the app.
+      // A failed refetch (back from background, offline) keeps what is on screen, so an open sheet is never torn down mid-reveal.
     }
   };
 

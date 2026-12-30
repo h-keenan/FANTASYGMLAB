@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { simListStats } from "@/lib/simDraft";
 import { simGradeCompare } from "@/lib/simGrade";
 import { simBlockable, simIsPick, simPicksOf, type SimBlockResponse, type SimGamePlayer, type SimPickAsset, type SimPos, type SimTradeAsset } from "@/lib/simGame";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 
 type Hint = SimPos | "any";
@@ -83,13 +84,15 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
   const candidates = useMemo(() => roster.filter((p) => !onIds.has(p.id) && simBlockable(ctx.game.settings, p.pos)).sort((a, b) => simGradeCompare(a, b) || (b.ros_mean ?? 0) - (a.ros_mean ?? 0)), [roster, onIds, ctx.game.settings]);
   const myPicks = simPicksOf(picks, teamId).filter((p) => !onIds.has(p.id));
 
-  if (failed) return <EmptyState title={SIM_LOAD_ERROR.block} subtitle="Check your connection and try again." actionLabel="Try again" onAction={() => { setFailed(false); setAttempt((n) => n + 1); }} />;
+  // A failed re-read keeps the block on screen with a Retry strip; only with nothing loaded is it the error screen (lib/loadState.ts).
+  if (failed && !block) return <EmptyState title={SIM_LOAD_ERROR.block} subtitle="Check your connection and try again." actionLabel="Try again" onAction={() => { setFailed(false); setAttempt((n) => n + 1); }} />;
   if (!block) return <SkeletonCard lines={5} />;
   if (!block.enabled) return <EmptyState title="No trade block in this game" subtitle="This game was started before the trade block existed." />;
   const full = (block.mine?.length ?? 0) >= (block.max_items ?? 8);
   const mine = block.mine ?? [];
   return (
     <div className="flex flex-col gap-4" data-testid="sim-block">
+      {failed ? <RefreshFailedStrip onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} /> : null}
       <section className="flex flex-col gap-2" aria-label="My block">
         <SimSectionTitle glyph="trade" tone="accent" note="AI managers read your block when they write offers. Add a position you are looking for and they will try to send it.">My block</SimSectionTitle>
         <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="sim-block-summary">

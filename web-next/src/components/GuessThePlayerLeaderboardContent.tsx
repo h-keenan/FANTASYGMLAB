@@ -2,9 +2,11 @@
 
 import { PAGE_TITLES } from "@/lib/pageCopy";
 import { PageTitle } from "@/components/PageTitle";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { api, type GuessThePlayerLeaderboardEntry, type GuessThePlayerLeaderboardResponse } from "@/lib/api";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
+import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { ToneBadge } from "@/components/ToneBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
@@ -71,48 +73,29 @@ function LeaderboardRow({ entry }: { entry: GuessThePlayerLeaderboardEntry }) {
 }
 
 export function GuessThePlayerLeaderboardContent({ leagueId }: { leagueId: string }) {
-  const [data, setData] = useState<GuessThePlayerLeaderboardResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [retryToken, setRetryToken] = useState(0);
   const [mode, setMode] = useState<Mode>("stat_line");
+  // A failed re-read keeps the loaded board with a Retry strip; another league starts over (lib/loadState.ts).
+  const { state: load, retry } = useRefreshableLoad<GuessThePlayerLeaderboardResponse>(
+    () => api.getGuessThePlayerLeaderboard(leagueId),
+    leagueId,
+    0,
+    (caught) => (caught instanceof Error ? caught.message : "Could not load the leaderboard."),
+  );
 
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .getGuessThePlayerLeaderboard(leagueId)
-      .then((result) => {
-        if (!cancelled) setData(result);
-      })
-      .catch((caught) => {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "Could not load the leaderboard.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [leagueId, retryToken]);
-
-  if (!data && !error) {
+  if (load.status === "loading") {
     return (
       <main className="page-shell" data-testid="guess-the-player-leaderboard-loading"><SkeletonList label="the leaderboard" count={8} /></main>
     );
   }
 
-  if (error || !data) {
-    return (
-      <ErrorState
-        message={error || "Could not load the leaderboard."}
-        onRetry={() => {
-          setError(null);
-          setRetryToken((n) => n + 1);
-        }}
-      />
-    );
-  }
+  if (load.status === "error") return <ErrorState message={load.message} onRetry={retry} />;
 
+  const data = load.data;
   const entries = data[mode].entries;
 
   return (
     <main className="page-shell">
+      {load.refreshFailed ? <RefreshFailedStrip onRetry={retry} /> : null}
       <header className="flex flex-col gap-2">
         <PageTitle page={PAGE_TITLES.leagueLeaderboard} />
         <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>

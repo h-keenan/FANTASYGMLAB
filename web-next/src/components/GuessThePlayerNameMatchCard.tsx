@@ -10,6 +10,7 @@ import {
   type GuessThePlayerNameMatchCorrectPairing,
   type GuessThePlayerNameMatchResponse,
 } from "@/lib/api";
+import { nameMatchRevealLine } from "@/lib/guessThePlayerNameMatchReveal";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PositionBadge } from "@/components/PositionBadge";
 import { streakCaption } from "@/components/GuessThePlayerCard";
@@ -235,7 +236,7 @@ export function GuessThePlayerNameMatchCard({
 
       {reveal ? (
         <p className="text-sm font-bold" style={{ color: reveal.correct ? "var(--color-success)" : "var(--color-warning)" }}>
-          {reveal.correct ? "Correct!" : "Not quite."} The lesser-known name actually had the better week!
+          {nameMatchRevealLine(reveal.correct, prompt?.slots, reveal.correctPairing)}
         </p>
       ) : null}
 

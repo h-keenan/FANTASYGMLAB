@@ -35,6 +35,7 @@ import {
   type SimToPrefs,
 } from '../lib/simTo';
 import { radii, spacing } from '../theme';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 export interface SimToRequest {
@@ -79,7 +80,10 @@ export function SimToSheet({ ctx, onClose, onRun }: { ctx: SimCtx; onClose: () =
       .then((body) => {
         if (cancelled) return;
         if (body.reason) setFailed(true);
-        else setOptions(body.options ?? []);
+        else {
+          setOptions(body.options ?? []);
+          setFailed(false);
+        }
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -92,7 +96,8 @@ export function SimToSheet({ ctx, onClose, onRun }: { ctx: SimCtx; onClose: () =
     <SimSheet title="Sim to..." onClose={onClose}>
       <View style={common.stack} testID="sim-to-sheet">
         <AppText style={common.small}>Play several weeks at once. It stops early when you have something to decide.</AppText>
-        {failed ? (
+        {failed && options ? <RefreshFailedStrip onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} /> : null}
+        {failed && !options ? (
           <ErrorState
             title={SIM_LOAD_ERROR.options}
             message="Check your connection and try again."
