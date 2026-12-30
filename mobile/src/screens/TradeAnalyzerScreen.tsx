@@ -1,6 +1,6 @@
 import NotReadyState from '../components/NotReadyState';
 import { tradeAnalyzerReasonMessage } from '../lib/notReadyPages';
-import { droppedAssetsLine, remapHeldAssets, type HeldAssets } from '../lib/heldAssets';
+import { heldAssetsLine, remapHeldAssets, type HeldAssets } from '../lib/heldAssets';
 import { bandColor } from '../lib/verdictToneTheme';
 import { TRADE_SIDE_LABEL } from '../lib/tradeSideLabels';
 import ExchangeSide from '../components/ExchangeSide';
@@ -350,7 +350,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
         if (mineNow) {
           const remap = remapHeldAssets(heldRef.current, {
             players: nextRankings,
-            picks: picksResult.picks,
+            picks: picksResult.reason ? null : picksResult.picks,
             myPlayerIds: mineNow,
             otherPlayerIds: new Set(teams.flatMap((team) => [...team.playerIds])),
             myRosterId: myId,
@@ -366,7 +366,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
             setReceivePicks(remap.held.receivePicks);
             clearVerdict();
           }
-          setHeldNote(droppedAssetsLine(remap.dropped));
+          setHeldNote(heldAssetsLine(remap));
         }
         loadedAt.current = Date.now();
         loadedFor.current = `${leagueId}:${lens}`;

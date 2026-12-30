@@ -3,6 +3,8 @@
 // A trade in progress holds player and pick OBJECTS taken from one read. When the rosters are read again (a lens change, a
 // refresh) those objects carry the old read's values, so they are re-mapped by id to the new ones. A held player who is no
 // longer where the trade needs him (traded away elsewhere, dropped) or a pick that is gone is dropped, and said so in plain words.
+// Only an answer can take something out: when a value could not be read (the picks read or a player lookup failed) the asset stays,
+// and the line says its value may be old, so a bad connection never empties a trade or blames the rosters.
 
 export interface HeldPlayer {
   player_id: string;
@@ -23,7 +25,8 @@ export interface HeldAssets<P extends HeldPlayer, K extends HeldPick> {
 export interface FreshRead<P extends HeldPlayer, K extends HeldPick> {
   /** Every player the new read ranked (including ones fetched by id). */
   players: readonly P[];
-  picks: readonly K[];
+  /** Null when the picks could not be read this time. */
+  picks: readonly K[] | null;
   /** Player ids on the user's roster now. */
   myPlayerIds: ReadonlySet<string>;
   /** Player ids on every other roster now. */
@@ -36,6 +39,8 @@ export interface RemapResult<P extends HeldPlayer, K extends HeldPick> {
   held: HeldAssets<P, K>;
   /** Display names of everything that was dropped. */
   dropped: string[];
+  /** Display names of everything kept without a new value, because that part of the read failed. */
+  unread: string[];
   /** True when any held player or pick was replaced by its new value or dropped. */
   changed: boolean;
 }
@@ -48,17 +53,23 @@ export function remapHeldAssets<P extends HeldPlayer, K extends HeldPick & { own
   sameValue: (a: P | K, b: P | K) => boolean = (a, b) => a === b,
 ): RemapResult<P, K> {
   const playerById = new Map(fresh.players.map((p) => [p.player_id, p]));
-  const pickById = new Map(fresh.picks.map((k) => [k.pick_id, k]));
+  const pickById = new Map((fresh.picks ?? []).map((k) => [k.pick_id, k]));
   const dropped: string[] = [];
+  const unread: string[] = [];
   let changed = false;
 
   const mapPlayers = (list: P[], stillValid: (id: string) => boolean): P[] => {
     const out: P[] = [];
     for (const old of list) {
       const next = playerById.get(old.player_id);
-      if (!next || !stillValid(old.player_id)) {
+      if (!stillValid(old.player_id)) {
         dropped.push(old.name || 'A player');
         changed = true;
+        continue;
+      }
+      if (!next) {
+        unread.push(old.name || 'A player');
+        out.push(old);
         continue;
       }
       if (!sameValue(old, next)) changed = true;
@@ -67,6 +78,10 @@ export function remapHeldAssets<P extends HeldPlayer, K extends HeldPick & { own
     return out;
   };
   const mapPicks = (list: K[], isMine: boolean): K[] => {
+    if (fresh.picks === null) {
+      for (const old of list) unread.push(old.label || 'A pick');
+      return list;
+    }
     const out: K[] = [];
     for (const old of list) {
       const next = pickById.get(old.pick_id);
@@ -88,12 +103,15 @@ export function remapHeldAssets<P extends HeldPlayer, K extends HeldPick & { own
     sendPicks: mapPicks(held.sendPicks, true),
     receivePicks: mapPicks(held.receivePicks, false),
   };
-  return { held: result, dropped, changed };
+  return { held: result, dropped, unread, changed };
 }
 
-/** "Taken out because they are no longer available: A, B." One plain line, or '' when nothing was dropped. */
-export function droppedAssetsLine(dropped: readonly string[]): string {
-  if (dropped.length === 0) return '';
-  const names = dropped.length <= 3 ? dropped.join(', ') : `${dropped.slice(0, 3).join(', ')} and ${dropped.length - 3} more`;
-  return `Taken out of this trade because the rosters changed: ${names}.`;
+const nameList = (names: readonly string[]) => (names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`);
+
+/** What a re-read did to the trade in progress, in plain words, or '' when there is nothing to say. */
+export function heldAssetsLine({ dropped, unread }: { dropped: readonly string[]; unread: readonly string[] }): string {
+  const lines: string[] = [];
+  if (dropped.length > 0) lines.push(`Taken out of this trade because the rosters changed: ${nameList(dropped)}.`);
+  if (unread.length > 0) lines.push(`Couldn't refresh the value of: ${nameList(unread)}. It may be out of date.`);
+  return lines.join(' ');
 }

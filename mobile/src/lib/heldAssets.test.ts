@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { droppedAssetsLine, remapHeldAssets } from './heldAssets.ts';
+import { heldAssetsLine, remapHeldAssets } from './heldAssets.ts';
 
 const player = (id: string, score: number) => ({ player_id: id, name: `P${id}`, score });
 const pick = (id: string, owner: string, score: number) => ({ pick_id: id, label: `Pick ${id}`, owner_roster_id: owner, score });
@@ -34,17 +34,28 @@ test('a send player no longer on my roster, and a receive player no longer on an
   assert.deepEqual(result.dropped, ['Pa', 'Pb']);
 });
 
-test('a player missing from the new read is dropped; a pick that changed owner is dropped from the side that lost it', () => {
+test('a pick that changed owner is dropped from the side that lost it', () => {
+  const result = remapHeldAssets(
+    { send: [], receive: [], sendPicks: [pick('x', '1', 1)], receivePicks: [] },
+    { players: [], picks: [pick('x', '2', 1)], myPlayerIds: new Set(), otherPlayerIds: new Set(), myRosterId: '1' },
+  );
+  assert.deepEqual(result.held.sendPicks, []);
+  assert.deepEqual(result.dropped, ['Pick x']);
+});
+
+test('a failed picks read or player lookup never empties the trade or blames the rosters', () => {
   const a = player('a', 1);
   const k = pick('x', '1', 1);
-  const moved = pick('x', '2', 1);
   const result = remapHeldAssets(
     { send: [a], receive: [], sendPicks: [k], receivePicks: [] },
-    { players: [], picks: [moved], myPlayerIds: new Set(['a']), otherPlayerIds: new Set(), myRosterId: '1' },
+    { players: [], picks: null, myPlayerIds: new Set(['a']), otherPlayerIds: new Set(), myRosterId: '1' },
   );
-  assert.deepEqual(result.held.send, []);
-  assert.deepEqual(result.held.sendPicks, []);
-  assert.equal(result.dropped.length, 2);
+  assert.deepEqual(result.held.send, [a]);
+  assert.deepEqual(result.held.sendPicks, [k]);
+  assert.deepEqual(result.dropped, []);
+  assert.deepEqual(result.unread, ['Pa', 'Pick x']);
+  assert.equal(result.changed, false);
+  assert.ok(!/rosters changed/.test(heldAssetsLine(result)));
 });
 
 test('an unchanged read changes nothing', () => {
@@ -56,11 +67,12 @@ test('an unchanged read changes nothing', () => {
   assert.equal(result.changed, false);
 });
 
-test('the dropped line is plain and has no dashes', () => {
-  assert.equal(droppedAssetsLine([]), '');
-  assert.match(droppedAssetsLine(['A', 'B']), /A, B\.$/);
-  assert.match(droppedAssetsLine(['A', 'B', 'C', 'D', 'E']), /and 2 more/);
-  assert.ok(!droppedAssetsLine(['A']).includes('—'));
+test('the line is plain and has no dashes', () => {
+  assert.equal(heldAssetsLine({ dropped: [], unread: [] }), '');
+  assert.match(heldAssetsLine({ dropped: ['A', 'B'], unread: [] }), /A, B\.$/);
+  assert.match(heldAssetsLine({ dropped: ['A', 'B', 'C', 'D', 'E'], unread: [] }), /and 2 more/);
+  assert.match(heldAssetsLine({ dropped: [], unread: ['A'] }), /Couldn't refresh the value of: A\./);
+  assert.ok(!heldAssetsLine({ dropped: ['A'], unread: ['B'] }).includes('\u2014'));
 });
 
 test('a refresh whose values did not move is not a change', () => {

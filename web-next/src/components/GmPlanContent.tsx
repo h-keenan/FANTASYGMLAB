@@ -22,8 +22,9 @@ import { ValueStat } from "@/components/ValueStat";
 import { SectionHeading } from "@/components/SectionHeading";
 import { InfoMark } from "@/components/ui/InfoMark";
 import { useRouter } from "next/navigation";
+import { Toast, ToastSlot } from "@/components/ui/Toast";
 import { useUndoableRemoval } from "@/components/ui/UndoToast";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { GM_PLAN_TABS, type GmPlanTab, isGmPlanTab, TeamSituationCard } from "@/components/GmPlanSections";
 import { deadlineBanner, type PlanSnapshotTile } from "@/lib/gmPlanSnapshot";
 import type { ReactNode } from "react";
@@ -490,6 +491,11 @@ export function GmPlanContent({
   const [busyPlayerId, setBusyPlayerId] = useState<string | null>(null);
   // A change that did not save is put back AND said: nothing reverts silently.
   const [saveNote, setSaveNote] = useState("");
+  useEffect(() => {
+    if (!saveNote) return undefined;
+    const timer = window.setTimeout(() => setSaveNote(""), 6000);
+    return () => window.clearTimeout(timer);
+  }, [saveNote]);
 
   const protectRows = useMemo(
     () => buildProtectRows(myTeam?.starters ?? [], myTeam?.bench ?? [], trackedRows),
@@ -981,11 +987,9 @@ export function GmPlanContent({
         </section>
       ) : null}
       <ValuesCredit />
-      {saveNote ? (
-        <p role="alert" className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-          {saveNote}
-        </p>
-      ) : null}
+      <ToastSlot show={Boolean(saveNote)}>
+        <Toast message={saveNote} tone="error" />
+      </ToastSlot>
       {undoToast}
     </main>
   );
