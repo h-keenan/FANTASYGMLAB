@@ -103,6 +103,7 @@ export const ROOT_ONLY_PAGES = [
   'SimDailyBoard',
   'SimProfile',
   'SimLeagueLineup',
+  'SimLeagueCommissioner',
   'SimLeaguePlayers',
   'SimLobby',
   'SimLobbyCreate',

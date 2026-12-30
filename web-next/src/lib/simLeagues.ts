@@ -40,6 +40,7 @@ export interface LeagueSummary {
   /** "friends" for a league made from a friend lobby; a ranked league has none of the three. */
   kind?: "friends";
   week_label?: string;
+  paused?: boolean;
 }
 
 export interface LeagueOptions extends LeagueEnvelope {
@@ -105,6 +106,8 @@ export interface LeagueDayInfo {
   kind?: "friends";
   cadence_hours?: number;
   week_label?: string;
+  /** A friend league its commissioner paused: no game time (`next_due_at` is null) until it resumes. */
+  paused?: boolean;
   /** How many teams make the playoffs (the server's number; never counted from seeds). */
   playoff_teams?: number;
 }

@@ -8,6 +8,7 @@ import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normal
 import type { SimNotificationsResponse } from "@/lib/simNotifications";
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from "@/lib/simLobby";
 import type { FriendEditResponse, FriendPoolResponse, FriendQueueResponse, FriendSettingsEditBody } from "@/lib/simFriendLeague";
+import type { CommissionerResponse } from "@/lib/simFriendCommissioner";
 import type { LeagueCommandResponse, LeagueEnvelope, LeagueFreeAgentsResponse, LeagueHomeResponse, LeagueJoinResponse, LeagueLineupResponse, LeagueListResponse, LeagueOptions } from "./simLeagues";
 import type { BoardScope, LeaderboardResponse, MyRankResponse, ProfileResponse } from "./simLeagueRanks";
 import type { DailyBoardResponse, DailyTodayResponse, DailyWhich } from "./simDaily";
@@ -5565,8 +5566,9 @@ export const api = {
   getSimLobby: (code: string) => authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`),
   createSimLobby: (body: SimLobbyCreateBody) =>
     authorizedRequest<SimLobbyEnvelope>("/v1/sim/lobbies", { method: "POST", jsonBody: body }),
-  joinSimLobby: (code: string, teamName: string) =>
-    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/join`, { method: "POST", jsonBody: { team_name: teamName } }),
+  // `seat` takes an open team of a started friend league as it stands (the team name is the team's own, so none is sent).
+  joinSimLobby: (code: string, teamName: string, seat?: string) =>
+    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/join`, { method: "POST", jsonBody: seat ? { seat } : { team_name: teamName } }),
   leaveSimLobby: (code: string) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/leave`, { method: "POST", jsonBody: {} }),
   startSimLobby: (code: string) =>
@@ -5610,6 +5612,9 @@ export const api = {
     authorizedRequest<LeagueCommandResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/commands`, { method: "POST", jsonBody: body }),
   reportLeagueName: (id: string, teamId: string, reason: string) =>
     authorizedRequest<LeagueEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/report-name`, { method: "POST", jsonBody: { team_id: teamId, reason } }),
+  // Commissioner tools of a friend league (modules/sim/friend_commissioner.py): `route` is lib/simFriendCommissioner.ts commissionerRoute(). Every answer is 200 with `ok` and a `reason`.
+  commissionerAction: (id: string, route: string, body?: object) =>
+    authorizedRequest<CommissionerResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/commissioner/${route}`, { method: "POST", jsonBody: body ?? {} }),
   // Daily Season (modules/sim/daily_api.py): a 404 means the feature is off; start is safe to repeat (the same game comes back).
   getDaily: () => authorizedRequest<DailyTodayResponse>("/v1/sim/daily"),
   startDaily: (teamName: string) => authorizedRequest<DailyTodayResponse>("/v1/sim/daily/start", { method: "POST", jsonBody: teamName ? { team_name: teamName } : {} }),

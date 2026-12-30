@@ -18,6 +18,7 @@ import { SkeletonCard } from './Skeleton';
 import Surface from './GlassCard';
 import Tag from './Tag';
 import { useNotice } from './NoticeToast';
+import { FriendPausedBanner } from './SimFriendLeagueParts';
 import { LeaguePlayerPhoto, LeaguePlayerRow, LeagueScroll, useLeagueStyles } from './SimLeagueViews';
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
 import { api } from '../lib/api';
@@ -123,6 +124,7 @@ export function SimLeagueLineupView({ id, onPlayers }: { id: string; onPlayers: 
     <LeagueScroll onRefresh={res.reload}>
       <AppText style={styles.pageTitle} accessibilityRole="header">{day && day.league.kind === 'friends' ? friendLineupTitle(day) : `Lineup${day ? `, day ${day.league.day}` : ''}`}</AppText>
       {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}
+      <FriendPausedBanner league={day?.league} friend={res.data.home.friend} />
       {ai ? (
         <Surface>
           <View style={styles.stack} testID="ai-seat">
@@ -345,6 +347,7 @@ export function SimLeaguePlayersView({ id, onLineup }: { id: string; onLineup: (
   return (
     <LeagueScroll onRefresh={() => void fetchPage(1, true)}>
       <AppText style={styles.pageTitle} accessibilityRole="header">Players</AppText>
+      {home.data?.ok ? <FriendPausedBanner league={home.data.league as { paused?: boolean }} friend={home.data.friend} /> : null}
       <Input value={text} placeholder="Search by name or team" accessibilityLabel="Search free agents" autoCorrect={false} autoCapitalize="none" returnKeyType="search" onChangeText={setText} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.wrap}>
         {FA_POSITIONS.map((p) => <Chip key={p.key || 'all'} label={p.label} selected={pos === p.key} onPress={() => setPos(p.key)} />)}

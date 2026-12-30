@@ -1,0 +1,159 @@
+// Twin file: web-next/src/lib/simFriendRules.ts and mobile/src/lib/simFriendRules.ts stay byte-identical (scripts/check_lib_twins.mjs).
+//
+// Fantasy Sim friend leagues, the rules fixed at the draft and the seats a started league can hand to someone new: playoff teams and
+// draft order in the lobby's settings, and taking an open team with the league code. Pure, no React. Backend: modules/sim/friend_rules.py
+// and friend_commissioner.take_open_seat (docs/fantasy-sim-api.md). With the server flag off none of it is sent and nothing is drawn.
+
+// ----------------------------------------------------------------------------------------------------------- types
+
+export type DraftOrderMode = "lot" | "set";
+
+/** `rules` on a lobby view. */
+export interface LobbyRules {
+  playoff_teams: { current: number; text: string; editable: boolean; choices: { id: number; text: string }[] };
+  draft_order: { current: DraftOrderMode; text: string; order: string[]; editable: boolean; choices: { id: DraftOrderMode; text: string }[] };
+  locked: boolean;
+}
+
+/** `friend.rules` on a started league: the same two rules, fixed. */
+export interface LeagueRules {
+  playoff_teams: { current: number; text: string; locked: boolean };
+  draft_order: { current: DraftOrderMode; text: string; locked: boolean };
+}
+
+export interface LobbyOpenSeat {
+  team_id: string;
+  team_name: string;
+}
+
+export interface LobbyRulesBody {
+  playoff_teams?: number;
+  draft_order?: { mode: "lot" } | { mode: "set"; order: string[] };
+}
+
+/** What a started lobby's view adds for somebody with the code. */
+export interface LobbySeatExtras {
+  open_seats?: LobbyOpenSeat[];
+  seats_open?: number;
+  removed?: boolean;
+}
+
+export interface RefMember {
+  team_name: string;
+  ref?: string;
+}
+
+// ------------------------------------------------------------------------------------------------------------ words
+
+export const RULES_PLAYOFF_LABEL = "Playoff teams";
+export const RULES_ORDER_LABEL = "Draft order";
+export const RULES_ORDER_LOT = "By lot";
+export const RULES_ORDER_SET = "Set the order";
+export const RULES_ORDER_LOT_NOTE = "The order is drawn by lot when the league starts.";
+export const RULES_ORDER_SET_NOTE = "First pick is at the top. People who join later go behind, drawn by lot.";
+export const RULES_AFTER_TEAMS = "Save the number of teams first. Then you can pick how many make the playoffs.";
+export const RULES_LOCKED_NOTE = "The playoff field and the draft order are fixed once the draft starts.";
+export const SEATS_TITLE = "Teams you can take";
+export const SEATS_NOTE = "You take the team as it stands: its players, its record and its name.";
+export const SEATS_TAKE_LABEL = "Take this team";
+export const SEATS_PICK_FIRST = "Pick a team first.";
+export const SEATS_NONE_TITLE = "No open teams";
+export const SEATS_NONE_BODY = "This league has started and every team has a manager. Ask the commissioner to open one.";
+export const SEATS_REMOVED_TITLE = "You were removed from this league";
+export const SEATS_REMOVED_BODY = "The commissioner can invite you back.";
+
+const SEAT_REASONS: Record<string, string> = {
+  seat_taken: "Someone else took that team first. Pick another.",
+  no_open_seats: "This league has no open teams.",
+  removed_from_league: "You were removed from this league. The commissioner can invite you back.",
+  lobby_full: "That league is full.",
+  lobby_started: "This league has already started.",
+};
+
+/** A plain sentence for a refused seat. The server's own message wins when it sent one. */
+export function seatReasonMessage(reason: string, message?: string): string {
+  if (message && !/^Request failed/.test(message)) return message;
+  return SEAT_REASONS[reason] ?? "Could not take that team. Try again.";
+}
+
+// ----------------------------------------------------------------------------------------------------------- reading
+
+/** The two rules as lines, for the settings summary (members see both). Empty when the server sent none. */
+export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order"> | LeagueRules | null | undefined, members?: RefMember[]): { key: string; label: string; text: string }[] {
+  if (!rules) return [];
+  const order = rules.draft_order;
+  const names = "order" in order ? orderNames(order.order, members) : [];
+  const orderText = order.current === "set" && names.length ? `${order.text}: ${names.join(", ")}` : order.text;
+  return [
+    { key: "playoff_teams", label: RULES_PLAYOFF_LABEL, text: rules.playoff_teams.text },
+    { key: "draft_order", label: RULES_ORDER_LABEL, text: orderText },
+  ];
+}
+
+function orderNames(order: string[], members?: RefMember[]): string[] {
+  const byRef = new Map((members ?? []).filter((m) => m.ref).map((m) => [m.ref as string, m.team_name]));
+  return order.map((r) => byRef.get(r)).filter((n): n is string => Boolean(n));
+}
+
+/** The order the editor starts with: the saved order first (people who are still in), then everybody else in lobby order. */
+export function draftOrderStart(rules: Pick<LobbyRules, "draft_order"> | undefined, members: RefMember[]): string[] {
+  const refs = members.map((m) => m.ref).filter((r): r is string => Boolean(r));
+  const saved = rules?.draft_order.current === "set" ? rules.draft_order.order.filter((r) => refs.includes(r)) : [];
+  return [...saved, ...refs.filter((r) => !saved.includes(r))];
+}
+
+/** One step up (-1) or down (+1). Moving off either end changes nothing. */
+export function moveRef(order: string[], index: number, step: -1 | 1): string[] {
+  const to = index + step;
+  if (index < 0 || index >= order.length || to < 0 || to >= order.length) return order;
+  const next = [...order];
+  [next[index], next[to]] = [next[to], next[index]];
+  return next;
+}
+
+export function refName(ref: string, members: RefMember[]): string {
+  return members.find((m) => m.ref === ref)?.team_name ?? "A manager";
+}
+
+/** Only what changed. A new team count in the same save means the playoff pick is left alone (the server resets it if it no longer fits). */
+export function rulesBody(
+  rules: LobbyRules | undefined,
+  members: RefMember[],
+  picked: { playoff: number; mode: DraftOrderMode; order: string[] },
+  teamsChanged: boolean,
+): LobbyRulesBody {
+  const body: LobbyRulesBody = {};
+  if (!rules) return body;
+  if (!teamsChanged && picked.playoff !== rules.playoff_teams.current) body.playoff_teams = picked.playoff;
+  const start = draftOrderStart(rules, members);
+  if (picked.mode === "set") {
+    const same = rules.draft_order.current === "set" && picked.order.length === start.length && picked.order.every((r, i) => r === start[i]);
+    if (!same) body.draft_order = { mode: "set", order: picked.order };
+  } else if (rules.draft_order.current !== "lot") {
+    body.draft_order = { mode: "lot" };
+  }
+  return body;
+}
+
+// ------------------------------------------------------------------------------------------------- an open seat to take
+
+export type VisitorSeatStage = "seats" | "removed" | "closed";
+
+/**
+ * Somebody with the code of a league that has started and who is not in it: which teams they can take, a plain "you were removed", or
+ * no open team. Null for everyone else (a member, or a lobby that has not started).
+ */
+export function visitorSeatStage(lobby: { started: boolean; is_member: boolean; settings?: unknown } & LobbySeatExtras): VisitorSeatStage | null {
+  if (!lobby.started || lobby.is_member || !lobby.settings) return null;
+  if (lobby.removed) return "removed";
+  return (lobby.open_seats?.length ?? 0) > 0 ? "seats" : "closed";
+}
+
+/** The team picked first: the only open one when there is just one, else none (they choose). */
+export function seatStart(seats: LobbyOpenSeat[]): string | null {
+  return seats.length === 1 ? seats[0].team_id : null;
+}
+
+export function seatJoinBody(teamId: string): { seat: string } {
+  return { seat: teamId };
+}

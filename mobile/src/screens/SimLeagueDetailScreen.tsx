@@ -13,6 +13,7 @@ export default function SimLeagueDetailScreen({ navigation, route }: NativeStack
       onLineup={() => navigation.navigate('SimLeagueLineup', { id })}
       onPlayers={() => navigation.navigate('SimLeaguePlayers', { id })}
       onOpenLeague={(next) => navigation.navigate('SimLeagueDetail', { id: next })}
+      onCommissioner={() => navigation.navigate('SimLeagueCommissioner', { id })}
     />
   );
 }

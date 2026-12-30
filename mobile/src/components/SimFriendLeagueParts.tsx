@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import AppText from './AppText';
 import ConfirmInPlace from './ConfirmInPlace';
+import ListRow from './ListRow';
 import { FriendChanges, FriendSettingsSummary, useFriendStyles } from './SimFriendSettings';
 import Surface from './GlassCard';
 import { api } from '../lib/api';
@@ -17,6 +18,8 @@ import {
   lobbyCodeForLeague,
   type FriendLeagueExtras,
 } from '../lib/simFriendLeague';
+import { COMMISSIONER_ENTRY_NOTE, COMMISSIONER_TITLE, commissionerEntryShown, friendPauseBanner } from '../lib/simFriendCommissioner';
+import { ruleLines } from '../lib/simFriendRules';
 
 /**
  * Friend league extras shared by the lobby and the league pages, app side: the drafting card, the league's host, settings and change
@@ -36,12 +39,29 @@ export function FriendDrafting({ detail }: { detail?: string }) {
   );
 }
 
-export function FriendLeagueInfo({ friend }: { friend: FriendLeagueExtras }) {
+/** Every member of a paused league is told, with when games start again in their own time. Draws nothing when the league is running. */
+export function FriendPausedBanner({ league, friend }: { league: { paused?: boolean } | null | undefined; friend: FriendLeagueExtras | null | undefined }) {
+  const styles = useFriendStyles();
+  const text = friendPauseBanner(league, friend);
+  if (!text) return null;
+  return (
+    <Surface>
+      <AppText style={styles.body} testID="friend-paused" accessibilityLiveRegion="polite">{text}</AppText>
+    </Surface>
+  );
+}
+
+export function FriendLeagueInfo({ friend, onCommissioner }: { friend: FriendLeagueExtras; onCommissioner?: () => void }) {
   const styles = useFriendStyles();
   const host = friendHostLine(friend);
   return (
     <>
-      <FriendSettingsSummary view={friend.settings} action={host ? <AppText style={styles.caption} testID="friend-host">{host}</AppText> : undefined} />
+      {onCommissioner && commissionerEntryShown(friend) ? (
+        <Surface padding="none">
+          <ListRow title={COMMISSIONER_TITLE} subtitle={COMMISSIONER_ENTRY_NOTE} onPress={onCommissioner} divider={false} testID="commissioner-entry" />
+        </Surface>
+      ) : null}
+      <FriendSettingsSummary view={friend.settings} rules={ruleLines(friend.rules)} action={host ? <AppText style={styles.caption} testID="friend-host">{host}</AppText> : undefined} />
       <FriendChanges changes={friend.changes} />
     </>
   );
