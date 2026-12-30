@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
@@ -29,11 +29,12 @@ export default function ModalFormCard({
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <SheetModal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      {/* iOS does not resize a Modal for the keyboard: lift the card (a form here used to sit under it). Android resizes the window itself. */}
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
         <SwipeDismissCard style={styles.card} onDismiss={onClose} handleOnly={handleOnly}>
           {children}
         </SwipeDismissCard>
-      </View>
+      </KeyboardAvoidingView>
     </SheetModal>
   );
 }

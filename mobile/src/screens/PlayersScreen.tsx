@@ -483,7 +483,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
       <GridBackground />
       <PageFamilyTabs family="team" active="players" leagueId={leagueId} leagueName={leagueName} />
       {tab === 'prospects' ? (
-        <ScrollView {...FOOTER_SCROLL} contentContainerStyle={[styles.prospectsContent, { paddingBottom: orbClearance }]}>
+        <ScrollView {...FOOTER_SCROLL} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.prospectsContent, { paddingBottom: orbClearance }]}>
           <CollegeScoutingPanel leading={viewSelect} lens={scoutingLens} />
         </ScrollView>
       ) : (
@@ -518,6 +518,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
         <ReSettle changeKey={`${activeSortOption.key}:${sortMode}:${sortedPlayers.slice(0, 24).map((p) => p.player_id).join(',')}`}>
         <FlatList {...FOOTER_SCROLL}
           ref={listRef}
+          keyboardShouldPersistTaps="handled"
           // Forces a clean remount on toggle — RN's FlatList explicitly does
           // not support changing `numColumns` on the fly (its own invariant
           // warning says to change `key` instead), since the internal row

@@ -1,4 +1,5 @@
 import { newsRouteParams } from '../lib/newsLinks';
+import { useKeyboardHeight } from '../lib/useKeyboardHeight';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import PressableScale from './PressableScale';
@@ -8,6 +9,7 @@ import {
   StyleSheet,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import AppText from './AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -423,6 +425,8 @@ export default function GmOrb() {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [visible, setVisible] = useState(false);
+  const keyboardHeight = useKeyboardHeight(visible);
+  const windowHeight = useWindowDimensions().height;
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [savedLeagues, setSavedLeagues] = useState<SavedLeagueRow[]>([]);
@@ -725,7 +729,11 @@ export default function GmOrb() {
         <SheetScrollProvider value={sheetScrollContext}>
         <GestureDetector gesture={sheetSwipeGesture}>
         <Animated.View
-          style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }, sheetAnimatedStyle]}
+          style={[
+            styles.sheet,
+            keyboardHeight > 0 ? { bottom: keyboardHeight, paddingBottom: spacing.lg, maxHeight: windowHeight - keyboardHeight - insets.top - spacing.xl } : { paddingBottom: insets.bottom + spacing.lg },
+            sheetAnimatedStyle,
+          ]}
           onLayout={(event) => {
             sheetHeight.value = event.nativeEvent.layout.height;
           }}
@@ -753,7 +761,7 @@ export default function GmOrb() {
             accessibilityLabel={navSheetSearchCopy(Boolean(league)).label}
           />
 
-          <SheetScrollView contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
+          <SheetScrollView contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {normalizedQuery ? (
               // A query flattens the categorized League/GM Tools/General
               // groups into one plain match list — same NavRow, same
