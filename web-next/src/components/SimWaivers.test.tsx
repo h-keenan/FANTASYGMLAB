@@ -102,7 +102,7 @@ describe("the claim sheet", () => {
     apiMock.getLeagueFreeAgents.mockResolvedValue(FREE_AGENTS_BIDDING);
     render(<SimLeaguePlayers id={ID} />);
     expect(await screen.findByText("Finn Ross")).toBeInTheDocument();
-    expect(screen.getByTestId("league-wire")).toHaveTextContent("12 of 100 left");
+    expect(screen.getByTestId("league-wire")).toHaveTextContent("Budget: 12 of 100 left");
     fireEvent.click(screen.getByRole("button", { name: "Claim Finn Ross" }));
     const sheet = await screen.findByRole("dialog");
     const field = within(sheet).getByRole("textbox", { name: "Your bid" });
@@ -174,7 +174,7 @@ describe("pending claims and results", () => {
     apiMock.getLeagueLineup.mockResolvedValue(LINEUP_BIDDING);
     render(<SimLeagueLineup id={ID} />);
     expect(await screen.findByText("Wade Moss")).toBeInTheDocument();
-    expect(screen.getByTestId("league-wire")).toHaveTextContent("12 of 100 left");
+    expect(screen.getByTestId("league-wire")).toHaveTextContent("Budget: 12 of 100 left");
     expect(screen.getByText("First choice · Bid 9 · Drops Tad Wells")).toBeInTheDocument();
     expect(screen.getByText("Second choice · Bid 4 · Nobody dropped")).toBeInTheDocument();
     expect(screen.getByText("Your bids add up to more than you have left. They settle in the order you added them.")).toBeInTheDocument();

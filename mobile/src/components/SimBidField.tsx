@@ -5,7 +5,7 @@ import AppText from './AppText';
 import Button from './Button';
 import Input from './Input';
 import { useLeagueStyles } from './SimLeagueViews';
-import { BID_HINT, BID_LABEL, BID_STEP, bidFrom, bidStep } from '../lib/simFriendWaivers';
+import { BID_LABEL, BID_STEP, bidFrom, bidHint, bidStep } from '../lib/simFriendWaivers';
 
 /**
  * A waiver bid: a whole number from 0 to what is left, typed or stepped by 5. A number typed above the limit is held at the limit and the
@@ -40,7 +40,7 @@ export function SimBidField({ value, max, onChange }: { value: string; max: numb
         />
         <Button label="+" size="sm" variant="secondary" accessibilityLabel={`Raise the bid by ${BID_STEP}`} disabled={(current ?? 0) >= max} onPress={() => step(1)} />
       </View>
-      <AppText style={styles.body} accessibilityLiveRegion="polite" testID="sim-bid-note">{message || BID_HINT}</AppText>
+      <AppText style={styles.body} accessibilityLiveRegion="polite" testID="sim-bid-note">{message || bidHint(max)}</AppText>
     </View>
   );
 }

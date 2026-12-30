@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { muted } from "@/components/SimLeagueParts";
-import { BID_HINT, BID_LABEL, BID_STEP, bidFrom, bidStep } from "@/lib/simFriendWaivers";
+import { BID_LABEL, BID_STEP, bidFrom, bidHint, bidStep } from "@/lib/simFriendWaivers";
 
 /**
  * A waiver bid: a whole number from 0 to what is left, typed or stepped by 5. A number typed above the limit is held at the limit and the
@@ -33,7 +33,7 @@ export function SimBidField({ value, max, onChange }: { value: string; max: numb
           <Button size="sm" variant="secondary" aria-label={`Raise the bid by ${BID_STEP}`} disabled={(current ?? 0) >= max} onClick={() => step(1)}>+</Button>
         </span>
       </div>
-      <p className="text-sm" role="status" style={muted} data-testid="sim-bid-note">{message || BID_HINT}</p>
+      <p className="text-sm" role="status" style={muted} data-testid="sim-bid-note">{message || bidHint(max)}</p>
     </div>
   );
 }

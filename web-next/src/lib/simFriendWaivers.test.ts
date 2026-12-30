@@ -41,7 +41,7 @@ describe("simFriendWaivers", () => {
   });
 
   it("reads the budget or the place as one short line with a word, no currency sign", () => {
-    EQ(wireLine(WIRE_BIDDING), "12 of 100 left");
+    EQ(wireLine(WIRE_BIDDING), "Budget: 12 of 100 left");
     EQ(wireLine(WIRE_ROLLING), "3rd in the claim order");
     EQ(wireLine(null), "");
     EQ(wireLine({ mode: "rolling", place: 0, of: 8, text: "" }), "");
@@ -85,7 +85,7 @@ describe("simFriendWaivers", () => {
     EQ(claimSubtitle(LINEUP_ROLLING.claims[0], 0, 2, LINEUP_ROLLING.wire), "First choice · Drops Tad Wells");
     EQ(claimSubtitle(LINEUP_DEFAULT.claims[0], 0, 2, LINEUP_DEFAULT.wire), "Drops Tad Wells");
     EQ(claimSubtitle(LINEUP_DEFAULT.claims[1], 1, 2, undefined), "Nobody dropped");
-    EQ(claimsStanding(LINEUP_BIDDING.wire), "12 of 100 left");
+    EQ(claimsStanding(LINEUP_BIDDING.wire), "Budget: 12 of 100 left");
     EQ(claimsStanding(LINEUP_DEFAULT.wire), "");
   });
 

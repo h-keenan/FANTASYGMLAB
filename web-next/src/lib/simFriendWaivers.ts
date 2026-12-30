@@ -84,7 +84,10 @@ export const WAIVER_LOG_TITLE = "Waiver adds";
 export const WAIVER_LOG_EMPTY = "Nobody has added a player off waivers yet.";
 export const WAIVER_NIGHT_TITLE = "Your claims last game";
 export const BID_LABEL = "Your bid";
-export const BID_HINT = "The highest bid wins and pays its bid. Nobody sees your bid. 0 is allowed.";
+/** Under the bid: what is left to spend, then how bids work. */
+export function bidHint(max: number): string {
+  return `You have ${max} left. The highest bid wins and pays its bid. Nobody sees your bid. 0 is allowed.`;
+}
 export const BID_STEP = 5;
 
 // ----------------------------------------------------------------------------------------------------------- reading
@@ -114,10 +117,10 @@ export function waiverBody(w: LobbyWaiver | undefined, picked: { mode: WaiverMod
   return body;
 }
 
-/** Your money or your place, as one short line ("12 of 100 left", "3rd in the claim order"). Empty on the default rule. */
+/** Your money or your place, as one short line ("Budget: 12 of 100 left", "3rd in the claim order"). Empty on the default rule. */
 export function wireLine(wire: LeagueWire | null | undefined): string {
   if (!wire) return "";
-  if (wire.mode === "bidding") return `${wire.budget_left} of ${wire.budget_total} left`;
+  if (wire.mode === "bidding") return `Budget: ${wire.budget_left} of ${wire.budget_total} left`;
   return wire.place > 0 ? `${ordinal(wire.place)} in the claim order` : "";
 }
 
