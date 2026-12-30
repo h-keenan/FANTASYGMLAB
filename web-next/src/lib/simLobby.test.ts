@@ -11,6 +11,7 @@ import {
   lobbyEmptyCopy,
   lobbyCreateCard,
   lobbyFreeSeasonLine,
+  lobbyGoneCopy,
   lobbyJoinLink,
   lobbyMembersShown,
   lobbyNormalizeCode,
@@ -94,6 +95,13 @@ describe("simLobby copy", () => {
     for (const r of ["lobby_not_found", "lobby_full", "already_joined", "host_cannot_leave", "not_host", "lobby_limit_reached", "premium_required", "sim_storage_unavailable", "not_enough_members", "lobby_started", "lobby_not_started", "not_member", "game_limit_reached", "sim_busy"]) {
       expect(lobbyReasonMessage(r)).not.toBe(lobbyReasonMessage("nope"));
     }
+  });
+
+  it("says a deleted league was deleted, and a bad code does not match", () => {
+    expect(lobbyGoneCopy("deleted").title).toBe("This league was deleted");
+    expect(lobbyGoneCopy("deleted").subtitle).toMatch(/host deleted/);
+    expect(lobbyGoneCopy("never_found").title).toBe("League not found");
+    expect(lobbyGoneCopy("never_found").subtitle).toBe(lobbyReasonMessage("lobby_not_found"));
   });
 
   it("uses no em-dash, emoji or ellipsis in any copy", () => {

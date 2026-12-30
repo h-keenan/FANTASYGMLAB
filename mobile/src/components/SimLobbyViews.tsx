@@ -36,6 +36,7 @@ import {
   lobbyMembersShown,
   lobbyNormalizeCode,
   lobbyOpenSeatsLine,
+  lobbyGoneCopy,
   lobbyReasonMessage,
   lobbySeatsFilled,
   lobbySeatsLine,
@@ -47,6 +48,7 @@ import {
   lobbyWeekNote,
   lobbyWeekOptions,
   lobbyWhoNote,
+  type LobbyGone,
   type SimLobby,
   type SimLobbyEnvelope,
   type SimLobbyOptions,
@@ -264,7 +266,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
   const styles = useLobbyStyles();
   const [lobby, setLobby] = useState<SimLobby | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notFound, setNotFound] = useState(false);
+  const [notFound, setNotFound] = useState<LobbyGone | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [teamName, setTeamName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -284,7 +286,10 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
       api
         .getSimLobby(code)
         .then((res) => {
-          if (!cancelled && res.lobby) setLobby(res.lobby);
+          if (cancelled) return;
+          if (res.lobby) setLobby(res.lobby);
+          // The host deleted it while it was open: say so now, not when the next action fails.
+          else if (res.reason === 'lobby_not_found') setNotFound('deleted');
         })
         .catch(() => undefined);
     };
@@ -303,7 +308,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
       .then((res) => {
         if (cancelled) return;
         if (res.lobby) setLobby(res.lobby);
-        else if (res.reason === 'lobby_not_found') setNotFound(true);
+        else if (res.reason === 'lobby_not_found') setNotFound('never_found');
         else setError(lobbyReasonMessage(res.reason));
       })
       .catch((e) => !cancelled && setError(failureText(e)));
@@ -317,7 +322,8 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
     setError(null);
     try {
       const res = await run();
-      if (res.ok || res.reason === 'already_joined') done(res);
+      if (res.reason === 'lobby_not_found') setNotFound('deleted');
+      else if (res.ok || res.reason === 'already_joined') done(res);
       else {
         if (res.lobby) setLobby(res.lobby);
         setError(lobbyReasonMessage(res.reason));
@@ -347,7 +353,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
   if (notFound) {
     return (
       <LobbyScroll>
-        <EmptyState icon="people-outline" title="League not found" subtitle={lobbyReasonMessage('lobby_not_found')} actionLabel="Public leagues" onPressAction={onOpenHub} />
+        <EmptyState icon="people-outline" title={lobbyGoneCopy(notFound).title} subtitle={lobbyGoneCopy(notFound).subtitle} actionLabel="Public leagues" onPressAction={onOpenHub} />
       </LobbyScroll>
     );
   }
