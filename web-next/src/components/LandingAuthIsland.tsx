@@ -252,6 +252,8 @@ export function LandingAuthIsland() {
   // including ones who never actually see this page's content.
   useEffect(() => {
     if (welcomeViewTracked.current || loading) return;
+    // A failed saved-leagues read shows Try again, not the landing: not a landing view.
+    if (session && savedLeaguesFailed) return;
     if (!session) {
       // No session at all: definitely rendering the sign-in form, not
       // redirecting anywhere.
@@ -268,7 +270,7 @@ export function LandingAuthIsland() {
       welcomeViewTracked.current = true;
       trackFeatureUse("landing_viewed", { props: { source_surface: "landing_hero" } });
     }
-  }, [loading, session, checkingSavedLeagues]);
+  }, [loading, session, checkingSavedLeagues, savedLeaguesFailed]);
 
   const handleLeagueChosen = async (leagueId: string, leagueName: string) => {
     // A guest connect has no `userId` in this render's closure yet (the disposable session was created by Connect), and

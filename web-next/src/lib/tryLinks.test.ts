@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { supabase } from "./supabase";
 import { captureAttribution, getAttributionProps, nextFirstTouch, nextLastTouch, parseAttribution } from "./attribution";
-import { isTryTopic, TRY_CTA_LABEL, TRY_TOPICS, tryCtaHref, tryTopicInfo } from "./tryLinks";
+import { isTryTopic, TRY_CTA_LABEL, TRY_TOPICS, tryCtaCopy, tryCtaHref, tryTopicInfo } from "./tryLinks";
 
 vi.mock("./supabase", () => ({ supabase: { auth: { getSession: vi.fn() } } }));
 
@@ -133,6 +133,15 @@ describe("campaign attribution survives try link -> auth -> onboarding -> first 
     for (const b of bodies) {
       expect(b.event).toBe("feature_use");
       expect(b.props).toMatchObject({ feature: "try_link", item_kind: "trade", demo: true, utm_campaign: "start_sit_hook" });
+    }
+  });
+});
+
+describe("tryCtaCopy", () => {
+  it("only start/sit and waivers (which run on an example league) say \"example league\"", () => {
+    for (const info of TRY_TOPICS) {
+      const says = /example league/i.test(tryCtaCopy(info.topic).heading);
+      expect(says).toBe(info.topic === "start-sit" || info.topic === "waivers");
     }
   });
 });

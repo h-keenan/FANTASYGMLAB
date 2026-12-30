@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 
 import { ButtonLink } from "@/components/Button";
 import { trackTryLink } from "@/lib/analytics";
-import { TRY_CTA_LABEL, tryCtaHref, type TryTopic } from "@/lib/tryLinks";
+import { TRY_CTA_LABEL, tryCtaCopy, tryCtaHref, type TryTopic } from "@/lib/tryLinks";
 
 const subscribeNever = () => () => {};
 
@@ -17,11 +17,12 @@ export function TryCta({ topic }: { topic: TryTopic }) {
   // "" on the server and during hydration, then the live query string (the visitor's own campaign params).
   const search = useSyncExternalStore(subscribeNever, () => window.location.search, () => "");
   const href = tryCtaHref(topic, search);
+  const copy = tryCtaCopy(topic);
   return (
     <section className="glass-surface flex flex-col gap-3 p-4" aria-label={TRY_CTA_LABEL} data-testid="try-cta">
-      <h2 style={{ font: "var(--type-section-title)" }}>This was an example league</h2>
+      <h2 style={{ font: "var(--type-section-title)" }}>{copy.heading}</h2>
       <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        Connect your Sleeper league and get this on your real roster, in about a minute. No card needed.
+        {copy.body}
       </p>
       <ButtonLink href={href} variant="primary" fullWidth data-testid="try-cta-link" onClick={() => trackTryLink("cta_click", topic)}>
         {TRY_CTA_LABEL}
