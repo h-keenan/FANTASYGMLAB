@@ -14,6 +14,7 @@ import ExpandingSearch from '../components/ExpandingSearch';
 import PageControlRow, { ViewTabs } from '../components/PageControlRow';
 import CollegeScoutingPanel from '../components/CollegeScoutingPanel';
 import { needPositionsFrom, type ScoutingLens } from '../lib/scoutingLens';
+import { useLatestGate } from '../lib/useLatestGate';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import { usePullRefresh } from '../lib/usePullRefresh';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -304,9 +305,15 @@ export default function PlayersScreen({ route, navigation }: Props) {
   }, [requestedTab]);
   const { lens, lensReady } = useValuationLens(leagueId);
   // Prospects' "For my league" overlay (needs + your pick slots), loaded the first time the tab opens; best-effort.
-  const [scoutingLens, setScoutingLens] = useState<ScoutingLens | null>(null);
+  // Stored with the league and lens it was built for: another league or lens never shows these tags, and a re-read replaces them.
+  const scoutingKey = `${leagueId}:${lens}`;
+  const [scoutingRead, setScoutingRead] = useState<{ key: string; lens: ScoutingLens; at: number } | null>(null);
+  const [scoutingReload, setScoutingReload] = useState(0);
+  const scoutingLens = scoutingRead?.key === scoutingKey ? scoutingRead.lens : null;
+  const scoutingReadAt = useRef(0);
+  scoutingReadAt.current = scoutingRead?.key === scoutingKey ? scoutingRead.at : 0;
   useEffect(() => {
-    if (tab !== 'prospects' || scoutingLens || !lensReady) return;
+    if (tab !== 'prospects' || !lensReady) return;
     let cancelled = false;
     Promise.all([
       api.getLeagueDraftPicks(leagueId, { lens }).then((r) => r.picks, () => [] as DraftPickAsset[]),
@@ -315,12 +322,12 @@ export default function PlayersScreen({ route, navigation }: Props) {
     ]).then(([picks, rosterId, needs]) => {
       if (cancelled) return;
       const myPicks = rosterId ? picks.filter((pick) => pick.owner_roster_id === rosterId) : [];
-      if (needs || myPicks.length) setScoutingLens({ needPositions: needPositionsFrom(needs), myPicks });
+      if (needs || myPicks.length) setScoutingRead({ key: scoutingKey, lens: { needPositions: needPositionsFrom(needs), myPicks }, at: Date.now() });
     });
     return () => {
       cancelled = true;
     };
-  }, [tab, leagueId, lens, lensReady, scoutingLens]);
+  }, [tab, leagueId, lens, lensReady, scoutingKey, scoutingReload]);
   const [position, setPosition] = useState('ALL');
   const [ageFilter, setAgeFilter] = useState<PlayersAgeFilter>('ALL');
   const [statusFilter, setStatusFilter] = useState<PlayersStatusFilter>('ALL');
@@ -363,25 +370,34 @@ export default function PlayersScreen({ route, navigation }: Props) {
 
   // Pull to refresh and the return-to-page re-read keep the list on screen (no skeleton) and keep it if the read fails.
   const loadedAt = useRef(0);
+  // A refresh answer only lands if it is the newest refresh AND no full load for another league or lens started meanwhile.
+  const refreshGate = useLatestGate();
   const quietRefresh = useCallback(async () => {
+    const isCurrent = refreshGate.begin();
     try {
       const result = await api.getLeagueRankings(leagueId, { lens, limit: 300 });
+      if (!isCurrent()) return;
       setPlayers(result.players);
       loadedAt.current = Date.now();
     } catch {
       // The list already on screen stays.
     }
-  }, [leagueId, lens]);
+  }, [leagueId, lens, refreshGate]);
   const pull = usePullRefresh(quietRefresh);
   useFocusEffect(
     useCallback(() => {
       if (lensReady && loadedAt.current > 0 && Date.now() - loadedAt.current >= PLAYERS_FRESH_MS) void quietRefresh();
-    }, [lensReady, quietRefresh]),
+      // Prospects tags (needs and your picks) change when picks move elsewhere: read them again after the same minute.
+      if (tab === 'prospects' && scoutingReadAt.current > 0 && Date.now() - scoutingReadAt.current >= PLAYERS_FRESH_MS) {
+        setScoutingReload((n) => n + 1);
+      }
+    }, [lensReady, quietRefresh, tab]),
   );
 
   useEffect(() => {
     if (!lensReady) return undefined;
     let cancelled = false;
+    refreshGate.cancel(); // a refresh still out for the previous league or lens must not land under this one
     setLoading(true);
     setError(null);
     (async () => {
@@ -403,7 +419,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, lens, lensReady, reloadToken]);
+  }, [leagueId, lens, lensReady, reloadToken, refreshGate]);
 
   // Defenders only form the pool under a DL/LB/DB chip, so offensive ranks
   // never mix with the model-value scale.
