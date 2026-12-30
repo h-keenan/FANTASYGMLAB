@@ -25,6 +25,7 @@ import {
   type RankingsView,
   type SeatChip,
 } from '../lib/leagueRankingsView';
+import { rankingsRowSignals } from '../lib/rankingsRowSignals';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import Icon from './Icon';
 
@@ -96,6 +97,7 @@ export function RankingsHero({ teams, myRosterId, playoffTeams, weekLabel, stand
 
 function TeamRow({ team, view, total, myRosterId, avatarId, onOpen, divider, styles, colors }: { team: TeamRanking; view: RankingsView; total: number; myRosterId: string; avatarId: string | undefined; onOpen: (team: TeamRanking) => void; divider: boolean; styles: Styles; colors: ThemeColors }) {
   const row = rankingsRowView(team, view, total, myRosterId);
+  const signals = rankingsRowSignals(team);
   return (
     <PressableScale
       onPress={() => onOpen(team)}
@@ -112,6 +114,7 @@ function TeamRow({ team, view, total, myRosterId, avatarId, onOpen, divider, sty
           {row.mine ? <Tag label={RANKINGS_COPY.you} tone="positive" /> : null}
         </View>
         <AppText style={styles.muted}>{row.sub}</AppText>
+        {signals.length > 0 ? <AppText style={styles.signals}>{signals.join(' · ')}</AppText> : null}
       </View>
       <View style={styles.metricCol}>
         <AppText style={[styles.metric, { color: row.tone === 'positive' ? colors.success : colors.textPrimary }]}>{row.metric}</AppText>
@@ -160,6 +163,7 @@ export function TopAndYouList({ teams, view, myRosterId, avatarIdByRoster, onOpe
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     muted: { fontSize: FS.bodySm, color: colors.textSecondary },
+    signals: { fontSize: FS.caption, color: colors.textTertiary, marginTop: 2 },
     count: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
     seatHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
     seatLabel: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },

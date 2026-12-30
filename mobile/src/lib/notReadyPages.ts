@@ -39,3 +39,10 @@ export const todayReasonMessage = (reason: string): string | null =>
     linkAccount: 'Connect your Sleeper account to see what to do today.',
     emptyRoster: "Your roster doesn't have any players yet. This is expected if your draft is still in progress.",
   });
+
+/** League Rankings: why there are no teams to rank yet (the same three sentences as web's teamRankingsReasonMessage). */
+export function rankingsReasonMessage(reason: string): string {
+  if (reason === 'no_player_data') return "Player data isn't available right now. Try again in a bit.";
+  if (reason === 'no_rankings_data') return "We don't have enough roster data to build League Rankings for this league yet.";
+  return "League Rankings aren't available for this league right now.";
+}
