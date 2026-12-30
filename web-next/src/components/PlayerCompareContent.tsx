@@ -3,7 +3,7 @@
 import { PAGE_TITLES } from "@/lib/pageCopy";
 import { useEffect, useMemo, useState } from "react";
 
-import { Button } from "@/components/Button";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { TradePickerSheet } from "@/components/TradePickerSheet";
 import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -566,25 +566,17 @@ export function PlayerCompareContent({
               <SkeletonText label="the full breakdown" lines={3} />
             ) : null}
             {readFailed ? (
-              <div className="flex items-center justify-between gap-2" role="alert" data-testid="compare-read-failed">
-                <p className="m-0 min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-                  Some of this comparison could not be loaded, so some rows may be missing.
-                </p>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setFailedFor({ models: null, weekly: null, schedule: null });
-                    setModelsLoadedFor(null);
-                    setWeeklyLoadedFor(null);
-                    setScheduleLoadedFor(null);
-                    setReadAttempt((n) => n + 1);
-                  }}
-                >
-                  Retry
-                </Button>
-              </div>
+              <RefreshFailedStrip
+                testId="compare-read-failed"
+                text="Some of this comparison could not be loaded, so some rows may be missing."
+                onRetry={() => {
+                  setFailedFor({ models: null, weekly: null, schedule: null });
+                  setModelsLoadedFor(null);
+                  setWeeklyLoadedFor(null);
+                  setScheduleLoadedFor(null);
+                  setReadAttempt((n) => n + 1);
+                }}
+              />
             ) : null}
 
             <section className="flex flex-col gap-2" aria-label="Head-to-head">

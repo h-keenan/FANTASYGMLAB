@@ -39,7 +39,7 @@ import { injuryChipView, injuryPanelView } from "@/lib/injuryChip";
 import type { DepthChartData, InjuryRecordData } from "@/lib/playerDepthInjury";
 import { Tabs } from "@/components/Tabs";
 import { ButtonLink, ListRow, Surface } from "@/components/ui/kit";
-import { Button } from "@/components/Button";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { bioRows } from "@/lib/playerHeroView";
 import { pqvBioForContext, pqvRealWorld } from "@/lib/pqvContext";
 import { rowsAsOf, simAsOfSeason } from "@/lib/simAsOf";
@@ -397,21 +397,15 @@ export function PlayerQuickView({
   const bodyGate: ReactNode | null = loading ? (
     <PqvBodySkeleton />
   ) : !remote || (loadError && isSim) ? null : loadError ? ( // a sim player's own tabs stand alone: the real record is a bonus there
-    <div className="flex flex-col items-start gap-2" role="alert" data-testid="pqv-detail-failed">
-      <p className="pqv-status-text">Couldn&apos;t load this player&apos;s detail right now.</p>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        onClick={() => {
-          setLoadError(false);
-          setLoading(true);
-          setDetailAttempt((n) => n + 1);
-        }}
-      >
-        Retry
-      </Button>
-    </div>
+    <RefreshFailedStrip
+      testId="pqv-detail-failed"
+      text="Couldn't load this player's detail right now."
+      onRetry={() => {
+        setLoadError(false);
+        setLoading(true);
+        setDetailAttempt((n) => n + 1);
+      }}
+    />
   ) : null;
 
   return (

@@ -7,7 +7,9 @@ import { planPhaseChips } from "@/lib/computedSurface";
 import { TERMS } from "@/lib/terms";
 import { ModuleMore } from "@/components/ui/ModuleMore";
 import { FreeLimitNote } from "@/components/FreeLimitNote";
-import { Button, ButtonLink } from "@/components/Button";
+import { ButtonLink } from "@/components/Button";
+import { reloadPage } from "@/components/ErrorState";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { EmptyState } from "@/components/EmptyState";
 import { AccentCard } from "@/components/AccentCard";
 import { CompactModule } from "@/components/ui/CompactModule";
@@ -988,16 +990,7 @@ export function GmPlanContent({
           {targetsNote}
           {/* A watchlist that was never read is said by the strip on top; it is not an empty one. */}
           {!leagueId || !seenChoices.targets ? null : !rankings && trackedRows.length > 0 ? (
-            <div className="flex items-center justify-between gap-2" role="alert" data-testid="watchlist-names-unread">
-              <p className="m-0 min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-                Couldn&apos;t load the player details for your watchlist.
-              </p>
-              {onRetryRankings ? (
-                <Button type="button" variant="ghost" size="sm" onClick={onRetryRankings}>
-                  Retry
-                </Button>
-              ) : null}
-            </div>
+            <RefreshFailedStrip testId="watchlist-names-unread" text="Couldn't load the player details for your watchlist." onRetry={onRetryRankings ?? reloadPage} />
           ) : (rankings ? watching.length === 0 : true) ? (
             <EmptyState
               title="Nothing here yet."
