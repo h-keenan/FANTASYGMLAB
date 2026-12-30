@@ -96,7 +96,7 @@ export function SimRealismModule({ ctx }: { ctx: SimCtx }) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [open, setOpen] = useState(false);
   const info = ctx.game.rules;
-  if (!info) return null;
+  if (!info || ctx.game.daily) return null; // the update is off in a Daily Season: never show a button the server refuses
   const pending = simRealismPending(ctx.game);
   return (
     <>

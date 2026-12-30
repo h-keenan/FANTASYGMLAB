@@ -245,11 +245,12 @@ function SimToStandings({ rows, playoffTeams }: { rows: SimStandingRow[]; playof
  * The recap's pinned bar: Continue (primary) and Undo this sim (quiet), in the one bottom dock so it always sits above the
  * safe area and replaces the footer pill while the recap is up. Mobile twin: SimToResultBar in mobile/src/components/SimToControl.tsx.
  */
-export function SimToResultBar({ result, onClose, onUndo }: { result: SimToResponse; onClose: () => void; onUndo: () => Promise<boolean> }) {
-  const canUndo = (result.weeks_played ?? 0) > 0 && result.from_seq != null;
+export function SimToResultBar({ result, onClose, onUndo }: { result: SimToResponse; onClose: () => void; onUndo?: () => Promise<boolean> }) {
+  // No `onUndo` in a Daily Season: the server refuses it, so the button is not drawn.
+  const canUndo = Boolean(onUndo) && (result.weeks_played ?? 0) > 0 && result.from_seq != null;
   return (
     <div className="action-pill flex items-center gap-2 p-2" role="group" aria-label="Sim summary actions" data-testid="sim-to-result-bar">
-      {canUndo ? <ConfirmInPlace label="Undo this sim" buttonVariant="secondary" size="sm" onConfirm={onUndo} /> : null}
+      {canUndo && onUndo ? <ConfirmInPlace label="Undo this sim" buttonVariant="secondary" size="sm" onConfirm={onUndo} /> : null}
       <Button onClick={onClose} fullWidth className="flex-1">Continue</Button>
     </div>
   );

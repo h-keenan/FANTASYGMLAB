@@ -13198,6 +13198,35 @@ def _gm_targets_version_key(user_id: str, league_id: str) -> str:
     return redis_cache.build_cache_key("gm_targets_version", user_id, league_id)
 
 
+def _read_version_counter(key: str) -> str:
+    """The Redis-held counter behind a versioned cache key ("0" when unset or Redis is unreachable)."""
+
+    try:
+        raw = redis_cache.get_redis_client().get(key)
+        return raw.decode("utf-8") if isinstance(raw, bytes) else str(raw or "0")
+    except Exception:
+        return "0"
+
+
+def _team_stance_version_key(user_id: str, league_id: str) -> str:
+    return redis_cache.build_cache_key("team_stance_version", user_id, league_id)
+
+
+def bump_team_stance_version(user_id: str, league_id: str) -> None:
+    """Drop this user's cached Team Situation in every worker process (same counter scheme as the protected ids), so
+    the next read after a change sees the new posture instead of the one from up to 15 s ago. Never raises."""
+
+    if not user_id:
+        return
+    try:
+        client = redis_cache.get_redis_client()
+        key = _team_stance_version_key(user_id, league_id)
+        client.incr(key)
+        client.expire(key, _GM_TARGETS_VERSION_TTL_SECONDS)
+    except Exception:
+        logger.warning("Could not bump the team situation version for league %s.", league_id, exc_info=True)
+
+
 def bump_gm_targets_version(user_id: str, league_id: str) -> None:
     """Drop this user's cached protected-player ids in every worker process.
 
@@ -14381,6 +14410,7 @@ def update_gm_stance(
     )
     if not ok:
         return {"ok": False, "strategy": "retool", "is_set": False}
+    bump_team_stance_version(user_id, league_id)
     dashboard_swr.bump_version(user_id, league_id)  # drop this user's cached dashboard briefings for the league
     return {
         "ok": True,
@@ -14422,7 +14452,9 @@ def _fetch_team_stance(config: dict, user_id: str, access_token: str, league_id:
 
     if not user_id:
         return ""
-    cache_key = redis_cache.build_cache_key("team_stance", user_id, league_id)
+    cache_key = redis_cache.build_cache_key(
+        "team_stance", user_id, league_id, _read_version_counter(_team_stance_version_key(user_id, league_id))
+    )
     try:
         return redis_cache.redis_single_flight_cache(
             cache_key=cache_key,
@@ -14508,6 +14540,7 @@ def set_team_stance(
     )
     if not ok:
         return {"ok": False, "reason": "not_available"}
+    bump_team_stance_version(user_id, league_id)
     dashboard_swr.bump_version(user_id, league_id)  # drop this user's cached dashboard briefings for the league
     return {
         "ok": True,
@@ -16220,6 +16253,10 @@ def _build_league_glance_row(
                 "league_glance_swr",
                 _league_glance_cache_key(user_id, league_id, lens),
                 "pro" if include_pro else "free",
+                # The person's own posture and protected players feed the trade/need lines, so a change to either
+                # is a different key (otherwise the card keeps the old advice until the cache ages out).
+                _read_version_counter(_team_stance_version_key(user_id, league_id)),
+                _read_version_counter(_gm_targets_version_key(user_id, league_id)),
                 league_value_settings.league_state_fingerprint(league_id, PLAYERS_DB_PATH),
             ),
             fresh_ttl_seconds=LEAGUE_GLANCE_TTL_SECONDS,
@@ -17182,7 +17219,9 @@ def get_gm_plan(
                 usage_roles_pro=_is_pro_caller(user),
                 posture=posture,
             )
-        except (TypeError, ValueError, model_status.KeeperPricingUnavailable):
+        except (TypeError, ValueError):
+            # A keeper league whose round penalty cannot be read is NOT "no trade ideas": let it reach the retryable
+            # 503 handler instead of telling the person nothing is worth doing.
             trade_idea_records = []
 
     roster_settings = my_roster.get("settings") or {}

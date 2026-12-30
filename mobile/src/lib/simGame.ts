@@ -356,6 +356,8 @@ export interface SimGame {
   trade_deadline_week: number;
   /** Dynasty games only (null or absent otherwise). */
   dynasty?: SimDynastyBlock | null;
+  /** True only for a Daily Season game: one try, no undo, revert or Realism update, no second season or Pro offer. Absent otherwise. */
+  daily?: boolean;
   /** The Realism update state: what is in force, what an update would switch on, the settings history (absent on an older server). */
   rules?: SimRealismInfo | null;
   grade_letter: string | null;

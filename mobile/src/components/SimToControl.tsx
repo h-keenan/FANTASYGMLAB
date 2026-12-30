@@ -293,13 +293,14 @@ function SimToStandings({ rows, playoffTeams }: { rows: SimStandingRow[]; playof
  * The recap's pinned bar: Continue (primary) and Undo this sim (quiet), in the game's bottom stack above the safe area;
  * it replaces the footer pill while the recap is up. Web twin: SimToResultBar in web-next/src/components/SimToControl.tsx.
  */
-export function SimToResultBar({ result, onClose, onUndo }: { result: SimToResponse; onClose: () => void; onUndo: () => Promise<boolean> }) {
+export function SimToResultBar({ result, onClose, onUndo }: { result: SimToResponse; onClose: () => void; onUndo?: () => Promise<boolean> }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(), []);
-  const canUndo = (result.weeks_played ?? 0) > 0 && result.from_seq != null;
+  // No `onUndo` in a Daily Season: the server refuses it, so the button is not drawn.
+  const canUndo = Boolean(onUndo) && (result.weeks_played ?? 0) > 0 && result.from_seq != null;
   return (
     <View style={[styles.bar, { borderColor: colors.glassBorder, backgroundColor: colors.glass }]} accessibilityLabel="Sim summary actions" testID="sim-to-result-bar">
-      {canUndo ? <ConfirmInPlace label="Undo this sim" buttonVariant="secondary" size="sm" onConfirm={onUndo} /> : null}
+      {canUndo && onUndo ? <ConfirmInPlace label="Undo this sim" buttonVariant="secondary" size="sm" onConfirm={onUndo} /> : null}
       <View style={styles.barPrimary}>
         <Button label="Continue" onPress={onClose} />
       </View>

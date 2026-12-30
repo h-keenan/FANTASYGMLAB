@@ -63,6 +63,7 @@ import {
   pinnedYou,
   placeLine,
   pointParts,
+  profileDailyStats,
   profileStats,
   rankFromLabel,
   rankToNextLine,
@@ -432,6 +433,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
   const [expanded, setExpanded] = useState(false);
   const [reporting, setReporting] = useState(false);
   const shown = visibleBadges(profile.badges, expanded);
+  const dailyStats = profileDailyStats(profile);
   return (
     <>
       <Surface primary>
@@ -453,6 +455,16 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
               </View>
             ))}
           </View>
+          {dailyStats.length > 0 ? (
+            <View style={[styles.row, { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md }]}>
+              {dailyStats.map((s) => (
+                <View key={s.key} style={[styles.flex, styles.centerItems, styles.tight]} testID={`stat-${s.key}`}>
+                  <AppText style={styles.strong}>{s.value}</AppText>
+                  <AppText style={styles.caption}>{s.label}</AppText>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
       </Surface>
       {canReportProfile(profile) ? <Button label={PROFILE_REPORT_OPEN} size="sm" variant="ghost" onPress={() => setReporting(true)} /> : null}
