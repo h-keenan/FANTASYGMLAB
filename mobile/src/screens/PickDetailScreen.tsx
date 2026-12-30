@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import AppText from '../components/AppText';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -7,12 +7,15 @@ import { Ionicons } from '@expo/vector-icons';
 
 import AnimatedCard from '../components/AnimatedCard';
 import MeterRow from '../components/ConfidenceMeter';
-import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import IconCircle from '../components/IconCircle';
+import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import SectionHeading from '../components/SectionHeading';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
+import { usePullRefresh } from '../lib/usePullRefresh';
+import { api, type DraftPickAsset } from '../lib/api';
+import { useValuationLens } from '../context/ValuationLensContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import TeamNameLink from '../components/TeamNameLink';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -155,17 +158,27 @@ export default function PickDetailScreen({ route, navigation }: Props) {
   const headerHeight = useHeaderHeight();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { pick, leagueId, leagueName } = route.params;
+  const { leagueId, leagueName } = route.params;
+  // The pick the page opened with, replaced by the league's current read of the same pick when a pull finds it (its value moves with the lens, the roster and the week).
+  const [fresh, setFresh] = useState<DraftPickAsset | null>(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const { lens } = useValuationLens(leagueId);
+  const pickId = route.params.pick.pick_id;
+  // Only this pick's own read may stand in: the page can be reopened on another pick without unmounting.
+  const pick = fresh?.pick_id === pickId ? fresh : route.params.pick;
+  const reread = useCallback(async () => {
+    try {
+      const result = await api.getLeagueDraftPicks(leagueId, { lens });
+      const found = result.picks.find((p) => p.pick_id === pickId);
+      if (found) setFresh(found);
+      setRefreshFailed(false);
+    } catch {
+      setRefreshFailed(true);
+    }
+  }, [leagueId, lens, pickId]);
+  const pull = usePullRefresh(reread);
 
   useScreenHeaderTitle(navigation, pick.label ?? 'Draft Pick', leagueName);
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
-      ),
-    });
-  }, [navigation, leagueId, styles]);
 
   const score = num(pick.score);
   const baseScore = num(pick.base_score);
@@ -190,7 +203,8 @@ export default function PickDetailScreen({ route, navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+      <ScrollView {...FOOTER_SCROLL} style={styles.container} refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textSecondary} />} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+        {refreshFailed ? <RefreshFailedStrip onRetry={pull.onRefresh} /> : null}
         <View style={styles.header}>
           {/* Same icon-in-colored-disc landmark every other pick asset in the
               app uses (Trade Analyzer, Dashboard, recap trade detail) — the

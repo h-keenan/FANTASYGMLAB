@@ -4,6 +4,7 @@ import { test } from 'vitest';
 import {
   FRIEND_INVITE_SIZES,
   FRIEND_UNAVAILABLE,
+  previewAnswer,
   ageCheckBody,
   birthdayError,
   draftCountdown,
@@ -147,4 +148,10 @@ test('the unavailable path: production answers friend_leagues_unavailable and no
   assert.deepEqual(myLeaguesFrom(null), []);
   assert.deepEqual(myLeaguesFrom({ ok: true, reason: '', leagues: [{ code: 'K7M2QX' } as never] }).length, 1);
   assert.deepEqual(myLeaguesFrom({ ok: true, reason: '' }), []);
+});
+
+test('previewAnswer reads a missing route as an ordinary lobby link and only a real failure as a lost connection', () => {
+  assert.equal(previewAnswer(404, { detail: 'Not Found' }).reason, FRIEND_UNAVAILABLE);
+  assert.equal(previewAnswer(200, { ok: false, reason: 'league_not_found' }).reason, 'league_not_found');
+  assert.equal(previewAnswer(503, { ok: false, error: 'busy' }).reason, 'network');
 });

@@ -24,7 +24,6 @@ import Button from '../components/Button';
 import InfoMark from '../components/InfoMark';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import EmptyState from '../components/EmptyState';
-import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import PageFamilyTabs from '../components/PageFamilyTabs';
 import { SkeletonPage } from '../components/Skeleton';
 import { PlannerBar, SwapSheet, useLineupPlanner } from '../components/MatchupPlanner';
@@ -255,14 +254,6 @@ export default function MatchupScreen({ route, navigation }: Props) {
   }, [routeParams, matchup, planner]);
 
   useScreenHeaderTitle(navigation, 'Matchup', leagueName);
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
-      ),
-    });
-  }, [navigation, leagueId, styles]);
 
   useFocusEffect(
     useCallback(() => {

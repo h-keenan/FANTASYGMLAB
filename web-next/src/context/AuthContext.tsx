@@ -25,7 +25,8 @@ import { claimSignup, detectAccountEvent } from "@/lib/signupTracking";
 import { clearPortfolioSnapshots } from "@/lib/portfolioSnapshot";
 import { noteExplicitSignOut, noteSessionStarted, storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
 import { clearSessionEnded, isForcedSignOut, markSessionEnded, readSessionEnded } from "@/lib/sessionEnded";
-import { supabase } from "@/lib/supabase";
+import { sessionToKeep } from "@/lib/sessionLookup";
+import { readStoredSession, signOutHere, supabase } from "@/lib/supabase";
 import { resetSavedLeaguesCache } from "@/lib/savedLeaguesShare";
 import { applySessionUser } from "@/lib/userStorage";
 
@@ -223,10 +224,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let isMounted = true;
 
     void (async () => {
-      // A rejected read (storage blocked, a refresh that threw) is a signed-out start, never an endless loading state.
+      // A failed read is never an endless loading state, and never a sign-out while the saved sign-in is still there (lib/sessionLookup.ts).
       const initial: { session: Session | null } = await supabase.auth.getSession().then(
-        ({ data }) => ({ session: data.session }),
-        () => ({ session: null }),
+        ({ data }) => ({ session: sessionToKeep({ event: null, found: data.session, stored: readStoredSession() }) }),
+        () => ({ session: readStoredSession() }),
       );
       if (!isMounted) return;
       // Storage learns the user before any child reads per-user state.
@@ -238,8 +239,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     })();
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, eventSession) => {
       if (!isMounted) return;
+      const nextSession = sessionToKeep({ event, found: eventSession, stored: eventSession ? null : readStoredSession() });
       // Purge a departing user's local state first, so the return path stored below (for the same user) survives it.
       applySessionUser(nextSession?.user?.id ?? null);
       if (isForcedSignOut({ event, hadSession: Boolean(sessionRef.current), userInitiated: userSignOutRef.current })) {
@@ -387,6 +389,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // mobile/src/context/AuthContext.tsx's signInAsGuest comment.
         return startGuestSession();
       },
+      // This device only: signing out of the website must not end the sign-in on the phone, or the other way round.
       signOut: async () => {
         userSignOutRef.current = true;
         noteExplicitSignOut();
@@ -394,7 +397,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // The cached Portfolio is one person's leagues: gone with the session.
         clearPortfolioSnapshots(safeLocalStorage());
         applySessionUser(null);
-        await supabase.auth.signOut();
+        await signOutHere();
+        sessionRef.current = null;
+        setSession(null);
       },
       deleteAccount: async () => {
         // The delete-account edge function cancels any Stripe subscription
@@ -412,7 +417,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         userSignOutRef.current = true;
         noteExplicitSignOut();
         applySessionUser(null);
-        await supabase.auth.signOut();
+        await signOutHere();
+        sessionRef.current = null;
+        setSession(null);
         return { error: null };
       },
       resetPassword: async (rawEmail) => {

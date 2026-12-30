@@ -251,16 +251,22 @@ export function simWatchReportText(report: SimWatchReport, short: (name: string)
   return [...lines, "", "Mock draft, then watch the season on FantasyDesk."].join("\n");
 }
 
-/** Where Draft & Watch is in the season: the heading and how full the bar is. Playoff rounds are shown as playoffs, never as "week 15 of 14". */
+/**
+ * Where Draft & Watch is in the season: the heading and how full the bar is. Playoff rounds are shown as playoffs, never as "week 15 of 14".
+ * `nextWeek` is the game's own week (the next one to play): the page is the game's, not this mount's, so reopening mid-season
+ * shows the right week even when none of the played weeks could be listed.
+ */
 export function simWatchProgress(
   lines: ReadonlyArray<{ week: number }>,
   settings: { regular_weeks?: number; playoff_weeks?: number },
   running: boolean,
+  nextWeek?: number,
 ): { heading: string; fraction: number; playoffs: boolean } {
   const total = settings.regular_weeks || 14;
   const rounds = Math.max(0, settings.playoff_weeks ?? 0);
-  const regularPlayed = Math.min(total, lines.filter((l) => l.week <= total).length);
-  const playoffPlayed = lines.filter((l) => l.week > total).length;
+  const playedByGame = Math.max(0, (nextWeek ?? 0) - 1);
+  const regularPlayed = Math.min(total, Math.max(lines.filter((l) => l.week <= total).length, playedByGame));
+  const playoffPlayed = Math.max(lines.filter((l) => l.week > total).length, Math.max(0, playedByGame - total));
   const playoffs = playoffPlayed > 0 || (running && regularPlayed >= total);
   const season = total + rounds;
   if (playoffs) {
@@ -268,4 +274,43 @@ export function simWatchProgress(
     return { heading: rounds > 0 ? `Playoffs, round ${round} of ${rounds}` : "Playoffs", fraction: Math.min(1, (total + playoffPlayed) / season), playoffs: true };
   }
   return { heading: `Week ${Math.min(total, regularPlayed + (running ? 1 : 0))} of ${total}`, fraction: Math.min(1, regularPlayed / season), playoffs: false };
+}
+
+/** A game that has played at least one week: the page shows the season so far, whatever this mount has done. */
+export function simWatchStarted(game: { week: number; status?: string }, linesShown: number): boolean {
+  return linesShown > 0 || game.week > 1 || game.status === "playoffs";
+}
+
+interface LeagueGameLike {
+  home: string;
+  away: string;
+  home_pts: number | null;
+  away_pts: number | null;
+}
+
+/**
+ * The weeks already played, as playback rows, from the game's own league read (schedule and teams). Used when a game is opened
+ * mid-season: the server has the history, the page does not have to have watched it. Only played games count; a week where
+ * you had no game (a bye) adds no row.
+ */
+export function simWatchHistoryLines(
+  league: { schedule?: { week: number; kind: string; games?: LeagueGameLike[] }[]; teams?: { team_id: string; name: string }[] } | null | undefined,
+  youTeamId: string | null | undefined,
+): SimWatchLine[] {
+  if (!league || !youTeamId) return [];
+  const names = new Map((league.teams ?? []).map((t) => [t.team_id, t.name]));
+  const lines: SimWatchLine[] = [];
+  for (const entry of league.schedule ?? []) {
+    const game = (entry.games ?? []).find((g) => (g.home === youTeamId || g.away === youTeamId) && typeof g.home_pts === "number" && typeof g.away_pts === "number");
+    if (!game) continue;
+    const mine = game.home === youTeamId ? (game.home_pts as number) : (game.away_pts as number);
+    const theirs = game.home === youTeamId ? (game.away_pts as number) : (game.home_pts as number);
+    const line = simWatchPlaybackLine({
+      week: entry.week,
+      kind: entry.kind,
+      your_game: { result: mine > theirs ? "win" : mine < theirs ? "loss" : "tie", your_pts: mine, opp_pts: theirs, opponent_name: names.get(game.home === youTeamId ? game.away : game.home) },
+    });
+    if (line) lines.push(line);
+  }
+  return lines.sort((a, b) => a.week - b.week);
 }

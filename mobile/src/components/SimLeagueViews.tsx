@@ -41,10 +41,13 @@ import {
   LEAGUE_NAME_HIDDEN_NOTE,
   LEAGUE_REFRESH_ERROR,
   LEAGUE_REVIEW_LINEUP,
+  LEAGUE_SIGNUP_CLOSED_NOTE,
   LEAGUE_TAKE_BACK,
   LEAGUE_TEAM_NAME_HINT,
   LEAGUE_TEAM_NAME_MAX,
   REPORT_DONE,
+  REPORT_OPEN,
+  REPORT_PICK_TEAM,
   REPORT_REASON_LABELS,
   REPORT_REASON_ORDER,
   asDay,
@@ -60,15 +63,16 @@ import {
   groupLeagues,
   joinBlock,
   lastNightText,
+  leagueHeadshotId,
   leagueReasonMessage,
   leagueScreen,
   lineupStatusLine,
   mixLine,
-  phaseLabel,
   playerStatusText,
   recordText,
   seatsLine,
   signupClosed,
+  standingsNote,
   summaryLine,
   tonightText,
   type LeagueDayResponse,
@@ -121,13 +125,18 @@ function NotOpen() {
   );
 }
 
+/** A Sim league player's photo (initials when there is none). League pages use this so a player looks the same in every list. */
+export function LeaguePlayerPhoto({ player }: { player: LeaguePlayer }) {
+  return <PlayerAvatar playerId={leagueHeadshotId(player)} name={player.name} position={player.pos} team={player.team} size={36} />;
+}
+
 /** One player: photo, name, position, team, a status tag when out or on a bye, and the letter grade. Never a hidden value. */
 export function LeaguePlayerRow({ player, action, subtitle, onPress, divider }: { player: LeaguePlayer; action?: React.ReactNode; subtitle?: string; onPress?: () => void; divider?: boolean }) {
   const status = playerStatusText(player);
   const sub = subtitle ?? player.team;
   return (
     <ListRow
-      avatar={<PlayerAvatar playerId={null} name={player.name} position={player.pos} team={player.team} size={36} />}
+      avatar={<LeaguePlayerPhoto player={player} />}
       title={player.name}
       subtitle={status ? `${sub} · ${status}` : sub}
       trailing={
@@ -146,9 +155,10 @@ export function LeaguePlayerRow({ player, action, subtitle, onPress, divider }: 
   );
 }
 
-/** The table: rank, team logo and name, record. Another person's row carries a small Report control; an AI team and you never do. */
-export function LeagueStandings({ rows, onReport }: { rows: LeagueStanding[]; onReport?: (row: LeagueStanding) => void }) {
+/** The table: rank, team logo and name, record. One quiet button under it reports another person's team name (never an AI team or yours). */
+export function LeagueStandings({ rows, onReport }: { rows: LeagueStanding[]; onReport?: () => void }) {
   return (
+    <>
     <Surface padding="none">
       {rows.map((row) => (
         <ListRow
@@ -157,22 +167,25 @@ export function LeagueStandings({ rows, onReport }: { rows: LeagueStanding[]; on
           title={`${row.rank}. ${row.name}`}
           subtitle={row.is_you ? 'You' : undefined}
           value={recordText(row)}
-          action={onReport && canReportRow(row) ? <Button label="Report" size="sm" variant="ghost" accessibilityLabel={`Report the name ${row.name}`} onPress={() => onReport(row)} /> : undefined}
           chevron={false}
         />
       ))}
     </Surface>
+    {onReport && rows.some(canReportRow) ? <Button label={REPORT_OPEN} size="sm" variant="ghost" onPress={onReport} /> : null}
+    </>
   );
 }
 
-/** Report another person's team name: pick a reason, send, and a clear confirmation. The reporter stops seeing the name at once. */
-export function ReportNameSheet({ leagueId, row, onClose, onSent }: { leagueId: string; row: LeagueStanding | null; onClose: () => void; onSent: (teamId: string) => void }) {
+/** Report another person's team name: pick the team, then a reason, send, and a clear confirmation. The reporter stops seeing the name at once. */
+export function ReportNameSheet({ leagueId, rows, open, onClose, onSent }: { leagueId: string; rows: LeagueStanding[]; open: boolean; onClose: () => void; onSent: (teamId: string) => void }) {
   const styles = useLeagueStyles();
+  const [row, setRow] = useState<LeagueStanding | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
   const close = () => {
+    setRow(null);
     setReason('');
     setError('');
     setDone(false);
@@ -196,14 +209,20 @@ export function ReportNameSheet({ leagueId, row, onClose, onSent }: { leagueId: 
   };
   return (
     <Sheet
-      open={row !== null}
+      open={open}
       onClose={close}
-      title="Report team name"
-      description={row ? `Why is "${row.name}" a problem?` : undefined}
-      footer={done ? <Button label="Done" onPress={close} /> : <Button label="Send report" loading={busy} disabled={!reason} disabledReason="Pick a reason first." onPress={() => void send()} />}
+      title={REPORT_OPEN}
+      description={row ? `Why is "${row.name}" a problem?` : REPORT_PICK_TEAM}
+      footer={done ? <Button label="Done" onPress={close} /> : !row ? undefined : <Button label="Send report" loading={busy} disabled={!reason} disabledReason="Pick a reason first." onPress={() => void send()} />}
     >
       {done ? (
         <AppText style={styles.body} accessibilityLiveRegion="polite">{REPORT_DONE}</AppText>
+      ) : !row ? (
+        <Surface padding="none">
+          {rows.filter(canReportRow).map((r) => (
+            <ListRow key={r.team_id} avatar={<SimTeamLogo name={r.name} size="row" />} title={r.name} onPress={() => setRow(r)} />
+          ))}
+        </Surface>
       ) : (
         <View style={styles.stack}>
           <View style={styles.wrap}>
@@ -424,7 +443,7 @@ function LobbyView({ id, data, cancelled, reload, onLeft }: { id: string; data: 
               </View>
             </Surface>
           ) : closed ? (
-            <AppText style={styles.body}>Sign-up is closed. The league starts in a moment.</AppText>
+            <AppText style={styles.body}>{LEAGUE_SIGNUP_CLOSED_NOTE}</AppText>
           ) : (
             <ConfirmInPlace label="Leave league" mode="ask" prompt="Leave this league? Your seat opens up." confirmLabel="Leave" keepLabel="Stay" errorText="Could not leave. Try again." onConfirm={leave} />
           )}
@@ -459,7 +478,7 @@ function DayView({ id, day, reload, onLineup, onPlayers }: { id: string; day: Le
   const now = useNow();
   const notify = useNotice();
   const cmd = useLeagueCommand(id);
-  const [reporting, setReporting] = useState<LeagueStanding | null>(null);
+  const [reporting, setReporting] = useState(false);
   const closed = commandsClosed(day.league.commands_close_at, now);
   const tonight = tonightText(day.tonight);
   const last = lastNightText(day.last_result);
@@ -503,13 +522,13 @@ function DayView({ id, day, reload, onLineup, onPlayers }: { id: string; day: Le
           {ai ? (
             <View style={styles.stack} testID="ai-seat">
               <AppText style={styles.body} accessibilityLiveRegion="polite">{LEAGUE_AI_RUNNING}</AppText>
-              <Button label={LEAGUE_TAKE_BACK} variant="secondary" loading={cmd.busy} disabled={closed} disabledReason={closed ? 'Moves are closed until game time passes.' : undefined} onPress={() => void takeBack()} />
+              <Button label={LEAGUE_TAKE_BACK} loading={cmd.busy} disabled={closed} disabledReason={closed ? 'Moves are closed until game time passes.' : undefined} onPress={() => void takeBack()} />
             </View>
           ) : (
             <AppText style={styles.body}>{lineupStatusLine(day, closed)}</AppText>
           )}
-          <Button label={LEAGUE_REVIEW_LINEUP} onPress={onLineup} />
-          <Button label={LEAGUE_FIND_PLAYERS} variant="secondary" onPress={onPlayers} />
+          <Button label={LEAGUE_REVIEW_LINEUP} variant={ai ? 'secondary' : 'primary'} onPress={onLineup} />
+          {ai ? null : <Button label={LEAGUE_FIND_PLAYERS} variant="secondary" onPress={onPlayers} />}
         </View>
       </Surface>
       {last ? (
@@ -523,16 +542,16 @@ function DayView({ id, day, reload, onLineup, onPlayers }: { id: string; day: Le
           </View>
         </Surface>
       ) : null}
-      <SectionHeading title="Standings" caption={phaseLabel(day.league.phase)} />
-      <LeagueStandings rows={day.standings} onReport={setReporting} />
-      <ReportNameSheet leagueId={id} row={reporting} onClose={() => setReporting(null)} onSent={() => reload()} />
+      <SectionHeading title="Standings" caption={standingsNote(day)} />
+      <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
+      <ReportNameSheet leagueId={id} rows={day.standings} open={reporting} onClose={() => setReporting(false)} onSent={() => reload()} />
     </>
   );
 }
 
 function FinalView({ id, day, reload, onLeft }: { id: string; day: LeagueDayResponse; reload: () => void; onLeft: () => void }) {
   const styles = useLeagueStyles();
-  const [reporting, setReporting] = useState<LeagueStanding | null>(null);
+  const [reporting, setReporting] = useState(false);
   const champ = day.standings.find((r) => r.team_id === day.league.champion_team_id) ?? null;
   return (
     <>
@@ -548,8 +567,8 @@ function FinalView({ id, day, reload, onLeft }: { id: string; day: LeagueDayResp
         </View>
       </Surface>
       <SectionHeading title="Final table" />
-      <LeagueStandings rows={day.standings} onReport={setReporting} />
-      <ReportNameSheet leagueId={id} row={reporting} onClose={() => setReporting(null)} onSent={() => reload()} />
+      <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
+      <ReportNameSheet leagueId={id} rows={day.standings} open={reporting} onClose={() => setReporting(false)} onSent={() => reload()} />
     </>
   );
 }

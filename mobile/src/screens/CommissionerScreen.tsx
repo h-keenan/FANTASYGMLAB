@@ -1,9 +1,10 @@
 import TeamNameLink from '../components/TeamNameLink';
-import React, { useMemo, useState, useRef } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useMemo, useState, useRef } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import AccentCard from '../components/AccentCard';
@@ -56,11 +57,15 @@ import { useLastGood } from '../lib/lastGood';
 import { useOrbClearance } from '../lib/orbLayout';
 import { queryKeys } from '../lib/queryKeys';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
+import { usePullRefresh } from '../lib/usePullRefresh';
 import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Commissioner'>;
+
+/** The integrity read counts as fresh this long; coming back to the page after more than this re-reads it quietly. */
+export const COMMISSIONER_FRESH_MS = 60_000;
 
 /**
  * Commissioner: league integrity (lineups, tanking signals, lopsided repeat
@@ -108,11 +113,21 @@ export default function CommissionerScreen({ route, navigation }: Props) {
     queryKey: queryKeys.commissionerIntegrity(leagueId, draftOrder),
     queryFn: () => api.getCommissionerIntegrity(leagueId, draftOrder),
     enabled: ruleReady,
-    staleTime: 5 * 60 * 1000,
+    staleTime: COMMISSIONER_FRESH_MS,
     // Changing the rule keeps the page (and its scroll and the control just tapped) up while the new read runs.
     // Only this league's own earlier read may stand in: another league's teams are never shown under this one.
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey.includes(leagueId) ? previous : undefined),
   });
+  const refetchQuery = query.refetch;
+  const dataAt = query.dataUpdatedAt;
+  const hasData = query.data !== undefined;
+  // Back on the page after a while: re-read without a skeleton (what is on screen stays).
+  useFocusEffect(
+    useCallback(() => {
+      if (hasData && Date.now() - dataAt >= COMMISSIONER_FRESH_MS) void refetchQuery();
+    }, [hasData, dataAt, refetchQuery]),
+  );
+  const pull = usePullRefresh(() => refetchQuery());
   // A failed read for a new rule keeps this league's last good page up (the quiet strip says so) instead of replacing it with an error.
   const { data, heldBack } = useLastGood(leagueId, query.data, query.isPlaceholderData);
   // True while `data` is the previous rule's read: it stays visible but dimmed and unpressable, never passed off as the new rule's.
@@ -151,8 +166,13 @@ export default function CommissionerScreen({ route, navigation }: Props) {
   return (
     <View style={[styles.root, { paddingTop: headerHeight }]}>
       <GridBackground />
-      <ScrollView {...FOOTER_SCROLL} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}>
-        {heldBack ? <RefreshFailedStrip onRetry={() => void query.refetch()} /> : null}
+      <ScrollView
+        {...FOOTER_SCROLL}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textSecondary} />}
+        contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}
+      >
+        {heldBack ? <RefreshFailedStrip onRetry={() => void query.refetch()} /> : query.isRefetchError && hasData ? <RefreshFailedStrip onRetry={() => void query.refetch()} /> : null}
         {body}
         {data && !query.isLoading && data.is_premium !== false ? <LineupCheck leagueId={leagueId} leagueName={leagueName} lens={lens} /> : null}
         {data && !query.isLoading && data.is_premium !== false ? <VetoCalculator leagueId={leagueId} lens={lens} /> : null}

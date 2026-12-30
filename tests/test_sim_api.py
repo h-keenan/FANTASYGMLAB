@@ -345,3 +345,12 @@ def test_status_reports_unavailable_storage_for_pro_but_upsells_free():
     assert body["reason"] == "sim_storage_unavailable" and body["enabled"] is True
     free = client.get("/v1/sim/status", headers=hdr("u3")).json()
     assert free["reason"] == "premium_required"
+
+
+def test_friends_leagues_answer_not_available_so_invite_links_fall_back_to_the_lobby():
+    """The app and website ask this before opening any invite link, signed in or not; a bare 404 there broke every link."""
+
+    client = TestClient(make_app()[0])
+    for path in ("preview/K7QX2M", "options", "mine", "K7QX2M"):
+        res = client.get(f"/v1/sim/friend-leagues/{path}")
+        assert res.status_code == 200 and res.json() == {"ok": False, "reason": "friend_leagues_unavailable"}

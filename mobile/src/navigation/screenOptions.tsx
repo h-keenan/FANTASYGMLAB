@@ -48,7 +48,7 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
     case 'YourPlayers':
       return { title: '', headerRight: renderMenuButton };
     case 'GameDetail':
-      return { title: '', headerRight: renderMenuButton };
+      return { title: 'Game', headerRight: renderMenuButton };
     case 'Play':
       return { title: '', headerRight: renderMenuButton };
     case 'Home':
@@ -69,8 +69,6 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
       return { title: 'Start your first league' };
     case 'HowWeEvaluate':
       return { title: 'How We Evaluate' };
-    case 'TradeHistory':
-      return { title: 'Trade History' };
     case 'Community':
       return { title: 'Community' };
     case 'Features':

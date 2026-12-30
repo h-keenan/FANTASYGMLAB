@@ -39,7 +39,7 @@ describe("SharedTradesFeed", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows name, grade, why and lets others report (hiding it locally)", () => {
+  it("shows name, grade, why and lets others report (hiding it once the server took it)", async () => {
     const onReport = vi.fn();
     render(<SharedTradesFeed available trades={[trade({ display_name: "Coach Z" })]} onDelete={vi.fn()} onReport={onReport} />);
     expect(screen.getByText("Coach Z")).toBeInTheDocument();
@@ -48,7 +48,15 @@ describe("SharedTradesFeed", () => {
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Report" }));
     expect(onReport).toHaveBeenCalledWith("t1");
-    expect(screen.queryByText("Coach Z")).toBeNull();
+    await waitFor(() => expect(screen.queryByText("Coach Z")).toBeNull());
+  });
+
+  it("keeps the trade and says so when the report was not taken", async () => {
+    const onReport = vi.fn().mockResolvedValue(false);
+    render(<SharedTradesFeed available trades={[trade({ display_name: "Coach Z" })]} onDelete={vi.fn()} onReport={onReport} />);
+    fireEvent.click(screen.getByRole("button", { name: "Report" }));
+    expect(await screen.findByText("Could not send your report. Try again.")).toBeInTheDocument();
+    expect(screen.getByText("Coach Z")).toBeInTheDocument();
   });
 
   it("lets the owner delete instead of report", () => {

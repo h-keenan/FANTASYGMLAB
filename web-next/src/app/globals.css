@@ -5759,7 +5759,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
     overscroll-behavior: contain;
   }
   .desk-foot { display: flex; flex-direction: column; gap: var(--page-gap); grid-column: 1 / -1; min-width: 0; }
-  .desk-side .desk-stack { grid-template-columns: minmax(0, 1fr); }
+  .desk-side .desk-stack, .desk-grid .desk-stack { grid-template-columns: minmax(0, 1fr); }
   .desk-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: calc(var(--page-gap) * 1.5) var(--page-gap); align-items: start; }
   .desk-tiles > * { min-width: 0; }
   .desk-tiles:empty { display: none; }
@@ -5777,9 +5777,13 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   /* Tile strips (Position snapshot, shortlists) wrap inside the side column instead of scrolling sideways by a tile. */
   .desk-side .desk-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
   .desk-prose { max-width: var(--prose-max); }
+  .desk-compare { max-width: none; }
   .desk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--page-gap); align-items: start; }
   .desk-grid.desk-tight { row-gap: 0; }
   .desk-grid > .desk-span { grid-column: 1 / -1; }
+  /* One tall card on the right with the short ones stacked beside it, instead of a hole under the first; the last row takes the spare height. */
+  .desk-grid.desk-fill { grid-template-rows: auto auto 1fr; }
+  .desk-grid > .desk-tall { grid-row: span 3; }
 }
 
 /* Trade scale (ui/TradeScale): the "+" tile collapses away when the offer is ready for Send / Tweak and grows back on Tweak.

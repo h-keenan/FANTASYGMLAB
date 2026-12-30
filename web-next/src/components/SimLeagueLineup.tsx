@@ -8,7 +8,7 @@ import { ErrorState } from "@/components/ErrorState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SkeletonCard } from "@/components/Skeleton";
-import { LeaguePlayerRow, muted } from "@/components/SimLeagueParts";
+import { LeaguePlayerPhoto, LeaguePlayerRow, muted } from "@/components/SimLeagueParts";
 import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { DeskColumns } from "@/components/ui/DeskColumns";
@@ -102,7 +102,7 @@ export function SimLeagueLineup({ id }: { id: string }) {
         <Surface>
           <div className="flex flex-col gap-2" data-testid="ai-seat">
             <p className="text-sm" role="status">{LEAGUE_AI_RUNNING}</p>
-            <Button fullWidth variant="secondary" loading={cmd.busy} disabled={closed} disabledReason={closed ? CLOSED : undefined} onClick={async () => settle(await cmd.run({ kind: "check_in" }, server.week), "You are back in control.")}>{LEAGUE_TAKE_BACK}</Button>
+            <Button fullWidth loading={cmd.busy} disabled={closed} disabledReason={closed ? CLOSED : undefined} onClick={async () => settle(await cmd.run({ kind: "check_in" }, server.week), "You are back in control.")}>{LEAGUE_TAKE_BACK}</Button>
           </div>
         </Surface>
       ) : null}
@@ -115,8 +115,9 @@ export function SimLeagueLineup({ id }: { id: string }) {
               {edit.slots.map((s, i) => (
                 <ListRow
                   key={`${s.slot}-${i}`}
-                  avatar={<PositionBadge position={s.slot === "FLEX" || s.slot.includes("FLEX") ? null : s.slot} label={names[i]} />}
+                  avatar={s.player ? <LeaguePlayerPhoto player={s.player} /> : <PositionBadge position={s.slot} label={names[i]} />}
                   title={s.player?.name ?? "Empty"}
+                  titleExtra={s.player ? <PositionBadge position={s.slot} label={names[i]} /> : undefined}
                   subtitle={s.player ? `${s.player.pos} · ${s.player.team}` : "Tap to fill this slot"}
                   trailing={s.player ? <span className="flex items-center gap-2">{s.player.status !== "healthy" ? <Tag label={s.player.status === "out" ? "Out" : "Bye"} tone={s.player.status === "out" ? "caution" : "neutral"} /> : null}<LetterGrade grade={s.player} /></span> : undefined}
                   onPress={locked ? undefined : () => setPick(i)}

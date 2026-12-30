@@ -95,7 +95,7 @@ export default function TradesScreen({ route, navigation }: Props) {
       headerRight: () => (
         <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName}
           hideStance={espn}
-          extras={[{ key: 'history', title: 'Trade History', iconName: 'time-outline', accessibilityLabel: 'Trade History', onPress: () => navigation.navigate('TradeHistory') }]}
+          extras={[{ key: 'history', title: 'Trade History', iconName: 'time-outline', accessibilityLabel: 'Trade History', onPress: () => navigation.navigate('TradeHistory', { leagueId, leagueName }) }]}
          />
       ),
     });
@@ -112,7 +112,7 @@ export default function TradesScreen({ route, navigation }: Props) {
           onLocalSelect={(key) => {
             if (selectFamilyTab(key)) return true;
             if (key === 'trade_history') {
-              navigation.navigate('TradeHistory');
+              navigation.navigate('TradeHistory', { leagueId, leagueName });
               return true;
             }
             return false;
@@ -127,7 +127,7 @@ export default function TradesScreen({ route, navigation }: Props) {
       <View style={styles.contentArea}>
         {visitedTabs.has('block') ? (
           <View style={[styles.tabPane, activeTab !== 'block' && styles.tabPaneHidden]}>
-            <TradeHubScreen topInset={hubInset} leagueId={leagueId} leagueName={leagueName} navigation={navigation} highlightPlayerId={highlightPlayerId} presetToken={route.params} />
+            <TradeHubScreen topInset={hubInset} leagueId={leagueId} leagueName={leagueName} navigation={navigation} highlightPlayerId={highlightPlayerId} presetToken={route.params} active={activeTab === 'block'} />
           </View>
         ) : null}
         {visitedTabs.has('search') ? (

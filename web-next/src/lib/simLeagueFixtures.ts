@@ -60,7 +60,7 @@ export function day(over: Partial<LeagueDayResponse> = {}): LeagueDayResponse {
   };
 }
 
-export const player = (id: string, name: string, pos: LeaguePlayer["pos"], grade: LeaguePlayer["grade"], status: LeaguePlayer["status"] = "healthy"): LeaguePlayer => ({ id, name, pos, team: "KC", status, grade, grade_range: null, grade_uncertain: false });
+export const player = (id: string, name: string, pos: LeaguePlayer["pos"], grade: LeaguePlayer["grade"], status: LeaguePlayer["status"] = "healthy"): LeaguePlayer => ({ id, headshot_id: null, name, pos, team: "KC", status, grade, grade_range: null, grade_uncertain: false });
 
 export function lineup(over: Partial<LeagueLineupResponse> = {}): LeagueLineupResponse {
   return {

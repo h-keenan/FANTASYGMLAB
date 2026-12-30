@@ -157,8 +157,11 @@ export function SimLeaguePlayers({ id }: { id: string }) {
               />
             ))}
           </Surface>
-          {moreFailed ? <p role="alert" className="text-sm" style={muted}>{error || "Could not load more."}</p> : null}
-          {nextPage !== null ? <Button variant="ghost" loading={loadingMore} onClick={() => { setLoadingMore(true); void fetchPage(nextPage, false); }}>{moreFailed ? "Try again" : "Show more"}</Button> : null}
+          {nextPage === null ? null : moreFailed && !loadingMore ? (
+            <ErrorState compact message={error || "Could not load more."} onRetry={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
+          ) : (
+            <Button variant="ghost" loading={loadingMore} onClick={() => { setLoadingMore(true); void fetchPage(nextPage, false); }}>Show more</Button>
+          )}
         </>
       )}
       <ButtonLink href={`/sim-leagues/${id}/lineup`} variant="secondary" fullWidth>Back to lineup</ButtonLink>

@@ -58,7 +58,7 @@ export default function PlayerComparePage() {
       </main>
     );
   }
-  if (authLoading || !session || !lensReady) return <LoadingScreen label="Player Compare" layout="detail" />;
+  if (authLoading || !session || !lensReady) return <LoadingScreen label="Player Compare" layout="detail" wide />;
   return <PlayerCompareLoader leagueId={leagueId} leagueName={leagueName} lens={lens} playerAId={playerAId} playerBId={playerBId} />;
 }
 
@@ -88,7 +88,7 @@ function PlayerCompareLoader({
     (err) => toUserErrorMessage(err, "Couldn't load Player Compare."),
   );
 
-  if (load.state.status === "loading") return <LoadingScreen label="Player Compare" layout="detail" />;
+  if (load.state.status === "loading") return <LoadingScreen label="Player Compare" layout="detail" wide />;
   if (load.state.status === "error") return <ErrorState message={load.state.message} onRetry={load.retry} />;
 
   const { rankings } = load.state.data;

@@ -5,7 +5,7 @@
 // Only what the server sends is shown. Rank, points, twists and leaderboards are not here because the server has none yet;
 // `LeagueRank` is the seam where they slot in later.
 import { simGradeCompare, type SimGradeInput } from "./simGrade.ts";
-import { simSlotAccepts, simSlotLabels, type SimPos, type SimSlot } from "./simGame.ts";
+import { simHeadshotId, simSlotAccepts, simSlotLabels, type SimPos, type SimSlot } from "./simGame.ts";
 
 // ----------------------------------------------------------------------------------------------------------- types
 
@@ -144,6 +144,8 @@ export interface LeagueHomeResponse extends LeagueEnvelope {
 
 export interface LeaguePlayer extends SimGradeInput {
   id: string;
+  /** Sleeper player id to fetch a photo with; null for defenses and made-up players. */
+  headshot_id?: string | null;
   name: string;
   pos: SimPos;
   team: string;
@@ -240,6 +242,7 @@ export const LEAGUES_NOT_OPEN = { title: "Ranked leagues are not open yet", subt
 export const LEAGUE_TEAM_NAME_MAX = 40;
 export const LEAGUE_TEAM_NAME_HINT = "Your Team";
 export const LEAGUE_JOIN_NOTE = "Free. AI GMs fill empty seats. Your lineup sets itself if you are away.";
+export const LEAGUE_SIGNUP_CLOSED_NOTE = "Sign-up is closed. The league is about to start.";
 export const LEAGUE_LOBBY_NOTE = "AI GMs fill every open seat when the league starts.";
 export const LEAGUE_REVIEW_LINEUP = "Review lineup";
 export const LEAGUE_FIND_PLAYERS = "Find players";
@@ -340,6 +343,12 @@ export function commandsClosed(closeIso: string | null | undefined, nowMs: numbe
 
 export function dayLine(info: Pick<LeagueDayInfo, "day" | "season_days">): string {
   return `Day ${info.day} of ${info.season_days}`;
+}
+
+/** What the table is about: how many teams go on while the regular season runs, else the phase. */
+export function standingsNote(day: Pick<LeagueDayResponse, "league" | "standings">): string {
+  const seeded = day.standings.filter((r) => r.playoff_seed !== null).length;
+  return day.league.phase === "regular" && seeded > 0 ? `Top ${seeded} make the playoffs` : phaseLabel(day.league.phase);
 }
 
 export function phaseLabel(phase: LeagueDayInfo["phase"]): string {
@@ -450,6 +459,8 @@ export const REPORT_REASON_LABELS: Record<string, string> = {
   other: "Something else",
 };
 export const REPORT_REASON_ORDER = ["offensive", "sexual", "hate", "harassment", "impersonation", "spam", "other"] as const;
+export const REPORT_OPEN = "Report a team name";
+export const REPORT_PICK_TEAM = "Which name is a problem?";
 export const REPORT_DONE = "Thanks. You will not see that name again. A founder will look at it.";
 
 /** Only another person's row can be reported: never an AI team, never yourself. */
@@ -609,13 +620,19 @@ export function lineupWarnings(slots: LeagueSlot[]): string[] {
   return out;
 }
 
+/** The id the shared avatar fetches a photo with (null: initials). */
+export function leagueHeadshotId(p: Pick<LeaguePlayer, "id" | "headshot_id" | "name" | "pos">): string | null {
+  return simHeadshotId(p);
+}
+
 export function playerStatusText(p: Pick<LeaguePlayer, "status" | "weeks_out">): string | null {
   if (p.status === "out") return p.weeks_out && p.weeks_out > 0 ? `Out ${p.weeks_out} wk${p.weeks_out === 1 ? "" : "s"}` : "Out";
   return p.status === "bye" ? "Bye" : null;
 }
 
+/** Under the player being added, so only the other half needs saying. */
 export function claimLine(c: LeagueClaim): string {
-  return c.drop ? `Add ${c.add.name}, drop ${c.drop.name}` : `Add ${c.add.name}`;
+  return c.drop ? `Drops ${c.drop.name}` : "Nobody dropped";
 }
 
 // -------------------------------------------------------------------------------------------------------- free agents

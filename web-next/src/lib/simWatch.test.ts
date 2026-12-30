@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SIM_WATCH_DEFAULTS, normalizeWatchReport, simWatchMoves, simWatchShortName, simWatchGradeMove, simWatchPlaybackLine, simWatchRerunBody, simWatchSliders } from "./simWatch";
+import { SIM_WATCH_DEFAULTS, normalizeWatchReport, simWatchMoves, simWatchShortName, simWatchGradeMove, simWatchPlaybackLine, simWatchRerunBody, simWatchSliders, simWatchProgress, simWatchStarted, simWatchHistoryLines } from "./simWatch";
 import { simSetupBody, simSetupDefaults } from "./simGame";
 
 describe("Draft & Watch lib", () => {
@@ -58,5 +58,25 @@ describe("Draft & Watch lib", () => {
     const recap = { waivers: [{ team_id: "me", ok: true, add: { name: "Rafael Duke" }, drop: { name: "Marcus Hale" } }, { team_id: "me", ok: false, add: { name: "Nope Nobody" } }, { team_id: "x", ok: true, add: { name: "Other Team" } }] };
     expect(simWatchMoves(recap, "me")).toEqual([{ title: "Added R. Duke", sub: "Dropped M. Hale" }]);
     expect(simWatchShortName("Marvin Harrison Jr.")).toBe("M. Harrison Jr.");
+  });
+
+  it("reopening mid-season: the page comes from the game, and the history from the league read", () => {
+    const settings = { regular_weeks: 14, playoff_weeks: 3 };
+    expect(simWatchProgress([], settings, false, 7)).toEqual({ heading: "Week 6 of 14", fraction: 6 / 17, playoffs: false });
+    expect(simWatchProgress([], settings, true, 16).heading).toBe("Playoffs, round 2 of 3");
+    expect(simWatchStarted({ week: 7, status: "in_season" }, 0)).toBe(true);
+    expect(simWatchStarted({ week: 1, status: "in_season" }, 0)).toBe(false);
+    const league = {
+      teams: [{ team_id: "me", name: "Mine" }, { team_id: "x", name: "Harbor Hawks" }],
+      schedule: [
+        { week: 2, kind: "regular", games: [{ home: "x", away: "me", home_pts: 90, away_pts: 100.5 }] },
+        { week: 1, kind: "regular", games: [{ home: "me", away: "x", home_pts: 80, away_pts: 95 }] },
+        { week: 3, kind: "regular", games: [{ home: "me", away: "x", home_pts: null, away_pts: null }] },
+      ],
+    };
+    const lines = simWatchHistoryLines(league, "me");
+    expect(lines.map((l) => [l.week, l.result])).toEqual([[1, "L"], [2, "W"]]);
+    expect(lines[1].label).toBe("Wk 2 vs Harbor Hawks");
+    expect(simWatchHistoryLines(null, "me")).toEqual([]);
   });
 });

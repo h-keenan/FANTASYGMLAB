@@ -18,7 +18,7 @@ import { SkeletonCard } from './Skeleton';
 import Surface from './GlassCard';
 import Tag from './Tag';
 import { useNotice } from './NoticeToast';
-import { LeaguePlayerRow, LeagueScroll, useLeagueStyles } from './SimLeagueViews';
+import { LeaguePlayerPhoto, LeaguePlayerRow, LeagueScroll, useLeagueStyles } from './SimLeagueViews';
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
 import { api } from '../lib/api';
 import { simErrorText } from '../lib/simErrorText';
@@ -126,7 +126,7 @@ export function SimLeagueLineupView({ id, onPlayers }: { id: string; onPlayers: 
         <Surface>
           <View style={styles.stack} testID="ai-seat">
             <AppText style={styles.body} accessibilityLiveRegion="polite">{LEAGUE_AI_RUNNING}</AppText>
-            <Button label={LEAGUE_TAKE_BACK} variant="secondary" loading={cmd.busy} disabled={closed} disabledReason={closed ? CLOSED : undefined} onPress={() => void cmd.run({ kind: 'check_in' }, server.week).then((o) => settle(o, 'You are back in control.'))} />
+            <Button label={LEAGUE_TAKE_BACK} loading={cmd.busy} disabled={closed} disabledReason={closed ? CLOSED : undefined} onPress={() => void cmd.run({ kind: 'check_in' }, server.week).then((o) => settle(o, 'You are back in control.'))} />
           </View>
         </Surface>
       ) : null}
@@ -136,12 +136,13 @@ export function SimLeagueLineupView({ id, onPlayers }: { id: string; onPlayers: 
         {edit.slots.map((s, i) => (
           <ListRow
             key={`${s.slot}-${i}`}
-            avatar={<PositionBadge position={s.slot.includes('FLEX') ? null : s.slot} label={names[i]} />}
+            avatar={s.player ? <LeaguePlayerPhoto player={s.player} /> : <PositionBadge position={s.slot} label={names[i]} />}
             title={s.player?.name ?? 'Empty'}
             subtitle={s.player ? `${s.player.pos} · ${s.player.team}` : 'Tap to fill this slot'}
             trailing={
               s.player ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                  <PositionBadge position={s.slot} label={names[i]} />
                   {s.player.status !== 'healthy' ? <Tag label={s.player.status === 'out' ? 'Out' : 'Bye'} tone={s.player.status === 'out' ? 'caution' : 'neutral'} /> : null}
                   <LetterGrade grade={s.player} />
                 </View>
@@ -367,8 +368,11 @@ export function SimLeaguePlayersView({ id, onLineup }: { id: string; onLineup: (
               />
             ))}
           </Surface>
-          {moreFailed ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error || 'Could not load more.'}</AppText> : null}
-          {nextPage !== null ? <Button label={moreFailed ? 'Try again' : 'Show more'} variant="ghost" loading={loadingMore} onPress={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} /> : null}
+          {nextPage === null ? null : moreFailed && !loadingMore ? (
+            <ErrorState compact message={error || 'Could not load more.'} onRetry={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
+          ) : (
+            <Button label="Show more" variant="ghost" loading={loadingMore} onPress={() => { setLoadingMore(true); void fetchPage(nextPage, false); }} />
+          )}
         </>
       )}
       <Button label="Back to lineup" variant="secondary" onPress={onLineup} />

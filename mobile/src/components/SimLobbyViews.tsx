@@ -22,6 +22,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { api } from '../lib/api';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
+import { usePlanVersion } from '../lib/planChange';
 import { useOrbClearance } from '../lib/orbLayout';
 import {
   LOBBY_TABS,
@@ -165,6 +166,7 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
   const [options, setOptions] = useState<SimLobbyOptions | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const planVersion = usePlanVersion(); // a purchase made anywhere reloads whether this person can create
   const [visibility, setVisibility] = useState<SimLobbyVisibility>('invite');
   const [hours, setHours] = useState<number | null>(null);
   const [teams, setTeams] = useState<number | null>(null);
@@ -185,7 +187,7 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, planVersion]);
 
   if (error && !options) return <LobbyScroll><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></LobbyScroll>;
   if (!options) return <LobbyScroll><SkeletonCard /></LobbyScroll>;

@@ -14,7 +14,7 @@ from typing import Any, Mapping
 from modules.sim import game_grades
 from modules.sim.game_engine import standing_rows
 from modules.sim.game_state import GameState
-from modules.sim.game_types import GameSnapshot
+from modules.sim.game_types import GameSnapshot, headshot_id
 from modules.sim.league_core import CUTOFF_MINUTES, SEASON_DAYS, signup_order
 from modules.sim.league_store import iso, parse_time
 
@@ -38,7 +38,7 @@ def summary(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: s
 def _player(snap: GameSnapshot, state: GameState, pid: str) -> dict[str, Any]:
     p = snap.players[pid]
     status = "out" if pid in state.out else "bye" if snap.bye_of(pid) == state.week else "healthy"
-    return {"id": pid, "name": p.name, "pos": p.pos, "team": p.nfl_team, "status": status,
+    return {"id": pid, "headshot_id": headshot_id(pid), "name": p.name, "pos": p.pos, "team": p.nfl_team, "status": status,
             **({"weeks_out": state.out[pid]} if pid in state.out else {}), **game_grades.grade_fields(snap, pid, state.view_no)}
 
 

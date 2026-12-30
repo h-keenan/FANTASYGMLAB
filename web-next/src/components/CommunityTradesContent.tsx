@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskGrid } from "@/components/ui/DeskColumns";
 import { PageTitle } from "@/components/PageTitle";
 import { EmptyState } from "@/components/EmptyState";
 import { ModuleErrorBoundary } from "@/components/ModuleErrorBoundary";
@@ -138,7 +139,7 @@ function CommunityTradeCard({
         />
       ) : null}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-1">
+      <div className="desk-stack grid grid-cols-1 sm:grid-cols-2 gap-4 mt-1">
         <ExchangeSide label={COMMUNITY_SIDE_SENT} dotColor="var(--color-text-muted)" assets={toCommunityTradeAssets(item.send)} />
         <ExchangeSide
           label={COMMUNITY_SIDE_RECEIVED}
@@ -174,13 +175,13 @@ export function CommunityTradesContent({
     available: boolean;
     trades: SharedCommunityTrade[];
     onDelete: (id: string) => void | boolean | Promise<unknown>;
-    onReport: (id: string) => void | Promise<unknown>;
+    onReport: (id: string) => void | boolean | Promise<unknown>;
   };
 }) {
   const [togglingOptOut, setTogglingOptOut] = useState(false);
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       <header className="flex flex-col gap-2">
         <PageTitle
           page="Community"
@@ -218,13 +219,13 @@ export function CommunityTradesContent({
           </div>
         </EmptyState>
       ) : (
-        <div className="flex flex-col gap-4">
+        <DeskGrid className="gap-4">
           {trades.map((item) => (
             <ModuleErrorBoundary key={item.id} name="community_trade">
               <CommunityTradeCard item={item} reactionEmoji={reactionEmoji} onReact={onReact} />
             </ModuleErrorBoundary>
           ))}
-        </div>
+        </DeskGrid>
       )}
       {shared ? <SharedTradesFeed {...shared} /> : null}
       <ValuesCredit />

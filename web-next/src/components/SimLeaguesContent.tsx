@@ -31,6 +31,7 @@ import {
   LEAGUE_NAME_HIDDEN_NOTE,
   LEAGUE_REFRESH_ERROR,
   LEAGUE_REVIEW_LINEUP,
+  LEAGUE_SIGNUP_CLOSED_NOTE,
   LEAGUE_TAKE_BACK,
   LEAGUE_TEAM_NAME_HINT,
   LEAGUE_TEAM_NAME_MAX,
@@ -50,14 +51,13 @@ import {
   leagueScreen,
   lineupStatusLine,
   mixLine,
-  phaseLabel,
   seatsLine,
   signupClosed,
+  standingsNote,
   summaryLine,
   tonightText,
   type LeagueDayResponse,
   type LeagueLobbyResponse,
-  type LeagueStanding,
   type LeagueSummary,
 } from "@/lib/simLeagues";
 
@@ -297,7 +297,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
                   </div>
                 </Surface>
               ) : closed ? (
-                <p className="text-sm" style={muted}>Sign-up is closed. You can leave once the league has started from your lineup page.</p>
+                <p className="text-sm" style={muted}>{LEAGUE_SIGNUP_CLOSED_NOTE}</p>
               ) : (
                 <ConfirmInPlace variant="button" label="Leave league" mode="ask" prompt="Leave this league? Your seat opens up." confirmLabel="Leave" keepLabel="Stay" errorText="Could not leave. Try again." onConfirm={leave} />
               )}
@@ -328,7 +328,7 @@ function DayView({ id, day, reload }: { id: string; day: LeagueDayResponse; relo
   const now = useNow();
   const toast = useLeagueToast();
   const cmd = useLeagueCommand(id);
-  const [reporting, setReporting] = useState<LeagueStanding | null>(null);
+  const [reporting, setReporting] = useState(false);
   const closed = commandsClosed(day.league.commands_close_at, now);
   const tonight = tonightText(day.tonight);
   const last = lastNightText(day.last_result);
@@ -376,13 +376,13 @@ function DayView({ id, day, reload }: { id: string; day: LeagueDayResponse; relo
                 {ai ? (
                   <div className="flex flex-col gap-2" data-testid="ai-seat">
                     <p className="text-sm" role="status">{LEAGUE_AI_RUNNING}</p>
-                    <Button fullWidth variant="secondary" loading={cmd.busy} disabled={closed} disabledReason={closed ? "Moves are closed until game time passes." : undefined} onClick={takeBack}>{LEAGUE_TAKE_BACK}</Button>
+                    <Button fullWidth loading={cmd.busy} disabled={closed} disabledReason={closed ? "Moves are closed until game time passes." : undefined} onClick={takeBack}>{LEAGUE_TAKE_BACK}</Button>
                   </div>
                 ) : (
                   <p className="text-sm" style={muted} role={closed ? "status" : undefined}>{lineupStatusLine(day, closed)}</p>
                 )}
-                <ButtonLink href={`/sim-leagues/${id}/lineup`} fullWidth>{LEAGUE_REVIEW_LINEUP}</ButtonLink>
-                <ButtonLink href={`/sim-leagues/${id}/players`} variant="secondary" fullWidth>{LEAGUE_FIND_PLAYERS}</ButtonLink>
+                <ButtonLink href={`/sim-leagues/${id}/lineup`} variant={ai ? "secondary" : "primary"} fullWidth>{LEAGUE_REVIEW_LINEUP}</ButtonLink>
+                {ai ? null : <ButtonLink href={`/sim-leagues/${id}/players`} variant="secondary" fullWidth>{LEAGUE_FIND_PLAYERS}</ButtonLink>}
               </div>
             </Surface>
             {last ? (
@@ -400,19 +400,19 @@ function DayView({ id, day, reload }: { id: string; day: LeagueDayResponse; relo
         }
         side={
           <>
-            <SectionHeading note={phaseLabel(day.league.phase)}>Standings</SectionHeading>
-            <LeagueStandings rows={day.standings} onReport={setReporting} />
+            <SectionHeading note={standingsNote(day)}>Standings</SectionHeading>
+            <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
           </>
         }
       />
-      <ReportNameSheet leagueId={id} row={reporting} onClose={() => setReporting(null)} onSent={() => reload()} />
+      <ReportNameSheet leagueId={id} rows={day.standings} open={reporting} onClose={() => setReporting(false)} onSent={() => reload()} />
       {toast.node}
     </>
   );
 }
 
 function FinalView({ id, day, reload }: { id: string; day: LeagueDayResponse; reload: () => void }) {
-  const [reporting, setReporting] = useState<LeagueStanding | null>(null);
+  const [reporting, setReporting] = useState(false);
   const champ = day.standings.find((r) => r.team_id === day.league.champion_team_id) ?? null;
   return (
     <>
@@ -434,11 +434,11 @@ function FinalView({ id, day, reload }: { id: string; day: LeagueDayResponse; re
         side={
           <>
             <SectionHeading>Final table</SectionHeading>
-            <LeagueStandings rows={day.standings} onReport={setReporting} />
+            <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
           </>
         }
       />
-      <ReportNameSheet leagueId={id} row={reporting} onClose={() => setReporting(null)} onSent={() => reload()} />
+      <ReportNameSheet leagueId={id} rows={day.standings} open={reporting} onClose={() => setReporting(false)} onSent={() => reload()} />
     </>
   );
 }

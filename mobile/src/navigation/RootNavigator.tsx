@@ -108,7 +108,8 @@ export type RootStackParamList = {
   GmTargets: { leagueId: string; leagueName: string };
   TeamStance: { leagueId: string; leagueName: string };
   GmPlan: { leagueId: string; leagueName: string; initialTab?: 'overview' | 'trades' | 'core' | 'watching' };
-  TradeHistory: undefined;
+  /** A league page like its sibling tabs; a caller or deep link with no league falls back to the last league opened. */
+  TradeHistory: { leagueId?: string; leagueName?: string } | undefined;
   Community: undefined;
   /** "What FantasyDesk can do". League params only when a link carries one (else the last league). */
   Features: { leagueId?: string; leagueName?: string } | undefined;

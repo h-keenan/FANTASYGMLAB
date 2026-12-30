@@ -35,10 +35,10 @@ import PlayerIdentityRow from './PlayerIdentityRow';
 import { SheetModal, SheetScrollProvider, SheetScrollView, useSheetDismissGesture } from './SwipeDismissSheet';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { currentLeagueContext, navigationRef, switchLeagueKeepingScreen } from '../navigation/navigationRef';
-import { alertReadSync, currentAlertReadUserId } from '../lib/alertReads';
+import { useUnreadAlerts } from '../lib/useUnreadAlerts';
 import { api, type DashboardResponse, type RankedPlayer } from '../lib/api';
 import { getLastLeague, setLastLeague } from '../lib/lastLeague';
-import { isEspnLeagueId } from '../lib/leaguePlatform';
+import { isEspnLeagueId, leagueRecapAvailable } from '../lib/leaguePlatform';
 import { accentColor } from '../lib/destinationAccent';
 import { ACCENT_BY_DESTINATION } from '../lib/destinationAccents.generated';
 import { queryKeys } from '../lib/queryKeys';
@@ -454,7 +454,7 @@ export default function GmOrb() {
     queryFn: () => api.getLeagueRecap(league!.leagueId),
     // ESPN leagues have no recap/alerts/Trade Hub yet (lib/leaguePlatform.ts);
     // the API would refuse these, so don't ask.
-    enabled: !isRestoring && open && Boolean(league?.leagueId) && !isEspnLeagueId(league?.leagueId),
+    enabled: !isRestoring && open && Boolean(league?.leagueId) && leagueRecapAvailable(league?.leagueId),
   });
   const recapReady = Boolean(recapQuery.data?.recap && !recapQuery.data.recap.incomplete);
   // Plan for the gold PRO tags: only a confirmed Free plan shows them (an
@@ -524,18 +524,7 @@ export default function GmOrb() {
   // the Today read already in the cache, so opening the menu starts no heavy read (it used to fire the trade-idea read every time).
   const { leagues: savedLeagues } = useSavedLeagues({ enabled: open });
   const alertsLeagueId = league?.leagueId ?? '';
-  const alertsQuery = useQuery({
-    queryKey: queryKeys.orbAlerts(alertsLeagueId),
-    queryFn: async () => {
-      const result = await api.getLeagueAlerts(alertsLeagueId, 12);
-      // Same read state the Today Alerts section shows: server (cross-device) plus reads tapped on this phone that haven't synced yet.
-      const userId = await currentAlertReadUserId();
-      return (await alertReadSync.overlayPending(userId, alertsLeagueId, result.items)).filter((item) => !item.read).length;
-    },
-    enabled: !isRestoring && open && Boolean(alertsLeagueId) && !isEspnLeagueId(alertsLeagueId),
-    staleTime: 60 * 1000,
-  });
-  const unreadAlertCount = alertsQuery.data ?? 0;
+  const unreadAlertCount = useUnreadAlerts(alertsLeagueId, open);
 
   // Trade Hub glyph: no server-side "new idea" concept exists (see lib/tradeHubSeen.ts), so this is "does the live idea count (the
   // Today read in the cache, lib/tradeIdeaDot.ts) exceed what this device last actually viewed on the Trade Hub screen". No cached

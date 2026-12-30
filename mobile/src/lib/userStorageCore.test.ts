@@ -146,3 +146,17 @@ test('kill switch off: plain keys, no migration, no purge', async () => {
 test('no device-level key is also a purge key', () => {
   for (const { key } of DEVICE_LEVEL_KEYS) assert.equal(isAccountPurgeKey(key), false, key);
 });
+
+test('the first-league trial offer flag is per account: it moves to the signed-in person once and a sign-out purge clears it', async () => {
+  // An armed flag from before this change (device-wide) goes to whoever is signed in, so an armed offer is not lost.
+  const store = memoryStore({ 'fgl:trial-offer-pending': '1' });
+  const storage = createUserStorage(store, true);
+  await storage.applyUser('a');
+  assert.equal(await storage.get('fgl:trial-offer-pending'), '1');
+  assert.equal(store.data.has('fgl:trial-offer-pending'), false);
+  // Signing out clears it, so account B on the same phone is never offered it.
+  await storage.purge();
+  await storage.applyUser('b');
+  assert.equal(await storage.get('fgl:trial-offer-pending'), null);
+  assert.equal(DEVICE_LEVEL_KEYS.some((k) => k.key === 'fgl:trial-offer-pending'), false);
+});

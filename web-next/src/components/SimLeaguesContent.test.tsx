@@ -121,14 +121,24 @@ describe("one league", () => {
     expect(screen.getByRole("link", { name: "Review lineup" })).toHaveAttribute("href", `/sim-leagues/${ID}/lineup`);
   });
 
-  it("offers Report only on another person's row, never an AI team or yourself", async () => {
+  it("offers only other people's names to report, never an AI team or yourself", async () => {
     apiMock.getLeagueHome.mockResolvedValue(day());
     render(<SimLeagueDetail id={ID} />);
     await screen.findByText("Day 9 of 17");
+    fireEvent.click(screen.getByRole("button", { name: "Report a team name" }));
+    const sheet = within(await screen.findByRole("dialog"));
     const rows = standings();
-    const reportable = rows.filter((r) => r.is_person && !r.is_you);
-    expect(screen.getAllByRole("button", { name: /^Report the name/ })).toHaveLength(reportable.length);
-    for (const r of rows.filter((x) => !x.is_person || x.is_you)) expect(screen.queryByRole("button", { name: `Report the name ${r.name}` })).toBeNull();
+    for (const r of rows.filter((x) => x.is_person && !x.is_you)) expect(sheet.getByRole("button", { name: r.name })).toBeInTheDocument();
+    for (const r of rows.filter((x) => !x.is_person || x.is_you)) expect(sheet.queryByRole("button", { name: r.name })).toBeNull();
+  });
+
+  it("has no report button when every other team is an AI team", async () => {
+    const d = day();
+    d.standings = d.standings.map((r) => ({ ...r, is_person: r.is_you }));
+    apiMock.getLeagueHome.mockResolvedValue(d);
+    render(<SimLeagueDetail id={ID} />);
+    await screen.findByText("Day 9 of 17");
+    expect(screen.queryByRole("button", { name: "Report a team name" })).toBeNull();
   });
 
   it("reports a name with a reason and confirms", async () => {
@@ -136,7 +146,8 @@ describe("one league", () => {
     apiMock.reportLeagueName.mockResolvedValue({ ok: true, reason: "" });
     render(<SimLeagueDetail id={ID} />);
     await screen.findByText("Day 9 of 17");
-    fireEvent.click(screen.getByRole("button", { name: "Report the name Pike Street Owls" }));
+    fireEvent.click(screen.getByRole("button", { name: "Report a team name" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pike Street Owls" }));
     const send = await screen.findByRole("button", { name: "Send report" });
     expect(send).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Spam" }));
@@ -203,7 +214,7 @@ describe("lineup", () => {
     render(<SimLeagueLineup id={ID} />);
     expect(await screen.findByText("Quinn Parker")).toBeInTheDocument();
     expect(screen.getByTestId("lineup-warnings")).toHaveTextContent("Ray Dunn is out and will score 0.");
-    expect(screen.getByText("Add Wade Moss, drop Tad Wells")).toBeInTheDocument();
+    expect(screen.getByText("Drops Tad Wells")).toBeInTheDocument();
     expect(screen.getByText("Walt Reed")).toBeInTheDocument();
   });
 

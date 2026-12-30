@@ -262,6 +262,7 @@ export const IDENTICAL = [
   "shareToggleFlow.ts",
   "useLatestGate.ts",
   "sessionEnded.ts",
+  "sessionLookup.ts",
   "shareLinks.ts",
   "beginnerScreenHelp.ts",
 ];

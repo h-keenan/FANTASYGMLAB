@@ -25,7 +25,10 @@ test('Matchup says when a refresh failed and the guillotine page pulls to refres
 test('News keys the requested tab on the params object and clears alerts when the league changes', () => {
   const src = read('src/screens/NewsScreen.tsx');
   assert.match(src, /if \(requestedTab\) setTab\(requestedTab\);\n  \}, \[params\]\);/);
-  assert.match(src, /setAlerts\(null\);\n    if \(playerId \|\| !rosterLeagueId\) return;/);
+  // Another league's alerts are cleared before the new read starts, and a late answer for the old league is dropped.
+  assert.match(src, /setAlerts\(null\);\n    setAlertsFailed\(false\);\n    void loadAlerts\(\);/);
+  assert.match(src, /if \(playerId \|\| !rosterLeagueId \|\| !rosterNewsAvailable\(rosterLeagueId\)\) return;/);
+  assert.match(src, /alertsRef\.current\.league !== forLeague/);
 });
 
 test('the Sim lobby list reads again on focus and Back from a gone league pops to the hub instead of stacking a second one', () => {

@@ -374,8 +374,9 @@ def test_other_peoples_lineups_queues_claims_and_the_seed_never_leave_the_server
     assert seen["lineup"]["claims"] == []
     ben_view = client.get(f"/v1/sim/leagues/{lid}/lineup", headers=hdr("ben")).json()
     assert [c["add"]["id"] for c in ben_view["claims"]] == [target]
-    assert all(set(r["player"]) <= {"id", "name", "pos", "team", "status", "weeks_out", "grade", "grade_range", "grade_uncertain"}
+    assert all(set(r["player"]) <= {"id", "headshot_id", "name", "pos", "team", "status", "weeks_out", "grade", "grade_range", "grade_uncertain"}
                for r in ben_view["slots"] if r["player"])  # letter grades only
+    assert all(r["player"]["headshot_id"] in (None, r["player"]["id"]) for r in ben_view["slots"] if r["player"])
     assert client.get(f"/v1/sim/leagues/{lid}", headers=hdr("mallory")).json()["reason"] == "league_not_found"
     assert client.get(f"/v1/sim/leagues/{lid}/lineup", headers=hdr("mallory")).json()["reason"] == "not_member"
 
@@ -633,7 +634,8 @@ def test_free_agents_are_unowned_players_with_letter_grades_paged_and_without_ot
     assert not ({p["id"] for p in page1["items"]} & {p["id"] for p in page2["items"]})
     owned = state.owner_map()
     assert all(p["id"] not in owned for p in page1["items"] + page2["items"])
-    assert all(set(p) <= {"id", "name", "pos", "team", "status", "weeks_out", "grade", "grade_range", "grade_uncertain", "claim_queued"} for p in page1["items"])
+    assert all(set(p) <= {"id", "headshot_id", "name", "pos", "team", "status", "weeks_out", "grade", "grade_range", "grade_uncertain", "claim_queued"} for p in page1["items"])
+    assert all(p["headshot_id"] in (None, p["id"]) for p in page1["items"])  # a photo id is the public player id, nothing new
     only_te = client.get(url, params={"pos": "te", "page_size": 50}, headers=hdr("ann")).json()
     assert only_te["items"] and {p["pos"] for p in only_te["items"]} == {"TE"}
     named = client.get(url, params={"q": snap.players[mine_add].name[:6]}, headers=hdr("ann")).json()

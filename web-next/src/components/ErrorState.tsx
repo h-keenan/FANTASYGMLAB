@@ -10,7 +10,7 @@ import { trackClientError } from "@/lib/analytics";
 import { onDataRefresh } from "@/lib/dataRefresh";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { FREE_LEAGUE_CAP_MESSAGE } from "@/lib/freeLeagueCap";
-import { supabase } from "@/lib/supabase";
+import { signOutHere } from "@/lib/supabase";
 import {
   LEAGUE_GONE_ACTION,
   LEAGUE_GONE_BODY,
@@ -96,7 +96,7 @@ export function ErrorState({
     const session = kind === "session";
     const goBack = () => {
       if (session) {
-        void supabase.auth.signOut().finally(() => window.location.assign("/"));
+        void signOutHere().finally(() => window.location.assign("/"));
       } else {
         window.location.assign("/leagues");
       }

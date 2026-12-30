@@ -111,11 +111,21 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
   const addLeagueAfterRef = useRef(false);
   const plansSeenRef = useRef(false);
 
+  // The offer is armed per account (userStorage, cleared at sign-out), never for whoever picks the phone up next.
   useEffect(() => {
-    AsyncStorage.getItem(TRIAL_OFFER_KEY)
-      .then((raw) => setTrialOfferArmed(raw === '1'))
+    setTrialOfferArmed(false);
+    if (!userId) return;
+    let cancelled = false;
+    userStorage
+      .get(TRIAL_OFFER_KEY)
+      .then((raw) => {
+        if (!cancelled) setTrialOfferArmed(raw === '1');
+      })
       .catch(() => {});
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -163,7 +173,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     // Only a genuine first run arms the trial offer (a replay observes true), and not after the plans step already
     // showed it (never offer the trial twice).
     if (onboardingComplete === false && !plansSeenRef.current) {
-      AsyncStorage.setItem(TRIAL_OFFER_KEY, '1').catch(() => {});
+      void userStorage.set(TRIAL_OFFER_KEY, '1');
       setTrialOfferArmed(true);
     }
     if (userId) setResolved({ userId, complete: true });
@@ -207,12 +217,12 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     plansSeenRef.current = true;
     // A stale armed offer (app killed mid-onboarding on an older build) is resolved too.
     setTrialOfferArmed(false);
-    AsyncStorage.removeItem(TRIAL_OFFER_KEY).catch(() => {});
+    void userStorage.remove(TRIAL_OFFER_KEY);
   };
 
   const resolveTrialOffer = () => {
     setTrialOfferArmed(false);
-    AsyncStorage.removeItem(TRIAL_OFFER_KEY).catch(() => {});
+    void userStorage.remove(TRIAL_OFFER_KEY);
   };
 
   const value = useMemo<OnboardingContextValue>(

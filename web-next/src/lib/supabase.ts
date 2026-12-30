@@ -4,6 +4,8 @@ import { PostgrestClient } from "@supabase/postgrest-js";
 import { SLOW_REQUEST_MESSAGE } from "./badDayCopy";
 import { env } from "./env";
 import { withReadTimeout } from "./requestTimeouts";
+import { isRetryableSessionLookupError } from "./badDayCopy";
+import { parseStoredSession } from "./sessionLookup";
 import { baseUrl, storageKey } from "./supabaseKeys";
 
 /**
@@ -106,6 +108,18 @@ export function peekStoredSession(now: number = Date.now()): Session | null {
   }
 }
 
+/** The saved sign-in whatever its age (lib/sessionLookup.ts): who the person is while their token cannot be renewed yet. Never a token to send. */
+export function readStoredSession(): Session | null {
+  try {
+    return typeof window === "undefined" ? null : parseStoredSession<Session>(window.localStorage.getItem(storageKey));
+  } catch {
+    return null;
+  }
+}
+
+/** Waits before trying to load the auth client again after a failed download (offline, or a release replaced the file). */
+const LISTENER_RETRY_MS = [2000, 5000, 15000, 30000];
+
 function lazyMethod<K extends AuthMethod>(name: K): Auth[K] {
   return (async (...args: unknown[]) => {
     const client = await loadAuth();
@@ -124,9 +138,21 @@ const auth = {
   onAuthStateChange(callback: (event: AuthChangeEvent, session: Session | null) => void | Promise<void>) {
     let subscription: Subscription | null = null;
     let cancelled = false;
-    void loadAuthWhenIdle().then((client) => {
-      if (!cancelled) subscription = client.onAuthStateChange(callback).data.subscription;
-    });
+    const listen = (load: Promise<Auth>, attempt: number) => {
+      load.then(
+        (client) => {
+          if (!cancelled) subscription = client.onAuthStateChange(callback).data.subscription;
+        },
+        () => {
+          // Without the client nothing would renew the token or notice a sign-out, so a failed download is tried again.
+          if (cancelled) return;
+          window.setTimeout(() => {
+            if (!cancelled) listen(loadAuth(), attempt + 1);
+          }, LISTENER_RETRY_MS[Math.min(attempt, LISTENER_RETRY_MS.length - 1)]);
+        },
+      );
+    };
+    listen(loadAuthWhenIdle(), 0);
     const handle: Subscription = {
       id: "lazy",
       callback,
@@ -148,7 +174,9 @@ const auth = {
 };
 
 const fetchWithSession: typeof fetch = async (input, init) => {
-  const { data } = await auth.getSession();
+  const { data, error } = await auth.getSession();
+  // The sign-in could not be renewed right now: fail like any lost connection, never read as a signed-out visitor.
+  if (!data.session && isRetryableSessionLookupError(error)) throw new TypeError("Failed to fetch");
   const headers = new Headers(init?.headers);
   if (!headers.has("apikey")) headers.set("apikey", env.supabaseAnonKey);
   if (!headers.has("Authorization")) {
@@ -167,3 +195,16 @@ export const supabase = {
   auth,
   from: rest.from.bind(rest),
 };
+
+/**
+ * The person's own sign-out, on this device only: signing out of the website must not end the sign-in on the phone. It always
+ * works: when the server cannot be reached the auth client keeps the saved sign-in, so it is removed here.
+ */
+export async function signOutHere(): Promise<void> {
+  await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+  try {
+    window.localStorage.removeItem(storageKey);
+  } catch {
+    /* storage unavailable: nothing was saved */
+  }
+}

@@ -75,6 +75,7 @@ import {
 } from '../lib/onboardingFlow';
 import { GUIDE_APP_ROUTE, GUIDE_CARD_CTA } from '../lib/firstLeagueGuide';
 import OnboardingPlans from '../components/OnboardingPlans';
+import { onboardingBackTarget } from '../lib/onboardingBack';
 import { leaveOnboarding } from '../lib/onboardingExit';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -263,7 +264,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const leaving = useRef(false);
 
   const goTo = (next: number) => {
-    const clamped = Math.max(0, Math.min(stepKeys.length - 1, next));
+    const clamped = Math.max(startIndex, Math.min(stepKeys.length - 1, next));
     if (clamped < index && !isReplay) {
       trackOnboarding('back', { step: currentKey, step_index: index });
     }
@@ -271,11 +272,12 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     scrollRef.current?.scrollTo({ x: clamped * width, animated: true });
   };
 
-  // Android hardware back steps to the previous slide; on the first slide it is left alone, so it leaves the app (or the replay).
+  // Android hardware back steps to the previous slide; on the first real card (never the welcome behind it) it is left alone, so it leaves the app (or the replay).
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (index <= 0 || leaving.current) return false;
-      goTo(index - 1);
+      const target = onboardingBackTarget(index, startIndex);
+      if (target === null || leaving.current) return false;
+      goTo(target);
       return true;
     });
     return () => sub.remove();
@@ -353,7 +355,9 @@ export default function OnboardingScreen({ navigation, route }: Props) {
 
   const onMomentumScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = width > 0 ? Math.round(e.nativeEvent.contentOffset.x / width) : 0;
-    setIndex(Math.max(0, Math.min(stepKeys.length - 1, next)));
+    // A swipe back past the first real card would land on the welcome behind it: snap forward again.
+    if (next < startIndex) scrollRef.current?.scrollTo({ x: startIndex * width, animated: true });
+    setIndex(Math.max(startIndex, Math.min(stepKeys.length - 1, next)));
   };
 
   const teamTile = (width - spacing.xl * 2 - spacing.xs * 3) / 4;
@@ -673,7 +677,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
         <View style={styles.controlsRow}>
-          {index > 0 && !onWelcome ? (
+          {onboardingBackTarget(index, startIndex) !== null && !onWelcome ? (
             <PressableScale
               style={styles.backButton}
               onPress={() => goTo(index - 1)}

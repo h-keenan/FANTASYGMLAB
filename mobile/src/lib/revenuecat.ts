@@ -19,6 +19,7 @@ import {
   type PurchaseFollowUp,
   type SyncOutcome,
 } from './purchaseSync';
+import { announcePlanChanged } from './planChange';
 import { resolveEligibility, type IntroEligibility } from './freeTrial';
 import {
   FREE,
@@ -67,8 +68,31 @@ export function configureRevenueCat(): void {
     }
     Purchases.configure({ apiKey });
     configured = true;
+    watchForLatePlanChange();
   } finally {
     markSettled();
+  }
+}
+
+// A purchase can complete outside the Paywall (the store finishing a pending or "ask to buy" charge later, a purchase made on
+// another device). The SDK tells us when the customer's entitlements change; when Pro appears that we have not announced,
+// say so through the same plan-changed step the purchase helpers use.
+let lastSeenTier: EntitlementTier | null = null;
+function watchForLatePlanChange(): void {
+  try {
+    void Purchases.getCustomerInfo()
+      .then((info) => {
+        if (lastSeenTier === null) lastSeenTier = resolveEntitlementTier(info);
+      })
+      .catch(() => {});
+    Purchases.addCustomerInfoUpdateListener((info) => {
+      const tier = resolveEntitlementTier(info);
+      const before = lastSeenTier;
+      lastSeenTier = tier;
+      if (before !== null && !isAtLeast(before, PRO) && isAtLeast(tier, PRO)) announcePlanChanged();
+    });
+  } catch {
+    // Never let a listener problem break configuration.
   }
 }
 
@@ -244,7 +268,10 @@ export async function purchasePackage(pack: PurchasesPackage): Promise<PurchaseO
     const tier = resolveEntitlementTier(customerInfo);
     // The store charged. Whatever the SDK's own view says, ask the server to confirm (or apply) the plan.
     const followUp = followUpAfterSync(await syncPurchasesNow());
-    return { purchased: isAtLeast(tier, PRO) || followUp === 'unlocked', cancelled: false, tier, followUp };
+    const purchased = isAtLeast(tier, PRO) || followUp === 'unlocked';
+    lastSeenTier = tier;
+    if (purchased) announcePlanChanged();
+    return { purchased, cancelled: false, tier, followUp };
   } catch (e) {
     const error = e as PurchasesError;
     if (error.code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) {
@@ -268,7 +295,10 @@ export async function restorePurchases(): Promise<RestoreOutcome> {
   const info = await Purchases.restorePurchases();
   const active = isAtLeast(resolveEntitlementTier(info), PRO);
   if (!active) return { active: false, followUp: null };
-  return { active: true, followUp: followUpAfterSync(await syncPurchasesNow()) };
+  const followUp = followUpAfterSync(await syncPurchasesNow());
+  lastSeenTier = resolveEntitlementTier(info);
+  announcePlanChanged();
+  return { active: true, followUp };
 }
 
 /**

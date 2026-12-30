@@ -68,6 +68,11 @@ export function leagueRecapAvailable(leagueId: string | null | undefined): boole
   return !isEspnLeagueId(leagueId);
 }
 
+/** Whether the league has a news feed matched to its rosters (alerts, News "your players"): imported leagues have none, and the API refuses the read, so nobody asks and nothing offers a retry that cannot work. */
+export function rosterNewsAvailable(leagueId: string | null | undefined): boolean {
+  return Boolean(leagueId) && !isEspnLeagueId(leagueId);
+}
+
 export function espnRouteSupported(routeName: string): boolean {
   return ESPN_SUPPORTED_ROUTES.has(routeName);
 }

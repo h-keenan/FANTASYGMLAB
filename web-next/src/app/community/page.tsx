@@ -9,7 +9,7 @@ import {
   type CommunityTradesResponse,
   type SharedCommunityTradesResponse,
 } from "@/lib/api";
-import { reactionFailed, toggleReactionInList } from "@/lib/communityTrades";
+import { reactionFailed, reportFailed, toggleReactionInList } from "@/lib/communityTrades";
 import { CommunityTradesContent } from "@/components/CommunityTradesContent";
 import { ErrorState } from "@/components/ErrorState";
 import { loadData } from "@/lib/loadState";
@@ -104,7 +104,14 @@ export default function CommunityPage() {
     return true;
   }, []);
 
-  const handleReportShared = useCallback((id: string) => api.reportSharedCommunityTrade(id).catch(() => {}), []);
+  const handleReportShared = useCallback(
+    (id: string) =>
+      api
+        .reportSharedCommunityTrade(id)
+        .then((result) => !reportFailed(result))
+        .catch(() => false),
+    [],
+  );
 
   const handleToggleOptOut = useCallback((nextOptedOut: boolean) => {
     setEdits((current) => ({ ...(current.source === read ? current : { source: read, trades: null, optedOut: null }), optedOut: nextOptedOut }));
@@ -115,7 +122,7 @@ export default function CommunityPage() {
   }, [read]);
 
   if (authLoading || feed.state.status === "loading") {
-    return <LoadingScreen label="Community feed" layout="list" />;
+    return <LoadingScreen label="Community feed" layout="list" wide />;
   }
 
   if (feed.state.status === "error" || !data) {

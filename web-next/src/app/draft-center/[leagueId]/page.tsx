@@ -46,7 +46,7 @@ export default function DraftCenterPage() {
   // league is requested once as Non-Dynasty, not once as Dynasty and again after detection. A retired
   // ?tab=scouting link is only a redirect: it reads nothing.
   if (authLoading || !session || !lensReady || wantsScouting) {
-    return <LoadingScreen label="Draft" layout="list" />;
+    return <LoadingScreen label="Draft" layout="list" wide />;
   }
   return <DraftCenterLoader leagueId={leagueId} leagueName={leagueName} lens={lens} initialTab={parseDraftCenterTab(searchParams.get("tab"))} />;
 }
@@ -78,7 +78,7 @@ function DraftCenterLoader({ leagueId, leagueName, lens, initialTab }: { leagueI
   // The Sleeper draft discovery decides whether the "Live room" tab exists (a failed read just means no Live room tab).
   const discovery = useRefreshableLoad<LiveDraftDiscoveryResponse>((signal) => api.getLiveDraftDiscovery(leagueId, signal), leagueId, 0, "Couldn't check for a live draft.");
 
-  if (draftCenter.state.status === "loading") return <LoadingScreen label="Draft" layout="list" />;
+  if (draftCenter.state.status === "loading") return <LoadingScreen label="Draft" layout="list" wide />;
   if (draftCenter.state.status === "error") return <ErrorState message={draftCenter.state.message} onRetry={draftCenter.retry} />;
   const data = draftCenter.state.data;
 

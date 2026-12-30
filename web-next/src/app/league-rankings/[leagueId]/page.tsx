@@ -31,7 +31,7 @@ export default function LeagueRankingsPage() {
   // Hold the first fetch until the league type is known (see ValuationLensContext), so a redraft
   // league is requested once as Non-Dynasty, not once as Dynasty and again after detection.
   if (authLoading || !session || !lensReady) {
-    return <LoadingScreen label="League Rankings" layout="list" family="league" />;
+    return <LoadingScreen label="League Rankings" layout="list" family="league" wide />;
   }
   return <RankingsLoader leagueId={leagueId} leagueName={leagueName} lens={lens} />;
 }
@@ -54,7 +54,7 @@ function RankingsLoader({ leagueId, leagueName, lens }: { leagueId: string; leag
     0,
     "Couldn't find your team.",
   );
-  if (rankings.state.status === "loading") return <LoadingScreen label="League Rankings" layout="list" family="league" />;
+  if (rankings.state.status === "loading") return <LoadingScreen label="League Rankings" layout="list" family="league" wide />;
   if (rankings.state.status === "error") return <ErrorState message={rankings.state.message} onRetry={rankings.retry} />;
   return (
     <LeagueRankingsContent

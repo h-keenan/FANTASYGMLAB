@@ -140,7 +140,7 @@ export function LeagueRecapsContent({
 
   const Shell: "main" | "div" = embedded ? "div" : "main";
   return (
-    <Shell className={embedded ? "flex flex-col gap-4" : "page-shell"}>
+    <Shell className={embedded ? "flex flex-col gap-4" : "page-shell page-shell-desk"}>
       {embedded ? null : (
         <header className="flex flex-col gap-1">
           <PageTitle page="League Recaps" leagueName={leagueName} />

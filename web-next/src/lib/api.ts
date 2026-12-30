@@ -8,6 +8,7 @@ import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normal
 import type { SimNotificationsResponse } from "@/lib/simNotifications";
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from "@/lib/simLobby";
 import type { LeagueCommandResponse, LeagueEnvelope, LeagueFreeAgentsResponse, LeagueHomeResponse, LeagueJoinResponse, LeagueLineupResponse, LeagueListResponse, LeagueOptions } from "./simLeagues";
+import { previewAnswer } from "@/lib/friendLeagues";
 import type { AgeCheckEnvelope, FriendCreateBody, FriendEnvelope, FriendOptions, FriendPreview, FriendReportBody, LearnProgressEnvelope } from "@/lib/friendLeagues";
 import { env } from "./env";
 import { recordServerOutcome } from "./serverReachability";
@@ -5611,8 +5612,7 @@ export const api = {
   previewFriendLeague: async (code: string): Promise<FriendPreview> => {
     try {
       const response = await fetch(`${env.apiBaseUrl}/v1/sim/friend-leagues/preview/${encodeURIComponent(code)}`);
-      const body = (await response.json()) as FriendPreview;
-      return body && typeof body === "object" && "ok" in body ? body : { ok: false, reason: "network" };
+      return previewAnswer(response.status, await response.json().catch(() => null));
     } catch {
       return { ok: false, reason: "network" };
     }
