@@ -5,6 +5,7 @@
 // Only what the server sends is shown. Ranks, the leaderboard and public profiles live in simLeagueRanks.ts.
 import { simGradeCompare, type SimGradeInput } from "./simGrade.ts";
 import type { FriendLeagueExtras } from "./simFriendLeague.ts";
+import type { TradeCounters } from "./simFriendTrades.ts";
 import type { LeagueResult } from "./simLeagueRanks.ts";
 import type { ReactionsBlock } from "./simReactions.ts";
 import { simHeadshotId, simSlotAccepts, simSlotLabels, type SimPos, type SimSlot } from "./simGame.ts";
@@ -17,6 +18,13 @@ export interface LeagueEnvelope {
   ok: boolean;
   reason: string;
   message?: string;
+}
+
+/** The one small rule change of a rank season (server owned, frozen into the league when it is made). A league without one sends none. */
+export interface LeagueTwist {
+  id: string;
+  name: string;
+  text: string;
 }
 
 export interface LeagueSummary {
@@ -42,6 +50,8 @@ export interface LeagueSummary {
   kind?: "friends";
   week_label?: string;
   paused?: boolean;
+  /** Ranked leagues only: this league's season twist, announced before anybody joins. Absent when the league has none. */
+  twist?: LeagueTwist | null;
 }
 
 export interface LeagueOptions extends LeagueEnvelope {
@@ -111,6 +121,7 @@ export interface LeagueDayInfo {
   paused?: boolean;
   /** How many teams make the playoffs (the server's number; never counted from seeds). */
   playoff_teams?: number;
+  twist?: LeagueTwist | null;
 }
 
 export interface LeagueTonight {
@@ -159,6 +170,8 @@ export interface LeagueHomeResponse extends LeagueEnvelope {
   result?: LeagueResult | null;
   /** Only on a friend league: host, settings in words and the change log. */
   friend?: FriendLeagueExtras;
+  /** Only on a friend league with trades between people on: offers to answer, offers out, trades waiting for the commissioner. */
+  trades?: TradeCounters;
   reactions?: ReactionsBlock;
 }
 
@@ -442,6 +455,17 @@ export function groupLeagues(mine: LeagueSummary[], open: LeagueSummary[]): Leag
   const past = mine.filter((l) => l.status === "complete" || l.status === "cancelled");
   const mineIds = new Set(mine.map((l) => l.id));
   return { current, past, open: open.filter((l) => !mineIds.has(l.id)) };
+}
+
+/** A twist worth drawing: both a name and a sentence. An old league whose twist this app does not know still shows what its row stored; none, nothing. */
+export function twistOf(t: LeagueTwist | null | undefined): LeagueTwist | null {
+  return t && typeof t.name === "string" && t.name && typeof t.text === "string" && t.text ? t : null;
+}
+
+/** One line for a join card or a rank page: "Superflex: One extra starting spot ...". Empty when there is no twist. */
+export function twistLine(t: LeagueTwist | null | undefined): string {
+  const found = twistOf(t);
+  return found ? `${found.name}: ${found.text}` : "";
 }
 
 export function summaryLine(l: LeagueSummary, nowMs: number): string {

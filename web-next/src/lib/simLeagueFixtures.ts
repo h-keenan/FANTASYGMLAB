@@ -10,7 +10,8 @@ import type {
   LeagueStanding,
   LeagueSummary,
 } from "./simLeagues";
-import type { BoardEntry, LeaderboardResponse, LeagueResultView, MyRankResponse, ProfileResponse, PublicProfile, RankInfo } from "./simLeagueRanks";
+import type { BoardEntry, LeaderboardResponse, LeagueResultView, MyRankResponse, ProfileResponse, PublicProfile, RankInfo, RankTwists } from "./simLeagueRanks";
+import type { LeagueTwist } from "./simLeagues";
 
 export const FIXTURE_NOW = Date.parse("2027-01-05T15:00:00Z");
 
@@ -21,6 +22,11 @@ export function leagueSummary(over: Partial<LeagueSummary> = {}): LeagueSummary 
     is_member: false, team_name: null, name_hidden: false, day: 0, next_due_at: "2027-01-10T01:00:00Z", ...over,
   };
 }
+
+/** A season twist as the server sends it (season 2 of the rotation), and the rank page's "this season and next" block. */
+export const superflexTwist: LeagueTwist = { id: "superflex", name: "Superflex", text: "One extra starting spot that a quarterback can fill, so quarterbacks matter more." };
+export const shortBenchTwist: LeagueTwist = { id: "short_bench", name: "Short bench", text: "Only 5 bench spots instead of 8, so every roster spot counts." };
+export const rankTwists: RankTwists = { this: superflexTwist, next: { id: "te_bonus", name: "Tight end bonus", text: "Tight ends score an extra half point for every catch.", starts_on: "2027-02-15" } };
 
 export const openList: LeagueListResponse = { ok: true, reason: "", leagues: [leagueSummary()] };
 export const emptyList: LeagueListResponse = { ok: true, reason: "", leagues: [] };

@@ -61,6 +61,7 @@ import {
   nextBoardPage,
   nextLeagueAction,
   pinnedYou,
+  nextTwistLine,
   placeLine,
   pointParts,
   profileDailyStats,
@@ -68,6 +69,7 @@ import {
   profileStats,
   rankFromLabel,
   rankToNextLine,
+  thisTwistLine,
   reportedProfile,
   resultRows,
   resultState,
@@ -117,6 +119,8 @@ export function SimRankCard() {
   const d = res.data;
   const rank = d.rank!;
   const place = placeLine(d.place);
+  const thisTwist = thisTwistLine(d.twists);
+  const nextTwist = nextTwistLine(d.twists);
   return (
     <>
       {res.refreshFailed ? <RefreshFailedStrip text={RANK_LOAD_ERROR} onRetry={res.reload} /> : null}
@@ -144,6 +148,12 @@ export function SimRankCard() {
           </div>
         </div>
         {d.has_rank && rank.step_ceiling !== null ? <div className="mt-3"><RankBar rank={rank} label="Progress to the next step" /></div> : null}
+        {thisTwist || nextTwist ? (
+          <div className="mt-3 flex flex-col gap-1" data-testid="rank-twists">
+            {thisTwist ? <p className="text-sm" style={muted}>{thisTwist}</p> : null}
+            {nextTwist ? <p className="text-sm" style={muted}>{nextTwist}</p> : null}
+          </div>
+        ) : null}
       </Surface>
     </>
   );

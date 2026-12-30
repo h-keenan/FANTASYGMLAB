@@ -12,6 +12,9 @@ export type DraftOrderMode = "lot" | "set";
 export interface LobbyRules {
   playoff_teams: { current: number; text: string; editable: boolean; choices: { id: number; text: string }[] };
   draft_order: { current: DraftOrderMode; text: string; order: string[]; editable: boolean; choices: { id: DraftOrderMode; text: string }[] };
+  /** Only when the server has trades between people on. */
+  trade_deadline?: { current: number | string; text: string; editable: boolean; choices: { id: number | string; text: string }[] };
+  trade_review?: { current: string; text: string; editable: boolean; choices: { id: string; text: string }[] };
   locked: boolean;
 }
 
@@ -19,6 +22,8 @@ export interface LobbyRules {
 export interface LeagueRules {
   playoff_teams: { current: number; text: string; locked: boolean };
   draft_order: { current: DraftOrderMode; text: string; locked: boolean };
+  trade_deadline?: { current: number | string; text: string; locked: boolean };
+  trade_review?: { current: string; text: string; locked: boolean };
 }
 
 export interface LobbyOpenSeat {
@@ -29,6 +34,8 @@ export interface LobbyOpenSeat {
 export interface LobbyRulesBody {
   playoff_teams?: number;
   draft_order?: { mode: "lot" } | { mode: "set"; order: string[] };
+  trade_deadline?: number | string;
+  trade_review?: string;
 }
 
 /** What a started lobby's view adds for somebody with the code. */
@@ -47,6 +54,8 @@ export interface RefMember {
 
 export const RULES_PLAYOFF_LABEL = "Playoff teams";
 export const RULES_ORDER_LABEL = "Draft order";
+export const RULES_DEADLINE_LABEL = "Trade deadline";
+export const RULES_REVIEW_LABEL = "Trade review";
 export const RULES_ORDER_LOT = "By lot";
 export const RULES_ORDER_SET = "Set the order";
 export const RULES_ORDER_LOT_NOTE = "The order is drawn by lot when the league starts.";
@@ -79,15 +88,18 @@ export function seatReasonMessage(reason: string, message?: string): string {
 // ----------------------------------------------------------------------------------------------------------- reading
 
 /** The two rules as lines, for the settings summary (members see both). Empty when the server sent none. */
-export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order"> | LeagueRules | null | undefined, members?: RefMember[]): { key: string; label: string; text: string }[] {
+export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order" | "trade_deadline" | "trade_review"> | LeagueRules | null | undefined, members?: RefMember[]): { key: string; label: string; text: string }[] {
   if (!rules) return [];
   const order = rules.draft_order;
   const names = "order" in order ? orderNames(order.order, members) : [];
   const orderText = order.current === "set" && names.length ? `${order.text}: ${names.join(", ")}` : order.text;
-  return [
+  const lines = [
     { key: "playoff_teams", label: RULES_PLAYOFF_LABEL, text: rules.playoff_teams.text },
     { key: "draft_order", label: RULES_ORDER_LABEL, text: orderText },
   ];
+  if (rules.trade_deadline) lines.push({ key: "trade_deadline", label: RULES_DEADLINE_LABEL, text: rules.trade_deadline.text });
+  if (rules.trade_review) lines.push({ key: "trade_review", label: RULES_REVIEW_LABEL, text: rules.trade_review.text });
+  return lines;
 }
 
 function orderNames(order: string[], members?: RefMember[]): string[] {
@@ -119,7 +131,7 @@ export function refName(ref: string, members: RefMember[]): string {
 export function rulesBody(
   rules: LobbyRules | undefined,
   members: RefMember[],
-  picked: { playoff: number; mode: DraftOrderMode; order: string[] },
+  picked: { playoff: number; mode: DraftOrderMode; order: string[]; deadline?: number | string; review?: string },
   teamsChanged: boolean,
 ): LobbyRulesBody {
   const body: LobbyRulesBody = {};
@@ -132,6 +144,8 @@ export function rulesBody(
   } else if (rules.draft_order.current !== "lot") {
     body.draft_order = { mode: "lot" };
   }
+  if (rules.trade_deadline && picked.deadline !== undefined && picked.deadline !== rules.trade_deadline.current) body.trade_deadline = picked.deadline;
+  if (rules.trade_review && picked.review !== undefined && picked.review !== rules.trade_review.current) body.trade_review = picked.review;
   return body;
 }
 

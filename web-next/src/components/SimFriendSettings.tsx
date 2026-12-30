@@ -55,6 +55,7 @@ import {
   type DraftOrderMode,
   type RefMember,
 } from "@/lib/simFriendRules";
+import { TRADES_DEADLINE_LABEL, TRADES_REVIEW_LABEL, deadlinePillLabel, reviewPillLabel } from "@/lib/simFriendTrades";
 import type { SimLobby } from "@/lib/simLobby";
 
 /**
@@ -287,9 +288,13 @@ export function FriendSettingsEditor({
   const [playoff, setPlayoff] = useState(rules?.playoff_teams.current ?? 0);
   const [mode, setMode] = useState<DraftOrderMode>(rules?.draft_order.current === "set" && canSetOrder ? "set" : "lot");
   const [order, setOrder] = useState(() => draftOrderStart(rules, refMembers));
+  const [deadline, setDeadline] = useState<number | string>(rules?.trade_deadline?.current ?? "");
+  const [review, setReview] = useState(rules?.trade_review?.current ?? "");
   const teamsChanged = teams !== lobby.teams;
+  const deadlineNote = rules?.trade_deadline?.choices.find((c) => c.id === deadline)?.text ?? "";
+  const reviewNote = rules?.trade_review?.choices.find((c) => c.id === review)?.text ?? "";
   const playoffNote = rules?.playoff_teams.choices.find((c) => c.id === playoff)?.text ?? "";
-  const body = { ...friendEditBody(options, lobby, values, teams, hours), ...rulesBody(rules, refMembers, { playoff, mode, order }, teamsChanged) };
+  const body = { ...friendEditBody(options, lobby, values, teams, hours), ...rulesBody(rules, refMembers, { playoff, mode, order, deadline, review }, teamsChanged) };
   const nothing = Object.keys(body).length === 0;
 
   const save = async () => {
@@ -341,6 +346,18 @@ export function FriendSettingsEditor({
             <PillRow ariaLabel={RULES_ORDER_LABEL} variant="fill" options={[{ label: RULES_ORDER_LOT, value: "lot" }, { label: RULES_ORDER_SET, value: "set" }]} active={mode} onSelect={(k) => setMode(k === "set" ? "set" : "lot")} />
             <p className="text-sm" style={muted}>{mode === "set" ? RULES_ORDER_SET_NOTE : RULES_ORDER_LOT_NOTE}</p>
             {mode === "set" ? <DraftOrderList order={order} members={refMembers} onMove={(i, step) => setOrder((cur) => moveRef(cur, i, step))} /> : null}
+          </SetupField>
+        ) : null}
+        {rules?.trade_deadline?.editable ? (
+          <SetupField label={TRADES_DEADLINE_LABEL}>
+            <PillRow ariaLabel={TRADES_DEADLINE_LABEL} variant="fill" options={rules.trade_deadline.choices.map((c) => ({ label: deadlinePillLabel(c.id), value: String(c.id) }))} active={String(deadline)} onSelect={(k) => setDeadline(rules.trade_deadline?.choices.find((c) => String(c.id) === k)?.id ?? k)} />
+            {deadlineNote ? <p className="text-sm" style={muted} data-testid="friend-note-trade_deadline">{deadlineNote}</p> : null}
+          </SetupField>
+        ) : null}
+        {rules?.trade_review?.editable ? (
+          <SetupField label={TRADES_REVIEW_LABEL}>
+            <PillRow ariaLabel={TRADES_REVIEW_LABEL} variant="fill" options={rules.trade_review.choices.map((c) => ({ label: reviewPillLabel(c.id), value: c.id }))} active={review} onSelect={setReview} />
+            {reviewNote ? <p className="text-sm" style={muted} data-testid="friend-note-trade_review">{reviewNote}</p> : null}
           </SetupField>
         ) : null}
         <FriendSettingsFields options={options} values={values} errors={errors} onChange={(k, v) => setValues((cur) => ({ ...cur, [k]: v }))} />

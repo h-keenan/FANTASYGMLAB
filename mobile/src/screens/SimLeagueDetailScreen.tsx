@@ -14,6 +14,7 @@ export default function SimLeagueDetailScreen({ navigation, route }: NativeStack
       onPlayers={() => navigation.navigate('SimLeaguePlayers', { id })}
       onOpenLeague={(next) => navigation.navigate('SimLeagueDetail', { id: next })}
       onCommissioner={() => navigation.navigate('SimLeagueCommissioner', { id })}
+      onTrades={() => navigation.navigate('SimLeagueTrades', { id })}
     />
   );
 }

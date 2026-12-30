@@ -10,10 +10,10 @@ import { Input } from "@/components/Input";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SkeletonCard } from "@/components/Skeleton";
-import { AiSeatMark, LeagueStandings, ReportNameSheet, muted } from "@/components/SimLeagueParts";
+import { AiSeatMark, LeagueStandings, ReportNameSheet, TwistLine, muted } from "@/components/SimLeagueParts";
 import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
 import { SimRankCard, SeasonResult } from "@/components/SimLeagueRanks";
-import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner } from "@/components/SimFriendLeagueParts";
+import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner, FriendTradesRow } from "@/components/SimFriendLeagueParts";
 import { ReactionRow, useReactions } from "@/components/SimReactions";
 import { SimTeamIdentity, SimTeamLogo } from "@/components/SimTeamIdentity";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
@@ -79,6 +79,7 @@ import {
   type LeagueSummary,
 } from "@/lib/simLeagues";
 import type { LeagueResult } from "@/lib/simLeagueRanks";
+import type { TradeCounters } from "@/lib/simFriendTrades";
 
 /**
  * Shared ("ranked") Fantasy Sim leagues: the home, then one league as a lobby, a league day or a final page. Mobile twin:
@@ -159,6 +160,7 @@ export function SimLeaguesHome() {
                     </div>
                     <span className="text-sm text-right" style={muted}>{seatsLine(week)}</span>
                   </div>
+                  <TwistLine twist={week.twist} />
                   <label className="flex flex-col gap-2 text-sm font-semibold">
                     Your team name
                     <Input value={name} maxLength={LEAGUE_TEAM_NAME_MAX} placeholder={LEAGUE_TEAM_NAME_HINT} autoComplete="off" onChange={(e) => setName(e.target.value)} />
@@ -245,7 +247,7 @@ export function SimLeagueDetail({ id }: { id: string }) {
   if (lobby && friend) return <Shell>{strip}<FriendDraftingView data={lobby} friend={friend} reload={res.reload} /></Shell>;
   if (lobby) return <Shell>{strip}<LobbyView id={id} data={lobby} cancelled={screen === "cancelled"} reload={res.reload} /></Shell>;
   const day = asDay(res.data);
-  if (day) return <Shell>{strip}{screen === "final" ? <FinalView id={id} day={day} friend={friend} result={res.data.result} reload={res.reload} /> : <DayView id={id} day={day} friend={friend} reload={res.reload} />}</Shell>;
+  if (day) return <Shell>{strip}{screen === "final" ? <FinalView id={id} day={day} friend={friend} trades={res.data.trades ?? null} result={res.data.result} reload={res.reload} /> : <DayView id={id} day={day} friend={friend} trades={res.data.trades ?? null} reload={res.reload} />}</Shell>;
   return <Shell><ErrorState compact message={LEAGUE_LOAD_ERROR} onRetry={res.reload} /></Shell>;
 }
 
@@ -347,6 +349,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
                     </div>
                     <span className="text-sm text-right" style={muted}>{mixLine({ people: lobby.people, ai_seats: lobby.ai_seats })}</span>
                   </div>
+                  <TwistLine twist={league.twist} />
                   <p className="text-sm" style={muted}>{LEAGUE_LOBBY_NOTE}</p>
                   {mine?.name_hidden ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{LEAGUE_NAME_HIDDEN_NOTE}</p> : null}
                 </div>
@@ -390,7 +393,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
   );
 }
 
-function DayView({ id, day, friend, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; reload: () => void }) {
+function DayView({ id, day, friend, trades, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; reload: () => void }) {
   const router = useRouter();
   const now = useNow();
   const toast = useLeagueToast();
@@ -420,6 +423,7 @@ function DayView({ id, day, friend, reload }: { id: string; day: LeagueDayRespon
       <div className="flex flex-wrap gap-2" data-testid="day-chips">
         {(mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? "accent" : "neutral"} />)}
       </div>
+      <TwistLine twist={day.league.twist} tagged />
       <DeskColumns
         sideSize="wide"
         main={
@@ -475,6 +479,7 @@ function DayView({ id, day, friend, reload }: { id: string; day: LeagueDayRespon
         }
         side={
           <>
+            {friend ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} /> : null}
             <SectionHeading note={standingsNote(day)}>Standings</SectionHeading>
             <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
             {friend ? <FriendLeagueInfo friend={friend} leagueId={id} /> : null}
@@ -488,7 +493,7 @@ function DayView({ id, day, friend, reload }: { id: string; day: LeagueDayRespon
   );
 }
 
-function FinalView({ id, day, friend, result, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; result: LeagueResult | null | undefined; reload: () => void }) {
+function FinalView({ id, day, friend, trades, result, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; result: LeagueResult | null | undefined; reload: () => void }) {
   const mates = friend !== null || isFriendLeague(day.league);
   const [reporting, setReporting] = useState(false);
   const champ = day.standings.find((r) => r.team_id === day.league.champion_team_id) ?? null;
@@ -511,6 +516,7 @@ function FinalView({ id, day, friend, result, reload }: { id: string; day: Leagu
               <ButtonLink href="/sim-leagues" variant="secondary" fullWidth>{mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE}</ButtonLink>
             </div>
           </Surface>
+          {friend ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} /> : null}
           {friend ? <FriendLeagueInfo friend={friend} leagueId={id} /> : null}
           </>
         }
