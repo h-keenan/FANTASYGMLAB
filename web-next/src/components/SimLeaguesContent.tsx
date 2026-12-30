@@ -14,6 +14,7 @@ import { AiSeatMark, LeagueStandings, ReportNameSheet, TwistLine, muted } from "
 import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
 import { SimRankCard, SeasonResult } from "@/components/SimLeagueRanks";
 import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner } from "@/components/SimFriendLeagueParts";
+import { ReactionRow, useReactions } from "@/components/SimReactions";
 import { SimTeamIdentity, SimTeamLogo } from "@/components/SimTeamIdentity";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { DeskColumns } from "@/components/ui/DeskColumns";
@@ -404,6 +405,8 @@ function DayView({ id, day, friend, reload }: { id: string; day: LeagueDayRespon
   const opp = day.tonight?.opponent ?? null;
   const you = day.you;
   const ai = you.mode === "autopilot";
+  const rx = useReactions(id, day.reactions, reload);
+  const lastWeek = day.last_result?.week ?? null;
 
   const takeBack = async () => {
     const out = await cmd.run({ kind: "check_in" }, day.league.week);
@@ -454,16 +457,20 @@ function DayView({ id, day, friend, reload }: { id: string; day: LeagueDayRespon
                 )}
                 <ButtonLink href={`/sim-leagues/${id}/lineup`} variant={ai ? "secondary" : "primary"} fullWidth>{LEAGUE_REVIEW_LINEUP}</ButtonLink>
                 {ai ? null : <ButtonLink href={`/sim-leagues/${id}/players`} variant="secondary" fullWidth>{LEAGUE_FIND_PLAYERS}</ButtonLink>}
+                {day.tonight?.kind === "game" && opp ? <ReactionRow rx={rx} week={day.league.week} when="before" opponent={opp.name} opponentIsPerson={opp.is_person} /> : null}
               </div>
             </Surface>
             {last ? (
               <Surface>
-                <div className="flex items-center gap-3" data-testid="last-night">
-                  <SimTeamLogo name={you.team_name ?? "Your team"} size="card" />
-                  <div className="min-w-0">
-                    <p className="text-base font-bold">{last.title}</p>
-                    <p className="text-sm" style={muted}>{last.note}</p>
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center gap-3" data-testid="last-night">
+                    <SimTeamLogo name={you.team_name ?? "Your team"} size="card" />
+                    <div className="min-w-0">
+                      <p className="text-base font-bold">{last.title}</p>
+                      <p className="text-sm" style={muted}>{last.note}</p>
+                    </div>
                   </div>
+                  <ReactionRow rx={rx} week={lastWeek} when="after" opponent={day.last_result?.you?.opponent ?? "your opponent"} opponentIsPerson />
                 </div>
               </Surface>
             ) : null}
