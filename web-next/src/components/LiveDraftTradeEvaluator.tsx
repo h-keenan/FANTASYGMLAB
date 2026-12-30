@@ -3,7 +3,7 @@
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { Button } from "@/components/Button";
 import { SectionHeading } from "@/components/SectionHeading";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { api, type LiveDraftPickOption, type LiveDraftPickRow } from "@/lib/api";
 import { ExchangeSide } from "@/components/TradeAssetExchange";
@@ -12,6 +12,8 @@ import { liveDraftAssetToTradeAsset, liveDraftDraftedPlayerOptions } from "@/lib
 import { ErrorState } from "@/components/ErrorState";
 import { SkeletonText } from "@/components/Skeleton";
 import { Collapse } from "@/components/ui/Presence";
+import { useLatestGate } from "@/lib/useLatestGate";
+import { splitStalePicks, stalePicksNotice } from "@/lib/liveDraftStalePicks";
 
 /**
  * Hypothetical mid-draft Trade Evaluator — the last of the 4 deferred
@@ -149,10 +151,13 @@ export function LiveDraftTradeEvaluator({
   const [sendPlayerIds, setSendPlayerIds] = useState<Set<string>>(new Set());
   const [receivePlayerIds, setReceivePlayerIds] = useState<Set<string>>(new Set());
 
-  const [evaluating, setEvaluating] = useState(false);
-  const [result, setResult] = useState<EvaluatorResult | null>(null);
+  // Which selection (see selectionKey) a request or an answer belongs to; one for another selection is never shown.
+  const [evaluatingKey, setEvaluatingKey] = useState<string | null>(null);
+  const [storedResult, setResult] = useState<(EvaluatorResult & { key: string }) | null>(null);
   const [evalError, setEvalError] = useState<string | null>(null);
-  const [staleKeys, setStaleKeys] = useState<string[]>([]);
+  // Picks that came off the trade because they were made while the panel was open.
+  const [droppedNotice, setDroppedNotice] = useState<string | null>(null);
+  const picksRef = useRef({ send: sendPickKeys, receive: receivePickKeys, labels: {} as Record<string, string> });
 
   useEffect(() => {
     if (!open) return;
@@ -161,6 +166,17 @@ export function LiveDraftTradeEvaluator({
       .getLiveDraftTradeEvaluatorOptions(leagueId, draftId)
       .then((response) => {
         if (cancelled) return;
+        // A pick made since the list was read cannot be traded: take it off both sides and say which.
+        const openKeys = new Set(response.pick_options.map((option) => option.pick_key));
+        const { send, receive, labels } = picksRef.current;
+        const gone = [...splitStalePicks(send, openKeys).removed, ...splitStalePicks(receive, openKeys).removed];
+        if (gone.length > 0) {
+          setSendPickKeys((prev) => splitStalePicks(prev, openKeys).kept);
+          setReceivePickKeys((prev) => splitStalePicks(prev, openKeys).kept);
+          setResult(null);
+          setEvalError(null);
+          setDroppedNotice(stalePicksNotice(gone.map((key) => labels[key] ?? key)));
+        }
         setPickOptions(response.pick_options);
         setOptionsError(null);
         setPickOptionsLoadedFor(draftId);
@@ -173,7 +189,7 @@ export function LiveDraftTradeEvaluator({
     return () => {
       cancelled = true;
     };
-  }, [open, leagueId, draftId, retryToken]);
+  }, [open, leagueId, draftId, retryToken, draftedRows.length]);
 
   const loadingOptions = open && pickOptionsLoadedFor !== draftId;
 
@@ -188,10 +204,34 @@ export function LiveDraftTradeEvaluator({
     return map;
   }, [pickOptions]);
 
+  // An answer only applies to the exact picks, players, draft and lens it was asked about: any change retires the outstanding
+  // request, so a slow answer for the old selection never lands under the new one.
+  const evalGate = useLatestGate();
+  const selectionKey = [
+    [...sendPickKeys].sort().join(","),
+    [...receivePickKeys].sort().join(","),
+    [...sendPlayerIds].sort().join(","),
+    [...receivePlayerIds].sort().join(","),
+    leagueId,
+    draftId,
+    lens,
+  ].join("|");
+  const evaluating = evaluatingKey === selectionKey;
+  const result = storedResult && storedResult.key === selectionKey ? storedResult : null;
+  useEffect(() => {
+    evalGate.cancel();
+  }, [evalGate, selectionKey]);
+
+  useEffect(() => {
+    picksRef.current = { send: sendPickKeys, receive: receivePickKeys, labels: pickLabelByKey };
+  }, [sendPickKeys, receivePickKeys, pickLabelByKey]);
+
   function clearVerdict() {
+    evalGate.cancel();
+    setEvaluatingKey(null);
     setResult(null);
     setEvalError(null);
-    setStaleKeys([]);
+    setDroppedNotice(null);
   }
 
   const overlap =
@@ -202,8 +242,10 @@ export function LiveDraftTradeEvaluator({
   const canEvaluate = sendHasAssets && receiveHasAssets && !overlap;
 
   async function evaluate() {
-    setEvaluating(true);
     clearVerdict();
+    const isCurrent = evalGate.begin();
+    const askedKey = selectionKey;
+    setEvaluatingKey(askedKey);
     try {
       const response = await api.postLiveDraftTradeEvaluator(leagueId, draftId, {
         sendPickKeys: [...sendPickKeys],
@@ -212,14 +254,22 @@ export function LiveDraftTradeEvaluator({
         receivePlayerIds: [...receivePlayerIds],
         lens,
       });
+      if (!isCurrent()) return;
       if (response.reason === "stale_picks") {
-        setStaleKeys(response.stale_pick_keys);
+        // Taken off the trade here, and the list is read again so the picks still open are the ones shown.
+        const stale = new Set(response.stale_pick_keys);
+        const keep = (selected: Set<string>) => new Set([...selected].filter((key) => !stale.has(key)));
+        setSendPickKeys(keep);
+        setReceivePickKeys(keep);
+        setDroppedNotice(stalePicksNotice(response.stale_pick_keys.map((key) => pickLabelByKey[key] ?? key)));
+        setRetryToken((n) => n + 1);
       } else if (response.reason === "assets_not_found") {
         setEvalError("One of the selected assets could not be resolved. Remove it and try again.");
       } else if (response.reason === "no_player_data") {
         setEvalError("Player data isn't available right now. Try again in a bit.");
       } else {
         setResult({
+          key: askedKey,
           send_assets: (response.send_assets ?? []).map(liveDraftAssetToTradeAsset),
           receive_assets: (response.receive_assets ?? []).map(liveDraftAssetToTradeAsset),
           delta: response.delta ?? 0,
@@ -229,9 +279,9 @@ export function LiveDraftTradeEvaluator({
         });
       }
     } catch (err) {
-      setEvalError(toUserErrorMessage(err, "Could not evaluate this trade."));
+      if (isCurrent()) setEvalError(toUserErrorMessage(err, "Could not evaluate this trade."));
     } finally {
-      setEvaluating(false);
+      setEvaluatingKey((now) => (now === askedKey ? null : now));
     }
   }
 
@@ -336,11 +386,9 @@ export function LiveDraftTradeEvaluator({
               {evaluating ? "Evaluating…" : "Evaluate Trade"}
             </Button>
 
-            {staleKeys.length > 0 ? (
-              <p role="alert" className="text-sm" style={{ color: "var(--color-danger)" }}>
-                These picks were just selected and can no longer be evaluated:{" "}
-                {staleKeys.map((key) => pickLabelByKey[key] ?? key).join(", ")}. Refresh the selections above and
-                re-submit.
+            {droppedNotice ? (
+              <p role="alert" className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+                {droppedNotice}
               </p>
             ) : null}
             {evalError ? (
