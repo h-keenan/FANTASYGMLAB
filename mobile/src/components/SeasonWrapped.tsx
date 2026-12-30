@@ -240,7 +240,7 @@ function CardBody({ card, colors, styles, onUnlock }: { card: WrappedCard; color
             {[1, Math.ceil(view.teams / 2), view.teams].map((r) => (
               <React.Fragment key={r}>
                 <Line x1={-6} x2={w + 6} y1={y(r)} y2={y(r)} stroke={colors.border} strokeDasharray="3 4" />
-                <SvgText x={-4} y={y(r) - 3} fontSize={9} fill={colors.textTertiary}>{r === 1 ? '1st' : `${r}th`}</SvgText>
+                <SvgText x={-4} y={y(r) - 3} fontSize={FS.caption} fill={colors.textTertiary}>{r === 1 ? '1st' : `${r}th`}</SvgText>
               </React.Fragment>
             ))}
             <Polyline points={pts} fill="none" stroke={colors.accent} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />

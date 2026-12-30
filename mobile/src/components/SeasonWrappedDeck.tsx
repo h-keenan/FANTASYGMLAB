@@ -496,7 +496,7 @@ function LuckSlide({ body, colors, styles }: { body: Body<'luck'>; colors: Theme
   );
 }
 
-const JOURNEY_BOX: ChartBox = { width: 360, height: 200, left: 56, right: 26, top: 22, bottom: 22 };
+const JOURNEY_BOX: ChartBox = { width: 340, height: 200, left: 56, right: 26, top: 22, bottom: 22 };
 
 function JourneySlide({ body, colors, styles }: { body: Body<'journey'>; colors: ThemeColors; styles: Styles }) {
   const p = useReveal();

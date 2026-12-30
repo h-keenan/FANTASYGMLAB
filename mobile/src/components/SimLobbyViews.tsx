@@ -17,6 +17,7 @@ import { SkeletonCard } from './Skeleton';
 import Tag from './Tag';
 import { ListRow, SegmentedControl, Surface } from './kit';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { closeOverlaysThen } from '../lib/afterOverlays';
 import { api } from '../lib/api';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { useOrbClearance } from '../lib/orbLayout';
@@ -237,7 +238,7 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
         </View>
         <AppText style={styles.body}>{lobbyPremiumNote()}</AppText>
         <AppText style={styles.strong}>{lobbyFreeSeasonLine(options)}</AppText>
-        {options.can_create ? null : <Button label="See Pro" variant="secondary" onPress={() => navigation.navigate('Paywall')} />}
+        {options.can_create ? null : <Button label="See Pro" variant="secondary" onPress={() => closeOverlaysThen(() => navigation.navigate('Paywall'))} />}
       </Surface>
       {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
       <Button label="Create league" loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onPress={() => void create()} />

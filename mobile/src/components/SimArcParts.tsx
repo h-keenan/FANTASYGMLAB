@@ -56,7 +56,7 @@ export function SimRaceChart({ model, height = 150, width = 340 }: { model: SimR
       {cutY != null ? (
         <>
           <Line x1={padX} x2={W - padX} y1={cutY} y2={cutY} stroke={colors.success} strokeWidth={1} strokeDasharray="5 4" opacity={0.7} />
-          <SvgText x={padX} y={cutY - 4} fontSize={9} fontWeight="800" fill={colors.success}>{`PLAYOFF CUT · TOP ${model.cutAfter}`}</SvgText>
+          <SvgText x={padX} y={cutY - 4} fontSize={FS.caption} fontWeight="800" fill={colors.success}>{`PLAYOFF CUT · TOP ${model.cutAfter}`}</SvgText>
         </>
       ) : null}
       {order.map((s) => {
@@ -73,12 +73,12 @@ export function SimRaceChart({ model, height = 150, width = 340 }: { model: SimR
       {model.peak && you ? (
         <>
           <Circle cx={x(model.peak.week)} cy={y(model.peak.rank)} r={5} fill={colors.premium} />
-          <SvgText x={Math.min(W - 40, Math.max(40, x(model.peak.week)))} y={y(model.peak.rank) - 9} textAnchor="middle" fontSize={9.5} fontWeight="800" fill={colors.premium}>{`Peak #${model.peak.rank}`}</SvgText>
+          <SvgText x={Math.min(W - 40, Math.max(40, x(model.peak.week)))} y={y(model.peak.rank) - 9} textAnchor="middle" fontSize={FS.caption} fontWeight="800" fill={colors.premium}>{`Peak #${model.peak.rank}`}</SvgText>
         </>
       ) : null}
       {last && you ? <Circle cx={x(last.week)} cy={y(last.rank)} r={6} fill={colors.background} stroke={roleColor('you', colors)} strokeWidth={3} /> : null}
       {model.weeks.map((w) => (
-        <SvgText key={w} x={x(w)} y={H + 10} textAnchor="middle" fontSize={9.5} fontWeight="700" fill={colors.textTertiary}>{String(w)}</SvgText>
+        <SvgText key={w} x={x(w)} y={H + 10} textAnchor="middle" fontSize={FS.caption} fontWeight="700" fill={colors.textTertiary}>{String(w)}</SvgText>
       ))}
     </Svg>
   );

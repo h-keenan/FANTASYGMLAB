@@ -173,7 +173,7 @@ test("the stacked and navigating pop-ups are held until their Modal reports; sim
   const wrapped: Record<string, number> = {
     "src/context/PlayerQuickViewContext.tsx": 1, // the player quick view (every real-league tap)
     "src/screens/GmGameScreen.tsx": 5, // Sim player, team, pick and "Sim to" sheets, and the week recap story
-    "src/components/SimGameTrades.tsx": 1, // Sim player sheet from the trade picker
+    "src/components/SimGameTrades.tsx": 2, // Sim player sheet from the trade picker, and the make-room sheet
   };
   for (const [file, count] of Object.entries(wrapped)) {
     assert.equal((readFileSync(file, "utf8").match(/<HoldWhileClosing>/g) ?? []).length, count, file);

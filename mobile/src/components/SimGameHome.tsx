@@ -128,7 +128,6 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
     let roster: SimGamePlayer[] = [];
     if (teamId) {
       claimLoading.current = true;
-      ctx.notify('Loading your roster...', 'accent');
       try {
         roster = (await api.getSimGameTeam(gameId, teamId)).players ?? [];
       } catch {
@@ -138,7 +137,6 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
       } finally {
         claimLoading.current = false;
       }
-      ctx.notify('');
     }
     setClaiming({ player, roster });
   }
