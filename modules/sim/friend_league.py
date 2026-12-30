@@ -14,8 +14,9 @@ How a start works (every step can be repeated, so a double tap, a second device 
    queue is empty or gone, AI GMs on their own taste. It happens at once and automatically; the engine has no live, pick-by-pick draft.
 
 The change log (``sim_league_changes``) is one append-only list per league, keyed by the lobby's id (which is also the league's), so it
-begins in the lobby and carries on in the league. Today it records settings changes and host changes; the commissioner tools to come
-(rename, week length, remove a member, pause, extend, trade deadline, waiver rules, playoff teams, transfer) write the same rows.
+begins in the lobby and carries on in the league. It records settings changes and host changes, and every commissioner tool
+(modules/sim/friend_commissioner.py: rename, week length, game time, extend, pause, remove a member, open a seat, transfer) writes its own line.
+The playoff field and the draft order are league rules set in the lobby (modules/sim/friend_rules.py) and fixed at the draft.
 """
 
 from __future__ import annotations

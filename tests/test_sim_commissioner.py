@@ -457,12 +457,10 @@ def test_the_tools_say_what_works_now_and_why_not():
     env.clock[0] = T0
     off = started()
     env2, _, lid2 = off
-    state = env2.store.get(lid2)
     env2.store.set_league(lid2, {"status": "complete", "next_due_at": None})
     done = home(env2, lid2)["friend"]["commissioner"]["tools"]
     assert done["pause"]["reason"] == "league_complete" and done["rename"]["available"] is True and done["remove_member"]["reason"] == "league_complete"
     assert post(env2, "host", lid2, "pause")["reason"] == "league_complete" and post(env2, "host", lid2, "rename", name="Done")["ok"]
-    assert state["status"] == "playing"
 
 
 def test_a_league_that_is_still_drafting_has_no_tools_yet():
@@ -473,3 +471,383 @@ def test_a_league_that_is_still_drafting_has_no_tools_yet():
     assert env.store.get(lid)["status"] == "open"
     assert post(env, "host", lid, "pause")["reason"] == "not_started" and post(env, "host", lid, "teams/1/remove")["reason"] == "not_started"
     assert "commissioner" not in home(env, lid)["friend"]
+
+
+# ------------------------------------------------------------- members and seats
+
+
+def free_tid(env, lid):
+    """A team no person runs (an AI GM has it from the start)."""
+
+    held = {str(m["tid"]) for m in env.store.members([lid])[lid] if m.get("tid")}
+    return next(t for t in core.get_snapshot(env.store, lid).tids if t not in held)
+
+
+def seat_map(env, lid, user="host"):
+    return {s["team_id"]: s for s in home(env, lid, user)["friend"]["commissioner"]["seats"]}
+
+
+def test_removing_a_manager_hands_the_team_to_an_ai_gm_and_they_cannot_come_back_unless_invited():
+    env, code, lid = started()
+    ann = tid_of(env, lid, "ann")
+    roster = list(state_of(env, lid).rosters[ann])
+    out = post(env, "host", lid, f"teams/{ann}/remove")
+    assert out["ok"] and out["barred"] and out["team_id"] == ann
+    assert env.store.members([lid])[lid][1]["user_id"] == "ann" and env.store.members([lid])[lid][1]["status"] == "removed"
+    state = state_of(env, lid)
+    assert state.seats[ann]["mode"] == "autopilot" and list(state.rosters[ann]) == roster  # the team stays as it is
+    assert home(env, lid, "ann")["reason"] == "league_not_found"  # to them it is gone, like a league that never existed
+    assert cmd(env, "ann", lid)["reason"] == "league_not_found"
+    for who in ("host", "ben"):
+        assert log(env, lid, who)[-1] == "The commissioner removed the manager of Ann FC. An AI GM runs it now."
+    assert seat_map(env, lid)[ann]["state"] == "ai" and seat_map(env, lid)[ann]["ai_running"]
+    assert post(env, "host", lid, f"teams/{ann}/remove")["reason"] == "seat_not_found"  # nobody left to remove: a second tap is harmless
+    # they cannot take the seat even when it is open
+    post(env, "host", lid, f"teams/{ann}/open")
+    again = env.client.post(f"/v1/sim/lobbies/{code}/join", json={}, headers=hdr("ann")).json()
+    assert again["ok"] is False and again["reason"] == "removed_from_league" and "invite you back" in again["message"]
+    assert tid_of(env, lid, "ben")  # the others are untouched
+    assert env.store.member(lid, "ann") is None
+    # the week plays with the AI GM on the team
+    env.clock[0] = due(env, lid)
+    assert run_pass(env, env.clock[0])["errors"] == []
+    # invited again: they may take the open seat
+    assert post(env, "host", lid, f"teams/{ann}/invite-back")["ok"]
+    assert log(env, lid)[-1] == "The commissioner invited the old manager of Ann FC back and opened the seat."
+    back = env.client.post(f"/v1/sim/lobbies/{code}/join", json={}, headers=hdr("ann")).json()
+    assert back["ok"] and tid_of(env, lid, "ann") == ann and state_of(env, lid).seats[ann]["mode"] == "human"
+
+
+def test_the_commissioner_cannot_remove_themself_or_a_team_nobody_runs():
+    env, code, lid = started()
+    me = tid_of(env, lid, "host")
+    out = post(env, "host", lid, f"teams/{me}/remove")
+    assert out["reason"] == "cannot_remove_self" and "Hand the commissioner role to someone" in out["message"]
+    assert post(env, "host", lid, f"teams/{free_tid(env, lid)}/remove")["reason"] == "seat_not_found"
+    assert post(env, "host", lid, "teams/99/remove")["reason"] == "seat_not_found"
+    assert env.store.member(lid, "host")["status"] == "active"
+
+
+def test_handing_a_seat_to_an_ai_gm_does_not_bar_the_person_and_they_can_take_an_open_seat_later():
+    env, code, lid = started()
+    ben = tid_of(env, lid, "ben")
+    assert post(env, "host", lid, f"teams/{ben}/hand-to-ai")["ok"]
+    assert log(env, lid)[-1] == "The commissioner handed Ben FC to an AI GM." and state_of(env, lid).seats[ben]["mode"] == "autopilot"
+    assert env.client.post(f"/v1/sim/lobbies/{code}/join", json={}, headers=hdr("ben")).json()["reason"] == "no_open_seats"
+    post(env, "host", lid, f"teams/{ben}/open")
+    back = env.client.post(f"/v1/sim/lobbies/{code}/join", json={}, headers=hdr("ben")).json()
+    assert back["ok"] and tid_of(env, lid, "ben") == ben and state_of(env, lid).seats[ben]["mode"] == "human"
+
+
+def test_a_new_person_joins_an_open_seat_with_the_code_and_takes_the_team_over_as_it_stands():
+    env, code, lid = started()
+    ann = tid_of(env, lid, "ann")
+    env.clock[0] = due(env, lid)
+    run_pass(env, env.clock[0])  # a week is played first, so the team has a record
+    before = state_of(env, lid)
+    roster, record = list(before.rosters[ann]), dict(before.stand[ann])
+    assert env.client.post(f"/v1/sim/lobbies/{code}/join", json={"team_name": "Cal FC"}, headers=hdr("cal")).json()["reason"] == "no_open_seats"
+    assert post(env, "host", lid, f"teams/{ann}/remove")["ok"]
+    assert post(env, "host", lid, f"teams/{ann}/open")["ok"] and post(env, "host", lid, f"teams/{ann}/open")["changed"] is False
+    assert log(env, lid)[-1] == "The commissioner opened Ann FC for a new manager."
+    peek = env.client.get(f"/v1/sim/lobbies/{code}", headers=hdr("cal")).json()["lobby"]
+    assert peek["seats_open"] == 1 and peek["open_seats"] == [{"team_id": ann, "team_name": "Ann FC"}] and peek["is_member"] is False and peek["league_id"] is None
+    out = env.client.post(f"/v1/sim/lobbies/{code}/join", json={"team_name": "Whatever"}, headers=hdr("cal")).json()
+    assert out["ok"] and out["lobby"]["is_member"] and out["lobby"]["league_id"] == lid and out["lobby"]["seats_open"] == 0
+    after = state_of(env, lid)
+    assert after.seats[ann]["mode"] == "human" and list(after.rosters[ann]) == roster and dict(after.stand[ann]) == record
+    assert tid_of(env, lid, "cal") == ann and env.store.member(lid, "cal")["team_name"] == "Ann FC"  # the team as it stands, name included
+    assert [m for m in env.store.members([lid])[lid] if m["user_id"] == "ann"][0]["tid"] is None  # the old manager no longer owns the team number
+    snap = core.get_snapshot(env.store, lid)
+    rebuilt = GameState(snap)
+    fold(snap, env.store.load_events(lid, 0), rebuilt)
+    assert rebuilt.digest() == after.digest()  # the takeover is in the log: the season replays the same
+    page = home(env, lid, "cal")
+    assert page["you"]["team_id"] == ann and page["you"]["mode"] == "human" and page["you"]["record"]["wins"] + page["you"]["record"]["losses"] + page["you"]["record"]["ties"] == 1
+    assert cmd(env, "cal", lid)["ok"]
+    assert seat_map(env, lid)[ann]["state"] == "person" and seat_map(env, lid, "cal")[ann]["is_you"] and not seat_map(env, lid)[ann]["is_you"]
+    assert log(env, lid)[-1] == "A new manager took over Ann FC."
+    assert lid in [l["id"] for l in env.client.get("/v1/sim/leagues/mine", headers=hdr("cal")).json()["leagues"]]
+    assert code in [l["code"] for l in env.client.get("/v1/sim/lobbies/mine", headers=hdr("cal")).json()["lobbies"]]
+    assert env.client.post(f"/v1/sim/lobbies/{code}/join", json={}, headers=hdr("cal")).json()["reason"] == "already_joined"
+    assert home(env, lid, "ann")["reason"] == "league_not_found"
+    env.clock[0] = due(env, lid)
+    assert run_pass(env, env.clock[0])["errors"] == [] and state_of(env, lid).week == 3
+
+
+def test_a_seat_no_person_ever_held_can_be_opened_and_filled_and_a_chosen_seat_is_honoured():
+    env, code, lid = started()
+    snap = core.get_snapshot(env.store, lid)
+    free = [t for t in snap.tids if t not in {tid_of(env, lid, u) for u in ("host", "ann", "ben")}]
+    a, b = free[0], free[1]
+    assert a not in state_of(env, lid).seats
+    for t in (a, b):
+        assert post(env, "host", lid, f"teams/{t}/open")["ok"]
+    assert seat_map(env, lid)[a]["state"] == "open" and home(env, lid)["friend"]["commissioner"]["tools"]["close_seat"]["teams"] == [a, b]
+    assert env.client.post(f"/v1/sim/lobbies/{code}/join", json={"seat": free[3]}, headers=hdr("cal")).json()["reason"] == "seat_taken"  # not an open seat
+    out = env.client.post(f"/v1/sim/lobbies/{code}/join", json={"seat": b}, headers=hdr("cal")).json()
+    assert out["ok"] and tid_of(env, lid, "cal") == b
+    assert state_of(env, lid).seats[b]["mode"] == "human"
+    out = env.client.post(f"/v1/sim/lobbies/{code}/join", json={}, headers=hdr("dan")).json()
+    assert out["ok"] and tid_of(env, lid, "dan") == a  # no choice: the lowest open seat
+    assert post(env, "host", lid, f"teams/{a}/open")["reason"] == "person_in_seat"
+    assert post(env, "host", lid, f"teams/{free[2]}/open")["ok"] and post(env, "host", lid, f"teams/{free[2]}/close")["ok"]
+    assert log(env, lid)[-1] == f"The commissioner closed {snap.team(free[2]).name}. An AI GM keeps it."
+    assert env.client.post(f"/v1/sim/lobbies/{code}/join", json={}, headers=hdr("eve")).json()["reason"] == "no_open_seats"
+    env.clock[0] = due(env, lid)
+    assert run_pass(env, env.clock[0])["errors"] == []
+
+
+def test_two_people_racing_for_one_open_seat_cannot_both_get_it():
+    env, code, lid = started()
+    ann = tid_of(env, lid, "ann")
+    post(env, "host", lid, f"teams/{ann}/remove")
+    post(env, "host", lid, f"teams/{ann}/open")
+    row = env.lobby.tables["sim_lobbies"][0]
+    results, gate = {}, threading.Barrier(2)
+
+    def go(user):
+        gate.wait()
+        results[user] = fc.take_open_seat(env.store, row, user, None, env.clock[0])
+
+    threads = [threading.Thread(target=go, args=(u,)) for u in ("cal", "dan")]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(r["ok"] for r in results.values()) == [False, True], results
+    loser = next(r for r in results.values() if not r["ok"])
+    assert loser["reason"] in ("seat_taken", "no_open_seats")
+    holders = [m for m in env.store.members([lid])[lid] if str(m.get("tid")) == ann and m["status"] == "active"]
+    assert len(holders) == 1
+    assert env.store.get(lid)["open_seats"] == [] and [e for e in state_of(env, lid).seats if e == ann]
+
+
+def test_the_database_itself_refuses_a_second_active_holder_of_a_seat():
+    env, code, lid = started()
+    ann = tid_of(env, lid, "ann")
+    twin = {"league_id": lid, "user_id": "intruder", "team_name": "X", "tid": ann, "status": "active", "draft_queue": [], "name_review": "none", "joined_at": iso(T0)}
+    assert env.store.add_member(twin) is False  # the unique index on (league, team) for active seats
+    assert env.store.add_member({**twin, "status": "left"}) is True  # somebody who left keeps a number without owning the seat
+    assert env.store.set_member_if(lid, "intruder", {"status": "left"}, {"status": "active"}) is False
+
+
+def test_a_seat_opened_while_a_replacement_joins_goes_to_the_replacement_and_never_to_two(monkeypatch):
+    env, code, lid = started()
+    ann = tid_of(env, lid, "ann")
+    post(env, "host", lid, f"teams/{ann}/remove")
+    row = env.lobby.tables["sim_lobbies"][0]
+    real = fc._set_open
+    taken = []
+
+    def open_then_somebody_joins(leagues, league_id, tid, *, add):
+        out = real(leagues, league_id, tid, add=add)
+        if add and not taken:
+            taken.append(fc.take_open_seat(leagues, row, "cal", None, env.clock[0]))  # the seat is listed and a person takes it in the same instant
+        return out
+
+    monkeypatch.setattr(fc, "_set_open", open_then_somebody_joins)
+    out = post(env, "host", lid, f"teams/{ann}/open")
+    assert taken[0]["ok"] and out["reason"] == "seat_taken"
+    assert tid_of(env, lid, "cal") == ann and env.store.get(lid)["open_seats"] == []  # no stale "open" flag is left on a seat with a person in it
+    monkeypatch.undo()
+    assert post(env, "host", lid, f"teams/{ann}/open")["reason"] == "person_in_seat"
+
+
+def test_removing_a_manager_on_game_night_lands_before_or_after_the_week_never_halfway(monkeypatch):
+    env, code, lid = started()
+    ann = tid_of(env, lid, "ann")
+    d0 = due(env, lid)
+    env.clock[0] = d0
+    real = core.run_week
+    fired = []
+
+    def week_with_a_removal(*a, **kw):
+        if not fired:
+            fired.append(1)
+            assert post(env, "host", lid, f"teams/{ann}/remove")["ok"]  # lands while the timer is about to play the week
+        return real(*a, **kw)
+
+    monkeypatch.setattr(core, "run_week", week_with_a_removal)
+    got = run_pass(env, d0)
+    assert got["errors"] == [] and got["ticked"][0]["result"] == "ran"
+    state = state_of(env, lid)
+    assert state.week == 2 and state.seats[ann]["mode"] == "autopilot" and env.store.get(lid)["tick_no"] == 1
+    assert len(env.store.ticks(lid)) == 1 and env.store.member(lid, "ann") is None
+    # the log alone rebuilds the same league: nothing hangs on the wall clock
+    snap = core.get_snapshot(env.store, lid)
+    rebuilt = GameState(snap)
+    fold(snap, env.store.load_events(lid, 0), rebuilt)
+    assert rebuilt.digest() == state.digest()
+
+
+def test_removing_a_manager_who_leaves_at_the_same_moment_is_one_change(monkeypatch):
+    env, code, lid = started()
+    ann = tid_of(env, lid, "ann")
+    assert leave(env, code, "ann")["ok"]
+    assert post(env, "host", lid, f"teams/{ann}/remove")["reason"] == "seat_not_found"  # already gone: no second line in the log
+    assert not any("removed the manager" in s for s in log(env, lid))
+    assert state_of(env, lid).seats[ann]["mode"] == "autopilot"
+
+
+def test_the_commissioner_role_passes_to_an_active_manager_and_the_old_host_loses_the_tools():
+    env, code, lid = started()
+    ann, host = tid_of(env, lid, "ann"), tid_of(env, lid, "host")
+    assert post(env, "host", lid, f"teams/{host}/make-commissioner")["reason"] == "cannot_transfer_self"
+    assert post(env, "host", lid, f"teams/{free_tid(env, lid)}/make-commissioner")["reason"] == "not_active_member"
+    out = post(env, "host", lid, f"teams/{ann}/make-commissioner")
+    assert out["ok"] and out["is_host"] is False and env.store.get(lid)["host_user_id"] == "ann"
+    assert [log(env, lid, w)[-1] for w in ("host", "ann", "ben")] == ["Ann FC is now the host."] * 3
+    assert post(env, "host", lid, "pause")["reason"] == "not_host" and post(env, "ann", lid, "pause")["ok"]
+    assert home(env, lid, "ann")["friend"]["is_host"] is True and home(env, lid)["friend"]["is_host"] is False and home(env, lid)["friend"]["commissioner"]["tools"] is None
+    assert post(env, "host", lid, f"teams/{ann}/make-commissioner")["reason"] == "not_host"  # two transfers: only the first wins
+
+
+def test_a_transfer_and_the_old_host_leaving_at_the_same_moment_leave_one_active_host(monkeypatch):
+    env, code, lid = started()
+    ann = tid_of(env, lid, "ann")
+    real = friend_league.settle_host
+
+    def transfer_lands_first(leagues, league, now, reason=friend_league.HOST_LEFT):
+        # the host's own leave has marked them gone but not yet passed the role: their transfer arrives right then
+        assert post(env, "host", lid, f"teams/{ann}/make-commissioner")["reason"] == "league_not_found"
+        return real(leagues, league, now, reason)
+
+    monkeypatch.setattr(friend_league, "settle_host", transfer_lands_first)
+    assert leave(env, code, "host")["ok"]
+    monkeypatch.undo()
+    host = env.store.get(lid)["host_user_id"]
+    assert host in ("ann", "ben") and env.store.member(lid, host)["status"] == "active"
+    # and the other order: the transfer first, then the old host leaves
+    env, code, lid = started()
+    assert post(env, "host", lid, f"teams/{tid_of(env, lid, 'ben')}/make-commissioner")["ok"]
+    assert leave(env, code, "host")["ok"] and env.store.get(lid)["host_user_id"] == "ben"
+
+
+def test_renaming_the_league_uses_the_name_filter_and_updates_the_lobby_too():
+    env, code, lid = started()
+    out = post(env, "host", lid, "rename", name="  Gridiron   Gang ")
+    assert out["ok"] and out["name"] == "Gridiron Gang" and env.store.get(lid)["name"] == "Gridiron Gang"
+    assert env.lobby.tables["sim_lobbies"][0]["name"] == "Gridiron Gang" and view(env, code, "ann")["lobby"]["name"] == "Gridiron Gang"
+    assert log(env, lid)[-1] == "The commissioner renamed the league from Sunday Scaries to Gridiron Gang." and post(env, "host", lid, "rename", name="Gridiron Gang")["changed"] is False
+    for bad in ("", "   ", "x" * 31, "nigger"):
+        assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/rename", json={"name": bad}, headers=hdr("host")).status_code == 422, bad
+    assert env.store.get(lid)["name"] == "Gridiron Gang"
+
+
+def test_a_commissioner_change_is_one_plain_line_every_member_reads_and_a_hidden_name_stays_hidden():
+    env, code, lid = started()
+    ann = tid_of(env, lid, "ann")
+    post(env, "host", lid, f"teams/{ann}/remove")
+    kinds = [r["kind"] for r in env.store.b.tables[CHANGES]]
+    assert kinds == ["member_removed"]
+    env.store.set_member(lid, "ann", {"name_review": "hidden"})  # reports hid her team name after the line was written
+    assert log(env, lid, "ben")[-1] == "The commissioner removed the manager of A manager. An AI GM runs it now."
+    row = env.store.b.tables[CHANGES][0]
+    assert row["actor_user_id"] == "host" and "user" not in json.dumps(home(env, lid, "ben")["friend"]["changes"])
+    for line in log(env, lid):
+        assert no_dashes(line)
+
+
+def test_every_answer_is_free_of_accounts_seeds_and_other_peoples_lineups():
+    env, code, lid = started()
+    ann = tid_of(env, lid, "ann")
+    post(env, "host", lid, f"teams/{ann}/remove")
+    post(env, "host", lid, f"teams/{ann}/open")
+    post(env, "host", lid, "pause")
+    for who in ("host", "ben"):
+        for obj in (home(env, lid, who), env.client.get(f"/v1/sim/lobbies/{code}", headers=hdr(who)).json(),
+                    post(env, "host", lid, "pause"), post(env, "host", lid, "resume")):
+            bad = set(keys_of(obj)) & (FORBIDDEN_KEYS | {"email", "user_ids", "host_rev", "seed"})
+            assert not bad, bad
+    page = json.dumps(home(env, lid, "ben")["friend"])
+    for secret in ("\"ann\"", "\"ben\"", "\"host\"", "draft_queue"):
+        assert secret not in page.replace('"host_team"', ""), secret
+
+
+def test_everything_is_refused_with_the_flag_off_and_a_started_lobby_is_not_joinable_as_before():
+    env, code, lid = started()
+    env.friend[0] = False
+    out = post(env, "host", lid, "pause")
+    assert out["ok"] is False and out["reason"] == "friend_leagues_unavailable"
+    assert env.store.get(lid)["paused_at"] is None
+    assert env.client.post(f"/v1/sim/lobbies/{code}/join", json={}, headers=hdr("cal")).json()["reason"] == "lobby_started"  # exactly as before the tools
+    assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/rename", json={"name": "X"}, headers=hdr("ben")).json()["reason"] == "friend_leagues_unavailable"
+
+
+def test_trades_between_people_and_waiver_rules_are_not_faked():
+    env, code, lid = started()
+    tools = home(env, lid)["friend"]["commissioner"]
+    assert not any("trade" in k or "waiver" in k for k in tools["tools"])
+    assert tools["not_available"]["trades"]["available"] is False and "Trades between people are not open yet" in tools["not_available"]["trades"]["message"]
+    assert tools["not_available"]["waivers"]["available"] is False and "worst record first" in tools["not_available"]["waivers"]["message"]
+    for path in ("trade-deadline", "trade-approval", "waivers", "playoff-teams", "draft-order", "settings"):
+        assert env.client.post(f"/v1/sim/leagues/{lid}/commissioner/{path}", json={}, headers=hdr("host")).status_code in (404, 405), path
+    ann, ben = tid_of(env, lid, "ann"), tid_of(env, lid, "ben")
+    offer = env.client.post(f"/v1/sim/leagues/{lid}/commands", json={"kind": "trade_offer", "command_id": "tradecmd1", "expected_week": 1, "partner": ben,
+                                                                     "give": ["x"], "get": ["y"]}, headers=hdr("ann")).json()
+    assert offer["reason"] == "people_trades_not_available" and ann != ben
+    assert env.store.get(lid)["settings"].keys() == {"scoring", "te_premium", "superflex", "wr_slots", "flex_type", "include_k", "include_def", "tiebreaker", "bench", "difficulty"}
+
+
+def test_scoring_and_lineup_settings_cannot_change_after_the_draft_by_any_route():
+    env, code, lid = started()
+    before = dict(env.store.get(lid)["settings"])
+    assert edit(env, code, settings={"scoring": "ppr"})["reason"] == "lobby_started"
+    assert edit(env, code, week_hours=24)["reason"] == "lobby_started" and edit(env, code, teams=10)["reason"] == "lobby_started"
+    assert env.store.get(lid)["settings"] == before and home(env, lid)["friend"]["settings"]["editable"] is False
+
+
+def test_account_deletion_never_breaks_the_commissioner_tools_for_the_others():
+    env, code, lid = started()
+    # the cascade: the host's account is gone (their seat row deleted, the league's host set to null)
+    env.store.remove_member(lid, "host")
+    env.store.set_league(lid, {"host_user_id": None})
+    assert friend_league.settle_hosts(env.store, T0) == 1
+    new = env.store.get(lid)["host_user_id"]
+    assert new in ("ann", "ben")
+    assert post(env, new, lid, "pause")["ok"] and post(env, new, lid, "resume")["ok"]
+    env.store.b.tables[CHANGES][0]["actor_user_id"] = None  # on delete set null: the line stays
+    assert any(c["by"] == "A former manager" or c["by"] is None for c in home(env, lid, new)["friend"]["changes"])
+    env.clock[0] = due(env, lid)
+    assert run_pass(env, env.clock[0])["errors"] == []
+
+
+def test_the_friend_block_carries_what_a_page_needs():
+    env, code, lid = started()
+    blk = home(env, lid, "ann")["friend"]
+    assert {"kind", "is_host", "host_team", "settings", "changes", "rules", "commissioner"} <= set(blk)
+    c = blk["commissioner"]
+    assert c["is_commissioner"] is False and c["available"] is True
+    assert len(c["seats"]) == 8 and sum(s["state"] == "person" for s in c["seats"]) == 3 and sum(s["is_you"] for s in c["seats"]) == 1
+    assert {s["team_id"] for s in c["seats"]} == set(core.get_snapshot(env.store, lid).tids)
+    assert set(c["seats"][0]) == {"team_id", "team_name", "state", "is_you", "is_host", "ai_running"}
+    assert c["clock"] == {"week_hours": 48, "week_label": "Standard", "game_time_utc": "12:00", "next_due_at": iso(T0 + 48 * H), "extended_hours": 0}
+    assert c["pause"] == {"paused": False, "since": None, "resumes_by": None, "max_hours": 168, "remaining_seconds": None}
+    assert sum(s["is_host"] for s in c["seats"]) == 1
+
+
+def test_without_the_commissioner_sql_the_tools_say_so_and_the_league_keeps_playing():
+    class OldColumns(InMemoryLeagueBackend):
+        DEFAULTS = {}  # a database that never got docs/supabase_sim_commissioner.sql: no host_rev, no pause columns
+
+    env = make_app(league_backend=OldColumns())
+    env, code, lid = started(env=env)
+    out = post(env, "host", lid, "pause")
+    assert out["reason"] == "commissioner_unavailable" and out["message"] == "Commissioner tools are not set up yet."
+    assert "host_rev" not in env.store.get(lid) and home(env, lid)["friend"]["commissioner"]["available"] is False and home(env, lid)["friend"]["commissioner"]["tools"] is None
+    env.clock[0] = due(env, lid)
+    got = run_pass(env, env.clock[0])
+    assert got["errors"] == [] and got["ticked"][0]["result"] == "ran" and due(env, lid) == T0 + 96 * H
+    assert env.client.post(f"/v1/sim/lobbies/{code}/join", json={}, headers=hdr("cal")).json()["reason"] == "lobby_started"
+
+
+def test_a_missing_change_log_table_stops_a_tool_before_it_changes_anything():
+    env, code, lid = started()
+    env.league.missing.add(CHANGES)
+    for path, body in (("pause", {}), ("week-length", {"week_hours": 72}), ("rename", {"name": "Nope"}), ("teams/1/remove", {})):
+        out = post(env, "host", lid, path, **body)
+        assert out["reason"] == "sim_storage_unavailable", (path, out)
+    row = env.store.get(lid)
+    assert row["paused_at"] is None and row["cadence_hours"] == 48 and row["name"] == "Sunday Scaries" and row["host_rev"] == 0
+    assert all(m["status"] == "active" for m in env.store.members([lid])[lid])

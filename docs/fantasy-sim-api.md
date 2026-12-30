@@ -1059,6 +1059,81 @@ Every route answers `{ok, reason, ...}`; a missing table answers `reason: "sim_s
 - `GET /leagues/{id}` for a friend league adds `friend` (`kind`, `is_host`, `host_team`, `settings`, `changes`) and `league.cadence_hours`,
   `league.week_label`. A non-member gets `league_not_found`, the same as for an id that does not exist.
 
+### Commissioner tools for friend leagues (`docs/supabase_sim_commissioner.sql`, never run anywhere yet)
+
+The commissioner is the league's host. Everything below is behind `SIM_FRIEND_SHARED_ENABLED` (off: every route answers `friend_leagues_unavailable`
+and a started lobby still answers `lobby_started` to a join). Ranked leagues are untouched: same draws, digests and answers (golden test
+`test_a_ranked_league_draws_digests_and_answers_are_exactly_what_they_were_before_the_commissioner_tools`). Code: `friend_commissioner.py` (tools),
+`friend_clock.py` (clock rules and the timer's side), `friend_rules.py` (rules fixed at the draft). Until the SQL is applied every tool answers
+`commissioner_unavailable` and friend leagues play exactly as before.
+
+**Routes** (`/v1/sim/leagues/{league_id}/commissioner/...`, all `POST`, body JSON, answers `{ok, reason, message?, ...}`; 422 for a malformed body):
+
+| Route | Body | Answer on success |
+| --- | --- | --- |
+| `rename` | `{name}` (the lobby name filter, 30 characters) | `{changed, name}` |
+| `week-length` | `{week_hours: 24\|48\|72}` | `{changed, week_hours, next_due_at, moved, note}` |
+| `game-time` | `{game_hour: 0..23}` (UTC, on the hour) | `{changed, game_time_utc, next_due_at, moved, note}` |
+| `extend` | `{hours: 24\|48, expected_next_due_at}` (required) | `{changed, next_due_at, extended_hours}` |
+| `pause` / `resume` | none | `{changed, paused, paused_at, resumes_by}` / `{changed, paused, next_due_at}` |
+| `teams/{team_id}/remove` | none | `{team_id, barred: true}` |
+| `teams/{team_id}/hand-to-ai` | none | `{team_id, barred: false}` |
+| `teams/{team_id}/open` / `close` | none | `{changed, team_id}` |
+| `teams/{team_id}/invite-back` | none | `{team_id}` |
+| `teams/{team_id}/make-commissioner` | none | `{team_id, is_host}` (false only if the new host left in the same instant) |
+
+Reasons: `league_not_found` (a stranger, and a person who left or was removed, get this for every route, the same as for an id that does not exist),
+`not_host`, `not_started` (still drafting), `league_complete`, `paused`, `not_paused`, `too_late` (the next game is inside its 5 minute cutoff),
+`busy` (a game is being played right now, or the row kept changing: nothing changed, retry), `stale` (the game time you were looking at is not the next
+game any more), `limit_reached` (48 hours is the most one game can be pushed back), `seat_not_found`, `cannot_remove_self`, `person_in_seat`,
+`not_active_member`, `cannot_transfer_self`, `commissioner_unavailable`, `friend_leagues_unavailable`, `sim_storage_unavailable` (the change log table is
+missing: checked before anything changes). Rename works in every state; every other tool needs a league that is playing.
+
+**Clock rules.** Nothing the simulation reads changes: a week plays the same whenever it runs.
+- Week length and game time apply from the next game not already inside its command cutoff (5 minutes before it). A game inside its cutoff does not move; the
+  change starts with the game after it (`note` says so). A week length change moves the next game by the difference (later is always fine). Anything that
+  would move a game EARLIER than members were told needs at least 24 hours between now and the new time; otherwise the game stays (week length) or goes to the
+  new hour on the following day (game time), and `note` says why.
+- `extend` pushes the next game back 24 or 48 hours, 48 in total for one game (the timer resets it). Send the `next_due_at` you are looking at as
+  `expected_next_due_at`: a double tap or a second device then answers `stale` instead of pushing twice.
+- `pause` freezes the clock exactly: the seconds left are stored, `next_due_at` becomes null, no game runs. Members can still set lineups and claims.
+  `resume` restarts it with exactly the stored seconds. A pause longer than 7 days ends by itself (the league timer, `friend_clock.resume_due`; a line is
+  logged). Week length, game time and extend answer `paused` while paused. Pause is refused (`busy`) while the timer holds the league.
+- Races: every clock write is one conditional update (the row's `host_rev`, the game it was read for, and "no timer lease"), and the timer's own write
+  after a week is conditional on `host_rev` too: a change that lands while a week is being played is used for the game after it.
+
+**People and seats.** Removing a person (`remove`: they cannot come back unless the commissioner uses `invite-back`) or `hand-to-ai` (they may take an open
+seat later) first updates their membership (`status` was still `active`), then writes a `seat_set autopilot` event to the league log, so a week being played
+replays or plays before it, never halfway. The team stays exactly as it is. `open` lists an AI-run team as open to a new person: they `POST /v1/sim/lobbies/{code}/join`
+(body `{seat?: team_id}`, the lowest open seat otherwise) and take the team over as it stands: roster, record and name. One insert or update decides who gets a
+seat (a unique index on active holders), so two people racing cannot both win (`seat_taken`, `no_open_seats`). `removed_from_league` answers a removed person.
+A replacement finds the league in `GET /leagues/mine` and `GET /lobbies/mine`. The lobby view of a started league gains `open_seats: [{team_id, team_name}]`,
+`seats_open`, `removed`, and each member's `team_id`.
+
+**Lobby rules (before the start only).** `POST /lobbies/{code}/settings` also takes `playoff_teams` (`4` or `6` for 8 teams; `4`, `6`, `8` for 10, 12 and 14;
+every one was played to a champion in tests) and `draft_order` (`{mode: "lot"}` or `{mode: "set", order: [every member ref, first pick first]}`). The lobby view
+gains `rules: {playoff_teams: {current, text, choices, editable}, draft_order: {current, text, order, choices, editable}, locked}` and each member a `ref`
+(opaque, one way hash of league and account). Changes are logged like other settings. A team count that no longer fits the playoff field resets it to that size's
+default and says so. People the order does not know (joined after it was set) go behind it, by lot. All of it, with scoring and lineup settings, is fixed at the draft:
+after the start `/settings` answers `lobby_started` and the `friend` block lists them as locked.
+
+**`GET /leagues/{id}` `friend` block** gains `rules` (`playoff_teams`, `draft_order`: current, text, `locked: true`) and `commissioner`:
+`{is_commissioner, available, seats: [{team_id, team_name, state: person|ai|open, is_you, is_host, ai_running}], clock: {week_hours, week_label, game_time_utc,
+next_due_at, extended_hours}, pause: {paused, since, resumes_by, max_hours, remaining_seconds}, tools, locked, not_available}`. `tools` is null unless you are the
+commissioner; then each of `rename, week_length, game_time, extend, pause, resume, remove_member, hand_to_ai, open_seat, close_seat, invite_back, transfer`
+is `{available, reason, message, ...current value and choices}` (`teams` lists the team ids a team tool can act on). `league.paused` and `league.game_time_utc`
+are in the league summary and home; `next_due_at` and `commands_close_at` are null while paused. No account ids, emails, seeds, lineups, queues or claims.
+
+**Change log lines** (`kind`, plain text in `payload.summary`, read by every member in `friend.changes` / `lobby.changes`): `league_renamed`, `week_length_changed`,
+`game_time_changed`, `game_pushed_back`, `league_paused`, `league_resumed`, `member_removed`, `seat_to_ai`, `seat_opened`, `seat_closed`, `member_invited_back`,
+`seat_filled`, and the existing `host_changed` (reason `transferred`). A line that names a team stores its id and is filled in at read time, so a name hidden later stays hidden.
+
+**What the engine cannot do, so there is no setting for it.** Trades between two people: `trade_offer` to a person answers `people_trades_not_available`, so there is
+no trade deadline or approval to set and nothing is stored (building them needs a person-to-person offer, accept, decline and cancel flow in the league log with its
+own seq-gated events, a notification path, both rosters re-checked at accept time against lineups and the roster limit, and then a deadline week and an approval step as
+events; `snapshot.settings.trade_deadline_week` is frozen and today only governs AI trades). Waiver rules: the engine has one mode, worst record first, so nothing is offered.
+The playoff field and draft order cannot change after the draft: the schedule, bracket and draft are built from them.
+
 ## Daily Season (`SIM_DAILY_ENABLED`, default off; `docs/supabase_sim_daily.sql`)
 
 Once a UTC day everyone gets the same ready-made team, schedule, bot teams and rules and plays one full season (no draft). Off: the
