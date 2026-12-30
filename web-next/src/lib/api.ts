@@ -5634,6 +5634,8 @@ export const api = {
   getDaily: () => authorizedRequest<DailyTodayResponse>("/v1/sim/daily"),
   startDaily: (teamName: string) => authorizedRequest<DailyTodayResponse>("/v1/sim/daily/start", { method: "POST", jsonBody: teamName ? { team_name: teamName } : {} }),
   getDailyBoard: (which: DailyWhich, page = 1) => authorizedRequest<DailyBoardResponse>(`/v1/sim/daily/leaderboard?which=${which}&page=${page}`),
+  reportDailyName: (dayKey: string, publicId: string, reason: string) =>
+    authorizedRequest<LeagueEnvelope>("/v1/sim/daily/report-name", { method: "POST", jsonBody: { day_key: dayKey, public_id: publicId, reason } }),
   // The Gauntlet (modules/sim/gauntlet_views.py): a 404 means the feature is off, `gauntlet_unavailable` means its tables are missing. Writes are safe to repeat.
   getGauntlet: () => authorizedRequest<GauntletStateResponse>("/v1/sim/gauntlet"),
   enterGauntlet: (teamName: string) => authorizedRequest<GauntletEnterResponse>("/v1/sim/gauntlet/enter", { method: "POST", jsonBody: teamName ? { team_name: teamName } : {} }),

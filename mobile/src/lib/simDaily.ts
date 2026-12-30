@@ -114,6 +114,8 @@ export interface DailyBoardResponse extends LeagueEnvelope {
   closes_at?: string;
   note?: string;
   scoring?: DailyScoring | null;
+  /** The reasons a team name can be reported for (the same list as in a league). */
+  report_reasons?: string[];
   rows?: DailyBoardRow[];
   page?: number;
   pages?: number;
@@ -166,6 +168,7 @@ export const DAILY_NOT_OPEN = { title: "The Daily Season is not open yet", subti
 const REASONS: Record<string, string> = {
   sim_busy: "Busy right now. Try again.",
   sim_storage_unavailable: "The Daily Season is not available yet.",
+  not_reportable: "That team name can not be reported.",
 };
 
 /** The plain message for an answer that was not ok. */
@@ -400,3 +403,10 @@ export function dailyEntryFor(today: DailyToday, gameId: string): { which: Daily
   if (y && y.you.game_id === gameId) return { which: "yesterday", day: y.day, you: y.you, scoring: y.scoring };
   return null;
 }
+
+/** A name on the board somebody else may report: another person, with an id to name them by, and not one that is already hidden. */
+export function canReportDailyRow(row: Pick<DailyBoardRow, "is_you" | "public_id" | "name_hidden">): boolean {
+  return !row.is_you && !!row.public_id && !row.name_hidden;
+}
+
+export const DAILY_REPORT_ERROR = "Could not send the report. Try again.";
