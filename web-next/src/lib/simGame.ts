@@ -784,6 +784,27 @@ export interface SimHistoryAsset {
 
 export type SimHistoryKind = "started" | "drafted" | "claimed" | "dropped" | "cut" | "traded" | "retired";
 
+const SIM_HISTORY_KIND_LABELS: Record<string, string> = {
+  started: "Started",
+  drafted: "Drafted",
+  claimed: "Claimed",
+  claim: "Claimed",
+  dropped: "Dropped",
+  drop: "Dropped",
+  cut: "Cut",
+  traded: "Traded",
+  trade: "Trade",
+  retired: "Retired",
+};
+
+/** Plain label for a history entry's kind ("claim" -> "Claimed"); an unknown kind is capitalised, never shown as a raw code. */
+export function simHistoryKindLabel(kind: string): string {
+  const known = SIM_HISTORY_KIND_LABELS[kind];
+  if (known) return known;
+  const spaced = kind.replace(/_/g, " ").trim();
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : "Move";
+}
+
 export interface SimHistoryEntry extends SimHistoryTeamRef {
   kind: SimHistoryKind;
   season: number;

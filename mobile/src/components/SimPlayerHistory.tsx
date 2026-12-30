@@ -16,7 +16,7 @@ import { createSimStyles } from './SimGameParts';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
-import { simSeasonText, type SimPlayerHistoryResponse } from '../lib/simGame';
+import { simHistoryKindLabel, simSeasonText, type SimPlayerHistoryResponse } from '../lib/simGame';
 import { simDraftSlotText, simHistoryText, simWhenLabel } from '../lib/simHistory';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
@@ -100,7 +100,7 @@ export function SimPlayerHistory({ gameId, playerId }: { gameId: string; playerI
               <AccentCard key={i} accent={colors.borderStrong} compact>
                 <View style={common.row}>
                   <ToneBadge label={simWhenLabel(e)} color={colors.textSecondary} size="xs" />
-                  <ToneBadge label={e.kind} color={colors.premium} size="xs" />
+                  <ToneBadge label={simHistoryKindLabel(e.kind)} color={colors.premium} size="xs" />
                 </View>
                 <AppText style={common.body}>{simHistoryText(e)}</AppText>
               </AccentCard>

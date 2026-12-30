@@ -12,7 +12,7 @@ import { SimSectionTitle, createSimStyles } from './SimGameParts';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
-import { simPlayerAnatomyRef, simSeasonText, type SimTeamHistoryPick, type SimTeamHistoryResponse } from '../lib/simGame';
+import { simHistoryKindLabel, simPlayerAnatomyRef, simSeasonText, type SimTeamHistoryPick, type SimTeamHistoryResponse } from '../lib/simGame';
 import { simDraftSlotText, simSeasonRecord, simTeamMoveText, simWhenLabel } from '../lib/simHistory';
 import CompactPlayerCard from './CompactPlayerCard';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
@@ -139,7 +139,7 @@ export function SimTeamHistory({ gameId, teamId }: { gameId: string; teamId: str
             <AccentCard key={i} accent={colors.borderStrong} compact>
               <View style={common.row}>
                 <ToneBadge label={simWhenLabel(m)} color={colors.textSecondary} size="xs" />
-                <ToneBadge label={m.kind} color={colors.premium} size="xs" />
+                <ToneBadge label={simHistoryKindLabel(m.kind)} color={colors.premium} size="xs" />
               </View>
               <AppText style={common.body}>{simTeamMoveText(m)}</AppText>
             </AccentCard>
