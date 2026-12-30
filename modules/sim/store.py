@@ -60,7 +60,7 @@ TRANSIENT_CODES = frozenset({"timeout", "http_5xx", "unreachable"})
 
 
 BUSY_MESSAGE = "The simulator is busy. Try again in a moment."
-TRANSIENT_CODES = frozenset({"timeout", "http_5xx", "unreachable", "log_inconsistent"})
+BUSY_CODES = TRANSIENT_CODES | {"log_inconsistent"}  # a write may be retried on TRANSIENT_CODES only; a read answers "busy" on these too
 
 
 def raise_if_busy(exc: "SimStoreError") -> None:
@@ -69,7 +69,7 @@ def raise_if_busy(exc: "SimStoreError") -> None:
     The pages read ``sim_storage_unavailable`` as "this feature is switched off" (they hide, or say it is not open yet, and stop
     reading), which is right for tables that are missing and wrong for a timeout or a 5xx that is gone a second later."""
 
-    if getattr(exc, "code", "") in TRANSIENT_CODES:
+    if getattr(exc, "code", "") in BUSY_CODES:
         from fastapi import HTTPException
 
         raise HTTPException(status_code=503, detail=BUSY_MESSAGE, headers={"Retry-After": "5"}) from None
