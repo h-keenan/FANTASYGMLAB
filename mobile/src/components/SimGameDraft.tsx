@@ -343,6 +343,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   // Phones (concept A; web twin: SimGameDraft.tsx): the panel tabs live in the bottom pill. On the clock the chip is "Draft T. Okafor"
   // (the suggested pick); otherwise it is Auto draft. Tabs: Clock, Best, Queue, Recap.
   const onClockNow = Boolean(draft?.on_the_clock?.is_you) && draft?.status === 'in_progress';
+  // The first tab is the pick itself; a Daily draft has no pick clock, so it is not called one.
+  const clockTab = game.daily ? { label: 'Draft', glyph: 'draftCenter' as const } : { label: 'Clock', glyph: 'history' as const };
   const hintName = hint?.player.name?.trim() ?? '';
   const hintShort = hintName ? shortPlayerName(hintName) : '';
   const draftChip = onClockNow && hint && hintShort ? { key: 'draft', label: `Draft ${hintShort}`, busy: busy === 'pick', onPress: () => void pick(hint.player) } : null;
@@ -352,7 +354,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
           id: 'sim-draft',
           label: 'Draft panels',
           tabs: [
-            { key: 'clock', label: 'Clock', glyph: 'history' },
+            { key: 'clock', ...clockTab },
             { key: 'board', label: 'Best', glyph: 'players' },
             { key: 'queue', label: queue.ids.length ? `Queue ${queue.ids.length}` : 'Queue', glyph: 'queue' },
             { key: 'recap', label: 'Recap', glyph: 'recaps' },
@@ -588,7 +590,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       {pillOwnsTabs ? null : (
       <SegmentedTabBar<Panel>
         options={[
-          { key: 'clock', label: 'Clock', glyph: 'history' },
+          { key: 'clock', ...clockTab },
           { key: 'board', label: 'Best', glyph: 'players' },
           { key: 'queue', label: `Queue${queue.ids.length ? ` ${queue.ids.length}` : ''}`, glyph: 'queue' },
           { key: 'recap', label: 'Recap', glyph: 'recaps' },
