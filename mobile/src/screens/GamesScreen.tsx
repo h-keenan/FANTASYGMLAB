@@ -5,7 +5,7 @@ import { useLatestGate } from '../lib/useLatestGate';
 import { useValuationLens } from '../context/ValuationLensContext';
 import type { ValuationLens } from '../lib/api';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -457,7 +457,7 @@ function Pickem({ leagueId, colors, styles, navigation, refreshRef }: Shared) {
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} /> : null}
       <SectionHeading title={`Week ${week}`} caption={`${data.season ? `Season ${data.season}. ` : ''}Pick winners before the week starts. No money, just bragging rights.`} />
       <View style={styles.rowBetween}>
-        <Button label="Prev" variant="secondary" disabled={index <= 0 || loadingWeek} onPress={() => load(weeks[index - 1])} />
+        <Button label="Prev" variant="secondary" loading={loadingWeek} disabled={index <= 0 || loadingWeek} onPress={() => load(weeks[index - 1])} />
         <View style={styles.alignEnd}>
           <ToneBadge
             label={PICKEM_PHASE_LABEL[phase]}
@@ -468,11 +468,11 @@ function Pickem({ leagueId, colors, styles, navigation, refreshRef }: Shared) {
         <Button
           label="Next"
           variant="secondary"
+          loading={loadingWeek}
           disabled={index < 0 || index >= weeks.length - 1 || loadingWeek}
           onPress={() => load(weeks[index + 1])}
         />
       </View>
-      {loadingWeek ? <ActivityIndicator accessibilityLabel="Loading week" color={colors.accent} /> : null}
       {showRefreshFailedNote(error, true) && error ? (
         <PressableScale accessibilityRole="button" onPress={() => load(week)} style={styles.retryNote}>
           <AppText style={styles.muted}>{error} Tap to retry.</AppText>
@@ -500,7 +500,7 @@ function Pickem({ leagueId, colors, styles, navigation, refreshRef }: Shared) {
                     {/* team-tap-exempt: a pick'em choice, tapping selects the winner (picker rule), not a profile link */}
                     <TeamAvatar avatarId={team.avatar_url} name={team.team_name} size={28} />
                     <View style={styles.pickText}>
-                      <AppText style={styles.pickName} numberOfLines={2}>
+                      <AppText style={styles.pickName}>
                         {team.team_name}
                       </AppText>
                       {phase !== 'open' ? (
