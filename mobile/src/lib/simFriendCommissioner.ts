@@ -143,6 +143,8 @@ export const COMMISSIONER_WEEK_LABEL = "Save week length";
 export const COMMISSIONER_TIME_LABEL = "Save game time";
 export const COMMISSIONER_PAUSE_LABEL = "Pause the league";
 export const COMMISSIONER_RESUME_LABEL = "Resume the league";
+/** The server's own words for a tool the pause locks. */
+export const COMMISSIONER_REASONS_PAUSED = "The league is paused. Resume it first.";
 export const COMMISSIONER_KEEP = "Keep as it is";
 export const COMMISSIONER_YOUR_TEAM = "This is your team. To step down, make someone else commissioner first.";
 export const COMMISSIONER_NO_ACTIONS = "Nothing to do for this team right now.";
@@ -152,7 +154,7 @@ const REASON_TEXT: Record<string, string> = {
   not_host: "Only the commissioner can do that.",
   not_started: "The league is still drafting. This works once the season starts.",
   league_complete: "The season is over.",
-  paused: "The league is paused. Resume it first.",
+  paused: COMMISSIONER_REASONS_PAUSED,
   not_paused: "The league is not paused.",
   too_late: "The next game is about to run. Try again after it.",
   stale: COMMISSIONER_STALE,
@@ -286,7 +288,7 @@ export function pauseBudgetDays(p: Pick<CommissionerPause, "budget_hours">): num
 export function pauseValue(c: Pick<FriendCommissioner, "pause" | "tools">, locale?: string, timeZone?: string): string {
   if (c.pause.paused) {
     const ends = localDayTimeText(c.pause.resumes_by, locale, timeZone);
-    return ends ? `Paused. Starts again by ${ends}` : "Paused";
+    return `${ends ? `Paused. Starts again by ${ends}.` : "Paused."} Resume to change the clock.`;
   }
   const days = c.tools?.pause.days_left ?? c.pause.days_left;
   return `${trimDays(days)} of ${pauseBudgetDays(c.pause)} pause days left this season`;
@@ -303,19 +305,22 @@ export function commissionerRows(c: FriendCommissioner, nowMs: number, locale?: 
   const paused = c.pause.paused;
   const pauseTool = paused ? t.resume : t.pause;
   const next = nextGameText(c.clock.next_due_at, locale, timeZone);
-  return [
+  // While paused the top row says so once and is the way out; the rows it locks show only their value.
+  const locked = (message: string) => (paused && message === COMMISSIONER_REASONS_PAUSED ? "" : message);
+  const pauseRow: CommissionerRow = { key: "pause", title: paused ? COMMISSIONER_RESUME_LABEL : "Pause", value: pauseValue(c, locale, timeZone), available: pauseTool.available, message: pauseTool.message, mode: paused ? "resume" : "pause" };
+  const rows: CommissionerRow[] = [
     { key: "rename", title: "League name", value: t.rename.current, available: t.rename.available, message: t.rename.message },
-    { key: "week_length", title: "Week length", value: weekText(t.week_length.current, c.clock.week_label), available: t.week_length.available, message: t.week_length.message },
-    { key: "game_time", title: "Game time", value: gameTimeLocalText(t.game_time.current, nowMs, locale, timeZone), available: t.game_time.available, message: t.game_time.message },
+    { key: "week_length", title: "Week length", value: weekText(t.week_length.current, c.clock.week_label), available: t.week_length.available, message: locked(t.week_length.message) },
+    { key: "game_time", title: "Game time", value: gameTimeLocalText(t.game_time.current, nowMs, locale, timeZone), available: t.game_time.available, message: locked(t.game_time.message) },
     {
       key: "extend",
       title: "More time",
       value: next || (paused ? "No game time while paused" : "No game time yet"),
       available: t.extend.available,
-      message: t.extend.message,
+      message: locked(t.extend.message),
     },
-    { key: "pause", title: paused ? "Paused" : "Pause", value: pauseValue(c, locale, timeZone), available: pauseTool.available, message: pauseTool.message, mode: paused ? "resume" : "pause" },
   ];
+  return paused ? [pauseRow, ...rows] : [...rows, pauseRow];
 }
 
 /** The line a row shows: its value, and when the tool is not available, the server's reason after it. */

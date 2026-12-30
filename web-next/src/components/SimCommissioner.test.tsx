@@ -151,10 +151,10 @@ describe("the commissioner page", () => {
   it("a paused league keeps its rows, says why the clock tools wait, and offers Resume", async () => {
     await open(HOME_COMMISSIONER_PAUSED);
     expect(within(screen.getByTestId("commissioner-rows")).getAllByRole("button")).toHaveLength(2);
-    expect(row("week_length")).toHaveTextContent("The league is paused. Resume it first.");
-    expect(row("game_time")).toHaveTextContent("The league is paused. Resume it first.");
+    expect(within(screen.getByTestId("commissioner-rows")).getAllByRole("button")[0]).toHaveTextContent("Resume the league");
+    expect(screen.queryByText(/Resume it first/)).toBeNull(); // said once, on the row that fixes it
     expect(row("extend")).toHaveTextContent("No game time while paused");
-    expect(row("pause")).toHaveTextContent("Paused. Starts again by");
+    expect(row("pause")).toHaveTextContent(/Paused\. Starts again by .*Resume to change the clock\./);
     fireEvent.click(row("pause"));
     expect(dialog()).toHaveTextContent("Resuming now restarts the clock with the time that was left");
     apiMock.commissionerAction.mockResolvedValue(ok({ changed: true, paused: false, next_due_at: COMMISSIONER_NEXT_DUE }));

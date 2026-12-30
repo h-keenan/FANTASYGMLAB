@@ -52,13 +52,16 @@ T("the five rows carry the current value, and an unavailable tool keeps the serv
   EQ(rows[4].value, "14 of 14 pause days left this season");
   OK(rows.every((r) => r.available));
   const paused = commissionerRows(COMMISSIONER_PAUSED, NOW, L, TZ);
-  EQ(paused[1].available, false);
-  EQ(commissionerRowLine(paused[1]), "48 hours (Standard). The league is paused. Resume it first.");
-  EQ(paused[4].title, "Paused");
-  EQ(paused[4].mode, "resume");
-  EQ(paused[4].available, true);
-  OK(paused[4].value.startsWith("Paused. Starts again by "));
-  EQ(paused[3].value, "No game time while paused");
+  // Paused: the way out is the first row and says why once; the rows it locks stay closed and show only their value.
+  EQ(paused.map((r) => r.key), ["pause", "rename", "week_length", "game_time", "extend"]);
+  EQ(paused[0].title, "Resume the league");
+  EQ(paused[0].mode, "resume");
+  EQ(paused[0].available, true);
+  OK(paused[0].value.startsWith("Paused. Starts again by "));
+  OK(paused[0].value.endsWith("Resume to change the clock."));
+  EQ(paused.slice(2).map((r) => r.available), [false, false, false]);
+  EQ(commissionerRowLine(paused[2]), "48 hours (Standard)");
+  EQ(paused[4].value, "No game time while paused");
   const spent = commissionerRows(COMMISSIONER_PAUSE_SPENT, NOW, L, TZ);
   EQ(spent[4].available, false);
   EQ(spent[4].message, "This league has used all of its pause time for the season.");
