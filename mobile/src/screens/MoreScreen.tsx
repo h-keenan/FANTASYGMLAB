@@ -959,15 +959,18 @@ export default function MoreScreen({ navigation, route }: Props) {
             }}
             showDivider
           />
-          <SettingsRow
-            icon="pricetag-outline"
-            iconColor={colors.textSecondary}
-            label="Pricing on the web"
-            onPress={() => {
-              openExternal(PUBLIC_PAGES.pricing);
-            }}
-            showDivider
-          />
+          {/* Not on iPhone: Apple rejects apps that point people to buying outside the App Store. Plans are on the Paywall. */}
+          {Platform.OS === 'ios' ? null : (
+            <SettingsRow
+              icon="pricetag-outline"
+              iconColor={colors.textSecondary}
+              label="Pricing on the web"
+              onPress={() => {
+                openExternal(PUBLIC_PAGES.pricing);
+              }}
+              showDivider
+            />
+          )}
           <SettingsRow
             icon="help-buoy-outline"
             iconColor={colors.textSecondary}
