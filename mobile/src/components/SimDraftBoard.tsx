@@ -217,9 +217,13 @@ export function SimDraftBoard({
 
   const query = useMemo(() => simFilterQuery({ ...filter, status: 'available' }), [filter]);
 
+  // A new filter, sort, search or page shows the loading state (the old rows dim) instead of sitting there as if it had answered.
+  const lastQuery = useRef(query);
   useEffect(() => {
     const controller = new AbortController();
-    setState((s) => (s === 'error' ? 'loading' : s));
+    const changed = lastQuery.current !== query;
+    lastQuery.current = query;
+    setState((s) => (s === 'error' || changed ? 'loading' : s));
     api
       .getSimGamePlayers(gameId, query, controller.signal)
       .then((body) => {

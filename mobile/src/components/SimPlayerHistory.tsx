@@ -34,6 +34,9 @@ export function SimPlayerHistory({ gameId, playerId }: { gameId: string; playerI
 
   useEffect(() => {
     let cancelled = false;
+    // A different team or player starts clean: never the previous one's history under the new name.
+    setData(null);
+    setFailed(false);
     api.getSimPlayerHistory(gameId, playerId).then(
       (body) => {
         if (cancelled) return;
