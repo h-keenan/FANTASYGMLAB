@@ -256,3 +256,36 @@ def test_a_questionable_player_is_not_benched_by_the_automatic_lineup():
     store, lid, seen = _replay_to_week6("Questionable")
     s = state_now(store, lid)
     assert seen["pid"] not in s.real_out
+
+
+def test_two_leagues_in_different_weeks_each_get_their_own_weeks_injury_list(monkeypatch):
+    """A league that settled late is a week behind the others: it must not be judged by the next week's injury report."""
+
+    class Rows:
+        def select(self, table, **kw):
+            return [{"id": "a", "status": "playing", "real_season": SEASON, "current_week": 5}, {"id": "b", "status": "playing", "real_season": SEASON, "current_week": 6},
+                    {"id": "c", "status": "playing", "real_season": SEASON, "current_week": 6}], ""
+
+    class Source:
+        asked: list[int] = []
+
+        def games(self, season):
+            return [{"week": 5}, {"week": 6}]
+
+        def public_info(self, season, week):
+            self.asked.append(week)
+            return real_data.PublicInfo({}, {"player": f"week {week}"})
+
+    got = {}
+    monkeypatch.setattr(real_locks, "in_window", lambda games, week, now: True)
+    monkeypatch.setattr(real_locks, "recheck_league", lambda store, league, now, games, public: got.update({league["id"]: public.out["player"]}) or [])
+    out = real_locks.recheck_pass(type("S", (), {"b": Rows()})(), SUNDAY, Source())
+    assert out["errors"] == [] and got == {"a": "week 5", "b": "week 6", "c": "week 6"} and Source.asked == [5, 6]
+
+
+def test_the_refusal_names_the_team_he_is_on_now():
+    store, lid, snap, source = week6()
+    pid = next(iter(snap.players))
+    locks = real_locks.Locks(6, frozenset(), {}, now_team={pid: "NEW"}, opened_team={})
+    assert "(NEW)" in str(real_locks.locked_error(snap, [pid], "Not changed:", locks))
+    assert "(" not in real_locks._names(snap, [pid])  # with no team known for today, none is claimed

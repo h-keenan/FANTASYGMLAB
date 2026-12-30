@@ -121,13 +121,15 @@ def load(store: LeagueStore, league: Mapping[str, Any], week: int, now: datetime
 # ------------------------------------------------------------------ commands
 
 
-def _names(snap: GameSnapshot, pids: Sequence[str]) -> str:
-    return ", ".join(f"{snap.players[p].name} ({snap.players[p].nfl_team})" for p in pids)
+def _names(snap: GameSnapshot, pids: Sequence[str], locks: "Locks | None" = None) -> str:
+    """The players by name, with the NFL team each is on now when ``locks`` knows it (the snapshot's team can be an old one, so it is never shown)."""
+
+    return ", ".join(snap.players[p].name + (f" ({locks.teams_of(snap, p)[1]})" if locks is not None else "") for p in pids)
 
 
-def locked_error(snap: GameSnapshot, pids: Sequence[str], what: str) -> GameError:
+def locked_error(snap: GameSnapshot, pids: Sequence[str], what: str, locks: "Locks | None" = None) -> GameError:
     many = len(pids) > 1
-    return GameError("player_locked", f"{what} {_names(snap, pids)} {'have' if many else 'has'} a game that already started this week. "
+    return GameError("player_locked", f"{what} {_names(snap, pids, locks)} {'have' if many else 'has'} a game that already started this week. "
                      f"Players lock when their own game kicks off, and stay locked until the week settles.", players=list(pids))
 
 
@@ -174,7 +176,7 @@ def check_command(kind: str, locks: Locks, snap: GameSnapshot, state: GameState,
         return
     bad = [p for p in pids if locks.player_locked(snap, p)]
     if bad:
-        raise locked_error(snap, bad, what)
+        raise locked_error(snap, bad, what, locks)
 
 
 def trade_locked(store: LeagueStore, league: Mapping[str, Any], snap: GameSnapshot, state: GameState, pids: Sequence[str], now: datetime) -> list[str]:
@@ -313,7 +315,7 @@ def recheck_pass(store: LeagueStore, now: datetime, source: Any) -> dict[str, An
         raise SimStoreError(err)
     out: dict[str, Any] = {"changed": {}, "errors": []}
     schedule: dict[int, list[Mapping[str, Any]]] = {}
-    public: list[PublicInfo | None] = []
+    public: dict[tuple[int, int], PublicInfo | None] = {}  # one injury list per NFL week: a league that settles late can be a week behind
     for league in rows:
         if not is_real(league):
             continue
@@ -324,13 +326,13 @@ def recheck_pass(store: LeagueStore, now: datetime, source: Any) -> dict[str, An
             games = [g for g in schedule[season] if int(g["week"]) == week]
             if not games or not in_window(games, week, now):
                 continue
-            if not public:
+            if (season, week) not in public:
                 try:
                     info = getattr(source, "public_info", None)
-                    public.append(info(season, week) if info else None)
+                    public[season, week] = info(season, week) if info else None
                 except Exception:  # noqa: BLE001 - unreadable: the log's last known teams stay
-                    public.append(PublicInfo({}, {}, ok=False))
-            done = recheck_league(store, league, now, games, public[0])
+                    public[season, week] = PublicInfo({}, {}, ok=False)
+            done = recheck_league(store, league, now, games, public[season, week])
         except Exception as exc:  # noqa: BLE001 - the next minute looks again
             out["errors"].append({"league": str(league["id"]), "error": type(exc).__name__})
             continue
