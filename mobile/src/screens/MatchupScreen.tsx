@@ -1,6 +1,7 @@
 import { leaguePlatformName } from '../lib/leaguePlatform';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { matchupReasonMessage } from '../lib/notReadyPages';
+import { matchupNoDataMessage } from '../lib/notReadyCopy';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { CaveatChip, WeatherNoteLine } from '../components/CaveatChip';
 import { edgeCountsLine, imputedCaveat, lineupBasisLine, weatherNote } from '../lib/computedSurface';
@@ -115,7 +116,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Matchup'>;
 // Reasons that are specific to the matchup read; the link, empty roster and no player data reasons come from lib/notReadyMessages.ts.
 const matchupOnlyMessages = (platform: string): Record<string, string> => ({
   no_current_week: "This league hasn't started a week yet.",
-  no_matchup_data: `${platform} doesn't have matchups posted for this week yet.`,
+  no_matchup_data: matchupNoDataMessage(platform),
   roster_not_in_matchups: "Your roster isn't in this week's matchup list.",
   bye_week: "You're not paired against anyone this week.",
   opponent_roster_missing: "Couldn't load your opponent's roster right now. Try again in a bit.",

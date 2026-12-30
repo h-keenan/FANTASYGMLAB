@@ -934,7 +934,7 @@ export function MatchupContent({
         {leagueId ? <PageTabBar family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} /> : null}
         <MatchupHeader week={matchup.week} live={false} leagueName={leagueName} />
         <EmptyState
-          title={matchupReasonMessage(matchup.reason, matchup.playoff_bracket)}
+          title={matchupReasonMessage(matchup.reason, matchup.playoff_bracket, leaguePlatformName(leagueId))}
           subtitle={next.subtitle}
           actionLabel={matchupActionLabel(next.action)}
           onAction={onNext}

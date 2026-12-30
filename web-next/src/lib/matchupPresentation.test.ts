@@ -341,6 +341,8 @@ describe("matchup, trade hub and alerts not-ready copy shared with the app", () 
     expect(tradeHubReasonMessage("empty_roster")).toBe(copy.TRADE_HUB_EMPTY_ROSTER);
     expect(alertsReasonMessage("no_sleeper_username_linked")).toBe(copy.ALERTS_LINK_ACCOUNT);
     expect(alertsReasonMessage("sleeper_user_not_found")).toBe(copy.ALERTS_USER_NOT_FOUND);
-    for (const v of Object.values(copy)) expect(v).not.toMatch(/web app|—|…/);
+    expect(m("no_matchup_data")).toBe("Sleeper doesn't have matchups posted for this week yet.");
+    expect(m("no_matchup_data", undefined, "ESPN")).toBe("ESPN doesn't have matchups posted for this week yet.");
+    for (const v of Object.values(copy).filter((x) => typeof x === "string")) expect(v).not.toMatch(/web app|—|…/);
   });
 });
