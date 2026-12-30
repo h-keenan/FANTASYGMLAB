@@ -3,7 +3,7 @@ import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useFocusEffect } from '@react-navigation/native';
-import { onTradeOutcomeAnswered } from '../lib/tradeOutcomeEvents';
+import { onTradeOutcomeAnswered } from '../lib/tradeOutcomeAnswered';
 
 import TradeSummaryRow from '../components/TradeSummaryRow';
 import AppText from '../components/AppText';

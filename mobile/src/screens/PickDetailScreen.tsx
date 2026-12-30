@@ -114,7 +114,7 @@ function StatCell({ label, value, team }: { label: string; value: string | numbe
         // A fantasy team named here opens its team sheet (shared TeamNameLink); the name wraps, never cut off.
         <TeamNameLink leagueId={team.leagueId} leagueName={team.leagueName} rosterId={team.rosterId} name={value} textStyle={styles.statCellValue} />
       ) : (
-        <AppText style={styles.statCellValue} numberOfLines={2}>
+        <AppText style={styles.statCellValue}>
           {display}
         </AppText>
       )}

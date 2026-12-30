@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { emitTradeOutcomeAnswered } from '../lib/tradeOutcomeEvents';
+import { emitTradeOutcomeAnswered } from '../lib/tradeOutcomeAnswered';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import Button from './Button';
 import AppText from './AppText';

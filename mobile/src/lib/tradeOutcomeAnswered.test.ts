@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { emitTradeOutcomeAnswered, onTradeOutcomeAnswered } from './tradeOutcomeEvents.ts';
+import { emitTradeOutcomeAnswered, onTradeOutcomeAnswered } from './tradeOutcomeAnswered.ts';
 
 test('listeners hear an answer until they unsubscribe', () => {
   let heard = 0;
