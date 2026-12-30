@@ -352,6 +352,11 @@ export default function PlayerQuickViewSheet({
 
   const tierIdentity = resolvePlayerTier(scoped.tier, isDark);
   const helpCopy = useExperienceCopy();
+  const helpLines = playerQuickViewHelpLines(helpCopy, {
+    value: !isSim && (player.score ?? resolved?.value_score ?? null) != null,
+    overall: overallRating != null,
+    tier: Boolean(scoped.tier),
+  });
   const mismatch = tierOpportunityMismatchCaption(scoped.tier, scoped.opportunityLabel);
   const usageCaption = opportunityUsageCaption(scoped.opportunityLabel, model?.usage_trend ?? null);
   const ranks = isSim ? null : rankLine(position, scoped.overallRank, scoped.positionRank);
@@ -365,6 +370,7 @@ export default function PlayerQuickViewSheet({
   // Peek -> full animates the header (avatar, tiles) with a layout animation; nothing jumps. Peek height is computed from the
   // content (compact header + pill row + one content line, lib/playerAnatomy peekSheetHeight), with a 65% first-paint fallback = PEEK_MIN_FRAC (no jump).
   const setSnap = (next: SheetSnap) => {
+    if (next === snap) return; // nothing changes, nothing is armed
     if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
     LayoutAnimation.configureNext(LayoutAnimation.create(240, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity));
     setSnapRaw(next);
@@ -377,6 +383,8 @@ export default function PlayerQuickViewSheet({
 
   const pqvTabs = useTabs({
     id: 'pqv',
+    settled: !loading,
+    resetKey: player.player_id,
     tabs: orderPlayerSheetTabs([
     {
       key: 'overview',
@@ -521,16 +529,16 @@ export default function PlayerQuickViewSheet({
           </View>
           {/* Help mark and close sit on the name row at the sheet's right padding; no label row of their own. */}
           <View style={styles.topActions} pointerEvents="box-none">
-            <InfoMark
-              label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'}
-              beginnerOnly
-              lines={playerQuickViewHelpLines(helpCopy, {
-                value: !isSim && (player.score ?? resolved?.value_score ?? null) != null,
-                overall: overallRating != null,
-                tier: Boolean(scoped.tier),
-              })}
-            />
+            {helpLines.some(Boolean) && helpCopy.showsHelp ? (
+              <View style={styles.actionCell} pointerEvents="box-none">
+                <View style={styles.actionBacking} pointerEvents="none" />
+                <InfoMark label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'} beginnerOnly lines={helpLines} />
+              </View>
+            ) : null}
+            <View style={styles.actionCell} pointerEvents="box-none">
+              <View style={styles.actionBacking} pointerEvents="none" />
             <SheetCloseButton label="Close" onClose={onClose} />
+            </View>
           </View>
           <SheetScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <PlayerHero
@@ -622,7 +630,8 @@ export default function PlayerQuickViewSheet({
                 if (snap !== 'peek') return;
                 const { y, height } = e.nativeEvent.layout;
                 const next = Math.round(24 + y + height); // 24 = grip row above the scroller
-                setTabsBottom((cur) => (cur != null && Math.abs(cur - next) < 2 ? cur : next));
+                // Taken once, as the sheet opens: header content that arrives later (tags, injury, news) must not resize an open sheet.
+                setTabsBottom((cur) => cur ?? next);
               }}
             >{pqvTabs.bar}</View>
             {pqvTabs.panel}
@@ -697,6 +706,9 @@ function createStyles(colors: ThemeColors) {
     topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: layout.touchMin },
     // 22 = grip row (24) + content top (4) - 6: the 44pt targets centre on the name row (the header has no card around it).
     topActions: { position: 'absolute', top: 22, right: spacing.lg, zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    // The two buttons float over scrolling content: each gets the header button's round opaque backing (a 32 disc in its 44 cell), so text never shows through them.
+    actionCell: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+    actionBacking: { position: 'absolute', width: 32, height: 32, borderRadius: radii.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder },
     kicker: { flex: 1, fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
     closeButton: {
       width: 28,

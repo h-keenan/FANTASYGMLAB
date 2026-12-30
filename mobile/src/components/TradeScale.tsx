@@ -113,7 +113,11 @@ export default function TradeScale({
   const missing = tradeScaleMissing(give.length, get.length);
   const live = meter ?? fairnessMeter(sum(give), sum(get), mode, netValue);
   const shown: FairnessMeter = missing ? { position: 0.5, edge: 0, label: missing, description: missing, tone: 'muted' } : live;
-  const setTweak = (v: boolean) => { animateRowExpand(); setTweaking(v); };
+  const setTweak = (v: boolean) => {
+    if (v === tweaking) return; // nothing will change, so nothing may be armed (it would animate the next unrelated layout)
+    animateRowExpand();
+    setTweaking(v);
+  };
   return (
     <View style={styles.wrap} testID={testID} accessibilityLabel="Trade">
       <View style={styles.columns}>

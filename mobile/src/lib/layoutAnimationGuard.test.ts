@@ -30,3 +30,16 @@ test('no layout animation is armed from inside an effect', () => {
   }
   assert.deepEqual(bad, []);
 });
+
+// The same applies to a render that may be discarded: nothing arms a layout animation while rendering. The fairness marker glides with
+// Reanimated instead, and the remaining arming sites do it from an event handler only when the state really changes.
+test('the fairness marker is animated by Reanimated, not armed in render', () => {
+  const src = readFileSync(join(SRC, 'components/FairnessMeterRow.tsx'), 'utf8');
+  assert.ok(!/animateRowExpand|configureNext/.test(src));
+  assert.match(src, /useAnimatedStyle/);
+});
+
+test('arming sites skip a change that is not one', () => {
+  assert.match(readFileSync(join(SRC, 'components/TradeScale.tsx'), 'utf8'), /if \(v === tweaking\) return;/);
+  assert.match(readFileSync(join(SRC, 'components/PlayerQuickViewSheet.tsx'), 'utf8'), /if \(next === snap\) return;/);
+});

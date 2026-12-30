@@ -37,7 +37,7 @@ const sessionTabs = createMemoryTabStore();
  * surfaces that do not need it. The panel keeps the tallest height it has shown as its minimum, so switching to a
  * short tab never pulls the sheet up (no layout jump).
  */
-export function useTabs({ id, tabs, initial, onChange }: { id: string; tabs: readonly TabItem[]; initial?: string; onChange?: (key: string) => void }) {
+export function useTabs({ id, tabs, initial, onChange, settled = true, resetKey }: { id: string; tabs: readonly TabItem[]; initial?: string; onChange?: (key: string) => void; settled?: boolean; resetKey?: string }) {
   const keys = tabs.map((t) => t.key);
   const [active, setActive] = useState(() => resolveTab(readSavedTab(sessionTabs, id), keys, initial));
   const current = keys.includes(active) ? active : resolveTab(null, keys, initial);
@@ -46,6 +46,20 @@ export function useTabs({ id, tabs, initial, onChange }: { id: string; tabs: rea
   const slide = useRef(new Animated.Value(1)).current;
   const dir = useRef<-1 | 0 | 1>(0);
   const [minHeight, setMinHeight] = useState(0);
+  // The remembered height only counts loaded content of THIS subject: a loading placeholder's height, or the previous player's or
+  // team's, must not leave blank space under shorter real content.
+  const settledRef = useRef(settled);
+  settledRef.current = settled;
+  const lastKey = useRef(resetKey);
+  useEffect(() => {
+    if (lastKey.current === resetKey) return;
+    lastKey.current = resetKey;
+    setMinHeight(0);
+  }, [resetKey]);
+  useEffect(() => {
+    // Loading: forget any height; the loaded content's own layout is recorded once it settles.
+    if (!settled) setMinHeight(0);
+  }, [settled]);
 
   function select(key: string) {
     dir.current = tabDirection(keys, previous.current, key);
@@ -172,7 +186,7 @@ export function useTabs({ id, tabs, initial, onChange }: { id: string; tabs: rea
       onLayout={(e: LayoutChangeEvent) => {
         // Read the event NOW: React Native recycles it (nativeEvent becomes null) and a state updater can run later, during render.
         const { height: h } = e.nativeEvent.layout;
-        setMinHeight((prev) => nextPanelMinHeight(prev, h));
+        if (settledRef.current) setMinHeight((prev) => nextPanelMinHeight(prev, h));
       }}
       style={{
         gap: spacing.lg,
@@ -192,7 +206,7 @@ export function useTabs({ id, tabs, initial, onChange }: { id: string; tabs: rea
   return { bar, panel, active: current };
 }
 
-export default function Tabs(props: { id: string; tabs: readonly TabItem[]; initial?: string; onChange?: (key: string) => void }) {
+export default function Tabs(props: { id: string; tabs: readonly TabItem[]; initial?: string; onChange?: (key: string) => void; settled?: boolean; resetKey?: string }) {
   const { bar, panel } = useTabs(props);
   return (
     <View style={{ gap: spacing.md }}>

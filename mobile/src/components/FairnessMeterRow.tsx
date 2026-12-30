@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import AppText from './AppText';
-import { animateRowExpand } from './PlayerAccordionRow';
+import { MOTION_MS } from '../lib/motion';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { FactTone, FairnessMeter } from '../lib/playerAnatomy';
 import { spacing, type ThemeColors, FS } from '../theme';
@@ -25,20 +26,22 @@ export function toneColor(tone: FactTone, colors: ThemeColors): string {
 export default function FairnessMeterRow({ meter, accessibilityLabel }: { meter: FairnessMeter; accessibilityLabel?: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const last = useRef(meter.position);
-  // The layout animation must be armed BEFORE the commit that moves the marker (LayoutAnimation.configureNext applies to the next
-  // layout pass). Armed from an effect it ran after the marker had already jumped, and animated whatever unrelated layout changed next.
-  if (last.current !== meter.position) animateRowExpand();
+  // The marker glides on the UI thread (Reanimated), not with LayoutAnimation: nothing is armed for "the next layout", so nothing else can
+  // animate by accident and nothing depends on a render that may be discarded. Instant under Reduce Motion.
+  const reduced = useReducedMotion();
+  const pos = useSharedValue(meter.position);
   useEffect(() => {
-    last.current = meter.position;
-  }, [meter.position]);
+    pos.value = reduced ? meter.position : withTiming(meter.position, { duration: MOTION_MS.fast, easing: Easing.out(Easing.cubic) });
+  }, [meter.position, reduced, pos]);
+  const fillStyle = useAnimatedStyle(() => ({ left: `${Math.min(0.5, pos.value) * 100}%`, width: `${Math.abs(pos.value - 0.5) * 100}%` }));
+  const markerStyle = useAnimatedStyle(() => ({ left: `${pos.value * 100}%` }));
   const color = toneColor(meter.tone, colors);
   return (
     <View style={styles.meterRow} testID="fairness-meter">
       <View style={styles.track} accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel ?? meter.description}>
-        <View style={[styles.fill, { left: `${Math.min(50, meter.position * 100)}%`, width: `${Math.abs(meter.position - 0.5) * 100}%`, backgroundColor: color }]} testID="fairness-fill" />
+        <Animated.View style={[styles.fill, { backgroundColor: color }, fillStyle]} testID="fairness-fill" />
         <View style={styles.mid} />
-        <View style={[styles.marker, { left: `${meter.position * 100}%`, backgroundColor: color, borderColor: colors.surfaceSolid }]} testID="fairness-marker" />
+        <Animated.View style={[styles.marker, { backgroundColor: color, borderColor: colors.surfaceSolid }, markerStyle]} testID="fairness-marker" />
       </View>
       <AppText style={[styles.verdict, { color }]} testID="fairness-label" accessibilityLiveRegion="polite">{meter.label}</AppText>
     </View>

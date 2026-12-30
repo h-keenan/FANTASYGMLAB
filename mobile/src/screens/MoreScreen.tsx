@@ -558,7 +558,7 @@ export default function MoreScreen({ navigation, route }: Props) {
         {/* The assistant, the page menu and News used to sit on the bar / Home header; the Desk's bar has four tabs, so they are here. */}
         <Surface padding="none" style={[styles.groupCard, { marginTop: isGuest ? 0 : spacing.lg }]}>
           <SettingsRow icon="search-outline" iconColor={colors.accent} label="Search FantasyDesk" description="Find any page, player or tool" onPress={requestOrbSearch} showDivider />
-          <SettingsRow icon="grid-outline" iconColor={colors.accent} label="Menu and GM assistant" description="Every page, in one list" onPress={requestOrbMenu} showDivider />
+          <SettingsRow icon="grid-outline" iconColor={colors.accent} label="Menu and GM assistant" description="Every page, in one list" onPress={() => requestOrbMenu()} showDivider />
           <SettingsRow icon="newspaper-outline" iconColor={colors.accent} label="News" description="NFL news and your league's weekly recap" onPress={() => navigation.navigate('News')} showDivider={false} />
         </Surface>
 
