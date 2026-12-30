@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import AppText from './AppText';
@@ -161,6 +161,7 @@ function GradeCard({ result, teamName }: { result: LeagueResultView; teamName: s
           <GradeRing letter={result.grade.letter} />
           <View style={styles.flex}>
             <AppText style={styles.eyebrow}>Season grade</AppText>
+            {/* team-tap-exempt: a made-up Fantasy Sim team, it has no team sheet to open */}
             <AppText style={styles.cardTitle}>{teamName}</AppText>
             <AppText style={styles.body}>{resultSubtitle(result)}</AppText>
           </View>
@@ -261,29 +262,37 @@ export function SimLeagueLeaderboardView({ onOpenProfile }: { onOpenProfile: (pu
   const [items, setItems] = useState<BoardEntry[]>([]);
   const [meta, setMeta] = useState<LeaderboardResponse | null>(null);
   const [moreFailed, setMoreFailed] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const hasRows = useRef(false); // a failed pull keeps the rows on screen and says so, it never replaces them with an error page
   const [loadingMore, setLoadingMore] = useState(false);
 
   const fetchPage = useCallback(
     async (page: number, reset: boolean) => {
       const current = gate.begin();
+      const failed = (whole: boolean) => {
+        if (!whole) setMoreFailed(true);
+        else if (hasRows.current) setRefreshFailed(true);
+        else setPhase('error');
+      };
       try {
         const res = await api.getLeagueLeaderboard(scope, page, BOARD_PAGE_SIZE);
         if (!current()) return;
         if (leaguesUnavailable(res)) return setPhase('off');
         if (!res.ok) {
           setError(leagueReasonMessage(res.reason, res.message));
-          return reset ? setPhase('error') : setMoreFailed(true);
+          return failed(reset);
         }
         setItems((have) => (reset ? (res.entries ?? []) : mergeBoard(have, res.entries ?? [])));
         setMeta(res);
         setMoreFailed(false);
+        setRefreshFailed(false);
+        hasRows.current = true;
         setPhase('ready');
       } catch (e) {
         if (!current()) return;
         if (isLeaguesOff(e)) return setPhase('off');
         setError(simErrorText(e, BOARD_LOAD_ERROR));
-        if (reset) setPhase('error');
-        else setMoreFailed(true);
+        failed(reset);
       } finally {
         if (current()) setLoadingMore(false);
       }
@@ -293,6 +302,8 @@ export function SimLeagueLeaderboardView({ onOpenProfile }: { onOpenProfile: (pu
 
   // A new tab starts over: the old rows go at once so an answer for the other tab never sits under this one (the gate drops a late reply).
   useEffect(() => {
+    hasRows.current = false;
+    setRefreshFailed(false);
     setPhase('loading');
     setItems([]);
     setMeta(null);
@@ -309,7 +320,8 @@ export function SimLeagueLeaderboardView({ onOpenProfile }: { onOpenProfile: (pu
 
   if (phase === 'off') return <NotOpen />;
   const nextPage = meta ? nextBoardPage(meta) : null;
-  const pinned = pinnedYou(items, meta?.you);
+  // Your own place stays at the top unless you are on the first page, so it never jumps while more rows load.
+  const pinned = pinnedYou(items.slice(0, BOARD_PAGE_SIZE), meta?.you);
 
   return (
     <LeagueScroll onRefresh={() => void fetchPage(1, true)}>
@@ -323,7 +335,14 @@ export function SimLeagueLeaderboardView({ onOpenProfile }: { onOpenProfile: (pu
         <EmptyState icon="trophy-outline" title={BOARD_EMPTY.title} subtitle={BOARD_EMPTY.subtitle} />
       ) : (
         <>
-          <SectionHeading title={BOARD_TITLE} caption={meta ? boardNote(meta) : undefined} />
+          {refreshFailed ? <RefreshFailedStrip text={BOARD_LOAD_ERROR} onRetry={() => void fetchPage(1, true)} /> : null}
+          {pinned ? (
+            <>
+              <SectionHeading title="Your place" />
+              <Surface padding="none"><BoardRow entry={pinned} onOpen={onOpenProfile} /></Surface>
+            </>
+          ) : null}
+          {meta ? <SectionHeading title={boardNote(meta)} /> : null}
           <Surface padding="none">
             {items.map((e) => <BoardRow key={e.public_id ?? `place-${e.place}`} entry={e} onOpen={onOpenProfile} />)}
           </Surface>
@@ -333,12 +352,6 @@ export function SimLeagueLeaderboardView({ onOpenProfile }: { onOpenProfile: (pu
             <Button label="Show more" variant="ghost" loading={loadingMore} onPress={() => more(nextPage)} />
           )}
           <AppText style={[styles.body, styles.centerText]}>{BOARD_PEOPLE_ONLY}</AppText>
-          {pinned ? (
-            <>
-              <SectionHeading title="Your place" />
-              <Surface padding="none"><BoardRow entry={pinned} onOpen={onOpenProfile} /></Surface>
-            </>
-          ) : null}
         </>
       )}
     </LeagueScroll>
@@ -426,6 +439,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
           <View style={styles.row}>
             <SimTeamLogo name={profile.team_name} size="hero" />
             <View style={styles.flex}>
+              {/* team-tap-exempt: a made-up Fantasy Sim team, it has no team sheet to open */}
               <AppText style={styles.cardTitle}>{profile.team_name}</AppText>
               <AppText style={styles.body}>{[profile.rank.label, sinceText(profile.member_since)].filter(Boolean).join(' · ')}</AppText>
             </View>

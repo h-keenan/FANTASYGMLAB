@@ -183,6 +183,7 @@ function GradeCard({ result, teamName }: { result: LeagueResultView; teamName: s
           <GradeRing letter={result.grade.letter} />
           <div className="flex min-w-0 flex-col gap-1">
             <span className="text-label font-semibold" style={eyebrow}>Season grade</span>
+            {/* team-tap-exempt: a made-up Fantasy Sim team, it has no team sheet to open */}
             <h2 className="text-lg font-extrabold">{teamName}</h2>
             <p className="text-sm" style={muted}>{resultSubtitle(result)}</p>
           </div>
@@ -327,7 +328,8 @@ export function SimLeagueLeaderboard() {
 
   if (phase === "off") return <NotOpen />;
   const nextPage = meta ? nextBoardPage(meta) : null;
-  const pinned = pinnedYou(items, meta?.you);
+  // Your own place stays at the top unless you are on the first page, so it never jumps while more rows load.
+  const pinned = pinnedYou(items.slice(0, BOARD_PAGE_SIZE), meta?.you);
   const open = (e: BoardEntry) => e.public_id && router.push(profileHref(e.public_id));
 
   return (
@@ -344,7 +346,13 @@ export function SimLeagueLeaderboard() {
         <DeskColumns
           main={
             <>
-              <SectionHeading note={meta ? boardNote(meta) : undefined}>{BOARD_TITLE}</SectionHeading>
+              {pinned ? (
+                <>
+                  <SectionHeading>Your place</SectionHeading>
+                  <Surface padding="none"><BoardRow entry={pinned} onOpen={open} /></Surface>
+                </>
+              ) : null}
+              {meta ? <SectionHeading>{boardNote(meta)}</SectionHeading> : null}
               <Surface padding="none">
                 {items.map((e) => <BoardRow key={e.public_id ?? `place-${e.place}`} entry={e} onOpen={open} />)}
               </Surface>
@@ -356,14 +364,7 @@ export function SimLeagueLeaderboard() {
               <p className="text-center text-sm" style={muted}>{BOARD_PEOPLE_ONLY}</p>
             </>
           }
-          side={
-            pinned ? (
-              <>
-                <SectionHeading>Your place</SectionHeading>
-                <Surface padding="none"><BoardRow entry={pinned} onOpen={open} /></Surface>
-              </>
-            ) : null
-          }
+          side={null}
         />
       )}
     </Shell>
@@ -447,6 +448,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
               <div className="flex items-center gap-3">
                 <SimTeamLogo name={profile.team_name} size="hero" />
                 <div className="flex min-w-0 flex-1 flex-col">
+                  {/* team-tap-exempt: a made-up Fantasy Sim team, it has no team sheet to open */}
                   <h2 className="text-lg font-extrabold">{profile.team_name}</h2>
                   <p className="text-sm" style={muted}>{[profile.rank.label, sinceText(profile.member_since)].filter(Boolean).join(" · ")}</p>
                 </div>
