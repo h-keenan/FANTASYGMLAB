@@ -375,7 +375,11 @@ export function LandingAuthIsland() {
         message="We could not load your leagues. Check your connection and try again."
         onRetry={() => {
           skippedExistingSession.current = false;
-          savedLeaguesCheck.current = "idle";
+          // Back to "checking" in the same render that drops the strip: waiting for the effect to do it would paint one frame
+          // of the signed-out landing/connect content for a signed-in person.
+          savedLeaguesCheck.current = "pending";
+          setLandingPending(true);
+          setCheckingSavedLeagues(true);
           setSavedLeaguesFailed(false);
           setSavedLeaguesRetry((n) => n + 1);
         }}

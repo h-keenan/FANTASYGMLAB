@@ -18,9 +18,10 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/lib/api", () => ({ api: { getDevicePreferences: () => Promise.resolve({ last_league: null }) } }));
-vi.mock("@/components/OnboardingCards", () => ({ OnboardingCards: () => <div>OnboardingCards</div> }));
+const landingRenders = vi.fn();
+vi.mock("@/components/OnboardingCards", () => ({ OnboardingCards: () => { landingRenders(); return <div>OnboardingCards</div>; } }));
 vi.mock("@/components/ConnectModeTabs", () => ({ ConnectModeTabs: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
-vi.mock("@/components/SleeperImportForm", () => ({ SleeperImportForm: () => <div>SleeperImportForm</div> }));
+vi.mock("@/components/SleeperImportForm", () => ({ SleeperImportForm: () => { landingRenders(); return <div>SleeperImportForm</div>; } }));
 vi.mock("@/components/SignInForm", () => ({ SignInForm: () => <div>SignInForm</div> }));
 
 describe("LandingAuthIsland saved-leagues read", () => {
@@ -42,5 +43,19 @@ describe("LandingAuthIsland saved-leagues read", () => {
     expect(screen.queryByText("OnboardingCards")).toBeNull();
     fireEvent.click(retry);
     await waitFor(() => expect(replace).toHaveBeenCalled());
+  });
+
+  it("Retry never renders the signed-out landing content for a signed-in person, not even for one frame", async () => {
+    reads = [
+      { data: null, error: { message: "network down" } },
+      { data: [{ league_id: "L1", league_name: "Home" }], error: null },
+    ];
+    render(<LandingAuthIsland />);
+    const retry = await screen.findByRole("button", { name: /try again/i });
+    landingRenders.mockClear();
+    fireEvent.click(retry);
+    expect(landingRenders).not.toHaveBeenCalled();
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(landingRenders).not.toHaveBeenCalled();
   });
 });
