@@ -4,6 +4,7 @@ import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import { useNotice } from '../components/NoticeToast';
 import { useOpenExternal } from '../components/useOpenExternal';
 import { useDialog } from '../components/DialogHost';
+import { GUEST_SIGN_IN_EXISTING } from '../lib/guestSignOutCopy';
 import {
   ActivityIndicator,
   Platform,
@@ -474,6 +475,18 @@ export default function MoreScreen({ navigation, route }: Props) {
     navigation.navigate(screen, league);
   };
 
+  // A guest who already has an account elsewhere signs in to it: that ends this guest session, which cannot be recovered.
+  const onGuestSignInExisting = () => {
+    dialog.confirm({
+      title: GUEST_SIGN_IN_EXISTING.title,
+      message: GUEST_SIGN_IN_EXISTING.message,
+      actions: [
+        { text: GUEST_SIGN_IN_EXISTING.confirm, style: 'destructive', onPress: () => void signOut() },
+        { text: GUEST_SIGN_IN_EXISTING.cancel, style: 'cancel' },
+      ],
+    });
+  };
+
   const onDeleteAccount = () => {
     const storeCopy = storeSubscriptionCopy(Platform.OS);
     dialog.confirm({
@@ -572,14 +585,24 @@ export default function MoreScreen({ navigation, route }: Props) {
         <SectionHeading title="Account" topGap={16} />
         <Surface padding="none" style={styles.groupCard}>
           {isGuest ? (
-            <SettingsRow
-              icon="person-add-outline"
-              iconColor={colors.accent}
-              label="Create account"
-              description="Keep this league connected without re-entering Sleeper info"
-              onPress={() => setGuestUpgradeOpen(true)}
-              showDivider={false}
-            />
+            <>
+              <SettingsRow
+                icon="person-add-outline"
+                iconColor={colors.accent}
+                label="Create account"
+                description="Keep this league connected without re-entering Sleeper info"
+                onPress={() => setGuestUpgradeOpen(true)}
+                showDivider
+              />
+              <SettingsRow
+                icon="log-in-outline"
+                iconColor={colors.accent}
+                label={GUEST_SIGN_IN_EXISTING.row}
+                description={GUEST_SIGN_IN_EXISTING.rowDescription}
+                onPress={onGuestSignInExisting}
+                showDivider={false}
+              />
+            </>
           ) : (
             <>
               <SettingsRow
@@ -939,18 +962,17 @@ export default function MoreScreen({ navigation, route }: Props) {
 
         {/* Sign out is reachable from here as well as Home; Delete account is the one destructive row, always last. */}
         {isGuest ? null : (
-          <>
           <Surface padding="none" style={styles.signOutCard} testID="more-signout">
             <ConfirmInPlace variant="row" mode="tap-again" buttonVariant="ghost" label="Sign out" onConfirm={() => signOut()} />
           </Surface>
-          <GroupedList
-            testID="more-session"
-            items={[
-              { key: 'delete', label: deleting ? 'Deleting account' : 'Delete account', destructive: true, onPress: deleting ? undefined : onDeleteAccount },
-            ]}
-          />
-          </>
         )}
+        {/* Delete account works for a guest too: the deletion function acts on the signed-in user's own id, with or without an email. */}
+        <GroupedList
+          testID="more-session"
+          items={[
+            { key: 'delete', label: deleting ? 'Deleting account' : 'Delete account', destructive: true, onPress: deleting ? undefined : onDeleteAccount },
+          ]}
+        />
       </ScrollView>
       <ReportProblemSheet open={reporting} onClose={() => setReporting(false)} screen="more" />
 

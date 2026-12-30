@@ -107,6 +107,8 @@ import {
   type SleeperConnectError,
 } from '../lib/sleeperConnectErrors';
 import Button from '../components/Button';
+import { useDialog } from '../components/DialogHost';
+import { GUEST_SIGN_OUT } from '../lib/guestSignOutCopy';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { leagueCapMessage } from '../lib/leagueCap';
 import Input from '../components/Input';
@@ -133,6 +135,7 @@ export default function HomeScreen({ navigation, route }: Props) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { session, signOut } = useAuth();
+  const dialog = useDialog();
   const { showcaseMode } = useShowcaseMode();
   const { consumeFirstLeagueTeamStanceRouting } = useOnboarding();
   const [me, setMe] = useState<MeResponse['user'] | null>(null);
@@ -739,7 +742,26 @@ export default function HomeScreen({ navigation, route }: Props) {
                   </PressableScale>
                 ) : null}
               </View>
-              <ConfirmInPlace label="Sign out" buttonVariant="ghost" size="sm" onConfirm={() => signOut()} />
+              {session?.user.is_anonymous ? (
+                // A guest cannot get this account back after signing out: say so before it happens.
+                <Button
+                  label="Sign out"
+                  variant="ghost"
+                  size="sm"
+                  onPress={() =>
+                    dialog.confirm({
+                      title: GUEST_SIGN_OUT.title,
+                      message: GUEST_SIGN_OUT.message,
+                      actions: [
+                        { text: GUEST_SIGN_OUT.confirm, style: 'destructive', onPress: () => void signOut() },
+                        { text: GUEST_SIGN_OUT.cancel, style: 'cancel' },
+                      ],
+                    })
+                  }
+                />
+              ) : (
+                <ConfirmInPlace label="Sign out" buttonVariant="ghost" size="sm" onConfirm={() => signOut()} />
+              )}
             </GlassCard>
 
             {meError ? (
