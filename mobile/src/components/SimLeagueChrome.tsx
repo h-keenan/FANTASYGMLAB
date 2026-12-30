@@ -58,6 +58,23 @@ export function TwistLine({ twist, tagged = false }: { twist?: LeagueTwist | nul
   );
 }
 
+/** A dashed line across a list with a small label on it: the cut line of a Gauntlet pool table or night board ("Top 2 advance"). Web twin: CutLine in SimLeagueParts.tsx. */
+export function CutLine({ label, testID = 'cut-line' }: { label: string; testID?: string }) {
+  const styles = useLeagueStyles();
+  return (
+    <View accessible accessibilityLabel={label} testID={testID} style={styles.cutRow}>
+      <View style={styles.cutClip}><View style={styles.cutRule} /></View>
+      <Tag label={label} tone="accent" />
+    </View>
+  );
+}
+
+/** A row the reader owns: a soft accent wash so it is findable at a glance (the "You" text stays for screen readers). */
+export function YouWash({ on, children }: { on: boolean; children: React.ReactNode }) {
+  const styles = useLeagueStyles();
+  return on ? <View style={styles.youWash} testID="you-row">{children}</View> : <>{children}</>;
+}
+
 export function NotOpen() {
   return (
     <LeagueScroll>
@@ -99,5 +116,13 @@ function createStyles(colors: ThemeColors) {
     body: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
     warn: { fontSize: FS.bodySm, color: colors.warning, lineHeight: 20 },
     strong: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    ladder: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
+    ladderCell: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.xs },
+    cutRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingRight: spacing.md, paddingVertical: spacing.sm },
+    // iPhone draws dashes only when all four sides have one, so a two point box is clipped to its top edge.
+    cutClip: { flex: 1, height: 1, overflow: 'hidden' },
+    cutRule: { height: 2, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.accent },
+    centered: { alignSelf: 'center' },
+    youWash: { backgroundColor: colors.accentMuted },
   });
 }

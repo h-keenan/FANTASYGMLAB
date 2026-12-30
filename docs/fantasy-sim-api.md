@@ -1384,7 +1384,7 @@ day page (`SimLeaguesContent.tsx`, `SimLeagueViews.tsx`).
 
 ## The Gauntlet (`SIM_GAUNTLET_ENABLED`, default off; `docs/supabase_sim_gauntlet.sql`, NOT RUN anywhere yet)
 
-Server only; the pages come next. One giant FREE tournament per rank season (`league_ranks.season_of`): nothing is sold, there is no cash or prize
+The pages are built (web `/sim-gauntlet`, `/sim-gauntlet/night/N`; app screens `SimGauntlet`, `SimGauntletNight`; twin lib `lib/simGauntlet.ts`, fixtures `lib/simGauntletFixtures.ts`). One giant FREE tournament per rank season (`league_ranks.season_of`): nothing is sold, there is no cash or prize
 of value. The champion's reward is a stored result (a finish per person); badges come later and will read it through
 `gauntlet.yield_finished_result`. Code: `modules/sim/gauntlet_rules.py` (pure rules), `gauntlet.py` (worker, cuts, pool hooks),
 `gauntlet_store.py`, `gauntlet_views.py` (the answers), routes in `league_api.py`. No second league engine: every pool is a shared league.

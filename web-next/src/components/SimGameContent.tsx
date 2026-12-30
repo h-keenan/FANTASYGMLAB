@@ -28,6 +28,7 @@ import { simGameChrome } from "@/lib/simGameChrome";
 import { SimGameOrb } from "@/components/SimGameOrb";
 import { requestSimPlayerSearchFocus } from "@/lib/simSearchFocus";
 import { SimDailyCard } from "@/components/SimDaily";
+import { SimGauntletCard } from "@/components/SimGauntlet";
 import { SimHub } from "@/components/SimHub";
 import { Sheet } from "@/components/ui/Sheet";
 import { simAttachAchievements } from "@/lib/simAchievements";
@@ -725,6 +726,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         showFriends={lobbiesOn}
         showRanked={rankedOn}
         dailySlot={<SimDailyCard onOpenGame={(id) => void openGame(id)} />}
+        gauntletSlot={<SimGauntletCard />}
         onManage={() => { setManaging(true); document.getElementById("sim-saved-games")?.scrollIntoView?.({ behavior: motionSafeScrollBehavior(), block: "start" }); }}
         onOpen={(id) => void openGame(id)}
         onDelete={deleteSaved}

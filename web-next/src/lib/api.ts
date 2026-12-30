@@ -15,6 +15,7 @@ import type { WaiverLog } from "./simFriendWaivers";
 import type { ReactionsResponse } from "./simReactions";
 import type { BoardScope, LeaderboardResponse, MyRankResponse, ProfileResponse } from "./simLeagueRanks";
 import type { DailyBoardResponse, DailyTodayResponse, DailyWhich } from "./simDaily";
+import type { GauntletEnterResponse, GauntletLeaveResponse, GauntletNightResponse, GauntletResultsResponse, GauntletStateResponse } from "./simGauntlet";
 import { previewAnswer } from "@/lib/friendLeagues";
 import type { AgeCheckEnvelope, FriendCreateBody, FriendEnvelope, FriendOptions, FriendPreview, FriendReportBody, LearnProgressEnvelope } from "@/lib/friendLeagues";
 import { env } from "./env";
@@ -5633,6 +5634,12 @@ export const api = {
   getDaily: () => authorizedRequest<DailyTodayResponse>("/v1/sim/daily"),
   startDaily: (teamName: string) => authorizedRequest<DailyTodayResponse>("/v1/sim/daily/start", { method: "POST", jsonBody: teamName ? { team_name: teamName } : {} }),
   getDailyBoard: (which: DailyWhich, page = 1) => authorizedRequest<DailyBoardResponse>(`/v1/sim/daily/leaderboard?which=${which}&page=${page}`),
+  // The Gauntlet (modules/sim/gauntlet_views.py): a 404 means the feature is off, `gauntlet_unavailable` means its tables are missing. Writes are safe to repeat.
+  getGauntlet: () => authorizedRequest<GauntletStateResponse>("/v1/sim/gauntlet"),
+  enterGauntlet: (teamName: string) => authorizedRequest<GauntletEnterResponse>("/v1/sim/gauntlet/enter", { method: "POST", jsonBody: teamName ? { team_name: teamName } : {} }),
+  leaveGauntlet: () => authorizedRequest<GauntletLeaveResponse>("/v1/sim/gauntlet/leave", { method: "POST", jsonBody: {} }),
+  getGauntletNight: (night: number, page = 1, pageSize = 25) => authorizedRequest<GauntletNightResponse>(`/v1/sim/gauntlet/night/${night}?page=${page}&page_size=${pageSize}`),
+  getGauntletResults: () => authorizedRequest<GauntletResultsResponse>("/v1/sim/gauntlet/results"),
   getLeagueRank: () => authorizedRequest<MyRankResponse>("/v1/sim/leagues/rank"),
   getLeagueLeaderboard: (scope: BoardScope, page = 1, pageSize = 25) =>
     authorizedRequest<LeaderboardResponse>(`/v1/sim/leagues/leaderboard?scope=${scope}&page=${page}&page_size=${pageSize}`),

@@ -47,8 +47,8 @@ export interface LeagueSummary {
   name_hidden: boolean;
   day: number;
   next_due_at: string | null;
-  /** "friends" for a league made from a friend lobby; a ranked league has none of the three. */
-  kind?: "friends";
+  /** "friends" for a league made from a friend lobby, "gauntlet" for a pool of The Gauntlet; a ranked league has none of the three. */
+  kind?: "friends" | "gauntlet";
   week_label?: string;
   paused?: boolean;
   /** Ranked leagues only: this league's season twist, announced before anybody joins. Absent when the league has none. */
@@ -109,13 +109,13 @@ export interface LeagueDayInfo {
   season_days: number;
   day: number;
   week: number;
-  phase: "regular" | "playoffs" | "complete";
+  phase: "regular" | "playoffs" | "knockout" | "complete";
   game_time_utc: string;
   next_due_at: string | null;
   commands_close_at: string | null;
   champion: string | null;
   champion_team_id: string | null;
-  kind?: "friends";
+  kind?: "friends" | "gauntlet";
   cadence_hours?: number;
   week_label?: string;
   /** A friend league its commissioner paused: no game time (`next_due_at` is null) until it resumes. */
@@ -126,7 +126,7 @@ export interface LeagueDayInfo {
 }
 
 export interface LeagueTonight {
-  kind: "game" | "bye" | "eliminated";
+  kind: "game" | "bye" | "eliminated" | "knockout";
   opponent: { team_id: string; name: string; is_person: boolean } | null;
   home?: boolean;
 }
@@ -246,7 +246,7 @@ export function isLeaguesOff(error: unknown): boolean {
 
 /** True when an answer says the feature or its tables are not there: the page shows nothing to do and no error. */
 export function leaguesUnavailable(res: { ok?: boolean; reason?: string } | null | undefined): boolean {
-  return !!res && res.ok === false && res.reason === "sim_storage_unavailable";
+  return !!res && res.ok === false && (res.reason === "sim_storage_unavailable" || res.reason === "gauntlet_unavailable");
 }
 
 /** The hub shows the entry point only for a clean options answer. A 404 (flag off), missing tables or any failure hide it. */
@@ -384,8 +384,15 @@ export function dayLine(info: Pick<LeagueDayInfo, "day" | "season_days">): strin
   return `Day ${info.day} of ${info.season_days}`;
 }
 
+/** How many teams of a Gauntlet pool go on: the rows the server marked `in` (it is 2 today; never counted from seeds). */
+export function poolAdvanceCount(rows: Pick<LeagueStanding, "playoff_status">[]): number {
+  return rows.filter((r) => r.playoff_status === "in").length || 2;
+}
+
 /** What the table is about: how many teams go on while the regular season runs, else the phase. */
 export function standingsNote(day: Pick<LeagueDayResponse, "league" | "standings">): string {
+  // A Gauntlet pool never plays its own playoffs: the table is the pool stage and the server marks who goes on.
+  if (day.league.kind === "gauntlet") return `Top ${poolAdvanceCount(day.standings)} advance`;
   const real = day.league.playoff_teams;
   // A friend league only ever says the server's number; a ranked answer from an older server falls back to the seeds it lists.
   const seeded = typeof real === "number" && real > 0 ? real : day.league.kind === "friends" ? 0 : day.standings.filter((r) => r.playoff_seed !== null).length;
@@ -393,7 +400,7 @@ export function standingsNote(day: Pick<LeagueDayResponse, "league" | "standings
 }
 
 export function phaseLabel(phase: LeagueDayInfo["phase"]): string {
-  return phase === "playoffs" ? "Playoffs" : phase === "complete" ? "Season complete" : "Regular season";
+  return phase === "playoffs" ? "Playoffs" : phase === "knockout" ? "Knockout nights" : phase === "complete" ? "Season complete" : "Regular season";
 }
 
 export function ordinal(n: number): string {
@@ -415,6 +422,7 @@ export function tonightText(t: LeagueTonight | null): { title: string; note: str
   if (!t) return { title: "No game tonight", note: "" };
   if (t.kind === "bye") return { title: "Bye night", note: "Your team rests tonight." };
   if (t.kind === "eliminated") return { title: "Season over for your team", note: "You are out of the playoffs." };
+  if (t.kind === "knockout") return { title: "Knockout night", note: "Your lineup is scored against every pool tonight. The best scores go on." };
   return { title: t.opponent ? `${t.home ? "vs" : "at"} ${t.opponent.name}` : "Game night", note: "" };
 }
 
