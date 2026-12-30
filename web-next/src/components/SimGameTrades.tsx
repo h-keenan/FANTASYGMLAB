@@ -107,6 +107,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<"accept" | "decline" | null>(null);
   // Answered offers stay in the list a beat so the card can collapse into a "Trade completed" / "Declined" row (motion audit).
   const [resolved, setResolved] = useState<Record<string, SimResolvedOffer<SimInboxItem>>>({});
   const timers = useRef<number[]>([]);
@@ -158,8 +159,10 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
     }
     if (spots === 1) {
       setBusyId(item.id);
+      setBusyAction("accept");
       const lineup = await api.getSimLineup(gameId).catch(() => null);
       setBusyId(null);
+      setBusyAction(null);
       if (!lineup?.slots) {
         ctx.notify("Could not load your roster. Try again.", SIM_NEGATIVE_TONE);
         return;
@@ -174,6 +177,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
 
   async function respond(item: SimInboxItem, action: "accept" | "decline", room?: { make_room: string; make_room_to: SimMakeRoomTo }) {
     setBusyId(item.id);
+    setBusyAction(action);
     const at = Math.max(0, (items ?? []).findIndex((i) => i.id === item.id));
     const before = items;
     if (action === "decline") {
@@ -182,6 +186,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
     }
     const body = await call(() => api.respondSimInbox(gameId, item.id, action, room));
     setBusyId(null);
+    setBusyAction(null);
     if (body) {
       if (action === "accept") settleOffer(item, body.executed ? "accepted" : "declined", at);
       setItems(body.items ?? []);
@@ -234,7 +239,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
           items={shown}
           getKey={(item) => item.id}
           render={(item, index) => (
-            <OfferCard index={index} count={shown.length} item={item} ctx={ctx} me={me} partner={teams?.find((t) => t.team_id === item.from.team_id)} busy={busyId === item.id} canTrade={Boolean(ctx.game.can_trade)} roomSpots={spotsFor(item)} resolved={resolved[item.id]?.kind ?? null} onRespond={answer} onCounter={(o) => onCounterOffer(o.from.team_id, o.you_give.map((a) => a.id), o.you_get.map((a) => a.id))} />
+            <OfferCard index={index} count={shown.length} item={item} ctx={ctx} me={me} partner={teams?.find((t) => t.team_id === item.from.team_id)} busy={busyId === item.id} busyAction={busyId === item.id ? busyAction : null} canTrade={Boolean(ctx.game.can_trade)} roomSpots={spotsFor(item)} resolved={resolved[item.id]?.kind ?? null} onRespond={answer} onCounter={(o) => onCounterOffer(o.from.team_id, o.you_give.map((a) => a.id), o.you_get.map((a) => a.id))} />
           )}
         />
       </ul>
@@ -244,7 +249,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
 }
 
 /** One AI offer: the shared offer card (faces, chips, Accept / Decline); an answered offer collapses into its "Trade completed" / "Declined" row. */
-function OfferCard({ item, index, count, busy, canTrade, roomSpots, resolved, onRespond, onCounter, ctx, me, partner }: { item: SimInboxItem; index: number; count: number; busy: boolean; canTrade: boolean; roomSpots: number; resolved: "accepted" | "declined" | null; onRespond: (item: SimInboxItem, action: "accept" | "decline") => void; onCounter: (item: SimInboxItem) => void; ctx: SimCtx; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam }) {
+function OfferCard({ item, index, count, busy, busyAction, canTrade, roomSpots, resolved, onRespond, onCounter, ctx, me, partner }: { item: SimInboxItem; index: number; count: number; busy: boolean; busyAction: "accept" | "decline" | null; canTrade: boolean; roomSpots: number; resolved: "accepted" | "declined" | null; onRespond: (item: SimInboxItem, action: "accept" | "decline") => void; onCounter: (item: SimInboxItem) => void; ctx: SimCtx; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam }) {
   return (
     <div className="enter-rise" style={shouldAnimateList(count) ? { animationDelay: `${staggerDelay(index, count)}ms` } : undefined}>
       <PresenceSwap swapKey={resolved ?? "open"}>
@@ -253,7 +258,7 @@ function OfferCard({ item, index, count, busy, canTrade, roomSpots, resolved, on
           <TradeResolvedRow kind={resolved} label={resolved === "accepted" ? `Trade completed with ${item.from.name}` : `Declined ${item.from.name}'s offer`} />
         </AccentCard>
       ) : (
-        <SimOfferCard item={item} week={ctx.game.week} me={me} partner={partner} busy={busy} canTrade={canTrade} roomSpots={roomSpots} onRespond={onRespond} onCounter={onCounter} onOpenPlayer={ctx.openPlayer} />
+        <SimOfferCard item={item} week={ctx.game.week} me={me} partner={partner} busy={busy} busyAction={busyAction} canTrade={canTrade} roomSpots={roomSpots} onRespond={onRespond} onCounter={onCounter} onOpenPlayer={ctx.openPlayer} />
       )}
       </PresenceSwap>
     </div>

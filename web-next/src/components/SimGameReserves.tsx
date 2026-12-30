@@ -75,7 +75,9 @@ export function useSimRosterMoves({
   const reservesOn = Boolean(state.reserves?.enabled);
   const blocksOn = (ctx.game.settings.block_v ?? 0) >= 1;
 
-  async function reserveMove(player: SimGamePlayer, to: SimReserveMoveTo, room?: { id: string; to: SimMakeRoomTo }): Promise<boolean> {
+  async function reserveMove(player: SimGamePlayer, to: SimReserveMoveTo, room?: { id: string; to: SimMakeRoomTo }, afterPartial?: string): Promise<boolean> {
+    // `afterPartial` names the half of a swap that already happened, so a refusal of the other half says so plainly.
+    const say = (message: string) => (afterPartial ? `${afterPartial} ${message}` : message);
     setRefusal(null);
     try {
       const body = await api.moveSimPlayer(ctx.gameId, room ? { player_id: player.id, to, make_room: room.id, make_room_to: room.to } : { player_id: player.id, to });
@@ -84,18 +86,20 @@ export function useSimRosterMoves({
         onMoved(body, player, to);
         return true;
       }
-      if (gate.kind === "blocked") setRefusal({ id: player.id, message: simReserveReasonText(gate.reason, body.message) });
+      if (gate.kind === "blocked") setRefusal({ id: player.id, message: say(simReserveReasonText(gate.reason, body.message)) });
       else await ctx.call(async () => body); // paywall, conflict and busy go through the one shared call path
     } catch (error) {
       const status = (error as { status?: number } | null)?.status;
       if (status === 409 || status === 503 || status === 404) await ctx.call(async () => Promise.reject(error));
-      else setRefusal({ id: player.id, message: simErrorText(error, "Could not move him. Try again.") });
+      else setRefusal({ id: player.id, message: say(simErrorText(error, "Could not move this player. Try again.")) });
     }
     return false;
   }
 
   async function swapOnto(player: SimGamePlayer, other: SimGamePlayer) {
-    // Promote the taxi player first (that frees the taxi slot), then move him in.
+    // No single backend call does this: make_room only applies when the active roster is full, and a full taxi squad refuses the
+    // move-in until the taxi player has left. So promote the taxi player first (that frees the taxi slot), then move the other in.
+    // The first half is real and stays: the roster is refreshed from it, and a refusal of the second half says so.
     setRefusal(null);
     try {
       const freed = await api.moveSimPlayer(ctx.gameId, { player_id: other.id, to: "roster" });
@@ -108,11 +112,14 @@ export function useSimRosterMoves({
         await ctx.call(async () => freed);
         return;
       }
+      onMoved(freed, other, "roster");
     } catch {
-      setRefusal({ id: player.id, message: "Could not swap. Try again." });
+      // The reply may have been lost after the move landed, so reread the roster before saying anything.
+      ctx.bump();
+      setRefusal({ id: player.id, message: "Could not swap. Check your roster, then try again." });
       return;
     }
-    await reserveMove(player, "taxi");
+    await reserveMove(player, "taxi", undefined, `${other.name} is now on your active roster, but ${player.name} is not on the taxi squad yet.`);
   }
 
   async function toggleBlock(player: SimGamePlayer) {

@@ -108,6 +108,9 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
   const [picked, setPicked] = useState("");
   // A "Refresh forecast" that failed while a forecast is on screen: the forecast stays and the strip says so.
   const [refreshFailed, setRefreshFailed] = useState(false);
+  // The forecast on screen when "Change team" opened the picker, so Cancel can bring it straight back.
+  const resumePhase = useRef<Phase | null>(null);
+  const [canCancelPick, setCanCancelPick] = useState(false);
   const phaseRef = useRef(phase);
   useEffect(() => {
     phaseRef.current = phase;
@@ -190,10 +193,26 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
           leagueId={leagueId}
           onPick={(rosterId) => {
             userSet(choiceKey, rosterId);
+            resumePhase.current = null;
+            setCanCancelPick(false);
             setPhase({ kind: "loading" });
             setPicked(rosterId);
+            setAttempt((n) => n + 1); // the same team picked again still reads again
           }}
         />
+        {canCancelPick ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              const back = resumePhase.current;
+              resumePhase.current = null;
+              setCanCancelPick(false);
+              if (back) setPhase(back);
+            }}
+          >
+            Cancel
+          </Button>
+        ) : null}
       </Shell>
     );
   }
@@ -309,8 +328,9 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
         <Button
           variant="ghost"
           onClick={() => {
-            userRemove(choiceKey);
-            setPicked("");
+            // The saved team stays until a new one is chosen (the picker writes it); Cancel keeps it.
+            resumePhase.current = phase;
+            setCanCancelPick(true);
             setPhase({ kind: "pick" });
           }}
         >

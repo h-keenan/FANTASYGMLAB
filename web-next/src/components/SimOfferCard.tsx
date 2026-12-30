@@ -12,6 +12,7 @@ import { useId, useState } from "react";
 import { Collapse } from "@/components/ui/Presence";
 import { ExpandChevron } from "@/components/ui/ExpandHeader";
 import { simIsPick, simPickShortLabel, simPickViaLine, type SimGamePlayer, type SimInboxItem, type SimPickAsset, type SimTradeAsset } from "@/lib/simGame";
+import { simOfferButtonState } from "@/lib/simOfferButtons";
 import { simFaceMeta, simOfferChips, simOfferExpiry, simOfferSideLine } from "@/lib/simHomeView";
 import type { SimLeagueRosterTeam } from "@/lib/simGame";
 
@@ -62,7 +63,9 @@ export function SimOfferCard({
   me,
   partner,
   busy,
+  busyAction = null,
   canTrade,
+  closedReason = null,
   roomSpots = 0,
   onRespond,
   onCounter,
@@ -74,7 +77,11 @@ export function SimOfferCard({
   me?: SimLeagueRosterTeam;
   partner?: SimLeagueRosterTeam;
   busy: boolean;
+  /** Which button was tapped, so only that one spins; every button is blocked while `busy`. */
+  busyAction?: "accept" | "decline" | null;
   canTrade: boolean;
+  /** Why trades are closed, shown above the buttons when Accept is disabled for that reason. Leave empty where the page already says it. */
+  closedReason?: string | null;
   /** Open roster spots accepting needs and you lack (simOfferRoomSpots): warns here, before Accept, and Accept then asks who to cut. */
   roomSpots?: number;
   onRespond: (item: SimInboxItem, action: "accept" | "decline") => void;
@@ -85,6 +92,7 @@ export function SimOfferCard({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const bodyId = useId();
+  const btn = simOfferButtonState(busy, busyAction, canTrade);
   const chips = simOfferChips(item, me, partner);
   const meta = partner ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(" · ") : null;
   return (
@@ -135,10 +143,13 @@ export function SimOfferCard({
           {roomSpots === 1 ? "Your roster is full. Accepting means cutting or moving one player." : `Accepting needs ${roomSpots} open roster spots. Cut or move ${roomSpots} players first.`}
         </p>
       ) : null}
+      {!canTrade && closedReason ? (
+        <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="sim-offer-closed">{closedReason}</p>
+      ) : null}
       <div className="grid grid-cols-3 gap-2">
-        <Button size="sm" fullWidth loading={busy} disabled={!canTrade} onClick={() => onRespond(item, "accept")}>Accept</Button>
-        <Button size="sm" fullWidth variant="secondary" disabled={busy || !canTrade} onClick={() => onCounter(item)}>Counter</Button>
-        <Button size="sm" fullWidth variant="secondary" disabled={busy} onClick={() => onRespond(item, "decline")}>Decline</Button>
+        <Button size="sm" fullWidth loading={btn.acceptLoading} disabled={btn.acceptDisabled} onClick={() => onRespond(item, "accept")}>Accept</Button>
+        <Button size="sm" fullWidth variant="secondary" disabled={btn.counterDisabled} onClick={() => onCounter(item)}>Counter</Button>
+        <Button size="sm" fullWidth variant="secondary" loading={btn.declineLoading} disabled={btn.declineDisabled} onClick={() => onRespond(item, "decline")}>Decline</Button>
       </div>
       <span className="sr-only">{`Give ${item.you_give.map((a) => a.name).join(", ")}, get ${item.you_get.map((a) => a.name).join(", ")}.`}</span>
     </div>

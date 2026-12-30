@@ -1033,7 +1033,7 @@ export function TradeAnalyzerContent({
       {refreshNotice}
       {quickAddPlayerId && !quickAddPlayer && appliedQuickAddPlayerId !== quickAddPlayerId ? (
         <p className="m-0 text-sm" role="status" data-testid="quick-add-missed" style={{ color: "var(--color-text-secondary)" }}>
-          Could not find that player in this league's list, so they were not added to the trade. Search for them below.
+          Could not find that player in this league, so they were not added to the trade. Search for them below.
         </p>
       ) : quickAddMissed && appliedQuickAddPlayerId === quickAddPlayerId ? (
         <p className="m-0 text-sm" role="status" data-testid="quick-add-missed" style={{ color: "var(--color-text-secondary)" }}>
