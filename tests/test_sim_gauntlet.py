@@ -191,7 +191,7 @@ def test_sign_up_is_free_one_entry_per_person_repeat_safe_and_leaving_before_the
     assert len(rig.gs.entrants(rig.g()["id"])) == 1
     st = views.state(rig.store, "ann", OPEN)
     assert st["state"] == "signup" and st["you"]["entered"] and st["you"]["status"] == "entered" and st["free"] is True
-    assert st["field"]["people"] == 0  # the count is the worker's: it is refreshed on every pass, not on every tap
+    assert st["field"]["people"] == 1  # the count is kept at the tap, so every read is right (the worker's pass only confirms it)
     rig.go(OPEN + timedelta(minutes=5))
     assert views.state(rig.store, "ann", OPEN)["field"]["people"] == 1
     out = views.leave(rig.store, "ann", OPEN + timedelta(hours=1))

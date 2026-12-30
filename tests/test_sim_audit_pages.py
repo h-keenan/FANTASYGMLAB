@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from modules.sim import store as sim_store
+from modules.sim import daily_api, store as sim_store
 from modules.sim.league_store import InMemoryLeagueBackend
 from modules.sim.lobby import InMemoryLobbyBackend
 from modules.sim.store import SimStoreError, classify_store_error
@@ -73,8 +73,8 @@ def test_the_daily_routes_say_try_again_for_a_hiccup_too():
 
 
 def test_raise_if_busy_leaves_other_errors_alone():
-    sim_store.raise_if_busy(SimStoreError("Supabase tables are not set up yet. (404)"))
-    sim_store.raise_if_busy(SimStoreError("new row violates check constraint pg=23514"))
+    daily_api.raise_if_busy(SimStoreError("Supabase tables are not set up yet. (404)"))
+    daily_api.raise_if_busy(SimStoreError("new row violates check constraint pg=23514"))
 
 
 def test_somebody_the_commissioner_removed_is_told_so_and_a_stranger_still_finds_nothing():

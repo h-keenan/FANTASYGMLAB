@@ -183,11 +183,11 @@ describe("a name on the Daily board can be reported", () => {
     apiMock.reportDailyName.mockResolvedValue(A.daily_report_ok);
     const { container } = render(<SimDailyLeaderboard />);
     fireEvent.click(await screen.findByRole("button", { name: "Report a team name" }));
-    const theirs = A.daily_takeover_board.rows.find((r) => !r.is_you)!;
+    const theirs = A.daily_takeover_board.rows!.find((r) => !r.is_you)!;
     fireEvent.click(await screen.findByText(theirs.name, { selector: "[role=dialog] *" }));
     fireEvent.click(await screen.findByRole("button", { name: "Spam" }));
     fireEvent.click(screen.getByRole("button", { name: "Send report" }));
-    await waitFor(() => expect(apiMock.reportDailyName).toHaveBeenCalledWith(A.daily_takeover_board.day.day_key, theirs.public_id, "spam"));
+    await waitFor(() => expect(apiMock.reportDailyName).toHaveBeenCalledWith(A.daily_takeover_board.day!.day_key, theirs.public_id, "spam"));
     await waitFor(() => expect(words(document.body)).toContain("You will not see that name again"));
     expect(words(container)).not.toContain("undefined");
   });
@@ -197,7 +197,7 @@ describe("a name on the Daily board can be reported", () => {
     apiMock.reportDailyName.mockResolvedValue(A.daily_report_own_name);
     render(<SimDailyLeaderboard />);
     fireEvent.click(await screen.findByRole("button", { name: "Report a team name" }));
-    const theirs = A.daily_takeover_board.rows.find((r) => !r.is_you)!;
+    const theirs = A.daily_takeover_board.rows!.find((r) => !r.is_you)!;
     fireEvent.click(await screen.findByText(theirs.name, { selector: "[role=dialog] *" }));
     fireEvent.click(await screen.findByRole("button", { name: "Spam" }));
     fireEvent.click(screen.getByRole("button", { name: "Send report" }));

@@ -105,7 +105,8 @@ from modules.sim.personas import PERSONAS
 from modules.sim.rng import WorldRng
 from modules.sim.names import clean_name
 from modules.sim.league_store import LeagueStore
-from modules.sim.store import SimStoreError, raise_if_busy
+from modules.sim.daily_api import raise_if_busy
+from modules.sim.store import SimStoreError
 from modules.sim.team_roles import PROJ_CEIL, week_one_roles
 from modules.sim.team_roles import soft_ceiling as tr_soft_ceiling
 from modules.sim.types import FLEX_SLOTS, GAME_POSITIONS, POSITIONS, SimInputsError

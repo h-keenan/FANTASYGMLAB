@@ -23,7 +23,8 @@ from modules.sim import league_reactions
 from modules.sim import league_results as results
 from modules.sim import league_views as views
 from modules.sim.league_store import GONE, NOT_READY, LeagueStore
-from modules.sim.store import SimStoreError, raise_if_busy
+from modules.sim.daily_api import raise_if_busy
+from modules.sim.store import SimStoreError
 
 
 def _now() -> datetime:

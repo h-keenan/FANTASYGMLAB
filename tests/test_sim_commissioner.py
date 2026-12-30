@@ -497,7 +497,7 @@ def test_removing_a_manager_hands_the_team_to_an_ai_gm_and_they_cannot_come_back
     state = state_of(env, lid)
     assert state.seats[ann]["mode"] == "autopilot" and list(state.rosters[ann]) == roster  # the team stays as it is
     assert home(env, lid, "ann")["reason"] == "removed_from_league"  # told plainly; every command still answers as if the league were gone
-    assert cmd(env, "ann", lid)["reason"] == "league_not_found"
+    assert cmd(env, "ann", lid)["reason"] == "removed_from_league"
     for who in ("host", "ben"):
         assert log(env, lid, who)[-1] == "The commissioner removed the manager of Ann FC. An AI GM runs it now."
     assert seat_map(env, lid)[ann]["state"] == "ai" and seat_map(env, lid)[ann]["ai_running"]
@@ -710,7 +710,7 @@ def test_a_transfer_and_the_old_host_leaving_at_the_same_moment_leave_one_active
 
     def transfer_lands_first(leagues, league, now, reason=friend_league.HOST_LEFT):
         # the host's own leave has marked them gone but not yet passed the role: their transfer arrives right then
-        assert post(env, "host", lid, f"teams/{ann}/make-commissioner")["reason"] == "league_not_found"
+        assert post(env, "host", lid, f"teams/{ann}/make-commissioner")["reason"] == "left_league"
         return real(leagues, league, now, reason)
 
     monkeypatch.setattr(friend_league, "settle_host", transfer_lands_first)
