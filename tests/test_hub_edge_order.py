@@ -16,7 +16,7 @@ from modules import trade_hub_engine, trade_hub_presentation as thp
 ENV = thp.HUB_EDGE_ORDER_ENV_KEY
 
 
-def _idea(name, *, edge=None, ratio=0.0, priority=200, conf="High", gain=0, headline=True, complete=True):
+def _idea(name, *, edge=None, ratio=0.0, priority=200, conf="High", gain=0, headline=True):
     idea = {
         "my_player": name,
         "trade_confidence_label": conf,
@@ -34,7 +34,6 @@ def _idea(name, *, edge=None, ratio=0.0, priority=200, conf="High", gain=0, head
     }
     if edge is not None:
         idea["market_edge"] = edge
-        idea["market_edge_complete"] = complete
     return idea
 
 
@@ -117,50 +116,3 @@ def test_stamp_market_edge_is_additive_and_skips_pools_without_a_market_column()
     assert out[0]["market_edge"] == 600
     unchanged = trade_hub_engine.stamp_market_edge([dict(i) for i in ideas], frame.drop(columns=["fantasycalc_value"]))
     assert "market_edge" not in unchanged[0]
-
-
-def test_a_partial_read_sorts_neutral_and_whole_package_gain_breaks_the_tie(monkeypatch):
-    monkeypatch.setenv(ENV, "1")
-    # equal alignment, band and surface: the pick-ignoring +900 must not lead; trade_gain (whole package) decides
-    ranked = _order(
-        [
-            _idea("pick_cost_ignored", edge=900, complete=False, gain=-3000),
-            _idea("whole_package_better", edge=-50, complete=False, gain=400),
-            _idea("complete_small_edge", edge=100, complete=True, gain=0),
-        ]
-    )
-    assert ranked == ["complete_small_edge", "whole_package_better", "pick_cost_ignored"]
-
-
-def test_a_record_without_the_flag_is_read_as_partial(monkeypatch):
-    monkeypatch.setenv(ENV, "1")
-    legacy = _idea("legacy_big_edge", edge=900, gain=-100)
-    legacy.pop("market_edge_complete")
-    ranked = _order([legacy, _idea("complete_small_edge", edge=100, gain=0)])
-    assert ranked == ["complete_small_edge", "legacy_big_edge"]
-
-
-def test_players_only_boards_order_the_same_as_the_previous_rule(monkeypatch):
-    """Seeded boards where every idea is a complete read: the new key equals the old one, so nothing moves."""
-    import random
-
-    monkeypatch.setenv(ENV, "1")
-    rng = random.Random(11)
-    for _ in range(300):
-        board = [
-            _idea(
-                f"i{n}",
-                edge=rng.randint(-800, 900),
-                ratio=rng.choice([0.0, 0.02, 0.04, 0.06]),
-                priority=rng.randint(150, 350),
-                conf=rng.choice(["High", "Medium"]),
-                gain=rng.randint(-300, 900),
-            )
-            for n in range(8)
-        ]
-        new = _order([dict(i) for i in board])
-        monkeypatch.setattr(thp, "_edge_order_keys", lambda idea: (1 if float(idea.get("user_edge_ratio") or 0) <= thp.EDGE_ORDER_ACCEPT_RATIO else 0, int(idea.get("market_edge") or 0)))
-        old = _order([dict(i) for i in board])
-        monkeypatch.undo()
-        monkeypatch.setenv(ENV, "1")
-        assert new == old

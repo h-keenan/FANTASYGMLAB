@@ -397,10 +397,8 @@ def hub_edge_order_enabled() -> bool:
 
 
 def _edge_order_keys(idea: Mapping) -> tuple[int, int]:
-    """(acceptance-likely, market edge). An idea with no partner-loss field sorts as acceptable. The edge counts only
-    when the market read is complete (players only, every one priced): a read that skips a pick says nothing about
-    what the pick is worth, so such an idea sorts neutral and the whole-package trade_gain breaks ties later.
-    Records that do not carry the flag, such as ones cached before it existed, are read as partial."""
+    """(acceptance-likely, market edge). An idea with no partner-loss or market-edge field sorts as acceptable
+    with a zero edge, so records that do not carry them keep their established order."""
 
     try:
         ratio = float(idea.get("user_edge_ratio"))
@@ -408,12 +406,10 @@ def _edge_order_keys(idea: Mapping) -> tuple[int, int]:
         ratio = 0.0
     if ratio != ratio:
         ratio = 0.0
-    edge = 0
-    if idea.get("market_edge_complete") is True:
-        try:
-            edge = int(idea.get("market_edge") or 0)
-        except (TypeError, ValueError):
-            edge = 0
+    try:
+        edge = int(idea.get("market_edge") or 0)
+    except (TypeError, ValueError):
+        edge = 0
     return (1 if ratio <= EDGE_ORDER_ACCEPT_RATIO else 0, edge)
 
 

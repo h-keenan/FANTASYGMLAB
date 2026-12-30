@@ -1022,8 +1022,6 @@ def generate_trade_idea_records_cached(
         # bucket, so the entry is served stale-while-revalidate and a real change is a different key.
         f"{league_value_settings.league_state_fingerprint(league_id, players_db_path)}"
         f"|pc={int(partner_context_module.enabled())}{int(partner_context_module.ask_pick_enabled())}"
-        # Records carry market_edge_complete (Hub order and Hold bar read it); entries cached before it are not reused.
-        "|me=2"
         # Handshake 10b: role nudge = flag AND the usage Pro gate (Free never sees role flags).
         f"|{usage_roles_targets_module.fingerprint_token(usage_roles_pro)}",
     )
