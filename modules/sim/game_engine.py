@@ -38,7 +38,7 @@ from modules.sim import game_moves
 from modules.sim.game_eval import Evaluator, team_params
 from modules.sim.game_posture import update_posture
 from modules.sim.game_scoring import PlayerWeek, ScoringModel, get_model
-from modules.sim.game_state import Emitter, GameState, auto_manage_on
+from modules.sim.game_state import Emitter, GameState, auto_manage_on, managed_tids
 from modules.sim import game_watch as watch
 from modules.sim.game_usage import group_factors
 from modules.sim.game_types import GameError, GameSnapshot, headshot_id, slot_positions
@@ -319,8 +319,9 @@ def _resolve_waivers(em: Emitter, snap: GameSnapshot, state: GameState, seed: in
     # wire_v 1: the AI wants the free agents it wants whether or not the user queued them, and the claims below settle in waiver order.
     # Before it, the AI stepped around the user's targets, so the user won every contest whatever the priority.
     claimed = set() if snap.settings.wire_v >= 1 else {c["add"] for cs in claims.values() for c in cs}
+    people = managed_tids(snap, state)
     for tid in waiver_order(snap, state):
-        if snap.team(tid).is_user:
+        if tid in people:
             continue
         if snap.settings.ai_depth:  # ai_v 1: plan around byes and injuries, several claims when several holes open
             for c in ai_waiver_claims(ev, tid, week, seed, claimed):
@@ -348,7 +349,7 @@ def _resolve_waivers(em: Emitter, snap: GameSnapshot, state: GameState, seed: in
             start = c.get("start_slot")
             if start and snap.players[add].pos not in slot_positions(start):
                 start = None
-            em.emit(week, "user" if snap.team(tid).is_user else "engine", "waiver_result",
+            em.emit(week, "user" if tid in people else "engine", "waiver_result",
                     team=tid, add=add, drop=drop, ok=not reason, reason=reason,
                     start_slot=start if not reason else None, claim_id=c.get("id"),
                     **({"why": c["why"]} if c.get("why") and not reason else {}))
@@ -364,8 +365,9 @@ def _post_trade_cover(em: Emitter, snap: GameSnapshot, state: GameState, seed: i
     emergency pass; the wire is shared, so a free agent another team just took is gone)."""
 
     limit = snap.settings.roster_limit
+    people = managed_tids(snap, state)
     for tid in waiver_order(snap, state):
-        if snap.team(tid).is_user:
+        if tid in people:
             continue
         ev = Evaluator(snap, state)
         for c in ai_waiver_claims(ev, tid, week, seed, (), emergency_only=True):
@@ -384,14 +386,14 @@ def _ai_trade_phase(em: Emitter, snap: GameSnapshot, state: GameState, seed: int
     rng = WorldRng(seed)
     n = len(snap.tids)
     order = rng.stream(week, "gtrade", 0).permutation(n)
-    user = snap.user_team.tid
+    people = managed_tids(snap, state)
     done: set[str] = set()
     made: list[dict[str, Any]] = []
     for ti in order:
         if len(made) >= MAX_AI_TRADES_PER_WEEK:
             break
         tid = snap.tids[int(ti)]
-        if tid == user or tid in done:
+        if tid in people or tid in done:
             continue
         params = team_params(snap, tid, state)
         if params.activity <= 0 or state.trades_made[tid] >= params.max_trades:
@@ -401,7 +403,7 @@ def _ai_trade_phase(em: Emitter, snap: GameSnapshot, state: GameState, seed: int
             continue
         partners = [
             snap.tids[int(j)] for j in r.permutation(n)
-            if int(j) != int(ti) and snap.tids[int(j)] not in done and snap.tids[int(j)] != user
+            if int(j) != int(ti) and snap.tids[int(j)] not in done and snap.tids[int(j)] not in people
         ][:PARTNERS_PER_SEARCH]
         desk = TradeDesk(Evaluator(snap, state), seed, week)
         found = desk.find_deal(tid, partners)
@@ -427,7 +429,7 @@ def generate_offers(em: Emitter, snap: GameSnapshot, state: GameState, seed: int
     ``MAX_BLOCK_OFFERS`` of the week's offers come from the block, and with nothing blocked this is exactly the original search."""
 
     s = snap.settings
-    if week > s.regular_weeks or week > s.trade_deadline_week:
+    if week > s.regular_weeks or week > s.trade_deadline_week or state.seats:  # a shared league has no single user to offer to
         return 0
     rng = WorldRng(seed)
     user = snap.user_team.tid
@@ -702,18 +704,20 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
     S = snap.settings
     W = state.week
     user = snap.user_team.tid
+    people = managed_tids(snap, state)
+    shared = bool(state.seats)  # a shared league: the lineups of the people were locked in before this call (league_core.lock_in)
     kind = "regular" if W <= S.regular_weeks else "playoff"
     rnd = None if kind == "regular" else W - S.regular_weeks
 
     # 1. the user's optional autopilot lineup
     # Auto-manage keeps the best healthy lineup each week, but a lineup the user set by hand THIS week is theirs.
-    if auto_manage_on(snap, state) and state.lineups[user] and state.manual_lineup_week != W:
+    if not shared and auto_manage_on(snap, state) and state.lineups[user] and state.manual_lineup_week != W:
         ev0 = Evaluator(snap, state)
         slots, _ = ev0.best_lineup(state.rosters[user], W)
         em.emit(W, "engine", "lineup_set", team=user, slots=slots, auto=True)
 
     # 1a. watch_v 1 (Draft & Watch): the user's waiver claims and trade acceptances, played from the sliders chosen before the season
-    if S.watch_v and state.status == "in_season":
+    if S.watch_v and state.status == "in_season" and not shared:
         watch.manage(em, snap, state, seed, W)
 
     # 1b. posture_v 1: every AI team re-reads its standing and playoff odds (buy / sell / hold, with hysteresis) before it shops
@@ -730,15 +734,15 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
     # 4. lineups: AI sets its own, the user's empty slots are auto-filled
     ev = Evaluator(snap, state)
     for tid in snap.tids:
-        if tid == user:
+        if tid in people:
             continue
         if S.reserves:
             ai_manage_reserves(em, ev, tid)
         em.emit(W, tid, "lineup_set", team=tid, slots=ai_lineup(ev, tid, W, seed), auto=True)
-    if S.watch_v and auto_manage_on(snap, state) and state.lineups[user] and state.manual_lineup_week != W:  # the week's trades and adds are in: set the best lineup now
+    if S.watch_v and not shared and auto_manage_on(snap, state) and state.lineups[user] and state.manual_lineup_week != W:  # the week's trades and adds are in: set the best lineup now
         slots, _ = ev.best_lineup(state.rosters[user], W)
         em.emit(W, "engine", "lineup_set", team=user, slots=slots, auto=True)
-    auto_filled = fill_empty_slots(em, ev, user, W)
+    auto_filled = [] if shared else fill_empty_slots(em, ev, user, W)
 
     # 5. scoring
     session = session_for(snap, seed)
