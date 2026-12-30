@@ -28,3 +28,24 @@ test('tradeDateLabel formats date and week, degrades to week only, never invents
   assert.equal(tradeDateLabel('', 7), 'Week 7');
   assert.equal(tradeDateLabel(null, null), '');
 });
+
+test('every tendency label has the same tone name on web and app, and each tone is a theme token on both', async () => {
+  const { readFileSync } = await import('node:fs');
+  const block = (path: string) => {
+    const source = readFileSync(new URL(path, import.meta.url), 'utf8');
+    const start = source.indexOf('LABEL_TONES');
+    const text = source.slice(source.indexOf('{', start), source.indexOf('};', start));
+    return [...text.matchAll(/(\w+):\s*['"](\w+)['"]/g)].map((m) => `${m[1]}=${m[2]}`).sort();
+  };
+  const app = block('./managerTendencies.ts');
+  assert.ok(app.length >= 15);
+  assert.deepEqual(app, block('../../../web-next/src/lib/managerTendencies.ts'));
+  const theme = readFileSync(new URL('../theme.ts', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../../../web-next/src/app/globals.css', import.meta.url), 'utf8');
+  for (const tone of ['success', 'warning', 'accent', 'premium']) {
+    assert.match(theme, new RegExp(`\\n  ${tone}: '`), `${tone} is not an app theme token`);
+    assert.match(css, new RegExp(`--color-${tone}:`), `${tone} is not a web color token`);
+  }
+  const modal = readFileSync(new URL('../components/ManagerProfileModal.tsx', import.meta.url), 'utf8');
+  assert.match(modal, /warning: colors\.warning, accent: colors\.accent, premium: colors\.premium/);
+});

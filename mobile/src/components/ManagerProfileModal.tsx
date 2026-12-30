@@ -80,7 +80,8 @@ export default function ManagerProfileModal({ visible, onClose, leagueId, league
   const sheet = sheetQuery.data && sheetQuery.data.ok && !sheetQuery.data.reason && sheetQuery.data.record ? sheetQuery.data : null;
   const sheetFailed = sheetQuery.isError || (sheetQuery.data != null && sheet == null);
   const signals = data?.manager?.signals ?? {};
-  const toneColors = { success: colors.success, warning: colors.premium, accent: colors.accent, premium: colors.violet };
+  // A tendency tone is a theme token of the same name on both platforms (web: var(--color-<tone>)): warning is amber, premium is gold.
+  const toneColors = { success: colors.success, warning: colors.warning, accent: colors.accent, premium: colors.premium };
   const rows = TENDENCY_SIGNALS.filter(([key]) => signals[key]?.status === 'ok');
   const style = data?.is_premium ? tradeStyleFromSignals(signals) : null;
 
