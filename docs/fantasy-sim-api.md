@@ -1051,7 +1051,7 @@ counts against the game cap, and opens no Pro feature (dynasty and "start from m
   changes. The seed is in no response and no log. The mode comes from a small rotation table (`daily_core.ROTATION`) and is stored with
   the day. Modes: `takeover` (strong or average ready-made team) and `rescue` (weak). `draft` is a seam only (not built).
 - Play with the ordinary `/v1/sim/games/{game_id}/...` routes. In a daily game `seed` is `null`, and `revert-week`, `undo-sim` and
-  `realism-upgrade` answer `reason: "not_in_daily_season"` for everyone.
+  `realism-upgrade` answer `reason: "not_in_daily_season"` for everyone. The game view (`game`) carries `daily: true` for a daily game only (the key is absent otherwise), so screens hide those tools, a second season and Pro offers.
 - Result order: finish (`champion` > `final` > `semifinal` > `playoffs` > `missed`), then wins, then points. Equal results share a place.
 
 `GET /daily`, `POST /daily/start` (body `{"team_name"?}`, 422 for a refused name) both return:
