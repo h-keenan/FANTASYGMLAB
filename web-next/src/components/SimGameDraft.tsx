@@ -32,6 +32,7 @@ import {
   SIM_PICK_CLOCK_SECONDS,
   clockExpired,
   clockSecondsLeft,
+  clockStartAfterReturn,
   clockText,
   shouldAutoDraftNow,
   type AutoDraftMode,
@@ -237,7 +238,14 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   // The clock ticks once a second while the draft runs, and every turn of yours starts a fresh one (derived from the pick number).
   useEffect(() => {
     if (completeNow) return;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    let last = Date.now();
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      // A gap between ticks means the tab was in the background: the clock kept counting, but the player gets a fair short grace on return.
+      if (t - last > 5000) setTurnStart((prev) => (prev.pickNo < 0 ? prev : { ...prev, at: clockStartAfterReturn(prev.at, t) }));
+      last = t;
+      setNow(t);
+    }, 1000);
     return () => window.clearInterval(id);
   }, [completeNow]);
   if (turnNow && draft && turnStart.pickNo !== draft.pick_no) setTurnStart({ pickNo: draft.pick_no, at: now });
