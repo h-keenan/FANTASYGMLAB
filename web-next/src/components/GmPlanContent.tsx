@@ -516,7 +516,15 @@ export function GmPlanContent({
     if (teamStance && !seenChoices.teamStance) setStanceState(teamStance.stance ?? "");
     if (targets && !seenChoices.targets) setTrackedRows(targets);
   }
-  const [busyPlayerId, setBusyPlayerId] = useState<string | null>(null);
+  // One busy flag per row: a second tap on another row never frees the first row's button while its save is out.
+  const [busyPlayerIds, setBusyPlayerIds] = useState<ReadonlySet<string>>(() => new Set());
+  const setRowBusy = (playerId: string, busy: boolean) =>
+    setBusyPlayerIds((prev) => {
+      const nextSet = new Set(prev);
+      if (busy) nextSet.add(playerId);
+      else nextSet.delete(playerId);
+      return nextSet;
+    });
   // A change that did not save is put back AND said: nothing reverts silently.
   const [saveNote, setSaveNote] = useState("");
   useEffect(() => {
@@ -569,9 +577,9 @@ export function GmPlanContent({
   const onToggleProtect = (playerId: string, next: boolean) => {
     if (!leagueId) return;
     setSaveNote("");
-    setBusyPlayerId(playerId);
-    const wasTracked = trackedRows.some((row) => row.player_id === playerId);
-    const previous = trackedRows;
+    setRowBusy(playerId, true);
+    const previousRow = trackedRows.find((row) => row.player_id === playerId) ?? null;
+    const wasTracked = previousRow !== null;
     setTrackedRows((prev) => {
       if (!wasTracked) {
         return [...prev, { player_id: playerId, source_surface: "team_stance", created_at: null, untouchable: next }];
@@ -580,10 +588,13 @@ export function GmPlanContent({
     });
 
     (async () => {
+      // The add is saved on the server before the protect call runs: if only the second step fails, the row is a real watch target.
+      let addedOnServer = false;
       try {
         if (next && !wasTracked) {
           const addResult = await api.addGmTarget(leagueId, playerId, "team_stance");
           if (!addResult.ok) throw new ProtectAddError(addResult.reason, addResult.cap);
+          addedOnServer = true;
           // Audit finding, 2026-10-20: gm_target_added (already in
           // TRACKED_EVENTS, already labeled on the Founder Analytics
           // dashboard) had no caller anywhere -- this is the real "save a
@@ -602,7 +613,18 @@ export function GmPlanContent({
           if (!result.ok) throw new Error(result.reason || "not_available");
         }
       } catch (err) {
-        setTrackedRows(previous);
+        if (addedOnServer) {
+          // Saved as a watch target, not protected: show what the server holds instead of hiding the saved half.
+          setTrackedRows((prev) => prev.map((row) => (row.player_id === playerId ? { ...row, untouchable: false } : row)));
+          setSaveNote("Added to your watchlist, but could not protect this player. Please try again.");
+          return;
+        }
+        // Undo only this row: another row's change made meanwhile stays.
+        setTrackedRows((prev) =>
+          previousRow
+            ? prev.map((row) => (row.player_id === playerId ? previousRow : row))
+            : prev.filter((row) => row.player_id !== playerId),
+        );
         // Same words as the Watchlist star on a player card: a full Watchlist is a reason, not a mystery.
         setSaveNote(
           err instanceof ProtectAddError && err.reason === "at_cap"
@@ -610,7 +632,7 @@ export function GmPlanContent({
             : "Could not update protected players. It was put back. Please try again.",
         );
       } finally {
-        setBusyPlayerId(null);
+        setRowBusy(playerId, false);
       }
     })();
   };
@@ -756,7 +778,7 @@ export function GmPlanContent({
         <ProtectPlayerRow
           key={row.player.player_id}
           row={row}
-          busy={busyPlayerId === row.player.player_id}
+          busy={busyPlayerIds.has(row.player.player_id)}
           onToggle={onToggleProtect}
         />
       ))}

@@ -293,16 +293,25 @@ export default function GmPlanScreen({ route, navigation }: Props) {
           ? prev.map((t) => (t.player_id === playerId ? { ...t, untouchable: next } : t))
           : [...prev, { player_id: playerId, source_surface: 'team_stance', created_at: null, untouchable: next }],
       );
+      // The add is saved on the server before the protect call runs: if only the second step fails, the row is a real watch target.
+      let addedOnServer = false;
       try {
         if (next && !tracked) {
           const added = await api.addGmTarget(leagueId, playerId, 'team_stance');
           if (!added.ok) throw new ProtectAddError(added.reason, added.cap);
+          addedOnServer = true;
         }
         if (next || tracked) {
           const result = await api.setGmTargetUntouchable(leagueId, playerId, next);
           if (!result.ok) throw new Error(result.reason || 'not_available');
         }
       } catch (err) {
+        if (addedOnServer) {
+          // Saved as a watch target, not protected: show what the server holds instead of hiding the saved half.
+          setTargets((prev) => prev.map((t) => (t.player_id === playerId ? { ...t, untouchable: false } : t)));
+          notify.alert('Could not protect this player', 'They were added to your watchlist, but not protected. Please try again.');
+          return;
+        }
         // Undo only this row: another row's change made meanwhile stays, and the person is told why it did not save.
         if (err instanceof ProtectAddError && err.reason === 'at_cap') {
           const full = watchlistFullNotice(err.cap, 'protecting');
