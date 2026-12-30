@@ -3373,6 +3373,8 @@ export interface CollegeProspectsResponse {
   // yet" empty state covers it.
   catalog_available: boolean;
   reason: string;
+  /** False when the person's own followed list or grades could not be read; absent from older servers (treated as readable). */
+  own_lists_available?: boolean;
   /** The list is free; `false` only means grading and following are Pro. */
   is_premium?: boolean;
   upsell?: { title: string; body: string } | null;

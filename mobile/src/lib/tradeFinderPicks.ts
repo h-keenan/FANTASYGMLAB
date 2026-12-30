@@ -37,3 +37,10 @@ export function toggleCappedSelection(
   else if (next.size < max) next.add(id);
   return next;
 }
+
+/** `selected` without the ids that are no longer available (a player traded away, a pick sold). The same Set when nothing left. */
+export function keepAvailable(selected: ReadonlySet<string>, availableIds: Iterable<string>): ReadonlySet<string> {
+  const available = new Set(availableIds);
+  const kept = [...selected].filter((id) => available.has(id));
+  return kept.length === selected.size ? selected : new Set(kept);
+}

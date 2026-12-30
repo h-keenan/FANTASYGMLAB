@@ -992,16 +992,39 @@ def read_records(config: dict, access_token: str, user_id: str) -> tuple[dict[st
     return (dict(records) if isinstance(records, dict) else {}), blob, ""
 
 
-def write_records(config: dict, access_token: str, user_id: str, blob: dict[str, Any], records: dict[str, Any]) -> tuple[bool, str]:
+def store_record(
+    config: dict, access_token: str, user_id: str, league_key: str, record: dict[str, Any] | None, *, must_exist: bool = False
+) -> tuple[bool, str]:
+    """Save one typed-in team (``record`` None removes it). (ok, reason); reason is "not_available", "not_found" or "too_many".
+
+    The settings blob is read again and written under the per-user settings lock, so a change to anything else in it (another
+    team, an alert choice) that lands at the same moment is kept."""
+
     from modules import account_store
 
-    blob = dict(blob)
-    if records:
-        blob[SETTINGS_KEY] = records
-    else:
-        blob.pop(SETTINGS_KEY, None)
-    payload = account_store.build_user_settings_payload(user_id=user_id, settings=blob)
-    return account_store.upsert_user_settings(config, access_token, payload)
+    with account_store.user_settings_write_lock(user_id):
+        records, blob, error = read_records(config, access_token, user_id)
+        if error:
+            return False, "not_available"
+        if record is None:
+            if league_key not in records:
+                return True, ""
+            records.pop(league_key)
+        elif league_key not in records:
+            if must_exist:
+                return False, "not_found"
+            if len(records) >= MAX_MANUAL_LEAGUES:
+                return False, "too_many"
+            records[league_key] = record
+        else:
+            records[league_key] = record
+        if records:
+            blob[SETTINGS_KEY] = records
+        else:
+            blob.pop(SETTINGS_KEY, None)
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=blob)
+        ok, _error = account_store.upsert_user_settings(config, access_token, payload)
+        return (True, "") if ok else (False, "not_available")
 
 
 # --- per-request login + snapshot cache (the Yahoo pattern: a typed-in team is read for its owner only) ---

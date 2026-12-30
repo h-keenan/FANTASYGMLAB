@@ -18,6 +18,7 @@ import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { api, type CollegeProspect } from '../lib/api';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { stubPlayer } from '../lib/playerQuickView';
+import { PROSPECT_SHEET_PAUSED } from '../lib/collegeScoutingCopy';
 import {
   ADP_EMPTY_REASON,
   CROWD_EMPTY_REASON,
@@ -78,6 +79,7 @@ export default function ProspectSheet({
   flash,
   busy,
   canScout,
+  scoutPaused = false,
   onDraftChange,
   onSubmit,
   onRemove,
@@ -90,6 +92,8 @@ export default function ProspectSheet({
   busy: boolean;
   /** Grading and following are Pro; a free viewer sees a Pro note in their place. */
   canScout: boolean;
+  /** Pro, but the person's own followed list and grades could not be read: grading and following wait until a re-read works. */
+  scoutPaused?: boolean;
   onDraftChange: (next: ReportDraft) => void;
   onSubmit: () => void;
   onRemove: () => Promise<boolean>;
@@ -196,9 +200,11 @@ export default function ProspectSheet({
         </AppText>
         {prospect.my_report?.grade != null ? <AppText style={styles.accent}>Your grade: {prospect.my_report.grade}/5</AppText> : null}
         {state.done && profile?.adp?.source ? <AppText style={styles.muted}>Rookie ADP from {profile.adp.source.source}.</AppText> : null}
-        {canScout ? <Button label={prospect.on_watchlist ? 'Unfollow' : 'Follow'} variant="secondary" size="sm" onPress={onToggleWatchlist} /> : null}
+        {canScout && !scoutPaused ? <Button label={prospect.on_watchlist ? 'Unfollow' : 'Follow'} variant="secondary" size="sm" onPress={onToggleWatchlist} /> : null}
       </Section>
-      {canScout ? (
+      {canScout && scoutPaused ? (
+        <AppText style={styles.muted} testID="prospect-scout-paused">{PROSPECT_SHEET_PAUSED}</AppText>
+      ) : canScout ? (
         <Section title={hasReport ? 'Your report' : `Scout ${prospect.name}`}>
           <ProspectReportForm hasReport={hasReport} draft={draft} flash={flash} busy={busy} onDraftChange={onDraftChange} onSubmit={onSubmit} onRemove={onRemove} />
         </Section>

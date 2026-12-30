@@ -52,3 +52,8 @@ test('the module error boundary is wired into CompactModule and reports through 
   const compact = readFileSync('src/components/CompactModule.tsx', 'utf8');
   assert.ok(compact.includes('<ModuleErrorBoundary'));
 });
+
+test('prospects carry "own lists unreadable" through, and treat a missing flag as readable', () => {
+  assert.equal(normalizeCollegeProspects({ ok: true, catalog_available: true, prospects: [], own_lists_available: false }).own_lists_available, false);
+  assert.equal(normalizeCollegeProspects({ ok: true, catalog_available: true, prospects: [] }).own_lists_available, undefined);
+});

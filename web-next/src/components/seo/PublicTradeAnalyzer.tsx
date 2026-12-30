@@ -378,6 +378,9 @@ export function resolvePresetIds(players: readonly TradeBoardPlayer[], names: re
  * already loaded (an explicit ?a=&b= link still wins), its own roster-teaser/gate CTAs hidden (the page ends in ONE
  * "Do this for your league" CTA instead), and the shareable URL kept on the current path.
  */
+/** How long the trade values read may take before the page shows its retry. */
+const BOARD_READ_TIMEOUT_MS = 10_000;
+
 export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
   const [board, setBoard] = useState<TradeBoard | null>(null);
   const [error, setError] = useState(false);
@@ -392,7 +395,10 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
   const restoredRef = useRef(false);
 
   const load = useCallback(() => {
-    fetch("/api/public-trade-values")
+    // A stalled connection ends in the error state (with its retry) instead of a skeleton that never goes away.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), BOARD_READ_TIMEOUT_MS);
+    fetch("/api/public-trade-values", { signal: controller.signal })
       .then((r) => (r.ok ? (r.json() as Promise<TradeBoard>) : Promise.reject(new Error(String(r.status)))))
       .then((data) => {
         if (!Array.isArray(data.players) || data.players.length === 0) throw new Error("empty");
@@ -414,7 +420,8 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
         setBoard(data);
         setHydrated(true);
       })
-      .catch(() => setError(true));
+      .catch(() => setError(true))
+      .finally(() => clearTimeout(timeoutId));
   }, [preset]);
 
   useEffect(() => {

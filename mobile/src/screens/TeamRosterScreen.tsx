@@ -1,3 +1,4 @@
+import { rosterHiddenNote } from '../lib/rosterHiddenNote';
 import { TERMS } from '../lib/terms';
 import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -134,6 +135,8 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [pulling, setPulling] = useState(false);
+  // Players on this roster that have no record yet (a new rookie or defence): counted, not silently dropped.
+  const [hiddenCount, setHiddenCount] = useState(0);
 
   useScreenHeaderTitle(navigation, ownerName, leagueName);
 
@@ -174,11 +177,12 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
           const extras = await fetchMissingPlayersById(leagueId, lens, ids, rankingsResult.players);
           if (cancelled) return;
           const rankedById = new Map(mergeSearchMatches(rankingsResult.players, extras).map((p) => [p.player_id, p]));
-          const rows = ids
-            .map((playerId) => rankedById.get(playerId) ?? toRankedPlayer(playerId, summariesById[playerId]))
+          const all = ids.map((playerId) => rankedById.get(playerId) ?? toRankedPlayer(playerId, summariesById[playerId]));
+          const rows = all
             .filter((row) => row.name !== null || rankedById.has(row.player_id))
             .sort((a, b) => positionSortKey(a.position) - positionSortKey(b.position));
           setPlayers(rows);
+          setHiddenCount(all.length - rows.length);
 
           setLeagueSize(teamRankingsResult.teams.length);
           const matchedRanking = teamRankingsResult.teams.find((team) => team.roster_id === rosterId) ?? null;
@@ -281,6 +285,7 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
             ))}
           </>
         )}
+        {rosterHiddenNote(hiddenCount) ? <AppText style={styles.hiddenNote}>{rosterHiddenNote(hiddenCount)}</AppText> : null}
         <ValuesCredit />
       </ScrollView>
     </View>
@@ -484,6 +489,7 @@ function createStyles(colors: ThemeColors) {
     marginBottom: spacing.sm,
   },
   positionGroup: { marginBottom: spacing.md },
+  hiddenNote: { fontSize: FS.bodySm, color: colors.textTertiary, marginTop: spacing.sm },
   positionLabel: {
     fontSize: FS.caption,
     fontWeight: '700',

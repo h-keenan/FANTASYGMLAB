@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRADE_FINDER_MAX_PICKS, ownedPicksForRoster, toggleCappedSelection } from './tradeFinderPicks.ts';
+import { TRADE_FINDER_MAX_PICKS, ownedPicksForRoster, toggleCappedSelection, keepAvailable } from './tradeFinderPicks.ts';
 
 const picks = [
   { pick_id: '2028:1:1', owner_roster_id: '1', season: 2028, round: 1 },
@@ -31,4 +31,11 @@ test('toggleCappedSelection adds, removes, and refuses past the cap', () => {
   selected = toggleCappedSelection(selected, 'p0');
   assert.ok(!selected.has('p0'));
   assert.equal(selected.size, TRADE_FINDER_MAX_PICKS - 1);
+});
+
+test('keepAvailable drops ids that left and returns the same Set when none did', () => {
+  const selected = new Set(['a', 'b']);
+  assert.equal(keepAvailable(selected, ['a', 'b', 'c']), selected);
+  assert.deepEqual([...keepAvailable(selected, ['b', 'c'])], ['b']);
+  assert.equal(keepAvailable(selected, []).size, 0);
 });

@@ -51,7 +51,7 @@ import { useValuationLens } from '../context/ValuationLensContext';
 import { useOrbClearance } from '../lib/orbLayout';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import SelectionActionBar from '../components/SelectionActionBar';
-import { TRADE_FINDER_MAX_PICKS, ownedPicksForRoster, toggleCappedSelection } from '../lib/tradeFinderPicks';
+import { TRADE_FINDER_MAX_PICKS, keepAvailable, ownedPicksForRoster, toggleCappedSelection } from '../lib/tradeFinderPicks';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
@@ -441,6 +441,23 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
     closest: [],
   });
 
+  // An answer only applies to the exact package it was asked about: editing the package or the return scope, or switching league, retires
+  // the outstanding search, so a slow answer cannot land on the changed one.
+  const finderGate = useLatestGate();
+  const retireSearch = useCallback(() => {
+    finderGate.cancel();
+    setSearching(false);
+  }, [finderGate]);
+  useEffect(() => {
+    retireSearch();
+  }, [retireSearch, leagueId]);
+
+  // What is ticked, readable from the roster re-read below without making that read depend on it.
+  const selectionRef = useRef({ ids: selectedIds, picks: selectedPickIds });
+  useEffect(() => {
+    selectionRef.current = { ids: selectedIds, picks: selectedPickIds };
+  }, [selectedIds, selectedPickIds]);
+
   useFocusEffect(
     useCallback(() => {
       if (!lensReady) return undefined;
@@ -475,7 +492,15 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
             loadedAt.current = Date.now();
             loadedFor.current = key;
             setLoadedKey(key);
-            setRoster([...result.starters, ...result.bench].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)));
+            const nextRoster = [...result.starters, ...result.bench].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+            setRoster(nextRoster);
+            // A player who left the roster since he was ticked cannot be offered: untick him and drop ideas built with him.
+            const stillHere = keepAvailable(selectionRef.current.ids, nextRoster.map((p) => p.player_id));
+            if (stillHere !== selectionRef.current.ids) {
+              retireSearch();
+              setSelectedIds(new Set(stillHere));
+              setIdeas(null);
+            }
             // Your own picks to offer — GET .../draft-picks already reflects
             // Sleeper's traded-picks ownership. Never fatal: a failed pick
             // fetch just leaves player-only search.
@@ -483,7 +508,15 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
               api
                 .getLeagueDraftPicks(leagueId, { lens })
                 .then((pickResult) => {
-                  if (!cancelled) setOwnedPicks(ownedPicksForRoster(pickResult.picks ?? [], result.roster_id));
+                  if (cancelled) return;
+                  const owned = ownedPicksForRoster(pickResult.picks ?? [], result.roster_id);
+                  setOwnedPicks(owned);
+                  const stillOwned = keepAvailable(selectionRef.current.picks, owned.map((pick) => pick.pick_id));
+                  if (stillOwned !== selectionRef.current.picks) {
+                    retireSearch();
+                    setSelectedPickIds(new Set(stillOwned));
+                    setIdeas(null);
+                  }
                 })
                 .catch(() => {});
             }
@@ -503,19 +536,8 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
       return () => {
         cancelled = true;
       };
-    }, [leagueId, lens, lensReady, rosterReloadToken]),
+    }, [leagueId, lens, lensReady, rosterReloadToken, retireSearch]),
   );
-
-  // An answer only applies to the exact package it was asked about: editing the package or the return scope, or switching league, retires
-  // the outstanding search, so a slow answer cannot land on the changed one.
-  const finderGate = useLatestGate();
-  const retireSearch = useCallback(() => {
-    finderGate.cancel();
-    setSearching(false);
-  }, [finderGate]);
-  useEffect(() => {
-    retireSearch();
-  }, [retireSearch, leagueId]);
 
   const toggle = useCallback((playerId: string) => {
     retireSearch();

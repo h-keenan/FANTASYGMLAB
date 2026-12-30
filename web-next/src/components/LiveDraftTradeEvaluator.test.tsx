@@ -152,16 +152,24 @@ describe("LiveDraftTradeEvaluator", () => {
     expect(totals).toEqual(["1,200", "6,000"]);
   });
 
-  it("surfaces a stale-pick selection as a message instead of a verdict", async () => {
-    vi.mocked(api.getLiveDraftTradeEvaluatorOptions).mockResolvedValue({
-      ok: true,
-      reason: "",
-      pick_data_stale: false,
-      pick_options: [
-        { pick_key: "pick:2", label: "Pick 1.02 · Rd 1 · Rival Squad" },
-        { pick_key: "pick:3", label: "Pick 2.01 · Rd 2 · My Dynasty" },
-      ],
-    });
+  it("takes a pick that was just made off the trade, says which, and reads the list again", async () => {
+    vi.mocked(api.getLiveDraftTradeEvaluatorOptions).mockReset();
+    vi.mocked(api.getLiveDraftTradeEvaluatorOptions)
+      .mockResolvedValueOnce({
+        ok: true,
+        reason: "",
+        pick_data_stale: false,
+        pick_options: [
+          { pick_key: "pick:2", label: "Pick 1.02 · Rd 1 · Rival Squad" },
+          { pick_key: "pick:3", label: "Pick 2.01 · Rd 2 · My Dynasty" },
+        ],
+      })
+      .mockResolvedValue({
+        ok: true,
+        reason: "",
+        pick_data_stale: false,
+        pick_options: [{ pick_key: "pick:3", label: "Pick 2.01 · Rd 2 · My Dynasty" }],
+      });
     vi.mocked(api.postLiveDraftTradeEvaluator).mockResolvedValue({
       ok: true,
       reason: "stale_picks",
@@ -182,8 +190,58 @@ describe("LiveDraftTradeEvaluator", () => {
       fireEvent.click(screen.getByRole("button", { name: "Evaluate Trade" }));
     });
 
-    const staleMessage = await screen.findByText(/These picks were just selected and can no longer be evaluated/);
-    expect(staleMessage).toBeInTheDocument();
-    expect(staleMessage.textContent).toContain("Pick 1.02 · Rd 1 · Rival Squad");
+    const notice = await screen.findByText(/These picks were just made, so they came off the trade/);
+    expect(notice.textContent).toContain("Pick 1.02 · Rd 1 · Rival Squad");
+    await vi.waitFor(() => expect(api.getLiveDraftTradeEvaluatorOptions).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(screen.queryAllByText("Pick 1.02 · Rd 1 · Rival Squad")).toHaveLength(0));
+    // The send side is empty again, so the button is off until something is ticked.
+    expect(screen.getByRole("button", { name: "Evaluate Trade" })).toBeDisabled();
+  });
+
+  it("ignores a slow answer once the selection has changed", async () => {
+    vi.mocked(api.getLiveDraftTradeEvaluatorOptions).mockReset();
+    vi.mocked(api.getLiveDraftTradeEvaluatorOptions).mockResolvedValue({
+      ok: true,
+      reason: "",
+      pick_data_stale: false,
+      pick_options: [
+        { pick_key: "pick:2", label: "Pick 1.02 · Rd 1 · Rival Squad" },
+        { pick_key: "pick:3", label: "Pick 2.01 · Rd 2 · My Dynasty" },
+      ],
+    });
+    let finish: (value: Awaited<ReturnType<typeof api.postLiveDraftTradeEvaluator>>) => void = () => {};
+    vi.mocked(api.postLiveDraftTradeEvaluator).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+
+    renderEvaluator();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Evaluate a trade" }));
+    });
+    await screen.findAllByText("Pick 1.02 · Rd 1 · Rival Squad");
+    fireEvent.click(screen.getAllByText("Pick 1.02 · Rd 1 · Rival Squad")[0]);
+    fireEvent.click(screen.getAllByText("Star Wideout (WR · My Dynasty)")[1]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Evaluate Trade" }));
+    });
+    // Change the package while the first answer is still on its way.
+    fireEvent.click(screen.getAllByText("Pick 2.01 · Rd 2 · My Dynasty")[0]);
+    await act(async () => {
+      finish({
+        ok: true,
+        reason: "",
+        stale_pick_keys: [],
+        send_assets: [],
+        receive_assets: [],
+        send_total: 0,
+        receive_total: 0,
+        delta: 4800,
+        verdict: "Favorable",
+      });
+    });
+    expect(screen.queryByText("Favorable")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Evaluate Trade" })).not.toBeDisabled();
   });
 });

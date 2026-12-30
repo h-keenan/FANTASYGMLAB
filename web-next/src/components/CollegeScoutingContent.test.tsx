@@ -115,6 +115,54 @@ describe("CollegeScoutingContent", () => {
     expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
   });
 
+  it("keeps the loaded rows when Show more fails and asks for the same page again", async () => {
+    vi.mocked(api.getCollegeProspects)
+      .mockRejectedValueOnce(new Error("blip"))
+      .mockResolvedValue({ ok: true, prospects: [prospect({ id: "pr2", name: "Next Page" })], total: 2, total_all: 2, catalog_available: true, reason: "" });
+    render(<CollegeScoutingContent data={response([prospect({})], { total: 2, total_all: 2 })} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("Couldn't load more prospects.")).toBeInTheDocument();
+    expect(screen.getByText("T. Prospect")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
+    expect(await screen.findByText("N. Page")).toBeInTheDocument();
+    expect(api.getCollegeProspects).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 1 }));
+  });
+
+  it("says why a follow was put back, and sends one write at a time", async () => {
+    let finish: (value: { ok: boolean; reason: string }) => void = () => {};
+    vi.mocked(api.addProspectToWatchlist).mockReset();
+    vi.mocked(api.addProspectToWatchlist).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<CollegeScoutingContent data={response([prospect({})])} />);
+
+    const star = screen.getByRole("button", { name: "Follow" });
+    fireEvent.click(star);
+    fireEvent.click(screen.getByRole("button", { name: "Unfollow" }));
+    expect(api.addProspectToWatchlist).toHaveBeenCalledTimes(1);
+    expect(api.removeProspectFromWatchlist).not.toHaveBeenCalled();
+
+    finish({ ok: false, reason: "premium_required" });
+    expect(await screen.findByText("Following prospects is part of Pro.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Follow" })).toBeInTheDocument();
+  });
+
+  it("pauses following and grading, and says so, when the person's own lists could not be read", async () => {
+    vi.mocked(api.getCollegeProspects).mockResolvedValue({ ok: true, prospects: [prospect({})], total: 1, total_all: 1, catalog_available: true, reason: "" });
+    render(<CollegeScoutingContent data={response([prospect({})], { own_lists_available: false })} />);
+
+    expect(screen.getByText(/Couldn't read your followed prospects and grades/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Follow" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
+    await waitFor(() => expect(screen.queryByText(/Couldn't read your followed prospects and grades/)).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Follow" })).toBeInTheDocument();
+  });
+
   it("hides Follow and Following for a free viewer: the list is free, following is Pro", () => {
     render(<CollegeScoutingContent data={response([prospect({})], { is_premium: false })} />);
 
