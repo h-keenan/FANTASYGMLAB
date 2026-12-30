@@ -12,7 +12,7 @@ test('Rankings has no separate Playoff Odds pane: it is an inline section the de
   assert.ok(!teams.includes('PlayoffOddsPanel'));
   assert.ok(!teams.includes('Back to Rankings'));
   assert.ok(teams.includes("initialTab === 'playoff'"));
-  assert.ok(teams.includes('scrollToOffset'));
+  assert.ok(teams.includes('listRef.current?.scrollTo('));
 });
 
 test('the five boards follow Playoff Odds in the footer, in the website order, and a metric deep link opens its board', () => {
