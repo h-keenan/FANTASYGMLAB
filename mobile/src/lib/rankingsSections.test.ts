@@ -17,9 +17,10 @@ test('Rankings has no separate Playoff Odds pane: it is an inline section the de
 
 test('the five boards follow Playoff Odds in the footer, in the website order, and a metric deep link opens its board', () => {
   const odds = teams.indexOf('<PlayoffOddsSection');
-  const boards = teams.indexOf('RANK_BOARD_ORDER.map');
+  const boards = teams.indexOf('<RankBoardList');
   const more = teams.indexOf('<LeagueMore');
   assert.ok(odds > 0 && odds < boards && boards < more);
-  assert.ok(teams.includes('forceOpen={target === board}'));
+  assert.ok(teams.includes('target={target}'));
+  assert.ok(readFileSync(join(import.meta.dirname, '../components/RankBoards.tsx'), 'utf8').includes('forceOpen={target === board}'));
   assert.ok(!teams.includes('Rank by'));
 });

@@ -65,7 +65,7 @@ import { useThemeMode, type ThemeMode } from '../context/ThemeModeContext';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
 import ReferralCard from '../components/ReferralCard';
 import ConfirmInPlace from '../components/ConfirmInPlace';
-import GroupedList from '../components/GroupedList';
+import Button from '../components/Button';
 import Toggle from '../components/Toggle';
 import { effectsPrefs, useEffectsPrefs } from '../lib/effectsPrefs';
 import NotificationControls from '../components/NotificationControls';
@@ -596,8 +596,6 @@ export default function MoreScreen({ navigation, route }: Props) {
           </View>
         )}
 
-        {route.params?.leagueId ? <LeagueSettingsSection leagueId={route.params.leagueId} leagueName={route.params.leagueName} /> : null}
-
         {/* The assistant, the page menu and News used to sit on the bar / Home header; the Desk's bar has four tabs, so they are here. */}
         <Surface padding="none" style={[styles.groupCard, { marginTop: isGuest ? 0 : spacing.lg }]}>
           <SettingsRow icon="search-outline" iconColor={colors.accent} label="Search FantasyDesk" description="Find any page, player or tool" onPress={requestOrbSearch} showDivider />
@@ -654,11 +652,7 @@ export default function MoreScreen({ navigation, route }: Props) {
           )}
         </Surface>
 
-        {isGuest ? null : (
-          <View style={styles.referralWrap}>
-            <ReferralCard />
-          </View>
-        )}
+        {route.params?.leagueId ? <LeagueSettingsSection leagueId={route.params.leagueId} leagueName={route.params.leagueName} /> : null}
 
         {savedLeaguesFailed && savedLeagues.length === 0 ? (
           <ErrorState compact title="Could not load your saved leagues" onRetry={() => setSavedLeaguesAttempt((n) => n + 1)} />
@@ -717,6 +711,12 @@ export default function MoreScreen({ navigation, route }: Props) {
           />
           {collegeRow}
         </Surface>
+
+        {isGuest ? null : (
+          <View style={styles.referralWrap}>
+            <ReferralCard />
+          </View>
+        )}
 
         <SectionHeading title="Preferences" topGap={16} />
         <Surface padding="none" style={styles.groupCard}>
@@ -897,7 +897,17 @@ export default function MoreScreen({ navigation, route }: Props) {
             onPress={onExportData}
             disabled={exporting}
             right={exporting ? <ActivityIndicator size="small" color={colors.textSecondary} /> : undefined}
-            showDivider={!isGuest}
+            showDivider
+          />
+          {/* Delete account works for a guest too: the deletion function acts on the signed-in user's own id, with or without an email. Same row, same place and copy as the website's Privacy & data group. */}
+          <SettingsRow
+            icon="trash-outline"
+            iconColor={colors.danger}
+            label="Delete account"
+            description="Permanently removes your account and data."
+            disabled={deleting}
+            right={<Button label={deleting ? 'Deleting' : 'Delete'} variant="danger" size="sm" accessibilityLabel="Delete account" loading={deleting} onPress={onDeleteAccount} testID="more-delete-account" />}
+            showDivider={false}
           />
         </Surface>
 
@@ -1001,19 +1011,12 @@ export default function MoreScreen({ navigation, route }: Props) {
             : null}
         </Surface>
 
-        {/* Sign out is reachable from here as well as Home; Delete account is the one destructive row, always last. */}
+        {/* Sign out is reachable from here as well as Home; it is the last row, like the website's Session row. */}
         {isGuest ? null : (
           <Surface padding="none" style={styles.signOutCard} testID="more-signout">
             <ConfirmInPlace variant="row" mode="tap-again" buttonVariant="ghost" label="Sign out" onConfirm={() => signOut()} />
           </Surface>
         )}
-        {/* Delete account works for a guest too: the deletion function acts on the signed-in user's own id, with or without an email. */}
-        <GroupedList
-          testID="more-session"
-          items={[
-            { key: 'delete', label: deleting ? 'Deleting account' : 'Delete account', destructive: true, onPress: deleting ? undefined : onDeleteAccount },
-          ]}
-        />
       </ScrollView>
       <ReportProblemSheet open={reporting} onClose={() => setReporting(false)} screen="more" />
 

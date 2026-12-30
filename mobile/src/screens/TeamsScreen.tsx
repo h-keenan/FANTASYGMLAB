@@ -15,7 +15,7 @@ import ManagerProfileModal from '../components/ManagerProfileModal';
 import HoldWhileClosing from '../components/HoldWhileClosing';
 import InfoMark from '../components/InfoMark';
 import PageFamilyTabs from '../components/PageFamilyTabs';
-import RankBoardSection from '../components/RankBoards';
+import { RankBoardList } from '../components/RankBoards';
 import { RANK_BOARD_ORDER, type RankBoardKey } from '../lib/rankBoards';
 import { RankingsHero, TopAndYouList } from '../components/RankingsGlass';
 import SegmentedControl from '../components/SegmentedControl';
@@ -157,7 +157,7 @@ function RankingsPanel({
   }, [navigation, leagueId, leagueName]);
 
   // League is a tab root: tapping its bar item again scrolls this page to the top (the tab stack pops to this root first).
-  const listRef = useRef<ScrollView>(null);
+  const listRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   useScrollToTop(listRef);
   // A deep link (Playoff Odds, or a board by its metric) scrolls to that section once it has been laid out, once per request.
   const footerY = useRef<number | null>(null);
@@ -288,13 +288,16 @@ function RankingsPanel({
                 <PlayoffOddsSection leagueId={leagueId} leagueName={leagueName} myRosterId={myRosterId} />
               </View>
             ) : null}
-            {rankings
-              ? RANK_BOARD_ORDER.map((board) => (
-                  <View key={board} onLayout={(e) => { sectionY.current[board] = e.nativeEvent.layout.y; scrollToTarget(); }}>
-                    <RankBoardSection board={board} teams={rankings.teams} myRosterId={myRosterId} avatarIdByRoster={avatarIdByRoster} onOpenTeam={openTeam} forceOpen={target === board} />
-                  </View>
-                ))
-              : null}
+            {rankings ? (
+              <RankBoardList
+                teams={rankings.teams}
+                myRosterId={myRosterId}
+                avatarIdByRoster={avatarIdByRoster}
+                onOpenTeam={openTeam}
+                target={target}
+                onSectionLayout={(board, y) => { sectionY.current[board] = y; scrollToTarget(); }}
+              />
+            ) : null}
             <LeagueMore teams={rankings?.teams} leagueId={leagueId} leagueName={leagueName} onOpenRecap={() => navigation.navigate('News', { leagueId, leagueName, initialTab: 'league' })} />
             <NextSteps title="Make a move" steps={['trade-hub', 'matchup']} leagueId={leagueId} leagueName={leagueName} />
           </View>
