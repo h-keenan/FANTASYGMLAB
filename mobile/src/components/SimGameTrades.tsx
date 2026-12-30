@@ -308,7 +308,9 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const [draft, dispatch] = useReducer(simTradeReducer, SIM_TRADE_EMPTY);
   // A failed roster load must not leave the builder silently empty ("nothing to trade").
-  const [rosterFailed, setRosterFailed] = useState(false);
+  // Two reads, two flags: a failure of one never clears or hides the other, and data already on screen is kept.
+  const [mineFailed, setMineFailed] = useState(false);
+  const [partnerFailed, setPartnerFailed] = useState<string | null>(null);
   const [rosterAttempt, setRosterAttempt] = useState(0);
   const [partnerLoaded, setPartnerLoaded] = useState<{ partner: string; players: SimGamePlayer[] } | null>(null);
   const [mine, setMine] = useState<SimGamePlayer[]>([]);
@@ -336,10 +338,10 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
       .then((b) => {
         if (cancelled) return;
         setMine([...(b.players ?? []), ...(b.ir ?? []), ...(b.taxi ?? [])]);
-        setRosterFailed(false);
+        setMineFailed(false);
       })
       .catch(() => {
-        if (!cancelled) setRosterFailed(true);
+        if (!cancelled) setMineFailed(true);
       });
     return () => {
       cancelled = true;
@@ -355,10 +357,10 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
       .then((b) => {
         if (cancelled) return;
         setPartnerLoaded({ partner: partnerId, players: [...(b.players ?? []), ...(b.ir ?? []), ...(b.taxi ?? [])] });
-        setRosterFailed(false);
+        setPartnerFailed(null);
       })
       .catch(() => {
-        if (!cancelled) setRosterFailed(true);
+        if (!cancelled) setPartnerFailed(partnerId);
       });
     return () => {
       cancelled = true;
@@ -425,7 +427,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
           onRetryTeams();
         }} />;
   }
-  if (rosterFailed) {
+  if ((mineFailed && mine.length === 0) || (partnerFailed !== null && partnerFailed === draft.partner && partnerRoster.length === 0)) {
     return <ErrorState title={SIM_LOAD_ERROR.roster} message="Check your connection and try again." onRetry={() => setRosterAttempt((n) => n + 1)} />;
   }
   if (!teams) return <SkeletonCard rows={4} />;
