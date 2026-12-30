@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useValuationLens } from '../context/ValuationLensContext';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Icon from './Icon';
@@ -38,7 +39,9 @@ export default function LeagueStandingStrips({
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const isRestoring = useIsRestoring();
+  const isRestoringCache = useIsRestoring();
+  const { lens, lensReady } = useValuationLens(leagueId);
+  const isRestoring = isRestoringCache || !lensReady;
 
   const leagueQuery = useQuery({
     queryKey: queryKeys.leagueInfo(leagueId),
@@ -56,8 +59,8 @@ export default function LeagueStandingStrips({
     enabled: !isRestoring,
   });
   const oddsQuery = useQuery({
-    queryKey: queryKeys.seasonSim(leagueId),
-    queryFn: () => api.getGamesSeasonSim(leagueId),
+    queryKey: queryKeys.seasonSim(leagueId, lens),
+    queryFn: () => api.getGamesSeasonSim(leagueId, { lens }),
     enabled: !isRestoring,
   });
 
@@ -116,6 +119,7 @@ export default function LeagueStandingStrips({
           </View>
           <AppText style={styles.stripValue}>{playerIds.length}</AppText>
           <AppText style={styles.stripValueLabel}>PLAYERS</AppText>
+          <Icon name="chevron-right" size="md" color={colors.textTertiary} />
         </AnimatedCard>
       ) : null}
 

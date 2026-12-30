@@ -94,6 +94,7 @@ export default function DesignScreen() {
     <>
       <GridBackground />
       <ScrollView {...FOOTER_SCROLL}
+        keyboardShouldPersistTaps="handled"
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance }]}
       >

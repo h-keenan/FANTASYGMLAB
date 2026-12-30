@@ -58,6 +58,8 @@ export default function Button({
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const showDisabled = disabled && !loading;
+  // With a reason line the caller's style (margins, width, flex) belongs to the wrapper alone; on both it was applied twice.
+  const withReason = Boolean(disabled && disabledReason);
   const liveInk = variant === 'primary' ? colors.btnPrimaryInk : variant === 'danger' ? colors.onDanger : variant === 'secondary' ? colors.textPrimary : colors.accent;
   const inkColor = showDisabled ? colors.textTertiary : liveInk;
   const button = (
@@ -66,7 +68,7 @@ export default function Button({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={expanded === undefined ? undefined : { expanded }}
       testID={testID}
-      style={[styles.base, size === 'sm' && styles.baseSm, styles[variant], showDisabled && styles[`${variant}Disabled` as const], loading && styles.disabled, style]}
+      style={[styles.base, size === 'sm' && styles.baseSm, styles[variant], showDisabled && styles[`${variant}Disabled` as const], loading && styles.disabled, withReason ? null : style]}
       onPress={onPress}
       haptic={buttonHaptic(variant, haptic)}
       disabled={disabled || loading}
@@ -83,7 +85,7 @@ export default function Button({
       )}
     </PressableScale>
   );
-  if (disabled && disabledReason) {
+  if (withReason) {
     return (
       <View style={[styles.reasonWrap, style]}>
         {button}

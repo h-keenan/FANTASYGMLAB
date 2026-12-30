@@ -1,4 +1,5 @@
 import { bandColor } from '../lib/verdictToneTheme';
+import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
@@ -52,6 +53,7 @@ export default function TradeOddsEffect({
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { lens, lensReady } = useValuationLens(leagueId);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const sendSplit = splitOddsAssets(send);
   const receiveSplit = splitOddsAssets(receive);
@@ -60,12 +62,14 @@ export default function TradeOddsEffect({
   const receiveKey = [...receiveSplit.ids].sort().join(',');
 
   const query = useQuery({
-    queryKey: queryKeys.tradeOddsEffect(leagueId, sendKey, receiveKey, hasPicks),
+    queryKey: queryKeys.tradeOddsEffect(leagueId, lens, sendKey, receiveKey, hasPicks),
     queryFn: () =>
-      api.postTradeOddsEffect(leagueId, [
-        { send_player_ids: sendSplit.ids, receive_player_ids: receiveSplit.ids, has_picks: hasPicks },
-      ]),
-    enabled: Boolean(sendKey || receiveKey),
+      api.postTradeOddsEffect(
+        leagueId,
+        [{ send_player_ids: sendSplit.ids, receive_player_ids: receiveSplit.ids, has_picks: hasPicks }],
+        { lens },
+      ),
+    enabled: lensReady && Boolean(sendKey || receiveKey),
     staleTime: 10 * 60 * 1000,
     retry: false,
   });

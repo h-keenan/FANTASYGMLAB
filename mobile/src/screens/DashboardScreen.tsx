@@ -1,4 +1,6 @@
 import { TERMS } from '../lib/terms';
+import NotReadyState from '../components/NotReadyState';
+import { todayReasonMessage } from '../lib/notReadyPages';
 import FirstValueOfferCard from '../components/FirstValueOfferCard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { InteractionManager, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -68,6 +70,7 @@ import {
   type TeamRanking,
   type TeamSnapshot,
 } from '../lib/api';
+import { useValuationLens } from '../context/ValuationLensContext';
 import { loadDashboard } from '../lib/dashboardLoad';
 import { useAfterFullDashboard } from '../lib/useAfterFullDashboard';
 import { todayQueryGates } from '../lib/todayQueryGates';
@@ -222,7 +225,11 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // The persisted AsyncStorage cache restores asynchronously — gating on it
   // keeps a query from firing (and racing/overwriting) before last session's
   // cached response has been hydrated back into the in-memory QueryClient.
-  const isRestoring = useIsRestoring();
+  const isRestoringCache = useIsRestoring();
+  // The league's valuation lens (redraft -> Non-Dynasty, or the Value view the person picked). Every read below sends it and carries it in
+  // its cache key; nothing reads until it is known, so a redraft league never shows Dynasty numbers first. Web twin: lensReady.
+  const { lens, lensReady } = useValuationLens(leagueId);
+  const isRestoring = isRestoringCache || !lensReady;
 
   // Main dashboard payload — the only one of these three with its own
   // hand-rolled instant-paint cache before this PR (dashboardCache.ts, now
@@ -230,9 +237,9 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // instantly, refresh in background" behavior via the persisted QueryClient
   // for all three fetches below, not just this one.
   const dashboardQuery = useQuery({
-    queryKey: queryKeys.dashboard(leagueId),
+    queryKey: queryKeys.dashboard(leagueId, lens),
     // Progressive first pass + full call: lib/dashboardLoad.ts (shared with the launch-time prefetch from Home).
-    queryFn: () => loadDashboard(queryClient, api.getLeagueDashboard, leagueId),
+    queryFn: () => loadDashboard(queryClient, api.getLeagueDashboard, leagueId, lens),
     enabled: !isRestoring,
   });
   // The hero's reads (team rankings, matchup) leave with the dashboard at mount, like web's page effect: they are above the fold
@@ -250,11 +257,11 @@ export default function DashboardScreen({ route, navigation }: Props) {
   useEffect(() => {
     if (!belowFoldOpen) return;
     const task = InteractionManager.runAfterInteractions(() => {
-      void queryClient.prefetchQuery({ queryKey: queryKeys.myTeam(leagueId), queryFn: () => api.getLeagueMyTeam(leagueId) });
-      void queryClient.prefetchQuery({ queryKey: queryKeys.myTeamNeeds(leagueId), queryFn: () => api.getLeagueMyTeamNeeds(leagueId) });
+      void queryClient.prefetchQuery({ queryKey: queryKeys.myTeam(leagueId, lens), queryFn: () => api.getLeagueMyTeam(leagueId, { lens }) });
+      void queryClient.prefetchQuery({ queryKey: queryKeys.myTeamNeeds(leagueId, lens), queryFn: () => api.getLeagueMyTeamNeeds(leagueId, { lens }) });
     });
     return () => task.cancel();
-  }, [belowFoldOpen, leagueId, queryClient]);
+  }, [belowFoldOpen, leagueId, lens, queryClient]);
   useEffect(() => {
     if (firstPaintDone && !fullPassSettled) armBelowFold();
   }, [firstPaintDone, fullPassSettled, armBelowFold]);
@@ -265,41 +272,41 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // with no cache at all, so this section always showed blank/absent until
   // the request resolved. Now benefits from the same cache-first treatment.
   const teamRankingsQuery = useQuery({
-    queryKey: queryKeys.teamRankings(leagueId),
-    queryFn: () => api.getLeagueTeamRankings(leagueId),
+    queryKey: queryKeys.teamRankings(leagueId, lens),
+    queryFn: () => api.getLeagueTeamRankings(leagueId, { lens }),
     enabled: gates.hero,
   });
   // Weekly Matchup card — same gap as team rankings; also reused verbatim by
   // MatchupScreen (see that screen's own useQuery), so the two screens now
-  // share one cache entry under queryKeys.matchup(leagueId) instead of each
+  // share one cache entry under queryKeys.matchup(leagueId, lens) instead of each
   // fetching it independently.
   const matchupQuery = useQuery({
-    queryKey: queryKeys.matchup(leagueId),
-    queryFn: () => api.getLeagueMatchup(leagueId),
+    queryKey: queryKeys.matchup(leagueId, lens),
+    queryFn: () => api.getLeagueMatchup(leagueId, { lens }),
     enabled: gates.hero,
   });
   // The season simulation (playoff odds) feeds the snapshot strip.
   const simQuery = useQuery({
-    queryKey: queryKeys.seasonSim(leagueId),
-    queryFn: () => api.getGamesSeasonSim(leagueId),
+    queryKey: queryKeys.seasonSim(leagueId, lens),
+    queryFn: () => api.getGamesSeasonSim(leagueId, { lens }),
     enabled: gates.belowFold,
   });
   const guillotineQuery = useQuery({
-    queryKey: queryKeys.guillotine(leagueId),
-    queryFn: () => api.getLeagueGuillotine(leagueId),
+    queryKey: queryKeys.guillotine(leagueId, lens),
+    queryFn: () => api.getLeagueGuillotine(leagueId, { lens }),
     enabled: gates.belowFold,
   });
   const guillotine = guillotineQuery.data?.is_guillotine ? guillotineQuery.data : null;
   // The team-strength rings read the needs model's slot ranks (older servers send none: the section hides).
   const needsQuery = useQuery({
-    queryKey: queryKeys.myTeamNeeds(leagueId),
-    queryFn: () => api.getLeagueMyTeamNeeds(leagueId),
+    queryKey: queryKeys.myTeamNeeds(leagueId, lens),
+    queryFn: () => api.getLeagueMyTeamNeeds(leagueId, { lens }),
     enabled: gates.belowFold && !isEspnLeagueId(leagueId),
   });
   // The bench players a lineup move starts: the matchup read only carries starters, so their rating and projection come from your roster read (the cache the Team page shares).
   const rosterQuery = useQuery({
-    queryKey: queryKeys.myTeam(leagueId),
-    queryFn: () => api.getLeagueMyTeam(leagueId),
+    queryKey: queryKeys.myTeam(leagueId, lens),
+    queryFn: () => api.getLeagueMyTeam(leagueId, { lens }),
     enabled: !isEspnLeagueId(leagueId),
     retry: false,
   });
@@ -328,8 +335,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // the only source of a best move); shares the waivers cache the quick view reads. Web twin: lib/useWaiverCut.ts.
   const waiverLead = waiverLeadId(dashboardQuery.data?.items ?? []);
   const waiversQuery = useQuery({
-    queryKey: queryKeys.waivers(leagueId),
-    queryFn: () => api.getLeagueWaivers(leagueId),
+    queryKey: queryKeys.waivers(leagueId, lens),
+    queryFn: () => api.getLeagueWaivers(leagueId, { lens }),
     enabled: gates.belowFold,
   });
 
@@ -439,13 +446,14 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // request instead of restarting it.
   useFocusEffect(
     useCallback(() => {
+      if (!lensReady) return;
       const now = Date.now();
       const keys = [
-        queryKeys.dashboard(leagueId),
-        queryKeys.teamRankings(leagueId),
-        queryKeys.matchup(leagueId),
+        queryKeys.dashboard(leagueId, lens),
+        queryKeys.teamRankings(leagueId, lens),
+        queryKeys.matchup(leagueId, lens),
         queryKeys.recap(leagueId),
-        queryKeys.waivers(leagueId),
+        queryKeys.waivers(leagueId, lens),
       ];
       for (const queryKey of keys) {
         const state = queryClient.getQueryState(queryKey);
@@ -453,7 +461,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
           void queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
         }
       }
-    }, [queryClient, leagueId]),
+    }, [queryClient, leagueId, lens, lensReady]),
   );
 
   // Pull down (or "Check again" on the not-ready note) re-reads the same five reads the focus refetch above keeps current.
@@ -462,16 +470,16 @@ export default function DashboardScreen({ route, navigation }: Props) {
     setPullRefreshing(true);
     try {
       await Promise.allSettled([
-        queryClient.refetchQueries({ queryKey: queryKeys.dashboard(leagueId), exact: true }),
-        queryClient.refetchQueries({ queryKey: queryKeys.teamRankings(leagueId), exact: true }),
-        queryClient.refetchQueries({ queryKey: queryKeys.matchup(leagueId), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.dashboard(leagueId, lens), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.teamRankings(leagueId, lens), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.matchup(leagueId, lens), exact: true }),
         queryClient.refetchQueries({ queryKey: queryKeys.recap(leagueId), exact: true }),
-        queryClient.refetchQueries({ queryKey: queryKeys.waivers(leagueId), exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.waivers(leagueId, lens), exact: true }),
       ]);
     } finally {
       setPullRefreshing(false);
     }
-  }, [queryClient, leagueId]);
+  }, [queryClient, leagueId, lens]);
 
   if (loading) {
     // Height-reserving skeleton in the loaded screen's order (stat strip,
@@ -515,13 +523,17 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
   if (notReadyReason) {
     return (
-      <View style={[styles.center, { paddingTop: headerHeight }]}>
-        <EmptyState
-          icon="time-outline"
-          title="Not ready yet"
-          subtitle={NOT_READY_MESSAGES[notReadyReason] ?? "Couldn't build Today for this league."}
-          actionLabel="Check again"
-          onPressAction={() => void refreshToday()}
+      // Scrollable with a pull to retry: on a small phone or a big text size the note and the hero must not be cut off.
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance, flexGrow: 1, justifyContent: 'center' }]}
+        refreshControl={<RefreshControl refreshing={pullRefreshing} onRefresh={() => void refreshToday()} />}
+        testID="today-not-ready"
+      >
+        <NotReadyState
+          reason={notReadyReason}
+          message={todayReasonMessage(notReadyReason) ?? "Couldn't build Today for this league."}
+          onRetry={() => void refreshToday()}
         />
         <TodayHero
           thisWeek={dashboardData?.this_week}
@@ -529,7 +541,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
           leagueName={leagueName}
           onNavigate={(name, params) => (navigation.navigate as (name: string, params?: object) => void)(name, params)}
         />
-      </View>
+      </ScrollView>
     );
   }
 
@@ -813,14 +825,6 @@ function DeskRefresher() {
   useDeskRefresh(['glance', 'live'], { poll: false });
   return null;
 }
-
-const NOT_READY_MESSAGES: Record<string, string> = {
-  no_sleeper_username_linked:
-    "Link your Sleeper username on the web app first. Today needs to know which roster is yours.",
-  sleeper_user_not_found: "Couldn't find that Sleeper account. Double-check the linked username on the web app.",
-  not_a_member_of_league: "You don't appear to own a team in this league.",
-  empty_roster: "This roster doesn't have any players yet.",
-};
 
 function DestinationButton({
   item,

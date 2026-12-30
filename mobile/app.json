@@ -29,6 +29,17 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "fantasydesk.app", "pathPrefix": "/join/" },
+            { "scheme": "https", "host": "fantasydesk.app", "pathPrefix": "/try/" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "predictiveBackGestureEnabled": false,
       "versionCode": 14
     },

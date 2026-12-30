@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  BackHandler,
   Image,
   Linking,
   ScrollView,
@@ -265,6 +266,17 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     setIndex(clamped);
     scrollRef.current?.scrollTo({ x: clamped * width, animated: true });
   };
+
+  // Android hardware back steps to the previous slide; on the first slide it is left alone, so it leaves the app (or the replay).
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (index <= 0 || leaving.current) return false;
+      goTo(index - 1);
+      return true;
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- goTo closes over index/width/stepKeys, all re-read each render
+  }, [index, width, stepKeys.length]);
 
   const onSkip = () => {
     if (leaving.current) return;
@@ -677,6 +689,9 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             style={{ width }}
             contentContainerStyle={!isReplay && key === 'welcome' ? styles.slideWelcome : styles.slide}
             showsVerticalScrollIndicator={false}
+            // First tap on a button (Join, Find) must act, not just dismiss the keyboard; the focused code box scrolls above the keyboard.
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
           >
             <SlideIn active={stepKeys[index] === key} direction={direction}>
               {staggered(renderStep(key), stepKeys[index] === key, !isReplay && key === 'welcome')}

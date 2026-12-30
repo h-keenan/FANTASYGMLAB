@@ -1,4 +1,6 @@
 import type { TabIconName } from '../lib/tabIcons';
+import { useValuationLens } from '../context/ValuationLensContext';
+import { usePullRefresh } from '../lib/usePullRefresh';
 import { useNotice } from '../components/NoticeToast';
 import { ProjectionWeatherChip } from '../components/WeatherReasonChip';
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -959,6 +961,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { player, leagueId, leagueName } = route.params;
+  // The same Value view as the screen this player was opened from (one lens per league, shared by every screen).
+  const { lens, lensReady } = useValuationLens(leagueId);
   // Gates this query until the persisted AsyncStorage cache has finished
   // hydrating back into the in-memory QueryClient — same guard
   // Dashboard/Matchup/Teams/MyTeam use, so it never fires before last
@@ -988,6 +992,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     queryFn: () => api.getPlayerSchedule(player.player_id),
     enabled: !isRestoring,
   });
+  const pull = usePullRefresh(() => Promise.all([quickViewQuery.refetch(), trendQuery.refetch(), scheduleQuery.refetch()]));
   const stats: QuickViewStats | null = quickViewQuery.data?.stats ?? null;
   const model: QuickViewModel | null = quickViewQuery.data?.model ?? null;
   const bio: QuickViewBio | null = quickViewQuery.data?.bio ?? null;
@@ -1091,9 +1096,10 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     // player shape with no rank fields to pass in route params, so this
     // screen always fetches the real league-adjusted rank itself instead of
     // trusting whatever (if anything) the tapped-from screen supplied.
+    if (!lensReady) return undefined;
     let cancelled = false;
     api
-      .getPlayerRankInLeague(leagueId, player.player_id)
+      .getPlayerRankInLeague(leagueId, player.player_id, { lens })
       .then((result) => {
         if (cancelled) return;
         if (!result.player) {
@@ -1124,7 +1130,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, player.player_id]);
+  }, [leagueId, lens, lensReady, player.player_id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1142,9 +1148,10 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   }, [player.player_id]);
 
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
     api
-      .getLeagueMyTeam(leagueId)
+      .getLeagueMyTeam(leagueId, { lens })
       .then((result) => {
         if (cancelled || result.reason) return;
         setRosterRec(findRosterRecommendation(result.starters, result.bench, player.player_id));
@@ -1156,7 +1163,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, player.player_id]);
+  }, [leagueId, lens, lensReady, player.player_id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1346,6 +1353,10 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
               style={[styles.watchButton, watching && styles.watchButtonActive]}
               onPress={toggleWatch}
               disabled={watchBusy}
+              accessibilityRole="button"
+              accessibilityLabel={watching ? `Remove ${player.name ?? 'this player'} from your Watchlist` : `Add ${player.name ?? 'this player'} to your Watchlist`}
+              accessibilityState={{ selected: Boolean(watching), busy: watchBusy }}
+              testID="player-watch-button"
             >
               <AppText style={[styles.watchButtonText, watching && styles.watchButtonTextActive]}>
                 {watching ? '★ Watching' : '☆ Add to Watchlist'}
@@ -1357,6 +1368,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
                 hitSlop={5}
                 onPress={toggleUntouchable}
                 disabled={untouchableBusy}
+                accessibilityRole="button"
                 accessibilityLabel={untouchable ? 'Remove untouchable flag' : 'Mark untouchable'}
               >
                 <Ionicons
@@ -1456,6 +1468,9 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       onByeThisWeek={quickViewQuery.data?.identity?.on_bye_this_week ?? false}
       unavailable={quickViewQuery.data?.identity?.availability?.unavailable ?? false}
       rookie={rookieBadge(quickViewQuery.data?.bio)}
+      // Overall and position rank are on the page without a tap, as on the website's header.
+      overallRank={rank.overall_rank}
+      positionRank={rank.position_rank}
       overallRating={overallRating}
       ringColor={overallRating !== null ? overallRatingColor(overallRating, colors) : colors.accent}
       usageTrend={model?.usage_trend ?? null}
@@ -1731,12 +1746,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       stickyHeaderIndices={[tabBarIndex]}
       refreshControl={
         <RefreshControl
-          refreshing={quickViewQuery.isRefetching}
-          onRefresh={() => {
-            void quickViewQuery.refetch();
-            void trendQuery.refetch();
-            void scheduleQuery.refetch();
-          }}
+          refreshing={pull.refreshing}
+          onRefresh={pull.onRefresh}
         />
       }
     >

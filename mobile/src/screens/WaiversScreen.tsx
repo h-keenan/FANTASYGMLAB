@@ -1,4 +1,6 @@
 import { EMPTY_COPY } from '../lib/pageCopy';
+import NotReadyState from '../components/NotReadyState';
+import { waiversReasonMessage } from '../lib/notReadyPages';
 import { TERMS } from '../lib/terms';
 import type { TabIconName } from '../lib/tabIcons';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -113,24 +115,6 @@ const REC_FILTER_OPTIONS: Array<{ key: WaiverRecFilter; label: string }> = [
   { key: 'Watch', label: 'Watch' },
 ];
 
-const NO_LEAGUE_REASONS = new Set([
-  'no_sleeper_username_linked',
-  'sleeper_user_not_found',
-  'not_a_member_of_league',
-]);
-
-function reasonMessage(reason: string): string | null {
-  if (NO_LEAGUE_REASONS.has(reason)) {
-    return "Link your Sleeper account and join this league from Home to see waivers.";
-  }
-  if (reason === 'empty_roster') {
-    return "Your roster in this league looks empty, so there's nothing to weigh adds against yet.";
-  }
-  if (reason === 'no_player_data') {
-    return "Player data isn't available right now. Try again in a bit.";
-  }
-  return null;
-}
 
 /** Section header used across every board on this screen — a plain
  * uppercase kicker plus an optional one-line caption underneath, replacing
@@ -157,7 +141,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const [openRowId, setOpenRowId] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [deepLinkMissing, setDeepLinkMissing] = useState(false);
-  const { lens } = useValuationLens(leagueId);
+  const { lens, lensReady } = useValuationLens(leagueId);
   const [staleAsOf, setStaleAsOf] = useState<string | null>(null);
   const [freeAgents, setFreeAgents] = useState<WaiverPlayer[] | null>(null);
   // IDP leagues only; empty otherwise.
@@ -195,6 +179,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const [reloadToken, setReloadToken] = useState(0);
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeReason, setNoticeReason] = useState<string | null>(null);
   const [position, setPosition] = useState('ALL');
   const [search, setSearch] = useState('');
   const { viewMode, setViewMode } = usePlayerListViewMode('waivers');
@@ -214,6 +199,8 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const loadedAt = useRef<{ key: string; at: number } | null>(null);
   useFocusEffect(
     useCallback(() => {
+      // No read until the league's lens is known (web: lensReady), so a redraft league never paints Dynasty numbers first.
+      if (!lensReady) return undefined;
       let cancelled = false;
       const loadKey = `${leagueId}|${lens}|${reloadToken}`;
       if (loadedAt.current && loadedAt.current.key === loadKey && Date.now() - loadedAt.current.at < WAIVERS_FOCUS_FRESH_MS) return undefined;
@@ -244,7 +231,8 @@ export default function WaiversScreen({ route, navigation }: Props) {
               ? { faab: result.waiver_mode === 'reverse_standings' ? 'Reverse' : 'Rolling', faabLabel: 'Waivers' }
               : { faab: result.faab_remaining != null ? formatMoney(result.faab_remaining) : '—', faabAmount: result.faab_remaining ?? null, faabLabel: 'FAAB' }),
           });
-          setNotice(result.reason ? reasonMessage(result.reason) : null);
+          setNotice(result.reason ? waiversReasonMessage(result.reason) : null);
+          setNoticeReason(result.reason || null);
           loadedAt.current = { key: loadKey, at: Date.now() };
         } catch (err) {
           if (!cancelled) setError(toUserErrorMessage(err, 'Failed to load waivers.'));
@@ -256,7 +244,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
       return () => {
         cancelled = true;
       };
-    }, [leagueId, lens, reloadToken]),
+    }, [leagueId, lens, lensReady, reloadToken]),
   );
 
   // The loaded wire is the top 300 free agents; a typed search also asks the
@@ -295,23 +283,30 @@ export default function WaiversScreen({ route, navigation }: Props) {
     }).filter((entry): entry is { position: string; player: WaiverPlayer; count: number } => entry !== null);
   }, [freeAgents]);
 
-  // Watchlist = the user's Watchlist that are currently free agents here.
-  // Fetched lazily the first time the tab opens.
-  useEffect(() => {
-    if (tab !== 'watchlist' || targetIds !== null) return;
-    let cancelled = false;
-    api
-      .getGmTargets(leagueId)
-      .then((result) => {
-        if (!cancelled) setTargetIds(result.targets.map((t) => t.player_id));
-      })
-      .catch(() => {
-        if (!cancelled) setTargetsFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, targetIds, leagueId]);
+  // Watchlist = the user's Watchlist that are currently free agents here. Read each time the tab opens and each time this page is
+  // focused again (a player added or removed on another page shows up); what is on screen stays until the new answer lands.
+  useFocusEffect(
+    useCallback(() => {
+      if (tab !== 'watchlist') return undefined;
+      let cancelled = false;
+      api
+        .getGmTargets(leagueId)
+        .then((result) => {
+          if (cancelled) return;
+          setTargetIds(result.targets.map((t) => t.player_id));
+          setTargetsFailed(false);
+        })
+        .catch(() => {
+          // A failed refresh keeps the list already shown; only a first load with nothing yet shows the failure.
+          if (!cancelled) setTargetsFailed((prev) => prev || targetIdsRef.current === null);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [tab, leagueId]),
+  );
+  const targetIdsRef = useRef<string[] | null>(null);
+  targetIdsRef.current = targetIds;
 
   const watchlistPlayers = useMemo(() => {
     if (!freeAgents || !targetIds) return [];
@@ -521,7 +516,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
       {deepLinkMissing ? (
         <AppText style={styles.notice}>That player isn&apos;t on your waiver list right now.</AppText>
       ) : null}
-      {notice ? <AppText style={styles.notice}>{notice}</AppText> : null}
+      {notice ? <NotReadyState reason={noticeReason ?? ''} message={notice} onRetry={() => setReloadToken((n) => n + 1)} /> : null}
       {defenseSlotOpen ? (
         <AppText style={styles.notice}>{"Your D/ST slot is open. Team defenses are not ranked here, so check Sleeper's free agents for one."}</AppText>
       ) : null}

@@ -55,6 +55,7 @@ import { noteRealLeagueConnected } from '../lib/bridgeOfferDevice';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
 import { clearLastLeague, getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { prefetchLastLeagueDashboard } from '../lib/dashboardLoad';
+import { readStoredLens } from '../lib/lensStore';
 import { queryClient } from '../lib/queryClient';
 import { queryKeys } from '../lib/queryKeys';
 import { groupLeagueOptionsBySeason } from '../lib/leagueSeasonGroups';
@@ -106,6 +107,8 @@ import {
   type SleeperConnectError,
 } from '../lib/sleeperConnectErrors';
 import Button from '../components/Button';
+import { useDialog } from '../components/DialogHost';
+import { GUEST_SIGN_OUT } from '../lib/guestSignOutCopy';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { leagueCapMessage } from '../lib/leagueCap';
 import Input from '../components/Input';
@@ -132,6 +135,7 @@ export default function HomeScreen({ navigation, route }: Props) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { session, signOut } = useAuth();
+  const dialog = useDialog();
   const { showcaseMode } = useShowcaseMode();
   const { consumeFirstLeagueTeamStanceRouting } = useOnboarding();
   const [me, setMe] = useState<MeResponse['user'] | null>(null);
@@ -593,7 +597,10 @@ export default function HomeScreen({ navigation, route }: Props) {
   const isRestoring = useIsRestoring();
   useEffect(() => {
     if (isRestoring) return;
-    void getLastLeague().then((last) => prefetchLastLeagueDashboard(queryClient, api.getLeagueDashboard, last?.leagueId));
+    // The league's remembered lens (lib/lensStore.ts) rides along; with none yet, the warm-up is skipped instead of guessing Dynasty.
+    void getLastLeague().then(async (last) =>
+      prefetchLastLeagueDashboard(queryClient, api.getLeagueDashboard, last?.leagueId, last ? await readStoredLens(last.leagueId) : null),
+    );
   }, [isRestoring]);
 
   // Premium launch warm-up for "All leagues at a glance": restore the saved copy and start the (slow) server read, but only
@@ -735,7 +742,26 @@ export default function HomeScreen({ navigation, route }: Props) {
                   </PressableScale>
                 ) : null}
               </View>
-              <ConfirmInPlace label="Sign out" buttonVariant="ghost" size="sm" onConfirm={() => signOut()} />
+              {session?.user.is_anonymous ? (
+                // A guest cannot get this account back after signing out: say so before it happens.
+                <Button
+                  label="Sign out"
+                  variant="ghost"
+                  size="sm"
+                  onPress={() =>
+                    dialog.confirm({
+                      title: GUEST_SIGN_OUT.title,
+                      message: GUEST_SIGN_OUT.message,
+                      actions: [
+                        { text: GUEST_SIGN_OUT.confirm, style: 'destructive', onPress: () => void signOut() },
+                        { text: GUEST_SIGN_OUT.cancel, style: 'cancel' },
+                      ],
+                    })
+                  }
+                />
+              ) : (
+                <ConfirmInPlace label="Sign out" buttonVariant="ghost" size="sm" onConfirm={() => signOut()} />
+              )}
             </GlassCard>
 
             {meError ? (
@@ -976,9 +1002,8 @@ export default function HomeScreen({ navigation, route }: Props) {
                   <>
                     <AppText style={styles.noLeagueText}>{CONNECT_FIND_USERNAME}</AppText>
                     <AppText style={styles.noLeagueText}>
-                      FantasyDesk is a GM assistant for a league you already have on Sleeper. It
-                      doesn&apos;t create or host leagues itself. Create a free league in the Sleeper app
-                      (or at sleeper.com), then come back here and search your Sleeper username.
+                      This connects a league you already have on Sleeper. To start one, create a free league in
+                      the Sleeper app (or at sleeper.com), then come back here and search your Sleeper username.
                     </AppText>
                     <PressableScale accessibilityRole="button" style={styles.noLeagueButton} onPress={() => openExternal('https://sleeper.com')}>
                       <AppText style={styles.noLeagueButtonText}>Open Sleeper</AppText>

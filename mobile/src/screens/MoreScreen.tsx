@@ -1,10 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import Constants from 'expo-constants';
+import { clearLastLeague, getLastLeague } from '../lib/lastLeague';
+import { useValuationLens } from '../context/ValuationLensContext';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import { useNotice } from '../components/NoticeToast';
 import { useOpenExternal } from '../components/useOpenExternal';
 import { useDialog } from '../components/DialogHost';
+import { GUEST_SIGN_IN_EXISTING } from '../lib/guestSignOutCopy';
 import {
   ActivityIndicator,
+  AppState,
+  Linking,
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -39,7 +46,8 @@ import { describeSleeperConnectError } from '../lib/sleeperConnectErrors';
 import { openStoreSubscriptionSettings } from '../lib/storeSubscriptions';
 import { activeTrialEnd } from '../lib/revenuecat';
 import { trialEndLabel } from '../lib/freeTrial';
-import { syncPushToken } from '../lib/pushNotifications';
+import { getPushPermissionState, syncPushToken } from '../lib/pushNotifications';
+import type { PushPermissionState } from '../lib/pushPermissionPrompt';
 import { useOrbClearance } from '../lib/orbLayout';
 import { isShowcaseModeAvailable } from '../lib/showcaseMode';
 import { trackOnboarding } from '../lib/onboardingAnalytics';
@@ -66,11 +74,10 @@ import { supportMailto } from '../lib/support';
 import { PUBLIC_PAGES } from '../lib/publicSite';
 import ModalFormCard, { ModalFormActions, ModalFormHint, ModalFormTitle } from '../components/ModalFormCard';
 import {
-  APP_STORE_SUBSCRIPTIONS_URL,
-  DELETE_ACCOUNT_APP_STORE_NOTE,
   DELETE_ACCOUNT_FAILED,
   DELETE_ACCOUNT_STRIPE_NOTE,
   DELETE_ACCOUNT_SUMMARY,
+  storeSubscriptionCopy,
 } from '../lib/accountDeletionCopy';
 import Icon from '../components/Icon';
 import ReportProblemSheet from '../components/ReportProblemSheet';
@@ -126,10 +133,12 @@ const PUSH_CATEGORY_LABELS: Array<{ value: PushCategory; label: string; descript
 function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; leagueName?: string }) {
   const [data, setData] = useState<GuillotineResponse | null>(null);
   const [nonce, setNonce] = useState(0);
+  const { lens, lensReady } = useValuationLens(leagueId);
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
     api
-      .getLeagueGuillotine(leagueId)
+      .getLeagueGuillotine(leagueId, { lens })
       .then((res) => {
         if (!cancelled) setData(res);
       })
@@ -137,7 +146,7 @@ function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; lea
     return () => {
       cancelled = true;
     };
-  }, [leagueId, nonce]);
+  }, [leagueId, lens, lensReady, nonce]);
   if (!data?.ok || data.league_type_override === undefined) return null;
   return (
     <View style={{ gap: 8, marginBottom: spacing.lg }} testID="league-settings">
@@ -288,6 +297,8 @@ export default function MoreScreen({ navigation, route }: Props) {
               const result = await api.removeSavedLeague(league.league_id);
               if (result.ok) {
                 setSavedLeagues((prev) => prev.filter((row) => row.league_id !== league.league_id));
+                // A removed league must not stay the one the app reopens on (Home does the same when it archives one).
+                void getLastLeague().then((last) => (last?.leagueId === league.league_id ? clearLastLeague() : undefined));
               } else {
                 notify.alert('Could not remove league', 'Please try again in a moment.');
               }
@@ -358,6 +369,20 @@ export default function MoreScreen({ navigation, route }: Props) {
       .catch(() => {});
     return () => {
       cancelled = true;
+    };
+  }, []);
+
+  // The phone's own notification permission. When it is denied no toggle here can deliver anything, so say so and open Settings.
+  const [pushPermission, setPushPermission] = useState<PushPermissionState | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const read = () => void getPushPermissionState().then((state) => { if (!cancelled) setPushPermission(state); });
+    read();
+    // Coming back from the phone's Settings re-reads it, so the row disappears once notifications are allowed.
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') read(); });
+    return () => {
+      cancelled = true;
+      sub.remove();
     };
   }, []);
 
@@ -471,16 +496,31 @@ export default function MoreScreen({ navigation, route }: Props) {
     navigation.navigate(screen, league);
   };
 
+  // A guest who already has an account elsewhere signs in to it: that ends this guest session, which cannot be recovered.
+  const onGuestSignInExisting = () => {
+    dialog.confirm({
+      title: GUEST_SIGN_IN_EXISTING.title,
+      message: GUEST_SIGN_IN_EXISTING.message,
+      actions: [
+        { text: GUEST_SIGN_IN_EXISTING.confirm, style: 'destructive', onPress: () => void signOut() },
+        { text: GUEST_SIGN_IN_EXISTING.cancel, style: 'cancel' },
+      ],
+    });
+  };
+
   const onDeleteAccount = () => {
+    const storeCopy = storeSubscriptionCopy(Platform.OS);
     dialog.confirm({
       title: 'Delete account?',
-      message: `${DELETE_ACCOUNT_SUMMARY}\n\n${DELETE_ACCOUNT_STRIPE_NOTE}\n\n${DELETE_ACCOUNT_APP_STORE_NOTE}`,
+      message: `${DELETE_ACCOUNT_SUMMARY}\n\n${DELETE_ACCOUNT_STRIPE_NOTE}\n\n${storeCopy.note}`,
       actions: [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Open Subscriptions',
+          text: storeCopy.buttonLabel,
+          // The store's own page for this phone (App Store on iOS, Google Play on Android); the dialog stays open behind it.
+          keepOpen: true,
           onPress: () => {
-            openExternal(APP_STORE_SUBSCRIPTIONS_URL);
+            openStoreSubscriptionSettings();
           },
         },
         {
@@ -537,6 +577,7 @@ export default function MoreScreen({ navigation, route }: Props) {
     <View style={styles.root}>
       <GridBackground />
       <ScrollView {...FOOTER_SCROLL}
+        keyboardShouldPersistTaps="handled"
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance }]}
       >
@@ -565,14 +606,24 @@ export default function MoreScreen({ navigation, route }: Props) {
         <SectionHeading title="Account" topGap={16} />
         <Surface padding="none" style={styles.groupCard}>
           {isGuest ? (
-            <SettingsRow
-              icon="person-add-outline"
-              iconColor={colors.accent}
-              label="Create account"
-              description="Keep this league connected without re-entering Sleeper info"
-              onPress={() => setGuestUpgradeOpen(true)}
-              showDivider={false}
-            />
+            <>
+              <SettingsRow
+                icon="person-add-outline"
+                iconColor={colors.accent}
+                label="Create account"
+                description="Keep this league connected without re-entering Sleeper info"
+                onPress={() => setGuestUpgradeOpen(true)}
+                showDivider
+              />
+              <SettingsRow
+                icon="log-in-outline"
+                iconColor={colors.accent}
+                label={GUEST_SIGN_IN_EXISTING.row}
+                description={GUEST_SIGN_IN_EXISTING.rowDescription}
+                onPress={onGuestSignInExisting}
+                showDivider={false}
+              />
+            </>
           ) : (
             <>
               <SettingsRow
@@ -617,14 +668,22 @@ export default function MoreScreen({ navigation, route }: Props) {
               key={league.id}
               leading={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={32} />}
               label={league.league_name || league.league_id}
-              description="Not your league? Remove"
-              onPress={() => onRemoveLeague(league)}
-              disabled={removingLeagueId === league.league_id}
+              description="Open this league"
+              // Tapping the row opens the league (as on Home); removing is its own small action with a confirm.
+              onPress={() => navigation.navigate('Dashboard', { leagueId: league.league_id, leagueName: league.league_name || 'League' })}
               right={
                 removingLeagueId === league.league_id ? (
                   <ActivityIndicator size="small" color={colors.textSecondary} />
                 ) : (
-                  <IconCircle name="trash-outline" color={colors.textSecondary} />
+                  <Pressable
+                    onPress={() => onRemoveLeague(league)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${league.league_name || league.league_id} from saved leagues`}
+                    style={styles.removeLeague}
+                    testID="saved-league-remove"
+                  >
+                    <IconCircle name="trash-outline" color={colors.textSecondary} />
+                  </Pressable>
                 )
               }
               showDivider
@@ -748,6 +807,16 @@ export default function MoreScreen({ navigation, route }: Props) {
 
         <SectionHeading title="Notifications" topGap={16} />
         <Surface padding="none" style={styles.groupCard}>
+          {pushPermission === 'denied' ? (
+            <SettingsRow
+              icon="notifications-off-outline"
+              iconColor={colors.accent}
+              label="Open settings"
+              description="Notifications are turned off for FantasyDesk on this phone. Turn them on there to get alerts."
+              onPress={() => void Linking.openSettings()}
+              showDivider
+            />
+          ) : null}
           {pushCategories ? (
             <>
               <SettingsRow
@@ -886,7 +955,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.textSecondary}
             label="Help & feedback"
             onPress={() => {
-              openExternal(supportMailto({ topic: 'more' }, 'app'));
+              openExternal(supportMailto({ topic: 'more' }, Constants.expoConfig?.version ?? 'unknown'));
             }}
             showDivider
           />
@@ -932,18 +1001,17 @@ export default function MoreScreen({ navigation, route }: Props) {
 
         {/* Sign out is reachable from here as well as Home; Delete account is the one destructive row, always last. */}
         {isGuest ? null : (
-          <>
           <Surface padding="none" style={styles.signOutCard} testID="more-signout">
             <ConfirmInPlace variant="row" mode="tap-again" buttonVariant="ghost" label="Sign out" onConfirm={() => signOut()} />
           </Surface>
-          <GroupedList
-            testID="more-session"
-            items={[
-              { key: 'delete', label: deleting ? 'Deleting account' : 'Delete account', destructive: true, onPress: deleting ? undefined : onDeleteAccount },
-            ]}
-          />
-          </>
         )}
+        {/* Delete account works for a guest too: the deletion function acts on the signed-in user's own id, with or without an email. */}
+        <GroupedList
+          testID="more-session"
+          items={[
+            { key: 'delete', label: deleting ? 'Deleting account' : 'Delete account', destructive: true, onPress: deleting ? undefined : onDeleteAccount },
+          ]}
+        />
       </ScrollView>
       <ReportProblemSheet open={reporting} onClose={() => setReporting(false)} screen="more" />
 
@@ -1077,6 +1145,7 @@ function SettingsRow({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: 'transparent' },
+    removeLeague: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: spacing.lg },
     sectionLabel: {

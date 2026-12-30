@@ -1,10 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import type { DashboardResponse } from './api';
+import type { DashboardResponse, ValuationLens } from './api';
 import { queryKeys } from './queryKeys.ts';
 
 /** The two server reads behind Today (api.getLeagueDashboard), injected so this module stays testable without the RN runtime. */
-export type DashboardFetcher = (leagueId: string, options?: { deferTradeIdeas?: boolean }) => Promise<DashboardResponse>;
+export type DashboardFetcher = (leagueId: string, options: { lens: ValuationLens; deferTradeIdeas?: boolean }) => Promise<DashboardResponse>;
 
 /**
  * The Today read, progressive: a first call without the trade-idea search paints sooner, then the full call replaces it.
@@ -16,15 +16,16 @@ export async function loadDashboard(
   queryClient: QueryClient,
   fetchDashboard: DashboardFetcher,
   leagueId: string,
+  lens: ValuationLens,
 ): Promise<DashboardResponse> {
-  const firstPass = await fetchDashboard(leagueId, { deferTradeIdeas: true });
+  const firstPass = await fetchDashboard(leagueId, { lens, deferTradeIdeas: true });
   if (!firstPass.trade_ideas_deferred) return firstPass;
-  const key = queryKeys.dashboard(leagueId);
+  const key = queryKeys.dashboard(leagueId, lens);
   if (!firstPass.quiet && firstPass.items.length > 0 && !queryClient.getQueryData(key)) {
     queryClient.setQueryData(key, firstPass);
   }
   try {
-    return await fetchDashboard(leagueId);
+    return await fetchDashboard(leagueId, { lens });
   } catch (err) {
     const cached = queryClient.getQueryData<DashboardResponse>(key);
     if (cached) return cached;
@@ -42,12 +43,14 @@ export async function prefetchLastLeagueDashboard(
   queryClient: QueryClient,
   fetchDashboard: DashboardFetcher,
   leagueId: string | null | undefined,
+  lens: ValuationLens | null | undefined,
 ): Promise<void> {
-  if (!leagueId) return;
+  // No remembered lens (first launch of this league): skip the warm-up rather than read with a guessed one.
+  if (!leagueId || !lens) return;
   try {
     await queryClient.prefetchQuery({
-      queryKey: queryKeys.dashboard(leagueId),
-      queryFn: () => loadDashboard(queryClient, fetchDashboard, leagueId),
+      queryKey: queryKeys.dashboard(leagueId, lens),
+      queryFn: () => loadDashboard(queryClient, fetchDashboard, leagueId, lens),
     });
   } catch {
     // Best-effort warm-up only.

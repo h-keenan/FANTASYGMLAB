@@ -1,4 +1,5 @@
 import { AdpCredit } from './AdpLine';
+import { useValuationLens } from '../context/ValuationLensContext';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutAnimation, Platform, Pressable, StyleSheet, UIManager, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -228,10 +229,12 @@ export default function PlayerQuickViewSheet({
   // "View on Waivers" only when this player really is on the league's waiver
   // list. Same query key/fn Dashboard uses, so the cache is shared.
   const waiverLeagueId = request.league?.leagueId ?? null;
+  // The same Value view as the screen this sheet was opened from: one lens per league, shared by every screen.
+  const { lens: waiverLens, lensReady: waiverLensReady } = useValuationLens(waiverLeagueId ?? '');
   const waiversQuery = useQuery({
-    queryKey: queryKeys.waivers(waiverLeagueId ?? ''),
-    queryFn: () => api.getLeagueWaivers(waiverLeagueId as string),
-    enabled: !!waiverLeagueId && request.sourceLabel !== 'Waivers',
+    queryKey: queryKeys.waivers(waiverLeagueId ?? '', waiverLens),
+    queryFn: () => api.getLeagueWaivers(waiverLeagueId as string, { lens: waiverLens }),
+    enabled: !!waiverLeagueId && waiverLensReady && request.sourceLabel !== 'Waivers',
     staleTime: 2 * 60 * 1000,
   });
   const waiversData = waiversQuery.data ?? null;
@@ -345,6 +348,12 @@ export default function PlayerQuickViewSheet({
   const openFullProfile = () => {
     if (!target) return;
     leaveQuickView(() => navigateInOpenTab('PlayerDetail', target));
+  };
+
+  // Same destination as web's "Compare this player": the compare page with this player on one side.
+  const openCompare = () => {
+    if (!target) return;
+    leaveQuickView(() => navigateInOpenTab('PlayerCompare', target));
   };
 
   const shownBio = bio ? pqvBioForContext(bio, isSim) : null;
@@ -653,6 +662,7 @@ export default function PlayerQuickViewSheet({
                   <Button label="View on Waivers" variant="secondary" onPress={openWaivers} style={styles.actionButton} />
                 ) : null}
                 {target && remote ? <Button label="Open Full Profile" variant="secondary" onPress={openFullProfile} style={styles.actionButton} /> : null}
+                {target && remote ? <Button label="Compare this player" variant="secondary" onPress={openCompare} style={styles.actionButton} /> : null}
               </View>
             </View>
             {customSections ? null : <ValuesCredit freshness={['values', 'injuries']} />}

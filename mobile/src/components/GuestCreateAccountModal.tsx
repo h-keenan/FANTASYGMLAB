@@ -72,7 +72,7 @@ export default function GuestCreateAccountModal({
       setFailure(result.failure ?? null);
       return;
     }
-    setNotice('Check your email to confirm your account. Your league stays connected once you do.');
+    setNotice('Check your email to confirm your account. The link opens in your browser. Your league stays connected once you do.');
   };
 
   const onApple = async () => {

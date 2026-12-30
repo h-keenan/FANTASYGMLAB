@@ -1,4 +1,5 @@
 import { newsRouteParams } from '../lib/newsLinks';
+import { useValuationLens } from '../context/ValuationLensContext';
 import { useKeyboardHeight } from '../lib/useKeyboardHeight';
 import { closeOverlaysThen } from '../lib/afterOverlays';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
@@ -500,9 +501,11 @@ export default function GmOrb() {
   // league pool (not the top-300 window) once someone has typed a real query
   // with the sheet open and a league selected. Tapping a match opens that
   // player's detail screen.
+  // The league's own valuation lens (never a guessed Dynasty): name search and the Trade Hub "new ideas" count read with it.
+  const { lens: orbLens, lensReady: orbLensReady } = useValuationLens(league?.leagueId ?? '');
   const playerSearchEnabled =
-    !isRestoring && open && Boolean(league?.leagueId) && normalizedQuery.length >= PLAYER_SEARCH_MIN_CHARS;
-  const playerSearch = useLeaguePlayerSearchState(playerSearchEnabled ? (league?.leagueId ?? '') : '', 'Dynasty', searchQuery);
+    !isRestoring && open && orbLensReady && Boolean(league?.leagueId) && normalizedQuery.length >= PLAYER_SEARCH_MIN_CHARS;
+  const playerSearch = useLeaguePlayerSearchState(playerSearchEnabled ? (league?.leagueId ?? '') : '', orbLens, searchQuery);
   const playerResults = useMemo(
     () => (playerSearchEnabled ? playerSearch.players.slice(0, PLAYER_SEARCH_MAX_RESULTS) : []),
     [playerSearchEnabled, playerSearch.players],
@@ -576,7 +579,7 @@ export default function GmOrb() {
   // live idea count exceed what this device last actually viewed on the
   // Trade Hub screen."
   useEffect(() => {
-    if (!open || !league || isEspnLeagueId(league.leagueId)) {
+    if (!open || !league || !orbLensReady || isEspnLeagueId(league.leagueId)) {
       setTradeHubHasNew(false);
       return;
     }
@@ -584,7 +587,7 @@ export default function GmOrb() {
     (async () => {
       try {
         const [ideas, seenCount] = await Promise.all([
-          api.getTradeHubIdeas(league.leagueId),
+          api.getTradeHubIdeas(league.leagueId, 'auto', 0, orbLens),
           getSeenTradeIdeaCount(league.leagueId),
         ]);
         if (!cancelled) setTradeHubHasNew(ideas.ideas.length > seenCount);
@@ -598,7 +601,7 @@ export default function GmOrb() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- same reasoning
     // as the alert-count effect above: `league` is a fresh object literal
     // every render, only leagueId actually matters.
-  }, [open, league?.leagueId]);
+  }, [open, league?.leagueId, orbLens, orbLensReady]);
 
   const searchInputRef = useRef<TextInput>(null);
   const focusSearchOnOpen = useRef(false);

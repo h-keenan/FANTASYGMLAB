@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -16,9 +16,11 @@ const RECOVERY_POLL_MS = 10_000;
  * The one offline banner (app). Shown while api.ts reports that requests cannot reach the server (lib/connectivity.ts;
  * NetInfo is not installed), and while shown it polls GET /health so it clears itself on recovery. Cached content stays
  * usable underneath. Mounted once in App.tsx. Offline, a second line says how old the Today on screen is (shown-at stamp set by the Today screen from its query's
- * dataUpdatedAt). Web twin: web-next/src/components/OfflineBanner.tsx.
+ * dataUpdatedAt). Web twin: web-next/src/components/OfflineBanner.tsx (sticky, in the page flow).
+ * It wraps the app and sits IN the layout flow above it (never over a screen header). While it shows it owns the top safe area, so
+ * the screens below see a top inset of 0 and do not pad the status bar a second time.
  */
-export default function OfflineBanner() {
+export default function OfflineBanner({ children }: { children?: React.ReactNode }) {
   const { colors } = useThemeMode();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -63,8 +65,9 @@ export default function OfflineBanner() {
     return () => clearInterval(timer);
   }, [offline]);
 
-  if (!offline && !recovered) return null;
-  return (
+  const showing = offline || recovered;
+  const below = useMemo(() => ({ ...insets, top: showing ? 0 : insets.top }), [insets, showing]);
+  const banner = showing ? (
     <View
       style={[styles.bar, offline ? styles.offline : styles.online, { paddingTop: Math.max(insets.top, spacing.xs) }]}
       accessibilityRole="alert"
@@ -73,7 +76,7 @@ export default function OfflineBanner() {
     >
       <AppText style={styles.text}>{offline ? OFFLINE_BANNER_TEXT : BACK_ONLINE_TEXT}</AppText>
       {offline ? (
-        <Pressable onPress={checkNow} accessibilityRole="button" accessibilityLabel={OFFLINE_BANNER_RETRY_LABEL} hitSlop={8} testID="offline-banner-retry">
+        <Pressable style={styles.retryTarget} onPress={checkNow} accessibilityRole="button" accessibilityLabel={OFFLINE_BANNER_RETRY_LABEL} testID="offline-banner-retry">
           <AppText style={styles.retry}>{OFFLINE_BANNER_RETRY_LABEL}</AppText>
         </Pressable>
       ) : null}
@@ -83,16 +86,27 @@ export default function OfflineBanner() {
         </AppText>
       ) : null}
     </View>
+  ) : null;
+  return (
+    <View style={styles.frame}>
+      {banner}
+      <SafeAreaInsetsContext.Provider value={below}>
+        <View style={styles.body}>{children}</View>
+      </SafeAreaInsetsContext.Provider>
+    </View>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    bar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 999, paddingBottom: spacing.xs, paddingHorizontal: spacing.lg, borderBottomWidth: 1 },
+    frame: { flex: 1 },
+    body: { flex: 1 },
+    bar: { paddingBottom: spacing.xs, paddingHorizontal: spacing.lg, borderBottomWidth: 1 },
     offline: { backgroundColor: colors.surface, borderBottomColor: colors.warning },
     online: { backgroundColor: colors.surface, borderBottomColor: colors.success },
     text: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
-    retry: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, textAlign: 'center', paddingVertical: spacing.xs / 2 },
+    retryTarget: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+    retry: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, textAlign: 'center' },
     age: { fontSize: FS.caption, fontWeight: '400', color: colors.textTertiary, textAlign: 'center' },
   });
 }

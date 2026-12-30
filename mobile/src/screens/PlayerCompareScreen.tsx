@@ -330,7 +330,8 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   useEffect(() => {
     let cancelled = false;
     api
-      .getLeagueRankings(leagueId, { limit: 300 })
+      // Compare reads Dynasty values on purpose, same as web's Compare page (it sends no lens); listed in the lens guard test.
+      .getLeagueRankings(leagueId, { lens: 'Dynasty', limit: 300 })
       .then((result) => {
         if (!cancelled) setCandidates(result.players);
       })

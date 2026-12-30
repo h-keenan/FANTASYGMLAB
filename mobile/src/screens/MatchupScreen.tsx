@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { matchupReasonMessage } from '../lib/notReadyPages';
+import { useValuationLens } from '../context/ValuationLensContext';
 import { CaveatChip, WeatherNoteLine } from '../components/CaveatChip';
 import { edgeCountsLine, imputedCaveat, lineupBasisLine, weatherNote } from '../lib/computedSurface';
 import { AppState, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -28,6 +30,8 @@ import GuillotineCard from '../components/GuillotineCard';
 import GridBackground from '../components/GridBackground';
 import { ComparisonHeader, SlotList } from '../components/MatchupLineup';
 import { PlayerCard } from '../components/PlayerCardKit';
+import { shouldRefetchOnFocus } from '../lib/focusRefetch';
+import { usePullRefresh } from '../lib/usePullRefresh';
 import { feedKey, liveFeedStore } from '../lib/liveFeed';
 import { playerCardFromStarter } from '../lib/playerCard';
 import PositionBadge from '../components/PositionBadge';
@@ -106,13 +110,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Matchup'>;
  * every number for an edited lineup comes from POST .../matchup/what-if.
  */
 
-const NOT_READY_MESSAGES: Record<string, string> = {
-  no_sleeper_username_linked:
-    'Link your Sleeper username on the web app first. The matchup view needs to know which roster is yours.',
-  sleeper_user_not_found: "Couldn't find that Sleeper account. Double-check the linked username on the web app.",
-  not_a_member_of_league: "You don't appear to own a team in this league.",
-  empty_roster: "This roster doesn't have any players yet.",
-  no_player_data: "Player data isn't available right now. Try again in a bit.",
+// Reasons that are specific to the matchup read; the link, empty roster and no player data reasons come from lib/notReadyMessages.ts.
+const MATCHUP_ONLY_MESSAGES: Record<string, string> = {
   no_current_week: "This league hasn't started a week yet.",
   no_matchup_data: "Sleeper doesn't have matchups posted for this week yet.",
   roster_not_in_matchups: "Your roster isn't in this week's matchup list.",
@@ -160,7 +159,10 @@ export default function MatchupScreen({ route, navigation }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName } = route.params;
   const queryClient = useQueryClient();
-  const isRestoring = useIsRestoring();
+  const isRestoringCache = useIsRestoring();
+  // The league's valuation lens: every read here sends it and carries it in its cache key, and none starts until it is known (no Dynasty flash in a redraft league).
+  const { lens, lensReady } = useValuationLens(leagueId);
+  const isRestoring = isRestoringCache || !lensReady;
   // Shares its cache entry with DashboardScreen's own matchup fetch.
   // Live scores: while the server says games are live (`live`/`poll_after_seconds`) and
   // this screen is focused + the app foregrounded, refetch every 30-60 s (React Query also
@@ -174,10 +176,10 @@ export default function MatchupScreen({ route, navigation }: Props) {
   const failures = useRef(0);
   const retryAfter = useRef<number | undefined>(undefined);
   const matchupQuery = useQuery({
-    queryKey: queryKeys.matchup(leagueId),
+    queryKey: queryKeys.matchup(leagueId, lens),
     queryFn: async () => {
       try {
-        const result = await api.getLeagueMatchup(leagueId);
+        const result = await api.getLeagueMatchup(leagueId, { lens });
         // Derive Live feed events from consecutive polls (in-memory, per matchup).
         liveFeedStore.ingest(feedKey(leagueId, result.week), result, Date.now());
         failures.current = 0;
@@ -197,6 +199,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
         : false,
     refetchIntervalInBackground: false,
   });
+  const pull = usePullRefresh(() => matchupQuery.refetch());
   const [nowMs, setNowMs] = useState(() => Date.now());
   // The tab stays mounted while another tab is open: a hidden Matchup keeps no clock and no foreground refetch (the focus effect below
   // refreshes it when it comes back).
@@ -205,16 +208,16 @@ export default function MatchupScreen({ route, navigation }: Props) {
     setNowMs(Date.now());
     const tick = setInterval(() => setNowMs(Date.now()), 5000);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void queryClient.invalidateQueries({ queryKey: queryKeys.matchup(leagueId) });
+      if (state === 'active') void queryClient.invalidateQueries({ queryKey: queryKeys.matchup(leagueId, lens) });
     });
     return () => {
       clearInterval(tick);
       sub.remove();
     };
-  }, [queryClient, leagueId, isFocused]);
+  }, [queryClient, leagueId, lens, isFocused]);
   const guillotineQuery = useQuery({
-    queryKey: queryKeys.guillotine(leagueId),
-    queryFn: () => api.getLeagueGuillotine(leagueId),
+    queryKey: queryKeys.guillotine(leagueId, lens),
+    queryFn: () => api.getLeagueGuillotine(leagueId, { lens }),
     enabled: !isRestoring,
   });
   const guillotine = guillotineQuery.data?.is_guillotine ? guillotineQuery.data : null;
@@ -260,8 +263,14 @@ export default function MatchupScreen({ route, navigation }: Props) {
 
   useFocusEffect(
     useCallback(() => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.matchup(leagueId) });
-    }, [queryClient, leagueId]),
+      // Only what is past its freshness window (30 s, none while live), invalidated, or failed: a plain invalidate refired the read on every tab return.
+      if (!lensReady) return;
+      const queryKey = queryKeys.matchup(leagueId, lens);
+      const live = queryClient.getQueryData<{ live?: boolean }>(queryKey)?.live === true;
+      if (shouldRefetchOnFocus(queryClient.getQueryState(queryKey), Date.now(), live ? 0 : 30_000)) {
+        void queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
+      }
+    }, [queryClient, leagueId, lens, lensReady]),
   );
 
   if (loading) {
@@ -309,7 +318,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
           title={
             reason === 'bye_week'
               ? matchupByeMessage(matchup?.playoff_bracket)
-              : (NOT_READY_MESSAGES[reason] ?? "Couldn't build this week's matchup for this league yet.")
+              : (matchupReasonMessage(reason) ?? MATCHUP_ONLY_MESSAGES[reason] ?? "Couldn't build this week's matchup for this league yet.")
           }
           subtitle={next.subtitle}
           actionLabel={matchupActionLabel(next.action)}
@@ -371,7 +380,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
         refreshControl={
-          <RefreshControl refreshing={matchupQuery.isRefetching} onRefresh={() => void matchupQuery.refetch()} />
+          <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />
         }
       >
         <PageFamilyTabs family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} padded={false} />

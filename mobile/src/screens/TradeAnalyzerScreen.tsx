@@ -202,7 +202,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   const [quickMode, setQuickMode] = useState(false);
   // Read-only here: stance is changed from the header button only.
   const { strategy } = useGmStance(leagueId);
-  const { lens } = useValuationLens(leagueId);
+  const { lens, lensReady } = useValuationLens(leagueId);
   const [analyzing, setAnalyzing] = useState(false);
   const [verdict, setVerdict] = useState<TradeVerdict | null>(null);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
@@ -248,6 +248,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   ].filter(Boolean);
 
   useEffect(() => {
+    if (!lensReady) return undefined;
     let cancelled = false;
     // A new league lens (or "Try again" / "Check again") reads everything again: drop the last failure and the last "not ready" note first.
     setError(null);
@@ -259,7 +260,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
           api.getLeagueRankings(leagueId, { lens, limit: 300 }),
           api.getLeagueUsers(leagueId),
           api.getLeagueRosters(leagueId),
-          api.getLeagueDraftPicks(leagueId).catch(() => ({ ok: true as const, picks: [], reason: 'unavailable' })),
+          api.getLeagueDraftPicks(leagueId, { lens }).catch(() => ({ ok: true as const, picks: [], reason: 'unavailable' })),
           // Same team-profiles endpoint TeamsScreen/MyTeamScreen use for
           // `TeamAvatar` — avatar_id already has the server's real
           // roster-metadata -> user-metadata fallback chain baked in
@@ -317,7 +318,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     return () => {
       cancelled = true;
     };
-  }, [leagueId, lens, reloadToken]);
+  }, [leagueId, lens, lensReady, reloadToken]);
   const reload = () => {
     setLoading(true);
     setReloadToken((n) => n + 1);

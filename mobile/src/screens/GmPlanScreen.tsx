@@ -1,4 +1,5 @@
 import { TERMS } from '../lib/terms';
+import { useValuationLens } from '../context/ValuationLensContext';
 import { SurfaceChipPill } from '../components/SurfaceChips';
 import NeedsRoomsModule from '../components/NeedsRoomsModule';
 import { planPhaseChips } from '../lib/computedSurface';
@@ -126,6 +127,8 @@ export default function GmPlanScreen({ route, navigation }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName } = route.params;
   const { stance, setStance } = useGmStance(leagueId);
+  // The league's own valuation lens (was hard-coded to Dynasty, so a redraft league got Dynasty numbers).
+  const { lens, lensReady } = useValuationLens(leagueId);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -160,10 +163,10 @@ export default function GmPlanScreen({ route, navigation }: Props) {
       if (isRefresh) setRefreshing(true);
       try {
         const [planResult, myTeam, targetsResult, rankings] = await Promise.all([
-          api.getGmPlan(leagueId, { lens: 'Dynasty' }),
-          api.getLeagueMyTeam(leagueId),
+          api.getGmPlan(leagueId, { lens }),
+          api.getLeagueMyTeam(leagueId, { lens }),
           api.getGmTargets(leagueId),
-          api.getLeagueRankings(leagueId),
+          api.getLeagueRankings(leagueId, { lens }),
         ]);
         // A slower answer for the previous league (or an earlier pull) must not land under this one.
         if (!isCurrent()) return;
@@ -179,9 +182,9 @@ export default function GmPlanScreen({ route, navigation }: Props) {
 
         // Best-effort snapshot sources: a tile just doesn't render if a call fails.
         const [teamsResult, oddsResult, needsResult] = await Promise.all([
-          api.getLeagueTeamRankings(leagueId).catch(() => null),
-          api.getLeaguePlayoffOdds(leagueId).catch(() => null),
-          api.getLeagueMyTeamNeeds(leagueId).catch(() => null),
+          api.getLeagueTeamRankings(leagueId, { lens }).catch(() => null),
+          api.getLeaguePlayoffOdds(leagueId, { lens }).catch(() => null),
+          api.getLeagueMyTeamNeeds(leagueId, { lens }).catch(() => null),
         ]);
         if (!isCurrent()) return;
         setNeedsModel(needsResult?.needs_model ?? null);
@@ -198,13 +201,14 @@ export default function GmPlanScreen({ route, navigation }: Props) {
         }
       }
     },
-    [gate, leagueId],
+    [gate, leagueId, lens],
   );
 
   useFocusEffect(
     useCallback(() => {
+      if (!lensReady) return;
       void load(false);
-    }, [load]),
+    }, [load, lensReady]),
   );
 
   const protectedIds = useMemo(() => new Set(targets.filter((t) => t.untouchable).map((t) => t.player_id)), [targets]);
