@@ -171,7 +171,7 @@ function CompactSide({
   if (cell.kind === 'empty') {
     // With a handler the empty slot is a real button that opens the same options sheet as a filled one.
     return onPress ? (
-      <PressableScale style={styles.flex} onPress={onPress} accessibilityRole="button" accessibilityLabel="Fill this slot" testID="lineup-empty-slot">
+      <PressableScale style={styles.emptyButton} onPress={onPress} accessibilityRole="button" accessibilityLabel="Fill this slot" testID="lineup-empty-slot">
         <AppText style={[styles.empty, { color: colors.accent }]}>Empty, tap to fill</AppText>
       </PressableScale>
     ) : (
@@ -438,6 +438,8 @@ export function SlotList({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+    // A full-size tap target, not just the height of its one line of text.
+    emptyButton: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' },
     flex: { flex: 1, minWidth: 0 },
     headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     teamName: { fontSize: FS.caption, fontWeight: '700' },
