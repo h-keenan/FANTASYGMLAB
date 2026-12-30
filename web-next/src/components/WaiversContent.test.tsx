@@ -117,6 +117,17 @@ const NEEDS_MODEL: NeedsModel = {
 };
 
 describe("WaiversContent", () => {
+  it("is the wide shell, with the board in the main column and the shortlists after it in the side column", () => {
+    renderOpen(<WaiversContent leagueName="L" data={BASE_RESPONSE} />);
+    const main = screen.getByRole("main");
+    expect(main.className).toContain("page-shell-wide");
+    const desk = main.querySelector(".desk");
+    expect(desk).not.toBeNull();
+    expect(Array.from(desk!.children).map((el) => el.className)).toEqual(expect.arrayContaining(["desk-main", "desk-side"]));
+    expect(desk!.firstElementChild?.className).toBe("desk-main");
+    expect(desk!.querySelector(".desk-main [data-testid='waivers-view-select']")).not.toBeNull();
+  });
+
   it("labels the page with its age when the API served last-known provider data", () => {
     const stale = new Date(Date.now() - 20 * 60_000).toISOString();
     renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, sleeper_data_as_of: stale }} />);

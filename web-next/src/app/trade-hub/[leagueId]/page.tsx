@@ -48,7 +48,7 @@ export default function TradeHubPage() {
   // First fetch waits only for the league type, so a redraft league is requested once (as Non-Dynasty), not once as Dynasty and again.
   if (authLoading || !session || !lensReady) {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-wide">
         <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_hub" />
         <TradeHubSkeleton />
       </main>
@@ -85,7 +85,7 @@ function TradeHubLoader({ leagueId, leagueName, lens, highlightPlayerId }: { lea
 
   if (load.state.status === "loading") {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-wide">
         <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_hub" />
         <TradeHubSkeleton />
       </main>

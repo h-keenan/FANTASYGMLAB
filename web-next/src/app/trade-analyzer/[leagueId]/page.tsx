@@ -90,7 +90,7 @@ export default function TradeAnalyzerPage() {
   // Hold the first fetch until the league type is known (see ValuationLensContext), so a redraft
   // league is requested once as Non-Dynasty, not once as Dynasty and again after detection.
   if (authLoading || !session || !lensReady) {
-    return <LoadingScreen label="Trade Analyzer" layout="detail" family="trades" />;
+    return <LoadingScreen label="Trade Analyzer" layout="detail" family="trades" wide />;
   }
   return (
     <TradeAnalyzerLoader
@@ -177,7 +177,7 @@ function TradeAnalyzerLoader({
   );
 
   if (load.state.status === "loading") {
-    return <LoadingScreen label="Trade Analyzer" layout="detail" family="trades" />;
+    return <LoadingScreen label="Trade Analyzer" layout="detail" family="trades" wide />;
   }
   if (load.state.status === "error") {
     return <ErrorState message={load.state.message} onRetry={load.retry} />;

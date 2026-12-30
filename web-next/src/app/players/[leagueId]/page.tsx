@@ -52,7 +52,7 @@ export default function PlayersPage() {
 
   // Hold the first fetch until the league type is known (see ValuationLensContext), so a redraft
   // league is requested once as Non-Dynasty, not once as Dynasty and again after detection.
-  if (authLoading || !session || !lensReady) return <LoadingScreen label="Players" layout="list" family="team" />;
+  if (authLoading || !session || !lensReady) return <LoadingScreen label="Players" layout="list" family="team" wide />;
   return (
     <PlayersLoader
       leagueId={leagueId}
@@ -98,7 +98,7 @@ function PlayersLoader({
     (err) => toUserErrorMessage(err, "Couldn't load Players."),
   );
 
-  if (load.state.status === "loading") return <LoadingScreen label="Players" layout="list" family="team" />;
+  if (load.state.status === "loading") return <LoadingScreen label="Players" layout="list" family="team" wide />;
   if (load.state.status === "error") return <ErrorState message={load.state.message} onRetry={load.retry} />;
   const data = load.state.data;
   return (

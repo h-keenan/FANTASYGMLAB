@@ -68,7 +68,7 @@ export default function TradeHistoryPage() {
 
   if (authLoading || (!data && !error)) {
     return (
-      <LoadingScreen label="Trade History" layout="cards" family="trades" />
+      <LoadingScreen label="Trade History" layout="cards" family="trades" wide />
     );
   }
 

@@ -1,5 +1,6 @@
 import { EMPTY_COPY, WAIVER_PRO_GATE_NOTE } from "@/lib/pageCopy";
 import { toneColorVar, verdictColorVar } from "@/lib/verdictToneCss";
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import { TERMS } from "@/lib/terms";
 import { PageTabBar } from "@/components/PageTabBar";
@@ -715,8 +716,12 @@ export function WaiversContent({
     ) : undefined;
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-wide">
       {leagueId ? <PageTabBar family="team" active="waivers" leagueId={leagueId} leagueName={leagueName} /> : null}
+      <DeskColumns
+        solo={tab === "explore" ? "full" : "prose"}
+        main={
+      <>
       <header className="flex flex-col gap-2">
         <div className="flex flex-col gap-1">
           <PageTitle page="Waivers" leagueName={leagueName} info={helpInfo} hideHeading />
@@ -909,56 +914,6 @@ export function WaiversContent({
             </section>
           ) : null}
 
-          <DroppablePlayersSection data={data.droppable_players} />
-
-          {bestAvailable.length > 0 ? (
-            <section className="flex flex-col gap-2" aria-labelledby="snapshot-heading">
-              <SectionTitle id="snapshot-heading">{WAIVER_COPY.positionSnapshot}</SectionTitle>
-              <div className="flex gap-3 overflow-x-auto pb-1">
-                {bestAvailable.map(({ position: pos, player, count }) => (
-                  <PlayerTile key={pos} position={pos} player={player} note={`${count} active`} />
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          {!data.entitlement.is_premium ? (
-            <div
-              className="p-4 flex flex-col gap-2"
-              style={{ background: "var(--color-action-soft)", border: "var(--border-width-default) solid var(--color-premium)" }}
-            >
-              <p className="text-sm font-bold">Full waiver board and FAAB shortlist</p>
-              <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-                {WAIVER_PRO_GATE_NOTE}
-              </p>
-              {data.usage_gate ? (
-                <p className="text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="waiver-usage-gate">
-                  Pro also adds usage trends and role flags to each pickup.
-                </p>
-              ) : null}
-              <ButtonLink href="/premium" variant="primary" size="sm">
-                Upgrade <Icon name="arrow-right" size="sm" />
-              </ButtonLink>
-            </div>
-          ) : (
-            <>
-              <TileRow
-                title="Top Stash Candidates"
-                players={data.stash_candidates}
-                highlightPlayerId={highlightPlayerId}
-                help={
-                  <InfoMark
-                    label="stash, depth and FAAB lists"
-                    lines={[
-                      "Stash, depth and FAAB lists are ranked by raw value. They include positions you don't currently need, so a higher number here can still rank below a lower one in Priority Adds above. Kickers and defenses are never stash candidates.",
-                    ]}
-                  />
-                }
-              />
-              <TileRow title={TERMS.depthAdds} players={data.watchlist_candidates} highlightPlayerId={highlightPlayerId} />
-              <TileRow title="FAAB Shortlist" players={data.faab_targets} highlightPlayerId={highlightPlayerId} />
-            </>
-          )}
         </>
       ) : null}
 
@@ -1025,7 +980,66 @@ export function WaiversContent({
           ) : null}
         </section>
       ) : null}
-      <ValuesCredit freshness={["values", "injuries"]} />
+      </>
+        }
+        side={
+          tab === "recommended" ? (
+        <>
+          <DroppablePlayersSection data={data.droppable_players} />
+
+          {bestAvailable.length > 0 ? (
+            <section className="flex flex-col gap-2" aria-labelledby="snapshot-heading">
+              <SectionTitle id="snapshot-heading">{WAIVER_COPY.positionSnapshot}</SectionTitle>
+              <div className="flex gap-3 overflow-x-auto pb-1">
+                {bestAvailable.map(({ position: pos, player, count }) => (
+                  <PlayerTile key={pos} position={pos} player={player} note={`${count} active`} />
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {!data.entitlement.is_premium ? (
+            <div
+              className="p-4 flex flex-col gap-2"
+              style={{ background: "var(--color-action-soft)", border: "var(--border-width-default) solid var(--color-premium)" }}
+            >
+              <p className="text-sm font-bold">Full waiver board and FAAB shortlist</p>
+              <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+                {WAIVER_PRO_GATE_NOTE}
+              </p>
+              {data.usage_gate ? (
+                <p className="text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="waiver-usage-gate">
+                  Pro also adds usage trends and role flags to each pickup.
+                </p>
+              ) : null}
+              <ButtonLink href="/premium" variant="primary" size="sm">
+                Upgrade <Icon name="arrow-right" size="sm" />
+              </ButtonLink>
+            </div>
+          ) : (
+            <>
+              <TileRow
+                title="Top Stash Candidates"
+                players={data.stash_candidates}
+                highlightPlayerId={highlightPlayerId}
+                help={
+                  <InfoMark
+                    label="stash, depth and FAAB lists"
+                    lines={[
+                      "Stash, depth and FAAB lists are ranked by raw value. They include positions you don't currently need, so a higher number here can still rank below a lower one in Priority Adds above. Kickers and defenses are never stash candidates.",
+                    ]}
+                  />
+                }
+              />
+              <TileRow title={TERMS.depthAdds} players={data.watchlist_candidates} highlightPlayerId={highlightPlayerId} />
+              <TileRow title="FAAB Shortlist" players={data.faab_targets} highlightPlayerId={highlightPlayerId} />
+            </>
+          )}
+        </>
+          ) : null
+        }
+        foot={<ValuesCredit freshness={["values", "injuries"]} />}
+      />
     </main>
   );
 }

@@ -35,6 +35,7 @@ import { pickToTradeAsset } from "@/lib/tradeAnalyzerPresentation";
 import { TRADE_DEADLINE_PASSED_MESSAGE, tradeHubReasonMessage } from "@/lib/tradeHubPresentation";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { Button } from "@/components/Button";
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { PageTitle } from "@/components/PageTitle";
 import { Icon } from "@/components/ui/Icon";
 
@@ -397,7 +398,7 @@ export function TradeFinderContent({
   }
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-wide">
       <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_finder" primary={footerPrimary} />
       <header className="flex flex-col gap-1">
         <PageTitle page="Trade Finder" leagueName={leagueName} />
@@ -407,7 +408,9 @@ export function TradeFinderContent({
       {roster.length === 0 ? (
         <EmptyState title={EMPTY_COPY.tradeFinderNoRoster} />
       ) : (
-        <>
+        <DeskColumns
+          sideSize="half"
+          main={
           <CompactModule
             id="trade-finder.players"
             title="Players you'd trade away"
@@ -433,7 +436,9 @@ export function TradeFinderContent({
               ))}
             </div>
           </CompactModule>
-
+          }
+          side={
+          <>
           {ownedPicks.length > 0 ? (
             <CompactModule
               id="trade-finder.picks"
@@ -529,7 +534,9 @@ export function TradeFinderContent({
               </div>
             )
           ) : null}
-        </>
+          </>
+          }
+        />
       )}
       <ValuesCredit />
     </main>

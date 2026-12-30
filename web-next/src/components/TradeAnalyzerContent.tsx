@@ -77,6 +77,7 @@ import { dropRepeatedSentences, shortSummary } from "@/lib/verdictText";
 import { ShareToCommunityToggle } from "@/components/ShareToCommunityToggle";
 import { NextSteps } from "@/components/NextSteps";
 import { ValuesCredit } from "@/components/ValuesCredit";
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { PageTitle } from "@/components/PageTitle";
 import { MultiTeamTradeContent, TradeModeToggle, type TradeMode } from "@/components/MultiTeamTradeContent";
 import { TradeValueBar } from "@/components/TradeValueBar";
@@ -1017,8 +1018,12 @@ export function TradeAnalyzerContent({
   const activeTeamLabel = otherTeams.find((t) => t.rosterId === selectedTeamId)?.label ?? "team";
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-wide">
       <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_analyzer" primary={footerPrimary} />
+      <DeskColumns
+        sideSize="wide"
+        main={
+      <>
       <header className="flex flex-col gap-1">
         <PageTitle page={quickMode ? "Quick Compare" : "Trade Analyzer"} leagueName={leagueName} />
         {multiTeamAvailable ? <TradeModeToggle mode={tradeMode} onChange={changeTradeMode} /> : null}
@@ -1116,6 +1121,10 @@ export function TradeAnalyzerContent({
         }
       />
 
+      </>
+        }
+        side={
+      <>
       {selectedTeamId !== ALL_TEAMS_ID && teamProfiles[selectedTeamId]?.team_name ? (
         <div className="flex items-center gap-2" data-testid="analyzer-partner-team">
           <span className="text-xs  font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Partner</span>
@@ -1233,6 +1242,10 @@ export function TradeAnalyzerContent({
           When both sides are ready, tap Analyze for the verdict.
         </p>
       ) : null}
+      </>
+        }
+        foot={
+      <>
       {sheetSide ? (
         <TradePickerSheet
           key={sheetSide}
@@ -1257,6 +1270,9 @@ export function TradeAnalyzerContent({
       ) : null}
 
       <ValuesCredit />
+      </>
+        }
+      />
     </main>
   );
 }

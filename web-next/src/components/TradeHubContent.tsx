@@ -1,5 +1,6 @@
 import { EMPTY_COPY } from "@/lib/pageCopy";
 import { FreeLimitNote } from "@/components/FreeLimitNote";
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import { useHeaderContext } from "@/lib/headerContext";
 import Link from "next/link";
@@ -131,8 +132,11 @@ export function TradeHubContent({
   const entitlement = data.entitlement;
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-wide">
       <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_hub" />
+      <DeskColumns
+        main={
+      <>
       <PageTitle
         page={TRADE_HUB_COPY.title}
         leagueName={leagueName}
@@ -224,6 +228,14 @@ export function TradeHubContent({
         ) : null
       )}
 
+      </>
+      )}
+      </>
+        }
+        side={
+      <>
+      {viewMode === "all_trades" ? null : (
+      <>
       {isEspnLeagueId(leagueId) ? null : <MultiTeamIdeasSection leagueId={leagueId} leagueName={leagueName} lens={lens} />}
 
       {entitlement && entitlement.hidden_count > 0 ? (
@@ -243,7 +255,10 @@ export function TradeHubContent({
       </>
       )}
       <ValueSignalsCard leagueId={leagueId} />
-      <ValuesCredit />
+      </>
+        }
+        foot={<ValuesCredit />}
+      />
     </main>
   );
 }

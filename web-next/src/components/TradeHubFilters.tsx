@@ -2,6 +2,7 @@ import { trackUse } from "@/lib/analytics";
 import type { TradeIdea } from "@/lib/api";
 import { type TradeIdeaFilter, boardPositions, impactTagCounts } from "@/lib/tradeHubFilters";
 import { SkeletonBlock } from "@/components/Skeleton";
+import { DeskColumns } from "@/components/ui/DeskColumns";
 
 function chipStyle(active: boolean) {
   return {
@@ -90,15 +91,28 @@ export function TradeHubFilters({
 export function TradeHubSkeleton() {
   return (
     <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading trade ideas" data-testid="trade-hub-skeleton">
-      {[0, 1, 2].map((key) => (
-        <div key={key} className="glass-surface flex flex-col gap-3 p-4" style={{ minHeight: "22rem" }}>
-          <SkeletonBlock width="40%" height={16} />
-          <SkeletonBlock width="65%" height={22} />
-          <SkeletonBlock width="90%" height={14} />
-          <SkeletonBlock width="100%" height={120} />
-          <SkeletonBlock width="100%" height={44} />
-        </div>
-      ))}
+      <DeskColumns
+        main={
+          <>
+            {[0, 1, 2].map((key) => (
+              <div key={key} className="glass-surface flex flex-col gap-3 p-4" style={{ minHeight: "22rem" }}>
+                <SkeletonBlock width="40%" height={16} />
+                <SkeletonBlock width="65%" height={22} />
+                <SkeletonBlock width="90%" height={14} />
+                <SkeletonBlock width="100%" height={120} />
+                <SkeletonBlock width="100%" height={44} />
+              </div>
+            ))}
+          </>
+        }
+        side={
+          <div className="desk-only glass-surface flex flex-col gap-3 p-4" style={{ minHeight: "14rem" }}>
+            <SkeletonBlock width="50%" height={16} />
+            <SkeletonBlock width="100%" height={60} />
+            <SkeletonBlock width="100%" height={60} />
+          </div>
+        }
+      />
     </div>
   );
 }

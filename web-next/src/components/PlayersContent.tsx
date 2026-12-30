@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { PageTabBar } from "@/components/PageTabBar";
 import { ProspectsTab } from "@/components/ProspectsTab";
 import { useDisplayPreferences } from "@/context/DisplayPreferencesContext";
@@ -349,8 +350,11 @@ export function PlayersContent({
   const pickSeasons = useMemo(() => groupPicksBySeason(visibleDraftPicks(picks, "league", "")), [picks]);
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-wide">
       {leagueId ? <PageTabBar family="team" active="players" leagueId={leagueId} leagueName={leagueName} /> : null}
+      <DeskColumns
+        main={
+      <>
       <PageTitle page="Players" leagueName={leagueName} />
       {refreshNotice}
 
@@ -462,7 +466,10 @@ export function PlayersContent({
           )}
       </>
       )}
-      {picks.length > 0 ? (
+      </>
+        }
+        side={
+      picks.length > 0 ? (
         <CompactModule
           id="players.picks"
           title="Draft picks"
@@ -488,8 +495,10 @@ export function PlayersContent({
             </div>
           )}
         </CompactModule>
-      ) : null}
-      <ValuesCredit freshness={["values", "injuries"]} />
+      ) : null
+        }
+        foot={<ValuesCredit freshness={["values", "injuries"]} />}
+      />
     </main>
   );
 }

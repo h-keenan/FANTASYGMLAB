@@ -18,6 +18,7 @@ import { ValuesCredit } from "@/components/ValuesCredit";
 import { EmptyState } from "@/components/EmptyState";
 import { LeagueLinkStep } from "@/components/LeagueLinkStep";
 import { TrackRecordModule } from "@/components/TrackRecordModule";
+import { DeskGrid } from "@/components/ui/DeskColumns";
 import { VerdictScorecard } from "@/components/VerdictScorecard";
 import { tradePointsLine } from "@/lib/trackRecordView";
 
@@ -103,7 +104,7 @@ function TradeHistoryRow({ outcome }: { outcome: PastTradeOutcome }) {
 
 export function TradeHistoryContent({ data, leagueId, leagueName }: { data: TradeOutcomeHistoryResponse; leagueId?: string | null; leagueName?: string }) {
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-wide">
       {leagueId ? <TradesTabBar leagueId={leagueId} leagueName={leagueName || "League"} active="trade_history" /> : null}
       <header className="flex flex-col gap-1">
         <PageTitle
@@ -117,21 +118,23 @@ export function TradeHistoryContent({ data, leagueId, leagueName }: { data: Trad
         />
       </header>
 
-      <VerdictScorecard />
-
       {data.outcomes.length === 0 ? (
-        <EmptyState title="No trade history yet. Confirm a trade to see it here.">
-          <div className="mt-2">
-            <LeagueLinkStep step="trade-analyzer" label="Analyze a trade" pickLabel="Pick a league to analyze a trade" variant="primary" />
-          </div>
-        </EmptyState>
+        <>
+          <VerdictScorecard />
+          <EmptyState title="No trade history yet. Confirm a trade to see it here.">
+            <div className="mt-2">
+              <LeagueLinkStep step="trade-analyzer" label="Analyze a trade" pickLabel="Pick a league to analyze a trade" variant="primary" />
+            </div>
+          </EmptyState>
+        </>
       ) : (
-        <div className="flex flex-col gap-4">
+        <DeskGrid className="gap-[var(--page-gap)]">
+          <VerdictScorecard />
           <TrackRecordModule />
           {data.outcomes.map((outcome) => (
             <TradeHistoryRow key={outcome.id} outcome={outcome} />
           ))}
-        </div>
+        </DeskGrid>
       )}
       <ValuesCredit />
     </main>

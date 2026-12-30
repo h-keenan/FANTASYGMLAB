@@ -34,7 +34,7 @@ export default function TradeFinderPage() {
   // Hold the first fetch until the league type is known (see ValuationLensContext), so a redraft
   // league is requested once as Non-Dynasty, not once as Dynasty and again after detection.
   if (authLoading || !session || !lensReady) {
-    return <LoadingScreen label="Trade Finder" layout="cards" family="trades" />;
+    return <LoadingScreen label="Trade Finder" layout="cards" family="trades" wide />;
   }
   return <TradeFinderLoader leagueId={leagueId} leagueName={leagueName} lens={lens} initialPlayerId={initialPlayerId} />;
 }
@@ -48,7 +48,7 @@ function TradeFinderLoader({ leagueId, leagueName, lens, initialPlayerId }: { le
     lens,
     (err) => toUserErrorMessage(err, "Couldn't load Trade Finder."),
   );
-  if (load.state.status === "loading") return <LoadingScreen label="Trade Finder" layout="cards" family="trades" />;
+  if (load.state.status === "loading") return <LoadingScreen label="Trade Finder" layout="cards" family="trades" wide />;
   if (load.state.status === "error") return <ErrorState message={load.state.message} onRetry={load.retry} />;
   return (
     <TradeFinderContent
