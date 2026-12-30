@@ -3,7 +3,7 @@
 // Ranks for the ranked Fantasy Sim leagues: the response types of /v1/sim/leagues/rank, /leaderboard and /profile/{public_id}, the
 // finished-league result, and the words and view helpers the rank pages use. Pure, no React. Backend: modules/sim/league_ranks.py and
 // league_results.py. Only what the server sends is shown: there are no handles, usernames or emails anywhere in these answers.
-import { localDayTimeText, parseWhen, recordText, signupClosed, type LeagueEnvelope, type LeagueSummary } from "./simLeagues.ts";
+import { localDayTimeText, parseWhen, recordText, signupClosed, twistOf, type LeagueEnvelope, type LeagueSummary, type LeagueTwist } from "./simLeagues.ts";
 
 // ----------------------------------------------------------------------------------------------------------- types
 
@@ -49,7 +49,14 @@ export interface LeagueResultView {
 /** What a finished ranked league carries as `result`: null (does not count), `{ready:false}` until written, else the full result. */
 export type LeagueResult = ({ ready: true } & LeagueResultView) | { ready: false };
 
+/** This rank season's rule change (null in a Classic season) and the next one's with the day its first league opens. */
+export interface RankTwists {
+  this: LeagueTwist | null;
+  next: (LeagueTwist & { starts_on: string }) | null;
+}
+
 export interface MyRankResponse extends LeagueEnvelope {
+  twists?: RankTwists | null;
   ladder?: { metal: RankMetal; step: RankStep; label: string; floor: number }[];
   season?: RankSeason | null;
   public_id?: string | null;
@@ -64,6 +71,21 @@ export interface MyRankResponse extends LeagueEnvelope {
   daily_finished?: number;
   daily_titles?: number;
   last_daily?: { day_key: string; finish: string; points_change: number; rank: { before: RankInfo; after: RankInfo } } | null;
+}
+
+/** "This season: Superflex. One extra ..." Empty in a Classic season (and when the server sends nothing). */
+export function thisTwistLine(twists: RankTwists | null | undefined): string {
+  const t = twistOf(twists?.this);
+  return t ? `This season: ${t.name}. ${t.text}` : "";
+}
+
+/** "Next season: Short bench. Only 5 ... Sign-up opens Sun, Jan 24 at 7:00 PM EST" (the opening moment in the reader's own zone). */
+export function nextTwistLine(twists: RankTwists | null | undefined, locale?: string, timeZone?: string): string {
+  const n = twists?.next;
+  const t = twistOf(n);
+  if (!n || !t) return "";
+  const opens = parseWhen(`${n.starts_on}T00:00:00Z`) === null ? "" : localDayTimeText(`${n.starts_on}T00:00:00Z`, locale, timeZone);
+  return `Next season: ${t.name}. ${t.text}${opens ? ` Sign-up opens ${opens}.` : ""}`;
 }
 
 export type BoardScope = "season" | "all_time";

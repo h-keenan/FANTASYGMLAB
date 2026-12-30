@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { board, boardEntry, day, emptyList, leagueSummary, myRank, openList, profile, rankInfo, resultView } from "@/lib/simLeagueFixtures";
+import { board, boardEntry, day, emptyList, leagueSummary, myRank, openList, profile, rankInfo, rankTwists, resultView } from "@/lib/simLeagueFixtures";
 
 const push = vi.fn();
 const replace = vi.fn();
@@ -138,6 +138,23 @@ describe("my rank card", () => {
     expect(card).toHaveTextContent("Place 214 this season");
     fireEvent.click(screen.getByRole("button", { name: /Open the leaderboard/ }));
     expect(push).toHaveBeenCalledWith("/sim-leagues/leaderboard");
+  });
+
+  it("says this season's twist and next season's, and nothing in a Classic season or when the server sent none", async () => {
+    apiMock.getLeagueRank.mockResolvedValue(myRank({ twists: rankTwists }));
+    const first = render(<SimRankCard />);
+    const twists = await screen.findByTestId("rank-twists");
+    expect(twists).toHaveTextContent("This season: Superflex.");
+    expect(twists).toHaveTextContent("Next season: Tight end bonus.");
+    first.unmount();
+    apiMock.getLeagueRank.mockResolvedValue(myRank({ twists: { this: null, next: rankTwists.next } }));
+    const classic = render(<SimRankCard />);
+    expect(await screen.findByTestId("rank-twists")).not.toHaveTextContent("This season");
+    classic.unmount();
+    apiMock.getLeagueRank.mockResolvedValue(myRank());
+    render(<SimRankCard />);
+    expect(await screen.findByTestId("rank-card")).toBeInTheDocument();
+    expect(screen.queryByTestId("rank-twists")).toBeNull();
   });
 
   it("says No rank yet for a new person", async () => {

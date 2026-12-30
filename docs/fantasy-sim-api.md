@@ -1274,3 +1274,16 @@ Events (existing funnel path, `feature_use` `sim_game`): `daily_started` and `da
 `daily_mode` (finish adds `daily_finish`, `daily_wins`, `daily_losses`, `daily_minutes`). Admin metrics: `daily_play.metrics(store, first, last, today)`
 (per mode starts, finishes, finish rate, median minutes, next-day return rate, each rate beside its sample size); no route.
 `daily_play.yield_finished_daily_result` returns each finished `DailyResult(day_key, user_id, finish, wins, losses)` exactly once.
+
+### Season twists for ranked leagues (`SIM_TWISTS_ENABLED`, off by default)
+
+One small rule change per rank season, the same for every ranked league and person in it; free, never random per person, announced before joining.
+Rank season 1 is Classic (no twist); later seasons take the fixed server list in `modules/sim/league_twists.py` (`ROTATION`, six twists built only
+from `GameSettings`: superflex, TE bonus, short bench, full point per catch, three receivers, RB/WR flex). The twist of the Monday a league opens is
+frozen into the league row's existing `rules` JSON (`{"twist": {id, name, text, settings}}`, no new column; `docs/supabase_sim_twists.sql`, NOT RUN, only
+adds `rules` where the commissioner file was never applied) and into its snapshot when it starts, so editing the list never changes a league that exists.
+A database without the column opens leagues with no twist. Flag off: no twist is chosen, stored or sent; every answer is as before.
+
+* `GET /leagues` and `GET /leagues/{id}` (lobby `league`, `league` of a started league), join: `twist: {id, name, text}` only when the league has one.
+* `GET /leagues/rank` (flag on): `twists: {this: twist | null, next: {id, name, text, starts_on} | null}`; `this` is null in a Classic season.
+* The lineup answer needs nothing new: its slots already come from the league (`SUPER_FLEX`, a third `WR`, `WRRB_FLEX`).

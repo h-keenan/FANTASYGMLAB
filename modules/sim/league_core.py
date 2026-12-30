@@ -26,6 +26,7 @@ from typing import Any, Callable, Mapping
 from modules.sim import game_actions as act
 from modules.sim import friend_rules
 from modules.sim import game_draft as draft
+from modules.sim import league_twists as twists
 from modules.sim.game_ai import TradeDesk
 from modules.sim.game_engine import finish_draft, run_week
 from modules.sim.game_eval import Evaluator
@@ -158,7 +159,13 @@ def ensure_weekly_league(store: LeagueStore, now: datetime) -> dict[str, Any] | 
         "opens_at": iso(opens), "starts_at": iso(starts), "next_due_at": iso(starts), "locked_until": EPOCH,
         "tick_no": 0, "current_week": 0, "seed": secrets.randbits(62), "created_at": iso(now),
     }
-    return row if store.create_league(row) else None
+    rules = twists.row_rules(opens)  # None with SIM_TWISTS_ENABLED off and in a Classic season: the row is then exactly what it always was
+    if rules is None:
+        return row if store.create_league(row) else None
+    try:
+        return row if store.create_league({**row, "rules": rules}) else None
+    except SimStoreError:  # a database without the ``rules`` column (docs/supabase_sim_twists.sql not applied): the league opens without a twist
+        return row if store.create_league(row) else None
 
 
 # --------------------------------------------------------------- membership
@@ -257,7 +264,9 @@ def league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]], po
     """The frozen players, schedule and teams: the people in sign-up order, then the AI GMs."""
 
     # A friend league carries its host's choices on the row; a ranked league has none and plays the defaults, as it always did.
-    settings = GameSettings.parse({**(league.get("settings") or {}), "teams": int(league["teams"]), "user_slot": 1, "auto_lineup": False})
+    # A ranked league also carries the season twist frozen into its row when it was created (league_twists), whatever the list says today.
+    settings = GameSettings.parse({**(league.get("settings") or {}), **twists.settings_of(league), "teams": int(league["teams"]), "user_slot": 1,
+                                   "auto_lineup": False})
     if league.get("variant") == "private" and (league.get("rules") or {}).get("playoff_teams"):  # the commissioner's playoff field, fixed before the draft
         settings = dataclasses.replace(settings, playoff_teams=friend_rules.stored(league)["playoff_teams"])
     pool = pool_loader(settings)

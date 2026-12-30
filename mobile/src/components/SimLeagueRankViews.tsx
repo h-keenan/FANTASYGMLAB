@@ -58,6 +58,7 @@ import {
   entrySubtitle,
   mergeBoard,
   moveLine,
+  nextTwistLine,
   nextBoardPage,
   nextLeagueAction,
   pinnedYou,
@@ -72,6 +73,7 @@ import {
   resultState,
   resultSubtitle,
   sinceText,
+  thisTwistLine,
   visibleBadges,
   type BoardEntry,
   type BoardScope,
@@ -102,6 +104,8 @@ export function SimRankCard({ onOpen }: { onOpen: () => void }) {
   const d = res.data;
   const rank = d.rank!;
   const place = placeLine(d.place);
+  const thisTwist = thisTwistLine(d.twists);
+  const nextTwist = nextTwistLine(d.twists);
   return (
     <>
       {res.refreshFailed ? <RefreshFailedStrip text={RANK_LOAD_ERROR} onRetry={res.reload} /> : null}
@@ -121,6 +125,12 @@ export function SimRankCard({ onOpen }: { onOpen: () => void }) {
             </View>
           </View>
           {d.has_rank && rank.step_ceiling !== null ? <RankBar rank={rank} label="Progress to the next step" /> : null}
+          {thisTwist || nextTwist ? (
+            <View style={styles.tight} testID="rank-twists">
+              {thisTwist ? <AppText style={styles.body}>{thisTwist}</AppText> : null}
+              {nextTwist ? <AppText style={styles.body}>{nextTwist}</AppText> : null}
+            </View>
+          ) : null}
         </View>
       </Surface>
     </>

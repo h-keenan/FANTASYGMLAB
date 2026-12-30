@@ -19,7 +19,7 @@ import { SimTeamIdentity, SimTeamLogo } from './SimTeamIdentity';
 import Surface from './GlassCard';
 import Tag from './Tag';
 import { useNotice } from './NoticeToast';
-import { LeagueScroll, NotOpen, ReportReasonChips, useLeagueStyles } from './SimLeagueChrome';
+import { LeagueScroll, NotOpen, ReportReasonChips, TwistLine, useLeagueStyles } from './SimLeagueChrome';
 import { SeasonResult, SimRankCard } from './SimLeagueRankViews';
 import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner } from './SimFriendLeagueParts';
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
@@ -266,6 +266,7 @@ export function SimLeaguesHomeView({ onOpen, onLeaderboard }: { onOpen: (id: str
               </View>
               <AppText style={styles.body}>{seatsLine(week)}</AppText>
             </View>
+            <TwistLine twist={week.twist} />
             <View style={styles.tight}>
               <AppText style={styles.label}>Your team name</AppText>
               <Input value={name} maxLength={LEAGUE_TEAM_NAME_MAX} placeholder={LEAGUE_TEAM_NAME_HINT} autoCorrect={false} accessibilityLabel="Your team name" onChangeText={setName} />
@@ -437,6 +438,7 @@ function LobbyView({ id, data, cancelled, reload, onLeft }: { id: string; data: 
                 </View>
                 <AppText style={styles.body}>{mixLine({ people: lobby.people, ai_seats: lobby.ai_seats })}</AppText>
               </View>
+              <TwistLine twist={league.twist} />
               <AppText style={styles.body}>{LEAGUE_LOBBY_NOTE}</AppText>
               {mine?.name_hidden ? <AppText style={styles.warn} accessibilityLiveRegion="polite">{LEAGUE_NAME_HIDDEN_NOTE}</AppText> : null}
             </View>
@@ -511,6 +513,7 @@ function DayView({ id, day, friend, reload, onLineup, onPlayers, onLeft, onCommi
       <View style={styles.wrap} testID="day-chips">
         {(mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? 'accent' : 'neutral'} />)}
       </View>
+      <TwistLine twist={day.league.twist} tagged />
       <FriendPausedBanner league={day.league} friend={friend} />
       <Surface primary>
         <View style={styles.stack} testID="tonight-card">

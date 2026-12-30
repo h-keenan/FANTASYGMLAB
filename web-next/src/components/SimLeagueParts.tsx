@@ -25,11 +25,25 @@ import {
   leagueReasonMessage,
   playerStatusText,
   recordText,
+  twistOf,
   type LeaguePlayer,
   type LeagueStanding,
+  type LeagueTwist,
 } from "@/lib/simLeagues";
 
 export const muted = { color: "var(--color-text-secondary)" } as const;
+
+/** The season twist of a ranked league: its name and the one sentence of what changes. Nothing is drawn when the server sent none. */
+export function TwistLine({ twist, tagged = false }: { twist?: LeagueTwist | null; tagged?: boolean }) {
+  const t = twistOf(twist);
+  if (!t) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="twist-line">
+      {tagged ? <Tag label={t.name} tone="accent" /> : null}
+      <p className="text-sm" style={muted}>{tagged ? t.text : <><span className="font-semibold">{t.name}.</span> {t.text}</>}</p>
+    </div>
+  );
+}
 
 /** A seat an AI GM holds: a dashed circle in the crest's place (no team to draw) and an "AI GM" tag. */
 export function AiSeatMark() {
