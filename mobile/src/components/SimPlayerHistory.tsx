@@ -16,6 +16,7 @@ import { createSimStyles } from './SimGameParts';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
+import { simFetchOnce } from '../lib/simFetchOnce';
 import { simHistoryKindLabel, simSeasonText, type SimPlayerHistoryResponse } from '../lib/simGame';
 import { simDraftSlotText, simHistoryText, simWhenLabel } from '../lib/simHistory';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
@@ -37,7 +38,7 @@ export function SimPlayerHistory({ gameId, playerId }: { gameId: string; playerI
     // A different team or player starts clean: never the previous one's history under the new name.
     setData(null);
     setFailed(false);
-    api.getSimPlayerHistory(gameId, playerId).then(
+    simFetchOnce(`phist:${gameId}:${playerId}:${attempt}`, () => api.getSimPlayerHistory(gameId, playerId)).then(
       (body) => {
         if (cancelled) return;
         if (body.reason) setFailed(true);

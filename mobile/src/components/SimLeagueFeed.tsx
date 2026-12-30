@@ -12,6 +12,7 @@ import { SimSeeAll, SimTeamLink, createSimStyles, type SimCtx } from './SimGameP
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
+import { simFetchOnce } from '../lib/simFetchOnce';
 import type { SimGamePlayer, SimHomeInjury, SimLeagueResponse } from '../lib/simGame';
 import { SIM_FEED_FILTERS, simFeedFilter, simFeedItems, simFeedTarget, type SimFeedFilter, type SimFeedItem } from '../lib/simHomeView';
 import { simPreview } from '../lib/simLayout';
@@ -64,7 +65,7 @@ export function SimLeagueFeed({ ctx, league, names }: { ctx: SimCtx; league: Sim
   const { gameId } = ctx;
   useEffect(() => {
     let cancelled = false;
-    Promise.resolve(api.getSimHome(gameId))
+    simFetchOnce(`home:${gameId}:${ctx.tick}`, () => Promise.resolve(api.getSimHome(gameId)))
       .then((body) => {
         if (!cancelled && body && !body.reason) setInjuries(body.injuries ?? []);
       })
