@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import HoldWhileClosing from './HoldWhileClosing';
 import AppText from './AppText';
 import Button from './Button';
 import StoryCarousel, { type StoryPage } from './StoryCarousel';
@@ -504,8 +505,8 @@ export default function SimWeekRecapStory({
               ),
             })}
           />
-          {leagueOpen?.kind === 'game' ? <SimMatchupSheet g={leagueOpen.g} names={facts.names} youId={facts.youId ?? undefined} week={recap.week} label={`Week ${recap.week}`} onClose={() => setLeagueOpen(null)} /> : null}
-          {leagueOpen?.kind === 'story' ? <SimFeedSheet item={leagueOpen.item} names={facts.names} onOpenPlayer={ctx.openPlayer} onClose={() => setLeagueOpen(null)} /> : null}
+          <HoldWhileClosing>{leagueOpen?.kind === 'game' ? <SimMatchupSheet g={leagueOpen.g} names={facts.names} youId={facts.youId ?? undefined} week={recap.week} label={`Week ${recap.week}`} onClose={() => setLeagueOpen(null)} /> : null}</HoldWhileClosing>
+          <HoldWhileClosing>{leagueOpen?.kind === 'story' ? <SimFeedSheet item={leagueOpen.item} names={facts.names} onOpenPlayer={ctx.openPlayer} onClose={() => setLeagueOpen(null)} /> : null}</HoldWhileClosing>
         </>
       );
     }

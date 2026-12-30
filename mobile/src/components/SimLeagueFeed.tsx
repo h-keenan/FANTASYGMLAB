@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import HoldWhileClosing from './HoldWhileClosing';
 import AppText from './AppText';
 import EmptyState from './EmptyState';
 import GlassCard from './GlassCard';
@@ -102,7 +103,7 @@ export function SimLeagueFeed({ ctx, league, names }: { ctx: SimCtx; league: Sim
         </GlassCard>
       )}
       <SimSeeAll hidden={page.hidden} expanded={all} onToggle={() => setAll((v) => !v)} />
-      {story ? <SimFeedSheet item={story} names={names} onOpenPlayer={ctx.openPlayer} onClose={() => setStory(null)} /> : null}
+      <HoldWhileClosing>{story ? <SimFeedSheet item={story} names={names} onOpenPlayer={ctx.openPlayer} onClose={() => setStory(null)} /> : null}</HoldWhileClosing>
     </View>
   );
 }

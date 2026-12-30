@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { userStorage } from '../lib/userStorage';
 
+import HoldWhileClosing from './HoldWhileClosing';
 import AccentCard from './AccentCard';
 import AppText from './AppText';
 import Button from './Button';
@@ -110,7 +111,7 @@ export function SimRealismModule({ ctx }: { ctx: SimCtx }) {
         <AppText style={styles.muted}>{SIM_REALISM_NOT_RETROACTIVE}</AppText>
         {pending.length > 0 ? <Button size="sm" variant="secondary" label="Review and update" onPress={() => setOpen(true)} style={styles.start} /> : null}
       </CompactModule>
-      {open ? <SimRealismSheet ctx={ctx} onClose={() => setOpen(false)} /> : null}
+      <HoldWhileClosing>{open ? <SimRealismSheet ctx={ctx} onClose={() => setOpen(false)} /> : null}</HoldWhileClosing>
     </>
   );
 }
@@ -161,7 +162,7 @@ export function SimRealismBanner({ ctx }: { ctx: SimCtx }) {
       </AccentCard>
       ) : null}
       </Presence>
-      {open ? <SimRealismSheet ctx={ctx} onClose={() => setOpen(false)} /> : null}
+      <HoldWhileClosing>{open ? <SimRealismSheet ctx={ctx} onClose={() => setOpen(false)} /> : null}</HoldWhileClosing>
     </>
   );
 }

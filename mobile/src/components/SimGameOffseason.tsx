@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import HoldWhileClosing from './HoldWhileClosing';
 import AccentCard from './AccentCard';
 import { SimAchievementsModule } from './SimAchievements';
 import type { SimAchievementsPayload } from '../lib/simAchievements';
@@ -256,7 +257,7 @@ function ReviewStage({ off, ctx, years }: { off: SimOffseason; ctx: SimCtx; year
   const [notice, setNotice] = useState(false);
   return (
     <>
-      {notice ? <SimGeneratedNoticeSheet onClose={() => setNotice(false)} /> : null}
+      <HoldWhileClosing>{notice ? <SimGeneratedNoticeSheet onClose={() => setNotice(false)} /> : null}</HoldWhileClosing>
       {last && lastYear ? (
         <SimCollapse
           title={simSeasonText(last)}
@@ -413,7 +414,7 @@ function RookieStage({
   return (
     <>
       {classChip ? <SimRookieNoticeGate gameId={ctx.gameId} /> : null}
-      {notice ? <SimGeneratedNoticeSheet onClose={() => setNotice(false)} /> : null}
+      <HoldWhileClosing>{notice ? <SimGeneratedNoticeSheet onClose={() => setNotice(false)} /> : null}</HoldWhileClosing>
       <AppText style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} accessibilityLiveRegion="polite" testID="rookie-clock">{simRookieClockLine(d)}</AppText>
       <CompactModule
         id="rookie.clock"

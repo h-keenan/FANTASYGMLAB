@@ -50,6 +50,13 @@ test("owners that stop rendering a pop-up hold it until its Modal reports", () =
     "src/components/SeasonWrapped.tsx": 2,
     "src/components/SimWatch.tsx": 1,
     "src/screens/BasketballScreen.tsx": 1,
+    "src/components/SimGameLeague.tsx": 1,
+    "src/components/SimRecapStory.tsx": 2,
+    "src/components/SimHomeParts.tsx": 1,
+    "src/components/SimLeagueFeed.tsx": 1,
+    "src/components/SimGameOffseason.tsx": 2,
+    "src/components/SimRealism.tsx": 2,
+    "src/components/SimGameDynastyParts.tsx": 1,
   };
   for (const [file, n] of Object.entries(owners)) assert.equal((readFileSync(file, "utf8").match(/<HoldWhileClosing>/g) ?? []).length, n, file);
 });

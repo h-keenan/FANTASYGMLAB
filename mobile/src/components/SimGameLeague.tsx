@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import HoldWhileClosing from './HoldWhileClosing';
 import AccentCard from './AccentCard';
 import GlassCard from './GlassCard';
 import ListRow from './ListRow';
@@ -188,7 +189,7 @@ function Scoreboard({ game, schedule, names }: { game: SimCtx['game']; schedule:
           </MotionIn>
         ))
       )}
-      {open ? <SimMatchupSheet g={open} names={names} youId={youId} week={week} label={label} onClose={() => setOpen(null)} /> : null}
+      <HoldWhileClosing>{open ? <SimMatchupSheet g={open} names={names} youId={youId} week={week} label={label} onClose={() => setOpen(null)} /> : null}</HoldWhileClosing>
     </View>
   );
 }

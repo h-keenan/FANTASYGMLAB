@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import HoldWhileClosing from './HoldWhileClosing';
 import AppText from './AppText';
 import Delta from './Delta';
 import Button from './Button';
@@ -220,7 +221,7 @@ export function SimFeedList({ items, names, onOpenPlayer, onOpenTeam, showWeek =
   return (
     <>
       {items.map((item, i) => <SimFeedRow key={item.id} item={item} names={names} onOpen={open} last={i === items.length - 1} showWeek={showWeek} />)}
-      {story ? <SimFeedSheet item={story} names={names} onOpenPlayer={onOpenPlayer} onClose={() => setStory(null)} /> : null}
+      <HoldWhileClosing>{story ? <SimFeedSheet item={story} names={names} onOpenPlayer={onOpenPlayer} onClose={() => setStory(null)} /> : null}</HoldWhileClosing>
     </>
   );
 }

@@ -31,7 +31,6 @@ import PlayerStatTiles from '../components/PlayerStatTiles';
 import PlayerTrendCard from '../components/PlayerTrendCard';
 import { byeTile, last4Tile, nextGameTile, peakRatingTile, playerSections, ppgTile, usageTile, workloadTile, type PlayerTile } from '../lib/playerPage';
 import ToneBadge from '../components/ToneBadge';
-import DecisionFitCard from '../components/DecisionFitCard';
 import PlayerSharePreviewModal from '../components/PlayerSharePreviewModal';
 import PlayerSnapshotCard, { type SnapshotItem } from '../components/PlayerSnapshotCard';
 import PlayerTags, { type PlayerTagSpec } from '../components/PlayerTags';
@@ -1448,11 +1447,6 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
       {heroIdentityRows}
     </PlayerHero>,
   );
-  // Decision Fit directly under the header as its own card (owner's PQV
-  // concept), not buried in the Model tab — it is the one-sentence "why".
-  if (model?.decision_fit_narrative) {
-    content.push(<DecisionFitCard key="decision-fit" narrative={model.decision_fit_narrative} />);
-  }
   // Snapshot (+ its rank-unavailable note) is tab-agnostic — same info
   // regardless of which tab is active — but per the more-authoritative QB
   // concept sheet (coridian_, 2026-09-25 follow-up), it renders BELOW the

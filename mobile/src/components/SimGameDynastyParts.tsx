@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
+import HoldWhileClosing from './HoldWhileClosing';
 import { PickTap } from './PlayerOpenContext';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Icon from './Icon';
@@ -244,25 +245,21 @@ export function SimGeneratedNoticeSheet({ onClose }: { onClose: () => void }) {
 
 /** Shows the notice once per game, the first time a rookie draft screen opens. */
 export function SimRookieNoticeGate({ gameId }: { gameId: string }) {
-  const [open, setOpen] = useState(false);
+  const [notice, setNotice] = useState(false);
   useEffect(() => {
     let cancelled = false;
     void isSimRookieNoticeSeen(gameId).then((seen) => {
-      if (!cancelled) setOpen(!seen);
+      if (!cancelled) setNotice(!seen);
     });
     return () => {
       cancelled = true;
     };
   }, [gameId]);
-  if (!open) return null;
-  return (
-    <SimGeneratedNoticeSheet
-      onClose={() => {
-        void setSimRookieNoticeSeen(gameId);
-        setOpen(false);
-      }}
-    />
-  );
+  const close = () => {
+    void setSimRookieNoticeSeen(gameId);
+    setNotice(false);
+  };
+  return <HoldWhileClosing>{notice ? <SimGeneratedNoticeSheet onClose={close} /> : null}</HoldWhileClosing>;
 }
 
 function createStyles(colors: ThemeColors) {

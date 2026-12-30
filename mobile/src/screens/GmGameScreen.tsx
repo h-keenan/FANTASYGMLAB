@@ -769,7 +769,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
       />
       </SimOpenersProvider>,
       <SimOpenersProvider ctx={ctx}>
-        {simToOpen ? <SimToSheet ctx={ctx} onClose={() => setSimToOpen(false)} onRun={runSimTo} /> : null}
+        <HoldWhileClosing>{simToOpen ? <SimToSheet ctx={ctx} onClose={() => setSimToOpen(false)} onRun={runSimTo} /> : null}</HoldWhileClosing>
         {simToBusy ? (
           <View style={styles.simToBusy} accessibilityLiveRegion="polite" testID="sim-to-progress">
             <ActivityIndicator size="small" />
