@@ -28,7 +28,8 @@ ATTEMPTS = "sim_daily_attempts"
 D_GAMES = "sim_daily_games"
 D_EVENTS = "sim_daily_events"
 D_CHECKPOINTS = "sim_daily_checkpoints"
-ALL_TABLES = (DEFS, ATTEMPTS, D_GAMES, D_EVENTS, D_CHECKPOINTS)
+D_REPORTS = "sim_daily_name_reports"
+ALL_TABLES = (DEFS, ATTEMPTS, D_GAMES, D_EVENTS, D_CHECKPOINTS, D_REPORTS)
 GAME_TABLE_MAP = {GAMES: D_GAMES, EVENTS: D_EVENTS, CHECKPOINTS: D_CHECKPOINTS}
 NOT_READY = "The Daily Season is not available yet."
 SCAN = 1000
@@ -37,9 +38,9 @@ SCAN = 1000
 class InMemoryDailyBackend(InMemoryLeagueBackend):
     """Test/dev twin of ``ServiceRoleDailyBackend``: the same unique keys as docs/supabase_sim_daily.sql."""
 
-    KEYS = {DEFS: ("day_key",), ATTEMPTS: ("day_key", "user_id"), D_GAMES: ("id",), D_EVENTS: ("game_id", "seq"),
-            D_CHECKPOINTS: ("game_id", "week")}
-    UNIQUE: dict[str, tuple[tuple[str, ...], ...]] = {}
+    KEYS = {**InMemoryLeagueBackend.KEYS, DEFS: ("day_key",), ATTEMPTS: ("day_key", "user_id"), D_GAMES: ("id",),
+            D_EVENTS: ("game_id", "seq"), D_CHECKPOINTS: ("game_id", "week"), D_REPORTS: ("day_key", "user_id", "reporter_id")}
+    UNIQUE = InMemoryLeagueBackend.UNIQUE
 
     def select(self, table, *, filters=None, order="", limit=0, columns=""):
         rows, err = super().select(table, filters=filters, order=order, limit=limit)
@@ -273,6 +274,31 @@ class DailyStore:
     def attempt_for_game(self, user_id: str, game_id: str) -> dict[str, Any] | None:
         rows = self._rows(ATTEMPTS, filters={"user_id": user_id, "game_id": game_id}, limit=1)
         return rows[0] if rows else None
+
+    def unsettled(self, user_id: str = "", limit: int = 200) -> list[dict[str, Any]]:
+        """Finished attempts that count but whose rank row is not marked written yet (``ledger_at`` empty), for the sweep."""
+
+        filters = {"status": "finished", "counts": "true", "ledger_at": "is.null", **({"user_id": user_id} if user_id else {})}
+        return self._rows(ATTEMPTS, filters=filters, order="day_key.asc", limit=limit)
+
+    def hidden_attempts(self) -> list[dict[str, Any]]:
+        return self._rows(ATTEMPTS, filters={"name_review": "hidden"}, limit=SCAN)
+
+    # -------------------------------------------------------- name reports
+
+    def add_report(self, row: Mapping[str, Any]) -> bool:
+        """False when this person already reported this name (one report each)."""
+
+        ok, err = self.b.insert(D_REPORTS, dict(row))
+        if ok:
+            return True
+        if err == CONFLICT:
+            return False
+        raise SimStoreError(err)
+
+    def reports(self, *, day_key: str = "", user_id: str = "", reporter_id: str = "") -> list[dict[str, Any]]:
+        filters = {k: v for k, v in (("day_key", day_key), ("user_id", user_id), ("reporter_id", reporter_id)) if v}
+        return self._rows(D_REPORTS, filters=filters, order="created_at.desc", limit=SCAN)
 
     def board_rows(self, day_key: str) -> list[dict[str, Any]]:
         """Finished attempts that count on the day's board (the caller orders them)."""

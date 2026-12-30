@@ -5,6 +5,7 @@
 -- revoked, so a user JWT can read and write nothing. That is what keeps the season seed secret: it lives in sim_daily_defs.seed
 -- and in each player's sim_daily_games.seed, and neither can be read straight from the database by a person.
 --
+-- Rank points for a counting season are rows in sim_rank_results (kind 'daily', source_key = the day), see docs/supabase_sim_leagues.sql.
 -- A daily season is NOT a row in sim_games, so it never counts against the game cap and never touches sim_free_season_claims.
 
 -- One definition per UTC day, written once (the primary key makes two creators safe) and never updated.
@@ -39,11 +40,14 @@ create table if not exists public.sim_daily_attempts (
     ties smallint not null default 0,
     points numeric(8, 2) not null default 0,
     counts boolean not null default false,     -- finished within 48 hours of the day's start: ranked on that day's board
+    ledger_at text,                            -- set LAST, once the sim_rank_results row (kind 'daily') is written; null = the sweep still owes it
     created_at text not null,
     primary key (day_key, user_id)
 );
 create index if not exists sim_daily_attempts_board_idx on public.sim_daily_attempts (day_key, finish_rank desc, wins desc, points desc, finished_at)
     where status = 'finished' and counts;
+alter table public.sim_daily_attempts add column if not exists ledger_at text;
+create index if not exists sim_daily_attempts_unsettled_idx on public.sim_daily_attempts (day_key) where status = 'finished' and counts and ledger_at is null;
 create index if not exists sim_daily_attempts_user_idx on public.sim_daily_attempts (user_id, day_key desc);
 create index if not exists sim_daily_attempts_game_idx on public.sim_daily_attempts (game_id);
 
@@ -87,11 +91,26 @@ create table if not exists public.sim_daily_checkpoints (
     primary key (game_id, week)
 );
 
+-- One report per person per name (the same reasons and the same threshold as sim_league_name_reports). The reported person is only ever
+-- named by their opaque public id (sim_rank_profiles) in the API; user ids stay in this table.
+create table if not exists public.sim_daily_name_reports (
+    day_key text not null,
+    user_id uuid not null,                     -- the reported person (their attempt is (day_key, user_id))
+    reporter_id uuid not null references auth.users(id) on delete cascade,
+    reason text not null check (reason in ('offensive', 'sexual', 'hate', 'harassment', 'impersonation', 'spam', 'other')),
+    team_name text not null,                   -- the name as it was when reported
+    created_at text not null,
+    primary key (day_key, user_id, reporter_id),
+    foreign key (day_key, user_id) references public.sim_daily_attempts(day_key, user_id) on delete cascade
+);
+
 alter table public.sim_daily_defs enable row level security;
 alter table public.sim_daily_attempts enable row level security;
 alter table public.sim_daily_games enable row level security;
 alter table public.sim_daily_events enable row level security;
 alter table public.sim_daily_checkpoints enable row level security;
+alter table public.sim_daily_name_reports enable row level security;
+revoke all on public.sim_daily_name_reports from anon, authenticated;
 revoke all on public.sim_daily_defs from anon, authenticated;
 revoke all on public.sim_daily_attempts from anon, authenticated;
 revoke all on public.sim_daily_games from anon, authenticated;

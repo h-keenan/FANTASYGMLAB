@@ -54,3 +54,9 @@ def add_daily_routes(router: APIRouter, *, require_user: Callable[..., dict[str,
         if which not in ("today", "yesterday"):
             raise ValueError("which must be today or yesterday.")
         return play.board_view(ctx_factory(), uid_of(user), which, page)
+
+    @router.post("/daily/report-name")
+    @guarded
+    def daily_report_name(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return play.report_name(ctx_factory(), uid_of(user), str(body.get("day_key") or ""), str(body.get("public_id") or ""),
+                                str(body.get("reason") or ""))

@@ -269,28 +269,40 @@ def rank_rows(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 
 
 def public_name(row: Mapping[str, Any]) -> str:
-    """The name other people may read: the one the player picked unless a founder hid it (``name_review == 'hidden'``)."""
+    """The name a board row shows when nothing else is known: the one the player picked unless it was hidden after reports."""
 
     return "Hidden name" if row.get("name_review") == "hidden" else str(row.get("team_name") or "Your Team")
 
 
-def board_row(placed: Mapping[str, Any], viewer: str) -> dict[str, Any]:
+Decorate = Callable[[Sequence[Mapping[str, Any]]], Mapping[str, Mapping[str, Any]]]
+
+
+def _plain_info(rows: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    return {str(r["user_id"]): {"name": public_name(r), "name_hidden": r.get("name_review") == "hidden", "public_id": None} for r in rows}
+
+
+def board_row(placed: Mapping[str, Any], viewer: str, info: Mapping[str, Any]) -> dict[str, Any]:
     r = placed["row"]
-    return {"place": placed["place"], "name": public_name(r), "finish": r["finish"], "finish_label": FINISHES[r["finish"]]["label"],
+    return {"place": placed["place"], "public_id": info["public_id"], "name": info["name"], "name_hidden": bool(info["name_hidden"]),
+            "finish": r["finish"], "finish_label": FINISHES[r["finish"]]["label"],
             "wins": int(r["wins"]), "losses": int(r["losses"]), "ties": int(r.get("ties") or 0), "points": round(r["points"], 1),
             "is_you": str(r["user_id"]) == viewer}
 
 
-def build_board(rows: Sequence[Mapping[str, Any]], viewer: str, page: int) -> dict[str, Any]:
-    """Top 100 in pages of 25, plus the viewer's own row and place wherever they are. People only (bots are not on it)."""
+def build_board(rows: Sequence[Mapping[str, Any]], viewer: str, page: int, decorate: Decorate = _plain_info) -> dict[str, Any]:
+    """Top 100 in pages of 25, plus the viewer's own row and place wherever they are. People only (bots are not on it).
+    ``decorate`` supplies, for the rows being shown, each person's shown name, whether it was hidden, and their opaque public id."""
 
     placed = rank_rows(rows)
     shown = [p for p in placed if p["place"] <= BOARD_TOP][:BOARD_TOP]
     pages = max(1, -(-len(shown) // PAGE_SIZE))
     page = min(max(1, page), pages)
+    chunk = shown[(page - 1) * PAGE_SIZE: page * PAGE_SIZE]
     mine = next((p for p in placed if str(p["row"]["user_id"]) == viewer), None)
-    return {"rows": [board_row(p, viewer) for p in shown[(page - 1) * PAGE_SIZE: page * PAGE_SIZE]], "page": page, "pages": pages,
-            "page_size": PAGE_SIZE, "total": len(placed), "top": BOARD_TOP, "you": board_row(mine, viewer) if mine else None}
+    info = decorate([p["row"] for p in chunk] + ([mine["row"]] if mine and mine not in chunk else []))
+    return {"rows": [board_row(p, viewer, info[str(p["row"]["user_id"])]) for p in chunk], "page": page, "pages": pages,
+            "page_size": PAGE_SIZE, "total": len(placed), "top": BOARD_TOP,
+            "you": board_row(mine, viewer, info[viewer]) if mine else None}
 
 
 def streak_of(finished_days: Iterable[str], today: str) -> dict[str, Any]:
