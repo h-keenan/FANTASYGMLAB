@@ -59,13 +59,13 @@ export function ErrorState({
   onRetry?: () => void;
   /** Render as a section inside a page that already has its own <main>. */
   bare?: boolean;
-  /** One inline row ("Couldn't load this" + Try again) for a single failed module on a page that is otherwise fine. */
+  /** One inline row (the message, or "Couldn't load this" for a raw exception, plus Try again) for a single failed module on a page that is otherwise fine. */
   compact?: boolean;
 }) {
   const leagueLocked = message === FREE_LEAGUE_CAP_MESSAGE;
   const kind = classifyErrorMessage(message);
   const technical = looksTechnical(message);
-  const Wrapper = bare ? "section" : "main";
+  const Wrapper = bare || compact ? "section" : "main";
   // Team-visible error signal (route_error): only a coarse class derived from
   // the message, never the message itself. Rate limited in trackClientError.
   useEffect(() => {
@@ -92,7 +92,7 @@ export function ErrorState({
     );
   }
   // Bad days with a better next step than "Try again": the session ended (clean re-login) or the league is gone (pick another).
-  if ((kind === "session" || kind === "league_gone") && !compact) {
+  if (kind === "session" || kind === "league_gone") {
     const session = kind === "session";
     const goBack = () => {
       if (session) {
@@ -102,7 +102,7 @@ export function ErrorState({
       }
     };
     return (
-      <Wrapper className={bare ? "flex flex-col" : "flex-1 flex flex-col justify-center px-4 py-8 max-w-3xl w-full mx-auto"}>
+      <Wrapper className={bare || compact ? "flex flex-col" : "flex-1 flex flex-col justify-center px-4 py-8 max-w-3xl w-full mx-auto"}>
         <AccentCard accent="var(--color-warning)" as="div">
           <div className="flex items-start gap-3" data-testid={session ? "error-state-session" : "error-state-league-gone"}>
             <StateIconRing accent="var(--color-warning)">
@@ -133,7 +133,7 @@ export function ErrorState({
               <EmptyStateGlyph name="alert" />
             </StateIconRing>
             <p role="alert" className="min-w-0 flex-1 text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
-              Couldn&apos;t load this
+              {technical ? "Couldn't load this" : message}
             </p>
             {onRetry ? (
               <Button size="sm" onClick={onRetry}>

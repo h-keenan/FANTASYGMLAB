@@ -1,7 +1,7 @@
 "use client";
 
 import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { createSingleFlight } from "@/lib/latestRequest";
 
@@ -467,23 +467,31 @@ export function SimPlayersTab({
   const { gameId, game, call } = ctx;
   const [mode, setModeState] = useState<"all" | "waivers">(() => lastSimPlayersMode);
   const setMode = (next: "all" | "waivers") => { lastSimPlayersMode = next; setModeState(next); };
-  const [roster, setRoster] = useState<SimGamePlayer[]>([]);
-  const [claiming, setClaiming] = useState<SimGamePlayer | null>(null);
+  const [claiming, setClaiming] = useState<{ player: SimGamePlayer; roster: SimGamePlayer[] } | null>(null);
+  const [claimBusyId, setClaimBusyId] = useState<string | null>(null);
+  const claimLoading = useRef(false);
   const teamId = game.you?.team_id;
 
-  useEffect(() => {
-    if (!teamId) return;
-    let cancelled = false;
-    api
-      .getSimGameTeam(gameId, teamId)
-      .then((body) => {
-        if (!cancelled) setRoster(body.players ?? []);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [gameId, teamId, ctx.tick]);
+  // Same guard as the home screen's Claim: the roster is read when Add is tapped, and a failed read is never an empty roster
+  // (that would queue a claim on a full roster with nobody to drop): stop and let them tap Add again.
+  async function startClaim(player: SimGamePlayer) {
+    if (claimLoading.current) return;
+    let roster: SimGamePlayer[] = [];
+    if (teamId) {
+      claimLoading.current = true;
+      setClaimBusyId(player.id);
+      try {
+        roster = (await api.getSimGameTeam(gameId, teamId)).players ?? [];
+      } catch {
+        ctx.notify("Your roster did not load, so the claim is on hold. Tap Add to try again.", SIM_NEGATIVE_TONE);
+        return;
+      } finally {
+        claimLoading.current = false;
+        setClaimBusyId(null);
+      }
+    }
+    setClaiming({ player, roster });
+  }
 
   async function cancel(claim: SimWaiverClaim) {
     const before = claims;
@@ -503,7 +511,7 @@ export function SimPlayersTab({
       return queuedIds.has(player.id) ? (
         <SimToneBadge label="Claim queued" tone="accent" />
       ) : (
-        <Button size="sm" variant="secondary" onClick={() => setClaiming(player)} aria-label={`Add ${player.name}`}>
+        <Button size="sm" variant="secondary" onClick={() => void startClaim(player)} disabled={claimBusyId !== null} aria-label={`Add ${player.name}`}>
           Add
         </Button>
       );
@@ -569,8 +577,8 @@ export function SimPlayersTab({
       {claiming ? (
         <ClaimSheet
           ctx={ctx}
-          player={claiming}
-          roster={roster}
+          player={claiming.player}
+          roster={claiming.roster}
           onClose={() => setClaiming(null)}
           onClaimed={setClaims}
           onQueued={(c) => setClaims([...claims.filter((x) => x.add.id !== c.add.id), c])}
