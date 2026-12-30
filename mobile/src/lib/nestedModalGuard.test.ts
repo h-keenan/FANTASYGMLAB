@@ -44,3 +44,12 @@ test("SheetModal renders a nested pop-up as a host layer, not a second Modal", (
 test("the shared Sheet registers as a dialog when nested so it cannot hide its host", () => {
   assert.match(read("Sheet.tsx"), /kind: nested \? 'dialog' : 'sheet'/);
 });
+
+// A season-moment splash closes its sheet and then navigates (or opens the wrapped deck): that must wait for the native
+// dismissal like every other pop-up that leads to a page, and the splash must stay mounted until then.
+test("the season moment splash leaves through closeOverlaysThen, once", () => {
+  const src = read("SeasonMomentSplash.tsx");
+  assert.match(src, /closeOverlaysThen\(then\)/);
+  assert.match(src, /if \(finishing\.current\) return;/);
+  assert.doesNotMatch(src, /then\?\.\(\);\s*onFinished\(\);\s*\}\s*\n\n\s*const dismiss/);
+});
