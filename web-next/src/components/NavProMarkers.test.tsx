@@ -6,6 +6,9 @@ import { GmOrb } from "./GmOrb";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 
+vi.mock("@/context/ValuationLensContext", () => ({
+  useValuationLens: () => ({ lens: "Dynasty", setLens: () => {}, lensReady: true }),
+}));
 vi.mock("@/context/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("@/context/PlayerQuickViewContext", () => ({
   usePlayerQuickView: () => ({ openPlayer: vi.fn(), closePlayer: vi.fn() }),

@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import { AppShellBar } from "./AppShellBar";
 
 const nav = vi.hoisted(() => ({ pathname: "/dashboard/league-1", leagueId: "league-1" as string | undefined, visible: true }));
+vi.mock("@/context/ValuationLensContext", () => ({
+  useValuationLens: () => ({ lens: "Dynasty", setLens: () => {}, lensReady: true }),
+}));
 vi.mock("next/navigation", () => ({
   usePathname: () => nav.pathname,
   useParams: () => (nav.leagueId ? { leagueId: nav.leagueId } : {}),

@@ -31,6 +31,7 @@ import {
 } from "@/lib/tradeSheetPicker";
 import { SheetHeader } from "@/components/ui/SheetChrome";
 import { Icon } from "@/components/ui/Icon";
+import { SkeletonText } from "@/components/Skeleton";
 
 /** Header / summary dot colour for a side: the user's own "danger" (You send) side is the shared neutral grey (never red), a "success" (You get) side stays green. */
 function sideDotColor(tone: "danger" | "success" | "neutral"): string {
@@ -276,7 +277,7 @@ export function TradePickerSheet<T = unknown>({
             {visible.length === 0 ? (
               <li className="py-6 text-center text-sm" style={{ color: "var(--color-text-muted)" }}>
                 {state.tab === "players" && state.query && searching
-                  ? "Searching..."
+                  ? <SkeletonText label="players" lines={2} />
                   : state.tab === "players" && state.query && searchFailed
                     ? "Couldn't search every player. Check your connection and try again."
                     : state.query || !filtersEmpty(state.filters)

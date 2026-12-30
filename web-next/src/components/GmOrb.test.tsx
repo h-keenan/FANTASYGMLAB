@@ -7,6 +7,9 @@ import { trackFeatureUse } from "@/lib/analytics";
 import { api } from "@/lib/api";
 
 const openPlayer = vi.fn();
+vi.mock("@/context/ValuationLensContext", () => ({
+  useValuationLens: () => ({ lens: "Dynasty", setLens: () => {}, lensReady: true }),
+}));
 vi.mock("@/context/PlayerQuickViewContext", () => ({
   usePlayerQuickView: () => ({ openPlayer, closePlayer: vi.fn() }),
 }));

@@ -1037,10 +1037,10 @@ export function TradeAnalyzerContent({
             aria-label="Trading with"
             value={selectedTeamId}
             onChange={(event) => {
-              const nextId = event.target.value;
-              setSelectedTeamId(nextId);
+              setSelectedTeamId(event.target.value);
               // A verdict graded for one partner never sits under another, and what you receive must come from the new partner.
               clearVerdict();
+              const nextId = event.target.value;
               const partner = otherTeams.find((team) => team.rosterId === nextId);
               const change = dropAssetsNotOnPartner(
                 { send: sendPlayers, receive: receivePlayers, sendPicks, receivePicks },

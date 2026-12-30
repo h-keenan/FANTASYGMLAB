@@ -138,7 +138,7 @@ describe("TradeSideSummary", () => {
   it("says Searching, not No matching, while the caller's server search runs", () => {
     const { dialog } = open({ searching: true });
     fireEvent.change(within(dialog).getByLabelText("Search players"), { target: { value: "zzz" } });
-    expect(within(dialog).getByText("Searching...")).toBeInTheDocument();
+    expect(within(dialog).getByRole("status", { name: /players/i })).toBeInTheDocument();
     expect(within(dialog).queryByText("No matching players.")).not.toBeInTheDocument();
   });
 
