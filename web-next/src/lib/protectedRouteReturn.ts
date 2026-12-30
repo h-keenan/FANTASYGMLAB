@@ -97,22 +97,28 @@ function safeLocalStorage(): Storage | null {
   }
 }
 
+const currentPath = (): string => window.location.pathname + window.location.search + window.location.hash;
+
 // A person who chose "Sign out" is not "headed somewhere": the page they were on is not remembered for whoever signs in next.
-let explicitSignOut = false;
+// Only that page: a link they open afterwards (an invite) is somewhere they want to go, and is remembered as usual.
+let signedOutFrom: string | null = null;
 export function noteExplicitSignOut(): void {
-  explicitSignOut = true;
+  if (typeof window === "undefined") return;
+  signedOutFrom = window.location.pathname;
   clearProtectedReturnPath(safeLocalStorage());
 }
 /** A session exists again: remembering resumes. */
 export function noteSessionStarted(): void {
-  explicitSignOut = false;
+  signedOutFrom = null;
 }
 
 /** Stores the current path (path + search + hash) so a protected page's
- * sign-out redirect can be undone later. No-op outside the browser, and after a deliberate sign-out. */
+ * sign-out redirect can be undone later. No-op outside the browser, and for the page a deliberate sign-out happened on. */
 export function storeCurrentPathForReturnAfterSignIn(returnTo?: string): void {
-  if (typeof window === "undefined" || explicitSignOut) return;
-  storeProtectedReturnPath(safeLocalStorage(), returnTo ?? window.location.pathname + window.location.search + window.location.hash);
+  if (typeof window === "undefined") return;
+  const path = returnTo ?? currentPath();
+  if (signedOutFrom !== null && path.split(/[?#]/)[0] === signedOutFrom) return;
+  storeProtectedReturnPath(safeLocalStorage(), path);
 }
 
 /** Convenience pair for LandingAuthIsland's existing-user branch: read once,
@@ -134,10 +140,10 @@ export function returnPathNeedsNoLeague(path: string | null | undefined): path i
 
 /**
  * The same stored return path for an account with NO saved leagues yet (the landing's new-account branch): only an invite-style
- * destination is honored, because every other page needs a league; anything else is dropped so it never misleads a later sign-in.
- * Always clears. Same-site validation is the one in safeProtectedPath.
+ * destination is honored, because every other page needs a league. Any other destination stays stored (it expires by itself) for
+ * when they have one. Same-site validation is the one in safeProtectedPath.
  */
 export function consumeProtectedReturnPathForNewAccount(): string | null {
-  const path = consumeProtectedReturnPath();
-  return returnPathNeedsNoLeague(path) ? path : null;
+  if (!returnPathNeedsNoLeague(readProtectedReturnPath(safeLocalStorage()))) return null;
+  return consumeProtectedReturnPath();
 }

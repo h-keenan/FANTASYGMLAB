@@ -31,10 +31,14 @@ describe("landing entry", () => {
     expect(readProtectedReturnPath(window.localStorage)).toBe("/matchup/abc?name=Home");
   });
 
-  it("a deliberate sign-out is not remembered as 'headed somewhere', until a session starts again", () => {
+  it("the page a deliberate sign-out happened on is not remembered, but a link opened afterwards is", () => {
+    window.history.pushState({}, "", "/matchup/abc?name=Home");
     noteExplicitSignOut();
+    rememberReturnPath();
     rememberReturnPath("/matchup/abc");
     expect(readProtectedReturnPath(window.localStorage)).toBeNull();
+    rememberReturnPath("/join/ABC123");
+    expect(readProtectedReturnPath(window.localStorage)).toBe("/join/ABC123");
     noteSessionStarted();
     rememberReturnPath("/matchup/abc");
     expect(readProtectedReturnPath(window.localStorage)).toBe("/matchup/abc");
@@ -51,7 +55,8 @@ describe("landing entry", () => {
     expect(readProtectedReturnPath(window.localStorage)).toBeNull();
     rememberReturnPath("/matchup/abc");
     expect(consumeProtectedReturnPathForNewAccount()).toBeNull();
-    expect(readProtectedReturnPath(window.localStorage)).toBeNull();
+    expect(readProtectedReturnPath(window.localStorage)).toBe("/matchup/abc");
+    window.localStorage.clear();
     rememberReturnPath("https://evil.example/join/x");
     expect(consumeProtectedReturnPathForNewAccount()).toBeNull();
   });

@@ -62,6 +62,7 @@ import { selectedItems, type SheetItem } from "@/lib/tradeSheetPicker";
 import { PopupShell } from "@/components/PopupShell";
 import { Collapse } from "@/components/ui/Presence";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 /**
  * Multi-team (3 to 6 team) Trade Analyzer. Two separate surfaces:
@@ -127,7 +128,7 @@ export function failureMessage(error: unknown): string {
     const wait = rate.retryAfterSeconds ? ` in ${rate.retryAfterSeconds} seconds` : " in a minute";
     return `You are analyzing a lot of trades at once. Try again${wait}.`;
   }
-  return error instanceof Error ? error.message : "Could not analyze this trade.";
+  return toUserErrorMessage(error, "Could not analyze this trade.");
 }
 
 // ---------------------------------------------------------------------------

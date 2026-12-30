@@ -24,11 +24,12 @@ import { connectPlatformNotice } from "@/lib/connectFlow";
 import { Icon } from "@/components/ui/Icon";
 import { AUTH_OFFLINE_MESSAGE } from "@/lib/emailSignIn";
 import { isConnectivityFailure } from "@/lib/sleeperConnectErrors";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 /** A thrown request failure in plain words: a connection problem says so (same rule as the Sleeper step), never a raw error string. */
 function importErrorText(error: unknown, fallback: string): string {
   if (isConnectivityFailure(error)) return AUTH_OFFLINE_MESSAGE;
-  return error instanceof Error && error.message ? error.message : fallback;
+  return toUserErrorMessage(error, fallback);
 }
 
 export type ImportPlatform = "espn" | "fleaflicker" | "mfl" | "yahoo";

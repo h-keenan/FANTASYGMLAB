@@ -45,6 +45,7 @@ import {
   type SaveOutcome,
 } from "@/lib/connectFlow";
 import { Icon } from "@/components/ui/Icon";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 /**
  * Ports app.py's guest Sleeper-username import (load_leagues_for_username /
@@ -354,7 +355,7 @@ function SleeperUsernameImport({
       if (isConnectivityFailure(error)) {
         setConnectError(describeSleeperConnectError({ status: "network", username: clean }));
       } else {
-        setMessage(error instanceof Error ? error.message : "Something went wrong.");
+        setMessage(toUserErrorMessage(error, "Something went wrong."));
       }
       trackImportFailed("sleeper", "exception", error);
     }

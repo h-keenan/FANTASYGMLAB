@@ -2,14 +2,17 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const session = { access_token: "tok" };
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session, loading: false }) }));
 vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn(), trackClientError: vi.fn() }));
 vi.mock("@/lib/useDefaultLeague", () => ({ useDefaultLeague: () => ({ only: { leagueId: "l1", leagueName: "Test League" } }) }));
 vi.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {}, api: { getNews: vi.fn(), getPlayerNews: vi.fn(), getLeagueAlerts: vi.fn() } }));
 vi.mock("@/components/NewsContent", () => ({
-  NewsContent: ({ alerts, alertsFailed, onRetryAlerts }: { alerts: { items: unknown[] } | null; alertsFailed: boolean; onRetryAlerts: () => void }) => (
-    <button data-testid="news" data-failed={String(alertsFailed)} data-items={alerts ? alerts.items.length : "none"} onClick={onRetryAlerts} />
+  NewsContent: ({ alerts, alertsFailed, onRetryAlerts, tab, onTabChange, playerName }: { alerts: { items: unknown[] } | null; alertsFailed: boolean; onRetryAlerts: () => void; tab: string; onTabChange: (t: "nfl" | "league") => void; playerName: string | null }) => (
+    <div>
+      <button data-testid="news" data-failed={String(alertsFailed)} data-items={alerts ? alerts.items.length : "none"} onClick={onRetryAlerts} />
+      <button data-testid="tab" data-tab={tab} data-player={playerName ?? ""} onClick={() => onTabChange("nfl")} />
+    </div>
   ),
 }));
 
@@ -39,5 +42,37 @@ describe("NewsPage", () => {
     render(<NewsPage />);
     await screen.findByText(/Couldn't connect/);
     expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+  });
+
+  it("a new ?player= link replaces the one on screen, and Back returns to the first", async () => {
+    vi.mocked(api.getLeagueAlerts).mockResolvedValue({ ok: true, items: [] } as never);
+    vi.mocked(api.getPlayerNews).mockResolvedValue({ ok: true, items: [] } as never);
+    window.history.pushState(null, "", "/news?player=A&name=Alpha");
+    const { rerender } = render(<NewsPage />);
+    await waitFor(() => expect(api.getPlayerNews).toHaveBeenCalledWith("A", 10, expect.anything()));
+    window.history.pushState(null, "", "/news?player=B&name=Beta");
+    rerender(<NewsPage />);
+    await waitFor(() => expect(api.getPlayerNews).toHaveBeenCalledWith("B", 10, expect.anything()));
+    await waitFor(() => expect(screen.getByTestId("tab")).toHaveAttribute("data-player", "Beta"));
+    window.history.back();
+    await waitFor(() => expect(window.location.search).toContain("player=A"));
+    rerender(<NewsPage />);
+    await waitFor(() => expect(screen.getByTestId("tab")).toHaveAttribute("data-player", "Alpha"));
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("a tapped tab sticks until the address changes, then the new link's tab wins", async () => {
+    vi.mocked(api.getLeagueAlerts).mockResolvedValue({ ok: true, items: [] } as never);
+    window.history.pushState(null, "", "/news?tab=league&league=l1&name=Home");
+    const { rerender } = render(<NewsPage />);
+    await waitFor(() => expect(screen.getByTestId("tab")).toHaveAttribute("data-tab", "league"));
+    fireEvent.click(screen.getByTestId("tab"));
+    await waitFor(() => expect(screen.getByTestId("tab")).toHaveAttribute("data-tab", "nfl"));
+    rerender(<NewsPage />);
+    expect(screen.getByTestId("tab")).toHaveAttribute("data-tab", "nfl");
+    window.history.pushState(null, "", "/news?tab=league&league=l1&name=Home&week=3");
+    rerender(<NewsPage />);
+    await waitFor(() => expect(screen.getByTestId("tab")).toHaveAttribute("data-tab", "league"));
+    window.history.replaceState(null, "", "/");
   });
 });

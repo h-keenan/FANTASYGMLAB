@@ -52,6 +52,12 @@ const NAMED_MEANING = ["color-injury", "color-injury-q", "color-diagnostic", "co
 /** Dark prestige depth/development are the two lowest rungs of a ladder that has to stay dimmer than the rungs above; they are never painted as text on the web. */
 const NOT_TEXT = new Set(["dark:color-prestige-depth", "dark:color-prestige-development"]);
 
+/**
+ * Injury red stays a true red in dark (founder decision 2026-12-18: injuries are red; a shade light enough for 4.5:1 on the nested tile
+ * reads pink). It clears 4.5:1 on the page and the cards, and 3:1 on the nested tile, where it is only a short bold status label.
+ */
+const floorFor = (mode: string, name: string, surface: string): number => (mode === "dark" && name === "color-injury" && surface === "color-surface-raised" ? 3 : 4.5);
+
 function tokenNames(block: string): string[] {
   return [...block.matchAll(/--([\w-]+):\s*#[0-9a-f]{6}\b/gi)].map((m) => m[1]).filter((n) => TEXT_FAMILY.test(n) && !n.endsWith("-soft") && !n.endsWith("-glow") && !n.includes("strong"));
 }
@@ -62,7 +68,7 @@ for (const mode of ["dark", "light"] as const) {
     it("every position, grade, tier, prestige, delta and category color clears 4.5:1 on every surface it can sit on", () => {
       const names = [...new Set([...tokenNames(block), ...NAMED_MEANING])].filter((n) => !NOT_TEXT.has(`${mode}:${n}`));
       expect(names.length).toBeGreaterThan(30);
-      for (const t of names) for (const s of ALL_SURFACES) expect(contrast(token(block, t), token(block, s)), `${mode} ${t} on ${s}`).toBeGreaterThanOrEqual(4.5);
+      for (const t of names) for (const s of ALL_SURFACES) expect(contrast(token(block, t), token(block, s)), `${mode} ${t} on ${s}`).toBeGreaterThanOrEqual(floorFor(mode, t, s));
     });
 
     it("body text clears 4.5:1 on the page, the card and the nested tile", () => {

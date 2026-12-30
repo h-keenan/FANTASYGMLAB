@@ -54,6 +54,7 @@ for (const name of ['darkColors', 'lightColors'] as const) {
   });
 }
 
+// Injury red stays a true red in dark (founder decision 2026-12-18; 4.5:1 on the nested tile would read pink): there it is a short bold label, 3:1.
 // Position, grade, delta, category, tier and the named meaning colors are painted as text too: each clears 4.5:1 on every app surface
 // (the page, the card, the nested tile) in dark AND light. Web twin: the "every position, grade, tier ..." test in web-next/src/lib/contrast.test.ts.
 const MEANING = ['gradeA', 'gradeB', 'gradeC', 'gradeD', 'gradeF', 'deltaUp', 'deltaDown', 'deltaFlat', 'catLineup', 'catWaivers', 'catTrades', 'catNews', 'catPlayoffs', 'catNextWeek', 'injury', 'injuryQuestionable', 'violet', 'opportunity'];
@@ -72,7 +73,7 @@ for (const [name, positions] of [['darkColors', 'positionColors'], ['lightColors
     const table = positionTable(positions);
     const entries: [string, string][] = [...MEANING.map((k): [string, string] => [k, c[k]]), ...Object.entries(table)];
     assert.ok(entries.length > 25);
-    for (const [label, hex] of entries) for (const s of SURFACES) assert.ok(contrastRatio(rgb(hex), rgb(c[s])) >= 4.5, `${label} ${hex} on ${s}: ${contrastRatio(rgb(hex), rgb(c[s])).toFixed(2)}`);
+    for (const [label, hex] of entries) for (const s of SURFACES) assert.ok(contrastRatio(rgb(hex), rgb(c[s])) >= (name === 'darkColors' && label === 'injury' && s === 'backgroundElevated' ? 3 : 4.5), `${label} ${hex} on ${s}: ${contrastRatio(rgb(hex), rgb(c[s])).toFixed(2)}`);
   });
 }
 

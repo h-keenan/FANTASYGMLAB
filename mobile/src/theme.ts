@@ -126,7 +126,7 @@ const darkColors = {
   warning: '#f59e0b',
   warningMuted: 'rgba(245,158,11,0.14)',
   // Injury chip (coridian_ approved red for the injury chip and its glyph ONLY, 2026-12-18; never verdicts, bars, rings or tags). Synced to web --color-injury*.
-  injury: '#ff8d92',
+  injury: '#ff5c63',
   injuryMuted: 'rgba(255,92,99,0.16)',
   injuryGlow: 'rgba(255,92,99,0.7)',
   injuryQuestionable: '#ffd24a',

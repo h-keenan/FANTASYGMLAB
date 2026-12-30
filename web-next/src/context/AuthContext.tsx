@@ -1,5 +1,6 @@
 "use client";
 
+import { toUserErrorMessage } from "@/lib/errorMessages";
 import { EXISTING_ACCOUNT_MESSAGE, normalizeEmail, plainAuthError } from "@/lib/emailSignIn";
 import type { Session } from "@supabase/supabase-js";
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -406,7 +407,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           await billingRequest("delete-account", accessToken, { method: "POST", jsonBody: {}, backend: "supabase" });
         } catch (e) {
-          return { error: e instanceof Error ? e.message : "Could not delete the account." };
+          return { error: toUserErrorMessage(e, "Could not delete the account.") };
         }
         userSignOutRef.current = true;
         noteExplicitSignOut();

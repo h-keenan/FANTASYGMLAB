@@ -8,6 +8,7 @@ import { Input } from "@/components/Input";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { api } from "@/lib/api";
 import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, espnCredentialFailureMessage } from "@/lib/leaguePlatform";
+import { toUserErrorMessage } from "@/lib/errorMessages";
 
 /**
  * Connect an ESPN login (espn_s2 + SWID) so private ESPN leagues can be read.
@@ -49,7 +50,7 @@ export function EspnLoginPanel({
       setSwid("");
       onConnected();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Something went wrong.");
+      setMessage(toUserErrorMessage(error, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -123,7 +124,7 @@ export function EspnLoginStatus({ saved, onRemoved }: { saved: boolean; onRemove
       setMessage(espnCredentialFailureMessage(result));
       return false;
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Something went wrong.");
+      setMessage(toUserErrorMessage(error, "Something went wrong."));
       return false;
     } finally {
       setBusy(false);

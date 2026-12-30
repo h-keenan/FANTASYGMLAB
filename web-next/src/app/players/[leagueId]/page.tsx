@@ -11,6 +11,7 @@ import { PlayersContent } from "@/components/PlayersContent";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
+import { optionalFailedText, readOptional } from "@/lib/optionalReads";
 import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
@@ -23,6 +24,8 @@ interface LoadedData {
   picks: DraftPickAsset[];
   rosters: Array<Record<string, unknown>>;
   idp: LeagueIdpValuesResponse | null;
+  /** Names of the optional reads (picks, rosters, IDP values) that failed this time. */
+  failedReads: string[];
 }
 
 export default function PlayersPage() {
@@ -78,16 +81,17 @@ function PlayersLoader({
   // values load, stamped with the lens it was read under.
   const load = useRefreshableLoad<LoadedData>(
     async (signal) => {
-      const [rankings, picksResult, rostersResult, idp] = await Promise.all([
+      const [rankings, picksRead, rostersRead, idpRead] = await Promise.all([
         api.getLeagueRankings(leagueId, lens, 300),
-        // Picks/rosters back the Picks view and the roster-status facet - both genuinely optional (a league with no
-        // draft-capital data yet, or no roster map), same graceful-empty fallback Trade Analyzer's page uses.
-        api.getLeagueDraftPicks(leagueId, lens, signal).catch(() => ({ ok: true as const, picks: [], reason: "unavailable" })),
-        api.getLeagueRosters(leagueId).catch(() => ({ ok: true as const, rosters: [] })),
-        // IDP values are optional: non-IDP leagues get `idp: false`, and any failure just leaves the offense board as it was.
-        api.getLeagueIdpValues(leagueId).catch(() => null),
+        // Picks/rosters back the Picks view and the roster-status facet, and IDP values the defensive board: all optional (a
+        // league with no draft-capital data yet still opens). A failed read keeps the page and is said so with the shared
+        // strip + Retry, never swallowed.
+        readOptional(() => api.getLeagueDraftPicks(leagueId, lens, signal), { ok: true as const, picks: [], reason: "" }),
+        readOptional(() => api.getLeagueRosters(leagueId), { ok: true as const, rosters: [] }),
+        readOptional(() => api.getLeagueIdpValues(leagueId), null),
       ]);
-      return { lens, rankings, picks: picksResult.picks, rosters: rostersResult.rosters, idp };
+      const failedReads = [picksRead.failed ? "draft picks" : "", rostersRead.failed ? "rosters" : "", idpRead.failed ? "IDP values" : ""].filter(Boolean);
+      return { lens, rankings, picks: picksRead.value.picks, rosters: rostersRead.value.rosters, idp: idpRead.value, failedReads };
     },
     leagueId,
     lens,
@@ -108,7 +112,13 @@ function PlayersLoader({
       lens={data.lens}
       initialTab={initialTab}
       onTabChange={onTabChange}
-      refreshNotice={load.state.refreshFailed ? <RefreshFailedStrip onRetry={load.retry} /> : null}
+      refreshNotice={
+        load.state.refreshFailed ? (
+          <RefreshFailedStrip onRetry={load.retry} />
+        ) : data.failedReads.length > 0 ? (
+          <RefreshFailedStrip onRetry={load.retry} text={optionalFailedText(data.failedReads)} testId="optional-reads-failed-strip" />
+        ) : null
+      }
     />
   );
 }

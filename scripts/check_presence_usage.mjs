@@ -30,7 +30,6 @@ const PATTERNS = [
 // Files allowed to keep a flagged conditional, with the reason. Shrink this list, never grow it to silence a new expander.
 export const ALLOWED = {
   // Popovers / dropdowns anchored to a trigger (they position against it; the wrapper transform would re-anchor them).
-  "web-next/src/components/ui/Menu.tsx": "the shared Menu popover (anchored to its trigger, not an expander)",
   "web-next/src/components/TrialAccountGate.tsx": "swaps between two forms (not an expander)",
   // Modal / sheet mounts: the shell animates itself (Sheet / SheetModal), the flag only mounts it.
   "web-next/src/components/SimGameLeague.tsx": "mounts a matchup sheet",

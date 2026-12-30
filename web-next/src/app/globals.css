@@ -92,7 +92,7 @@
   --color-premium-glow: rgba(240, 170, 40, 0.85);
   --color-premium-glow-soft: rgba(240, 170, 40, 0.45);
   /* Injury chip (coridian_ approved red for the injury chip and its glyph ONLY, 2026-12-18; never for verdicts, bars, rings or tags). Questionable is yellow. */
-  --color-injury: #ff8d92;
+  --color-injury: #ff5c63;
   --color-injury-soft: rgba(255, 92, 99, 0.16);
   --color-injury-glow: rgba(255, 92, 99, 0.7);
   --color-injury-q: #ffd24a;
@@ -5409,6 +5409,7 @@ main > header:has(> h1.sr-only:only-child) {
 /* Overlay layers (lib/overlayStack.ts OVERLAY_Z): sheets 70, real dialogs 90, toasts 100. Toasts are not pop-ups. */
 :root {
   --z-overlay-sheet: 70;
+  --z-overlay-menu: 80;
   --z-overlay-dialog: 90;
   --z-toast: 100;
 }
