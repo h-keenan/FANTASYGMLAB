@@ -1849,3 +1849,29 @@ team name); AI GMs never have a style. The server alone decides what is unlocked
 * Both answer 404 with the flag off, `card_styles_unavailable` when the table is missing (the section hides), `card_styles_failed` when a read fails (say so, Try again).
 * With the flag on: the public profile gains `card: {id, name}` and, for a Gauntlet title, a `gauntlet_champion` badge; leaderboard entries gain `card` (two batched reads per page, never one per
   row); the Gauntlet state gains `prize`. With the flag off none of these keys exist and every answer is unchanged.
+
+## Real NFL weeks (`REAL_LEAGUES_ENABLED`, default off; `docs/supabase_real_leagues.sql`, NOT RUN anywhere yet)
+
+Slice 1 of leagues with friends on real NFL scores: a shared league whose weeks are the NFL's, scored from real stat lines, server only. There is no route and no screen
+yet; a real league is a `sim_leagues` row with `real_season` set (created by a later slice). With the flag off the worker holds such a row untouched and every other league answers as before.
+
+- **Calendar** (`modules/sim/real_clock.py`): from the `nfl_games` rows it gives each week's first kickoff, every team's kickoff, the byes (read from the schedule) and the settle moment:
+  the first Wednesday 10:00 America/New_York that is at least 30 hours after the last kickoff (daylight saving follows the time zone). A week that is not complete does not settle: a game
+  that is not final (`game_not_final:<id>`), stats not loaded or a team's stats missing (`stats_not_loaded`, `stats_missing:<TEAM>`) keep it waiting, re-checked every 15 minutes, and the
+  league row's `real_phase` says why. Nobody settles a week early: the commissioner's clock tools, a command and a direct call all meet the same check. A game officially cancelled
+  (`status = cancelled` with a reason) does not hold the week; its players score 0 and are marked `cancelled`.
+- **Scoring** (`modules/sim/real_week.py`): `settle_real_week` scores every pool player from one frozen `WeekSnapshot` with `fantasy_scoring_engine` and the league's own scoring settings
+  (its custom blob, or its preset plus the kicker and defense table and tight end premium), never clips a negative score, and writes one `week_scored` event in the existing shape, so
+  standings, the bracket, awards and recaps work unchanged. The event also carries `real`: source, retrieval time, snapshot fingerprint, when it settled, the byes, cancelled games and, per rostered player,
+  `played`, `bye`, `no_line` (his team played and he has no stat line) or `cancelled`. A settled week is the log: a later correction never changes it. Then `open_real_week` opens the next
+  week (waivers, AI trades, lineups) with the same two helpers the nightly sim week uses (`game_engine._week_moves`, `_close_week`), so `run_week` output is unchanged byte for byte.
+- **Data** (`modules/sim/real_data.py`): `FileSource` (nflverse files, tests and backfills) and `TableSource` (`nfl_games`, `nfl_week_stats`, insert-only, a correction is a new row with a new fingerprint,
+  a row that does not hash to its own fingerprint is never scored). Only nflverse data (CC BY 4.0); player identity is the gsis id and a team defense is `DEF:<TEAM>`. The week's stats are read only
+  once the clock allows the week to settle.
+- **AI GMs** use public numbers only: the frozen pool, standings, real scores of weeks already settled and real byes. A real league's snapshot has no scoring model and no simulated defense, injury,
+  depth-chart or usage model.
+- **Worker**: `python -m modules.sim.league_worker` with `REAL_LEAGUES_ENABLED=1` also settles due real leagues. Two workers at once settle a week exactly once (the lease, then the log's seq rule).
+- **Not in slice 1**: per-player lineup locks at kickoff (until then a lineup can change until 5 minutes before the settle moment), real injury and status feeds, the full player pool builder,
+  creating and joining a real league, the live draft room, screens.
+
+Proof: `tests/test_real_week_replay.py` replays 2025 weeks 1 to 17 for a 12 team league with a fake clock from a small attributed nflverse fixture (`tests/fixtures/real_week/`).

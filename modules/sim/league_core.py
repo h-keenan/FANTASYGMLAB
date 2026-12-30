@@ -262,6 +262,10 @@ def seat_order(league: Mapping[str, Any], members: list[dict[str, Any]]) -> list
 def league_snapshot(league: Mapping[str, Any], members: list[dict[str, Any]], pool_loader: PoolLoader) -> GameSnapshot:
     """The frozen players, schedule and teams: the people in sign-up order, then the AI GMs."""
 
+    if league.get("real_season") is not None:  # a real NFL league: real players and byes, no simulated models (real_week.py)
+        from modules.sim import real_week
+
+        return real_week.real_league_snapshot(league, members, pool_loader)
     # A friend league carries its host's choices on the row; a ranked league has none and plays the defaults, as it always did.
     # A ranked league also carries the season twist frozen into its row when it was created (league_twists), whatever the list says today.
     settings = GameSettings.parse({**(league.get("settings") or {}), **twists.settings_of(league), "teams": int(league["teams"]), "user_slot": 1,
@@ -431,7 +435,8 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
     return "busy"
 
 
-def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open_weekly: bool = True, gauntlet_on: bool = False) -> dict[str, Any]:
+def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open_weekly: bool = True, gauntlet_on: bool = False,
+             real_on: bool = False, real_source: Any = None) -> dict[str, Any]:
     """One timer pass (the server runs it every minute): open the week's league, then for every league that is due and not leased
     start it or play one week. A league moves at most one step per pass and a failure in one never stops the others."""
 
@@ -442,6 +447,18 @@ def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open
     for league in store.claim_due(now, LEASE_SECONDS):
         lid = str(league["id"])
         try:
+            if league.get("real_season") is not None:  # a real NFL league: held while REAL_LEAGUES_ENABLED is off, otherwise on the NFL's calendar
+                if not (real_on and real_source is not None):
+                    out["ticked"].append({"league": lid, "result": "held"})
+                    continue
+                if league["status"] == "open":
+                    out["started"].append({"league": lid, "result": start_league(store, league, now, pool_loader)})
+                else:
+                    from modules.sim import real_week  # late: it reads this module
+
+                    done = real_week.run_real_tick(store, league, now, real_source)
+                    out["ticked"].append({"league": lid, **done})
+                continue
             if league.get("variant") == "gauntlet":  # a Gauntlet pool: held while the feature is off, and held between nights until the cut it needs
                 held = _gauntlet_hold(store, league, gauntlet_on)
                 if held:
