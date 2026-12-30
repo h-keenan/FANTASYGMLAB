@@ -32,7 +32,17 @@ def summary(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: s
         "is_member": mine is not None, "team_name": mine["team_name"] if mine else None,
         "name_hidden": bool(mine and mine.get("name_review") == "hidden"),
         "day": int(row.get("tick_no") or 0), "next_due_at": row.get("next_due_at"),
+        **_friend_summary(row),
     }
+
+
+def _friend_summary(row: Mapping[str, Any]) -> dict[str, Any]:
+    """Friend leagues say what they are and how long a week is; a ranked league's answer is unchanged."""
+
+    if row.get("variant") != "private":
+        return {}
+    hours = int(row["cadence_hours"])
+    return {"kind": "friends", "week_label": {24: "Fast", 48: "Standard", 72: "Slow"}.get(hours, "")}
 
 
 def _player(snap: GameSnapshot, state: GameState, pid: str) -> dict[str, Any]:
@@ -106,9 +116,11 @@ def home(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str,
                   "playoff_status": r["playoff_status"], "is_you": r["team_id"] == tid, "is_person": r["team_id"] in state.seats}
                  for r in standing_rows(snap, state)]
     due = row.get("next_due_at")
+    season_days = int(row.get("season_days") or SEASON_DAYS)  # the length of a week is data on the row (24, 48 or 72 hours), not a constant
     return {
         "league": {"id": row["id"], "name": row["name"], "status": row["status"], "ranked": bool(row.get("ranked")),
-                   "season_days": SEASON_DAYS, "day": min(SEASON_DAYS, max(1, state.week)), "week": state.week, "phase": _phase(snap, state),
+                   "season_days": season_days, "day": min(season_days, max(1, state.week)), "week": state.week, "phase": _phase(snap, state),
+                   **_friend_summary(row), **({"cadence_hours": int(row["cadence_hours"])} if row.get("variant") == "private" else {}),
                    "game_time_utc": parse_time(row["starts_at"]).strftime("%H:%M"), "next_due_at": due,
                    "commands_close_at": iso(parse_time(due) - timedelta(minutes=CUTOFF_MINUTES)) if due else None,
                    "champion": names[state.champion] if state.champion else None, "champion_team_id": state.champion or None},

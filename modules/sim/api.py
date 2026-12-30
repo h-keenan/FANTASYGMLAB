@@ -27,6 +27,7 @@ from pydantic import BaseModel
 from modules.sim.analysis import run_world
 from modules.sim.forecast import build_forecast
 from modules.sim import backend as sim_backend
+from modules.sim import friend_league
 from modules.sim import game_api
 from modules.sim import league_core
 from modules.sim.game_store import GameStore
@@ -176,6 +177,7 @@ class SimApiDeps:
     # Shared leagues (SIM_LEAGUES_ENABLED, default off) use the same service role. ``league_backend`` overrides it (tests).
     league_backend: Callable[[], Any] | None = None
     leagues_enabled: Callable[[], bool] | None = None
+    friend_shared_enabled: Callable[[], bool] | None = None  # SIM_FRIEND_SHARED_ENABLED (tests override it)
     league_now: Callable[[], Any] | None = None  # the clock the league routes read (tests)
 
 
@@ -263,9 +265,19 @@ def build_router(deps: SimApiDeps) -> APIRouter:
             raise SimStoreError("Supabase tables are not set up yet.")
         return sim_backend.ServiceRoleLobbyBackend(str(config["url"]), str(config["service_role_key"]))
 
+    def league_backend():
+        if deps.league_backend is not None:
+            return deps.league_backend()
+        config = deps.lobby_service_role() if deps.lobby_service_role else {}
+        if not config.get("url") or not config.get("service_role_key"):
+            raise SimStoreError("Supabase tables are not set up yet.")
+        return ServiceRoleLeagueBackend(str(config["url"]), str(config["service_role_key"]))
+
+    friend_on = deps.friend_shared_enabled or friend_league.enabled
     game_api.add_lobby_routes(router, require_user=deps.require_user, is_pro=deps.is_pro,
                               free_season_used=lobby_free_season_used, backend_factory=lobby_backend,
-                              new_game=new_lobby_game)
+                              new_game=new_lobby_game, friend_enabled=friend_on, league_backend_factory=league_backend,
+                              game_store=game_store_for, **({"now": deps.league_now} if deps.league_now else {}))
 
     # Friends leagues are not on this server yet. The app and the website ask about every invite link (and for the options) and expect
     # this plain "not available" answer, not a bare 404 that reads as a lost connection. The real routes replace this one.
@@ -274,15 +286,8 @@ def build_router(deps: SimApiDeps) -> APIRouter:
     def friend_leagues_unavailable(rest: str = ""):
         return {"ok": False, "reason": "friend_leagues_unavailable"}
 
-    if (deps.leagues_enabled or league_core.leagues_enabled)():
-        def league_backend():
-            if deps.league_backend is not None:
-                return deps.league_backend()
-            config = deps.lobby_service_role() if deps.lobby_service_role else {}
-            if not config.get("url") or not config.get("service_role_key"):
-                raise SimStoreError("Supabase tables are not set up yet.")
-            return ServiceRoleLeagueBackend(str(config["url"]), str(config["service_role_key"]))
-
+    # The league routes also serve friend leagues (SIM_FRIEND_SHARED_ENABLED): a friend league is only ever shown to its members.
+    if (deps.leagues_enabled or league_core.leagues_enabled)() or friend_on():
         add_league_routes(router, require_user=deps.require_user, backend_factory=league_backend,
                           **({"now": deps.league_now} if deps.league_now else {}))
 

@@ -28,6 +28,8 @@ CHECKPOINTS = "sim_league_checkpoints"
 SNAPSHOTS = "sim_league_snapshots"
 REPORTS = "sim_league_name_reports"
 ALL_TABLES = (LEAGUES, MEMBERS, EVENTS, TICKS, CHECKPOINTS, SNAPSHOTS, REPORTS)
+CHANGES = "sim_league_changes"  # friend leagues only (friend_league.py): deliberately not in ALL_TABLES, so a missing one never stops a ranked tick
+GONE = ("left", "removed")  # member statuses that no longer count as being in the league
 
 EVENT_PAGE = 1000
 EPOCH = "1970-01-01T00:00:00Z"
@@ -81,7 +83,7 @@ class InMemoryLeagueBackend:
 
     KEYS = {LEAGUES: ("id",), MEMBERS: ("league_id", "user_id"), EVENTS: ("league_id", "seq"), TICKS: ("league_id", "tick_no"),
             CHECKPOINTS: ("league_id", "week"), SNAPSHOTS: ("league_id",),
-            REPORTS: ("league_id", "reporter_id", "tid")}
+            REPORTS: ("league_id", "reporter_id", "tid"), CHANGES: ("league_id", "seq")}
     UNIQUE = {LEAGUES: (("slot_key",),), MEMBERS: (("league_id", "tid"),), EVENTS: (("league_id", "command_id"),)}
 
     def __init__(self, *, missing: Sequence[str] = (), fail: bool = False) -> None:
@@ -246,13 +248,15 @@ class LeagueStore:
         return out
 
     def memberships(self, user_id: str) -> list[dict[str, Any]]:
-        return self._rows(MEMBERS, filters={"user_id": user_id})
+        return [m for m in self._rows(MEMBERS, filters={"user_id": user_id}) if m.get("status") not in GONE]
 
     def member(self, league_id: str, user_id: str) -> dict[str, Any] | None:
+        """The person's seat, or None when they are not in the league (a person who left it is not in it)."""
+
         if not _is_id(league_id):
             return None
         rows = self._rows(MEMBERS, filters={"league_id": league_id, "user_id": user_id}, limit=1)
-        return rows[0] if rows else None
+        return rows[0] if rows and rows[0].get("status") not in GONE else None
 
     def add_member(self, row: Mapping[str, Any]) -> bool:
         ok, err = self.b.insert(MEMBERS, row)
@@ -383,5 +387,5 @@ class LeagueStore:
 
 __all__ = [
     "LeagueStore", "InMemoryLeagueBackend", "ServiceRoleLeagueBackend", "iso", "parse_time", "EPOCH", "NOT_READY", "ALL_TABLES",
-    "LEAGUES", "MEMBERS", "EVENTS", "TICKS", "CHECKPOINTS", "SNAPSHOTS", "REPORTS",
+    "LEAGUES", "MEMBERS", "EVENTS", "TICKS", "CHECKPOINTS", "SNAPSHOTS", "REPORTS", "CHANGES", "GONE",
 ]

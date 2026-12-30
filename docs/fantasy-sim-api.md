@@ -1036,3 +1036,25 @@ season badges need the previous season's regular season to be finished in a leag
 season (no previous season, no rookies) and gets the same single-season badges. Thresholds live at the top of the module.
 Known limit: the open season's user trades / claims come from the incremental cache (exact after one cold fold); a fresh
 process without the cache reads the log once.
+
+## Friend leagues on the shared engine (`SIM_FRIEND_SHARED_ENABLED`, off by default)
+
+Off: every `/v1/sim/lobbies*` route behaves exactly as before (starting gives each member their own save) and no settings are shown.
+On: a started lobby is ONE shared league (never ranked, never on a leaderboard). Code: `modules/sim/friend_league.py`,
+`friend_settings.py`; SQL: `docs/supabase_sim_lobby.sql` (lobby columns, seat-freeze trigger) and `docs/supabase_sim_friend_leagues.sql`.
+Every route answers `{ok, reason, ...}`; a missing table answers `reason: "sim_storage_unavailable"`.
+
+- `GET /lobbies/options` adds `friend_settings`: `fields` (key, label, choices or min/max, default), `team_counts`, `week_hours`,
+  `defaults`, `not_available` (Draft & Watch, start from a real league, dynasty, undo and skipping ahead, automatic lineups, draft slot, each
+  with a plain `reason`).
+- `POST /lobbies` takes the old body plus `settings` (any of `scoring`, `te_premium`, `superflex`, `wr_slots`, `flex_type`, `include_k`,
+  `include_def`, `tiebreaker`, `bench`, `difficulty`; `teams` and `week_hours` stay top level). Checked by `GameSettings.parse`, so a bad
+  value is a 422 with the solo message. A solo-only choice answers `reason: "setting_not_available"`, `fields: [...]`, `message`.
+- Every lobby view gains `settings` (`items: [{key,label,text}]`, `headline`, `current`, `editable`), `shared`, `league_id` (members of a started
+  shared lobby only), `league_status` (`drafting` | `playing` | `complete`), `changes` (members only), `season_weeks`, `left`.
+- `POST /lobbies/{code}/settings` (host, before the start): any of `settings`, `teams`, `week_hours`. Returns `changed` (`[{field,label,from_text,to_text}]`)
+  and the lobby. Reasons: `not_host`, `lobby_started`, `teams_below_members`, `setting_not_available`.
+- `POST /lobbies/{code}/draft-queue` `{pids}` (member, before the start). `POST /lobbies/{code}/start` (host) makes the league; the league timer
+  drafts within a minute. `POST /lobbies/{code}/leave` after the start hands the seat to an AI GM; `DELETE` of a started shared lobby is refused.
+- `GET /leagues/{id}` for a friend league adds `friend` (`kind`, `is_host`, `host_team`, `settings`, `changes`) and `league.cadence_hours`,
+  `league.week_label`. A non-member gets `league_not_found`, the same as for an id that does not exist.

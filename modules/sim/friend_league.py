@@ -1,0 +1,364 @@
+"""Friend leagues on the shared engine: one league everybody plays in, with settings the host chooses.
+
+A friend lobby (modules/sim/lobby.py) used to give every member their own save of the same league. With ``SIM_FRIEND_SHARED_ENABLED`` on,
+starting a lobby makes ONE shared league instead (modules/sim/league_core.py): the members hold the real seats, AI GMs hold the empty ones,
+and everybody's real lineup decides the matchups. It is never ranked: no rank points, never on a leaderboard.
+
+How a start works (every step can be repeated, so a double tap, a second device or a crash halfway is safe):
+
+1. the lobby row is flipped to started (one atomic update, ``started_at is null``), which also fixes the seed and writes ``engine = shared``;
+2. the league row is made with the SAME id as the lobby (a primary key, so a second try cannot make a second league), dormant
+   (``next_due_at`` null), then every lobby member is copied over (primary key again), then the league is released (``next_due_at`` = now);
+3. the league timer (modules/sim/league_worker.py) picks the released league up and runs ``league_core.start_league``: the seats are drawn
+   by lot, the draft runs, week 1 opens. The draft is the ranked engine's: each person's saved queue, then the best public pick when the
+   queue is empty or gone, AI GMs on their own taste. It happens at once and automatically; the engine has no live, pick-by-pick draft.
+
+The change log (``sim_league_changes``) is one append-only list per league, keyed by the lobby's id (which is also the league's), so it
+begins in the lobby and carries on in the league. Today it records settings changes and host changes; the commissioner tools to come
+(rename, week length, remove a member, pause, extend, trade deadline, waiver rules, playoff teams, transfer) write the same rows.
+"""
+
+from __future__ import annotations
+
+import os
+import secrets
+from datetime import datetime
+from typing import Any, Mapping
+
+from modules.sim import friend_settings as fs
+from modules.sim import league_core as core
+from modules.sim.game_state import Emitter
+from modules.sim.game_store import GameConflict
+from modules.sim.league_store import CHANGES, EPOCH, GONE, LEAGUES, LeagueStore, iso
+from modules.sim.lobby import MIN_START_MEMBERS, UPSELL_HOST, LobbyStore, reply
+from modules.sim.store import CONFLICT, SimStoreError
+
+ENV_FLAG = "SIM_FRIEND_SHARED_ENABLED"
+ENGINE = "shared"
+CHANGE_PAGE = 50
+HOST_LEFT = "host_left"
+ACCOUNT_REMOVED = "account_removed"
+QUEUE_MAX = 60
+
+
+def enabled(environ: Mapping[str, str] | None = None) -> bool:
+    value = (environ if environ is not None else os.environ).get(ENV_FLAG, "")
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def is_shared(row: Mapping[str, Any]) -> bool:
+    return row.get("engine") == ENGINE
+
+
+# ------------------------------------------------------------------ the change log
+
+
+def require_log(leagues: LeagueStore) -> None:
+    """Raise ``SimStoreError`` (a plain "not available") when the change log table was never created."""
+
+    leagues._rows(CHANGES, limit=1)
+
+
+def append_change(leagues: LeagueStore, scope_id: str, kind: str, actor: str | None, payload: Mapping[str, Any], now: datetime) -> int:
+    """Add one line to the log. ``(scope_id, seq)`` is the key, so two writers at once get two different lines, never one lost."""
+
+    for _ in range(8):
+        last = leagues._rows(CHANGES, filters={"league_id": scope_id}, order="seq.desc", limit=1)
+        seq = int(last[0]["seq"]) + 1 if last else 1
+        ok, err = leagues.b.insert(CHANGES, {"league_id": scope_id, "seq": seq, "kind": kind, "actor_user_id": actor, "payload": dict(payload),
+                                             "created_at": iso(now)})
+        if ok:
+            return seq
+        if err != CONFLICT:
+            raise SimStoreError(err)
+    raise SimStoreError("Could not write the league change log.")
+
+
+def _name(m: Mapping[str, Any] | None, viewer: str) -> str | None:
+    if m is None:
+        return None
+    mine = str(m["user_id"]) == viewer
+    return "A manager" if m.get("name_review") == "hidden" and not mine else str(m["team_name"])
+
+
+def present_changes(rows: list[dict[str, Any]], members: list[Mapping[str, Any]], viewer: str) -> list[dict[str, Any]]:
+    """The log as a member reads it: when, who (by team name, never an account), what. A hidden name shows as "A manager"."""
+
+    by_user = {str(m["user_id"]): m for m in members}
+    out = []
+    for r in rows:
+        pay = r.get("payload") or {}
+        actor = str(r["actor_user_id"]) if r.get("actor_user_id") else ""
+        who = _name(by_user.get(actor), viewer) or ("A former manager" if actor else None)
+        entry: dict[str, Any] = {"seq": int(r["seq"]), "at": r["created_at"], "kind": r["kind"], "by": who, "by_you": bool(actor) and actor == viewer,
+                                 "changes": list(pay.get("changes") or [])}
+        if r["kind"] == "settings_changed":
+            entry["summary"] = "The host changed " + "; ".join(f"{c['label']} from {c['from_text']} to {c['to_text']}" for c in entry["changes"]) + "."
+        elif r["kind"] == "host_changed":
+            new = _name(by_user.get(str(pay.get("to_user") or "")), viewer) or "A manager"
+            entry["summary"] = f"{new} is now the host."
+            entry["reason"] = pay.get("reason")
+        else:
+            entry["summary"] = str(pay.get("summary") or "The league was changed.")  # a commissioner tool to come writes its own line
+        out.append(entry)
+    return out
+
+
+def read_changes(leagues: LeagueStore, scope_id: str, members: list[Mapping[str, Any]], viewer: str) -> list[dict[str, Any]]:
+    rows = leagues._rows(CHANGES, filters={"league_id": scope_id}, order="seq.desc", limit=CHANGE_PAGE)
+    return present_changes(list(reversed(rows)), members, viewer)
+
+
+# ---------------------------------------------------------------------- creating
+
+
+def parse_create(raw: Mapping[str, Any], teams: int) -> dict[str, Any]:
+    """The host's choices for a new lobby (``settings`` in the body; nothing sent means the defaults)."""
+
+    sent = raw.get("settings")
+    if sent is not None and not isinstance(sent, Mapping):
+        raise ValueError("settings must be an object.")
+    return fs.parse_host(sent, teams=teams)
+
+
+# ----------------------------------------------------------------------- editing
+
+
+def _hours(value: Any) -> int:
+    if isinstance(value, bool) or value not in fs.WEEK_HOURS:
+        raise ValueError("week_hours must be 24, 48 or 72.")
+    return int(value)
+
+
+def edit_settings(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], user_id: str, body: Mapping[str, Any],
+                  now: datetime) -> dict[str, Any]:
+    """The host changes settings, team count or week length until the lobby starts. Only what is sent changes. Everyone who can see the
+    lobby sees the new settings at once; members also get a line in the change log (when, and what changed)."""
+
+    lid = str(row["id"])
+    if str(row["host_user_id"]) != user_id:
+        return reply("not_host")
+    require_log(leagues)
+    sent = body.get("settings")
+    if sent is not None and not isinstance(sent, Mapping):
+        raise ValueError("settings must be an object.")
+    for _ in range(4):
+        row = lobbies.by_id(lid)
+        if row is None:
+            return reply("lobby_not_found")
+        if row.get("started_at"):
+            return reply("lobby_started")
+        old = fs.terms(row)
+        teams = body.get("teams", old["teams"])
+        hours = _hours(body.get("week_hours", old["week_hours"]))
+        host = fs.parse_host({**{k: old[k] for k in fs.HOST_KEYS}, **dict(sent or {})}, teams=teams)  # the ONE validator: GameSettings.parse
+        members = lobbies.members([lid])[lid]
+        if teams < len(members):
+            return reply("teams_below_members", message=f"{len(members)} people are already in, so the league needs at least {len(members)} teams.")
+        new = {**host, "teams": teams, "week_hours": hours}
+        changes = fs.diff(old, new)
+        if not changes:
+            return reply(row=row, changed=[])
+        if lobbies.update_settings(lid, int(row.get("settings_rev") or 0), {"settings": host, "teams": teams, "week_hours": hours}):
+            append_change(leagues, lid, "settings_changed", user_id, {"changes": changes}, now)
+            return reply(row=lobbies.by_id(lid), changed=changes)
+    return reply("busy")
+
+
+# ---------------------------------------------------------------------- starting
+
+
+def start(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], user_id: str, *, pro: bool, game_store: Any, now: datetime) -> dict[str, Any]:
+    """The host starts the lobby on the shared engine (or repeats the call: every step below is safe to run again).
+    Returns ``reply(row=<the started lobby row>)`` or a reason (``not_enough_members``, ``premium_required``)."""
+
+    lid = str(row["id"])
+    if not row.get("started_at"):
+        if len(lobbies.members([lid])[lid]) < MIN_START_MEMBERS:
+            return reply("not_enough_members")
+        leagues.ready()  # plain "not available yet" before anything is claimed
+        if not pro:
+            # The free season belongs to the account and is claimed once, by the host only, with this league's id (a repeat finds its own claim).
+            mine = lambda c: c is not None and str(c.get("game_id")) == lid  # noqa: E731
+            claim = game_store.free_season_claim(user_id)
+            if claim is not None and not mine(claim):
+                return reply("premium_required", is_premium=False, upsell=UPSELL_HOST)
+            if claim is None and not game_store.claim_free_season(user_id, lid) and not mine(game_store.free_season_claim(user_id)):
+                return reply("premium_required", is_premium=False, upsell=UPSELL_HOST)
+        lobbies.claim_start(lid, secrets.randbits(62), ENGINE)  # False = another call flipped it first: carry on as the repeat
+    row = lobbies.by_id(lid) or dict(row)
+    if not is_shared(row):
+        return reply("lobby_started")  # started by the own-copy start (the flag was off): nothing to do here
+    ensure_league(lobbies, leagues, row, now)
+    return reply(row=lobbies.by_id(lid) or row)
+
+
+def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, Any], now: datetime) -> None:
+    """Make the shared league for a started lobby, or finish making it. Idempotent at every step (the league's id is the lobby's)."""
+
+    lid = str(row["id"])
+    t = fs.terms(row)
+    leagues.create_league({
+        "id": lid, "name": str(row["name"])[:40], "variant": "private", "ranked": False, "status": "open", "cadence_hours": t["week_hours"],
+        "teams": t["teams"], "season_days": fs.season_weeks(t["teams"]), "opens_at": iso(now), "starts_at": iso(now), "next_due_at": None,
+        "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": int(row["seed"]), "created_at": iso(now),
+        "host_user_id": str(row["host_user_id"]), "settings": {k: t[k] for k in fs.HOST_KEYS},
+    })
+    for m in lobbies.members([lid])[lid]:
+        leagues.add_member({"league_id": lid, "user_id": str(m["user_id"]), "team_name": str(m["team_name"]), "tid": None, "status": "active",
+                            "draft_queue": list(m.get("draft_queue") or []), "name_review": "none", "joined_at": str(m["joined_at"])})
+    here = {str(m["user_id"]) for m in lobbies.members([lid])[lid]}
+    for m in leagues.members([lid])[lid]:  # somebody left the lobby while it was being copied: they are not in the league
+        if str(m["user_id"]) not in here and m.get("tid") is None:
+            leagues.remove_member(lid, str(m["user_id"]))
+    leagues.set_league(lid, {"next_due_at": iso(now)}, where={"status": "open", "next_due_at": "is.null"})  # release: the timer may start it now
+    lobbies.set_league(lid, lid)
+
+
+# ----------------------------------------------------------------- draft queue
+
+
+def set_queue(lobbies: LobbyStore, row: Mapping[str, Any], user_id: str, pids: Any) -> dict[str, Any]:
+    """A member's saved draft queue (the engine drafts from it at the start; an empty or taken queue falls back to the best public pick)."""
+
+    if row.get("started_at"):
+        return reply("lobby_started")
+    lid = str(row["id"])
+    if not any(str(m["user_id"]) == user_id for m in lobbies.members([lid])[lid]):
+        return reply("not_member")
+    if not isinstance(pids, list) or len(pids) > QUEUE_MAX or not all(isinstance(p, str) and 0 < len(p) <= 40 for p in pids):
+        raise ValueError("pids must be a list of up to 60 player ids.")
+    lobbies.set_member_queue(lid, user_id, list(dict.fromkeys(pids)))
+    return reply(queued=len(set(pids)))
+
+
+# ---------------------------------------------------------------------- leaving
+
+
+def settle_host(leagues: LeagueStore, league: Mapping[str, Any], now: datetime, reason: str = HOST_LEFT) -> str | None:
+    """Keep a started friend league's host a person who is still in it. When the host is gone (left, or the account was deleted) the role
+    passes to the member who has been in the league the longest, and the change is logged. Returns the host after the call."""
+
+    lid = str(league["id"])
+    members = [m for m in leagues.members([lid])[lid] if m.get("status", "active") not in GONE]
+    host = str(league["host_user_id"]) if league.get("host_user_id") else ""
+    if host and any(str(m["user_id"]) == host for m in members):
+        return host
+    if not members:
+        return None
+    new = sorted(members, key=lambda m: (str(m["joined_at"]), str(m["user_id"])))[0]
+    where = {"host_user_id": host} if host else {"host_user_id": "is.null"}
+    if leagues.set_league(lid, {"host_user_id": str(new["user_id"])}, where=where):
+        try:
+            append_change(leagues, lid, "host_changed", None, {"from_user": host or None, "to_user": str(new["user_id"]), "reason": reason}, now)
+        except SimStoreError:
+            pass  # the host change stands; the log line is missing only when its table is
+    return str(new["user_id"])
+
+
+def settle_hosts(leagues: LeagueStore, now: datetime) -> int:
+    """Timer step: friend leagues whose host account no longer exists (the row says ``null``) get their next host. Returns how many."""
+
+    n = 0
+    for league in leagues._rows(LEAGUES, filters={"variant": "private", "host_user_id": "is.null", "status": "in.(open,playing)"}):
+        if settle_host(leagues, league, now, ACCOUNT_REMOVED):
+            n += 1
+    return n
+
+
+def leave_started(leagues: LeagueStore, league_id: str, user_id: str, now: datetime) -> dict[str, Any]:
+    """A member leaves a friend league that has started: an AI GM takes the seat and the league goes on. If it was the host, the role
+    passes on. Repeating the call is harmless. (Before the start, leaving is the lobby's own, unchanged ``leave``.)"""
+
+    league = leagues.get(league_id)
+    member = leagues.member(league_id, user_id) if league is not None else None
+    if league is None or member is None:
+        return reply("not_member")
+    tid = str(member["tid"]) if member.get("tid") else ""
+    if tid and league["status"] == "playing":
+        snap = core.get_snapshot(leagues, league_id)
+        for _ in range(core.MAX_RETRIES):
+            state = leagues.load_state(league_id, snap)
+            seat = state.seats.get(tid)
+            if seat is None or seat["mode"] == "autopilot":
+                break
+            em = Emitter(state, snap)
+            em.emit(state.week, "engine", "seat_set", tid=tid, mode="autopilot")
+            try:
+                leagues.append_events(league_id, em.events)
+                break
+            except GameConflict:
+                continue
+    if tid or league["status"] != "open":
+        leagues.set_member(league_id, user_id, {"status": "left"})
+    else:  # the seats are not dealt yet (the timer has not run the start): the person is simply not in it
+        leagues.remove_member(league_id, user_id)
+    settle_host(leagues, league, now)
+    return reply()
+
+
+# ------------------------------------------------------------------------- views
+
+
+def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[dict[str, Any]], user_id: str, leagues: LeagueStore | None) -> dict[str, Any]:
+    """A lobby view with the friend-league parts added (only called with the flag on). Settings are in the preview anyone with the code
+    sees; the change log, and the league id, only a member gets."""
+
+    out = dict(view)
+    t = fs.terms(row)
+    out["settings"] = {**fs.summary(t), "current": t, "editable": bool(view["is_host"] and not view["started"])}
+    out["season_weeks"] = fs.season_weeks(t["teams"])  # the lobby's own season_days assumes 17 weeks, which is a 12 team league
+    out["season_days"] = round(out["season_weeks"] * t["week_hours"] / 24)
+    out["shared"] = is_shared(row) or not row.get("started_at")
+    out["league_id"] = None
+    out["changes"] = []
+    lid = str(row["id"])
+    if not (row.get("started_at") and is_shared(row)):
+        if view["is_member"] and leagues is not None:
+            try:
+                out["changes"] = read_changes(leagues, lid, lobby_members, user_id)
+            except SimStoreError:
+                out["changes"] = []
+        return out
+    if leagues is None:
+        return out
+    league = leagues.get(lid)
+    everyone = leagues.members([lid])[lid]
+    members = [m for m in everyone if m.get("status", "active") not in GONE]
+    gone = any(str(m["user_id"]) == user_id and m.get("status") in GONE for m in everyone)
+    host = str(league["host_user_id"]) if league and league.get("host_user_id") else ""
+    mine = next((m for m in members if str(m["user_id"]) == user_id), None)
+    out.update({
+        "members": [{"team_name": _name(m, user_id) or "A manager", "is_host": str(m["user_id"]) == host, "is_you": str(m["user_id"]) == user_id}
+                    for m in members],
+        "seats_filled": len(members), "seats_open": 0, "ai_seats": max(0, int(row["teams"]) - len(members)), "can_start": False,
+        "is_host": host == user_id, "is_member": mine is not None, "left": gone, "game_id": None,
+        "league_id": lid if mine is not None else None,
+        "league_status": ({"open": "drafting"}.get(league["status"], league["status"]) if league else "starting"),
+    })
+    if mine is not None:
+        try:
+            out["changes"] = read_changes(leagues, lid, members, user_id)
+        except SimStoreError:
+            out["changes"] = []
+    return out
+
+
+def league_extras(league: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str, leagues: LeagueStore) -> dict[str, Any]:
+    """What a friend league's home adds for its members: the settings in words, who hosts, and the change log."""
+
+    lid = str(league["id"])
+    t = fs.terms(league, hours=int(league["cadence_hours"]))
+    active = [m for m in members if m.get("status", "active") not in GONE]
+    host = str(league["host_user_id"]) if league.get("host_user_id") else ""
+    host_row = next((m for m in active if str(m["user_id"]) == host), None)
+    try:
+        changes = read_changes(leagues, lid, active, user_id)
+    except SimStoreError:
+        changes = []
+    return {"kind": "friends", "is_host": host == user_id, "host_team": _name(host_row, user_id),
+            "settings": {**fs.summary(t), "current": t, "editable": False}, "changes": changes}
+
+
+__all__ = ["enabled", "is_shared", "start", "edit_settings", "leave_started", "decorate", "league_extras", "settle_host", "settle_hosts",
+           "set_queue", "parse_create", "append_change", "read_changes", "require_log", "ENGINE", "ENV_FLAG"]
