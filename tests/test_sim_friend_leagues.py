@@ -313,16 +313,10 @@ def test_two_members_real_lineups_decide_their_matchup():
     snap, state = core.get_snapshot(env.store, lid), state_of(env, lid)
     assert state.week == week and a in state.seats and b in state.seats and state.seats[a]["mode"] == "human"
     rows = [list(r) for r in state.lineups[a]]
-    swap = None
-    for pos in ("RB", "WR"):
-        slot = next((i for i, (_, pid) in enumerate(rows) if pid and snap.players[pid].pos == pos), None)
-        bench = next((p for p in state.rosters[a] if p not in {pid for _, pid in rows} and snap.players[p].pos == pos), None)
-        if slot is not None and bench:
-            swap = (slot, bench)
-            break
-    assert swap, "the synthetic roster has a bench RB or WR"
-    changed = copy.deepcopy(rows)
-    changed[swap[0]][1] = swap[1]
+    starting = {pid for _, pid in rows}
+    swaps = [(i, bench) for i, (_, pid) in enumerate(rows) if pid for bench in state.rosters[a]
+             if bench not in starting and snap.players[bench].pos == snap.players[pid].pos]
+    assert swaps, "the synthetic roster has a bench player at a starting position"
     before_tables = copy.deepcopy(env.league.tables)
 
     def play(lineup):
@@ -339,8 +333,14 @@ def test_two_members_real_lineups_decide_their_matchup():
         return game, (game["home_pts"] if game["home"] == a else game["away_pts"]), (game["away_pts"] if game["home"] == a else game["home_pts"])
 
     _, a_kept, b_kept = play(None)
-    _, a_swapped, b_swapped = play(changed)
-    assert a_kept != a_swapped and b_kept == b_swapped  # A's lineup changed A's score and nobody else's: the matchup is the two real lineups
+    differed = 0
+    for slot, bench in swaps:  # the seed is random, so one swap may score the same: some swap must not
+        changed = copy.deepcopy(rows)
+        changed[slot][1] = bench
+        _, a_swapped, b_swapped = play(changed)
+        assert b_kept == b_swapped  # nobody else's score moved
+        differed += a_kept != a_swapped
+    assert differed  # A's lineup changed A's score: the matchup is the two real lineups
 
 
 def test_each_week_length_sets_the_clock_and_the_command_cutoff():
@@ -606,8 +606,9 @@ def test_nothing_sealed_leaves_the_server_for_the_lobby_or_the_league():
     seen["open"] = create_open(env)
     text = json.dumps(seen)
     assert not (set(keys_of(seen)) & FORBIDDEN_KEYS), set(keys_of(seen)) & FORBIDDEN_KEYS
-    for secret in (seed, '"host"', '"ben"', '"ann"', ROWS[0]["pid"]):
+    for secret in (seed, '"host"', '"ben"', '"ann"'):
         assert secret not in text, secret
+    assert f'"{ROWS[0]["pid"]}"' not in json.dumps({k: v for k, v in seen.items() if k != "lineup"})  # ann's own lineup may name her own players
     stranger = seen["as_stranger"][0]["lobby"]
     assert stranger["league_id"] is None and stranger["changes"] == [] and stranger["game_id"] is None
     assert env.client.get("/v1/sim/lobbies/mine", headers=hdr("mallory")).json()["lobbies"] == []
