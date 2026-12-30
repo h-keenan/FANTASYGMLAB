@@ -29,6 +29,10 @@ from modules.sim.forecast import build_forecast
 from modules.sim import backend as sim_backend
 from modules.sim import game_api
 from modules.sim import league_core
+from modules.sim import daily_core
+from modules.sim import daily_play
+from modules.sim.daily_api import add_daily_routes
+from modules.sim.daily_store import DailyStore, RoutedGameStore, ServiceRoleDailyBackend
 from modules.sim.game_store import GameStore
 from modules.sim.league_api import add_league_routes
 from modules.sim.league_store import ServiceRoleLeagueBackend
@@ -177,6 +181,11 @@ class SimApiDeps:
     league_backend: Callable[[], Any] | None = None
     leagues_enabled: Callable[[], bool] | None = None
     league_now: Callable[[], Any] | None = None  # the clock the league routes read (tests)
+    # The Daily Season (SIM_DAILY_ENABLED, default off) uses the same service role. ``daily_backend`` overrides it (tests).
+    daily_backend: Callable[[], Any] | None = None
+    daily_enabled: Callable[[], bool] | None = None
+    daily_now: Callable[[], Any] | None = None  # the clock the daily routes read (tests)
+    seed_source: Callable[[], int] | None = None  # the day's secret seed (tests pin it; production draws a random one)
 
 
 class CreateWorldRequest(BaseModel):
@@ -234,11 +243,25 @@ def build_router(deps: SimApiDeps) -> APIRouter:
     def unavailable() -> dict[str, Any]:
         return _reason("sim_storage_unavailable")
 
+    daily_on = (deps.daily_enabled or daily_core.daily_enabled)()
+
+    def daily_backend():
+        if deps.daily_backend is not None:
+            return deps.daily_backend()
+        config = deps.lobby_service_role() if deps.lobby_service_role else {}
+        if not config.get("url") or not config.get("service_role_key"):
+            raise SimStoreError("Supabase tables are not set up yet.")
+        return ServiceRoleDailyBackend(str(config["url"]), str(config["service_role_key"]))
+
     def game_store_for(user: dict[str, Any]) -> GameStore:
         if deps.backend_for is not None:
-            return GameStore(deps.backend_for(user))
-        config = deps.supabase_config() if deps.supabase_config else {}
-        return GameStore(sim_backend.backend_for(config, str(user.get("_access_token") or "")))
+            primary = GameStore(deps.backend_for(user))
+        else:
+            config = deps.supabase_config() if deps.supabase_config else {}
+            primary = GameStore(sim_backend.backend_for(config, str(user.get("_access_token") or "")))
+        if not daily_on:
+            return primary  # flag off: nothing about the games changes
+        return RoutedGameStore(primary, lambda: DailyStore(daily_backend()).game_store())  # type: ignore[return-value]
 
     # The interactive GM game (/v1/sim/games*, /v1/sim/preview/players).
     game_ctx = game_api.GameApiCtx(
@@ -246,7 +269,17 @@ def build_router(deps: SimApiDeps) -> APIRouter:
         inputs=inputs, compute=_compute_slot, sleeper_username=deps.sleeper_username,
         on_event=deps.on_event,
     )
+    def daily_ctx() -> daily_play.DailyCtx:
+        extra = {"seed_source": deps.seed_source} if deps.seed_source else {}
+        return daily_play.DailyCtx(
+            store=DailyStore(daily_backend()), pool_loader=lambda settings: game_api._pool_for(inputs, settings.scoring_settings),
+            compute=_compute_slot, on_event=deps.on_event, **({"now": deps.daily_now} if deps.daily_now else {}), **extra)
+
+    if daily_on:
+        game_ctx.on_daily_finish = lambda uid, gid, snap, state: daily_play.finish_hook(daily_ctx())(uid, gid, snap, state)
     new_lobby_game = game_api.add_routes(router, game_ctx)
+    if daily_on:
+        add_daily_routes(router, require_user=deps.require_user, ctx_factory=daily_ctx)
     game_api.add_preview_route(router, game_ctx)
 
     def lobby_free_season_used(user: dict[str, Any]) -> bool:
