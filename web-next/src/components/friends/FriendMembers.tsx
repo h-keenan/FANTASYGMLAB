@@ -94,7 +94,7 @@ function ReportPanelBody({ code, target, onClose }: { code: string; target: Repo
     const heading = headingRef.current;
     if (!heading) return;
     heading.focus({ preventScroll: true });
-    heading.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    heading.scrollIntoView?.({ block: "center" });
   }, []);
 
   const send = async (reason: FriendReportBody["reason"]) => {

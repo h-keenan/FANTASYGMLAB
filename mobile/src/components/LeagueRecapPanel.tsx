@@ -1,4 +1,5 @@
 import RefreshFailedStrip from './RefreshFailedStrip';
+import { useLastGood } from '../lib/lastGood';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import AppText from './AppText';
@@ -92,14 +93,14 @@ export default function LeagueRecapPanel({
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey.includes(leagueId) ? previous : undefined),
   });
   const retryRecap = () => void recapQuery.refetch();
-  const recapData = recapQuery.data;
+  const { data: recapData, heldBack } = useLastGood(leagueId, recapQuery.data, recapQuery.isPlaceholderData);
   const recap: WeeklyRecap | null = recapData?.recap ?? null;
   const maxCompletedWeek = recapData?.max_completed_week ?? 0;
   const myRosterId = recapData?.my_roster_id ?? '';
   const notReady = recapData != null && !recapData.recap;
   const loading = isRestoring || recapQuery.isFetching;
   // The picked week failed to load while the previous week's recap is still held: the label and the body must both stay on that week, with Retry.
-  const weekFailed = recapQuery.isError && recapQuery.isPlaceholderData && recapData != null;
+  const weekFailed = recapQuery.isError && heldBack;
   const error = recapQuery.isError && !recapData ? toUserErrorMessage(recapQuery.error, 'Failed to load recap.') : null;
 
   // Marks this exact recap (by fingerprint-based recap_id) as opened on this device so Today's "new recap" module goes away.

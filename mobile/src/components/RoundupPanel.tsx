@@ -14,6 +14,7 @@ import PlayerAvatarSlot from './PlayerAvatarSlot';
 import PlayerLine from './PlayerLine';
 import PremiumLock from './PremiumLock';
 import RefreshFailedStrip from './RefreshFailedStrip';
+import { useLastGood } from '../lib/lastGood';
 import PageControlRow, { WeekSelect } from './PageControlRow';
 import SkeletonBlock from './Skeleton';
 import {
@@ -81,7 +82,7 @@ export default function RoundupPanel({
     // Keep the previous WEEK while another loads, never another league's roundup.
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey.includes(leagueId) ? previous : undefined),
   });
-  const data = query.data;
+  const { data, heldBack } = useLastGood(leagueId, query.data, query.isPlaceholderData);
 
   let body: React.ReactNode;
   if (query.isError && !data) {
@@ -124,7 +125,7 @@ export default function RoundupPanel({
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomInset }]}>
         {/* A week that failed to load leaves the last good week on screen, named by its own week, with Retry. */}
         {query.isError && data ? (
-          <RefreshFailedStrip text={`Couldn't load week ${week ?? data.week}. Showing week ${data.week}.`} onRetry={() => void query.refetch()} testID="roundup-week-failed" />
+          <RefreshFailedStrip text={heldBack ? `Couldn't load week ${week ?? data.week}. Showing week ${data.week}.` : undefined} onRetry={() => void query.refetch()} testID="roundup-week-failed" />
         ) : null}
         {body}
       </ScrollView>

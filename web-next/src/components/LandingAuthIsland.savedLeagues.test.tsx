@@ -72,7 +72,7 @@ describe("LandingAuthIsland saved-leagues read", () => {
     rememberReturnPath("/matchup/abc");
     reads = [{ data: [], error: null }];
     render(<LandingAuthIsland />);
-    await screen.findByText("SleeperImportForm");
+    await screen.findByText("OnboardingCards");
     expect(replace).not.toHaveBeenCalled();
   });
 });
