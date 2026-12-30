@@ -1002,9 +1002,8 @@ export default function HomeScreen({ navigation, route }: Props) {
                   <>
                     <AppText style={styles.noLeagueText}>{CONNECT_FIND_USERNAME}</AppText>
                     <AppText style={styles.noLeagueText}>
-                      FantasyDesk is a GM assistant for a league you already have on Sleeper. It
-                      doesn&apos;t create or host leagues itself. Create a free league in the Sleeper app
-                      (or at sleeper.com), then come back here and search your Sleeper username.
+                      This connects a league you already have on Sleeper. To start one, create a free league in
+                      the Sleeper app (or at sleeper.com), then come back here and search your Sleeper username.
                     </AppText>
                     <PressableScale accessibilityRole="button" style={styles.noLeagueButton} onPress={() => openExternal('https://sleeper.com')}>
                       <AppText style={styles.noLeagueButtonText}>Open Sleeper</AppText>

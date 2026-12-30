@@ -109,7 +109,7 @@ export default function LoginScreen() {
       return;
     }
     if (mode === 'signUp') {
-      setNotice('Check your email to confirm your account, then sign in.');
+      setNotice('Check your email to confirm your account. The link opens in your browser; then come back here and sign in.');
     }
   };
 
@@ -128,7 +128,7 @@ export default function LoginScreen() {
     // Enumeration-safe: identical copy whether or not an account exists
     // for this email (mirrors Supabase's own /recover response).
     setNotice(
-      'If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.',
+      'If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder. The link opens in your browser, where you choose a new password; then come back here and sign in.',
     );
   };
 

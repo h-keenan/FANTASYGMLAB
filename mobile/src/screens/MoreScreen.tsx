@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import Constants from 'expo-constants';
 import { clearLastLeague, getLastLeague } from '../lib/lastLeague';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
@@ -954,7 +955,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.textSecondary}
             label="Help & feedback"
             onPress={() => {
-              openExternal(supportMailto({ topic: 'more' }, 'app'));
+              openExternal(supportMailto({ topic: 'more' }, Constants.expoConfig?.version ?? 'unknown'));
             }}
             showDivider
           />
