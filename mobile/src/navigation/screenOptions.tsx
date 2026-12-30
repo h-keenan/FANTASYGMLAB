@@ -41,17 +41,17 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
     case 'Onboarding':
       return { headerShown: false, gestureEnabled: false };
     case 'Moves':
-      return { title: 'Moves', headerRight: renderMenuButton };
+      return { title: '', headerRight: renderMenuButton };
     case 'YourPlayers':
-      return { title: 'Your players', headerRight: renderMenuButton };
+      return { title: '', headerRight: renderMenuButton };
     case 'GameDetail':
       return { title: '', headerRight: renderMenuButton };
     case 'Play':
-      return { title: 'Play', headerRight: renderMenuButton };
+      return { title: '', headerRight: renderMenuButton };
     case 'Home':
       return { title: 'Leagues', headerTitle: renderBrandMark, headerRight: renderMenuButton };
     case 'News':
-      return { title: 'News' };
+      return { title: '', headerRight: renderMenuButton };
     case 'More':
       return { title: 'Account' };
     case 'Design':
@@ -59,9 +59,9 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
     case 'SampleLeague':
       return { title: 'Sample league' };
     case 'Basketball':
-      return { title: 'My week' };
+      return { title: '', headerRight: renderMenuButton };
     case 'BasketballRecap':
-      return { title: 'Week recap' };
+      return { title: '', headerRight: renderMenuButton };
     case 'FirstLeagueGuide':
       return { title: 'Start your first league' };
     case 'HowWeEvaluate':

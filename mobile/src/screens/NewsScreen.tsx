@@ -39,6 +39,9 @@ import { NEWS_FILTERS, type NewsFilterKey } from '../lib/newsDigest';
 import { NEWS_COPY, newsEventLabel } from '../lib/newsFeedView';
 import SegmentedControl from '../components/SegmentedControl';
 import { LargeTitle } from '../components/TitleKit';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
+import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import ErrorState from '../components/ErrorState';
 import { RowEnter } from '../components/Enter';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
@@ -136,6 +139,15 @@ type NewsParams = RootStackParamList['News'];
  */
 export default function NewsScreen({ route }: { route?: { params?: NewsParams } }) {
   const params = route?.params;
+  // The page's name is the body's large title, so the header shows the league only (or nothing) and carries the same menu button as
+  // every league page: the league's own menu when a league is open, the plain app menu otherwise (pageOptions).
+  const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
+  useScreenHeaderTitle(navigation, 'News', params?.leagueName);
+  useEffect(() => {
+    if (!params?.leagueId) return;
+    const { leagueId, leagueName } = params;
+    navigation.setOptions({ headerRight: () => <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName ?? ''} /> });
+  }, [navigation, params?.leagueId, params?.leagueName]);
   const playerId = params?.playerId;
   const requestedTab = params?.initialTab;
   const [tab, setTab] = useState<NewsTab>(resolveNewsTab(requestedTab, playerId ? null : params?.leagueId));

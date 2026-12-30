@@ -16,7 +16,6 @@ import InjuryChip from '../components/InjuryChip';
 import PlayerLine from '../components/PlayerLine';
 import { Sheet } from '../components/Sheet';
 import ShowExplanationsLink from '../components/ShowExplanationsLink';
-import { withAlpha } from '../components/ToneBadge';
 import { SkeletonRows } from '../components/Skeleton';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -43,14 +42,14 @@ import { BB_RECAP_COPY, bbWeekIsComplete } from '../lib/basketballRecap';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { useOrbClearance } from '../lib/orbLayout';
 import { userStorage } from '../lib/userStorage';
-import { FS, radii, spacing, type ThemeColors } from '../theme';
+import { FS, spacing, type ThemeColors } from '../theme';
 
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'unavailable' } | { status: 'ready'; week: BasketballWeek };
 type Styles = ReturnType<typeof createStyles>;
 
-function PlayerCard({ card, pick, onOpen, styles }: { card: BbCardView; pick: BasketballPick; onOpen: (p: BasketballPick) => void; styles: Styles }) {
+function PlayerCard({ card, pick, onOpen, styles, last }: { card: BbCardView; pick: BasketballPick; onOpen: (p: BasketballPick) => void; styles: Styles; last: boolean }) {
   return (
-    <View style={[styles.card, card.status?.tone === 'warn' && styles.cardWarn]} testID="basketball-card">
+    <View style={[styles.card, !last && styles.cardDivider]} testID="basketball-card">
       <View style={styles.top}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <PlayerLine name={card.name} position={pick.pos} team={pick.team_id} />
@@ -206,10 +205,11 @@ export default function BasketballScreen() {
               {bbWeekIsComplete(week) && week.picks.some((p) => p.state === 'settled') ? (
                 <Button label={BB_RECAP_COPY.entry} variant="secondary" onPress={() => navigation.navigate('BasketballRecap')} testID="basketball-recap-link" />
               ) : null}
-              <GlassCard padding="sm" style={{ gap: spacing.sm }}>
-                {week.picks.map((pick) => (
+              <GlassCard padding="sm">
+                {week.picks.map((pick, index) => (
                   <PlayerCard
                     key={pick.player_id}
+                    last={index === week.picks.length - 1}
                     pick={pick}
                     card={bbCardView(pick, level)}
                     styles={styles}
@@ -266,7 +266,9 @@ function createStyles(colors: ThemeColors) {
     label: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     headline: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },
     intro: { fontSize: FS.bodySm, color: colors.textSecondary },
-    card: { gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glassInset },
+    // One grouped surface (the picks card) with a divider between players: no card of its own per player, no box inside it (Magna Carta 12).
+    card: { gap: spacing.md, paddingHorizontal: spacing.xs, paddingVertical: spacing.md },
+    cardDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     name: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     meta: { fontSize: FS.caption, color: colors.textSecondary },
@@ -277,10 +279,9 @@ function createStyles(colors: ThemeColors) {
     reason: { fontSize: FS.bodySm, color: colors.textSecondary },
     points: { fontSize: FS.bodySm, fontWeight: '700', color: colors.money },
     pointsZero: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
-    cardWarn: { borderColor: withAlpha(colors.warning, 0.45) },
     statusOk: { fontSize: FS.label, fontWeight: '700', color: colors.money },
     statusWarn: { fontSize: FS.label, fontWeight: '700', color: colors.warning },
-    notice: { gap: spacing.xs, padding: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glassInset },
+    notice: { gap: spacing.xs },
     lock: { fontSize: FS.caption, fontWeight: '700', color: BB_ACCENT.accent, marginTop: spacing.xs },
   });
 }
