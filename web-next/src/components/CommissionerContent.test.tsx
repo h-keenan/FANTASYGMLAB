@@ -252,6 +252,17 @@ describe("CommissionerContent", () => {
       expect(await screen.findByText("Veto check is Pro")).toBeTruthy();
     });
 
+    it("never shows a verdict for a trade that was changed while it was being checked", async () => {
+      let answer: (value: VetoCheckResponse) => void = () => undefined;
+      vi.mocked(api.postCommissionerVetoCheck).mockReturnValue(new Promise<VetoCheckResponse>((resolve) => { answer = resolve; }));
+      await openAndBuild();
+      // The trade changes (the player is taken out) while the first check is still out.
+      fireEvent.click(screen.getByLabelText("Remove Star WR"));
+      await act(async () => { answer(vetoOk); });
+      expect(screen.queryByTestId("veto-result")).toBeNull();
+      expect(screen.queryByText("Lopsided: worth a conversation")).toBeNull();
+    });
+
     it("shows the server headline for an invalid trade", async () => {
       vi.mocked(api.postCommissionerVetoCheck).mockResolvedValue({ ok: true, status: "invalid", headline: "A player in the trade is not on that team's roster any more." });
       await openAndBuild();

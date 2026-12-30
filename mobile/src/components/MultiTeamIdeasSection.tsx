@@ -26,6 +26,7 @@ import CompactModule from './CompactModule';
 import { compactCount } from '../lib/compactModule';
 import { buildShareModel, toneSemantic, type SemanticTone } from '../lib/multiTeamTrade';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { usePlanVersion } from '../lib/planChange';
 import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
@@ -51,6 +52,8 @@ export default function MultiTeamIdeasSection({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [attempt, setAttempt] = useState(0);
+  // A purchase made anywhere reloads the ideas, so the Pro lock clears without leaving the screen.
+  const planVersion = usePlanVersion();
   const [response, setResponse] = useState<MultiTeamIdeasResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,7 +72,7 @@ export default function MultiTeamIdeasSection({
     return () => {
       cancelled = true;
     };
-  }, [leagueId, lens, attempt]);
+  }, [leagueId, lens, attempt, planVersion]);
 
   const section = response ? ideasSection(response) : null;
   const parts = error

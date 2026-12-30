@@ -20,6 +20,7 @@ import {
   simFilterQuery,
   simFilterReducer,
   simPageCount,
+  simShowMoreStep,
   simPlayerIsGenerated,
   type SimGamePlayer,
   type SimPlayerSort,
@@ -133,6 +134,9 @@ export function SimDraftBoard({
   const [total, setTotal] = useState(0);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
+  // A later page is being read ("Show more" waits for it), and a bump that asks for the same page again after it failed.
+  const [pageBusy, setPageBusy] = useState(false);
+  const [pageRetry, setPageRetry] = useState(0);
   // A failed re-read or "Show more" keeps the rows on screen with a Retry strip (lib/loadState.ts); only a failed read for a
   // filter that has no rows of its own yet is an error, so another filter's rows are never shown as this one's.
   const [refreshFailed, setRefreshFailed] = useState(false);
@@ -167,10 +171,12 @@ export function SimDraftBoard({
       return undefined;
     }
     setRefreshFailed(false);
+    setPageBusy(filter.page > 1);
     api
       .getSimGamePlayers(gameId, query, controller.signal)
       .then((body) => {
         if (controller.signal.aborted) return;
+        setPageBusy(false);
         const got = body.items ?? [];
         setItems((prev) => {
           if (filter.page <= 1) return got;
@@ -185,6 +191,7 @@ export function SimDraftBoard({
       })
       .catch(() => {
         if (controller.signal.aborted) return;
+        setPageBusy(false);
         if (itemsFilterKey.current === windowKey) {
           setRefreshFailed(true);
           setState("ready");
@@ -192,7 +199,7 @@ export function SimDraftBoard({
       });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameId, query, refreshKey, attempt]);
+  }, [gameId, query, refreshKey, attempt, pageRetry]);
 
   const suppressed = simSuppressedBadges(items);
   const rows = simWindow(items, wide ? items.length : visible);
@@ -240,24 +247,27 @@ export function SimDraftBoard({
         <EmptyState title="No players left that match" subtitle="Try a different search or filter." />
       ) : (
         <div className="flex flex-col" style={{ opacity: state === "loading" ? 0.6 : 1 }}>
-          {refreshFailed ? <RefreshFailedStrip onRetry={() => setAttempt((n) => n + 1)} /> : null}
+          {refreshFailed ? <RefreshFailedStrip onRetry={() => (filter.page > 1 ? setPageRetry((n) => n + 1) : setAttempt((n) => n + 1))} /> : null}
           <p className="text-xs pb-1" style={{ color: "var(--color-text-muted)" }} aria-live="polite">
             {total} player{total === 1 ? "" : "s"} left
           </p>
           {rows.shown.map((player) => (
             <SimDraftRow key={player.id} player={player} suppressBadges={suppressed} onOpen={onOpen} week={week} drafted={draftedIds?.includes(player.id)} actions={actions ? actions(player) : null} chipsExtra={chipsExtra ? chipsExtra(player) : undefined} />
           ))}
-          {rows.remaining > 0 || filter.page < simPageCount(total, SIM_PAGE_SIZE) ? (
+          {rows.remaining > 0 || Math.ceil(items.length / SIM_PAGE_SIZE) < simPageCount(total, SIM_PAGE_SIZE) ? (
             <button
               type="button"
               className="tap-link self-center text-sm font-bold"
               style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
+              disabled={pageBusy}
               onClick={() => {
-                if (rows.remaining <= 0) dispatch({ type: "page", value: filter.page + 1 });
-                setVisible((n) => n + SIM_WINDOW_STEP);
+                const step = simShowMoreStep({ loaded: items.length, remaining: rows.remaining, page: filter.page, total, busy: pageBusy });
+                if (step.page !== null) dispatch({ type: "page", value: step.page });
+                if (step.retry) setPageRetry((n) => n + 1);
+                if (step.reveal) setVisible((n) => n + SIM_WINDOW_STEP);
               }}
             >
-              {`Show more (${Math.max(0, total - Math.min(wide ? items.length : visible, items.length))} left)`}
+              {pageBusy ? "Loading" : `Show more (${Math.max(0, total - Math.min(wide ? items.length : visible, items.length))} left)`}
             </button>
           ) : null}
         </div>

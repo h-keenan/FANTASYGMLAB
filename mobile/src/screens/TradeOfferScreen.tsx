@@ -16,6 +16,7 @@ import TradeCompactCard, { type TradeCardAsset } from '../components/TradeCompac
 import GridBackground from '../components/GridBackground';
 import RefreshFailedStrip from '../components/RefreshFailedStrip';
 import PremiumLock from '../components/PremiumLock';
+import { usePlanVersion } from '../lib/planChange';
 import ToneBadge from '../components/ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
@@ -106,6 +107,15 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
     }
     load();
   }, [load, lensReady, leagueId, playerId]);
+
+  // A purchase made anywhere re-reads the offers (the lock stays until the answer lands), so it clears without leaving the screen.
+  const planVersion = usePlanVersion();
+  const seenPlanVersion = useRef(planVersion);
+  useEffect(() => {
+    if (seenPlanVersion.current === planVersion) return;
+    seenPlanVersion.current = planVersion;
+    if (lensReady) void read(true);
+  }, [planVersion, lensReady, read]);
 
   const acceptColor = (label: TradeTargetOffer['acceptance']['label']) =>
     bandColor(colors, label === 'Likely' ? 'good' : label === 'Possible' ? 'caution' : 'bad');

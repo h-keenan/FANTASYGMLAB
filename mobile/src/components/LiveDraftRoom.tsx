@@ -64,6 +64,7 @@ import { shortPlayerName } from '../lib/playerNameDisplay';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
+import { usePlanVersion } from '../lib/planChange';
 import { Collapse } from './Presence';
 
 
@@ -125,6 +126,8 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
   const [state, setState] = useState<LiveDraftStateResponse | null>(null);
   const [stateError, setStateError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
+  // A purchase made anywhere re-reads the discovery and the board, so the Pro lock and the trade evaluator follow the plan.
+  const planVersion = usePlanVersion();
 
   // Rank-movement tracking lives in refs: it must persist across polls
   // without causing its own re-render (same design as web).
@@ -158,7 +161,7 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
     return () => {
       cancelled = true;
     };
-  }, [leagueId, retryTick]);
+  }, [leagueId, retryTick, planVersion]);
 
   // A different value lens (or league) is a different board: the "could not refresh" note belongs to the old one,
   // and a rank "movement" against another lens's ranks would be false.
@@ -203,7 +206,7 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
     } finally {
       if (isCurrent()) reading.current = false;
     }
-  }, [leagueId, selectedDraftId, lens, pollGate]);
+  }, [leagueId, selectedDraftId, lens, pollGate, planVersion]);
 
   const refreshNow = useCallback(async () => {
     setRefreshing(true);

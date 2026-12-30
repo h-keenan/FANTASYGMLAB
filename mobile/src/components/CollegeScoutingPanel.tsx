@@ -14,6 +14,7 @@ import ProspectListControls from './ProspectListControls';
 import ProspectListRow from './ProspectListRow';
 import { api, type CollegeProspect } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
+import { usePlanVersion } from '../lib/planChange';
 import { prospectFit, rankByFit, type ScoutingLens } from '../lib/scoutingLens';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors, FS } from '../theme';
@@ -75,6 +76,8 @@ export default function CollegeScoutingPanel({
   const [flashes, setFlashes] = useState<Record<string, ReportFlash>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const requestId = useRef(0);
+  // A purchase made anywhere re-reads the list, so the Pro lock and the grade and follow actions follow the plan.
+  const planVersion = usePlanVersion();
 
   useEffect(() => {
     const id = setTimeout(() => setDebouncedSearch(search), 250);
@@ -158,7 +161,7 @@ export default function CollegeScoutingPanel({
         setLoadingRows(false);
       }
     }
-  }, [queryArgs]);
+  }, [queryArgs, planVersion]);
 
   const showMore = useCallback(async () => {
     const mine = ++requestId.current;
