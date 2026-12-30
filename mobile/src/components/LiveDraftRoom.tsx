@@ -1,4 +1,6 @@
 import TeamNameLink from './TeamNameLink';
+import RefreshFailedStrip from './RefreshFailedStrip';
+import { useLatestGate } from '../lib/useLatestGate';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -109,6 +111,9 @@ function leanPlayer(row: {
  * evaluator). Embedded as the "Live room" tab of Draft Center (it only exists while a draft is live), so it renders
  * its content inline and leaves the scrolling, background and header to the host screen.
  */
+/** Consecutive failed polls before the board says it is out of date. */
+const POLL_MISSES_BEFORE_STALE = 3;
+
 export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: string; leagueName: string }) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { openPlayer: openQuickView } = usePlayerQuickView();
@@ -129,6 +134,12 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
   const prevTeamRanks = useRef<Record<string, number>>({});
   const stateRef = useRef<LiveDraftStateResponse | null>(null);
   stateRef.current = state;
+  // One ticket per poll: a slow answer for an earlier poll or another draft can never land after a newer one.
+  const pollGate = useLatestGate();
+  // Polls that failed in a row while a board is on screen; after a few the board says it is out of date.
+  const misses = useRef(0);
+  const [pollStale, setPollStale] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -151,8 +162,12 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
 
   const fetchSnapshot = useCallback(async () => {
     if (!selectedDraftId) return;
+    const isCurrent = pollGate.begin();
     try {
       const result = await api.getLiveDraftState(leagueId, selectedDraftId, lens);
+      if (!isCurrent()) return;
+      misses.current = 0;
+      setPollStale(false);
       // A Free caller gets a locked response with no rankings at all.
       if (!result.is_premium) {
         setState(result);
@@ -173,10 +188,24 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
       });
       setStateError(null);
     } catch (err) {
-      // Keep showing the last valid board on a transient failure.
+      if (!isCurrent()) return;
+      // Keep showing the last valid board on a transient failure, but say so once it has missed a few polls in a row.
       if (!stateRef.current) setStateError(toUserErrorMessage(err, 'Could not load the live draft board.'));
+      else {
+        misses.current += 1;
+        if (misses.current >= POLL_MISSES_BEFORE_STALE) setPollStale(true);
+      }
     }
-  }, [leagueId, selectedDraftId, lens]);
+  }, [leagueId, selectedDraftId, lens, pollGate]);
+
+  const refreshNow = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await fetchSnapshot();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [fetchSnapshot]);
 
   // Poll only while this screen is focused; stop once the draft completes.
   useFocusEffect(
@@ -194,6 +223,9 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
   const selectDraft = (draftId: string) => {
     prevRanks.current = {};
     prevTeamRanks.current = {};
+    pollGate.cancel();
+    misses.current = 0;
+    setPollStale(false);
     setState(null);
     setSelectedDraftId(draftId);
   };
@@ -312,7 +344,9 @@ export default function LiveDraftRoom({ leagueId, leagueName }: { leagueId: stri
                 onCompare={(row) =>
                   navigation.navigate('PlayerCompare', { player: leanPlayer(row), leagueId, leagueName })
                 }
-                onRefresh={() => void fetchSnapshot()}
+                onRefresh={() => void refreshNow()}
+                refreshing={refreshing}
+                stale={pollStale}
               />
             ) : null}
           </>
@@ -334,6 +368,8 @@ function DraftBoard({
   onOpenPlayer,
   onCompare,
   onRefresh,
+  refreshing,
+  stale,
 }: {
   state: LiveDraftStateResponse;
   leagueId: string;
@@ -345,6 +381,8 @@ function DraftBoard({
   onOpenPlayer: (row: Parameters<typeof leanPlayer>[0]) => void;
   onCompare: (row: Parameters<typeof leanPlayer>[0]) => void;
   onRefresh: () => void;
+  refreshing: boolean;
+  stale: boolean;
 }) {
   const chips = [
     state.status,
@@ -512,8 +550,11 @@ function DraftBoard({
         <LiveDraftTradeEvaluator leagueId={leagueId} draftId={selectedDraftId} draftedRows={state.pick_rows} lens={lens} />
       ) : null}
 
+      {stale ? (
+        <RefreshFailedStrip onRetry={onRefresh} text={`Live updates paused. This board is as of ${state.last_updated}.`} testID="live-draft-stale" />
+      ) : null}
       <View style={styles.refreshRow}>
-        <Button label="Refresh Draft" variant="secondary" onPress={onRefresh} style={styles.flex} />
+        <Button label="Refresh Draft" variant="secondary" onPress={onRefresh} loading={refreshing} disabled={refreshing} style={styles.flex} />
       </View>
       <AppText style={[styles.muted, styles.centerText]}>
         Last updated: {state.last_updated} · Polls every 12s
@@ -833,7 +874,7 @@ function createStyles(colors: ThemeColors) {
     breakdownToggle: { minHeight: 32, justifyContent: 'center', paddingHorizontal: spacing.md },
     breakdownToggleText: { fontSize: FS.label, fontWeight: '600' },
     breakdown: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm, gap: spacing.sm },
-    compareBtn: { alignSelf: 'flex-start', paddingVertical: spacing.sm, minHeight: 36 },
+    compareBtn: { alignSelf: 'flex-start', paddingVertical: spacing.sm, minHeight: 44 },
     refreshRow: { flexDirection: 'row' },
   });
 }
