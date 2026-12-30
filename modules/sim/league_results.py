@@ -225,20 +225,27 @@ class Board:
         return entries
 
 
-def _shown_name(viewer: str, user_id: str, latest: Mapping[str, Any], member: Mapping[str, Any] | None, reported: set[tuple[str, str, str]]) -> tuple[str, bool]:
+def _shown_name(viewer: str, user_id: str, latest: Mapping[str, Any], member: Mapping[str, Any] | None, reported: set[str]) -> tuple[str, bool]:
     """What this viewer sees a person called: their own name always; for anyone else the neutral label when the name is hidden after
-    reports, no longer passes the name filter, or this viewer reported it."""
+    reports, no longer passes the name filter, or this viewer reported that person for it (``reported``) in any of their leagues."""
 
     name = str(member["team_name"] if member else latest["team_name"])
     if user_id == viewer:
         return name, False
     hidden = (member is not None and member.get("name_review") == "hidden") or not name_allowed(name) \
-        or (str(latest["source_key"]), str(latest["tid"]), name) in reported
+        or name in reported
     return (ranks.HIDDEN_NAME, True) if hidden else (name, False)
 
 
 def _reported(store: LeagueStore, viewer: str) -> set[tuple[str, str, str]]:
     return {(str(r["league_id"]), str(r["tid"]), str(r["team_name"])) for r in store.reports(reporter_id=viewer)}
+
+
+def _names_reported(board: Board, user_id: str, reported: set[tuple[str, str, str]]) -> set[str]:
+    """The names of this person the viewer has reported, whichever of their leagues it happened in."""
+
+    seats = {(str(r["source_key"]), str(r["tid"])) for r in board.leagues(user_id)}
+    return {name for lid, tid, name in reported if (lid, tid) in seats}
 
 
 def _latest_league_row(board: Board, user_id: str) -> dict[str, Any] | None:
@@ -256,7 +263,7 @@ def _names(store: LeagueStore, board: Board, viewer: str, user_ids: Sequence[str
             out[u] = (ranks.HIDDEN_NAME, True)
             continue
         member = next((m for m in mem.get(str(row["source_key"]), []) if str(m["user_id"]) == u), None)
-        out[u] = _shown_name(viewer, u, row, member, reported)
+        out[u] = _shown_name(viewer, u, row, member, _names_reported(board, u, reported))
     return out
 
 
@@ -277,7 +284,7 @@ def _result_view(entry: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def league_result(store: LeagueStore, league: Mapping[str, Any], user_id: str, now: datetime) -> dict[str, Any] | None:
+def league_result(store: LeagueStore, league: Mapping[str, Any], user_id: str) -> dict[str, Any] | None:
     """The viewer's result for a finished ranked league: None when it does not count, ``{"ready": False}`` until it is written."""
 
     if not league.get("ranked") or league.get("status") != "complete":
@@ -285,8 +292,8 @@ def league_result(store: LeagueStore, league: Mapping[str, Any], user_id: str, n
     lid = str(league["id"])
     if not any(str(r["user_id"]) == user_id for r in store.results_for(KIND_LEAGUE, lid)):
         return {"ready": False}
-    board = Board(store, now)
-    entry = next(e for e in board.fold[user_id]["rows"] if e["row"]["kind"] == KIND_LEAGUE and str(e["row"]["source_key"]) == lid)
+    fold = ranks.fold_user(store.results_of(user_id), 0, set())  # before and after come from this person's own rows alone
+    entry = next(e for e in fold["rows"] if e["row"]["kind"] == KIND_LEAGUE and str(e["row"]["source_key"]) == lid)
     return {"ready": True, **_result_view(entry)}
 
 
@@ -401,12 +408,8 @@ def public_profile(store: LeagueStore, viewer: str, public_id: str, now: datetim
         grade = ranks.better_letter(grade, r.get("letter"))
     report = None
     if user_id != viewer:
-        mine = {str(m["league_id"]) for m in store.memberships(viewer)}
-        shared = [r for r in rows if str(r["source_key"]) in mine]
-        if shared:
-            target = max(shared, key=ranks.row_key)
-            report = {"league_id": str(target["source_key"]), "team_id": str(target["tid"]),
-                      "already_reported": (str(target["source_key"]), str(target["tid"]), str(target["team_name"])) in _reported(store, viewer)}
+        latest = _latest_league_row(board, user_id)
+        report = {"already_reported": str(latest["team_name"]) in _names_reported(board, user_id, _reported(store, viewer))}
     return {
         "public_id": public_id, "team_name": name, "name_hidden": hidden, "is_you": user_id == viewer,
         "member_since": min(str(r["joined_at"]) for r in rows)[:7], "leagues_finished": len(rows), "titles": board.titles(user_id),
@@ -415,3 +418,17 @@ def public_profile(store: LeagueStore, viewer: str, public_id: str, now: datetim
         "peak_rank": ranks.rank_of(fold["peak"]), "badges": _badges(board, user_id),
         "report": report,
     }
+
+
+def report_profile_name(store: LeagueStore, viewer: str, public_id: str, reason: str, now: datetime) -> dict[str, Any]:
+    """Report the team name on a public page. Anybody who can see the name can report it: the report lands on that person's latest
+    finished league, in the same list and with the same rules as a report made inside the league."""
+
+    profile = store.profile_by_public(public_id) if PUBLIC_ID.fullmatch(public_id or "") else None
+    if profile is None:
+        return core.reply("profile_not_found")
+    rows = [r for r in store.results_of(str(profile["user_id"])) if r["kind"] == KIND_LEAGUE]
+    if not rows:
+        return core.reply("profile_not_found")
+    latest = max(rows, key=ranks.row_key)
+    return core.report_name(store, str(latest["source_key"]), viewer, str(latest["tid"]), reason, now, members_only=False)

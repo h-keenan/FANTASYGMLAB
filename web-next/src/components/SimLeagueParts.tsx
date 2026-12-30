@@ -94,6 +94,19 @@ export function LeagueStandings({ rows, onReport }: { rows: LeagueStanding[]; on
   );
 }
 
+/** The reasons a team name can be reported for, one tap to pick (the same list in every report sheet). */
+export function ReportReasonChips({ reason, onPick }: { reason: string; onPick: (key: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Reason">
+      {REPORT_REASON_ORDER.map((key) => (
+        <Chip key={key} selected={reason === key} onPress={() => onPick(key)}>
+          {REPORT_REASON_LABELS[key]}
+        </Chip>
+      ))}
+    </div>
+  );
+}
+
 /** Report another person's team name: pick the team, then a reason, send, and a clear confirmation. The reporter stops seeing the name at once. */
 export function ReportNameSheet({ leagueId, rows, open, onClose, onSent }: { leagueId: string; rows: LeagueStanding[]; open: boolean; onClose: () => void; onSent: (teamId: string) => void }) {
   const [row, setRow] = useState<LeagueStanding | null>(null);
@@ -149,13 +162,7 @@ export function ReportNameSheet({ leagueId, rows, open, onClose, onSent }: { lea
         </Surface>
       ) : (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Reason">
-            {REPORT_REASON_ORDER.map((key) => (
-              <Chip key={key} selected={reason === key} onPress={() => setReason(key)}>
-                {REPORT_REASON_LABELS[key]}
-              </Chip>
-            ))}
-          </div>
+          <ReportReasonChips reason={reason} onPick={setReason} />
           {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
         </div>
       )}

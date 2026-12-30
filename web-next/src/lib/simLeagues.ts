@@ -2,9 +2,9 @@
 //
 // Shared ("ranked") Fantasy Sim leagues: the response types of /v1/sim/leagues*, the words the pages use, the countdown, the
 // command ids, the page state mapping and the lineup editing rules. Pure, no React. Backend: modules/sim/league_*.py.
-// Only what the server sends is shown. Rank, points, twists and leaderboards are not here because the server has none yet;
-// `LeagueRank` is the seam where they slot in later.
+// Only what the server sends is shown. Ranks, the leaderboard and public profiles live in simLeagueRanks.ts.
 import { simGradeCompare, type SimGradeInput } from "./simGrade.ts";
+import type { LeagueResult } from "./simLeagueRanks.ts";
 import { simHeadshotId, simSlotAccepts, simSlotLabels, type SimPos, type SimSlot } from "./simGame.ts";
 
 // ----------------------------------------------------------------------------------------------------------- types
@@ -140,6 +140,8 @@ export interface LeagueHomeResponse extends LeagueEnvelope {
   tonight?: LeagueTonight | null;
   last_result?: LeagueLastResult | null;
   standings?: LeagueStanding[];
+  /** On a finished ranked league: null (does not count), {ready:false} until written, else the full result (lib/simLeagueRanks.ts). */
+  result?: LeagueResult | null;
 }
 
 export interface LeaguePlayer extends SimGradeInput {
@@ -196,9 +198,6 @@ export interface LeagueFreeAgentsResponse extends LeagueEnvelope {
   page_size: number;
   roster: { size: number; limit: number; drop_candidates: LeagueDropCandidate[] };
 }
-
-/** Where rank (shield, points, what moved it) slots in once the server sends it. Nothing reads it yet, so nothing is drawn. */
-export type LeagueRank = null;
 
 // ----------------------------------------------------------------------------------------------- page state mapping
 

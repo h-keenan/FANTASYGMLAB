@@ -207,15 +207,16 @@ def leave_league(store: LeagueStore, league_id: str, user_id: str, now: datetime
     return reply()
 
 
-def report_name(store: LeagueStore, league_id: str, user_id: str, tid: str, reason: str, now: datetime) -> dict[str, Any]:
-    """Report another person's team name. The reporter stops seeing it at once; ``REPORTS_TO_HIDE`` different people hide it for everyone."""
+def report_name(store: LeagueStore, league_id: str, user_id: str, tid: str, reason: str, now: datetime, *, members_only: bool = True) -> dict[str, Any]:
+    """Report another person's team name. The reporter stops seeing it at once; ``REPORTS_TO_HIDE`` different people hide it for everyone.
+    ``members_only`` is off only for names shown publicly (leaderboard and profile), which anybody signed in can see."""
 
     if reason not in REPORT_REASONS:
         raise ValueError("Pick a reason.")
     if store.get(league_id) is None:
         return reply("league_not_found")
     members = store.members([league_id])[league_id]
-    if not any(str(m["user_id"]) == user_id for m in members):
+    if members_only and not any(str(m["user_id"]) == user_id for m in members):
         return reply("not_member")
     target = next((m for m in members if m.get("tid") and str(m["tid"]) == tid), None)
     if target is None or str(target["user_id"]) == user_id:
