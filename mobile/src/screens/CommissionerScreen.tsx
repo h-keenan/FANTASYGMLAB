@@ -172,7 +172,7 @@ export default function CommissionerScreen({ route, navigation }: Props) {
         refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.textSecondary} />}
         contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}
       >
-        {heldBack || (query.isRefetchError && hasData) ? <RefreshFailedStrip onRetry={() => void query.refetch()} /> : null}
+        {heldBack ? <RefreshFailedStrip onRetry={() => void query.refetch()} /> : query.isRefetchError && hasData ? <RefreshFailedStrip onRetry={() => void query.refetch()} /> : null}
         {body}
         {data && !query.isLoading && data.is_premium !== false ? <LineupCheck leagueId={leagueId} leagueName={leagueName} lens={lens} /> : null}
         {data && !query.isLoading && data.is_premium !== false ? <VetoCalculator leagueId={leagueId} lens={lens} /> : null}

@@ -3,7 +3,6 @@ import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, View, useWindow
 import Animated, { Easing, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
-import { StackActions } from '@react-navigation/routers';
 
 import AppText from './AppText';
 import BottomPill from './BottomPill';
@@ -12,7 +11,7 @@ import PressableScale from './PressableScale';
 import TabIcon from './TabIcon';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { navigationRef } from '../navigation/navigationRef';
-import { goToFooterTab } from '../navigation/footerNavigation';
+import { goToFooterTab, goToOutsideTab } from '../navigation/footerNavigation';
 import { focusedTabKey, tabsLeague } from '../navigation/tabsHandle';
 import { appFooterChrome } from '../lib/appFooterChrome';
 import { footerActiveTab, footerEnabled, footerFamilyTarget, footerLeagueOf, footerOutsideTarget, footerPageContext, footerTabs, footerTabTarget, teamStripTabKey, type FooterLeague } from '../lib/appFooter';
@@ -143,7 +142,7 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
     // More is the app's one menu (web opens its nav sheet); every other item is a page.
     setSectionsFor(null);
     if (key === 'more') requestOrbMenu(pageMenuRows());
-    else if (!league) navigationRef.dispatch(StackActions.popTo(target.name as never, target.params as never));
+    else if (!league) goToOutsideTab(target);
     else goToFooterTab(key, target);
   };
 
