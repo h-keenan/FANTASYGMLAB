@@ -21,6 +21,7 @@ import type { CommissionerResponse } from './simFriendCommissioner';
 import type { TradeCentre, TradeResponse } from './simFriendTrades';
 import type { FriendEditResponse, FriendPoolResponse, FriendQueueResponse, FriendSettingsEditBody } from './simFriendLeague';
 import type { LeagueCommandResponse, LeagueEnvelope, LeagueFreeAgentsResponse, LeagueHomeResponse, LeagueJoinResponse, LeagueLineupResponse, LeagueListResponse, LeagueOptions } from './simLeagues';
+import type { ReactionsResponse } from './simReactions';
 import type { BoardScope, LeaderboardResponse, MyRankResponse, ProfileResponse } from './simLeagueRanks';
 import type { DailyBoardResponse, DailyTodayResponse, DailyWhich } from './simDaily';
 import type { SimForecastResponse } from './simPresentation';
@@ -4856,6 +4857,11 @@ export const api = {
     authorizedRequest<LeagueCommandResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/commands`, { method: "POST", jsonBody: body }),
   reportLeagueName: (id: string, teamId: string, reason: string) =>
     authorizedRequest<LeagueEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/report-name`, { method: "POST", jsonBody: { team_id: teamId, reason } }),
+  // Quick reactions (modules/sim/league_api.py): a 404 means the feature is off. `reactionId` null takes the reaction back.
+  sendLeagueReaction: (id: string, week: number, reactionId: string | null) =>
+    authorizedRequest<ReactionsResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/reactions`, { method: 'POST', jsonBody: { week, reaction_id: reactionId } }),
+  setLeagueReactionsMuted: (muted: boolean) =>
+    authorizedRequest<ReactionsResponse>('/v1/sim/leagues/reactions/mute', { method: 'POST', jsonBody: { muted } }),
   // Commissioner tools of a friend league (modules/sim/friend_commissioner.py): `route` is lib/simFriendCommissioner.ts commissionerRoute(). Every answer is 200 with `ok` and a `reason`.
   commissionerAction: (id: string, route: string, body?: object) =>
     authorizedRequest<CommissionerResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/commissioner/${route}`, { method: 'POST', jsonBody: body ?? {} }),

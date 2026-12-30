@@ -18,6 +18,7 @@ from modules.sim import friend_league
 from modules.sim import friend_trades as trades
 from modules.sim import friend_trades_view as trades_view
 from modules.sim import league_core as core
+from modules.sim import league_reactions
 from modules.sim import league_results as results
 from modules.sim import league_views as views
 from modules.sim.league_store import GONE, NOT_READY, LeagueStore
@@ -143,6 +144,7 @@ def add_league_routes(
             out["result"] = results.league_result(s, row, uid)
         except SimStoreError:  # the rank tables are not set up: the league page still works, it just has no result yet
             out["result"] = None
+        league_reactions.attach(out, s, league_id, members, uid, snap, state)  # only with SIM_REACTIONS_ENABLED; otherwise the answer is untouched
         return core.reply(**out, **extras)
 
     @router.get("/leagues/{league_id}/lineup")
@@ -174,6 +176,32 @@ def add_league_routes(
     @guarded
     def report_name(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
         return core.report_name(store(), league_id, uid_of(user), str(body.get("team_id") or ""), str(body.get("reason") or ""), now())
+
+    # Quick reactions (modules/sim/league_reactions.py): 404 unless SIM_REACTIONS_ENABLED, and a missing table only hides the feature.
+    def reaction_call(call: Callable[[LeagueStore], dict[str, Any]]) -> dict[str, Any]:
+        if not league_reactions.enabled():
+            raise HTTPException(status_code=404, detail="Not Found")
+        try:
+            return call(store())
+        except SimStoreError:
+            return league_reactions.say("reactions_unavailable", message="Reactions are not available yet.")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @router.get("/leagues/{league_id}/reactions")
+    def league_reactions_get(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        return reaction_call(lambda s: league_reactions.current_block(s, league_id, uid_of(user)))
+
+    @router.post("/leagues/{league_id}/reactions")
+    def league_reactions_set(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return reaction_call(lambda s: league_reactions.react(s, league_id, uid_of(user), body.get("week"), body.get("reaction_id"), now()))
+
+    @router.post("/leagues/reactions/mute")
+    def league_reactions_mute(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        muted = body.get("muted")
+        if not isinstance(muted, bool):
+            raise HTTPException(status_code=422, detail="muted must be true or false.")
+        return reaction_call(lambda s: league_reactions.mute(s, uid_of(user), muted, now()))
 
     @router.post("/leagues/{league_id}/commands")
     @guarded

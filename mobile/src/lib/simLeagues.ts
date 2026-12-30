@@ -7,6 +7,7 @@ import { simGradeCompare, type SimGradeInput } from "./simGrade.ts";
 import type { FriendLeagueExtras } from "./simFriendLeague.ts";
 import type { TradeCounters } from "./simFriendTrades.ts";
 import type { LeagueResult } from "./simLeagueRanks.ts";
+import type { ReactionsBlock } from "./simReactions.ts";
 import { simHeadshotId, simSlotAccepts, simSlotLabels, type SimPos, type SimSlot } from "./simGame.ts";
 
 // ----------------------------------------------------------------------------------------------------------- types
@@ -138,6 +139,8 @@ export interface LeagueDayResponse extends LeagueEnvelope {
   tonight: LeagueTonight | null;
   last_result: LeagueLastResult | null;
   standings: LeagueStanding[];
+  /** Quick reactions (modules/sim/league_reactions.py): only present when the server has the feature on. */
+  reactions?: ReactionsBlock;
 }
 
 export interface LeagueLobbyResponse extends LeagueEnvelope {
@@ -159,6 +162,7 @@ export interface LeagueHomeResponse extends LeagueEnvelope {
   friend?: FriendLeagueExtras;
   /** Only on a friend league with trades between people on: offers to answer, offers out, trades waiting for the commissioner. */
   trades?: TradeCounters;
+  reactions?: ReactionsBlock;
 }
 
 export interface LeaguePlayer extends SimGradeInput {
