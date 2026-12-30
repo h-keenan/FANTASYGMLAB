@@ -717,6 +717,8 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                   <AnimatedCard style={styles.listCard}>
                     {protectedRows.slice(0, 3).map((p, i, arr) => protectRow(p, i === arr.length - 1))}
                   </AnimatedCard>
+                ) : targetsFailed ? (
+                  <RefreshFailedStrip text="Couldn't load your protected players." onRetry={() => void load(false)} />
                 ) : (
                   <AnimatedCard style={styles.listCard}>
                     <AppText style={styles.caption}>No protected players yet</AppText>

@@ -903,6 +903,8 @@ export function GmPlanContent({
               </SectionTitle>
               {protectedRows.length > 0 ? (
                 protectedList(protectedRows.slice(0, 3))
+              ) : leagueId && !seenChoices.targets ? (
+                <RefreshFailedStrip testId="protected-unread" text="Couldn't load your protected players." onRetry={onRetryRankings ?? reloadPage} />
               ) : (
                 <p className="glass-surface px-3 py-3 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>No protected players yet</p>
               )}
@@ -974,6 +976,8 @@ export function GmPlanContent({
             <>
               {protectedRows.length > 0 ? (
                 protectedList(protectedRows)
+              ) : leagueId && !seenChoices.targets ? (
+                <RefreshFailedStrip testId="protected-unread" text="Couldn't load your protected players." onRetry={onRetryRankings ?? reloadPage} />
               ) : (
                 <EmptyState
                   title="No protected players yet."
