@@ -15,7 +15,10 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 
 from modules.sim import friend_commissioner as commissioner
 from modules.sim import friend_league
+from modules.sim import friend_trades as trades
+from modules.sim import friend_trades_view as trades_view
 from modules.sim import league_core as core
+from modules.sim import league_reactions
 from modules.sim import league_results as results
 from modules.sim import league_views as views
 from modules.sim.league_store import GONE, NOT_READY, LeagueStore
@@ -133,10 +136,15 @@ def add_league_routes(
         extras = ({"friend": friend_league.league_extras(row, members, uid, s, snap=snap, state=state, now=now(),
                                                          names=views.team_names(snap, members, uid, reported))} if private else {})
         out = views.home(row, members, uid, snap, state, reported)
+        if private and friend_on():  # additive, friend leagues only, and only once the trades table exists
+            counters = trades_view.home_counters(s, row, members, uid, snap, state)
+            if counters is not None:
+                out["trades"] = counters
         try:
             out["result"] = results.league_result(s, row, uid)
         except SimStoreError:  # the rank tables are not set up: the league page still works, it just has no result yet
             out["result"] = None
+        league_reactions.attach(out, s, league_id, members, uid, snap, state)  # only with SIM_REACTIONS_ENABLED; otherwise the answer is untouched
         return core.reply(**out, **extras)
 
     @router.get("/leagues/{league_id}/lineup")
@@ -168,6 +176,32 @@ def add_league_routes(
     @guarded
     def report_name(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
         return core.report_name(store(), league_id, uid_of(user), str(body.get("team_id") or ""), str(body.get("reason") or ""), now())
+
+    # Quick reactions (modules/sim/league_reactions.py): 404 unless SIM_REACTIONS_ENABLED, and a missing table only hides the feature.
+    def reaction_call(call: Callable[[LeagueStore], dict[str, Any]]) -> dict[str, Any]:
+        if not league_reactions.enabled():
+            raise HTTPException(status_code=404, detail="Not Found")
+        try:
+            return call(store())
+        except SimStoreError:
+            return league_reactions.say("reactions_unavailable", message="Reactions are not available yet.")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @router.get("/leagues/{league_id}/reactions")
+    def league_reactions_get(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        return reaction_call(lambda s: league_reactions.current_block(s, league_id, uid_of(user)))
+
+    @router.post("/leagues/{league_id}/reactions")
+    def league_reactions_set(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return reaction_call(lambda s: league_reactions.react(s, league_id, uid_of(user), body.get("week"), body.get("reaction_id"), now()))
+
+    @router.post("/leagues/reactions/mute")
+    def league_reactions_mute(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        muted = body.get("muted")
+        if not isinstance(muted, bool):
+            raise HTTPException(status_code=422, detail="muted must be true or false.")
+        return reaction_call(lambda s: league_reactions.mute(s, uid_of(user), muted, now()))
 
     @router.post("/leagues/{league_id}/commands")
     @guarded
@@ -249,3 +283,54 @@ def add_league_routes(
     @guarded
     def commissioner_transfer(league_id: str, team_id: str, user: dict[str, Any] = Depends(require_user)):
         return tool(lambda s: commissioner.transfer(s, league_id, uid_of(user), team_id, now()))
+
+
+    # ---------------------------------------------------------------- trades between people
+    # Friend leagues only (modules/sim/friend_trades.py). Same answer shape as every route here: 200 with ``{ok, reason, message?, ...}``, 422 for a
+    # malformed body. Every change takes a ``command_id`` (a double tap answers ``duplicate: true``); a league without the trades table answers
+    # ``not_available`` and a ranked league ``people_trades_not_available``.
+
+    def trade_call(call: Callable[[LeagueStore], dict[str, Any]]) -> dict[str, Any]:
+        if not friend_on():
+            return commissioner.say("friend_leagues_unavailable")
+        return call(store())
+
+    @router.get("/leagues/{league_id}/trades")
+    @guarded
+    def trade_centre(league_id: str, partner: str = "", user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades_view.centre(s, league_id, uid_of(user), partner, now()))
+
+    @router.post("/leagues/{league_id}/trades/offer")
+    @guarded
+    def trade_offer(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades.make_offer(s, league_id, uid_of(user), body, now()))
+
+    @router.post("/leagues/{league_id}/trades/{trade_id}/accept")
+    @guarded
+    def trade_accept(league_id: str, trade_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades.accept(s, league_id, uid_of(user), trade_id, body, now()))
+
+    @router.post("/leagues/{league_id}/trades/{trade_id}/decline")
+    @guarded
+    def trade_decline(league_id: str, trade_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades.decline(s, league_id, uid_of(user), trade_id, body, now()))
+
+    @router.post("/leagues/{league_id}/trades/{trade_id}/cancel")
+    @guarded
+    def trade_cancel(league_id: str, trade_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades.cancel(s, league_id, uid_of(user), trade_id, body, now()))
+
+    @router.post("/leagues/{league_id}/trades/{trade_id}/counter")
+    @guarded
+    def trade_counter(league_id: str, trade_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades.counter(s, league_id, uid_of(user), trade_id, body, now()))
+
+    @router.post("/leagues/{league_id}/trades/{trade_id}/approve")
+    @guarded
+    def trade_approve(league_id: str, trade_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades.approve(s, league_id, uid_of(user), trade_id, body, now()))
+
+    @router.post("/leagues/{league_id}/trades/{trade_id}/veto")
+    @guarded
+    def trade_veto(league_id: str, trade_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: trades.veto(s, league_id, uid_of(user), trade_id, body, now()))

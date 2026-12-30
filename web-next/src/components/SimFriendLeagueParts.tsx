@@ -2,6 +2,7 @@
 
 import { FriendChanges, FriendSettingsSummary } from "@/components/SimFriendSettings";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
+import { ListRow } from "@/components/ui/ListRow";
 import { Surface } from "@/components/ui/Surface";
 import { api } from "@/lib/api";
 import {
@@ -15,6 +16,8 @@ import {
   lobbyCodeForLeague,
   type FriendLeagueExtras,
 } from "@/lib/simFriendLeague";
+import { COMMISSIONER_ENTRY_NOTE, COMMISSIONER_TITLE, commissionerEntryShown, commissionerPath, friendPauseBanner } from "@/lib/simFriendCommissioner";
+import { ruleLines } from "@/lib/simFriendRules";
 
 /**
  * Friend league extras shared by the lobby and the league pages: the drafting card, the league's host, settings and change list, and
@@ -35,12 +38,28 @@ export function FriendDrafting({ detail }: { detail?: string }) {
   );
 }
 
+/** Every member of a paused league is told, with when games start again in their own time. Draws nothing when the league is running. */
+export function FriendPausedBanner({ league, friend }: { league: { paused?: boolean } | null | undefined; friend: FriendLeagueExtras | null | undefined }) {
+  const text = friendPauseBanner(league, friend);
+  if (!text) return null;
+  return (
+    <Surface>
+      <p className="text-sm" role="status" data-testid="friend-paused">{text}</p>
+    </Surface>
+  );
+}
+
 /** Host, settings in words and the change list: what a member of a friend league sees on the league's home. */
-export function FriendLeagueInfo({ friend }: { friend: FriendLeagueExtras }) {
+export function FriendLeagueInfo({ friend, leagueId }: { friend: FriendLeagueExtras; leagueId?: string }) {
   const host = friendHostLine(friend);
   return (
     <>
-      <FriendSettingsSummary view={friend.settings} action={host ? <span className="text-caption" style={muted} data-testid="friend-host">{host}</span> : undefined} />
+      {leagueId && commissionerEntryShown(friend) ? (
+        <Surface padding="none">
+          <ListRow title={COMMISSIONER_TITLE} subtitle={COMMISSIONER_ENTRY_NOTE} href={commissionerPath(leagueId)} testId="commissioner-entry" />
+        </Surface>
+      ) : null}
+      <FriendSettingsSummary view={friend.settings} rules={ruleLines(friend.rules)} action={host ? <span className="text-caption" style={muted} data-testid="friend-host">{host}</span> : undefined} />
       <FriendChanges changes={friend.changes} />
     </>
   );

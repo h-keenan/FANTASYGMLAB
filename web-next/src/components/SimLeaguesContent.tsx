@@ -13,7 +13,8 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { AiSeatMark, LeagueStandings, ReportNameSheet, muted } from "@/components/SimLeagueParts";
 import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
 import { SimRankCard, SeasonResult } from "@/components/SimLeagueRanks";
-import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl } from "@/components/SimFriendLeagueParts";
+import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner } from "@/components/SimFriendLeagueParts";
+import { ReactionRow, useReactions } from "@/components/SimReactions";
 import { SimTeamIdentity, SimTeamLogo } from "@/components/SimTeamIdentity";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { DeskColumns } from "@/components/ui/DeskColumns";
@@ -265,7 +266,7 @@ function FriendDraftingView({ data, friend, reload }: { data: LeagueLobbyRespons
         main={
           <>
             <FriendDrafting detail={mixLine({ people: lobby.people, ai_seats: lobby.ai_seats })} />
-            <FriendLeagueInfo friend={friend} />
+            <FriendLeagueInfo friend={friend} leagueId={league.id} />
           </>
         }
         side={
@@ -402,6 +403,8 @@ function DayView({ id, day, friend, reload }: { id: string; day: LeagueDayRespon
   const opp = day.tonight?.opponent ?? null;
   const you = day.you;
   const ai = you.mode === "autopilot";
+  const rx = useReactions(id, day.reactions, reload);
+  const lastWeek = day.last_result?.week ?? null;
 
   const takeBack = async () => {
     const out = await cmd.run({ kind: "check_in" }, day.league.week);
@@ -421,11 +424,12 @@ function DayView({ id, day, friend, reload }: { id: string; day: LeagueDayRespon
         sideSize="wide"
         main={
           <>
+            <FriendPausedBanner league={day.league} friend={friend} />
             <Surface variant="primary">
               <div className="flex flex-col gap-3" data-testid="tonight-card">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-label font-semibold" style={muted}>{mates ? friendThisWeekTitle(day.league) : `Tonight, day ${day.league.day}`}</span>
-                  {day.tonight?.kind === "game" ? <Tag label={gameTimeLabel(day.league.next_due_at, now)} tone="accent" /> : null}
+                  {day.tonight?.kind === "game" && day.league.next_due_at ? <Tag label={gameTimeLabel(day.league.next_due_at, now)} tone="accent" /> : null}
                 </div>
                 {day.tonight?.kind === "game" && opp ? (
                   <div className="flex items-start justify-around gap-2">
@@ -450,16 +454,20 @@ function DayView({ id, day, friend, reload }: { id: string; day: LeagueDayRespon
                 )}
                 <ButtonLink href={`/sim-leagues/${id}/lineup`} variant={ai ? "secondary" : "primary"} fullWidth>{LEAGUE_REVIEW_LINEUP}</ButtonLink>
                 {ai ? null : <ButtonLink href={`/sim-leagues/${id}/players`} variant="secondary" fullWidth>{LEAGUE_FIND_PLAYERS}</ButtonLink>}
+                {day.tonight?.kind === "game" && opp ? <ReactionRow rx={rx} week={day.league.week} when="before" opponent={opp.name} opponentIsPerson={opp.is_person} /> : null}
               </div>
             </Surface>
             {last ? (
               <Surface>
-                <div className="flex items-center gap-3" data-testid="last-night">
-                  <SimTeamLogo name={you.team_name ?? "Your team"} size="card" />
-                  <div className="min-w-0">
-                    <p className="text-base font-bold">{last.title}</p>
-                    <p className="text-sm" style={muted}>{last.note}</p>
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center gap-3" data-testid="last-night">
+                    <SimTeamLogo name={you.team_name ?? "Your team"} size="card" />
+                    <div className="min-w-0">
+                      <p className="text-base font-bold">{last.title}</p>
+                      <p className="text-sm" style={muted}>{last.note}</p>
+                    </div>
                   </div>
+                  <ReactionRow rx={rx} week={lastWeek} when="after" opponent={day.last_result?.you?.opponent ?? "your opponent"} opponentIsPerson />
                 </div>
               </Surface>
             ) : null}
@@ -469,7 +477,7 @@ function DayView({ id, day, friend, reload }: { id: string; day: LeagueDayRespon
           <>
             <SectionHeading note={standingsNote(day)}>Standings</SectionHeading>
             <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
-            {friend ? <FriendLeagueInfo friend={friend} /> : null}
+            {friend ? <FriendLeagueInfo friend={friend} leagueId={id} /> : null}
             {friend ? <FriendLeaveControl leagueId={id} onLeft={() => router.replace("/sim-leagues")} /> : null}
           </>
         }
@@ -503,7 +511,7 @@ function FinalView({ id, day, friend, result, reload }: { id: string; day: Leagu
               <ButtonLink href="/sim-leagues" variant="secondary" fullWidth>{mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE}</ButtonLink>
             </div>
           </Surface>
-          {friend ? <FriendLeagueInfo friend={friend} /> : null}
+          {friend ? <FriendLeagueInfo friend={friend} leagueId={id} /> : null}
           </>
         }
         side={

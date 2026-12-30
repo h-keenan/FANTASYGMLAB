@@ -1,5 +1,6 @@
 "use client";
 
+import { FriendPausedBanner } from "@/components/SimFriendLeagueParts";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
@@ -133,6 +134,7 @@ export function SimLeaguePlayers({ id }: { id: string }) {
   return (
     <main className="page-shell page-shell-desk flex flex-col gap-4">
       <h1 className="text-xl font-extrabold">Players</h1>
+      {home.data?.ok ? <FriendPausedBanner league={home.data.league as { paused?: boolean }} friend={home.data.friend} /> : null}
       <Input value={text} type="search" placeholder="Search by name or team" aria-label="Search free agents" autoComplete="off" onChange={(e) => setText(e.target.value)} />
       <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Position">
         {FA_POSITIONS.map((p) => <Chip key={p.key || "all"} selected={pos === p.key} onPress={() => setPos(p.key)}>{p.label}</Chip>)}

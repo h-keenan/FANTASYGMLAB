@@ -6,6 +6,7 @@
 import { simGradeCompare, type SimGradeInput } from "./simGrade.ts";
 import type { FriendLeagueExtras } from "./simFriendLeague.ts";
 import type { LeagueResult } from "./simLeagueRanks.ts";
+import type { ReactionsBlock } from "./simReactions.ts";
 import { simHeadshotId, simSlotAccepts, simSlotLabels, type SimPos, type SimSlot } from "./simGame.ts";
 
 // ----------------------------------------------------------------------------------------------------------- types
@@ -40,6 +41,7 @@ export interface LeagueSummary {
   /** "friends" for a league made from a friend lobby; a ranked league has none of the three. */
   kind?: "friends";
   week_label?: string;
+  paused?: boolean;
 }
 
 export interface LeagueOptions extends LeagueEnvelope {
@@ -105,6 +107,8 @@ export interface LeagueDayInfo {
   kind?: "friends";
   cadence_hours?: number;
   week_label?: string;
+  /** A friend league its commissioner paused: no game time (`next_due_at` is null) until it resumes. */
+  paused?: boolean;
   /** How many teams make the playoffs (the server's number; never counted from seeds). */
   playoff_teams?: number;
 }
@@ -134,6 +138,8 @@ export interface LeagueDayResponse extends LeagueEnvelope {
   tonight: LeagueTonight | null;
   last_result: LeagueLastResult | null;
   standings: LeagueStanding[];
+  /** Quick reactions (modules/sim/league_reactions.py): only present when the server has the feature on. */
+  reactions?: ReactionsBlock;
 }
 
 export interface LeagueLobbyResponse extends LeagueEnvelope {
@@ -153,6 +159,7 @@ export interface LeagueHomeResponse extends LeagueEnvelope {
   result?: LeagueResult | null;
   /** Only on a friend league: host, settings in words and the change log. */
   friend?: FriendLeagueExtras;
+  reactions?: ReactionsBlock;
 }
 
 export interface LeaguePlayer extends SimGradeInput {
