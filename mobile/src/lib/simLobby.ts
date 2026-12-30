@@ -68,6 +68,15 @@ export interface SimLobbyEnvelope {
   lobbies?: SimLobby[];
 }
 
+/**
+ * The answer a join / start / leave settles on. "Already joined" can come back without the lobby (a stale screen tapped Join):
+ * read the lobby once so the person lands in the league they already have a seat in, the same way on the website and the app.
+ */
+export async function lobbyActionAnswer(res: SimLobbyEnvelope, read: () => Promise<SimLobbyEnvelope>): Promise<SimLobbyEnvelope> {
+  if (res.reason === "already_joined" && !res.lobby) return { ...res, lobby: (await read()).lobby ?? undefined };
+  return res;
+}
+
 export interface SimLobbyOptions extends SimLobbyEnvelope {
   free_season_used: boolean;
   can_create: boolean;

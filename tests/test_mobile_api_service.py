@@ -16502,6 +16502,40 @@ def test_trade_finder_stops_searching_after_the_deadline(monkeypatch):
     generate.assert_not_called()
 
 
+def test_trade_finder_is_a_retryable_503_when_keeper_pricing_cannot_be_read(monkeypatch):
+    from modules import model_status
+
+    client = _client(monkeypatch)
+    open_league = {**_PAST_DEADLINE_LEAGUE, "settings": {"type": 2, "leg": 7, "trade_deadline": 11}}
+    with contextlib.ExitStack() as stack:
+        stack.enter_context(patch_http("get", side_effect=_deadline_auth_responses()))
+        stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
+        stack.enter_context(patch("modules.sleeper.get_rosters", return_value=_deadline_rosters()))
+        stack.enter_context(patch("modules.sleeper.get_league", return_value=open_league))
+        stack.enter_context(patch("services.mobile_api_service._fetch_gm_target_player_ids", return_value=((), ())))
+        stack.enter_context(patch("services.mobile_api_service._fetch_team_stance", return_value=""))
+        stack.enter_context(
+            patch("services.mobile_api_service._resolve_trade_posture", return_value={"key": "retool"})
+        )
+        stack.enter_context(
+            patch(
+                "services.mobile_api_service._trade_idea_keeper_round_penalty",
+                side_effect=model_status.KeeperPricingUnavailable("abc"),
+            )
+        )
+        generate = stack.enter_context(
+            patch("services.mobile_api_service.trade_hub_engine.generate_trade_finder_records")
+        )
+        response = client.get(
+            "/v1/leagues/abc/trade-finder?player_ids=my1",
+            headers={"Authorization": "Bearer good-token"},
+        )
+
+    assert response.status_code == 503
+    assert response.json()["degraded_reason"] == "keeper_settings_failed"
+    generate.assert_not_called()
+
+
 def test_all_trades_stops_after_the_deadline(monkeypatch):
     client = _client(monkeypatch)
     with contextlib.ExitStack() as stack:

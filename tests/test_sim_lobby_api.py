@@ -187,3 +187,27 @@ def test_service_role_backend_builds_postgrest_queries():
 def test_normalize_code():
     assert lobby.normalize_code(" k7qx-2m ") == "K7QX2M"
     assert lobby.normalize_code("K7QX2") == "" and lobby.normalize_code("K7QX2O") == ""
+
+
+def test_public_list_keeps_open_lobbies_when_many_newer_public_leagues_have_started():
+    client, backend, _ = make_app()
+    old = make(client, name="Still open", visibility="public").json()["lobby"]["code"]
+    for row in backend.tables[lobby.LOBBIES]:
+        row["created_at"] = "2020-01-01T00:00:00+00:00"
+    for i in range(lobby.PUBLIC_LIST_LIMIT + 5):
+        backend.tables[lobby.LOBBIES].append({
+            "id": f"s{i}", "code": f"ZZZ{i:03d}", "host_user_id": "other", "name": f"Started {i}", "visibility": "public",
+            "week_hours": 48, "teams": 12, "created_at": f"2024-01-01T00:00:{i % 60:02d}+00:00", "started_at": "2024-01-02T00:00:00+00:00",
+        })
+    listed = [lob["code"] for lob in client.get("/v1/sim/lobbies", headers=hdr("fan")).json()["lobbies"]]
+    assert listed == [old]
+
+
+def test_public_list_still_shows_a_started_public_league_the_caller_is_in():
+    client, backend, _ = make_app()
+    code = make(client, name="Mine", visibility="public").json()["lobby"]["code"]
+    client.post(f"/v1/sim/lobbies/{code}/join", headers=hdr("friend"))
+    for row in backend.tables[lobby.LOBBIES]:
+        row["started_at"] = "2024-01-02T00:00:00+00:00"
+    assert [lob["code"] for lob in client.get("/v1/sim/lobbies", headers=hdr("friend")).json()["lobbies"]] == [code]
+    assert client.get("/v1/sim/lobbies", headers=hdr("fan")).json()["lobbies"] == []

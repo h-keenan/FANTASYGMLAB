@@ -253,7 +253,9 @@ class LobbyStore:
         return self._rows(LOBBIES, filters={"id": f"in.({','.join(ids)})"}, order="created_at.desc") if ids else []
 
     def public_open(self, week_hours: int | None) -> list[dict[str, Any]]:
-        filters = {"visibility": "public", **({"week_hours": str(week_hours)} if week_hours else {})}
+        # Only lobbies still filling: started leagues never leave the table, so without this they would crowd the newest-50 window
+        # and push older open lobbies out of the list.
+        filters = {"visibility": "public", "started_at": "is.null", **({"week_hours": str(week_hours)} if week_hours else {})}
         return self._rows(LOBBIES, filters=filters, order="created_at.desc", limit=PUBLIC_LIST_LIMIT)
 
 

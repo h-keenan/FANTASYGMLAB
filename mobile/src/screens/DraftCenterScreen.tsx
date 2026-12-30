@@ -37,6 +37,12 @@ import TopProspectsAtPick from '../components/TopProspectsAtPick';
 import { needPositionsFrom, type ScoutingLens } from '../lib/scoutingLens';
 import { api, type RookieAdpBoard as RookieAdpBoardData, type DraftCard, type DraftPickAsset, type DraftPosture } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
+import {
+  DRAFT_CENTER_NOT_READY_ACTION,
+  DRAFT_CENTER_NOT_READY_SUBTITLE,
+  DRAFT_CENTER_NOT_READY_TITLE,
+  draftCenterNotReady,
+} from '../lib/draftCenterReason';
 import { useOrbClearance } from '../lib/orbLayout';
 import { formatRank, metricRingColor, percentileFromRank } from '../lib/percentile';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
@@ -250,7 +256,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   }
 
   // Not ready (the draft read has no board yet): the tabs stay, so Prospects and Picks remain reachable; Overview carries the note.
-  const notReady = Boolean(reason) && !locked;
+  const notReady = draftCenterNotReady({ reason, is_premium: locked ? false : undefined });
 
   return (
     <View style={styles.root}>
@@ -303,7 +309,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
 
         {tab === 'overview' && notReady ? (
           <View style={styles.center}>
-            <EmptyState icon="time-outline" title="Draft Center isn't ready yet" subtitle="Try again in a bit." actionLabel="Check again" onPressAction={retry} />
+            <EmptyState icon="time-outline" title={DRAFT_CENTER_NOT_READY_TITLE} subtitle={DRAFT_CENTER_NOT_READY_SUBTITLE} actionLabel={DRAFT_CENTER_NOT_READY_ACTION} onPressAction={retry} />
           </View>
         ) : null}
 

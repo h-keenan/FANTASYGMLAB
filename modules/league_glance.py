@@ -51,6 +51,7 @@ from modules import (
     dashboard_engine,
     league_standings,
     league_value_settings,
+    model_status,
     my_news,
     roster_value_model,
     sleeper,
@@ -341,7 +342,8 @@ def build_league_glance(
                 team_stance=team_stance_value,
                 posture=posture,
             )
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, model_status.KeeperPricingUnavailable):
+            # No trade line rather than one priced without the league's keeper settings.
             records = None
         if records:
             ranked = trade_hub_presentation.order_trade_hub_visible_ideas(list(records))
