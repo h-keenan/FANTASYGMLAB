@@ -18,6 +18,7 @@ import { closeOverlaysThen } from '../lib/afterOverlays';
 import type { SimGameCreateBody, SimPos } from '../lib/simGame';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+import ErrorState from './ErrorState';
 import HoldWhileClosing from './HoldWhileClosing';
 import {
   SIM_WATCH_TRADE_OPTIONS,
@@ -218,6 +219,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
   const [planFromReport, setPlanFromReport] = useState<boolean | null>(null);
   const isPro = planFromReport ?? ctx.preview == null;
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [story, setStory] = useState(true);
   useEffect(() => {
     let cancelled = false;
@@ -236,7 +238,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
     return () => {
       cancelled = true;
     };
-  }, [ctx.gameId]);
+  }, [ctx.gameId, attempt]);
 
   const deck: WrappedDeck | null = useMemo(
     () => (report ? normalizeWrappedDeck({ kind: 'sim', partial: false, season_label: 'Draft & Watch', team_name: ctx.game.you?.name ?? '', cards: report.cards }) : null),
@@ -268,7 +270,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
     // The report could not be read or parsed: say so, and keep the next-run actions (the Pro upsell for Free) instead of a blank.
     return (
       <View style={styles.gap} testID="watch-report-error">
-        <AppText style={styles.muted}>Your season is saved, but the report card could not load. Try again in a moment.</AppText>
+        <ErrorState compact title="The report card did not load" message="Your season is saved." onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} />
         {actions}
         <Button label="All games" variant="ghost" onPress={onHub} />
       </View>
