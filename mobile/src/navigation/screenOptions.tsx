@@ -16,7 +16,8 @@ const renderHeaderBackdrop = () => <HeaderBackdrop />;
  * Options every native stack in the app shares (the root stack and the tab stacks).
  *
  * The header is transparent so each screen's own wash extends up behind it (every screen adds top padding from
- * useHeaderHeight), and HeaderBackdrop keeps scrolling content from showing through the title and chips.
+ * useHeaderHeight), and AppHeader draws its own HeaderBackdrop so scrolling content never shows through the title and chips.
+ * Never set `headerBackground` here: the stack gives it an elevation, so on Android it would cover the custom header and take its taps.
  * The screen itself is OPAQUE (contentStyle = the solid app colour; each screen draws the stadium picture itself, see
  * screens.tsx), so a push is the platform's own slide with the interactive swipe-back on iOS, and a page never shows
  * the one under it through itself. `reduceMotion` swaps the slide for a plain fade.
@@ -29,7 +30,6 @@ export function stackScreenOptions(colors: ThemeColors, reduceMotion: boolean): 
     header: renderAppHeader,
     headerTransparent: true,
     headerStyle: { backgroundColor: 'transparent' },
-    headerBackground: renderHeaderBackdrop,
     headerTintColor: colors.textPrimary,
     headerShadowVisible: false,
     headerTitleAlign: 'center',
@@ -96,7 +96,7 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
     case 'FounderAnalytics':
       return { title: 'Founder Analytics' };
     case 'Paywall':
-      return { header: undefined, presentation: 'modal', title: 'Pro', animation: 'default', contentStyle: { backgroundColor: colors.background } };
+      return { header: undefined, headerBackground: renderHeaderBackdrop, presentation: 'modal', title: 'Pro', animation: 'default', contentStyle: { backgroundColor: colors.background } };
     case 'TrialLapsed':
       return { presentation: 'modal', headerShown: false, animation: 'default', contentStyle: { backgroundColor: colors.background } };
     default:

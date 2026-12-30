@@ -136,6 +136,31 @@ export interface DeskGame {
   has_your_starters?: boolean;
 }
 
+/** One player in GET /v1/nfl/games/{game_id}/key-players. `points` and `stat_line` are empty before kickoff (names only). */
+export interface GameKeyPlayer {
+  player_id: string;
+  name: string;
+  position?: string | null;
+  team?: string | null;
+  points?: number | null;
+  stat_line?: string;
+  touchdowns?: number;
+}
+
+export interface GameKeyPlayers {
+  ok?: boolean;
+  game_id: string;
+  /** before | live | halftime | delayed | final; null when the server cannot place the game this week. */
+  state?: string | null;
+  /** performers (real numbers from this game) | watch (names before kickoff) | none (nothing reliable, see reason) */
+  mode: 'performers' | 'watch' | 'none';
+  /** unknown_game | stats_unavailable | nobody_yet | nothing_to_show */
+  reason?: string | null;
+  players: GameKeyPlayer[];
+  updated_at?: string;
+  poll_hint_seconds?: number | null;
+}
+
 export interface DeskEvent {
   id: string;
   noticed_at?: string | null;
