@@ -12,6 +12,9 @@ import {
   dailyBoardPageOne,
   dailyBoardPageTwo,
   dailyBoardYesterday,
+  dailyDraftDay,
+  dailyDraftFinished,
+  dailyDraftPlaying,
   dailyFinished,
   dailyFinishedLate,
   dailyFinishedLoss,
@@ -61,6 +64,30 @@ describe("the Daily Season card", () => {
     apiMock.getDaily.mockResolvedValue(dailyRescue);
     render(<SimDailyCard onOpenGame={vi.fn()} />);
     expect(await screen.findByTestId("daily-mode")).toHaveTextContent("Rescue");
+  });
+
+  it("Draft day: the mode, one sentence, your seat and the rounds, and a draft button instead of a strength", async () => {
+    apiMock.getDaily.mockResolvedValue(dailyDraftDay);
+    render(<SimDailyCard onOpenGame={vi.fn()} />);
+    const card = await screen.findByTestId("daily-card");
+    expect(within(card).getByTestId("daily-mode")).toHaveTextContent("Draft day");
+    expect(within(card).getByTestId("daily-theme")).toHaveTextContent("Draft from the same pool as everyone else");
+    expect(within(card).getByTestId("daily-seat")).toHaveTextContent("You pick 5th of 12 \u00b7 14 rounds");
+    expect(within(card).getAllByRole("button")).toHaveLength(1);
+    fireEvent.click(within(card).getByRole("button", { name: "Start today's draft" }));
+    expect(await screen.findByTestId("daily-start-sheet")).toHaveTextContent("Picks cannot be undone");
+  });
+
+  it("Draft day: Continue while drafting, and the finished result reads like any other mode", async () => {
+    const open = vi.fn();
+    apiMock.getDaily.mockResolvedValue(dailyDraftPlaying);
+    const a = render(<SimDailyCard onOpenGame={open} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    expect(open).toHaveBeenCalledWith(DAILY_GAME_ID);
+    a.unmount();
+    apiMock.getDaily.mockResolvedValue(dailyDraftFinished);
+    render(<SimDailyCard onOpenGame={vi.fn()} />);
+    expect(await screen.findByTestId("daily-result-line")).toHaveTextContent("9-5, Semifinal");
   });
 
   it("playing: Continue opens the game and the streak shows from one day", async () => {

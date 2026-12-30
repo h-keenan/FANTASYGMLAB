@@ -324,6 +324,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const busyNow = busy !== null;
   // The clock ran out: the queue first, then your mode.
   useEffect(() => {
+    if (game.daily) return; // a Daily draft has no pick clock: it waits for you, and leaving it resumes where you were
     if (!clockExpired({ secondsLeft, onClock: turnNow, complete: completeNow, busy: busyNow })) return;
     const id = window.setTimeout(() => void autoPickOnce(), 0);
     return () => window.clearTimeout(id);
@@ -346,6 +347,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   // Phones (concept A): the draft room's panel tabs live in the bottom pill: Clock, Best, Queue, Recap. On the clock the chip is
   // "Draft T. Okafor" (the pick the bar suggests); otherwise it is Auto draft.
   const onClockNow = Boolean(draft?.on_the_clock?.is_you) && draft?.status === "in_progress";
+  // The first tab is the pick itself; a Daily draft has no pick clock, so it is not called one.
+  const clockTab = game.daily ? { label: "Draft", glyph: "picks" as const } : { label: "Clock", glyph: "history" as const };
   const hintName = hint?.player.name?.trim() ?? "";
   const hintShort = hintName ? shortPlayerName(hintName) : "";
   const draftChip = onClockNow && hint && hintShort ? { key: "draft", label: `Draft ${hintShort}`, busy: busy === "pick", onPress: () => void pick(hint.player) } : null;
@@ -355,7 +358,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
           id: "sim-draft",
           label: "Draft panels",
           tabs: [
-            { key: "clock", label: "Clock", glyph: "history" },
+            { key: "clock", ...clockTab },
             { key: "board", label: "Best", glyph: "players" },
             { key: "queue", label: queue.ids.length ? `Queue ${queue.ids.length}` : "Queue", glyph: "queue" },
             { key: "recap", label: "Recap", glyph: "recaps" },
@@ -546,7 +549,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const header = (
     <CompactModule
       id="draft.clock"
-      title={draft.status === "complete" ? "Draft" : "Draft clock"}
+      title={draft.status === "complete" ? "Draft" : game.daily ? "Draft day" : "Draft clock"}
       testId="draft-clock-module"
       tone="accent"
       glow={onClock}
@@ -559,8 +562,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
             {draft.status !== "complete" ? (
               <div className="flex items-center justify-between gap-2" data-testid="auto-draft-bar">
                 {onClock ? (
-                  <span className="text-sm font-bold" data-testid="pick-clock" style={{ color: secondsLeft <= 10 ? "var(--color-warning)" : "var(--color-accent)" }}>
-                    On the clock {clockText(secondsLeft)}
+                  <span className="text-sm font-bold" data-testid="pick-clock" style={{ color: !game.daily && secondsLeft <= 10 ? "var(--color-warning)" : "var(--color-accent)" }}>
+                    {game.daily ? "Your pick" : `On the clock ${clockText(secondsLeft)}`}
                   </span>
                 ) : (
                   <span className="text-sm font-bold">{AUTO_DRAFT_COPY.title}</span>
@@ -596,7 +599,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   );
 
   const tabs = [
-    { label: "Clock", value: "clock", glyph: "history" as const },
+    { value: "clock", ...clockTab },
     { label: "Best", value: "board", glyph: "players" as const },
     { label: `Queue${queue.ids.length ? ` ${queue.ids.length}` : ""}`, value: "queue", glyph: "queue" as const },
     { label: "Recap", value: "recap", glyph: "recaps" as const },

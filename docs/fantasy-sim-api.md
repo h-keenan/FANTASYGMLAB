@@ -1229,7 +1229,7 @@ the friend flag on). Account deletion: `from_user` / `to_user` are `on delete se
 
 ## Daily Season (`SIM_DAILY_ENABLED`, default off; `docs/supabase_sim_daily.sql`)
 
-Once a UTC day everyone gets the same ready-made team, schedule, bot teams and rules and plays one full season (no draft). Off: the
+Once a UTC day everyone gets the same ready-made team, schedule, bot teams and rules and plays one full season (no draft; on a Draft day the draft is part of the try, see below). Off: the
 routes below answer 404 and nothing else changes. Free for every signed-in account: it never claims or reads the free season, never
 counts against the game cap, and opens no Pro feature (dynasty and "start from my league" stay Pro). Pro keeps unlimited own seasons.
 
@@ -1239,7 +1239,9 @@ counts against the game cap, and opens no Pro feature (dynasty and "start from m
 - A season finished after `counts_until` still finishes (and keeps the streak) but is not ranked: `scoring.reason: "finished_late"`.
 - The day's definition (pool, every roster, your seat, schedule, byes, rules, theme, mode, secret seed) is stored once per day and never
   changes. The seed is in no response and no log. The mode comes from a small rotation table (`daily_core.ROTATION`) and is stored with
-  the day. Modes: `takeover` (strong or average ready-made team) and `rescue` (weak). `draft` is a seam only (not built).
+  the day. Modes: `takeover` (strong or average ready-made team), `rescue` (weak) and `draft`.
+
+**Draft day** (`draft`): about once a week, from `daily_core.DRAFT_FIRST_DAY` (2027-01-06) on, on a different weekday each week (the weekday moves on by three; `is_draft_day`). No day before that date, and no stored day, ever changes. Everybody drafts from the same pool, in the same seat (`seat_for(day)`, shown as `theme.seat {pick, teams, rounds}` instead of `theme.strength`), against the same AI GMs and seed, then plays the season with the team they drafted. The same picks give the identical draft, league and season. `POST /daily/start` opens the draft (that is when the try starts, with the same 48 hour window): the AI GMs ahead of the seat have already picked, `you.status` is `playing` and the game is in `drafting`. Leaving mid-draft resumes there. The ordinary draft routes (`/games/{id}/draft`, `draft/pick`, `draft/auto`, `draft/auto-draft`, `draft/queue`) are used; in a daily game they stamp no pick clock (`draft.clock` is null) and there is no route that undoes, restarts or re-rolls a draft (`revert-week`, `undo-sim`, `realism-upgrade` stay `not_in_daily_season`; deleting the game leaves the try used). `draft/auto` is "finish the draft for me". Free and Pro alike, no free-season claim. Results, streaks, rank points, boards and `daily_play.metrics` (mode `draft`) work as for the other modes.
 - Play with the ordinary `/v1/sim/games/{game_id}/...` routes. In a daily game `seed` is `null`, and `revert-week`, `undo-sim` and
   `realism-upgrade` answer `reason: "not_in_daily_season"` for everyone. The game view (`game`) carries `daily: true` for a daily game only (the key is absent otherwise), so screens hide those tools, a second season and Pro offers.
 - Result order: finish (`champion` > `final` > `semifinal` > `playoffs` > `missed`), then wins, then points. Equal results share a place.

@@ -4,6 +4,7 @@
 // the answers to intercept to take pictures of every state of the card, the finished result and the board.
 import type { DailyBoardResponse, DailyBoardRow, DailyDay, DailyResult, DailyScoring, DailyTodayResponse, DailyYou } from "./simDaily.ts";
 import type { RankInfo } from "./simLeagueRanks.ts";
+import type { SimDraftPick, SimDraftResponse, SimGame, SimGamePlayer } from "./simGame.ts";
 
 export const DAILY_FIXTURE_NOW = Date.parse("2027-01-05T15:00:00Z");
 export const DAILY_GAME_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
@@ -105,6 +106,49 @@ export const dailyAbandoned = today({
   you: { status: "abandoned", game_id: null, team_name: "Lakeside Lumberjacks", result: null },
   scoring: { state: "unranked", counts: false, reason: "game_deleted", counts_hours: 48, counts_until: TODAY_DAY.counts_until, message: "The game was deleted before it was finished. The day's attempt is used and cannot be restarted." },
 });
+
+// ------------------------------------------------------------------------------------------------------- Draft day
+
+const draftMode = { key: "draft", label: "Draft day", blurb: "Draft from the same pool as everyone else, then play one full season with your team." };
+const draftTheme = {
+  title: "Same Board, Your Picks", tier: "draft", description: draftMode.blurb, seat: { pick: 5, teams: 12, rounds: 14 },
+};
+/** The preview card on a Draft day, before the person has opened the draft: mode, one sentence, the seat and the rounds. */
+export const dailyDraftDay = today({ mode: draftMode, theme: draftTheme });
+/** Mid-draft: the same card says Continue and the draft room waits where they left it. */
+export const dailyDraftPlaying = today({ mode: draftMode, theme: draftTheme, you: playingYou, scoring: openScoring(TODAY_DAY), streak: { days: 3, finished_today: false } });
+/** A finished Draft day: the same result block as any other mode. */
+export const dailyDraftFinished = today({
+  mode: draftMode, theme: draftTheme,
+  you: { status: "finished", game_id: DAILY_GAME_ID, team_name: "Lakeside Lumberjacks", result: dailyResult({ finish: "semifinal", finish_label: "Semifinal", wins: 9, losses: 5, points: 1986.4, points_change: 3, rank_before: dailyRank(240), rank_after: dailyRank(243) }) },
+  scoring: rankedScoring(TODAY_DAY), streak: { days: 4, finished_today: true },
+});
+
+const draftPlayer = (id: string, name: string, pos: SimGamePlayer["pos"], team: string, adp: number, projection: number): SimGamePlayer =>
+  ({ id, name, pos, team, age: 25, adp, projection, floor: projection - 5, ceiling: projection + 7, status: "healthy", out_weeks: 0, bye_week: 9, grade: "B+" }) as unknown as SimGamePlayer;
+
+const BOTS = [["1", "Pike Street Owls"], ["2", "Harbor Foxes"], ["3", "Copper Ridge Bison"], ["4", "Granite Lake Otters"]] as const;
+const POOL = [
+  draftPlayer("p1", "Marcus Hale", "RB", "DEN", 1.4, 19.2), draftPlayer("p2", "Devin Okafor", "WR", "MIN", 2.1, 18.6), draftPlayer("p3", "Jalen Brooks", "WR", "SEA", 3.5, 17.9),
+  draftPlayer("p4", "Tyrell Vance", "RB", "ATL", 4.2, 17.4), draftPlayer("p5", "Cole Whitaker", "QB", "BUF", 5.8, 21.3), draftPlayer("p6", "Andre Silva", "TE", "KC", 7.0, 14.1),
+];
+
+/**
+ * The draft room of a Daily game, mid-draft: your seat (5th of 12) is on the clock, four AI GMs have picked, and there is no pick clock
+ * (`draft.clock` is null and the game says `daily: true`, so the screens show "Your pick" instead of a countdown).
+ */
+export const dailyDraftRoom: SimDraftResponse = {
+  ok: true, reason: "",
+  game: { id: DAILY_GAME_ID, status: "drafting", week: 0, daily: true } as unknown as SimGame,
+  draft: {
+    status: "in_progress", pick_no: 5, round: 1, total_picks: 168, on_the_clock: { team_id: "5", name: "Lakeside Lumberjacks", is_you: true },
+    your_pick_numbers: [5, 20, 29, 44, 53, 68, 77, 92, 101, 116, 125, 140, 149, 164], picks_until_you: 0, queue: [], clock: null, auto_draft: { on: false, mode: "team" }, your_roster: [],
+    picks: BOTS.map(([tid], i): SimDraftPick => ({ pick_no: i + 1, round: 1, team_id: tid, player: POOL[i], adp: POOL[i].adp, value_over_adp: Math.round((i + 1 - (POOL[i].adp ?? 0)) * 10) / 10, auto: false })),
+    teams: [...BOTS.map(([team_id, name]) => ({ team_id, name, is_you: false })), { team_id: "5", name: "Lakeside Lumberjacks", is_you: true }],
+  },
+  available: { items: POOL.slice(4), total: 164, page: 1, page_size: 40 },
+  hint: { player: POOL[4], why: "Best available by ADP" },
+};
 export const dailyStartedNow: DailyTodayResponse = { ...dailyPlaying, created: true };
 
 // ------------------------------------------------------------------------------------------------------- the board

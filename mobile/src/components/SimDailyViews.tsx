@@ -36,7 +36,6 @@ import {
   DAILY_BOARD_PEOPLE_ONLY,
   DAILY_BOARD_TITLE,
   DAILY_FINISH_YESTERDAY,
-  DAILY_FREE_LINE,
   DAILY_LOAD_ERROR,
   DAILY_NAME_HINT,
   DAILY_NAME_LABEL,
@@ -47,9 +46,6 @@ import {
   DAILY_RANK_PENDING_NOTE,
   DAILY_RANK_PENDING_TITLE,
   DAILY_RESULT_TITLE,
-  DAILY_START_BUTTON,
-  DAILY_START_NOTE,
-  DAILY_START_TITLE,
   DAILY_TITLE,
   asDaily,
   boardClosesLine,
@@ -61,6 +57,8 @@ import {
   dailyEntryFor,
   dailyMainLabel,
   dailyRankMove,
+  dailyStartWords,
+  draftPreviewLine,
   dailyReasonMessage,
   dailyResultLine,
   dailyResultState,
@@ -76,6 +74,7 @@ import {
   yesterdayOpen,
   type DailyBoardResponse,
   type DailyBoardRow,
+  type DailyMode,
   type DailyScoring,
   type DailyTodayResponse,
   type DailyWhich,
@@ -156,23 +155,24 @@ export function SimDailyFinal({ gameId, onOpenBoard }: { gameId: string; onOpenB
 
 // -------------------------------------------------------------------------------------------------- the start sheet
 
-function StartSheet({ open, busy, error, onClose, onStart }: { open: boolean; busy: boolean; error: string; onClose: () => void; onStart: (name: string) => void }) {
+function StartSheet({ open, busy, error, mode, onClose, onStart }: { open: boolean; busy: boolean; error: string; mode: DailyMode | undefined; onClose: () => void; onStart: (name: string) => void }) {
   const styles = useLeagueStyles();
   const [name, setName] = useState('');
+  const words = dailyStartWords(mode);
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title={DAILY_START_TITLE}
-      description={DAILY_FREE_LINE}
-      footer={<Button label={DAILY_START_BUTTON} loading={busy} onPress={() => onStart(name)} />}
+      title={words.title}
+      description={words.free}
+      footer={<Button label={words.button} loading={busy} onPress={() => onStart(name)} />}
     >
       <View style={styles.stack} testID="daily-start-sheet">
         <View style={styles.tight}>
           <AppText style={styles.label}>{DAILY_NAME_LABEL}</AppText>
           <Input value={name} maxLength={DAILY_NAME_MAX} placeholder={DAILY_NAME_HINT} autoCorrect={false} accessibilityLabel={DAILY_NAME_LABEL} onChangeText={setName} />
         </View>
-        <AppText style={styles.body}>{DAILY_START_NOTE}</AppText>
+        <AppText style={styles.body}>{words.note}</AppText>
         {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
       </View>
     </Sheet>
@@ -225,7 +225,8 @@ export function SimDailyCard({ onOpenGame, onOpenBoard }: { onOpenGame: (gameId:
 
   const kind = dailyCardKind(today.you);
   const action = dailyAction(kind);
-  const label = dailyMainLabel(kind);
+  const label = dailyMainLabel(kind, today.mode);
+  const seatLine = draftPreviewLine(today.theme);
   const streak = streakText(today.streak.days);
   const left = cardTimeLeft(today, now);
   const yesterday = yesterdayOpen(today, now);
@@ -252,6 +253,7 @@ export function SimDailyCard({ onOpenGame, onOpenBoard }: { onOpenGame: (gameId:
           <View style={styles.tight}>
             <AppText style={styles.cardTitle} accessibilityRole="header" testID="daily-title">{today.theme.title}</AppText>
             <AppText style={styles.body} testID="daily-theme">{today.theme.description}</AppText>
+            {seatLine ? <AppText style={styles.strong} testID="daily-seat">{seatLine}</AppText> : null}
           </View>
           {left ? <AppText style={styles.strong} testID="daily-left">{left}</AppText> : null}
           {kind === 'finished' ? <DailyResultBlock you={today.you} scoring={today.scoring} compact /> : null}
@@ -268,7 +270,7 @@ export function SimDailyCard({ onOpenGame, onOpenBoard }: { onOpenGame: (gameId:
           {yesterday ? <ListRow title={DAILY_FINISH_YESTERDAY} subtitle={yesterday.left} onPress={() => onOpenGame(yesterday.gameId)} divider={false} testID="daily-yesterday" /> : null}
         </View>
       </Surface>
-      <StartSheet open={sheet} busy={busy} error={error} onClose={() => setSheet(false)} onStart={(n) => void run(n)} />
+      <StartSheet open={sheet} busy={busy} error={error} mode={today.mode} onClose={() => setSheet(false)} onStart={(n) => void run(n)} />
     </>
   );
 }
