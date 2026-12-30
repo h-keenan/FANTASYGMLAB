@@ -280,6 +280,30 @@ def test_the_draft_uses_each_persons_queue_then_a_public_pick():
     assert all(len(state.rosters[t]) > 0 for t in state.seats)
 
 
+def test_a_member_reads_back_only_their_own_saved_queue_and_it_locks_at_the_start():
+    env = make_app()
+    code = code_of(env)
+    join(env, code)
+    top = ROWS[0]["pid"]
+    url = f"/v1/sim/lobbies/{code}/draft-queue"
+    assert env.client.get(url, headers=hdr("ann")).json()["pids"] == []
+    env.client.post(url, json={"pids": [top, ROWS[1]["pid"]]}, headers=hdr("ann"))
+    got = env.client.get(url, headers=hdr("ann")).json()
+    assert got["ok"] and got["pids"] == [top, ROWS[1]["pid"]] and got["locked"] is False
+    assert env.client.get(url, headers=hdr("host")).json()["pids"] == []  # nobody reads another person's list
+    assert env.client.get(url, headers=hdr("mallory")).json()["reason"] == "not_member"
+    assert env.client.get("/v1/sim/lobbies/ZZZZZZ/draft-queue", headers=hdr("ann")).json()["reason"] == "lobby_not_found"
+    start(env, code)
+    assert env.client.get(url, headers=hdr("ann")).json()["locked"] is True
+    assert env.client.post(url, json={"pids": [top]}, headers=hdr("ann")).json()["reason"] == "lobby_started"
+
+
+def test_reading_the_queue_with_the_flag_off_answers_plainly():
+    env = make_app(friend=False)
+    code = code_of(env)
+    assert env.client.get(f"/v1/sim/lobbies/{code}/draft-queue", headers=hdr("host")).json()["reason"] == "friend_leagues_unavailable"
+
+
 def test_the_seats_are_drawn_by_lot_and_the_same_every_time():
     env, _, lid = started()
     first = {u: tid_of(env, lid, u) for u in ("host", "ann", "ben")}

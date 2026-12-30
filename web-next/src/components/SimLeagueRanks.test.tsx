@@ -304,6 +304,31 @@ describe("public profile", () => {
     expect(screen.queryByRole("button", { name: "Report this team name" })).toBeNull();
   });
 
+  it("shows None yet and the Daily Season numbers for a person who only plays dailies", async () => {
+    apiMock.getLeagueProfile.mockResolvedValue(profile({ leagues_finished: 0, titles: 0, best_finish: null, best_grade: null, daily_finished: 5, daily_titles: 2 }));
+    render(<SimLeagueProfile publicId="pub-1" />);
+    await screen.findByTestId("profile-card");
+    expect(screen.getByTestId("stat-finish")).toHaveTextContent("None yet");
+    expect(screen.getByTestId("stat-grade")).toHaveTextContent("None yet");
+    expect(screen.getByTestId("stat-daily")).toHaveTextContent("5");
+    expect(screen.getByTestId("stat-daily")).toHaveTextContent("Daily Seasons");
+    expect(screen.getByTestId("stat-daily-titles")).toHaveTextContent("2");
+  });
+
+  it("shows no Daily Season numbers when the person has none", async () => {
+    apiMock.getLeagueProfile.mockResolvedValue(profile({ daily_finished: 0, daily_titles: 0 }));
+    render(<SimLeagueProfile publicId="pub-1" />);
+    await screen.findByTestId("profile-card");
+    expect(screen.queryByTestId("stat-daily")).toBeNull();
+  });
+
+  it("says You reported this name even though the name now reads Hidden name", async () => {
+    apiMock.getLeagueProfile.mockResolvedValue(profile({ name_hidden: true, team_name: "Hidden name", report: { already_reported: true } }));
+    render(<SimLeagueProfile publicId="pub-1" />);
+    expect(await screen.findByText(/You reported this name/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Report this team name" })).toBeNull();
+  });
+
   it("says when the team is not found, shows Try again on a failure and hides on a 404", async () => {
     apiMock.getLeagueProfile.mockResolvedValue({ ok: false, reason: "profile_not_found" });
     const a = render(<SimLeagueProfile publicId="x" />);

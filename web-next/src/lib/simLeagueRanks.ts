@@ -61,6 +61,9 @@ export interface MyRankResponse extends LeagueEnvelope {
   titles?: number;
   place?: { season: number | null; all_time: number | null };
   last_result?: LeagueResultView | null;
+  daily_finished?: number;
+  daily_titles?: number;
+  last_daily?: { day_key: string; finish: string; points_change: number; rank: { before: RankInfo; after: RankInfo } } | null;
 }
 
 export type BoardScope = "season" | "all_time";
@@ -105,8 +108,12 @@ export interface PublicProfile {
   member_since: string;
   leagues_finished: number;
   titles: number;
-  best_finish: { result: string; label: string };
+  /** Null (with `best_grade`) for a person who has only played Daily Seasons. */
+  best_finish: { result: string; label: string } | null;
   best_grade: string | null;
+  /** Daily Seasons played and won. Absent on an older server. */
+  daily_finished?: number;
+  daily_titles?: number;
   rank: RankInfo;
   peak_rank: RankInfo;
   badges: ProfileBadge[];
@@ -142,6 +149,7 @@ export const PROFILE_TITLE = "Profile";
 export const PROFILE_LOAD_ERROR = "Could not load this profile. Try again.";
 export const PROFILE_GONE = { title: "Team not found", subtitle: "That profile is not there." };
 export const PROFILE_REPORT_OPEN = "Report this team name";
+export const PROFILE_NONE_YET = "None yet";
 export const PROFILE_REPORTED_NOTE = "You reported this name. You will not see it again.";
 export const PROFILE_REPORT_ERROR = "Could not send the report. Try again.";
 export const BADGE_PREVIEW = 4;
@@ -339,19 +347,30 @@ export function profileHref(publicId: string): string {
 
 // ------------------------------------------------------------------------------------------------------- the profile
 
-export function finishShort(result: string): string {
+export function finishShort(result: string | null | undefined): string {
+  if (!result) return PROFILE_NONE_YET;
   if (result === "champion") return "Champion";
   if (result === "runner_up") return "Runner-up";
   if (result === "semifinal") return "Semifinal";
-  return String(result).startsWith("lost_round") ? "Playoffs" : "None yet";
+  return String(result).startsWith("lost_round") ? "Playoffs" : PROFILE_NONE_YET;
 }
 
 export function profileStats(p: PublicProfile): { key: string; label: string; value: string; grade?: string }[] {
   return [
     { key: "leagues", label: "Leagues", value: String(p.leagues_finished) },
     { key: "titles", label: "Titles", value: String(p.titles) },
-    { key: "finish", label: "Best finish", value: finishShort(p.best_finish.result) },
-    { key: "grade", label: "Best grade", value: p.best_grade ?? "None", ...(p.best_grade ? { grade: p.best_grade } : null) },
+    { key: "finish", label: "Best finish", value: finishShort(p.best_finish?.result) },
+    { key: "grade", label: "Best grade", value: p.best_grade ?? PROFILE_NONE_YET, ...(p.best_grade ? { grade: p.best_grade } : null) },
+  ];
+}
+
+/** Daily Seasons played and daily titles, only when there are any (a person who never played one sees nothing extra). */
+export function profileDailyStats(p: Pick<PublicProfile, "daily_finished" | "daily_titles">): { key: string; label: string; value: string }[] {
+  const played = p.daily_finished ?? 0;
+  if (played < 1) return [];
+  return [
+    { key: "daily", label: "Daily Seasons", value: String(played) },
+    { key: "daily-titles", label: "Daily titles", value: String(p.daily_titles ?? 0) },
   ];
 }
 
@@ -372,6 +391,7 @@ export function canReportProfile(p: Pick<PublicProfile, "is_you" | "name_hidden"
   return !p.is_you && !p.name_hidden && !!p.report && !p.report.already_reported;
 }
 
-export function reportedProfile(p: Pick<PublicProfile, "is_you" | "name_hidden" | "report">): boolean {
-  return !p.is_you && !p.name_hidden && !!p.report && p.report.already_reported;
+/** The viewer already reported this name. The name reads "Hidden name" for them once they have, so this cannot depend on it being visible. */
+export function reportedProfile(p: Pick<PublicProfile, "is_you" | "report">): boolean {
+  return !p.is_you && !!p.report && p.report.already_reported;
 }

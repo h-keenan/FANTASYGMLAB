@@ -27,6 +27,7 @@ import { SimGameHeader, SimStatusChips } from "@/components/SimGameHeader";
 import { simGameChrome } from "@/lib/simGameChrome";
 import { SimGameOrb } from "@/components/SimGameOrb";
 import { requestSimPlayerSearchFocus } from "@/lib/simSearchFocus";
+import { SimDailyCard } from "@/components/SimDaily";
 import { SimHub } from "@/components/SimHub";
 import { Sheet } from "@/components/ui/Sheet";
 import { simAttachAchievements } from "@/lib/simAchievements";
@@ -723,6 +724,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         creating={creating}
         showFriends={lobbiesOn}
         showRanked={rankedOn}
+        dailySlot={<SimDailyCard onOpenGame={(id) => void openGame(id)} />}
         onManage={() => { setManaging(true); document.getElementById("sim-saved-games")?.scrollIntoView?.({ behavior: motionSafeScrollBehavior(), block: "start" }); }}
         onOpen={(id) => void openGame(id)}
         onDelete={deleteSaved}
@@ -1331,7 +1333,7 @@ function GameScreen({
         stageBody
       )}
       <BottomDock testId="sim-bottom-stack">
-        {showResultBar && simToResult ? <SimToResultBar result={simToResult} onClose={onSimToDone} onUndo={onSimToUndo} /> : <SimPillHost standalone={!showBar && !showOffBar} orb={orbNode} />}
+        {showResultBar && simToResult ? <SimToResultBar result={simToResult} onClose={onSimToDone} onUndo={game.daily ? undefined : onSimToUndo} /> : <SimPillHost standalone={!showBar && !showOffBar} orb={orbNode} />}
         {showOffBar ? <SimOffseasonBar ctx={ctx} onTab={onTab} orb={orbNode} tab={flow.tab} /> : null}
         {showBar ? <SimActionBar ctx={ctx} paywalled={paywalled} advancing={advancing} onAdvance={onAdvance} onSimTo={onSimTo} onTab={onTab} orb={orbNode} tab={flow.tab} /> : null}
       </BottomDock>
@@ -1350,7 +1352,7 @@ function GameScreen({
   );
 }
 
-function SimMoreTab({ ctx, onDeleted, onHub }: { ctx: SimCtx; onDeleted: () => void; onHub: () => void }) {
+export function SimMoreTab({ ctx, onDeleted, onHub }: { ctx: SimCtx; onDeleted: () => void; onHub: () => void }) {
   const { game, gameId, call } = ctx;
   const [celebrations, setCelebrations] = useSimCelebrations();
   const s = game.settings;
@@ -1376,6 +1378,7 @@ function SimMoreTab({ ctx, onDeleted, onHub }: { ctx: SimCtx; onDeleted: () => v
         const h = simMenuHero(game, SIM_DIFFICULTY_COPY[s.difficulty].label, SIM_SCORING_LABELS[s.scoring] ?? String(s.scoring));
         return <Hero label={h.label} value={h.value} context={h.context} tone="accent" testId="sim-menu-hero" />;
       })()}
+      {game.daily ? null : (
       <CompactModule
         id="sim.menu.week"
         title="This week"
@@ -1386,6 +1389,7 @@ function SimMoreTab({ ctx, onDeleted, onHub }: { ctx: SimCtx; onDeleted: () => v
         <p className="text-sm">Undo this week&apos;s lineup edits, claims, cuts and trades back to how the week started. You cannot undo a week you already advanced.</p>
         <ConfirmInPlace label="Reset this week" buttonVariant="secondary" size="sm" onConfirm={revert} />
       </CompactModule>
+      )}
 
       <CompactModule id="sim.menu.celebrations" title="Celebrations" parts={[{ key: "c", text: celebrations ? "On" : "Off", strong: true }]} tone="accent" persist={false}>
         <SetupToggleGroup>
@@ -1419,7 +1423,7 @@ function SimMoreTab({ ctx, onDeleted, onHub }: { ctx: SimCtx; onDeleted: () => v
           mode="ask"
           size="sm"
           label="Delete game"
-          prompt="Delete this game?"
+          prompt={game.daily ? "Delete this game? Today's try stays used." : "Delete this game?"}
           confirmLabel="Delete"
           errorText="Could not delete it. Try again."
           onConfirm={remove}

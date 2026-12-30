@@ -642,7 +642,7 @@ of the week. No undo across an Advance. -> `{"game": game, "reverted": n}`.
 
 ### `GET /v1/sim/preview/players` (signed-out)
 No auth, no Pro check, no state. `?q=&pos=&sort=&page=&page_size=&scoring=ppr` ->
-`{"ok": true, "reason": "", "players": [player-lite], "total", "page", "page_size", "scoring"}` with projection, value, age, NFL team, bye. Cached pool; a plain 404 when the flag is off.
+`{"ok": true, "reason": "", "players": [player-lite], "total", "page", "page_size", "scoring"}` with projection, value, age, NFL team, bye. Cached pool; a plain 404 when the flag is off. `ids=a,b` (at most 60) returns only those players, so a page can name a saved list.
 
 ## GM game: decisions, internals and ops
 
@@ -1054,7 +1054,7 @@ Every route answers `{ok, reason, ...}`; a missing table answers `reason: "sim_s
   shared lobby only), `league_status` (`drafting` | `playing` | `complete`), `changes` (members only), `season_weeks`, `left`.
 - `POST /lobbies/{code}/settings` (host, before the start): any of `settings`, `teams`, `week_hours`. Returns `changed` (`[{field,label,from_text,to_text}]`)
   and the lobby. Reasons: `not_host`, `lobby_started`, `teams_below_members`, `setting_not_available`.
-- `POST /lobbies/{code}/draft-queue` `{pids}` (member, before the start). `POST /lobbies/{code}/start` (host) makes the league; the league timer
+- `POST /lobbies/{code}/draft-queue` `{pids}` (member, before the start). `GET` of the same path returns the caller's own saved list `{pids, locked}` (members only, never anybody else's; kept out of the lobby view on purpose). `POST /lobbies/{code}/start` (host) makes the league; the league timer
   drafts within a minute. `POST /lobbies/{code}/leave` after the start hands the seat to an AI GM; `DELETE` of a started shared lobby is refused.
 - `GET /leagues/{id}` for a friend league adds `friend` (`kind`, `is_host`, `host_team`, `settings`, `changes`) and `league.cadence_hours`,
   `league.week_label`. A non-member gets `league_not_found`, the same as for an id that does not exist.
@@ -1150,7 +1150,7 @@ counts against the game cap, and opens no Pro feature (dynasty and "start from m
   changes. The seed is in no response and no log. The mode comes from a small rotation table (`daily_core.ROTATION`) and is stored with
   the day. Modes: `takeover` (strong or average ready-made team) and `rescue` (weak). `draft` is a seam only (not built).
 - Play with the ordinary `/v1/sim/games/{game_id}/...` routes. In a daily game `seed` is `null`, and `revert-week`, `undo-sim` and
-  `realism-upgrade` answer `reason: "not_in_daily_season"` for everyone.
+  `realism-upgrade` answer `reason: "not_in_daily_season"` for everyone. The game view (`game`) carries `daily: true` for a daily game only (the key is absent otherwise), so screens hide those tools, a second season and Pro offers.
 - Result order: finish (`champion` > `final` > `semifinal` > `playoffs` > `missed`), then wins, then points. Equal results share a place.
 
 `GET /daily`, `POST /daily/start` (body `{"team_name"?}`, 422 for a refused name) both return:

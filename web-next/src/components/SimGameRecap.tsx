@@ -23,6 +23,7 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { SeasonReviewSections, ReviewDeltaText, ReviewGlyphChip } from "@/components/SeasonReviewSections";
 import { ReviewGlyphIcon } from "@/components/SimReviewGlyph";
 import { SeasonWrappedLauncher } from "@/components/SeasonWrapped";
+import { SimDailyFinal } from "@/components/SimDaily";
 import { SimReviewShareButton } from "@/components/SimReviewShareButton";
 import { api } from "@/lib/api";
 import { buildReviewShareModel, buildSimReviewSections } from "@/lib/simReview";
@@ -319,6 +320,7 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
   );
   return (
     <div className="flex flex-col gap-3" data-testid="final-result">
+      {game.daily ? <SimDailyFinal gameId={gameId} /> : null}
       {dynasty ? <SimDynastyResult summary={result.dynasty} onNewGame={onNewGame} onHub={onHub} /> : (
       <AccentCard accent={simToneColor(tone)} as="section" glow>
         <p className="text-xs  font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Season in review</p>
@@ -342,7 +344,7 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         {view.summaryText ? <p className="text-sm">{view.summaryText}</p> : null}
         <div className="flex flex-wrap items-center gap-2">
           {/* One primary action: Play again, on its own row. Everything else is secondary and sits below it. */}
-          <Button fullWidth onClick={onNewGame}>Play again</Button>
+          {game.daily ? null : <Button fullWidth onClick={onNewGame}>Play again</Button>}
           <Button variant="secondary" onClick={onHub}>All games</Button>
           <SimReviewShareButton model={shareModel} sections={sections} gameId={gameId} />
           <SeasonWrappedLauncher label="Season Wrapped" itemId={gameId} variant="secondary" load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />

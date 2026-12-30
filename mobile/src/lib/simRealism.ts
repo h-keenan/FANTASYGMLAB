@@ -30,14 +30,15 @@ export function simRealismWhen(flag: Pick<SimRealismFlag, "boundary" | "when">):
   return flag.when || SIM_REALISM_BOUNDARY_LABELS[flag.boundary] || "";
 }
 
-/** The rules an update would switch on (empty when the game is current, finished, or an older server sent no `rules`). */
-export function simRealismPending(game: Pick<SimGame, "rules"> | null | undefined): SimRealismFlag[] {
+/** The rules an update would switch on (empty when the game is current, finished, a Daily Season game, or an older server sent no `rules`). */
+export function simRealismPending(game: Pick<SimGame, "rules" | "daily"> | null | undefined): SimRealismFlag[] {
+  if (game?.daily) return []; // a daily game plays one fixed rule set for everyone; the server refuses the update
   const info = game?.rules;
   return info && info.eligible ? info.pending ?? [] : [];
 }
 
 /** Whether to offer the update at all: only while at least one rule is still off. */
-export function simRealismEligible(game: Pick<SimGame, "rules"> | null | undefined): boolean {
+export function simRealismEligible(game: Pick<SimGame, "rules" | "daily"> | null | undefined): boolean {
   return simRealismPending(game).length > 0;
 }
 
@@ -80,7 +81,7 @@ export function simRealismBannerKey(gameId: string, info: Pick<SimRealismInfo, "
 
 /** The Home banner: only for an eligible old save, and not once the user dismissed it for this exact set of rules. */
 export function simRealismBanner(
-  game: Pick<SimGame, "id" | "rules" | "status"> | null | undefined,
+  game: Pick<SimGame, "id" | "rules" | "status" | "daily"> | null | undefined,
   dismissed: boolean,
 ): { title: string; body: string; cta: string; count: number } | null {
   if (!game || dismissed || game.status === "complete" || !simRealismEligible(game)) return null;

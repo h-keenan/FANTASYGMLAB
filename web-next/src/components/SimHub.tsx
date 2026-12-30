@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { Button, ButtonLink } from "@/components/Button";
@@ -35,6 +35,7 @@ export function SimHub({
   creating,
   showFriends = false,
   showRanked = false,
+  dailySlot = null,
   onManage,
   onOpen,
   onDelete,
@@ -53,6 +54,8 @@ export function SimHub({
   showFriends?: boolean;
   /** The ranked leagues link; left out unless the server answers its options call cleanly (off, or tables missing, shows nothing). */
   showRanked?: boolean;
+  /** The Daily Season card, drawn high on the page (it draws nothing when the feature is off). */
+  dailySlot?: ReactNode;
   onManage: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => Promise<boolean>;
@@ -69,6 +72,7 @@ export function SimHub({
         <h2 className="text-xl font-extrabold">Fantasy Sim</h2>
         <Button loading={creating} disabled={Boolean(block) || creating} onClick={() => setSheetOpen(true)}>{creating ? "Starting..." : "New game"}</Button>
       </div>
+      {dailySlot}
       {showRanked ? <ButtonLink href="/sim-leagues" variant="secondary" fullWidth>Ranked leagues</ButtonLink> : null}
       {showFriends ? <ButtonLink href="/sim-lobby" variant="secondary" fullWidth>Play with friends</ButtonLink> : null}
       {block ? (
