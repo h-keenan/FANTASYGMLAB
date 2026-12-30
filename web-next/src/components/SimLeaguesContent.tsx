@@ -10,7 +10,7 @@ import { Input } from "@/components/Input";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SkeletonCard } from "@/components/Skeleton";
-import { AiSeatMark, LeagueStandings, ReportNameSheet, muted } from "@/components/SimLeagueParts";
+import { AiSeatMark, LeagueStandings, ReportNameSheet, TwistLine, muted } from "@/components/SimLeagueParts";
 import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
 import { SimRankCard, SeasonResult } from "@/components/SimLeagueRanks";
 import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner, FriendTradesRow } from "@/components/SimFriendLeagueParts";
@@ -160,6 +160,7 @@ export function SimLeaguesHome() {
                     </div>
                     <span className="text-sm text-right" style={muted}>{seatsLine(week)}</span>
                   </div>
+                  <TwistLine twist={week.twist} />
                   <label className="flex flex-col gap-2 text-sm font-semibold">
                     Your team name
                     <Input value={name} maxLength={LEAGUE_TEAM_NAME_MAX} placeholder={LEAGUE_TEAM_NAME_HINT} autoComplete="off" onChange={(e) => setName(e.target.value)} />
@@ -348,6 +349,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
                     </div>
                     <span className="text-sm text-right" style={muted}>{mixLine({ people: lobby.people, ai_seats: lobby.ai_seats })}</span>
                   </div>
+                  <TwistLine twist={league.twist} />
                   <p className="text-sm" style={muted}>{LEAGUE_LOBBY_NOTE}</p>
                   {mine?.name_hidden ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{LEAGUE_NAME_HIDDEN_NOTE}</p> : null}
                 </div>
@@ -421,6 +423,7 @@ function DayView({ id, day, friend, trades, reload }: { id: string; day: LeagueD
       <div className="flex flex-wrap gap-2" data-testid="day-chips">
         {(mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? "accent" : "neutral"} />)}
       </div>
+      <TwistLine twist={day.league.twist} tagged />
       <DeskColumns
         sideSize="wide"
         main={

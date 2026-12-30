@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { day, emptyList, freeAgents, leagueSummary, lineup, lobby, openList, standings } from "@/lib/simLeagueFixtures";
+import { day, emptyList, freeAgents, leagueSummary, lineup, lobby, openList, shortBenchTwist, standings, superflexTwist } from "@/lib/simLeagueFixtures";
 
 const push = vi.fn();
 const replace = vi.fn();
@@ -328,5 +328,39 @@ describe("players", () => {
     await waitFor(() => expect(apiMock.getLeagueFreeAgents).toHaveBeenLastCalledWith(ID, expect.objectContaining({ page: 2 })));
     expect(await screen.findByText("Later 0")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+});
+
+describe("season twist", () => {
+  it("says the twist on the join card before joining, and draws nothing when the server sent none", async () => {
+    apiMock.listMyLeagues.mockResolvedValue(emptyList);
+    apiMock.listOpenLeagues.mockResolvedValue({ ok: true, reason: "", leagues: [leagueSummary({ twist: shortBenchTwist })] });
+    const first = render(<SimLeaguesHome />);
+    const line = await screen.findByTestId("twist-line");
+    expect(line).toHaveTextContent("Short bench. Only 5 bench spots instead of 8");
+    first.unmount();
+    apiMock.listOpenLeagues.mockResolvedValue(openList);
+    render(<SimLeaguesHome />);
+    expect(await screen.findByTestId("open-league")).toBeInTheDocument();
+    expect(screen.queryByTestId("twist-line")).toBeNull();
+  });
+
+  it("shows a Tag and one line on the league page, and the lobby says it too", async () => {
+    apiMock.getLeagueHome.mockResolvedValue(day({ league: { ...day().league, twist: superflexTwist } }));
+    const first = render(<SimLeagueDetail id={ID} />);
+    const line = await screen.findByTestId("twist-line");
+    expect(line).toHaveTextContent("Superflex");
+    expect(line).toHaveTextContent("One extra starting spot");
+    first.unmount();
+    apiMock.getLeagueHome.mockResolvedValue(lobby({ league: leagueSummary({ twist: superflexTwist }) }));
+    render(<SimLeagueDetail id={ID} />);
+    expect(await screen.findByTestId("lobby-card")).toHaveTextContent("One extra starting spot");
+  });
+
+  it("is the page as it was when the league has no twist", async () => {
+    apiMock.getLeagueHome.mockResolvedValue(day());
+    render(<SimLeagueDetail id={ID} />);
+    expect(await screen.findByTestId("tonight-card")).toBeInTheDocument();
+    expect(screen.queryByTestId("twist-line")).toBeNull();
   });
 });

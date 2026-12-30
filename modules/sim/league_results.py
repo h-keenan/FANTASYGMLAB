@@ -19,6 +19,7 @@ from typing import Any, Mapping, Sequence
 
 from modules.sim import league_core as core
 from modules.sim import league_ranks as ranks
+from modules.sim import league_twists
 from modules.sim.game_engine import standing_rows
 from modules.sim.game_state import GameState, apply_event
 from modules.sim.league_store import LeagueStore, iso, parse_time
@@ -344,6 +345,8 @@ def my_rank(store: LeagueStore, user_id: str, now: datetime) -> dict[str, Any]:
     counted = len({str(r["source_key"]) for r in board.leagues(user_id) if r["season"] == live})
     info = _season_info(live, closed=board.closed(live), counted=counted)
     base = {"ladder": ranks.ladder(), "season": info, "public_id": profile["public_id"] if profile else None}
+    if league_twists.enabled():  # the rule change of the season leagues are opening in now, and the next one's, announced ahead
+        base["twists"] = league_twists.season_block(board.calendar)
     if fold is None:
         return {**base, "has_rank": False, "rank": ranks.rank_of(0), "points": 0, "peak": None, "leagues_finished": 0, "titles": 0,
                 "daily_finished": 0, "daily_titles": 0, "place": {"season": None, "all_time": None}, "last_result": None, "last_daily": None}

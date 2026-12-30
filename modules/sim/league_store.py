@@ -253,6 +253,16 @@ class LeagueStore:
             return False
         raise SimStoreError(err)
 
+    def has_rules_column(self) -> bool:
+        """False only when the leagues table can be read but its ``rules`` column cannot (docs/supabase_sim_twists.sql not applied).
+        Storage that is down raises, so a short outage is never mistaken for a missing column."""
+
+        _, err = self.b.select(LEAGUES, filters={"rules": "is.null"}, limit=1)
+        if not err:
+            return True
+        self._rows(LEAGUES, limit=1)
+        return False
+
     def get(self, league_id: str) -> dict[str, Any] | None:
         if not _is_id(league_id):
             return None

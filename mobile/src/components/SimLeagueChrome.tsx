@@ -2,15 +2,17 @@ import React, { useMemo } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 
+import AppText from './AppText';
 import Chip from './Chip';
 import EmptyState from './EmptyState';
 import GridBackground from './GridBackground';
 import KeyboardAvoid from './KeyboardAvoid';
+import Tag from './Tag';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { useOrbClearance } from '../lib/orbLayout';
 import { usePullRefresh } from '../lib/usePullRefresh';
-import { LEAGUES_NOT_OPEN, REPORT_REASON_LABELS, REPORT_REASON_ORDER } from '../lib/simLeagues';
+import { LEAGUES_NOT_OPEN, REPORT_REASON_LABELS, REPORT_REASON_ORDER, twistOf, type LeagueTwist } from '../lib/simLeagues';
 import { spacing, type ThemeColors, FS } from '../theme';
 
 /** What every ranked league screen shares (the page scroll, the styles, the "not open" page, the report reasons). Used by SimLeagueViews and SimLeagueRankViews. */
@@ -39,6 +41,19 @@ export function LeagueScroll({ children, onRefresh }: { children: React.ReactNod
           {children}
         </ScrollView>
       </KeyboardAvoid>
+    </View>
+  );
+}
+
+/** The season twist of a ranked league: its name and the one sentence of what changes. Nothing is drawn when the server sent none. */
+export function TwistLine({ twist, tagged = false }: { twist?: LeagueTwist | null; tagged?: boolean }) {
+  const styles = useLeagueStyles();
+  const t = twistOf(twist);
+  if (!t) return null;
+  return (
+    <View style={styles.wrap} testID="twist-line">
+      {tagged ? <Tag label={t.name} tone="accent" /> : null}
+      <AppText style={styles.body}>{tagged ? t.text : `${t.name}. ${t.text}`}</AppText>
     </View>
   );
 }
