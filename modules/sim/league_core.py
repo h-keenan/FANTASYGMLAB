@@ -319,10 +319,14 @@ def _finish_start(store: LeagueStore, league: Mapping[str, Any], state: GameStat
                                     "next_due_at": iso(first_due), "locked_until": EPOCH})
 
 
-def start_league(store: LeagueStore, league: Mapping[str, Any], now: datetime, pool_loader: PoolLoader) -> str:
-    """Sign-up closed: seat the people, draft, open week 1. Idempotent and crash safe (a rerun finds the log it already wrote)."""
+def start_league(store: LeagueStore, league: Mapping[str, Any], now: datetime, pool_loader: PoolLoader, real_pool_loader: Callable[[int, GameSettings], Any] | None = None) -> str:
+    """Sign-up closed: seat the people, draft, open week 1. Idempotent and crash safe (a rerun finds the log it already wrote).
+    A real league takes its players from ``real_pool_loader(season, settings)`` (nflverse only, real_pool.py) when one is given."""
 
     lid = str(league["id"])
+    if real_pool_loader is not None and league.get("real_season") is not None:
+        season = int(league["real_season"])
+        pool_loader = lambda settings: real_pool_loader(season, settings)  # noqa: E731
     members = seat_order(league, store.members([lid])[lid])
     if len(members) < MIN_START_HUMANS:
         store.set_league(lid, {"status": "cancelled", "next_due_at": None, "locked_until": EPOCH})
@@ -436,7 +440,7 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
 
 
 def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open_weekly: bool = True, gauntlet_on: bool = False,
-             real_on: bool = False, real_source: Any = None) -> dict[str, Any]:
+             real_on: bool = False, real_source: Any = None, real_pool_loader: Callable[[int, GameSettings], Any] | None = None) -> dict[str, Any]:
     """One timer pass (the server runs it every minute): open the week's league, then for every league that is due and not leased
     start it or play one week. A league moves at most one step per pass and a failure in one never stops the others."""
 
@@ -444,6 +448,14 @@ def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open
     made = ensure_weekly_league(store, now) if open_weekly else None  # off when only friend leagues are switched on
     if made:
         out["opened"] = made["id"]
+    if real_on and real_source is not None:  # real leagues: the automatic lineup's look before each kickoff (real_locks.py), whether or not a league is due
+        from modules.sim import real_locks
+
+        try:
+            out["real_checks"] = real_locks.recheck_pass(store, now, real_source)
+            out["errors"].extend(out["real_checks"]["errors"])
+        except SimStoreError:
+            out["real_checks"] = {"changed": {}, "errors": []}
     for league in store.claim_due(now, LEASE_SECONDS):
         lid = str(league["id"])
         try:
@@ -452,7 +464,7 @@ def run_pass(store: LeagueStore, now: datetime, pool_loader: PoolLoader, *, open
                     out["ticked"].append({"league": lid, "result": "held"})
                     continue
                 if league["status"] == "open":
-                    out["started"].append({"league": lid, "result": start_league(store, league, now, pool_loader)})
+                    out["started"].append({"league": lid, "result": start_league(store, league, now, pool_loader, real_pool_loader)})
                 else:
                     from modules.sim import real_week  # late: it reads this module
 
@@ -598,15 +610,27 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
         return reply(duplicate=True)
     if league["status"] != "playing":
         return reply("league_not_playing")
+    # A real league has no nightly game time: its next_due_at is its settle moment, so this is the settle cutoff and nothing else (per-player locks are below).
     if league.get("next_due_at") and now >= parse_time(league["next_due_at"]) - timedelta(minutes=CUTOFF_MINUTES):  # a paused friend league has no next game
         return reply("week_locked", next_due_at=league["next_due_at"])
     tid = str(member["tid"])
     snap = get_snapshot(store, league_id)
     view = viewer_snapshot(snap, league_id, tid)
+    locks = None
     for _ in range(MAX_RETRIES):
         state = store.load_state(league_id, snap)
         if week != state.week:
             return reply("week_mismatch", week=state.week)
+        if league.get("real_season") is not None and kind in ("lineup", "cut", "trade_offer"):  # per-player locks, judged now from the schedule table
+            from modules.sim import real_locks  # late: it reads this module
+
+            try:
+                locks = locks if locks is not None and locks.week == state.week else real_locks.load(store, league, state.week, now)
+                real_locks.check_command(kind, locks, view, state, tid, body)
+            except GameError as err:
+                return reply(err.code, message=str(err), **err.detail)
+            except SimStoreError:
+                return reply("schedule_unavailable", message=real_locks.SCHEDULE_DOWN)
         seat = state.seats.get(tid)
         if seat is None:
             return reply("not_member")

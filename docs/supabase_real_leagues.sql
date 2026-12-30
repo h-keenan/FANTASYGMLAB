@@ -49,6 +49,34 @@ create table if not exists public.nfl_player_status (
     primary key (season, week, gsis_id)
 );
 
+-- The real player pool (modules/sim/real_pool.py), filled by scripts/ingest_real_leagues.py from the nflverse players and rosters files.
+-- Only the columns the pool reads are kept: no other provider's ids, no photos.
+create table if not exists public.nfl_players (
+    gsis_id text primary key,
+    name text not null default '',
+    position text not null default '',
+    birth_date text not null default '',       -- 'YYYY-MM-DD' or ''
+    rookie_season smallint,
+    draft_year smallint,
+    draft_pick smallint,                       -- overall pick, null when undrafted
+    years_exp smallint not null default 0,
+    latest_team text not null default '',
+    updated_at text
+);
+
+create table if not exists public.nfl_rosters (
+    season smallint not null,
+    gsis_id text not null,
+    name text not null default '',
+    position text not null default '',
+    team text not null default '',
+    status text not null default '',           -- nflverse roster status: 'ACT', 'RES', 'INA', ...
+    birth_date text not null default '',
+    updated_at text,
+    primary key (season, gsis_id)
+);
+create index if not exists nfl_rosters_season_idx on public.nfl_rosters (season, team);
+
 -- A league that plays on real NFL weeks: the season it follows, and where it is in the week ('open', 'waiting:<why>', 'complete').
 alter table public.sim_leagues add column if not exists real_season smallint;
 alter table public.sim_leagues add column if not exists real_phase text;
@@ -57,9 +85,13 @@ create index if not exists sim_leagues_real_idx on public.sim_leagues (real_seas
 alter table public.nfl_games enable row level security;
 alter table public.nfl_week_stats enable row level security;
 alter table public.nfl_player_status enable row level security;
+alter table public.nfl_players enable row level security;
+alter table public.nfl_rosters enable row level security;
 revoke all on public.nfl_games from anon, authenticated;
 revoke all on public.nfl_week_stats from anon, authenticated;
 revoke all on public.nfl_player_status from anon, authenticated;
+revoke all on public.nfl_players from anon, authenticated;
+revoke all on public.nfl_rosters from anon, authenticated;
 
 -- Account deletion, checked for every column and table above: nothing here names an account and nothing has a foreign key to one.
 -- A real league's seats, lineups and scores live in the existing event log and are handled by the existing delete path.

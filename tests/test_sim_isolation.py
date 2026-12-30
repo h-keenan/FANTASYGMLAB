@@ -45,6 +45,7 @@ FILE_REAL_MODULES = {
     # real NFL weeks (real_week.py, real_data.py): the scoring engine and the nflverse stats reader, nothing else outside the sim
     "real_week.py": {"fantasy_scoring_engine", "fantasy_stats_source"},
     "real_data.py": {"fantasy_stats_source"},
+    "real_pool.py": {"fantasy_rescore", "fantasy_stats_source"},  # the real player pool: our own scoring of nflverse stats, nothing else
 }
 # The only files outside modules/sim that may mention modules.sim, and how.
 EXTERNAL_IMPORTERS = {
@@ -65,6 +66,16 @@ EXTERNAL_IMPORTERS = {
     "tests/test_real_week_replay.py": {
         "modules.sim.game_engine", "modules.sim.game_state", "modules.sim.game_state.GameState", "modules.sim.game_state.apply_event", "modules.sim.league_core", "modules.sim.real_clock", "modules.sim.real_data", "modules.sim.real_data.FileSource", "modules.sim.real_week", "modules.sim.real_week.BYE", "modules.sim.real_week.CANCELLED", "modules.sim.real_week.NO_LINE", "modules.sim.real_week.PLAYED",
     },
+    # per-player locks in a real league (real_locks.py): replayed against the in-memory store, no network, no real data
+    "tests/test_real_locks.py": {"modules.sim.league_core", "modules.sim.league_store", "modules.sim.league_store.NFL_GAMES", "modules.sim.league_views", "modules.sim.real_data", "modules.sim.real_locks"},
+    "tests/test_real_locks_friends.py": {"modules.sim.friend_trades", "modules.sim.league_core", "modules.sim.league_store", "modules.sim.league_store.CHANGES", "modules.sim.league_store.NFL_GAMES", "modules.sim.league_store.iso"},
+    "tests/test_real_auto_lineup.py": {"modules.sim.game_state", "modules.sim.game_state.fold", "modules.sim.league_core", "modules.sim.real_data", "modules.sim.real_locks"},
+    # the real player pool (real_pool.py) and the ingest script: nflverse files only, the in-memory store in tests, no network in tests
+    "tests/test_real_pool.py": {"modules.sim.league_core", "modules.sim.real_clock", "modules.sim.real_data", "modules.sim.real_data.FileSource", "modules.sim.real_pool", "modules.sim.real_pool.FilePoolData", "modules.sim.real_week"},
+    "tests/test_real_ingest.py": {"modules.sim.league_store", "modules.sim.league_store.InMemoryLeagueBackend", "modules.sim.league_store.NFL_GAMES", "modules.sim.league_store.NFL_PLAYERS", "modules.sim.league_store.NFL_ROSTERS", "modules.sim.league_store.NFL_WEEK_STATS", "modules.sim.real_data", "modules.sim.real_pool"},
+    "scripts/ingest_real_leagues.py": {"modules.sim.league_store", "modules.sim.league_store.InMemoryLeagueBackend", "modules.sim.league_store.NFL_GAMES", "modules.sim.league_store.NFL_PLAYERS", "modules.sim.league_store.NFL_ROSTERS", "modules.sim.league_store.NFL_WEEK_STATS", "modules.sim.league_worker", "modules.sim.real_clock", "modules.sim.real_data", "modules.sim.real_pool", "modules.sim.store", "modules.sim.store.CONFLICT", "modules.sim.store.SimStoreError"},
+    "scripts/real_pool_quality.py": {"modules.sim.real_pool"},
+    "scripts/build_real_pool_fixture.py": {"modules.sim.real_pool"},
     # the latency benchmark drives the real router against the in-memory store (no network, no real data)
     "scripts/bench_sim_game.py": {
         "modules.sim.api", "modules.sim.game_state", "modules.sim.game_store", "modules.sim.inputs",
@@ -223,7 +234,7 @@ def test_only_adapter_files_touch_real_modules():
             if module.startswith("modules.") and not module.startswith("modules.sim"):
                 touching.add(path.name)
     # real_data.py and real_week.py (real NFL weeks) are adapters too: they read nflverse stats and score with modules/fantasy_scoring_engine.py
-    assert touching == {"inputs.py", "backend.py", "real_data.py", "real_week.py"}
+    assert touching == {"inputs.py", "backend.py", "real_data.py", "real_pool.py", "real_week.py"}
 
 
 def test_sim_never_uses_streamlit_or_the_players_loaders_or_write_modes():

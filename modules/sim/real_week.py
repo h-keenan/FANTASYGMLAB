@@ -120,10 +120,8 @@ def settle_real_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: in
         raise RealWeekNotReady(ready)
     carried = [dict(c) for c in state.claims]  # a week's end clears the queue: the claims of a person who is still here are asked again below
     core.lock_in(em, state)
-    ev = Evaluator(snap, state)
-    for tid in sorted(managed_tids(snap, state)):
-        if state.seats[tid]["manual_week"] == W:  # a lineup set by hand keeps its choices; a slot left empty (a cut, a trade) is filled
-            eng.fill_empty_slots(em, ev, tid, W)
+    # Nothing here sets a lineup: every game of the week is over, so a slot that is empty now stays empty. Automatic lineups were decided when
+    # the week opened and looked at again only before each kickoff (real_locks.recheck_pass), from public numbers.
     ev = Evaluator(snap, state)
     scoring = real_scoring(snap.settings)
     played: dict[str, PlayerWeek] = {}

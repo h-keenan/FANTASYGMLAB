@@ -45,6 +45,7 @@ from modules.sim import friend_clock as clock
 from modules.sim import friend_league as fl
 from modules.sim import friend_rules
 from modules.sim import league_core as core
+from modules.sim import real_locks
 from modules.sim.game_eval import USER_PARAMS, Evaluator
 from modules.sim.game_state import Emitter, GameState
 from modules.sim.game_store import GameConflict
@@ -104,6 +105,9 @@ MESSAGES = {
     "seat_changed": "One of the managers left or changed, so the offer is off.",
     "expired": "That offer ran out.",
     "busy": "A game is being played right now. Try again in a minute.",
+    "player_locked": "A player in that trade has a game that already started this week, so he cannot be traded until the week settles.",
+    "trade_held": "A player in that trade has a game that already started this week. The trade waits and goes through when the next week opens.",
+    "schedule_unavailable": real_locks.SCHEDULE_DOWN,
     "commissioner_unavailable": "Commissioner tools are not set up yet.",
 }
 
@@ -488,6 +492,13 @@ def apply_row(ctx: Ctx, row: dict[str, Any], *, from_status: str, how: str, now:
             if claimed:
                 _set(ctx.leagues, trade_id, {"status": APPLYING}, {"status": from_status, "applying_at": None, "applying_by": None})
             return say("week_mismatch", week=state.week)
+        locked = lock_refusal(ctx, state, row, drops, now, hold=from_status != OPEN)  # real league: nobody who already played this week moves
+        if locked is not None:
+            if claimed:
+                _set(ctx.leagues, trade_id, {"status": APPLYING}, {"status": from_status, "applying_at": None, "applying_by": None})
+            if from_status != OPEN:
+                log_once(ctx, "trade_held", row, None, "The trade between {team_a} and {team_b} is held until the next week opens. " + locked["message"], now)
+            return locked
         live = rows_of(ctx.leagues, lid, statuses=LIVE)
         if from_status == OPEN:
             closed = phase_closed(ctx.snap, state, ctx.rules)
@@ -722,6 +733,25 @@ def _check_players(snap: GameSnapshot, pids: Sequence[str]) -> None:
             raise ValueError("Kickers and defenses cannot be traded.")
 
 
+def lock_refusal(ctx: Ctx, state: GameState, row: Mapping[str, Any], extra: Sequence[str], now: datetime, *, hold: bool = False) -> dict[str, Any] | None:
+    """In a real league: the refusal when a player in this trade (or dropped by it) has a game that already started this week, else None.
+    ``hold`` is for a trade that was agreed in time but is being processed late: it waits for the next opening instead of being refused."""
+
+    if not real_locks.is_real(ctx.league):
+        return None
+    pids = [*row["give"], *row["get"], *(row.get("from_drops") or []), *(row.get("to_drops") or []), *extra]
+    try:
+        bad = real_locks.trade_locked(ctx.leagues, ctx.league, ctx.snap, state, [str(p) for p in pids], now)
+    except SimStoreError:
+        return say("schedule_unavailable")
+    if not bad:
+        return None
+    names = real_locks._names(ctx.snap, bad)
+    if hold:
+        return say("trade_held", message=f"{names} already played this week, so this trade waits and goes through when the next week opens.", players=bad)
+    return say("player_locked", message=f"{names} can not be traded: the game started, and the player is locked until the week settles.", players=bad)
+
+
 def _common(ctx: Ctx, me: Mapping[str, Any], now: datetime, week: int | None) -> tuple[GameState | None, dict[str, Any] | None]:
     if in_cutoff(ctx.league, now):
         return None, say("week_locked", next_due_at=ctx.league["next_due_at"])
@@ -773,6 +803,8 @@ def prepare_offer(leagues: LeagueStore, league_id: str, user_id: str, body: Mapp
            "created_at": iso(now), "created_command": command}
     if not players_ok(state, {**row, "from_drops": []}):  # (the drops are checked with the roster rules below)
         return say("players_moved")
+    if (held := lock_refusal(ctx, state, row, (), now)) is not None:
+        return held
     live = rows_of(leagues, ctx.lid, statuses=LIVE)
     if any(p in _others_locked(live, "") for p in (*give, *get)):
         return say("already_in_trade")
@@ -895,6 +927,8 @@ def accept(leagues: LeagueStore, league_id: str, user_id: str, trade_id: str, bo
     state, err = _common(ctx, me, now, week)
     if err:
         return err
+    if (held := lock_refusal(ctx, state, row, drops, now)) is not None:
+        return held
     if ctx.rules["trade_review"] == "commissioner" and ctx.host not in (str(row["from_user"]), str(row["to_user"])):
         return _agree_for_review(ctx, row, state, drops, command, now, user_id)
     how = "commissioner_own" if ctx.rules["trade_review"] == "commissioner" else "none"

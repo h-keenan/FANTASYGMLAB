@@ -27,6 +27,7 @@ from modules.sim import friend_league as fl
 from modules.sim import friend_rules
 from modules.sim import friend_settings as fs
 from modules.sim import league_core as core
+from modules.sim import real_locks
 from modules.sim.game_state import Emitter
 from modules.sim.game_store import GameConflict
 from modules.sim.league_store import GONE, LeagueStore, iso, parse_time
@@ -58,6 +59,8 @@ MESSAGES = {
     "cannot_transfer_self": "You are already the commissioner.",
     "commissioner_unavailable": "Commissioner tools are not set up yet.",
     "friend_leagues_unavailable": "Friend leagues are not available.",
+    "nfl_calendar": "This league plays on the NFL calendar: weeks start and settle with the real games, so the commissioner cannot pause it, add time, "
+                    "or change the week length or game time. Rename, remove, hand a team to an AI GM and invite back still work.",
 }
 
 
@@ -183,6 +186,8 @@ def week_length(leagues: LeagueStore, league_id: str, user_id: str, body: Mappin
     league, _, err = _gate(leagues, league_id, user_id)
     if err:
         return err
+    if real_locks.is_real(league):
+        return say("nfl_calendar")
     fl.require_log(leagues)
     for _ in range(TRIES):
         league = _fresh(leagues, league_id) or league
@@ -217,6 +222,8 @@ def game_time(leagues: LeagueStore, league_id: str, user_id: str, body: Mapping[
     league, _, err = _gate(leagues, league_id, user_id)
     if err:
         return err
+    if real_locks.is_real(league):
+        return say("nfl_calendar")
     fl.require_log(leagues)
     for _ in range(TRIES):
         league = _fresh(leagues, league_id) or league
@@ -252,6 +259,8 @@ def extend(leagues: LeagueStore, league_id: str, user_id: str, body: Mapping[str
     league, _, err = _gate(leagues, league_id, user_id)
     if err:
         return err
+    if real_locks.is_real(league):
+        return say("nfl_calendar")
     fl.require_log(leagues)
     for _ in range(TRIES):
         league = _fresh(leagues, league_id) or league
@@ -283,6 +292,8 @@ def pause(leagues: LeagueStore, league_id: str, user_id: str, now: datetime) -> 
     league, _, err = _gate(leagues, league_id, user_id)
     if err:
         return err
+    if real_locks.is_real(league):
+        return say("nfl_calendar")
     fl.require_log(leagues)
     for _ in range(TRIES):
         league = _fresh(leagues, league_id) or league
@@ -627,6 +638,9 @@ def tools(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
         "transfer": _tool(not why and bool(people), why or "not_active_member", teams=[r["team_id"] for r in people]),
     }
     t["rename"]["available"] = True
+    if real_locks.is_real(league):  # the NFL calendar owns time: these four make no sense, and the answer says so
+        for name in ("pause", "resume", "extend", "week_length", "game_time"):
+            t[name] = _tool(False, "nfl_calendar")
     return t
 
 
@@ -658,5 +672,7 @@ def block(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
                   "max_hours": clock.PAUSE_MAX_HOURS, "budget_hours": clock.PAUSE_BUDGET_HOURS,
                   "days_left": round(clock.pause_left_s(league) / 86400, 1), "remaining_seconds": clock.pause_remaining(league) if paused else None},
         "tools": tools(league, members, viewer, rows, now) if host and clock.available(league) else None,
+        **({"real": {"calendar": "nfl", "tools_that_apply": [n for n in real_locks.TOOLS_THAT_APPLY], "tools_that_do_not": list(real_locks.TOOLS_THAT_DO_NOT),
+                     "message": MESSAGES["nfl_calendar"]}} if real_locks.is_real(league) else {}),
         "locked": LOCKED, "not_available": {k: v for k, v in NOT_AVAILABLE.items() if not (trades_on and k == "trades")},
     }
