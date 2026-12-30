@@ -1,6 +1,7 @@
 "use client";
 
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
+import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import type { AvatarTier } from "@/lib/playerAnatomy";
 import { PlayerName } from "@/components/PlayerName";
 
@@ -33,11 +34,13 @@ export function PlayerLine({
   const valueColor =
     valueTone === "positive" ? "var(--color-success)" : valueTone === "caution" ? "var(--color-warning)" : "var(--color-text-secondary)";
   return (
+    // The whole line opens the player (photo, name and sub-line are one tap target and one tab stop); a line with no player id stays plain.
+    <PlayerTap player={{ id: playerId, name, position, team }} className="block w-full min-w-0 text-left" nonInteractive={!playerId ? "an asset without a player id (a pick or a name only row) has no quick view to open" : undefined}>
     <div className="flex items-center gap-2" data-testid="player-line">
       <PlayerAvatarSlot
         player={{ id: playerId, name, position, team }}
         tier={tier}
-        nonInteractive={!playerId ? "an asset without a player id (a pick or a name only row) has no quick view to open" : undefined}
+        nonInteractive={!playerId ? "an asset without a player id (a pick or a name only row) has no quick view to open" : "inside the line's own tap target"}
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
@@ -55,5 +58,6 @@ export function PlayerLine({
         </span>
       ) : null}
     </div>
+    </PlayerTap>
   );
 }

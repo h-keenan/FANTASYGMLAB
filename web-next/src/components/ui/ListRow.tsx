@@ -4,6 +4,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { TapScopeContext, usePlayerOpener } from "@/components/ui/PlayerOpenContext";
+import type { PlayerRef } from "@/lib/playerAnatomy";
+import { canOpenPlayer, playerOpenLabel } from "@/lib/playerTap";
 import { PRIMITIVE_TEST_IDS } from "@/lib/uiPrimitives";
 
 import "./ui.css";
@@ -36,6 +39,11 @@ export interface ListRowProps {
   /** Replaces the value: a chip, tag or any short node. */
   trailing?: ReactNode;
   chevron?: boolean;
+  /**
+   * The row is about one player: the whole row (photo, name, line) opens that player, one tap target and one tab stop, like the
+   * avatar does. A photo in `avatar` inside it draws plain. Ignored when the row has its own `onPress` or `href`, or no player id.
+   */
+  player?: PlayerRef;
   onPress?: () => void;
   href?: string;
   /** Hairline below the row. Default true; the last row of a list hides it on web. */
@@ -56,14 +64,18 @@ export function ListRow({
   valueTone = "default",
   trailing,
   chevron,
+  player,
   onPress,
   href,
   divider = true,
   ariaLabel,
   testId = PRIMITIVE_TEST_IDS.listRow,
 }: ListRowProps) {
-  const tappable = Boolean(onPress || href);
-  const showChevron = chevron ?? tappable;
+  const openPlayer = usePlayerOpener();
+  const playerTap = Boolean(player && !onPress && !href && canOpenPlayer(player));
+  const press = playerTap && player ? () => openPlayer?.(player) : onPress;
+  const tappable = Boolean(press || href);
+  const showChevron = chevron ?? (tappable && !playerTap);
   const body = (
     <>
       {avatar ? (
@@ -94,18 +106,19 @@ export function ListRow({
       ) : null}
     </>
   );
+  const label = ariaLabel ?? (playerTap && player ? playerOpenLabel(player.name) : undefined);
   const common = { "data-testid": testId, className: "kit-row", "data-divider": divider ? "auto" : "false" } as const;
   if (href) {
     return (
-      <Link href={href} aria-label={ariaLabel} {...common}>
+      <Link href={href} aria-label={label} {...common}>
         {body}
       </Link>
     );
   }
-  if (onPress) {
+  if (press) {
     return (
-      <button type="button" aria-label={ariaLabel} onClick={onPress} {...common}>
-        {body}
+      <button type="button" aria-label={label} onClick={press} {...(playerTap ? { "data-player-tap": "true" } : {})} {...common}>
+        {playerTap ? <TapScopeContext.Provider value>{body}</TapScopeContext.Provider> : body}
       </button>
     );
   }

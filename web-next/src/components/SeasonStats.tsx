@@ -46,7 +46,7 @@ export function SeasonStatsCards({ view }: { view: SeasonStatsView }) {
                 {bench.misses.map((m, i) => (
                   <ListRow
                     key={`${m.player.id}-${i}`}
-                    avatarInteractive
+                    player={{ id: m.player.id, headshotId: m.player.headshot_id, name: m.player.name, position: m.player.pos, team: m.player.team }}
                     avatar={<PlayerAvatarSlot player={{ id: m.player.id, headshotId: m.player.headshot_id, name: m.player.name, position: m.player.pos, team: m.player.team }} tier="row" />}
                     title={wrappedShortName(m.player.name)}
                     subtitle={m.line}

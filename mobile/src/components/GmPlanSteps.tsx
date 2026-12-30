@@ -7,6 +7,7 @@ import Button from './Button';
 import { Collapse } from './Presence';
 import ExchangeSide from './ExchangeSide';
 import PlayerAvatar from './PlayerAvatar';
+import PlayerLine from './PlayerLine';
 import PressableScale from './PressableScale';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -120,6 +121,10 @@ export function OutlookRow({ item }: { item: GmPlanOutlookItem }) {
       </PressableScale>
       <Collapse open={open}>
         <View style={s.detail}>
+          {/* The collapsed row is one disclosure button, so the players it names open from here (one tap target each). */}
+          {item.players.filter((p) => p.player_id).map((p) => (
+            <PlayerLine key={p.player_id} playerId={p.player_id} name={p.name} position={p.position} team={p.team} tier="dense" />
+          ))}
           {item.why.map((line) => (
             <AppText key={line} style={s.why}>
               {'\u2022 '}
