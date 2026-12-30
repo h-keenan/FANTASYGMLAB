@@ -1130,11 +1130,102 @@ are in the league summary and home; `next_due_at` and `commands_close_at` are nu
 `game_time_changed`, `game_pushed_back`, `league_paused`, `league_resumed`, `member_removed`, `seat_to_ai`, `seat_opened`, `seat_closed`, `member_invited_back`,
 `seat_filled`, and the existing `host_changed` (reason `transferred`). A line that names a team stores its id and is filled in at read time, so a name hidden later stays hidden.
 
-**What the engine cannot do, so there is no setting for it.** Trades between two people: `trade_offer` to a person answers `people_trades_not_available`, so there is
-no trade deadline or approval to set and nothing is stored (building them needs a person-to-person offer, accept, decline and cancel flow in the league log with its
-own seq-gated events, a notification path, both rosters re-checked at accept time against lineups and the roster limit, and then a deadline week and an approval step as
-events; `snapshot.settings.trade_deadline_week` is frozen and today only governs AI trades). Waiver rules: the engine has one mode, worst record first, so nothing is offered.
-The playoff field and draft order cannot change after the draft: the schedule, bracket and draft are built from them.
+**What the engine cannot do, so there is no setting for it.** Waiver rules: the engine has one mode, worst record first, so nothing is offered. The playoff
+field and draft order cannot change after the draft: the schedule, bracket and draft are built from them. Trades between two people are below.
+
+### Trades between two people (`docs/supabase_sim_trades.sql`, NOT RUN anywhere yet)
+
+Private friend leagues only (`SIM_FRIEND_SHARED_ENABLED`). Code: `friend_trades.py` (rules and commands), `friend_trades_view.py` (what a page reads), `friend_rules.py`
+(the two lobby rules). A ranked league is untouched: `trade_offer` to a person still answers `people_trades_not_available`, the trade routes answer the same to its
+members and `league_not_found` to everyone else, and the golden test of the ranked season is unchanged. Until the SQL file is applied every route below answers
+`not_available` (the code looks for the `sim_league_trades` table), a lobby host cannot set the two trade rules, `friend.commissioner.not_available` still lists
+trades, and the league plays exactly as before. Once the table exists `not_available.trades` is gone from that block. The `trade_offer` league command is unchanged:
+it is for AI GMs only; people use the routes below.
+
+**What a trade is.** Players for players between two teams held by active people, 1 to 4 players a side, no draft picks, no free text (so there is nothing to moderate).
+A trade that happened is an event in the league log: the engine's own `trade` event (`source: "people"`, `key: "p:<offer id>"`) and one `cut` event (`reason: "trade_drop"`)
+per named drop, written with the same seq-gated append and retry as every other command. So replay gives the same digest, a week that is being played at the same moment
+sees the trade fully or not at all, and the fold itself keeps a player on one team and takes players who left out of lineups (the weekly game fills the hole, as for a cut).
+An offer that has not been accepted is a row of `sim_league_trades` (service role only): it is not a fact of the league, it is private to its two people by construction, it
+needs fields that change, and it must not grow the log or the digest. Two phases (a conditional update that claims the row, then the log, then the row is closed) and a crash
+between them is healed from the log: the `trade` event carries the row's id, so `settle` finishes a claim whose trade is in the log and returns a stale claim whose trade is not.
+
+**Routes** (`/v1/sim/leagues/{league_id}/trades...`, bodies JSON, answers `{ok, reason, message?, ...}`; 422 for a malformed body; every change needs `command_id`, 8 to 64
+letters, digits, `-` or `_`; a repeat answers `duplicate: true` and changes nothing):
+
+| Route | Body | Answer on success |
+| --- | --- | --- |
+| `GET trades?partner=<team id>` | none | the trade centre (below); `partner` adds that team's tradeable roster |
+| `POST trades/offer` | `{command_id, expected_week, partner: team id, give: [pid], get: [pid], drops?: [pid]}` | `{trade_id, status: "open", duplicate, week, expires_after_week}` |
+| `POST trades/{id}/accept` | `{command_id, expected_week, drops?: [pid]}` | `{trade_id, status: "accepted"\|"review", duplicate, week}` (`auto_at` when it waits) |
+| `POST trades/{id}/decline` | `{command_id}` | `{trade_id, status: "declined", duplicate}` |
+| `POST trades/{id}/cancel` | `{command_id}` (the offering person) | `{trade_id, status: "cancelled", duplicate}` |
+| `POST trades/{id}/counter` | `{command_id, expected_week, give, get, drops?}` (`give` from the answering team) | the new offer, plus `countered: <old id>` |
+| `POST trades/{id}/approve` | `{command_id, expected_week}` (commissioner) | `{trade_id, status: "accepted"}` |
+| `POST trades/{id}/veto` | `{command_id}` (commissioner) | `{trade_id, status: "vetoed"}` |
+
+`give` is what the OFFERING team sends and `get` what it asks for. `drops` is who the side that sends it drops if the trade would overfill its roster (the offering person names
+theirs in the offer, the answering person names theirs when accepting). Seat numbers are drawn by lot: look team ids up in the centre, never assume one.
+A counter is a decline of the old offer plus a new offer from the answering team back, linked to it (`counter_of` / `countered_by`); it is checked completely before the old offer is
+declined, and repeating its `command_id` finishes the pair.
+
+Reasons: `league_not_found` (a stranger, a person who left: the same as for an id that does not exist), `friend_leagues_unavailable` (flag off), `not_available` (table missing),
+`people_trades_not_available` (a ranked league), `league_not_playing`, `league_complete`, `week_mismatch` (`week`), `week_locked` (the 5 minutes before a game; decline and
+cancel still work), `wrong_phase`, `trades_closed` (playoffs, offseason), `trade_deadline_passed`, `same_team`, `partner_not_found`, `partner_not_a_person` (an AI GM: use the
+trade desk), `players_moved`, `already_in_trade` (a player in a trade waiting for the commissioner), `too_many_assets`, `offer_cap_person`, `offer_cap_pair`, `offers_per_week`,
+`roster_full` (`team_id`, `need_drops`, `over_by`, `must_drop_positions`: name exactly that many drops), `too_many_drops`, `drops_invalid`, `singleton_limit`, `offer_not_found`
+(an open offer is shown to its two people only), `offer_closed` (`status`, `closed_reason`, `message`), `not_recipient`, `not_offerer`, `not_host`, `own_trade`.
+
+**Limits** (also in the centre as `limits`): 6 open offers per person, 2 open offers per pair of teams (either direction), 10 offers per person per game week (whatever happened to them),
+4 players a side, 4 drops.
+
+**Roster rules, checked again at every step against the log as it then is.** Both seats still held by the same two people; every player still on that roster; the game cutoff; the
+deadline; players locked in another waiting trade; the roster limit (everything that arrives lands on the active roster; a roster already over a soft limit may not grow); one kicker
+and one defense per team (a roster that already holds two is not blocked by a deal that does not add one). A side that would end over must name exactly the players it drops, from the
+roster it will have after the trade (an arriving player may be the one dropped). Nobody is dropped silently; `enforce_roster_cap` is not used. An accepting person is "here" for
+the week (their seat is handed back from an AI GM); making an offer is not.
+
+**When an offer ends.** `expired` when the second game after it has been played (`expires_after_week`; `games_left` in the centre), at the trade deadline, in the playoffs or when the
+season ends; `void` (`seat_changed`, `players_moved`) when a manager leaves, is removed, is handed to an AI GM, loses their account, or a player left the roster (cut, waiver, another trade).
+All of it is read from the log and the membership rows, so a paused league (no game is played) expires nothing, and no hook is needed in the seat tools. The timer (`league_worker`,
+step `trades_settled`) and every trade route close what ended; the league home counters ignore it.
+
+**Lobby rules** (set with `POST /lobbies/{code}/settings` before the start, fixed at the draft, listed in `lobby.rules` and `friend.rules` with `choices`):
+`trade_deadline` (`6`, `8`, `10`, `12` or `"none"`; default `10`, the engine's own AI deadline; trades are open through that week, `"none"` means until the playoffs start) and
+`trade_review` (`"none"`, the default, or `"commissioner"`). Setting either before the SQL is applied answers `not_available`.
+
+**Commissioner review.** With `trade_review: "commissioner"` an accepted trade waits (`status: "review"`, its players locked, nothing in the league log yet). The commissioner
+approves (`approve`: written to the log now, checked again) or vetoes (`veto`: one conditional update; approve and veto cannot both win). If nobody answers it goes through by itself
+24 hours after both agreed (a pause stops that clock: the time paused is added back) or in the same write as the next game, whichever comes first, and the line says so. A trade
+the commissioner is one of the two managers in is never reviewed (they may not approve or veto their own): it goes through at once, `review_result: "commissioner_own"`, and the
+line says "The commissioner is one of the two managers, so nobody reviewed this trade." A trade waiting when the commissioner role passes to one of its managers is released the
+same way. `approve` and `veto` answer `own_trade` to a manager in the trade. A waiting trade is checked again when it is applied: if it became impossible it is closed `void`
+and a `trade_fell_through` line says so.
+
+**Change log** (what everyone in the league reads, plain words, "commissioner", never "host"): `trade_accepted` ("Ann FC and Ben FC made a trade. Ann FC sent ... and Ben FC sent ...
+Ann FC dropped ... Market read: about even."), `trade_agreed` (waiting for review), `trade_approved`, `trade_auto_approved`, `trade_vetoed`, `trade_fell_through`. Each carries
+`tid_a`, `tid_b` and `{team_a}` / `{team_b}` placeholders filled in at read time, so a team name hidden by reports stays hidden. One line per trade and kind, even after a retry.
+No account ids in any line, event or answer (`from_user` / `to_user` are sealed columns).
+
+**Fairness read.** Each offer carries `fair: {read: "even" | "leans" | "lopsided", favors_team_id, text}`: the league's own neutral market values (the `USER_PARAMS` lens the AI GMs hold
+their trades to) summed for both sides, reported only as a direction in three coarse steps and in words ("By the league's market values this trade leans toward Ben FC."). It never
+blocks a trade and never shows a number or a rating, in the same spirit as `counter_delta.user_net_change` and the letter grades. The offers-per-week cap exists partly so the read cannot be
+used to probe the market by spamming offers.
+
+**The trade centre `GET trades[?partner=]`**: `{week, open, closed, closed_text, rules: {deadline, review}, limits, paused, next_due_at, is_commissioner, you: {team_id, team_name,
+roster: {size, limit, players}}, partners: [{team_id, name, is_commissioner, open_between}], partner: {team_id, name, roster} | null, incoming, outgoing, waiting, recent, league, counters}`.
+Every player is `{id, headshot_id, name, pos, team, bye_week, status, out_weeks, projection, next_projection, grade, squad, starting}` (the public projection and a letter grade, never a value).
+An offer is `{id, status, direction: incoming | outgoing | league, from_team, to_team, give, get, from_drops, to_drops, fair, counter_of, countered_by, games_left,
+expires_after_week, review, can: {accept, decline, counter, cancel, approve, veto}, needs: {drops_needed, over_by, must_drop_positions, team_id}, closed_reason, closed_text}`.
+`incoming`, `outgoing` and `recent` hold only offers the viewer is in; `waiting` the trades waiting for review that the viewer is in (the commissioner sees every one);
+`league` every trade the league agreed (waiting or done), the same facts the change log tells. An open offer is never shown to anyone else, the commissioner included.
+
+**Notifications.** The Sim leagues have no notification path (the notification center, `game_notifications.py`, is derived from a single-player game's own state), so nothing is pushed.
+A friend league's `GET /leagues/{id}` gains `trades: {incoming, outgoing, waiting, deadline, review}` (only for a friend league, only when `SIM_FRIEND_SHARED_ENABLED` is on and the
+trades table exists): offers to answer, offers out, and trades waiting for review that the viewer is in (the commissioner: every one). A page can badge from that and fetch the centre.
+
+**Ops.** The league timer plays a week after approving the trades that wait for review, in the same write; on every pass it also settles trade rows (`trades_settled` in its output, with
+the friend flag on). Account deletion: `from_user` / `to_user` are `on delete set null`, so a deleted account's open offers can never be applied (their seat is gone) and accepted trades stay.
 
 ## Daily Season (`SIM_DAILY_ENABLED`, default off; `docs/supabase_sim_daily.sql`)
 

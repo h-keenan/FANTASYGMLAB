@@ -29,6 +29,7 @@ SNAPSHOTS = "sim_league_snapshots"
 REPORTS = "sim_league_name_reports"
 ALL_TABLES = (LEAGUES, MEMBERS, EVENTS, TICKS, CHECKPOINTS, SNAPSHOTS, REPORTS)
 CHANGES = "sim_league_changes"  # friend leagues only (friend_league.py): deliberately not in ALL_TABLES, so a missing one never stops a ranked tick
+TRADES = "sim_league_trades"  # trades between people in friend leagues (friend_trades.py): not in ALL_TABLES for the same reason as CHANGES
 GONE = ("left", "removed")  # member statuses that no longer count as being in the league
 RESULTS = "sim_rank_results"
 PROFILES = "sim_rank_profiles"
@@ -82,11 +83,13 @@ def _match(row_value: Any, expr: Any) -> bool:
 
 
 class InMemoryLeagueBackend:
-    """Test/dev backend with the contract of ``ServiceRoleLeagueBackend``. ``missing`` names tables that do not exist."""
+    """Test/dev backend with the contract of ``ServiceRoleLeagueBackend``. ``missing`` names tables that do not exist. The trades table
+    (docs/supabase_sim_trades.sql, applied by hand after everything else) does not exist unless ``trades=True``, like a database that has not
+    had that file applied: a test that does not ask for trades plays a friend league exactly as it was before trades between people."""
 
     KEYS = {LEAGUES: ("id",), MEMBERS: ("league_id", "user_id"), EVENTS: ("league_id", "seq"), TICKS: ("league_id", "tick_no"),
             CHECKPOINTS: ("league_id", "week"), SNAPSHOTS: ("league_id",),
-            REPORTS: ("league_id", "reporter_id", "tid"), CHANGES: ("league_id", "seq"),
+            REPORTS: ("league_id", "reporter_id", "tid"), CHANGES: ("league_id", "seq"), TRADES: ("id",),
             RESULTS: ("kind", "source_key", "user_id"), PROFILES: ("user_id",)}
     UNIQUE = {LEAGUES: (("slot_key",),), EVENTS: (("league_id", "command_id"),), PROFILES: (("public_id",),)}
     # ``create unique index ... where tid is not null and status = 'active'`` (docs/supabase_sim_commissioner.sql): a seat has one ACTIVE
@@ -96,9 +99,9 @@ class InMemoryLeagueBackend:
     DEFAULTS = {LEAGUES: {"host_rev": 0, "extended_hours": 0, "paused_at": None, "pause_remaining_s": None, "pause_used_s": 0, "game_time": None, "open_seats": [], "rules": None}}
     AUTO_ID = (RESULTS,)  # ``id bigint generated always as identity`` in the SQL
 
-    def __init__(self, *, missing: Sequence[str] = (), fail: bool = False) -> None:
+    def __init__(self, *, missing: Sequence[str] = (), fail: bool = False, trades: bool = False) -> None:
         self.tables: dict[str, list[dict[str, Any]]] = {}
-        self.missing = set(missing)
+        self.missing = set(missing) | (set() if trades else {TRADES})
         self.fail = fail
         self._lock = threading.RLock()
         self._ids: dict[str, int] = {}
@@ -531,6 +534,6 @@ class LeagueStore:
 
 __all__ = [
     "LeagueStore", "InMemoryLeagueBackend", "ServiceRoleLeagueBackend", "iso", "parse_time", "EPOCH", "NOT_READY", "ALL_TABLES",
-    "LEAGUES", "MEMBERS", "EVENTS", "TICKS", "CHECKPOINTS", "SNAPSHOTS", "REPORTS", "CHANGES", "GONE",
+    "LEAGUES", "MEMBERS", "EVENTS", "TICKS", "CHECKPOINTS", "SNAPSHOTS", "REPORTS", "CHANGES", "TRADES", "GONE",
     "RESULTS", "PROFILES", "RANK_TABLES",
 ]
