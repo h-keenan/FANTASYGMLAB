@@ -807,7 +807,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
       <SimOpenersProvider ctx={ctx}>
         <HoldWhileClosing>{simToOpen ? <SimToSheet ctx={ctx} onClose={() => setSimToOpen(false)} onRun={runSimTo} /> : null}</HoldWhileClosing>
         {simToBusy ? (
-          <View style={styles.simToBusy} accessibilityLiveRegion="polite" testID="sim-to-progress">
+          <View style={[styles.simToBusy, { bottom: (hasStack ? stackHeight : orbClearance) + spacing.sm }]} accessibilityLiveRegion="polite" testID="sim-to-progress">
             <ActivityIndicator size="small" />
             <AppText style={styles.muted}>{simToProgressLabel(simToBusy)}</AppText>
           </View>
@@ -1396,6 +1396,6 @@ function createStyles(colors: ThemeColors) {
     bodyStrong: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     muted: { fontSize: FS.label, lineHeight: 18, color: colors.textTertiary },
     link: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
-    simToBusy: { position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: 140, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.backgroundElevated, zIndex: 20 },
+    simToBusy: { position: 'absolute', left: spacing.lg, right: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.backgroundElevated, zIndex: 20 },
   });
 }

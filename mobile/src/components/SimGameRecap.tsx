@@ -360,7 +360,7 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
           {view.standings.map((row, i) => (
             <AccentCard key={row.team_id} accent={row.is_you ? colors.accent : simToneColor(simPlayoffOutcomeTone(row.playoff_result), colors)} compact>
               <View style={common.row}>
-                <AppText style={[common.body, common.grow]} numberOfLines={1}>
+                <AppText style={[common.body, common.grow]}>
                   {i + 1}. {row.name}
                   {row.is_you ? ' (you)' : ''}
                 </AppText>
