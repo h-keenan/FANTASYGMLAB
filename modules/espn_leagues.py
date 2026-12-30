@@ -585,8 +585,9 @@ class RequestLogin:
     the (cached) user + credential lookup only if a league turns out to be
     private. Returns ``(user_id, credentials)`` or None."""
 
-    def __init__(self, resolver: Callable[[], tuple[str, Any] | None]):
+    def __init__(self, resolver: Callable[[], tuple[str, Any] | None], forget: Callable[[], Any] | None = None):
         self._resolver = resolver
+        self._forget = forget
         self._done = False
         self._value: tuple[str, Any] | None = None
         # Per league key, a login problem seen while reading it in this request only (never shared across users).
@@ -600,6 +601,13 @@ class RequestLogin:
                 self._value = None
             self._done = True
         return self._value
+
+    def note_refused(self, league_key: str, reason: str) -> None:
+        """ESPN refused the saved login. Drop the remembered one too, so a new login works on the very next request."""
+
+        self.failures[league_key] = reason
+        if self._forget:
+            self._forget()
 
 
 _REQUEST_LOGIN: contextvars.ContextVar[RequestLogin | None] = contextvars.ContextVar(
@@ -737,7 +745,7 @@ def get_league_snapshot(league_key: str, *, refresh: bool = False) -> dict[str, 
                 snapshot = load_league_snapshot(league_key, credentials)
             except ESPNLeagueError as exc:
                 if exc.reason == "espn_login_rejected" and login:
-                    login.failures[league_key] = "espn_login_rejected"
+                    login.note_refused(league_key, "espn_login_rejected")
                 return _stale_espn_or_none(key, entry, exc)
             _SNAPSHOT_CACHE[key] = (time.time(), snapshot)
             return snapshot

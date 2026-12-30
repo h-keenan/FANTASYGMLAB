@@ -573,8 +573,10 @@ class RequestLogin:
     (an outage is not a login problem). ``failures`` notes, per league key, a login problem seen while reading it
     during this request only, so it can never reach another user."""
 
-    def __init__(self, resolver: Callable[[], tuple[str, str] | None], reason: Callable[[], str | None] | None = None):
+    def __init__(self, resolver: Callable[[], tuple[str, str] | None], reason: Callable[[], str | None] | None = None,
+                 forget: Callable[[], Any] | None = None):
         self._resolver = resolver
+        self._forget = forget
         self._reason = reason
         self._done = False
         self._value: tuple[str, str] | None = None
@@ -588,6 +590,13 @@ class RequestLogin:
                 self._value = None
             self._done = True
         return self._value
+
+    def note_refused(self, league_key: str, reason: str) -> None:
+        """The platform refused the saved login. Drop the remembered one too, so a new login works on the very next request."""
+
+        self.failures[league_key] = reason
+        if self._forget:
+            self._forget()
 
     def note_missing(self, league_key: str) -> None:
         """No login for this read. Only "never connected / refused" is a login problem; an outage is not."""
@@ -649,7 +658,7 @@ def get_league_snapshot(league_key: str, *, refresh: bool = False) -> dict[str, 
             return load_league_snapshot(league_key, access_token, owner_user_id=user_id)
         except ExternalLeagueError as exc:
             if exc.reason == "reconnect_needed" and login:
-                login.failures[league_key] = "reconnect_needed"  # Yahoo refused the token
+                login.note_refused(league_key, "reconnect_needed")
             raise
 
     return _cache.get(_user_key(league_key, user_id), load, refresh=refresh)

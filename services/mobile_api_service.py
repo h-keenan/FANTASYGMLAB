@@ -1217,6 +1217,15 @@ def require_user(
     return normalized
 
 
+# "No login" is only worth remembering for the burst of requests one page fires. Each worker process keeps its own memo, so a longer
+# one would keep telling someone who just reconnected to reconnect again.
+_NO_LOGIN_MEMO_SECONDS = 5.0
+
+
+def _login_memo_fresh(cached: tuple[float, Any] | None, seconds: float) -> bool:
+    return bool(cached) and time.time() - cached[0] < (seconds if cached[1] else _NO_LOGIN_MEMO_SECONDS)
+
+
 _ESPN_LOGIN_MEMO: dict[str, tuple[float, tuple[str, Any] | None]] = {}
 _ESPN_LOGIN_MEMO_SECONDS = 120.0
 
@@ -1228,7 +1237,7 @@ def _resolve_espn_login(token: str) -> tuple[str, Any] | None:
 
     memo_key = hashlib.sha256(token.encode("utf-8")).hexdigest()
     cached = _ESPN_LOGIN_MEMO.get(memo_key)
-    if cached and time.time() - cached[0] < _ESPN_LOGIN_MEMO_SECONDS:
+    if _login_memo_fresh(cached, _ESPN_LOGIN_MEMO_SECONDS):
         return cached[1]
     config = auth_supabase.get_supabase_config()
     found: tuple[str, Any] | None = None
@@ -1260,7 +1269,10 @@ async def _bind_espn_login(authorization: str | None = Header(default=None)) -> 
     if scheme.lower() != "bearer" or not token.strip():
         return
     clean = token.strip()
-    espn_leagues.bind_request_login(espn_leagues.RequestLogin(lambda: _resolve_espn_login(clean)))
+    memo_key = hashlib.sha256(clean.encode("utf-8")).hexdigest()
+    espn_leagues.bind_request_login(
+        espn_leagues.RequestLogin(lambda: _resolve_espn_login(clean), forget=lambda: _ESPN_LOGIN_MEMO.pop(memo_key, None))
+    )
 
 
 app.router.dependencies.append(Depends(_bind_espn_login))
@@ -1279,7 +1291,7 @@ def _resolve_yahoo_login(token: str) -> tuple[str, str] | None:
 
     memo_key = hashlib.sha256(token.encode("utf-8")).hexdigest()
     cached = _YAHOO_LOGIN_MEMO.get(memo_key)
-    if cached and time.time() - cached[0] < _YAHOO_LOGIN_MEMO_SECONDS:
+    if _login_memo_fresh(cached, _YAHOO_LOGIN_MEMO_SECONDS):
         return cached[1]
     config = auth_supabase.get_supabase_config()
     found: tuple[str, str] | None = None
@@ -1312,7 +1324,11 @@ async def _bind_yahoo_login(authorization: str | None = Header(default=None)) ->
     clean = token.strip()
     memo_key = hashlib.sha256(clean.encode("utf-8")).hexdigest()
     yahoo_leagues.bind_request_login(
-        yahoo_leagues.RequestLogin(lambda: _resolve_yahoo_login(clean), reason=lambda: _YAHOO_LOGIN_REASON.get(memo_key))
+        yahoo_leagues.RequestLogin(
+            lambda: _resolve_yahoo_login(clean),
+            reason=lambda: _YAHOO_LOGIN_REASON.get(memo_key),
+            forget=lambda: _YAHOO_LOGIN_MEMO.pop(memo_key, None),
+        )
     )
 
 

@@ -195,3 +195,40 @@ def test_espn_login_state_never_leaks_to_another_user(api):
     assert api.client.get(f"/v1/leagues/{ESPN_KEY}", headers=_auth("token-a")).status_code == 409
     # No bearer token on the next request: nothing is bound, so nothing is reported from the earlier one.
     assert api.client.get(f"/v1/leagues/{ESPN_KEY}").status_code == 404
+
+
+# --- A new login takes effect right away (each worker process remembers logins on its own) ------
+
+
+def test_no_login_is_only_remembered_for_one_page_load(api):
+    fresh = api.svc._login_memo_fresh
+    now = api.svc.time.time()
+    assert fresh((now - 1, None), 60) and not fresh((now - 6, None), 60)
+    assert fresh((now - 30, ("user", "login")), 60) and not fresh((now - 61, ("user", "login")), 60)
+    assert not fresh(None, 60)
+
+
+def test_a_refused_yahoo_login_is_forgotten_so_reconnecting_works_at_once(api):
+    tokens = iter([("old", ""), ("new", "")])
+    api.mp.setattr(yahoo_connect, "get_access_token", lambda *a, **k: next(tokens))
+    used = []
+
+    def read(path, token):
+        used.append(token)
+        raise ExternalLeagueError("reconnect_needed" if token == "old" else "league_not_found", "no")
+
+    api.mp.setattr(yahoo_leagues, "fetch_provider", read)
+    assert api.client.get(f"/v1/leagues/{YAHOO_KEY}", headers=_auth()).status_code == 409
+    assert api.client.get(f"/v1/leagues/{YAHOO_KEY}", headers=_auth()).status_code == 404
+    assert used == ["old", "new"]
+
+
+def test_a_refused_espn_login_is_forgotten_so_a_new_one_is_read(api):
+    calls: list[dict] = []
+    logins = []
+    creds = espn_credentials.normalize("AEB" + "x" * 60 + "%2Fabc", "{12345678-ABCD-4EF0-9876-0123456789AB}")
+    api.mp.setattr(espn_leagues, "league_factory_provider", lambda: _private_factory(calls))
+    api.mp.setattr(espn_credentials, "load", lambda *a, **k: logins.append(1) or creds)
+    for _ in range(2):
+        assert api.client.get(f"/v1/leagues/{ESPN_KEY}", headers=_auth()).json()["reason"] == "espn_login_rejected"
+    assert len(logins) == 2
