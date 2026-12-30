@@ -2,7 +2,6 @@ import { newsRouteParams } from '../lib/newsLinks';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { useKeyboardHeight } from '../lib/useKeyboardHeight';
 import { closeOverlaysThen } from '../lib/afterOverlays';
-import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import PressableScale from './PressableScale';
 import {
@@ -27,7 +26,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { StackActions } from '@react-navigation/routers';
-import { useIsRestoring, useQuery } from '@tanstack/react-query';
+import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import AnimatedCard from './AnimatedCard';
 import IconCircle from './IconCircle';
@@ -37,7 +36,7 @@ import { SheetModal, SheetScrollProvider, SheetScrollView, useSheetDismissGestur
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { currentLeagueContext, navigationRef, switchLeagueKeepingScreen } from '../navigation/navigationRef';
 import { alertReadSync, currentAlertReadUserId } from '../lib/alertReads';
-import { api, type RankedPlayer } from '../lib/api';
+import { api, type DashboardResponse, type RankedPlayer } from '../lib/api';
 import { getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { accentColor } from '../lib/destinationAccent';
@@ -48,14 +47,14 @@ import { NAV_SHEET_NO_LEAGUE_NOTE, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMa
 import { HOME_SUBTITLE, navPage, navPagesIn, type NavCatalogPage } from '../lib/navCatalog';
 import { ROUTE_BY_PAGE, searchOrbDestinations, type OrbSearchHit } from '../lib/orbTabs';
 import { getSeenTradeIdeaCount } from '../lib/tradeHubSeen';
+import { dashboardTradeIdeaCount, tradeIdeaDot } from '../lib/tradeIdeaDot';
+import { useSavedLeagues, type SavedLeagueRow } from '../lib/useSavedLeagues';
 import { showProMarkers } from '../lib/plan';
 import { PRO, getEntitlementTier, isAtLeast } from '../lib/revenuecat';
 import { openStoreSubscriptionSettings } from '../lib/storeSubscriptions';
 
 import { PLAYER_SEARCH_MAX_RESULTS, PLAYER_SEARCH_MIN_CHARS, useLeaguePlayerSearchState } from '../lib/leaguePlayerSearch';
 import { OPEN_ORB_MENU_EVENT, OPEN_ORB_SEARCH_EVENT, type OrbMenuRow } from '../lib/orbEvents';
-import { maskShowcaseFields } from '../lib/showcaseMode';
-import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { isFounderSession } from '../lib/founderAnalytics';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -201,12 +200,6 @@ function navGroups(colors: ThemeColors, leagueName: string | null, storeSubscrib
     general: generalDestinations(colors),
     account: accountDestinations(colors, storeSubscriber, founder),
   });
-}
-
-interface SavedLeagueRow {
-  id: string;
-  league_id: string;
-  league_name: string;
 }
 
 const CLOSE_MS = 260;
@@ -429,9 +422,6 @@ export default function GmOrb() {
   const windowHeight = useWindowDimensions().height;
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [savedLeagues, setSavedLeagues] = useState<SavedLeagueRow[]>([]);
-  const [unreadAlertCount, setUnreadAlertCount] = useState(0);
-  const [tradeHubHasNew, setTradeHubHasNew] = useState(false);
   const [storeSubscriber, setStoreSubscriber] = useState(false);
   // UX gate only; GET /v1/founder/analytics enforces founder_ops server-side.
   const founder = isFounderSession(useAuth().session);
@@ -529,78 +519,44 @@ export default function GmOrb() {
     };
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    readSavedLeagues((withArchivedAt) =>
-      supabase.from('saved_leagues').select(savedLeagueColumns('id, league_id, league_name', withArchivedAt)),
-    ).then(({ data }) => {
-        // Straight from Supabase, so authorizedRequest's showcase masking
-        // never sees these — mask the league switcher's names here too.
-        if (!cancelled && data) setSavedLeagues(maskShowcaseFields(data as SavedLeagueRow[]));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
+  // The orb menu opens on what is already known: the saved leagues are one shared read (lib/useSavedLeagues.ts, re-read only when a
+  // minute old), the unread count is a cached read of the newest alerts (same freshness), and the Trade Hub dot is worked out from
+  // the Today read already in the cache, so opening the menu starts no heavy read (it used to fire the trade-idea read every time).
+  const { leagues: savedLeagues } = useSavedLeagues({ enabled: open });
+  const alertsLeagueId = league?.leagueId ?? '';
+  const alertsQuery = useQuery({
+    queryKey: queryKeys.orbAlerts(alertsLeagueId),
+    queryFn: async () => {
+      const result = await api.getLeagueAlerts(alertsLeagueId, 12);
+      // Same read state the Today Alerts section shows: server (cross-device) plus reads tapped on this phone that haven't synced yet.
+      const userId = await currentAlertReadUserId();
+      return (await alertReadSync.overlayPending(userId, alertsLeagueId, result.items)).filter((item) => !item.read).length;
+    },
+    enabled: !isRestoring && open && Boolean(alertsLeagueId) && !isEspnLeagueId(alertsLeagueId),
+    staleTime: 60 * 1000,
+  });
+  const unreadAlertCount = alertsQuery.data ?? 0;
 
-  useEffect(() => {
-    if (!open || !league || isEspnLeagueId(league.leagueId)) {
-      setUnreadAlertCount(0);
-      return;
-    }
-    let cancelled = false;
-    const leagueId = league.leagueId;
-    api
-      .getLeagueAlerts(leagueId, 12)
-      // Same read state the Today Alerts section shows: server (cross-device)
-      // plus reads tapped on this phone that haven't synced yet.
-      .then(async (result) => {
-        const userId = await currentAlertReadUserId();
-        return alertReadSync.overlayPending(userId, leagueId, result.items);
-      })
-      .then((items) => {
-        if (!cancelled) setUnreadAlertCount(items.filter((item) => !item.read).length);
-      })
-      .catch(() => {
-        if (!cancelled) setUnreadAlertCount(0);
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `league` is a
-    // fresh object literal from currentLeagueContext() every render (not
-    // memoized); depending on it directly would refetch every render while
-    // the sheet is open. leagueId is the only part that actually matters.
-  }, [open, league?.leagueId]);
-
-  // Same glyph idea as Recap's, for Trade Hub: no server-side "new idea"
-  // concept exists (see lib/tradeHubSeen.ts), so this is just "does the
-  // live idea count exceed what this device last actually viewed on the
-  // Trade Hub screen."
+  // Trade Hub glyph: no server-side "new idea" concept exists (see lib/tradeHubSeen.ts), so this is "does the live idea count (the
+  // Today read in the cache, lib/tradeIdeaDot.ts) exceed what this device last actually viewed on the Trade Hub screen". No cached
+  // Today read means no glyph, never a read made just to light it.
+  const queryClient = useQueryClient();
+  const [tradeHubHasNew, setTradeHubHasNew] = useState(false);
   useEffect(() => {
     if (!open || !league || !orbLensReady || isEspnLeagueId(league.leagueId)) {
       setTradeHubHasNew(false);
       return;
     }
     let cancelled = false;
-    (async () => {
-      try {
-        const [ideas, seenCount] = await Promise.all([
-          api.getTradeHubIdeas(league.leagueId, 'auto', 0, orbLens),
-          getSeenTradeIdeaCount(league.leagueId),
-        ]);
-        if (!cancelled) setTradeHubHasNew(ideas.ideas.length > seenCount);
-      } catch {
-        if (!cancelled) setTradeHubHasNew(false);
-      }
-    })();
+    const live = dashboardTradeIdeaCount(queryClient.getQueryData<DashboardResponse>(queryKeys.dashboard(league.leagueId, orbLens)));
+    void getSeenTradeIdeaCount(league.leagueId).then((seen) => {
+      if (!cancelled) setTradeHubHasNew(tradeIdeaDot(live, seen));
+    });
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- same reasoning
-    // as the alert-count effect above: `league` is a fresh object literal
-    // every render, only leagueId actually matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `league` is a fresh object literal from currentLeagueContext()
+    // every render (not memoized); only leagueId actually matters.
   }, [open, league?.leagueId, orbLens, orbLensReady]);
 
   const searchInputRef = useRef<TextInput>(null);

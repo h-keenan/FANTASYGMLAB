@@ -57,6 +57,7 @@ import { clearLastLeague, getLastLeague, setLastLeague } from '../lib/lastLeague
 import { prefetchLastLeagueDashboard } from '../lib/dashboardLoad';
 import { readStoredLens } from '../lib/lensStore';
 import { queryClient } from '../lib/queryClient';
+import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
 import { queryKeys } from '../lib/queryKeys';
 import { groupLeagueOptionsBySeason } from '../lib/leagueSeasonGroups';
 import TeamAvatar from '../components/TeamAvatar';
@@ -266,6 +267,7 @@ export default function HomeScreen({ navigation, route }: Props) {
           league.id === renamingLeague.id ? { ...league, league_name: trimmed } : league,
         ),
       );
+      invalidateSavedLeagues();
       setRenamingLeague(null);
     } catch {
       notify.alert('Could not rename league', 'Please try again in a moment.');
@@ -282,6 +284,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     setLeaguesError(null);
     liveLanded.current = true;
     setGlanceReloadToken((token) => token + 1);
+    invalidateSavedLeagues();
 
     const [meResult, leaguesResult] = await Promise.allSettled([
       // Same cache entry the GM orb and PRO tags read (queryKeys.mePlan), so /me
@@ -401,6 +404,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     setLeagues((prev) => (prev ?? []).filter((league) => league.league_id !== leagueId));
     if (moved) setArchivedLeagues((prev) => [...prev, moved]);
     setGlanceReloadToken((token) => token + 1);
+    invalidateSavedLeagues();
     void getLastLeague().then((last) => (last?.leagueId === leagueId ? clearLastLeague() : undefined));
     showArchivedToast(leagueId);
     return { ok: true };

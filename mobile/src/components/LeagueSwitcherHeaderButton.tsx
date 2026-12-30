@@ -1,5 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
+import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
@@ -9,8 +8,7 @@ import { StackActions } from '@react-navigation/routers';
 
 import { navigationRef, switchLeagueKeepingScreen } from '../navigation/navigationRef';
 import { setLastLeague } from '../lib/lastLeague';
-import { maskShowcaseFields } from '../lib/showcaseMode';
-import { supabase } from '../lib/supabase';
+import { useSavedLeagues, type SavedLeagueRow } from '../lib/useSavedLeagues';
 import { filterLeagues, SWITCHER_SEARCH_FROM } from '../lib/appHeader';
 import { switcherGroups } from '../lib/switcherGroups';
 import LeagueCrest from './LeagueCrest';
@@ -24,12 +22,6 @@ import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissSheet';
 import { useKeyboardHeight } from '../lib/useKeyboardHeight';
 import { closeOverlaysThen } from '../lib/afterOverlays';
-
-interface SavedLeagueRow {
-  id: string;
-  league_id: string;
-  league_name: string;
-}
 
 /**
  * coridian_: "the league switcher should be built into the header as well" —
@@ -64,30 +56,11 @@ export function LeagueSwitcher({
     if (controlled && !next) controlled.onClose();
     else setOpenLocal(next);
   };
-  const [savedLeagues, setSavedLeagues] = useState<SavedLeagueRow[]>([]);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  // One shared read for every tab's switcher and the orb menu (lib/useSavedLeagues.ts).
+  const { leagues: savedLeagues, failed, refetch: refetchLeagues } = useSavedLeagues();
   const [query, setQuery] = useState('');
   const keyboardHeight = useKeyboardHeight(open);
   const windowHeight = useWindowDimensions().height;
-
-  useEffect(() => {
-    let cancelled = false;
-    readSavedLeagues((withArchivedAt) =>
-      supabase.from('saved_leagues').select(savedLeagueColumns('id, league_id, league_name', withArchivedAt)),
-    ).then(({ data, error }) => {
-        if (cancelled) return;
-        if (error) {
-          setFailed(true);
-          return;
-        }
-        setFailed(false);
-        if (data) setSavedLeagues(maskShowcaseFields(data as SavedLeagueRow[]));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
 
   if (!controlled && savedLeagues.length < 1 && !failed) return null;
   // UI pass 7 (web twin: LeagueSwitcherSheet): the current league first, search from 6 leagues, names wrap (never ellipsized).
@@ -128,7 +101,7 @@ export function LeagueSwitcher({
               />
             ) : null}
             {failed ? (
-              <ErrorState compact title="Your other leagues didn't load" onRetry={() => setAttempt((n) => n + 1)} />
+              <ErrorState compact title="Your other leagues didn't load" onRetry={() => void refetchLeagues()} />
             ) : null}
             <SheetScrollView style={styles.list} keyboardShouldPersistTaps="handled">
               <GlassCard padding="none">

@@ -34,6 +34,7 @@ import LeagueCrest from '../components/LeagueCrest';
 import TeamAvatar from '../components/TeamAvatar';
 import { basketballData } from '../lib/basketball';
 import { BB_COPY } from '../lib/basketballView';
+import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
 import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategory } from '../lib/api';
 import LeagueTypeControl from '../components/LeagueTypeControl';
 import { planOf } from '../lib/plan';
@@ -297,6 +298,7 @@ export default function MoreScreen({ navigation, route }: Props) {
               const result = await api.removeSavedLeague(league.league_id);
               if (result.ok) {
                 setSavedLeagues((prev) => prev.filter((row) => row.league_id !== league.league_id));
+                invalidateSavedLeagues();
                 // A removed league must not stay the one the app reopens on (Home does the same when it archives one).
                 void getLastLeague().then((last) => (last?.leagueId === league.league_id ? clearLastLeague() : undefined));
               } else {
