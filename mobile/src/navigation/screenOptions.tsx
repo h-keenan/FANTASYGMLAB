@@ -81,6 +81,10 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
       return { title: 'League' };
     case 'SimDailyBoard':
       return { title: 'Daily leaderboard' };
+    case 'SimGauntlet':
+      return { title: 'The Gauntlet' };
+    case 'SimGauntletNight':
+      return { title: 'Knockout night' };
     case 'SimLeaderboard':
       return { title: 'Leaderboard' };
     case 'SimProfile':

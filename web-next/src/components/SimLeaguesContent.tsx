@@ -12,6 +12,7 @@ import { SectionHeading } from "@/components/SectionHeading";
 import { SkeletonCard } from "@/components/Skeleton";
 import { AiSeatMark, LeagueStandings, ReportNameSheet, TwistLine, muted } from "@/components/SimLeagueParts";
 import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
+import { SimGauntletCard } from "@/components/SimGauntlet";
 import { SimRankCard, SeasonResult } from "@/components/SimLeagueRanks";
 import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner, FriendTradesRow } from "@/components/SimFriendLeagueParts";
 import { ReactionRow, useReactions } from "@/components/SimReactions";
@@ -70,6 +71,7 @@ import {
   leagueScreen,
   lineupStatusLine,
   mixLine,
+  poolAdvanceCount,
   seatsLine,
   signupClosed,
   standingsNote,
@@ -79,6 +81,7 @@ import {
   type LeagueLobbyResponse,
   type LeagueSummary,
 } from "@/lib/simLeagues";
+import { GAUNTLET_PATH, GAUNTLET_TITLE, isGauntletPool, poolChipLines, poolTonightTitle } from "@/lib/simGauntlet";
 import type { LeagueResult } from "@/lib/simLeagueRanks";
 import type { TradeCounters } from "@/lib/simFriendTrades";
 
@@ -149,6 +152,7 @@ export function SimLeaguesHome() {
         main={
           <>
             <SimRankCard />
+            <SimGauntletCard />
             {week ? (
               <Surface variant="primary">
                 <div className="flex flex-col gap-3" data-testid="open-league">
@@ -402,6 +406,7 @@ function DayView({ id, day, friend, trades, reload }: { id: string; day: LeagueD
   const [reporting, setReporting] = useState(false);
   const closed = commandsClosed(day.league.commands_close_at, now);
   const mates = friend !== null || isFriendLeague(day.league);
+  const pool = isGauntletPool(day.league);
   const tonight = mates ? friendTonightText(day.tonight) : tonightText(day.tonight);
   const last = mates ? friendLastText(day.last_result) : lastNightText(day.last_result);
   const opp = day.tonight?.opponent ?? null;
@@ -422,7 +427,7 @@ function DayView({ id, day, friend, trades, reload }: { id: string; day: LeagueD
     <>
       <h1 className="text-xl font-extrabold">{day.league.name}</h1>
       <div className="flex flex-wrap gap-2" data-testid="day-chips">
-        {(mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? "accent" : "neutral"} />)}
+        {(pool ? poolChipLines(day) : mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? "accent" : "neutral"} />)}
       </div>
       <TwistLine twist={day.league.twist} tagged />
       <DeskColumns
@@ -433,7 +438,7 @@ function DayView({ id, day, friend, trades, reload }: { id: string; day: LeagueD
             <Surface variant="primary">
               <div className="flex flex-col gap-3" data-testid="tonight-card">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-label font-semibold" style={muted}>{mates ? friendThisWeekTitle(day.league) : `Tonight, day ${day.league.day}`}</span>
+                  <span className="text-label font-semibold" style={muted}>{pool ? poolTonightTitle(day) : mates ? friendThisWeekTitle(day.league) : `Tonight, day ${day.league.day}`}</span>
                   {day.tonight?.kind === "game" && day.league.next_due_at ? <Tag label={gameTimeLabel(day.league.next_due_at, now)} tone="accent" /> : null}
                 </div>
                 {day.tonight?.kind === "game" && opp ? (
@@ -481,8 +486,12 @@ function DayView({ id, day, friend, trades, reload }: { id: string; day: LeagueD
         side={
           <>
             {friend ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} /> : null}
-            <SectionHeading note={standingsNote(day)}>Standings</SectionHeading>
-            <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
+            {pool ? (
+              <ButtonLink href={GAUNTLET_PATH} variant="secondary" fullWidth>{GAUNTLET_TITLE}</ButtonLink>
+            ) : null}
+            <SectionHeading note={pool ? undefined : standingsNote(day)}>Standings</SectionHeading>
+            <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} advanceAfter={pool ? poolAdvanceCount(day.standings) : undefined} advanceLabel={pool ? standingsNote(day) : undefined} highlightYou={pool} />
+            {pool ? <p className="text-sm" style={muted}>Leave from The Gauntlet page. An AI GM takes your seat.</p> : null}
             {friend ? <FriendLeagueInfo friend={friend} leagueId={id} /> : null}
             {friend ? <FriendLeaveControl leagueId={id} onLeft={() => router.replace("/sim-leagues")} /> : null}
           </>
@@ -495,7 +504,8 @@ function DayView({ id, day, friend, trades, reload }: { id: string; day: LeagueD
 }
 
 function FinalView({ id, day, friend, trades, result, reload }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; result: LeagueResult | null | undefined; reload: () => void }) {
-  const mates = friend !== null || isFriendLeague(day.league);
+  const pool = isGauntletPool(day.league);
+  const mates = friend !== null || isFriendLeague(day.league) || pool;
   const [reporting, setReporting] = useState(false);
   const champ = day.standings.find((r) => r.team_id === day.league.champion_team_id) ?? null;
   return (
@@ -508,13 +518,13 @@ function FinalView({ id, day, friend, trades, result, reload }: { id: string; da
           {mates ? null : <SeasonResult result={result} teamName={day.you.team_name ?? "Your team"} />}
           <Surface variant="primary">
             <div className="flex flex-col items-center gap-3 text-center" data-testid="final-card">
-              <span className="text-label font-semibold" style={muted}>Season complete</span>
+              <span className="text-label font-semibold" style={muted}>{pool ? "Pool closed" : "Season complete"}</span>
               {champ ? <SimTeamIdentity name={champ.name} size="hero" stacked isYou={champ.is_you} /> : null}
-              <p className="text-lg font-bold">{championLine(day)}</p>
+              {pool ? null : <p className="text-lg font-bold">{championLine(day)}</p>}
               <p className="text-base" data-testid="your-finish">{finishLine(day)}</p>
               {day.you.name_hidden ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{LEAGUE_NAME_HIDDEN_NOTE}</p> : null}
-              {mates ? <p className="text-sm" style={muted}>{FRIEND_NOT_RANKED}</p> : null}
-              <ButtonLink href="/sim-leagues" variant="secondary" fullWidth>{mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE}</ButtonLink>
+              {mates && !pool ? <p className="text-sm" style={muted}>{FRIEND_NOT_RANKED}</p> : null}
+              <ButtonLink href={pool ? GAUNTLET_PATH : "/sim-leagues"} variant="secondary" fullWidth>{pool ? GAUNTLET_TITLE : mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE}</ButtonLink>
             </div>
           </Surface>
           {friend ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} /> : null}

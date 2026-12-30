@@ -119,6 +119,8 @@ describe("shellParent (back label)", () => {
       expect(shellParent("/sim-leagues/profile/abc", c)).toEqual({ label: "Leaderboard", href: "/sim-leagues/leaderboard" });
       expect(shellParent("/sim-daily/profile/abc", c)).toEqual({ label: "Leaderboard", href: "/sim-daily/leaderboard" });
       expect(shellParent("/sim-daily/leaderboard", c)).toEqual({ label: "Fantasy Sim", href: "/gm-game" });
+      expect(shellParent("/sim-gauntlet", c)).toEqual({ label: "Fantasy Sim", href: "/gm-game" });
+      expect(shellParent("/sim-gauntlet/night/2", c)).toEqual({ label: "The Gauntlet", href: "/sim-gauntlet" });
       expect(shellParent("/sim-lobby/x", c)).toEqual({ label: "Leagues", href: "/sim-lobby" });
     }
   });

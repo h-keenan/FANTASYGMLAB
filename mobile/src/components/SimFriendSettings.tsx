@@ -58,6 +58,7 @@ import {
   type RefMember,
 } from '../lib/simFriendRules';
 import { TRADES_DEADLINE_LABEL, TRADES_REVIEW_LABEL, deadlinePillLabel, reviewPillLabel } from '../lib/simFriendTrades';
+import { WAIVER_BUDGET_NOTE, WAIVER_LABEL, waiverDetail, waiverPillLabel, waiverStart, type WaiverMode } from '../lib/simFriendWaivers';
 import type { SimLobby } from '../lib/simLobby';
 import { spacing, type ThemeColors, FS } from '../theme';
 
@@ -238,11 +239,12 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
   const [order, setOrder] = useState(() => draftOrderStart(rules, refMembers));
   const [deadline, setDeadline] = useState<number | string>(rules?.trade_deadline?.current ?? '');
   const [review, setReview] = useState(rules?.trade_review?.current ?? '');
+  const [waiver, setWaiver] = useState(() => waiverStart(rules));
   const teamsChanged = teams !== lobby.teams;
   const deadlineNote = rules?.trade_deadline?.choices.find((c) => c.id === deadline)?.text ?? '';
   const reviewNote = rules?.trade_review?.choices.find((c) => c.id === review)?.text ?? '';
   const playoffNote = rules?.playoff_teams.choices.find((c) => c.id === playoff)?.text ?? '';
-  const body = { ...friendEditBody(options, lobby, values, teams, hours), ...rulesBody(rules, refMembers, { playoff, mode, order, deadline, review }, teamsChanged) };
+  const body = { ...friendEditBody(options, lobby, values, teams, hours), ...rulesBody(rules, refMembers, { playoff, mode, order, deadline, review, waiver }, teamsChanged) };
   const nothing = Object.keys(body).length === 0;
 
   const save = async () => {
@@ -306,6 +308,18 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
           <SetupField label={TRADES_REVIEW_LABEL}>
             <SegmentedTabBar<string> options={rules.trade_review.choices.map((c) => ({ key: c.id, label: reviewPillLabel(c.id) }))} active={review} onChange={setReview} />
             {reviewNote ? <AppText style={styles.body} testID="friend-note-trade_review">{reviewNote}</AppText> : null}
+          </SetupField>
+        ) : null}
+        {rules?.waiver?.editable ? (
+          <SetupField label={WAIVER_LABEL}>
+            <SegmentedTabBar<string> options={rules.waiver.choices.map((c) => ({ key: c.id, label: waiverPillLabel(c.id) }))} active={waiver.mode} onChange={(k) => setWaiver((cur) => ({ ...cur, mode: k as WaiverMode }))} />
+            <AppText style={styles.body} testID="friend-note-waiver">{waiverDetail(rules.waiver, waiver.mode)}</AppText>
+            {waiver.mode === 'bidding' ? (
+              <>
+                <SegmentedTabBar<string> options={rules.waiver.budgets.map((b) => ({ key: String(b), label: String(b) }))} active={String(waiver.budget)} onChange={(k) => setWaiver((cur) => ({ ...cur, budget: Number(k) }))} />
+                <AppText style={styles.body} testID="friend-note-waiver-budget">{WAIVER_BUDGET_NOTE}</AppText>
+              </>
+            ) : null}
           </SetupField>
         ) : null}
         <FriendSettingsFields options={options} values={values} errors={errors} onChange={(k, v) => setValues((cur) => ({ ...cur, [k]: v }))} />

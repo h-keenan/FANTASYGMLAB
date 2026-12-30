@@ -42,6 +42,7 @@ export default function SimHub({
   onPlayWithFriends,
   onRankedLeagues,
   dailySlot = null,
+  gauntletSlot = null,
   onOpen,
   onDelete,
   onStart,
@@ -63,6 +64,8 @@ export default function SimHub({
   onRankedLeagues?: () => void;
   /** The Daily Season card, drawn first on the page (it draws nothing when the feature is off). */
   dailySlot?: React.ReactNode;
+  /** The Gauntlet card, under the Daily Season (it draws nothing when the feature is off). */
+  gauntletSlot?: React.ReactNode;
   onOpen: (id: string) => void;
   onDelete: (id: string) => Promise<boolean>;
   onStart: (body: SimGameCreateBody) => void;
@@ -75,6 +78,7 @@ export default function SimHub({
   return (
     <>
       {dailySlot}
+      {gauntletSlot}
       {/* The page title is in the navigation bar, so it is not repeated here. One main button; friends is the quieter second one. */}
       <GlassCard primary style={styles.stack}>
         <View style={styles.tight}>

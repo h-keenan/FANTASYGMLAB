@@ -11,8 +11,8 @@ league timer running at the same moment cannot corrupt the league, move a game t
   (docs/supabase_sim_commissioner.sql), so two people racing for a seat cannot both get it.
 * every tool writes one plain line to the change log (``append_change``, its own ``kind``, ``payload.summary``) that all members can read.
 
-What the engine cannot do, and so is not here: waiver rules (the engine has one waiver mode, worst record first, with no budget and no choice). Scoring and lineup settings, the playoff field and
-the draft order are fixed at the draft: they are set in the lobby (modules/sim/friend_league.py) and listed here as locked. Trades between two people
+What the engine cannot change after the draft, and so is not a tool here: scoring and lineup settings, the playoff field, the draft order and the
+waiver rule are fixed at the draft: they are set in the lobby (modules/sim/friend_league.py) and listed here as locked. Trades between two people
 (modules/sim/friend_trades.py) have their own routes; their deadline and review are lobby rules too, and ``not_available`` lists trades only until
 ``docs/supabase_sim_trades.sql`` is applied.
 """
@@ -639,8 +639,6 @@ LOCKED = {
 NOT_AVAILABLE = {
     "trades": {"available": False, "reason": "not_available",
                "message": "Trades between people are not open yet, so there is no trade deadline or trade approval to set. Trades with AI GMs follow the league's fixed deadline."},
-    "waivers": {"available": False, "reason": "not_available",
-                "message": "Every shared league settles claims worst record first. That is the only waiver mode, so there is nothing to choose."},
 }
 
 

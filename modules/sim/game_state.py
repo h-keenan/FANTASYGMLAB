@@ -112,6 +112,10 @@ class GameState:
         # A team that is not here is an AI GM. Driven only by ``seat_join`` / ``seat_set`` / ``lock_in`` events. Empty (and out of the
         # digest) in every single-player game, so those save and replay exactly as before.
         self.seats: dict[str, dict[str, Any]] = {}
+        # Friend-league waiver rules (modules/sim/game_wire.py): the rolling order and/or each team's budget left. Driven only by the
+        # ``rolled`` / ``paid`` parts of ``waiver_result`` events, so it is derived from the log. Empty (and out of the digest) in every
+        # game that plays the default waiver order.
+        self.wire: dict[str, Any] = {}
 
     # --------------------------------------------------------------- views
 
@@ -202,6 +206,8 @@ class GameState:
             del raw[key]
         if not raw["seats"]:
             del raw["seats"]
+        if not raw["wire"]:
+            del raw["wire"]
         if raw["auto_manage"] is None:
             del raw["auto_manage"]
         for key in ("draft_clock", "auto_draft"):  # wall-clock stamp and a UI choice: never part of the fingerprint
@@ -424,7 +430,12 @@ def _waiver_result(state, snap, week, p):
                 if row[0] == slot:
                     row[1] = p["add"]
                     break
-        _tx(state, week, "waiver", team=tid, add=p["add"], drop=p.get("drop"), **({"why": p["why"]} if p.get("why") else {}))
+        if p.get("paid") is not None or p.get("rolled"):  # a league with its own waiver rule (game_wire); the default writes neither
+            from modules.sim import game_wire  # late: it reads the settings and the draft order
+
+            game_wire.apply(state, snap, p)
+        _tx(state, week, "waiver", team=tid, add=p["add"], drop=p.get("drop"), **({"why": p["why"]} if p.get("why") else {}),
+            **({"bid": p["paid"]} if p.get("paid") is not None else {}))
 
 
 def _cut(state, snap, week, p):

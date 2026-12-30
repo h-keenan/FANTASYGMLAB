@@ -27,8 +27,13 @@ export type LeagueLoad<T> = {
   error: string;
   /** A read that failed while data stays on screen. */
   refreshFailed: boolean;
+  /** Still on the first read, and this feature has never answered here: an entry card shows nothing yet, because it may be switched off. */
+  quiet: boolean;
   reload: () => void;
 };
+
+/** The reads that have answered since the app opened (switched off does not count), so an entry card only holds a loading place for a feature that is there. */
+const answered = new Set<string>();
 
 /**
  * One league read with the rules every league page shares (web twin: components/SimLeagueHooks.ts): the latest answer wins, it reads
@@ -64,12 +69,14 @@ export function useLeagueLoad<T extends { ok?: boolean; reason?: string }>(
         if (!current()) return;
         if (leaguesUnavailable(res)) {
           offRef.current = true;
+          answered.delete(key);
           setState('off');
           return;
         }
         dataRef.current = res;
         setData(res);
         setRefreshFailed(false);
+        answered.add(key);
         setState('ready');
         setTick((n) => n + 1);
       })
@@ -77,14 +84,16 @@ export function useLeagueLoad<T extends { ok?: boolean; reason?: string }>(
         if (!current()) return;
         if (isLeaguesOff(e)) {
           offRef.current = true;
+          answered.delete(key);
           setState('off');
         } else if (dataRef.current) setRefreshFailed(true);
         else {
           setError(simErrorText(e, failure));
+          answered.add(key);
           setState('error');
         }
       });
-  }, [gate, failure]);
+  }, [gate, failure, key]);
 
   // First read for this league, and again every time the screen is focused (back from the lineup, a sheet, another tab).
   useEffect(() => {
@@ -115,7 +124,7 @@ export function useLeagueLoad<T extends { ok?: boolean; reason?: string }>(
     run();
   }, [run, state]);
 
-  return { data, state, error, refreshFailed, reload };
+  return { data, state, error, refreshFailed, quiet: state === 'loading' && !answered.has(key), reload };
 }
 
 /** The clock for countdowns: re-renders every `ms` while the page is mounted. */

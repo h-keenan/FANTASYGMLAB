@@ -9,7 +9,9 @@ import { ErrorState } from "@/components/ErrorState";
 import { Input } from "@/components/Input";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SkeletonCard } from "@/components/Skeleton";
+import { SimBidField } from "@/components/SimBidField";
 import { LeaguePlayerRow, muted } from "@/components/SimLeagueParts";
+import { SimLeagueWaiverLog } from "@/components/SimLeagueWaiverLog";
 import { useLeagueCommand, useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
 import { Chip } from "@/components/ui/Chip";
 import { Sheet } from "@/components/ui/Sheet";
@@ -18,6 +20,7 @@ import { Tag } from "@/components/ui/Tag";
 import { api } from "@/lib/api";
 import { simErrorText } from "@/lib/simErrorText";
 import { useLatestGate } from "@/lib/useLatestGate";
+import { bidFrom, bidMax, wireLine } from "@/lib/simFriendWaivers";
 import {
   FA_POSITIONS,
   LEAGUES_NOT_OPEN,
@@ -56,6 +59,8 @@ export function SimLeaguePlayers({ id }: { id: string }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [target, setTarget] = useState<LeagueFreeAgent | null>(null);
   const [drop, setDrop] = useState<string | null>(null);
+  const [bidText, setBidText] = useState("0");
+  const [logVersion, setLogVersion] = useState(0);
   const week = home.data?.ok ? ((home.data.league as { week?: number } | undefined)?.week ?? null) : null;
 
   useEffect(() => {
@@ -109,15 +114,21 @@ export function SimLeaguePlayers({ id }: { id: string }) {
   const closed = commandsClosed((home.data?.ok ? (home.data.league as { commands_close_at?: string | null }).commands_close_at : null), now);
   const full = meta ? rosterFullNote(meta.roster) : null;
   const claimWeek = meta?.week ?? week ?? 1;
+  const wire = meta?.wire ?? null;
+  const standing = wireLine(wire);
+  const max = bidMax(wire);
+  const bid = max === null ? null : bidFrom(bidText, max).value;
+  const needBid = max !== null && bid === null;
 
   const claim = async () => {
-    if (!target) return;
-    const out = await cmd.run({ kind: "claim", add: target.id, drop }, claimWeek);
+    if (!target || needBid) return;
+    const out = await cmd.run({ kind: "claim", add: target.id, drop, ...(bid === null ? {} : { bid }) }, claimWeek);
     if (!out) return;
     if (out.kind === "done") {
       toast.say(claimedMessage(target.name, drop ? (meta?.roster.drop_candidates.find((p) => p.id === drop)?.name ?? null) : null), "success");
       setTarget(null);
       setDrop(null);
+      setLogVersion((n) => n + 1);
       void fetchPage(1, true);
     } else {
       toast.say(out.message, "error");
@@ -135,6 +146,7 @@ export function SimLeaguePlayers({ id }: { id: string }) {
     <main className="page-shell page-shell-desk flex flex-col gap-4">
       <h1 className="text-xl font-extrabold">Players</h1>
       {home.data?.ok ? <FriendPausedBanner league={home.data.league as { paused?: boolean }} friend={home.data.friend} /> : null}
+      {standing ? <p className="text-sm font-semibold" data-testid="league-wire">{standing}</p> : null}
       <Input value={text} type="search" placeholder="Search by name or team" aria-label="Search free agents" autoComplete="off" onChange={(e) => setText(e.target.value)} />
       <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Position">
         {FA_POSITIONS.map((p) => <Chip key={p.key || "all"} selected={pos === p.key} onPress={() => setPos(p.key)}>{p.label}</Chip>)}
@@ -155,7 +167,7 @@ export function SimLeaguePlayers({ id }: { id: string }) {
               <LeaguePlayerRow
                 key={p.id}
                 player={p}
-                trailing={p.claim_queued ? <Tag label="Claim in" tone="accent" /> : <Button size="sm" variant="secondary" disabled={closed || cmd.busy} aria-label={`Claim ${p.name}`} onClick={() => { setTarget(p); setDrop(null); }}>Claim</Button>}
+                trailing={p.claim_queued ? <Tag label="Claim in" tone="accent" /> : <Button size="sm" variant="secondary" disabled={closed || cmd.busy} aria-label={`Claim ${p.name}`} onClick={() => { setTarget(p); setDrop(null); setBidText("0"); }}>Claim</Button>}
               />
             ))}
           </Surface>
@@ -166,6 +178,7 @@ export function SimLeaguePlayers({ id }: { id: string }) {
           )}
         </>
       )}
+      {wire ? <SimLeagueWaiverLog id={id} version={logVersion} /> : null}
       <ButtonLink href={`/sim-leagues/${id}/lineup`} variant="secondary" fullWidth>Back to lineup</ButtonLink>
       <Sheet
         open={target !== null}
@@ -173,11 +186,12 @@ export function SimLeaguePlayers({ id }: { id: string }) {
         title={target ? `Claim ${target.name}` : "Claim"}
         description="Claims settle at game time. You can drop a player with the claim."
         size="sm"
-        footer={<Button fullWidth loading={cmd.busy} disabled={closed} disabledReason={closed ? CLOSED : undefined} onClick={claim}>{drop ? "Claim and drop" : "Claim"}</Button>}
+        footer={<Button fullWidth loading={cmd.busy} disabled={closed || needBid} disabledReason={closed ? CLOSED : needBid ? "Put in a bid first." : undefined} onClick={claim}>{drop ? "Claim and drop" : "Claim"}</Button>}
       >
         <div className="flex flex-col gap-3">
           {target ? <LeaguePlayerRow player={target} /> : null}
           {full ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{full}</p> : null}
+          {max !== null ? <SimBidField value={bidText} max={max} onChange={setBidText} /> : standing ? <p className="text-sm" style={muted}>{standing}</p> : null}
           <SectionHeading note="Optional">Drop a player</SectionHeading>
           <Surface padding="none">
             <button type="button" className="w-full p-3 text-left text-sm font-semibold" aria-pressed={drop === null} onClick={() => setDrop(null)}>{drop === null ? "Keep everyone (selected)" : "Keep everyone"}</button>

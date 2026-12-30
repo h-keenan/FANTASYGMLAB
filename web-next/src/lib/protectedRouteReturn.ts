@@ -132,7 +132,7 @@ export function consumeProtectedReturnPath(): string | null {
 }
 
 /** Pages a brand-new account (no leagues yet) can open as they are: an invite works without a league of your own. */
-const NEEDS_NO_LEAGUE = /^\/(join|sim-lobby|sim-leagues|sim-daily|friends)(\/|\?|#|$)/;
+const NEEDS_NO_LEAGUE = /^\/(join|sim-lobby|sim-leagues|sim-daily|sim-gauntlet|friends)(\/|\?|#|$)/;
 
 export function returnPathNeedsNoLeague(path: string | null | undefined): path is string {
   return typeof path === "string" && NEEDS_NO_LEAGUE.test(path);

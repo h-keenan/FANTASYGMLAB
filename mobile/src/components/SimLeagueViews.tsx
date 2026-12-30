@@ -19,12 +19,13 @@ import { SimTeamIdentity, SimTeamLogo } from './SimTeamIdentity';
 import Surface from './GlassCard';
 import Tag from './Tag';
 import { useNotice } from './NoticeToast';
-import { LeagueScroll, NotOpen, ReportReasonChips, TwistLine, useLeagueStyles } from './SimLeagueChrome';
+import { CutLine, LeagueScroll, NotOpen, ReportReasonChips, TwistLine, YouWash, useLeagueStyles } from './SimLeagueChrome';
 import { SeasonResult, SimRankCard } from './SimLeagueRankViews';
 import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner, FriendTradesRow } from './SimFriendLeagueParts';
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
 import { ReactionRow, useReactions } from './SimReactions';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { GAUNTLET_TITLE, isGauntletPool, poolChipLines, poolTonightTitle } from '../lib/simGauntlet';
 import { api } from '../lib/api';
 import { simErrorText } from '../lib/simErrorText';
 import {
@@ -79,6 +80,7 @@ import {
   lineupStatusLine,
   mixLine,
   playerStatusText,
+  poolAdvanceCount,
   recordText,
   seatsLine,
   signupClosed,
@@ -131,20 +133,27 @@ export function LeaguePlayerRow({ player, action, subtitle, onPress, divider }: 
   );
 }
 
-/** The table: rank, team logo and name, record. One quiet button under it reports another person's team name (never an AI team or yours). */
-export function LeagueStandings({ rows, onReport }: { rows: LeagueStanding[]; onReport?: () => void }) {
+/**
+ * The table: rank, team logo and name, record. One quiet button under it reports another person's team name (never an AI team or yours).
+ * A Gauntlet pool passes `advanceAfter` (a dashed "Top 2 advance" line under that rank) and `highlightYou`.
+ */
+export function LeagueStandings({ rows, onReport, advanceAfter, advanceLabel, highlightYou = false }: { rows: LeagueStanding[]; onReport?: () => void; advanceAfter?: number; advanceLabel?: string; highlightYou?: boolean }) {
   return (
     <>
     <Surface padding="none">
       {rows.map((row) => (
-        <ListRow
-          key={row.team_id}
-          avatar={<SimTeamLogo name={row.name} size="row" />}
-          title={`${row.rank}. ${row.name}`}
-          subtitle={row.is_you ? 'You' : undefined}
-          value={recordText(row)}
-          chevron={false}
-        />
+        <React.Fragment key={row.team_id}>
+          <YouWash on={highlightYou && row.is_you}>
+            <ListRow
+              avatar={<SimTeamLogo name={row.name} size="row" />}
+              title={`${row.rank}. ${row.name}`}
+              subtitle={row.is_you ? 'You' : undefined}
+              value={recordText(row)}
+              chevron={false}
+            />
+          </YouWash>
+          {advanceAfter && advanceLabel && row.rank === advanceAfter ? <CutLine label={advanceLabel} /> : null}
+        </React.Fragment>
       ))}
     </Surface>
     {onReport && rows.some(canReportRow) ? <Button label={REPORT_OPEN} size="sm" variant="ghost" onPress={onReport} /> : null}
@@ -213,7 +222,8 @@ export function ReportNameSheet({ leagueId, rows, open, onClose, onSent }: { lea
 
 // ---------------------------------------------------------------------------------------------------------- home
 
-export function SimLeaguesHomeView({ onOpen, onLeaderboard }: { onOpen: (id: string) => void; onLeaderboard: () => void }) {
+/** `gauntletSlot` is The Gauntlet's card (the screen passes it; it draws nothing when the feature is off). */
+export function SimLeaguesHomeView({ onOpen, onLeaderboard, gauntletSlot = null }: { onOpen: (id: string) => void; onLeaderboard: () => void; gauntletSlot?: React.ReactNode }) {
   const styles = useLeagueStyles();
   const now = useNow();
   const [name, setName] = useState('');
@@ -257,6 +267,7 @@ export function SimLeaguesHomeView({ onOpen, onLeaderboard }: { onOpen: (id: str
       <AppText style={styles.pageTitle} accessibilityRole="header">{LEAGUES_TITLE}</AppText>
       {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}
       <SimRankCard onOpen={onLeaderboard} />
+      {gauntletSlot}
       {week ? (
         <Surface primary>
           <View style={styles.stack} testID="open-league">
@@ -323,7 +334,7 @@ function LeagueList({ leagues, now, onOpen }: { leagues: LeagueSummary[]; now: n
 
 // ------------------------------------------------------------------------------------------------- one league
 
-export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLeague, onCommissioner, onTrades }: { id: string; onLeft: () => void; onLineup: () => void; onPlayers: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void; onTrades: () => void }) {
+export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLeague, onCommissioner, onTrades, onOpenGauntlet }: { id: string; onLeft: () => void; onLineup: () => void; onPlayers: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void; onTrades: () => void; onOpenGauntlet: () => void }) {
   const res = useLeagueLoad(
     useCallback(() => api.getLeagueHome(id), [id]),
     (d) => (d.league as { next_due_at?: string | null } | undefined)?.next_due_at ?? (d.league as { starts_at?: string | null } | undefined)?.starts_at ?? null,
@@ -351,7 +362,7 @@ export function SimLeagueDetailView({ id, onLeft, onLineup, onPlayers, onOpenLea
     return (
       <LeagueScroll onRefresh={res.reload}>
         {strip}
-        {screen === 'final' ? <FinalView id={id} day={day} friend={friend} trades={res.data.trades ?? null} result={res.data.result} reload={res.reload} onLeft={onLeft} onOpenLeague={onOpenLeague} onCommissioner={onCommissioner} onTrades={onTrades} /> : <DayView id={id} day={day} friend={friend} trades={res.data.trades ?? null} reload={res.reload} onLineup={onLineup} onPlayers={onPlayers} onLeft={onLeft} onCommissioner={onCommissioner} onTrades={onTrades} />}
+        {screen === 'final' ? <FinalView id={id} day={day} friend={friend} trades={res.data.trades ?? null} result={res.data.result} reload={res.reload} onLeft={onLeft} onOpenLeague={onOpenLeague} onCommissioner={onCommissioner} onTrades={onTrades} onOpenGauntlet={onOpenGauntlet} /> : <DayView id={id} day={day} friend={friend} trades={res.data.trades ?? null} reload={res.reload} onLineup={onLineup} onPlayers={onPlayers} onLeft={onLeft} onCommissioner={onCommissioner} onTrades={onTrades} onOpenGauntlet={onOpenGauntlet} />}
       </LeagueScroll>
     );
   }
@@ -488,7 +499,7 @@ function AiSeatMark() {
   );
 }
 
-function DayView({ id, day, friend, trades, reload, onLineup, onPlayers, onLeft, onCommissioner, onTrades }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; reload: () => void; onLineup: () => void; onPlayers: () => void; onLeft: () => void; onCommissioner: () => void; onTrades: () => void }) {
+function DayView({ id, day, friend, trades, reload, onLineup, onPlayers, onLeft, onCommissioner, onTrades, onOpenGauntlet }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; reload: () => void; onLineup: () => void; onPlayers: () => void; onLeft: () => void; onCommissioner: () => void; onTrades: () => void; onOpenGauntlet: () => void }) {
   const styles = useLeagueStyles();
   const now = useNow();
   const notify = useNotice();
@@ -496,6 +507,7 @@ function DayView({ id, day, friend, trades, reload, onLineup, onPlayers, onLeft,
   const [reporting, setReporting] = useState(false);
   const closed = commandsClosed(day.league.commands_close_at, now);
   const mates = friend !== null || isFriendLeague(day.league);
+  const pool = isGauntletPool(day.league);
   const tonight = mates ? friendTonightText(day.tonight) : tonightText(day.tonight);
   const last = mates ? friendLastText(day.last_result) : lastNightText(day.last_result);
   const opp = day.tonight?.opponent ?? null;
@@ -516,14 +528,14 @@ function DayView({ id, day, friend, trades, reload, onLineup, onPlayers, onLeft,
     <>
       <AppText style={styles.pageTitle} accessibilityRole="header">{day.league.name}</AppText>
       <View style={styles.wrap} testID="day-chips">
-        {(mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? 'accent' : 'neutral'} />)}
+        {(pool ? poolChipLines(day) : mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? 'accent' : 'neutral'} />)}
       </View>
       <TwistLine twist={day.league.twist} tagged />
       <FriendPausedBanner league={day.league} friend={friend} />
       <Surface primary>
         <View style={styles.stack} testID="tonight-card">
           <View style={styles.between}>
-            <AppText style={styles.eyebrow}>{mates ? friendThisWeekTitle(day.league) : `Tonight, day ${day.league.day}`}</AppText>
+            <AppText style={styles.eyebrow}>{pool ? poolTonightTitle(day) : mates ? friendThisWeekTitle(day.league) : `Tonight, day ${day.league.day}`}</AppText>
             {day.tonight?.kind === 'game' && day.league.next_due_at ? <Tag label={gameTimeLabel(day.league.next_due_at, now)} tone="accent" /> : null}
           </View>
           {day.tonight?.kind === 'game' && opp ? (
@@ -567,8 +579,10 @@ function DayView({ id, day, friend, trades, reload, onLineup, onPlayers, onLeft,
         </Surface>
       ) : null}
       {friend ? <FriendTradesRow friend={friend} trades={trades} onTrades={onTrades} /> : null}
-      <SectionHeading title="Standings" caption={standingsNote(day)} />
-      <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} />
+      {pool ? <Button label={GAUNTLET_TITLE} variant="secondary" onPress={onOpenGauntlet} /> : null}
+      <SectionHeading title="Standings" caption={pool ? undefined : standingsNote(day)} />
+      <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} advanceAfter={pool ? poolAdvanceCount(day.standings) : undefined} advanceLabel={pool ? standingsNote(day) : undefined} highlightYou={pool} />
+      {pool ? <AppText style={styles.body}>Leave from The Gauntlet page. An AI GM takes your seat.</AppText> : null}
       {friend ? <FriendLeagueInfo friend={friend} onCommissioner={onCommissioner} /> : null}
       {friend ? <FriendLeaveControl leagueId={id} onLeft={onLeft} /> : null}
       <ReportNameSheet leagueId={id} rows={day.standings} open={reporting} onClose={() => setReporting(false)} onSent={() => reload()} />
@@ -576,9 +590,10 @@ function DayView({ id, day, friend, trades, reload, onLineup, onPlayers, onLeft,
   );
 }
 
-function FinalView({ id, day, friend, trades, result, reload, onLeft, onOpenLeague, onCommissioner, onTrades }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; result: LeagueResult | null | undefined; reload: () => void; onLeft: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void; onTrades: () => void }) {
+function FinalView({ id, day, friend, trades, result, reload, onLeft, onOpenLeague, onCommissioner, onTrades, onOpenGauntlet }: { id: string; day: LeagueDayResponse; friend: FriendLeagueExtras | null; trades: TradeCounters | null; result: LeagueResult | null | undefined; reload: () => void; onLeft: () => void; onOpenLeague: (id: string) => void; onCommissioner: () => void; onTrades: () => void; onOpenGauntlet: () => void }) {
   const styles = useLeagueStyles();
-  const mates = friend !== null || isFriendLeague(day.league);
+  const pool = isGauntletPool(day.league);
+  const mates = friend !== null || isFriendLeague(day.league) || pool;
   const [reporting, setReporting] = useState(false);
   const champ = day.standings.find((r) => r.team_id === day.league.champion_team_id) ?? null;
   return (
@@ -587,13 +602,13 @@ function FinalView({ id, day, friend, trades, result, reload, onLeft, onOpenLeag
       {mates ? null : <SeasonResult result={result} teamName={day.you.team_name ?? 'Your team'} onJoin={onOpenLeague} />}
       <Surface primary>
         <View style={[styles.stack, styles.centerItems]} testID="final-card">
-          <AppText style={styles.eyebrow}>Season complete</AppText>
+          <AppText style={styles.eyebrow}>{pool ? 'Pool closed' : 'Season complete'}</AppText>
           {champ ? <SimTeamIdentity name={champ.name} size="hero" stacked isYou={champ.is_you} /> : null}
-          <AppText style={styles.cardTitle}>{championLine(day)}</AppText>
+          {pool ? null : <AppText style={styles.cardTitle}>{championLine(day)}</AppText>}
           <AppText style={styles.strong} testID="your-finish">{finishLine(day)}</AppText>
           {day.you.name_hidden ? <AppText style={styles.warn} accessibilityLiveRegion="polite">{LEAGUE_NAME_HIDDEN_NOTE}</AppText> : null}
-          {mates ? <AppText style={styles.body}>{FRIEND_NOT_RANKED}</AppText> : null}
-          <Button label={mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE} variant="secondary" onPress={onLeft} />
+          {mates && !pool ? <AppText style={styles.body}>{FRIEND_NOT_RANKED}</AppText> : null}
+          <Button label={pool ? GAUNTLET_TITLE : mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE} variant="secondary" onPress={pool ? onOpenGauntlet : onLeft} />
         </View>
       </Surface>
       {friend ? <FriendTradesRow friend={friend} trades={trades} onTrades={onTrades} /> : null}

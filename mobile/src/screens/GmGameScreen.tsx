@@ -46,6 +46,7 @@ import { SimNotice, SimOpenersProvider, SimPreviewBanner, SimRowAccordion, creat
 import { simNoticeStore } from '../lib/simMoments';
 import SimHub from '../components/SimHub';
 import { SimDailyCard } from '../components/SimDailyViews';
+import { SimGauntletCard } from '../components/SimGauntletViews';
 import { simMenuHero, simRulesParts } from '../lib/simSummaries';
 import CompactModule from '../components/CompactModule';
 import { Hero } from '../components/ModuleTemplates';
@@ -903,6 +904,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
         onRankedLeagues={rankedOn ? () => navigation.navigate('SimLeagues') : undefined}
         onPlayWithFriends={lobbiesOn ? () => navigation.navigate('SimLobby') : undefined}
         dailySlot={<SimDailyCard onOpenGame={(id) => void openGame(id)} onOpenBoard={() => navigation.navigate('SimDailyBoard')} />}
+        gauntletSlot={<SimGauntletCard onOpen={() => navigation.navigate('SimGauntlet')} />}
         onOpen={(id) => void openGame(id)}
         onDelete={deleteSaved}
         onStart={(body) => void createGame(body)}

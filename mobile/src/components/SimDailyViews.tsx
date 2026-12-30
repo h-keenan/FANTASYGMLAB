@@ -218,7 +218,7 @@ export function SimDailyCard({ onOpenGame, onOpenBoard }: { onOpenGame: (gameId:
     } else setError(out.message);
   };
 
-  if (res.state === 'off') return null;
+  if (res.state === 'off' || res.quiet) return null;
   if (res.state === 'loading') return <SkeletonCard />;
   if (res.state === 'error' || !res.data) return <ErrorState compact message={res.error || DAILY_LOAD_ERROR} onRetry={res.reload} />;
   if (!today) return <ErrorState compact message={dailyReasonMessage(res.data.reason, res.data.message)} onRetry={res.reload} />;

@@ -20,10 +20,12 @@ import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from './si
 import type { CommissionerResponse } from './simFriendCommissioner';
 import type { TradeCentre, TradeResponse } from './simFriendTrades';
 import type { FriendEditResponse, FriendPoolResponse, FriendQueueResponse, FriendSettingsEditBody } from './simFriendLeague';
+import type { WaiverLog } from './simFriendWaivers';
 import type { LeagueCommandResponse, LeagueEnvelope, LeagueFreeAgentsResponse, LeagueHomeResponse, LeagueJoinResponse, LeagueLineupResponse, LeagueListResponse, LeagueOptions } from './simLeagues';
 import type { ReactionsResponse } from './simReactions';
 import type { BoardScope, LeaderboardResponse, MyRankResponse, ProfileResponse } from './simLeagueRanks';
 import type { DailyBoardResponse, DailyTodayResponse, DailyWhich } from './simDaily';
+import type { GauntletEnterResponse, GauntletLeaveResponse, GauntletNightResponse, GauntletResultsResponse, GauntletStateResponse } from './simGauntlet';
 import type { SimForecastResponse } from './simPresentation';
 import type { CandidateCompare, MoveRange } from './startSitRange';
 import type { OpponentProfileResponse } from './opponentProfile';
@@ -4844,6 +4846,7 @@ export const api = {
   joinLeague: (id: string, teamName: string) =>
     authorizedRequest<LeagueJoinResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/join`, { method: "POST", jsonBody: { team_name: teamName } }),
   leaveLeague: (id: string) => authorizedRequest<LeagueEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/leave`, { method: "POST", jsonBody: {} }),
+  getLeagueTransactions: (id: string) => authorizedRequest<WaiverLog>(`/v1/sim/leagues/${encodeURIComponent(id)}/transactions`),
   getLeagueLineup: (id: string) => authorizedRequest<LeagueLineupResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/lineup`),
   getLeagueFreeAgents: (id: string, q: { q?: string; pos?: string; page?: number; pageSize?: number }) => {
     const params = new URLSearchParams();
@@ -4874,6 +4877,12 @@ export const api = {
   getDaily: () => authorizedRequest<DailyTodayResponse>("/v1/sim/daily"),
   startDaily: (teamName: string) => authorizedRequest<DailyTodayResponse>("/v1/sim/daily/start", { method: "POST", jsonBody: teamName ? { team_name: teamName } : {} }),
   getDailyBoard: (which: DailyWhich, page = 1) => authorizedRequest<DailyBoardResponse>(`/v1/sim/daily/leaderboard?which=${which}&page=${page}`),
+  // The Gauntlet (modules/sim/gauntlet_views.py): a 404 means the feature is off, `gauntlet_unavailable` means its tables are missing. Writes are safe to repeat.
+  getGauntlet: () => authorizedRequest<GauntletStateResponse>("/v1/sim/gauntlet"),
+  enterGauntlet: (teamName: string) => authorizedRequest<GauntletEnterResponse>("/v1/sim/gauntlet/enter", { method: "POST", jsonBody: teamName ? { team_name: teamName } : {} }),
+  leaveGauntlet: () => authorizedRequest<GauntletLeaveResponse>("/v1/sim/gauntlet/leave", { method: "POST", jsonBody: {} }),
+  getGauntletNight: (night: number, page = 1, pageSize = 25) => authorizedRequest<GauntletNightResponse>(`/v1/sim/gauntlet/night/${night}?page=${page}&page_size=${pageSize}`),
+  getGauntletResults: () => authorizedRequest<GauntletResultsResponse>("/v1/sim/gauntlet/results"),
   getLeagueRank: () => authorizedRequest<MyRankResponse>("/v1/sim/leagues/rank"),
   getLeagueLeaderboard: (scope: BoardScope, page = 1, pageSize = 25) =>
     authorizedRequest<LeaderboardResponse>(`/v1/sim/leagues/leaderboard?scope=${scope}&page=${page}&page_size=${pageSize}`),

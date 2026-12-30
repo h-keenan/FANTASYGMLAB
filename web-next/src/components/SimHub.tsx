@@ -36,6 +36,7 @@ export function SimHub({
   showFriends = false,
   showRanked = false,
   dailySlot = null,
+  gauntletSlot = null,
   onManage,
   onOpen,
   onDelete,
@@ -56,6 +57,8 @@ export function SimHub({
   showRanked?: boolean;
   /** The Daily Season card, drawn high on the page (it draws nothing when the feature is off). */
   dailySlot?: ReactNode;
+  /** The Gauntlet card, under the Daily Season (it draws nothing when the feature is off). */
+  gauntletSlot?: ReactNode;
   onManage: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => Promise<boolean>;
@@ -73,6 +76,7 @@ export function SimHub({
         <Button loading={creating} disabled={Boolean(block) || creating} onClick={() => setSheetOpen(true)}>{creating ? "Starting..." : "New game"}</Button>
       </div>
       {dailySlot}
+      {gauntletSlot}
       {showRanked ? <ButtonLink href="/sim-leagues" variant="secondary" fullWidth>Ranked leagues</ButtonLink> : null}
       {showFriends ? <ButtonLink href="/sim-lobby" variant="secondary" fullWidth>Play with friends</ButtonLink> : null}
       {block ? (
