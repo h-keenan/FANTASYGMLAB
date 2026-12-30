@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { Button, ButtonLink } from "@/components/Button";
-import { ErrorState } from "@/components/ErrorState";
 import { PillRow } from "@/components/PillRow";
 import { SeasonWrapped } from "@/components/SeasonWrapped";
 import { SectionHeading } from "@/components/SectionHeading";
@@ -263,7 +262,8 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
     // The report could not be read or parsed: say so, and keep the next-run actions (the Pro upsell for Free) instead of a blank.
     return (
       <div className="flex flex-col gap-3" data-testid="watch-report-error">
-        <ErrorState compact message="Your season is saved, but the report card could not load. Try again in a moment." onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} />
+        <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>Your season is saved, but the report card could not load. Try again in a moment.</p>
+        <Button variant="secondary" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>Try again</Button>
         <div className="flex flex-col gap-2">
           {actions}
           <Button variant="ghost" onClick={onHub}>All games</Button>
