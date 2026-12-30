@@ -213,15 +213,15 @@ const REASONS: Record<string, string> = {
   lobby_not_found: "That code does not match a league. Check it and try again.",
   lobby_full: "That league is full.",
   already_joined: "You already have a seat in this league.",
-  host_cannot_leave: "You host this league. Delete it instead of leaving.",
-  not_host: "Only the host can do that.",
+  host_cannot_leave: "You are the commissioner of this league. Delete it instead of leaving.",
+  not_host: "Only the commissioner can do that.",
   not_enough_members: `A league needs at least ${LOBBY_MIN_TO_START} teams to start. Share the link to get a friend in.`,
   lobby_started: "This league has already started.",
-  lobby_not_started: "The host has not started this league yet.",
+  lobby_not_started: "The commissioner has not started this league yet.",
   not_member: "You need a seat in this league first.",
   game_limit_reached: "You have the most saved sim games your plan allows. Delete one to open this league.",
   sim_busy: "The simulator is busy. Try again in a moment.",
-  lobby_limit_reached: "You already host the most leagues your plan allows. Delete one to create another.",
+  lobby_limit_reached: "You already run the most leagues your plan allows. Delete one to create another.",
   premium_required: "Creating a league needs Pro. Joining is free.",
   sim_storage_unavailable: "Friend leagues are not available yet. Try again later.",
   friend_leagues_unavailable: "Friend leagues are not available right now. Try again later.",
@@ -242,7 +242,7 @@ export function lobbyReasonMessage(reason: string): string {
 export type LobbyGone = "never_found" | "deleted";
 
 export function lobbyGoneCopy(gone: LobbyGone): { title: string; subtitle: string } {
-  if (gone === "deleted") return { title: "This league was deleted", subtitle: "The host deleted this league, so it is gone for everyone." };
+  if (gone === "deleted") return { title: "This league was deleted", subtitle: "The commissioner deleted this league, so it is gone for everyone." };
   return { title: "League not found", subtitle: lobbyReasonMessage("lobby_not_found") };
 }
 

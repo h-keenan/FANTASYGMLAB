@@ -22,8 +22,9 @@ export interface TradePlayer {
   grade?: string | null;
   grade_range?: [string, string] | null;
   grade_uncertain?: boolean;
-  squad: string;
-  starting: boolean;
+  /** Only the players of a roster carry these two; the players inside an offer do not (the server sends them without). */
+  squad?: string;
+  starting?: boolean;
 }
 
 export interface TradeTeam {

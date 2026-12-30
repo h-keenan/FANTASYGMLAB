@@ -65,6 +65,7 @@ import {
   groupLeagues,
   joinBlock,
   lastNightText,
+  leagueGoneTitle,
   leagueReasonMessage,
   leagueScreen,
   lineupStatusLine,
@@ -235,7 +236,7 @@ export function SimLeagueDetail({ id }: { id: string }) {
   if (screen === "gone") {
     return (
       <Shell>
-        <EmptyState title="League not found" subtitle={leagueReasonMessage(res.data.reason || "league_not_found")} centered>
+        <EmptyState title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason || "league_not_found")} centered>
           <ButtonLink href="/sim-leagues" variant="secondary">{LEAGUES_TITLE}</ButtonLink>
         </EmptyState>
       </Shell>
