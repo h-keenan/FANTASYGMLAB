@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import CardFrost, { FrostScope } from './CardFrost';
+import CardFrost, { FrostScope, useInsideCard } from './CardFrost';
 import GlassEdges from './GlassEdges';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -67,8 +67,16 @@ export default function GlassCard({
   const pad = padding ? normalizeSurfacePadding(padding) : 'md';
   void compact;
   const isPrimary = primary || (variant !== undefined && normalizeSurfaceVariant(variant) === 'primary');
-  const cardStyle = [styles.card, radius === 'md' && styles.radiusMd, isPrimary && styles.primary, styles[pad], onPress && styles.tap, style];
-  const inner = (
+  // A card inside a card is web's `.glass-nested`: a light tint with one catch-light, never a second sheet of dark glass over the first
+  // (two fills and two sheens stacked is what made opened modules look muddy).
+  const nested = useInsideCard() && !isPrimary;
+  const cardStyle = [styles.card, radius === 'md' && styles.radiusMd, isPrimary && styles.primary, nested && styles.nested, styles[pad], onPress && styles.tap, style];
+  const inner = nested ? (
+    <>
+      <GlassEdges radius={radii.md} />
+      <FrostScope>{children}</FrostScope>
+    </>
+  ) : (
     <>
       <CardFrost radius={radius === 'md' ? radii.md : radii.lg} />
       {/* Top-edge catch-light: the first layer of web's --glass-bg (white 8% fading out by 34% of the height). */}
@@ -110,6 +118,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: cardSurface(colors),
     radiusMd: { borderRadius: radii.md },
+    nested: { backgroundColor: colors.glassInset, borderColor: colors.hairline, borderRadius: radii.md },
     highlight: { ...StyleSheet.absoluteFillObject, borderRadius: radii.lg },
     primary: {
       borderColor: colors.glassGlowBorder,
