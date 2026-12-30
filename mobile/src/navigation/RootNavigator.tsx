@@ -173,6 +173,10 @@ export type RootStackParamList = {
   // quickStart (deep link fantasygmlab://gm-game?quickstart=1): open straight into a Quick game, no league needed.
   GmGame: { quickStart?: boolean; gameId?: string } | undefined;
   // Fantasy Sim friend lobbies: the public list, the create form and one lobby by its six letter code.
+  SimLeagues: undefined;
+  SimLeagueDetail: { id: string };
+  SimLeagueLineup: { id: string };
+  SimLeaguePlayers: { id: string };
   SimLobby: undefined;
   SimLobbyCreate: undefined;
   SimLobbyDetail: { code: string };

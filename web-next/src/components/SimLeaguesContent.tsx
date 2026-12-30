@@ -130,7 +130,7 @@ export function SimLeaguesHome() {
             {week ? (
               <Surface variant="primary">
                 <div className="flex flex-col gap-3" data-testid="open-league">
-                  <span className="text-label font-semibold uppercase" style={muted}>This week</span>
+                  <span className="text-label font-semibold" style={muted}>This week</span>
                   <h2 className="text-lg font-bold">{week.name}</h2>
                   <div className="flex items-end justify-between gap-3">
                     <div className="flex flex-col">
@@ -273,7 +273,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
             <>
               <Surface variant="primary">
                 <div className="flex flex-col gap-2" data-testid="lobby-card">
-                  <span className="text-label font-semibold uppercase" style={muted}>Lobby</span>
+                  <span className="text-label font-semibold" style={muted}>Lobby</span>
                   <div className="flex items-end justify-between gap-3">
                     <div className="flex flex-col">
                       <span className="text-caption" style={muted}>{closed ? "Sign-up closed" : "Starts in"}</span>
@@ -357,7 +357,7 @@ function DayView({ id, day, reload }: { id: string; day: LeagueDayResponse; relo
             <Surface variant="primary">
               <div className="flex flex-col gap-3" data-testid="tonight-card">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-label font-semibold uppercase" style={muted}>Tonight, day {day.league.day}</span>
+                  <span className="text-label font-semibold" style={muted}>Tonight, day {day.league.day}</span>
                   {day.tonight?.kind === "game" ? <Tag label={gameTimeLabel(day.league.next_due_at, now)} tone="accent" /> : null}
                 </div>
                 {day.tonight?.kind === "game" && opp ? (
@@ -422,7 +422,7 @@ function FinalView({ id, day, reload }: { id: string; day: LeagueDayResponse; re
         main={
           <Surface variant="primary">
             <div className="flex flex-col items-center gap-3 text-center" data-testid="final-card">
-              <span className="text-label font-semibold uppercase" style={muted}>Season complete</span>
+              <span className="text-label font-semibold" style={muted}>Season complete</span>
               {champ ? <SimTeamIdentity name={champ.name} size="hero" stacked isYou={champ.is_you} /> : null}
               <p className="text-lg font-bold">{championLine(day)}</p>
               <p className="text-base" data-testid="your-finish">{finishLine(day)}</p>

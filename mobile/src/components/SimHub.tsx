@@ -40,6 +40,7 @@ export default function SimHub({
   onManage,
   onGoPro,
   onPlayWithFriends,
+  onRankedLeagues,
   onOpen,
   onDelete,
   onStart,
@@ -57,6 +58,8 @@ export default function SimHub({
   onGoPro: () => void;
   /** Opens the friend lobbies (public list, join with a code, create). Left out when the server has them switched off. */
   onPlayWithFriends?: () => void;
+  /** Opens the ranked leagues. Left out unless the server answers its options call cleanly (off or tables missing shows nothing). */
+  onRankedLeagues?: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => Promise<boolean>;
   onStart: (body: SimGameCreateBody) => void;
@@ -75,6 +78,7 @@ export default function SimHub({
           <AppText style={styles.body}>Draft a team and play a full season.</AppText>
         </View>
         <Button label={creating ? 'Starting...' : 'New game'} loading={creating} disabled={Boolean(block) || creating} onPress={() => setSheetOpen(true)} />
+        {onRankedLeagues ? <Button label="Ranked leagues" variant="ghost" onPress={onRankedLeagues} /> : null}
         {onPlayWithFriends ? <Button label="Play with friends" variant="ghost" onPress={onPlayWithFriends} /> : null}
       </GlassCard>
       {block ? (

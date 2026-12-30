@@ -77,6 +77,14 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
       return { title: 'What FantasyDesk can do' };
     case 'GmGame':
       return { title: 'Fantasy Sim' };
+    case 'SimLeagues':
+      return { title: 'Ranked leagues' };
+    case 'SimLeagueDetail':
+      return { title: 'Ranked league' };
+    case 'SimLeagueLineup':
+      return { title: 'Lineup' };
+    case 'SimLeaguePlayers':
+      return { title: 'Players' };
     case 'SimLobby':
       return { title: 'Public leagues' };
     case 'SimLobbyCreate':
