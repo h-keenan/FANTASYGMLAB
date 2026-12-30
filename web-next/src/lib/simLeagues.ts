@@ -4,6 +4,7 @@
 // command ids, the page state mapping and the lineup editing rules. Pure, no React. Backend: modules/sim/league_*.py.
 // Only what the server sends is shown. Ranks, the leaderboard and public profiles live in simLeagueRanks.ts.
 import { simGradeCompare, type SimGradeInput } from "./simGrade.ts";
+import type { FriendLeagueExtras } from "./simFriendLeague.ts";
 import type { LeagueResult } from "./simLeagueRanks.ts";
 import { simHeadshotId, simSlotAccepts, simSlotLabels, type SimPos, type SimSlot } from "./simGame.ts";
 
@@ -36,6 +37,9 @@ export interface LeagueSummary {
   name_hidden: boolean;
   day: number;
   next_due_at: string | null;
+  /** "friends" for a league made from a friend lobby; a ranked league has none of the three. */
+  kind?: "friends";
+  week_label?: string;
 }
 
 export interface LeagueOptions extends LeagueEnvelope {
@@ -98,6 +102,11 @@ export interface LeagueDayInfo {
   commands_close_at: string | null;
   champion: string | null;
   champion_team_id: string | null;
+  kind?: "friends";
+  cadence_hours?: number;
+  week_label?: string;
+  /** How many teams make the playoffs (the server's number; never counted from seeds). */
+  playoff_teams?: number;
 }
 
 export interface LeagueTonight {
@@ -142,6 +151,8 @@ export interface LeagueHomeResponse extends LeagueEnvelope {
   standings?: LeagueStanding[];
   /** On a finished ranked league: null (does not count), {ready:false} until written, else the full result (lib/simLeagueRanks.ts). */
   result?: LeagueResult | null;
+  /** Only on a friend league: host, settings in words and the change log. */
+  friend?: FriendLeagueExtras;
 }
 
 export interface LeaguePlayer extends SimGradeInput {
@@ -268,6 +279,7 @@ const REASONS: Record<string, string> = {
   sim_storage_unavailable: "Ranked leagues are not available yet.",
   not_reportable: "That team name can not be reported.",
   league_not_open: "This league is not open for sign-up.",
+  leave_from_lobby: "Leave this league from its lobby.",
 };
 
 export function leagueReasonMessage(reason: string, message?: string): string {
@@ -346,7 +358,9 @@ export function dayLine(info: Pick<LeagueDayInfo, "day" | "season_days">): strin
 
 /** What the table is about: how many teams go on while the regular season runs, else the phase. */
 export function standingsNote(day: Pick<LeagueDayResponse, "league" | "standings">): string {
-  const seeded = day.standings.filter((r) => r.playoff_seed !== null).length;
+  const real = day.league.playoff_teams;
+  // A friend league only ever says the server's number; a ranked answer from an older server falls back to the seeds it lists.
+  const seeded = typeof real === "number" && real > 0 ? real : day.league.kind === "friends" ? 0 : day.standings.filter((r) => r.playoff_seed !== null).length;
   return day.league.phase === "regular" && seeded > 0 ? `Top ${seeded} make the playoffs` : phaseLabel(day.league.phase);
 }
 

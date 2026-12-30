@@ -3,6 +3,7 @@
 // Fantasy Sim friend lobbies (invite and public): the response types of /v1/sim/lobbies* and every word the lobby screens
 // show. Pure, no React. Backend: modules/sim/lobby.py. Only what the backend stores is shown here: a lobby has a name, a
 // visibility, a week length, a seat count and members with team names. Starting locks the lobby and gives every member their own save of one league; empty seats are AI GMs.
+import type { FriendLobbyExtras, FriendOptions, FriendValue } from "./simFriendLeague.ts";
 import { SHARE_SITE_URL } from "./shareLinks.ts";
 
 export type SimLobbyVisibility = "invite" | "public";
@@ -35,6 +36,14 @@ export interface SimLobby {
   can_start: boolean;
   /** The caller's own save of the started league; null until they open it. */
   game_id?: string | null;
+  /** Friend leagues on the shared engine (server flag on): settings, league id, draft state, changes. See simFriendLeague.ts. */
+  settings?: FriendLobbyExtras["settings"];
+  shared?: boolean;
+  league_id?: string | null;
+  league_status?: FriendLobbyExtras["league_status"];
+  changes?: FriendLobbyExtras["changes"];
+  season_weeks?: number;
+  left?: boolean;
 }
 
 export interface SimLobbyUpsell {
@@ -45,6 +54,8 @@ export interface SimLobbyUpsell {
 export interface SimLobbyEnvelope {
   ok: boolean;
   reason: string;
+  message?: string;
+  fields?: string[];
   is_premium?: boolean;
   upsell?: SimLobbyUpsell | null;
   lobby?: SimLobby;
@@ -60,6 +71,8 @@ export interface SimLobbyOptions extends SimLobbyEnvelope {
   default_teams: number;
   name_max: number;
   team_name_max: number;
+  /** Present only while the server's friend-league flag is on. */
+  friend_settings?: FriendOptions;
 }
 
 export interface SimLobbyCreateBody {
@@ -68,6 +81,8 @@ export interface SimLobbyCreateBody {
   week_hours: number;
   teams: number;
   team_name?: string;
+  /** Only the league settings that differ from the defaults (friend leagues). */
+  settings?: Record<string, FriendValue>;
 }
 
 export const LOBBY_SEASON_WEEKS = 17;
@@ -194,6 +209,11 @@ const REASONS: Record<string, string> = {
   lobby_limit_reached: "You already host the most leagues your plan allows. Delete one to create another.",
   premium_required: "Creating a league needs Pro. Joining is free.",
   sim_storage_unavailable: "Friend leagues are not available yet. Try again later.",
+  friend_leagues_unavailable: "Friend leagues are not available right now. Try again later.",
+  league_not_found: "We could not find that league.",
+  setting_not_available: "That setting is not available in a friend league.",
+  teams_below_members: "More people are in than that many teams. Pick a larger number of teams.",
+  busy: "Someone changed the league at the same moment. Look at the new settings and try again.",
 };
 
 export function lobbyReasonMessage(reason: string): string {

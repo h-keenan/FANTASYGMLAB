@@ -1,0 +1,311 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+
+import { Button } from "@/components/Button";
+import { PillRow } from "@/components/PillRow";
+import { SetupField, SetupToggleGroup, SetupToggleRow } from "@/components/SimSetupParts";
+import { SectionHeading } from "@/components/SectionHeading";
+import { Sheet } from "@/components/ui/Sheet";
+import { ExpandRow } from "@/components/ui/ExpandRow";
+import { Surface } from "@/components/ui/Surface";
+import { api } from "@/lib/api";
+import { simErrorText } from "@/lib/simErrorText";
+import {
+  FRIEND_CHANGES_EMPTY,
+  FRIEND_CHANGES_TITLE,
+  FRIEND_SETTINGS_CANCEL,
+  FRIEND_SETTINGS_EDIT,
+  FRIEND_SETTINGS_HIDE,
+  FRIEND_SETTINGS_SAVE,
+  FRIEND_SETTINGS_SHOW,
+  FRIEND_SETTINGS_TITLE,
+  friendChangeLines,
+  friendChangesShown,
+  friendChoiceText,
+  friendChosenNote,
+  friendControl,
+  friendEditBody,
+  friendEditOutcome,
+  friendFieldOptions,
+  friendInitialValues,
+  friendNotAvailableLines,
+  friendParseValue,
+  friendSummaryLine,
+  type FriendChange,
+  type FriendEditResponse,
+  type FriendField,
+  type FriendOptions,
+  type FriendRefusal,
+  type FriendSettingsView,
+  type FriendValue,
+} from "@/lib/simFriendLeague";
+import type { SimLobby } from "@/lib/simLobby";
+
+/**
+ * Fantasy Sim friend leagues: the league settings. One set of controls (the solo setup's scoring, TE bonus, flex, bench and the rest, read
+ * from the server's `friend_settings.fields`) used for creating a lobby and for the host's "Edit settings". Mobile twin:
+ * mobile/src/components/SimFriendSettings.tsx. Words and rules: lib/simFriendLeague.ts.
+ */
+const muted = { color: "var(--color-text-secondary)" } as const;
+const warn = { color: "var(--color-warning)" } as const;
+
+function Problem({ text }: { text?: string }) {
+  return text ? <p role="alert" className="text-sm" style={warn}>{text}</p> : null;
+}
+
+/** Every server-offered setting as the solo setup draws it: pills for choices and numbers, switches for on/off. A refused value shows the server's words under its own control. */
+export function FriendSettingsFields({
+  options,
+  values,
+  errors,
+  onChange,
+}: {
+  options: FriendOptions;
+  values: Record<string, FriendValue>;
+  errors: Record<string, string>;
+  onChange: (key: string, value: FriendValue) => void;
+}) {
+  const rows: ReactNode[] = [];
+  let toggles: FriendField[] = [];
+  const flush = () => {
+    if (!toggles.length) return;
+    const group = toggles;
+    toggles = [];
+    rows.push(
+      <div key={`toggles-${group[0].key}`} className="flex flex-col gap-2">
+        <SetupToggleGroup>
+          {group.map((f, i) => (
+            <SetupToggleRow key={f.key} first={i === 0} label={f.label} note={friendChoiceText(f, values[f.key])} checked={values[f.key] === true} onChange={(v) => onChange(f.key, v)} />
+          ))}
+        </SetupToggleGroup>
+        {group.map((f) => <Problem key={f.key} text={errors[f.key]} />)}
+      </div>,
+    );
+  };
+  for (const f of options.fields) {
+    if (friendControl(f) === "toggle") {
+      toggles.push(f);
+      continue;
+    }
+    flush();
+    const note = friendChosenNote(f, values[f.key] ?? f.default);
+    rows.push(
+      <SetupField key={f.key} label={f.label}>
+        {friendControl(f) === "picker" ? (
+          <FriendPicker field={f} value={values[f.key] ?? f.default} onChange={(v) => onChange(f.key, v)} />
+        ) : (
+          <PillRow
+            ariaLabel={f.label}
+            variant="fill"
+            options={friendFieldOptions(f).map((o) => ({ label: o.label, value: o.key }))}
+            active={String(values[f.key] ?? f.default)}
+            onSelect={(key) => onChange(f.key, friendParseValue(f, key))}
+          />
+        )}
+        {note ? <p className="text-sm" style={muted} data-testid={`friend-note-${f.key}`}>{note}</p> : null}
+        <Problem text={errors[f.key]} />
+      </SetupField>,
+    );
+  }
+  flush();
+  return <div className="flex flex-col gap-4" data-testid="friend-settings-fields">{rows}</div>;
+}
+
+/** A choice whose words would not fit a phone: one row that opens the list in a sheet. */
+function FriendPicker({ field, value, onChange }: { field: FriendField; value: FriendValue; onChange: (v: FriendValue) => void }) {
+  const [open, setOpen] = useState(false);
+  const options = friendFieldOptions(field);
+  const current = options.find((o) => o.key === String(value))?.label ?? "";
+  return (
+    <>
+      <Button variant="secondary" fullWidth aria-haspopup="dialog" onClick={() => setOpen(true)}>{current || field.label}</Button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={field.label} size="sm">
+        <ul className="m-0 flex list-none flex-col p-0" role="radiogroup" aria-label={field.label}>
+          {options.map((o) => (
+            <li key={o.key}>
+              <button type="button" role="radio" aria-checked={String(value) === o.key} className="flex w-full items-center justify-between gap-3 text-left text-base"
+                style={{ minHeight: 48, color: "inherit" }} onClick={() => { onChange(friendParseValue(field, o.key)); setOpen(false); }}>
+                <span>{o.label}</span>
+                {String(value) === o.key ? <span className="text-sm font-semibold" style={muted}>Chosen</span> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
+    </>
+  );
+}
+
+/** What a friend league cannot do, each with its reason, so the host is told instead of left to look for it. */
+function NotAvailable({ options }: { options: FriendOptions }) {
+  const lines = friendNotAvailableLines(options);
+  if (!lines.length) return null;
+  return (
+    <ul className="m-0 flex list-none flex-col p-0">
+      <ExpandRow title="Not in friend leagues" label="Not in friend leagues">
+        <ul className="flex flex-col gap-1 text-sm" style={muted}>{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      </ExpandRow>
+    </ul>
+  );
+}
+
+/** The create form's block: one line while folded, the controls when opened. */
+export function FriendSettingsBlock({
+  options,
+  values,
+  teams,
+  hours,
+  errors,
+  general,
+  onChange,
+}: {
+  options: FriendOptions;
+  values: Record<string, FriendValue>;
+  teams: number;
+  hours: number;
+  errors: FriendRefusal["byField"];
+  general: string;
+  onChange: (key: string, value: FriendValue) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const shown = open || Object.values(errors).some(Boolean) || Boolean(general);
+  return (
+    <Surface>
+      <div className="flex flex-col gap-3" data-testid="friend-settings-block">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-base font-bold">{FRIEND_SETTINGS_TITLE}</h2>
+          <p className="text-sm" style={muted} data-testid="friend-settings-line">{friendSummaryLine(options, values, teams, hours)}</p>
+        </div>
+        {shown ? (
+          <>
+            <FriendSettingsFields options={options} values={values} errors={errors} onChange={onChange} />
+            <Problem text={general} />
+            <NotAvailable options={options} />
+          </>
+        ) : null}
+        <Button variant="ghost" aria-expanded={shown} onClick={() => setOpen(!shown)}>{shown ? FRIEND_SETTINGS_HIDE : FRIEND_SETTINGS_SHOW}</Button>
+      </div>
+    </Surface>
+  );
+}
+
+/** The settings anyone with the code can read: one headline, the full list one tap away. */
+export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, action }: { view: FriendSettingsView; title?: string; action?: ReactNode }) {
+  return (
+    <Surface>
+      <div className="flex flex-col gap-2" data-testid="friend-settings-summary">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-bold">{title}</h2>
+          {action}
+        </div>
+        <p className="text-sm" style={muted}>{view.headline}</p>
+        <ul className="m-0 flex list-none flex-col p-0">
+          <ExpandRow title="All settings" label="All settings" testId="friend-all-settings">
+            <dl className="flex flex-col gap-2 text-sm">
+              {view.items.map((i) => (
+                <div key={i.key} className="flex flex-col">
+                  <dt className="text-label font-semibold" style={muted}>{i.label}</dt>
+                  <dd>{i.text}</dd>
+                </div>
+              ))}
+            </dl>
+          </ExpandRow>
+        </ul>
+      </div>
+    </Surface>
+  );
+}
+
+/** The host's editor, before the start: the same controls, saved to the lobby. Stale or refused answers are said in plain words. */
+export function FriendSettingsEditor({
+  options,
+  lobby,
+  teamCounts,
+  onSaved,
+  onStale,
+  onClose,
+}: {
+  options: FriendOptions;
+  lobby: SimLobby;
+  teamCounts: number[];
+  onSaved: (lobby: SimLobby | undefined) => void;
+  onStale: (message: string) => void;
+  onClose: () => void;
+}) {
+  const [values, setValues] = useState(() => friendInitialValues(options, lobby.settings?.current));
+  const [teams, setTeams] = useState(lobby.teams);
+  const [hours, setHours] = useState(lobby.week_hours);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const body = friendEditBody(options, lobby, values, teams, hours);
+  const nothing = Object.keys(body).length === 0;
+
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    setErrors({});
+    let res: FriendEditResponse | null = null;
+    let failure: unknown = null;
+    try {
+      res = await api.editSimLobbySettings(lobby.code, body);
+    } catch (e) {
+      failure = e;
+    }
+    const out = friendEditOutcome(res, failure, options.fields);
+    setBusy(false);
+    if (out.kind === "saved") onSaved(res?.lobby);
+    else if (out.kind === "stale") onStale(out.message);
+    else if (out.kind === "refused") {
+      setErrors(out.refusal.byField);
+      setMessage(out.refusal.general || (Object.keys(out.refusal.byField).length ? "" : out.message));
+    } else setMessage(failure ? simErrorText(failure, out.message) : out.message);
+  };
+
+  return (
+    <Surface>
+      <div className="flex flex-col gap-4" data-testid="friend-settings-editor">
+        <h2 className="text-base font-bold">{FRIEND_SETTINGS_EDIT}</h2>
+        <SetupField label="Teams">
+          <PillRow ariaLabel="Teams" variant="fill" options={teamCounts.map((n) => ({ label: String(n), value: String(n) }))} active={String(teams)} onSelect={(k) => setTeams(Number(k))} />
+        </SetupField>
+        <SetupField label="Week length">
+          <PillRow ariaLabel="Week length" variant="fill" options={options.week_hours.map((w) => ({ label: `${w.hours}h ${w.label}`, value: String(w.hours) }))} active={String(hours)} onSelect={(k) => setHours(Number(k))} />
+        </SetupField>
+        <FriendSettingsFields options={options} values={values} errors={errors} onChange={(k, v) => setValues((cur) => ({ ...cur, [k]: v }))} />
+        <Problem text={message} />
+        <Button fullWidth loading={busy} disabled={nothing} disabledReason={nothing ? "Change something to save." : undefined} onClick={save}>{FRIEND_SETTINGS_SAVE}</Button>
+        <Button variant="ghost" onClick={onClose}>{FRIEND_SETTINGS_CANCEL}</Button>
+      </div>
+    </Surface>
+  );
+}
+
+/** Who changed what, and when in your own time zone. Members only (the server sends nobody else the list). */
+export function FriendChanges({ changes }: { changes: FriendChange[] | undefined }) {
+  const [all, setAll] = useState(false);
+  const { shown, hidden } = friendChangesShown(friendChangeLines(changes), all);
+  const lines = shown;
+  return (
+    <section className="flex flex-col gap-2" aria-label={FRIEND_CHANGES_TITLE} data-testid="friend-changes">
+      <SectionHeading>{FRIEND_CHANGES_TITLE}</SectionHeading>
+      <Surface padding="none">
+        {lines.length === 0 ? (
+          <p className="p-4 text-sm" style={muted}>{FRIEND_CHANGES_EMPTY}</p>
+        ) : (
+          <ul>
+            {lines.map((l, i) => (
+              <li key={l.key} className="flex flex-col gap-1 p-4" style={i > 0 ? { borderTop: "1px solid var(--color-border)" } : undefined}>
+                <span className="text-sm">{l.text}</span>
+                <span className="text-caption" style={muted}>{l.when}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Surface>
+      {hidden > 0 || all ? <Button variant="ghost" onClick={() => setAll((v) => !v)}>{all ? "Show fewer" : `Show all ${lines.length + hidden}`}</Button> : null}
+    </section>
+  );
+}

@@ -21,6 +21,7 @@ import { useNotice } from './NoticeToast';
 import { LeaguePlayerPhoto, LeaguePlayerRow, LeagueScroll, useLeagueStyles } from './SimLeagueViews';
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
 import { api } from '../lib/api';
+import { friendLineupTitle } from '../lib/simFriendLeague';
 import { simErrorText } from '../lib/simErrorText';
 import { useLatestGate } from '../lib/useLatestGate';
 import {
@@ -120,7 +121,7 @@ export function SimLeagueLineupView({ id, onPlayers }: { id: string; onPlayers: 
 
   return (
     <LeagueScroll onRefresh={res.reload}>
-      <AppText style={styles.pageTitle} accessibilityRole="header">{`Lineup${day ? `, day ${day.league.day}` : ''}`}</AppText>
+      <AppText style={styles.pageTitle} accessibilityRole="header">{day && day.league.kind === 'friends' ? friendLineupTitle(day) : `Lineup${day ? `, day ${day.league.day}` : ''}`}</AppText>
       {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}
       {ai ? (
         <Surface>
