@@ -221,7 +221,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const keyboardInset = useAndroidKeyboardHeight();
   const { width } = useWindowDimensions();
-  const { completeOnboarding, completeOnboardingViaGetStarted, markPlansSeen } = useOnboarding();
+  const { completeOnboarding, completeOnboardingViaGetStarted, completeOnboardingToAddLeague, markPlansSeen } = useOnboarding();
   const { setLevel: saveExperienceLevel } = useExperienceLevel();
   const scrollRef = useRef<ScrollView>(null);
   const [index, setIndex] = useState(0);
@@ -612,7 +612,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             <View style={styles.fullWidth}>
               <ConnectModeTabs mode={connectMode} onChange={setConnectMode} />
               {connectMode === 'connect' ? (
-                <Button label={CONNECT_CTA} onPress={() => finish()} />
+                <Button label={CONNECT_CTA} onPress={() => finish(completeOnboardingToAddLeague)} />
               ) : (
                 <ConnectModePanel
                   mode={connectMode}
