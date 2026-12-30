@@ -17,6 +17,7 @@ import { SimTeamLogo } from './SimTeamIdentity';
 import Surface from './GlassCard';
 import { LeagueScroll, NotOpen, ReportReasonChips, useLeagueStyles } from './SimLeagueChrome';
 import { useLeagueLoad, useNow } from './SimLeagueHooks';
+import { CardNameTag, CardRing, CardStylePicker, StyledCard } from './SimCardStyleViews';
 import { GradeRing, MoveChip, RankBar, RankShield } from './SimRankParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
@@ -247,7 +248,7 @@ function BoardRow({ entry, onOpen }: { entry: BoardEntry; onOpen: (publicId: str
   const id = entry.public_id;
   return (
     <ListRow
-      avatar={<SimTeamLogo name={entry.team_name} size="row" />}
+      avatar={<CardRing card={entry.card}><SimTeamLogo name={entry.team_name} size="row" /></CardRing>}
       title={`${entry.place}. ${entry.team_name}`}
       subtitle={entrySubtitle(entry)}
       trailing={
@@ -371,7 +372,7 @@ export function SimLeagueLeaderboardView({ onOpenProfile }: { onOpenProfile: (pu
 
 // ------------------------------------------------------------------------------------------------------ the profile
 
-const BADGE_ICON: Record<string, 'star-filled' | 'check' | 'star'> = { champion: 'star-filled', best_draft: 'check' };
+const BADGE_ICON: Record<string, 'star-filled' | 'check' | 'star'> = { champion: 'star-filled', best_draft: 'check', gauntlet_champion: 'star-filled' };
 
 function BadgeMark({ badge }: { badge: ProfileBadge }) {
   const { colors } = useThemeMode();
@@ -446,7 +447,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
   const dailyStats = profileDailyStats(profile);
   return (
     <>
-      <Surface primary>
+      <StyledCard card={profile.card}>
         <View style={styles.stack} testID="profile-card">
           <View style={styles.row}>
             <SimTeamLogo name={profile.team_name} size="hero" />
@@ -454,6 +455,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
               {/* team-tap-exempt: a made-up Fantasy Sim team, it has no team sheet to open */}
               <AppText style={styles.cardTitle}>{profile.team_name}</AppText>
               <AppText style={styles.body}>{[profile.rank.label, sinceText(profile.member_since)].filter(Boolean).join(' · ')}</AppText>
+              <CardNameTag card={profile.card} />
             </View>
             <RankShield rank={profile.rank} size={44} />
           </View>
@@ -476,7 +478,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
             </View>
           ) : null}
         </View>
-      </Surface>
+      </StyledCard>
       {canReportProfile(profile) ? <Button label={PROFILE_REPORT_OPEN} size="sm" variant="ghost" onPress={() => setReporting(true)} /> : null}
       {reportedProfile(profile) ? <AppText style={styles.body} accessibilityLiveRegion="polite">{PROFILE_REPORTED_NOTE}</AppText> : null}
       <SectionHeading title="Badges" caption={badgeCountText(profile.badges.length)} />
@@ -490,6 +492,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
         </Surface>
       )}
       {profile.badges.length > BADGE_PREVIEW ? <Button label={expanded ? 'Show fewer' : `Show all ${profile.badges.length}`} size="sm" variant="ghost" onPress={() => setExpanded((v) => !v)} /> : null}
+      {profile.is_you && profile.card ? <CardStylePicker teamName={profile.team_name} /> : null}
       <ReportProfileSheet publicId={profile.public_id} open={reporting} onClose={() => setReporting(false)} onSent={reload} />
     </>
   );
