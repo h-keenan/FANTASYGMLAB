@@ -121,6 +121,9 @@ export const DRAFT_ORDER_OPTIONS: { value: DraftOrderRule; label: string }[] = [
   { value: "lottery", label: "Lottery" },
 ];
 
+/** Said when the draft order rule did not save and the control went back to the saved one. */
+export const DRAFT_ORDER_SAVE_FAILED = "Couldn't save the draft order rule. It's back to what it was.";
+
 export type IntegrityTone = "success" | "warning" | "danger" | "muted";
 
 /** Semantic tone per band: green fine, amber look and strong, grey not enough. A signal is a prompt to look, never a verdict, so nothing here is red. */

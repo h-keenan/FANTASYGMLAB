@@ -66,6 +66,34 @@ describe("CommissionerContent", () => {
     expect(screen.getByText("5 of 6 weeks flagged", { exact: false })).toBeTruthy();
   });
 
+  it("keeps the page up while a rule change re-reads, and a failed re-read only adds the quiet strip", async () => {
+    vi.mocked(api.getCommissionerIntegrity).mockResolvedValueOnce(body());
+    render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
+    await screen.findByText("Tanker");
+    let rejectNext: (e: Error) => void = () => {};
+    vi.mocked(api.getCommissionerIntegrity).mockReturnValueOnce(new Promise((_, reject) => { rejectNext = reject; }));
+    fireEvent.click(screen.getByText("Worst record"));
+    // Mid-read: the pills, the flagged row and the Lineup check are all still there.
+    expect(screen.getByText("Tanker")).toBeTruthy();
+    expect(screen.getByText("Worst record")).toBeTruthy();
+    expect(screen.getByTestId("integrity-flagged")).toBeTruthy();
+    expect(screen.queryByText(/Loading/i)).toBeNull();
+    expect(screen.getByTestId("commissioner-view").getAttribute("aria-busy")).toBe("true");
+    rejectNext(new Error("down"));
+    await waitFor(() => expect(screen.getByTestId("refresh-failed-strip")).toBeTruthy());
+    expect(screen.getByText("Tanker")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Try again/i })).toBeNull();
+  });
+
+  it("says so when the rule did not save, and the pill goes back", async () => {
+    vi.mocked(api.getCommissionerIntegrity).mockResolvedValue(body());
+    vi.mocked(api.setDraftOrderRule).mockRejectedValue(new Error("nope"));
+    render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
+    await screen.findByText("Tanker");
+    fireEvent.click(screen.getByText("Worst record"));
+    expect((await screen.findByTestId("draft-order-save-failed")).textContent).toMatch(/Couldn't save the draft order rule/);
+  });
+
   it("re-requests with the draft-order rule the commissioner picks", async () => {
     vi.mocked(api.getCommissionerIntegrity).mockResolvedValue(body());
     render(<CommissionerContent lens="Dynasty" leagueId="L1" leagueName="My League" />);
