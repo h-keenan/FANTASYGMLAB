@@ -954,7 +954,7 @@ function createStyles(colors: ThemeColors) {
   destCurrentBadge: { fontSize: FS.caption, fontWeight: '700', color: colors.accentOnTint },
   unreadCountBadge: {
     minWidth: 18,
-    height: 18,
+    minHeight: 18,
     borderRadius: 9,
     paddingHorizontal: spacing.xs,
     backgroundColor: colors.accent,

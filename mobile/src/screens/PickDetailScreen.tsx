@@ -86,16 +86,17 @@ function MultiplierRow({
   );
 }
 
-function BucketBar({ label, percent, color }: { label: string; percent: number; color: string }) {
+function BucketBar({ label, percent, color }: { label: string; percent: number | null; color: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.bucketRow}>
       <AppText style={styles.bucketLabel}>{label}</AppText>
       <View style={styles.bucketTrack}>
-        <View style={[styles.bucketFill, { width: `${Math.max(2, percent)}%`, backgroundColor: color }]} />
+        {percent === null ? null : <View style={[styles.bucketFill, { width: `${Math.max(2, percent)}%`, backgroundColor: color }]} />}
       </View>
-      <AppText style={styles.bucketPercent}>{Math.round(percent)}%</AppText>
+      {/* Missing data is a dash, never 0%. */}
+      <AppText style={styles.bucketPercent}>{percent === null ? '—' : `${Math.round(percent)}%`}</AppText>
     </View>
   );
 }
@@ -113,7 +114,7 @@ function StatCell({ label, value, team }: { label: string; value: string | numbe
         // A fantasy team named here opens its team sheet (shared TeamNameLink); the name wraps, never cut off.
         <TeamNameLink leagueId={team.leagueId} leagueName={team.leagueName} rosterId={team.rosterId} name={value} textStyle={styles.statCellValue} />
       ) : (
-        <AppText style={styles.statCellValue} numberOfLines={1}>
+        <AppText style={styles.statCellValue} numberOfLines={2}>
           {display}
         </AppText>
       )}
@@ -233,7 +234,8 @@ export default function PickDetailScreen({ route, navigation }: Props) {
                   <MeterRow
                     label="CONFIDENCE"
                     value={confidencePct === null ? '—' : `${identity.word} · ${Math.round(confidencePct)}%`}
-                    level={identity.word === 'High' ? 3 : identity.word === 'Moderate' ? 2 : 1}
+                    // No confidence reading: no segments lit and no word, never a "Low" meter beside a dash.
+                    level={confidencePct === null ? 0 : identity.word === 'High' ? 3 : identity.word === 'Moderate' ? 2 : 1}
                     color={identity.color}
                   />
                   <AppText style={styles.projectionRange}>{pick.projected_pick_range ?? '—'}</AppText>
@@ -253,7 +255,7 @@ export default function PickDetailScreen({ route, navigation }: Props) {
                     <BucketBar
                       key={bucket.key}
                       label={bucket.label}
-                      percent={(bucketValues[bucket.key] ?? 0) * 100}
+                      percent={bucketValues[bucket.key] == null ? null : (bucketValues[bucket.key] as number) * 100}
                       color={bucket.color}
                     />
                   ))}

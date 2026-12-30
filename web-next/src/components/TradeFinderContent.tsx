@@ -465,7 +465,7 @@ export function TradeFinderContent({
           ) : null}
 
           {searchError ? (
-            <p role="alert" className="text-sm" style={{ color: "var(--color-danger)" }}>
+            <p role="alert" className="text-sm" style={{ color: "var(--color-warning)" }}>
               {searchError}
             </p>
           ) : null}

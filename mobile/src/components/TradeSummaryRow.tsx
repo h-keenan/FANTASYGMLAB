@@ -87,7 +87,7 @@ export default function TradeSummaryRow({
           <SideStack players={receive} overlap={styles.overlap} />
         </View>
         <View style={styles.text}>
-          <AppText style={styles.swap} numberOfLines={1}>
+          <AppText style={styles.swap} numberOfLines={2}>
             {swapText || partner}
           </AppText>
           <AppText style={styles.sub} numberOfLines={1}>

@@ -310,7 +310,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const rosterQuery = useQuery({
     queryKey: queryKeys.myTeam(leagueId, lens),
     queryFn: () => api.getLeagueMyTeam(leagueId, { lens }),
-    enabled: !isEspnLeagueId(leagueId),
+    // Same gate as every other read: not before the cache is restored and the league's lens is known (no first read under the default lens).
+    enabled: !isRestoring && lensReady && !isEspnLeagueId(leagueId),
     retry: false,
   });
   // The server's own per-room league ranks (the team profile of your roster); an older server may not answer: the rings then use the starter slot's rank.
