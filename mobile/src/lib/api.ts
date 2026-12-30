@@ -18,6 +18,7 @@ import { simDynastyPaths } from './simPaths';
 import type * as SimGameTypes from './simGame';
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from './simLobby';
 import type { CommissionerResponse } from './simFriendCommissioner';
+import type { TradeCentre, TradeResponse } from './simFriendTrades';
 import type { FriendEditResponse, FriendPoolResponse, FriendQueueResponse, FriendSettingsEditBody } from './simFriendLeague';
 import type { LeagueCommandResponse, LeagueEnvelope, LeagueFreeAgentsResponse, LeagueHomeResponse, LeagueJoinResponse, LeagueLineupResponse, LeagueListResponse, LeagueOptions } from './simLeagues';
 import type { BoardScope, LeaderboardResponse, MyRankResponse, ProfileResponse } from './simLeagueRanks';
@@ -4858,6 +4859,11 @@ export const api = {
   // Commissioner tools of a friend league (modules/sim/friend_commissioner.py): `route` is lib/simFriendCommissioner.ts commissionerRoute(). Every answer is 200 with `ok` and a `reason`.
   commissionerAction: (id: string, route: string, body?: object) =>
     authorizedRequest<CommissionerResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/commissioner/${route}`, { method: 'POST', jsonBody: body ?? {} }),
+  // Trades between two people in a friend league (modules/sim/friend_trades.py): `route` is lib/simFriendTrades.ts tradeRoute(). Every answer is 200 with `ok` and a `reason`.
+  getLeagueTrades: (id: string, partner?: string) =>
+    authorizedRequest<TradeCentre>(`/v1/sim/leagues/${encodeURIComponent(id)}/trades${partner ? `?partner=${encodeURIComponent(partner)}` : ''}`),
+  tradeAction: (id: string, route: string, body: object) =>
+    authorizedRequest<TradeResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/trades/${route}`, { method: 'POST', jsonBody: body }),
   // Daily Season (modules/sim/daily_api.py): a 404 means the feature is off; start is safe to repeat (the same game comes back).
   getDaily: () => authorizedRequest<DailyTodayResponse>("/v1/sim/daily"),
   startDaily: (teamName: string) => authorizedRequest<DailyTodayResponse>("/v1/sim/daily/start", { method: "POST", jsonBody: teamName ? { team_name: teamName } : {} }),

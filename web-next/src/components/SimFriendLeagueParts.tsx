@@ -4,6 +4,7 @@ import { FriendChanges, FriendSettingsSummary } from "@/components/SimFriendSett
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { ListRow } from "@/components/ui/ListRow";
 import { Surface } from "@/components/ui/Surface";
+import { Tag } from "@/components/ui/Tag";
 import { api } from "@/lib/api";
 import {
   FRIEND_DRAFTING_BODY,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/simFriendLeague";
 import { COMMISSIONER_ENTRY_NOTE, COMMISSIONER_TITLE, commissionerEntryShown, commissionerPath, friendPauseBanner } from "@/lib/simFriendCommissioner";
 import { ruleLines } from "@/lib/simFriendRules";
+import { TRADES_TITLE, tradesEntryBadge, tradesEntryLine, tradesEntryShown, tradesPath, type TradeCounters } from "@/lib/simFriendTrades";
 
 /**
  * Friend league extras shared by the lobby and the league pages: the drafting card, the league's host, settings and change list, and
@@ -50,13 +52,24 @@ export function FriendPausedBanner({ league, friend }: { league: { paused?: bool
 }
 
 /** Host, settings in words and the change list: what a member of a friend league sees on the league's home. */
-export function FriendLeagueInfo({ friend, leagueId }: { friend: FriendLeagueExtras; leagueId?: string }) {
+export function FriendLeagueInfo({ friend, leagueId, trades }: { friend: FriendLeagueExtras; leagueId?: string; trades?: TradeCounters | null }) {
   const host = friendHostLine(friend);
+  const showCommissioner = Boolean(leagueId && commissionerEntryShown(friend));
+  const showTrades = Boolean(leagueId && trades && tradesEntryShown(trades));
   return (
     <>
-      {leagueId && commissionerEntryShown(friend) ? (
+      {leagueId && (showCommissioner || showTrades) ? (
         <Surface padding="none">
-          <ListRow title={COMMISSIONER_TITLE} subtitle={COMMISSIONER_ENTRY_NOTE} href={commissionerPath(leagueId)} testId="commissioner-entry" />
+          {showTrades && trades ? (
+            <ListRow
+              title={TRADES_TITLE}
+              subtitle={tradesEntryLine(trades, friend.is_host)}
+              trailing={tradesEntryBadge(trades) ? <Tag label={tradesEntryBadge(trades)} tone="accent" /> : undefined}
+              href={tradesPath(leagueId)}
+              testId="trades-entry"
+            />
+          ) : null}
+          {showCommissioner ? <ListRow title={COMMISSIONER_TITLE} subtitle={COMMISSIONER_ENTRY_NOTE} href={commissionerPath(leagueId)} testId="commissioner-entry" /> : null}
         </Surface>
       ) : null}
       <FriendSettingsSummary view={friend.settings} rules={ruleLines(friend.rules)} action={host ? <span className="text-caption" style={muted} data-testid="friend-host">{host}</span> : undefined} />

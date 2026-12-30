@@ -89,6 +89,8 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
       return { title: 'Lineup' };
     case 'SimLeagueCommissioner':
       return { title: 'Commissioner tools' };
+    case 'SimLeagueTrades':
+      return { title: 'Trades' };
     case 'SimLeaguePlayers':
       return { title: 'Players' };
     case 'SimLobby':

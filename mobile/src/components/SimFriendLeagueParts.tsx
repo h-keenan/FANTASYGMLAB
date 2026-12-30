@@ -6,6 +6,7 @@ import ConfirmInPlace from './ConfirmInPlace';
 import ListRow from './ListRow';
 import { FriendChanges, FriendSettingsSummary, useFriendStyles } from './SimFriendSettings';
 import Surface from './GlassCard';
+import Tag from './Tag';
 import { api } from '../lib/api';
 import {
   FRIEND_DRAFTING_BODY,
@@ -20,6 +21,7 @@ import {
 } from '../lib/simFriendLeague';
 import { COMMISSIONER_ENTRY_NOTE, COMMISSIONER_TITLE, commissionerEntryShown, friendPauseBanner } from '../lib/simFriendCommissioner';
 import { ruleLines } from '../lib/simFriendRules';
+import { TRADES_TITLE, tradesEntryBadge, tradesEntryLine, tradesEntryShown, type TradeCounters } from '../lib/simFriendTrades';
 
 /**
  * Friend league extras shared by the lobby and the league pages, app side: the drafting card, the league's host, settings and change
@@ -51,14 +53,26 @@ export function FriendPausedBanner({ league, friend }: { league: { paused?: bool
   );
 }
 
-export function FriendLeagueInfo({ friend, onCommissioner }: { friend: FriendLeagueExtras; onCommissioner?: () => void }) {
+export function FriendLeagueInfo({ friend, onCommissioner, trades, onTrades }: { friend: FriendLeagueExtras; onCommissioner?: () => void; trades?: TradeCounters | null; onTrades?: () => void }) {
   const styles = useFriendStyles();
   const host = friendHostLine(friend);
+  const showCommissioner = Boolean(onCommissioner && commissionerEntryShown(friend));
+  const showTrades = Boolean(onTrades && trades && tradesEntryShown(trades));
   return (
     <>
-      {onCommissioner && commissionerEntryShown(friend) ? (
+      {showCommissioner || showTrades ? (
         <Surface padding="none">
-          <ListRow title={COMMISSIONER_TITLE} subtitle={COMMISSIONER_ENTRY_NOTE} onPress={onCommissioner} divider={false} testID="commissioner-entry" />
+          {showTrades && trades ? (
+            <ListRow
+              title={TRADES_TITLE}
+              subtitle={tradesEntryLine(trades, friend.is_host)}
+              trailing={tradesEntryBadge(trades) ? <Tag label={tradesEntryBadge(trades)} tone="accent" /> : undefined}
+              onPress={onTrades}
+              divider={showCommissioner}
+              testID="trades-entry"
+            />
+          ) : null}
+          {showCommissioner ? <ListRow title={COMMISSIONER_TITLE} subtitle={COMMISSIONER_ENTRY_NOTE} onPress={onCommissioner} divider={false} testID="commissioner-entry" /> : null}
         </Surface>
       ) : null}
       <FriendSettingsSummary view={friend.settings} rules={ruleLines(friend.rules)} action={host ? <AppText style={styles.caption} testID="friend-host">{host}</AppText> : undefined} />
