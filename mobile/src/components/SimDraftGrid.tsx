@@ -30,7 +30,7 @@ export function SimDraftGrid({ draft, teams, onOpen }: { draft: SimDraftState; t
   const styles = useMemo(() => createStyles(colors), [colors]);
   const grid = useMemo(() => simDraftBoardGrid(draft, teams), [draft, teams]);
   const focus = useMemo(() => (draft.status === 'in_progress' ? simDraftGridFocus(grid, draft.pick_no) : null), [grid, draft.pick_no, draft.status]);
-  const hScroll = useRef<ScrollView>(null);
+  const hScroll = useRef<React.ElementRef<typeof ScrollView>>(null);
   const rowsList = useRef<FlatList>(null);
   // The pick on the clock is scrolled into view: across to its column, down to its round.
   useEffect(() => {
