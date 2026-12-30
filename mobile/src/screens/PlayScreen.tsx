@@ -14,6 +14,7 @@ import { getLastLeague } from '../lib/lastLeague';
 import { useDeskState } from '../lib/useDesk';
 import { FS, fontWeights, spacing } from '../theme';
 import Icon from '../components/Icon';
+import { useNoLeaguePrompt } from '../lib/noLeaguePrompt';
 
 /** The faces on the two big cards, from the founders' approved picture. Decoration only: neither is a hint or advice. */
 const SIM_FACE = { id: '4984', name: 'Josh Allen', team: 'BUF', position: 'QB' };
@@ -34,11 +35,12 @@ export default function PlayScreen() {
   const state = useDeskState();
   const firstLeague = state.snapshot.glance?.leagues?.[0];
 
+  const promptNoLeague = useNoLeaguePrompt();
   const withLeague = async (route: 'Games' | 'GuessThePlayerLeaderboard') => {
     const last = await getLastLeague().catch(() => null);
     const target = last ?? (firstLeague ? { leagueId: firstLeague.league_id, leagueName: firstLeague.league_name } : null);
     if (target) navigation.navigate(route, target);
-    else navigation.navigate('Home', { openAddLeague: true });
+    else promptNoLeague(route === 'Games' ? 'Games' : 'The leaderboard');
   };
 
   const rows: Row[] = [

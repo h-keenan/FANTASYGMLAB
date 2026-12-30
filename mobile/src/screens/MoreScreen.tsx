@@ -35,6 +35,7 @@ import TeamAvatar from '../components/TeamAvatar';
 import { basketballData } from '../lib/basketball';
 import { BB_COPY } from '../lib/basketballView';
 import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
+import { useNoLeaguePrompt } from '../lib/noLeaguePrompt';
 import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategory } from '../lib/api';
 import LeagueTypeControl from '../components/LeagueTypeControl';
 import { planOf } from '../lib/plan';
@@ -478,24 +479,25 @@ export default function MoreScreen({ navigation, route }: Props) {
     return openStoreSubscriptionSettings();
   };
 
-  const onOpenTeamStance = () => {
-    const league = currentLeagueContext();
-    if (!league) {
-      notify.alert('Select a league first', 'Open a league from Home, then come back to open your GM Plan.');
-      return;
-    }
-    navigation.navigate('GmPlan', { ...league, initialTab: 'overview' });
+  // The league a league-scoped row opens for: the one being viewed, else the last one used, else the first saved one; none at all leads to Add league.
+  const promptNoLeague = useNoLeaguePrompt();
+  const leagueForRow = async (what: string) => {
+    const open = currentLeagueContext() ?? (await getLastLeague().catch(() => null));
+    const first = savedLeagues[0];
+    const league = open ?? (first ? { leagueId: first.league_id, leagueName: first.league_name || 'League' } : null);
+    if (!league) promptNoLeague(what);
+    return league;
+  };
+  const onOpenTeamStance = async () => {
+    const league = await leagueForRow('GM Plan');
+    if (league) navigation.navigate('GmPlan', { ...league, initialTab: 'overview' });
   };
 
   // League-scoped entry point (Guess the Player leaderboard)
   // resolve the league the user last opened, same as the GM Plan row above.
-  const onOpenLeagueScreen = (screen: 'GuessThePlayerLeaderboard', purpose: string) => {
-    const league = currentLeagueContext();
-    if (!league) {
-      notify.alert('Select a league first', `Open a league from Home, then come back ${purpose}.`);
-      return;
-    }
-    navigation.navigate(screen, league);
+  const onOpenLeagueScreen = async (screen: 'GuessThePlayerLeaderboard', what: string) => {
+    const league = await leagueForRow(what);
+    if (league) navigation.navigate(screen, league);
   };
 
   // A guest who already has an account elsewhere signs in to it: that ends this guest session, which cannot be recovered.
@@ -690,7 +692,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.accent}
             label="GM Plan"
             description="Team Situation, protected players and plan"
-            onPress={onOpenTeamStance}
+            onPress={() => void onOpenTeamStance()}
             showDivider
           />
           <SettingsRow
@@ -706,7 +708,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.accent}
             label="Guess the Player Leaderboard"
             description="Daily-game streaks among leaguemates"
-            onPress={() => onOpenLeagueScreen('GuessThePlayerLeaderboard', 'to see the leaderboard')}
+            onPress={() => void onOpenLeagueScreen('GuessThePlayerLeaderboard', 'The leaderboard')}
             showDivider={Boolean(collegeRow)}
           />
           {collegeRow}
