@@ -29,7 +29,7 @@ test('score text keeps one decimal for age and separators for scores', () => {
   assert.equal(boardScoreText('age', 25.04), '25.0');
   assert.equal(boardScoreText('age', null), '-');
   assert.equal(boardScoreText('franchise', 12345.6), '12,346');
-  assert.equal(boardScoreText('bench', null), '0');
+  assert.equal(boardScoreText('bench', null), 'N/A');
 });
 
 test('a collapsed board shows the top three plus your own team when below them', () => {

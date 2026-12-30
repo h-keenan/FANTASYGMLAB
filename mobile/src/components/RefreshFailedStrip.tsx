@@ -17,7 +17,7 @@ export default function RefreshFailedStrip({ onRetry, text = REFRESH_FAILED_TEXT
   return (
     <View style={styles.row} accessibilityRole="alert" testID={testID}>
       <AppText style={styles.text}>{text}</AppText>
-      <Button label={REFRESH_FAILED_RETRY} variant="ghost" size="sm" onPress={onRetry} accessibilityLabel={`${REFRESH_FAILED_RETRY}, refresh this`} testID={`${testID}-retry`} />
+      <Button label={REFRESH_FAILED_RETRY} variant="ghost" size="sm" onPress={onRetry} accessibilityLabel={`${REFRESH_FAILED_RETRY}. ${text}`} testID={`${testID}-retry`} />
     </View>
   );
 }

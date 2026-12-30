@@ -72,8 +72,9 @@ describe("PremiumContent", () => {
     expect(screen.getAllByRole("radio")[1]).toHaveAttribute("aria-checked", "true");
     expect(within(screen.getAllByTestId("plan-checkout")[0]).getByText("$9.99")).toBeInTheDocument();
     expect(screen.getAllByTestId("plan-checkout")[0]).not.toHaveTextContent("$59.99");
-    // Front Office (one plan) has no selector but its own price.
-    expect(screen.getByText("$99.99")).toBeInTheDocument();
+    // Front Office is not for sale: never shown, even though the server listed it.
+    expect(screen.queryByText("$99.99")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Front Office/)).not.toBeInTheDocument();
     expect(screen.queryByText("Manage Billing")).not.toBeInTheDocument();
   });
 
@@ -115,9 +116,11 @@ describe("PremiumContent", () => {
     expect(within(have).getByText("Your full briefing")).toBeInTheDocument();
     expect(within(have).getAllByTestId("photo-row").length).toBeGreaterThanOrEqual(3);
     expect(screen.queryByTestId("pro-preview")).not.toBeInTheDocument();
-    // Pro plans are not sold again to a subscriber; the Front Office plan stays reachable.
+    // Pro plans are not sold again to a subscriber, and Front Office is not for sale, so there is nothing else to offer.
     expect(screen.queryByText("$59.99")).not.toBeInTheDocument();
-    expect(screen.getByText("$99.99")).toBeInTheDocument();
+    expect(screen.queryByText("Other plans")).not.toBeInTheDocument();
+    expect(screen.queryByText("$99.99")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Front Office/)).not.toBeInTheDocument();
   });
 
   it("sends a store-billed Pro subscriber to the App Store and Google Play, never the Stripe portal", () => {

@@ -17,7 +17,8 @@ import PremiumLock from './PremiumLock';
 import SkeletonBlock from './Skeleton';
 import { api } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
-import { glanceSkeletonCount, isCacheableGlance } from '../lib/glanceCache';
+import { glanceAfterRefresh, glanceSkeletonCount } from '../lib/glanceCache';
+import RefreshFailedStrip from './RefreshFailedStrip';
 import { glanceCache } from '../lib/glanceStore';
 import { setLastLeague } from '../lib/lastLeague';
 import {
@@ -96,7 +97,9 @@ export default function LeaguesGlanceSection({
       glanceCache
         .refresh()
         .then((result) => {
-          if (!cancelled) setData((current) => (isCacheableGlance(result) || !current ? result : current));
+          if (cancelled) return;
+          setData((current) => glanceAfterRefresh(current, result).data);
+          if (glanceAfterRefresh(null, result).failed) setError("Couldn't load your league overview.");
         })
         .catch((err) => {
           if (!cancelled) setError(toUserErrorMessage(err, "Couldn't load your league overview."));
@@ -177,6 +180,7 @@ export default function LeaguesGlanceSection({
         <ErrorState compact title="Couldn't load your league overview" message={error} onRetry={() => setRetryToken((n) => n + 1)} />
       ) : (
         <>
+          {error ? <RefreshFailedStrip onRetry={() => setRetryToken((n) => n + 1)} testID="leagues-glance-failed" /> : null}
           <View style={styles.stack} testID="leagues-glance-stack">
             {cards.map((league) => (
               <GlanceCard

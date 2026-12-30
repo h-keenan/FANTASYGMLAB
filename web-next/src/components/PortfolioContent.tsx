@@ -598,6 +598,7 @@ export function PortfolioContent({
     resetSavedLeaguesCache();
     clearLastLeague(leagueId);
     setArchivedNow((prev) => (prev.some((league) => league.league_id === leagueId) ? prev : [...prev, { league_id: leagueId, league_name: leagueName }]));
+    setRestoreNotice(null);
     showArchivedToast(leagueId);
     onArchiveChange?.({ kind: "archived", leagueId, needsReload: false });
     return { ok: true };

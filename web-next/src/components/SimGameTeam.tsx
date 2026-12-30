@@ -2,7 +2,7 @@
 
 import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createLatestGate } from "@/lib/latestRequest";
+import { createConfirmedValue, createLatestGate } from "@/lib/latestRequest";
 
 import { createSingleFlight } from "@/lib/latestRequest";
 
@@ -73,6 +73,8 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
   const [saving, setSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const picks = useSimPicks(ctx);
+  // The last lineup the server confirmed: a failed save goes back to it, never to an earlier change that also failed.
+  const [confirmed] = useState(() => createConfirmedValue<SimLineupResponse>());
   useEffect(() => {
     let cancelled = false;
     api
@@ -83,6 +85,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
           setState("error");
           return;
         }
+        confirmed.set(body);
         setLineup(body);
         setState("ready");
       })
@@ -92,7 +95,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
     return () => {
       cancelled = true;
     };
-  }, [gameId, ctx.tick, attempt]);
+  }, [gameId, ctx.tick, attempt, confirmed]);
 
   const refreshGame = useCallback(async () => {
     await ctx.reloadGame();
@@ -102,7 +105,6 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
   // save's answer (or its rollback) is applied, so an older answer landing last never puts an old lineup back on screen.
   const [saves] = useState(() => createLatestGate());
   async function save(slots: NonNullable<SimLineupResponse["slots"]>, bench: SimGamePlayer[]) {
-    const previous = lineup;
     const isNewest = saves.begin();
     setLineup((l) => (l ? { ...l, slots, bench } : l));
     setSaving(true);
@@ -110,11 +112,12 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
     const newest = isNewest();
     if (newest) setSaving(false);
     if (body) {
+      confirmed.set(body);
       if (newest) setLineup(body);
       ctx.bump();
       await refreshGame();
     } else if (newest) {
-      setLineup(previous);
+      setLineup(confirmed.get());
     }
   }
 
@@ -125,9 +128,12 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
     const newest = isNewest();
     if (newest) setSaving(false);
     if (body) {
+      confirmed.set(body);
       if (newest) setLineup(body);
       ctx.bump();
       await refreshGame();
+    } else if (newest) {
+      setLineup(confirmed.get());
     }
   }
 
@@ -138,15 +144,15 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
   }
 
   async function saveAutoManage(next: boolean) {
-    const previous = lineup;
     setLineup((l) => (l ? { ...l, auto_manage: next } : l));
     const body = await call(() => api.setSimAutoManage(gameId, next));
     if (body) {
+      confirmed.set(body);
       setLineup(body);
       ctx.bump();
       await refreshGame();
     } else {
-      setLineup(previous);
+      setLineup((l) => (l ? { ...l, auto_manage: !next } : l));
     }
   }
 
@@ -173,6 +179,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
     roster: [...(lineup?.slots ?? []).flatMap((s) => (s.player ? [s.player] : [])), ...(lineup?.bench ?? [])],
     onCut: cut,
     onMoved: (body, player, to) => {
+      confirmed.set(body);
       setLineup(body);
       ctx.notify(`${player.name} ${to === "ir" ? "is on IR" : to === "taxi" ? "is on the taxi squad" : "is back on your roster"}.`, "success");
       ctx.bump();
