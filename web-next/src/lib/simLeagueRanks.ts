@@ -73,19 +73,19 @@ export interface MyRankResponse extends LeagueEnvelope {
   last_daily?: { day_key: string; finish: string; points_change: number; rank: { before: RankInfo; after: RankInfo } } | null;
 }
 
-/** "This season: Superflex. One extra ..." Empty in a Classic season (and when the server sends nothing). */
+/** "This season: Superflex." The name only: the join card and the league page explain it. Empty in a Classic season (and when the server sends nothing). */
 export function thisTwistLine(twists: RankTwists | null | undefined): string {
   const t = twistOf(twists?.this);
-  return t ? `This season: ${t.name}. ${t.text}` : "";
+  return t ? `This season: ${t.name}.` : "";
 }
 
-/** "Next season: Short bench. Only 5 ... Sign-up opens Sun, Jan 24 at 7:00 PM EST" (the opening moment in the reader's own zone). */
+/** "Next season: Short bench. Sign-up opens Sun, Jan 24 at 7:00 PM EST" (the opening moment in the reader's own zone). */
 export function nextTwistLine(twists: RankTwists | null | undefined, locale?: string, timeZone?: string): string {
   const n = twists?.next;
   const t = twistOf(n);
   if (!n || !t) return "";
   const opens = parseWhen(`${n.starts_on}T00:00:00Z`) === null ? "" : localDayTimeText(`${n.starts_on}T00:00:00Z`, locale, timeZone);
-  return `Next season: ${t.name}. ${t.text}${opens ? ` Sign-up opens ${opens}.` : ""}`;
+  return `Next season: ${t.name}.${opens ? ` Sign-up opens ${opens}.` : ""}`;
 }
 
 export type BoardScope = "season" | "all_time";

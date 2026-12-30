@@ -16,7 +16,7 @@ describe("season twist words", () => {
   });
 
   it("says this season's twist only when there is one (a Classic season sends none)", () => {
-    expect(thisTwistLine({ this: superflex, next: null })).toBe("This season: Superflex. One extra starting spot that a quarterback can fill.");
+    expect(thisTwistLine({ this: superflex, next: null })).toBe("This season: Superflex.");
     expect(thisTwistLine({ this: null, next: null })).toBe("");
     expect(thisTwistLine(undefined)).toBe("");
   });
@@ -24,10 +24,10 @@ describe("season twist words", () => {
   it("announces next season with the sign-up moment in the reader's own zone", () => {
     const twists = { this: null, next: { ...superflex, starts_on: "2027-01-25" } };
     expect(nextTwistLine(twists, "en-US", "America/New_York")).toBe(
-      "Next season: Superflex. One extra starting spot that a quarterback can fill. Sign-up opens Sun, Jan 24 at 7:00 PM EST.",
+      "Next season: Superflex. Sign-up opens Sun, Jan 24 at 7:00 PM EST.",
     );
     expect(nextTwistLine(twists, "en-US", "UTC")).toContain("Mon, Jan 25 at 12:00 AM UTC");
     expect(nextTwistLine({ this: null, next: null })).toBe("");
-    expect(nextTwistLine({ this: null, next: { ...superflex, starts_on: "junk" } })).toBe("Next season: Superflex. One extra starting spot that a quarterback can fill.");
+    expect(nextTwistLine({ this: null, next: { ...superflex, starts_on: "junk" } })).toBe("Next season: Superflex.");
   });
 });

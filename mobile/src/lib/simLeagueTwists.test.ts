@@ -16,7 +16,7 @@ describe('season twist words', () => {
   });
 
   it("says this season's twist only when there is one (a Classic season sends none)", () => {
-    assert.equal(thisTwistLine({ this: superflex, next: null }), 'This season: Superflex. One extra starting spot that a quarterback can fill.');
+    assert.equal(thisTwistLine({ this: superflex, next: null }), 'This season: Superflex.');
     assert.equal(thisTwistLine({ this: null, next: null }), '');
     assert.equal(thisTwistLine(undefined), '');
   });
@@ -25,10 +25,10 @@ describe('season twist words', () => {
     const twists = { this: null, next: { ...superflex, starts_on: '2027-01-25' } };
     assert.equal(
       nextTwistLine(twists, 'en-US', 'America/New_York'),
-      'Next season: Superflex. One extra starting spot that a quarterback can fill. Sign-up opens Sun, Jan 24 at 7:00 PM EST.',
+      'Next season: Superflex. Sign-up opens Sun, Jan 24 at 7:00 PM EST.',
     );
     assert.ok(nextTwistLine(twists, 'en-US', 'UTC').includes('Mon, Jan 25 at 12:00 AM UTC'));
     assert.equal(nextTwistLine({ this: null, next: null }), '');
-    assert.equal(nextTwistLine({ this: null, next: { ...superflex, starts_on: 'junk' } }), 'Next season: Superflex. One extra starting spot that a quarterback can fill.');
+    assert.equal(nextTwistLine({ this: null, next: { ...superflex, starts_on: 'junk' } }), 'Next season: Superflex.');
   });
 });
