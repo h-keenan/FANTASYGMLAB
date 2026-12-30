@@ -999,7 +999,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   const [activeTab, setActiveTab] = useState<DetailTab>(route.params.initialTab ?? 'overview');
   // The tab bar sits on the page until it reaches the header; only then does it take the header's own glass, edge to edge, so rows
   // passing under it stay out of the labels without a box around the tabs.
-  const pageRef = useRef<ScrollView>(null);
+  const pageRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const tabBarY = useRef(0);
   const [tabsPinned, setTabsPinned] = useState(false);
   const onPageScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
