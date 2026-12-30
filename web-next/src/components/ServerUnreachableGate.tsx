@@ -13,7 +13,12 @@ import {
   UNREACHABLE_STILL_DOWN,
   UNREACHABLE_TITLE,
 } from "@/lib/badDayCopy";
+import { usePathname } from "next/navigation";
+
+import { pageNeedsNoApi } from "@/lib/apiFreePages";
+import { requestDataRefresh } from "@/lib/dataRefresh";
 import { env } from "@/lib/env";
+import { getTodayShownAt, subscribeTodayShownAt } from "@/lib/offlineToday";
 import {
   isServerUnreachable,
   recordServerOutcome,
@@ -45,7 +50,7 @@ export async function checkApiReachable(
  * The web "can't reach the server" page (docs: queue item 18). Shown over the app once several requests in a row never got an
  * answer (lib/serverReachability.ts) while the browser itself is online; a browser that is offline keeps the slim
  * OfflineBanner and its cached page. Plain wording, one cyan "Try again", and it checks again on its own. When the server
- * answers, the page reloads so every screen refetches. App twin: mobile ServerUnreachableScreen.
+ * answers, the page is NOT reloaded: failed reads try again (lib/dataRefresh.ts) and typed text survives. App twin: mobile ServerUnreachableScreen.
  */
 export function ServerUnreachableGate() {
   const unreachable = useSyncExternalStore(
@@ -67,15 +72,20 @@ export function ServerUnreachableGate() {
   );
   const [checking, setChecking] = useState(false);
   const [stillDown, setStillDown] = useState(false);
-  const show = unreachable && browserOnline;
+  const pathname = usePathname();
+  // Never over a page that needs no data (terms, support) or over data already on screen (the cached Today, which has its own
+  // "updating" pill): only a screen that has nothing to show is taken over.
+  const cachedShown = useSyncExternalStore(subscribeTodayShownAt, () => getTodayShownAt() !== null, () => false);
+  const show = unreachable && browserOnline && !pageNeedsNoApi(pathname) && !cachedShown;
 
   const check = useCallback(async () => {
     setChecking(true);
     const ok = await checkApiReachable();
     setChecking(false);
     if (ok) {
+      // No reload: the page under the takeover keeps whatever was typed; failed reads try again on their own.
       recordServerOutcome(true);
-      window.location.reload();
+      requestDataRefresh();
     } else {
       setStillDown(true);
     }

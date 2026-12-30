@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
 import { HelpLink } from "@/components/HelpLink";
 import { EmptyStateGlyph, StateIconRing } from "@/components/EmptyState";
 import { trackClientError } from "@/lib/analytics";
+import { onDataRefresh } from "@/lib/dataRefresh";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { FREE_LEAGUE_CAP_MESSAGE } from "@/lib/freeLeagueCap";
 import { supabase } from "@/lib/supabase";
@@ -70,6 +71,16 @@ export function ErrorState({
   useEffect(() => {
     trackClientError("route_error", null, { status: /timed out|could not reach/i.test(message) ? 0 : undefined });
   }, [message]);
+  // When the server comes back (offline banner / unreachable page), a failed read is tried again by itself.
+  const retryRef = useRef(onRetry);
+  useEffect(() => {
+    retryRef.current = onRetry;
+  });
+  const retriesItself = Boolean(onRetry) && !leagueLocked && kind !== "session" && kind !== "league_gone";
+  useEffect(() => {
+    if (!retriesItself) return undefined;
+    return onDataRefresh(() => retryRef.current?.());
+  }, [retriesItself]);
   if (leagueLocked) {
     return (
       <PremiumUpsellCard
