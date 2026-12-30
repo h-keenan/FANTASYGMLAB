@@ -231,12 +231,15 @@ function letGoOnAbort<T>(shared: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
+/** Free agents the Waivers read asks for (the app asks for the same 300); a typed search reaches deeper on the server. */
+export const WAIVERS_PAGE_LIMIT = 300;
+
 export type LeagueTab = "dashboard" | "my-team" | "matchup" | "waivers";
 
 /** The exact request paths the four tab pages issue (same strings as their api getters, so the cache keys match). */
 function leagueTabPath(leagueId: string, lens: string, tab: LeagueTab): string {
   const base = `/v1/leagues/${encodeURIComponent(leagueId)}/${tab}?lens=${encodeURIComponent(lens)}`;
-  return tab === "waivers" ? `${base}&limit=150` : base;
+  return tab === "waivers" ? `${base}&limit=${WAIVERS_PAGE_LIMIT}` : base;
 }
 
 /**
@@ -5295,7 +5298,7 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/trade-finder?player_ids=${encodeURIComponent(playerIds.join(","))}&strategy=${encodeURIComponent(strategy)}&lens=${encodeURIComponent(lens)}${options.pickIds && options.pickIds.length > 0 ? `&pick_ids=${encodeURIComponent(options.pickIds.join(","))}` : ""}${options.returnPicks ? "&return_picks=true" : ""}${options.returnPlayers ? "&return_players=true" : ""}`,
     ),
 
-  getLeagueWaivers: (leagueId: string, lens: string, limit: number = 150, signal?: AbortSignal) =>
+  getLeagueWaivers: (leagueId: string, lens: string, limit: number = WAIVERS_PAGE_LIMIT, signal?: AbortSignal) =>
     authorizedRequest<WaiversResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/waivers?lens=${encodeURIComponent(lens)}&limit=${limit}`,
       { signal },
@@ -5394,9 +5397,10 @@ export const api = {
   // Name search over the FULL valued pool (not the top-300 /rankings window), so a
   // low-value rookie/backup (e.g. a ~rank-650 QB) is still findable. Same row shape
   // as getLeagueRankings.
-  searchLeaguePlayers: (leagueId: string, query: string, lens: string, limit: number = 25) =>
+  // `availableOnly` drops anyone rostered in this league (the Waivers search).
+  searchLeaguePlayers: (leagueId: string, query: string, lens: string, limit: number = 25, availableOnly: boolean = false) =>
     authorizedRequest<LeagueRankingsResponse>(
-      `/v1/leagues/${encodeURIComponent(leagueId)}/players/search?q=${encodeURIComponent(query)}&lens=${encodeURIComponent(lens)}&limit=${limit}`,
+      `/v1/leagues/${encodeURIComponent(leagueId)}/players/search?q=${encodeURIComponent(query)}&lens=${encodeURIComponent(lens)}&limit=${limit}${availableOnly ? "&available_only=true" : ""}`,
     ).then(normalizeLeagueRankings),
 
   // Exact id lookup over the same full pool (max 25 ids, request order, unknown

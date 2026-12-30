@@ -73,6 +73,7 @@ export const IDENTICAL = [
   "communityTrades.ts",
   "pageCopy.ts",
   "waiverBoard.ts",
+  "waiverSearch.ts",
   "tradeVerdictHero.ts",
   "adpPresentation.ts",
   "dataFreshness.ts",

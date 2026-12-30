@@ -54,13 +54,14 @@ export function useLeaguePlayerSearchState(
   lens: ValuationLens,
   query: string,
   options?: { availableOnly?: boolean },
-): { players: RankedPlayer[]; pending: boolean; failed: boolean } {
+): { players: RankedPlayer[]; pending: boolean; failed: boolean; retry: () => void } {
   // Results are stored with the key they answer, so a short/changed query is
   // derived to [] at render time instead of calling setState inside the effect.
   const [answer, setAnswer] = useState<{ key: string; players: RankedPlayer[]; failed?: boolean }>({ key: '', players: [] });
+  const [attempt, setAttempt] = useState(0);
   const term = query.trim();
   const availableOnly = options?.availableOnly === true;
-  const key = `${leagueId}|${lens}|${availableOnly}|${term}`;
+  const key = `${leagueId}|${lens}|${availableOnly}|${term}|${attempt}`;
   useEffect(() => {
     if (!leagueId || term.length < PLAYER_SEARCH_MIN_CHARS) return;
     let cancelled = false;
@@ -82,7 +83,12 @@ export function useLeaguePlayerSearchState(
   }, [leagueId, lens, term, key, availableOnly]);
   const active = Boolean(leagueId) && term.length >= PLAYER_SEARCH_MIN_CHARS;
   const answered = active && answer.key === key;
-  return { players: answered ? answer.players : EMPTY, pending: active && !answered, failed: answered && Boolean(answer.failed) };
+  return {
+    players: answered ? answer.players : EMPTY,
+    pending: active && !answered,
+    failed: answered && Boolean(answer.failed),
+    retry: () => setAttempt((n) => n + 1),
+  };
 }
 
 /** Players only; see useLeaguePlayerSearchState. */
