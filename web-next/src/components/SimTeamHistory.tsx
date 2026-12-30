@@ -34,6 +34,11 @@ function PickRow({ pick }: { pick: SimTeamHistoryPick }) {
  * when the tab opens; derived from the event log, so it is complete for old saves too.
  */
 export function SimTeamHistory({ gameId, teamId }: { gameId: string; teamId: string }) {
+  // Keyed: a different game or team starts clean, never the previous one's history under the new name.
+  return <TeamHistory key={`${gameId}:${teamId}`} gameId={gameId} teamId={teamId} />;
+}
+
+function TeamHistory({ gameId, teamId }: { gameId: string; teamId: string }) {
   const [data, setData] = useState<SimTeamHistoryResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -41,10 +46,6 @@ export function SimTeamHistory({ gameId, teamId }: { gameId: string; teamId: str
 
   useEffect(() => {
     let cancelled = false;
-    // A different team or player starts clean: never the previous one's history under the new name.
-    setData(null);
-    setFailed(false);
-    setAllMoves(false);
     api.getSimTeamHistory(gameId, teamId).then(
       (body) => {
         if (cancelled) return;

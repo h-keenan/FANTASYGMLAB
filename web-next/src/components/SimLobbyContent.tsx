@@ -244,7 +244,9 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const [expanded, setExpanded] = useState(false);
   const [confirmStart, setConfirmStart] = useState(false);
   const busyRef = useRef(false);
-  busyRef.current = busy;
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
 
   // Fresh when the tab comes back to the front, and while the lobby is still filling up a light refresh that pauses when the tab is hidden.
   const waiting = Boolean(lobby && !lobby.started);
@@ -252,7 +254,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
     let cancelled = false;
     const refresh = () => {
       if (busyRef.current || document.visibilityState !== "visible") return;
-      api.getSimLobby(code).then((res) => { if (!cancelled && res.lobby) setLobby(res.lobby); }).catch(() => undefined);
+      api.getSimLobby(code).then((res) => { if (!cancelled && !busyRef.current && res.lobby) setLobby(res.lobby); }).catch(() => undefined);
     };
     const onVisible = () => refresh();
     document.addEventListener("visibilitychange", onVisible);

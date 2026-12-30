@@ -25,15 +25,17 @@ import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
  * Derived from the game's event log (GET /players/{id}/history), fetched when the tab opens.
  */
 export function SimPlayerHistory({ gameId, playerId }: { gameId: string; playerId: string }) {
+  // Keyed: a different game or player starts clean, never the previous one's history under the new name.
+  return <PlayerHistory key={`${gameId}:${playerId}`} gameId={gameId} playerId={playerId} />;
+}
+
+function PlayerHistory({ gameId, playerId }: { gameId: string; playerId: string }) {
   const [data, setData] = useState<SimPlayerHistoryResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    // A different team or player starts clean: never the previous one's history under the new name.
-    setData(null);
-    setFailed(false);
     simFetchOnce(`phist:${gameId}:${playerId}`, () => api.getSimPlayerHistory(gameId, playerId), Date.now(), attempt > 0).then(
       (body) => {
         if (cancelled) return;
