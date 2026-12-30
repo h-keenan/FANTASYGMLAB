@@ -124,4 +124,26 @@ describe("AuthContext analytics", () => {
 
     expect(trackFeatureUse).not.toHaveBeenCalled();
   });
+
+  it("a rejected getSession ends loading as signed out instead of leaving every page on a skeleton", async () => {
+    getSession.mockReset().mockRejectedValue(new Error("storage blocked"));
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(authValue?.loading).toBe(false));
+    expect(authValue?.session).toBeNull();
+  });
+
+  it("a thrown network failure at sign-in comes back as an error the caller can read", async () => {
+    signInWithPassword.mockReset().mockRejectedValue(new TypeError("Failed to fetch"));
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(authValue?.loading).toBe(false));
+    await expect(authValue!.signIn("a@b.co", "pw")).resolves.toEqual({ error: "Failed to fetch" });
+  });
 });

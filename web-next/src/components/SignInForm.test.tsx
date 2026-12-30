@@ -234,6 +234,37 @@ describe("SignInForm", () => {
     expect(screen.queryByRole("heading", { name: "Check your email" })).not.toBeInTheDocument();
   });
 
+  it("says the password is wrong, without a date-of-birth form, for a browser that already passed the age gate", async () => {
+    window.localStorage.setItem("fgl:age-gate-passed", "true");
+    signIn.mockResolvedValue({ error: "Invalid login credentials" });
+    signUp.mockResolvedValue({ error: "An account with this email already exists. Try signing in instead.", signedIn: false });
+    render(<SignInForm onSignedIn={vi.fn()} />);
+    continuePastEmailStep("already@example.com");
+    enterPasswordAndContinue("wrong-password");
+    expect(await screen.findByText("Incorrect password. Try again.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Birth month")).not.toBeInTheDocument();
+  });
+
+  it("offline: plain words, no date-of-birth form, and no account is created", async () => {
+    signIn.mockResolvedValue({ error: "Failed to fetch" });
+    render(<SignInForm onSignedIn={vi.fn()} />);
+    continuePastEmailStep("a@example.com");
+    enterPasswordAndContinue("secret123");
+    expect(await screen.findByText("We could not reach the server. Check your connection and try again.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Birth month")).not.toBeInTheDocument();
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
+  it("a lost connection on the reset link and on Google reads in plain words", async () => {
+    window.localStorage.setItem("fgl:age-gate-passed", "true");
+    resetPassword.mockResolvedValue({ error: "Load failed" });
+    render(<SignInForm onSignedIn={vi.fn()} />);
+    continuePastEmailStep("a@example.com");
+    fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+    expect(await screen.findByText(/could not reach the server/i)).toBeInTheDocument();
+  });
+
   it("surfaces a real signUp error (not the confirmation notice) when it isn't the already-exists case", async () => {
     signIn.mockResolvedValue({ error: "Invalid login credentials" });
     signUp.mockResolvedValue({ error: "Password should be at least 6 characters", signedIn: false });

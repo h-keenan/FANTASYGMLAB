@@ -115,6 +115,8 @@ export default function LoginScreen() {
       setError(outcome.message);
       return;
     }
+    // The app confirms age before this form, so it never passes the hook that produces this outcome.
+    if (outcome.kind === 'age-required') return;
     // Signed in: the session change takes over. A new account that needs confirming gets its own screen.
     if (outcome.kind === 'check-email') setStep('check-email');
   };

@@ -20,13 +20,26 @@ export function isConnectionError(message: string): boolean {
   return /network request failed|failed to fetch|load failed|networkerror|timed? ?out|abort/i.test(message);
 }
 
-export type EmailAuthOutcome = { kind: 'signed-in' } | { kind: 'check-email' } | { kind: 'error'; message: string };
+/** 'age-required': the sign-in failed, an account might have to be created, and the caller has not yet confirmed the person's age. */
+/** Any other auth error shown to a person (reset link, Google/Apple, new password): a lost connection reads in plain words. */
+export function plainAuthError(message: string | null | undefined): string | null {
+  if (message == null) return null;
+  return isConnectionError(message) ? AUTH_OFFLINE_MESSAGE : message;
+}
+
+export type EmailAuthOutcome = { kind: 'signed-in' } | { kind: 'check-email' } | { kind: 'age-required' } | { kind: 'error'; message: string };
 
 export async function continueWithEmail(args: {
   email: string;
   password: string;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string) => Promise<{ error: string | null; signedIn?: boolean }>;
+  /**
+   * Asked once, only when the sign-in failed for a reason other than being offline and an account would be created next.
+   * Return false when the person's age is not confirmed yet: nothing is created and the outcome is 'age-required' (the caller
+   * asks, then calls again). Omit it where age is confirmed before the form (the app).
+   */
+  confirmAgeBeforeSignUp?: () => boolean | Promise<boolean>;
 }): Promise<EmailAuthOutcome> {
   const email = normalizeEmail(args.email);
   const signedIn = await args.signIn(email, args.password);
@@ -35,6 +48,7 @@ export async function continueWithEmail(args: {
   if (isConnectionError(signedIn.error)) return { kind: 'error', message: AUTH_OFFLINE_MESSAGE };
   // Either no account yet or a wrong password: the sign-up reply tells them apart (an "already exists" answer means the
   // earlier failure was the password).
+  if (args.confirmAgeBeforeSignUp && !(await args.confirmAgeBeforeSignUp())) return { kind: 'age-required' };
   const created = await args.signUp(email, args.password);
   if (created.error) {
     if (isConnectionError(created.error)) return { kind: 'error', message: AUTH_OFFLINE_MESSAGE };
