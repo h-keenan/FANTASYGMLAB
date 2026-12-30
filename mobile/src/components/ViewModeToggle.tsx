@@ -65,7 +65,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       alignSelf: 'flex-start',
-      backgroundColor: colors.background,
+      backgroundColor: colors.glassInset,
       borderRadius: radii.pill,
       borderWidth: 1,
       borderColor: colors.border,

@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AppText from './AppText';
 import { Icon } from './Icon';
 import type { IconName } from '../lib/iconNames';
-import { FS } from '../theme';
+import { FS, spacing } from '../theme';
 
 /**
  * The one status badge: plain bold text in one
@@ -44,7 +44,7 @@ export default function ToneBadge({
         styles.pill,
         size === 'xs' && styles.pillXs,
         shrink && styles.pillShrink,
-        solid ? { backgroundColor: color, borderRadius: 6 } : null,
+        solid ? [styles.solid, { backgroundColor: color }] : null,
         style,
       ]}
     >
@@ -76,6 +76,8 @@ const styles = StyleSheet.create({
     gap: 2,
     alignSelf: 'flex-start',
   },
+  // A filled pill needs its own inset: the tinted badge is plain text, but ink on a solid fill with no padding touches the fill's edge.
+  solid: { borderRadius: 6, paddingHorizontal: spacing.xs + 1, paddingVertical: 1 },
   pillShrink: { flexShrink: 1, minWidth: 0 },
   pillXs: {},
   // Web: text-xs (12px) / 0.625rem xs, tracking --letter-spacing-badge (0.085em). 11/10 on phone

@@ -204,7 +204,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
-      backgroundColor: colors.background,
+      backgroundColor: colors.glassInset,
       maxWidth: 190,
     },
     medal: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },

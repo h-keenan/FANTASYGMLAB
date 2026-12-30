@@ -714,7 +714,7 @@ function createStyles(colors: ThemeColors) {
   tendencyRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   tendencyText: { fontSize: FS.caption, fontWeight: '600' },
   rankPill: {
-    backgroundColor: colors.background,
+    backgroundColor: colors.glassInset, // a tint over the glass row, not the opaque page colour (a black box)
     borderRadius: radii.sm,
     borderWidth: 1,
     paddingHorizontal: spacing.sm,
@@ -737,7 +737,7 @@ function createStyles(colors: ThemeColors) {
   rankPillFirst: { backgroundColor: `${colors.accent}1F` },
   rankTrophy: { marginBottom: 1 },
   countPill: {
-    backgroundColor: colors.background,
+    backgroundColor: colors.glassInset,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: 3,
