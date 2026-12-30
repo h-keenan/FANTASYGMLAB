@@ -39,6 +39,7 @@ const apiMock = vi.hoisted(() => ({
   listOpenLeagues: vi.fn(),
   getLeagueHome: vi.fn(),
   getLeagueRank: vi.fn(),
+  getGauntlet: vi.fn(),
   leaveLeague: vi.fn(),
   sendLeagueCommand: vi.fn(),
 }));
@@ -70,6 +71,7 @@ beforeEach(() => {
   apiMock.getSimLobbyDraftQueue.mockResolvedValue({ ok: true, reason: "", pids: [], locked: false });
   apiMock.putSimLobbyDraftQueue.mockResolvedValue({ ok: true, reason: "", queued: 1 });
   apiMock.getLeagueRank.mockResolvedValue({ ok: true, reason: "", has_rank: false });
+  apiMock.getGauntlet.mockRejectedValue({ status: 404, message: "Not Found" }); // The Gauntlet is off here: its card draws nothing
 });
 
 afterEach(() => vi.useRealTimers());
