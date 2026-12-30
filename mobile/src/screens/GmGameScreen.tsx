@@ -184,6 +184,8 @@ export default function GmGameScreen({ navigation, route }: Props) {
   const [claims, setClaims] = useState<SimWaiverClaim[]>([]);
   const [tradeSeed, setTradeSeed] = useState<SimTradeSeed | null>(null);
   const [advancing, setAdvancing] = useState(false);
+  // A second Advance / Sim to tap before the first answers must do nothing (state alone is stale inside the same tick).
+  const advancingRef = useRef(false);
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
@@ -416,7 +418,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
   }, []);
 
   async function advance() {
-    if (!game) return;
+    if (!game || advancingRef.current) return;
     const blockers = simAdvanceBlockers(game, preview);
     if (blockers.some((b) => b.code === 'paywalled')) {
       dispatch({ type: 'gate', gate: { kind: 'premium', upsell: null, preview } });
@@ -427,10 +429,12 @@ export default function GmGameScreen({ navigation, route }: Props) {
       dispatch({ type: 'tab', tab: 'team' });
       return;
     }
+    advancingRef.current = true;
     setAdvancing(true);
     setNotice(null);
     // The server checks the week we think we are in, so a stale tap cannot double-advance.
     const res = await call(() => api.advanceSimGame(game.id, game.week));
+    advancingRef.current = false;
     setAdvancing(false);
     if (res?.recap && res.game) {
       setGameState(res.game);
@@ -444,17 +448,19 @@ export default function GmGameScreen({ navigation, route }: Props) {
   }
 
   async function runSimTo(request: SimToRequest) {
-    if (!game) return;
+    if (!game || advancingRef.current) return;
     const blockers = simAdvanceBlockers(game, preview);
     if (blockers.some((b) => b.code === 'paywalled')) {
       dispatch({ type: 'gate', gate: { kind: 'premium', upsell: null, preview } });
       return;
     }
+    advancingRef.current = true;
     setAdvancing(true);
     setSimToRequest(request);
     setSimToBusy(request.option.label);
     setNotice(null);
     const res = await call(() => api.simToGame(game.id, { target: request.option.id, weeks: request.option.weeks, auto_set: request.autoSet, force_first: request.forceFirst, stops: request.stops }));
+    advancingRef.current = false;
     setAdvancing(false);
     setSimToBusy(null);
     if (!res) return;
