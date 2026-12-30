@@ -80,7 +80,7 @@ export default function SimOffseasonBar({ ctx, onTab, orb, tab }: { ctx: SimCtx;
     [call, ctx, onTab],
   );
 
-  const cta = off ? simOffseasonCta(off) : { label: loadState === 'failed' ? 'Retry' : 'Loading', blocked: null, note: null };
+  const cta = off ? simOffseasonCta(off) : { label: loadState === 'failed' ? 'Try again' : 'Loading', blocked: null, note: null };
   const pending = !off;
 
   function press() {

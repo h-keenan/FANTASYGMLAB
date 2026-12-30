@@ -169,6 +169,9 @@ describe("start league", () => {
     render(<SimLobbyDetail code="K7QX2M" />);
     expect(await screen.findByTestId("lobby-status-note")).toHaveTextContent("10 AI GMs fill the empty seats");
     fireEvent.click(screen.getByRole("button", { name: "Start league" }));
+    // Starting locks the lobby, so it asks first.
+    expect(apiMock.startSimLobby).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Start the league" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/gm-game?game=g-1"));
     expect(apiMock.startSimLobby).toHaveBeenCalledWith("K7QX2M");
     expect(screen.getByText("Started")).toBeInTheDocument();
@@ -180,6 +183,7 @@ describe("start league", () => {
     apiMock.startSimLobby.mockResolvedValue({ ok: false, reason: "not_host" });
     render(<SimLobbyDetail code="K7QX2M" />);
     fireEvent.click(await screen.findByRole("button", { name: "Start league" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start the league" }));
     expect(await screen.findByText("Only the host can do that.")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
   });
