@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { AppShellBar } from "./AppShellBar";
+import { useSimNotifications } from "./SimNotificationBell";
+import { api } from "@/lib/api";
 
 const nav = vi.hoisted(() => ({ pathname: "/dashboard/league-1", leagueId: "league-1" as string | undefined, visible: true }));
 vi.mock("@/context/ValuationLensContext", () => ({
@@ -57,5 +59,29 @@ describe("AppShellBar", () => {
     expect(within(menu).getByRole("link", { name: /Today/ })).toBeInTheDocument();
     expect(within(menu).getByRole("link", { name: /Fantasy Sim/ })).toBeInTheDocument();
     expect(within(menu).getAllByTestId("nav-pro-marker").length).toBeGreaterThan(0);
+  });
+
+  it("the More tab carries no count, even while a Sim page has unread notifications", async () => {
+    const spy = vi.spyOn(api, "getSimNotifications").mockResolvedValue({
+      seq: 30,
+      items: [{ id: "k:30", seq: 30, week: 7, kind: "k", icon: "injury", headline: "Marcus Lane is out 3 weeks", target: { screen: "team" } }],
+    } as never);
+    function SimPage() {
+      useSimNotifications({ gameId: "g1", game: { week: 7 }, tick: 0, openPlayer: () => {} } as never);
+      return null;
+    }
+    render(
+      <>
+        <SimPage />
+        <AppShellBar />
+      </>,
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(spy).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "More" })).toBeInTheDocument();
+    spy.mockRestore();
   });
 });
