@@ -6,7 +6,6 @@ import AppText from './AppText';
 import GlassCard from './GlassCard';
 import { MotionIn } from './Motion';
 import SimGlyph from './SimGlyph';
-import { SimMoreNote } from './SimMoreNote';
 import { SimTeamLogo } from './SimTeamIdentity';
 import Toggle from './Toggle';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -37,7 +36,7 @@ export function SetupCard({ id, summary, index = 0, count = 1, children }: { id:
           </View>
           <View style={styles.grow}>
             <AppText style={styles.cardTitle} accessibilityRole="header">{card.title}</AppText>
-            <AppText style={styles.cardSummary} numberOfLines={1}>{summary}</AppText>
+            <AppText style={styles.cardSummary}>{summary}</AppText>
           </View>
         </View>
         {children}
@@ -52,14 +51,14 @@ export function SetupField({ label, note, children }: { label: string; note?: st
     <View style={styles.field}>
       <AppText style={styles.fieldLabel}>{label}</AppText>
       {children}
-      {note ? <SimMoreNote>{note}</SimMoreNote> : null}
+      {note ? <AppText style={styles.note}>{note}</AppText> : null}
     </View>
   );
 }
 
 export function SetupNote({ children, testID }: { children: ReactNode; testID?: string }) {
   const { styles } = useStyles();
-  return <SimMoreNote testID={testID}>{children}</SimMoreNote>;
+  return <AppText style={styles.note} testID={testID}>{children}</AppText>;
 }
 
 export function SetupToggleGroup({ children }: { children: ReactNode }) {
@@ -73,7 +72,7 @@ export function SetupToggleRow({ label, note, value, onChange, first = false }: 
     <View style={[styles.toggleRow, first ? null : styles.toggleDivider]}>
       <View style={styles.grow}>
         <AppText style={styles.fieldLabel}>{label}</AppText>
-        <SimMoreNote>{note}</SimMoreNote>
+        <AppText style={styles.note}>{note}</AppText>
       </View>
       <Toggle value={value} onValueChange={onChange} label={label} />
     </View>
@@ -124,7 +123,7 @@ export function SetupSummaryCard({ headline, chips, detail }: { headline: string
             </View>
           ))}
         </View>
-        <SimMoreNote testID="sim-setup-summary">{detail}</SimMoreNote>
+        <AppText style={styles.note} testID="sim-setup-summary">{detail}</AppText>
       </GlassCard>
     </MotionIn>
   );
@@ -146,7 +145,7 @@ export function SetupStepper({ active, onSelect }: { active: number; onSelect: (
             accessibilityLabel={simSetupStepLabel(index)}
             style={[styles.step, on ? styles.stepOn : null]}
           >
-            <AppText style={[styles.stepText, on ? styles.stepTextOn : null]} numberOfLines={1}>{`${index + 1}  ${step.title}`}</AppText>
+            <AppText style={[styles.stepText, on ? styles.stepTextOn : null]}>{`${index + 1}  ${step.title}`}</AppText>
           </Pressable>
         );
       })}
@@ -185,6 +184,8 @@ function createStyles(colors: ThemeColors) {
     cardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     iconChip: { width: 36, height: 36, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.accent },
     cardTitle: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
+    // Setup notes are read in full: they carry the rules the player is choosing between, so they never collapse to one line.
+    note: { fontSize: FS.label, lineHeight: 18, color: colors.textSecondary },
     cardSummary: { fontSize: FS.label, color: colors.accent },
     field: { gap: spacing.sm },
     fieldLabel: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
@@ -195,7 +196,7 @@ function createStyles(colors: ThemeColors) {
     stepper: { flexDirection: 'row', gap: spacing.sm },
     step: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.segment, borderWidth: 1, borderColor: colors.glassBorder },
     stepOn: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
-    stepText: { fontSize: FS.label, fontWeight: '800', color: colors.textSecondary },
+    stepText: { fontSize: FS.label, fontWeight: '800', color: colors.textSecondary, textAlign: 'center' },
     stepTextOn: { color: colors.accent },
     choice: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.glassBorder },
     tiles: { gap: spacing.sm },
