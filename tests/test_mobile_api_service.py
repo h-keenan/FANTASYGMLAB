@@ -14457,7 +14457,8 @@ def test_pending_trade_outcomes_fails_soft_when_table_unreachable(monkeypatch):
         response = client.get("/v1/trade-outcomes/pending", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
-    assert response.json() == {"ok": True, "outcomes": []}
+    # Changed on purpose (audit 9 #3): still quiet (ok, no rows), now with the could_not_read flag.
+    assert response.json() == {"ok": True, "outcomes": [], "could_not_read": True}
 
 
 def test_answer_trade_outcome_rejects_an_invalid_outcome(monkeypatch):
@@ -14608,7 +14609,9 @@ def test_trade_outcome_history_returns_answered_trades_with_results(monkeypatch)
     assert "outcome=neq.pending" in history_url
 
 
-def test_trade_outcome_history_fails_soft_when_table_unreachable(monkeypatch):
+def test_trade_outcome_history_says_could_not_read_when_table_unreachable(monkeypatch):
+    # Changed on purpose (audit 9 #3): a failed read used to be a plain empty list, which clients showed as "No trade history
+    # yet". The same shape now carries could_not_read, which current clients show as an error with Try again.
     client = _client(monkeypatch)
 
     auth_user_response = Mock(status_code=200)
@@ -14619,7 +14622,44 @@ def test_trade_outcome_history_fails_soft_when_table_unreachable(monkeypatch):
         response = client.get("/v1/trade-outcomes/history", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
+    assert response.json() == {"ok": True, "outcomes": [], "could_not_read": True}
+
+
+def test_trade_outcome_history_empty_table_is_not_a_failed_read(monkeypatch):
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    empty = Mock(status_code=200)
+    empty.json.return_value = []
+    with patch_http("get", side_effect=[auth_user_response, empty]):
+        response = client.get("/v1/trade-outcomes/history", headers={"Authorization": "Bearer good-token"})
     assert response.json() == {"ok": True, "outcomes": []}
+
+
+def test_pending_trade_outcomes_flag_a_failed_read(monkeypatch):
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    with patch_http("get", side_effect=[auth_user_response, Mock(status_code=503)]):
+        response = client.get("/v1/trade-outcomes/pending", headers={"Authorization": "Bearer good-token"})
+    assert response.json() == {"ok": True, "outcomes": [], "could_not_read": True}
+
+
+def test_track_record_flags_a_failed_trades_read_and_not_a_clean_empty_one(monkeypatch):
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    monkeypatch.setattr("services.mobile_api_service._fetch_profile_fields", lambda *a, **k: {"entitlement": "free"})
+    ok_empty = Mock(status_code=200)
+    ok_empty.json.return_value = []
+    for trades_response, flagged in ((Mock(status_code=500), True), (ok_empty, False)):
+
+        def _get(url, *args, _t=trades_response, **kwargs):
+            return _t if "trade_outcomes" in url else auth_user_response
+
+        with patch_http("get", side_effect=_get):
+            body = client.get("/v1/decisions/track-record", headers={"Authorization": "Bearer good-token"}).json()
+        assert body.get("could_not_read", False) is flagged
 
 
 def test_community_trades_requires_auth(monkeypatch):

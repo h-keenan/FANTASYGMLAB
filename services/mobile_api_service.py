@@ -10641,6 +10641,11 @@ def _project_trade_outcome(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# A failed read of the trade table is not "no trades": same ok/outcomes shape older clients already understand (they show
+# nothing), plus an explicit flag the current clients turn into their error state with Try again.
+_TRADE_OUTCOMES_UNREAD: dict[str, Any] = {"ok": True, "outcomes": [], "could_not_read": True}
+
+
 @app.get("/v1/trade-outcomes/pending")
 def get_pending_trade_outcomes(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
     """Shared trades old enough to ask "did this happen?" about — powers
@@ -10666,15 +10671,15 @@ def get_pending_trade_outcomes(user: dict[str, Any] = Depends(require_user)) -> 
     try:
         response = supabase_http.get(url, headers=auth_supabase.auth_headers(config, access_token), timeout=15)
     except Exception:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     if response.status_code >= 400:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     try:
         rows = response.json()
     except Exception:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     if not isinstance(rows, list):
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     return {"ok": True, "outcomes": [_project_trade_outcome(row) for row in rows if isinstance(row, dict)]}
 
 
@@ -10774,15 +10779,15 @@ def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> d
     try:
         response = supabase_http.get(url, headers=auth_supabase.auth_headers(config, access_token), timeout=15)
     except Exception:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     if response.status_code >= 400:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     try:
         rows = response.json()
     except Exception:
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     if not isinstance(rows, list):
-        return {"ok": True, "outcomes": []}
+        return dict(_TRADE_OUTCOMES_UNREAD)
     return {"ok": True, "outcomes": [_project_trade_outcome_history(row) for row in rows if isinstance(row, dict)]}
 
 
@@ -10826,23 +10831,36 @@ def record_decision(body: RecordDecisionRequest, user: dict[str, Any] = Depends(
     return {"ok": True, "reason": ""}
 
 
-def _rest_rows(config: dict, table: str, query: str, access_token: str) -> list[dict[str, Any]]:
+def _rest_rows_checked(
+    config: dict, table: str, query: str, access_token: str, *, missing_table_ok: bool = False
+) -> tuple[list[dict[str, Any]], bool]:
+    """(rows, read_ok). A failed read is ([], False), never confused with a table that has no rows.
+    `missing_table_ok` counts a 404 (the table's SQL not applied yet) as an empty table."""
+
     try:
         response = supabase_http.get(
             auth_supabase.rest_api_url(config, table, query),
             headers=auth_supabase.auth_headers(config, access_token),
             timeout=15,
         )
-        rows = response.json() if response.status_code < 400 else []
+        if response.status_code == 404 and missing_table_ok:
+            return [], True
+        if response.status_code >= 400:
+            return [], False
+        rows = response.json()
     except Exception:
-        return []
-    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+        return [], False
+    if not isinstance(rows, list):
+        return [], False
+    return [r for r in rows if isinstance(r, dict)], True
 
 
 @app.get("/v1/decisions/track-record")
 def get_track_record(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
     """Your track record: basic trade outcome history is free; the advanced
-    analytics (advice vs your own calls, calibration) are Pro. Fails soft."""
+    analytics (advice vs your own calls, calibration) are Pro. A failed read of
+    the trades or the decisions says so (`could_not_read`) instead of reading as
+    an empty record."""
 
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
@@ -10851,23 +10869,28 @@ def get_track_record(user: dict[str, Any] = Depends(require_user)) -> dict[str, 
         return decision_log.build_track_record([], [], is_pro=False)
     profile = _fetch_profile_fields(config, user_id, token)
     is_pro = _profile_is_pro(profile)
-    trades = _rest_rows(
+    trades, trades_ok = _rest_rows_checked(
         config,
         TRADE_OUTCOMES_TABLE,
         f"user_id=eq.{user_id}&outcome=eq.yes&select=outcome,trade_summary,result_summary&limit=200",
         token,
     )
-    decisions = (
-        _rest_rows(
+    decisions, decisions_ok = (
+        _rest_rows_checked(
             config,
             decision_log.DECISION_LOG_TABLE,
             f"user_id=eq.{user_id}&graded_at=not.is.null&select=kind,action,confidence,result&limit=500",
             token,
+            missing_table_ok=True,
         )
         if is_pro
-        else []
+        else ([], True)
     )
-    return decision_log.build_track_record(trades, decisions, is_pro=is_pro)
+    record = decision_log.build_track_record(trades, decisions, is_pro=is_pro)
+    if not (trades_ok and decisions_ok):
+        # Older clients ignore this key; current ones show an error with Try again instead of a zeroed record.
+        record = {**record, "could_not_read": True}
+    return record
 
 
 # ---------------------------------------------------------------------------

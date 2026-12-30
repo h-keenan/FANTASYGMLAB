@@ -4178,6 +4178,8 @@ export interface PendingTradeOutcome {
 export interface PendingTradeOutcomesResponse {
   ok: boolean;
   outcomes: PendingTradeOutcome[];
+  /** True when the server could not read the table: the empty list is not an answer. */
+  could_not_read?: boolean;
 }
 
 export type TradeOutcomeAnswer = "yes" | "no" | "didnt_send" | "still_pending";
@@ -4331,6 +4333,8 @@ export interface TrackHitSummary {
 export interface TrackRecordResponse {
   ok: boolean;
   is_pro: boolean;
+  /** True when the server could not read the trades or decisions behind this record: the numbers are not an answer. */
+  could_not_read?: boolean;
   basic: {
     trades_confirmed: number;
     trades_graded: number;
@@ -4368,6 +4372,8 @@ export interface RecordDecisionBody {
 export interface TradeOutcomeHistoryResponse {
   ok: boolean;
   outcomes: PastTradeOutcome[];
+  /** True when the server could not read the table: the empty list is not an answer. */
+  could_not_read?: boolean;
 }
 
 /** Community Trade Feed (Social/community layer, docs/roadmap.md) — an
