@@ -246,8 +246,8 @@ export default function SimWeekRecapStory({
     return (
       <SimOpenersProvider ctx={ctx}>
         <SimWeekRecapView recap={recap} index={index} total={total} ctx={ctx} onNext={onNext} onClose={onClose} />
-        {recapTeam ? outerCtx.renderTeamSheet?.(recapTeam, () => setRecapTeam(null)) ?? null : null}
-        {recapPlayer ? outerCtx.renderPlayerSheet?.(recapPlayer, () => setRecapPlayer(null)) ?? null : null}
+        {recapTeam ? outerCtx.renderTeamSheet?.(recapTeam, () => setRecapTeam(null), actions.dismiss) ?? null : null}
+        {recapPlayer ? outerCtx.renderPlayerSheet?.(recapPlayer, () => setRecapPlayer(null), actions.dismiss) ?? null : null}
       </SimOpenersProvider>
     );
   }
