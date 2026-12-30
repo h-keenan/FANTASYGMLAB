@@ -86,3 +86,25 @@ test('a refresh whose values did not move is not a change', () => {
   assert.equal(result.changed, false);
   assert.equal(result.held.send[0], same, 'still re-mapped to the new object');
 });
+
+test('a value-only move is reported as repriced and says plainly that the grade was cleared', () => {
+  const result = remapHeldAssets(
+    { send: [player('a', 10)], receive: [], sendPicks: [], receivePicks: [] },
+    { players: [player('a', 99)], picks: [], myPlayerIds: new Set(['a']), otherPlayerIds: new Set() },
+    (x, y) => (x as { score: number }).score === (y as { score: number }).score,
+  );
+  assert.equal(result.changed, true);
+  assert.equal(result.repriced, true);
+  assert.deepEqual(result.dropped, []);
+  assert.match(heldAssetsLine(result), /Values moved .* Grade the trade again\./);
+});
+
+test('an unchanged re-read is not repriced and says nothing', () => {
+  const a = player('a', 10);
+  const result = remapHeldAssets(
+    { send: [a], receive: [], sendPicks: [], receivePicks: [] },
+    { players: [a], picks: [], myPlayerIds: new Set(['a']), otherPlayerIds: new Set() },
+  );
+  assert.equal(result.repriced, false);
+  assert.equal(heldAssetsLine(result), '');
+});
