@@ -284,7 +284,7 @@ def team_need_headline(
 
     one_season = one_season_for_settings(settings)
     return contextual_need_headline(
-        select_need_headline(assessment, one_season),
+        select_need_headline(assessment, True) if one_season else select_need_headline(assessment),
         team_needs,
         strategy=strategy,
         weeks_remaining=window.remaining_weeks,
