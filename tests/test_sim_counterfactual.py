@@ -316,3 +316,14 @@ def test_a_failed_decisions_backfill_serves_the_stored_result(monkeypatch):
     body = client.get(f"/v1/sim/games/{gid}/result", headers=hdr()).json()
     assert body["result"]["decisions_that_mattered"] == old["decisions_that_mattered"] and "decisions_version" not in body["result"]
     assert body["result"]["grade"] == first["grade"]
+
+
+def test_play_round_is_the_one_bracket_rule():
+    from modules.sim.game_engine import play_round
+
+    seeds = ["a", "b", "c", "d"]
+    games, nxt, out = play_round(["a", "d", "b", "c"], {"a": 90.0, "d": 90.0, "b": 80.0, "c": 95.5}, seeds, 1, 3)
+    assert nxt == ["a", "c"] and out == {"d": "lost_round_1", "b": "lost_round_1"}  # a tie goes to the better seed
+    assert [g["winner"] for g in games] == ["a", "c"]
+    _, nxt, out = play_round(["a", None, "b", "c"], {"a": 1.0, "b": 2.0, "c": 3.0}, seeds, 2, 3)  # a bye moves on without a game
+    assert nxt == ["a", "c"] and out == {"b": "semifinal"}
