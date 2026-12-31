@@ -96,10 +96,10 @@ it("Your turn is empty when nothing waits and names a draft or a trade offer whe
   assert.equal(offers[0]!.line, "2 trade offers for you");
   assert.deepEqual(offers[0]!.target, { type: "trades", id: "L1" });
   const gaps = simHomeModel([], { ...off, leagues: on([lg]), gaps: { L1: 1 } }, false).turn;
-  assert.equal(gaps[0]!.line, "1 slot is empty or on a bye");
+  assert.equal(gaps[0]!.line, "1 starting spot needs a player");
   assert.equal(gaps[0]!.button, "Set lineup");
   assert.deepEqual(gaps[0]!.target, { type: "lineup", id: "L1" });
-  assert.equal(simHomeModel([], { ...off, leagues: on([lg]), gaps: { L1: 3 } }, false).turn[0]!.line, "3 slots are empty or on a bye");
+  assert.equal(simHomeModel([], { ...off, leagues: on([lg]), gaps: { L1: 3 } }, false).turn[0]!.line, "3 starting spots need a player");
   assert.equal(simHomeModel([], { ...off, leagues: on([{ ...lg, is_member: false }]), gaps: { L1: 3 } }, false).turn.length, 0);
 });
 

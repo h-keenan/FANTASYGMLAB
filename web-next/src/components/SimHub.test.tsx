@@ -125,7 +125,7 @@ describe("the Fantasy Sim home", () => {
     const p = mount({ games: [], home: { ...OFF, leagues: { status: "on", data: [league({ id: "F1", name: "Sunday Crew", ranked: false, kind: "friends" })] }, gaps: { F1: 2 } } });
     fireEvent.click(within(screen.getByTestId("sim-turn")).getByRole("button", { name: /Set lineup/ }));
     expect(p.onNavigate).toHaveBeenCalledWith("/sim-leagues/F1/lineup");
-    expect(screen.getByTestId("sim-turn")).toHaveTextContent("2 slots are empty or on a bye");
+    expect(screen.getByTestId("sim-turn")).toHaveTextContent("2 starting spots need a player");
   });
 
   it("the list mixes friends, ranked and solo with a tag each, and keeps Gauntlet pools out", () => {

@@ -154,7 +154,7 @@ export function homeTurn(games: SimGameLite[], s: HomeSources): HomeTurnItem[] {
       const n = s.offers[l.id] ?? 0;
       if (l.is_member && n > 0) out.push({ key: `trade:${l.id}`, title: l.name, line: n === 1 ? "1 trade offer for you" : `${n} trade offers for you`, button: "Review", target: { type: "trades", id: l.id } });
       const gaps = s.gaps[l.id] ?? 0;
-      if (l.is_member && gaps > 0) out.push({ key: `lineup:${l.id}`, title: l.name, line: gaps === 1 ? "1 slot is empty or on a bye" : `${gaps} slots are empty or on a bye`, button: "Set lineup", target: { type: "lineup", id: l.id } });
+      if (l.is_member && gaps > 0) out.push({ key: `lineup:${l.id}`, title: l.name, line: gaps === 1 ? "1 starting spot needs a player" : `${gaps} starting spots need a player`, button: "Set lineup", target: { type: "lineup", id: l.id } });
     }
   }
   return out.slice(0, HOME_TURN_MAX);

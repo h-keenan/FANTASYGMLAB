@@ -14,7 +14,7 @@ from typing import Any, Mapping
 from modules.sim import game_grades, game_wire
 from modules.sim import league_twists
 from modules.sim.game_engine import standing_rows
-from modules.sim.game_state import GameState
+from modules.sim.game_state import GameState, best_lineup_for
 from modules.sim.game_types import GameSnapshot, headshot_id
 from modules.sim.league_core import CUTOFF_MINUTES, SEASON_DAYS, signup_order
 from modules.sim.league_store import iso, parse_time
@@ -42,6 +42,8 @@ def _gaps_part(row: Mapping[str, Any], snap: GameSnapshot, state: GameState, tid
     so every other answer is unchanged). The Fantasy Sim home reads it to say "Set your lineup"."""
 
     if tid is None or seat is None or seat["mode"] != "human" or row.get("variant") != "private" or state.status not in ("in_season", "playoffs"):
+        return {}
+    if best_lineup_for(state, tid) and seat.get("manual_week") != state.week:  # the best lineup is set for them when the game runs: nothing to do
         return {}
     gaps = lineup_gaps(snap, state, tid)
     return {"lineup_gaps": gaps} if gaps else {}
