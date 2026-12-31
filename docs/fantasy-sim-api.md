@@ -1207,8 +1207,7 @@ declined, and repeating its `command_id` finishes the pair.
 
 Reasons: `league_not_found` (a stranger, a person who left: the same as for an id that does not exist), `friend_leagues_unavailable` (flag off), `not_available` (table missing),
 `people_trades_not_available` (a ranked league), `league_not_playing`, `league_complete`, `week_mismatch` (`week`), `week_locked` (the 5 minutes before a game; decline and
-cancel still work), `wrong_phase`, `trades_closed` (playoffs, offseason), `trade_deadline_passed`, `same_team`, `partner_not_found`, `partner_not_a_person` (an AI GM: use the
-trade desk), `players_moved`, `already_in_trade` (a player in a trade waiting for the commissioner), `too_many_assets`, `offer_cap_person`, `offer_cap_pair`, `offers_per_week`,
+cancel still work), `wrong_phase`, `trades_closed` (playoffs, offseason), `trade_deadline_passed`, `same_team`, `partner_not_found`, `ai_trades_not_available` (a real NFL league: an offer to an AI team is refused there), `players_moved`, `already_in_trade` (a player in a trade waiting for the commissioner), `too_many_assets`, `offer_cap_person`, `offer_cap_pair`, `offers_per_week`,
 `roster_full` (`team_id`, `need_drops`, `over_by`, `must_drop_positions`: name exactly that many drops), `too_many_drops`, `drops_invalid`, `singleton_limit`, `offer_not_found`
 (an open offer is shown to its two people only), `offer_closed` (`status`, `closed_reason`, `message`), `not_recipient`, `not_offerer`, `not_host`, `own_trade`.
 
@@ -1262,6 +1261,63 @@ trades table exists): offers to answer, offers out, and trades waiting for revie
 
 **Ops.** The league timer plays a week after approving the trades that wait for review, in the same write; on every pass it also settles trade rows (`trades_settled` in its output, with
 the friend flag on). Account deletion: `from_user` / `to_user` are `on delete set null`, so a deleted account's open offers can never be applied (their seat is gone) and accepted trades stay.
+
+### Trading with the AI teams of a friend league (no new SQL; code: `friend_ai_trades.py`, `friend_ai_trades_view.py`)
+
+The solo trade desk with a delay. A friend league is the solo game shared, so an AI team (a seat nobody holds) trades with a person exactly as in the solo game: `TradeDesk` (its
+archetype, needs, posture, untouchables, the singleton rules, the season trade cap `AI_SEASON_TRADE_CAP`), judged from that AI team's side against the OFFERING seat. Nothing in the desk
+was changed to do it. A real NFL league keeps to people: an offer to an AI team there answers `ai_trades_not_available` ("Trades with AI teams are not open in real NFL leagues yet."),
+and its `partners` list has no AI teams. Ranked leagues, the solo game and every golden file are unchanged.
+
+**Offer to an AI team** (the route above, nothing new): `POST trades/offer` with `partner` an AI team's id. The rules are the solo ones (`validate_offer`: 1 to 3 players a side, your
+players for that team's players, no kickers or defenses; a malformed or not-yours list is a 422 with the solo wording) plus the league's: deadline, roster drops named by the offering
+person (`drops`), the open-offer caps, and one offer per team and week (`duplicate_offer`); the team's season cap answers `partner_trade_limit`. The answer is `{trade_id, status:
+"open", duplicate, week, expires_after_week, to_ai: true, answer_by, paused, answer_text}`. **The answer is not instant**: it comes 1 to 8 hours after the offer, at a time that is a
+fixed function of (league, trade id), and never later than halfway from the offer to the next game, so it is always before the next week is played; the timer also answers anything
+still waiting right before it plays a week. A paused league has no next game: `answer_by` is `null` and `paused` true (the pause time is added back after it resumes). Both the timer
+(`trades_settled`) and any trade read or command deliver a due answer. It is judged on the state as it is at that moment, deterministically, and is one of:
+
+* accept: the league's normal path (through the commissioner's review when it is on and neither manager is the commissioner: `status: "review"`, then approved or by itself), the AI
+  team naming its own drops (the lowest-value players it would cut; never a starter, never its only kicker or defense);
+* decline: `status: "declined"`, `closed_reason: "declined"`, and `ai.answer: {decision: "decline", code, reason, chips, counter_note}` with the solo reason text (also `closed_text`);
+* counter: the offer closes (`closed_reason: "countered"`, `countered_by`) and a NEW open offer FROM the AI team to the person appears, `counter_of` set, `ai.side: "from"`, exactly
+  like a person's counter (they accept, decline or counter it). `ai.answer.counter_note` is the solo "what changed and why".
+
+A row is an offer to or from an AI team when its account column on that side is null AND `created_command` starts with `ai:` (a null alone can be a deleted account, and that still ends
+as `seat_changed`). It ends `void` (`seat_changed`) the moment a person holds the AI team's seat or the person leaves, and `players_moved` if a player moved before the answer.
+
+**Offers from AI teams.** After a week is played, the timer runs the solo `generate_offers` search once from each person's seat (`friend_ai_trades.offers_after_week`; same rate, same
+brain, the person's trade block included; each seat under its own derived seed, an AI team makes one offer a week, never to a seat an AI GM runs, never from a team a person holds)
+and writes the results as normal incoming offers (`from_user` null, id fixed by (league, week, team, seat) so a second pass writes nothing). They live through the week they were made
+for (`expires_after_week` = that week). The pitch is `ai.note` (and `ai.via_block` when it answers the person's block). A failure there never blocks or repeats a week. AI-to-AI trades
+are the engine's, as before.
+
+**Every offer in the centre** now has `from_team` / `to_team` = `{team_id, name, is_ai, persona_id}` (`persona_id` only for an AI team; additive) and, when an AI team is one side,
+`ai`: `{side: "to", team_id, answer_by, waiting, paused, answer}` or `{side: "from", team_id, note, via_block}`. `partners` lists EVERY other team with `is_ai` (existing fields keep their
+meaning: `is_commissioner` is false and `open_between` counts offers for an AI team); `GET trades?partner=<ai team>` gives its tradeable roster; `ai_trades: {enabled, answer_hours:
+{min, max}, season_cap, text}`.
+
+**The solo trade screen's answers, from a league seat** (answer envelope as the other `/game` routes; same builders as `/games/{id}/...`):
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /leagues/{id}/game/trades/preview` | `{partner, give: [pid], get: [pid]}` | `{executed: false, trade: null, verdict, partner: {team_id, name, is_ai, persona_id}, fair: {read, favors_team_id, text}, give: [rows], get: [rows], needs: {team_id, drops_needed, over_by, must_drop_positions}, answer: {expected_hours, text}}`; rate limited (429 over 120 a minute) |
+| `GET /leagues/{id}/game/inbox` | none | `{items, outgoing}`: `items` are the offers to answer, in the solo inbox shape `{id, type: "trade_offer", from: {team_id, name, persona_id, is_ai}, you_give, you_get, message, expires_week, via_block?}` plus `kind: "offer" \| "counter"` and `needs`; `outgoing` the viewer's open offers `{id, to, you_give, you_get, expires_week, to_ai, answer_by, paused}` |
+| `POST /leagues/{id}/game/inbox/{item}/respond` | `{action: "accept" \| "decline", make_room?: pid, command_id?, expected_week?}` | `{executed, trade, status, duplicate, auto_at, items, outgoing}` (`status: "review"` when it waits for the commissioner; the id defaults make a repeat a duplicate) |
+| `GET /leagues/{id}/game/block` | none | the solo block answer `{enabled, mine, league, offers_from_block, max_items}`; each `league` entry also has `is_ai` (AI teams are the solo derived blocks; a person's team lists the players they put on theirs, `stance: null`, per item `looking_for`) |
+| `PUT /leagues/{id}/game/block` | `{asset_id, on, looking_for?, command_id?, expected_week?}` | the new block answer |
+
+`verdict` is the solo verdict `{decision, reason_code, reason, chips, counter: {give: [rows], get: [rows]} | null, counter_note, counter_delta}` for an AI team, and `null` for a PERSON's team:
+against a person the preview gives the fairness read and the players' public grades only, never anything private to them and never a guess at what they will decide. The preview is what the
+AI would say now; the real answer comes later and is judged then. The block is the league's own `block` command (so it is refused in the five minutes before a game and for a stale
+`expected_week`, and logged as `block_set` events: the log carries it and every seat sees it; a block is public). It is not available in a real or ranked league. Player rows are the solo
+rows (`adp` and `ppg` are public numbers there too).
+
+What the solo trades screen reads (`SimGameTrades`, `SimTradeBlock`, `SimTradeMarket`) and where a league serves it: the inbox, preview and block above; `getSimLineup` is
+`GET /leagues/{id}/game/lineup`; the league rosters are `GET /leagues/{id}/game/league/rosters`; `game.settings.block_v` is in `GET /leagues/{id}/game`; `capabilities` there now also
+says `ai_trades` and `block`. The ideas ("best fits") and the shoppers list are derived in the client from rosters and the block answer. Not served as the solo screen reads it: the immediate
+`POST /games/{id}/trades` send (its `{verdict, executed, trade, roster, pending}` answer; a league sends with `POST trades/offer`, answered later) and picks (a friend league has none).
+A person's team in `block.league` has `stance: null`, which the solo screen never sees.
 
 ## Daily Season (`SIM_DAILY_ENABLED`, default off; `docs/supabase_sim_daily.sql`)
 

@@ -52,6 +52,10 @@ alter table public.sim_league_trades enable row level security;
 revoke all on public.sim_league_trades from anon, authenticated;
 -- No policies: only the service role (the API and the league timer) reads or writes this table.
 
+-- Trades with AI teams (modules/sim/friend_ai_trades.py) need no change here. A row whose from_user or to_user is null AND whose created_command starts with 'ai:' is an
+-- offer from or to an AI team (a seat nobody holds); a null alone is still a deleted account. The AI's answer is kept in fair->'answer', its pitch in fair->'note', and the
+-- pause time at the offer in pause_used_at_accept (the AI's answer clock stops while the league is paused). No other column is used differently.
+--
 -- Account deletion, checked for every column above:
 --   from_user / to_user   on delete set null  the row stays, an open or waiting trade of a deleted account can never be applied (its seat is
 --                         gone, so the code closes it as `void`), and an accepted trade stays in the league's history. No other column names an account.

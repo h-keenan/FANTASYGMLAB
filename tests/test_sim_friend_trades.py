@@ -332,15 +332,15 @@ def test_every_refusal_has_a_reason_and_a_message():
     state = state_of(env, lid)
     ai = next(t for t in state.rosters if t not in state.seats)
     assert tpost(env, "ann", lid, "offer", partner=a, give=mine, get=theirs)["reason"] == "same_team"
-    assert tpost(env, "ann", lid, "offer", partner=ai, give=mine, get=pids(env, lid, "ben"))["reason"] == "partner_not_a_person"
+    assert "can only" in tpost(env, "ann", lid, "offer", partner=ai, give=mine, get=pids(env, lid, "ben"))["detail"]  # an AI team is a partner now: ben's players are not on its roster
     assert tpost(env, "ann", lid, "offer", partner="99", give=mine, get=theirs)["reason"] == "partner_not_found"
     assert tpost(env, "ann", lid, "offer", partner=b, give=theirs, get=mine)["reason"] == "players_moved"
     assert tpost(env, "ann", lid, "offer", partner=b, give=mine, get=theirs, expected_week=7)["reason"] == "week_mismatch"
     five = pids(env, lid, "ann", 5)
     assert tpost(env, "ann", lid, "offer", partner=b, give=five, get=theirs)["reason"] == "too_many_assets"
-    for reason in ("same_team", "partner_not_a_person", "partner_not_found", "players_moved", "week_mismatch", "too_many_assets"):
+    for reason in ("same_team", "ai_trades_not_available", "partner_not_found", "players_moved", "week_mismatch", "too_many_assets"):
         assert ft.MESSAGES[reason]
-    out = tpost(env, "ann", lid, "offer", partner=ai, give=mine, get=theirs)
+    out = tpost(env, "ann", lid, "offer", partner="99", give=mine, get=theirs)
     assert out["ok"] is False and out["message"] and no_dashes(out["message"])
     assert trade_rows(env, lid) == []
 
@@ -481,9 +481,10 @@ def test_an_offer_lives_through_one_game_and_is_gone_when_the_second_has_been_pl
     made = offer(env, lid, "ann", "ben")
     tick(env, lid)
     seen = centre(env, "ben", lid)
-    assert [o["id"] for o in seen["incoming"]] == [made["trade_id"]] and seen["incoming"][0]["games_left"] == 1
+    mine = [o for o in seen["incoming"] if "ai" not in o]  # (AI teams send offers of their own after a game: they are not this test's)
+    assert [o["id"] for o in mine] == [made["trade_id"]] and mine[0]["games_left"] == 1
     tick(env, lid)
-    assert centre(env, "ben", lid)["incoming"] == [] and status_of(env, lid, made["trade_id"]) == "expired"
+    assert [o for o in centre(env, "ben", lid)["incoming"] if "ai" not in o] == [] and status_of(env, lid, made["trade_id"]) == "expired"
     assert tpost(env, "ben", lid, f"{made['trade_id']}/accept")["reason"] == "offer_closed"
     assert [o["closed_text"] for o in centre(env, "ben", lid)["recent"]] == ["The offer ran out."]
 
