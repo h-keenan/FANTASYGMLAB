@@ -175,3 +175,19 @@ def test_a_week_with_a_game_that_is_not_final_at_6_am_still_waits_and_never_sett
     assert rc.readiness(final, final.settle_at, None).reasons == ("stats_not_loaded",)  # final games, stats not in yet: still waits
     assert rc.readiness(final, final.settle_at - timedelta(seconds=1), None).ready is False
     assert rc.MIN_GAP_HOURS == 30 and final.settle_at - final.last_kickoff >= timedelta(hours=30)
+
+
+def test_every_waiting_reason_reads_as_a_plain_sentence_for_a_person():
+    words = {
+        "no_schedule": "The schedule for this week is not loaded yet.",
+        "no_kickoff": "A game in this week has no kickoff time yet.",
+        "game_not_final:2025_01_DAL_PHI": "The week waits for DAL at PHI, which is not final yet.",
+        "game_not_final:odd-id": "The week waits for odd-id, which is not final yet.",
+        "game_not_final": "The week waits for a game that is not final yet.",
+        "stats_not_loaded": "The week's stats are not loaded yet.",
+        "stats_missing:BUF": "The week waits for the stats of BUF, which are not in yet.",
+        "stats_missing": "The week waits for stats that are not in yet.",
+    }
+    for reason, text in words.items():
+        assert rc.explain(reason) == text
+        assert "(" not in text and "\u2014" not in text and "\u2013" not in text

@@ -24,9 +24,10 @@ export function simTeamChips(team: Pick<SimLeagueRosterTeam, "needs" | "surplus"
 /** "3-0 · #3 · 269.4 PF" (or just the power rank before any game is played). */
 export function simTeamRecordLine(team: Pick<SimLeagueRosterTeam, "record" | "power_rank">): string {
   const r = team.record;
-  if (!r) return `Power #${team.power_rank}`;
+  const power = typeof team.power_rank === "number" ? `Power #${team.power_rank}` : "";  // a real league has no power rank
+  if (!r) return power;
   const rec = `${r.wins}-${r.losses}${r.ties ? `-${r.ties}` : ""}`;
-  return r.wins + r.losses + r.ties === 0 ? `${rec} · Power #${team.power_rank}` : `${rec} · #${r.rank} · ${r.pf.toFixed(1)} PF`;
+  return r.wins + r.losses + r.ties === 0 ? [rec, power].filter(Boolean).join(" · ") : `${rec} · #${r.rank} · ${r.pf.toFixed(1)} PF`;
 }
 
 /** 11 = A+ ... 0 = F, -1 = no grade. Local on purpose: this file runs under the app's node test runner, which cannot resolve extensionless value imports. */
@@ -64,9 +65,10 @@ export function simRosterPositions(teams: readonly SimLeagueRosterTeam[]): SimPo
   return order.filter((p) => have.has(p));
 }
 
-/** Teams best-first by power rank, your own team kept in place (not pinned). */
-export function simTeamsByPower<T extends Pick<SimLeagueRosterTeam, "power_rank">>(teams: readonly T[]): T[] {
-  return [...teams].sort((a, b) => a.power_rank - b.power_rank);
+/** Teams best-first by power rank (a real league has none: its teams go in standings order), your own team kept in place (not pinned). */
+export function simTeamsByPower<T extends Pick<SimLeagueRosterTeam, "power_rank"> & { record?: { rank?: number | null } | null }>(teams: readonly T[]): T[] {
+  const place = (t: T) => (typeof t.power_rank === "number" ? t.power_rank : (t.record?.rank ?? 0));
+  return [...teams].sort((a, b) => place(a) - place(b));
 }
 
 /** Bench players grouped by position (for the team sheet), starters excluded. */

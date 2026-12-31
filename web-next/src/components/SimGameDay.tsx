@@ -8,6 +8,7 @@ import { SimProgressBar, simToneColor, type SimCtx } from "@/components/SimGameP
 import { Delta } from "@/components/ui/Delta";
 import { shareCardCacheKey } from "@/lib/shareCard/cacheKey";
 import { simGameDayModel, simWeekShareModel } from "@/lib/simArcView";
+import { simShowsProjections } from "@/lib/simSource";
 import { simFmtPts, type SimWeekRecap } from "@/lib/simGame";
 import { useShareImage } from "@/lib/useShareImage";
 import { bandSimNoRedTone, percentBand } from "@/lib/verdictTone";
@@ -61,7 +62,7 @@ export function SimGameDayRows({ recap, ctx, youName, inHero = false }: { recap:
       <section className="flex flex-col gap-2" aria-label="Top performers" data-testid="gameday-performers">
         <div className="flex items-center justify-between gap-2">
           <span className={EYEBROW} style={{ ...EYEBROW_STYLE, color: "var(--color-accent)" }}>Top performers</span>
-          <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Points vs projection</span>
+          <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>{simShowsProjections(ctx.caps) ? "Points vs projection" : "Points"}</span>
         </div>
         {day.performers.map((p) => {
           const player = p.starter.player!;

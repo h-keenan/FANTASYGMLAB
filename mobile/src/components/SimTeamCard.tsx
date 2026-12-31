@@ -46,7 +46,7 @@ export default function SimTeamCard({
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const chips = simTeamChips(team);
-  const accent = selected || team.is_you ? colors.accent : team.power_rank <= 3 ? colors.success : colors.borderStrong;
+  const accent = selected || team.is_you ? colors.accent : typeof team.power_rank === 'number' && team.power_rank <= 3 ? colors.success : colors.borderStrong;
   const body = (
     <AccentCard accent={accent} compact>
       <View style={common.rowBetween}>
@@ -61,7 +61,7 @@ export default function SimTeamCard({
           </View>
         </View>
         <View style={common.row}>
-          <ToneBadge label={`Power #${team.power_rank}`} color={team.power_rank <= 3 ? colors.success : colors.textSecondary} size="xs" />
+          {typeof team.power_rank === 'number' ? <ToneBadge label={`Power #${team.power_rank}`} color={team.power_rank <= 3 ? colors.success : colors.textSecondary} size="xs" /> : null}
           {trailing}
         </View>
       </View>
