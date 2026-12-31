@@ -10,8 +10,8 @@ vi.mock("next/navigation", () => ({ usePathname: () => at.path, useParams: () =>
 describe("DesktopSidebar on Fantasy Sim's own pages", () => {
   it.each(["/friends", "/friends/add/abc", "/sim-leagues/abc", "/sim-lobby/K7QX2M", "/gm-game"])("keeps Fantasy Sim lit on %s and nothing else", (path) => {
     at.path = path;
-    const { container } = render(<DesktopSidebar />);
-    expect([...container.querySelectorAll('[aria-current="page"]')].map((el) => el.textContent)).toEqual(["Fantasy Sim"]);
+    render(<DesktopSidebar />);
+    expect(screen.getAllByRole("link", { current: "page" }).map((el) => el.textContent)).toEqual(["Fantasy Sim"]);
   });
 
   it("does not light Fantasy Sim on News", () => {
