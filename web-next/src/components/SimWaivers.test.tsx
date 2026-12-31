@@ -54,9 +54,9 @@ describe("the waiver rule on the rules page", () => {
     expect(await screen.findByTestId("friend-rules")).toHaveTextContent("Waiver rule: Worst record first");
     fireEvent.click(await screen.findByRole("button", { name: "Edit settings" }));
     const rule = await screen.findByRole("tablist", { name: "Waiver rule" });
-    expect(within(rule).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Worst first", "Rolling", "Bidding"]);
+    expect(within(rule).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Worst first", "Rolling", "Bidding (FAAB)"]);
     expect(screen.queryByRole("tablist", { name: "Season budget" })).toBeNull();
-    fireEvent.click(within(rule).getByRole("tab", { name: "Bidding" }));
+    fireEvent.click(within(rule).getByRole("tab", { name: "Bidding (FAAB)" }));
     expect(screen.getByTestId("friend-note-waiver")).toHaveTextContent("Every team has a season budget and puts a hidden bid on a claim.");
     const budget = screen.getByRole("tablist", { name: "Season budget" });
     expect(within(budget).getAllByRole("tab").map((t) => t.textContent)).toEqual(["100", "200"]);
@@ -71,10 +71,10 @@ describe("the waiver rule on the rules page", () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_WAIVER_BIDDING));
     apiMock.getSimLobbyOptions.mockResolvedValue(FRIEND_LOBBY_OPTIONS);
     render(<SimLobbyDetail code="K7QX2M" />);
-    expect(await screen.findByTestId("friend-rules")).toHaveTextContent("Waiver rule: Bidding: a budget of 100 a season, the highest hidden bid wins");
+    expect(await screen.findByTestId("friend-rules")).toHaveTextContent("Waiver rule: Bidding (FAAB): a budget of 100 a season, the highest hidden bid wins");
     fireEvent.click(await screen.findByRole("button", { name: "Edit settings" }));
     const rule = await screen.findByRole("tablist", { name: "Waiver rule" });
-    expect(within(rule).getByRole("tab", { name: "Bidding" })).toHaveAttribute("aria-selected", "true");
+    expect(within(rule).getByRole("tab", { name: "Bidding (FAAB)" })).toHaveAttribute("aria-selected", "true");
     expect(within(screen.getByRole("tablist", { name: "Season budget" })).getByRole("tab", { name: "100" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
   });
@@ -82,7 +82,7 @@ describe("the waiver rule on the rules page", () => {
   it("a member reads the rule in the summary before joining the draft and cannot edit it", async () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_WAIVER_AS_MEMBER));
     render(<SimLobbyDetail code="K7QX2M" />);
-    expect(await screen.findByTestId("friend-rules")).toHaveTextContent("Waiver rule: Bidding: a budget of 100 a season, the highest hidden bid wins");
+    expect(await screen.findByTestId("friend-rules")).toHaveTextContent("Waiver rule: Bidding (FAAB): a budget of 100 a season, the highest hidden bid wins");
     expect(screen.queryByRole("button", { name: "Edit settings" })).toBeNull();
   });
 

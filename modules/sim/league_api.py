@@ -532,6 +532,11 @@ def add_league_routes(
     def commissioner_rename(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
         return tool(lambda s: commissioner.rename(s, lobbies(), league_id, uid_of(user), body, now()))
 
+    @router.post("/leagues/{league_id}/commissioner/rules")
+    @guarded
+    def commissioner_rules(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return tool(lambda s: commissioner.set_switches(s, lobbies(), league_id, uid_of(user), body, now()))
+
     @router.post("/leagues/{league_id}/commissioner/week-length")
     @guarded
     def commissioner_week_length(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):

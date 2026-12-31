@@ -100,7 +100,7 @@ export function waiverStart(rules: { waiver?: LobbyWaiver } | undefined): { mode
 
 /** The short word on a pill; the sentence under the pills says the rest. */
 export function waiverPillLabel(id: WaiverMode): string {
-  return id === "worst" ? "Worst first" : id === "rolling" ? "Rolling" : "Bidding";
+  return id === "worst" ? "Worst first" : id === "rolling" ? "Rolling" : "Bidding (FAAB)";
 }
 
 /** What the picked mode says about itself, under the pills. */

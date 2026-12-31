@@ -1138,7 +1138,7 @@ field and draft order cannot change after the draft: the schedule, bracket and d
 The commissioner picks one rule before the draft; it is fixed at the draft like the playoff field and shown to everyone before joining.
 1. `worst` (default): claims settle worst record first, exactly as before. A default league has no waiver field anywhere (rules, snapshot, state, answers), so its digests and replays are unchanged.
 2. `rolling`: the start order is the reverse of the draft order. A team that wins a claim goes to the back; a claim that fails keeps its place.
-3. `bidding`: every team has a season budget (`100` or `200`, "12 of 100 left"; it is a game number, not money). A claim carries a hidden whole-number `bid` (0 allowed). Per night, each team's claims settle in its own order
+3. `bidding` (shown as "Bidding (FAAB)"): every team has a season budget (`100` or `200`, "12 of 100 left"; it is a game number, not money). A claim carries a hidden whole-number `bid` (0 allowed). Per night, each team's claims settle in its own order
    and the highest bid among the first live claims of the teams wins and pays its bid. Ties go to the worse record, then the stable coin from the league seed. A claim that cannot go through (taken, roster full, drop not owned,
    bid above what is left at that moment) is written off first and costs nothing. Several claims by one team re-check money and roster each time.
 
@@ -1907,7 +1907,7 @@ Slice 1 of leagues with friends on real NFL scores: a shared league whose weeks 
 yet; a real league is a `sim_leagues` row with `real_season` set (created by a later slice). With the flag off the worker holds such a row untouched and every other league answers as before.
 
 - **Calendar** (`modules/sim/real_clock.py`): from the `nfl_games` rows it gives each week's first kickoff, every team's kickoff, the byes (read from the schedule) and the settle moment:
-  the first Wednesday 10:00 America/New_York that is at least 30 hours after the last kickoff (daylight saving follows the time zone). A week that is not complete does not settle: a game
+  the first Wednesday 6:00 AM America/New_York that is at least 30 hours after the last kickoff (daylight saving follows the time zone). A week that is not complete does not settle: a game
   that is not final (`game_not_final:<id>`), stats not loaded or a team's stats missing (`stats_not_loaded`, `stats_missing:<TEAM>`) keep it waiting, re-checked every 15 minutes, and the
   league row's `real_phase` says why. Nobody settles a week early: the commissioner's clock tools, a command and a direct call all meet the same check. A game officially cancelled
   (`status = cancelled` with a reason) does not hold the week; its players score 0 and are marked `cancelled`.
@@ -1931,8 +1931,8 @@ Proof: `tests/test_real_week_replay.py` replays 2025 weeks 1 to 17 for a 12 team
 
 - **Claims.** A manager puts claims in all week with the usual `claim` command (`add`, `drop`, `start_slot`, and `bid` in a bidding league). They run once, right after the week settles,
   in the Commissioner's waiver rule (`worst`, `rolling` or `bidding`, frozen into the snapshot like every friend league; ties, minimum bid 0, the budget checked again at every claim, a won claim
-  sends a rolling team to the back). Version 1 has no free agent pickups between runs. The answers to `claim` and `cancel_claim`, `GET /leagues/{id}/lineup`, `.../free-agents` and `.../transactions`
-  carry `claims_run_at` (ISO, UTC, the week's settle moment from the schedule) and `claims_run_text` ("Claims run on Wednesday, October 15 at 10:00 AM Eastern, right after week 6 settles. There are no free agent pickups before then.").
+  sends a rolling team to the back). Free pickups between runs are a switch (below). The answers to `claim` and `cancel_claim`, `GET /leagues/{id}/lineup`, `.../free-agents` and `.../transactions`
+  carry `claims_run_at` (ISO, UTC, the week's settle moment from the schedule) and `claims_run_text` ("Claims run on Wednesday, October 15 at 6:00 AM Eastern, right after week 6 settles. There are no free agent pickups before then.").
 - **Results.** Every claim gets a result row in the recap of the week that just settled (`recaps[week].waivers`, additive: the keys are the ones the sim week writes plus `text`), written by one
   `real_recap` event. `reason` is one of `taken`, `drop_not_owned`, `roster_full`, `over_budget`, `no_team`, `drop_in_trade`, `held`. `text` is plain: "Outbid: another team got X with a bid of 30."
   (the winner's paid bid is already public; a loser's own bid is never repeated), "Another team was ahead of you in the claim order...", "Another team with a worse record got X first.",
@@ -1947,7 +1947,7 @@ Proof: `tests/test_real_week_replay.py` replays 2025 weeks 1 to 17 for a 12 team
   every snapshot of the league gets him from the log (`GameState.real_added`, `game_state.register_players`). A player who changes NFL teams is judged by both teams until the week settles.
   Nobody can drop, trade or lineup a player whose game started, so his points stay with the team that had him; a claim on a player who already played cannot count those points because claims run after the week is frozen.
 - **Trades.** Accepting is allowed any time before the deadline. If a player in the trade already played this week (either side), the trade is agreed and `accept` answers `status: "held"`, `held_until` (ISO) and `held_text`
-  ("A.J. Brown already played this week, so this trade goes through when week 6 settles on Wednesday, October 15 at 10:00 AM Eastern."); the row waits in the review state with `review_result: "held"`
+  ("A.J. Brown already played this week, so this trade goes through when week 6 settles on Wednesday, October 15 at 6:00 AM Eastern."); the row waits in the review state with `review_result: "held"`
   (no new column or status), the trade centre shows `held: {until, text}` instead of `review`, and the Commissioner has nothing to approve or veto (`not_in_review`). The settle puts it in the log AFTER the week is
   scored and BEFORE the claims run (`friend_trades.before_week`, also used for trades the Commissioner had not answered yet, so the review window ends at the settle at the latest, as "when the next game is played" does in the sim).
   A late settle holds it again if a player in it has a game of the new week that already started. The deadline is an NFL week number: the deadline week takes offers and accepts until it settles, a trade agreed in time
@@ -1956,6 +1956,20 @@ Proof: `tests/test_real_week_replay.py` replays 2025 weeks 1 to 17 for a 12 team
   have nobody on his bye when a player who can play is on the bench. In a late settle they make no claim or trade.
 - **Replays.** Every fact a decision used is in the log (`real_teams` with `signed`, `waiver_claim`, `waiver_result`, `real_recap`, `trade`), so folding the events with a snapshot that never heard of a new signing gives the
   same rosters, points, budgets and digest. Digest: a league without signings has the same digest as before (`real_added` is left out while empty).
+
+### League switches and free pickups (friend leagues and real leagues; no SQL)
+
+Three commissioner switches, all default ON, in `rules` only when OFF (a lobby, league row or answer that never changed one is exactly what it was):
+
+- `ai_takeover` "AI GM takes over for people who are away". ON: as always (an AI GM runs a seat after 2 missed weeks in a row, or when its person leaves). OFF: nobody touches a seat that ever had a person once it is away or gone: no pickups, drops, claims or trades by an AI, ever; the seat stays as it is. A person who leaves or is removed leaves an open team (`state: "open"`, `untouched: true`, in the open seats list) until a new person takes it with the league code or the commissioner closes the seat (`POST .../commissioner/teams/{id}/close`), which hands it to an AI GM that keeps it whatever the switch says (`hand: true` on the `seat_set` event; `hand-to-ai` while OFF does the same). A seat already run by an AI GM when the switch goes OFF becomes untouched (and is opened); AI GM teams that never had a person are not affected. Switching ON again gives the seats back to their AI GM (except handed ones).
+- `best_lineup` "Best lineup every week". ON: as always (a person who set no lineup for the week gets the best available players, no injured or bye players). OFF: their last lineup stays (only an empty slot is filled). A lineup a person set for the week always wins. Independent of `ai_takeover`.
+- `free_pickups` "Free pickups after waivers" (real leagues only; refused with 422 elsewhere).
+
+**Where they are read.** `rules.ai_takeover|best_lineup|free_pickups` = `{label, detail, current, text}` (plus `editable` and `choices: [{id: true|false, text}]` for the commissioner) on the lobby view (so before joining), `friend.rules` on a started league (its `current` is read from the league log), `friend.commissioner.switches`, `GET /lobbies/options` (`switches`) and the real preview (`rules.<key>` text). `free_pickups` is only there for a real league. Seats in `friend.commissioner.seats` carry `untouched`.
+
+**Changing them.** Lobby: `POST /lobbies/{code}/settings` with `ai_takeover`, `best_lineup`, `free_pickups` booleans (change log line in `changes`). After the start: `POST /leagues/{id}/commissioner/rules` with any of the booleans (commissioner only; answer `{changed, switches, takes_effect}`). Each change is one `league_switch` event in the league log (`key`, `value`; the lobby's OFF values are the first events of the log), and one line in the change log ("The commissioner turned Best lineup every week off. It counts from the next game that runs."). A change counts from the next game that runs (free pickups: right away); games already played never change, and a replay gives the same league because every decision reads the log. `state.switches` is `{key: false}` for each OFF switch and is left out of the digest while empty.
+
+**Free pickups (real leagues, server only).** `POST /leagues/{id}/commands` `{kind: "pickup", command_id, expected_week, add, drop?, start_slot?}`. After the weekly run a player nobody owns joins the roster at once, first come first served, until his own team's kickoff (the same per-player lock as lineups). Nothing is paid whatever the waiver rule. A pickup counts as being here. Answer `{added, dropped}`; refusals (200, `ok: false`): `pickups_off`, `player_taken` (the log's next-number gate decides two people adding one player at the same instant: one owner), `on_waivers` (dropped since the last weekly run, or his game has started: claims only until the next run), `player_locked` (the named drop's game has started), `roster_full` ("Name a player to drop."), `no_team`, `week_locked` (the settle cutoff), `player_in_trade`. Players released (cut, dropped by a claim or a trade) are in `state.waived` until the next `week_advanced`, then free. The `claim`/`cancel_claim` answers and the lineup answers carry `claims_run_text` (now says whether pickups are on) and `free_pickups: true|false`. A simulated friend league answers `pickup` with `not_available` and its waivers run exactly as before.
 
 ### Real leagues: playoffs and the end of the season (slice 6, server only)
 

@@ -15,10 +15,10 @@ const EQ = (a: unknown, b: unknown) => expect(a).toEqual(b);
 
 describe("simFriendWaivers", () => {
   it("says the rule on the rules list for every mode, and nothing is added without a waiver block", () => {
-    EQ(ruleLines(LOBBY_WAIVER_BIDDING.rules).at(-1), { key: "waiver", label: "Waiver rule", text: "Bidding: a budget of 100 a season, the highest hidden bid wins" });
+    EQ(ruleLines(LOBBY_WAIVER_BIDDING.rules).at(-1), { key: "waiver", label: "Waiver rule", text: "Bidding (FAAB): a budget of 100 a season, the highest hidden bid wins" });
     EQ(ruleLines(LOBBY_WAIVER_ROLLING.rules).at(-1)?.text, "Rolling order: a team that wins a claim goes to the back");
     EQ(ruleLines(LOBBY_WAIVER_DEFAULT.rules).at(-1)?.text, "Worst record first");
-    EQ(ruleLines(LOBBY_WAIVER_AS_MEMBER.rules).at(-1)?.text, "Bidding: a budget of 100 a season, the highest hidden bid wins");
+    EQ(ruleLines(LOBBY_WAIVER_AS_MEMBER.rules).at(-1)?.text, "Bidding (FAAB): a budget of 100 a season, the highest hidden bid wins");
     EQ(ruleLines({ ...LOBBY_WAIVER_BIDDING.rules!, waiver: undefined }).some((l) => l.key === "waiver"), false);
   });
 
@@ -37,7 +37,7 @@ describe("simFriendWaivers", () => {
     EQ(rulesBody(rules, [], { playoff: 6, mode: "lot", order: [] }, false), {});
     EQ(waiverDetail(WAIVER_DEFAULT, "bidding"), "Every team has a season budget and puts a hidden bid on a claim. The highest bid wins and pays its bid.");
     EQ(waiverDetail(undefined, "bidding"), "");
-    EQ((["worst", "rolling", "bidding"] as const).map(waiverPillLabel), ["Worst first", "Rolling", "Bidding"]);
+    EQ((["worst", "rolling", "bidding"] as const).map(waiverPillLabel), ["Worst first", "Rolling", "Bidding (FAAB)"]);
   });
 
   it("reads the budget or the place as one short line with a word, no currency sign", () => {

@@ -103,10 +103,10 @@ def test_the_commissioner_chooses_one_rule_before_the_draft_and_everyone_reads_i
     assert [c["id"] for c in rule["choices"]] == ["worst", "rolling", "bidding"] and rule["budgets"] == [100, 200]
     out = edit(env, code, waiver_mode="bidding")
     assert out["ok"] and out["changed"] == [{"field": "waiver", "label": "Waiver rule", "from_text": "Worst record first",
-                                              "to_text": "Bidding: a budget of 100 a season, the highest hidden bid wins"}]
-    assert view(env, code, "ann")["lobby"]["rules"]["waiver"]["text"] == "Bidding: a budget of 100 a season, the highest hidden bid wins"
+                                              "to_text": "Bidding (FAAB): a budget of 100 a season, the highest hidden bid wins"}]
+    assert view(env, code, "ann")["lobby"]["rules"]["waiver"]["text"] == "Bidding (FAAB): a budget of 100 a season, the highest hidden bid wins"
     assert edit(env, code, waiver_mode="bidding")["changed"] == []
-    assert edit(env, code, waiver_budget=200)["changed"][0]["to_text"].startswith("Bidding: a budget of 200")
+    assert edit(env, code, waiver_budget=200)["changed"][0]["to_text"].startswith("Bidding (FAAB): a budget of 200")
     rolling = edit(env, code, waiver_mode="rolling")["lobby"]["rules"]["waiver"]
     assert (rolling["current"], rolling["budget"], rolling["text"]) == ("rolling", None, "Rolling order: a team that wins a claim goes to the back")
     assert edit(env, code, waiver_mode="worst")["ok"] and "waiver" not in env.lobby.tables["sim_lobbies"][0]["rules"]  # chosen back: nothing stays stored
@@ -125,7 +125,7 @@ def test_the_rule_is_fixed_at_the_draft_and_shown_in_the_league():
     assert (snap.settings.waiver_mode, snap.settings.waiver_budget) == ("bidding", 200)
     assert env.store.get(lid)["rules"]["waiver"] == {"mode": "bidding", "budget": 200}
     rules = home(env, lid, "ann")["friend"]["rules"]["waiver"]
-    assert rules == {"current": "bidding", "budget": 200, "text": "Bidding: a budget of 200 a season, the highest hidden bid wins", "locked": True}
+    assert rules == {"current": "bidding", "budget": 200, "text": "Bidding (FAAB): a budget of 200 a season, the highest hidden bid wins", "locked": True}
     assert home(env, lid)["friend"]["commissioner"]["not_available"].get("waivers") is None
     assert "waiver" not in json.dumps(home(env, lid)["friend"]["commissioner"]["tools"])  # a commissioner tool changes nothing about it
 

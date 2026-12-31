@@ -11,8 +11,24 @@ import { waiverBody } from "./simFriendWaivers.ts";
 
 export type DraftOrderMode = "lot" | "set";
 
+/** The commissioner's on or off switches (modules/sim/friend_rules.py). `free_pickups` is only in a real NFL league. */
+export type RuleSwitchKey = "ai_takeover" | "best_lineup" | "free_pickups";
+export const RULE_SWITCH_KEYS: RuleSwitchKey[] = ["ai_takeover", "best_lineup", "free_pickups"];
+
+/** One switch as the server sends it: its own label and words, so a page never writes them. `editable` and `choices` come only to the commissioner who can change it. */
+export interface RuleSwitch {
+  label: string;
+  detail: string;
+  current: boolean;
+  text: string;
+  editable?: boolean;
+  choices?: { id: boolean; text: string }[];
+}
+
+export type RuleSwitches = Partial<Record<RuleSwitchKey, RuleSwitch>>;
+
 /** `rules` on a lobby view. */
-export interface LobbyRules {
+export type LobbyRules = {
   playoff_teams: { current: number; text: string; editable: boolean; choices: { id: number; text: string }[] };
   draft_order: { current: DraftOrderMode; text: string; order: string[]; editable: boolean; choices: { id: DraftOrderMode; text: string }[] };
   /** Only when the server has trades between people on. */
@@ -20,23 +36,23 @@ export interface LobbyRules {
   trade_review?: { current: string; text: string; editable: boolean; choices: { id: string; text: string }[] };
   waiver?: LobbyWaiver;
   locked: boolean;
-}
+} & RuleSwitches;
 
 /** `friend.rules` on a started league: the same two rules, fixed. */
-export interface LeagueRules {
+export type LeagueRules = {
   playoff_teams: { current: number; text: string; locked: boolean };
   draft_order: { current: DraftOrderMode; text: string; locked: boolean };
   trade_deadline?: { current: number | string; text: string; locked: boolean };
   trade_review?: { current: string; text: string; locked: boolean };
   waiver?: LeagueWaiver;
-}
+} & RuleSwitches;
 
 export interface LobbyOpenSeat {
   team_id: string;
   team_name: string;
 }
 
-export interface LobbyRulesBody extends WaiverBody {
+export interface LobbyRulesBody extends WaiverBody, Partial<Record<RuleSwitchKey, boolean>> {
   playoff_teams?: number;
   draft_order?: { mode: "lot" } | { mode: "set"; order: string[] };
   trade_deadline?: number | string;
@@ -94,7 +110,7 @@ export function seatReasonMessage(reason: string, message?: string): string {
 // ----------------------------------------------------------------------------------------------------------- reading
 
 /** The two rules as lines, for the settings summary (members see both). Empty when the server sent none. */
-export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order" | "trade_deadline" | "trade_review" | "waiver"> | LeagueRules | null | undefined, members?: RefMember[]): { key: string; label: string; text: string }[] {
+export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order" | "trade_deadline" | "trade_review" | "waiver"> & RuleSwitches | LeagueRules | null | undefined, members?: RefMember[]): { key: string; label: string; text: string }[] {
   if (!rules) return [];
   const order = rules.draft_order;
   const names = "order" in order ? orderNames(order.order, members) : [];
@@ -106,7 +122,31 @@ export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order
   if (rules.trade_deadline) lines.push({ key: "trade_deadline", label: RULES_DEADLINE_LABEL, text: rules.trade_deadline.text });
   if (rules.trade_review) lines.push({ key: "trade_review", label: RULES_REVIEW_LABEL, text: rules.trade_review.text });
   if (rules.waiver) lines.push({ key: "waiver", label: RULES_WAIVER_LABEL, text: rules.waiver.text });
+  for (const key of RULE_SWITCH_KEYS) {
+    const sw = (rules as RuleSwitches)[key];
+    if (sw) lines.push({ key, label: sw.label, text: sw.text });
+  }
   return lines;
+}
+
+/** The switches the server sent, in a fixed order (free pickups only exist in a real league, so they are simply missing elsewhere). */
+export function switchList(rules: RuleSwitches | null | undefined): { key: RuleSwitchKey; sw: RuleSwitch }[] {
+  return RULE_SWITCH_KEYS.flatMap((key) => (rules?.[key] ? [{ key, sw: rules[key] as RuleSwitch }] : []));
+}
+
+/** What each switch is now, as the editor first shows it. */
+export function switchesStart(rules: RuleSwitches | null | undefined): Partial<Record<RuleSwitchKey, boolean>> {
+  return Object.fromEntries(switchList(rules).map(({ key, sw }) => [key, sw.current]));
+}
+
+/** Only the switches that changed. */
+export function switchesBody(rules: RuleSwitches | null | undefined, picked: Partial<Record<RuleSwitchKey, boolean>>): Partial<Record<RuleSwitchKey, boolean>> {
+  const body: Partial<Record<RuleSwitchKey, boolean>> = {};
+  for (const { key, sw } of switchList(rules)) {
+    const want = picked[key];
+    if (want !== undefined && want !== sw.current) body[key] = want;
+  }
+  return body;
 }
 
 function orderNames(order: string[], members?: RefMember[]): string[] {
@@ -138,7 +178,7 @@ export function refName(ref: string, members: RefMember[]): string {
 export function rulesBody(
   rules: LobbyRules | undefined,
   members: RefMember[],
-  picked: { playoff: number; mode: DraftOrderMode; order: string[]; deadline?: number | string; review?: string; waiver?: { mode: WaiverMode; budget: number } },
+  picked: { playoff: number; mode: DraftOrderMode; order: string[]; deadline?: number | string; review?: string; waiver?: { mode: WaiverMode; budget: number }; switches?: Partial<Record<RuleSwitchKey, boolean>> },
   teamsChanged: boolean,
 ): LobbyRulesBody {
   const body: LobbyRulesBody = {};
@@ -154,6 +194,7 @@ export function rulesBody(
   if (rules.trade_deadline && picked.deadline !== undefined && picked.deadline !== rules.trade_deadline.current) body.trade_deadline = picked.deadline;
   if (rules.trade_review && picked.review !== undefined && picked.review !== rules.trade_review.current) body.trade_review = picked.review;
   if (picked.waiver) Object.assign(body, waiverBody(rules.waiver, picked.waiver));
+  if (picked.switches) Object.assign(body, switchesBody(rules, picked.switches));
   return body;
 }
 

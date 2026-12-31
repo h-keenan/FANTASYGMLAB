@@ -28,7 +28,7 @@ from modules.sim import friend_rules
 from modules.sim import friend_settings as fs
 from modules.sim import league_core as core
 from modules.sim import real_locks
-from modules.sim.game_state import Emitter
+from modules.sim.game_state import Emitter, ai_runs, switch_on, untouched
 from modules.sim.game_store import GameConflict
 from modules.sim.league_store import GONE, LeagueStore, iso, parse_time
 from modules.sim.lobby import NAME_MAX, reply
@@ -168,6 +168,85 @@ def rename(leagues: LeagueStore, lobby_backend: Any, league_id: str, user_id: st
                  changes=[{"field": "name", "label": "League name", "from_text": old, "to_text": name}])
             return reply(changed=True, name=name)
     return say("busy")
+
+
+# --------------------------------------------------------------------- switches
+
+
+WHEN = {"ai_takeover": "It counts from the next game that runs.", "best_lineup": "It counts from the next game that runs.",
+        "free_pickups": "It counts right away."}
+
+
+def set_switches(leagues: LeagueStore, lobby_backend: Any, league_id: str, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
+    """Turn the league's switches (``ai_takeover``, ``best_lineup``, and in a real league ``free_pickups``) on or off after the start. Only what is sent
+    changes. Each change is one ``league_switch`` event in the league log, which is what every later decision reads, so a game already played never
+    changes and a replay gives the same league. The change counts from the next game that runs (free pickups: right away), and says so in the change log."""
+
+    asked = {k: body[k] for k in friend_rules.SWITCHES if k in body}
+    if not asked:
+        raise ValueError("Send at least one of: " + ", ".join(friend_rules.SWITCHES) + ".")
+    league, _, err = _gate(leagues, league_id, user_id)
+    if err:
+        return err
+    if (off := _season_on(league)) is not None:
+        return off
+    real = real_locks.is_real(league)
+    want = {k: friend_rules.parse_switch(k, v, real=real) for k, v in asked.items()}
+    fl.require_log(leagues)
+    snap = core.get_snapshot(leagues, league_id)
+    changed: dict[str, tuple[bool, bool]] = {}
+    for _ in range(EVENT_TRIES):
+        state = leagues.load_state(league_id, snap)
+        changed = {k: (switch_on(state, k), v) for k, v in want.items() if switch_on(state, k) != v}
+        if not changed:
+            break
+        em = Emitter(state, snap)
+        for k, (_, v) in changed.items():
+            em.emit(state.week, "commissioner", "league_switch", key=k, value=v)
+        try:
+            leagues.append_events(league_id, em.events)
+            break
+        except GameConflict:
+            changed = {}
+            continue
+    else:
+        return say("busy")
+    state = leagues.load_state(league_id, snap)
+    current = {k: switch_on(state, k) for k in friend_rules.SWITCHES}
+    if changed:
+        _store_switches(leagues, lobby_backend, league_id, current)
+        if "ai_takeover" in changed and not changed["ai_takeover"][1]:  # now off: every team an AI GM was running for a person who is gone is an open team
+            held = {str(m["tid"]) for m in leagues.members([league_id])[league_id] if m.get("tid") and m.get("status", "active") not in GONE}
+            for tid, seat in sorted(state.seats.items()):
+                if tid not in held and untouched(state, tid):
+                    _set_open(leagues, league_id, tid, add=True)
+        for k, (old, new) in changed.items():
+            label = friend_rules.switch_label(k)
+            _log(leagues, league_id, "switch_changed", user_id,
+                 f"The commissioner turned {label} {'on' if new else 'off'}. {WHEN[k]}", now,
+                 changes=[{"field": k, "label": label, "from_text": friend_rules.switch_text(k, old), "to_text": friend_rules.switch_text(k, new)}])
+    return reply(changed=bool(changed), switches={k: v for k, v in current.items() if real or k not in friend_rules.REAL_ONLY_SWITCHES},
+                 takes_effect={k: WHEN[k] for k in changed})
+
+
+def _store_switches(leagues: LeagueStore, lobby_backend: Any, league_id: str, current: Mapping[str, bool]) -> None:
+    """Keep the rows' copy of the rules in step with the log (the log is the truth; the rows are what a lobby page and a preview read)."""
+
+    def merged(rules: Mapping[str, Any] | None) -> dict[str, Any]:
+        out = {k: v for k, v in (rules or {}).items() if k not in friend_rules.SWITCHES}
+        out.update({k: False for k, on in current.items() if not on})
+        return out
+
+    for _ in range(TRIES):
+        league = _fresh(leagues, league_id)
+        if league is None:
+            return
+        if _write(leagues, league, {"rules": merged(league.get("rules"))}):
+            break
+    if lobby_backend is not None:
+        rows, err = lobby_backend.select(LOBBIES, filters={"id": league_id})
+        if not err and rows:
+            lobby_backend.update(LOBBIES, filters={"id": league_id}, values={"rules": merged(rows[0].get("rules"))})
 
 
 # ------------------------------------------------------------------------ clock
@@ -350,24 +429,38 @@ def resume(leagues: LeagueStore, league_id: str, user_id: str, now: datetime) ->
 # ---------------------------------------------------------------------- members
 
 
-def _autopilot(leagues: LeagueStore, league_id: str, tid: str) -> bool:
+def _autopilot(leagues: LeagueStore, league_id: str, tid: str, *, explicit: bool = False) -> bool:
     """An AI GM takes the seat (a ``seat_set`` event). The timer's event write is gated on the log's next number, so a week that is being
-    played replays if this lands first, and plays on the old seat if it lands second: the log decides, never the clock."""
+    played replays if this lands first, and plays on the old seat if it lands second: the log decides, never the clock.
+
+    While "AI GM takes over" is OFF nobody moves a seat whose person left (it stays as it is), unless the commissioner ``explicit``ly hands it to an
+    AI GM: then the event says so (``hand``) and that AI GM runs it whatever the switch says."""
 
     snap = core.get_snapshot(leagues, league_id)
     for _ in range(EVENT_TRIES):
         state = leagues.load_state(league_id, snap)
         seat = state.seats.get(tid)
-        if seat is None or seat["mode"] == "autopilot":
+        hand = explicit and not switch_on(state, "ai_takeover")
+        if seat is None or (seat["mode"] == "autopilot" and not (hand and not seat.get("hand"))):
             return True
         em = Emitter(state, snap)
-        em.emit(state.week, "engine", "seat_set", tid=tid, mode="autopilot")
+        em.emit(state.week, "engine", "seat_set", tid=tid, mode="autopilot", **({"hand": True} if hand else {}))
         try:
             leagues.append_events(league_id, em.events)
             return True
         except GameConflict:
             continue
     return False
+
+
+def keep_open_if_untouched(leagues: LeagueStore, league_id: str, tid: str) -> bool:
+    """A seat whose person is gone and that no AI GM runs (the switch is off) is an open team: a new manager can take it as it stands. True when it is."""
+
+    snap = core.get_snapshot(leagues, league_id)
+    if not untouched(leagues.load_state(league_id, snap), tid):
+        return False
+    _set_open(leagues, league_id, tid, add=True)
+    return True
 
 
 def _human(leagues: LeagueStore, league_id: str, tid: str) -> bool:
@@ -410,10 +503,14 @@ def release_member(leagues: LeagueStore, league_id: str, user_id: str, tid: str,
     # The membership first: from here the person's own commands answer "not found", so nothing of theirs can land after the AI GM takes over.
     if not leagues.set_member_if(league_id, str(target["user_id"]), {"status": "active"}, {"status": "removed" if bar else "left"}):
         return say("seat_not_found")
-    _autopilot(leagues, league_id, str(tid))
-    text = "The commissioner removed the manager of {team}. An AI GM runs it now." if bar else "The commissioner handed {team} to an AI GM."
+    _autopilot(leagues, league_id, str(tid), explicit=not bar)
+    held = keep_open_if_untouched(leagues, league_id, str(tid))
+    if held:
+        text = "The commissioner removed the manager of {team}. The team stays as it is and is open for a new manager, until the commissioner hands it to an AI GM."
+    else:
+        text = "The commissioner removed the manager of {team}. An AI GM runs it now." if bar else "The commissioner handed {team} to an AI GM."
     _log(leagues, league_id, "member_removed" if bar else "seat_to_ai", user_id, text, now, tid=str(tid), team_name=_name_for(target))
-    return reply(team_id=str(tid), barred=bar)
+    return reply(team_id=str(tid), barred=bar, untouched=held)
 
 
 def _open_list(league: Mapping[str, Any]) -> list[str]:
@@ -463,6 +560,8 @@ def open_seat(leagues: LeagueStore, league_id: str, user_id: str, tid: str, now:
 
 
 def close_seat(leagues: LeagueStore, league_id: str, user_id: str, tid: str, now: datetime) -> dict[str, Any]:
+    """Close an open seat: an AI GM keeps the team. For a team nobody runs because "AI GM takes over" is off, this is how the commissioner hands it to an AI GM."""
+
     league, _, err = _gate(leagues, league_id, user_id)
     if err:
         return err
@@ -475,6 +574,9 @@ def close_seat(leagues: LeagueStore, league_id: str, user_id: str, tid: str, now
     changed = _set_open(leagues, league_id, str(tid), add=False)
     if changed is None:
         return say("busy")
+    if untouched(leagues.load_state(league_id, snap), str(tid)):
+        _autopilot(leagues, league_id, str(tid), explicit=True)
+        changed = True
     if changed:
         _log(leagues, league_id, "seat_closed", user_id, "The commissioner closed {team}. An AI GM keeps it.", now, tid=str(tid), team_name=_team_name(snap, str(tid)))
     return reply(changed=bool(changed), team_id=str(tid))
@@ -583,9 +685,10 @@ def seats(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
         holder = _holder(members, tid)
         seat = state.seats.get(tid)
         kind = "person" if holder is not None else "open" if tid in opened else "ai"
+        idle = untouched(state, tid)  # nobody moves this team ("AI GM takes over" is off and its person is away or gone)
         out.append({"team_id": tid, "team_name": names.get(tid, _team_name(snap, tid)), "state": kind,
                     "is_you": bool(holder and str(holder["user_id"]) == viewer), "is_host": bool(holder and str(holder["user_id"]) == host),
-                    "ai_running": kind != "person" or bool(seat and seat["mode"] == "autopilot")})
+                    "ai_running": not idle if kind != "person" else ai_runs(state, tid), "untouched": idle})
     return out
 
 
@@ -637,6 +740,7 @@ def tools(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
         "invite_back": _tool(not why and any(str(m["tid"]) not in held for m in gone), why or "seat_not_found",
                              teams=sorted({str(m["tid"]) for m in gone if str(m["tid"]) not in held})),
         "transfer": _tool(not why and bool(people), why or "not_active_member", teams=[r["team_id"] for r in people]),
+        "rules": _tool(not why, why, keys=[k for k in friend_rules.SWITCHES if real_locks.is_real(league) or k not in friend_rules.REAL_ONLY_SWITCHES]),
     }
     t["rename"]["available"] = True
     if real_locks.is_real(league):  # the NFL calendar owns time: these four make no sense, and the answer says so
@@ -667,6 +771,7 @@ def block(league: Mapping[str, Any], members: list[Mapping[str, Any]], viewer: s
     return {
         "is_commissioner": host, "available": clock.available(league),
         "seats": rows,
+        "switches": friend_rules.switch_view(league, editable=host and league["status"] == "playing", current={k: switch_on(state, k) for k in friend_rules.SWITCHES}),
         "clock": {"week_hours": int(league["cadence_hours"]), "week_label": fs.WEEK_LABELS.get(int(league["cadence_hours"]), ""),
                   "game_time_utc": clock.game_time(league), "next_due_at": league.get("next_due_at"), "extended_hours": int(league.get("extended_hours") or 0)},
         "pause": {"paused": paused, "since": league.get("paused_at"), "resumes_by": clock.pause_ends_by(league),

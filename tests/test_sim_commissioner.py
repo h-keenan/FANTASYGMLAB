@@ -442,7 +442,7 @@ def test_the_tools_say_what_works_now_and_why_not():
     env, code, lid = started()
     tools = home(env, lid)["friend"]["commissioner"]["tools"]
     assert set(tools) == {"rename", "week_length", "game_time", "extend", "pause", "resume", "remove_member", "hand_to_ai", "open_seat", "close_seat",
-                          "invite_back", "transfer"}
+                          "invite_back", "transfer", "rules"}
     assert tools["pause"]["available"] and tools["resume"] == {"available": False, "reason": "not_paused", "message": "The league is not paused."}
     assert tools["week_length"]["choices"] == [{"hours": 24, "label": "Fast"}, {"hours": 48, "label": "Standard"}, {"hours": 72, "label": "Slow"}]
     assert tools["week_length"]["current"] == 48 and tools["game_time"]["current"] == "12:00" and len(tools["game_time"]["choices"]) == 24
