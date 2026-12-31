@@ -36,7 +36,7 @@ export default function PlaceSwitcherSheet({ open, onClose, place }: { open: boo
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagues: savedLeagues, failed, refetch } = useSavedLeagues();
-  const { sources } = useSwitcherSources(open);
+  const { sources, reload: reloadSim } = useSwitcherSources(open);
   const leagueId = place.kind === 'league' ? place.leagueId : '';
   const { lens, setLens } = useValuationLens(leagueId);
   const [query, setQuery] = useState('');
@@ -83,6 +83,7 @@ export default function PlaceSwitcherSheet({ open, onClose, place }: { open: boo
       {model.sim.length ? (
         <View style={styles.group}>
           <AppText style={styles.groupCaption}>Fantasy Sim</AppText>
+          {model.simFailed ? <ErrorState compact title="Your Fantasy Sim leagues didn't load" onRetry={reloadSim} /> : null}
           <GlassCard padding="none">{model.sim.map(row)}</GlassCard>
         </View>
       ) : null}

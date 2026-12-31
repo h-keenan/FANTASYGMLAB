@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
+import { ErrorState } from "@/components/ErrorState";
 import { Input } from "@/components/Input";
 import { PlaceCrest } from "@/components/PlaceCrest";
 import { PillRow } from "@/components/PillRow";
@@ -43,7 +44,7 @@ function Dot() {
 export function PlaceSwitcherBody({ place, onClose }: { place: Place; onClose: () => void }) {
   const router = useRouter();
   const saved = useSavedLeagues(true);
-  const { sources } = useSwitcherSources(true);
+  const { sources, reload: reloadSim } = useSwitcherSources(true);
   const leagueId = place.kind === "league" ? place.leagueId : "";
   const { lens, setLens } = useValuationLens(leagueId);
   const [query, setQuery] = useState("");
@@ -115,6 +116,7 @@ export function PlaceSwitcherBody({ place, onClose }: { place: Place; onClose: (
       {model.sim.length ? (
         <div className="flex flex-col gap-1">
           <Caption>Fantasy Sim</Caption>
+          {model.simFailed ? <ErrorState compact message="Couldn't load your Fantasy Sim leagues." onRetry={reloadSim} /> : null}
           <Surface padding="none">{model.sim.map(renderRow)}</Surface>
         </div>
       ) : null}
