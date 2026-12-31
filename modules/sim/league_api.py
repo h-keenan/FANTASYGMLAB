@@ -494,7 +494,7 @@ def add_league_routes(
         root = seen.snap.root
         if not any(pid in root.season_view(n).players for n in range(1, max(1, int(root.settings.seasons)) + 1)):
             raise HTTPException(status_code=404, detail="Player not found.")
-        return {**game_env(), **gview.player_history(seen, lambda: s.load_events(league_id), pid), "achievements": []}
+        return real_shape(got, "history", {**game_env(), **gview.player_history(seen, lambda: s.load_events(league_id), pid), "achievements": []})
 
     @router.get("/leagues/{league_id}/game/teams/{team_id}")
     @guarded
@@ -520,7 +520,7 @@ def add_league_routes(
         s, seen = got[0], got[3]
         if team_id not in seen.snap.tids:
             raise HTTPException(status_code=404, detail="Team not found.")
-        return {**game_env(), **gview.team_history(seen, lambda: s.load_events(league_id), team_id)}
+        return real_shape(got, "history", {**game_env(), **gview.team_history(seen, lambda: s.load_events(league_id), team_id)})
 
     @router.get("/leagues/{league_id}/game/league")
     @guarded

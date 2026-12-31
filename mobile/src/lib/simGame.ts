@@ -111,6 +111,7 @@ export interface SimGamePlayer {
   locked?: boolean;
   bye?: boolean;
   nfl_status?: string;
+  on_waivers?: boolean;
   points_state?: "not_played" | "provisional" | "final";
   points?: number | null;
   /** Trade block (block_v 1+ games only). */

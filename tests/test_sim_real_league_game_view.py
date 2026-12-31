@@ -359,3 +359,84 @@ def test_the_real_league_answers_the_page_tests_read_are_what_the_routes_answer_
         assert target.read_text() == text, f"{target.relative_to(root)} is out of date: run python scripts/sim_page_fixtures.py"
     assert not NO_DASHES.search(text) and "sleeper" not in text.lower()
     assert len(text) < 700_000
+
+
+def test_a_week_that_waits_for_a_game_says_which_game_in_one_plain_sentence():
+    from modules.sim import real_clock
+
+    env, _, lid = real_env()
+    cal = week_cal(env, 1)
+    store = env.store
+    assert store.set_league(lid, {"real_phase": "waiting:game_not_final:2025_01_DAL_PHI"})
+    env.clock[0] = cal.settle_at + timedelta(minutes=5)
+    body = get(env, lid, "ann", "/home")
+    assert body["real_week"]["waiting"] == ["The week waits for DAL at PHI, which is not final yet."], body["real_week"]
+    assert real_clock.explain("game_not_final:2025_01_DAL_PHI") == body["real_week"]["waiting"][0]
+
+
+def dicts(obj):
+    """Every dict anywhere inside an answer (including each item of a list)."""
+
+    if isinstance(obj, dict):
+        yield obj
+        for v in obj.values():
+            yield from dicts(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from dicts(v)
+
+
+LINEUP_HINTS = ("starting", "slot", "lineup_slot", "is_starter", "starter", "in_lineup", "lineup")
+
+
+def test_nobody_sees_another_persons_unlocked_lineup_through_any_game_route():
+    """Ben's starters whose game has not kicked off are a secret from Ann on every route she can read: the pages (home, team, rosters, league, recap), the
+    trade page, the player list, one player's own page and every other team's page. Their rows may appear (a roster is public) but never as part of his
+    lineup, and no page lists them as his starters. Ben himself still sees his whole lineup, and once their games start they show."""
+
+    env, _, lid = real_env(backend=InMemoryLeagueBackend(trades=True))
+    cal = week_cal(env, 1)
+    snap = core.get_snapshot(env.store, lid)
+    state = env.store.load_state(lid, snap)
+    ben = tid(env, lid, "ben")
+    # the first kickoff after which some of his starters are locked and some are not
+    for at in sorted(set(cal.kickoffs.values())):
+        env.clock[0] = at + timedelta(minutes=5)
+        started = {t for t, k in cal.kickoffs.items() if k <= env.clock[0]}
+        teams = [real_week.team_of(state, snap, pid) for _, pid in state.lineups[ben] if pid]
+        if any(t in started for t in teams) and any(t not in started for t in teams):
+            break
+    secret = [pid for _, pid in state.lineups[ben] if pid and real_week.team_of(state, snap, pid) not in started]
+    shown = [pid for _, pid in state.lineups[ben] if pid and real_week.team_of(state, snap, pid) in started]
+    assert secret and shown, (len(secret), len(shown))  # a moment with both kinds exists in the fixture week
+    got = everything(env, lid, "ann")
+    got["/trades"] = env.client.get(f"/v1/sim/leagues/{lid}/trades?partner={ben}", headers=hdr("ann")).json()
+    got["/trades-plain"] = env.client.get(f"/v1/sim/leagues/{lid}/trades", headers=hdr("ann")).json()
+    got["/teams/ben-history"] = get(env, lid, "ann", f"/teams/{ben}/history")
+    for pid in secret[:3]:
+        got[f"/players/{pid}"] = get(env, lid, "ann", f"/players/{pid}")
+        got[f"/players/{pid}/history"] = get(env, lid, "ann", f"/players/{pid}/history")
+    for path, body in got.items():
+        assert body.get("ok") is True, (path, body.get("reason"))
+        for row in dicts(body):
+            if row.get("id") in secret:
+                leaked = {k: v for k, v in row.items() if k in LINEUP_HINTS and v}
+                assert not leaked, (path, row["id"], leaked, "ben is", ben)  # a roster row, never marked as one of his starters
+        if path in ("/", "/home", "/lineup", "/league", "/recap", "/trades-plain") or re.fullmatch(r"/teams/(?!%s$)\d+" % ben, path):
+            text = json.dumps(body)
+            assert not any(pid in text for pid in secret), (path, [(pid, text[max(0, text.index(pid) - 160):text.index(pid) + 60]) for pid in secret if pid in text][:1])  # not even by id
+    # his page: the lineup rows of his locked players only
+    his = got[f"/teams/{ben}"]["lineup"]
+    assert {r["player"]["id"] for r in his if r["player"]} == set(shown)
+    assert all(r["hidden"] is True for r in his if r["player"] is None and r["slot"])
+    # the matchup rows of a game against Ben: his unlocked slots are hidden, not drawn
+    for who in ("ann", "cal"):
+        home = get(env, lid, who, "/home")["matchup"]
+        if home and (home.get("opponent") or {}).get("team_id") == ben:
+            assert all(r["opp"] is None or r["opp"]["id"] in shown for r in home["rows"])
+    # Ben sees his own lineup in full
+    mine = get(env, lid, "ben", "/lineup")
+    assert {r["player"]["id"] for r in mine["slots"] if r["player"]} >= set(secret) | set(shown)
+    # once every game has started, nothing of his lineup is hidden any more
+    env.clock[0] = max(cal.kickoffs.values()) + timedelta(minutes=5)
+    assert all(r["hidden"] is False for r in get(env, lid, "ann", f"/teams/{ben}")["lineup"])

@@ -416,8 +416,9 @@ export function ClaimSheet({
   const base = simClaimPayload(draft);
   const payload = base && bidding && bid !== null ? { ...base, bid } : base;
 
-  // A real NFL league with free pickups on: the player can join right now instead of waiting for Wednesday's run (his game must not have started).
-  const canPickup = Boolean(ctx.caps.real && ctx.caps.pickups && (player as { locked?: boolean }).locked !== true && !bidding);
+  // A real NFL league with free pickups on: the player can join right now instead of waiting for Wednesday's run, in either waiver rule (nothing is
+  // paid). Exactly what the server refuses stays hidden: a player whose game has started (locked) or who was released since the last run (on_waivers).
+  const canPickup = Boolean(ctx.caps.real && ctx.caps.pickups && player.locked !== true && player.on_waivers !== true);
   async function pickup() {
     if (!base) return;
     setBusy(true);

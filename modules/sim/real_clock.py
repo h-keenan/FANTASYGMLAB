@@ -209,15 +209,24 @@ class Readiness:
         return explain(self.reasons[0]) if self.reasons else ""
 
 
+def _game_words(game_id: str) -> str:
+    """``2025_01_DAL_PHI`` (nflverse: season, week, away, home) as "DAL at PHI"; any other id is shown as it is."""
+
+    parts = game_id.split("_")
+    return f"{parts[2]} at {parts[3]}" if len(parts) == 4 and parts[0].isdigit() and parts[1].isdigit() else game_id
+
+
 def explain(reason: str) -> str:
+    """One waiting reason (``kind`` or ``kind:what``) as a plain sentence for a person."""
+
     kind, _, what = reason.partition(":")
     return {
         "no_schedule": "The schedule for this week is not loaded yet.",
         "no_kickoff": "A game in this week has no kickoff time yet.",
         "before_settle_time": f"The week settles {what}.",
-        "game_not_final": f"A game is not final yet ({what}).",
+        "game_not_final": f"The week waits for {_game_words(what)}, which is not final yet." if what else "The week waits for a game that is not final yet.",
         "stats_not_loaded": "The week's stats are not loaded yet.",
-        "stats_missing": f"The stats for {what} are missing.",
+        "stats_missing": f"The week waits for the stats of {what}, which are not in yet." if what else "The week waits for stats that are not in yet.",
     }.get(kind, reason)
 
 

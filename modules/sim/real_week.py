@@ -561,8 +561,9 @@ def week_state(snap: GameSnapshot, state: GameState, league: Mapping[str, Any], 
     waiting: list[str] = []
     reason = str(league.get("real_phase") or "")
     if reason.startswith("waiting:") and cal.settle_at is not None and now >= cal.settle_at:
-        waiting.append(real_clock.explain(reason.split(":", 1)[1] if ":" in reason else reason).replace("A game is not final yet (", "A game is not final yet, so the week waits (") if reason != "waiting:" else "")
-        waiting = [w for w in waiting if w]
+        what = reason.split(":", 1)[1]
+        if what:
+            waiting.append(real_clock.explain(what))
     return {**out, "phase": phase, "text": text, "first_kickoff_at": iso(cal.first_kickoff), "last_kickoff_at": iso(cal.last_kickoff) if cal.last_kickoff else None,
             "settles_at": iso(cal.settle_at) if cal.settle_at else None, "waiting": waiting, **{k: v for k, v in (claims or {}).items() if k.startswith("claims_run")},
             "free_pickups": bool((claims or {}).get("free_pickups")), "byes": list(cal.byes)}
@@ -621,6 +622,7 @@ def mark_player(row: dict[str, Any], snap: GameSnapshot, state: GameState, ctx: 
     row["locked"] = ctx.locks.player_locked(snap, pid)
     team = team_of(state, snap, pid)
     row["bye"] = bool(ctx.cal is not None and team in ctx.cal.byes)
+    row["on_waivers"] = pid in state.waived  # released since the last weekly run: claims only, a free pickup is refused (``on_waivers``)
     row["points_state"] = PROVISIONAL if pid in ctx.points else NOT_PLAYED
     row["points"] = ctx.points.get(pid)
 
@@ -700,6 +702,12 @@ def decorate(out: dict[str, Any], *, kind: str, seen: Any, ctx: RealCtx) -> dict
                 for k in ("positions", "strengths", "needs", "surplus"):
                     if k in t:
                         t[k] = []
+    if kind == "trades" and ctx.open:  # another person's roster on the trade page: who starts is his secret until each player's game has started
+        for side in [body.get("partner")] + list(body.get("partners") or []):
+            if isinstance(side, dict) and side.get("team_id") not in (None, seen.tid):
+                for row in (side.get("roster") or {}).get("players", []) if isinstance(side.get("roster"), dict) else side.get("roster") or []:
+                    if isinstance(row, dict) and row.get("starting"):
+                        row["starting"] = bool(row.get("locked"))
     if kind == "wrapped" and isinstance(body.get("wrapped"), dict):
         deck = body["wrapped"]
         # cards that compare a player or the season with the simulated model (projection, draft position, expected wins, grades) do not exist here
