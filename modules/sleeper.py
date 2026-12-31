@@ -2072,7 +2072,9 @@ def get_league_checked(league_id: str) -> Dict[str, Any]:
     league = _strict_live("sleeper_league", f"{SLEEPER_BASE}/league/{league_id}", dict)
     if not league:
         raise provider_errors.LeagueNotFoundError(detail="empty_body")
-    return league
+    from modules import league_settings_check
+
+    return league_settings_check.overlay(league_id, league)
 
 
 def get_rosters_checked(league_id: str) -> List[Dict[str, Any]]:
@@ -2096,13 +2098,25 @@ def _get_league_cached(league_id: str, _bucket: int) -> Dict[str, Any]:
         return {}
 
 
-def get_league(league_id: str) -> Dict[str, Any]:
-    """
-    Get league metadata/settings from Sleeper.
-    """
+def get_league_raw(league_id: str) -> Dict[str, Any]:
+    """The league exactly as the provider gave it (shared and cached): no one's answers applied. Never change what it returns."""
+
     if _is_espn_league(league_id):
         return _espn_leagues().league_payload(league_id)
     return _get_league_cached(league_id, _live_league_cache_bucket())
+
+
+def get_league(league_id: str) -> Dict[str, Any]:
+    """
+    Get league metadata/settings from Sleeper.
+
+    The one door every engine reads a league through. When the caller has answered "Check your league settings" for this
+    league (modules.league_settings_check, bound per request), they get a corrected copy; otherwise the very same object as
+    before. The cached payload is never changed.
+    """
+    from modules import league_settings_check
+
+    return league_settings_check.overlay(league_id, get_league_raw(league_id))
 
 
 @_cache_successes(maxsize=128)

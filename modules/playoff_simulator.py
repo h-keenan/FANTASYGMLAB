@@ -105,7 +105,7 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
-from modules import league_calendar, league_rankings, league_recaps, league_standings, playoff_bracket, projection_calibration, redis_cache, sleeper, standings_order
+from modules import league_calendar, league_rankings, league_recaps, league_settings_check, league_standings, playoff_bracket, projection_calibration, redis_cache, sleeper, standings_order
 
 # Logistic-regression (no intercept) fit of win probability on z-scored
 # power_score differential needs enough same-season games to be more
@@ -922,7 +922,8 @@ def build_league_playoff_odds_cached(
     """
 
     key = (league_id, lens, players_db_path, n_trials, _playoff_odds_cache_bucket())
-    cache_key = redis_cache.build_cache_key("playoff_odds", *key)
+    # Team strength is valued on the league's settings, so a person's own answers are part of the key (nothing added without any).
+    cache_key = redis_cache.build_cache_key("playoff_odds", *key, *league_settings_check.key_parts(league_id))
     return redis_cache.redis_single_flight_cache(
         cache_key=cache_key,
         ttl_seconds=PLAYOFF_ODDS_TTL_SECONDS,
