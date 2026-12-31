@@ -248,6 +248,7 @@ class H(BaseHTTPRequestHandler):
         p = parsed.path
         if p == "/__ctl" and method == "POST":
             S.ctl.update(json.loads(raw or b"{}"))
+            S.lobby.seats_enforced = bool(S.ctl.get("seats", True))  # the database's seat rule (docs/supabase_sim_lobby_seats.sql) on or not run yet
             return self._send(200, S.ctl)
         if p == "/__stats":
             with S.lock:

@@ -126,7 +126,7 @@ async def run(size: int, *, passes: int = 8, procs: int = 2, delay_ms: float = 4
                 f"replay from the start equals checkpoint+tail (first 20 full logs): {'OK' if not replay else 'FAILED ' + '; '.join(replay[:3])}"]
         extra = [f"{size} leagues of 12 (template had 6 people, claims in, one absent) all due at {iso(datetime.now(timezone.utc))[:16]}; template notes {tpl['notes']}",
                  "timeline: " + "; ".join(f"{a}s {b}" for a, b in timeline),
-                 "pass results: " + "; ".join(f"ticked {len(p.get('ticked', []))} errors {len(p.get('errors', []))} deferred {p.get('deferred', False)}" for p in infra.passes)]
+                 "pass results: " + "; ".join(f"ticked {len(p.get('ticked', []))} ({dict(Counter(t.get('result') for t in p.get('ticked', [])))}) errors {len(p.get('errors', []))} deferred {p.get('deferred', False)}" for p in infra.passes)]
         return render(f"Scenario 2, {size} leagues due in one minute", meter, infra, seconds=time.time() - t0, people=1, invariants=invs, extra=extra)
     finally:
         await net.http.aclose()

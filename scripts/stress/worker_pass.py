@@ -19,6 +19,10 @@ from modules.sim.inputs import PlayerPool  # noqa: E402
 from modules.sim.league_store import LeagueStore, ServiceRoleLeagueBackend  # noqa: E402
 from modules.sim.synthetic import build_synthetic_pool  # noqa: E402
 
+if os.environ.get("STRESS_WORKERS"):  # try other widths than the product's PASS_WORKERS
+    from modules.sim import league_core as _core
+    _core.run_pass.__kwdefaults__["workers"] = int(os.environ["STRESS_WORKERS"])
+
 ROWS, BYES = build_synthetic_pool(7)
 imported = time.perf_counter() - t0
 buf = io.StringIO()
@@ -39,5 +43,7 @@ try:
     body = json.loads(buf.getvalue().strip().splitlines()[-1])
 except Exception:  # noqa: BLE001
     body = {"raw": buf.getvalue()[-300:]}
-body.update(exit=code, pass_s=round(took, 2), import_s=round(imported, 2))
+import resource
+ru = resource.getrusage(resource.RUSAGE_SELF)
+body.update(exit=code, pass_s=round(took, 2), import_s=round(imported, 2), cpu_s=round(ru.ru_utime + ru.ru_stime, 1), rss_mb=round(ru.ru_maxrss / 1048576, 0))
 print(json.dumps(body))

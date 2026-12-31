@@ -47,7 +47,7 @@ def render(title: str, meter: Meter, infra: Infra, *, seconds: float, people: in
     L.append("- thread limiter per process (max threads in use of 40, max waiting, mean waiting): " + " | ".join(str(s.get("thread_limiter")) for s in apps))
     L.append("- processes: " + "; ".join(f"#{s['idx']} pid {s['pid']} rss now {s['rss_now']} MB, peak {s['rss_mb_peak']} MB, cpu {s['cpu_s']} s" for s in apps))
     if infra.passes:
-        L.append("- timer passes: " + "; ".join(f"{p.get('wall_s')} s" + (" KILLED at 300 s" if p.get("killed_by_timeout") else "") + (f" (errors {len(p['errors'])})" if p.get("errors") else "") for p in infra.passes[-12:])
+        L.append("- timer passes: " + "; ".join(f"{p.get('wall_s')} s" + f" (cpu {p.get('cpu_s')} s, rss {p.get('rss_mb')} MB)" + (" KILLED at 300 s" if p.get("killed_by_timeout") else "") + (f" (errors {len(p['errors'])})" if p.get("errors") else "") for p in infra.passes[-12:])
                  + f"; {len(infra.passes)} passes, longest {max(p.get('wall_s', 0) for p in infra.passes)} s (fits a 60 s minute: {'yes' if max(p.get('wall_s', 0) for p in infra.passes) < 60 else 'NO'})")
     for e in extra or []:
         L.append(f"- {e}")

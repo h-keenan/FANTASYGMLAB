@@ -23,23 +23,26 @@ async def run(size: int = 60, *, procs: int = 4, delay_ms: float = 40) -> str:
     notes, invs = [], []
     t0 = time.time()
     try:
-        # A. many people join one code at once (12-team lobby: the host holds one seat, 11 are free)
-        code = (await make_league(net, "RA", 1, live=False, start=False))["code"]
-        res = await gather_n(net.call("POST", f"/v1/sim/lobbies/{code}/join", f"ra{i}", {"team_name": f"Team {i}"}) for i in range(size))
-        ok = sum(1 for st, d, k in res if isinstance(d, dict) and d.get("ok"))
-        reasons = Counter((d or {}).get("reason") for st, d, k in res if isinstance(d, dict) and not d.get("ok"))
-        lobby = next(r for r in infra.dump("sim_lobbies") if r["code"] == code)
-        mem = [r for r in infra.dump("sim_lobby_members") if r["lobby_id"] == lobby["id"]]
-        users = [r["user_id"] for r in mem]
-        invs.append(f"A. {size} people at one 12-seat code at once: {ok} joined, refused {dict(reasons)}; members stored {len(mem)} (limit 12), distinct people {len(set(users))}: "
-                    f"{'OK' if len(mem) <= 12 and len(set(users)) == len(users) else 'FAILED (seats oversold or a person twice)'}")
-        # B. the last seat raced by 20
-        m = await make_league(net, "RB", 11, live=False, start=False)
-        res = await gather_n(net.call("POST", f"/v1/sim/lobbies/{m['code']}/join", f"rb_late{i}", {"team_name": f"Late {i}"}) for i in range(20))
-        wins = sum(1 for st, d, k in res if isinstance(d, dict) and d.get("ok"))
-        lob = next(r for r in infra.dump("sim_lobbies") if r["code"] == m["code"])
-        mem = [r for r in infra.dump("sim_lobby_members") if r["lobby_id"] == lob["id"]]
-        invs.append(f"B. last seat raced by 20: {wins} won; members stored {len(mem)} of 12: {'OK' if wins == 1 and len(mem) == 12 else 'FAILED'}; losers told {dict(Counter((d or {}).get('reason') for st, d, k in res if isinstance(d, dict) and not d.get('ok')))}")
+        for seats in (True, False):
+            infra.ctl(seats=seats)
+            mode = "database seat rule ON" if seats else "seat rule OFF (SQL not run)"
+            # A. many people join one code at once (12-team lobby: the host holds one seat, 11 are free)
+            code = (await make_league(net, f"RA{int(seats)}", 1, live=False, start=False))["code"]
+            res = await gather_n(net.call("POST", f"/v1/sim/lobbies/{code}/join", f"ra{int(seats)}_{i}", {"team_name": f"Team {i}"}) for i in range(size))
+            ok = sum(1 for st, d, k in res if isinstance(d, dict) and d.get("ok"))
+            reasons = Counter((d or {}).get("reason") for st, d, k in res if isinstance(d, dict) and not d.get("ok"))
+            lobby = next(r for r in infra.dump("sim_lobbies") if r["code"] == code)
+            mem = [r for r in infra.dump("sim_lobby_members") if r["lobby_id"] == lobby["id"]]
+            users = [r["user_id"] for r in mem]
+            invs.append(f"[{mode}] A. {size} people at one 12-seat code at once: {ok} joined, refused {dict(reasons)}; members stored {len(mem)} (limit 12), distinct people {len(set(users))}, distinct team names {len({r['team_name'] for r in mem})}: "
+                        f"{'OK' if len(mem) <= 12 and len(set(users)) == len(users) else 'FAILED (seats oversold or a person twice)'}")
+            # B. the last seat raced by 20
+            m = await make_league(net, f"RB{int(seats)}", 11, live=False, start=False)
+            res = await gather_n(net.call("POST", f"/v1/sim/lobbies/{m['code']}/join", f"rb{int(seats)}_late{i}", {"team_name": f"Late {i}"}) for i in range(20))
+            wins = sum(1 for st, d, k in res if isinstance(d, dict) and d.get("ok"))
+            lob = next(r for r in infra.dump("sim_lobbies") if r["code"] == m["code"])
+            mem = [r for r in infra.dump("sim_lobby_members") if r["lobby_id"] == lob["id"]]
+            invs.append(f"[{mode}] B. last seat raced by 20: {wins} won; members stored {len(mem)} of 12: {'OK' if wins == 1 and len(mem) == 12 else 'FAILED'}; losers told {dict(Counter((d or {}).get('reason') for st, d, k in res if isinstance(d, dict) and not d.get('ok')))}")
         # C. many leagues created at once
         n = size * 5
         res = await gather_n(make_league(net, f"RC{i:04d}", 1, live=False, start=False) for i in range(n))
