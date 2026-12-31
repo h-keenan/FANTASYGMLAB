@@ -33,7 +33,7 @@ from modules.sim.game_scoring import PlayerWeek
 from modules.sim.game_setup import build_snapshot
 from modules.sim.game_state import Emitter, GameState, best_lineup_for, managed_tids, switch_on, team_of
 from modules.sim.game_store import GameConflict
-from modules.sim.game_types import GameSettings, GameSnapshot, slot_positions
+from modules.sim.game_types import NO_PHOTO, GameSettings, GameSnapshot, slot_positions
 from modules.sim.league_store import EPOCH, LeagueStore, iso, parse_time
 from modules.sim.store import SimStoreError
 
@@ -611,7 +611,7 @@ def mark_player(row: dict[str, Any], snap: GameSnapshot, state: GameState, ctx: 
         row.pop(key, None)
     for key in ("grade", "grade_range", "grade_uncertain", "attributes"):
         row.pop(key, None)
-    row["headshot_id"] = None  # initials and our own helmets only: no photo of a player from another provider
+    row.update(NO_PHOTO)  # initials and our own helmets only: no photo of a player from another provider
     if row.get("pos") == "DEF":
         row["age"] = None  # a team defense has no age (the pool gives it a placeholder)
     pid = row["id"]
