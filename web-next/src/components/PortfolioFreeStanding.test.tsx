@@ -1,18 +1,56 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PortfolioFreeStanding } from "@/components/PortfolioFreeStanding";
+import { api } from "@/lib/api";
 
 vi.mock("@/context/ValuationLensContext", () => ({
   useValuationLens: () => ({ lens: "Dynasty", setLens: () => {}, lensReady: true }),
 }));
-vi.mock("@/lib/useSavedLeagues", () => ({ useSavedLeagues: () => ({ rows: [], status: "ready", reload: () => {} }) }));
+const saved = vi.hoisted(() => ({ value: { rows: [] as { league_id: string; league_name: string }[], status: "ready", reload: vi.fn() } }));
+vi.mock("@/lib/useSavedLeagues", () => ({ useSavedLeagues: () => saved.value }));
 vi.mock("@/lib/api", () => ({ api: { getDashboard: vi.fn() } }));
 
-describe("PortfolioFreeStanding with no saved league", () => {
-  it("offers Connect and the sample league instead of leaving only the Pro upsell", () => {
-    render(<PortfolioFreeStanding />);
+const view = () =>
+  render(
+    <PortfolioFreeStanding>
+      <p>Pro box</p>
+    </PortfolioFreeStanding>,
+  );
+
+beforeEach(() => {
+  saved.value = { rows: [], status: "ready", reload: vi.fn() };
+});
+
+describe("PortfolioFreeStanding", () => {
+  it("no saved league: offers Connect and the sample league instead of the Pro box", () => {
+    view();
     expect(screen.getByRole("link", { name: "Connect a league" })).toHaveAttribute("href", "/connect-league");
     expect(screen.getByTestId("sample-league-link")).toBeInTheDocument();
+    expect(screen.queryByText("Pro box")).toBeNull();
+  });
+
+  it("one saved league: shows it by name and the Pro box, never 'No saved league yet'", async () => {
+    saved.value = { ...saved.value, rows: [{ league_id: "1", league_name: "Test League" }] };
+    vi.mocked(api.getDashboard).mockResolvedValue({ team_snapshot: { wins: 1, losses: 0, ties: 0, power_rank: 1, franchise_rank: 2 } } as never);
+    view();
+    expect(await screen.findByText("Test League")).toBeInTheDocument();
+    expect(screen.getByText("Pro box")).toBeInTheDocument();
+    expect(screen.queryByText("No saved league yet")).toBeNull();
+  });
+
+  it("says neither until the read has answered", () => {
+    saved.value = { ...saved.value, status: "loading" };
+    view();
+    expect(screen.queryByText("No saved league yet")).toBeNull();
+    expect(screen.queryByText("Pro box")).toBeNull();
+  });
+
+  it("a failed read says so with Try again, never that there is no league", () => {
+    saved.value = { ...saved.value, status: "error" };
+    view();
+    expect(screen.queryByText("No saved league yet")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(saved.value.reload).toHaveBeenCalledTimes(1);
   });
 });
