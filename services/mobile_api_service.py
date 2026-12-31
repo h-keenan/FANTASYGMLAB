@@ -5173,8 +5173,13 @@ def get_games_pickem(
     league, season, current_week, profiles = _pickem_context(league_id)
     if not league:
         return {"ok": True, "available": False, "reason": "unavailable"}
-    if current_week <= 0 or not season:
+    # Sleeper keeps `leg` at the last week it reached once the season is over. A finished league shows that last week as
+    # final (graded, never "locked" for good); a rolled-over league that has not started has nothing to pick yet.
+    season_finished = str(league.get("status") or "").strip().lower() == "complete"
+    if current_week <= 0 or not season or (league_calendar.is_offseason(league) and not season_finished):
         return {"ok": True, "available": True, "reason": "offseason"}
+    # Weeks before this one are final. After the season the last week is final too.
+    grading_week = current_week + 1 if season_finished else current_week
     my_roster, roster_reason = _resolve_my_roster(user, league_id)
     if not my_roster:
         return {"ok": True, "available": True, "reason": roster_reason or "no_roster"}
@@ -5197,11 +5202,11 @@ def get_games_pickem(
         for r in my_rows
         if str(r.get("week")) == str(selected)
     }
-    view = games.build_week_view(selected, current_week, grouped, my_week_picks)
+    view = games.build_week_view(selected, grading_week, grouped, my_week_picks)
 
     rows = league_rows if league_rows is not None else [{**r, "user_id": user_id} for r in my_rows]
     final_weeks = sorted(
-        {int(r["week"]) for r in rows if str(r.get("week", "")).isdigit() and int(r["week"]) < current_week}
+        {int(r["week"]) for r in rows if str(r.get("week", "")).isdigit() and int(r["week"]) < grading_week}
     )
     winners = _pickem_winners(league_id, final_weeks, profiles)
     board = games.build_leaderboard(rows, winners, profiles, user_id)
