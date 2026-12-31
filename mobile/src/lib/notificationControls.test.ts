@@ -6,11 +6,14 @@ import assert from 'node:assert/strict';
 import {
   DIGEST_CATEGORIES,
   activeCapPreset,
+  digestDeliveryHour,
+  digestDeliveryNote,
   digestEnabled,
   digestPatch,
   hourLabel,
   leagueMode,
   quietSummary,
+  stepQuietHour,
 } from './notificationControls.ts';
 
 const PRESETS = [
@@ -43,4 +46,23 @@ test('defaults a league to All and summarizes quiet hours', () => {
   assert.equal(leagueMode({ league_overrides: {} }, 'L2'), 'all');
   assert.equal(quietSummary({ quiet_hours_enabled: true, quiet_start: 22, quiet_end: 8 }), '10 PM to 8 AM');
   assert.equal(quietSummary({ quiet_hours_enabled: false, quiet_start: 22, quiet_end: 8 }), 'Off');
+});
+
+const QUIET = { quiet_hours_enabled: true, quiet_start: 22, quiet_end: 10 };
+
+test('says when the digest really comes: after quiet hours when its hour falls inside them', () => {
+  assert.equal(digestDeliveryHour({ ...QUIET, digest_hour: 8 }), 10);
+  assert.equal(digestDeliveryHour({ ...QUIET, digest_hour: 12 }), 12);
+  assert.equal(digestDeliveryHour({ ...QUIET, digest_hour: 23 }), 10);
+  assert.equal(digestDeliveryHour({ ...QUIET, quiet_hours_enabled: false, digest_hour: 8 }), 8);
+  assert.equal(digestDeliveryNote({ ...QUIET, digest_hour: 12 }), 'Arrives around 12 PM, your local time.');
+  assert.equal(digestDeliveryNote({ ...QUIET, digest_hour: 8 }), 'Your quiet hours cover 8 AM, so it arrives around 10 AM instead.');
+});
+
+test('a quiet-hours step skips the other end of the window, so a tap is never ignored', () => {
+  assert.equal(stepQuietHour(7, 1, 8), 9);
+  assert.equal(stepQuietHour(9, -1, 8), 7);
+  assert.equal(stepQuietHour(23, 1, 0), 1);
+  assert.equal(stepQuietHour(5, 1, 20), 6);
+  assert.equal(stepQuietHour(5, -1, 20), 4);
 });

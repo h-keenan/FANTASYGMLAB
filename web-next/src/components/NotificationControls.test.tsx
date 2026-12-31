@@ -74,6 +74,14 @@ describe("NotificationControls", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/different start and end/i);
   });
 
+  it("says when the digest really comes when its hour falls inside quiet hours", async () => {
+    mocks.get.mockResolvedValue(
+      response({ quiet_end: 10, digest_hour: 8, category_modes: Object.fromEntries(["top_priority", "watch", "recap", "weekly_roundup", "team_situation"].map((c) => [c, "digest"])) }),
+    );
+    render(<NotificationControls />);
+    expect(await screen.findByTestId("digest-delivery-note")).toHaveTextContent("Your quiet hours cover 8 AM, so it arrives around 10 AM instead.");
+  });
+
   it("shows the server defaults: quiet hours on, Standard cap", async () => {
     render(<NotificationControls />);
     expect(await screen.findByText("Quiet hours")).toBeInTheDocument();

@@ -3,11 +3,14 @@ import { describe, expect, it } from "vitest";
 import {
   DIGEST_CATEGORIES,
   activeCapPreset,
+  digestDeliveryHour,
+  digestDeliveryNote,
   digestEnabled,
   digestPatch,
   hourLabel,
   leagueMode,
   quietSummary,
+  stepQuietHour,
 } from "./notificationControls";
 
 const PRESETS = [
@@ -42,5 +45,23 @@ describe("notificationControls", () => {
     expect(leagueMode({ league_overrides: {} }, "L2")).toBe("all");
     expect(quietSummary({ quiet_hours_enabled: true, quiet_start: 22, quiet_end: 8 })).toBe("10 PM to 8 AM");
     expect(quietSummary({ quiet_hours_enabled: false, quiet_start: 22, quiet_end: 8 })).toBe("Off");
+  });
+  const QUIET = { quiet_hours_enabled: true, quiet_start: 22, quiet_end: 10 };
+
+  it("says when the digest really comes: after quiet hours when its hour falls inside them", () => {
+    expect(digestDeliveryHour({ ...QUIET, digest_hour: 8 })).toBe(10);
+    expect(digestDeliveryHour({ ...QUIET, digest_hour: 12 })).toBe(12);
+    expect(digestDeliveryHour({ ...QUIET, digest_hour: 23 })).toBe(10);
+    expect(digestDeliveryHour({ ...QUIET, quiet_hours_enabled: false, digest_hour: 8 })).toBe(8);
+    expect(digestDeliveryNote({ ...QUIET, digest_hour: 12 }), 'Arrives around 12 PM).toBe(your local time.');
+    expect(digestDeliveryNote({ ...QUIET, digest_hour: 8 }), 'Your quiet hours cover 8 AM).toBe(so it arrives around 10 AM instead.');
+  });
+
+  it("a quiet-hours step skips the other end of the window, so a tap is never ignored", () => {
+    expect(stepQuietHour(7, 1, 8)).toBe(9);
+    expect(stepQuietHour(9, -1, 8)).toBe(7);
+    expect(stepQuietHour(23, 1, 0)).toBe(1);
+    expect(stepQuietHour(5, 1, 20)).toBe(6);
+    expect(stepQuietHour(5, -1, 20)).toBe(4);
   });
 });

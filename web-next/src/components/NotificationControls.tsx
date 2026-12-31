@@ -18,6 +18,7 @@ import {
   LEAGUE_MODE_OPTIONS,
   activeCapPreset,
   deviceTimezone,
+  digestDeliveryNote,
   digestEnabled,
   digestPatch,
   leagueMode,
@@ -255,7 +256,7 @@ export function NotificationControls() {
             />
           </Row>
           {digestEnabled(prefs) ? (
-            <div className="flex items-center gap-3 p-3" style={{ borderTop: BORDER }}>
+            <div className="flex flex-wrap items-center gap-3 p-3" style={{ borderTop: BORDER }}>
               <label className="flex items-center gap-2 text-sm">
                 Deliver around
                 <Select
@@ -275,6 +276,9 @@ export function NotificationControls() {
                   ))}
                 </Select>
               </label>
+              <span className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="digest-delivery-note">
+                {digestDeliveryNote(prefs)}
+              </span>
             </div>
           ) : null}
         </div>
