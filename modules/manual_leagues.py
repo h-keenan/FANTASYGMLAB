@@ -1132,6 +1132,7 @@ MANUAL_SUPPORTED_ROUTES: tuple[str, ...] = (
     "/alerts/read",
     "/team-stance",  # the person's own declared Team Situation (contender / rebuild ...); the only posture a lone roster can have
     "/draft-picks",  # answers with an empty list and reason manual_not_supported
+    "/settings-check",  # shows what the person typed (source "you"); nothing to ask
     "/save",
 )
 _SUPPORTED_DYNAMIC_ROUTES = (re.compile(r"^/players/[^/]+/rank$"),)

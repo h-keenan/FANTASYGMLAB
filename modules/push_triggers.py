@@ -40,7 +40,7 @@ from modules import live_injury
 from modules import notification_decider, notification_events, notification_prefs, partner_context
 from modules import playoff_bracket, roster_ownership
 from modules import push_delivery, web_push
-from modules import acquisition_status, alert_presentation, app_config, dashboard_engine, faab, gm_targets, league_calendar, league_recaps, league_value_settings, nfl_schedule, player_eligibility, push_tokens, rankings, roster_value_model, sleeper, sleeper_leagues, team_stance, weekly_roundup
+from modules import acquisition_status, alert_presentation, app_config, dashboard_engine, faab, gm_targets, league_calendar, league_recaps, league_settings_check, league_value_settings, nfl_schedule, player_eligibility, push_tokens, rankings, roster_value_model, sleeper, sleeper_leagues, team_stance, weekly_roundup
 
 
 PLAYERS_DB_PATH = "data/players.db"
@@ -349,6 +349,15 @@ def fetch_sleeper_usernames(config: PushTriggerConfig, user_ids: list[str]) -> d
     return usernames
 
 
+# Each person's answers to "Check your league settings" from the latest fetch_push_settings read ({user_id: {league_key:
+# answers}}). They sit in the same user_settings row, so the sweep takes them from that one read instead of asking again.
+_LAST_READ_ANSWERS: dict[str, dict[str, dict[str, Any]]] = {}
+
+
+def answers_from_last_settings_read() -> dict[str, dict[str, dict[str, Any]]]:
+    return dict(_LAST_READ_ANSWERS)
+
+
 def fetch_push_settings(
     config: PushTriggerConfig, user_ids: list[str]
 ) -> tuple[dict[str, dict[str, bool]], dict[str, dict[str, Any]]] | None:
@@ -367,6 +376,7 @@ def fetch_push_settings(
     table and no extra round trip.
     """
     ids = [uid for uid in (_safe_text(u) for u in user_ids) if uid]
+    _LAST_READ_ANSWERS.clear()
     if not config.configured or not ids:
         return {}, {}
     try:
@@ -395,6 +405,9 @@ def fetch_push_settings(
         if not user_id:
             continue
         settings = row.get("settings") if isinstance(row.get("settings"), Mapping) else {}
+        found_answers = league_settings_check.answers_by_league(settings)
+        if found_answers:
+            _LAST_READ_ANSWERS[user_id] = found_answers
         categories = settings.get("push_categories") if isinstance(settings.get("push_categories"), Mapping) else {}
         preferences[user_id] = {
             category: bool(categories.get(category, category not in DEFAULT_OFF_PUSH_CATEGORIES))
@@ -1875,7 +1888,10 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
 
     usernames = fetch_sleeper_usernames(config, list(recipients.keys()))
     archived_leagues = fetch_archived_league_ids(config, list(recipients.keys()))
+    # Each person's own answers to "Check your league settings" (their league type changes the lens this sweep values on)
+    # come out of the same read as their notification settings.
     fetched_settings = fetch_push_settings(config, list(recipients.keys()))
+    answers_by_user = answers_from_last_settings_read()
     if fetched_settings is None:
         # Fail closed: without readable opt-outs, send nothing this run.
         stats["ok"] = False
@@ -1894,25 +1910,31 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
     games_holder: dict[str, pd.DataFrame | None] = {}
     # Per-run league cache: friends share leagues, and every detector needs the
     # same payload + rosters, so each is fetched once per league per run.
-    league_cache: dict[str, tuple[dict[str, Any], list[dict] | None, str]] = {}
-    # Per-run team profiles, one build per (league, lens) however many users share it.
-    profile_cache: dict[tuple[str, str], Mapping[str, Any] | None] = {}
+    # Keyed by league and by the answering person's answers (empty for nearly everyone), so one person's answers never reach
+    # another person who shares the league.
+    league_cache: dict[tuple[str, str], tuple[dict[str, Any], list[dict] | None, str]] = {}
+    # Per-run team profiles, one build per (league, lens, answers) however many users share it.
+    profile_cache: dict[tuple[str, str, str], Mapping[str, Any] | None] = {}
 
-    def league_snapshot(league_id: str) -> tuple[dict[str, Any], list[dict] | None, str]:
-        if league_id not in league_cache:
+    def league_snapshot(
+        league_id: str, answers: Mapping[str, Any] | None = None
+    ) -> tuple[dict[str, Any], list[dict] | None, str]:
+        cache_key = (league_id, league_settings_check.signature(answers))
+        if cache_key not in league_cache:
             payload: dict[str, Any] = {}
             rosters: list[dict] | None = None
             problems: list[str] = []
             try:
-                payload = sleeper.get_league(league_id) or {}
+                with league_settings_check.bound_answers({league_id: answers} if answers else None):
+                    payload = sleeper.get_league(league_id) or {}
             except Exception as exc:
                 problems.append(f"league fetch failed ({exc})")
             try:
                 rosters = sleeper.get_rosters(league_id)
             except Exception as exc:
                 problems.append(f"roster fetch failed ({exc})")
-            league_cache[league_id] = (payload, rosters, "; ".join(problems))
-        return league_cache[league_id]
+            league_cache[cache_key] = (payload, rosters, "; ".join(problems))
+        return league_cache[cache_key]
 
     order = sweep_user_order(list(recipients.keys()), _utcnow())
     for position, user_id in enumerate(order):
@@ -1960,34 +1982,40 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
                 continue
             # Each league is valued on ITS lens (redraft -> Non-Dynasty), the
             # same one server-side decision the app and web open on.
-            league_lens = league_value_settings.default_lens_for_league(league)
+            league_answers = (answers_by_user.get(user_id) or {}).get(league_id) or {}
+            league_lens = league_value_settings.default_lens_for_league(
+                league_settings_check.apply_answers(league, league_answers) if league_answers else league
+            )
             if league_lens not in players_cache:
                 players_cache[league_lens] = load_valued_players(league_lens, None)
             players_df, score_field = players_cache[league_lens]
             if players_df.empty:
                 continue
             stats["leagues_checked"] += 1
-            league_payload, league_rosters, snapshot_problem = league_snapshot(league_id)
+            league_payload, league_rosters, snapshot_problem = league_snapshot(league_id, league_answers)
             if snapshot_problem:
                 stats["errors"].append(f"{user_id}/{league_id}: {snapshot_problem}")
-            if (league_id, league_lens) not in profile_cache:
-                profile_cache[(league_id, league_lens)] = league_team_profiles_for_sweep(
-                    league_id, league_lens, league_payload, league_rosters
-                )
+            profile_key = (league_id, league_lens, league_settings_check.signature(league_answers))
+            if profile_key not in profile_cache:
+                with league_settings_check.bound_answers({league_id: league_answers} if league_answers else None):
+                    profile_cache[profile_key] = league_team_profiles_for_sweep(
+                        league_id, league_lens, league_payload, league_rosters
+                    )
             try:
-                push_items = league_briefing_push_items(
-                    league_id=league_id,
-                    sleeper_user_id=sleeper_user_id,
-                    players_df=players_df,
-                    score_field=score_field,
-                    untouchable_player_ids=tuple(
-                        sorted((gm_untouchable_ids or {}).get(user_id, {}).get(league_id, ()))
-                    ),
-                    trade_ideas_allowed=gm_untouchable_ids is not None,
-                    league=league_payload,
-                    rosters=league_rosters,
-                    team_profiles=profile_cache[(league_id, league_lens)],
-                )
+                with league_settings_check.bound_answers({league_id: league_answers} if league_answers else None):
+                    push_items = league_briefing_push_items(
+                        league_id=league_id,
+                        sleeper_user_id=sleeper_user_id,
+                        players_df=players_df,
+                        score_field=score_field,
+                        untouchable_player_ids=tuple(
+                            sorted((gm_untouchable_ids or {}).get(user_id, {}).get(league_id, ()))
+                        ),
+                        trade_ideas_allowed=gm_untouchable_ids is not None,
+                        league=league_payload,
+                        rosters=league_rosters,
+                        team_profiles=profile_cache[profile_key],
+                    )
             except Exception as exc:
                 stats["errors"].append(f"{user_id}/{league_id}: briefing failed ({exc})")
                 continue
