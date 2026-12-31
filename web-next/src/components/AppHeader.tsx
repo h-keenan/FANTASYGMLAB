@@ -221,8 +221,8 @@ export function AppHeader() {
           </Suspense>
         )}
 
-        {/* Signed out: a labeled Sign in on EVERY public page (the person icon alone was easy to miss). On the landing it opens
-            the connect section with the sign-in form expanded; elsewhere it goes there and brings the person back to this page. */}
+        {/* Signed out: a labeled Log in on EVERY public page (the person icon alone was easy to miss). On the landing it opens
+            the log in pop-up; elsewhere it goes there with the pop-up open and brings the person back to this page. */}
         {!session && !loading ? (
           pathname === "/" ? (
             <Button
@@ -232,11 +232,11 @@ export function AppHeader() {
               data-testid="header-sign-in"
               onClick={() => window.dispatchEvent(new Event(LANDING_SIGNIN_EVENT))}
             >
-              Sign in
+              Log in
             </Button>
           ) : (
             <ButtonLink variant="secondary" size="sm" className="mr-1" href={LANDING_SIGNIN_PATH} data-testid="header-sign-in" onClick={() => rememberReturnPath()}>
-              Sign in
+              Log in
             </ButtonLink>
           )
         ) : null}
