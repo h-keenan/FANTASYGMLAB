@@ -3,7 +3,7 @@ from typing import Dict, Any, Iterable, List, Mapping, Optional
 import numpy as np
 import pandas as pd
 
-from modules import age_profile, runtime_trace, team_stance_model
+from modules import age_profile, roster_ownership, runtime_trace, team_stance_model
 from modules.rank_tie_metadata import add_rank_tie_metadata
 from modules.league_recaps import league_history_window
 from modules.record_signal import blend_percentile_with_record, season_progress_fraction
@@ -168,12 +168,13 @@ def _bench_score_limit(lineup_settings: Optional[Dict[str, Any]] = None) -> int:
 
 
 def _empty_summary_row(
-    league_id: str, roster_id: int, owner_id: str, team_name: str
+    league_id: str, roster_id: int, owner_id: str, team_name: str, co_owner_ids: str = ""
 ) -> Dict[str, Any]:
     return {
         "league_id": league_id,
         "roster_id": roster_id,
         "owner_id": owner_id,
+        "co_owner_ids": co_owner_ids,
         "team_name": team_name,
         "owner_name": team_name,
         "avatar_url": "",
@@ -804,6 +805,7 @@ def build_league_summary(
     for r in rosters:
         roster_id = r.get("roster_id")
         owner_id = r.get("owner_id")
+        co_owner_ids = ",".join(roster_ownership.co_owner_ids(r))
         profile = roster_profiles.get(str(roster_id), {})
         team_name = profile.get("team_name") or user_map.get(owner_id, f"Team {roster_id}")
         owner_name = profile.get("owner_name") or user_map.get(owner_id, f"Team {roster_id}")
@@ -815,7 +817,7 @@ def build_league_summary(
         player_ids = [str(pid) for pid in player_ids]
 
         if not player_ids:
-            rows.append(_empty_summary_row(league_id, roster_id, owner_id, team_name))
+            rows.append(_empty_summary_row(league_id, roster_id, owner_id, team_name, co_owner_ids))
             continue
 
         df_team = players_by_id.loc[
@@ -823,7 +825,7 @@ def build_league_summary(
         ].copy()
 
         if df_team.empty:
-            rows.append(_empty_summary_row(league_id, roster_id, owner_id, team_name))
+            rows.append(_empty_summary_row(league_id, roster_id, owner_id, team_name, co_owner_ids))
             continue
 
         current_scores = _score_starter_weighted_roster(df_team, current_score_field, lineup_settings)
@@ -851,6 +853,7 @@ def build_league_summary(
                 "league_id": league_id,
                 "roster_id": roster_id,
                 "owner_id": owner_id,
+                "co_owner_ids": co_owner_ids,
                 "team_name": team_name,
                 "owner_name": owner_name,
                 "avatar_url": avatar_url,

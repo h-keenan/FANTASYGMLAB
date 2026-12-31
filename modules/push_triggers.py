@@ -38,7 +38,7 @@ from contextlib import contextmanager
 from modules import injury_status as injury_table
 from modules import live_injury
 from modules import notification_decider, notification_events, notification_prefs, partner_context
-from modules import playoff_bracket
+from modules import playoff_bracket, roster_ownership
 from modules import web_push
 from modules import acquisition_status, alert_presentation, app_config, dashboard_engine, faab, gm_targets, league_calendar, league_recaps, league_value_settings, nfl_schedule, player_eligibility, push_tokens, rankings, roster_value_model, sleeper, sleeper_leagues, team_stance, weekly_roundup
 
@@ -1023,12 +1023,10 @@ def record_notifications(config: PushTriggerConfig, *, user_id: str, entries: li
 
 def resolve_roster_for_sleeper_user(rosters: list[dict], sleeper_user_id: str) -> dict | None:
     """Faithful port of services/mobile_api_service.py's _resolve_my_roster
-    matching step (owner_id == sleeper_user_id) — see module docstring."""
+    matching step (owner or co-owner, modules.roster_ownership); see module docstring."""
 
-    for roster in rosters or ():
-        if _safe_text(roster.get("owner_id")) == sleeper_user_id:
-            return roster
-    return None
+    mine = roster_ownership.roster_for_user(rosters, sleeper_user_id)
+    return dict(mine) if mine is not None else None
 
 
 def load_valued_players(lens: str, league_settings: Mapping[str, Any] | None) -> tuple[pd.DataFrame, str]:

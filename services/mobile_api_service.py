@@ -179,6 +179,7 @@ from modules import supabase_http
 
 from modules import (
     provider_errors,
+    roster_ownership,
     espn_credentials,
     yahoo_connect,
     yahoo_credentials,
@@ -5895,9 +5896,9 @@ def _resolve_my_roster(
         failure = sleeper.diagnose_league_failure(league_id, "/rosters")
         if failure is not None:
             raise failure
-    for roster in rosters:
-        if str(roster.get("owner_id") or "") == sleeper_user_id:
-            return roster, ""
+    mine = roster_ownership.roster_for_user(rosters, sleeper_user_id)
+    if mine is not None:
+        return dict(mine), ""
 
     return None, "not_a_member_of_league"
 

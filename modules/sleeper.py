@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 import requests
 
-from modules import live_policy, performance, provider_errors, season_clock, sleeper_budget, sleeper_cache
+from modules import live_policy, performance, provider_errors, roster_ownership, season_clock, sleeper_budget, sleeper_cache
 from modules.file_lock import ExclusiveFileLock
 
 _log = logging.getLogger("fantasygm.sleeper")
@@ -2397,12 +2397,8 @@ def get_user_roster_id(league_id: str, username: str) -> Optional[int]:
     if not user_id:
         return None
 
-    rosters = get_rosters(league_id)
-    for r in rosters or []:
-        if str(r.get("owner_id")) == str(user_id):
-            return r.get("roster_id")
-
-    return None
+    mine = roster_ownership.roster_for_user(get_rosters(league_id), user_id)
+    return mine.get("roster_id") if mine else None
 
 
 def get_roster_player_ids(league_id: str, roster_id: int) -> List[str]:
