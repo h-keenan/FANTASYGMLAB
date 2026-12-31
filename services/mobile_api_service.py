@@ -179,6 +179,7 @@ from modules import supabase_http
 
 from modules import (
     provider_errors,
+    roster_ownership,
     espn_credentials,
     yahoo_connect,
     yahoo_credentials,
@@ -2731,31 +2732,11 @@ class SaveLeagueRequest(BaseModel):
 
 class EspnLeaguePreviewRequest(BaseModel):
     league_id: str
-    season: int
+    # None: the person did not pick a season, so the likely ones are tried in order. A number is used exactly.
+    season: int | None = None
 
 
-@app.post("/v1/espn/leagues/preview")
-def preview_espn_league(
-    body: EspnLeaguePreviewRequest,
-    user: dict[str, Any] = Depends(require_user),
-) -> dict[str, Any]:
-    """Load an ESPN league and show what importing it would give.
-
-    Read-only (saves nothing): league name, every team (so the user can
-    pick theirs), how many roster players matched FantasyDesk's player
-    list, and which features work for ESPN leagues today
-    (modules.espn_leagues.ESPN_FEATURE_SUPPORT). The returned
-    `league.league_key` is what POST /v1/leagues/save takes as league_id.
-
-    Public leagues load as-is. A private league loads with the caller's saved
-    ESPN login (POST /v1/espn/credentials); without one it answers
-    `private_league`, and a saved login ESPN no longer accepts answers
-    `espn_login_rejected`; both carry `can_connect`. Everyday failures are a 200 with `ok: false` and a
-    `reason`, like GET /v1/sleeper/leagues."""
-
-    league_key = espn_leagues.build_espn_league_key(body.league_id, body.season)
-    if not league_key:
-        return {"ok": False, "reason": "invalid_input", "message": espn_leagues.ERROR_MESSAGES["invalid_input"]}
+def _espn_preview_for_key(league_key: str, user: dict[str, Any]) -> dict[str, Any]:
     try:
         snapshot = espn_leagues.load_league_snapshot(league_key)
     except espn_leagues.ESPNLeagueError as exc:
@@ -2788,12 +2769,58 @@ def preview_espn_league(
     return espn_leagues.preview_payload(snapshot)
 
 
+def _first_found_season(season: int | None, attempt: Callable[[int], dict[str, Any]]) -> dict[str, Any]:
+    """Run ``attempt(season)``. A season the person picked is used exactly. With none picked the likely seasons are tried in
+    order (``season_clock.import_season_candidates``) and only a plain "league not found" moves on to the next: a private
+    league, a rejected login, a rate limit or an outage is the answer for that season and is returned as is, never mistaken
+    for "not found". The season that answered is in ``league.season`` of the payload."""
+
+    if season:
+        return attempt(int(season))
+    answer: dict[str, Any] = {}
+    for candidate in season_clock.import_season_candidates():
+        answer = attempt(candidate)
+        if answer.get("ok") or answer.get("reason") != "league_not_found":
+            return answer
+    return answer
+
+
+@app.post("/v1/espn/leagues/preview")
+def preview_espn_league(
+    body: EspnLeaguePreviewRequest,
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
+    """Load an ESPN league and show what importing it would give.
+
+    Read-only (saves nothing): league name, every team (so the user can
+    pick theirs), how many roster players matched FantasyDesk's player
+    list, and which features work for ESPN leagues today
+    (modules.espn_leagues.ESPN_FEATURE_SUPPORT). The returned
+    `league.league_key` is what POST /v1/leagues/save takes as league_id.
+
+    Public leagues load as-is. A private league loads with the caller's saved
+    ESPN login (POST /v1/espn/credentials); without one it answers
+    `private_league`, and a saved login ESPN no longer accepts answers
+    `espn_login_rejected`; both carry `can_connect`. Everyday failures are a 200 with `ok: false` and a
+    `reason`, like GET /v1/sleeper/leagues.
+
+    Without a `season` the likely seasons are tried in order (see `_first_found_season`)."""
+
+    def attempt(season: int) -> dict[str, Any]:
+        league_key = espn_leagues.build_espn_league_key(body.league_id, season)
+        if not league_key:
+            return {"ok": False, "reason": "invalid_input", "message": espn_leagues.ERROR_MESSAGES["invalid_input"]}
+        return _espn_preview_for_key(league_key, user)
+
+    return _first_found_season(body.season, attempt)
+
+
 class EspnCredentialsRequest(BaseModel):
     espn_s2: str = Field(default="", max_length=8192)
     swid: str = Field(default="", max_length=256)
     # Optional: prove the login works by loading this league before saving.
     league_id: str = ""
-    season: int = 0
+    season: int = 0  # 0: the likely seasons are tried, as in the preview
 
 
 @app.get("/v1/espn/credentials")
@@ -2833,13 +2860,20 @@ def save_espn_credentials(
     except espn_credentials.EspnCredentialError as exc:
         return {"ok": False, "reason": exc.reason, "message": exc.message}
     if body.league_id:
-        league_key = espn_leagues.build_espn_league_key(body.league_id, body.season)
-        if not league_key:
-            return {"ok": False, "reason": "invalid_input", "message": espn_leagues.ERROR_MESSAGES["invalid_input"]}
-        try:
-            espn_leagues.load_league_snapshot(league_key, credentials)
-        except espn_leagues.ESPNLeagueError as exc:
-            return {"ok": False, "reason": exc.reason, "message": exc.message}
+
+        def prove(season: int) -> dict[str, Any]:
+            league_key = espn_leagues.build_espn_league_key(body.league_id, season)
+            if not league_key:
+                return {"ok": False, "reason": "invalid_input", "message": espn_leagues.ERROR_MESSAGES["invalid_input"]}
+            try:
+                espn_leagues.load_league_snapshot(league_key, credentials)
+            except espn_leagues.ESPNLeagueError as exc:
+                return {"ok": False, "reason": exc.reason, "message": exc.message}
+            return {"ok": True}
+
+        proof = _first_found_season(body.season, prove)
+        if not proof.get("ok"):
+            return proof
     config = auth_supabase.get_supabase_config()
     try:
         espn_credentials.save(
@@ -3009,7 +3043,8 @@ def preview_yahoo_league(
 class ImportLeaguePreviewRequest(BaseModel):
     platform: str
     league_id: str
-    season: int
+    # None: the person did not pick a season, so the likely ones are tried in order. A number is used exactly.
+    season: int | None = None
 
 
 @app.post("/v1/import/preview")
@@ -3028,7 +3063,7 @@ def preview_imported_league(
     platform = str(body.platform or "").strip().lower()
     if platform not in external_leagues.IMPORT_PLATFORMS:
         raise HTTPException(status_code=422, detail="Unsupported league platform.")
-    return external_leagues.preview_league(platform, body.league_id, body.season)
+    return _first_found_season(body.season, lambda season: external_leagues.preview_league(platform, body.league_id, season))
 
 
 # --- typed-in teams (modules.manual_leagues) -------------------------------------------------------
@@ -5175,8 +5210,13 @@ def get_games_pickem(
     league, season, current_week, profiles = _pickem_context(league_id)
     if not league:
         return {"ok": True, "available": False, "reason": "unavailable"}
-    if current_week <= 0 or not season:
+    # Sleeper keeps `leg` at the last week it reached once the season is over. A finished league shows that last week as
+    # final (graded, never "locked" for good); a rolled-over league that has not started has nothing to pick yet.
+    season_finished = str(league.get("status") or "").strip().lower() == "complete"
+    if current_week <= 0 or not season or (league_calendar.is_offseason(league) and not season_finished):
         return {"ok": True, "available": True, "reason": "offseason"}
+    # Weeks before this one are final. After the season the last week is final too.
+    grading_week = current_week + 1 if season_finished else current_week
     my_roster, roster_reason = _resolve_my_roster(user, league_id)
     if not my_roster:
         return {"ok": True, "available": True, "reason": roster_reason or "no_roster"}
@@ -5199,11 +5239,11 @@ def get_games_pickem(
         for r in my_rows
         if str(r.get("week")) == str(selected)
     }
-    view = games.build_week_view(selected, current_week, grouped, my_week_picks)
+    view = games.build_week_view(selected, grading_week, grouped, my_week_picks)
 
     rows = league_rows if league_rows is not None else [{**r, "user_id": user_id} for r in my_rows]
     final_weeks = sorted(
-        {int(r["week"]) for r in rows if str(r.get("week", "")).isdigit() and int(r["week"]) < current_week}
+        {int(r["week"]) for r in rows if str(r.get("week", "")).isdigit() and int(r["week"]) < grading_week}
     )
     winners = _pickem_winners(league_id, final_weeks, profiles)
     board = games.build_leaderboard(rows, winners, profiles, user_id)
@@ -5280,6 +5320,11 @@ def _rookie_adp_board_payload(players_df: Any, lens: str, qb_format: Any = None)
     value-vs-ADP. Fail-soft: any problem returns an empty board, never an error."""
 
     empty: dict[str, Any] = {"rows": [], "source": None}
+    # Until the NFL draft the players Sleeper lists as rookies are last season's class: say so instead of ranking them
+    # as the coming class.
+    class_year, class_in = season_clock.coming_rookie_class()
+    if not class_in:
+        return {**empty, "class_pending": True, "class_year": class_year}
     try:
         score_field = league_value_settings.valuation_score_field(lens)
         if players_df is None or players_df.empty or score_field not in players_df.columns or "years_exp" not in players_df.columns:
@@ -5898,9 +5943,9 @@ def _resolve_my_roster(
         failure = sleeper.diagnose_league_failure(league_id, "/rosters")
         if failure is not None:
             raise failure
-    for roster in rosters:
-        if str(roster.get("owner_id") or "") == sleeper_user_id:
-            return roster, ""
+    mine = roster_ownership.roster_for_user(rosters, sleeper_user_id)
+    if mine is not None:
+        return dict(mine), ""
 
     return None, "not_a_member_of_league"
 

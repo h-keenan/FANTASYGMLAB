@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Mapping
 
-from modules import dashboard_engine, league_value_settings, sleeper
+from modules import dashboard_engine, league_value_settings, roster_ownership, sleeper
 
 TOP_CONCENTRATION_N = 5
 
@@ -51,7 +51,7 @@ def build_league_ownership(
     if _text(league.get("season")) != _text(sleeper.default_player_stats_season()):
         return {"ok": False, "reason": "league_season_ended"}
     rosters = dashboard_engine._get_rosters_for_league_summary(league_id)
-    mine = next((r for r in rosters if _text(r.get("owner_id")) == user_id), None)
+    mine = roster_ownership.roster_for_user(rosters, user_id)
     if mine is None:
         return {"ok": False, "reason": "not_a_member_of_league"}
     owned = {_text(pid) for pid in (mine.get("players") or []) if _text(pid)}

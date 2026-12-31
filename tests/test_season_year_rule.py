@@ -149,6 +149,25 @@ def test_server_season_matches_the_client_twin_table(day, season):
     assert season_clock.season_from_calendar(day) == season
 
 
+def test_waiver_reminder_toggle_describes_both_pushes_in_the_same_words_on_web_and_app():
+    """The toggle also controls the "Steal Available Now" push (push_triggers: waiver_steal rides waiver_reminder)."""
+
+    import re
+    from pathlib import Path
+
+    from modules import push_triggers
+
+    root = Path(__file__).resolve().parents[1]
+    pattern = re.compile(r"value: ['\"]waiver_reminder['\"], label: ['\"]Waiver reminders['\"], description: (['\"])(.*?)\1 \}")
+    texts = [
+        pattern.search((root / path).read_text(encoding="utf-8")).group(2)
+        for path in ("web-next/src/components/AccountContent.tsx", "mobile/src/screens/MoreScreen.tsx")
+    ]
+    assert texts[0] == texts[1]
+    assert "free agent" in texts[0] and "waivers process" in texts[0]
+    assert push_triggers.PREFERENCE_KEY_BY_CATEGORY["waiver_steal"] == "waiver_reminder"
+
+
 def test_last_springs_picks_stop_being_capital_on_january_1_even_if_the_league_has_not_rolled_over(monkeypatch):
     """The season flips at kickoff, but a class that was drafted last spring is spent: it never comes back as a tradable pick."""
     from datetime import date

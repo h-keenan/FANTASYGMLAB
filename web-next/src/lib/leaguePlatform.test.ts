@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ESPN_SUPPORTED_SEGMENTS, IMPORTED_LEAGUE_ROUTES, LEAGUE_PAGE_ROUTE, availableLeagueHref, espnSeasonOptions, espnUnavailableLeagueId, importDefaultSeason, importedPlatformLabel, leagueServes, leaguePageAvailable, isEspnLeagueId, leagueHomePath, leagueRecapAvailable, notAvailableMessage, rosterNewsAvailable } from "./leaguePlatform";
+import { ESPN_SUPPORTED_SEGMENTS, IMPORTED_LEAGUE_ROUTES, LEAGUE_PAGE_ROUTE, availableLeagueHref, espnSeasonOptions, espnUnavailableLeagueId, importedPlatformLabel, leagueServes, leaguePageAvailable, isEspnLeagueId, leagueHomePath, leagueRecapAvailable, notAvailableMessage, rosterNewsAvailable } from "./leaguePlatform";
 
 const ESPN_ID = "espn:42654852:2026";
 const ENCODED = encodeURIComponent(ESPN_ID);
@@ -119,13 +119,7 @@ describe("the one list of what an imported league serves", () => {
 });
 
 describe("import season picker", () => {
-  it("defaults to the season in effect, not the calendar year, until kickoff", () => {
-    expect(importDefaultSeason(new Date(2027, 0, 1))).toBe(2026);
-    expect(importDefaultSeason(new Date(2027, 7, 31))).toBe(2026);
-    expect(importDefaultSeason(new Date(2027, 8, 9))).toBe(2027);
-  });
-
-  it("still lets the user pick another season, including next season once the new year has started", () => {
+  it("lists the seasons newest first, with next season once the new year has started", () => {
     expect(espnSeasonOptions(new Date(2026, 11, 31))).toEqual([2026, 2025, 2024]);
     expect(espnSeasonOptions(new Date(2027, 0, 1))).toEqual([2027, 2026, 2025, 2024]);
     expect(espnSeasonOptions(new Date(2027, 8, 10))).toEqual([2027, 2026, 2025]);
