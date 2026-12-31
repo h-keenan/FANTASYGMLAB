@@ -163,12 +163,19 @@ export function LinkSheet({ open, onClose, store, link, allow, busy }: { open: b
   );
 }
 
-function InviteRow({ invite }: { invite: FriendLeagueInvite }) {
+function InviteRow({ invite, busy, onDecline }: { invite: FriendLeagueInvite; busy: boolean; onDecline: () => void }) {
   return (
     <PersonRow
       person={invite}
       line={invite.sub || `${invite.league.name}, ${invite.league.seats_filled} of ${invite.league.seats_total} seats`}
-      trailing={<ButtonLink href={`/sim-lobby/${encodeURIComponent(invite.league.code)}`} size="sm" aria-label={`${FRIENDS_VIEW} ${invite.league.name}`}>{FRIENDS_VIEW}</ButtonLink>}
+      trailing={
+        <span className="flex items-center gap-2">
+          <ButtonLink href={`/sim-lobby/${encodeURIComponent(invite.league.code)}`} size="sm" aria-label={`${FRIENDS_VIEW} ${invite.league.name}`}>{FRIENDS_VIEW}</ButtonLink>
+          <button type="button" onClick={onDecline} disabled={busy} aria-label={`${FRIENDS_DECLINE} ${invite.league.name}`} className="glass-input inline-flex items-center justify-center rounded-full" style={{ width: "var(--touch-target-min)", height: "var(--touch-target-min)", color: "var(--color-text-secondary)" }}>
+            <Icon name="close" size="md" />
+          </button>
+        </span>
+      }
     />
   );
 }
@@ -333,7 +340,7 @@ export function FriendsTab({ store, snap, linkOpen, onLinkClose }: { store: Frie
           />
         ))}
         {d.league_invites.map((i) => (
-          <InviteRow key={`i:${i.username}:${i.league.code}`} invite={i} />
+          <InviteRow key={`i:${i.username}:${i.league.code}`} invite={i} busy={isBusy(`decline-invite:${i.league.code}`)} onDecline={() => void store.declineInvite(i)} />
         ))}
       </Surface>
     </SectionBlock>

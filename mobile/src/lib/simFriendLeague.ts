@@ -338,7 +338,7 @@ export function friendChangedValues(options: FriendOptions, values: Record<strin
 /** The one line shown while the settings are folded: size, week length and whatever is not standard. */
 export function friendSummaryLine(options: FriendOptions, values: Record<string, FriendValue>, teams: number, hours: number): string {
   const odd = options.fields.filter((f) => f.key in values && values[f.key] !== (options.defaults[f.key] ?? f.default));
-  const base = `${teams} teams, ${hours}-hour weeks`;
+  const base = hours > 0 ? `${teams} teams, ${hours}-hour weeks` : `${teams} teams, NFL weeks`; // a real NFL league has no week length: hours is 0
   if (odd.length === 0) return `${base}, standard settings`;
   const scoring = options.fields.find((f) => f.key === "scoring");
   const bits = [base];

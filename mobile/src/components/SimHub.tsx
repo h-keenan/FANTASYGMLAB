@@ -83,6 +83,7 @@ export default function SimHub({
     if (target.type === 'game') onOpen(target.id);
     else if (target.type === 'league') onNavigate(`/sim-leagues/${encodeURIComponent(target.id)}`);
     else if (target.type === 'trades') onNavigate(`/sim-leagues/${encodeURIComponent(target.id)}/trades`);
+    else if (target.type === 'lineup') onNavigate(`/sim-leagues/${encodeURIComponent(target.id)}/lineup`);
     else onNavigate(`/sim-lobby/${encodeURIComponent(target.code)}`);
   };
   const press = (key: HomeTileKey) => {

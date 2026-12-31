@@ -89,7 +89,7 @@ import { Surface } from '../components/kit';
 import type { FriendGlyphName } from '../lib/friendGlyphs';
 import PlayerAvatarSlot from '../components/PlayerAvatarSlot';
 import { exampleForTeam } from '../lib/beginnerLessons';
-import { useFriendOptions } from '../components/friends/useFriendOptions';
+import { useFriendLeaguesOn } from '../components/friends/useFriendLeaguesOn';
 import { FRIEND_CREATE_APP_URL, MODE_BODY, MODE_TITLE } from '../lib/friendLeagues';
 
 // Same drawn illustrations as the web cards (web-next/public/landing); the key and alt text come from lib/onboardingFlow.ts.
@@ -248,9 +248,13 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const stepKeys: readonly StepKey[] = isReplay ? FEATURES.map((f) => f.key) : stepsForPath(path);
   const isLast = index === stepKeys.length - 1;
   const currentKey = stepKeys[Math.min(index, stepKeys.length - 1)];
-  // Friends leagues: only when the server answers that they are on. Anything else leaves the practice card exactly as it was.
-  const friends = useFriendOptions(!isReplay && currentKey !== 'welcome');
-  const modeCard = !isReplay && currentKey === 'practice' && friends.status === 'ready';
+  // Friends leagues: only when the Fantasy Sim lobbies answer that they are on (the read the Sim home uses). Anything else (off, slow, failed) leaves
+  // the practice card exactly as it was. The how to play step keeps what it first showed: an answer that arrives later never swaps the card under the person.
+  const friends = useFriendLeaguesOn(!isReplay && currentKey !== 'welcome');
+  const friendsOn = friends.status === 'on';
+  const [modeAtEntry, setModeAtEntry] = useState<{ key: StepKey; on: boolean }>({ key: currentKey, on: friendsOn });
+  if (modeAtEntry.key !== currentKey) setModeAtEntry({ key: currentKey, on: friendsOn });
+  const modeCard = !isReplay && currentKey === 'practice' && (modeAtEntry.key === currentKey ? modeAtEntry.on : friendsOn);
 
   // One step_viewed per step per session (deduped in the helper).
   useEffect(() => {
@@ -346,8 +350,9 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     if (currentKey === 'level') {
       if (!path) return;
       trackOnboarding('completed', { step: 'level', step_index: PRE_LEVEL_STEPS.indexOf('level'), experience: bucketForPath(path) });
-      // Applies the copy immediately and saves to /v1/preferences in the background. Best effort, same as web.
-      saveExperienceLevel(levelForPath(path)).catch(() => {});
+      // Applies the copy immediately and saves to /v1/preferences in the background. A failed save keeps the choice applied
+      // and stored for this account until it is saved (setup option), same as web.
+      saveExperienceLevel(levelForPath(path), { setup: true }).catch(() => {});
     }
     if (isLast) finish();
     else goTo(index + 1);
@@ -421,7 +426,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           </View>
         );
       case 'sports':
-        if (friends.status === 'ready') {
+        if (friendsOn) {
           return (
             <>
               {header}
@@ -511,7 +516,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                 );
               })}
             </View>
-            {chosenTeam && !(friends.status === 'ready' && exampleForTeam(team)) ? (
+            {chosenTeam && !(friendsOn && exampleForTeam(team)) ? (
               <View style={styles.teamConfirm} testID="onboarding-team-confirm">
                 <PhotoRow
                   last
@@ -521,7 +526,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                 />
               </View>
             ) : null}
-            {friends.status === 'ready' && chosenTeam && exampleForTeam(team) ? (
+            {friendsOn && chosenTeam && exampleForTeam(team) ? (
               <View style={{ alignSelf: 'stretch', marginTop: spacing.sm }} testID="onboarding-team-example">
                 <PhotoCard
                   tall

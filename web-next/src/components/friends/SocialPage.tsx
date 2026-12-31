@@ -41,7 +41,7 @@ export function SocialPage() {
   );
   const canShare = live && tab === "friends" && snap.phase === "ready" && Boolean(snap.data);
   return (
-    <main className={`page-shell ${tab === "community" ? "page-shell-desk " : ""}flex flex-col gap-4`}>
+    <main className="page-shell page-shell-desk flex flex-col gap-4">
       <PageTitle page={SOCIAL_TITLE} hideHeading />
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-extrabold">{SOCIAL_TITLE}</h1>

@@ -64,7 +64,7 @@ describe("PortfolioFreeStanding", () => {
     expect(await screen.findByRole("link", { name: "Open league" })).toHaveAttribute("href", "/dashboard/1?name=Test%20League");
   });
 
-  it("shows the shared skeleton, not a blank page, while the standing loads", () => {
+  it("holds the standing's place while it loads, so the Pro box never sits beside an empty half page", () => {
     saved.value = { ...saved.value, rows: [{ league_id: "1", league_name: "Test League" }] };
     vi.mocked(api.getDashboard).mockReturnValue(new Promise(() => {}));
     view();
@@ -81,5 +81,13 @@ describe("PortfolioFreeStanding", () => {
     fireEvent.click(screen.getByRole("button", { name: "Restore Stinkus" }));
     await vi.waitFor(() => expect(saved.value.reload).toHaveBeenCalled());
     expect(api.restoreSavedLeague).toHaveBeenCalledWith("9");
+  });
+
+  it("a league with no team of yours says so and still opens", async () => {
+    saved.value = { ...saved.value, rows: [{ league_id: "1", league_name: "Test League" }] };
+    vi.mocked(api.getDashboard).mockResolvedValue({ team_snapshot: null } as never);
+    view();
+    expect(await screen.findByText("No standing yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open league" })).toHaveAttribute("href", "/dashboard/1?name=Test%20League");
   });
 });

@@ -3,6 +3,7 @@ import React, { type ReactNode } from 'react';
 import CompactModule from './CompactModule';
 import type { CompactTone } from '../lib/compactModule';
 import type { TabIconName } from '../lib/tabIcons';
+import type { Topic } from '../lib/topicColors';
 
 /**
  * The legacy collapsible card name, now a thin alias of the one shared expandable row (CompactModule: icon tile,
@@ -16,6 +17,7 @@ export default function Collapsible({
   icon,
   value,
   tone,
+  topic,
   accent,
   defaultOpen = true,
   children,
@@ -30,13 +32,15 @@ export default function Collapsible({
   /** The one value chip on the right. */
   value?: ReactNode;
   tone?: CompactTone;
+  /** The page topic that colours the header glyph (see CompactModule). */
+  topic?: Topic;
   accent?: string;
   defaultOpen?: boolean;
   children: ReactNode;
   testID?: string;
 }) {
   return (
-    <CompactModule id={id} title={title} summary={summary} icon={icon} value={value} tone={tone} accent={accent} defaultOpen={defaultOpen} testID={testID}>
+    <CompactModule id={id} title={title} summary={summary} icon={icon} value={value} tone={tone} topic={topic} accent={accent} defaultOpen={defaultOpen} testID={testID}>
       {children}
     </CompactModule>
   );

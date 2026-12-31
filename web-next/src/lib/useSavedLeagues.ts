@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+
+import { accountEpoch, subscribeAccountEpoch } from "@/lib/accountCaches";
 
 import { supabase } from "@/lib/supabase";
 import { shareSavedLeaguesRead } from "@/lib/savedLeaguesShare";
@@ -34,6 +36,8 @@ export function useSavedLeagues(enabled: boolean): { rows: SavedLeagueRow[]; sta
   const [rows, setRows] = useState<SavedLeagueRow[]>([]);
   const [status, setStatus] = useState<SavedLeaguesStatus>("idle");
   const [attempt, setAttempt] = useState(0);
+  // Another account reads its own rows: the old one's are dropped with the shared read.
+  const epoch = useSyncExternalStore(subscribeAccountEpoch, accountEpoch, accountEpoch);
 
   useEffect(() => {
     if (!enabled) return;
@@ -52,7 +56,7 @@ export function useSavedLeagues(enabled: boolean): { rows: SavedLeagueRow[]; sta
     return () => {
       cancelled = true;
     };
-  }, [enabled, attempt]);
+  }, [enabled, attempt, epoch]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   return { rows, status, reload };

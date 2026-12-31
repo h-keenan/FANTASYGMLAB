@@ -6480,6 +6480,10 @@ def _load_active_live_draft(league_id: str, draft_id: str) -> tuple[dict[str, An
     return league, draft
 
 
+def _live_draft_picks_unread() -> HTTPException:
+    return HTTPException(status_code=503, detail="We couldn't check which picks are already made. Try again in a moment.")
+
+
 @app.get("/v1/leagues/{league_id}/live-draft/{draft_id}/trade-evaluator")
 def get_live_draft_trade_evaluator_options(
     draft_id: str,
@@ -6509,6 +6513,8 @@ def get_live_draft_trade_evaluator_options(
             "is_premium": False, "upsell": _LIVE_DRAFT_UPSELL,
         }
     picks, pick_error = live_draft.fetch_sleeper_draft_picks(draft_id)
+    if pick_error:  # without the made picks every slot looks open: say so instead of offering picks that are gone
+        raise _live_draft_picks_unread()
     rosters = sleeper.get_rosters(league_id)
     roster_profiles = sleeper.get_league_roster_profiles(league_id)
     rounds = live_draft.draft_round_count(draft)
@@ -6525,7 +6531,7 @@ def get_live_draft_trade_evaluator_options(
     return {
         "ok": True,
         "reason": "",
-        "pick_data_stale": bool(pick_error),
+        "pick_data_stale": False,
         "pick_options": [
             {"pick_key": option.get("pick_key"), "label": option.get("label")}
             for option in pick_options
@@ -6617,7 +6623,9 @@ def post_live_draft_trade_evaluator(
             "ok": True, "reason": "premium_required", "stale_pick_keys": [], "verdict": None,
             "is_premium": False, "upsell": _LIVE_DRAFT_UPSELL,
         }
-    picks, _pick_error = live_draft.fetch_sleeper_draft_picks(draft_id)
+    picks, pick_error = live_draft.fetch_sleeper_draft_picks(draft_id)
+    if pick_error and (body.send_pick_keys or body.receive_pick_keys):  # nobody can tell which of these picks are gone: never score them as open
+        raise _live_draft_picks_unread()
     rosters = sleeper.get_rosters(league_id)
     roster_profiles = sleeper.get_league_roster_profiles(league_id)
     rounds = live_draft.draft_round_count(draft)
@@ -7263,8 +7271,9 @@ def search_league_players(
     if available_only:
         # Filter AFTER ranking/rating so ranks and OVR stay league-global, the
         # same numbers /rankings shows for this player.
+        # A failed roster read is a retryable error, not "nobody is rostered" (which would list rostered players as free agents).
         rostered = {
-            str(pid) for r in (sleeper.get_rosters(league_id) or []) for pid in (r.get("players") or []) if pid is not None
+            str(pid) for r in (sleeper.get_rosters_checked(league_id) or []) for pid in (r.get("players") or []) if pid is not None
         }
         ranked = ranked[~ranked["player_id"].astype(str).isin(rostered)]
     if wanted_ids:
@@ -10496,14 +10505,13 @@ def record_trade_share(
 
     def _asset_dict(asset: TradeOutcomeAssetSummary) -> dict[str, Any]:
         entry: dict[str, Any] = {"name": asset.name.strip()[:80], "position": asset.position.strip()[:8]}
-        player_id = asset.player_id.strip()[:64]
+        # Only an id shaped like a real one and a score in our own range are stored; the public feed names players from the id.
+        player_id = community_trades.clean_player_id(asset.player_id)
         if player_id:
             entry["player_id"] = player_id
-        if asset.value_score is not None:
-            try:
-                entry["value_score"] = float(asset.value_score)
-            except (TypeError, ValueError):
-                pass
+        value_score = community_trades.clean_value_score(asset.value_score)
+        if value_score is not None:
+            entry["value_score"] = value_score
         return entry
 
     trade_summary = {
@@ -10956,14 +10964,22 @@ def get_community_trades(user: dict[str, Any] = Depends(require_user)) -> dict[s
     confirmed trades across every user's real leagues — never the current
     user's own league filter, by design (this IS the cross-league feature).
     Free for every signed-in user, no Premium gate (coridian_'s spec).
-    Fails closed to an empty feed on any error, same contract as every
-    other Supabase-backed read in this service.
+    Fails closed on any error: nothing is shown when the opt-out list (or
+    the player directory) cannot be read, and the answer says so
+    (`ok: false, reason: "unavailable"`) so a client shows Try again, not
+    "no trades yet". Players are named from our own directory by id.
     """
 
+    unavailable = {
+        "ok": False,
+        "reason": "unavailable",
+        "trades": [],
+        "reaction_emoji": list(community_trades.COMMUNITY_REACTION_EMOJI),
+    }
     try:
         config = community_trades.load_community_feed_config()
         if not config.configured:
-            return {"ok": True, "trades": [], "reaction_emoji": list(community_trades.COMMUNITY_REACTION_EMOJI)}
+            return dict(unavailable)
 
         candidates = community_trades.fetch_interesting_trade_outcomes(config)
         opted_out = community_trades.fetch_opted_out_user_ids(config)
@@ -10973,15 +10989,19 @@ def get_community_trades(user: dict[str, Any] = Depends(require_user)) -> dict[s
         ]
         outcome_ids = [str(row.get("id") or "") for row in visible]
         reaction_rows = community_trades.fetch_reaction_rows(config, outcome_ids)
+        players_lookup = sleeper.get_players() or {}
+        if visible and not players_lookup:
+            return dict(unavailable)
         items = community_trades.build_community_feed_items(
             visible,
             opted_out_user_ids=opted_out,
             reaction_rows=reaction_rows,
             viewer_user_id=viewer_user_id,
+            players_lookup=players_lookup,
         )
         return {"ok": True, "trades": items, "reaction_emoji": list(community_trades.COMMUNITY_REACTION_EMOJI)}
     except Exception:
-        return {"ok": True, "trades": [], "reaction_emoji": list(community_trades.COMMUNITY_REACTION_EMOJI)}
+        return dict(unavailable)
 
 
 class CommunityTradeReactionRequest(BaseModel):
@@ -11059,6 +11079,16 @@ def _community_preferences_from_settings(settings: dict[str, Any]) -> dict[str, 
     return {"opted_out": bool(settings.get("community_trades_opt_out", False))}
 
 
+SETTINGS_SAVE_FAILED_MESSAGE = "We couldn't save that. Try again in a moment."
+SETTINGS_LOAD_FAILED_MESSAGE = "We couldn't load your settings. Try again in a moment."
+
+
+def _settings_unavailable(message: str) -> HTTPException:
+    """A settings row that could not be read or written is a retryable 503, never a 200 that looks like a saved answer."""
+
+    return HTTPException(status_code=503, detail=message, headers={"Retry-After": "5"})
+
+
 @app.get("/v1/community/preferences")
 def get_community_preferences(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
     """This user's own Community Trade Feed opt-out flag. Backed by the
@@ -11071,7 +11101,7 @@ def get_community_preferences(user: dict[str, Any] = Depends(require_user)) -> d
     user_id = str(user.get("id") or "")
     settings, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
     if error:
-        return {"ok": False, **_community_preferences_from_settings({})}
+        raise _settings_unavailable(SETTINGS_LOAD_FAILED_MESSAGE)
     return {"ok": True, **_community_preferences_from_settings(settings.get("settings") or {})}
 
 
@@ -11097,13 +11127,13 @@ def update_community_preferences(
     with account_store.user_settings_write_lock(user_id):
         current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
         if error:
-            return {"ok": False, **_community_preferences_from_settings({})}
+            raise _settings_unavailable(SETTINGS_SAVE_FAILED_MESSAGE)
         settings = dict(current.get("settings") or {})
         settings["community_trades_opt_out"] = bool(body.opted_out)
         payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
         ok, error = account_store.upsert_user_settings(config, access_token, payload)
         if not ok:
-            return {"ok": False, **_community_preferences_from_settings(settings)}
+            raise _settings_unavailable(SETTINGS_SAVE_FAILED_MESSAGE)
         return {"ok": True, **_community_preferences_from_settings(settings)}
 
 
@@ -14103,7 +14133,7 @@ def get_push_preferences(user: dict[str, Any] = Depends(require_user)) -> dict[s
     user_id = str(user.get("id") or "")
     settings, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
     if error:
-        return {"ok": False, "categories": _push_categories_from_settings({})}
+        raise _settings_unavailable(SETTINGS_LOAD_FAILED_MESSAGE)
     return {"ok": True, "categories": _push_categories_from_settings(settings.get("settings") or {})}
 
 
@@ -14124,7 +14154,7 @@ def update_push_preference(
     with account_store.user_settings_write_lock(user_id):
         current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
         if error:
-            return {"ok": False, "categories": _push_categories_from_settings({})}
+            raise _settings_unavailable(SETTINGS_SAVE_FAILED_MESSAGE)
         settings = dict(current.get("settings") or {})
         categories = _push_categories_from_settings(settings)
         categories[body.category] = body.enabled
@@ -14132,7 +14162,7 @@ def update_push_preference(
         payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
         ok, error = account_store.upsert_user_settings(config, access_token, payload)
         if not ok:
-            return {"ok": False, "categories": categories}
+            raise _settings_unavailable(SETTINGS_SAVE_FAILED_MESSAGE)
         return {"ok": True, "categories": categories}
 
 
@@ -14308,7 +14338,7 @@ def get_device_preferences(user: dict[str, Any] = Depends(require_user)) -> dict
     user_id = str(user.get("id") or "")
     current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
     if error:
-        return {"ok": False, **_device_preferences_from_settings({})}
+        raise _settings_unavailable(SETTINGS_LOAD_FAILED_MESSAGE)
     return {"ok": True, **_device_preferences_from_settings(current.get("settings") or {})}
 
 
@@ -14370,7 +14400,7 @@ def update_device_preferences(
     with account_store.user_settings_write_lock(user_id):
         current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
         if error:
-            return {"ok": False, **_device_preferences_from_settings({})}
+            raise _settings_unavailable(SETTINGS_SAVE_FAILED_MESSAGE)
         settings = dict(current.get("settings") or {})
         if body.ui_density is not None:
             settings["ui_density"] = body.ui_density
@@ -14392,7 +14422,7 @@ def update_device_preferences(
         payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
         ok, error = account_store.upsert_user_settings(config, access_token, payload)
         if not ok:
-            return {"ok": False, **_device_preferences_from_settings(settings)}
+            raise _settings_unavailable(SETTINGS_SAVE_FAILED_MESSAGE)
         return {"ok": True, **_device_preferences_from_settings(settings)}
 
 

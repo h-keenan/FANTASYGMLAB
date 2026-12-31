@@ -101,8 +101,10 @@ export function useAccumulatedPlayerSearch(
   lens: string,
   query: string,
   active: boolean,
+  /** Bumped by the caller's Try again: reads the same search once more. */
+  attempt = 0,
 ): { players: RankedPlayer[]; pending: boolean; failed: boolean } {
-  const state = useLeaguePlayerSearchState(leagueId, lens, active ? query : "");
+  const state = useLeaguePlayerSearchState(leagueId, lens, active ? query : "", { attempt });
   const scope = `${leagueId}|${lens}|${active ? "open" : "closed"}`;
   const [held, setHeld] = useState<{ scope: string; source: RankedPlayer[]; players: RankedPlayer[] }>({ scope, source: state.players, players: EMPTY });
   let current = held;

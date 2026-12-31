@@ -115,8 +115,6 @@ export const ROOT_ONLY_PAGES = [
   'SimLobby',
   'SimLobbyCreate',
   'SimLobbyDetail',
-  'FriendLeagueCreate',
-  'FriendLeagueInvite',
   'FriendLeagueHome',
   'FriendInvite',
   'Friends',

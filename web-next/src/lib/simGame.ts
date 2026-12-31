@@ -106,6 +106,14 @@ export interface SimBlockMark {
 
 export interface SimGamePlayer {
   id: string;
+  /** A real NFL league only (see lib/simReal.ts): his game's kickoff, whether it has started, a bye this week, his NFL status and his points once his game is final. */
+  kickoff_at?: string | null;
+  locked?: boolean;
+  bye?: boolean;
+  nfl_status?: string;
+  on_waivers?: boolean;
+  points_state?: "not_played" | "provisional" | "final";
+  points?: number | null;
   /** Trade block (block_v 1+ games only). */
   block?: SimBlockMark;
   /** Sleeper player id to fetch a photo with; null for defenses and synthetic players. */
@@ -1899,6 +1907,14 @@ export const SIM_SORT_OPTIONS: { value: SimPlayerSort; label: string }[] = [
   { value: "name", label: "Name" },
 ];
 
+/** The sort choices a game offers. A real NFL league has no projection, grade or ADP to sort by: its first choice is the public best-available order, and the rest are real facts. */
+export function simSortOptionsFor(caps?: { projections?: boolean; grades?: boolean } | null): { value: SimPlayerSort; label: string }[] {
+  if (!caps || (caps.projections !== false && caps.grades !== false)) return SIM_SORT_OPTIONS;
+  return SIM_SORT_OPTIONS.filter((o) => (o.value !== "overall" || caps.grades !== false) && (o.value !== "adp" || caps.projections !== false)).map((o) =>
+    o.value === "projection" && caps.projections === false ? { ...o, label: "Best available" } : o,
+  );
+}
+
 export type SimPlayerStatusFilter = "" | "available" | "rostered" | "mine" | "injured" | "bye" | "block";
 
 export const SIM_STATUS_OPTIONS: { value: SimPlayerStatusFilter; label: string }[] = [
@@ -2528,6 +2544,13 @@ export function simMatchupLine(week: SimGameThisWeek | null | undefined): string
   const diff = week.your_projection - week.opponent_projection;
   const favored = Math.abs(diff) < 1 ? "a toss-up" : diff > 0 ? `you are favored by ${diff.toFixed(1)}` : `you are ${Math.abs(diff).toFixed(1)} behind`;
   return `vs ${week.opponent.name}: ${favored}.`;
+}
+
+/** The week's one-liner on the Team page: both projections in a simulated game; in a real league only who you play (no projection exists). */
+export function simWeekLine(week: SimGameThisWeek | null | undefined, projections = true): string | undefined {
+  if (!week) return undefined;
+  if (!projections) return week.opponent ? `Week ${week.week}, vs ${week.opponent.name}.` : `Week ${week.week} bye.`;
+  return `${week.opponent ? `Week ${week.week} projection ${simFmtPts(week.your_projection)} to ${simFmtPts(week.opponent_projection)}. ` : `Week ${week.week} bye. `}${simMatchupLine(week)}`;
 }
 
 /** Transaction feed row text from whatever the engine put in the row. */
@@ -3164,6 +3187,8 @@ export interface SimHomeMatchupRow {
   slot: SimSlot;
   you: SimGamePlayer | null;
   opp: SimGamePlayer | null;
+  /** A real league: their player for this slot stays hidden until his own game starts. */
+  opp_hidden?: boolean;
 }
 
 export interface SimHomeMatchup {

@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { LOAD_LOADING, loadFailed, loadRetrying, loadSucceeded, type LoadState } from "@/lib/loadState";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -85,17 +86,17 @@ export function BasketballRecap() {
     }
   }, [recap]);
 
-  if (load.status === "loading") return <LoadingScreen label={BB_RECAP_COPY.title} layout="list" />;
+  if (load.status === "loading") return <LoadingScreen label={BB_RECAP_COPY.title} layout="list" wide />;
   if (load.status === "error") {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-desk">
         <ErrorState message={BB_RECAP_COPY.loadFailed} onRetry={() => { setLoad(LOAD_LOADING); void refresh(); }} />
       </main>
     );
   }
   if (!load.data) {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-desk">
         {load.refreshFailed ? <RefreshFailedStrip onRetry={() => { setLoad((cur) => loadRetrying(cur)); void refresh(); }} /> : null}
         <EmptyState title={BB_RECAP_COPY.unavailableTitle} subtitle={BB_RECAP_COPY.unavailableBody} centered />
       </main>
@@ -103,7 +104,7 @@ export function BasketballRecap() {
   }
 
   return (
-    <main className="page-shell flex flex-col gap-3" data-testid="basketball-recap">
+    <main className="page-shell page-shell-desk flex flex-col gap-3" data-testid="basketball-recap">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-headline font-bold">{BB_RECAP_COPY.title}</h1>
         <ButtonLink href={BB_PATH} variant="ghost">
@@ -114,6 +115,9 @@ export function BasketballRecap() {
       {!recap ? (
         <EmptyState title={BB_RECAP_COPY.emptyTitle} subtitle={BB_RECAP_COPY.emptyBody} centered />
       ) : (
+        <DeskColumns
+          sideSize="half"
+          main={
         <>
           <Surface variant="primary" padding="lg">
             <p className="text-label font-bold" style={{ color: "var(--color-text-secondary)" }}>
@@ -152,6 +156,10 @@ export function BasketballRecap() {
               </div>
             ))}
           </Surface>
+        </>
+          }
+          side={
+        <>
           {recap.lesson ? (
             <Surface padding="md" testId="basketball-recap-lesson">
               <h2 className="text-label font-bold" style={{ color: "var(--color-accent)" }}>
@@ -162,6 +170,8 @@ export function BasketballRecap() {
           ) : null}
           <ShareButton recap={recap} />
         </>
+          }
+        />
       )}
     </main>
   );

@@ -18,6 +18,13 @@ def _config() -> ct.CommunityFeedConfig:
     return ct.CommunityFeedConfig(url="https://example.supabase.co", service_role_key="service-role-key")
 
 
+# Our own player directory (id -> Sleeper-shaped entry): the only source of the names and positions the feed shows.
+DIRECTORY = {
+    "100": {"full_name": "Dex Sender", "position": "WR"},
+    "200": {"first_name": "Rory", "last_name": "Receiver", "position": "RB"},
+}
+
+
 def _ready_row(
     *,
     outcome_id: str = "outcome-1",
@@ -139,7 +146,7 @@ def test_fetch_reaction_rows_returns_empty_without_ids():
 
 def test_build_community_feed_items_anonymizes_and_never_leaks_identity():
     rows = [_ready_row()]
-    items = ct.build_community_feed_items(rows)
+    items = ct.build_community_feed_items(rows, players_lookup=DIRECTORY)
     assert len(items) == 1
     item = items[0]
     # Never present anywhere in the anonymized output:
@@ -148,14 +155,14 @@ def test_build_community_feed_items_anonymizes_and_never_leaks_identity():
     assert "league_id" not in serialized_keys
     assert "partner_team_name" not in serialized_keys
     # Player content (public NFL-player facts) still comes through:
-    assert item["send"][0]["name"] == "Sender Guy"
-    assert item["receive"][0]["name"] == "Receiver Guy"
+    assert item["send"][0]["name"] == "Dex Sender"
+    assert item["receive"][0]["name"] == "Rory Receiver"
     assert item["verdict"] == "worked_out"
 
 
 def test_build_community_feed_items_excludes_opted_out_users():
     rows = [_ready_row(outcome_id="a", user_id="opted-out-user"), _ready_row(outcome_id="b", user_id="visible-user")]
-    items = ct.build_community_feed_items(rows, opted_out_user_ids={"opted-out-user"})
+    items = ct.build_community_feed_items(rows, opted_out_user_ids={"opted-out-user"}, players_lookup=DIRECTORY)
     assert [item["id"] for item in items] == ["b"]
 
 
@@ -166,27 +173,27 @@ def test_build_community_feed_items_excludes_non_high_confidence_or_mixed_verdic
         _ready_row(outcome_id="neutral-verdict", verdict="neutral"),
         _ready_row(outcome_id="kept"),
     ]
-    items = ct.build_community_feed_items(rows)
+    items = ct.build_community_feed_items(rows, players_lookup=DIRECTORY)
     assert [item["id"] for item in items] == ["kept"]
 
 
 def test_build_community_feed_items_sorts_by_magnitude_then_recency():
     small_edge = _ready_row(outcome_id="small", avg_per_week=1.0, net_delta_pct=5.0, occurred_at="2026-09-10T00:00:00Z")
     big_edge = _ready_row(outcome_id="big", avg_per_week=9.0, net_delta_pct=5.0, occurred_at="2026-09-01T00:00:00Z")
-    items = ct.build_community_feed_items([small_edge, big_edge])
+    items = ct.build_community_feed_items([small_edge, big_edge], players_lookup=DIRECTORY)
     assert [item["id"] for item in items] == ["big", "small"]
 
 
 def test_build_community_feed_items_recency_tiebreaks_equal_magnitude():
     older = _ready_row(outcome_id="older", avg_per_week=5.0, net_delta_pct=5.0, occurred_at="2026-09-01T00:00:00Z")
     newer = _ready_row(outcome_id="newer", avg_per_week=5.0, net_delta_pct=5.0, occurred_at="2026-09-10T00:00:00Z")
-    items = ct.build_community_feed_items([older, newer])
+    items = ct.build_community_feed_items([older, newer], players_lookup=DIRECTORY)
     assert [item["id"] for item in items] == ["newer", "older"]
 
 
 def test_build_community_feed_items_respects_limit():
     rows = [_ready_row(outcome_id=f"outcome-{i}") for i in range(5)]
-    items = ct.build_community_feed_items(rows, limit=2)
+    items = ct.build_community_feed_items(rows, limit=2, players_lookup=DIRECTORY)
     assert len(items) == 2
 
 
@@ -197,7 +204,7 @@ def test_build_community_feed_items_folds_in_reaction_counts_and_viewer_reaction
         {"outcome_id": "outcome-1", "user_id": "someone-else", "emoji": "\U0001f525"},
         {"outcome_id": "outcome-1", "user_id": "someone-else", "emoji": "\U0001f480"},
     ]
-    items = ct.build_community_feed_items(rows, reaction_rows=reaction_rows, viewer_user_id="viewer")
+    items = ct.build_community_feed_items(rows, reaction_rows=reaction_rows, viewer_user_id="viewer", players_lookup=DIRECTORY)
     item = items[0]
     assert item["reactions"] == {"\U0001f525": 2, "\U0001f480": 1}
     assert item["my_reactions"] == ["\U0001f525"]
@@ -206,11 +213,90 @@ def test_build_community_feed_items_folds_in_reaction_counts_and_viewer_reaction
 def test_build_community_feed_items_ignores_reactions_with_unknown_emoji():
     rows = [_ready_row(outcome_id="outcome-1")]
     reaction_rows = [{"outcome_id": "outcome-1", "user_id": "u1", "emoji": "not-a-real-emoji"}]
-    items = ct.build_community_feed_items(rows, reaction_rows=reaction_rows)
+    items = ct.build_community_feed_items(rows, reaction_rows=reaction_rows, players_lookup=DIRECTORY)
     assert items[0]["reactions"] == {}
 
 
 def test_build_community_feed_items_skips_rows_missing_id():
     rows = [{**_ready_row(), "id": ""}]
-    items = ct.build_community_feed_items(rows)
+    items = ct.build_community_feed_items(rows, players_lookup=DIRECTORY)
     assert items == []
+
+
+def _row_with_assets(send, receive, **kwargs):
+    row = _ready_row(**kwargs)
+    row["trade_summary"]["send"] = send
+    row["trade_summary"]["receive"] = receive
+    return row
+
+
+def test_feed_names_players_from_the_directory_never_from_the_text_the_sharer_sent():
+    row = _row_with_assets(
+        [{"name": "visit example.test", "position": "ZZZ", "player_id": "100", "value_score": 70}],
+        [{"name": "also example.test", "position": "QQ", "player_id": "200"}],
+    )
+    item = ct.build_community_feed_items([row], players_lookup=DIRECTORY)[0]
+    assert [(a["name"], a["position"]) for a in item["send"]] == [("Dex Sender", "WR")]
+    assert [(a["name"], a["position"]) for a in item["receive"]] == [("Rory Receiver", "RB")]
+    assert "example.test" not in str(item)
+
+
+def test_feed_drops_an_asset_whose_id_is_unknown_and_a_trade_whose_side_ends_up_empty():
+    kept = _row_with_assets(
+        [{"name": "Dex Sender", "player_id": "100"}],
+        [{"name": "Rory Receiver", "player_id": "200"}, {"name": "Nobody Real", "player_id": "999"}],
+        outcome_id="kept",
+    )
+    empty_side = _row_with_assets(
+        [{"name": "Dex Sender", "player_id": "100"}],
+        [{"name": "Nobody Real", "player_id": "999"}, {"name": "No id at all"}],
+        outcome_id="empty-side",
+    )
+    items = ct.build_community_feed_items([kept, empty_side], players_lookup=DIRECTORY)
+    assert [item["id"] for item in items] == ["kept"]
+    assert [a["name"] for a in items[0]["receive"]] == ["Rory Receiver"]
+
+
+def test_feed_keeps_a_draft_pick_only_in_the_exact_label_our_code_writes():
+    row = _row_with_assets(
+        [
+            {"name": "2027 Round 2", "position": "WR"},
+            {"name": "2027 Round 1 (Gridiron Gurus)", "value_score": 12},
+            {"name": "2027 Round 1 plus visit example.test"},
+            {"name": "Round 3"},
+            {"name": "2027 Round 0"},
+            {"name": "2027 Round 2 (a) (b)"},
+        ],
+        [{"name": "x", "player_id": "200"}],
+    )
+    item = ct.build_community_feed_items([row], players_lookup=DIRECTORY)[0]
+    # The owner's team name in brackets is another manager's free text: never shown, the label is rebuilt from the year and round.
+    assert item["send"] == [
+        {"name": "2027 Round 2", "position": "PICK"},
+        {"name": "2027 Round 1", "position": "PICK", "value_score": 12.0},
+    ]
+
+
+def test_feed_ignores_a_value_score_outside_our_range_and_an_id_with_a_bad_shape():
+    row = _row_with_assets(
+        [{"player_id": "100", "value_score": 10**9}, {"player_id": "1 00; drop", "name": "Dex Sender"}],
+        [{"player_id": "200", "value_score": float("nan")}],
+    )
+    item = ct.build_community_feed_items([row], players_lookup=DIRECTORY)[0]
+    assert item["send"] == [{"name": "Dex Sender", "position": "WR", "player_id": "100"}]
+    assert item["receive"] == [{"name": "Rory Receiver", "position": "RB", "player_id": "200"}]
+
+
+def test_clean_player_id_and_value_score():
+    assert ct.clean_player_id(" 4046 ") == "4046"
+    assert ct.clean_player_id("KC") == "KC"
+    assert ct.clean_player_id("a b") == ""
+    assert ct.clean_player_id("x" * 33) == ""
+    assert ct.clean_value_score(True) is None
+    assert ct.clean_value_score(-1) is None
+    assert ct.clean_value_score(987.5) == 987.5
+
+
+def test_a_pick_from_a_team_with_brackets_in_its_name_is_kept_without_the_name():
+    shown = community_trades._anonymized_assets([{"name": "2027 Round 2 (The (Other) Guys)", "position": "PICK"}], {})
+    assert shown == [{"name": "2027 Round 2", "position": "PICK"}]

@@ -3,6 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 
 import SegmentedTabBar from './SegmentedTabBar';
+import type { Topic } from '../lib/topicColors';
+
+/** The topic that colours each family strip's glyphs (lib/topicColors.ts). */
+const FAMILY_TOPIC = { trades: 'trades', team: 'team', league: 'rankings' } as const satisfies Record<PageTabFamilyKey, Topic>;
 import { pageTabFamily, activePageTab, type PageTabFamilyKey } from '../lib/pageFamilies';
 import { familyRoute, familyTabOptions } from '../lib/pageFamilyRoutes';
 import { useAppFooterOwnsOrb } from '../lib/appFooterChrome';
@@ -68,7 +72,7 @@ export default function PageFamilyTabs({
   if (options.length < 2) return null;
   return (
     <View style={padded ? styles.wrap : styles.inline} accessibilityLabel={def.label}>
-      <SegmentedTabBar<string>
+      <SegmentedTabBar<string> topic={FAMILY_TOPIC[family]}
         options={options}
         active={activePageTab(def, active)}
         scrollable

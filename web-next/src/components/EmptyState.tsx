@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 import { Button } from "@/components/Button";
 import { HelpLink } from "@/components/HelpLink";
+import { topicVar } from "@/lib/destinationAccent";
+import type { Topic } from "@/lib/topicColors";
 
 /** Default glyph for an empty list/panel (inbox tray) or an error (alert triangle); currentColor outline. */
 export function EmptyStateGlyph({ name = "inbox", size = 22 }: { name?: "inbox" | "alert"; size?: number }) {
@@ -61,7 +63,8 @@ export function EmptyState({
   onAction,
   children,
   icon,
-  accent = "var(--color-accent)",
+  accent: accentProp,
+  topic,
   centered = false,
   helpTopic,
   compact = false,
@@ -73,12 +76,15 @@ export function EmptyState({
   children?: ReactNode;
   icon?: ReactNode;
   accent?: string;
+  /** The page topic (lib/topicColors.ts) that colours the glyph ring; an explicit `accent` (a state) wins. */
+  topic?: Topic;
   centered?: boolean;
   /** Adds the shared help link (for empties that may be a bug, not just "nothing yet"). */
   helpTopic?: string;
   /** A short empty line inside a page that has more below it: smaller padding and photo ring, same look. */
   compact?: boolean;
 }) {
+  const accent = accentProp ?? (topic ? topicVar(topic) : "var(--color-accent)");
   return (
     <div
       className={`glass-surface flex gap-3 px-4 ${compact ? "py-3" : "py-5"} ${centered ? "flex-col items-center text-center" : compact ? "items-center" : "items-start"}`}
@@ -95,11 +101,20 @@ export function EmptyState({
             {subtitle}
           </p>
         ) : null}
-        {children}
+        {/* Buttons carry self-start, which beats the column's items-center: in a centered card the row below centers them. */}
+        {children ? (centered ? <div className="flex w-full justify-center">{children}</div> : children) : null}
         {actionLabel && onAction ? (
-          <Button size="sm" onClick={onAction} className="mt-2">
-            {actionLabel}
-          </Button>
+          centered ? (
+            <div className="flex w-full justify-center">
+              <Button size="sm" onClick={onAction} className="mt-2">
+                {actionLabel}
+              </Button>
+            </div>
+          ) : (
+            <Button size="sm" onClick={onAction} className="mt-2">
+              {actionLabel}
+            </Button>
+          )
         ) : null}
         {helpTopic ? <HelpLink context={{ topic: helpTopic }} className="mt-1" /> : null}
       </div>

@@ -102,6 +102,7 @@ export default function PortfolioExposurePanel() {
   return (
     <View style={styles.gap}>
       <DashboardStatRow
+        topic="portfolio"
         style={{ marginBottom: 0 }}
         items={[
           ...(totalValue ? [{ label: 'Total value', icon: 'trophy-outline' as const, value: totalValue }] : []),

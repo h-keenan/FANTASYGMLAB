@@ -5781,6 +5781,13 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   /* One tall card on the right with the short ones stacked beside it, instead of a hole under the first; the last row takes the spare height. */
   .desk-grid.desk-fill { grid-template-rows: auto auto 1fr; }
   .desk-grid > .desk-tall { grid-row: span 3; }
+  /* One glass card of list rows read in two columns (a long list of lobbies or leagues). The hairline under the last row of each column goes. */
+  .desk-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-lg); }
+  .desk-rows > .kit-row:nth-last-child(2):nth-child(odd) { border-bottom-color: transparent; }
+  /* Cards of different heights in two gapless columns (no row grid, so a short card never leaves a hole under it). Reads down the left column, then the right, which is the DOM order. A child with .desk-span takes the whole width. */
+  .desk-masonry { display: block; column-count: 2; column-gap: var(--page-gap); }
+  .desk-masonry > * { break-inside: avoid; margin-bottom: var(--page-gap); }
+  .desk-masonry > .desk-span { column-span: all; }
 }
 
 /* Trade scale (ui/TradeScale): the "+" tile collapses away when the offer is ready for Send / Tweak and grows back on Tweak.

@@ -1,6 +1,5 @@
 "use client";
 
-import { simProjectionText } from "@/lib/simProjection";
 import { useState } from "react";
 
 import { Button } from "@/components/Button";
@@ -152,14 +151,14 @@ export function SimThisWeekCard({
           <SimTeamLogo name={youName} size="card" />
           <span className="flex min-w-0 flex-col leading-tight">
             <span className="text-sm font-bold">You</span>
-            <span className="text-caption tabular-nums" style={{ color: "var(--color-text-muted)" }}>{`proj ${simProjectionText(model.youProj)}`}</span>
+            <span className="text-caption tabular-nums" style={{ color: "var(--color-text-muted)" }}>{model.youLine}</span>
           </span>
         </div>
         <div className="flex min-w-0 flex-row-reverse items-center gap-2 text-right">
           <SimTeamLink teamId={model.opponentId} name={model.opponentName} size="card" hideName />
           <span className="flex min-w-0 flex-col leading-tight">
             <span className="whitespace-nowrap text-[clamp(0.7rem,3.6vw,0.875rem)] font-bold sm:text-sm">{model.opponentName}</span>
-            <span className="text-caption tabular-nums" style={{ color: "var(--color-text-muted)" }}>{`proj ${simProjectionText(model.oppProj)}`}</span>
+            <span className="text-caption tabular-nums" style={{ color: "var(--color-text-muted)" }}>{model.oppLine}</span>
           </span>
         </div>
       </div>
@@ -168,7 +167,7 @@ export function SimThisWeekCard({
       {model.faces.length > 0 ? (
         <div className="flex items-center gap-1" data-testid="sim-this-week-faces">
           {model.faces.map((p) => <SimFace key={p.id} player={p} size={40} onOpen={onOpenPlayer} />)}
-          <span className="min-w-0 flex-1 pl-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>{`Your top ${model.faces.length} projected starters`}</span>
+          <span className="min-w-0 flex-1 pl-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>{model.facesLabel}</span>
         </div>
       ) : null}
       <div className="grid grid-cols-2 gap-2">

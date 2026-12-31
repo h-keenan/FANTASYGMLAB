@@ -32,6 +32,7 @@ from modules.sim.league_store import LeagueStore, iso
 from modules.sim.names import clean_name
 from modules.sim.store import SimStoreError
 
+DEFAULT_TEAM_NAME = "Your Team"  # what an attempt keeps when nobody typed a name (the screens no longer ask for one)
 _log = logging.getLogger(__name__)
 _LOCKS = [threading.Lock() for _ in range(64)]
 
@@ -165,7 +166,9 @@ def _complete_create(ctx: DailyCtx, attempt: Mapping[str, Any], definition: Mapp
 
     day, uid, gid = str(attempt["day_key"]), str(attempt["user_id"]), str(attempt["game_id"])
     games = ctx.store.game_store()
-    snap = core.snapshot_for_player(definition, str(attempt["team_name"]))
+    # Your team in your own game carries your username. The attempt keeps the plain name, so a username hidden later never lives on in a result.
+    mine = usernames.lookup(LeagueStore(ctx.store.b), uid, [uid]).get(uid) if attempt["team_name"] == DEFAULT_TEAM_NAME else None
+    snap = core.snapshot_for_player(definition, mine or str(attempt["team_name"]))
     seed = int(definition["seed"])
     row = games.get_game(uid, gid)
     if row is None:
@@ -226,7 +229,7 @@ def start_daily(ctx: DailyCtx, user_id: str, team_name: str) -> dict[str, Any]:
         attempt = ctx.store.attempt(day, user_id)
         created = False
         if attempt is None:
-            name = clean_name(team_name, core.TEAM_NAME_MAX, default="Your Team", field="team_name")
+            name = clean_name(team_name, core.TEAM_NAME_MAX, default=DEFAULT_TEAM_NAME, field="team_name")
             row = {"day_key": day, "user_id": user_id, "game_id": str(uuid.uuid4()), "mode": definition["mode"], "status": "pending",
                    "team_name": name, "name_review": "none", "started_at": iso(ctx.now()), "finished_at": None, "finish": None,
                    "finish_rank": 0, "wins": 0, "losses": 0, "ties": 0, "points": 0, "counts": False, "ledger_at": None, "created_at": iso(ctx.now())}
@@ -332,7 +335,7 @@ def _decorator(ctx: DailyCtx, viewer: str) -> core.Decorate:
         out = {}
         for r in rows:
             uid = str(r["user_id"])
-            name, hidden = flags.shown(viewer, uid, str(r.get("team_name") or "Your Team"))
+            name, hidden = flags.shown(viewer, uid, str(r.get("team_name") or DEFAULT_TEAM_NAME))
             out[uid] = {"name": name, "name_hidden": hidden, "public_id": (profiles.get(uid) or {}).get("public_id"),
                         **({"username": found[uid]} if uid in found else {})}
         return out

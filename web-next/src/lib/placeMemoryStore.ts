@@ -1,4 +1,5 @@
 import { pageToRestore, rememberPlacePage, type Place, type PlaceMemory } from "@/lib/headerPlace";
+import { registerAccountCacheReset } from "@/lib/accountCaches";
 import { userGet, userRemove, userSet } from "@/lib/userStorage";
 import { landingPath, rememberedPageApplies } from "@/lib/placeRoutes";
 
@@ -9,6 +10,10 @@ import { landingPath, rememberedPageApplies } from "@/lib/placeRoutes";
  */
 const KEY = "fgl:place-memory";
 let memory: PlaceMemory | null = null;
+// The next account reads its own remembered pages from its own storage.
+registerAccountCacheReset(() => {
+  memory = null;
+});
 
 function load(): PlaceMemory {
   if (memory) return memory;

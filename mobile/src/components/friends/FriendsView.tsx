@@ -130,12 +130,19 @@ export function LinkSheet({ open, onClose, store, link, allow, busy }: { open: b
   );
 }
 
-function InviteRow({ invite, onView }: { invite: FriendLeagueInvite; onView: (code: string) => void }) {
+function InviteRow({ invite, busy, onView, onDecline }: { invite: FriendLeagueInvite; busy: boolean; onView: (code: string) => void; onDecline: () => void }) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <PersonRow
       person={invite}
       line={invite.sub || `${invite.league.name}, ${invite.league.seats_filled} of ${invite.league.seats_total} seats`}
-      trailing={<Button label={FRIENDS_VIEW} size="sm" accessibilityLabel={`${FRIENDS_VIEW} ${invite.league.name}`} onPress={() => onView(invite.league.code)} />}
+      trailing={
+        <View style={styles.pair}>
+          <Button label={FRIENDS_VIEW} size="sm" accessibilityLabel={`${FRIENDS_VIEW} ${invite.league.name}`} onPress={() => onView(invite.league.code)} />
+          <RoundIconButton name="close" label={`${FRIENDS_DECLINE} ${invite.league.name}`} disabled={busy} onPress={onDecline} />
+        </View>
+      }
     />
   );
 }
@@ -291,7 +298,7 @@ export function FriendsTab({ store, snap, header, linkOpen, onLinkClose, onViewL
           />
         ))}
         {d.league_invites.map((i) => (
-          <InviteRow key={`i:${i.username}:${i.league.code}`} invite={i} onView={onViewLeague} />
+          <InviteRow key={`i:${i.username}:${i.league.code}`} invite={i} busy={isBusy(`decline-invite:${i.league.code}`)} onView={onViewLeague} onDecline={() => void store.declineInvite(i)} />
         ))}
       </Surface>
     </SectionBlock>

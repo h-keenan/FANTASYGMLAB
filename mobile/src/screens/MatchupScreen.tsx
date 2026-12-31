@@ -721,6 +721,7 @@ function TeamsValues({
       </View>
 
       <DashboardStatRow
+        topic="matchup"
         style={{ marginBottom: 0 }}
         items={[
           { label: 'Your value', icon: 'american-football-outline', iconColor: colors.success, value: formatSeasonValue(comparison.my_season_value) },
@@ -893,6 +894,7 @@ function LineupComparison({
         <View style={styles.lineupControls}>
           <View style={{ flex: 1 }}>
             <SegmentedTabBar
+              topic="matchup"
               options={[
                 { key: 'suggested' as const, label: 'Suggested', glyph: 'suggested' as const },
                 { key: 'actual' as const, label: 'Actual', glyph: 'actual' as const },

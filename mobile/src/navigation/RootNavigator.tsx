@@ -197,8 +197,6 @@ export type RootStackParamList = {
   SimLobbyCreate: undefined;
   SimLobbyDetail: { code: string };
   // Friends leagues (the beginner path), only reachable when the server says the feature is on. `FriendInvite` is also in the signed-out stack.
-  FriendLeagueCreate: undefined;
-  FriendLeagueInvite: { code: string };
   FriendLeagueHome: { code: string };
   FriendInvite: { code: string };
   Friends: { tab?: 'friends' | 'chats' | 'community'; leagueId?: string; leagueName?: string; sim?: string } | undefined;
@@ -304,7 +302,7 @@ export default function RootNavigator() {
     }, 100);
     return () => clearInterval(id);
   }, [pendingTryTab, loading, session, onboardingComplete]);
-  // Friends leagues: fantasygmlab://join/CODE (or the https link) opens the invite view, fantasygmlab://friends/new opens make-a-league.
+  // Friends leagues: fantasygmlab://join/CODE (or the https link) opens the invite view, fantasygmlab://friends/new (an old link) opens the real make-a-league screen, SimLobbyCreate.
   // The invite screen is in both stacks, so a signed-out friend sees the league first. A guest sign-in mid-join resumes it here.
   const [pendingFriend, setPendingFriend] = useState<{ kind: 'create' } | { kind: 'join'; code: string } | { kind: 'add'; token: string } | null>(null);
   useEffect(() => {
@@ -339,7 +337,7 @@ export default function RootNavigator() {
       setPendingFriend(null);
       if (pendingFriend.kind === 'join') navigationRef.navigate('FriendInvite', { code: pendingFriend.code });
       else if (pendingFriend.kind === 'add') navigationRef.navigate('FriendAdd', { token: pendingFriend.token });
-      else navigationRef.navigate('FriendLeagueCreate');
+      else navigationRef.navigate('SimLobbyCreate');
     }, 100);
     return () => clearInterval(id);
   }, [pendingFriend, loading, session]);

@@ -20,6 +20,7 @@ import type * as SimGameTypes from './simGame';
 import type { FriendsEnvelope, FriendFindResponse, FriendLinkResponse, FriendSendResponse, FriendSuggestionsResponse, FriendsCountResponse, FriendsPageResponse, InviteSendResponse, InviteSheetResponse } from "./simFriends";
 import type { BlocksResponse, PersonCardResponse, SocialChatsResponse } from './simSocial';
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from './simLobby';
+import { isRealCode, realEnvelope, type RealEnvelope, type RealOptions } from './simReal';
 import type { CommissionerResponse } from './simFriendCommissioner';
 import type { TradeCentre, TradeResponse } from './simFriendTrades';
 import type { FriendEditResponse, FriendPoolResponse, FriendQueueResponse, FriendSettingsEditBody } from './simFriendLeague';
@@ -37,7 +38,7 @@ import type { CandidateCompare, MoveRange } from './startSitRange';
 import type { OpponentProfileResponse } from './opponentProfile';
 import { previewAnswer } from './friendLeagues';
 import { invitePreviewAnswer, type SimInvitePreview } from './simInvite';
-import type { AgeCheckEnvelope, FriendCreateBody, FriendEnvelope, FriendOptions, FriendPreview, FriendReportBody, LearnProgressEnvelope } from './friendLeagues';
+import type { AgeCheckEnvelope, FriendEnvelope, FriendOptions, FriendPreview, LearnProgressEnvelope } from './friendLeagues';
 import { env } from './env';
 import { maskShowcaseFields, setShowcaseModeEnabled, unmaskShowcaseFields } from './showcaseMode';
 import { withBackgroundRetry } from './backgroundRetry';
@@ -82,6 +83,13 @@ export class ApiError extends Error {
     if (code) this.code = code;
     if (retryAfterSeconds) this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+/** The settings routes answer a retryable 503 when the row could not be read or saved. An older server may still answer 200
+ * with `ok: false`: that is the same failure, so it rejects here and every caller's failure path runs. Twin of web-next's requireSettingsOk. */
+export function requireSettingsOk<T extends { ok?: boolean }>(result: T): T {
+  if (result && result.ok === false) throw new ApiError(503, "We couldn't save that. Try again in a moment.", 'settings_unavailable');
+  return result;
 }
 
 // See backgroundRetry.ts for why this exists: a request mid-flight when the
@@ -4735,6 +4743,17 @@ export const FOUNDER_ANALYTICS_WINDOWS: Array<{ value: string; label: string }> 
   { value: "all", label: "All retained data" },
 ];
 
+/** A real NFL league's code starts with 0 (never a sim lobby's): its lobby calls go to /v1/sim/real-leagues and answer in the sim lobby's shape (lib/simReal.ts). */
+function lobbyPath(code: string): string {
+  return `/v1/sim/${isRealCode(code) ? "real-leagues" : "lobbies"}/${encodeURIComponent(code)}`;
+}
+
+async function lobbyCall<T extends { lobby?: unknown }>(code: string, path: string, init?: Parameters<typeof authorizedRequest>[1]): Promise<T> {
+  if (!isRealCode(code)) return authorizedRequest<T>(`${lobbyPath(code)}${path}`, init);
+  const res = await authorizedRequest<RealEnvelope & T>(`${lobbyPath(code)}${path}`, init);
+  return (res && "real_league" in res ? { ...res, ...realEnvelope(res) } : res) as T;
+}
+
 export const api = {
   /** Basketball weekly picks (/v1/basketball/*), behind the server's BASKETBALL_ENABLED flag. */
   basketball: createBasketballClient(authorizedRequest),
@@ -4837,27 +4856,32 @@ export const api = {
   getSimLobbyOptions: () => authorizedRequest<SimLobbyOptions>("/v1/sim/lobbies/options"),
   listSimLobbies: (weekHours = 0) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies${weekHours ? `?week_hours=${weekHours}` : ""}`),
-  getSimLobby: (code: string) => authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`),
+  getSimLobby: (code: string) => lobbyCall<SimLobbyEnvelope>(code, ""),
   createSimLobby: (body: SimLobbyCreateBody) =>
     authorizedRequest<SimLobbyEnvelope>("/v1/sim/lobbies", { method: "POST", jsonBody: body }),
   // `seat` takes an open team of a started friend league as it stands (the team name is the team's own, so none is sent).
-  joinSimLobby: (code: string, teamName: string, seat?: string) =>
-    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/join`, { method: 'POST', jsonBody: seat ? { seat } : { team_name: teamName } }),
+  joinSimLobby: (code: string, teamName: string, seat?: string, birth?: { birth_month: number; birth_year: number } | null) =>
+    lobbyCall<SimLobbyEnvelope>(code, "/join", { method: 'POST', jsonBody: seat ? { seat, ...(birth ?? {}) } : { team_name: teamName, ...(birth ?? {}) } }),
   leaveSimLobby: (code: string) =>
-    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/leave`, { method: "POST", jsonBody: {} }),
+    lobbyCall<SimLobbyEnvelope>(code, "/leave", { method: "POST", jsonBody: {} }),
   startSimLobby: (code: string) =>
-    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/start`, { method: "POST", jsonBody: {} }),
+    lobbyCall<SimLobbyEnvelope>(code, "/start", { method: "POST", jsonBody: {} }),
   enterSimLobby: (code: string) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/enter`, { method: "POST", jsonBody: {} }),
   deleteSimLobby: (code: string) =>
-    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`, { method: "DELETE" }),
+    lobbyCall<SimLobbyEnvelope>(code, "", { method: "DELETE" }),
   // Friend leagues on the shared engine (SIM_FRIEND_SHARED_ENABLED): the host's settings, your own draft list, your lobbies and the public player pool.
+  // Real NFL leagues (REAL_LEAGUES_ENABLED): the options page answers 404 while the flag is off, so the choice never appears.
+  getRealLeagueOptions: () => authorizedRequest<RealOptions>("/v1/sim/real-leagues/options"),
+  createRealLeague: async (body: SimLobbyCreateBody & { birth_month?: number; birth_year?: number }) =>
+    realEnvelope(await authorizedRequest<RealEnvelope>("/v1/sim/real-leagues", { method: "POST", jsonBody: body })),
+  listMyRealLeagues: () => authorizedRequest<RealEnvelope>("/v1/sim/real-leagues/mine"),
   listMySimLobbies: () => authorizedRequest<SimLobbyEnvelope>("/v1/sim/lobbies/mine"),
   editSimLobbySettings: (code: string, body: FriendSettingsEditBody) =>
-    authorizedRequest<FriendEditResponse>(`/v1/sim/lobbies/${encodeURIComponent(code)}/settings`, { method: "POST", jsonBody: body }),
-  getSimLobbyDraftQueue: (code: string) => authorizedRequest<FriendQueueResponse>(`/v1/sim/lobbies/${encodeURIComponent(code)}/draft-queue`),
+    lobbyCall<FriendEditResponse>(code, "/settings", { method: "POST", jsonBody: body }),
+  getSimLobbyDraftQueue: (code: string) => authorizedRequest<FriendQueueResponse>(`${lobbyPath(code)}/draft-queue`),
   putSimLobbyDraftQueue: (code: string, pids: string[]) =>
-    authorizedRequest<FriendQueueResponse>(`/v1/sim/lobbies/${encodeURIComponent(code)}/draft-queue`, { method: "POST", jsonBody: { pids } }),
+    authorizedRequest<FriendQueueResponse>(`${lobbyPath(code)}/draft-queue`, { method: "POST", jsonBody: { pids } }),
   getSimPoolPlayers: (params: { q?: string; pos?: string; scoring?: string; ids?: string[]; page?: number; pageSize?: number }) => {
     const qs = new URLSearchParams({ sort: "adp", page: String(params.page ?? 1), page_size: String(params.pageSize ?? 25), scoring: params.scoring ?? "ppr" });
     if (params.q) qs.set("q", params.q);
@@ -4956,10 +4980,8 @@ export const api = {
   unblockChat: (blockId: number) => authorizedRequest<ChatEnvelope>(`/v1/sim/chat/blocks/${blockId}/remove`, { method: 'POST', jsonBody: {} }),
   // Daily Season (modules/sim/daily_api.py): a 404 means the feature is off; start is safe to repeat (the same game comes back).
   getDaily: () => authorizedRequest<DailyTodayResponse>("/v1/sim/daily"),
-  startDaily: (teamName: string) => authorizedRequest<DailyTodayResponse>("/v1/sim/daily/start", { method: "POST", jsonBody: teamName ? { team_name: teamName } : {} }),
+  startDaily: () => authorizedRequest<DailyTodayResponse>("/v1/sim/daily/start", { method: "POST", jsonBody: {} }),
   getDailyBoard: (which: DailyWhich, page = 1) => authorizedRequest<DailyBoardResponse>(`/v1/sim/daily/leaderboard?which=${which}&page=${page}`),
-  reportDailyName: (dayKey: string, publicId: string, reason: string) =>
-    authorizedRequest<LeagueEnvelope>("/v1/sim/daily/report-name", { method: "POST", jsonBody: { day_key: dayKey, public_id: publicId, reason } }),
   // The Gauntlet (modules/sim/gauntlet_views.py): a 404 means the feature is off, `gauntlet_unavailable` means its tables are missing. Writes are safe to repeat.
   getGauntlet: () => authorizedRequest<GauntletStateResponse>("/v1/sim/gauntlet"),
   enterGauntlet: (teamName: string) => authorizedRequest<GauntletEnterResponse>("/v1/sim/gauntlet/enter", { method: "POST", jsonBody: teamName ? { team_name: teamName } : {} }),
@@ -4978,23 +5000,8 @@ export const api = {
   // `friend_leagues_unavailable` until the feature is on, and the screens then show nothing new.
   getFriendOptions: () => authorizedRequest<FriendOptions>("/v1/sim/friend-leagues/options"),
   getMyFriendLeagues: () => authorizedRequest<FriendEnvelope>("/v1/sim/friend-leagues/mine"),
-  createFriendLeague: (body: FriendCreateBody) => authorizedRequest<FriendEnvelope>("/v1/sim/friend-leagues", { method: "POST", jsonBody: body }),
-  getFriendLeague: (code: string) => authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}`),
   joinFriendLeague: (code: string, body: { team_name?: string; fav_team?: string }) =>
     authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/join`, { method: "POST", jsonBody: body }),
-  leaveFriendLeague: (code: string) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/leave`, { method: "POST", jsonBody: {} }),
-  closeFriendLeague: (code: string) => authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}`, { method: "DELETE" }),
-  removeFriendMember: (code: string, seat: number) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/members/${seat}`, { method: "DELETE" }),
-  practiceFriendLeague: (code: string) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/practice`, { method: "POST", jsonBody: {} }),
-  reportFriendLeague: (code: string, body: FriendReportBody) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/report`, { method: "POST", jsonBody: body }),
-  blockFriendMember: (code: string, seat: number) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/blocks/${seat}`, { method: "POST", jsonBody: {} }),
-  unblockFriendMember: (code: string, seat: number) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/blocks/${seat}`, { method: "DELETE" }),
   // Only the month and year are sent. The server stores the result (13 or older, or not), never the birthday.
   postAgeCheck: (body: { birth_month: number; birth_year: number }) => authorizedRequest<AgeCheckEnvelope>("/v1/sim/age-check", { method: "POST", jsonBody: body }),
   getLearnProgress: () => authorizedRequest<LearnProgressEnvelope>("/v1/sim/learn-progress"),
@@ -5105,6 +5112,13 @@ export const api = {
     return league
       ? simLeagueWrites(authorizedRequest, league).claim(body)
       : authorizedRequest<SimGameTypes.SimWaiverResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/waivers`, { method: "POST", jsonBody: body });
+  },
+  // A real league's free pickup (the player joins now). A solo game and a simulated league never call it.
+  pickupSimPlayer: (gameId: string, body: { add: string; drop: string | null; start_slot: SimGameTypes.SimSlot | null }) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? simLeagueWrites(authorizedRequest, league).pickup(body)
+      : Promise.resolve<SimGameTypes.SimWaiverResponse>({ ok: true, reason: "not_available", message: "Free pickups are only in real NFL leagues.", is_premium: true, upsell: null, preview: null });
   },
   cancelSimWaiver: (gameId: string, claimId: string) => {
     const league = simLeagueIdOf(gameId);
@@ -5590,9 +5604,9 @@ export const api = {
     authorizedPost<PushMutationResponse>('/v1/push/unregister', {
       expo_push_token: expoPushToken,
     }),
-  getCommunityPreferences: () => authorizedFetch<CommunityPreferencesResponse>('/v1/community/preferences'),
+  getCommunityPreferences: () => authorizedFetch<CommunityPreferencesResponse>('/v1/community/preferences').then(requireSettingsOk),
   updateCommunityPreferences: (optedOut: boolean) =>
-    authorizedPost<CommunityPreferencesResponse>('/v1/community/preferences', { opted_out: optedOut }),
+    authorizedPost<CommunityPreferencesResponse>('/v1/community/preferences', { opted_out: optedOut }).then(requireSettingsOk),
   /** Same endpoint as web-next's api.removeSavedLeague. Works for any saved
    * league regardless of plan (not Pro-gated, unlike Portfolio). */
   removeSavedLeague: (leagueId: string) =>
@@ -5609,9 +5623,9 @@ export const api = {
       sleeper_username: sleeperUsername,
     }),
   sendTestPush: () => authorizedPost<PushMutationResponse>('/v1/push/test', {}),
-  getPushPreferences: () => authorizedFetch<PushPreferencesResponse>('/v1/push/preferences'),
+  getPushPreferences: () => authorizedFetch<PushPreferencesResponse>('/v1/push/preferences').then(requireSettingsOk),
   updatePushPreference: (category: PushCategory, enabled: boolean) =>
-    authorizedPost<PushPreferencesResponse>('/v1/push/preferences', { category, enabled }),
+    authorizedPost<PushPreferencesResponse>('/v1/push/preferences', { category, enabled }).then(requireSettingsOk),
   getNotificationPreferences: () =>
     authorizedFetch<NotificationPreferencesResponse>('/v1/notifications/preferences'),
   updateNotificationPreferences: (patch: NotificationPrefsPatch) =>
@@ -5623,7 +5637,7 @@ export const api = {
   /** Set by the onboarding carousel's last step, same call as web-next's
    * OnboardingCarousel (`api.setExperienceLevel`). */
   setExperienceLevel: (level: ExperienceLevelValue) =>
-    authorizedPost<DevicePreferencesResponse>('/v1/preferences', { experience_level: level }),
+    authorizedPost<DevicePreferencesResponse>('/v1/preferences', { experience_level: level }).then(requireSettingsOk),
   updateDevicePreferences: (body: {
     uiDensity?: UiDensityValue;
     themeMode?: ThemeModeValue;
@@ -5782,7 +5796,11 @@ export const api = {
     ),
   getPendingTradeOutcomes: () => authorizedFetch<PendingTradeOutcomesResponse>('/v1/trade-outcomes/pending'),
   getCommunityTrades: () =>
-    authorizedFetch<CommunityTradesResponse>('/v1/community/trades').then((r) => normalizeCommunityTrades(r) as unknown as CommunityTradesResponse),
+    authorizedFetch<CommunityTradesResponse>('/v1/community/trades').then((r) => {
+      // "unavailable" = the feed could not be read safely (the opt-out list or the player directory): Try again, never "no trades yet".
+      if (r && r.ok === false) throw new ApiError(503, "We couldn't load the Community feed. Try again in a moment.", 'community_unavailable');
+      return normalizeCommunityTrades(r) as unknown as CommunityTradesResponse;
+    }),
   reactToCommunityTrade: (outcomeId: string, emoji: string, action: 'add' | 'remove') =>
     authorizedPost<{ ok: boolean; reason: string }>(`/v1/community/trades/${encodeURIComponent(outcomeId)}/react`, { emoji, action }),
   getSharedCommunityTrades: (limit = 30) =>

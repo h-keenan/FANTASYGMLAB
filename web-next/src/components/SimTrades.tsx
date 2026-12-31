@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskGrid } from "@/components/ui/DeskColumns";
 import { useCallback, useState } from "react";
 
 import { Button } from "@/components/Button";
@@ -522,11 +523,11 @@ export function SimLeagueTradesPeople({ id }: { id: string }) {
     TRADES_LOAD_ERROR,
     id,
   );
-  if (res.state === "off") return <main className="page-shell"><EmptyState title="Trades are not open yet" subtitle="Trades between managers will show up here." centered /></main>;
-  if (res.state === "loading") return <main className="page-shell page-shell-desk flex flex-col gap-4"><SkeletonCard lines={4} /><SkeletonCard lines={3} /></main>;
-  if (res.state === "error" || !res.data) return <main className="page-shell"><ErrorState compact message={res.error || TRADES_LOAD_ERROR} onRetry={res.reload} /></main>;
+  if (res.state === "off") return <main className="page-shell page-shell-desk"><EmptyState title="Trades are not open yet" subtitle="Trades between managers will show up here." centered /></main>;
+  if (res.state === "loading") return <main className="page-shell page-shell-desk flex flex-col gap-4"><DeskGrid className="gap-4"><SkeletonCard lines={4} /><SkeletonCard lines={3} /></DeskGrid></main>;
+  if (res.state === "error" || !res.data) return <main className="page-shell page-shell-desk"><ErrorState compact message={res.error || TRADES_LOAD_ERROR} onRetry={res.reload} /></main>;
   const blocked = tradesBlocked(res.data);
-  if (blocked) return <main className="page-shell"><EmptyState title={blocked.title} subtitle={blocked.subtitle} centered /></main>;
+  if (blocked) return <main className="page-shell page-shell-desk"><EmptyState title={blocked.title} subtitle={blocked.subtitle} centered /></main>;
   return (
     <main className="page-shell page-shell-desk flex flex-col gap-4">
       {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}

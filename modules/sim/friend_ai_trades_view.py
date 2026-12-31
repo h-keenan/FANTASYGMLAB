@@ -21,7 +21,7 @@ from modules.sim import game_view as view
 from modules.sim import game_home as home
 from modules.sim import league_core as core
 from modules.sim import league_game_view as gview
-from modules.sim import league_views
+from modules.sim import league_views, real_locks
 from modules.sim.game_ai import offer_message
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_need import position_report
@@ -43,7 +43,7 @@ def _gate(leagues: LeagueStore, league_id: str, user_id: str, now: datetime):
     ctx, me, err = ft.gate(leagues, league_id, user_id)
     if err:
         return None, None, err
-    if not gview.is_supported(ctx.league):
+    if not gview.is_supported(ctx.league) or real_locks.is_real(ctx.league):  # a real NFL league keeps its trades to people
         return None, None, ft.say("ai_trades_not_available")
     ft.settle(ctx, now, apply=False)
     return ctx, me, None

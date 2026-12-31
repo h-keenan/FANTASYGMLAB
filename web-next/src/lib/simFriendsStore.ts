@@ -17,6 +17,7 @@ import {
   type FriendFound,
   type FriendsEnvelope,
   type FriendListRow,
+  type FriendLeagueInvite,
   type FriendPerson,
   type FriendSendResponse,
   type FriendSuggestionsResponse,
@@ -33,6 +34,8 @@ export interface FriendsCalls {
   send: (username: string, commandId: string) => Promise<FriendSendResponse>;
   accept: (username: string) => Promise<FriendSendResponse>;
   decline: (username: string) => Promise<FriendsEnvelope>;
+  /** Turn a league invite down by its code. Quiet: the inviter is not told. */
+  declineInvite: (code: string) => Promise<FriendsEnvelope>;
   cancel: (username: string) => Promise<FriendsEnvelope>;
   remove: (username: string) => Promise<FriendsEnvelope>;
   block: (username: string) => Promise<FriendsEnvelope>;
@@ -288,6 +291,13 @@ export function createFriendsStore(calls: FriendsCalls, ids = createCommandIds()
         `decline:${person.username.toLowerCase()}`,
         () => patch((d) => ({ ...d, requests_in: dropName(d.requests_in, person.username), badge: Math.max(0, d.badge - 1) })),
         () => calls.decline(person.username),
+      ),
+
+    declineInvite: (invite: FriendLeagueInvite) =>
+      act(
+        `decline-invite:${invite.league.code}`,
+        () => patch((d) => ({ ...d, league_invites: d.league_invites.filter((i) => i.league.code !== invite.league.code), badge: Math.max(0, d.badge - 1) })),
+        () => calls.declineInvite(invite.league.code),
       ),
 
     cancel: (person: FriendPerson) =>

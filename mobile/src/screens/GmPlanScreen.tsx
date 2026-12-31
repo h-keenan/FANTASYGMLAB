@@ -582,11 +582,13 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                       </View>
                     ) : null}
                     <DashboardStatRow
+                      topic="plan"
                       dense
                       items={headerChips.map((c) => ({ label: c.label, icon: HEADER_ICON[c.key], value: c.value, note: c.note }))}
                     />
                     {statTiles.length > 0 ? (
                       <DashboardStatRow
+                        topic="plan"
                         dense
                         items={statTiles.map((t) => ({ label: t.label, icon: TILE_ICON[t.key], value: t.value, note: t.note }))}
                       />
@@ -724,7 +726,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
 
             {roster.length > 0 ? (
               <View style={styles.coreSection} testID="gm-plan-core">
-                <SectionTitle right={<AppText style={styles.coreCount}>{coreCountLabel(protectedRows.length, roster.length)}</AppText>}>
+                <SectionTitle icon="core" topic="plan" right={<AppText style={styles.coreCount}>{coreCountLabel(protectedRows.length, roster.length)}</AppText>}>
                   {GM_PLAN_VIEW_COPY.protectedCore}
                 </SectionTitle>
                 {protectedRows.length > 0 ? (

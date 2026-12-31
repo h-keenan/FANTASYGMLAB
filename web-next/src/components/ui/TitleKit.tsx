@@ -1,3 +1,7 @@
+import { TabGlyph } from "@/components/TabGlyph";
+import { topicVar } from "@/lib/destinationAccent";
+import type { TabIconName } from "@/lib/tabIcons";
+import { TILE_GLYPH, type Topic } from "@/lib/topicColors";
 import type { ReactNode } from "react";
 
 import { PRIMITIVE_TEST_IDS } from "@/lib/uiPrimitives";
@@ -23,16 +27,21 @@ export function LargeTitle({ children, id }: { children: ReactNode; id?: string 
  * Sentence-case section heading with an optional right slot (a count, a link). The older SectionHeading stays for
  * pages not yet migrated; this is the default for new and restyled pages.
  */
-export function SectionTitle({ children, right, id, style }: { children: ReactNode; right?: ReactNode; id?: string; style?: React.CSSProperties }) {
+export function SectionTitle({ children, right, id, style, icon, topic }: { children: ReactNode; right?: ReactNode; id?: string; style?: React.CSSProperties; /** A registry glyph before the title, in the topic colour. Only for a title that stands alone or heads a card; never beside a player photo. */ icon?: TabIconName; /** The page topic (lib/topicColors.ts) that colours `icon`. */ topic?: Topic }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <h2
         id={id}
         data-testid={PRIMITIVE_TEST_IDS.sectionTitle}
-        className="min-w-0 font-bold"
+        className={icon ? "flex min-w-0 items-center gap-2 font-bold" : "min-w-0 font-bold"}
         style={{ fontSize: "var(--text-title)", lineHeight: "var(--text-title--line-height)", letterSpacing: "-0.01em", color: "var(--color-text-primary)", ...style }}
       >
-        {children}
+        {icon ? (
+          <span aria-hidden="true" className="inline-flex shrink-0" style={{ color: topicVar(topic ?? "today") }}>
+            <TabGlyph name={icon} size={TILE_GLYPH} />
+          </span>
+        ) : null}
+        {icon ? <span className="min-w-0">{children}</span> : children}
       </h2>
       {right ? <div className="shrink-0">{right}</div> : null}
     </div>

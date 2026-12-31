@@ -104,7 +104,7 @@ export function ReviewCardView({ card }: { card: ReviewCard }) {
   );
 }
 
-/** The stats as recap cards: three label/value rows per card (7b V2), every stat kept, a player chip under its row. */
+/** The stats as recap cards (the section heading above already names them, so a card has no kicker of its own): three label/value rows per card (7b V2), every stat kept, a player chip under its row. */
 function ReviewStatCards({ section }: { section: Extract<ReviewSection, { kind: "stats" }> }) {
   const groups: ReviewStat[][] = [];
   for (let i = 0; i < section.items.length; i += RECAP_CARD_ROWS) groups.push(section.items.slice(i, i + RECAP_CARD_ROWS));
@@ -113,7 +113,7 @@ function ReviewStatCards({ section }: { section: Extract<ReviewSection, { kind: 
       {groups.map((group, g) => {
         const rows = group.map((s, i) => ({ key: `${g}-${i}`, label: s.label, value: s.value, sub: s.sub ?? null, tone: s.tone }));
         const extras = Object.fromEntries(group.map((s, i) => [`${g}-${i}`, s.player ? <SimPlayerChip key={i} player={s.player} size={28} /> : null]));
-        return <RecapCard key={g} model={recapCardModel({ kicker: g === 0 ? section.title : `${section.title} (${g + 1})`, rows })} extras={extras} testId="review-stat" />;
+        return <RecapCard key={g} model={recapCardModel({ kicker: "", rows })} extras={extras} testId="review-stat" />;
       })}
     </div>
   );
