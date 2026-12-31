@@ -40,6 +40,8 @@ const apiMock = vi.hoisted(() => ({
   getLeagueHome: vi.fn(),
   getLeagueRank: vi.fn(),
   getGauntlet: vi.fn(),
+  getFriendsCount: vi.fn(),
+  getFriendInviteSheet: vi.fn(),
   leaveLeague: vi.fn(),
   sendLeagueCommand: vi.fn(),
 }));
@@ -151,6 +153,34 @@ describe("create a friend lobby", () => {
     fireEvent.change(await screen.findByPlaceholderText("Sunday Scaries"), { target: { value: "X" } });
     fireEvent.click(screen.getByRole("button", { name: "Create league" }));
     expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+});
+
+describe("a lobby before the start: Invite friends", () => {
+  it("friends on: Invite friends is the button and its sheet has Share a link instead; the share link stays one tap away", async () => {
+    apiMock.getFriendsCount.mockResolvedValue({ ok: true, reason: "", count: 0, requests: 0, league_invites: 0 });
+    apiMock.getFriendInviteSheet.mockResolvedValue({ ok: true, reason: "", lobby: { name: "Sunday Scaries", code: "K7QX2M", seats_total: 12, seats_filled: 3, seats_open: 9 }, friends: [{ username: "foxden", crest_seed: "s", state: "can_invite", sub: "Played 3 seasons with you" }] });
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    const invite = await screen.findByRole("button", { name: "Invite friends" });
+    expect(screen.queryByRole("button", { name: "Share link" })).toBeNull();
+    fireEvent.click(invite);
+    const sheet = await screen.findByTestId("invite-sheet");
+    expect(await within(sheet).findByRole("button", { name: "@foxden, not picked" })).toBeInTheDocument();
+    expect(apiMock.getFriendInviteSheet).toHaveBeenCalledWith("K7QX2M");
+    expect(within(sheet).getByRole("button", { name: "Share a link instead" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a 404", () => apiMock.getFriendsCount.mockRejectedValue(Object.assign(new Error("x"), { status: 404 }))],
+    ["friends_unavailable", () => apiMock.getFriendsCount.mockResolvedValue({ ok: false, reason: "friends_unavailable" })],
+  ])("friends off (%s): no Invite friends button and no sheet, the lobby keeps its Share link", async (_name, arrange) => {
+    arrange();
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    expect(await screen.findByRole("button", { name: "Share link" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Invite friends" })).toBeNull();
+    expect(apiMock.getFriendInviteSheet).not.toHaveBeenCalled();
   });
 });
 

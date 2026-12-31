@@ -21,6 +21,8 @@ import GuessThePlayerPrompt from '../components/GuessThePlayerPrompt';
 import GuessThePlayerNameMatchPrompt from '../components/GuessThePlayerNameMatchPrompt';
 import { navigationRef } from './navigationRef';
 import { isFriendCreateUrl, joinCodeFromUrl } from '../lib/friendLeagues';
+import { friendTokenFromUrl } from '../lib/simFriends';
+import { peekPendingFriendAdd, takePendingFriendAdd } from '../lib/pendingFriendAdd';
 import { peekPendingJoin } from '../lib/pendingJoin';
 
 import { useAuth } from '../context/AuthContext';
@@ -196,6 +198,8 @@ export type RootStackParamList = {
   FriendLeagueInvite: { code: string };
   FriendLeagueHome: { code: string };
   FriendInvite: { code: string };
+  Friends: undefined;
+  FriendAdd: { token: string };
   Lesson: { lessonKey: string; code?: string };
   // Founder-only (server enforces founder_ops; the screen also bounces non-founders).
   FounderAnalytics: undefined;
@@ -299,11 +303,13 @@ export default function RootNavigator() {
   }, [pendingTryTab, loading, session, onboardingComplete]);
   // Friends leagues: fantasygmlab://join/CODE (or the https link) opens the invite view, fantasygmlab://friends/new opens make-a-league.
   // The invite screen is in both stacks, so a signed-out friend sees the league first. A guest sign-in mid-join resumes it here.
-  const [pendingFriend, setPendingFriend] = useState<{ kind: 'create' } | { kind: 'join'; code: string } | null>(null);
+  const [pendingFriend, setPendingFriend] = useState<{ kind: 'create' } | { kind: 'join'; code: string } | { kind: 'add'; token: string } | null>(null);
   useEffect(() => {
     const take = (url: string | null) => {
       const code = joinCodeFromUrl(url);
-      if (code) setPendingFriend({ kind: 'join', code });
+      const addToken = friendTokenFromUrl(url);
+      if (addToken) setPendingFriend({ kind: 'add', token: addToken });
+      else if (code) setPendingFriend({ kind: 'join', code });
       else if (isFriendCreateUrl(url)) setPendingFriend({ kind: 'create' });
     };
     Linking.getInitialURL().then(take).catch(() => {});
@@ -314,6 +320,12 @@ export default function RootNavigator() {
     if (!session) return;
     const resumed = peekPendingJoin();
     if (resumed) setPendingFriend({ kind: 'join', code: resumed.code });
+    // A friend link opened while signed out resumes after sign-in (memory only, taken once).
+    const resumedAdd = peekPendingFriendAdd();
+    if (resumedAdd) {
+      takePendingFriendAdd();
+      setPendingFriend({ kind: 'add', token: resumedAdd });
+    }
   }, [session]);
   useEffect(() => {
     if (!pendingFriend || loading) return;
@@ -323,6 +335,7 @@ export default function RootNavigator() {
       clearInterval(id);
       setPendingFriend(null);
       if (pendingFriend.kind === 'join') navigationRef.navigate('FriendInvite', { code: pendingFriend.code });
+      else if (pendingFriend.kind === 'add') navigationRef.navigate('FriendAdd', { token: pendingFriend.token });
       else navigationRef.navigate('FriendLeagueCreate');
     }, 100);
     return () => clearInterval(id);
@@ -529,6 +542,22 @@ export default function RootNavigator() {
             options={{
               headerShown: true,
               title: 'League invite',
+              headerBackButtonDisplayMode: 'minimal',
+              headerTransparent: true,
+              headerStyle: { backgroundColor: 'transparent' },
+              headerBackground: () => <HeaderBackdrop />,
+              headerTintColor: colors.textPrimary,
+              headerShadowVisible: false,
+              headerTitleAlign: 'center',
+            }}
+          />
+          {/* The same for a friend link: they see who it is first, then sign in and the add resumes. */}
+          <AuthStack.Screen
+            name="FriendAdd"
+            component={SCREEN_COMPONENTS.FriendAdd}
+            options={{
+              headerShown: true,
+              title: 'Add a friend',
               headerBackButtonDisplayMode: 'minimal',
               headerTransparent: true,
               headerStyle: { backgroundColor: 'transparent' },

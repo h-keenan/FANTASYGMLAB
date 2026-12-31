@@ -43,7 +43,7 @@ def _fresh():
     game_api.clear_pool_cache()
 
 
-def make_app(*, friend=True, pro=("host", "pro2"), lobby_backend=None, league_backend=None):
+def make_app(*, friend=True, ranked=False, pro=("host", "pro2"), lobby_backend=None, league_backend=None):
     env = SimpleNamespace(lobby=lobby_backend or lobby.InMemoryLobbyBackend(), league=league_backend or InMemoryLeagueBackend(),
                           games=InMemoryBackend(), clock=[T0], friend=[friend])
 
@@ -56,7 +56,7 @@ def make_app(*, friend=True, pro=("host", "pro2"), lobby_backend=None, league_ba
     sim_api.mount(app, sim_api.SimApiDeps(
         require_user=require_user, is_pro=lambda u: u["id"] in pro, sleeper_username=lambda u: "", backend_for=lambda u: env.games,
         lobby_backend=lambda: env.lobby, league_backend=lambda: env.league, inputs=PoolInputs(), league_now=lambda: env.clock[0],
-        friend_shared_enabled=lambda: env.friend[0], leagues_enabled=lambda: False,
+        friend_shared_enabled=lambda: env.friend[0], leagues_enabled=lambda: ranked,
     ), environ={"SIM_ENABLED": "1"})
     env.client = TestClient(app)
     env.store = LeagueStore(env.league)
@@ -755,6 +755,15 @@ def test_missing_or_down_storage_answers_plainly_and_flips_nothing():
     assert not env.lobby.tables["sim_lobbies"][0].get("started_at")
     down = make_app(lobby_backend=lobby.InMemoryLobbyBackend(fail=True))
     assert create(down)["reason"] == "sim_storage_unavailable"
+
+
+def test_with_only_friends_leagues_on_nothing_of_ranked_is_offered():
+    env, _code, lid = started()
+    for path in ("options", "rank", "leaderboard"):
+        assert env.client.get(f"/v1/sim/leagues/{path}", headers=hdr("ann")).status_code == 404, path
+    assert env.client.get("/v1/sim/leagues", headers=hdr("ann")).json() == {"ok": True, "reason": "", "leagues": [], "ranked_open": False}
+    mine = env.client.get("/v1/sim/leagues/mine", headers=hdr("ann")).json()
+    assert [row["id"] for row in mine["leagues"]] == [lid]
 
 
 def test_the_worker_with_only_the_friend_flag_does_not_open_a_ranked_league():

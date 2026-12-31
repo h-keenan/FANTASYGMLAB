@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 from typing import Any, Mapping
 
+from modules.sim import draft_config
 from modules.sim.game_types import GameSettings, TEAM_COUNTS, playoff_rounds
 from modules.sim.game_wire import BUDGETS as WAIVER_BUDGETS, DEFAULT_BUDGET as DEFAULT_WAIVER_BUDGET, MODES as WAIVER_MODES
 
@@ -87,6 +88,9 @@ def stored(row: Mapping[str, Any]) -> dict[str, Any]:
     waiver = waiver_of(row)
     if waiver["mode"] != "worst":  # only a league that chose a waiver rule carries one
         out["waiver"] = {k: v for k, v in waiver.items() if v is not None}
+    live = draft_config.stored_of(row)
+    if live is not None:  # only a league whose commissioner chose a live draft carries one (modules/sim/draft_config.py)
+        out["draft"] = live
     return out
 
 

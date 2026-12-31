@@ -68,6 +68,23 @@ describe("ranked leagues home", () => {
     expect(screen.getByText(/Day 9 of 17/)).toBeInTheDocument();
   });
 
+  it("promises no ranked sign-up and no rank while Ranked is switched off, and still lists your friends leagues", async () => {
+    apiMock.getLeagueRank.mockClear();
+    apiMock.listMyLeagues.mockResolvedValue({ ok: true, reason: "", leagues: [leagueSummary({ id: "f", name: "Sunday crew", kind: "friends", status: "playing", is_member: true, team_name: "Mine" })] });
+    apiMock.listOpenLeagues.mockResolvedValue({ ok: true, reason: "", leagues: [], ranked_open: false });
+    const { unmount } = render(<SimLeaguesHome />);
+    expect(await screen.findByText("Sunday crew")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Your leagues" })).toBeInTheDocument();
+    expect(screen.queryByText(/ranked|Monday/i)).toBeNull();
+    expect(apiMock.getLeagueRank).not.toHaveBeenCalled();
+    unmount();
+    apiMock.listMyLeagues.mockResolvedValue(emptyList);
+    render(<SimLeaguesHome />);
+    expect(await screen.findByText("You're not in a league")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Play with friends" })).toHaveAttribute("href", "/sim-lobby");
+    expect(screen.queryByText(/ranked|Monday/i)).toBeNull();
+  });
+
   it("shows no error and reads nothing more when the feature is off (404)", async () => {
     apiMock.listMyLeagues.mockRejectedValue({ status: 404, message: "Not Found" });
     apiMock.listOpenLeagues.mockRejectedValue({ status: 404, message: "Not Found" });

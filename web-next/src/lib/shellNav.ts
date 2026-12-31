@@ -108,6 +108,7 @@ const OUTSIDE_SEGMENT_TAB: Record<string, string> = {
   "sim-lobby": "sim",
   "sim-daily": "sim",
   "sim-gauntlet": "sim",
+  friends: "sim",
   news: "news",
 };
 
@@ -145,6 +146,8 @@ function simParent(parts: string[]): { label: string; href: string } | null {
   if (root === "sim-daily") return { label: TERMS.fantasySim, href: "/gm-game" };
   if (root === "sim-gauntlet" && id === "night") return { label: "The Gauntlet", href: "/sim-gauntlet" };
   if (root === "sim-gauntlet") return { label: TERMS.fantasySim, href: "/gm-game" };
+  if (root === "friends" && id === "add") return { label: "Friends", href: "/friends" };
+  if (root === "friends" && !id) return { label: TERMS.fantasySim, href: "/gm-game" };
   if (root !== "sim-leagues" && root !== "sim-lobby") return null;
   if (!id) return { label: TERMS.fantasySim, href: "/gm-game" };
   if (root === "sim-leagues" && id === "profile" && sub) return { label: "Leaderboard", href: "/sim-leagues/leaderboard" };

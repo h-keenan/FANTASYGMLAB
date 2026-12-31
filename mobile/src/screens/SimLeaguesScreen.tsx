@@ -6,5 +6,5 @@ import { SimLeaguesHomeView } from '../components/SimLeagueViews';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 export default function SimLeaguesScreen({ navigation }: NativeStackScreenProps<RootStackParamList, 'SimLeagues'>) {
-  return <SimLeaguesHomeView onOpen={(id) => navigation.navigate('SimLeagueDetail', { id })} onLeaderboard={() => navigation.navigate('SimLeaderboard')} gauntletSlot={<SimGauntletCard onOpen={() => navigation.navigate('SimGauntlet')} />} />;
+  return <SimLeaguesHomeView onOpen={(id) => navigation.navigate('SimLeagueDetail', { id })} onLeaderboard={() => navigation.navigate('SimLeaderboard')} onFriends={() => navigation.navigate('SimLobby')} gauntletSlot={<SimGauntletCard onOpen={() => navigation.navigate('SimGauntlet')} />} />;
 }

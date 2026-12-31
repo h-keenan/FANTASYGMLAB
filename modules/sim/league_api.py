@@ -12,12 +12,14 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi.responses import JSONResponse
 
 from modules.sim import friend_commissioner as commissioner
 from modules.sim import friend_league
 from modules.sim import friend_trades as trades
 from modules.sim import friend_trades_view as trades_view
 from modules.sim import card_styles, gauntlet_rules, gauntlet_views
+from modules.sim import draft_config, live_draft, live_draft_view
 from modules.sim import league_chat
 from modules.sim import league_core as core
 from modules.sim import league_reactions
@@ -40,9 +42,18 @@ def add_league_routes(
     router: APIRouter, *, require_user: Callable[..., dict[str, Any]], backend_factory: Callable[[], Any] | None = None,
     now: Callable[[], datetime] = _now, friend_enabled: Callable[[], bool] | None = None, lobby_backend_factory: Callable[[], Any] | None = None,
     gauntlet_enabled: Callable[[], bool] | None = None, is_pro: Callable[[dict[str, Any]], bool] | None = None,
+    ranked_enabled: Callable[[], bool] | None = None,
 ) -> None:
     friend_on = friend_enabled or friend_league.enabled
     gauntlet_on = gauntlet_enabled or gauntlet_rules.enabled
+    ranked_on = ranked_enabled or core.leagues_enabled
+
+    def only_ranked() -> None:
+        """These routes are also mounted for friends leagues alone. What belongs to Ranked then does not exist, so no page offers it."""
+
+        if not ranked_on():
+            raise HTTPException(status_code=404, detail="Not Found")
+
     def store() -> LeagueStore:
         if backend_factory is None:
             raise SimStoreError(NOT_READY)
@@ -87,6 +98,7 @@ def add_league_routes(
     @router.get("/leagues/options")
     @guarded
     def league_options(user: dict[str, Any] = Depends(require_user)):
+        only_ranked()
         return core.reply(season_days=core.SEASON_DAYS, cadence_hours=core.CADENCE_HOURS, teams=core.TEAMS,
                           game_time_utc=f"{core.GAME_HOUR_UTC:02d}:00", commands_close_minutes=core.CUTOFF_MINUTES,
                           team_name_max=core.TEAM_NAME_MAX, report_reasons=list(core.REPORT_REASONS), free=True)
@@ -102,6 +114,8 @@ def add_league_routes(
     @router.get("/leagues")
     @guarded
     def open_leagues(user: dict[str, Any] = Depends(require_user)):
+        if not ranked_on():
+            return core.reply(leagues=[], ranked_open=False)  # the page then lists your leagues and promises no Monday sign-up
         uid, s = uid_of(user), store()
         rows = s.open_ranked()
         mem = s.members([str(r["id"]) for r in rows])
@@ -110,6 +124,7 @@ def add_league_routes(
     @router.get("/leagues/rank")
     @guarded
     def my_rank(user: dict[str, Any] = Depends(require_user)):
+        only_ranked()
         return core.reply(**results.my_rank(store(), uid_of(user), now()))
 
     # Card styles (modules/sim/card_styles.py): 404 unless SIM_CARD_STYLES_ENABLED. A missing table answers a plain "not available" (the
@@ -136,6 +151,7 @@ def add_league_routes(
     @router.get("/leagues/leaderboard")
     @guarded
     def leaderboard(scope: str = "season", page: int = 1, page_size: int = 25, user: dict[str, Any] = Depends(require_user)):
+        only_ranked()
         return core.reply(**results.leaderboard(store(), uid_of(user), scope, page, page_size, now()))
 
     @router.get("/leagues/profile/{public_id}")
@@ -148,6 +164,87 @@ def add_league_routes(
     @guarded
     def report_profile_name(public_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
         return results.report_profile_name(store(), uid_of(user), public_id, str(body.get("reason") or ""), now())
+
+    # ---------------------------------------------------------------- the live draft room
+    # Friend leagues and real leagues whose commissioner chose a live draft (modules/sim/live_draft.py). A ranked league, or a friend league with an
+    # automatic draft, answers ``league_not_found`` / ``draft_not_available``. Same answer shape as every route here: 200 with ``{ok, reason, message?}``,
+    # 422 for a malformed body, 429 when a person is over the rate limit. Every pick takes a ``command_id``.
+    clock_s = lambda: now().timestamp()  # noqa: E731 - the league clock, so a test's fake clock moves the window
+    reads, writes = live_draft.Limiter(*live_draft.READ_LIMIT, clock=clock_s), live_draft.Limiter(*live_draft.WRITE_LIMIT, clock=clock_s)
+
+    def draft_call(league_id: str, user: dict[str, Any], call: Callable[[LeagueStore], dict[str, Any]], *, write: bool = False):
+        if not friend_on():
+            return commissioner.say("friend_leagues_unavailable")
+        uid = uid_of(user)
+        if not (writes if write else reads).allow(uid):
+            return JSONResponse(status_code=429, content=live_draft.say("rate_limited"))
+        s = store()
+        row = s.get(league_id)
+        if row is not None and row.get("real_season") is not None and not real_week.real_enabled():
+            return live_draft.say("league_not_found")
+        return call(s)
+
+    @router.get("/leagues/draft/options")
+    @guarded
+    def draft_options(user: dict[str, Any] = Depends(require_user)):
+        if not friend_on():
+            return commissioner.say("friend_leagues_unavailable")
+        return core.reply(**draft_config.options())
+
+    @router.get("/leagues/{league_id}/draft")
+    @guarded
+    def draft_room(league_id: str, q: str = "", pos: str = "", page: int = 1, page_size: int = 25, user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft_view.room(s, league_id, uid_of(user), now(), q=q, pos=pos, page=page, page_size=page_size))
+
+    @router.get("/leagues/{league_id}/draft/poll")
+    @guarded
+    def draft_poll(league_id: str, since: int | None = None, have: int | None = None, user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft_view.poll(s, league_id, uid_of(user), since, now(), have))
+
+    @router.post("/leagues/{league_id}/draft/pick")
+    @guarded
+    def draft_pick(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft.pick(s, league_id, uid_of(user), body, now()), write=True)
+
+    @router.post("/leagues/{league_id}/draft/queue")
+    @guarded
+    def draft_queue(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft.queue(s, league_id, uid_of(user), body, now()), write=True)
+
+    @router.post("/leagues/{league_id}/draft/auto")
+    @guarded
+    def draft_auto(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft.set_auto(s, league_id, uid_of(user), body, now()), write=True)
+
+    @router.post("/leagues/{league_id}/draft/settings")
+    @guarded
+    def draft_settings(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft.settings(s, league_id, uid_of(user), body, now()), write=True)
+
+    @router.post("/leagues/{league_id}/draft/pause")
+    @guarded
+    def draft_pause(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft.pause(s, league_id, uid_of(user), now()), write=True)
+
+    @router.post("/leagues/{league_id}/draft/resume")
+    @guarded
+    def draft_resume(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft.resume(s, league_id, uid_of(user), now()), write=True)
+
+    @router.post("/leagues/{league_id}/draft/undo")
+    @guarded
+    def draft_undo(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft.undo(s, league_id, uid_of(user), now()), write=True)
+
+    @router.post("/leagues/{league_id}/draft/add-time")
+    @guarded
+    def draft_add_time(league_id: str, body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft.add_time(s, league_id, uid_of(user), body or {}, now()), write=True)
+
+    @router.post("/leagues/{league_id}/draft/start")
+    @guarded
+    def draft_start(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft.start_now(s, league_id, uid_of(user), now()), write=True)
 
     @router.post("/leagues/{league_id}/join")
     @guarded
@@ -180,6 +277,8 @@ def add_league_routes(
             return core.reply("league_not_found")
         if row["status"] in ("open", "cancelled"):
             extras = {"friend": friend_league.league_extras(row, members, uid, s)} if private else {}
+            if private and draft_config.is_live(row):  # a live draft room: where it is and when it starts (the room itself is /draft); other answers are unchanged
+                extras["draft"] = {**draft_config.view(row), "room": f"/v1/sim/leagues/{league_id}/draft"}
             lobby = views.lobby(row, members, uid)
             usernames.attach_league(s, uid, members, lobby, teams=int(row["teams"]), friend=extras.get("friend"))  # only with USERNAMES_ENABLED
             return core.reply(league=views.summary(row, members, uid), lobby=lobby, **extras)
