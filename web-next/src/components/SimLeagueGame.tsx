@@ -9,6 +9,7 @@ import { SimOpenersProvider, SimNotice, SimRowAccordion, type SimCtx } from "@/c
 import { SimHomeTab } from "@/components/SimGameHome";
 import { SimBlockToggle, SimFinalView, SimLeagueTab, SimLeagueTradesPeople, SimPickSheet, SimPlayerSheet, SimPlayersTab, SimTeamSheet, SimTeamTab, SimTradesTab } from "@/components/simLazy";
 import { SimLeagueRecapEntry } from "@/components/SimLeagueRecap";
+import { SimRealWeekNote } from "@/components/SimRealWeek";
 import { useNow } from "@/components/SimLeagueHooks";
 import { SkeletonCard } from "@/components/Skeleton";
 import { Button, ButtonLink } from "@/components/Button";
@@ -176,6 +177,7 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, s
       <SimOpenersProvider ctx={ctx}>
         <div className="flex flex-col gap-3" data-testid="league-game">
           <SimLeagueClock caps={caps} />
+          <SimRealWeekNote caps={caps} />
           {screen === "season" ? null : <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} />}
           <SimNotice message={notice?.message ?? ""} tone={notice?.tone} onDismiss={() => setNotice(null)} />
           {aside}
@@ -188,7 +190,7 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, s
           {screen === "players" ? (
             <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={(player) => onTradeWith({ partner: player.owner?.team_id ?? undefined, get: player.id })} />
           ) : null}
-          {screen === "trades" ? <SimTradesTab ctx={ctx} seed={seed} onSeedUsed={onSeedUsed ?? (() => undefined)} /> : null}
+          {screen === "trades" ? (caps.real ? <SimLeagueTradesPeople id={id} /> : <SimTradesTab ctx={ctx} seed={seed} onSeedUsed={onSeedUsed ?? (() => undefined)} />) : null}
         </div>
         {sheetPlayer ? (
           <SimPlayerSheet

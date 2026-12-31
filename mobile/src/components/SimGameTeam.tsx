@@ -445,6 +445,21 @@ export function ClaimSheet({
   const base = simClaimPayload({ add: player, drop: roster.find((p) => p.id === dropId) ?? null, startSlot: (slot || null) as SimSlot | null });
   const payload = base && bidding && bid !== null ? { ...base, bid } : base;
 
+  // A real NFL league with free pickups on: the player can join right now instead of waiting for Wednesday's run (his game must not have started).
+  const canPickup = Boolean(ctx.caps.real && ctx.caps.pickups && (player as { locked?: boolean }).locked !== true && !bidding);
+  async function pickup() {
+    if (!base) return;
+    setBusy(true);
+    const body = await ctx.call(() => api.pickupSimPlayer(ctx.gameId, base));
+    setBusy(false);
+    if (body) {
+      ctx.notify(`${player.name} is on your team.`, 'success');
+      onClaimed(body.claims ?? []);
+      void ctx.reloadGame();
+      onClose();
+    }
+  }
+
   async function submit() {
     if (!payload) return;
     setBusy(true);
@@ -481,7 +496,7 @@ export function ClaimSheet({
               selected={dropId === p.id}
               trailing={
                 <>
-                  <SimStat label="Proj" value={simProjText(p)} />
+                  {ctx.caps.real ? null : <SimStat label="Proj" value={simProjText(p)} />}
                   <Button size="sm" variant={dropId === p.id ? 'primary' : 'secondary'} label={dropId === p.id ? 'Dropping' : 'Drop'} onPress={() => setDropId(dropId === p.id ? '' : p.id)} />
                 </>
               }
@@ -500,7 +515,8 @@ export function ClaimSheet({
           </View>
         ) : null}
         {bidding ? <SimBidField value={bidText} max={bidMax} onChange={setBidText} /> : null}
-        <Button label="Queue claim" loading={busy} disabled={(mustDrop && !dropId) || !bidOk} onPress={submit} />
+        {canPickup ? <Button label="Add now" loading={busy} disabled={mustDrop && !dropId} onPress={pickup} /> : null}
+        <Button label="Queue claim" variant={canPickup ? 'secondary' : 'primary'} loading={busy} disabled={(mustDrop && !dropId) || !bidOk} onPress={submit} />
       </View>
     </SimSheet>
   );

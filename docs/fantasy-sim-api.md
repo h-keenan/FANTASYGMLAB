@@ -2151,6 +2151,28 @@ Not built: a person who leaves during the draft keeps being played by the clock 
 
 Proof: `tests/test_sim_live_draft.py`.
 
+### A real league through the solo screens (`/leagues/{id}/game/...`, pages on web and app)
+
+`league_game_view.is_supported` now accepts a real league (only a Gauntlet pool is still refused). The same builders answer; `real_week.decorate` (one copy of the answer per request, the memoised answers are never changed) then
+takes the simulated model off and puts the real week on. Sim friend leagues, Ranked, Gauntlet and solo answers do not change (`decorate` only runs when the league row has `real_season`).
+
+* **Taken out** of every player row: `projection`, `next_projection`, `ros_mean`, `floor`, `ceiling`, `adp`, `role`, `projection_note`, `projection_week`, `grade`, `grade_range`, `grade_uncertain`, `attributes`, and `headshot_id` is `null` (initials and our own helmets only).
+  On teams, matchups and the season arc `you_projection`, `opp_projection`, `your_projection`, `opponent_projection`, `projection`, `win_prob`, `projected_total`, `odds`, `odds_note`, `power_rank`, `strength`, `ratio` are `null`. `game.seed` is `null`, `game.rules.pending` is empty.
+  The capabilities say so: `real: true`, `projections: false`, `grades: false`, `live_scores: false`, `ai_trades: false`, `chat: null`, `calendar: "nfl"`, `lineup_locks: "player"`, `pickups` (the switch), `ai_label: "AI GM"`, `attribution`, and `real_week`.
+* **Added** to every player row while a week is open: `kickoff_at`, `locked` (his game has started), `bye` (this week), `nfl_status` (`Active`, `Out`, `Doubtful`, `Injured reserve`, `Cut`; Questionable is not in the data),
+  `points_state` (`not_played` or `provisional`; `final` is never sent for the open week because a settled week moves into the recaps) and `points` (null until a game is final).
+* **Provisional points** are read from the newest stored `nfl_week_stats` row of the week (final or not; one read, cached 60 seconds per week), only for players whose NFL game is `final` in `nfl_games` and whose team's lines are loaded, scored with the league's own scoring
+  (`real_week.provisional_points`). A player of such a team with no line shows 0. Nothing is written to the log, and the settle reads the stats again for itself. With no stored row the state stays `not_played`.
+* **`real_week`** (on every answer, and inside `capabilities`): `week`, `phase` (`before_kickoff`, `games`, `waiting_for_settle`, `settling`, `schedule_pending`), `text`, `first_kickoff_at`, `last_kickoff_at`, `settles_at`, `claims_run_at`, `claims_run_text`, `free_pickups`, `waiting` (plain reasons when the
+  league row's `real_phase` says it is waiting after its settle moment), `points_note` ("There is no live play-by-play ...") and `attribution` (nflverse, CC BY 4.0).
+* **Teams.** AI seats read `owner: "AI GM"`, `persona_id: "ai_gm"`, `ai: true`; people read `owner: "Manager"`. No invented manager name or personality is sent.
+* **Privacy.** Another person's lineup is theirs until each player locks: on `/teams/{id}` and on the matchup rows `opp`, a slot shows its real player only when that player's game has started, else `player: null` with `hidden: true` (`opp_hidden` on a matchup row).
+  The server never fills in a best lineup for them. Claims, bids and queues are stripped as in every friend league (a won claim is public in the recap, `is_you` only for its team).
+* **Pages.** Web and app create a real league from the sim create page (a "Kind of league" choice, shown only when `GET /real-leagues/options` answers), with the lobby page shared (a real code starts with `0`; `api.getSimLobby` and the other lobby calls route by the code and answer in the lobby's shape,
+  `lib/simReal.ts` is the byte-identical twin). Age: the birth month and year step (`SimBirthFields`) is asked on create and on join when the server answers `age_needed`; only the 13+ yes/no is kept. In season the solo Home, Team, Players, League and recap screens run on `caps`:
+  the week banner (`SimRealWeekNote`), a lock line and points line on each player row, no Move or Cut on a locked player, "Add now" (`pickup`) in the claim sheet when `caps.pickups`, and the people-only trades page (`SimLeagueTradesPeople`) instead of the AI trade builder.
+* **Not done:** no live play-by-play (by design); commissioner tools page, chat and the live draft room pages are the sim friend league's and were not changed; the recap's per-player points for a settled week come from the log as in a friend league (no `final` flag on the open week).
+
 ## League chat (`SIM_CHAT_ENABLED`, default off)
 
 `modules/sim/league_chat.py`, `chat_text.py` (what a message may say), `league_chat_moderation.py` (founders), routes in `league_api.py`,

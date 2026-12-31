@@ -415,6 +415,21 @@ export function ClaimSheet({
   const base = simClaimPayload(draft);
   const payload = base && bidding && bid !== null ? { ...base, bid } : base;
 
+  // A real NFL league with free pickups on: the player can join right now instead of waiting for Wednesday's run (his game must not have started).
+  const canPickup = Boolean(ctx.caps.real && ctx.caps.pickups && (player as { locked?: boolean }).locked !== true && !bidding);
+  async function pickup() {
+    if (!base) return;
+    setBusy(true);
+    const body = await ctx.call(() => api.pickupSimPlayer(ctx.gameId, base));
+    setBusy(false);
+    if (body) {
+      ctx.notify(`${player.name} is on your team.`, "success");
+      onClaimed(body.claims ?? []);
+      void ctx.reloadGame();
+      onClose();
+    }
+  }
+
   async function submit() {
     if (!payload) return;
     setBusy(true);
@@ -446,7 +461,7 @@ export function ClaimSheet({
             <option value="">{mustDrop ? "Choose a player to drop" : "No drop"}</option>
             {roster.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} ({p.pos}) {simProjText(p)}
+                {p.name} ({p.pos}) {ctx.caps.real ? "" : simProjText(p)}
               </option>
             ))}
           </Select>
@@ -471,7 +486,12 @@ export function ClaimSheet({
           </label>
         ) : null}
         {bidding ? <SimBidField value={bidText} max={bidMax} onChange={setBidText} /> : null}
-        <Button loading={busy} disabled={(mustDrop && !dropId) || !bidOk} onClick={submit}>
+        {canPickup ? (
+          <Button loading={busy} disabled={mustDrop && !dropId} onClick={pickup}>
+            Add now
+          </Button>
+        ) : null}
+        <Button variant={canPickup ? "secondary" : "primary"} loading={busy} disabled={(mustDrop && !dropId) || !bidOk} onClick={submit}>
           Queue claim
         </Button>
       </div>

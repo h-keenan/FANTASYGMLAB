@@ -7,6 +7,7 @@
 import type { SimBlockResponse, SimGameEnvelope, SimInboxResponse, SimLineupResponse, SimMakeRoomTo, SimPos, SimQueuedOffer, SimTradeResponse, SimWaiverClaim, SimWaiverResponse, SimCutResponse, SimGamePlayer } from "./simGame";
 import { commandBody, leagueReasonMessage, newCommandId } from "./simLeagues";
 import { tradeReasonMessage, type TradeResponse } from "./simFriendTrades";
+import type { RealWeekState } from "./simReal";
 
 export const SIM_LEAGUE_ID_PREFIX = "league:";
 
@@ -59,6 +60,14 @@ export interface SimCaps {
   paused?: boolean;
   budget_total?: number;
   budget_left?: number;
+  /** A league on real NFL players and real scores (REAL_LEAGUES_ENABLED): no projections, grades or live scores, each player locks at his own kickoff, people-only trades. */
+  real?: boolean;
+  projections?: boolean;
+  grades?: boolean;
+  live_scores?: boolean;
+  pickups?: boolean;
+  /** The open week in plain words (where it is, when claims run, why it waits). */
+  real_week?: RealWeekState;
 }
 
 export const SOLO_CAPS: SimCaps = {
@@ -132,6 +141,11 @@ export function simLeagueWrites(request: SimRequest, leagueId: string) {
       const env = await leagueCommand(request, leagueId, { kind: "claim", add: body.add, drop: body.drop, start_slot: body.start_slot, ...(body.bid !== undefined ? { bid: body.bid } : {}) });
       return env.reason ? env : { ...env, claims: await queued() };
     },
+    /** A real league's free pickup after the weekly run: the player joins the roster now (nothing is queued). */
+    async pickup(body: { add: string; drop: string | null; start_slot: string | null }): Promise<SimWaiverResponse> {
+      const env = await leagueCommand(request, leagueId, { kind: "pickup", add: body.add, drop: body.drop, start_slot: body.start_slot });
+      return env.reason ? env : { ...env, claims: await queued() };
+    },
     async cancelClaim(claimId: string): Promise<SimWaiverResponse> {
       const env = await leagueCommand(request, leagueId, { kind: "cancel_claim", id: claimId });
       return env.reason ? env : { ...env, claims: await queued() };
@@ -202,6 +216,11 @@ export function simLeagueTrades(request: SimRequest, leagueId: string) {
 
 /** The sentence under a claim: when it settles and who wins a contest. A solo game settles when you advance; a league at game time. */
 export function simClaimsNote(caps: SimCaps): string {
+  if (caps.real) {
+    const rule = caps.waiver_kind === "bidding" ? "The highest hidden bid wins, a tie goes to the team with the worse record, and only a winning bid costs budget."
+      : caps.waiver_mode === "rolling" ? "They go in a rolling order: a team that wins a claim goes to the back." : "The team with the worst record goes first.";
+    return `${caps.real_week?.claims_run_text ?? "Claims run on Wednesday, right after the week settles."} ${rule}`;
+  }
   if (caps.can_advance) return "Claims resolve when you advance, before games are scored, worst record first. A claimed player can start that same week. Another team may get him first.";
   if (caps.waiver_kind === "bidding") return "Claims settle at game time, before games are scored. The highest hidden bid wins, a tie goes to the team with the worse record, and only a winning bid costs budget.";
   if (caps.waiver_mode === "rolling") return "Claims settle at game time, before games are scored, in a rolling order: a team that wins a claim goes to the back. A claimed player can start that same week.";
@@ -209,9 +228,11 @@ export function simClaimsNote(caps: SimCaps): string {
 }
 
 export function simClaimsShort(caps: SimCaps): string {
+  if (caps.real) return "Run Wednesday, after the week settles.";
   return caps.can_advance ? "Resolve at Advance, worst record first." : "Settle at game time.";
 }
 
 export function simClaimQueuedLine(caps: SimCaps, name: string): string {
+  if (caps.real) return `Claim queued for ${name}. It runs on Wednesday, after the week settles.`;
   return caps.can_advance ? `Claim queued for ${name}. It resolves when you advance the week.` : `Claim queued for ${name}. It settles at game time.`;
 }

@@ -562,7 +562,9 @@ export type LeagueCommand =
   | { kind: "lineup"; slots: [string, string | null][] }
   | { kind: "claim"; add: string; drop?: string | null; start_slot?: string | null; bid?: number }
   | { kind: "cancel_claim"; id: string }
-  | { kind: "cut"; player: string };
+  | { kind: "cut"; player: string }
+  /** A real NFL league with free pickups on: a player nobody owns joins at once, until his own game kicks off. */
+  | { kind: "pickup"; add: string; drop?: string | null; start_slot?: string | null };
 
 const ID_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -605,6 +607,8 @@ export function commandIntent(cmd: LeagueCommand): string {
       return `cancel:${cmd.id}`;
     case "cut":
       return `cut:${cmd.player}`;
+    case "pickup":
+      return `pickup:${cmd.add}:${cmd.drop ?? ""}`;
     case "lineup":
       return `lineup:${cmd.slots.map((s) => s.join("=")).join(",")}`;
     default:
