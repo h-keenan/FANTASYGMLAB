@@ -3,7 +3,7 @@ from typing import Dict, Any, Iterable, List, Mapping, Optional
 import numpy as np
 import pandas as pd
 
-from modules import age_profile, roster_ownership, runtime_trace, team_stance_model
+from modules import age_profile, lineup_assignment, roster_ownership, runtime_trace, team_stance_model
 from modules.rank_tie_metadata import add_rank_tie_metadata
 from modules.league_recaps import league_history_window
 from modules.record_signal import blend_percentile_with_record, season_progress_fraction
@@ -98,6 +98,36 @@ def _safe_int(value, default: int = 0) -> int:
 
 IDP_LINEUP_SLOTS = ("DL", "LB", "DB", "IDP_FLEX")
 _IDP_POSITIONS = frozenset({"DL", "LB", "DB"})
+
+# Who each lineup slot accepts, and the order slots are filled (narrowest first). The one description every lineup
+# calculation shares; the fill itself is modules.lineup_assignment.assign_to_slots.
+SLOT_ELIGIBILITY: Dict[str, tuple] = {
+    "QB": ("QB",),
+    "RB": ("RB",),
+    "WR": ("WR",),
+    "TE": ("TE",),
+    "K": ("K",),
+    "DEF": ("DEF",),
+    "WR/RB": ("RB", "WR"),
+    "REC_FLEX": ("WR", "TE"),
+    "FLEX": ("RB", "WR", "TE"),
+    "SUPER_FLEX": ("QB", "RB", "WR", "TE"),
+    "DL": ("DL",),
+    "LB": ("LB",),
+    "DB": ("DB",),
+    "IDP_FLEX": ("DL", "LB", "DB"),
+}
+LINEUP_FILL_ORDER = ("QB", "RB", "WR", "TE", "K", "DEF", "WR/RB", "REC_FLEX", "FLEX", "SUPER_FLEX", "DL", "LB", "DB", "IDP_FLEX")
+
+
+def fill_lineup(
+    ranked: Iterable[tuple], slots: Mapping[str, int], order: Iterable[str] = LINEUP_FILL_ORDER
+) -> Dict[Any, str]:
+    """``{key: slot name}`` for the best lineup. ``ranked``: ``(key, position)`` best first."""
+
+    specs = lineup_assignment.slot_specs(slots, SLOT_ELIGIBILITY, tuple(order))
+    filled = lineup_assignment.assign_to_slots(list(ranked), specs)
+    return {key: slot_key[0] for slot_key, key in filled.items()}
 
 
 def _lineup_slots(lineup_settings: Optional[Dict[str, Any]] = None) -> Dict[str, int]:
@@ -281,8 +311,6 @@ def _score_starter_weighted_roster(
     df[score_field] = pd.to_numeric(df[score_field], errors="coerce").fillna(0)
     df = df.sort_values(score_field, ascending=False).reset_index(drop=True)
     slots = _lineup_slots(lineup_settings)
-    used_idx = set()
-    starter_idx = []
 
     # Positions read once into plain Python / numpy: the per-call
     # `df["position"] == pos` and per-row `df.loc[...]` lookups were the
@@ -292,40 +320,14 @@ def _score_starter_weighted_roster(
     position_array = np.array(positions, dtype=object)
     df_index = list(df.index)
 
-    def pick_for_pos(pos: str, limit: int) -> None:
-        picked = 0
-        for idx, row_pos in zip(df_index, positions):
-            if row_pos != pos:
-                continue
-            if picked >= limit:
-                break
-            if idx not in used_idx:
-                used_idx.add(idx)
-                starter_idx.append(idx)
-                picked += 1
-
-    pick_for_pos("QB", slots["QB"])
-    pick_for_pos("RB", slots["RB"])
-    pick_for_pos("WR", slots["WR"])
-    pick_for_pos("TE", slots["TE"])
-    pick_for_pos("K", slots.get("K", 0))
-
-    # Narrowest flex first (WR/RB, then FLEX, then SUPER_FLEX) — same order
-    # as suggest_optimal_lineup's assign_slots.
-    for eligible, slot_name in (
-        (["RB", "WR"], "WR/RB"),
-        (["WR", "TE"], "REC_FLEX"),
-        (["RB", "WR", "TE"], "FLEX"),
-        (["QB", "RB", "WR", "TE"], "SUPER_FLEX"),
-    ):
-        candidates = [
-            idx
-            for idx, row_pos in zip(df_index, positions)
-            if row_pos in eligible and idx not in used_idx
-        ]
-        for idx in candidates[: slots.get(slot_name, 0)]:
-            used_idx.add(idx)
-            starter_idx.append(idx)
+    # Same fill as every lineup surface (narrowest slots first; a true best assignment when flex slots overlap).
+    starter_idx = list(
+        fill_lineup(
+            zip(df_index, positions),
+            slots,
+            ("QB", "RB", "WR", "TE", "K", "WR/RB", "REC_FLEX", "FLEX", "SUPER_FLEX"),
+        )
+    )
 
     starter_mask = df.index.isin(starter_idx)
     bench_mask = ~starter_mask
@@ -670,39 +672,7 @@ def suggest_optimal_lineup(
     def assign_slots(order: List[int]) -> Dict[int, str]:
         """Fill every slot from `order`, best-first. Pure function of the order."""
 
-        used_idx: set = set()
-        assigned: Dict[int, str] = {}
-
-        def take(eligible: List[str], slot_name: str, limit: int) -> None:
-            taken = 0
-            for i in order:
-                if taken >= limit:
-                    break
-                if i in used_idx or positions[i] not in eligible:
-                    continue
-                used_idx.add(i)
-                assigned[i] = slot_name
-                taken += 1
-
-        take(["QB"], "QB", slots["QB"])
-        take(["RB"], "RB", slots["RB"])
-        take(["WR"], "WR", slots["WR"])
-        take(["TE"], "TE", slots["TE"])
-        take(["K"], "K", slots["K"])
-        take(["DEF"], "DEF", slots.get("DEF", 0))
-        # Narrowest flex first: WR/RB ⊂ FLEX ⊂ SUPER_FLEX. Filling FLEX
-        # before WR/RB let FLEX take the best RB/WR and left WR/RB a worse
-        # player while a better TE sat on the bench.
-        take(["RB", "WR"], "WR/RB", slots["WR/RB"])
-        take(["WR", "TE"], "REC_FLEX", slots.get("REC_FLEX", 0))
-        take(["RB", "WR", "TE"], "FLEX", slots["FLEX"])
-        take(["QB", "RB", "WR", "TE"], "SUPER_FLEX", slots.get("SUPER_FLEX", 0))
-        # Defenders (IDP leagues only; limits are 0 otherwise). Dedicated
-        # slots first, then the flex takes the best of what is left.
-        for idp_slot in ("DL", "LB", "DB"):
-            take([idp_slot], idp_slot, slots.get(idp_slot, 0))
-        take(["DL", "LB", "DB"], "IDP_FLEX", slots.get("IDP_FLEX", 0))
-        return assigned
+        return fill_lineup(((i, positions[i]) for i in order), slots)
 
     value_order = df.index.tolist()  # already season-value descending
     ruled_out = df["ruled_out"].tolist()
