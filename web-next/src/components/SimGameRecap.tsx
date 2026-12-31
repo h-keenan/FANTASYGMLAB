@@ -46,6 +46,7 @@ import {
   type SimGameResult,
   type SimWeekRecap,
 } from "@/lib/simGame";
+import { realSeasonNote } from "@/lib/simReal";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 
 const ROW_RULE = { borderBottom: "var(--border-width-default) solid var(--color-border)" } as const;
@@ -401,7 +402,9 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         </>
       )}
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-        {league
+        {ctx.caps?.real
+          ? realSeasonNote(game.settings.regular_weeks)
+          : league
           ? `A game, not a forecast. Season ${game.settings.regular_weeks} weeks plus playoffs with your league; nothing here touches your real leagues.`
           : `A game, not a forecast. Season ${game.settings.regular_weeks} weeks plus playoffs against AI managers; nothing here touches your real leagues.`}
       </p>

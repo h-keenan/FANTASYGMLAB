@@ -41,7 +41,7 @@ export function SimTeamCard({
 }) {
   const assetOff = onOpen ? "the whole team card is one tap target that opens the team" : undefined;
   const chips = simTeamChips(team);
-  const accent = selected || team.is_you ? "var(--color-accent)" : team.power_rank <= 3 ? "var(--color-success)" : "var(--color-border-strong)";
+  const accent = selected || team.is_you ? "var(--color-accent)" : typeof team.power_rank === "number" && team.power_rank <= 3 ? "var(--color-success)" : "var(--color-border-strong)";
   const body = (
     <AccentCard accent={accent} compact as="div" data-testid="sim-team-card">
       <div className="flex items-center justify-between gap-2">
@@ -56,7 +56,7 @@ export function SimTeamCard({
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-1">
-          <ToneBadge label={`Power #${team.power_rank}`} color={team.power_rank <= 3 ? "var(--color-success)" : "var(--color-text-secondary)"} size="xs" />
+          {typeof team.power_rank === "number" ? <ToneBadge label={`Power #${team.power_rank}`} color={team.power_rank <= 3 ? "var(--color-success)" : "var(--color-text-secondary)"} size="xs" /> : null}
           {trailing}
         </span>
       </div>

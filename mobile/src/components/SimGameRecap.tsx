@@ -47,6 +47,7 @@ import {
   type SimGameResult,
   type SimWeekRecap,
 } from '../lib/simGame';
+import { realSeasonNote } from '../lib/simReal';
 import { buildReviewShareModel, buildSimReviewSections } from '../lib/simReview';
 import { SIM_REVIEW_COLLAPSED_ON_PHONE, SIM_REVIEW_VIEWS, simReviewViewFor, type SimReviewView } from '../lib/simLayout';
 import { spacing, type ThemeColors, FS } from '../theme';
@@ -414,7 +415,9 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         <SeasonReviewSections sections={sections} only={sections.filter((sec) => simReviewViewFor(sec.id) === tab).map((sec) => sec.id)} closed={SIM_REVIEW_COLLAPSED_ON_PHONE} />
       )}
       <AppText style={common.muted}>
-        {league
+        {ctx.caps?.real
+          ? realSeasonNote(game.settings.regular_weeks)
+          : league
           ? `A game, not a forecast. Season ${game.settings.regular_weeks} weeks plus playoffs with your league; nothing here touches your real leagues.`
           : `A game, not a forecast. Season ${game.settings.regular_weeks} weeks plus playoffs against AI managers; nothing here touches your real leagues.`}
       </AppText>

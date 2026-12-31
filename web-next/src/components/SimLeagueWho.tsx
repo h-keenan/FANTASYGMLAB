@@ -1,4 +1,5 @@
 "use client";
+import { simShowsProjections } from "@/lib/simSource";
 
 import { useMemo, useState } from "react";
 
@@ -28,7 +29,7 @@ export function SimLeagueTeamsView({ ctx, state, onRetry }: { ctx: SimCtx; state
   if (state.status !== "ready") return <Loading state={state} onRetry={onRetry} />;
   return (
     <section className="flex flex-col gap-2" aria-label="Teams">
-      <SimSectionTitle glyph="team" tone="accent" note="Who has who. Power rank is roster strength right now. Tap a team for its full roster.">Teams</SimSectionTitle>
+      <SimSectionTitle glyph="team" tone="accent" note={simShowsProjections(ctx.caps) ? "Who has who. Power rank is roster strength right now. Tap a team for its full roster." : "Who has who. Tap a team for its full roster."}>Teams</SimSectionTitle>
       {simTeamsByPower(state.teams).map((team) => (
         <SimTeamCard key={team.team_id} team={team} onOpen={ctx.openTeam} />
       ))}

@@ -1,4 +1,5 @@
 "use client";
+import { simShowsProjections } from "@/lib/simSource";
 
 import { useEffect, useState } from "react";
 
@@ -94,10 +95,10 @@ function TeamBody({ ctx, data, onTrade }: { ctx: SimCtx; data: SimTeamRosterResp
     { label: "Record", value: record ? simFmtRecord(record) : "-" },
     { label: "Rank", value: record ? `#${record.rank}` : "-" },
     { label: "PF", value: record ? simFmtPts(record.pf) : "-" },
-    { label: "Proj", value: simFmtPts(data.projected_total) },
+    ...(simShowsProjections(ctx.caps) ? [{ label: "Proj", value: simFmtPts(data.projected_total) }] : []),
   ];
   const manager = simManagerLabel(team.owner, { isYou: team.is_you });
-  const chips: TeamSheetChip[] = [{ label: `Power #${team.power_rank}`, tone: "premium" }];
+  const chips: TeamSheetChip[] = typeof team.power_rank === "number" ? [{ label: `Power #${team.power_rank}`, tone: "premium" }] : [];
   if (status) chips.push({ label: status, tone: record?.playoff_status === "out" || record?.playoff_status === "eliminated" ? "muted" : "success" });
   return (
     <TeamSheetFrame
@@ -140,7 +141,7 @@ function TeamBody({ ctx, data, onTrade }: { ctx: SimCtx; data: SimTeamRosterResp
             render: () => (
               <>
       <section className="flex flex-col gap-1" aria-label="Lineup">
-        <SimSectionTitle glyph="team" tone="accent" note={`Projected ${simFmtPts(data.projected_total)} points this week`}>Lineup</SimSectionTitle>
+        <SimSectionTitle glyph="team" tone="accent" note={simShowsProjections(ctx.caps) ? `Projected ${simFmtPts(data.projected_total)} points this week` : undefined}>Lineup</SimSectionTitle>
         {lineup.map((slot, index) => (
           <div key={`${slot.slot}-${index}`} className="flex items-center gap-2" style={{ borderBottom: "var(--border-width-default) solid var(--color-border)" }}>
             <span className="w-12 shrink-0">
