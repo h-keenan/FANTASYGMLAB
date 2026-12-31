@@ -53,7 +53,7 @@ test('each place opens its home, and the bar tabs of a Sim place go to real page
   assert.deepEqual(homeRouteFor({ kind: 'solo', gameId: 'G1' }), { name: 'GmGame', params: { gameId: 'G1' } });
   const places: Place[] = [{ kind: 'all' }, { kind: 'simHome', page: 'home' }, { kind: 'simLeague', id: 'S1', section: 'home' }];
   for (const place of places) {
-    for (const tab of placeBarTabs(place, { friendsOn: true })) {
+    for (const tab of placeBarTabs(place)) {
       if (tab.key === 'more') continue;
       const target = placeTabTarget(place, tab.key);
       assert.ok(target && ALL_ROUTES.includes(target.name), `${placeKey(place)} ${tab.key} leads somewhere`);
@@ -62,7 +62,7 @@ test('each place opens its home, and the bar tabs of a Sim place go to real page
     }
   }
   assert.equal(placeTabTarget({ kind: 'simHome', page: 'home' }, 'more'), null);
-  assert.equal(placeBarActive({ kind: 'simHome', page: 'friends' }), 'friends');
+  assert.equal(placeBarActive({ kind: 'simHome', page: 'friends' }), 'home');
 });
 
 test('last page memory: back to where you were in that place, else its home', () => {

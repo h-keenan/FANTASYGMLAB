@@ -552,6 +552,10 @@ def add_league_routes(
     def friends_person(username: str = "", user: dict[str, Any] = Depends(require_user)):
         return friend_call(lambda s: friends_views.person(s, lobby_store(), uid_of(user), username, now()))
 
+    @router.post("/friends/report")
+    def friends_report(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends_views.report_name(s, lobby_store(), uid_of(user), body, now()))
+
     @router.get("/friends/blocks")
     def friends_blocks(user: dict[str, Any] = Depends(require_user)):
         return friend_call(lambda s: friends_views.blocked_list(s, uid_of(user)))

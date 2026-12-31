@@ -26,28 +26,28 @@ it("the header button says where you are", () => {
   assert.equal(placeButton(league, { lensLabel: "Dynasty", sportLabel: "Football" }).line, "Football, Dynasty");
   assert.deepEqual([placeButton({ kind: "all" }).title, placeButton({ kind: "all" }).line], ["Your leagues", null]);
   assert.deepEqual([placeButton(simHome).title, placeButton(simHome).line], ["Fantasy Sim", "Home"]);
-  assert.equal(placeButton({ kind: "simHome", page: "friends" }).line, "Friends");
+  assert.equal(placeButton({ kind: "simHome", page: "friends" }).line, "Social");
   assert.deepEqual([placeButton(simLeague, { simName: "Sunday Crew", simKind: "friends" }).title, placeButton(simLeague, { simName: "Sunday Crew", simKind: "friends" }).line], ["Sunday Crew", "Fantasy Sim, friends"]);
   // Before the Sim reads answer the league still has a name and a line.
   assert.deepEqual([placeButton(simLeague).title, placeButton(simLeague).line], ["Sim league", "Fantasy Sim"]);
 });
 
 it("the bottom bar follows the place", () => {
-  assert.deepEqual(labels(placeBarTabs(league, { friendsOn: true })), ["Today", "Team", "Trades", "League", "More"]);
-  assert.deepEqual(labels(placeBarTabs({ kind: "all" }, { friendsOn: true })), ["Your leagues", "News", "More"]);
-  assert.deepEqual(labels(placeBarTabs(simHome, { friendsOn: true })), ["Home", "Leagues", "Friends", "More"]);
-  assert.deepEqual(labels(placeBarTabs(simHome, { friendsOn: false })), ["Home", "Leagues", "More"]);
-  assert.deepEqual(labels(placeBarTabs(simLeague, { friendsOn: true })), ["Home", "Team", "Players", "Trades", "More"]);
+  assert.deepEqual(labels(placeBarTabs(league)), ["Today", "Team", "Trades", "League", "More"]);
+  assert.deepEqual(labels(placeBarTabs({ kind: "all" })), ["Your leagues", "News", "More"]);
+  assert.deepEqual(labels(placeBarTabs(simHome)), ["Home", "Leagues", "More"]);
+  assert.deepEqual(labels(placeBarTabs(simHome)), ["Home", "Leagues", "More"]);
+  assert.deepEqual(labels(placeBarTabs(simLeague)), ["Home", "Team", "Players", "Trades", "More"]);
   // The solo game keeps its own bar and orb.
-  assert.deepEqual(placeBarTabs({ kind: "solo", gameId: "G1" }, { friendsOn: true }), []);
-  for (const p of [league, { kind: "all" } as Place, simHome, simLeague]) assert.equal(placeBarTabs(p, { friendsOn: true }).at(-1)?.key, "more");
+  assert.deepEqual(placeBarTabs({ kind: "solo", gameId: "G1" }), []);
+  for (const p of [league, { kind: "all" } as Place, simHome, simLeague]) assert.equal(placeBarTabs(p).at(-1)?.key, "more");
 });
 
 it("the lit tab is one of the bar's tabs", () => {
   const cases: [Place, string][] = [
     [{ kind: "all" }, "home"],
     [{ kind: "simHome", page: "leagues" }, "leagues"],
-    [{ kind: "simHome", page: "friends" }, "friends"],
+    [{ kind: "simHome", page: "friends" }, "home"],
     [{ kind: "simHome", page: "daily" }, "home"],
     [{ kind: "simLeague", id: "S1", section: "lineup" }, "team"],
     [{ kind: "simLeague", id: "S1", section: "players" }, "players"],
@@ -56,18 +56,18 @@ it("the lit tab is one of the bar's tabs", () => {
   ];
   for (const [place, key] of cases) {
     assert.equal(placeBarActive(place), key);
-    assert.ok(placeBarTabs(place, { friendsOn: true }).some((t) => t.key === key), `${placeKey(place)} lights a tab that exists`);
+    assert.ok(placeBarTabs(place).some((t) => t.key === key), `${placeKey(place)} lights a tab that exists`);
   }
   assert.equal(placeBarActive(league, "trades"), "trades");
   assert.equal(placeBarActive(league), "more");
 });
 
 it("the side menu adds a group only on the Sim places", () => {
-  assert.equal(placeMenuGroup(league, { friendsOn: true }), null);
-  assert.equal(placeMenuGroup({ kind: "all" }, { friendsOn: true }), null);
-  assert.deepEqual(placeMenuGroup(simHome, { friendsOn: false })?.items.map((i) => i.label), ["Fantasy Sim home", "Leagues", "Daily Season", "The Gauntlet"]);
-  assert.deepEqual(placeMenuGroup(simHome, { friendsOn: true })?.items.map((i) => i.label), ["Fantasy Sim home", "Leagues", "Friends", "Daily Season", "The Gauntlet"]);
-  assert.deepEqual(placeMenuGroup(simLeague, { friendsOn: true })?.items.map((i) => i.label), ["Fantasy Sim home", "League home", "Team", "Players", "Trades", "Chat"]);
+  assert.equal(placeMenuGroup(league), null);
+  assert.equal(placeMenuGroup({ kind: "all" }), null);
+  assert.deepEqual(placeMenuGroup(simHome)?.items.map((i) => i.label), ["Fantasy Sim home", "Leagues", "Daily Season", "The Gauntlet"]);
+  assert.deepEqual(placeMenuGroup(simHome)?.items.map((i) => i.label), ["Fantasy Sim home", "Leagues", "Daily Season", "The Gauntlet"]);
+  assert.deepEqual(placeMenuGroup(simLeague)?.items.map((i) => i.label), ["Fantasy Sim home", "League home", "Team", "Players", "Trades", "Chat"]);
 });
 
 it("a place has one key whatever page you are on in it", () => {

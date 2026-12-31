@@ -43,6 +43,9 @@ export interface NavTab {
   pro?: boolean;
 }
 
+/** The one Social page (Friends, Chats, Community). `/community` still opens it, on its Community tab. */
+const SOCIAL_PATH = "/friends";
+
 const GLYPH_BY_PAGE: Record<string, NavGlyphName> = {
   dashboard: "dashboard",
   "my-team": "myTeam",
@@ -124,7 +127,7 @@ export function useNavDestinations(
     key: page.key,
     label: page.label,
     // News has no [leagueId] segment: inside a league its row opens My League with the league carried (never the bare /news).
-    path: page.leagueScoped ? `/${page.key}/${id}${query}` : page.key === "news" ? newsHref({ leagueId, leagueName }) : `/${page.key}`,
+    path: page.leagueScoped ? `/${page.key}/${id}${query}` : page.key === "news" ? newsHref({ leagueId, leagueName }) : page.key === "community" ? SOCIAL_PATH : `/${page.key}`,
     subtitle: page.subtitle,
     glyph: GLYPH_BY_PAGE[page.key],
     // The shared accent map is keyed by catalog id; a page whose label was renamed (Draft Center -> Draft) keeps its id.
@@ -225,6 +228,7 @@ export function isFounderSession(
  * own tabs, not a dedicated nav entry; Premium; Legal). */
 export const PAGE_TITLE_BY_SEGMENT: Record<string, string> = {
   ...Object.fromEntries(NAV_PAGES.map((page) => [page.key, page.label])),
+  friends: "Social",
   // Routes that are real pages but not menu rows (reached as tabs of a menu
   // page, or from a link): see navCatalog.ts for the tab homes.
   "fantasy-sim": "Season Forecast",

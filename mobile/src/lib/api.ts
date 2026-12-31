@@ -17,6 +17,7 @@ import { supabase } from './supabase';
 import { simDynastyPaths } from './simPaths';
 import type * as SimGameTypes from './simGame';
 import type { FriendsEnvelope, FriendFindResponse, FriendLinkResponse, FriendSendResponse, FriendSuggestionsResponse, FriendsCountResponse, FriendsPageResponse, InviteSendResponse, InviteSheetResponse } from "./simFriends";
+import type { BlocksResponse, PersonCardResponse, SocialChatsResponse } from './simSocial';
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from './simLobby';
 import type { CommissionerResponse } from './simFriendCommissioner';
 import type { TradeCentre, TradeResponse } from './simFriendTrades';
@@ -4991,6 +4992,11 @@ export const api = {
   // Friends list (modules/sim/friends*.py, lib/simFriends.ts): a 404 means the feature is off, `friends_unavailable` means its tables are missing.
   getFriendsPage: (page = 1) => authorizedRequest<FriendsPageResponse>(`/v1/sim/friends?page=${page}&page_size=25`),
   getFriendsCount: () => authorizedRequest<FriendsCountResponse>("/v1/sim/friends/count"),
+  getFriendPerson: (username: string) => authorizedRequest<PersonCardResponse>(`/v1/sim/friends/person?username=${encodeURIComponent(username)}`),
+  getFriendBlocks: () => authorizedRequest<BlocksResponse>("/v1/sim/friends/blocks"),
+  unblockFriend: (id: number) => authorizedRequest<FriendsEnvelope>("/v1/sim/friends/blocks/remove", { method: "POST", jsonBody: { id } }),
+  reportFriendName: (username: string, reason: string) => authorizedRequest<FriendsEnvelope>("/v1/sim/friends/report", { method: "POST", jsonBody: { username, reason } }),
+  getSocialChats: () => authorizedRequest<SocialChatsResponse>("/v1/sim/social/chats"),
   findFriend: (username: string) => authorizedRequest<FriendFindResponse>(`/v1/sim/friends/find?username=${encodeURIComponent(username)}`),
   sendFriendRequest: (username: string, commandId: string) =>
     authorizedRequest<FriendSendResponse>("/v1/sim/friends/requests", { method: "POST", jsonBody: { username, command_id: commandId } }),

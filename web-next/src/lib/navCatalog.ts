@@ -110,7 +110,7 @@ export const NAV_PAGES: readonly NavCatalogPage[] = [
       { label: "NFL", subtitle: "Latest NFL news and updates", keywords: ["nfl news", "injuries", "transactions"] },
       { label: "My League", subtitle: "Weekly league recap, stories, and your lineup roundup", keywords: ["league recaps", "recaps", "recap", "history", "storylines", "roundup", "bench", "optimal lineup", "weekly roundup", "bench regret", "missed swaps"] },
     ] },
-  { key: "community", label: "Community", subtitle: "Craziest trades this week, anonymized", group: "general", leagueScoped: false },
+  { key: "community", label: "Social", subtitle: "Friends, chats and the trade feed", group: "general", leagueScoped: false },
 ];
 
 /** Subtitle for the "Your leagues" row (was "Home"): it is the league switcher, not account settings

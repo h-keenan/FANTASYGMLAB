@@ -80,10 +80,10 @@ describe("the bar and side menu routes", () => {
   beforeEach(() => undefined);
   it("every bar tab but More is a link, and the Fantasy Sim bar goes where its labels say", () => {
     const home = { kind: "simHome", page: "home" } as const;
-    expect(placeTabs(home, { friendsOn: true }).map((t) => [t.label, t.href])).toEqual([["Home", "/gm-game"], ["Leagues", "/sim-leagues"], ["Friends", "/friends"], ["More", undefined]]);
-    expect(placeTabs({ kind: "all" }, { friendsOn: false }).map((t) => [t.label, t.href])).toEqual([["Your leagues", "/leagues"], ["News", "/news"], ["More", undefined]]);
-    expect(placeTabs({ kind: "simLeague", id: "S1", section: "home" }, { friendsOn: true }).map((t) => t.href)).toEqual(["/sim-leagues/S1", "/sim-leagues/S1/lineup", "/sim-leagues/S1/players", "/sim-leagues/S1/trades", undefined]);
-    expect(barTabHref(home, "friends", false)).toBe("/gm-game");
+    expect(placeTabs(home).map((t) => [t.label, t.href])).toEqual([["Home", "/gm-game"], ["Leagues", "/sim-leagues"], ["More", undefined]]);
+    expect(placeTabs({ kind: "all" }).map((t) => [t.label, t.href])).toEqual([["Your leagues", "/leagues"], ["News", "/news"], ["More", undefined]]);
+    expect(placeTabs({ kind: "simLeague", id: "S1", section: "home" }).map((t) => t.href)).toEqual(["/sim-leagues/S1", "/sim-leagues/S1/lineup", "/sim-leagues/S1/players", "/sim-leagues/S1/trades", undefined]);
+    expect(barTabHref(home, "friends")).toBe("/gm-game");
   });
   it("the side menu items are real pages", () => {
     expect(menuItemHref({ kind: "simHome", page: "home" }, "gauntlet")).toBe("/sim-gauntlet");

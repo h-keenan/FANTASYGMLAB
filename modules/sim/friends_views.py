@@ -312,6 +312,19 @@ def person(store: LeagueStore, lobbies: LobbyStore | None, user_id: str, usernam
                                "trade_leagues": trade})
 
 
+def report_name(store: LeagueStore, lobbies: LobbyStore | None, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
+    """Report a username from the person card. Only a person the card would show can be reported (a stranger is ``user_not_found``); the rest is
+    the same report ``POST /usernames/report`` takes (same reasons, same limits, same hiding)."""
+
+    from modules.sim import usernames
+
+    card = person(store, lobbies, user_id, body.get("username"), now)
+    if not card["ok"]:
+        return card
+    target = friends.find_person(store, body.get("username"))
+    return usernames.report(store, user_id, target.user_id if target else None, str(body.get("reason") or ""), now)
+
+
 def blocked_list(store: LeagueStore, user_id: str) -> dict[str, Any]:
     """The people you blocked (the ONE block table), by username where they have one, else by their latest team name as a stranger reads it."""
 

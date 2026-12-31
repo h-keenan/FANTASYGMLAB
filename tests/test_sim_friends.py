@@ -1015,7 +1015,7 @@ ROUTES = (
     ("post", "/friends/requests/decline"), ("post", "/friends/requests/cancel"), ("post", "/friends/remove"), ("post", "/friends/block"),
     ("post", "/friends/settings"), ("post", "/friends/link/reset"), ("get", "/friends/link/" + "a" * 32), ("post", "/friends/link/" + "a" * 32 + "/add"),
     ("get", "/friends/invite-sheet/ABCDEF"),
-    ("get", "/friends/person?username=Nightowl"), ("get", "/friends/blocks"), ("post", "/friends/blocks/remove"), ("get", "/social/chats"), ("post", "/friends/invites"), ("post", "/friends/invites/decline"),
+    ("get", "/friends/person?username=Nightowl"), ("get", "/friends/blocks"), ("post", "/friends/report"), ("post", "/friends/blocks/remove"), ("get", "/social/chats"), ("post", "/friends/invites"), ("post", "/friends/invites/decline"),
 )
 
 

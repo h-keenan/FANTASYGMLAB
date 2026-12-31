@@ -11,7 +11,6 @@ import { useFooterHideOnScroll } from "@/lib/useFooterHideOnScroll";
 import { getPillState, getServerPillState, setPillBarPresent, subscribePill } from "@/lib/bottomPillStore";
 import { routeFamilyPillContext } from "@/lib/pageFamilyPill";
 import { shellActiveTab, shellLeagueContext, shellTabs, SHELL_ACTION_SLOT_ID } from "@/lib/shellNav";
-import { useFriendsCount } from "@/components/friends/useFriends";
 import { placeBarActive, type Place } from "@/lib/headerPlace";
 import { placeTabs } from "@/lib/placeRoutes";
 import { usePlace } from "@/lib/usePlace";
@@ -22,7 +21,7 @@ import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 
 /**
  * Phase B phone shell: the site-wide bottom bar. It follows the place (lib/headerPlace.ts placeBarTabs): inside a league
- * Today / Team / Trades / League / More; "All your leagues" Your leagues / News / More; the Fantasy Sim home Home / Leagues / Friends / More;
+ * Today / Team / Trades / League / More; "All your leagues" Your leagues / News / More; the Fantasy Sim home Home / Leagues / More;
  * a shared Sim league Home / Team / Players / Trades / More. More opens the one shared navigation sheet
  * (components/NavSheet.tsx), the same sheet the header Search icon and the GM orb open.
  *
@@ -47,8 +46,7 @@ function ShellBarInner() {
   // home and a shared Sim league each have their own. A solo game draws its own bar, so here it reads as the Sim home.
   const { place: found } = usePlace(false);
   const place: Place = found.kind === "solo" ? { kind: "simHome", page: "home" } : found;
-  const friendsOn = useFriendsCount(place.kind === "simHome").status === "on";
-  const tabs = place.kind === "league" ? shellTabs({ leagueId, leagueName }) : placeTabs(place, { friendsOn });
+  const tabs = place.kind === "league" ? shellTabs({ leagueId, leagueName }) : placeTabs(place);
   const active = place.kind === "league" ? shellActiveTab(pathname, true) : placeBarActive(place);
   const [moreOpen, setMoreOpen] = useState(false);
   const pill = useSyncExternalStore(subscribePill, getPillState, getServerPillState);

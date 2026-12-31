@@ -79,7 +79,7 @@ export interface PlaceButtonModel {
   ariaLabel: string;
 }
 
-const SIM_PAGE_LINE: Record<SimPage, string> = { home: "Home", leagues: "Leagues", friends: "Friends", daily: "Daily Season", gauntlet: "The Gauntlet" };
+const SIM_PAGE_LINE: Record<SimPage, string> = { home: "Home", leagues: "Leagues", friends: "Social", daily: "Daily Season", gauntlet: "The Gauntlet" };
 
 /** The one header button: crest, name, and a short line under it ("Dynasty, 12 teams"). Outside any league it says "Your leagues". */
 export function placeButton(place: Place, info: PlaceButtonInfo = {}): PlaceButtonModel {
@@ -118,19 +118,17 @@ export function placeButton(place: Place, info: PlaceButtonInfo = {}): PlaceButt
 
 // --------------------------------------------------------------------------------------------------------------------- the bottom bar
 
-export interface BarOptions {
-  /** The Friends feature is switched on for this person (the server's friend options answered). */
-  friendsOn: boolean;
-}
+/** Reserved for options a bar may one day take (the people icon in the header owns Social, so the bar needs none today). */
+export type BarOptions = Record<string, never>;
 
 /**
  * The bottom bar for a place. A real league keeps Today, Team, Trades, League, More. "All your leagues" is Your leagues, News, More.
- * The Sim home and its pages are Home, Leagues, Friends (only when friends is on), More. Inside a shared Sim league the bar is that
+ * The Sim home and its pages are Home, Leagues, More (Social is the people icon in the header). Inside a shared Sim league the bar is that
  * league's own sections with the names the solo game uses: Home, Team (your lineup), Players, Trades. Chat and the commissioner have
  * no tab: a tab must never lead nowhere, and those pages are reached from the league's home. The solo game draws its own bar.
  * News is in More everywhere.
  */
-export function placeBarTabs(place: Place, opts: BarOptions): BottomTab[] {
+export function placeBarTabs(place: Place, _opts: BarOptions = {}): BottomTab[] {
   switch (place.kind) {
     case "league":
       return [
@@ -150,7 +148,6 @@ export function placeBarTabs(place: Place, opts: BarOptions): BottomTab[] {
       return [
         { key: "home", label: "Home", glyph: "home" },
         { key: "leagues", label: "Leagues", glyph: "leagues" },
-        ...(opts.friendsOn ? [{ key: "friends", label: "Friends", glyph: "team" } as BottomTab] : []),
         { key: "more", label: "More", glyph: "more" },
       ];
     case "simLeague":
@@ -174,7 +171,7 @@ export function placeBarActive(place: Place, leagueTab?: string): string {
     case "all":
       return "home";
     case "simHome":
-      return place.page === "leagues" ? "leagues" : place.page === "friends" ? "friends" : "home";
+      return place.page === "leagues" ? "leagues" : "home";
     case "simLeague":
       return place.section === "lineup" ? "team" : place.section === "players" ? "players" : place.section === "trades" ? "trades" : "home";
     case "solo":
@@ -193,14 +190,13 @@ export interface PlaceMenuItem {
  * The extra side-menu group a Sim place adds on top of the always-present General and Account groups. Real-league places add nothing
  * here (their groups are the league's own destinations). Every item is a page the site already has.
  */
-export function placeMenuGroup(place: Place, opts: BarOptions): { label: string; items: PlaceMenuItem[] } | null {
+export function placeMenuGroup(place: Place, _opts: BarOptions = {}): { label: string; items: PlaceMenuItem[] } | null {
   if (place.kind === "simHome") {
     return {
       label: SIM_TITLE,
       items: [
         { key: "home", label: SIM_HOME_TITLE },
         { key: "leagues", label: "Leagues" },
-        ...(opts.friendsOn ? [{ key: "friends", label: "Friends" }] : []),
         { key: "daily", label: "Daily Season" },
         { key: "gauntlet", label: "The Gauntlet" },
       ],

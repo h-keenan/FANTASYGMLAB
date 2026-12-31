@@ -297,3 +297,13 @@ def test_the_routes_answer_and_the_blocks_routes_work_with_chat_off(monkeypatch)
     assert [b["name"] for b in listed] == [NAMES["ben"]]
     assert call(env, "post", "/friends/blocks/remove", json={"id": listed[0]["id"]}).json()["unblocked"] is True
     assert call(env, "get", f"/friends/person?username={NAMES['ben']}").json()["reason"] == "user_not_found"
+
+
+def test_a_name_on_the_card_can_be_reported_and_a_stranger_cannot(monkeypatch):
+    rig = world()
+    rig.add("gus")
+    out = views.report_name(rig.store, rig.lobbies, IDS["ann"], {"username": NAMES["cy"], "reason": "offensive"}, T0)
+    assert out["ok"], out
+    assert views.report_name(rig.store, rig.lobbies, IDS["ann"], {"username": NAMES["gus"], "reason": "offensive"}, T0)["reason"] == "user_not_found"
+    with pytest.raises(ValueError):
+        views.report_name(rig.store, rig.lobbies, IDS["ann"], {"username": NAMES["ben"], "reason": "nope"}, T0)

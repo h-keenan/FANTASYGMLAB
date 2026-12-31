@@ -21,7 +21,6 @@ import { FOUNDER_DESTINATION, isFounderSession, useNavDestinations, type NavDest
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { PAGE_TAB_FAMILIES, familyTabsFor, pageTabForSegment } from "@/lib/pageFamilies";
 import { isEspnLeagueId } from "@/lib/leaguePlatform";
-import { useFriendsCount } from "@/components/friends/useFriends";
 import { placeMenuGroup } from "@/lib/headerPlace";
 import { menuItemHref } from "@/lib/placeRoutes";
 import { usePlace } from "@/lib/usePlace";
@@ -38,7 +37,7 @@ import { usePlace } from "@/lib/usePlace";
  * out of sync with the other about what pages exist.
  */
 /** The Sim group's icons: the same ones a real league uses for the same page. */
-const SIM_MENU_GLYPH: Record<string, NavDestination["glyph"]> = { leagues: "leagueRankings", friends: "community", gauntlet: "leagueRankings", daily: "matchup", team: "myTeam", players: "players", trades: "tradeHub", chat: "news" };
+const SIM_MENU_GLYPH: Record<string, NavDestination["glyph"]> = { leagues: "leagueRankings", gauntlet: "leagueRankings", daily: "matchup", team: "myTeam", players: "players", trades: "tradeHub", chat: "news" };
 
 export function DesktopSidebar() {
   const { session } = useAuth();
@@ -53,8 +52,7 @@ export function DesktopSidebar() {
   const showProMarkers = useIsPro() === false;
   // The side menu follows the place like the header button and the bar do: a Sim place adds its own group (lib/headerPlace.ts placeMenuGroup).
   const { place } = usePlace(false);
-  const friendsOn = useFriendsCount(place.kind === "simHome").status === "on";
-  const simGroup = placeMenuGroup(place, { friendsOn });
+  const simGroup = placeMenuGroup(place);
   const sample = isSamplePath(pathname);
   const [sampleActive, setSampleActive] = useState<SampleTab>("dashboard");
   useEffect(() => {

@@ -5,7 +5,6 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { GlyphWell } from "@/components/friends/FriendGlyph";
-import { FriendsIcon } from "@/components/friends/FriendsEntry";
 import { PillRow } from "@/components/PillRow";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
@@ -195,7 +194,6 @@ export function SimHub({
     <>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-xl font-extrabold">Fantasy Sim</h2>
-        <FriendsIcon />
       </div>
       <DeskColumns
         sideSize="wide"

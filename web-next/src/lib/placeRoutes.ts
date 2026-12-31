@@ -90,13 +90,13 @@ export function landingPath(place: Place, remembered: string | null): string {
 const SIM_LEAGUE_TAB_SECTION: Record<string, SimLeagueSection> = { home: "home", team: "lineup", players: "players", trades: "trades" };
 
 /** The href of one bar tab of a place; More has none (it opens the navigation sheet). */
-export function barTabHref(place: Place, key: string, friendsOn: boolean): string | undefined {
+export function barTabHref(place: Place, key: string): string | undefined {
   if (key === "more") return undefined;
   switch (place.kind) {
     case "all":
       return key === "news" ? "/news" : HOME_PATH;
     case "simHome":
-      return key === "leagues" ? SIM_PAGE_PATH.leagues : key === "friends" && friendsOn ? SIM_PAGE_PATH.friends : SIM_PAGE_PATH.home;
+      return key === "leagues" ? SIM_PAGE_PATH.leagues : SIM_PAGE_PATH.home;
     case "simLeague": {
       const section = SIM_LEAGUE_TAB_SECTION[key] ?? "home";
       return `/sim-leagues/${encodeURIComponent(place.id)}${section === "home" ? "" : `/${section}`}`;
@@ -107,8 +107,8 @@ export function barTabHref(place: Place, key: string, friendsOn: boolean): strin
 }
 
 /** The bar for a Sim place or "all": the shared tabs plus each tab's route. (A real league's bar comes from shellNav.shellTabs.) */
-export function placeTabs(place: Place, opts: BarOptions): BottomTab[] {
-  return placeBarTabs(place, opts).map((t) => ({ ...t, href: barTabHref(place, t.key, opts.friendsOn) }));
+export function placeTabs(place: Place, opts: BarOptions = {}): BottomTab[] {
+  return placeBarTabs(place, opts).map((t) => ({ ...t, href: barTabHref(place, t.key) }));
 }
 
 // ----------------------------------------------------------------------------------------------------------------------- the side menu

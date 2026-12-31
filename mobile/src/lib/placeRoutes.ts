@@ -101,7 +101,7 @@ export function placeTabTarget(place: Place, key: string): RouteTarget | null {
     case 'all':
       return key === 'home' ? { name: 'Home' } : key === 'news' ? { name: 'News' } : null;
     case 'simHome':
-      return key === 'home' ? { name: 'GmGame' } : key === 'leagues' ? { name: 'SimLeagues' } : key === 'friends' ? { name: 'Friends' } : null;
+      return key === 'home' ? { name: 'GmGame' } : key === 'leagues' ? { name: 'SimLeagues' } : null;
     case 'simLeague': {
       const params = { id: place.id };
       return key === 'home' ? { name: 'SimLeagueDetail', params } : key === 'team' ? { name: 'SimLeagueLineup', params } : key === 'players' ? { name: 'SimLeaguePlayers', params } : key === 'trades' ? { name: 'SimLeagueTrades', params } : null;
