@@ -106,9 +106,9 @@ revoke all on public.nfl_rosters from anon, authenticated;
 alter table public.sim_lobbies add column if not exists real_season smallint;
 create index if not exists sim_lobbies_real_season_idx on public.sim_lobbies (real_season) where real_season is not null;
 
--- The code people share is link_code: 10 letters and digits, so a guess is not realistic. The lobby's own six character code (the existing column and its
+-- The code people share is link_code: a 0 and 10 letters and digits, so a guess is not realistic and both apps tell a real league by the 0. The lobby's own six character code (the existing column and its
 -- check stay exactly as they are) is then only a key: a real league's starts with a 0, which the old lobby routes never accept, so they can never open it.
-alter table public.sim_lobbies add column if not exists link_code text unique check (link_code is null or link_code ~ '^[A-Z0-9]{10}$');
+alter table public.sim_lobbies add column if not exists link_code text unique check (link_code is null or link_code ~ '^0[A-Z0-9]{10}$');
 
 -- A seat is held once: seat_key is '<lobby id>:<seat number>' and is unique, so when two people take the last seat at the same moment the database lets exactly
 -- one insert through and the other finds the league full. Rows with no seat (every lobby that is not a real league) have a null key, and nulls never clash.

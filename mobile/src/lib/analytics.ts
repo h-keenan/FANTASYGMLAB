@@ -11,9 +11,8 @@ import { supabase } from './supabase';
  *
  * KILL SWITCH: production builds default ON (2026-11 funnel gap: iOS sent 0 events); development stays OFF. Set
  * EXPO_PUBLIC_ANALYTICS_ENABLED=0 at build time to turn it off (see docs/analytics-coverage-2026-10.md).
- * Turning it on needs a new app build and, before that, the owner's sign-off
- * on the App Store "Data collection" answers. Owner decision 2026-10-25: keep
- * it OFF in the app (Apple App Privacy concerns).
+ * It is declared in the App Privacy answers and the privacy manifest as linked Product Interaction (Analytics) plus the
+ * User ID and Device ID identifiers (docs/app-store-privacy-labels.md); change those together with this default.
  */
 
 const REQUEST_TIMEOUT_MS = 8000;

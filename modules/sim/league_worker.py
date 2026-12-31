@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 from urllib.parse import urlparse
 
-from modules.sim import friend_clock, friend_league, friend_trades, gauntlet_rules, league_chat, real_data, real_pool, real_week
+from modules.sim import friend_clock, friend_league, friend_trades, gauntlet_rules, league_chat, moderation_alert, real_data, real_pool, real_week
 from modules.sim import league_core as core
 from modules.sim.league_store import LeagueStore, ServiceRoleLeagueBackend
 from modules.sim.store import SimStoreError
@@ -85,6 +85,10 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
             result["chat_reports"] = league_chat.open_reports(league_store, moment)
         except SimStoreError:
             result["chat_reports"] = None  # not read: never "nothing waiting"
+    # Last, after the pass is done: tell the founders soon about new reports (one line per period, counts only; never raises, never blocks the pass).
+    alert = moderation_alert.run(league_store, moment, env)
+    if alert:
+        result["moderation_alert"] = alert
     print(json.dumps({"enabled": True, **result}), file=out)
     return 1 if result["errors"] else 0
 

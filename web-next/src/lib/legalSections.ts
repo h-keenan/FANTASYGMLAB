@@ -29,7 +29,7 @@ export function splitBulletLeadIn(text: string): { lead: string; sep: string; re
 
 /** First matching rule wins; the last row is the fallback. Matched against the section title, lower-cased. */
 const SECTION_ICON_RULES: readonly (readonly [RegExp, TabIconName])[] = [
-  [/refund|pricing|premium includes|auto-renew/, "money"],
+  [/refund|pricing|(premium|pro) includes|auto-renew/, "money"],
   [/cancel|managing|rights|controls/, "settings"],
   [/analytics/, "trends"],
   [/third-party names|third-party services/, "compare"],

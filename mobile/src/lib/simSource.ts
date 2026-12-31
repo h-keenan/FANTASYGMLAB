@@ -7,7 +7,7 @@
 import type { SimBlockResponse, SimGameEnvelope, SimInboxResponse, SimLineupResponse, SimMakeRoomTo, SimPos, SimQueuedOffer, SimTradeResponse, SimWaiverClaim, SimWaiverResponse, SimCutResponse, SimGamePlayer } from "./simGame";
 import { commandBody, leagueReasonMessage, newCommandId } from "./simLeagues";
 import { tradeReasonMessage, type TradeResponse } from "./simFriendTrades";
-import type { RealWeekState } from "./simReal";
+import { realClaimsText, realKickoffText, type RealWeekState } from "./simReal";
 
 export const SIM_LEAGUE_ID_PREFIX = "league:";
 
@@ -229,7 +229,7 @@ export function simClaimsNote(caps: SimCaps): string {
   if (caps.real) {
     const rule = caps.waiver_kind === "bidding" ? "The highest hidden bid wins, a tie goes to the team with the worse record, and only a winning bid costs budget."
       : caps.waiver_mode === "rolling" ? "They go in a rolling order: a team that wins a claim goes to the back." : "The team with the worst record goes first.";
-    return `${caps.real_week?.claims_run_text ?? "Claims run on Wednesday, right after the week settles."} ${rule}`;
+    return `${realClaimsText(caps.real_week) || "Claims run on Wednesday, right after the week settles."} ${rule}`;
   }
   if (caps.can_advance) return "Claims resolve when you advance, before games are scored, worst record first. A claimed player can start that same week. Another team may get him first.";
   if (caps.waiver_kind === "bidding") return "Claims settle at game time, before games are scored. The highest hidden bid wins, a tie goes to the team with the worse record, and only a winning bid costs budget.";
@@ -237,12 +237,17 @@ export function simClaimsNote(caps: SimCaps): string {
   return "Claims settle at game time, before games are scored, worst record first. A claimed player can start that same week. Another team may get him first.";
 }
 
+/** The word on a free agent's button: "Add" when the server would take a free pickup now, "Claim" (it runs with the weekly claims) when his game has started or he was just released. */
+export function simAddLabel(caps: SimCaps | null | undefined, player: { locked?: boolean; on_waivers?: boolean }): "Add" | "Claim" {
+  return caps?.real && (player.locked === true || player.on_waivers === true || caps.pickups === false) ? "Claim" : "Add";
+}
+
 export function simClaimsShort(caps: SimCaps): string {
-  if (caps.real) return "Run Wednesday, after the week settles.";
+  if (caps.real) return caps.real_week?.claims_run_at && realKickoffText(caps.real_week.claims_run_at) ? `Run ${realKickoffText(caps.real_week.claims_run_at)}, after the week settles.` : "Run Wednesday, after the week settles.";
   return caps.can_advance ? "Resolve at Advance, worst record first." : "Settle at game time.";
 }
 
 export function simClaimQueuedLine(caps: SimCaps, name: string): string {
-  if (caps.real) return `Claim queued for ${name}. It runs on Wednesday, after the week settles.`;
+  if (caps.real) return `Claim queued for ${name}. It runs ${caps.real_week?.claims_run_at && realKickoffText(caps.real_week.claims_run_at) ? realKickoffText(caps.real_week.claims_run_at) : "on Wednesday"}, after the week settles.`;
   return caps.can_advance ? `Claim queued for ${name}. It resolves when you advance the week.` : `Claim queued for ${name}. It settles at game time.`;
 }

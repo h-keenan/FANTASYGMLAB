@@ -72,7 +72,7 @@ def _trade(source="advice", per_week=5.0):
         "outcome": "yes",
         "trade_summary": {"source": source},
         "result_computed_at": "2026-11-20T00:00:00+00:00",
-        "result_summary": {"status": "ready", "production": {"net_points_ppr": 20, "avg_net_per_week": per_week}},
+        "result_summary": {"status": "ready", "basis_version": 2, "production": {"net_points_ppr": 20, "avg_net_per_week": per_week}},
     }
 
 

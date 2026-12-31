@@ -38,6 +38,7 @@ import { basketballData } from '../lib/basketball';
 import { BB_COPY } from '../lib/basketballView';
 import { invalidateSavedLeagues } from '../lib/useSavedLeagues';
 import { useNoLeaguePrompt } from '../lib/noLeaguePrompt';
+import { SAMPLE_NOTIFICATION_FAILED, SAMPLE_NOTIFICATION_LABEL, SAMPLE_NOTIFICATION_SENT } from '../lib/sampleNotificationCopy';
 import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategory } from '../lib/api';
 import LeagueTypeControl from '../components/LeagueTypeControl';
 import { planOf } from '../lib/plan';
@@ -76,7 +77,7 @@ import NotificationControls from '../components/NotificationControls';
 import GuestCreateAccountModal from '../components/GuestCreateAccountModal';
 import Input from '../components/Input';
 import { supportMailto } from '../lib/support';
-import { PUBLIC_PAGES } from '../lib/publicSite';
+import { PUBLIC_PAGES, supportPageUrl } from '../lib/publicSite';
 import ModalFormCard, { ModalFormActions, ModalFormHint, ModalFormTitle } from '../components/ModalFormCard';
 import {
   DELETE_ACCOUNT_FAILED,
@@ -450,14 +451,14 @@ export default function MoreScreen({ navigation, route }: Props) {
       await syncPushToken();
       const result = await api.sendTestPush();
       if (result.ok) {
-        notify.alert('Test notification sent', 'It should arrive shortly.');
+        notify.alert(SAMPLE_NOTIFICATION_SENT.title, SAMPLE_NOTIFICATION_SENT.body);
       } else if (result.reason === 'no_registered_tokens') {
         notify.alert('No device registered yet', "We couldn't find a push token for this device. Make sure notifications are allowed for this app in Settings, then try again.");
       } else {
-        notify.alert('Could not send test notification', 'Please try again in a moment.');
+        notify.alert(SAMPLE_NOTIFICATION_FAILED.title, SAMPLE_NOTIFICATION_FAILED.body);
       }
     } catch {
-      notify.alert('Could not send test notification', 'Please try again in a moment.');
+      notify.alert(SAMPLE_NOTIFICATION_FAILED.title, SAMPLE_NOTIFICATION_FAILED.body);
     } finally {
       setSendingTestPush(false);
     }
@@ -508,11 +509,13 @@ export default function MoreScreen({ navigation, route }: Props) {
   // Free accounts get the upgrade path (web: "You're on the Free plan" + Upgrade to Pro); Pro goes to the store's settings.
   // Pro routes by where the plan is billed (lib/billingSource.ts): store subscribers go to the store, web (Stripe)
   // subscribers go to the web account page, whose Manage Billing opens the Stripe portal.
-  const manage = manageBilling(me?.billing_source, 'app');
+  // On iPhone a web subscriber sees plain text, never a link to the web (lib/billingSource.ts).
+  const manage = manageBilling(me?.billing_source, Platform.OS === 'ios' ? 'ios' : 'app');
   const onManageSubscription = () => {
     // The plan could not be read: asking again is the only honest action (never open store settings for a plan we cannot see).
     if (planOf(me) === 'unknown') return setMeAttempt((n) => n + 1);
     if (planOf(me) === 'free') return navigation.navigate('Paywall');
+    if (manage.action === 'text_only') return;
     if (manage.action === 'web_account') return openExternal(`${PUBLIC_SITE_URL}${WEB_ACCOUNT_PATH}`);
     return openStoreSubscriptionSettings();
   };
@@ -691,8 +694,8 @@ export default function MoreScreen({ navigation, route }: Props) {
                 iconColor={plan === 'pro' ? colors.premium : colors.textSecondary}
                 label="Plan"
                 description={plan === 'unknown' ? 'We could not confirm your plan. Nothing has changed.' : plan === 'pro' && manage.note ? manage.note : trialEndLabel(trialEnd) || undefined}
-                value={`${planName} · ${plan === 'unknown' ? 'Try again' : plan === 'free' ? 'Upgrade' : plan === 'pro' && manage.action === 'web_account' ? manage.label : 'Manage'}`}
-                onPress={onManageSubscription}
+                value={`${planName} · ${plan === 'unknown' ? 'Try again' : plan === 'free' ? 'Upgrade' : plan === 'pro' && (manage.action === 'web_account' || manage.action === 'text_only') ? manage.label : 'Manage'}`}
+                onPress={plan === 'pro' && manage.action === 'text_only' ? undefined : onManageSubscription}
                 showDivider={false}
               />
             </>
@@ -914,7 +917,7 @@ export default function MoreScreen({ navigation, route }: Props) {
           <SettingsRow
             icon="paper-plane-outline"
             iconColor={colors.accent}
-            label="Send test notification"
+            label={SAMPLE_NOTIFICATION_LABEL}
             onPress={onSendTestPush}
             disabled={sendingTestPush}
             right={sendingTestPush ? <ActivityIndicator size="small" color={colors.accent} /> : undefined}
@@ -1063,7 +1066,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.textSecondary}
             label="Support page"
             onPress={() => {
-              openExternal(PUBLIC_PAGES.support);
+              openExternal(supportPageUrl(Platform.OS));
             }}
             showDivider
           />

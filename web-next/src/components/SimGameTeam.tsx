@@ -61,7 +61,7 @@ import {
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 import { bidFrom } from "@/lib/simFriendWaivers";
-import { simClaimQueuedLine, simClaimsNote, simClaimsShort, simShowsProjections } from "@/lib/simSource";
+import { simAddLabel, simClaimQueuedLine, simClaimsNote, simClaimsShort, simShowsProjections } from "@/lib/simSource";
 
 /** Lineup, bench and this week's matchup. Every change saves at once (PUT /lineup). */
 /** Sim Players opens on the waiver wire (owner request); the last view picked is remembered for the rest of the session. */
@@ -560,8 +560,8 @@ export function SimPlayersTab({
       return queuedIds.has(player.id) ? (
         <SimToneBadge label="Claim queued" tone="accent" />
       ) : (
-        <Button size="sm" variant="secondary" onClick={() => void startClaim(player)} disabled={claimBusyId !== null} aria-label={`Add ${player.name}`}>
-          Add
+        <Button size="sm" variant="secondary" onClick={() => void startClaim(player)} disabled={claimBusyId !== null} aria-label={`${simAddLabel(ctx.caps, player)} ${player.name}`}>
+          {simAddLabel(ctx.caps, player)}
         </Button>
       );
     }

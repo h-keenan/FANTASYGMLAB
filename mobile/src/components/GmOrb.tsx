@@ -48,6 +48,8 @@ import { ROUTE_BY_PAGE, searchOrbDestinations, type OrbSearchHit } from '../lib/
 import { getSeenTradeIdeaCount } from '../lib/tradeHubSeen';
 import { dashboardTradeIdeaCount, tradeIdeaDot } from '../lib/tradeIdeaDot';
 import { useSavedLeagues, type SavedLeagueRow } from '../lib/useSavedLeagues';
+import { decideOrbOpen } from '../lib/orbOpen';
+import { useNoLeaguePrompt } from '../lib/noLeaguePrompt';
 import { showProMarkers } from '../lib/plan';
 import { PRO, getEntitlementTier, isAtLeast } from '../lib/revenuecat';
 import { openStoreSubscriptionSettings } from '../lib/storeSubscriptions';
@@ -525,6 +527,7 @@ export default function GmOrb() {
   // minute old), the unread count is a cached read of the newest alerts (same freshness), and the Trade Hub dot is worked out from
   // the Today read already in the cache, so opening the menu starts no heavy read (it used to fire the trade-idea read every time).
   const { leagues: savedLeagues } = useSavedLeagues({ enabled: open });
+  const promptNoLeague = useNoLeaguePrompt();
   const alertsLeagueId = league?.leagueId ?? '';
   const unreadAlertCount = useUnreadAlerts(alertsLeagueId, open);
 
@@ -631,12 +634,16 @@ export default function GmOrb() {
       navigationRef.dispatch(StackActions.popTo(destination.route));
       return;
     }
-    // No league yet (a new account): never close the sheet and do nothing; Home is where a league is connected.
-    if (!league) {
-      navigationRef.dispatch(StackActions.popTo('Home'));
+    // No league in view: the last one used, else a saved one this page can open for; with none, say so and lead to Add league
+    // (sending it to Home did nothing when Home was already open).
+    const decision = decideOrbOpen({ route: destination.route, needsLeague: true, league, savedLeagues });
+    if (decision.kind === 'prompt') {
+      promptNoLeague(destination.label, decision.otherSitesOnly);
       return;
     }
-    navigationRef.dispatch(StackActions.popTo(destination.route, tabParams ? { ...league, ...tabParams } : league));
+    const target = decision.league;
+    if (!target) return;
+    navigationRef.dispatch(StackActions.popTo(destination.route, tabParams ? { ...target, ...tabParams } : target));
   };
 
   // A search hit is the page or one of its tabs; a tab hit is a row of its

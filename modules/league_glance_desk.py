@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from modules import league_calendar, league_value_settings, nfl_schedule, roster_ownership, sleeper, sleeper_leagues, this_week
+from modules import league_calendar, league_value_settings, live_scoreboard, nfl_schedule, roster_ownership, sleeper, sleeper_leagues, this_week
 from modules.player_names import short_player_name
 
 _LOCAL_TZ = ZoneInfo("America/New_York")  # the schedule's own "gameday" timezone
@@ -306,7 +306,7 @@ def _board_for(board: Mapping[str, Any] | None, week: int, season: int) -> Mappi
         return None
     if board.get("season") is not None and int(board["season"]) != int(season):
         return None
-    if board.get("week") is not None and int(board["week"]) != int(week):
+    if live_scoreboard.fantasy_week(board) != int(week):
         return None
     return board
 

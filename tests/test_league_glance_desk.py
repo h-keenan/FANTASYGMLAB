@@ -173,6 +173,7 @@ def test_week_games_lists_every_game_flags_user_starters_and_states():
     board = {
         "week": 16,
         "season": 2026,
+        "season_type": "regular",
         "teams": {
             "BUF": {"state": "in", "status_name": "STATUS_IN_PROGRESS", "opponent": "NE", "is_home": True, "team_score": 24, "opponent_score": 17, "label": "Q4 2:11", "kickoff_at": "2026-12-27T18:00Z"},
             "NE": {"state": "in", "status_name": "STATUS_IN_PROGRESS", "opponent": "BUF", "is_home": False, "team_score": 17, "opponent_score": 24, "label": "Q4 2:11", "kickoff_at": "2026-12-27T18:00Z"},

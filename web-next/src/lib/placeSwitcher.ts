@@ -94,10 +94,10 @@ function homeSourcesOf(s: SwitcherSources): HomeSources {
 }
 
 /** The shared Sim league with this id, as far as the read has answered (its name and kind for the header button). */
-export function simLeagueInfo(s: SwitcherSources, id: string): { name: string; kind: "friends" | "ranked" } | null {
+export function simLeagueInfo(s: SwitcherSources, id: string): { name: string; kind: "friends" | "ranked" | "real" } | null {
   if (s.leagues.status !== "on") return null;
   const l = s.leagues.data.find((x) => x.id === id);
-  return l ? { name: l.name, kind: l.kind === "friends" ? "friends" : "ranked" } : null;
+  return l ? { name: l.name, kind: l.real ? "real" : l.kind === "friends" ? "friends" : "ranked" } : null;
 }
 
 // ----------------------------------------------------------------------------------------------------------------------------- the list

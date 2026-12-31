@@ -152,6 +152,7 @@ def build_glance_news(
     *,
     news_pool: Sequence[Mapping[str, Any]] | None,
     roster_df: pd.DataFrame,
+    players_df: pd.DataFrame | None = None,
 ) -> dict[str, int]:
     """Roster news count (Alerts' own filter/curation) + injured-player count."""
 
@@ -161,7 +162,17 @@ def build_glance_news(
 
     news_count = 0
     if news_pool and names:
-        filtered = my_news.filter_news_for_players(list(news_pool), names, teams)
+        roster_players = [
+            {"player_id": _text(r.get("player_id")), "name": _text(r.get("name")), "team": _text(r.get("team")), "position": _text(r.get("position"))}
+            for r in roster_df.to_dict("records")
+        ]
+        filtered = my_news.filter_news_for_players(
+            list(news_pool),
+            names,
+            teams,
+            roster_players=roster_players,
+            players_df=players_df if players_df is not None else roster_df,
+        )
         news_count = len(my_news.curate_player_news(filtered, max_items=GLANCE_NEWS_ITEM_LIMIT))
 
     injury_count = 0
@@ -363,6 +374,6 @@ def build_league_glance(
         "record": record,
         "waiver": waiver,
         "trade": trade,
-        "news": build_glance_news(news_pool=news_pool, roster_df=roster_df),
+        "news": build_glance_news(news_pool=news_pool, roster_df=roster_df, players_df=valued),
         "need": need,
     }

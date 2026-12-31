@@ -605,6 +605,27 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
   );
   // Someone who opened an invite came to join: in a friend league that is the first card, and the code to pass on waits until they are in.
   const visiting = friendLobby && !lobby.is_member && !drafting;
+  // Who is in comes right after the invite in a real league (the people you are waiting for), and after the seats in any other.
+  const whoIsIn = (
+    <>
+      <SimSectionTitle glyph="people" title="Who is in" />
+      <Surface open padding="none">
+        {shown.map((m, i) => (
+          <ListRow
+            key={`${i}-${m.team_name}`}
+            avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
+            title={m.team_name}
+            subtitle={friendLobby ? (m.is_you ? 'You' : undefined) : m.is_you ? (m.is_host ? 'You, commissioner' : 'You') : m.is_host ? 'Commissioner' : undefined}
+            trailing={m.is_host ? <Tag label={friendLobby ? FRIEND_COMMISSIONER : 'Host'} tone="accent" /> : undefined}
+          />
+        ))}
+        {lobby.seats_open > 0 ? <ListRow title={lobbyOpenSeatsLine(lobby.seats_open)} /> : null}
+      </Surface>
+      {hidden > 0 || expanded ? (
+        <Button label={expanded ? 'Show fewer' : `Show all ${lobby.members.length}`} variant="ghost" expanded={expanded} onPress={() => setExpanded((v) => !v)} />
+      ) : null}
+    </>
+  );
   const errorNode = error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null; // a refused join says why right under its button
   const joinNode = (
     <Surface open>
@@ -640,7 +661,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
       {visiting ? (seatsNode ?? joinNode) : null}
       {visiting ? errorNode : null}
       {drafting || visiting ? null : (
-        <InfoCard glyph="link" title="Invite" summary={lobbyWhoNote(lobby.visibility)} testID="lobby-invite-card">
+        <InfoCard glyph="link" title="Invite" summary={lobbyWhoNote(lobby.visibility, isRealLobby(lobby))} testID="lobby-invite-card">
           <View style={styles.center}>
             <AppText style={styles.eyebrow}>Invite code</AppText>
             <AppText style={styles.code} selectable testID="lobby-code">{lobby.code}</AppText>
@@ -653,6 +674,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
           )}
         </InfoCard>
       )}
+      {isRealLobby(lobby) ? whoIsIn : null}
       {isRealLobby(lobby) ? (
         <InfoCard glyph="clock" title={REAL_RULES_TITLE} summary={lobby.real.layout.text} testID="real-rules-card">
           <AppText style={styles.body}>{REAL_NO_LIVE}</AppText>
@@ -673,22 +695,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft, onOpe
         )}
         {startInSeats ? startNode : null}
       </InfoCard>
-      <SimSectionTitle glyph="people" title="Who is in" />
-      <Surface open padding="none">
-        {shown.map((m, i) => (
-          <ListRow
-            key={`${i}-${m.team_name}`}
-            avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
-            title={m.team_name}
-            subtitle={friendLobby ? (m.is_you ? 'You' : undefined) : m.is_you ? (m.is_host ? 'You, commissioner' : 'You') : m.is_host ? 'Commissioner' : undefined}
-            trailing={m.is_host ? <Tag label={friendLobby ? FRIEND_COMMISSIONER : 'Host'} tone="accent" /> : undefined}
-          />
-        ))}
-        {lobby.seats_open > 0 ? <ListRow title={lobbyOpenSeatsLine(lobby.seats_open)} /> : null}
-      </Surface>
-      {hidden > 0 || expanded ? (
-        <Button label={expanded ? 'Show fewer' : `Show all ${lobby.members.length}`} variant="ghost" expanded={expanded} onPress={() => setExpanded((v) => !v)} />
-      ) : null}
+      {isRealLobby(lobby) ? null : whoIsIn}
       {visiting ? null : errorNode}
       {upsell ? (
         <Surface open>

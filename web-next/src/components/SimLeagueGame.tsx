@@ -9,7 +9,7 @@ import { SimOpenersProvider, SimNotice, SimRowAccordion, type SimCtx } from "@/c
 import { SimHomeTab } from "@/components/SimGameHome";
 import { SimBlockToggle, SimFinalView, SimLeagueTab, SimLeagueTradesPeople, SimPickSheet, SimPlayerSheet, SimPlayersTab, SimTeamSheet, SimTeamTab, SimTradesTab } from "@/components/simLazy";
 import { SimLeagueRecapEntry } from "@/components/SimLeagueRecap";
-import { SimRealWeekNote } from "@/components/SimRealWeek";
+import { SimRealCredit, SimRealWeekNote } from "@/components/SimRealWeek";
 import { useNow } from "@/components/SimLeagueHooks";
 import { SkeletonCard } from "@/components/Skeleton";
 import { Button, ButtonLink } from "@/components/Button";
@@ -167,7 +167,8 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, s
   if (phase === "loading" || !game || !ctx) return frame(<SkeletonCard lines={6} />);
   // The season in review is the one screen that opens when the season is over; every other screen needs a season in play.
   const over = game.status === "complete" && caps.can_review;
-  if (screen === "season" ? !over : !playing) return <>{fallback}</>;
+  // A finished real league keeps its League page: the final standings, never a dead end.
+  if (screen === "season" ? !over : screen === "league" && game.status === "complete" && caps.real ? false : !playing) return <>{fallback}</>;
 
   const onTab = (tab: SimTab) => router.push(leagueTabPath(id, tab));
   // Trading with one player or team in mind: the trades screen opens with the partner (and the player) already chosen, as in the solo game.
@@ -177,7 +178,7 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, s
       <SimOpenersProvider ctx={ctx}>
         <div className="flex flex-col gap-3" data-testid="league-game">
           <SimLeagueClock caps={caps} />
-          <SimRealWeekNote caps={caps} />
+          <SimRealWeekNote caps={caps} screen={screen === "home" ? "home" : screen === "players" ? "players" : "other"} />
           {screen === "season" ? null : <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} />}
           <SimNotice message={notice?.message ?? ""} tone={notice?.tone} onDismiss={() => setNotice(null)} />
           {aside}
@@ -191,6 +192,7 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, s
             <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={(player) => onTradeWith({ partner: player.owner?.team_id ?? undefined, get: player.id })} />
           ) : null}
           {screen === "trades" ? (caps.real ? <SimLeagueTradesPeople id={id} /> : <SimTradesTab ctx={ctx} seed={seed} onSeedUsed={onSeedUsed ?? (() => undefined)} />) : null}
+          {screen === "season" ? null : <SimRealCredit caps={caps} />}
         </div>
         {sheetPlayer ? (
           <SimPlayerSheet

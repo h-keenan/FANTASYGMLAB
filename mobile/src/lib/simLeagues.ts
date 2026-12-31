@@ -59,6 +59,8 @@ export interface LeagueSummary {
   next_due_at: string | null;
   /** "friends" for a league made from a friend lobby, "gauntlet" for a pool of The Gauntlet; a ranked league has none of the three. */
   kind?: "friends" | "gauntlet";
+  /** A league on real NFL players and scores. */
+  real?: boolean;
   week_label?: string;
   paused?: boolean;
   /** Ranked leagues only: this league's season twist, announced before anybody joins. Absent when the league has none. */
@@ -139,6 +141,8 @@ export interface LeagueDayInfo {
   champion: string | null;
   champion_team_id: string | null;
   kind?: "friends" | "gauntlet";
+  /** A league on real NFL players and scores. */
+  real?: boolean;
   cadence_hours?: number;
   week_label?: string;
   /** A friend league its commissioner paused: no game time (`next_due_at` is null) until it resumes. */

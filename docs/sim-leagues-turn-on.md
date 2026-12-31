@@ -51,6 +51,8 @@ To turn something off, remove its line and run `docker compose up -d mobile-api`
 
 Handle reports within 24 hours. The clock's log shows how many are waiting (`chat_reports`).
 
+You are also told soon, without looking: when `OPS_ALERT_WEBHOOK_URL` (the same ops webhook as the health check) is in the API's `.env`, the clock posts one line when new reports arrive: counts and the three commands below, never text, names or ids. At most one per 30 minutes (`SIM_MODERATION_ALERT_MINUTES`); a webhook that is down is tried once per period and never stops the clock (`modules/sim/moderation_alert.py`). Without that variable in the API's `.env` nothing is posted.
+
 ```
 docker compose exec -T mobile-api python -m modules.sim.league_moderation list
 docker compose exec -T mobile-api python -m modules.sim.league_moderation chat list

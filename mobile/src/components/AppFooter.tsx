@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
@@ -14,7 +14,7 @@ import { navigationRef } from '../navigation/navigationRef';
 import { goToFooterTab, goToOutsideTab } from '../navigation/footerNavigation';
 import { focusedTabKey, tabsLeague } from '../navigation/tabsHandle';
 import { appFooterChrome } from '../lib/appFooterChrome';
-import { footerActiveTab, footerEnabled, footerFamilyTarget, footerLeagueOf, footerPageContext, footerTabs, footerTabTarget, teamStripTabKey, type FooterLeague } from '../lib/appFooter';
+import { footerActiveTab, FOOTER_PILL_MAX_WIDTH, footerEnabled, footerFamilyTarget, footerLeagueOf, footerPageContext, footerTabs, footerTabTarget, teamStripTabKey, type FooterLeague } from '../lib/appFooter';
 import { bottomTabAriaLabel } from '../lib/bottomNav';
 import { BAR_METRICS, BAR_PILL_HEIGHT, barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { setPillBarPresent } from '../lib/bottomPillStore';
@@ -45,7 +45,7 @@ import { FS, radii, spacing, type ThemeColors } from '../theme';
  * (switch league, all leagues, Moves, Play, news, account...) is in the header's one menu button, never down here.
  * It slides and fades with the motion tokens (a crossfade only under Reduce Motion), hides while scrolling down and returns
  * scrolling up (lib/footerScrollStore.ts, instant under Reduce Motion), and hides while the keyboard is open.
- * Not drawn on the Fantasy Sim (it owns its bar), the first-run flow, modals, or tablets.
+ * Not drawn on the Fantasy Sim (it owns its bar), the first-run flow or modals. Same bar on an iPad (centred, FOOTER_PILL_MAX_WIDTH).
  */
 /** Taps closer together than this count as one (a double tap, or a tap during the tab switch). */
 const TAP_GUARD_MS = 250;
@@ -59,7 +59,6 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const reduced = useReducedMotion();
   const simOwns = useSimGameOwnsOrb();
   const showPro = useShowProTags();
@@ -86,7 +85,7 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   const knownLeague = routeLeague ?? tabsLeague() ?? storedLeague;
   const league = knownLeague ?? null;
 
-  const enabled = footerEnabled({ routeName, windowWidth: width, simOwnsChrome: simOwns || routePlaceIsSolo(routeName, routeParams), hideChrome, leagueKnown: routePlace !== null || knownLeague !== undefined });
+  const enabled = footerEnabled({ routeName, simOwnsChrome: simOwns || routePlaceIsSolo(routeName, routeParams), hideChrome, leagueKnown: routePlace !== null || knownLeague !== undefined });
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardOpen(true));
@@ -207,10 +206,11 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
     <>
     {sectionsOpen ? <Pressable style={styles.away} onPress={() => setSectionsFor(null)} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /> : null}
     <Animated.View
-      style={[styles.dock, { left: BAR_METRICS.sideInset, right: BAR_METRICS.sideInset, bottom: bottomOffset }, dockStyle]}
+      style={[styles.dock, { paddingHorizontal: BAR_METRICS.sideInset, bottom: bottomOffset }, dockStyle]}
       animatedProps={dockProps}
       testID="app-footer"
     >
+      <View style={styles.dockColumn} pointerEvents="box-none">
       <BottomPill
         showPro={showPro}
         segment={sectionsOpen ? null : pageTabs}
@@ -248,6 +248,7 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
           })}
         </View>
       </BottomPill>
+      </View>
     </Animated.View>
     </>
   );
@@ -256,7 +257,9 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     away: { ...StyleSheet.absoluteFillObject, zIndex: 5 },
-    dock: { position: 'absolute', zIndex: 6 },
+    // Full width, the pill centred inside it with a maximum width: a phone gets the screen minus the side margins, an iPad the same pill centred.
+    dock: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 6 },
+    dockColumn: { width: '100%', maxWidth: FOOTER_PILL_MAX_WIDTH },
     row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 2 },
     tabText: { fontSize: FS.caption, fontWeight: '800', color: colors.accentOnTint },
     tabStacked: { flex: 1, minHeight: BAR_METRICS.buttonMinHeight, alignItems: 'center', justifyContent: 'center', gap: 1, borderRadius: radii.pill },

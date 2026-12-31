@@ -15,6 +15,16 @@ def test_valid_values_normalized_and_invalid_ignored():
     assert cfg["store_urls"]["ios"] == "https://apps.apple.com/app/id1"
 
 
+def test_min_build_is_a_positive_whole_number_else_no_floor():
+    assert p.build_app_config({})["min_build"] == {"ios": "", "android": ""}
+    cfg = p.build_app_config({"MIN_BUILD_IOS": " 75 ", "MIN_BUILD_ANDROID": "1.2.0"})
+    assert cfg["min_build"] == {"ios": "75", "android": ""}
+    for odd in ("0", "-3", "abc", "7.5", "1" * 12, "  "):
+        assert p.normalize_build(odd) == ""
+    # old builds still read the marketing-version field exactly as before
+    assert p.build_app_config({"MIN_APP_VERSION_IOS": "1.2.0"})["min_app_version"]["ios"] == "1.2.0"
+
+
 def test_endpoint_is_public_and_returns_config(monkeypatch):
     from fastapi.testclient import TestClient
     from services import mobile_api_service as svc

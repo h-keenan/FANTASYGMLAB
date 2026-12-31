@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FOOTER_MAX_WIDTH, footerActiveTab, footerClearance, footerEnabled, footerFamilyTarget, footerOutsideTarget, familyTabKeysAfterFooter, footerLeagueOf, footerPageContext, footerRouteAllowed, footerTabTarget, footerTabs, teamStripTabKey, tradesPaneTabKey } from './appFooter.ts';
+import { FOOTER_PILL_MAX_WIDTH, footerActiveTab, footerClearance, footerEnabled, footerFamilyTarget, footerOutsideTarget, familyTabKeysAfterFooter, footerLeagueOf, footerPageContext, footerRouteAllowed, footerTabTarget, footerTabs, teamStripTabKey, tradesPaneTabKey } from './appFooter.ts';
 import { BAR_PILL_HEIGHT, barPillBottomOffset } from './bottomBarMetrics.ts';
 
 const L = { leagueId: '123', leagueName: 'The League' };
@@ -53,11 +53,13 @@ test('family tabs open the same screens the in-page strip opens', () => {
 });
 
 test('where the footer is drawn', () => {
-  const base = { routeName: 'Dashboard', windowWidth: 390, simOwnsChrome: false, hideChrome: false };
+  const base = { routeName: 'Dashboard', simOwnsChrome: false, hideChrome: false };
   assert.equal(footerEnabled(base), true);
   assert.equal(footerEnabled({ ...base, simOwnsChrome: true }), false);
   assert.equal(footerEnabled({ ...base, hideChrome: true }), false);
-  assert.equal(footerEnabled({ ...base, windowWidth: FOOTER_MAX_WIDTH }), false);
+  // An iPad (any width) has the same footer as a phone: there is no width in the decision.
+  assert.equal('windowWidth' in base, false);
+  assert.ok(FOOTER_PILL_MAX_WIDTH >= 390 - 24 && FOOTER_PILL_MAX_WIDTH <= 640);
   for (const r of ['Onboarding', 'Paywall', 'TrialLapsed', 'Login']) assert.equal(footerRouteAllowed(r), false, r);
   // The Fantasy Sim home has the Sim bar; an open solo game turns the footer off itself (simOwnsChrome).
   assert.equal(footerRouteAllowed('GmGame'), true);
@@ -67,7 +69,6 @@ test('where the footer is drawn', () => {
   // drawn on the first-run flow, the signed-out screens (the bar is only mounted signed in) or tablets, whatever the league.
   assert.equal(footerEnabled({ ...base, routeName: 'Home' }), true);
   assert.equal(footerEnabled({ ...base, routeName: 'Home', hideChrome: true }), false);
-  assert.equal(footerEnabled({ ...base, routeName: 'Home', windowWidth: FOOTER_MAX_WIDTH }), false);
   assert.equal(footerEnabled({ ...base, routeName: 'Onboarding' }), false);
 });
 

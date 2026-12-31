@@ -138,8 +138,8 @@ export function friendCodeReady(raw: string): boolean {
 /** The code of a join link, from `https://fantasydesk.app/join/K7M2QX`, `fantasygmlab://join/K7M2QX` or a bare path. Null when it is not one. */
 export function joinCodeFromUrl(url: string | null | undefined): string | null {
   if (!url) return null;
-  const match = /(?:^|\/)join\/([A-Za-z0-9]{6})(?:[/?#]|$)/.exec(url);
-  return match ? friendNormalizeCode(match[1]) : null;
+  const match = /(?:^|\/)join\/(0[A-Za-z0-9]{10}|[A-Za-z0-9]{6})(?:[/?#]|$)/.exec(url);
+  return match ? (match[1].startsWith("0") && match[1].length === 11 ? match[1].toUpperCase() : friendNormalizeCode(match[1])) : null;
 }
 
 /**

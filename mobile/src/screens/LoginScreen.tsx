@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,6 +23,7 @@ import ContentSections, { type ContentSection } from '../components/ContentSecti
 import GridBackground from '../components/GridBackground';
 import ScoreboardHero from '../components/ScoreboardHero';
 import legalContent from '../data/legalContent.json';
+import { legalPagesFor, type LegalContentFile } from '../lib/legalPages';
 import { useAuth } from '../context/AuthContext';
 import { hasPassedAgeGate } from '../lib/ageGate';
 import { isAppleAuthAvailable, signInWithApple } from '../lib/appleAuth';
@@ -36,7 +38,7 @@ import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
 import Input from '../components/Input';
 
-const LEGAL_PAGES = (legalContent as { pages: Record<string, { title: string; sections: ContentSection[] }> }).pages;
+const LEGAL_PAGES = legalPagesFor(legalContent as LegalContentFile<{ title: string; sections: ContentSection[] }>, Platform.OS);
 
 function TextLink({ label, onPress, block = false, accent = false }: { label: string; onPress: () => void; block?: boolean; accent?: boolean }) {
   const { colors } = useThemeMode();
