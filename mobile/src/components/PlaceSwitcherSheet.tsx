@@ -123,7 +123,7 @@ function createStyles(colors: ThemeColors) {
     group: { marginTop: spacing.sm, gap: spacing.sm },
     groupCaption: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     noMatch: { fontSize: FS.bodySm, color: colors.textSecondary, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-    dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
+    dot: { width: 10, height: 10, borderRadius: radii.pill, backgroundColor: colors.accent },
     search: { minHeight: 44, borderWidth: 1, borderColor: colors.glassInputBorder, backgroundColor: colors.glassInput, borderRadius: radii.input, paddingHorizontal: spacing.md, fontSize: FS.bodyLg, color: colors.textPrimary },
   });
 }

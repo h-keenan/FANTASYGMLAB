@@ -20,4 +20,3 @@ export function PlaceCrest({ crest, name, size = 36 }: { crest: SwitcherCrest; n
     </span>
   );
 }
-

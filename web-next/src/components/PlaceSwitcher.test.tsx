@@ -54,7 +54,7 @@ beforeEach(() => {
   resetPlaceMemory();
   resetSwitcherSources();
   publishHomeOffers({});
-  window.sessionStorage.clear();
+  window.localStorage.clear();
   saved([{ league_id: "L1", league_name: "Corner Booth" }, { league_id: "L2", league_name: "Office League" }]);
   vi.spyOn(api, "getFriendOptions").mockResolvedValue({ ok: false, reason: "friend_leagues_unavailable" } as never);
   vi.spyOn(api, "getMyFriendLeagues").mockResolvedValue({ ok: false, reason: "friend_leagues_unavailable" } as never);

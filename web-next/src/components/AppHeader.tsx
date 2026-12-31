@@ -55,7 +55,7 @@ function WidePlaceControl() {
   return (
     <div ref={anchor} className="relative min-w-0 max-w-[60%]" data-testid="wide-place-control">
       <PlaceButton place={place} open={open} onOpen={() => setOpen((v) => !v)} sport={savedSport} />
-      {open ? <PlaceSwitcherPopover open={open} onClose={() => setOpen(false)} place={place} anchorRef={anchor} /> : null}
+      <PlaceSwitcherPopover open={open} onClose={() => setOpen(false)} place={place} anchorRef={anchor} />
     </div>
   );
 }

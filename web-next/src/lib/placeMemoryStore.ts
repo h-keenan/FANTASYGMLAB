@@ -1,8 +1,10 @@
 import { pageToRestore, rememberPlacePage, type Place, type PlaceMemory } from "@/lib/headerPlace";
+import { userGet, userRemove, userSet } from "@/lib/userStorage";
 import { landingPath, rememberedPageApplies } from "@/lib/placeRoutes";
 
 /**
- * Web: the page you were last on in each place, kept for this browser tab (sessionStorage) so switching places returns you to it. The rules
+ * Web: the page you were last on in each place, kept in the signed-in person's own storage (lib/userStorage.ts, so sign-out clears it) so
+ * switching places returns you to it. The rules
  * are in lib/headerPlace.ts (rememberPlacePage / pageToRestore); this file only holds the value.
  */
 const KEY = "fgl:place-memory";
@@ -11,7 +13,7 @@ let memory: PlaceMemory | null = null;
 function load(): PlaceMemory {
   if (memory) return memory;
   try {
-    const raw = typeof window !== "undefined" ? window.sessionStorage.getItem(KEY) : null;
+    const raw = typeof window !== "undefined" ? userGet(KEY) : null;
     const parsed = raw ? (JSON.parse(raw) as unknown) : null;
     memory = parsed && typeof parsed === "object" ? (parsed as PlaceMemory) : {};
   } catch {
@@ -26,9 +28,9 @@ export function rememberPage(place: Place, page: string): void {
   if (next === memory) return;
   memory = next;
   try {
-    window.sessionStorage.setItem(KEY, JSON.stringify(next));
+    userSet(KEY, JSON.stringify(next));
   } catch {
-    /* private mode: the memory lasts for this page load only */
+    /* storage unavailable: the memory lasts for this page load only */
   }
 }
 
@@ -40,7 +42,7 @@ export function pathForSwitch(place: Place): string {
 export function resetPlaceMemory(): void {
   memory = {};
   try {
-    window.sessionStorage.removeItem(KEY);
+    userRemove(KEY);
   } catch {
     /* ignore */
   }
