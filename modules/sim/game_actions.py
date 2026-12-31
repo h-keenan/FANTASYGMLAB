@@ -358,7 +358,7 @@ def ai_manage_reserves(em: Emitter, ev: Evaluator, tid: str) -> list[dict[str, A
 
     snap, state = em.snap, em.state
     S = snap.settings
-    if not S.reserves or snap.team(tid).is_user:
+    if not S.reserves or _is_the_user(snap, state, tid):  # an AI GM covering a shared league's first seat manages its IR like any AI team
         return []
     moves: list[dict[str, Any]] = []
     params = team_params(snap, tid)
