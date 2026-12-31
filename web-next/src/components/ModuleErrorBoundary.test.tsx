@@ -36,6 +36,18 @@ describe("ModuleErrorBoundary", () => {
     expect(reportError.mock.calls[0][1]).toMatchObject({ source: "module_error_boundary", module: "demo" });
   });
 
+  it("shows what must stay on the page under the error, and only then", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const view = () => <ModuleErrorBoundary name="demo" keep={<p>the tools</p>}><Bomb /></ModuleErrorBoundary>;
+    const { unmount } = render(view());
+    expect(screen.getByText("the tools")).toBeTruthy();
+    unmount();
+    shouldThrow = false;
+    render(view());
+    expect(screen.getByText("module body")).toBeTruthy();
+    expect(screen.queryByText("the tools")).toBeNull();
+  });
+
   it("Retry remounts the module", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     render(

@@ -551,7 +551,7 @@ function CommissionerBody({
           <CalendarCard calendar={data.calendar} />
         </>
       ) : (
-        <ModuleErrorBoundary name="commissioner_integrity">
+        <ModuleErrorBoundary name="commissioner_integrity" keep={tools}>
           <CommissionerView
             leagueId={leagueId}
             data={data}

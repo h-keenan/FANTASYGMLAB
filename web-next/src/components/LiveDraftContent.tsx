@@ -577,6 +577,7 @@ export function LiveDraftContent({
               <CompactModule
                 id="live-draft.clock"
                 icon="history"
+                topic="liveDraft"
                 title="On the clock"
                 persist={false}
                 defaultOpen

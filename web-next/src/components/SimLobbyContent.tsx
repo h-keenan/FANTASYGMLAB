@@ -191,7 +191,7 @@ export function SimLobbyHub() {
   return (
     <main className="page-shell page-shell-desk flex flex-col gap-4">
       <DeskGrid className="gap-4">
-      <div className="flex items-center justify-between gap-3 self-center">
+      <div className="flex items-center justify-between gap-3 min-[1440px]:self-center">
         <h1 className="text-xl font-extrabold">Public leagues</h1>
         <Button size="sm" onClick={() => router.push("/sim-lobby/new")}>Create</Button>
       </div>
