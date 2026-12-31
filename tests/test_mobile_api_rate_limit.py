@@ -378,3 +378,25 @@ def test_analytics_hash_uses_env_salt_with_fallback(monkeypatch):
     monkeypatch.setenv("ANALYTICS_HASH_SALT", "s3cret")
     salted = la.hash_account_id("user-1")
     assert salted != legacy and salted.startswith("acct_")
+
+
+def test_signed_out_invite_preview_has_its_own_small_per_address_budget(monkeypatch):
+    client, mobile_api_service = _client(monkeypatch)
+    _force_rate_limiting(
+        monkeypatch,
+        mobile_api_service,
+        RATE_LIMIT_GENERAL_MAX=100,
+        RATE_LIMIT_GENERAL_WINDOW_SECONDS=60,
+        RATE_LIMIT_INVITE_MAX=3,
+        RATE_LIMIT_INVITE_WINDOW_SECONDS=60,
+    )
+
+    # Whatever the route answers (404 when the simulator is off), the limiter runs first and counts every try, right or wrong code.
+    for code in ("AAAAAA", "BBBBBB", "CCCCCC"):
+        assert client.get(f"/v1/sim/lobbies/preview/{code}").status_code != 429
+    limited = client.get("/v1/sim/lobbies/preview/DDDDDD")
+    assert limited.status_code == 429 and "Retry-After" in limited.headers
+    # A fresh made-up Authorization header does not buy a fresh budget.
+    assert client.get("/v1/sim/lobbies/preview/EEEEEE", headers={"Authorization": "Bearer other"}).status_code == 429
+    # Other pages keep their own, larger budget.
+    assert client.get("/health").status_code == 200

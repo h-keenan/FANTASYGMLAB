@@ -277,5 +277,50 @@ def lobby_view(row: Mapping[str, Any], members: list[dict[str, Any]], user_id: s
     }
 
 
+WEEK_WORDS = {24: "every day", 48: "every 2 days", 72: "every 3 days"}
+INVITE_STARTS = "Starts when the commissioner starts it"
+INVITE_SEASON = "Full season with playoffs"
+INVITE_NOT_FOUND = {"status": "not_found"}
+
+
+def invite_view(row: Mapping[str, Any], members: list[dict[str, Any]], hidden: frozenset[tuple[str, str]] = frozenset()) -> dict[str, Any]:
+    """What a signed-out person sees when they open an invite link: the league, who saved the seat and how full it is. Nothing else.
+
+    Never a user id, an email or a real name: team names only, and a team name that is under review (``hidden`` holds the
+    (user id, team name) pairs a founder or enough reports hid) or no longer passes the name filter reads as ``None``.
+    A lobby whose host seat is gone (it can never start) is answered exactly like a code that does not exist, so "closed"
+    is not a different answer a guesser could tell apart.
+    """
+
+    from modules.sim.names import name_allowed
+
+    host = str(row.get("host_user_id") or "")
+    host_member = next((m for m in members if str(m.get("user_id")) == host), None)
+    teams = int(row["teams"])
+    hours = int(row["week_hours"])
+    started = bool(row.get("started_at"))
+    if host_member is None and not started:
+        return dict(INVITE_NOT_FOUND)
+
+    def shown(m: Mapping[str, Any]) -> str | None:
+        name = str(m.get("team_name") or "")
+        return None if (str(m.get("user_id")), name) in hidden or not name_allowed(name) else name
+
+    name = str(row.get("name") or "")
+    status = "started" if started else "full" if len(members) >= teams else "open"
+    return {
+        "status": status,
+        "league_name": name if name_allowed(name) else None,
+        "host_team": shown(host_member) if host_member else None,
+        "teams": teams,
+        "seats_filled": len(members),
+        "seats": [{"team_name": shown(m)} for m in members],
+        "starts_text": "Already started" if started else INVITE_STARTS,
+        "week_hours": hours,
+        "week_text": f"A new week {WEEK_WORDS.get(hours, f'every {hours} hours')}",
+        "season_text": INVITE_SEASON,
+    }
+
+
 def reply(reason: str = "", **extra: Any) -> dict[str, Any]:
     return {"ok": not reason, "reason": reason, **extra}
