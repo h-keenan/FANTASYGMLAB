@@ -126,7 +126,8 @@ export interface SimRowStat {
 export interface SimAccordionRowModel {
   /** The one stats line under the name: TEAM · Age · Bye · PROJ (bye-soon in the warning tone); a caller stat rides after PROJ. */
   metaParts: { key: string; text: string; tone?: "warning" | "success" | "danger" | "muted" | "accent" }[];
-  proj: number;
+  /** Null in a real league: there is no projection to show (the open tile draws no PROJ line). */
+  proj: number | null;
   adp: number | null;
   /** The letter grade as text ("A-", "B+?") for the expanded facts, and the object for the tile. */
   gradeText: string | null;
@@ -144,11 +145,11 @@ export interface SimAccordionRowModel {
  */
 export function simAccordionRowModel(
   player: SimGamePlayer,
-  opts: { week?: number | null; stats?: readonly SimRowStat[]; tags?: readonly { key: string; label: string; tone?: string }[] } = {},
+  opts: { week?: number | null; stats?: readonly SimRowStat[]; tags?: readonly { key: string; label: string; tone?: string }[]; /** The game is a real NFL league (its capabilities say so): no projection on any row, even a brief that carries no real week. */ real?: boolean } = {},
 ): SimAccordionRowModel {
   const parts: SimAccordionRowModel["metaParts"] = simDraftMeta(player, opts.week ?? 0).map((m) => ({ key: m.key, text: m.text, tone: m.tone === "warning" ? "warning" : undefined }));
   const real = player as SimGamePlayer & RealPlayerWeek;
-  const isReal = real.locked !== undefined || real.points_state !== undefined || real.nfl_status !== undefined; // a real NFL league's player: no projection exists, his real week does
+  const isReal = opts.real ?? (real.locked !== undefined || real.points_state !== undefined || real.nfl_status !== undefined); // a real NFL league's player: no projection exists, his real week does
   const proj = isReal ? 0 : simBoardProjection(player).value;
   if (isReal) {
     const lock = realLockLine(real);
@@ -176,7 +177,7 @@ export function simAccordionRowModel(
   const gradeTile = simGradeOf(player);
   return {
     metaParts: parts,
-    proj: Number.isFinite(proj) ? proj : 0,
+    proj: isReal ? null : Number.isFinite(proj) ? proj : 0,
     adp: player.adp != null && Number.isFinite(player.adp) ? player.adp : null,
     gradeText: gradeTile?.grade ? simGradeText(player) : null,
     gradeTile,

@@ -299,12 +299,20 @@ def real_answers() -> dict:
     after the settle) and at the season's end. The caller sets REAL_LEAGUES_ENABLED and the season (the autouse fixture does it for the tests)."""
     core.clear_caches()
     out: dict[str, dict] = {}
-    env, _, lid = real_env()
+    env, _, lid = real_env(backend=InMemoryLeagueBackend(trades=True))
     cal = week_cal(env, 1)
+    # one open offer between two people (their last games of the week, so nothing is locked yet), so the trades page has something to draw
+    snap = core.get_snapshot(env.store, lid)
+    state = env.store.load_state(lid, snap)
+    ann, ben = tid(env, lid, "ann"), tid(env, lid, "ben")
+    late = lambda t: max((p for p in state.rosters[t] if snap.players[p].pos not in ("K", "DEF") and snap.players[p].nfl_team in cal.kickoffs), key=lambda p: cal.kickoffs[snap.players[p].nfl_team])
+    env.clock[0] = cal.first_kickoff - timedelta(days=1)
+    made = env.client.post(f"/v1/sim/leagues/{lid}/trades/offer", json={"command_id": "offer-0001", "expected_week": 1, "partner": ben, "give": [late(ann)], "get": [late(ben)]}, headers=hdr("ann")).json()
+    assert made["ok"], made
 
     def record(moment: str, user: str = "ann", extra: dict | None = None) -> None:
         answers = {"game": get(env, lid, user, ""), "home": get(env, lid, user, "/home"), "lineup": get(env, lid, user, "/lineup"),
-                   "players": get(env, lid, user, "/players?page_size=12"), "league": get(env, lid, user, "/league"),
+                   "players": get(env, lid, user, "/players?page_size=12"), "players_free": get(env, lid, user, "/players?status=available&page_size=12"), "league": get(env, lid, user, "/league"),
                    "rosters": get(env, lid, user, "/league/rosters"), "recap": get(env, lid, user, "/recap")}
         mine = tid(env, lid, user)
         opp = answers["home"].get("matchup", {}).get("opponent", {}).get("team_id") if answers["home"].get("matchup") else None
@@ -316,7 +324,6 @@ def real_answers() -> dict:
         answers.update(extra or {})
         out[moment] = answers
 
-    env.clock[0] = cal.first_kickoff - timedelta(days=1)
     record("before")
     first = min((g for g in env.source.games(SEASON) if int(g["week"]) == 1), key=lambda g: g["kickoff_at"])
     for g in env.league.tables[NFL_GAMES]:

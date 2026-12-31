@@ -974,7 +974,11 @@ def add_league_routes(
     @router.get("/leagues/{league_id}/trades")
     @guarded
     def trade_centre(league_id: str, partner: str = "", user: dict[str, Any] = Depends(require_user)):
-        return trade_call(lambda s: trades_view.centre(s, league_id, uid_of(user), partner, now()))
+        out = trade_call(lambda s: trades_view.centre(s, league_id, uid_of(user), partner, now()))
+        if not out.get("ok"):
+            return out
+        got = game_seen(league_id, user)  # a real NFL league's trade page reads the same real week as its other pages (no projection or grade of the model)
+        return out if isinstance(got, dict) else real_shape(got, "trades", out)
 
     @router.post("/leagues/{league_id}/trades/offer")
     @guarded

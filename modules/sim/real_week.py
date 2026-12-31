@@ -479,7 +479,12 @@ AI_BLURB = "Runs this team from public numbers: last seasons' production, the st
 NOT_PLAYED, PROVISIONAL, FINAL = "not_played", "provisional", "final"
 SCORE_NUMBERS = ("projection", "next_projection", "ros_mean", "floor", "ceiling", "adp", "role", "projection_note", "projection_week")
 MODEL_NUMBERS = ("you_projection", "opp_projection", "your_projection", "opponent_projection", "projection", "win_prob", "projected_total", "odds", "odds_note",
-                 "power_rank", "strength", "ratio")  # on a team, matchup or arc row: numbers of the simulated model (a real league has none)
+                 "power_rank", "strength", "ratio",
+                 # the same model in the recap, the wrapped cards and the season review: expected points, win totals, grades, the draft's market value
+                 "proj", "expected", "expected_wins", "over_proj", "projected", "gain_now", "gain_ros", "value_over_adp", "grade", "grade_letter", "grade_points",
+                 "floor", "ceiling", "adp")  # on a team, matchup or arc row: numbers of the simulated model (a real league has none)
+WRAPPED_MODEL_CARDS = frozenset({"bust", "steal", "luck", "grade"})
+MODEL_LISTS = ("strengths", "waiver_suggestions")  # lists built from those numbers: a real league has none
 _STATS_CACHE: dict[tuple[int, int], tuple[float, Any]] = {}
 STATS_TTL_SECONDS = 60.0
 
@@ -496,6 +501,7 @@ class RealCtx:
     state_text: Mapping[str, Any]
     phase: str  # the league row's real_phase
     open: bool  # a week is open (the league is in season)
+    season: int = 0  # the NFL season of the league
 
 
 def _stats_snapshot(store: LeagueStore, season: int, week: int, now: datetime) -> WeekSnapshot | None:
@@ -582,11 +588,13 @@ def context(store: LeagueStore, league: Mapping[str, Any], snap: GameSnapshot, s
         stats = None
     points = provisional_points(snap, state, cal, stats) if live else {}
     claims = claims_note(store, league, state) if live else {}
-    return RealCtx(W, now, cal, locks, points, week_state(snap, state, league, cal, now, claims) if live else {}, str(league.get("real_phase") or ""), live)
+    return RealCtx(W, now, cal, locks, points, week_state(snap, state, league, cal, now, claims) if live else {}, str(league.get("real_phase") or ""), live, season)
 
 
-def _is_player(d: Mapping[str, Any], snap: GameSnapshot) -> bool:
-    return d.get("kind") == "player" and d.get("id") in snap.players and "pos" in d and "name" in d
+def _is_player(d: Mapping[str, Any], snap: GameSnapshot, loose: bool = False) -> bool:
+    """A player row of the solo shapes (``kind: "player"``), or, for the trade centre's shorter rows, any dict with a pool id, a name and a position."""
+
+    return (loose or d.get("kind") == "player") and d.get("id") in snap.players and "pos" in d and "name" in d
 
 
 def _nfl_status(state: GameState, pid: str) -> str:
@@ -603,6 +611,8 @@ def mark_player(row: dict[str, Any], snap: GameSnapshot, state: GameState, ctx: 
     for key in ("grade", "grade_range", "grade_uncertain", "attributes"):
         row.pop(key, None)
     row["headshot_id"] = None  # initials and our own helmets only: no photo of a player from another provider
+    if row.get("pos") == "DEF":
+        row["age"] = None  # a team defense has no age (the pool gives it a placeholder)
     pid = row["id"]
     row["nfl_status"] = _nfl_status(state, pid)
     if not ctx.open:
@@ -636,18 +646,21 @@ def _label_teams(node: Any, ai: Callable[[str], bool]) -> None:
             _label_teams(v, ai)
 
 
-def _walk(node: Any, snap: GameSnapshot, state: GameState, ctx: RealCtx) -> None:
+def _walk(node: Any, snap: GameSnapshot, state: GameState, ctx: RealCtx, loose: bool = False) -> None:
     if isinstance(node, dict):
-        if _is_player(node, snap):
+        if _is_player(node, snap, loose):
             mark_player(node, snap, state, ctx)
         for k in MODEL_NUMBERS:
             if k in node:
                 node[k] = None
+        for k in MODEL_LISTS:
+            if k in node:
+                node[k] = []
         for v in node.values():
-            _walk(v, snap, state, ctx)
+            _walk(v, snap, state, ctx, loose)
     elif isinstance(node, list):
         for v in node:
-            _walk(v, snap, state, ctx)
+            _walk(v, snap, state, ctx, loose)
 
 
 def real_capabilities(caps: Mapping[str, Any], state: GameState) -> dict[str, Any]:
@@ -675,12 +688,28 @@ def decorate(out: dict[str, Any], *, kind: str, seen: Any, ctx: RealCtx) -> dict
     def ai(t: str) -> bool:
         return (seats.get(t) or {}).get("mode") != "human"
 
-    _walk(body, snap, state, ctx)
+    _walk(body, snap, state, ctx, loose=kind == "trades")
     _label_teams(body, ai)
     if kind == "game" and isinstance(body.get("capabilities"), dict) and ctx.open:
         body["capabilities"]["real_week"] = dict(ctx.state_text)  # the week banner reads the week from the capabilities it already has
+    if isinstance(body.get("game"), dict):
+        body["game"]["seed"] = None  # the simulation seed: a real league has none (every route that carries the game)
+    if kind in ("rosters", "team"):  # roster strength by position, needs and surpluses are ranked by the model's values: a real league shows the roster itself
+        for t in (body.get("teams") or []) if kind == "rosters" else [body]:
+            if isinstance(t, dict):
+                for k in ("positions", "strengths", "needs", "surplus"):
+                    if k in t:
+                        t[k] = []
+    if kind == "wrapped" and isinstance(body.get("wrapped"), dict):
+        deck = body["wrapped"]
+        # cards that compare a player or the season with the simulated model (projection, draft position, expected wins, grades) do not exist here
+        deck["cards"] = [c for c in deck.get("cards") or [] if not (isinstance(c, dict) and c.get("id") in WRAPPED_MODEL_CARDS)]
+        deck["season_label"] = f"{ctx.season} season"
+    if kind == "player":
+        body["ros"] = None  # the rest-of-season outlook is the model's projection
+    if kind == "home" and isinstance(body.get("checklist"), list):
+        body["checklist"] = [c for c in body["checklist"] if not (isinstance(c, dict) and c.get("id") == "waivers")]  # that item ranks free agents by the model
     if kind == "game" and isinstance(body.get("game"), dict):
-        body["game"]["seed"] = None
         if isinstance(body["game"].get("rules"), dict):
             body["game"]["rules"] = {**body["game"]["rules"], "eligible": False, "pending": [], "scheduled": []}
     if kind == "home" and isinstance(body.get("matchup"), dict) and ctx.open:

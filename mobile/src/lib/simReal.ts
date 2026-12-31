@@ -222,3 +222,28 @@ export function realWeekLines(state: RealWeekState | null | undefined): string[]
   if (!state) return [];
   return [state.text, ...(state.waiting ?? []), state.points_note, ...(state.claims_run_text ? [state.claims_run_text] : [])].filter(Boolean);
 }
+
+/** The two tiles under a real player's name: this week (kickoff, lock, bye, out) and the season so far. No projection, range or ADP exists. */
+export function realHeroTiles(player: RealPlayerWeek & { status?: string; out_weeks?: number; season_points?: number | null; games?: number | null }): Array<{ label: string; value: string; note: string; percentile: null }> {
+  const out = player.status === "out" || player.nfl_status === "Out" || player.nfl_status === "Injured reserve";
+  const week = out
+    ? { label: "This week", value: "Out", note: player.nfl_status ?? "Not playing", percentile: null }
+    : player.bye
+      ? { label: "This week", value: "Bye", note: "Not playing", percentile: null }
+      : player.locked
+        ? { label: "This week", value: "Locked", note: realKickoffText(player.kickoff_at) || "His game has started", percentile: null }
+        : { label: "This week", value: realKickoffText(player.kickoff_at) || "To be set", note: "Locks at kickoff", percentile: null };
+  const games = player.games ?? 0;
+  const season = { label: "This season", value: (player.season_points ?? 0).toFixed(1), note: `${games} ${games === 1 ? "game" : "games"}`, percentile: null };
+  return [week, season];
+}
+
+/** The small figure above a player in a head-to-head row of a real league: his points once his game is final, else a plain "Not yet". */
+export function simSidePoints(player: { points?: number | null } | null | undefined): string {
+  return typeof player?.points === "number" ? player.points.toFixed(1) : "Not yet";
+}
+
+/** The foot of a real league's season review: it is the real season, not a game. */
+export function realSeasonNote(regularWeeks: number): string {
+  return `Your real league's season: ${regularWeeks} weeks plus playoffs, scored from nflverse stats.`;
+}

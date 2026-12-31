@@ -39,7 +39,8 @@ import {
   simProjText,
   simClaimPayload,
   simLineupPayload,
-  simMatchupLine,
+  simWeekLine,
+  simSortOptionsFor,
   simNeedsDrop,
   simPicksOf,
   simPicksSummaryLine,
@@ -61,7 +62,7 @@ import {
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 import { bidFrom } from "@/lib/simFriendWaivers";
-import { simClaimQueuedLine, simClaimsNote, simClaimsShort } from "@/lib/simSource";
+import { simClaimQueuedLine, simClaimsNote, simClaimsShort, simShowsProjections } from "@/lib/simSource";
 
 /** Lineup, bench and this week's matchup. Every change saves at once (PUT /lineup). */
 /** Sim Players opens on the waiver wire (owner request); the last view picked is remembered for the rest of the session. */
@@ -221,7 +222,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
       <SimTeamProfileHero
         ctx={ctx}
         roster={[...slots.map((sl) => sl.player), ...bench].filter((p): p is SimGamePlayer => Boolean(p))}
-        weekLine={week ? `${week.opponent ? `Week ${week.week} projection ${simFmtPts(week.your_projection)} to ${simFmtPts(week.opponent_projection)}. ` : `Week ${week.week} bye. `}${simMatchupLine(week)}` : undefined}
+        weekLine={simWeekLine(week, simShowsProjections(ctx.caps))}
       />
 
       {overLimit ? (
@@ -618,6 +619,7 @@ export function SimPlayersTab({
         positions={simFilterPositionsFor(game.settings.slots)}
         week={game.week}
         blockEnabled={(game.settings.block_v ?? 0) >= 1}
+        sorts={simSortOptionsFor(ctx.caps)}
         onOpen={ctx.openPlayer}
         actions={actions}
         refreshKey={ctx.tick}

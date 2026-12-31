@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { SimBidField } from './SimBidField';
 import { bidFrom } from '../lib/simFriendWaivers';
-import { simClaimQueuedLine, simClaimsNote, simClaimsShort } from '../lib/simSource';
+import { simClaimQueuedLine, simClaimsNote, simClaimsShort, simShowsProjections } from '../lib/simSource';
 import { createConfirmedValue, createLatestGate } from '../lib/latestRequest';
 import { StyleSheet, View } from 'react-native';
 
@@ -45,7 +45,8 @@ import {
   simPlayerInitials,
   simSlotRepeatsPosition,
   simLineupPayload,
-  simMatchupLine,
+  simWeekLine,
+  simSortOptionsFor,
   simNeedsDrop,
   simPicksOf,
   simPicksSummaryLine,
@@ -245,7 +246,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
       <SimTeamProfileHero
         ctx={ctx}
         roster={[...slots.map((sl) => sl.player), ...bench].filter((p): p is SimGamePlayer => Boolean(p))}
-        weekLine={week ? `${week.opponent ? `Week ${week.week} projection ${simFmtPts(week.your_projection)} to ${simFmtPts(week.opponent_projection)}. ` : `Week ${week.week} bye. `}${simMatchupLine(week)}` : undefined}
+        weekLine={simWeekLine(week, simShowsProjections(ctx.caps))}
       />
 
       {overLimit ? (
@@ -620,7 +621,7 @@ export function SimPlayersTab({
           {game.pending?.claims} claim{game.pending?.claims === 1 ? ' is' : 's are'} already queued for this week.
         </AppText>
       ) : null}
-      <SimPlayerBrowser key={mode} gameId={gameId} fixedStatus={mode === 'waivers' ? 'available' : undefined} positions={simFilterPositionsFor(game.settings.slots)} week={game.week} blockEnabled={(game.settings.block_v ?? 0) >= 1} onOpen={ctx.openPlayer} actions={actions} refreshKey={ctx.tick} />
+      <SimPlayerBrowser key={mode} gameId={gameId} fixedStatus={mode === 'waivers' ? 'available' : undefined} positions={simFilterPositionsFor(game.settings.slots)} week={game.week} blockEnabled={(game.settings.block_v ?? 0) >= 1} sorts={simSortOptionsFor(ctx.caps)} onOpen={ctx.openPlayer} actions={actions} refreshKey={ctx.tick} />
       {claiming ? (
         <ClaimSheet
           ctx={ctx}

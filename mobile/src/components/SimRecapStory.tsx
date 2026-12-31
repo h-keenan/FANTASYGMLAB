@@ -28,6 +28,7 @@ import { simAchievementDate, simRecapAchievementModel } from '../lib/simAchievem
 import { useThemeMode } from '../context/ThemeModeContext';
 import { simGradeOf } from '../lib/simGrade';
 import { simFmtPts, simPlayoffRoundLabel, simTeamNameMap, type SimArc, type SimGamePlayer, type SimRecapScore, type SimWeekRecap } from '../lib/simGame';
+import { simShowsProjections } from '../lib/simSource';
 import { positionColor, spacing, FS, radii } from '../theme';
 import {
   STORY_ITEMS,
@@ -446,7 +447,7 @@ export default function SimWeekRecapStory({
                   player={s.player!}
                   stats={[
                     { key: 'pts', label: 'Pts', value: simFmtPts(s.pts), tone: simRecapProj(s) != null && s.pts >= simRecapProj(s)! ? 'success' : undefined },
-                    { key: 'proj', label: 'Proj', value: simFmtPts(simRecapProj(s)) },
+                    ...(simShowsProjections(ctx.caps) ? [{ key: 'proj', label: 'Proj', value: simFmtPts(simRecapProj(s)) }] : []),
                     ...gradeStat(s.player),
                   ]}
                   onOpen={ctx.openPlayer}

@@ -11,6 +11,14 @@ import type { RealWeekState } from "./simReal";
 
 export const SIM_LEAGUE_ID_PREFIX = "league:";
 
+/**
+ * What a game can show, read from its capabilities in one place. A real NFL league has no simulated model: no projection, grade, win chance,
+ * power rank or ADP exists, so the piece that shows one is hidden whole (never a dash, "0.0" or an empty label). The solo game and a simulated
+ * league leave the flags unset, which means "yes".
+ */
+export const simShowsProjections = (caps: { projections?: boolean }): boolean => caps.projections !== false;
+export const simShowsGrades = (caps: { grades?: boolean }): boolean => caps.grades !== false;
+
 /** The id the game screens hold for a shared league. */
 export function simLeagueGameId(leagueId: string): string {
   return `${SIM_LEAGUE_ID_PREFIX}${leagueId}`;

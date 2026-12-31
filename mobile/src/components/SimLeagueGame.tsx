@@ -233,6 +233,7 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
               startYear={game.settings.start_year}
               seasonLabel={game.dynasty ? simSeasonText(game.dynasty) : null}
               player={sheetPlayer}
+              caps={caps}
               onClose={() => setSheetPlayer(null)}
               actions={
                 <>
