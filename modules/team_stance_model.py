@@ -189,14 +189,18 @@ def explain(
     league_size: int,
     future: float,
     weight: float,
+    one_season: bool = False,
 ) -> str:
-    """One line with the factors behind the label: season state, lineup, long-term profile."""
+    """One line with the factors behind the label: season state, lineup, long-term profile.
+    ``one_season`` (a redraft league) leaves the long-term profile (age, picks) out."""
 
     lineup = f"lineup {_ordinal(lineup_rank)} of {league_size}" if lineup_rank and league_size else "lineup strength n/a"
     long_term = "young core and picks" if future >= 0.6 else "thin future (age, picks)" if future <= 0.35 else "average age and picks"
     if phase == PHASE_OFFSEASON or weight <= 0:
-        return f"Offseason: {lineup}; {long_term}"
+        return f"Offseason: {lineup}" if one_season else f"Offseason: {lineup}; {long_term}"
     odds = f"{round(reach * 100):d}% to make the playoffs" if 0.01 < reach < 0.99 else (
         "in the playoff field" if reach >= 0.99 else "out of the playoff race"
     )
+    if one_season:
+        return f"{record}, {_ordinal(points_rank)} in points, {odds}; {lineup}"
     return f"{record}, {_ordinal(points_rank)} in points, {odds}; {lineup}; {long_term}"

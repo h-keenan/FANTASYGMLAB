@@ -5424,14 +5424,17 @@ def get_league_draft_center(
             "partner_cards": [],
         }
 
-    decision_cards = draft_center_cards.build_draft_decision_cards(draft_workspace)
-    partner_cards = draft_center_cards.build_draft_partner_cards(draft_workspace)
+    # A one-season league has no pick board to read: the pick-leverage, rebuild-timeline and future-capital cards are
+    # dynasty and keeper advice, so a redraft league gets none of them (the rookie board below is unchanged).
+    one_season = league_format_context.one_season_for_settings(league_value_settings.detect_league_value_settings_from_payload(league))
+    decision_cards = [] if one_season else draft_center_cards.build_draft_decision_cards(draft_workspace)
+    partner_cards = [] if one_season else draft_center_cards.build_draft_partner_cards(draft_workspace)
 
     my_roster, roster_reason = _resolve_my_roster(user, league_id, profile=profile)
 
     posture: dict[str, Any] | None = None
     posture_reason = roster_reason
-    if my_roster is not None:
+    if my_roster is not None and not one_season:
         my_roster_id = str(my_roster.get("roster_id") or "")
         match = draft_workspace[draft_workspace["roster_id"].astype(str) == my_roster_id]
         if match.empty:
@@ -6097,6 +6100,7 @@ def _live_draft_context(
             declared_stance=declared,
             rookie_draft=rookie,
             class_read=class_read,
+            one_season=league_format_context.one_season_for_league_id(league_id),
         )
     except Exception:
         logger.warning("live draft context unavailable (league=%s)", league_id, exc_info=True)
@@ -17142,6 +17146,7 @@ def _gm_plan_outlook_items(
             odds_picks_block=odds_picks_block,
             usage_flags=usage_flags,
             my_player_ids=my_player_ids,
+            one_season=not league_format_context.lead_with_franchise_construction(settings),
         )
     except Exception:
         logger.warning("gm plan outlook unavailable (league=%s)", league_id, exc_info=True)
@@ -17340,6 +17345,7 @@ def get_gm_plan(
         injury_context=injury_context,
         trade_deadline_passed=bool(trade_window["trade_deadline_passed"]),
         outlook_items=outlook_items,
+        one_season=not league_format_context.lead_with_franchise_construction(settings),
     )
 
     return {

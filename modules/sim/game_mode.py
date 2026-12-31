@@ -116,10 +116,18 @@ ROOKIE_ROUNDS = (2, 3, 4, 5)
 DEFAULT_ROOKIE_ROUNDS = 4
 
 
-def policy_for(mode: str, rules: int = RULES_VERSION) -> ModePolicy:
+# oneseason_v 1: a one-season game's AI drafts take no taste for youth. This season's projection already says what a player is
+# worth, so age is not a reason of its own. Dynasty keeps its age taste; saves from before it (oneseason_v 0) replay as they were.
+ONESEASON_POLICY = replace(POLICIES["redraft"], draft_age_mult=0.0)
+
+
+def policy_for(mode: str, rules: int = RULES_VERSION, oneseason: int = 0) -> ModePolicy:
     if rules < 2:
         return LEGACY_POLICY
-    return POLICIES.get(mode, POLICIES[DEFAULT_MODE])
+    pol = POLICIES.get(mode, POLICIES[DEFAULT_MODE])
+    if oneseason >= 1 and pol is POLICIES["redraft"]:
+        return ONESEASON_POLICY
+    return pol
 
 
 def mode_options() -> list[dict[str, object]]:

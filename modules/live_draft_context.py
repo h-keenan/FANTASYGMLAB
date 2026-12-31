@@ -126,8 +126,10 @@ def build_context(
     declared_stance: str = "",
     rookie_draft: bool = False,
     class_read: Mapping[str, Any] | None = None,
+    one_season: bool = False,
 ) -> dict[str, Any] | None:
-    """The live draft context for the user's team, or None when the profile has no row for it."""
+    """The live draft context for the user's team, or None when the profile has no row for it.
+    ``one_season`` (a redraft league) drops the aging-room reading: age is not a draft reason there."""
 
     me = ((profile or {}).get("teams") or {}).get(str(my_roster_id))
     if not me:
@@ -136,17 +138,20 @@ def build_context(
     strategy, source = strategy_for(declared_stance, posture.get("key"))
     needs = [str(p).upper() for p in (me.get("needs") or {}).get("needs") or () if str(p).upper() in DRAFT_POSITIONS]
     age = me.get("age") or {}
-    return {
+    ctx = {
         "strategy": strategy,
         "strategy_source": source,
         "posture_label": posture.get("label"),
         "needs": needs,
-        "aging_rooms": aging_rooms(age),
+        "aging_rooms": {} if one_season else aging_rooms(age),
         "core_age": age.get("core_avg"),
         "cliff_count": len(age.get("cliff_ids") or ()),
         "rookie_draft": bool(rookie_draft),
         "class_strength": dict(class_read) if class_read else None,
     }
+    if one_season:
+        ctx["one_season"] = True
+    return ctx
 
 
 def apply_to_settings(settings: Mapping[str, Any], ctx: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -202,7 +207,10 @@ def summary(ctx: Mapping[str, Any] | None) -> dict[str, Any] | None:
     if label:
         parts.append(label)
         src = "your declared stance" if ctx.get("strategy_source") == "declared" else "your roster's resolved posture"
-        lines.append(f"{label}: from {src}, so the board leans {'younger' if ctx['strategy'] == 'rebuild' else 'toward proven value' if ctx['strategy'] == 'contender' else 'on both'}")
+        if ctx.get("one_season"):
+            lines.append(f"{label}: from {src}")
+        else:
+            lines.append(f"{label}: from {src}, so the board leans {'younger' if ctx['strategy'] == 'rebuild' else 'toward proven value' if ctx['strategy'] == 'contender' else 'on both'}")
     if ctx.get("needs"):
         parts.append("need " + "/".join(ctx["needs"]))
         lines.append("True needs: " + ", ".join(ctx["needs"]) + " (the league need model, not a roster count)")
