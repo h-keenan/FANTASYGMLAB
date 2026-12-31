@@ -442,6 +442,9 @@ export default function GmOrb() {
   const hasSwitchRow = pageRows.some((r) => r.key === 'switch');
   const league = open ? currentLeagueContext() ?? fallbackLeague : null;
   const currentRouteName = open && navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined;
+  // The page's own rows ("This league") wear the page's topic colour; a page with no topic keeps them neutral.
+  const currentPageKey = currentRouteName ? Object.keys(ROUTE_BY_PAGE).find((key) => ROUTE_BY_PAGE[key] === currentRouteName) : undefined;
+  const pageRowColor = currentPageKey ? pageTopicColor(colors, currentPageKey) : colors.textSecondary;
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isRestoring = useIsRestoring();
   // Shares its cache entry with Dashboard/Alerts/LeagueDetail/RecapScreen's
@@ -784,7 +787,7 @@ export default function GmOrb() {
                     {pageRows.map((row) => (
                       <NavRow
                         key={row.key}
-                        destination={{ label: row.title, route: row.key, icon: row.iconName as IconName, color: colors.textSecondary, subtitle: row.value ?? '' }}
+                        destination={{ label: row.title, route: row.key, icon: row.iconName as IconName, color: pageRowColor, subtitle: row.value ?? '' }}
                         isCurrent={false}
                         onPress={() => runPageRow(row)}
                       />

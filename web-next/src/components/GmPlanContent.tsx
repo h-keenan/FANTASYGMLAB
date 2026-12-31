@@ -838,12 +838,13 @@ export function GmPlanContent({
                     </div>
                   ) : null}
                   <StatStrip
+                    topic="plan"
                     columns={3}
                     dense
                     items={headerChips.map((chip) => ({ glyph: HEADER_GLYPH[chip.key], label: chip.label, value: chip.value, note: chip.note }))}
                   />
                   {statTiles.length > 0 ? (
-                    <StatStrip columns={4} dense items={statTiles.map((t) => ({ glyph: t.glyph, label: t.label, value: t.value, note: t.note }))} />
+                    <StatStrip topic="plan" columns={4} dense items={statTiles.map((t) => ({ glyph: t.glyph, label: t.label, value: t.value, note: t.note }))} />
                   ) : null}
                   {planWhy ? (
                     <div className="flex flex-col gap-1">

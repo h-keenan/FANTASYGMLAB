@@ -143,7 +143,7 @@ export function SnapshotTile({
         style={{ color: "var(--color-text-muted)" }}
       >
         {glyph ? (
-          <span className={compact ? "shrink-0" : undefined} style={{ color: tone === "neutral" ? (topic ? topicVar(topic) : GLYPH_ACCENT[glyph]) : toneColor }}>
+          <span className={compact ? "shrink-0" : undefined} style={{ color: tone === "neutral" ? (topic && glyph !== "injury" ? topicVar(topic) : GLYPH_ACCENT[glyph]) : toneColor }}>
             <SnapshotTileGlyph name={glyph} />
           </span>
         ) : null}

@@ -721,6 +721,7 @@ function TeamsValues({
       </View>
 
       <DashboardStatRow
+        topic="matchup"
         style={{ marginBottom: 0 }}
         items={[
           { label: 'Your value', icon: 'american-football-outline', iconColor: colors.success, value: formatSeasonValue(comparison.my_season_value) },

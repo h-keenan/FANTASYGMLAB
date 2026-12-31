@@ -904,6 +904,7 @@ export function TeamSnapshotRow({ snapshot, leagueSize = null }: { snapshot: Tea
   return (
     <View style={styles.snapshotSection}>
       <DashboardStatRow
+        topic="today"
         info={{ glossary: ['starterStrength', 'benchStrength'] }}
         items={[
           {
