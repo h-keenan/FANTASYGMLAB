@@ -1795,7 +1795,7 @@ button.ob-row { cursor: pointer; }
     background: linear-gradient(color-mix(in srgb, var(--color-bg) 88%, transparent), color-mix(in srgb, var(--color-bg) 88%, transparent)), url("/landing/stadium-bg.jpg") center / cover no-repeat, var(--color-bg);
   }
 }
-.ob-choices { display: flex; flex-direction: column; gap: var(--space-md); list-style: none; margin: 0; padding: 0; }
+.ob-choices { display: flex; flex-direction: column; gap: var(--space-md); list-style: none; margin: var(--space-lg) 0 0; padding: 0; }
 .ob-choice { display: flex; align-items: center; gap: var(--space-md); width: 100%; min-height: 4.5rem; padding: var(--space-md) var(--space-lg); color: var(--color-text-primary); font: inherit; text-align: left; background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius-panel); backdrop-filter: blur(28px) saturate(180%); box-shadow: var(--glass-shadow); }
 button.ob-choice, a.ob-choice { cursor: pointer; }
 .ob-choice[data-selected="true"] { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent), var(--glass-shadow); }

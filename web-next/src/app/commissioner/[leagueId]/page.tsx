@@ -26,6 +26,6 @@ export default function CommissionerPage() {
     if (!authLoading && !session) router.replace("/");
   }, [authLoading, session, router]);
 
-  if (authLoading || !session) return <LoadingScreen label="League integrity" layout="dashboard" />;
+  if (authLoading || !session) return <LoadingScreen label="League integrity" layout="dashboard" wide />;
   return <CommissionerContent leagueId={leagueId} leagueName={leagueName} lens={lens} />;
 }

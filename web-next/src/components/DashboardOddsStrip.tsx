@@ -67,7 +67,7 @@ export function DashboardOddsStrip({ leagueId, leagueName, lens }: { leagueId: s
       data-testid="dashboard-odds-strip"
       aria-label="Season odds, open the Season Simulator"
     >
-      <StatStrip columns={3} items={items} />
+      <StatStrip topic="today" columns={3} items={items} />
       {caption ? (
         <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
           Rest-of-season simulation: {caption}.

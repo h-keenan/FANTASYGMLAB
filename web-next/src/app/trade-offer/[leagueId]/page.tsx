@@ -26,6 +26,6 @@ export default function TradeOfferPage() {
     if (!authLoading && !session) sendSignedOutVisitorToSignIn(router);
   }, [authLoading, session, router]);
 
-  if (authLoading || !session) return <LoadingScreen label="Loading" layout="cards" />;
+  if (authLoading || !session) return <LoadingScreen label="Loading" layout="cards" wide />;
   return <TradeOfferContent leagueId={leagueId} leagueName={leagueName} playerId={playerId} lens={lens} />;
 }

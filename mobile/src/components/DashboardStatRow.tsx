@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import MetricCard from './MetricCard';
 import InfoMark, { type InfoMarkProps } from './InfoMark';
 import type { WhyMetricId } from '../lib/tapForWhyContent.ts';
+import type { Topic } from '../lib/topicColors';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors } from '../theme';
 
@@ -35,7 +36,7 @@ export type StatStripItem = {
  * Dashboard's Record / Power Rank / Franchise Rank / Avg Age strip and its
  * Team Snapshot row both render through it.
  */
-export default function DashboardStatRow({ items, style, info, dense = false }: { items: StatStripItem[]; style?: StyleProp<ViewStyle>; info?: Omit<InfoMarkProps, 'label' | 'metrics'>; /** Half-height tiles (MetricCard `dense`). */ dense?: boolean }) {
+export default function DashboardStatRow({ items, style, info, dense = false, topic }: { /** The page topic (lib/topicColors.ts) that colours every icon without its own `iconColor`. */ topic?: Topic; items: StatStripItem[]; style?: StyleProp<ViewStyle>; info?: Omit<InfoMarkProps, 'label' | 'metrics'>; /** Half-height tiles (MetricCard `dense`). */ dense?: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const whyMetrics = items.map((i) => i.why).filter((w): w is WhyMetricId => Boolean(w));
@@ -48,6 +49,7 @@ export default function DashboardStatRow({ items, style, info, dense = false }: 
           label={item.label}
           icon={item.icon}
           iconColor={item.iconColor}
+          topic={topic}
           value={item.value}
           amount={item.amount}
           valueColor={

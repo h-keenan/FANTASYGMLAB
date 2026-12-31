@@ -369,7 +369,7 @@ function TeamsValues({ matchup, leagueId, leagueName = "" }: { matchup: MatchupR
         {/* Win chance, its bar and its label live in the hero (one owner per fact). */}
 
         {/* Symmetric: each team's season value on the outside, the two matchup-level margins inside. */}
-        <StatStrip
+        <StatStrip topic="matchup"
           columns={4}
           items={[
             { glyph: "starter", label: "Your value", value: formatSeasonValue(comparison.my_season_value) },
@@ -599,7 +599,7 @@ function LineupComparison({
         />
       ) : bestBall ? null : (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <PillRow
+          <PillRow topic="matchup"
             options={[
               { label: "Suggested", value: "suggested", glyph: "suggested" },
               { label: "Actual", value: "actual", glyph: "actual" },
@@ -915,7 +915,7 @@ export function MatchupContent({
   if (guillotine) {
     // No head-to-head in guillotine leagues: survival replaces win probability.
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-app">
         {leagueId ? <PageTabBar family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} /> : null}
         <MatchupHeader week={guillotine.week ?? matchup.week} live={false} leagueName={leagueName} />
         <GuillotineCard data={guillotine} />
@@ -931,7 +931,7 @@ export function MatchupContent({
       return router.push(`/dashboard/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`);
     };
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-app">
         {leagueId ? <PageTabBar family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} /> : null}
         <MatchupHeader week={matchup.week} live={false} leagueName={leagueName} />
         <EmptyState

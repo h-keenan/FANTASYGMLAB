@@ -11,10 +11,10 @@ import { BB_RECAP_COPY } from "@/lib/basketballRecap";
 // content shows the unavailable state, so there is nothing to see.
 export default function BasketballRecapPage() {
   const { session, loading } = useAuth();
-  if (loading) return <LoadingScreen label={BB_RECAP_COPY.title} layout="list" />;
+  if (loading) return <LoadingScreen label={BB_RECAP_COPY.title} layout="list" wide />;
   if (!session) {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-desk">
         <EmptyState title={BB_RECAP_COPY.signIn} centered>
           <ButtonLink href="/">Sign in</ButtonLink>
         </EmptyState>

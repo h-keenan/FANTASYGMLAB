@@ -114,7 +114,7 @@ export const MODE_LEAGUE = {
   body: "You are the commissioner, which just means you set it up. Friends join with a link.",
   cta: "Get started",
 };
-export const MODE_JOIN = { title: "Join with a code", body: "A friend sent you a 6 letter code" };
+export const MODE_JOIN = { title: "Join with a code", body: "A friend sent you a league code" };
 export const MODE_PRACTICE = { title: "Practice on my own", body: "A made up season, just you" };
 export const MODE_HAVE_LEAGUE = { label: "I already have a league (Sleeper, ESPN, Yahoo...)", note: "Optional. You can connect one any time in Settings." };
 export const JOIN_FIND_LABEL = "Find league";

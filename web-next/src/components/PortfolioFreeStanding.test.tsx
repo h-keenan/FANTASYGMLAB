@@ -53,4 +53,19 @@ describe("PortfolioFreeStanding", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(saved.value.reload).toHaveBeenCalledTimes(1);
   });
+
+  it("holds the standing's place while it loads, so the Pro box never sits beside an empty half page", () => {
+    saved.value = { ...saved.value, rows: [{ league_id: "1", league_name: "Test League" }] };
+    vi.mocked(api.getDashboard).mockReturnValue(new Promise(() => {}));
+    view();
+    expect(screen.getByRole("status", { name: "Loading your standing" })).toBeInTheDocument();
+  });
+
+  it("a league with no team of yours says so and still opens", async () => {
+    saved.value = { ...saved.value, rows: [{ league_id: "1", league_name: "Test League" }] };
+    vi.mocked(api.getDashboard).mockResolvedValue({ team_snapshot: null } as never);
+    view();
+    expect(await screen.findByText("No standing yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open league" })).toHaveAttribute("href", "/dashboard/1?name=Test%20League");
+  });
 });

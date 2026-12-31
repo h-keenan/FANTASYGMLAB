@@ -12,6 +12,8 @@ import { SkeletonTabs } from './Skeleton';
 import { slimTabInset } from '../lib/sheetTabs';
 import { pageTabFamily, type PageTabFamilyKey } from '../lib/pageFamilies';
 import type { TabIconName } from '../lib/tabIcons';
+import { topicColor } from '../lib/destinationAccent';
+import { topicForIcon, type Topic } from '../lib/topicColors';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
@@ -26,6 +28,8 @@ export interface SegmentedTabOption<T extends string> {
   count?: number;
   /** Paid tab: wears the gold Pro marker when `showPro` is set (the person is known not to be on Pro). */
   pro?: boolean;
+  /** The topic that colours this tab's glyph; defaults to the strip's `topic`, then to the glyph's own topic. */
+  topic?: Topic;
 }
 
 /**
@@ -46,6 +50,7 @@ export default function SegmentedTabBar<T extends string>({
   snap = false,
   showPro = false,
   drag,
+  topic,
 }: {
   options: Array<SegmentedTabOption<T>>;
   active: T;
@@ -61,6 +66,8 @@ export default function SegmentedTabBar<T extends string>({
   showPro?: boolean;
   /** Live swipe progress (-1..1, negative = toward the next tab) from the shared Tabs swipe: the indicator follows the finger. */
   drag?: SharedValue<number>;
+  /** The page topic (lib/topicColors.ts) that colours every glyph in the strip, selected or not. The label keeps its own colours. */
+  topic?: Topic;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -137,7 +144,8 @@ export default function SegmentedTabBar<T extends string>({
       {options.map((option) => {
         const isActive = option.key === active;
         // Icon always matches its label (labelActive / label styles below).
-        const iconColor = isActive ? colors.accent : colors.textSecondary;
+        const glyphTopic = option.glyph ? (option.topic ?? topic ?? topicForIcon(option.glyph)) : undefined;
+        const iconColor = glyphTopic ? topicColor(colors, glyphTopic) : isActive ? colors.accent : colors.textSecondary;
         return (
           <PressableScale
             key={option.key}

@@ -96,7 +96,7 @@ export default function PlayoffOddsSection({ leagueId, leagueName, myRosterId }:
 
   return (
     <View style={styles.section} testID="rankings-playoff-odds">
-      <SectionTitle right={showOdds ? <InfoMark label="Playoff Odds" lines={[methodology]} /> : undefined}>Playoff Odds</SectionTitle>
+      <SectionTitle icon="odds" topic="rankings" right={showOdds ? <InfoMark label="Playoff Odds" lines={[methodology]} /> : undefined}>Playoff Odds</SectionTitle>
       <AppText style={styles.line}>A simulation of the rest of the season: your real schedule and Roster Power, thousands of outcomes.</AppText>
       {state === 'idle' && !locked ? <Button label="Calculate playoff odds" variant="secondary" onPress={calculate} testID="rankings-playoff-calc" /> : null}
       {state === 'loading' && !locked ? <SkeletonText label="playoff odds" lines={2} /> : null}

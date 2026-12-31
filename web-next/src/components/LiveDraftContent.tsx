@@ -7,10 +7,11 @@ import { EmptyState } from "@/components/EmptyState";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import { ValueStat } from "@/components/ValueStat";
 import { CompactModule } from "@/components/ui/CompactModule";
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { AdpDetailLine, AdpFaceSignals } from "@/components/ui/AdpSignals";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { Collapse } from "@/components/ui/Presence";
-import { adpSignals, mySlotLabel, teamValueLine } from "@/lib/dataSurface";
+import { adpSignals, liveDraftFacts, teamValueLine } from "@/lib/dataSurface";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -86,6 +87,8 @@ function AutoDraftPreview({ state }: { state: LiveDraftStateResponse }) {
   return (
     <CompactModule
       id="live-draft.auto"
+      icon="moves"
+      topic="waivers"
       title={AUTO_DRAFT_COPY.title}
       persist={false}
       parts={[
@@ -405,6 +408,8 @@ function RankingsBoard({
   return (
     <CompactModule
       id="live-draft.rankings"
+      icon="standings"
+      topic="rankings"
       title="Available Player Rankings"
       persist={false}
       parts={[
@@ -502,7 +507,7 @@ export function LiveDraftContent({
 
   const Shell: "main" | "div" = embedded ? "div" : "main";
   return (
-    <Shell className={embedded ? "flex flex-col gap-3" : "page-shell"}>
+    <Shell className={embedded ? "flex flex-col gap-3" : "page-shell page-shell-desk"}>
       {embedded ? null : (
         <header className="flex flex-col gap-1">
           <PageTitle page="Live Draft" leagueName={leagueName} />
@@ -550,31 +555,9 @@ export function LiveDraftContent({
             <SkeletonList label="the live draft board" count={6} />
           ) : (
             <>
-              <div className="flex flex-wrap gap-2">
-                {[
-                  state.status,
-                  `${state.picks_made} picks logged`,
-                  `${state.rounds} rounds`,
-                  `${state.teams} teams`,
-                  state.league_settings.scoring_format,
-                  state.league_settings.qb_format,
-                  state.league_settings.league_format,
-                  state.score_label,
-                  mySlotLabel(state.my_slot),
-                ].filter((chip): chip is string => Boolean(chip)).map((chip, index) => (
-                  <span
-                    key={index}
-                    className="px-2 py-1 text-xs font-bold "
-                    style={{
-                      background: "var(--color-surface-muted)",
-                      color: "var(--color-text-secondary)",
-                      letterSpacing: "0.03em",
-                    }}
-                  >
-                    {chip}
-                  </span>
-                ))}
-              </div>
+              <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="live-draft-facts">
+                {liveDraftFacts(state)}
+              </p>
 
               {state.pick_data_stale ? (
                 <p className="text-xs" style={{ color: "var(--color-warning)" }}>
@@ -587,8 +570,14 @@ export function LiveDraftContent({
                 </p>
               ) : null}
 
+              <DeskColumns
+                sideSize="half"
+                main={
+                  <>
               <CompactModule
                 id="live-draft.clock"
+                icon="history"
+                topic="liveDraft"
                 title="On the clock"
                 persist={false}
                 defaultOpen
@@ -624,6 +613,8 @@ export function LiveDraftContent({
               {state.draft_context ? (
                 <CompactModule
                   id="live-draft.context"
+                  icon="roster"
+                  topic="team"
                   title="Your draft context"
                   persist={false}
                   parts={state.draft_context.parts.map((text, i) => ({ key: `c${i}`, text, strong: i === 0 }))}
@@ -638,6 +629,8 @@ export function LiveDraftContent({
 
               <CompactModule
                 id="live-draft.recs"
+                icon="recommended"
+                topic="players"
                 title="Who should I draft next?"
                 persist={false}
                 defaultOpen
@@ -673,9 +666,14 @@ export function LiveDraftContent({
               </CompactModule>
 
               <RankingsBoard rows={state.rankings} leagueId={leagueId} leagueName={leagueName} adpSource={state.adp_source} estNote={state.adp_est_sf_note} />
-
+                  </>
+                }
+                side={
+                  <>
               <CompactModule
                 id="live-draft.teams"
+                icon="league"
+                topic="today"
                 title="Live Team Rankings"
                 persist={false}
                 parts={
@@ -707,6 +705,8 @@ export function LiveDraftContent({
 
               <CompactModule
                 id="live-draft.board"
+                icon="board"
+                topic="draft"
                 title="Draft Board"
                 persist={false}
                 parts={
@@ -733,6 +733,10 @@ export function LiveDraftContent({
                 )}
               </CompactModule>
 
+                  </>
+                }
+                foot={
+                  <>
               {state.status === "drafting" || state.status === "paused" ? (
                 <LiveDraftTradeEvaluator
                   leagueId={leagueId}
@@ -755,6 +759,9 @@ export function LiveDraftContent({
                   Last updated: {state.last_updated} · Polls every 12s
                 </span>
               </div>
+                  </>
+                }
+              />
             </>
           )}
         </>

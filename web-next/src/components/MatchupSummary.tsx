@@ -93,6 +93,8 @@ export function BestSwapCard({
   return (
     <section className="flex flex-col gap-2" data-testid="matchup-best-swap">
       <SectionTitle
+        icon="moves"
+        topic="matchup"
         right={
           moveCount > 1 ? (
             <button type="button" onClick={onAllMoves} className="text-body-sm font-semibold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }} data-testid="matchup-all-moves">
