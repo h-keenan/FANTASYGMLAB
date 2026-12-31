@@ -325,7 +325,7 @@ def ensure_league(lobbies: LobbyStore, leagues: LeagueStore, row: Mapping[str, A
         "id": lid, "name": str(row["name"])[:40], "variant": "private", "ranked": False, "status": "open", "cadence_hours": t["week_hours"],
         "teams": t["teams"], "season_days": friend_rules.season_weeks(t["teams"], rules["playoff_teams"]), "opens_at": iso(now), "starts_at": iso(now),
         "next_due_at": None, "locked_until": EPOCH, "tick_no": 0, "current_week": 0, "seed": int(row["seed"]), "created_at": iso(now),
-        "host_user_id": str(row["host_user_id"]), "settings": {**{k: t[k] for k in fs.HOST_KEYS}, "oneseason_v": ONESEASON_VERSION, "seat_reserve_v": 1},  # a NEW league's AI drafts ignore age; older rows replay as they did
+        "host_user_id": str(row["host_user_id"]) if row.get("host_user_id") else None, "settings": {**{k: t[k] for k in fs.HOST_KEYS}, "oneseason_v": ONESEASON_VERSION, "seat_reserve_v": 1},  # a NEW league's AI drafts ignore age; older rows replay as they did
         **({"rules": rules} if row.get("rules") else {}),  # only a lobby whose host set a rule has the column to copy
         **({"real_season": int(row["real_season"]), "real_phase": "open"} if row.get("real_season") is not None else {}),  # a real NFL league (real_league.py)
     })
@@ -398,6 +398,38 @@ def settle_hosts(leagues: LeagueStore, now: datetime) -> int:
     for league in leagues._rows(LEAGUES, filters={"variant": "private", "host_user_id": "is.null", "status": "in.(open,playing)"}):
         if settle_host(leagues, league, now, ACCOUNT_REMOVED):
             n += 1
+    return n
+
+
+def settle_lobby_hosts(leagues: LeagueStore, now: datetime) -> int:
+    """Timer step: lobbies whose commissioner's account was deleted (docs/supabase_sim_host_deleted.sql keeps the row, with no commissioner).
+    A started league's lobby takes the league's commissioner (the league has its own, ``settle_hosts``). A lobby that has not started goes to
+    the member who has been in it longest and the change is logged, the same rule a commissioner who leaves a started league follows. With nobody
+    left in it the lobby is closed (there is no member to hand it to or to tell). Returns how many lobbies this changed."""
+
+    lobbies = LobbyStore(leagues.b)
+    n = 0
+    for row in lobbies.without_host():
+        lid = str(row["id"])
+        if row.get("started_at") and is_shared(row):
+            league = leagues.get(lid)
+            host = str(league.get("host_user_id") or "") if league else ""
+            if host and lobbies.set_host(lid, host):
+                n += 1
+            continue  # a league that has no commissioner yet gets one from settle_hosts first; this runs again next minute
+        members = lobbies.members([lid])[lid]
+        if not members:
+            if not row.get("started_at"):
+                lobbies.delete_lobby(lid)
+                n += 1
+            continue
+        new = str(sorted(members, key=lambda m: (str(m["joined_at"]), str(m["user_id"])))[0]["user_id"])
+        if lobbies.set_host(lid, new):
+            n += 1
+            try:
+                append_change(leagues, lid, "host_changed", None, {"from_user": None, "to_user": new, "reason": ACCOUNT_REMOVED}, now)
+            except SimStoreError:
+                pass
     return n
 
 
@@ -579,5 +611,5 @@ def league_extras(league: Mapping[str, Any], members: list[Mapping[str, Any]], u
     return out
 
 
-__all__ = ["enabled", "is_shared", "start", "edit_settings", "leave_started", "decorate", "league_extras", "settle_host", "settle_hosts",
+__all__ = ["enabled", "is_shared", "start", "edit_settings", "leave_started", "decorate", "league_extras", "settle_host", "settle_hosts", "settle_lobby_hosts",
            "set_queue", "read_queue", "parse_create", "append_change", "read_changes", "require_log", "ENGINE", "ENV_FLAG"]
