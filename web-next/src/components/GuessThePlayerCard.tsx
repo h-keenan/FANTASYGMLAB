@@ -18,6 +18,7 @@ import {
   setDismissedGuessThePlayerPickId,
 } from "@/lib/guessThePlayerDismissed";
 import { Icon } from "@/components/ui/Icon";
+import { leaguePageAvailable } from "@/lib/leaguePlatform";
 
 /**
  * Dashboard mini-game (coridian_, 2026-10-19, confirmed spec via Discord):
@@ -256,7 +257,7 @@ export function GuessThePlayerCard({
         <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
           {streakCaption(data.streak)}
         </p>
-        {leagueId ? (
+        {leagueId && leaguePageAvailable("guess-the-player-leaderboard", leagueId) ? (
           <Link
             href={`/guess-the-player-leaderboard/${encodeURIComponent(leagueId)}${
               leagueName ? `?name=${encodeURIComponent(leagueName)}` : ""

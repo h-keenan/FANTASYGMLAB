@@ -611,3 +611,21 @@ describe("MyTeamContent best ball", () => {
     expect(screen.queryByTestId("roster-group-idp")).not.toBeInTheDocument();
   });
 });
+
+describe("MyTeamContent when the league could not be read", () => {
+  it("says so with Try again for a failed read, never an empty roster", () => {
+    const calls: string[] = [];
+    const unread: MyTeamResponse = { ok: true, reason: "league_not_found", starters: [], bench: [] };
+    render(<MyTeamContent leagueId="yahoo:461.l.12345:2026" leagueName="Y" myTeam={unread} needs={null} teamRanking={null} leagueSize={10} onRetry={() => calls.push("retry")} />);
+    expect(screen.getByText("We couldn't read this Yahoo league just now. Try again.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(calls).toEqual(["retry"]);
+  });
+
+  it("words a lost team in the platform's terms, not as a Sleeper link", () => {
+    const lost: MyTeamResponse = { ok: true, reason: "not_a_member_of_league", starters: [], bench: [] };
+    render(<MyTeamContent leagueId="mfl:10015:2025" leagueName="M" myTeam={lost} needs={null} teamRanking={null} leagueSize={10} />);
+    expect(screen.getByText(/this MFL league/)).toBeInTheDocument();
+    expect(screen.queryByText(/Sleeper/)).toBeNull();
+  });
+});

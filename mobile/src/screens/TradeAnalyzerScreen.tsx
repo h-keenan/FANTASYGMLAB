@@ -45,7 +45,7 @@ import TeamNameLink from '../components/TeamNameLink';
 import TeamAvatar from '../components/TeamAvatar';
 import ManagerTendenciesChips from '../components/ManagerTendenciesChips';
 import MultiTeamTradePanel from '../components/MultiTeamTradePanel';
-import { isEspnLeagueId } from '../lib/leaguePlatform';
+import { importedPlatformLabel, isEspnLeagueId, leagueServes } from '../lib/leaguePlatform';
 import TradeSharePreviewModal from '../components/TradeSharePreviewModal';
 import TradeOddsEffect from '../components/TradeOddsEffect';
 import TradeValueBar from '../components/TradeValueBar';
@@ -321,7 +321,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
           // raw Sleeper user's `avatar` field directly.
           api.getLeagueTeamProfiles(leagueId).catch(() => ({ ok: true as const, profiles: {} })),
           // IDP leagues only (`idp: false` otherwise); a failure leaves offense untouched.
-          api.getLeagueIdpValues(leagueId, { includeBelow: true }).catch(() => null),
+          leagueServes(leagueId, '/idp/values') ? api.getLeagueIdpValues(leagueId, { includeBelow: true }).catch(() => null) : Promise.resolve(null),
         ]);
         if (cancelled) return;
 
@@ -648,7 +648,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
       } else {
         const wall = limitWallForReason(result.reason, { info: result.limit, isGuest });
         if (wall) setLimitWall(wall);
-        else setAnalyzeError(tradeAnalyzerReasonMessage(result.reason) ?? NOT_READY_MESSAGES[result.reason] ?? 'Could not analyze this trade.');
+        else setAnalyzeError(tradeAnalyzerReasonMessage(result.reason, importedPlatformLabel(leagueId)) ?? NOT_READY_MESSAGES[result.reason] ?? 'Could not analyze this trade.');
       }
     } catch (err) {
       if (isCurrent()) setAnalyzeError(toUserErrorMessage(err, 'Could not analyze this trade.'));
@@ -678,7 +678,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
         {refreshFailed ? <RefreshFailedStrip onRetry={reload} /> : null}
         <NotReadyState
           reason={notReadyReason}
-          message={tradeAnalyzerReasonMessage(notReadyReason) ?? NOT_READY_MESSAGES[notReadyReason] ?? "Couldn't verify your roster in this league."}
+          message={tradeAnalyzerReasonMessage(notReadyReason, importedPlatformLabel(leagueId)) ?? NOT_READY_MESSAGES[notReadyReason] ?? "Couldn't verify your roster in this league."}
           onRetry={reload}
         />
       </View>

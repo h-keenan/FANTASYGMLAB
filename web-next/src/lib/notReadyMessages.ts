@@ -17,10 +17,23 @@ const LEAGUE_LINK_REASONS = new Set([
   "not_a_member_of_league",
 ]);
 
+/**
+ * `platform` is the imported platform's name ("ESPN", "Yahoo", "MFL", "Fleaflicker") for an imported league, "" for Sleeper
+ * (lib/leaguePlatform.ts importedPlatformLabel). Imported leagues have no Sleeper link to fix, so their sentences say what
+ * to do on that platform's terms; a failed league read (`league_not_found`) is said as a read that can be tried again,
+ * never as an empty roster.
+ */
 export function notReadyReasonMessage(
   reason: string,
   copy: { linkAccount: string; emptyRoster?: string },
+  platform: string = "",
 ): string | null {
+  if (reason === "league_not_found") {
+    return `We couldn't read this ${platform ? `${platform} ` : ""}league just now. Try again.`;
+  }
+  if (platform && (reason === "not_a_member_of_league" || reason === "espn_team_not_selected")) {
+    return `We can't tell which team is yours in this ${platform} league. Add the league again from Add a league and pick your team.`;
+  }
   // ESPN leagues (modules/espn_leagues.py) know "my roster" from the team
   // picked at import, not a Sleeper link.
   if (reason === "espn_team_not_selected") {

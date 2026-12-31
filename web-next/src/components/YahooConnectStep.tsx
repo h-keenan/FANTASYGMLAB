@@ -28,7 +28,7 @@ type Phase = "checking" | "unavailable" | "statusFailed" | "connect" | "loading"
  * in with Yahoo (OAuth, full-page redirect through the API callback), comes back to /connect-league?yahoo=connected, and
  * picks a league from their own list. `onPick` hands the chosen league key to the shared preview -> team -> save flow.
  */
-export function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooLeagueOption) => void; disabled?: boolean }) {
+export function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooLeagueOption) => Promise<string | null>; disabled?: boolean }) {
   const { session, signInAsGuest } = useAuth();
   const [loadedPhase, setPhase] = useState<Phase>("checking");
   // A failed Yahoo round trip (?yahoo=error&yahoo_reason=...) is shown once, on arrival.
@@ -53,6 +53,7 @@ export function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooL
   const loadLeagues = useCallback(async () => {
     setPhase("loading");
     setListFailed(false);
+    setMessage(null); // a new read replaces what the last one said
     try {
       const result = await api.listYahooLeagues();
       if (!result.ok) {
@@ -120,6 +121,15 @@ export function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooL
       setBusy(false);
       trackImportFailed("yahoo", "exception", error);
     }
+  };
+
+  /** Yahoo can refuse the sign-in after the list loaded: back to Connect with its message, since the list has no Connect button. */
+  const pick = async (league: YahooLeagueOption) => {
+    const reason = await onPick(league);
+    if (!reason) return;
+    setLeagues([]);
+    setMessage(yahooReasonMessage(reason));
+    setPhase("connect");
   };
 
   const disconnect = async () => {
@@ -205,7 +215,7 @@ export function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooL
             key={league.league_key}
             type="button"
             disabled={disabled}
-            onClick={() => onPick(league)}
+            onClick={() => void pick(league)}
             className="glass-surface text-left px-4 py-3"
             style={{ color: "var(--color-text-primary)" }}
           >

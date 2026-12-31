@@ -19,7 +19,7 @@ import { TradeAnalyzerContent } from "@/components/TradeAnalyzerContent";
 import { ErrorState } from "@/components/ErrorState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
-import { optionalFailedText, picksUnread, readOptional } from "@/lib/optionalReads";
+import { optionalFailedText, picksUnread, readOptional, readOptionalIfServed } from "@/lib/optionalReads";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { fetchMissingPlayersById, mergeSearchMatches } from "@/lib/leaguePlayerSearch";
 import { bridgeTradeFromSearch } from "@/lib/tradeBridge";
@@ -146,7 +146,7 @@ function TradeAnalyzerLoader({
         readOptional(() => api.getLeagueRosters(leagueId), null),
         readOptional(() => api.getLeagueTeamProfiles(leagueId), { ok: true as const, profiles: {} }),
         // IDP leagues only (`idp: false` otherwise); a failure leaves offense untouched.
-        readOptional(() => api.getLeagueIdpValues(leagueId, { includeBelow: true }), null),
+        readOptionalIfServed(leagueId, "/idp/values", () => api.getLeagueIdpValues(leagueId, { includeBelow: true }), null),
       ]);
       const picksResult = picksRead.value;
       const rostersResult = rostersRead.value;

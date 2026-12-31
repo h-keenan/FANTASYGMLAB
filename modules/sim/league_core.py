@@ -28,6 +28,7 @@ from typing import Any, Callable, Mapping
 from modules.sim import game_actions as act
 from modules.sim import friend_rules
 from modules.sim import game_draft as draft
+from modules.sim import league_final
 from modules.sim import league_twists as twists
 from modules.sim.game_ai import TradeDesk
 from modules.sim.game_engine import finish_draft, run_week
@@ -402,6 +403,8 @@ def _bookkeep(store: LeagueStore, league: Mapping[str, Any], state: GameState, s
         gauntlet.after_tick(store, league, get_snapshot(store, lid), state, tick_no)
     done = state.status == "complete"
     values = {"tick_no": tick_no, "current_week": state.week, "status": "complete" if done else "playing", "locked_until": EPOCH}
+    if done:
+        values.update(league_final.completion_values(league, get_snapshot(store, lid), state))  # how it ended, in the same write that ends it
     if league.get("variant") == "private" and not done:
         from modules.sim import friend_clock  # late: it reads this module
 
@@ -438,7 +441,7 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
         played = state.week - 1  # weeks in the log
         tick_no = int(league["tick_no"])
         if state.status == "complete" and played <= tick_no:
-            store.set_league(lid, {"status": "complete", "next_due_at": None, "locked_until": EPOCH})
+            store.set_league(lid, {"status": "complete", "next_due_at": None, "locked_until": EPOCH, **league_final.completion_values(league, snap, state)})
             return "complete"
         if played > tick_no:  # the log has ticks the league row never heard about (a runner died between the two writes)
             _bookkeep(store, league, state, scheduled, now, played, state.seq, 0)
