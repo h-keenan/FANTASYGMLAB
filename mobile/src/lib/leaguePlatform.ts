@@ -49,19 +49,68 @@ export function notAvailableMessage(leagueId: string | null | undefined): string
   return `Not available for ${importedPlatformLabel(leagueId) || 'ESPN'} leagues.`;
 }
 
-/** League-scoped stack routes an ESPN league can open. Trades opens on its
- * "Make a Trade" (Trade Analyzer) tab only. */
-export const ESPN_SUPPORTED_ROUTES = new Set([
-  'Dashboard',
-  'Matchup',
-  'MyTeam',
-  'Trades',
-  'Players',
-  'PlayerDetail',
-  'PlayerCompare',
-  'Teams',
-  'TeamRoster',
-]);
+/**
+ * What an imported league (ESPN, Yahoo, MFL, Fleaflicker) can serve: the league-scoped API routes, the part after
+ * /v1/leagues/{id}. The ONE statement the server gate, the web pages and the app screens all follow. Same list as
+ * web-next's lib/leaguePlatform.ts and modules/espn_leagues.py ESPN_SUPPORTED_LEAGUE_ROUTES;
+ * tests/test_imported_league_support_parity.py fails when they disagree.
+ */
+export const IMPORTED_LEAGUE_ROUTES: readonly string[] = [
+  '',
+  '/users',
+  '/rosters',
+  '/team-profiles',
+  '/team-rankings',
+  '/my-roster',
+  '/my-team',
+  '/my-team-needs',
+  '/rankings',
+  '/trade-analyzer',
+  '/dashboard',
+  '/matchup',
+  '/matchup/what-if',
+  '/draft-picks',
+  '/players/search',
+  '/save',
+  '/archive',
+  '/restore',
+];
+const IMPORTED_PLAYER_RANK_ROUTE = /^\/players\/[^/]+\/rank$/;
+
+/** Whether the league's own platform can answer this league-scoped route. Sleeper leagues answer every route. Callers skip a read that is `false` instead of asking and getting a 409. */
+export function leagueServes(leagueId: string | null | undefined, route: string): boolean {
+  if (!isEspnLeagueId(leagueId)) return true;
+  const clean = route.length > 1 ? route.replace(/\/+$/, '') : route;
+  return IMPORTED_LEAGUE_ROUTES.includes(clean) || IMPORTED_PLAYER_RANK_ROUTE.test(clean);
+}
+
+/** The league route each league-scoped screen needs to open. A screen not listed here is never offered for an imported league. */
+export const LEAGUE_SCREEN_ROUTE: Readonly<Record<string, string>> = {
+  Dashboard: '/dashboard',
+  Matchup: '/matchup',
+  MyTeam: '/my-team',
+  Trades: '/trade-analyzer', // opens on its "Make a Trade" (Trade Analyzer) tab only
+  Players: '/rankings',
+  PlayerDetail: '/rankings',
+  PlayerCompare: '/rankings',
+  Teams: '/team-rankings',
+  TeamRoster: '/rosters',
+  Waivers: '/waivers',
+  Games: '/games/season-sim',
+  FantasySim: '/games/season-sim',
+  Commissioner: '/commissioner/integrity',
+  DraftCenter: '/draft-center',
+  PickDetail: '/draft-center',
+  GmPlan: '/gm-plan',
+  GuessThePlayerLeaderboard: '/guess-the-player/leaderboard',
+};
+
+/** League-scoped stack routes an imported league can open: the screens whose route it serves. */
+export const ESPN_SUPPORTED_ROUTES: ReadonlySet<string> = new Set(
+  Object.entries(LEAGUE_SCREEN_ROUTE)
+    .filter(([, route]) => IMPORTED_LEAGUE_ROUTES.includes(route))
+    .map(([screen]) => screen),
+);
 
 /** Whether the league's weekly recap (News, My League tab) exists: imported leagues have none, so nothing may link to it. */
 export function leagueRecapAvailable(leagueId: string | null | undefined): boolean {

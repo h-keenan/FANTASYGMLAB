@@ -11,7 +11,7 @@ import { PlayersContent } from "@/components/PlayersContent";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
-import { optionalFailedText, readOptional } from "@/lib/optionalReads";
+import { optionalFailedText, readOptional, readOptionalIfServed } from "@/lib/optionalReads";
 import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
@@ -89,7 +89,7 @@ function PlayersLoader({
         // strip + Retry, never swallowed.
         readOptional(() => api.getLeagueDraftPicks(leagueId, lens, signal), { ok: true as const, picks: [], reason: "" }),
         readOptional(() => api.getLeagueRosters(leagueId), { ok: true as const, rosters: [] }),
-        readOptional(() => api.getLeagueIdpValues(leagueId), null),
+        readOptionalIfServed(leagueId, "/idp/values", () => api.getLeagueIdpValues(leagueId), null),
       ]);
       const failedReads = [picksRead.failed ? "draft picks" : "", rostersRead.failed ? "rosters" : "", idpRead.failed ? "IDP values" : ""].filter(Boolean);
       return { lens, rankings, picks: picksRead.value.picks, rosters: rostersRead.value.rosters, idp: idpRead.value, failedReads };

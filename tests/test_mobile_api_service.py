@@ -8932,7 +8932,7 @@ def test_dashboard_reports_no_linked_username(monkeypatch):
     # branch previously omitted both. Must match the full response's exact
     # contract (web-next/src/lib/api.ts's DashboardResponse), not just be
     # present in some shape.
-    assert body["quiet_reason"] == "no_sleeper_username_linked"
+    assert body["quiet_reason"] == ""  # a code is never prose
     assert body["entitlement"] == {"is_premium": False, "visible_count": 0, "hidden_count": 0, "free_limit": 4}
     # "This week" strip: one next action (connect a league), never empty rows.
     assert body["this_week"]["mode"] == "next_action"
@@ -8995,7 +8995,7 @@ def test_dashboard_empty_roster_never_pays_for_the_full_valuation_pipeline(monke
     assert body["ok"] is True
     assert body["quiet"] is True
     assert body["reason"] == "empty_roster"
-    assert body["quiet_reason"] == "empty_roster"
+    assert body["quiet_reason"] == ""  # a code is never prose
     assert get_league_mock.call_count == 1
     build_valued_mock.assert_not_called()
 
