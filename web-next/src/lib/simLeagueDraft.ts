@@ -1,0 +1,916 @@
+// Twin file: web-next/src/lib/simLeagueDraft.ts and mobile/src/lib/simLeagueDraft.ts stay byte-identical (scripts/check_lib_twins.mjs).
+//
+// The live draft room of a friend or real league (backend: modules/sim/live_draft.py, live_draft_view.py, docs/fantasy-sim-api.md). Pure, no React.
+// The league draft reuses the solo draft screens (SimDraftGrid, SimDraftBar, the recent strip and the rest), so this file holds the ONE adapter that
+// turns the room answer into the solo `SimDraftState`, plus the parts that are only true of a room with other people in it: the server clock, the
+// poller that stays inside the rate limits, the pick gate that never sends a tap twice or loses it, and the commissioner's controls.
+import { clockText } from "./autoDraft.ts";
+import { createCommandIds } from "./simLeagues.ts";
+import { simSlotAccepts, type SimDraftPick, type SimDraftRecap, type SimDraftRecapTeam, type SimDraftState, type SimGamePlayer, type SimSlot } from "./simGame.ts";
+
+// ----------------------------------------------------------------------------------------------------------- types
+
+export type DraftRoomState = "scheduled" | "live" | "paused" | "complete";
+
+export interface RoomPlayer {
+  id: string;
+  headshot_id?: string | null;
+  name: string;
+  pos: SimGamePlayer["pos"];
+  team: string | null;
+  age?: number | null;
+  projection?: number;
+  bye_week?: number | null;
+  status?: "healthy" | "out" | "bye";
+  weeks_out?: number;
+  injury?: string | null;
+  grade?: SimGamePlayer["grade"];
+  grade_range?: SimGamePlayer["grade_range"];
+  grade_uncertain?: boolean;
+  /** Best available only: could the caller's team take him at its next pick, and is he already in the caller's queue. */
+  fits?: boolean;
+  queued?: boolean;
+}
+
+export interface RoomPick {
+  n: number;
+  round: number;
+  pick_in_round: number;
+  team_id: string;
+  player: RoomPlayer;
+  auto: boolean;
+  value_over_adp?: number | null;
+}
+
+export interface RoomTeam {
+  team_id: string;
+  name: string;
+  is_you: boolean;
+  is_person: boolean;
+  is_ai: boolean;
+  /** "AI GM" for every AI seat. */
+  label: string | null;
+  ref?: string | null;
+  /** In the room right now; null when the server does not track it. */
+  here: boolean | null;
+  auto: boolean;
+  picks_made: number;
+}
+
+export interface RoomClock {
+  pick: number;
+  round: number;
+  pick_in_round: number;
+  team_id: string;
+  ends_at: number | null;
+  ends_at_iso: string | null;
+  seconds_left: number | null;
+  paused_seconds_left: number | null;
+  seconds: number;
+  time_added: boolean;
+  short_clock: boolean;
+}
+
+export interface RoomConfig {
+  seconds: number;
+  start_at: string;
+  start_text: string;
+  text: string;
+  slots?: SimSlot[];
+  rounds?: number;
+  roster_limit?: number;
+  bench?: number;
+}
+
+export interface RoomYou {
+  team_id: string | null;
+  auto: boolean;
+  missed_in_a_row?: number;
+  on_the_clock?: boolean;
+  roster?: RoomPlayer[];
+  counts?: Record<string, number>;
+  needs?: string[];
+  flex_open?: number;
+  roster_size?: number;
+  rounds?: number;
+}
+
+export interface RoomCommissioner {
+  is_host: boolean;
+  can: { pause: boolean; resume: boolean; undo: boolean; add_time: boolean; start_now: boolean; settings: boolean };
+}
+
+export interface RoomBest {
+  items: RoomPlayer[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface DraftEnvelope {
+  ok: boolean;
+  reason: string;
+  message?: string;
+}
+
+export interface DraftRoom extends DraftEnvelope {
+  state: DraftRoomState;
+  opened?: boolean;
+  seq?: number;
+  picks_made?: number;
+  picks_total?: number;
+  clock?: RoomClock | null;
+  now: number;
+  now_iso?: string;
+  draft: RoomConfig;
+  teams?: RoomTeam[];
+  order?: { pick: number; team_id: string; name: string }[];
+  picks?: RoomPick[];
+  next?: { n: number; round: number; pick_in_round: number; team_id: string; name: string }[];
+  here?: RoomTeam[];
+  you?: RoomYou;
+  my_queue?: RoomPlayer[];
+  best?: RoomBest;
+  commissioner?: RoomCommissioner;
+  league_started?: boolean;
+}
+
+export interface DraftPoll extends DraftEnvelope {
+  state: DraftRoomState;
+  opened?: boolean;
+  seq?: number;
+  picks_made?: number;
+  picks_total?: number;
+  clock?: RoomClock | null;
+  now: number;
+  changed?: boolean;
+  picks_from?: number;
+  picks?: RoomPick[];
+  my_queue?: RoomPlayer[];
+  you?: { team_id: string | null; auto: boolean };
+  /** A room that is not open yet answers with its plan only. */
+  draft?: RoomConfig;
+}
+
+export interface DraftPickAnswer extends DraftEnvelope {
+  n?: number;
+  pid?: string;
+  seq?: number;
+  duplicate?: boolean;
+  waiting_for?: string[];
+}
+
+export interface DraftOptions extends DraftEnvelope {
+  types: { id: "auto" | "live"; text: string }[];
+  default_type: "auto" | "live";
+  seconds: { id: number; text: string }[];
+  default_seconds: number;
+  first_kickoff_at?: string | null;
+}
+
+/** What a lobby or league row says about its draft (`rules.draft` of a lobby, `draft` of a league home). */
+export interface DraftPlan {
+  type: "auto" | "live";
+  text: string;
+  seconds: number;
+  start_at: string | null;
+  start_text: string | null;
+  editable?: boolean;
+  room?: string;
+}
+
+// ------------------------------------------------------------------------------------------------------------ words
+
+export const DRAFT_ROOM_TITLE = "Draft room";
+export const DRAFT_OPEN_ROOM = "Open the draft room";
+export const DRAFT_GO_TO_LEAGUE = "Open your league";
+export const DRAFT_ON_CLOCK = "You're on the clock";
+export const DRAFT_PAUSED = "The draft is paused";
+export const DRAFT_PAUSED_NOTE = "The commissioner paused the draft. The clock keeps its time.";
+export const DRAFT_STARTS_IN = "Draft starts in";
+export const DRAFT_WAITING = "Waiting for the commissioner to start";
+export const DRAFT_DONE_TITLE = "The draft is over";
+export const DRAFT_AI_LABEL = "AI GM";
+export const DRAFT_AUTO_LABEL = "Autopick";
+export const DRAFT_AUTO_NOTE = "Autopick takes your queue first, then the best player that fits.";
+export const DRAFT_AUTO_MISSED = "You missed two picks, so autopick is on. Turn it off when you are back.";
+export const DRAFT_QUEUE_NOT_SAVED = "Queue not saved. Autopick may use an older queue until it saves.";
+export const DRAFT_LOAD_ERROR = "Could not open the draft room.";
+export const DRAFT_GONE = "This league does not have a live draft.";
+export const DRAFT_OFFLINE = "Reconnecting. The draft keeps going without you.";
+export const DRAFT_LIMITED = "Too many requests. Waiting a moment before asking again.";
+export const DRAFT_PICK_UNSENT = "Your pick was not sent. Check your connection and try again.";
+export const DRAFT_PICK_LIMITED = "Too many tries. Wait a moment and try again.";
+export const DRAFT_CHOICE_LABEL = "Draft";
+export const DRAFT_CHOICE_AUTO = "Automatic draft";
+export const DRAFT_CHOICE_LIVE = "Live draft";
+export const DRAFT_CHOICE_AUTO_NOTE = "The whole draft runs at once when the league starts, from everyone's draft list.";
+export const DRAFT_CHOICE_LIVE_NOTE = "Everyone drafts in a room, one pick at a time, with a pick clock. AI GMs fill empty seats.";
+export const DRAFT_SECONDS_LABEL = "Time per pick";
+export const DRAFT_START_LABEL = "Draft starts";
+export const DRAFT_NEEDS_TIME = "Pick a day and time for the draft.";
+
+const REASONS: Record<string, string> = {
+  league_not_found: "That league was not found.",
+  draft_not_available: DRAFT_GONE,
+  not_host: "Only the commissioner can do that.",
+  draft_not_open: "The draft room is opening. Try again in a minute.",
+  draft_not_live: "The draft has not started yet.",
+  draft_paused: "The draft is paused.",
+  draft_over: "The draft is over.",
+  not_your_turn: "It is not your turn to pick.",
+  time_ran_out: "Your time ran out, so a pick was made for you.",
+  player_taken: "That player was already drafted.",
+  unknown_player: "That player is not in this draft.",
+  lineup_needs: "Your team still needs a starter at another position. Pick a player who fits.",
+  position_limit: "Your team has all it can hold at that position.",
+  already_started: "The draft already started.",
+  not_paused: "The draft is not paused.",
+  already_paused: "The draft is already paused.",
+  pause_first: "Pause the draft before taking a pick back.",
+  nothing_to_undo: "There is no pick to take back.",
+  time_already_added: "Time was already added to this pick.",
+  not_everyone_here: "Not everybody is in the room yet.",
+  rate_limited: DRAFT_PICK_LIMITED,
+  draft_time_passed: "The draft start time has already passed. Pick a new time.",
+};
+
+/** The words for a refused draft call. The server's own message wins; "Request failed" is never shown. */
+export function draftReasonMessage(reason: string, message?: string): string {
+  if (message && !/^Request failed/.test(message)) return message;
+  return REASONS[reason] ?? "Could not do that. Try again.";
+}
+
+// -------------------------------------------------------------------------------------------------------- server clock
+
+/**
+ * How far the device clock is from the server's, in ms (add it to Date.now() to get server time). `serverNow` is whole seconds (it is cut,
+ * so the middle of that second is used) and the answer took `receivedAt - sentAt`: the server stamped it about half way through.
+ */
+export function clockOffsetMs(serverNowS: number, sentAt: number, receivedAt: number): number {
+  const rtt = Math.max(0, receivedAt - sentAt);
+  return serverNowS * 1000 + 500 - (sentAt + rtt / 2);
+}
+
+/** Keep the sample from the quickest answer: a slow answer says less about the server's time than a quick one. */
+export function betterOffset(prev: { offset: number; rtt: number } | null, next: { offset: number; rtt: number }): { offset: number; rtt: number } {
+  if (!prev) return next;
+  return next.rtt <= prev.rtt + 250 ? next : prev;
+}
+
+/** Whole seconds left on a clock by SERVER time, never the device's. Null when the clock is not running (no clock, or none yet). */
+export function clockSecondsLeft(clock: RoomClock | null | undefined, state: DraftRoomState, offsetMs: number, localNowMs: number): number | null {
+  if (!clock || state === "complete") return null;
+  if (state === "paused" || state === "scheduled") return clock.paused_seconds_left ?? clock.seconds_left ?? null;
+  if (clock.ends_at == null) return clock.seconds_left;
+  return Math.max(0, Math.ceil((clock.ends_at * 1000 - (localNowMs + offsetMs)) / 1000));
+}
+
+/** Whole seconds until the draft starts, by server time (0 once it is time). */
+export function secondsToStart(startAtIso: string | null | undefined, offsetMs: number, localNowMs: number): number | null {
+  if (!startAtIso) return null;
+  const at = Date.parse(startAtIso);
+  if (!Number.isFinite(at)) return null;
+  return Math.max(0, Math.ceil((at - (localNowMs + offsetMs)) / 1000));
+}
+
+/** "2 days 3 hr", "3 hr 20 min", "4:05" for the last hour: a countdown people can read at a glance. */
+export function countdownText(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  if (s >= 86400) return `${Math.floor(s / 86400)} day${s >= 172800 ? "s" : ""} ${Math.floor((s % 86400) / 3600)} hr`;
+  if (s >= 3600) return `${Math.floor(s / 3600)} hr ${Math.floor((s % 3600) / 60)} min`;
+  return clockText(s);
+}
+
+// ----------------------------------------------------------------------------------------------------- the adapter
+
+const ZERO_PLAYER = { adp: null, floor: 0, ceiling: 0, out_weeks: 0 } as const;
+
+/** A room player as the solo player shape (what every solo row, bar and strip draws). Numbers the room does not send stay empty, never invented. */
+export function roomPlayer(p: RoomPlayer): SimGamePlayer {
+  return {
+    ...ZERO_PLAYER,
+    id: p.id,
+    headshot_id: p.headshot_id ?? null,
+    name: p.name,
+    pos: p.pos,
+    team: p.team || null,
+    age: p.age ?? null,
+    projection: p.projection ?? 0,
+    status: p.status ?? "healthy",
+    out_weeks: p.weeks_out ?? 0,
+    injury: p.injury ?? null,
+    bye_week: p.bye_week ?? null,
+    grade: p.grade ?? null,
+    grade_range: p.grade_range ?? null,
+    grade_uncertain: p.grade_uncertain ?? false,
+  } as SimGamePlayer;
+}
+
+/** The full draft order, pick by pick, from the first round's order: a snake. */
+export function snakeOrder(first: string[], rounds: number): { pick_no: number; round: number; team_id: string }[] {
+  const out: { pick_no: number; round: number; team_id: string }[] = [];
+  for (let r = 0; r < rounds; r += 1) {
+    const row = r % 2 === 0 ? first : [...first].reverse();
+    row.forEach((team_id, i) => out.push({ pick_no: r * first.length + i + 1, round: r + 1, team_id }));
+  }
+  return out;
+}
+
+export function roomRounds(room: Pick<DraftRoom, "picks_total" | "teams" | "draft" | "order">): number {
+  const teams = room.teams?.length || room.order?.length || 1;
+  return room.draft.rounds ?? Math.max(1, Math.round((room.picks_total ?? teams) / teams));
+}
+
+/** The room as the solo `SimDraftState`, so the solo grid, bar, strips and recap draw it unchanged. */
+export function roomToDraftState(room: DraftRoom, queueIds?: string[]): SimDraftState {
+  const teams = room.teams ?? [];
+  const you = room.you?.team_id ?? null;
+  const first = (room.order ?? []).map((o) => o.team_id);
+  const rounds = roomRounds(room);
+  const order = snakeOrder(first, rounds);
+  const total = room.picks_total ?? order.length;
+  const done = room.state === "complete";
+  const made = room.picks_made ?? room.picks?.length ?? 0;
+  const pickNo = room.clock?.pick ?? Math.min(total, made + 1);
+  const picks: SimDraftPick[] = (room.picks ?? []).map((p) => ({
+    pick_no: p.n,
+    round: p.round,
+    team_id: p.team_id,
+    player: roomPlayer(p.player),
+    adp: null,
+    value_over_adp: p.value_over_adp ?? null,
+    auto: p.auto,
+  }));
+  const mine = you ? order.filter((o) => o.team_id === you && o.pick_no >= pickNo).map((o) => o.pick_no) : [];
+  const holder = room.clock ? teams.find((t) => t.team_id === room.clock?.team_id) : undefined;
+  const roster = you ? picks.filter((p) => p.team_id === you).map((p) => p.player) : [];
+  return {
+    status: done ? "complete" : "in_progress",
+    pick_no: pickNo,
+    round: room.clock?.round ?? rounds,
+    total_picks: total,
+    on_the_clock: room.clock && holder ? { team_id: holder.team_id, name: holder.name, is_you: holder.team_id === you } : null,
+    your_pick_numbers: mine,
+    picks_until_you: mine.length && !done ? Math.max(0, mine[0] - pickNo) : 0,
+    order,
+    picks,
+    queue: queueIds ?? (room.my_queue ?? []).map((p) => p.id),
+    your_roster: roster,
+    teams: teams.map((t) => ({ team_id: t.team_id, name: t.name, is_you: t.team_id === you })),
+  };
+}
+
+/** Everyone's name as the room shows it, with who is an AI GM or on autopick. */
+export function teamLabel(team: RoomTeam | undefined): string {
+  if (!team) return "Team";
+  return team.is_you ? `${team.name} (you)` : team.name;
+}
+
+/** The small tag after a name: "AI GM", "Autopick", or nothing. */
+export function teamTag(team: Pick<RoomTeam, "is_ai" | "label" | "auto"> | undefined): string | null {
+  if (!team) return null;
+  if (team.is_ai) return team.label || DRAFT_AI_LABEL;
+  if (team.auto) return DRAFT_AUTO_LABEL;
+  return null;
+}
+
+/** True when the page holds this person's turn: the clock is running and it is their team's pick. */
+export function isOnTheClock(room: Pick<DraftRoom, "state" | "clock" | "you"> | null | undefined): boolean {
+  if (!room || room.state !== "live") return false;
+  return Boolean(room.clock && room.you?.team_id && room.clock.team_id === room.you.team_id);
+}
+
+// ------------------------------------------------------------------------------------------ recap built from the log
+
+function starterProjection(players: RoomPlayer[], slots: SimSlot[]): number {
+  const left = [...players].sort((a, b) => (b.projection ?? 0) - (a.projection ?? 0));
+  const take = (slot: SimSlot): number => {
+    const i = left.findIndex((p) => simSlotAccepts(slot, p.pos));
+    if (i < 0) return 0;
+    return left.splice(i, 1)[0].projection ?? 0;
+  };
+  const exact = slots.filter((s) => s === "QB" || s === "RB" || s === "WR" || s === "TE" || s === "K" || s === "DEF");
+  const flex = slots.filter((s) => !exact.includes(s));
+  return [...exact, ...flex].reduce((sum, slot) => sum + take(slot), 0);
+}
+
+const LETTERS = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-"];
+
+/** Rank 0 is the best team. Bands run A+ to D- across the league, so a 10 team league and a 14 team league both use the whole range. */
+export function letterForRank(rank: number, count: number): string {
+  if (count <= 1) return LETTERS[1];
+  return LETTERS[Math.min(LETTERS.length - 1, Math.floor((rank / count) * LETTERS.length))];
+}
+
+/** The same recap the solo draft ends with, from the pick log: starters ranked by their public projection, best pick and biggest reach by ADP. */
+export function roomRecap(room: DraftRoom): SimDraftRecap {
+  const picks = room.picks ?? [];
+  const slots = room.draft.slots ?? [];
+  const teams = room.teams ?? [];
+  const rows = teams.map((t) => {
+    const mine = picks.filter((p) => p.team_id === t.team_id);
+    const valued = mine.filter((p) => p.value_over_adp != null);
+    const best = [...valued].sort((a, b) => (b.value_over_adp ?? 0) - (a.value_over_adp ?? 0) || a.n - b.n)[0];
+    const worst = [...valued].sort((a, b) => (a.value_over_adp ?? 0) - (b.value_over_adp ?? 0) || a.n - b.n)[0];
+    return {
+      team_id: t.team_id,
+      name: t.name,
+      is_you: t.is_you,
+      starter_projection: Math.round(starterProjection(mine.map((p) => p.player), slots) * 10) / 10,
+      best_pick: best ? { player: roomPlayer(best.player) } : null,
+      worst_pick: worst && (worst.value_over_adp ?? 0) < 0 ? { player: roomPlayer(worst.player) } : null,
+    };
+  });
+  const ranked = [...rows].sort((a, b) => b.starter_projection - a.starter_projection);
+  const graded: SimDraftRecapTeam[] = ranked.map((r, i) => ({ ...r, grade: letterForRank(i, ranked.length) }));
+  return { teams: graded, your_team: graded.find((t) => t.is_you) ?? null };
+}
+
+// ----------------------------------------------------------------------------------------------- merging a poll
+
+export interface PollMerge {
+  room: DraftRoom;
+  /** The page should read the whole room now: something it cannot work out from a poll changed. */
+  needRoom: boolean;
+}
+
+/** Fold a light poll into the room the page holds. Anything a poll cannot say (a team's autopick flag, a new state, an undo) asks for a full read. */
+export function mergePoll(room: DraftRoom, poll: DraftPoll): PollMerge {
+  if (poll.reason === "league_not_found" || !poll.ok) return { room, needRoom: false };
+  let next: DraftRoom = { ...room, state: poll.state, seq: poll.seq ?? room.seq, clock: poll.clock ?? null, now: poll.now, picks_made: poll.picks_made ?? room.picks_made, picks_total: poll.picks_total ?? room.picks_total };
+  if (!poll.changed) return { room: next, needRoom: room.state !== poll.state };
+  let needRoom = room.state !== poll.state || poll.state === "scheduled";
+  const have = room.picks ?? [];
+  const from = poll.picks_from ?? 0;
+  if (from > have.length) return { room: next, needRoom: true };
+  const fresh = poll.picks ?? [];
+  if (from === 0 && have.length > fresh.length) needRoom = true; // a pick was taken back
+  const picks = from === 0 ? fresh : [...have.slice(0, from), ...fresh];
+  const you = poll.you?.team_id ?? room.you?.team_id ?? null;
+  if (fresh.some((p) => p.auto || (you && p.team_id === you))) needRoom = true;
+  next = { ...next, picks, my_queue: poll.my_queue ?? room.my_queue, picks_made: picks.length };
+  if (room.you && poll.you) {
+    const roster = picks.filter((p) => p.team_id === you).map((p) => p.player);
+    next = { ...next, you: { ...room.you, auto: poll.you.auto, roster, on_the_clock: Boolean(poll.clock && you && poll.clock.team_id === you) } };
+  }
+  if (next.best) {
+    const taken = new Set(picks.map((p) => p.player.id));
+    const items = next.best.items.filter((p) => !taken.has(p.id));
+    next = { ...next, best: { ...next.best, items, total: Math.max(0, next.best.total - (next.best.items.length - items.length)) } };
+  }
+  return { room: next, needRoom };
+}
+
+// -------------------------------------------------------------------------------------------------------- polling
+
+export interface PollInput {
+  state: DraftRoomState;
+  /** Seconds to the draft start, by server time (scheduled only). */
+  toStart: number | null;
+  /** Consecutive failed reads. */
+  errors: number;
+  /** Seconds a 429 asked us to wait, when it said. */
+  retryAfter?: number;
+  /** The last answer was a 429. */
+  limited?: boolean;
+  /** A number from 0 to 1 for a little spread, so a room of people does not all ask in the same moment. */
+  jitter?: number;
+}
+
+export const POLL_LIVE_MS = 2000;
+export const POLL_PAUSED_MS = 4000;
+export const POLL_MAX_BACKOFF_MS = 30_000;
+export const POLL_LIMITED_MS = 15_000;
+export const ROOM_READ_MIN_GAP_MS = 3000;
+export const ROOM_READ_FULL_EVERY_MS = 20_000;
+
+/**
+ * How long to wait before the next read, or null to stop (the draft is over). Reads allowed are 120 a minute and a live poll is 30 of them, so a
+ * room read, the board's own reads and a few taps all fit. Errors back off by doubling to 30 seconds; a 429 waits at least 15.
+ */
+export function pollDelayMs(input: PollInput): number | null {
+  const j = 1 + 0.15 * (input.jitter ?? 0);
+  if (input.state === "complete") return null;
+  if (input.limited) return Math.round(Math.max(POLL_LIMITED_MS, (input.retryAfter ?? 0) * 1000) * j);
+  if (input.errors > 0) return Math.round(Math.min(POLL_MAX_BACKOFF_MS, 2000 * 2 ** (input.errors - 1)) * j);
+  if (input.state === "live") return Math.round(POLL_LIVE_MS * j);
+  if (input.state === "paused") return Math.round(POLL_PAUSED_MS * j);
+  const to = input.toStart ?? 3600;
+  const base = to <= 60 ? 2000 : to <= 300 ? 5000 : to <= 3600 ? 10_000 : 30_000;
+  return Math.round(base * j);
+}
+
+export interface FeedStatus {
+  phase: "loading" | "ready" | "gone" | "error";
+  /** Why the page is behind, if it is. */
+  problem: null | "offline" | "limited";
+  message: string;
+}
+
+export interface FeedDeps {
+  readRoom: () => Promise<DraftRoom>;
+  readPoll: (since: number, have: number) => Promise<DraftPoll>;
+  now: () => number;
+  setTimer: (fn: () => void, ms: number) => unknown;
+  clearTimer: (handle: unknown) => void;
+  visible: () => boolean;
+  random?: () => number;
+  /** Called after every change the page should draw. */
+  onChange: (view: { room: DraftRoom | null; offsetMs: number; status: FeedStatus }) => void;
+}
+
+export interface DraftFeed {
+  start(): void;
+  stop(): void;
+  /** The page became visible or hidden. Visible reads again at once; hidden stops every timer. */
+  setVisible(visible: boolean): void;
+  /** Read now (after a pick or a command). `room` asks for the whole room. Never starts a second request while one is out. */
+  refresh(opts?: { room?: boolean }): void;
+  /** Put a room the page already holds (a command's own answer) in. */
+  replace(room: DraftRoom): void;
+  snapshot(): { room: DraftRoom | null; offsetMs: number; status: FeedStatus; inFlight: boolean; errors: number };
+}
+
+function failure(error: unknown): { status: number; retryAfter: number } {
+  const e = (typeof error === "object" && error !== null ? error : {}) as { status?: unknown; retryAfterSeconds?: unknown };
+  return { status: typeof e.status === "number" ? e.status : 0, retryAfter: typeof e.retryAfterSeconds === "number" ? e.retryAfterSeconds : 0 };
+}
+
+/**
+ * Keeps one live copy of the room: one read at a time (never a pile of them), waiting the right time between reads, only while the page is
+ * visible, backing off on errors, and reading again at once when the person comes back. Pure: the clock, timers and visibility are handed in.
+ */
+export function createDraftFeed(deps: FeedDeps): DraftFeed {
+  const random = deps.random ?? Math.random;
+  let room: DraftRoom | null = null;
+  let offset: { offset: number; rtt: number } | null = null;
+  let status: FeedStatus = { phase: "loading", problem: null, message: "" };
+  let timer: unknown = null;
+  let inFlight = false;
+  let running = false;
+  let visible = deps.visible();
+  let errors = 0;
+  let limited = false;
+  let retryAfter = 0;
+  let wantRoom = true;
+  let again = false;
+  let lastRoomAt = -Infinity;
+  let lastStartAt = -Infinity;
+
+  const emit = () => deps.onChange({ room, offsetMs: offset?.offset ?? 0, status });
+  const clear = () => {
+    if (timer !== null) deps.clearTimer(timer);
+    timer = null;
+  };
+  const schedule = () => {
+    clear();
+    if (!running || !visible || inFlight || status.phase === "gone") return;
+    const toStart = room?.state === "scheduled" ? secondsToStart(room.draft.start_at, offset?.offset ?? 0, deps.now()) : null;
+    const wait = pollDelayMs({ state: room?.state ?? "live", toStart, errors, retryAfter, limited, jitter: random() });
+    if (wait === null) return;
+    timer = deps.setTimer(() => void run(), wait);
+  };
+  const sample = (serverNow: number, sentAt: number, receivedAt: number) => {
+    offset = betterOffset(offset, { offset: clockOffsetMs(serverNow, sentAt, receivedAt), rtt: receivedAt - sentAt });
+  };
+  const gone = (answer: DraftEnvelope) => answer.reason === "league_not_found" || answer.reason === "draft_not_available";
+
+  async function run(): Promise<void> {
+    clear();
+    if (!running || !visible) return;
+    if (inFlight) {
+      again = true;
+      return;
+    }
+    inFlight = true;
+    lastStartAt = deps.now();
+    const sentAt = lastStartAt;
+    const asRoom = wantRoom || !room || room.opened === false;
+    try {
+      if (asRoom) {
+        const got = await deps.readRoom();
+        const receivedAt = deps.now();
+        if (gone(got)) {
+          status = { phase: "gone", problem: null, message: draftReasonMessage(got.reason, got.message) };
+          emit();
+          return;
+        }
+        if (got.ok === false && got.reason) throw Object.assign(new Error(got.message ?? got.reason), { status: 422 });
+        sample(got.now, sentAt, receivedAt);
+        room = got;
+        wantRoom = false;
+        lastRoomAt = receivedAt;
+      } else if (room) {
+        const got = await deps.readPoll(room.seq ?? 0, room.picks?.length ?? 0);
+        const receivedAt = deps.now();
+        if (gone(got)) {
+          status = { phase: "gone", problem: null, message: draftReasonMessage(got.reason, got.message) };
+          emit();
+          return;
+        }
+        sample(got.now, sentAt, receivedAt);
+        const merged = mergePoll(room, got);
+        room = merged.room;
+        if (merged.needRoom || receivedAt - lastRoomAt >= ROOM_READ_FULL_EVERY_MS) wantRoom = true;
+      }
+      errors = 0;
+      limited = false;
+      retryAfter = 0;
+      status = { phase: "ready", problem: null, message: "" };
+      emit();
+    } catch (error) {
+      const f = failure(error);
+      errors += 1;
+      limited = f.status === 429;
+      retryAfter = f.retryAfter;
+      status = { phase: room ? "ready" : "error", problem: limited ? "limited" : "offline", message: limited ? DRAFT_LIMITED : DRAFT_OFFLINE };
+      if (!room && f.status >= 400 && f.status < 500 && f.status !== 429) status = { phase: "error", problem: null, message: DRAFT_LOAD_ERROR };
+      emit();
+    } finally {
+      inFlight = false;
+      if (again) {
+        again = false;
+        // A read was asked for while one was out: do it right after, but never closer than the room-read gap when it wants the whole room.
+        const gap = wantRoom ? Math.max(0, ROOM_READ_MIN_GAP_MS - (deps.now() - lastRoomAt)) : 0;
+        if (gap > 0 && errors === 0) {
+          clear();
+          timer = deps.setTimer(() => void run(), gap);
+        } else if (errors === 0) void run();
+        else schedule();
+      } else if (wantRoom && errors === 0 && room && status.phase === "ready") {
+        const gap = Math.max(0, ROOM_READ_MIN_GAP_MS - (deps.now() - lastRoomAt));
+        clear();
+        timer = running && visible ? deps.setTimer(() => void run(), Math.max(gap, 250)) : null;
+      } else schedule();
+    }
+  }
+
+  return {
+    start() {
+      running = true;
+      visible = deps.visible();
+      if (visible) void run();
+    },
+    stop() {
+      running = false;
+      clear();
+    },
+    setVisible(next) {
+      visible = next;
+      if (!next) {
+        clear();
+        return;
+      }
+      if (!running) return;
+      // Back on the page: read at once (but not twice within a blink of a read that just started).
+      if (inFlight) again = true;
+      else if (deps.now() - lastStartAt < 400) schedule();
+      else void run();
+    },
+    refresh(opts) {
+      if (opts?.room) wantRoom = true;
+      if (!running || !visible) return;
+      if (inFlight) {
+        again = true;
+        return;
+      }
+      void run();
+    },
+    replace(next) {
+      room = next;
+      emit();
+    },
+    snapshot() {
+      return { room, offsetMs: offset?.offset ?? 0, status, inFlight, errors };
+    },
+  };
+}
+
+// -------------------------------------------------------------------------------------------------------- the pick
+
+export type PickOutcome =
+  | { kind: "picked"; duplicate: boolean }
+  | { kind: "refused"; reason: string; message: string }
+  | { kind: "unsent"; message: string }
+  | { kind: "limited"; message: string }
+  | { kind: "ignored" };
+
+/**
+ * One pick at a time. A second tap while one is out is ignored (two taps in the same frame still send once). The command id stays the same for
+ * the same player until the server has answered, so a pick whose answer got lost can be tried again and the server finds its own pick
+ * instead of picking twice. A refusal ends the id; a lost answer, a server fault or a 429 keeps it.
+ */
+export function createPickGate(send: (pid: string, commandId: string) => Promise<DraftPickAnswer>, ids = createCommandIds()) {
+  let out: string | null = null;
+  let unsent: string | null = null;
+  return {
+    pending: () => out,
+    /** The player whose pick did not get an answer and can be sent again with the same id. */
+    unsent: () => unsent,
+    async tap(pid: string): Promise<PickOutcome> {
+      if (out) return { kind: "ignored" };
+      if (unsent && unsent !== pid) {
+        ids.settle(`pick:${unsent}`);
+        unsent = null;
+      }
+      out = pid;
+      const intent = `pick:${pid}`;
+      try {
+        const answer = await send(pid, ids.idFor(intent));
+        ids.settle(intent);
+        unsent = null;
+        if (answer.ok) return { kind: "picked", duplicate: Boolean(answer.duplicate) };
+        if (answer.reason === "rate_limited") {
+          ids.idFor(intent);
+          unsent = pid;
+          return { kind: "limited", message: draftReasonMessage(answer.reason, answer.message) };
+        }
+        return { kind: "refused", reason: answer.reason, message: draftReasonMessage(answer.reason, answer.message) };
+      } catch (error) {
+        const f = failure(error);
+        if (f.status === 429) {
+          unsent = pid;
+          return { kind: "limited", message: DRAFT_PICK_LIMITED };
+        }
+        if (f.status >= 400 && f.status < 500) {
+          ids.settle(intent);
+          unsent = null;
+          const e = error as { message?: string };
+          return { kind: "refused", reason: "failed", message: draftReasonMessage("failed", e.message) };
+        }
+        unsent = pid;
+        return { kind: "unsent", message: DRAFT_PICK_UNSENT };
+      } finally {
+        out = null;
+      }
+    },
+  };
+}
+
+export type PickGate = ReturnType<typeof createPickGate>;
+
+// ----------------------------------------------------------------------------------------------- commissioner
+
+export type CommissionerKey = "start" | "pause" | "resume" | "undo" | "add30" | "add60";
+
+export interface CommissionerControl {
+  key: CommissionerKey;
+  label: string;
+  enabled: boolean;
+  /** Why it is not allowed right now, in plain words (only for a control that is shown but off). */
+  why?: string;
+}
+
+/**
+ * The commissioner's controls, and ONLY for the commissioner. The server decides what is allowed (`can`); the page shows what it says. Undo
+ * stays shown while live so the rule (pause first) is visible, but off.
+ */
+export function commissionerControls(room: Pick<DraftRoom, "commissioner" | "state"> | null | undefined, everyoneHere?: boolean | null): CommissionerControl[] {
+  const c = room?.commissioner;
+  if (!c || !c.is_host) return [];
+  const out: CommissionerControl[] = [];
+  if (room?.state === "scheduled") {
+    out.push({ key: "start", label: "Start now", enabled: c.can.start_now, why: everyoneHere === false ? REASONS.not_everyone_here : undefined });
+    return out;
+  }
+  if (room?.state === "complete") return out;
+  if (room?.state === "paused") out.push({ key: "resume", label: "Resume", enabled: c.can.resume });
+  else out.push({ key: "pause", label: "Pause", enabled: c.can.pause });
+  out.push({ key: "undo", label: "Take back last pick", enabled: c.can.undo, why: c.can.undo ? undefined : REASONS.pause_first });
+  out.push({ key: "add30", label: "Add 30 seconds", enabled: c.can.add_time, why: c.can.add_time ? undefined : REASONS.time_already_added });
+  out.push({ key: "add60", label: "Add 60 seconds", enabled: c.can.add_time, why: c.can.add_time ? undefined : REASONS.time_already_added });
+  return out;
+}
+
+export function commissionerRoute(key: CommissionerKey): { route: string; body?: Record<string, unknown> } {
+  switch (key) {
+    case "start":
+      return { route: "start" };
+    case "pause":
+      return { route: "pause" };
+    case "resume":
+      return { route: "resume" };
+    case "undo":
+      return { route: "undo" };
+    case "add30":
+      return { route: "add-time", body: { seconds: 30 } };
+    case "add60":
+      return { route: "add-time", body: { seconds: 60 } };
+  }
+}
+
+// ------------------------------------------------------------------------------------------------- the lobby choice
+
+export interface DraftChoice {
+  type: "auto" | "live";
+  seconds: number;
+  /** ISO time in UTC, or "" when none is chosen yet. */
+  startAt: string;
+}
+
+export const DRAFT_CHOICE_DEFAULT: DraftChoice = { type: "auto", seconds: 90, startAt: "" };
+
+/** The settings body for the commissioner's choice. An automatic draft sends only its type. */
+export function draftChoiceBody(choice: DraftChoice): { draft: { type: "auto" } | { type: "live"; seconds: number; start_at: string } } {
+  if (choice.type === "auto") return { draft: { type: "auto" } };
+  return { draft: { type: "live", seconds: choice.seconds, start_at: choice.startAt } };
+}
+
+/** What the lobby already says, as the choice the editor starts from. */
+export function draftChoiceStart(plan: DraftPlan | null | undefined, options?: Pick<DraftOptions, "default_seconds"> | null): DraftChoice {
+  if (plan && plan.type === "live") return { type: "live", seconds: plan.seconds, startAt: plan.start_at ?? "" };
+  return { ...DRAFT_CHOICE_DEFAULT, seconds: options?.default_seconds ?? DRAFT_CHOICE_DEFAULT.seconds };
+}
+
+/** Has the choice changed from what is saved? (Saving nothing is not offered.) */
+export function draftChoiceChanged(choice: DraftChoice, plan: DraftPlan | null | undefined): boolean {
+  const saved = draftChoiceStart(plan);
+  if (choice.type !== saved.type) return true;
+  if (choice.type === "auto") return false;
+  return choice.seconds !== saved.seconds || choice.startAt !== saved.startAt;
+}
+
+/** The refusal to show before sending: a live draft needs a time. Everything else (too soon, too far, too late for kickoff) is the server's to say. */
+export function draftChoiceProblem(choice: DraftChoice): string {
+  if (choice.type === "live" && !choice.startAt) return DRAFT_NEEDS_TIME;
+  return "";
+}
+
+export interface DayChoice {
+  key: string;
+  label: string;
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function dayKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** The next days a draft can be set on, in the device's own time zone. */
+export function draftDayChoices(nowMs: number, days = 21): DayChoice[] {
+  const out: DayChoice[] = [];
+  for (let i = 0; i < days; i += 1) {
+    const d = new Date(nowMs);
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() + i);
+    out.push({ key: dayKey(d), label: i === 0 ? "Today" : i === 1 ? "Tomorrow" : `${WEEKDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}` });
+  }
+  return out;
+}
+
+export interface TimeParts {
+  day: string;
+  /** 1 to 12. */
+  hour: number;
+  minute: 0 | 15 | 30 | 45;
+  pm: boolean;
+}
+
+/** The chosen day and clock time (device time zone) as an ISO time in UTC. Empty when the day is not chosen. */
+export function draftStartIso(parts: TimeParts | null): string {
+  if (!parts || !/^\d{4}-\d{2}-\d{2}$/.test(parts.day)) return "";
+  const [y, m, d] = parts.day.split("-").map(Number);
+  const h = (parts.hour % 12) + (parts.pm ? 12 : 0);
+  const at = new Date(y, m - 1, d, h, parts.minute, 0, 0);
+  if (Number.isNaN(at.getTime())) return "";
+  return at.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+/** The chosen time as the person's own clock reads it: "Sat, Aug 28 at 8:00 PM". */
+export function draftStartLocalText(iso: string): string {
+  const at = new Date(iso);
+  if (!iso || Number.isNaN(at.getTime())) return "";
+  const h = at.getHours() % 12 || 12;
+  return `${WEEKDAYS[at.getDay()]}, ${MONTHS[at.getMonth()]} ${at.getDate()} at ${h}:${String(at.getMinutes()).padStart(2, "0")} ${at.getHours() < 12 ? "AM" : "PM"}`;
+}
+
+/** The parts a saved time starts the pickers from. */
+export function draftPartsOf(iso: string): TimeParts | null {
+  const at = new Date(iso);
+  if (!iso || Number.isNaN(at.getTime())) return null;
+  const minute = ([0, 15, 30, 45] as const).reduce((best, m) => (Math.abs(m - at.getMinutes()) < Math.abs(best - at.getMinutes()) ? m : best), 0 as 0 | 15 | 30 | 45);
+  return { day: dayKey(at), hour: at.getHours() % 12 || 12, minute, pm: at.getHours() >= 12 };
+}
+
+/** The line the lobby and league show for a draft plan: the server's own words (Eastern time), plus the person's local time when it differs. */
+export function draftPlanLine(plan: DraftPlan | null | undefined): string {
+  if (!plan || plan.type !== "live") return "";
+  return plan.text;
+}
+
+export function planIsLive(plan: DraftPlan | null | undefined): plan is DraftPlan {
+  return Boolean(plan && plan.type === "live" && plan.start_at);
+}
+
+/** Where the draft room lives for a league. */
+export function draftRoomPath(leagueId: string): string {
+  return `/sim-leagues/${encodeURIComponent(leagueId)}/draft`;
+}
+
+/** The options route answered 404 (an older server): hide the choice. Any other failure leaves the lobby as it was too, since the choice cannot be saved. */
+export function draftOptionsUsable(options: DraftOptions | null | undefined): options is DraftOptions {
+  return Boolean(options && options.ok !== false && Array.isArray(options.types) && options.types.some((t) => t.id === "live"));
+}
