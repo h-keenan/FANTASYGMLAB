@@ -18,6 +18,10 @@ describe("billingSource routing", () => {
     expect(manageBilling("store", "app")).toMatchObject({ action: "store_settings", note: "" });
     expect(manageBilling("weird", "app")).toMatchObject({ action: "store_settings", note: BILLING_COPY.unknownNoteApp });
   });
+  it("iPhone: a web subscriber gets plain text only, never a link out", () => {
+    expect(manageBilling("stripe", "ios")).toMatchObject({ action: "text_only", note: BILLING_COPY.webNoteIos });
+    expect(manageBilling("store", "ios").action).toBe("store_settings");
+  });
   it("has no em-dash in any copy", () => {
     for (const v of Object.values(BILLING_COPY)) expect(v).not.toContain("—");
   });

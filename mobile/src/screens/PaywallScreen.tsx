@@ -242,6 +242,8 @@ export default function PaywallScreen({ navigation, route }: Props) {
     if (mountedRef.current) setRetrying(false);
   }, [loadOffering, loadFeatures]);
 
+  // On iPhone a web subscriber sees plain text, never a link to the web (lib/billingSource.ts).
+  const manage = manageBilling(billingSource, Platform.OS === 'ios' ? 'ios' : 'app');
   const buyState = paywallBuyState({ isGuest, read: planRead, failedReads });
   const canBuy = buyState === 'plans' || buyState === 'plans_unconfirmed';
   const packages = offering?.availablePackages ?? [];
@@ -365,19 +367,17 @@ export default function PaywallScreen({ navigation, route }: Props) {
               <View style={styles.statusText}>
                 <AppText style={styles.statusTitle} accessibilityRole="header">{PRO_PAGE_COPY.subscriberTitle}</AppText>
                 <AppText style={styles.statusSub}>
-                  {purchased ? 'It may take a moment to reflect everywhere in the app.' : PRO_PAGE_COPY.subscriberSubApp}
+                  {purchased ? 'It may take a moment to reflect everywhere in the app.' : manage.action === 'text_only' ? manage.note : PRO_PAGE_COPY.subscriberSubApp}
                 </AppText>
               </View>
             </View>
-            <Button
-              variant="primary"
-              label={manageBilling(billingSource, 'app').action === 'web_account' ? manageBilling(billingSource, 'app').label : PRO_PAGE_COPY.manageApp}
-              onPress={() =>
-                manageBilling(billingSource, 'app').action === 'web_account'
-                  ? void Linking.openURL(`${PUBLIC_SITE_URL}${WEB_ACCOUNT_PATH}`)
-                  : openStoreSubscriptionSettings()
-              }
-            />
+            {manage.action === 'text_only' ? null : (
+              <Button
+                variant="primary"
+                label={manage.action === 'web_account' ? manage.label : PRO_PAGE_COPY.manageApp}
+                onPress={() => (manage.action === 'web_account' ? void Linking.openURL(`${PUBLIC_SITE_URL}${WEB_ACCOUNT_PATH}`) : openStoreSubscriptionSettings())}
+              />
+            )}
           </View>
 
           <View style={styles.haveBlock}>
