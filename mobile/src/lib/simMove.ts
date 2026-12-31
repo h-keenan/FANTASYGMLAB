@@ -158,6 +158,8 @@ export function simAccordionRowModel(
   const isReal = opts.real ?? (real.locked !== undefined || real.points_state !== undefined || real.nfl_status !== undefined); // a real NFL league's player: no projection exists, his real week does
   const proj = isReal ? 0 : simBoardProjection(player).value;
   if (isReal) {
+    const rank = (player as { overall_rank?: number | null }).overall_rank;
+    if (rank) parts.push({ key: "rank", text: `Rank ${rank}` });
     const lock = realLockLine(real);
     const points = realPointsLine(real);
     if (lock) parts.push({ key: "lock", text: lock, tone: real.bye ? "warning" : real.locked ? "muted" : undefined });

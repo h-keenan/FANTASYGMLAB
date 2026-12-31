@@ -20,6 +20,8 @@ export interface RoomPlayer {
   team: string | null;
   age?: number | null;
   projection?: number;
+  /** A real league's overall rank in the pool (it has no projection). */
+  overall_rank?: number | null;
   bye_week?: number | null;
   status?: "healthy" | "out" | "bye";
   weeks_out?: number;
@@ -139,6 +141,8 @@ export interface DraftRoom extends DraftEnvelope {
   best?: RoomBest;
   commissioner?: RoomCommissioner;
   league_started?: boolean;
+  /** Only a real NFL league sends it: no projection, grade or ADP value exists there (the same flags the game's capabilities carry). */
+  caps?: { real?: boolean; projections?: boolean; grades?: boolean };
 }
 
 export interface DraftPoll extends DraftEnvelope {
@@ -338,6 +342,7 @@ export function roomPlayer(p: RoomPlayer): RoomRowPlayer {
     grade_range: p.grade_range ?? null,
     grade_uncertain: p.grade_uncertain ?? false,
     ...(p.fits === undefined ? {} : { fits: p.fits }),
+    ...(p.overall_rank == null ? {} : { overall_rank: p.overall_rank }),
   } as RoomRowPlayer;
 }
 
