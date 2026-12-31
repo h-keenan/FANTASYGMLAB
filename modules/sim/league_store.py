@@ -136,20 +136,30 @@ class InMemoryLeagueBackend:
     # holder, while people who left or were removed keep their old seat number on their row until somebody takes the seat over.
     UNIQUE_ACTIVE_TID = {MEMBERS: ("league_id", "tid")}
     # Column defaults, so a row written before a column existed answers the way the database does.
-    DEFAULTS = {LEAGUES: {"host_rev": 0, "extended_hours": 0, "paused_at": None, "pause_remaining_s": None, "pause_used_s": 0, "game_time": None, "open_seats": [], "rules": None}}
+    DEFAULTS = {LEAGUES: {"host_rev": 0, "extended_hours": 0, "paused_at": None, "pause_remaining_s": None, "pause_used_s": 0, "game_time": None, "open_seats": [], "rules": None, "final": None}}
     AUTO_ID = (RESULTS, CHAT_MESSAGES, CHAT_BLOCKS, FRIENDSHIPS, FRIEND_REQUESTS, FRIEND_INVITES)  # ``id bigint generated always as identity`` in the SQL
 
-    def __init__(self, *, missing: Sequence[str] = (), fail: bool = False, trades: bool = False) -> None:
+    def __init__(self, *, missing: Sequence[str] = (), fail: bool = False, trades: bool = False, without: Sequence[str] = ()) -> None:
+        self.without = set(without)  # columns the database does not have yet (their SQL file was not run): never selected, a write naming one fails
         self.tables: dict[str, list[dict[str, Any]]] = {}
         self.missing = set(missing) | (set() if trades else {TRADES})
         self.fail = fail
         self._lock = threading.RLock()
         self._ids: dict[str, int] = {}
 
-    def _gate(self, table: str) -> str:
+    def _gate(self, table: str, named: Mapping[str, Any] | None = None) -> str:
         if self.fail or table in self.missing:
             return "Supabase tables are not set up yet. (404)"
+        if self.without and table == LEAGUES and self.without & set(named or ()):
+            return "Supabase request failed. (400)"  # PostgREST: the column does not exist
         return ""
+
+    def _shown(self, table: str, row: Mapping[str, Any]) -> dict[str, Any]:
+        out = {**self.DEFAULTS.get(table, {}), **row}
+        if table == LEAGUES:
+            for c in self.without:
+                out.pop(c, None)
+        return out
 
     def _hits(self, table, filters):
         defaults = self.DEFAULTS.get(table, {})
@@ -157,10 +167,10 @@ class InMemoryLeagueBackend:
 
     def select(self, table, *, filters=None, order="", limit=0):
         with self._lock:
-            err = self._gate(table)
+            err = self._gate(table, filters)
             if err:
                 return [], err
-            rows = [{**self.DEFAULTS.get(table, {}), **r} for r in self._hits(table, filters)]
+            rows = [self._shown(table, r) for r in self._hits(table, filters)]
             for part in reversed([o for o in order.split(",") if o]):  # "a.desc,b.asc": sort by the last key first (stable)
                 name, _, direction = part.partition(".")
                 rows.sort(key=lambda r, name=name: (r.get(name) is None, r.get(name)), reverse=direction == "desc")
@@ -185,7 +195,7 @@ class InMemoryLeagueBackend:
 
     def insert_many(self, table, rows):
         with self._lock:
-            err = self._gate(table)
+            err = self._gate(table, {k: 1 for row in rows for k in row})
             if err:
                 return False, err
             existing = self.tables.setdefault(table, [])
@@ -203,7 +213,7 @@ class InMemoryLeagueBackend:
 
     def update(self, table, *, filters, values):
         with self._lock:
-            err = self._gate(table)
+            err = self._gate(table, {**filters, **values})
             if err:
                 return [], err
             hit = self._hits(table, filters)
@@ -213,7 +223,7 @@ class InMemoryLeagueBackend:
                     return [], CONFLICT  # the database's unique index, on an update
             for r in hit:
                 r.update(copy.deepcopy(dict(values)))
-            return [{**self.DEFAULTS.get(table, {}), **r} for r in copy.deepcopy(hit)], ""  # the database returns every column, defaults included
+            return [self._shown(table, r) for r in copy.deepcopy(hit)], ""  # the database returns every column, defaults included
 
     def delete(self, table, *, filters):
         with self._lock:

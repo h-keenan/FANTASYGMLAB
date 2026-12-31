@@ -24,6 +24,7 @@ from modules.sim import card_styles, gauntlet_rules, gauntlet_views
 from modules.sim import draft_config, live_draft, live_draft_view
 from modules.sim import league_chat
 from modules.sim import league_core as core
+from modules.sim import league_final
 from modules.sim import league_reactions
 from modules.sim import league_results as results
 from modules.sim import league_views as views
@@ -293,6 +294,8 @@ def add_league_routes(
             return core.reply(league=views.summary(row, members, uid), lobby=lobby, **extras)
         snap = core.get_snapshot(s, league_id)
         state = s.load_state(league_id, snap)
+        if private and row["status"] == "complete" and "final" in row and not row["final"]:
+            league_final.fill(s, row, snap, state)  # a league that finished before the column existed: written once, here
         reported = {str(r["tid"]) for r in s.reports(league_id, reporter_id=uid)}
         extras = ({"friend": friend_league.league_extras(row, members, uid, s, snap=snap, state=state, now=now(),
                                                          names=views.team_names(snap, members, uid, reported))} if private else {})
