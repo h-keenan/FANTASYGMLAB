@@ -11,6 +11,8 @@ import { ErrorState } from "@/components/ErrorState";
 import { Input } from "@/components/Input";
 import { LeagueCrest } from "@/components/LeagueCrest";
 import { SectionHeading } from "@/components/SectionHeading";
+import { InviteFriendsSheet } from "@/components/friends/InviteFriendsSheet";
+import { useFriendsCount } from "@/components/friends/useFriends";
 import { FriendOpenSeats } from "@/components/SimFriendSeats";
 import { FriendDraftList } from "@/components/SimFriendDraftList";
 import { FriendDrafting } from "@/components/SimFriendLeagueParts";
@@ -22,6 +24,7 @@ import { Tag } from "@/components/ui/Tag";
 import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 import { simErrorText } from "@/lib/simErrorText";
+import { INVITE_BUTTON } from "@/lib/simFriends";
 import {
   FRIEND_CREATE_NOTE,
   FRIEND_COMMISSIONER,
@@ -307,6 +310,9 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const [upsell, setUpsell] = useState<{ title: string; body: string } | null>(null);
   const [editing, setEditing] = useState<"closed" | "loading" | FriendOptions>("closed");
   const [editError, setEditError] = useState<string | null>(null);
+  // "Invite friends" shows only while the friends list is on; with it off the lobby keeps its share link and nothing else changes.
+  const friendsOn = useFriendsCount().status === "on";
+  const [inviteOpen, setInviteOpen] = useState(false);
   const busyRef = useRef(false);
   useEffect(() => {
     busyRef.current = busy;
@@ -494,8 +500,10 @@ export function SimLobbyDetail({ code }: { code: string }) {
     <FriendOpenSeats stage={visitor} seats={lobby.open_seats ?? []} busy={busy} onTake={(teamId) => void requireUsername(() => act(() => api.joinSimLobby(lobby.code, "", seatJoinBody(teamId).seat), (res) => res.lobby && setLobby(res.lobby)), "Save and join")} />
   ) : null;
   const startInSeats = friendLobby && lobby.is_host && lobby.is_member && !lobby.started;
+  const inviteFriends = friendsOn && friendLobby && lobby.is_member && !lobby.started;
   return (
     <main className="page-shell flex flex-col gap-4">
+      {inviteFriends ? <InviteFriendsSheet code={lobby.code} open={inviteOpen} onClose={() => setInviteOpen(false)} onShareLink={() => void share()} /> : null}
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-extrabold">{lobby.name}</h1>
         <div className="flex items-center gap-2">
@@ -512,7 +520,11 @@ export function SimLobbyDetail({ code }: { code: string }) {
           <span className="text-4xl font-extrabold tabular-nums" style={{ letterSpacing: "0.18em" }} data-testid="lobby-code">{lobby.code}</span>
           <span className="text-sm select-all" style={muted}>{lobbyJoinLink(lobby.code)}</span>
           <div className="flex w-full gap-2">
-            <Button className="flex-1" variant={startInSeats && mainIsStart ? "secondary" : "primary"} onClick={share}>Share link</Button>
+            {inviteFriends ? (
+              <Button className="flex-1" variant={startInSeats && mainIsStart ? "secondary" : "primary"} onClick={() => setInviteOpen(true)}>{INVITE_BUTTON}</Button>
+            ) : (
+              <Button className="flex-1" variant={startInSeats && mainIsStart ? "secondary" : "primary"} onClick={share}>Share link</Button>
+            )}
             <Button variant="ghost" onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
           </div>
         </div>

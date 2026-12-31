@@ -28,8 +28,8 @@ import { simGameChrome } from "@/lib/simGameChrome";
 import { SimGameOrb } from "@/components/SimGameOrb";
 import { requestSimPlayerSearchFocus } from "@/lib/simSearchFocus";
 import { SimDailyCard } from "@/components/SimDaily";
-import { SimGauntletCard } from "@/components/SimGauntlet";
 import { SimHub } from "@/components/SimHub";
+import { EMPTY_SOURCES, startHomeReads, type HomeSources } from "@/lib/simHomePage";
 import { Sheet } from "@/components/ui/Sheet";
 import { simAttachAchievements } from "@/lib/simAchievements";
 import { SimNotificationBell, useSimNotifications } from "@/components/SimNotificationBell";
@@ -151,7 +151,6 @@ import { useSimLeagueChoices } from "@/lib/useSimLeagueChoices";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 import { simErrorText } from "@/lib/simErrorText";
 import { saveSimSetupDraft, takeSimSetupDraft } from "@/lib/simSetupDraft";
-import { leaguesEntryVisible } from "@/lib/simLeagues";
 
 const UPSELL_FALLBACK = {
   title: "Your free season is complete",
@@ -166,6 +165,7 @@ const UPSELL_FALLBACK = {
  */
 export function SimGameContent({ quickStart = false, openGameId = "" }: { quickStart?: boolean; openGameId?: string } = {}) {
   useSimWarmChunks();
+  const router = useRouter();
   const [flow, dispatch] = useReducer(simFlowReducer, SIM_FLOW_INITIAL);
   const [options, setOptions] = useState<SimGameOptionsResponse | null>(null);
   const [games, setGames] = useState<SimGameLite[]>([]);
@@ -197,26 +197,24 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   const creatingRef = useRef(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
-  // "Play with friends" shows only when the server answers the lobby options call cleanly (a missing or switched-off feature hides it).
-  const [lobbiesOn, setLobbiesOn] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    Promise.resolve()
-      .then(() => api.getSimLobbyOptions())
-      .then((res) => { if (!cancelled) setLobbiesOn(Boolean(res && res.ok)); })
-      .catch(() => { if (!cancelled) setLobbiesOn(false); });
-    return () => { cancelled = true; };
-  }, []);
-  // "Ranked leagues" shows only when the server answers its options call cleanly: a 404 (flag off), missing tables or a failure show nothing, and it is asked once.
-  const [rankedOn, setRankedOn] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    Promise.resolve()
-      .then(() => api.getLeagueOptions())
-      .then((res) => { if (!cancelled) setRankedOn(leaguesEntryVisible(res)); })
-      .catch(() => { if (!cancelled) setRankedOn(false); });
-    return () => { cancelled = true; };
-  }, []);
+  // What the home shows besides your own saved games: each read is its own, a switched-off or failed one draws nothing (lib/simHomePage.ts).
+  const [homeSources, setHomeSources] = useState<HomeSources>(EMPTY_SOURCES);
+  useEffect(
+    () =>
+      startHomeReads(
+        {
+          daily: () => Promise.resolve(api.getDaily()),
+          gauntlet: () => Promise.resolve(api.getGauntlet()),
+          rankedOptions: () => Promise.resolve(api.getLeagueOptions()),
+          lobbyOptions: () => Promise.resolve(api.getSimLobbyOptions()),
+          myLeagues: () => Promise.resolve(api.listMyLeagues()),
+          myLobbies: () => Promise.resolve(api.listMySimLobbies()),
+          leagueHome: (id) => Promise.resolve(api.getLeagueHome(id)),
+        },
+        setHomeSources,
+      ),
+    [],
+  );
   const [setupSeed, setSetupSeed] = useState<SimSetupState | null>(null);
 
   // One overlay at a time (lib/overlayStack.ts): a player card opened from a trade picker / claim sheet replaces it on screen
@@ -711,7 +709,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   // hub
   const block = simNewGameBlock(games.length, options?.max_games ?? 1, options?.is_premium, options?.free_season_used);
   return (
-    <Shell>
+    <Shell desk>
       <SimPreviewBanner preview={preview} />
       {flow.paywall ? <PaywallCard flow={flow} onDismiss={() => dispatch({ type: "dismiss_paywall" })} /> : null}
       <SimNotice message={notice?.message ?? ""} tone={notice?.tone} onDismiss={() => setNotice(null)} />
@@ -723,10 +721,9 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         managing={managing}
         deletingId={deletingId}
         creating={creating}
-        showFriends={lobbiesOn}
-        showRanked={rankedOn}
-        dailySlot={<SimDailyCard onOpenGame={(id) => void openGame(id)} />}
-        gauntletSlot={<SimGauntletCard />}
+        home={homeSources}
+        renderDaily={(close) => <SimDailyCard onOpenGame={(id) => { close(); void openGame(id); }} />}
+        onNavigate={(path) => router.push(path)}
         onManage={() => { setManaging(true); document.getElementById("sim-saved-games")?.scrollIntoView?.({ behavior: motionSafeScrollBehavior(), block: "start" }); }}
         onOpen={(id) => void openGame(id)}
         onDelete={deleteSaved}
@@ -737,11 +734,11 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
   );
 }
 
-function Shell({ children, wide = false, game = false }: { children: React.ReactNode; wide?: boolean; game?: boolean }) {
+function Shell({ children, wide = false, game = false, desk = false }: { children: React.ReactNode; wide?: boolean; game?: boolean; /** The hub: reading width below 1440px, two columns (main and side) from 1440px. */ desk?: boolean }) {
   return (
     // `game`: on phones the in-game screen owns the whole viewport (its own compact header on top, bottom tab bar
     // in flow at the bottom of a 100dvh column), so no outer padding or gap.
-    <main className={`sim-root flex-auto flex flex-col gap-3 px-4 py-3 w-full mx-auto ${game ? "max-md:min-h-dvh max-md:pt-0 max-md:pb-0 max-md:gap-0" : ""} ${wide ? "max-w-5xl xl:max-w-[1200px]" : "max-w-3xl"}`}>
+    <main className={`sim-root flex-auto flex flex-col gap-3 px-4 py-3 w-full mx-auto ${game ? "max-md:min-h-dvh max-md:pt-0 max-md:pb-0 max-md:gap-0" : ""} ${wide ? "max-w-5xl xl:max-w-[1200px]" : desk ? "max-w-3xl min-[1440px]:max-w-[1200px]" : "max-w-3xl"}`}>
       {game ? null : <SimExitBar />}
       <PageTitle page="Fantasy Sim" />
       <SimNoticeBannerHost />
