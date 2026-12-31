@@ -21,6 +21,7 @@ import { FriendDrafting } from "@/components/SimFriendLeagueParts";
 import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary } from "@/components/SimFriendSettings";
 import { SkeletonCard } from "@/components/Skeleton";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
+import { DeskColumns, DeskGrid } from "@/components/ui/DeskColumns";
 import { ListRow, SegmentedControl, Surface } from "@/components/ui/kit";
 import { Tag } from "@/components/ui/Tag";
 import { useRequireUsername } from "@/context/UsernameGateContext";
@@ -149,8 +150,9 @@ export function SimLobbyHub() {
 
   const empty = lobbyEmptyCopy(tab);
   return (
-    <main className="page-shell flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
+    <main className="page-shell page-shell-desk flex flex-col gap-4">
+      <DeskGrid className="gap-4">
+      <div className="flex items-center justify-between gap-3 self-center">
         <h1 className="text-xl font-extrabold">Public leagues</h1>
         <Button size="sm" onClick={() => router.push("/sim-lobby/new")}>Create</Button>
       </div>
@@ -169,6 +171,7 @@ export function SimLobbyHub() {
           </div>
         </form>
       </Surface>
+      <div className="desk-span flex flex-col gap-4">
       <SegmentedControl ariaLabel="Week length" options={LOBBY_TABS} active={tab} onChange={(key) => { setError(null); setLobbies(null); setTab(key); }} />
       {error ? (
         <ErrorState compact message={error} onRetry={() => { setError(null); setLobbies(null); setAttempt((n) => n + 1); }} />
@@ -177,7 +180,7 @@ export function SimLobbyHub() {
       ) : lobbies.length === 0 ? (
         <EmptyState title={empty.title} subtitle={empty.subtitle} actionLabel="Create a league" onAction={() => router.push("/sim-lobby/new")} />
       ) : (
-        <Surface padding="none">
+        <Surface padding="none" className="desk-rows">
           {lobbies.map((lobby) => (
             <LobbyRow key={lobby.code} lobby={lobby} onOpen={() => {
               const target = lobbyOpenTarget(lobby);
@@ -186,6 +189,8 @@ export function SimLobbyHub() {
           ))}
         </Surface>
       )}
+      </div>
+      </DeskGrid>
     </main>
   );
 }
@@ -222,8 +227,8 @@ export function SimLobbyCreate() {
     };
   }, [attempt]);
 
-  if (error && !options) return <main className="page-shell"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
-  if (!options) return <main className="page-shell"><SkeletonCard lines={6} /></main>;
+  if (error && !options) return <main className="page-shell page-shell-desk"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
+  if (!options) return <LobbyFormSkeleton />;
 
   const weekOptions = lobbyWeekOptions(options);
   const weekHours = hours ?? options.default_week_hours;
@@ -269,8 +274,9 @@ export function SimLobbyCreate() {
   const create = () => requireUsername(() => createNow(), "Save and create"); // asks for a username first, only when one is needed
   const createCard = lobbyCreateCard(options);
   return (
-    <main className="page-shell flex flex-col gap-4">
-      <h1 className="text-xl font-extrabold">New sim league</h1>
+    <main className="page-shell page-shell-desk flex flex-col gap-4">
+      <DeskGrid className="gap-4">
+      <h1 className="desk-span text-xl font-extrabold">New sim league</h1>
       <InfoCard glyph="people" title="Who can join" summary={LOBBY_WHO.find((w) => w.key === visibility)?.label} index={0} count={friend ? 5 : 3} testId="lobby-card-who">
         <SegmentedControl ariaLabel="Who can join" options={LOBBY_WHO} active={visibility} onChange={setVisibility} />
         <p className="text-sm" style={muted}>{lobbyWhoNote(visibility)}</p>
@@ -303,7 +309,7 @@ export function SimLobbyCreate() {
           ) : null}
           <FriendSettingsBlock options={friend} values={settingValues} teams={seatCount} hours={weekHours} errors={refusal.byField} general={refusal.general}
             onChange={(key, value) => { setSettings({ ...settingValues, [key]: value }); setRefusal((r) => ({ ...r, byField: { ...r.byField, [key]: "" } })); }} />
-          <p className="text-sm" style={muted}>{FRIEND_CREATE_NOTE}</p>
+          <p className="desk-span text-sm" style={muted}>{FRIEND_CREATE_NOTE}</p>
         </>
       ) : null}
       <Surface>
@@ -315,8 +321,11 @@ export function SimLobbyCreate() {
         {createCard.line ? <p className="mt-2 text-sm font-semibold">{createCard.line}</p> : null}
         {createCard.needsPro ? <div className="mt-3"><ButtonLink href="/premium" variant="secondary" fullWidth>See Pro</ButtonLink></div> : null}
       </Surface>
-      {error ? <p className="text-sm" style={muted} role="alert">{error}</p> : null}
-      <Button fullWidth loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onClick={create}>Create league</Button>
+      {error ? <p className="desk-span text-sm" style={muted} role="alert">{error}</p> : null}
+      <div className="desk-span desk-prose mx-auto w-full">
+        <Button fullWidth loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onClick={create}>Create league</Button>
+      </div>
+      </DeskGrid>
     </main>
   );
 }
@@ -450,18 +459,18 @@ export function SimLobbyDetail({ code }: { code: string }) {
 
   if (notFound) {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-desk">
         <EmptyState title={lobbyGoneCopy(notFound).title} subtitle={lobbyGoneCopy(notFound).subtitle} actionLabel="Public leagues" onAction={() => router.push("/sim-lobby")} centered />
       </main>
     );
   }
-  if (error && !lobby) return <main className="page-shell"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
-  if (!lobby) return <main className="page-shell"><SkeletonCard lines={6} /></main>;
+  if (error && !lobby) return <main className="page-shell page-shell-desk"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
+  if (!lobby) return <LobbyDetailSkeleton />;
 
   if (stage === "left") {
-    return <main className="page-shell"><EmptyState title={FRIEND_LEFT_TITLE} subtitle={FRIEND_LEFT_BODY} actionLabel="Public leagues" onAction={() => router.push("/sim-lobby")} centered /></main>;
+    return <main className="page-shell page-shell-desk"><EmptyState title={FRIEND_LEFT_TITLE} subtitle={FRIEND_LEFT_BODY} actionLabel="Public leagues" onAction={() => router.push("/sim-lobby")} centered /></main>;
   }
-  if (stage === "open") return <main className="page-shell"><p className="text-sm" role="status" style={muted}>{FRIEND_OPENING}</p></main>;
+  if (stage === "open") return <main className="page-shell page-shell-desk"><p className="text-sm" role="status" style={muted}>{FRIEND_OPENING}</p></main>;
   const friendLobby = stage === "before" || stage === "drafting";
   const visitor = friendLobby ? visitorSeatStage(lobby) : null;
   const startEdit = async () => {
@@ -528,7 +537,11 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const startInSeats = friendLobby && lobby.is_host && lobby.is_member && !lobby.started;
   const inviteFriends = friendsOn && friendLobby && lobby.is_member && !lobby.started;
   return (
-    <main className="page-shell flex flex-col gap-4">
+    <main className="page-shell page-shell-desk flex flex-col gap-4">
+      <DeskColumns
+        sideSize="half"
+        main={
+      <>
       {inviteFriends ? <InviteFriendsSheet code={lobby.code} open={inviteOpen} onClose={() => setInviteOpen(false)} onShareLink={() => void share()} /> : null}
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-extrabold">{lobby.name}</h1>
@@ -594,6 +607,10 @@ export function SimLobbyDetail({ code }: { code: string }) {
           <div className="mt-3"><ButtonLink href="/premium" variant="secondary" fullWidth>See Pro</ButtonLink></div>
         </Surface>
       ) : null}
+      </>
+        }
+        side={
+      <>
       {friendLobby && lobby.settings ? (
         <>
           {editing !== "closed" && editing !== "loading" && stage === "before" ? (
@@ -633,6 +650,32 @@ export function SimLobbyDetail({ code }: { code: string }) {
             }} />
         </LobbyEnd>
       )}
+      </>
+        }
+      />
+    </main>
+  );
+}
+
+/** What a lobby page shows while it loads: the same two columns the page has from 1440px, one card each. */
+function LobbyDetailSkeleton() {
+  return (
+    <main className="page-shell page-shell-desk">
+      <DeskColumns sideSize="half" main={<SkeletonCard lines={6} />} side={<div className="desk-only"><SkeletonCard lines={6} /></div>} />
+    </main>
+  );
+}
+
+/** The create form while it loads: the two-up card grid it becomes from 1440px. */
+function LobbyFormSkeleton() {
+  return (
+    <main className="page-shell page-shell-desk">
+      <DeskGrid className="gap-4">
+        <SkeletonCard lines={6} />
+        <div className="desk-only"><SkeletonCard lines={6} /></div>
+        <div className="desk-only"><SkeletonCard lines={4} /></div>
+        <div className="desk-only"><SkeletonCard lines={4} /></div>
+      </DeskGrid>
     </main>
   );
 }
