@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from typing import Any, Mapping
 
 from modules.sim import gauntlet as engine
+from modules.sim import card_styles
 from modules.sim import gauntlet_rules as rules
 from modules.sim.gauntlet import say
 from modules.sim.gauntlet_store import GauntletStore
@@ -186,6 +187,8 @@ def state(store: LeagueStore, user_id: str, now: datetime) -> dict[str, Any]:
             you["status"] = "champion" if res["finish"] == "champion" else "out"
     out["you"] = you
     elapsed = int((now - parse_time(g["starts_at"])).total_seconds() // 86400) if stage in ("waiting", "pool_stage", "knockout", "finished") else 0
+    if card_styles.enabled():  # one plain line for the prize; absent (and the answer unchanged) with the flag off
+        out["prize"] = card_styles.PRIZE_LINE
     out["schedule"] = {"pool_day": max(0, min(rules.POOL_NIGHTS, elapsed)), "pool_nights": rules.POOL_NIGHTS}  # "Day 10 of 14" on the picture
     if g.get("champion"):
         out["champion"] = {"pool_no": g["champion"]["pool_no"], "name": g["champion"]["name"], "score": g["champion"]["score"]}
