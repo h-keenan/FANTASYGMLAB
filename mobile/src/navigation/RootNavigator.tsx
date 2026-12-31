@@ -198,7 +198,7 @@ export type RootStackParamList = {
   FriendLeagueInvite: { code: string };
   FriendLeagueHome: { code: string };
   FriendInvite: { code: string };
-  Friends: undefined;
+  Friends: { tab?: 'friends' | 'chats' | 'community' } | undefined;
   FriendAdd: { token: string };
   Lesson: { lessonKey: string; code?: string };
   // Founder-only (server enforces founder_ops; the screen also bounces non-founders).

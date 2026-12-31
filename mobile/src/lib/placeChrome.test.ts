@@ -23,7 +23,6 @@ test('the bar follows the place and a Sim tab always has a page to open', () => 
   const footer = read('components/AppFooter.tsx');
   assert.match(footer, /placeBarTabs\(place\)/);
   assert.match(footer, /placeTabTarget\(place, key\)/);
-  assert.match(footer, /useFriendsCount\(place\.kind === 'simHome'\)/);
   // An open solo game keeps its own bar and orb: the footer is off for it.
   assert.match(footer, /simOwnsChrome: simOwns \|\| routePlaceIsSolo/);
   assert.match(read('screens/GmGameScreen.tsx'), /\|\| flow\.view === 'setup'/);

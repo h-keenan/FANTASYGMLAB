@@ -100,7 +100,7 @@ const ROUTE_TAB: Record<string, string> = {
  * from "See all"), so it keeps the tab it was opened from lit (`openedFrom`, read from the navigation state by the bar), and a page
  * added later is right without a table entry.
  */
-const MORE_SECTION = new Set(['More', 'News', 'Home', 'Community', 'Features', 'HowWeEvaluate', 'FirstLeagueGuide', 'Design', 'Basketball', 'BasketballRecap', 'Lesson', 'FounderAnalytics', 'Portfolio', 'Desk']);
+const MORE_SECTION = new Set(['More', 'News', 'Home', 'Community', 'Friends', 'Features', 'HowWeEvaluate', 'FirstLeagueGuide', 'Design', 'Basketball', 'BasketballRecap', 'Lesson', 'FounderAnalytics', 'Portfolio', 'Desk']);
 
 /**
  * The lit tab for a route. A section's own pages are in the table; a More-section page lights More; any other page lights the tab it

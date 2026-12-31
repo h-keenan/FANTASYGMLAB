@@ -1,11 +1,17 @@
-import React from 'react';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useEffect } from 'react';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import { FriendLeagueInvite } from '../components/friends/FriendLeagueInvite';
-import { friendNormalizeCode } from '../lib/friendLeagues';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
-export default function FriendLeagueInviteScreen({ navigation, route }: NativeStackScreenProps<RootStackParamList, 'FriendLeagueInvite'>) {
-  const code = friendNormalizeCode(route.params.code);
-  return <FriendLeagueInvite code={code} onHome={() => navigation.replace('FriendLeagueHome', { code })} onBack={() => navigation.popToTop()} onJoin={() => navigation.replace('FriendInvite', { code })} />;
+/**
+ * The old friend-leagues link or route: that backend does not exist (the server answers friend_leagues_unavailable), so an old link lands on
+ * Social. Real friends leagues live under the Sim leagues pages.
+ */
+export default function FriendLeagueInviteScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  useEffect(() => {
+    navigation.replace('Friends', { tab: 'friends' });
+  }, [navigation]);
+  return null;
 }

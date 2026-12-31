@@ -18,7 +18,7 @@ import { toUserErrorMessage } from "@/lib/errorMessages";
 
 type CommunityRead = { trades: CommunityTradesResponse; optedOut: boolean };
 
-// Like Trade History/Portfolio, Community has no [leagueId] segment — the
+// Like Trade History/Portfolio, Community has no [leagueId] segment, the
 // whole point of this feed (docs/roadmap.md's Social/community layer) is
 // trades pulled from OTHER users' leagues, never filtered to one.
 /** The Community tab of the Social page: the anonymized trade feed, shared trades and the opt-out. Signed-in only (the Social page checks). */

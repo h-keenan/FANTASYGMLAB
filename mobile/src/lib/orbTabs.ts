@@ -45,7 +45,7 @@ export const ROUTE_BY_PAGE: Readonly<Record<string, string>> = {
   commissioner: 'Commissioner',
   'gm-game': 'GmGame',
   news: 'News',
-  community: 'Community',
+  community: 'Friends',
 };
 
 interface TabTarget {
