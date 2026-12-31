@@ -175,11 +175,9 @@ def _in(ids: list[Any]) -> str:
 
 
 def _aged(prefs: Mapping[str, Any], kind: str) -> bool:
-    """Old enough: under 13 on the account never, 13 or older on the account always, else the tick box of the terms (``age_confirmed``)."""
+    """Old enough: the account's one answer (``age_check``) says 13 or older. Nothing on file, or under 13, is not."""
 
-    if prefs.get("age") == age_check.UNDER:
-        return False
-    return prefs.get("age") == age_check.OK or int(prefs.get("age_confirmed") or 0) >= MIN_AGE.get(kind, 13)
+    return prefs.get("age") == age_check.OK
 
 
 def terms_accepted(prefs: Mapping[str, Any], kind: str) -> bool:
@@ -188,8 +186,7 @@ def terms_accepted(prefs: Mapping[str, Any], kind: str) -> bool:
 
 def can_chat(league: Mapping[str, Any], prefs: Mapping[str, Any], state: Mapping[str, Any], *, muted: bool = False, sending: bool = False) -> str:
     """THE check for whether a person may chat in a league: ``""`` or the reason. The league is one they are an active member of.
-    Age lives here: today it is the confirmation they give with the terms (``age_confirmed``); an age on the account can be added to this
-    function and nowhere else."""
+    Age lives here: the account's one answer in ``age_check``."""
 
     kind = kind_of(league)
     if not enabled() or not available(league):
@@ -236,7 +233,7 @@ def terms(store: LeagueStore, user_id: str) -> dict[str, Any]:
 def accept_terms(store: LeagueStore, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
     """Accept the terms. The age comes from the account's one answer (``age_check``): under 13 on file never gets in, even with the box ticked; 13 or
     older on file needs no box and no date; a birth month and year in the body are checked and stored that way (and an impossible date is a 422).
-    With nothing on file and no date, the tick box alone still counts (see the docs)."""
+    With nothing on file and no date it answers ``age_needed`` and stores nothing."""
 
     have = age_check.stored(store.b, user_id)
     if have == age_check.UNDER:
@@ -247,8 +244,8 @@ def accept_terms(store: LeagueStore, user_id: str, body: Mapping[str, Any], now:
         if not decision.allowed:
             return say(decision.reason, version=TERMS_VERSION)
         have = age_check.OK
-    if have != age_check.OK and body.get("age_confirmed") is not True:
-        raise ValueError("age_confirmed must be true.")
+    if have != age_check.OK:
+        return say(age_check.NEEDED, version=TERMS_VERSION)
     if body.get("version") != TERMS_VERSION:
         return say("terms_changed", version=TERMS_VERSION)
     _upsert(store, CHAT_PREFS, {"user_id": user_id}, {"terms_version": TERMS_VERSION, "terms_at": iso(now), "age_confirmed": AGE_CONFIRMED, "updated_at": iso(now)})

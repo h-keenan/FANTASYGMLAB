@@ -67,7 +67,7 @@ def add_real_league_routes(
 
         row = svc.row_by_code(code)
         roster = svc.roster(row) if row is not None else None
-        if roster is not None and roster.host != uid and svc.blocks.between(roster.host, uid):
+        if roster is not None and not roster.has(uid) and roster.host != uid and svc.blocks.between(roster.host, uid):  # a block never locks a member out
             row = None
         if row is not None and member_only and not roster.has(uid):
             row = None

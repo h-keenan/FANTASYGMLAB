@@ -377,10 +377,10 @@ class RealLeagues:
         lid = str(row["id"])
         roster = self.roster(row)
         members = roster.members
+        if roster.has(user_id):
+            return say("already_joined", row=row)  # a block never locks a member out
         if roster.host != user_id and self.blocks.between(roster.host, user_id):
             return link_fails()  # never "you are blocked"
-        if roster.has(user_id):
-            return say("already_joined", row=row)
         if roster.status_of(user_id) == "removed" or self.removed(lid, user_id):
             return say("removed_from_league")
         if row.get("started_at"):

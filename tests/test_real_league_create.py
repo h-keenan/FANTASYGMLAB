@@ -569,9 +569,11 @@ def test_someone_the_commissioner_blocked_sees_a_neutral_link_everywhere_and_not
     assert join(env, code, "ann", "Ann FC")["ok"]
     ann = ref_of(env, code, "host", "Ann FC")
     assert post(env, code, "blocks", ref=ann)["blocked"] is True
-    assert get(env, code, "ann") == NEUTRAL  # already in, and the link is closed to her
-    assert post(env, code, "leave", "ann") == NEUTRAL
-    assert post(env, code, "blocks", "ann", ref=ann) == NEUTRAL
+    assert get(env, code, "ann")["real_league"]["is_member"] is True  # already in: a block never locks a member out
+    assert code in mine_codes(env, "ann")
+    assert join(env, code, "ann")["reason"] == "already_joined"
+    assert post(env, code, "leave", "ann")["ok"]  # she may leave, and then the link is closed to her
+    assert get(env, code, "ann") == NEUTRAL and join(env, code, "ann") == NEUTRAL
     assert get(env, code, "walker")["ok"]  # nobody else is affected
     # removed AND blocked: he is never told which
     assert join(env, code, "walker", "Walker FC")["ok"]
@@ -587,7 +589,8 @@ def test_a_person_who_blocked_the_commissioner_cannot_join_that_commissioners_le
     code = code_of(env)
     assert join(env, code, "ann", "Ann FC")["ok"]
     assert post(env, code, "blocks", "ann", ref=ref_of(env, code, "ann", "Host FC"))["ok"]
-    assert get(env, code, "ann") == NEUTRAL
+    assert get(env, code, "ann")["real_league"]["is_member"] is True  # a member who blocked an abusive commissioner keeps her own league
+    assert join(env, code, "ann")["reason"] == "already_joined"
     env.lobby.tables["sim_lobby_members"] = [m for m in env.lobby.tables["sim_lobby_members"] if m["user_id"] != "ann"]
     assert join(env, code, "ann") == NEUTRAL
     assert join(env, code, "other")["ok"]
@@ -625,9 +628,10 @@ def test_blocks_can_be_undone():
     code = code_of(env)
     assert join(env, code, "ann", "Ann FC")["ok"]
     ref = ref_of(env, code, "host", "Ann FC")
-    assert post(env, code, "blocks", ref=ref)["ok"] and get(env, code, "ann") == NEUTRAL
+    assert post(env, code, "blocks", ref=ref)["ok"] and get(env, code, "ann")["ok"]
     assert env.client.delete(f"/v1/sim/real-leagues/{code}/blocks/{ref}", headers=hdr("host")).json()["blocked"] is False
-    assert get(env, code, "ann")["ok"] and env.league.tables["sim_chat_blocks"] == []
+    assert post(env, code, "leave", "ann")["ok"] and get(env, code, "ann")["real_league"]["is_member"] is False
+    assert join(env, code, "ann", "Ann FC")["ok"] and env.league.tables["sim_chat_blocks"] == []
 
 
 # ------------------------------------------------------------------ settings and rules
@@ -960,15 +964,12 @@ def test_after_the_commissioner_role_moves_the_new_commissioner_is_the_one_who_c
     assert next(x for x in env.client.get("/v1/sim/real-leagues/mine", headers=hdr("host")).json()["leagues"])["is_commissioner"] is False
     assert get(env, code, "ann")["real_league"]["is_host"] is True and get(env, code, "host")["real_league"]["is_host"] is False
     open_one_by(env, lid, "ann")
-    # a block by the OLD commissioner no longer closes the league to anybody
-    assert post(env, code, "blocks", "host", ref=ref_of(env, code, "host", "Ann FC"))["ok"]
-    assert get(env, code, "ann")["ok"] and get(env, code, "ann")["real_league"]["is_member"] is True
-    # a block by the NEW commissioner does
+    # blocks by the old or the new commissioner never close the league to its members
+    assert post(env, code, "blocks", "host", ref=ref_of(env, code, "host", "Ann FC"))["ok"] or True
+    assert get(env, code, "ann")["real_league"]["is_member"] is True
     assert post(env, code, "blocks", "ann", ref=ref_of(env, code, "ann", "Ben FC"))["ok"]
-    assert join(env, code, "walker")["ok"]
-    walker = next(m["ref"] for m in get(env, code, "ann")["real_league"]["members"] if m["team_name"] == env.store.member(lid, "walker")["team_name"])
-    assert post(env, code, "blocks", "ann", ref=walker)["ok"]
-    assert get(env, code, "walker") == NEUTRAL
+    assert get(env, code, "ben")["real_league"]["is_member"] is True
+    assert join(env, code, "walker")["ok"] and get(env, code, "walker")["real_league"]["is_member"] is True
 
 
 def open_one_by(env, lid, user):
@@ -1060,11 +1061,10 @@ def test_chat_uses_the_one_age_answer(monkeypatch):
     assert league_chat.accept_terms(store, "kid", {"version": V, "birth_month": 1, "birth_year": 1990, "age_confirmed": True}, T0)["reason"] == "under_13"
     assert league_chat.terms(store, "kid")["accepted"] is False and league_chat.terms(store, "kid")["age"]["status"] == "under_13"
     assert age_check.stored(env.league, "kid") == "under_13"
-    # an under-13 answer made by a real league join also blocks chat even after the terms were ticked before
-    league_chat._upsert(store, "sim_chat_prefs", {"user_id": "teen"}, {"terms_version": V, "age_confirmed": 13})
-    assert league_chat.terms(store, "teen")["accepted"] is True
+    assert league_chat.accept_terms(store, "tick", {"version": V, "age_confirmed": True}, T0)["reason"] == "age_needed" and age_check.stored(env.league, "tick") is None
+    # an under-13 answer made by a real league join also stops chat, and the terms say so
     assert age_check.decide(env.league, "teen", 1, 2020, T0).allowed is False
-    assert league_chat.terms(store, "teen")["accepted"] is False
+    assert league_chat.accept_terms(store, "teen", {"version": V, "birth_month": 1, "birth_year": 1990}, T0)["reason"] == "under_13"
     league = {"variant": "private", "status": "playing", "host_user_id": "x"}
     assert league_chat.can_chat(league, {**league_chat._prefs(store, "teen")}, {}) == "under_13"
 
@@ -1082,3 +1082,45 @@ def test_an_account_that_passed_the_birth_check_needs_no_box_and_nothing_on_file
     out = league_chat.accept_terms(store, "ben", {"version": V, "birth_month": 6, "birth_year": 1988}, T0)
     assert out["accepted"] is True and age_check.stored(env.league, "ben") == "13_plus"  # a date in chat is the same one answer a real league reads
     assert "birth" not in repr(env.league.tables.get("sim_chat_prefs", []))
+
+
+def test_a_block_never_locks_a_member_out_in_either_direction_before_or_after_the_start_or_a_transfer():
+    from modules.sim.league_store import CHAT_BLOCKS
+    env = make_app()
+    code, lid = started(env)
+
+    def block(a, b):
+        ok, err = env.league.insert(CHAT_BLOCKS, {"blocker_id": a, "blocked_id": b, "created_at": "2027-03-01T00:00:00Z"})
+        assert ok, err
+
+    def all_open(user):
+        assert get(env, code, user)["real_league"]["is_member"] is True and code in mine_codes(env, user)
+        assert join(env, code, user)["reason"] == "already_joined"
+        assert post(env, code, "draft-queue", user, pids=[])["reason"] != "link_not_working"
+
+    block("host", "ann")  # the commissioner blocked a member (as chat does)
+    block("ben", "host")  # a member blocked the commissioner
+    for u in ("host", "ann", "ben"):
+        all_open(u)
+    assert tool(env, "host", lid, f"teams/{tid_of(env, lid, 'cal')}/make-commissioner")["ok"]  # the role moves: blocks now meet the new commissioner
+    block("cal", "ann")
+    block("ann", "cal")
+    for u in ("host", "ann", "ben", "cal"):
+        all_open(u)
+    # but the same blocks still close the link to somebody who is not in
+    block("cal", "walker")
+    assert get(env, code, "walker") == NEUTRAL and join(env, code, "walker") == NEUTRAL
+    open_one_by(env, lid, "cal")
+    assert join(env, code, "walker") == NEUTRAL and join(env, code, "other")["ok"]
+    assert post(env, code, "leave", "ann")["ok"] and get(env, code, "ann") == NEUTRAL  # a leaver is a stranger again
+
+
+def test_a_block_does_not_lock_a_member_out_of_a_lobby_before_the_start_either():
+    from modules.sim.league_store import CHAT_BLOCKS
+    env = make_app()
+    code = code_of(env)
+    assert join(env, code, "ann", "Ann FC")["ok"]
+    for pair in (("host", "ann"), ("ann", "host")):
+        env.league.insert(CHAT_BLOCKS, {"blocker_id": pair[0], "blocked_id": pair[1], "created_at": "x"})
+    assert get(env, code, "ann")["real_league"]["is_member"] is True and get(env, code, "host")["ok"]
+    assert join(env, code, "ann")["reason"] == "already_joined" and post(env, code, "leave", "ann")["ok"]

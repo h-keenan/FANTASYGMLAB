@@ -1,6 +1,6 @@
 -- Real NFL weeks for shared leagues (REAL_LEAGUES_ENABLED; modules/sim/real_clock.py, real_data.py, real_week.py) and the leagues people make and join
 -- with a link (the last section: modules/sim/real_league.py, age_check.py, user_blocks.py).
--- NOT RUN ANYWHERE YET: this file has never been applied to any database. Apply it by hand after docs/supabase_sim_leagues.sql. It is additive and safe to re-run.
+-- NOT RUN ANYWHERE YET: this file has never been applied to any database. Apply it by hand after docs/supabase_sim_leagues.sql and docs/supabase_sim_chat.sql (the last section reads sim_age_checks and sim_chat_blocks, which the chat file creates). It is additive and safe to re-run.
 --
 -- Until it is applied, and while REAL_LEAGUES_ENABLED is off, nothing reads any of it: every other league plays exactly as before.
 -- Every table is read and written only by the league timer and the ingest job with the service role. RLS is on with no policy and all client
@@ -124,22 +124,10 @@ create table if not exists public.sim_lobby_removed (
     primary key (lobby_id, user_id)
 );
 
--- The age answer (the ONE answer for real leagues and league chat, which reads this table too: run this section before turning chat on), and nothing else about it. The birth month and year are read in memory by the API, turned into one answer and dropped: they are
--- never stored, logged or returned. under_13 is sticky (the API never lets a later date change it). rule_version is the version of the rule
--- that gave the answer (modules/sim/age_check.py RULE_VERSION), so a stricter rule can ask a 13_plus account again.
-create table if not exists public.sim_age_checks (
-    user_id uuid primary key references auth.users(id) on delete cascade,
-    result text not null check (result in ('13_plus', 'under_13')),
-    checked_on date not null,
-    rule_version smallint not null default 1
-);
-
--- Blocks: real leagues use the ONE block list of the whole Sim, public.sim_chat_blocks (docs/supabase_sim_chat.sql, run that file first). No table here.
+-- The age answer and the block list are NOT created here: both live in docs/supabase_sim_chat.sql, which must be applied BEFORE this file's last section.
 
 alter table public.sim_lobby_removed enable row level security;
-alter table public.sim_age_checks enable row level security;
 revoke all on public.sim_lobby_removed from anon, authenticated;
-revoke all on public.sim_age_checks from anon, authenticated;
 
 -- Account deletion, for every column and table added in this section (the same rule as the other sim_* tables):
 --   sim_lobby_members.seat, seat_key  part of the member row, which cascades with the account (docs/supabase_sim_lobby.sql)
@@ -148,5 +136,5 @@ revoke all on public.sim_age_checks from anon, authenticated;
 --                                     hands the commissioner role to the longest-standing member (docs/supabase_sim_friend_leagues.sql)
 --   sim_lobby_removed.user_id         on delete cascade: the record about a deleted account goes with it
 --   sim_lobby_removed.lobby_id        on delete cascade: it goes with its lobby
---   sim_age_checks.user_id            on delete cascade: the answer goes with the account (it holds no birthday to anonymise)
+--   sim_age_checks, sim_chat_blocks   created and explained in docs/supabase_sim_chat.sql (apply that file first)
 --   sim_chat_blocks (shared)          cascades as docs/supabase_sim_chat.sql says: a block goes when either account goes
