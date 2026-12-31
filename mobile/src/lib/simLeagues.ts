@@ -154,6 +154,8 @@ export interface LeagueDayResponse extends LeagueEnvelope {
     mode: "human" | "autopilot" | null;
     roster_size: number;
     record: LeagueStanding | null;
+    /** A friends league in play: how many of your starting slots are empty, hurt or on a bye. Absent when none. */
+    lineup_gaps?: number;
   };
   tonight: LeagueTonight | null;
   last_result: LeagueLastResult | null;

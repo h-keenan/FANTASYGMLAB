@@ -39,6 +39,7 @@ const off: HomeSources = {
   leagues: { status: "off" },
   myLobbies: { status: "off" },
   offers: {},
+  gaps: {},
 };
 const on = <T,>(data: T) => ({ status: "on" as const, data });
 
@@ -94,6 +95,12 @@ it("Your turn is empty when nothing waits and names a draft or a trade offer whe
   const offers = simHomeModel([], { ...off, leagues: on([lg]), offers: { L1: 2 } }, false).turn;
   assert.equal(offers[0]!.line, "2 trade offers for you");
   assert.deepEqual(offers[0]!.target, { type: "trades", id: "L1" });
+  const gaps = simHomeModel([], { ...off, leagues: on([lg]), gaps: { L1: 1 } }, false).turn;
+  assert.equal(gaps[0]!.line, "1 slot is empty or on a bye");
+  assert.equal(gaps[0]!.button, "Set lineup");
+  assert.deepEqual(gaps[0]!.target, { type: "lineup", id: "L1" });
+  assert.equal(simHomeModel([], { ...off, leagues: on([lg]), gaps: { L1: 3 } }, false).turn[0]!.line, "3 slots are empty or on a bye");
+  assert.equal(simHomeModel([], { ...off, leagues: on([{ ...lg, is_member: false }]), gaps: { L1: 3 } }, false).turn.length, 0);
 });
 
 it("the list tags friends, ranked and solo, skips Gauntlet pools and lobbies that became leagues", () => {
@@ -150,13 +157,14 @@ it("reads: league offers are counted for the few friend leagues in play", async 
     lobbyOptions: () => Promise.reject(Object.assign(new Error("x"), { status: 404 })),
     myLobbies: () => Promise.reject(Object.assign(new Error("x"), { status: 404 })),
     myLeagues: () => Promise.resolve({ ok: true, reason: "", leagues: [lg] }),
-    leagueHome: () => Promise.resolve({ ok: true, reason: "", trades: { incoming: 3, outgoing: 0, waiting: 0 } }),
+    leagueHome: () => Promise.resolve({ ok: true, reason: "", trades: { incoming: 3, outgoing: 0, waiting: 0 }, you: { team_id: "1", team_name: "Mine", name_hidden: false, mode: "human", roster_size: 16, record: null, lineup_gaps: 2 } }),
   };
   let last: HomeSources = EMPTY_SOURCES;
   const stop = startHomeReads(calls, (s) => (last = s));
   await new Promise((r) => setTimeout(r, 20));
   stop();
   assert.deepEqual(last.offers, { F1: 3 });
+  assert.deepEqual(last.gaps, { F1: 2 });
 });
 
 it("an answer that lands after the page closes is ignored", async () => {

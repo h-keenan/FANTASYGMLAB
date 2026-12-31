@@ -24,7 +24,7 @@ const league = (over: Partial<LeagueSummary> = {}): LeagueSummary => ({
   opens_at: null, starts_at: null, game_time_utc: "01:00", is_member: true, team_name: "Mine", name_hidden: false, day: 3, next_due_at: null, ...over,
 });
 
-const OFF: HomeSources = { daily: { status: "off" }, gauntlet: { status: "off" }, ranked: { status: "off" }, lobbies: { status: "off" }, leagues: { status: "off" }, myLobbies: { status: "off" }, offers: {} };
+const OFF: HomeSources = { daily: { status: "off" }, gauntlet: { status: "off" }, ranked: { status: "off" }, lobbies: { status: "off" }, leagues: { status: "off" }, myLobbies: { status: "off" }, offers: {}, gaps: {} };
 
 function mount(over: Partial<Parameters<typeof SimHub>[0]> = {}) {
   const props = {
@@ -119,6 +119,13 @@ describe("the Fantasy Sim home", () => {
     fireEvent.click(within(screen.getByTestId("sim-turn")).getByRole("button", { name: /Review/ }));
     expect(p.onNavigate).toHaveBeenCalledWith("/sim-leagues/F1/trades");
     expect(screen.getByTestId("sim-turn")).toHaveTextContent("2 trade offers for you");
+  });
+
+  it("a lineup with a gap opens that league's lineup", () => {
+    const p = mount({ games: [], home: { ...OFF, leagues: { status: "on", data: [league({ id: "F1", name: "Sunday Crew", ranked: false, kind: "friends" })] }, gaps: { F1: 2 } } });
+    fireEvent.click(within(screen.getByTestId("sim-turn")).getByRole("button", { name: /Set lineup/ }));
+    expect(p.onNavigate).toHaveBeenCalledWith("/sim-leagues/F1/lineup");
+    expect(screen.getByTestId("sim-turn")).toHaveTextContent("2 slots are empty or on a bye");
   });
 
   it("the list mixes friends, ranked and solo with a tag each, and keeps Gauntlet pools out", () => {
