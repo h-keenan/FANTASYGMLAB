@@ -64,7 +64,7 @@ import { localDayTimeText } from "@/lib/simLeagues";
 import { FriendTradesRow } from "./SimFriendLeagueParts";
 import { SimLeagueDetail } from "./SimLeaguesContent";
 import { SimLobbyDetail } from "./SimLobbyContent";
-import { SimLeagueTrades } from "./SimTrades";
+import { SimLeagueTradesPeople } from "./SimTrades";
 
 const ID = HOME_WITH_TRADES.league.id;
 
@@ -133,7 +133,7 @@ describe("the entry on the league home", () => {
 describe("the trade page", () => {
   it("open sections say the state once, in their title; folded ones tag each row with how it ended", async () => {
     centres(CENTRE_NORMAL);
-    render(<SimLeagueTrades id={ID} />);
+    render(<SimLeagueTradesPeople id={ID} />);
     expect(within(await screen.findByTestId("trades-section-incoming")).queryByText("Your answer")).toBeNull();
     expect(within(screen.getByTestId("trades-section-outgoing")).queryByText("Sent")).toBeNull();
     fireEvent.click(screen.getByTestId("trades-section-league-toggle"));
@@ -142,7 +142,7 @@ describe("the trade page", () => {
 
   it("orders what waits for you, what waits for the commissioner, then your open offers, and folds the rest", async () => {
     centres({ ...CENTRE_NORMAL, waiting: [{ ...OFFER_OUTGOING, id: "w1", direction: "league", status: "review", can: { ...OFFER_OUTGOING.can, cancel: false }, review: { waiting: true, auto_at: "2027-01-13T14:00:00Z", paused: false, text: "" } }] });
-    render(<SimLeagueTrades id={ID} />);
+    render(<SimLeagueTradesPeople id={ID} />);
     await screen.findByTestId("trades-section-incoming");
     const order = Array.from(document.querySelectorAll("[data-testid^='trades-section-']:not([data-testid$='-toggle'])")).map((n) => n.getAttribute("data-testid"));
     expect(order).toEqual(["trades-section-incoming", "trades-section-waiting", "trades-section-outgoing", "trades-section-league", "trades-section-recent"]);
@@ -154,27 +154,27 @@ describe("the trade page", () => {
 
   it("an empty page says so and still offers to make one", async () => {
     centres(CENTRE_EMPTY);
-    render(<SimLeagueTrades id={ID} />);
+    render(<SimLeagueTradesPeople id={ID} />);
     expect(await screen.findByTestId("trades-none")).toHaveTextContent("No trades yet.");
     expect(screen.getByRole("button", { name: "Make an offer" })).toBeInTheDocument();
   });
 
   it("closed trading is one plain line from the server and no Make an offer button", async () => {
     centres(CENTRE_CLOSED);
-    render(<SimLeagueTrades id={ID} />);
+    render(<SimLeagueTradesPeople id={ID} />);
     expect(await screen.findByTestId("trades-closed")).toHaveTextContent("The trade deadline has passed.");
     expect(screen.queryByRole("button", { name: "Make an offer" })).toBeNull();
   });
 
   it("a paused league says offers stay open", async () => {
     centres(CENTRE_PAUSED);
-    render(<SimLeagueTrades id={ID} />);
+    render(<SimLeagueTradesPeople id={ID} />);
     expect(await screen.findByTestId("trades-paused")).toHaveTextContent("Offers stay open until games start again.");
   });
 
   it("with nobody to trade with it says so instead of showing a dead button", async () => {
     centres(CENTRE_NO_PARTNERS);
-    render(<SimLeagueTrades id={ID} />);
+    render(<SimLeagueTradesPeople id={ID} />);
     expect(await screen.findByTestId("trades-no-offer")).toHaveTextContent("There is nobody to trade with yet.");
     expect(screen.queryByRole("button", { name: "Make an offer" })).toBeNull();
   });
@@ -182,7 +182,7 @@ describe("the trade page", () => {
   it("a failed read says try again and reads again", async () => {
     apiMock.getLeagueTrades.mockRejectedValueOnce(new Error("offline"));
     apiMock.getLeagueTrades.mockResolvedValue(CENTRE_NORMAL);
-    render(<SimLeagueTrades id={ID} />);
+    render(<SimLeagueTradesPeople id={ID} />);
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByTestId("trades-section-incoming")).toBeInTheDocument();
   });
@@ -193,13 +193,13 @@ describe("the trade page", () => {
     ["league_not_playing", "Trades are closed"],
   ])("says %s in plain words", async (reason, title) => {
     apiMock.getLeagueTrades.mockResolvedValue({ ok: false, reason });
-    render(<SimLeagueTrades id={ID} />);
+    render(<SimLeagueTradesPeople id={ID} />);
     expect(await screen.findByText(title)).toBeInTheDocument();
   });
 
   it("a member sees their own trade waiting for the commissioner, with when it goes through by itself", async () => {
     centres(CENTRE_REVIEW_MEMBER);
-    render(<SimLeagueTrades id={ID} />);
+    render(<SimLeagueTradesPeople id={ID} />);
     const section = await screen.findByTestId("trades-section-waiting");
     expect(section).toHaveTextContent("Waiting for the commissioner");
     expect(section).toHaveTextContent("Goes through by itself");
@@ -213,7 +213,7 @@ describe("the trade page", () => {
 
   it("a commissioner's own trade says nobody reviewed it", async () => {
     centres(CENTRE_OWN_TRADE);
-    render(<SimLeagueTrades id={ID} />);
+    render(<SimLeagueTradesPeople id={ID} />);
     await screen.findByTestId("trades-section-recent");
     fireEvent.click(screen.getByTestId("trades-section-recent-toggle"));
     fireEvent.click(await screen.findByTestId("trade-offer-o-own-1"));
@@ -224,7 +224,7 @@ describe("the trade page", () => {
 describe("an offer sent to you", () => {
   const open = async (id = "o-in-1", centre: object = CENTRE_NORMAL) => {
     centres(centre);
-    render(<SimLeagueTrades id={ID} />);
+    render(<SimLeagueTradesPeople id={ID} />);
     fireEvent.click(await screen.findByTestId(`trade-offer-${id}`));
   };
 
@@ -378,7 +378,7 @@ describe("an offer sent to you", () => {
 describe("an offer you sent", () => {
   it("can be cancelled and has no accept button", async () => {
     centres(CENTRE_NORMAL);
-    render(<SimLeagueTrades id={ID} />);
+    render(<SimLeagueTradesPeople id={ID} />);
     fireEvent.click(await screen.findByTestId("trade-offer-o-out-1"));
     expect(within(dialog()).queryByRole("button", { name: "Accept trade" })).toBeNull();
     expect(dialog()).toHaveTextContent("clearly favors Hail Mary FC");
@@ -392,7 +392,7 @@ describe("an offer you sent", () => {
 describe("the commissioner's review", () => {
   const open = async () => {
     centres(CENTRE_REVIEW_COMMISSIONER);
-    render(<SimLeagueTrades id={ID} />);
+    render(<SimLeagueTradesPeople id={ID} />);
     expect(await screen.findByTestId("trades-section-waiting")).toHaveTextContent("Waiting for you to review");
     fireEvent.click(screen.getByTestId("trade-offer-o-wait-1"));
   };
@@ -434,7 +434,7 @@ describe("the commissioner's review", () => {
 describe("making an offer", () => {
   const start = async (centre: object = CENTRE_NORMAL, partnerCentre: object = CENTRE_WITH_PARTNER) => {
     centres(centre, partnerCentre);
-    render(<SimLeagueTrades id={ID} />);
+    render(<SimLeagueTradesPeople id={ID} />);
     fireEvent.click(await screen.findByRole("button", { name: "Make an offer" }));
     await screen.findByTestId("trades-partners");
   };

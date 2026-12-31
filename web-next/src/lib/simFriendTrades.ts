@@ -30,6 +30,30 @@ export interface TradePlayer {
 export interface TradeTeam {
   team_id: string;
   name: string;
+  /** True for a seat nobody holds (an AI team). Absent in a league without AI trades. */
+  is_ai?: boolean;
+  persona_id?: string | null;
+}
+
+/** What an AI team said to an offer (the solo desk's answer). */
+export interface TradeAiAnswer {
+  decision: "accept" | "decline" | "counter" | string;
+  code?: string;
+  reason: string;
+  chips?: string[];
+  counter_note?: string | null;
+}
+
+/** Present on an offer that has an AI team on one side. `to`: a person offered to the AI team (it answers by `answer_by`); `from`: the AI team made the offer. */
+export interface TradeAiSide {
+  side: "to" | "from";
+  team_id: string;
+  answer_by?: string | null;
+  waiting?: boolean;
+  paused?: boolean;
+  answer?: TradeAiAnswer | null;
+  note?: string;
+  via_block?: boolean | null;
 }
 
 export type TradeOfferStatus = "open" | "review" | "applying" | "accepted" | "declined" | "cancelled" | "expired" | "void" | "vetoed" | string;
@@ -75,6 +99,7 @@ export interface TradeOffer {
   games_left?: number;
   review?: { waiting: boolean; auto_at: string | null; paused: boolean; text: string };
   review_result?: string;
+  ai?: TradeAiSide;
   can: TradeCan;
   needs?: TradeNeeds;
 }
@@ -128,6 +153,8 @@ export interface TradeCentre {
   you: { team_id: string; team_name: string | null; roster: TradeRoster | null };
   partners: TradePartner[];
   partner: { team_id: string; name: string; roster: TradeRoster } | null;
+  /** Trades with AI teams: on in a league on simulated players, off in a real NFL league. */
+  ai_trades?: { enabled: boolean; answer_hours: { min: number; max: number }; season_cap: number; text: string };
   incoming: TradeOffer[];
   outgoing: TradeOffer[];
   waiting: TradeOffer[];
@@ -153,6 +180,11 @@ export interface TradeResponse {
   over_by?: number;
   must_drop_positions?: string[];
   closed_reason?: string;
+  /** An offer to an AI team: it answers later, by `answer_by` (null while the league is paused). */
+  to_ai?: boolean;
+  answer_by?: string | null;
+  paused?: boolean;
+  answer_text?: string;
 }
 
 export type TradeAction = "offer" | "accept" | "decline" | "cancel" | "counter" | "approve" | "veto";
@@ -242,6 +274,9 @@ const REASON_TEXT: Record<string, string> = {
   not_host: "Only the commissioner can do that.",
   own_trade: "A commissioner's own trade is not reviewed, so there is nothing to approve or veto.",
   busy: "A game is being played right now. Try again in a minute.",
+  ai_trades_not_available: "Trades with AI teams are not open in real NFL leagues yet.",
+  partner_trade_limit: "That team has made all the trades it will this season.",
+  duplicate_offer: "You already made that offer this week.",
 };
 
 /** The server's own sentence wins when it sent one; else ours. */
@@ -300,6 +335,30 @@ export function tradesEntryShown(trades: TradeCounters | null | undefined): bool
 
 export function tradesPath(leagueId: string): string {
   return `/sim-leagues/${encodeURIComponent(leagueId)}/trades`;
+}
+
+/** What a link into trading can preselect: the partner, a player to get, a player of yours to give. Nothing here is a team or player name. */
+export interface TradeLink {
+  partner?: string;
+  get?: string;
+  give?: string;
+}
+
+/** The trades page of a league, with a partner and players preselected (a friend card, the player page, the Players list, another team's page). */
+export function tradesPathWith(leagueId: string, link?: TradeLink | null): string {
+  const q = new URLSearchParams();
+  if (link?.partner) q.set("partner", link.partner);
+  if (link?.get) q.set("get", link.get);
+  if (link?.give) q.set("give", link.give);
+  const text = q.toString();
+  return text ? `${tradesPath(leagueId)}?${text}` : tradesPath(leagueId);
+}
+
+/** The preselection a link carries, or null when it carries none. */
+export function tradeLinkFrom(read: (key: string) => string | null | undefined): TradeLink | null {
+  const pick = (key: string) => (read(key) ?? "").trim() || undefined;
+  const link: TradeLink = { partner: pick("partner"), get: pick("get"), give: pick("give") };
+  return link.partner || link.get || link.give ? link : null;
 }
 
 function count(n: number, one: string, many: string): string {
@@ -711,13 +770,57 @@ const ENDS = new Set([
   "own_trade",
 ]);
 
+// ------------------------------------------------------------------------------------- AI teams answer later
+
+export const TRADES_AI_TAG = "AI";
+export const TRADES_PERSON_READ = "This is only how even the offer looks. Only they can say yes or no, and they answer when they open the league.";
+export const TRADES_AI_PREVIEW_NOTE = "This is what they would say now. The real answer comes later and is judged then.";
+export const TRADES_WAITING_TITLE = "Waiting for an answer";
+export const TRADES_WITHDRAW_LABEL = "Withdraw";
+export const TRADES_LEDGER_TITLE = "Trade activity";
+
+/** When an AI team answers, in the reader's own time, or that the league is paused (the answer comes after it starts again). Empty when unknown. */
+export function aiAnswerLine(when: { answer_by?: string | null; paused?: boolean }, locale?: string, timeZone?: string): string {
+  if (when.paused) return "The league is paused, so the answer comes after games start again.";
+  const at = localDayTimeText(when.answer_by, locale, timeZone);
+  return at ? `They answer by ${at}.` : "";
+}
+
+/** The line under one of your open offers: who has it and when the answer comes. A person answers when they open the league. */
+export function outgoingLine(offer: { to: { name: string }; to_ai: boolean; answer_by: string | null; paused: boolean }, locale?: string, timeZone?: string): string {
+  if (!offer.to_ai) return `Waiting for ${offer.to.name} to answer.`;
+  if (offer.paused) return `${offer.to.name} answers after the league starts again.`;
+  const at = localDayTimeText(offer.answer_by, locale, timeZone);
+  return at ? `${offer.to.name} answers by ${at}.` : `Waiting for ${offer.to.name} to answer.`;
+}
+
+/** After an offer is sent: who has it, when the answer comes (an AI team's time in the reader's own time, or that the league is paused), and when it runs out. */
+export function queuedLines(
+  sent: { to_ai?: boolean; answer_by?: string | null; paused?: boolean; answer_text?: string; expires_after_week?: number; duplicate?: boolean },
+  team: string,
+  locale?: string,
+  timeZone?: string,
+): string[] {
+  return [
+    sent.duplicate ? `You already sent this offer to ${team}.` : `Offer sent to ${team}.`,
+    sent.to_ai ? aiAnswerLine({ answer_by: sent.answer_by, paused: sent.paused }, locale, timeZone) : "",
+    sent.to_ai ? sent.answer_text ?? "" : "",
+    sent.expires_after_week !== undefined ? `It runs out after week ${sent.expires_after_week}.` : "",
+  ].filter(Boolean);
+}
+
+/** The sections of the page that sit under the solo inbox: what waits for the commissioner, the league's trades, your past offers. Open offers to you and from you are the inbox's. */
+export function tradeLedger(centre: TradeCentre): TradeSection[] {
+  return tradeSections(centre).filter((s) => s.key === "waiting" || s.key === "league" || s.key === "recent");
+}
+
 function doneLines(action: TradeAction, res: TradeResponse, ctx: OutcomeContext): string[] {
   const team = ctx.team ?? "that manager";
   switch (action) {
     case "offer":
-      return [`Offer sent to ${team}.`, res.expires_after_week !== undefined ? `It runs out after week ${res.expires_after_week}.` : ""].filter(Boolean);
+      return queuedLines(res, team, ctx.locale, ctx.timeZone);
     case "counter":
-      return [`Counter offer sent to ${team}.`, res.expires_after_week !== undefined ? `It runs out after week ${res.expires_after_week}.` : ""].filter(Boolean);
+      return [`Counter offer sent to ${team}.`, ...queuedLines(res, team, ctx.locale, ctx.timeZone).slice(1)];
     case "accept": {
       if (res.status === "review") {
         const at = localDayTimeText(res.auto_at, ctx.locale, ctx.timeZone);

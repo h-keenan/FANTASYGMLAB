@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SimBlockToggle, SimBlockView } from "./SimTradeBlock";
 import type { SimCtx } from "./SimGameParts";
+import { SOLO_CAPS } from "@/lib/simSource";
 import { api } from "@/lib/api";
 import type { SimBlockResponse, SimGame, SimGamePlayer } from "@/lib/simGame";
 
@@ -18,7 +19,7 @@ function p(id: string, name: string, pos: SimGamePlayer["pos"], over: Partial<Si
 }
 
 const game = { id: "g1", status: "in_season", week: 4, settings: { block_v: 1, slots: ["QB", "RB"] }, can_trade: true, you: { team_id: "3", name: "Me" } } as unknown as SimGame;
-const ctx = (over: Partial<SimCtx> = {}) => ({ gameId: "g1", game, tick: 0, bump: vi.fn(), call: (fn: () => Promise<unknown>) => fn(), openPlayer: vi.fn(), openTeam: vi.fn(), notify: vi.fn(), ...over }) as unknown as SimCtx;
+const ctx = (over: Partial<SimCtx> = {}) => ({ gameId: "g1", game, caps: SOLO_CAPS, tick: 0, bump: vi.fn(), call: (fn: () => Promise<unknown>) => fn(), openPlayer: vi.fn(), openTeam: vi.fn(), notify: vi.fn(), ...over }) as unknown as SimCtx;
 
 const block = (over: Partial<SimBlockResponse> = {}): SimBlockResponse => ({
   ok: true, reason: "", enabled: true, max_items: 8, offers_from_block: 1,

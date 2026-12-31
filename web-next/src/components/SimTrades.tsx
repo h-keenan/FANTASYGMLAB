@@ -23,6 +23,7 @@ import { simErrorText } from "@/lib/simErrorText";
 import {
   EMPTY_DRAFT,
   TRADES_ACCEPT_LABEL,
+  TRADES_AI_TAG,
   TRADES_APPROVE_LABEL,
   TRADES_BACK,
   TRADES_CANCEL_LABEL,
@@ -46,6 +47,7 @@ import {
   TRADES_YOU_SEND,
   acceptBody,
   acceptLines,
+  aiAnswerLine,
   approveBody,
   atLimit,
   canMakeOffer,
@@ -96,25 +98,26 @@ import {
   type TradeDraft,
   type TradeOffer,
   type TradeOutcome,
+  type TradeSection,
   type TradePlayer,
   type TradeStep,
 } from "@/lib/simFriendTrades";
 import { createCommandIds, LEAGUE_REFRESH_ERROR } from "@/lib/simLeagues";
 
 /**
- * The trade page of a friend league: offers waiting for your answer, trades waiting for the commissioner, your open offers, then league trades
+ * The people-only trade page of a friend league on real players: offers waiting for your answer, trades waiting for the commissioner, your open offers, then league trades
  * and your past offers folded away. One sheet opens an offer (accept, decline, counter, cancel, approve, veto); one sheet makes an offer in
  * three steps (who, which players, review). Mobile twin: mobile/src/components/SimTradesViews.tsx. Words and rules: lib/simFriendTrades.ts.
  */
 const muted = { color: "var(--color-text-secondary)" } as const;
 
-type Runner = {
+export type Runner = {
   busy: boolean;
   run: (action: TradeAction, offerId: string | null, draft: TradeDraft | null, build: (commandId: string) => object, ctx?: OutcomeContext) => Promise<TradeOutcome> | undefined;
 };
 
 /** One write at a time (a double tap sends once) and one command id per thing the person is doing, kept for a retry after a lost connection. */
-function useRunner(id: string, reload: () => void): Runner {
+export function useRunner(id: string, reload: () => void): Runner {
   const [flight] = useState(() => createSingleFlight());
   const [ids] = useState(() => createCommandIds());
   const [busy, setBusy] = useState(false);
@@ -190,7 +193,7 @@ function DropPicker({ pool, drops, need, positions, onChange }: { pool: TradePla
 
 // ------------------------------------------------------------------------------------------------------------ one offer
 
-function OfferSheet({ offer, centre, runner, onClose, onCounter }: { offer: TradeOffer; centre: TradeCentre; runner: Runner; onClose: () => void; onCounter: (offer: TradeOffer) => void }) {
+export function OfferSheet({ offer, centre, runner, onClose, onCounter }: { offer: TradeOffer; centre: TradeCentre; runner: Runner; onClose: () => void; onCounter: (offer: TradeOffer) => void }) {
   const [confirm, setConfirm] = useState<TradeAction | null>(null);
   const [drops, setDrops] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -249,6 +252,9 @@ function OfferSheet({ offer, centre, runner, onClose, onCounter }: { offer: Trad
           {review ? <p className="text-sm" style={muted} data-testid="trades-review-line">{review}</p> : null}
           {offer.status === "open" ? <p className="text-sm" style={muted}>{expiresLine(offer)}</p> : null}
           {offer.closed_text ? <p className="text-sm" style={muted}>{offer.closed_text}</p> : null}
+          {offer.ai?.side === "to" && offer.ai.waiting ? <p className="text-sm" style={muted} data-testid="trades-ai-wait">{`${offer.to_team.name} is an AI team. ${aiAnswerLine(offer.ai) || "It answers before the next game."}`}</p> : null}
+          {offer.ai?.side === "to" && offer.ai.answer?.counter_note ? <p className="text-sm" style={muted} data-testid="trades-ai-counter-note">{offer.ai.answer.counter_note}</p> : null}
+          {offer.ai?.side === "from" && offer.ai.note ? <p className="text-sm" style={muted} data-testid="trades-ai-note">{offer.ai.note}</p> : null}
           {c.accept && note ? <p className="text-sm" style={muted}>{note}</p> : null}
         </div>
         {c.accept && need > 0 ? <DropPicker pool={pool} drops={drops} need={need} positions={asked?.positions ?? offer.needs?.must_drop_positions} onChange={setDrops} /> : null}
@@ -428,20 +434,43 @@ function MakerSheet({ id, centre, runner, start, onClose }: { id: string; centre
 
 // ------------------------------------------------------------------------------------------------------------ the page
 
-/** `showState`: the folded lists mix finished offers, so each row says how it ended; the open sections already say it in their title. */
-function OfferRow({ offer, showState, onOpen }: { offer: TradeOffer; showState: boolean; onOpen: (o: TradeOffer) => void }) {
+/** `showState`: the folded lists mix finished offers, so each row says how it ended; the open sections already say it in their title. An AI team says so. */
+export function OfferRow({ offer, showState, onOpen }: { offer: TradeOffer; showState: boolean; onOpen: (o: TradeOffer) => void }) {
   const tag = showState ? offerTag(offer) : "";
-  const other = offer.direction === "league" ? offer.from_team.name : offerSides(offer).other.name;
+  const team = offer.direction === "league" ? offer.from_team : offerSides(offer).other;
+  const ai = offer.direction === "league" ? offer.from_team.is_ai || offer.to_team.is_ai : team.is_ai;
   return (
     <ListRow
-      avatar={<SimTeamLogo name={other} size="row" />}
+      avatar={<SimTeamLogo name={team.name} size="row" />}
       title={offerTitle(offer)}
       subtitle={offerRowLine(offer)}
-      trailing={tag ? <Tag label={tag} /> : undefined}
+      trailing={tag || ai ? <span className="flex items-center gap-1">{ai ? <Tag label={TRADES_AI_TAG} /> : null}{tag ? <Tag label={tag} /> : null}</span> : undefined}
       onPress={() => onOpen(offer)}
       ariaLabel={`${offerTitle(offer)}, ${offerRowLine(offer)}`}
       testId={`trade-offer-${offer.id}`}
     />
+  );
+}
+
+/** The folded and open lists of offers, one section each; a tap opens the offer's sheet. */
+export function TradeSectionList({ sections, onOpen }: { sections: TradeSection[]; onOpen: (o: TradeOffer) => void }) {
+  return (
+    <>
+      {sections.map((s) =>
+        s.collapsed ? (
+          <ul key={s.key} className="m-0 flex list-none flex-col p-0">
+            <ExpandRow title={s.title} label={s.title} value={String(s.offers.length)} testId={`trades-section-${s.key}`}>
+              <div className="flex flex-col">{s.offers.map((o) => <OfferRow key={o.id} offer={o} showState={s.collapsed} onOpen={onOpen} />)}</div>
+            </ExpandRow>
+          </ul>
+        ) : (
+          <section key={s.key} className="flex flex-col gap-2" data-testid={`trades-section-${s.key}`}>
+            <SectionHeading>{s.title}</SectionHeading>
+            <Surface padding="none">{s.offers.map((o) => <OfferRow key={o.id} offer={o} showState={s.collapsed} onOpen={onOpen} />)}</Surface>
+          </section>
+        ),
+      )}
+    </>
   );
 }
 
@@ -466,20 +495,7 @@ function TradesContent({ id, centre, reload }: { id: string; centre: TradeCentre
       {canMakeOffer(centre) ? <Button fullWidth onClick={() => setMaker(EMPTY_DRAFT)}>{TRADES_MAKE_LABEL}</Button> : null}
       {noOffer ? <p className="text-sm" style={muted} data-testid="trades-no-offer">{noOffer}</p> : null}
       {sections.length === 0 ? <p className="text-sm" style={muted} data-testid="trades-none">{TRADES_NONE}</p> : null}
-      {sections.map((s) =>
-        s.collapsed ? (
-          <ul key={s.key} className="m-0 flex list-none flex-col p-0">
-            <ExpandRow title={s.title} label={s.title} value={String(s.offers.length)} testId={`trades-section-${s.key}`}>
-              <div className="flex flex-col">{s.offers.map((o) => <OfferRow key={o.id} offer={o} showState={s.collapsed} onOpen={(x) => setOpen(x.id)} />)}</div>
-            </ExpandRow>
-          </ul>
-        ) : (
-          <section key={s.key} className="flex flex-col gap-2" data-testid={`trades-section-${s.key}`}>
-            <SectionHeading>{s.title}</SectionHeading>
-            <Surface padding="none">{s.offers.map((o) => <OfferRow key={o.id} offer={o} showState={s.collapsed} onOpen={(x) => setOpen(x.id)} />)}</Surface>
-          </section>
-        ),
-      )}
+      <TradeSectionList sections={sections} onOpen={(x) => setOpen(x.id)} />
       {offer ? (
         <OfferSheet
           key={offer.id}
@@ -498,7 +514,8 @@ function TradesContent({ id, centre, reload }: { id: string; centre: TradeCentre
   );
 }
 
-export function SimLeagueTrades({ id }: { id: string }) {
+/** The people-only trade page: a league the solo screens cannot show (real NFL players, a Gauntlet pool) keeps it. A league on simulated players uses the solo trades screen (SimGameTrades.tsx, hosted by SimLeagueGame.tsx). */
+export function SimLeagueTradesPeople({ id }: { id: string }) {
   const res = useLeagueLoad(
     useCallback(() => api.getLeagueTrades(id), [id]),
     (d) => d.next_due_at,

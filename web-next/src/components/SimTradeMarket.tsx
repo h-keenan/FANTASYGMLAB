@@ -21,7 +21,7 @@ export function SimTradeMarket({ ctx, teams, onOffer }: { ctx: SimCtx; teams: Si
   const [blocks, setBlocks] = useState<SimTeamBlock[]>([]);
   const [blockFailed, setBlockFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const hasBlock = (ctx.game.settings.block_v ?? 0) >= 1;
+  const hasBlock = (ctx.game.settings.block_v ?? 0) >= 1 && ctx.caps.block;
   const { gameId, tick } = ctx;
   useEffect(() => {
     if (!hasBlock) return;
