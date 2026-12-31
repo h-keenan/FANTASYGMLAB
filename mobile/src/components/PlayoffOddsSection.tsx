@@ -43,7 +43,7 @@ export default function PlayoffOddsSection({ leagueId, leagueName, myRosterId }:
   const [teams, setTeams] = useState<PlayoffOddsTeam[]>([]);
   const [asOf, setAsOf] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [locked, setLocked] = useState<{ title: string; body: string } | null>(null);
+  const [locked, setLocked] = useState<{ title: string; body: string; cta?: string } | null>(null);
   const [weeksRemaining, setWeeksRemaining] = useState<number | null>(null);
   const [slopeFitted, setSlopeFitted] = useState(false);
 
@@ -103,7 +103,7 @@ export default function PlayoffOddsSection({ leagueId, leagueName, myRosterId }:
       {state === 'loading' && !locked ? <SkeletonText label="playoff odds" lines={2} /> : null}
       {state === 'error' && note && !locked ? <ErrorState title="Couldn't calculate playoff odds" message={note} onRetry={calculate} compact /> : null}
       {locked ? (
-        <PremiumLock feature="playoff_odds" leagueName={leagueName} title={locked.title || 'Your real shot at the playoffs'} description={locked.body || 'Playoff Odds is a Pro feature: a rest-of-season simulation of every team’s playoff chance and projected seed.'} />
+        <PremiumLock feature="playoff_odds" leagueName={leagueName} title={locked.title || 'Your real shot at the playoffs'} cta={locked.cta} description={locked.body || 'Playoff Odds is a Pro feature: a rest-of-season simulation of every team’s playoff chance and projected seed.'} />
       ) : null}
       {state === 'ready' && !locked && note ? <AppText style={styles.line}>{note}</AppText> : null}
       {showOdds ? (

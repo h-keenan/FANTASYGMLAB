@@ -1148,7 +1148,7 @@ export interface PlayoffOddsResponse {
   season?: string;
   /** Pro-only feature: false (with `upsell`) when the server withheld the data. */
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
 }
 
 // Games (Season Simulator + Pick'em) — GET/POST .../games/*, see
@@ -2486,6 +2486,8 @@ export interface PortfolioFailedLeague {
 export interface PremiumUpsell {
   title: string;
   body: string;
+  /** The button word for this person ("Upgrade", "Resubscribe", ...). Older servers omit it. */
+  cta?: string;
 }
 
 /** @deprecated use PremiumUpsell — kept so existing imports don't break. */
@@ -2942,7 +2944,7 @@ export interface UsageGate {
   gated: true;
   required: "pro";
   unlocks: string[];
-  upsell: { title: string; body: string };
+  upsell: { title: string; body: string; cta?: string };
 }
 
 export interface UsageProfile {
@@ -3378,7 +3380,7 @@ export interface RoundupResponse {
   season: RoundupSeasonTally | null;
   method: string;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
 }
 
 /** In-app twin of the weekly roundup push, on the Alerts feed. */
@@ -3872,7 +3874,7 @@ export interface DraftCenterResponse {
   partner_cards: DraftCard[];
   /** Pro-only feature: false (with `upsell`) when the server withheld the data. */
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
 }
 
 // Every draft pick asset in the league, with its full PQV-style valuation
@@ -4244,7 +4246,7 @@ export interface ManagerTendencySummaryRow {
 export interface ManagerTendenciesSummaryResponse {
   ok: boolean;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   managers: ManagerTendencySummaryRow[];
 }
 
@@ -4326,7 +4328,7 @@ export interface TeamSheetResponse {
 export interface ManagerTendenciesDetailResponse {
   ok: boolean;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   manager: {
     team_name: string | null;
     owner_handle: string | null;
@@ -4677,7 +4679,7 @@ export interface CollegeProspectsResponse {
   own_lists_available?: boolean;
   /** The list is free; `false` only means grading and following are Pro. */
   is_premium?: boolean;
-  upsell?: { title: string; body: string } | null;
+  upsell?: { title: string; body: string; cta?: string } | null;
   /** Rows matching the query before paging, and the whole catalog. Absent from older servers. */
   total?: number;
   total_all?: number;

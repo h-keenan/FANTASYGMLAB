@@ -146,6 +146,7 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
         <GridBackground />
         <PremiumLock
           title={result.upsell?.title ?? 'Build an offer for any player'}
+          cta={result.upsell?.cta}
           description={result.upsell?.body ?? 'Pick a player on another team and Pro builds the offer for you.'}
           feature="build_an_offer"
           leagueName={leagueName}
