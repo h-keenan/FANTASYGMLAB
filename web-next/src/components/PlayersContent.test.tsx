@@ -152,12 +152,14 @@ describe("PlayersContent", () => {
 
   it("reaches players past the first 60 with Show more", () => {
     const many = Array.from({ length: 130 }, (_, i) => player({ player_id: `m${i}`, name: `Player ${i}`, overall_rank: i + 1, score: 5000 - i }));
+    // By text: a role query names every button of 130 rows and runs past the time limit on a slow machine.
+    const more = () => screen.queryByText("Show more")?.closest("button") ?? null;
     render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={{ ...DATA, players: many }} />);
     expect(screen.getByText(/Showing the top 60 of 130/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    fireEvent.click(more()!);
     expect(screen.getByText(/Showing the top 120 of 130/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
-    expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+    fireEvent.click(more()!);
+    expect(more()).toBeNull();
     expect(screen.getByText("130 matching players.")).toBeInTheDocument();
   });
 
