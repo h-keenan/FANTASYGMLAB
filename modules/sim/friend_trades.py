@@ -36,6 +36,7 @@ ever dropped silently, so ``enforce_roster_cap`` is deliberately not used here.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -111,6 +112,9 @@ MESSAGES = {
     "trade_held": "A player in that trade has a game that already started this week. The trade waits and goes through when the next week opens.",
     "schedule_unavailable": real_locks.SCHEDULE_DOWN,
     "commissioner_unavailable": "Commissioner tools are not set up yet.",
+    "ai_trades_not_available": "Trades with AI teams are not open in real NFL leagues yet.",
+    "partner_trade_limit": "That team has made all the trades it will this season.",
+    "duplicate_offer": "You already made that offer this week.",
 }
 
 
@@ -263,9 +267,25 @@ def _others_locked(rows: Sequence[Mapping[str, Any]], skip: str) -> set[str]:
 # ----------------------------------------------------------------- the rules (pure)
 
 
+AI_MARK = "ai:"  # a row with an AI team on one side says so in ``created_command`` (a person's command id never starts with it: ids are letters, digits, - and _)
+
+
+def ai_side(row: Mapping[str, Any]) -> str | None:
+    """``"to"`` for an offer a person made to an AI team, ``"from"`` for an offer (or a counter) an AI team made to a person, else None. A person's
+    side with no account (a deleted one) is NOT an AI team: only the mark says so, so such a row still ends as ``seat_changed``."""
+
+    if not str(row.get("created_command") or "").startswith(AI_MARK):
+        return None
+    out, back = row.get("from_user"), row.get("to_user")
+    return "to" if out and not back else "from" if back and not out else None
+
+
 def seats_ok(ctx: Ctx, row: Mapping[str, Any]) -> bool:
+    ai = ai_side(row)
     a, b = ctx.by_user.get(str(row.get("from_user") or "")), ctx.by_user.get(str(row.get("to_user") or ""))
-    return bool(a and b and str(a.get("tid")) == str(row["from_tid"]) and str(b.get("tid")) == str(row["to_tid"]))
+    a_ok = ctx.held_by(str(row["from_tid"])) is None if ai == "from" else bool(a and str(a.get("tid")) == str(row["from_tid"]))
+    b_ok = ctx.held_by(str(row["to_tid"])) is None if ai == "to" else bool(b and str(b.get("tid")) == str(row["to_tid"]))  # an AI team is a seat nobody holds
+    return a_ok and b_ok
 
 
 def players_ok(state: GameState, row: Mapping[str, Any]) -> bool:
@@ -352,9 +372,18 @@ def make_plan(ctx: Ctx, state: GameState, row: Mapping[str, Any], to_drops: Sequ
         raise GameError("already_in_trade", MESSAGES["already_in_trade"])
     a, b = str(row["from_tid"]), str(row["to_tid"])
     from_drops = [str(p) for p in row.get("from_drops") or []]
+    to_drops = [str(p) for p in to_drops]
+    ai = ai_side(row)
+    if ai:  # an AI team names its own drops from the roster as it is NOW (the lowest value it would cut), so a deal never fails on a stale choice
+        from modules.sim import friend_ai_trades as fai  # late: it reads this module
+
+        if ai == "from":
+            from_drops = fai.ai_drops(ctx.snap, state, a, give, get)
+        else:
+            to_drops = fai.ai_drops(ctx.snap, state, b, get, give)
     check_drops(ctx, state, a, give, get, from_drops)
-    check_drops(ctx, state, b, get, give, [str(p) for p in to_drops])
-    return Plan(from_drops, [str(p) for p in to_drops])
+    check_drops(ctx, state, b, get, give, to_drops)
+    return Plan(from_drops, to_drops)
 
 
 def fair_read(snap: GameSnapshot, state: GameState, row: Mapping[str, Any]) -> dict[str, Any]:
@@ -604,6 +633,16 @@ def settle(ctx: Ctx, now: datetime, *, apply: bool) -> None:
             bad = invalid_reason(ctx, row, state, expiry=True)
             if bad:
                 _close(ctx, row, OPEN, bad[0], bad[1], now)
+            elif ai_side(row) == "to":  # an offer to an AI team whose answer is due: the AI answers now (modules/sim/friend_ai_trades.py)
+                try:
+                    from modules.sim import friend_ai_trades as fai  # late: it reads this module
+
+                    if fai.answer(ctx, row, now):
+                        state = ctx.leagues.load_state(ctx.lid, ctx.snap)
+                except (SimStoreError, GameConflict):
+                    pass
+                except Exception:  # noqa: BLE001 - a trade page must open even when one answer cannot be worked out; the next pass tries again
+                    logging.getLogger(__name__).exception("AI trade answer failed league=%s trade=%s", ctx.lid, row.get("id"))
         elif status == REVIEW:
             bad = invalid_reason(ctx, row, state, expiry=False)
             if bad:
@@ -830,15 +869,22 @@ def prepare_offer(leagues: LeagueStore, league_id: str, user_id: str, body: Mapp
     if partner not in ctx.snap.tids:
         return say("partner_not_found")
     other = ctx.held_by(partner)
-    if other is None:
-        return say("partner_not_a_person")
+    if other is None and real_locks.is_real(ctx.league):
+        return say("ai_trades_not_available")  # a real NFL league keeps to people (the AI's valuation is a simulated one)
     closed = phase_closed(ctx.snap, state, ctx.rules)
     if closed:
         return say(closed)
+    if other is None:  # an AI team: the solo rules, the season cap and "one offer per week", before anything is stored
+        from modules.sim import friend_ai_trades as fai  # late: it reads this module
+
+        refused = fai.refuse(ctx, state, mine, partner, give, get, user_id)
+        if refused:
+            return refused
     row = {"id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"{ctx.lid}:{mine}:{command}")), "league_id": ctx.lid, "from_tid": mine, "to_tid": partner,
-           "from_user": user_id, "to_user": str(other["user_id"]), "give": give, "get": get, "from_drops": drops, "to_drops": [], "status": OPEN,
-           "week": state.week, "expires_week": state.week + EXPIRES_AFTER_GAMES, "counter_of": str(counter_of["id"]) if counter_of else None,
-           "created_at": iso(now), "created_command": command}
+           "from_user": user_id, "to_user": str(other["user_id"]) if other else None, "give": give, "get": get, "from_drops": drops, "to_drops": [],
+           "status": OPEN, "week": state.week, "expires_week": state.week + EXPIRES_AFTER_GAMES, "counter_of": str(counter_of["id"]) if counter_of else None,
+           "created_at": iso(now), "created_command": command if other else AI_MARK + command,
+           **({} if other else {"pause_used_at_accept": clock.pause_used(ctx.league)})}  # (an offer to an AI team keeps the pause time so far: its answer clock stops while paused)
     if not players_ok(state, {**row, "from_drops": []}):  # (the drops are checked with the roster rules below)
         return say("players_moved")
     if (held := lock_refusal(ctx, state, row, (), now)) is not None:
@@ -865,12 +911,17 @@ def _store_offer(ctx: Ctx, row: dict[str, Any]) -> dict[str, Any]:
     """Insert the prepared row. The id is a fixed function of (league, team, command id), so a double tap is the same row."""
 
     ok, err = ctx.leagues.b.insert(TRADES, row)
+    extra: dict[str, Any] = {}
+    if ai_side(row) == "to":  # when the answer is due, in words
+        from modules.sim import friend_ai_trades as fai  # late: it reads this module
+
+        extra = fai.reply_extras(ctx.league, row)
     if ok:
-        return reply(trade_id=row["id"], status=OPEN, duplicate=False, week=int(row["week"]), expires_after_week=int(row["expires_week"]) - 1)
+        return reply(trade_id=row["id"], status=OPEN, duplicate=False, week=int(row["week"]), expires_after_week=int(row["expires_week"]) - 1, **extra)
     if err != CONFLICT:
         raise SimStoreError(err)
     made = row_of(ctx.leagues, ctx.lid, str(row["id"]))
-    return reply(trade_id=row["id"], status=made["status"] if made else OPEN, duplicate=True)
+    return reply(trade_id=row["id"], status=made["status"] if made else OPEN, duplicate=True, **extra)
 
 
 def _repeat(leagues: LeagueStore, league_id: str, user_id: str, body: Mapping[str, Any]) -> dict[str, Any] | None:
