@@ -377,6 +377,14 @@ def add_league_routes(
     def game_env(**extra: Any) -> dict[str, Any]:
         return {"ok": True, "reason": "", "is_premium": True, "upsell": None, "preview": None, **extra}
 
+    def real_shape(got: Any, kind: str, out: dict[str, Any]) -> dict[str, Any]:
+        """A real league's answer: the solo shape with the simulated numbers taken off and each player's real week put on (real_week.decorate)."""
+
+        s, row, _, seen = got
+        if not real_locks.is_real(row):
+            return out
+        return real_week.decorate(out, kind=kind, seen=seen, ctx=real_week.context(s, row, seen.snap, seen.raw, seen.tid, now()))
+
     def game_seen(league_id: str, user: dict[str, Any]):
         """``(store, row, members, Seen)`` or the reply to send instead."""
 
@@ -406,7 +414,9 @@ def add_league_routes(
         _, row, _, seen = got
         caps = gview.capabilities(row, seen, now(), people_trades=friend_on() and row.get("variant") == "private",
                                   chat=league_chat.availability(row) if league_chat.enabled() else None)
-        return game_env(game=gview.game(seen), capabilities=caps)
+        if real_locks.is_real(row):
+            caps = real_week.real_capabilities(caps, seen.raw)
+        return real_shape(got, "game", game_env(game=gview.game(seen), capabilities=caps))
 
     @router.get("/leagues/{league_id}/game/home")
     @guarded
@@ -417,7 +427,7 @@ def add_league_routes(
         seen = got[3]
         if seen.state.status not in ("in_season", "playoffs"):
             return game_env(reason="wrong_phase", phase={"drafting": "draft", "offseason": "offseason"}.get(seen.state.status, "complete"))
-        return {**game_env(), **gview.home_payload(seen), "achievements": {"items": [], "counts": {}}}
+        return real_shape(got, "home", {**game_env(), **gview.home_payload(seen), "achievements": {"items": [], "counts": {}}})
 
     @router.get("/leagues/{league_id}/game/lineup")
     @guarded
@@ -428,7 +438,7 @@ def add_league_routes(
         seen = got[3]
         if seen.state.status == "drafting":
             return game_env(reason="wrong_phase", phase="draft")
-        return {**game_env(), **gview.lineup_payload(seen)}
+        return real_shape(got, "lineup", {**game_env(), **gview.lineup_payload(seen)})
 
     @router.post("/leagues/{league_id}/game/lineup/auto")
     @guarded
@@ -462,7 +472,7 @@ def add_league_routes(
 
         if sort not in game_view.SORTS:
             raise ValueError("sort must be one of: " + ", ".join(game_view.SORTS))
-        return {**game_env(), **gview.players_payload(got[3], q=q, pos=pos, status=status, team=team, sort=sort, page=page, page_size=page_size)}
+        return real_shape(got, "players", {**game_env(), **gview.players_payload(got[3], q=q, pos=pos, status=status, team=team, sort=sort, page=page, page_size=page_size)})
 
     @router.get("/leagues/{league_id}/game/players/{pid}")
     @guarded
@@ -472,7 +482,7 @@ def add_league_routes(
             return got
         if pid not in got[3].snap.players:
             raise HTTPException(status_code=404, detail="Player not found.")
-        return {**game_env(), **gview.player_payload(got[3], pid)}
+        return real_shape(got, "player", {**game_env(), **gview.player_payload(got[3], pid)})
 
     @router.get("/leagues/{league_id}/game/players/{pid}/history")
     @guarded
@@ -499,7 +509,7 @@ def add_league_routes(
         if isinstance(out.get("trade"), dict):
             people = friend_on() and got[1].get("variant") == "private"
             out["trade"] = {"open": bool(people), "reason": None if people else "people_trades_off"}
-        return out
+        return real_shape(got, "team", out)
 
     @router.get("/leagues/{league_id}/game/teams/{team_id}/history")
     @guarded
@@ -520,7 +530,7 @@ def add_league_routes(
             return got
         if got[3].state.status == "drafting":
             return game_env(reason="wrong_phase", phase="draft")
-        return {**game_env(), **gview.league_payload(got[3])}
+        return real_shape(got, "league", {**game_env(), **gview.league_payload(got[3])})
 
     @router.get("/leagues/{league_id}/game/league/rosters")
     @guarded
@@ -530,7 +540,7 @@ def add_league_routes(
             return got
         if got[3].state.status == "drafting":
             return game_env(reason="wrong_phase", phase="draft")
-        return {**game_env(), **gview.rosters_payload(got[3])}
+        return real_shape(got, "rosters", {**game_env(), **gview.rosters_payload(got[3])})
 
     @router.get("/leagues/{league_id}/game/picks")
     @guarded
@@ -554,7 +564,7 @@ def add_league_routes(
         s, seen = got[0], got[3]
         want = week or max((int(k) for k in seen.raw.recaps), default=0)
         recap = gview.recap_payload(seen, want, lambda: s.load_events(league_id))
-        return game_env(reason="" if recap else "no_recap", recap=recap, also_played=[])
+        return real_shape(got, "recap", game_env(reason="" if recap else "no_recap", recap=recap, also_played=[]))
 
     @router.get("/leagues/{league_id}/game/result")
     @guarded
@@ -569,7 +579,7 @@ def add_league_routes(
         if seen.state.status != "complete":
             return game_env(reason="not_complete", game=gview.game(seen))
         result = gview.result_payload(seen, lambda: s.load_events(league_id))
-        return game_env(result=result, game=gview.game(seen, (result.get("grade") or {}).get("letter")), achievements={"items": [], "counts": {}})
+        return real_shape(got, "result", game_env(result=result, game=gview.game(seen, (result.get("grade") or {}).get("letter")), achievements={"items": [], "counts": {}}))
 
     @router.get("/leagues/{league_id}/game/wrapped")
     @guarded
@@ -582,7 +592,7 @@ def add_league_routes(
         s, seen = got[0], got[3]
         if seen.state.status not in ("in_season", "playoffs", "complete"):
             return game_env(reason="wrong_phase")
-        return game_env(wrapped=gview.wrapped_payload(seen, lambda: s.load_events(league_id)))
+        return real_shape(got, "wrapped", game_env(wrapped=gview.wrapped_payload(seen, lambda: s.load_events(league_id))))
 
     @router.post("/leagues/{league_id}/report-name")
     @guarded

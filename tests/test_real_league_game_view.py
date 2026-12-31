@@ -1,0 +1,291 @@
+"""A real NFL league read through the solo game's screens (``/leagues/{id}/game/...``), one member's seat at a time, on the attributed 2025 fixture:
+before kickoff, mid-week with some players locked, provisional points, after the settle, claims, a pickup, a held trade, the end of the season and
+privacy. The sim friend league's own answers are covered by tests/test_sim_league_game.py and must not change."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import timedelta
+
+import pytest
+
+from modules.sim import league_core as core
+from modules.sim import real_clock, real_data, real_league, real_week
+from modules.sim.league_store import NFL_GAMES, NFL_WEEK_STATS, InMemoryLeagueBackend
+from tests.real_week_support import SEASON
+from tests.test_real_league_create import T0, hdr, join, make, make_app, post, run_timer, text_of
+
+NO_DASHES = re.compile("[\\u2014\\u2013]")
+SIM_NUMBERS = {"projection", "next_projection", "ros_mean", "floor", "ceiling", "grade", "grade_range", "adp", "role", "win_prob", "projection_note"}
+
+
+@pytest.fixture(autouse=True)
+def _fresh(monkeypatch):
+    core.clear_caches()
+    monkeypatch.setenv("REAL_LEAGUES_ENABLED", "1")
+    monkeypatch.delenv("SIM_FRIEND_SHARED_ENABLED", raising=False)
+    monkeypatch.setattr(real_league, "SEASONS", (SEASON,))
+    yield
+    core.clear_caches()
+
+
+def keys(obj):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            yield k, v
+            yield from keys(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from keys(v)
+
+
+def real_env(people=("ann", "ben", "cal"), backend=None):
+    env = make_app(league_backend=backend)
+    code = make(env)["real_league"]["code"]
+    for u in people:
+        assert join(env, code, u, f"{u.title()} FC")["ok"]
+    lid = post(env, code, "start")["real_league"]["league_id"]
+    assert run_timer(env, T0)[0] == 0
+    assert run_timer(env, T0 + timedelta(days=2))[0] == 0  # the first look after the start puts the league's due time on its week 1 settle moment
+    return env, code, lid
+
+
+def get(env, lid, user, path="", base="game"):
+    r = env.client.get(f"/v1/sim/leagues/{lid}/{base}{path}", headers=hdr(user))
+    assert r.status_code == 200, (path, r.text)
+    return r.json()
+
+
+def week_cal(env, week):
+    return real_clock.week_calendar(env.source.games(SEASON), SEASON, week)
+
+
+def tid(env, lid, user):
+    return str(env.store.member(lid, user)["tid"])
+
+
+ROUTES = ("", "/home", "/lineup", "/players?page_size=40", "/league", "/league/rosters", "/recap")
+
+
+def everything(env, lid, user):
+    out = {p or "/": get(env, lid, user, p) for p in ROUTES}
+    for t in out["/league/rosters"]["teams"]:
+        out[f"/teams/{t['team_id']}"] = get(env, lid, user, f"/teams/{t['team_id']}")
+    return out
+
+
+def players_in(obj):
+    return [v for k, v in keys(obj) if isinstance(v, dict) and v.get("kind") == "player" and "id" in v] + \
+           [v for _, v in keys(obj) if isinstance(v, list) for v in v if isinstance(v, dict) and v.get("kind") == "player"]
+
+
+def test_a_real_league_answers_every_solo_screen_without_a_number_of_the_simulated_model():
+    env, _, lid = real_env()
+    got = everything(env, lid, "ann")
+    for path, body in got.items():
+        assert body["ok"] is True, (path, body.get("reason"))
+        for k, v in keys(body):
+            if k in SIM_NUMBERS and not isinstance(v, bool):
+                assert v is None, (path, k, v)  # a number of the simulated model never reaches a real league's screen
+            assert k not in ("odds", "win_prob") or v is None
+    caps = got["/"]["capabilities"]
+    assert caps["real"] is True and caps["projections"] is False and caps["grades"] is False and caps["live_scores"] is False
+    assert caps["ai_trades"] is False and caps["chat"] is None
+    assert caps["can_advance"] is False and caps["calendar"] == "nfl" and caps["lineup_locks"] == "player"
+    assert got["/"]["game"]["seed"] is None and got["/"]["game"]["rules"]["pending"] == []
+    assert not NO_DASHES.search(json.dumps(got, ensure_ascii=False))
+
+
+def test_ai_teams_are_labelled_ai_gm_and_no_manager_or_personality_is_invented():
+    env, _, lid = real_env()
+    league = get(env, lid, "ann", "/league")
+    mine = tid(env, lid, "ann")
+    rows = {r["team_id"]: r for r in league["standings"]}
+    people = {tid(env, lid, u) for u in ("ann", "ben", "cal")} | {tid(env, lid, "host") if env.store.member(lid, "host") else ""}
+    for t, r in rows.items():
+        if t in people:
+            assert r["owner"] == "Manager" and r["ai"] is False
+        else:
+            assert r["owner"] == "AI GM" and r["ai"] is True and r["persona_id"] == "ai_gm"
+    assert rows[mine]["is_you"] is True
+    text = json.dumps(everything(env, lid, "ann"))
+    for persona in ("Position Specialist", "Youth Hoarder", "Contender", "Rebuilder"):
+        assert persona not in text
+
+
+def test_players_carry_their_real_week_and_no_photo_before_kickoff():
+    env, _, lid = real_env()
+    env.clock[0] = week_cal(env, 1).first_kickoff - timedelta(days=1)
+    page = get(env, lid, "ann", "/players?page_size=40")
+    assert page["items"]
+    cal = week_cal(env, 1)
+    for p in page["items"]:
+        assert p["headshot_id"] is None and p["locked"] is False and p["points_state"] == "not_played" and p["points"] is None
+        assert p["nfl_status"] in ("Active", "Out", "Doubtful", "Injured reserve", "Cut")
+        assert p["kickoff_at"] == real_clock._utc_text(cal.kickoffs[p["team"]]) or p["bye"] is True
+        assert p["bye"] == (p["team"] in cal.byes)
+    state = get(env, lid, "ann", "/lineup")["real_week"]
+    assert state["phase"] == "before_kickoff" and state["live_scores"] is False and "no live play-by-play" in state["points_note"]
+    assert state["claims_run_text"].startswith("Claims run on Wednesday") and state["attribution"].startswith("Player stats and schedules: nflverse")
+    assert state["settles_at"] and "locks when his own game kicks off" in state["text"]
+
+
+def test_mid_week_a_started_game_locks_its_players_and_a_lineup_is_shown_only_as_players_lock():
+    env, _, lid = real_env()
+    cal = week_cal(env, 1)
+    env.clock[0] = cal.first_kickoff + timedelta(minutes=5)  # the Thursday game has started
+    started = {t for t, at in cal.kickoffs.items() if at <= env.clock[0]}
+    mine = get(env, lid, "ann", "/lineup")
+    seen = [r["player"] for r in mine["slots"] if r["player"]] + mine["bench"]
+    assert all(p["locked"] == (p["team"] in started) for p in seen)
+    assert get(env, lid, "ann", "/lineup")["real_week"]["phase"] in ("games", "before_kickoff")
+    # an opponent's lineup: a player shows only once his own game has started
+    opp = get(env, lid, "ann", "/home")["matchup"]["opponent"]["team_id"]
+    rows = get(env, lid, "ann", "/home")["matchup"]["rows"]
+    for r in rows:
+        if r["opp"] is not None:
+            assert r["opp"]["team"] in started and r["opp"]["locked"] is True and r["opp_hidden"] is False
+    theirs = get(env, lid, "ann", f"/teams/{opp}")["lineup"]
+    assert all((s["player"] is None) or s["player"]["team"] in started for s in theirs)
+    assert all(s["hidden"] is True for s in theirs if s["player"] is None)
+    # nobody's lineup before kickoff
+    env.clock[0] = cal.first_kickoff - timedelta(hours=1)
+    assert all(s["player"] is None for s in get(env, lid, "ann", f"/teams/{opp}")["lineup"])
+    assert all(r["opp"] is None for r in get(env, lid, "ann", "/home")["matchup"]["rows"])
+
+
+def test_a_finished_game_shows_provisional_points_from_the_stored_stats_and_nothing_is_written_to_the_log():
+    env, _, lid = real_env()
+    cal = week_cal(env, 1)
+    games = [dict(g) for g in env.source.games(SEASON) if int(g["week"]) == 1]
+    first = min(games, key=lambda g: g["kickoff_at"])
+    for g in env.league.tables[NFL_GAMES]:
+        if int(g["week"]) == 1:
+            g["status"] = "final" if g["game_id"] == first["game_id"] else "scheduled"  # only the first game is over
+    snapshot = env.source.week_snapshot(SEASON, 1)
+    real_data.save_week_stats(env.league, snapshot, final=False)
+    env.clock[0] = cal.first_kickoff + timedelta(hours=5)
+    before = env.store.load_state(lid, core.get_snapshot(env.store, lid)).seq
+    page = get(env, lid, "ann", "/players?page_size=200")
+    done = {first["home_team"], first["away_team"]}
+    shown = [p for p in page["items"] if p["team"] in done]
+    other = [p for p in page["items"] if p["team"] not in done]
+    assert shown and all(p["points_state"] == "provisional" and p["points"] is not None for p in shown)
+    assert other and all(p["points_state"] == "not_played" and p["points"] is None for p in other)
+    assert any(p["points"] > 0 for p in shown)
+    snap = core.get_snapshot(env.store, lid)
+    line = snapshot.lines[shown[0]["id"]] if shown[0]["id"] in snapshot.lines else None
+    if line is not None:
+        want = real_week.provisional_points(snap, env.store.load_state(lid, snap), real_clock.week_calendar(env.league.tables[NFL_GAMES], SEASON, 1), snapshot)
+        assert shown[0]["points"] == want[shown[0]["id"]]
+    assert env.store.load_state(lid, snap).seq == before  # reading wrote nothing
+    assert env.store.load_state(lid, snap).week == 1
+
+
+def settle(env, lid, week):
+    when = real_clock.week_calendar(env.source.games(SEASON), SEASON, week).settle_at
+    assert run_timer(env, when)[0] == 0
+    return when
+
+
+def test_after_the_settle_the_week_is_in_the_recap_and_the_next_week_is_open():
+    env, _, lid = real_env()
+    settle(env, lid, 1)
+    assert env.store.get(lid)["current_week"] == 2
+    home = get(env, lid, "ann", "/home")
+    assert home["week"] == 2 and home["real_week"]["week"] == 2 and home["real_week"]["phase"] == "before_kickoff"
+    recap = get(env, lid, "ann", "/recap")
+    assert recap["ok"] and recap["recap"] and recap["recap"]["week"] == 1 and recap["recap"]["scores"]
+    standing = get(env, lid, "ann", "/league")["standings"]
+    assert sum(r["pf"] for r in standing) > 0 and all(isinstance(r["pf"], float) for r in standing)
+    page = get(env, lid, "ann", "/players?page_size=40")
+    assert all(p["points_state"] == "not_played" for p in page["items"])  # the new week has no points yet
+    mine = get(env, lid, "ann", "/lineup")
+    assert any((p or {}).get("last_week") is not None for p in [r["player"] for r in mine["slots"]])
+
+
+def test_claims_are_private_run_after_the_settle_and_say_when():
+    env, _, lid = real_env()
+    env.clock[0] = week_cal(env, 1).first_kickoff - timedelta(days=1)
+    snap = core.get_snapshot(env.store, lid)
+    state = env.store.load_state(lid, snap)
+    owned = state.owner_map()
+    free_pid = next(p for p in snap.pids if p not in owned and snap.players[p].pos == "WR")
+    drop = state.rosters[tid(env, lid, "ann")][-1]
+    out = env.client.post(f"/v1/sim/leagues/{lid}/commands", json={"kind": "claim", "command_id": "claim-0001", "expected_week": 1, "add": free_pid, "drop": drop},
+                          headers=hdr("ann")).json()
+    assert out["ok"], out
+    assert out["claims_run_text"].startswith("Claims run on Wednesday")
+    mine = get(env, lid, "ann", "/players?page_size=5")
+    theirs = get(env, lid, "ben", "/players?page_size=5")
+    assert [c["add"]["id"] for c in mine["queued_claims"]] == [free_pid] and theirs["queued_claims"] == []
+    assert free_pid not in json.dumps(get(env, lid, "ben", "/lineup")["slots"]) and "claim-0001" not in json.dumps(everything(env, lid, "ben"))
+    assert "c1" not in {c.get("id") for c in get(env, lid, "ben", "/players?page_size=5")["queued_claims"]}
+    settle(env, lid, 1)
+    after = env.store.load_state(lid, core.get_snapshot(env.store, lid))
+    assert free_pid in after.rosters[tid(env, lid, "ann")] and drop not in after.rosters[tid(env, lid, "ann")]
+    mine_recap = {w["add"]["id"]: w for w in get(env, lid, "ann", "/recap")["recap"]["waivers"]}
+    assert mine_recap[free_pid]["is_you"] is True and mine_recap[free_pid]["ok"] is True
+    seen_by_ben = {w["add"]["id"]: w for w in get(env, lid, "ben", "/recap")["recap"]["waivers"]}
+    assert seen_by_ben[free_pid]["is_you"] is False  # a won claim is public, and only for its team does it say "you"
+
+
+def test_a_free_pickup_after_the_run_joins_the_roster_and_shows_in_the_view():
+    env, _, lid = real_env()
+    env.clock[0] = week_cal(env, 1).first_kickoff - timedelta(days=1)
+    snap = core.get_snapshot(env.store, lid)
+    state = env.store.load_state(lid, snap)
+    add = next(p for p in snap.pids if p not in state.owner_map() and snap.players[p].pos == "RB")
+    drop = state.rosters[tid(env, lid, "ann")][-1]
+    out = env.client.post(f"/v1/sim/leagues/{lid}/commands", json={"kind": "pickup", "command_id": "pickup-0001", "expected_week": 1, "add": add, "drop": drop},
+                          headers=hdr("ann")).json()
+    assert out["ok"] and out["added"] == add, out
+    page = get(env, lid, "ben", f"/players/{add}")
+    assert page["player"]["owner"]["team_id"] == tid(env, lid, "ann") and page["player"]["headshot_id"] is None
+    assert get(env, lid, "ann", "")["capabilities"]["pickups"] is True
+
+
+def test_a_trade_with_a_player_who_already_played_is_held_and_the_view_still_answers():
+    env, _, lid = real_env(backend=InMemoryLeagueBackend(trades=True))
+    cal = week_cal(env, 1)
+    snap = core.get_snapshot(env.store, lid)
+    state = env.store.load_state(lid, snap)
+    ann, ben = tid(env, lid, "ann"), tid(env, lid, "ben")
+    ordinary = lambda t: [p for p in state.rosters[t] if snap.players[p].pos not in ("K", "DEF") and snap.players[p].nfl_team in cal.kickoffs]
+    gone = min(ordinary(ann), key=lambda p: cal.kickoffs[snap.players[p].nfl_team])
+    back = max(ordinary(ben), key=lambda p: cal.kickoffs[snap.players[p].nfl_team])
+    kick = cal.kickoffs[snap.players[gone].nfl_team]
+    assert kick < cal.kickoffs[snap.players[back].nfl_team]
+    env.clock[0] = kick - timedelta(hours=2)
+    offered = env.client.post(f"/v1/sim/leagues/{lid}/trades/offer", json={"command_id": "offer-0001", "expected_week": 1, "partner": ben, "give": [gone], "get": [back]},
+                              headers=hdr("ann")).json()
+    assert offered["ok"], offered
+    env.clock[0] = kick + timedelta(minutes=30)  # his game has started: the trade is agreed and waits for the settle
+    got = env.client.post(f"/v1/sim/leagues/{lid}/trades/{offered["trade_id"]}/accept", json={"command_id": "accept-0001", "expected_week": 1},
+                          headers=hdr("ben")).json()
+    assert got.get("status") == "held", got
+    team = get(env, lid, "ann", f"/teams/{ann}")
+    assert gone in {p["id"] for p in team["players"]}  # still on his roster until the settle
+    settle(env, lid, 1)
+    after = env.store.load_state(lid, core.get_snapshot(env.store, lid))
+    assert gone in after.rosters[ben] and back in after.rosters[ann]
+    assert get(env, lid, "ann", "/league")["ok"]
+
+
+def test_the_whole_season_ends_with_a_result_and_a_closed_league():
+    env, _, lid = real_env(people=("ann", "ben"))
+    for week in range(1, 18):
+        if env.store.get(lid)["status"] == "complete":
+            break
+        settle(env, lid, week)
+    assert env.store.get(lid)["status"] == "complete"
+    caps = get(env, lid, "ann", "")["capabilities"]
+    assert caps["closed"] is True and caps["real"] is True
+    result = get(env, lid, "ann", "/result")
+    assert result["ok"] and result["result"]
+    for path in ("/home", "/lineup", "/wrapped", "/league", "/recap"):
+        body = get(env, lid, "ann", path)
+        assert body["ok"] is True or body["reason"] == "wrong_phase", (path, body.get("reason"))
+    assert not get(env, lid, "ann", "/league").get("real_week")
+    assert not NO_DASHES.search(json.dumps(result, ensure_ascii=False))

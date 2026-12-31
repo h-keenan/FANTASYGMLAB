@@ -465,5 +465,258 @@ def _next_due(source: Any, season: int, state: GameState, now: datetime) -> date
     return cal.settle_at
 
 
-__all__ = ["ENV_FLAG", "real_enabled", "real_scoring", "unsupported_scoring", "real_league_snapshot", "week_outcomes", "settle_real_week", "open_real_week", "explain", "claims_note", "bye_warnings",
+# ------------------------------------------------------------ the solo screens, for a real league
+#
+# ``league_game_view`` answers the solo game's shapes for one member. In a real league the builders still run on the frozen pool, so what they
+# would show from the simulated model is taken out here, what is real (kickoff, lock, bye, NFL status, points once a game is final) is put in,
+# and AI teams are labelled "AI GM". Everything below is a pure function of what the caller already read: nothing here writes.
+
+POINTS_NOTE = ("There is no live play-by-play. Points appear after games finish, usually a few hours later or the next morning, "
+               "and stay provisional until the week settles.")
+ATTRIBUTION = "Player stats and schedules: nflverse (https://www.nflverse.com/), CC BY 4.0."
+AI_LABEL = "AI GM"
+AI_BLURB = "Runs this team from public numbers: last seasons' production, the standings and real byes."
+NOT_PLAYED, PROVISIONAL, FINAL = "not_played", "provisional", "final"
+SCORE_NUMBERS = ("projection", "next_projection", "ros_mean", "floor", "ceiling", "adp", "role", "projection_note", "projection_week")
+MODEL_NUMBERS = ("you_projection", "opp_projection", "your_projection", "opponent_projection", "projection", "win_prob", "projected_total", "odds", "odds_note",
+                 "power_rank", "strength", "ratio")  # on a team, matchup or arc row: numbers of the simulated model (a real league has none)
+_STATS_CACHE: dict[tuple[int, int], tuple[float, Any]] = {}
+STATS_TTL_SECONDS = 60.0
+
+
+@dataclasses.dataclass(frozen=True)
+class RealCtx:
+    """What one answer needs to know about the NFL week now open: the clock (``cal``), the locks, and the provisional points of finished games."""
+
+    week: int
+    now: datetime
+    cal: real_clock.WeekCalendar | None
+    locks: real_locks.Locks
+    points: Mapping[str, float]  # pid -> provisional points (only players whose game is final and whose stats are loaded)
+    state_text: Mapping[str, Any]
+    phase: str  # the league row's real_phase
+    open: bool  # a week is open (the league is in season)
+
+
+def _stats_snapshot(store: LeagueStore, season: int, week: int, now: datetime) -> WeekSnapshot | None:
+    """The newest stored stats of the week, final or not (an hour-old copy is fine: it is only shown as provisional, never scored or written)."""
+
+    from modules.sim import real_data
+    from modules.sim.league_store import NFL_WEEK_STATS
+
+    hit = _STATS_CACHE.get((season, week))
+    if hit is not None and now.timestamp() - hit[0] < STATS_TTL_SECONDS and hit[2] is store.b:
+        return hit[1]
+    rows, err = store.b.select(NFL_WEEK_STATS, filters={"season": str(season), "week": str(week)}, order="retrieved_at.desc,fingerprint.asc", limit=1)
+    snap = real_data.row_to_snapshot(rows[0]) if rows and not err else None
+    if not err:
+        _STATS_CACHE[(season, week)] = (now.timestamp(), snap, store.b)
+    return snap
+
+
+def provisional_points(snap: GameSnapshot, state: GameState, cal: real_clock.WeekCalendar | None, week: WeekSnapshot | None) -> dict[str, float]:
+    """Points for every player whose NFL game is final and whose team's stats are loaded, under the league's scoring. A player of such a team with no
+    line did not play: 0. Nothing is written anywhere, and the settle reads the stats again for itself."""
+
+    if cal is None or week is None:
+        return {}
+    done = {str(t) for g in cal.games if g.get("status") == "final" for t in (g["home_team"], g["away_team"])} - set(cal.postponed_teams)
+    loaded = {t for t in done if real_clock.team_has_lines(week, t)}
+    scoring = real_scoring(snap.settings)
+    out: dict[str, float] = {}
+    for pid in snap.pids:
+        team = team_of(state, snap, pid)
+        line = week.lines.get(pid)
+        if line is not None and (team in loaded or line.team in loaded):
+            out[pid] = round(float(score_stats(line.stats, scoring, position=snap.players[pid].pos, points_allowed=line.points_allowed).total), 2)
+        elif team in loaded:
+            out[pid] = 0.0
+    return out
+
+
+def week_state(snap: GameSnapshot, state: GameState, league: Mapping[str, Any], cal: real_clock.WeekCalendar | None, now: datetime,
+               claims: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """The open week in plain words: where it is, when claims run and the week settles, and why it is still waiting if it is."""
+
+    W = state.week
+    out: dict[str, Any] = {"week": W, "attribution": ATTRIBUTION, "points_note": POINTS_NOTE, "live_scores": False}
+    if cal is None or cal.first_kickoff is None:
+        return {**out, "phase": "schedule_pending", "text": f"The schedule for week {W} is not loaded yet.", "waiting": [real_clock.explain("no_schedule")]}
+    games = [g for g in cal.games if g not in cal.postponed and g.get("status") != "cancelled"]
+    unfinished = [g for g in games if g.get("status") != "final"]
+    if now < cal.first_kickoff:
+        phase, text = "before_kickoff", f"Week {W} starts on {real_clock.eastern_text(cal.first_kickoff)}. Each player locks when his own game kicks off."
+    elif cal.last_kickoff is not None and (now < cal.last_kickoff or (unfinished and now < cal.last_kickoff + timedelta(hours=4))):
+        phase, text = "games", f"Week {W} games are being played. Points appear after each game is final, not during it."
+    elif cal.settle_at is not None and now < cal.settle_at:
+        phase, text = "waiting_for_settle", f"All of week {W}'s games are over. Points are provisional until it settles on {real_clock.eastern_text(cal.settle_at)}."
+    else:
+        phase, text = "settling", f"Week {W} is settling. It closes as soon as every game and every stat line is in."
+    waiting: list[str] = []
+    reason = str(league.get("real_phase") or "")
+    if reason.startswith("waiting:") and cal.settle_at is not None and now >= cal.settle_at:
+        waiting.append(real_clock.explain(reason.split(":", 1)[1] if ":" in reason else reason).replace("A game is not final yet (", "A game is not final yet, so the week waits (") if reason != "waiting:" else "")
+        waiting = [w for w in waiting if w]
+    return {**out, "phase": phase, "text": text, "first_kickoff_at": iso(cal.first_kickoff), "last_kickoff_at": iso(cal.last_kickoff) if cal.last_kickoff else None,
+            "settles_at": iso(cal.settle_at) if cal.settle_at else None, "waiting": waiting, **{k: v for k, v in (claims or {}).items() if k.startswith("claims_run")},
+            "free_pickups": bool((claims or {}).get("free_pickups")), "byes": list(cal.byes)}
+
+
+def context(store: LeagueStore, league: Mapping[str, Any], snap: GameSnapshot, state: GameState, tid: str, now: datetime) -> RealCtx:
+    """Everything one member's real-league answers read, in three reads of the league database (the week's games, today's teams for the member's own
+    players, and the stored stats). A read that fails leaves its part out: the answer is then "not known yet", never a guess."""
+
+    W = max(state.week, 1)
+    live = state.status in ("in_season", "playoffs")
+    season = int(league["real_season"])
+    cal = None
+    try:
+        rows = real_locks.week_rows(store, season, W) if live else []
+        cal = real_clock.week_calendar(rows, season, W) if rows else None
+        locks = real_locks.load(store, league, W, now, state=state, pids=list(state.rosters.get(tid, ()))) if live else real_locks.Locks(W, frozenset(), {})
+    except SimStoreError:
+        locks = real_locks.Locks(W, frozenset(), {})
+    try:
+        stats = _stats_snapshot(store, season, W, now) if live and cal is not None else None
+    except SimStoreError:
+        stats = None
+    points = provisional_points(snap, state, cal, stats) if live else {}
+    claims = claims_note(store, league, state) if live else {}
+    return RealCtx(W, now, cal, locks, points, week_state(snap, state, league, cal, now, claims) if live else {}, str(league.get("real_phase") or ""), live)
+
+
+def _is_player(d: Mapping[str, Any], snap: GameSnapshot) -> bool:
+    return d.get("kind") == "player" and d.get("id") in snap.players and "pos" in d and "name" in d
+
+
+def _nfl_status(state: GameState, pid: str) -> str:
+    if state.real_teams.get(pid) == "":
+        return "Cut"
+    return {"Out": "Out", "Doubtful": "Doubtful", "Reserve": "Injured reserve"}.get(state.real_out.get(pid, ""), "Active")
+
+
+def mark_player(row: dict[str, Any], snap: GameSnapshot, state: GameState, ctx: RealCtx) -> None:
+    """Take the simulated numbers off one player row and put his real week on it."""
+
+    for key in SCORE_NUMBERS:
+        row.pop(key, None)
+    for key in ("grade", "grade_range", "grade_uncertain", "attributes"):
+        row.pop(key, None)
+    row["headshot_id"] = None  # initials and our own helmets only: no photo of a player from another provider
+    pid = row["id"]
+    row["nfl_status"] = _nfl_status(state, pid)
+    if not ctx.open:
+        return
+    row["kickoff_at"] = ctx.locks.kickoff_of(snap, pid)
+    row["locked"] = ctx.locks.player_locked(snap, pid)
+    team = team_of(state, snap, pid)
+    row["bye"] = bool(ctx.cal is not None and team in ctx.cal.byes)
+    row["points_state"] = PROVISIONAL if pid in ctx.points else NOT_PLAYED
+    row["points"] = ctx.points.get(pid)
+
+
+def _label_teams(node: Any, ai: Callable[[str], bool]) -> None:
+    """Every team row under the names this member may see, with AI teams labelled "AI GM" (no invented manager names or personalities)."""
+
+    if isinstance(node, dict):
+        tid = node.get("team_id")
+        if isinstance(tid, str) and ("persona" in node or "persona_id" in node or "owner" in node and isinstance(node["owner"], str)):
+            robot = ai(tid)
+            if isinstance(node.get("owner"), str):
+                node["owner"] = AI_LABEL if robot else "Manager"
+            if "persona" in node:
+                node["persona"] = {"id": "ai_gm" if robot else "manager", "label": AI_LABEL if robot else "Manager", "blurb": AI_BLURB if robot else ""}
+            if "persona_id" in node:
+                node["persona_id"] = "ai_gm" if robot else "manager"
+            node["ai"] = robot
+        for v in node.values():
+            _label_teams(v, ai)
+    elif isinstance(node, list):
+        for v in node:
+            _label_teams(v, ai)
+
+
+def _walk(node: Any, snap: GameSnapshot, state: GameState, ctx: RealCtx) -> None:
+    if isinstance(node, dict):
+        if _is_player(node, snap):
+            mark_player(node, snap, state, ctx)
+        for k in MODEL_NUMBERS:
+            if k in node:
+                node[k] = None
+        for v in node.values():
+            _walk(v, snap, state, ctx)
+    elif isinstance(node, list):
+        for v in node:
+            _walk(v, snap, state, ctx)
+
+
+def real_capabilities(caps: Mapping[str, Any], state: GameState) -> dict[str, Any]:
+    """What a screen reads to know this is a real league: no projections or grades, no live scores, people-only trades, no chat or AI trades, the NFL calendar."""
+
+    out = dict(caps)
+    out.update({"kind": "league", "real": True, "calendar": "nfl", "projections": False, "grades": False, "live_scores": False, "ai_trades": False,
+                "chat": None, "week_hours": None, "next_game_at": None, "commands_close_at": None, "closed": state.status not in ("in_season", "playoffs"),
+                "lineup_locks": "player", "pickups": switch_on(state, "free_pickups"), "attribution": ATTRIBUTION, "ai_label": AI_LABEL})
+    return out
+
+
+def decorate(out: dict[str, Any], *, kind: str, seen: Any, ctx: RealCtx) -> dict[str, Any]:
+    """A copy of one solo-shaped answer for a real league (``kind`` is the route: home, lineup, players, player, team, league, rosters, recap, result,
+    wrapped, game). The input is never changed: answers are shared between requests."""
+
+    import copy
+
+    from modules.sim import game_view as gv
+
+    snap, state = seen.snap, seen.state
+    body = copy.deepcopy(out)
+    seats = state.seats
+
+    def ai(t: str) -> bool:
+        return (seats.get(t) or {}).get("mode") != "human"
+
+    _walk(body, snap, state, ctx)
+    _label_teams(body, ai)
+    if kind == "game" and isinstance(body.get("capabilities"), dict) and ctx.open:
+        body["capabilities"]["real_week"] = dict(ctx.state_text)  # the week banner reads the week from the capabilities it already has
+    if kind == "game" and isinstance(body.get("game"), dict):
+        body["game"]["seed"] = None
+        if isinstance(body["game"].get("rules"), dict):
+            body["game"]["rules"] = {**body["game"]["rules"], "eligible": False, "pending": [], "scheduled": []}
+    if kind == "home" and isinstance(body.get("matchup"), dict) and ctx.open:
+        m = body["matchup"]
+        opp = (m.get("opponent") or {}).get("team_id")
+        if opp and opp in seen.raw.lineups and not m.get("bye"):
+            ev = Evaluator(snap, seen.raw)
+            owners = seen.raw.owner_map()
+            theirs = seen.raw.lineups[opp]
+            for i, row in enumerate(m.get("rows") or []):
+                pid = theirs[i][1] if i < len(theirs) and theirs[i][0] == row.get("slot") else None
+                shown = bool(pid) and pid in snap.players and ctx.locks.player_locked(snap, pid)
+                row["opp"] = None
+                row["opp_hidden"] = bool(pid) and not shown
+                if shown:
+                    row["opp"] = gv.player_row(snap, seen.raw, ev, pid, owners, week=ctx.week)
+                    _walk(row["opp"], snap, state, ctx)
+    if kind == "team" and ctx.open and isinstance(body.get("team"), dict):
+        other = body["team"].get("team_id")
+        if other != seen.tid and other in seen.raw.lineups:
+            ev = Evaluator(snap, seen.raw)
+            owners = seen.raw.owner_map()
+            rows = []
+            for slot, pid in seen.raw.lineups[other]:
+                shown = bool(pid) and pid in snap.players and ctx.locks.player_locked(snap, pid)
+                row = gv.player_row(snap, seen.raw, ev, pid, owners, week=ctx.week) if shown else None
+                if row is not None:
+                    _walk(row, snap, state, ctx)
+                rows.append({"slot": slot, "player": row, "hidden": bool(pid) and not shown})
+            body["lineup"] = rows
+    if ctx.open:
+        body["real_week"] = dict(ctx.state_text)
+        body["bye_warnings"] = bye_warnings(snap, state, seen.tid) if kind in ("home", "lineup") else body.get("bye_warnings")
+    body["attribution"] = ATTRIBUTION
+    return body
+
+
+__all__ = ["ENV_FLAG", "RealCtx", "context", "decorate", "week_state", "provisional_points", "real_enabled", "real_scoring", "unsupported_scoring", "real_league_snapshot", "week_outcomes", "settle_real_week", "open_real_week", "explain", "claims_note", "bye_warnings",
            "run_real_tick", "RealWeekNotReady", "PLAYED", "BYE", "NO_LINE", "CANCELLED", "POSTPONED"]
