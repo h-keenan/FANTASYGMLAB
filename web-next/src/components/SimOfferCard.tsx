@@ -103,7 +103,7 @@ export function SimOfferCard({
       <div className="flex items-center gap-3">
         <SimTeamLink teamId={item.from.team_id} name={item.from.name} size="card" hideName />
         <span className="flex min-w-0 flex-1 flex-col leading-tight">
-          <span className="flex flex-wrap items-center gap-1.5">
+          <span className="flex flex-wrap items-center gap-2">
             <span className="break-words text-title-sm font-extrabold">{item.from.name}</span>
             {item.from.is_ai ? <Tag label={TRADES_AI_TAG} /> : null}
             {item.kind === "counter" ? <Tag label="Counter offer" tone="accent" /> : null}
