@@ -1390,7 +1390,10 @@ Events (existing funnel path, `feature_use` `sim_game`): `daily_started` and `da
 never copied). Members only, read only, nothing is played or written; a league on real NFL players or a Gauntlet pool answers `reason: "not_available"`
 on every one of them. `GET /game` carries `capabilities` (`kind: "league"`; `can_advance`, `can_undo`, `can_skip`, `can_revert` and `can_auto_manage`
 are false), and the clients open the solo screens from those flags. Two more say what is on: `can_recap` (a played week's recap can be read on demand,
-a solo game is handed it by Advance) and `can_review` (the season in review and Wrapped open when the league is complete).
+a solo game is handed it by Advance) and `can_review` (the season in review and Wrapped open when the league is complete). A private league's `capabilities.in_trade`
+lists your own players who are in a trade two people agreed that has not gone through: `cut`, a claim or pickup that drops one of them, and a trade offer that gives one
+away are refused with `player_in_trade`, and the screens leave the Cut button out. In a private league `game.trade_deadline_week` (and `can_trade`) follow the commissioner's
+deadline rule, read from the league row, the last regular week when there is none.
 
 The event log's recap is the one the engine wrote for the snapshot's own seat, so every other seat's is derived at read time (`modules/sim/league_recaps.py`).
 Nothing the log stores, and nothing about how it replays, changes: leagues already running get all of it.

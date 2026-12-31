@@ -51,10 +51,15 @@ export interface SimMoveInput {
   changeSlot?: string | null;
   lineupLocked?: boolean;
   canCut?: boolean;
+  /** A private league: he is in a trade both sides agreed to that has not gone through, so the server refuses to drop or trade him. */
+  inTrade?: boolean;
   /** Put on / take off the trade block; omit when blocks are off or he is not tradable. */
   block?: { on: boolean } | null;
   profile?: boolean;
 }
+
+/** Why a player in an agreed trade has no Cut: the server answers a drop of him with `player_in_trade` and this same sentence. */
+export const SIM_IN_TRADE_NOTE = "He is in a trade that was already agreed, so he cannot be dropped or traded until it goes through.";
 
 function surname(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -93,7 +98,7 @@ export function simMoveSpecs(input: SimMoveInput): SimMoveSpec[] {
   if (first) first.primary = true;
   if (input.block) out.push({ kind: "block", label: input.block.on ? "Off the block" : "Block" });
   if (input.profile) out.push({ kind: "profile", label: "Profile" });
-  if (input.canCut && !kickedOff) out.push({ kind: "cut", label: "Cut", danger: true, confirm: `Cut ${surname(player.name)}?` });
+  if (input.canCut && !kickedOff && !input.inTrade) out.push({ kind: "cut", label: "Cut", danger: true, confirm: `Cut ${surname(player.name)}?` });
   return out;
 }
 
@@ -103,6 +108,7 @@ export function simMoveSpecs(input: SimMoveInput): SimMoveSpec[] {
 export function simMoveNotes(input: SimMoveInput): string[] {
   const notes: string[] = [];
   if ((input.player as RealPlayerWeek).locked === true) notes.push("His game has started, so he cannot be moved, dropped or traded until the week settles.");
+  if (input.inTrade) notes.push(SIM_IN_TRADE_NOTE);
   if (!input.reserve) return notes;
   for (const action of simReserveActions(input.player, input.reserve)) {
     if (action.check.ok) continue;

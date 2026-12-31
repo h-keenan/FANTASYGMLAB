@@ -51,7 +51,7 @@ from modules.sim.game_eval import USER_PARAMS, Evaluator
 from modules.sim.game_state import Emitter, GameState
 from modules.sim.game_store import GameConflict
 from modules.sim.game_types import SINGLETON_POSITIONS, GameError, GameSnapshot
-from modules.sim.league_store import CHANGES, EVENT_PAGE, GONE, TRADES, LeagueStore, iso, parse_time
+from modules.sim.league_store import CHANGES, EPOCH, EVENT_PAGE, GONE, TRADES, LeagueStore, iso, parse_time
 from modules.sim.lobby import reply
 from modules.sim.store import CONFLICT, SimStoreError
 from modules.sim.types import is_pick_id
@@ -628,8 +628,11 @@ def settle(ctx: Ctx, now: datetime, *, apply: bool) -> None:
     for row in live:
         status = row["status"]
         if status == APPLYING:
-            _heal(ctx, row, state, now)
-        elif status == OPEN:
+            row = _heal(ctx, row, state, now)
+            if row is None:
+                continue
+            status = row["status"]  # a claim the timer lost is a waiting trade again, and due now
+        if status == OPEN:
             bad = invalid_reason(ctx, row, state, expiry=True)
             if bad:
                 _close(ctx, row, OPEN, bad[0], bad[1], now)
@@ -653,11 +656,40 @@ def settle(ctx: Ctx, now: datetime, *, apply: bool) -> None:
                     apply_row(ctx, row, from_status=REVIEW, how=how, now=now, actor_tid=None, actor_user=None)
 
 
-def _heal(ctx: Ctx, row: dict[str, Any], state: GameState, now: datetime) -> None:
+def _heal(ctx: Ctx, row: dict[str, Any], state: GameState, now: datetime) -> dict[str, Any] | None:
+    """Finish or give back a claim that nobody is working on. Returns the row as it is now when it is a waiting trade again (so the caller can
+    release it), else None.
+
+    A request's claim (an accept or an approval) is given back after a short while. The timer's claim is given back only when it is certain no
+    timer owns it: the league's lease is free and is held here while the row changes, and the claim is older than a lease. That is a timer that lost
+    the race for the week, or died: the week was written without this trade, and left alone it would be applied by the next week's timer, a full week
+    after the screens said it would go through. It is made due now (its review time is this moment), so the same pass that gives it back releases it
+    through the ordinary path: the commissioner can still veto it first, and it is checked against the log as it is."""
+
     if applied_in_log(ctx, row):
         _finish(ctx, row, str(row.get("applying_how") or ("auto" if row.get("applying_from") == REVIEW else "none")), state, now, None)
-    elif row.get("applying_by") == "request" and row.get("applying_at") and now - parse_time(row["applying_at"]) > timedelta(seconds=STALE_CLAIM_SECONDS):
-        _set(ctx.leagues, str(row["id"]), {"status": APPLYING}, {"status": row.get("applying_from") or OPEN, "applying_at": None, "applying_by": None})
+        return None
+    claimed_at = parse_time(row["applying_at"]) if row.get("applying_at") else None
+    if claimed_at is None:
+        return None
+    back = {"status": row.get("applying_from") or OPEN, "applying_at": None, "applying_by": None}
+    if row.get("applying_by") == "request":
+        if now - claimed_at > timedelta(seconds=STALE_CLAIM_SECONDS):
+            _set(ctx.leagues, str(row["id"]), {"status": APPLYING}, back)
+        return None
+    if row.get("applying_by") != "tick" or row.get("applying_from") != REVIEW or now - claimed_at <= timedelta(seconds=2 * core.LEASE_SECONDS):
+        return None
+    held = str(ctx.league.get("locked_until") or EPOCH)
+    mine = now + timedelta(seconds=core.LEASE_SECONDS)
+    if parse_time(held) > now or not ctx.leagues.renew_lease(ctx.lid, held, mine):  # a timer holds the league, or took it first: it is theirs
+        return None
+    added_back = max(0, clock.pause_used(ctx.league) - int(row.get("pause_used_at_accept") or 0))  # so review_due holds from this moment
+    try:
+        if not _set(ctx.leagues, str(row["id"]), {"status": APPLYING, "applying_by": "tick"}, {**back, "review_until": iso(now - timedelta(seconds=added_back))}):
+            return None
+    finally:
+        ctx.leagues.renew_lease(ctx.lid, iso(mine), parse_time(held))
+    return row_of(ctx.leagues, ctx.lid, str(row["id"]))
 
 
 def review_release(ctx: Ctx, row: Mapping[str, Any], now: datetime) -> str | None:
