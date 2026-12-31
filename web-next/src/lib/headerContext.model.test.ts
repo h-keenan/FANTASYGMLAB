@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { HEADER_SPORTS, headerContextFor, identitySublineFor, showSportSwitcher, sportHasLens, staticChipsFor, type HeaderContext, type HeaderSportEntry } from "./headerContext.model";
+import { HEADER_SPORTS, headerContextFor, identitySublineFor, leagueInSport, showSportSwitcher, simInSport, sportHasLens, sportRowFor, staticChipsFor, type HeaderContext, type HeaderSportEntry } from "./headerContext.model";
 
 const fixture: HeaderSportEntry = {
   id: "fixture",
@@ -21,9 +21,10 @@ describe("headerContext.model", () => {
     expect(headerContextFor("/dashboard/L1", "curling").sport).toBe("football");
   });
 
-  it("football: subline stays 'Dynasty lens', no chips, no switcher", () => {
+  it("football: subline is the lens (and the team count when known), no chips, no switcher", () => {
     const ctx = headerContextFor("/dashboard/L1");
-    expect(identitySublineFor(ctx, "Dynasty")).toBe("Dynasty lens");
+    expect(identitySublineFor(ctx, "Dynasty")).toBe("Dynasty");
+    expect(identitySublineFor(ctx, "Dynasty", 12)).toBe("Dynasty, 12 teams");
     expect(staticChipsFor(ctx)).toEqual([]);
     expect(sportHasLens(ctx)).toBe(true);
     expect(showSportSwitcher()).toBe(false);
@@ -40,7 +41,7 @@ describe("headerContext.model", () => {
     HEADER_SPORTS.push(fixture);
     try {
       expect(showSportSwitcher()).toBe(true);
-      expect(identitySublineFor(headerContextFor("/dashboard/L1"), "Dynasty")).toBe("Football · Dynasty lens");
+      expect(identitySublineFor(headerContextFor("/dashboard/L1"), "Dynasty")).toBe("Football, Dynasty");
       const ctx = headerContextFor("/dashboard/L1", "fixture");
       expect(identitySublineFor(ctx, "Dynasty")).toBeNull();
       expect(sportHasLens(ctx)).toBe(false);
@@ -49,6 +50,24 @@ describe("headerContext.model", () => {
       HEADER_SPORTS.pop();
     }
     expect(showSportSwitcher()).toBe(false);
+  });
+
+  it("the sport row exists only with more than one sport, and marks the chosen one (an unknown choice is football)", () => {
+    expect(sportRowFor("football")).toBeNull();
+    HEADER_SPORTS.push(fixture);
+    try {
+      expect(sportRowFor("fixture")).toEqual([{ id: "football", label: "Football", active: false }, { id: "fixture", label: "Fixture", active: true }]);
+      expect(sportRowFor("curling")?.find((o) => o.active)?.id).toBe("football");
+      expect(sportRowFor(null)?.find((o) => o.active)?.id).toBe("football");
+      // A league saved before sports existed is football; Fantasy Sim belongs to football only.
+      expect(leagueInSport(null, "football")).toBe(true);
+      expect(leagueInSport("fixture", "football")).toBe(false);
+      expect(leagueInSport("fixture", "fixture")).toBe(true);
+      expect(simInSport("football")).toBe(true);
+      expect(simInSport("fixture")).toBe(false);
+    } finally {
+      HEADER_SPORTS.pop();
+    }
   });
 
   it("web and mobile copies are byte-identical", () => {

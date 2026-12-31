@@ -58,7 +58,9 @@ test('where the footer is drawn', () => {
   assert.equal(footerEnabled({ ...base, simOwnsChrome: true }), false);
   assert.equal(footerEnabled({ ...base, hideChrome: true }), false);
   assert.equal(footerEnabled({ ...base, windowWidth: FOOTER_MAX_WIDTH }), false);
-  for (const r of ['Onboarding', 'GmGame', 'Paywall', 'TrialLapsed', 'Login']) assert.equal(footerRouteAllowed(r), false, r);
+  for (const r of ['Onboarding', 'Paywall', 'TrialLapsed', 'Login']) assert.equal(footerRouteAllowed(r), false, r);
+  // The Fantasy Sim home has the Sim bar; an open solo game turns the footer off itself (simOwnsChrome).
+  assert.equal(footerRouteAllowed('GmGame'), true);
   assert.equal(footerEnabled({ ...base, routeName: undefined }), false);
   assert.equal(footerEnabled({ ...base, leagueKnown: false }), false); // the last league is still being read: no bar, so the no-league tabs never flash
   // No league (a new account, or the last one removed): the bar still shows, with the website's four tabs (footerTabs(false)); it is not
@@ -69,13 +71,14 @@ test('where the footer is drawn', () => {
   assert.equal(footerEnabled({ ...base, routeName: 'Onboarding' }), false);
 });
 
-test('outside a league the bar is the website\'s four tabs, same labels and icons, going to the app\'s matching pages', () => {
+test('outside a league the bar is "All your leagues": Your leagues, News, More, going to the app\'s matching pages', () => {
   const tabs = footerTabs(false);
   // web-next/src/lib/shellNav.ts shellTabs, no league
-  assert.deepEqual(tabs.map((t) => [t.key, t.label, t.glyph]), [['home', 'Your leagues', 'home'], ['sim', 'Fantasy Sim', 'fantasySim'], ['news', 'News', 'news'], ['more', 'More', 'more']]);
-  assert.deepEqual([footerOutsideTarget('home'), footerOutsideTarget('sim'), footerOutsideTarget('news')], [{ name: 'Home' }, { name: 'GmGame' }, { name: 'News' }]);
+  assert.deepEqual(tabs.map((t) => [t.key, t.label, t.glyph]), [['home', 'Your leagues', 'home'], ['news', 'News', 'news'], ['more', 'More', 'more']]);
+  assert.deepEqual([footerOutsideTarget('home'), footerOutsideTarget('news')], [{ name: 'Home' }, { name: 'News' }]);
   assert.equal(footerOutsideTarget('more'), null);
-  assert.deepEqual([footerActiveTab('Home', false), footerActiveTab('News', false), footerActiveTab('GmGame', false), footerActiveTab('More', false), footerActiveTab('FirstLeagueGuide', false)], ['home', 'news', 'sim', 'more', 'more']);
+  assert.equal(footerOutsideTarget('sim'), null);
+  assert.deepEqual([footerActiveTab('Home', false), footerActiveTab('News', false), footerActiveTab('More', false), footerActiveTab('FirstLeagueGuide', false)], ['home', 'news', 'more', 'more']);
 });
 
 test('a page the table does not list keeps the tab it was opened from lit; the table and the More section stay as they are', () => {

@@ -5,7 +5,7 @@ import { useIsFocused } from '@react-navigation/native';
 import HeaderActions from './HeaderActions';
 import EvaluationLensHeaderButton, { LENS_LABELS } from './EvaluationLensHeaderButton';
 import GmStanceHeaderButton from './GmStanceHeaderButton';
-import { LeagueSwitcher } from './LeagueSwitcherHeaderButton';
+import PlaceSwitcherSheet from './PlaceSwitcherSheet';
 import { useGmStance } from '../context/GmStanceContext';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { TEAM_STANCE_OPTIONS } from '../lib/api';
@@ -74,7 +74,7 @@ export default function LeagueHeaderMenu({
   return (
     <>
       <HeaderActions leagueId={leagueId} leagueName={leagueName} />
-      <LeagueSwitcher leagueId={leagueId} leagueName={leagueName} controlled={{ open: panel === 'switch', onClose: close }} />
+      <PlaceSwitcherSheet open={panel === 'switch'} onClose={close} place={{ kind: 'league', leagueId, leagueName }} />
       <EvaluationLensHeaderButton leagueId={leagueId} sport={sport} controlled={{ open: panel === 'lens', onClose: close }} />
       {hideStance ? null : <GmStanceHeaderButton leagueId={leagueId} controlled={{ open: panel === 'stance', onClose: close }} />}
     </>

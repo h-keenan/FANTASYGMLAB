@@ -88,6 +88,9 @@ export const IDENTICAL = [
   "prospectProfile.ts",
   "appHeader.ts",
   "headerContext.model.ts",
+  "headerPlace.ts",
+  "placeSwitcher.ts",
+  "simSignals.ts",
   "leagueCrest.ts",
   "simHomeView.ts",
   "simAnalytics.ts",
@@ -349,6 +352,8 @@ export const MIRRORED = [
 export const DIVERGED = [
   // Platform glue that is meant to differ (storage, SDKs, env, gestures).
   "analytics.ts",
+  "placeRoutes.ts", // route <-> Place translation (web: paths and queries; app: route names and params); the model both read is headerPlace.ts
+  "useSwitcherSources.ts", // platform hook over the shared placeSwitcher reads (web: next api; app: react-native api import)
   "favoriteTeam.ts", // platform binding of the same local-only helper (web: localStorage; app: AsyncStorage, async)
   "userStorage.ts", // platform binding of accountScope.ts (web: sync localStorage + sessionStorage; app: AsyncStorage)
   "useOverlay.ts", // platform hook over the shared overlayStack (web: useId + runtime; mobile: Modal registration)
