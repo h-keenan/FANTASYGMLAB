@@ -5,7 +5,8 @@ log gives the same room and the same digest however late or by whom the events w
 
 Events (written by modules/sim/live_draft.py, folded here; ``draft_pick`` and ``draft_complete`` are the engine's own events):
 
-* ``draft_open``    {seconds, start_at, order, ai_pause}      the room exists, state ``scheduled``; ``order`` is round one's team ids, first pick first
+* ``draft_open``    {seconds, start_at, order, ai_pause, finish_by?}  the room exists, state ``scheduled``; ``order`` is round one's team ids, first
+  pick first; ``finish_by`` (real leagues: the first kickoff) is a moment no clock and no pause runs past, however often the draft was paused
 * ``draft_config``  {seconds?, start_at?}                    the commissioner changed the clock or the start time (scheduled only)
 * ``draft_order``   {order}                                  the commissioner set the order (scheduled only)
 * ``draft_go``      {at}                                     the draft starts: pick 1 goes on the clock
@@ -58,11 +59,27 @@ def span(room: Mapping[str, Any], state: Any, tid: str) -> int:
     return int(room["seconds"])
 
 
+def _set_due(room: dict[str, Any], due: int) -> None:
+    """The moment the pick on the clock runs out: never past ``finish_by`` (and never before the pick began)."""
+
+    stop = room.get("finish_by")
+    room["due"] = int(due) if stop is None else max(min(int(due), int(stop)), int(room["from"] or 0))
+
+
+def pause_ends(room: Mapping[str, Any]) -> int:
+    """When a pause ends by itself: ``PAUSE_CAP_S`` after it began, or at ``finish_by`` when that comes first."""
+
+    ends, stop = int(room["paused_at"]) + PAUSE_CAP_S, room.get("finish_by")
+    return ends if stop is None else max(min(ends, int(stop)), int(room["paused_at"]))
+
+
 def _start_clock(state: Any, snap: Any, at: int) -> None:
     room = state.room
     tid = on_clock(state, snap)
     room["from"] = int(at)
-    room["due"] = int(at) + span(room, state, tid) if tid is not None else None
+    room["due"] = None
+    if tid is not None:
+        _set_due(room, int(at) + span(room, state, tid))
     room["left"] = None
 
 
@@ -70,6 +87,8 @@ def on_open(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
     state.room = {"state": "scheduled", "seconds": int(p["seconds"]), "start_at": int(p["start_at"]), "order": [str(t) for t in p["order"]],
                   "ai_pause": int(p.get("ai_pause", AI_PAUSE)), "from": None, "due": None, "left": None, "extra_n": -1, "paused_at": None,
                   "missed": {}, "auto": {}, "meta": []}
+    if p.get("finish_by") is not None:
+        state.room["finish_by"] = int(p["finish_by"])
 
 
 def on_config(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
@@ -123,7 +142,7 @@ def on_pause(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
 def on_resume(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
     room = state.room
     at = int(p["at"])
-    room["due"] = at + int(room["left"] or 0)
+    _set_due(room, at + int(room["left"] or 0))
     room["left"], room["state"], room["paused_at"] = None, "live", None
 
 
@@ -133,7 +152,7 @@ def on_extra(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
     if room["state"] == "paused":
         room["left"] = int(room["left"] or 0) + add
     elif room["due"] is not None:
-        room["due"] = int(room["due"]) + add
+        _set_due(room, int(room["due"]) + add)
     room["extra_n"] = int(state.pick_index)
 
 
@@ -157,6 +176,7 @@ def on_undo(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
         room["auto"].pop(tid, None)
     room["left"] = span(room, state, tid)
     room["extra_n"] = -1
+    room["undo_seq"] = int(state.seq)  # a page that last read at or before this must take the whole pick list again
 
 
 def on_auto(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
@@ -170,7 +190,7 @@ def on_auto(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
         room["auto"].pop(tid, None)
         room["missed"].pop(tid, None)
         if room["state"] == "live" and room["due"] is not None and on_clock(state, snap) == tid:
-            room["due"] = max(int(room["due"]), int(room["from"]) + int(room["seconds"]))
+            _set_due(room, max(int(room["due"]), int(room["from"]) + int(room["seconds"])))
 
 
 def on_complete(state: Any) -> None:

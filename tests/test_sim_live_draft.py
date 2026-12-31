@@ -270,6 +270,55 @@ def test_pause_keeps_the_remaining_time_and_undo_works_only_while_paused_and_tim
     assert all("—" not in l and "–" not in l for l in lines)
 
 
+def test_a_real_leagues_draft_ends_at_the_first_kickoff_whatever_was_paused_undone_or_added(monkeypatch):
+    kick = GO + timedelta(minutes=30)
+    monkeypatch.setattr(live_draft, "first_kickoff", lambda store, league: kick)
+    env, lid, users = draft_league()
+    kick_s = int(kick.timestamp())
+    at(env, GO + timedelta(seconds=20))
+    first, _ = on_clock_user(env, lid, users)
+    assert post(env, first, lid, "pick", command_id="pick-one-00001", pid=best_fit(env, lid, first))["ok"]
+    assert post(env, "host", lid, "pause")["ok"]
+    at(env, kick - timedelta(seconds=10))  # paused until just before the game: still paused, and a resume cannot run the clock past it
+    assert get(env, "host", lid, "/poll")["state"] == "paused"
+    assert post(env, "host", lid, "undo")["ok"] and post(env, "host", lid, "resume")["ok"]
+    assert post(env, "host", lid, "add-time", seconds=60)["ok"]
+    assert get(env, "host", lid, "/poll")["clock"]["ends_at"] == kick_s
+    assert post(env, "host", lid, "pause")["ok"]
+    at(env, kick + timedelta(minutes=5))  # the game is on: every pick that was left is already made, none by a person who saw the score
+    late = post(env, first, lid, "pick", command_id="pick-late-00001", pid=best_fit_any(env, lid))
+    assert late["reason"] == "draft_over"
+    state = state_of(env, lid)
+    assert state.status != "drafting" and len(state.picks) == draft_room.total_picks(core.get_snapshot(env.store, lid))
+    assert all(e["payload"]["at"] <= kick_s for e in events_of(env, lid) if e["type"] == "draft_pick")
+    assert replayed(env, lid).digest() == state.digest()
+
+
+def test_a_page_that_missed_an_undo_gets_the_whole_pick_list_again():
+    env, lid, users = draft_league()
+    at(env, GO + timedelta(seconds=20))
+    first, _ = on_clock_user(env, lid, users)
+    one = best_fit(env, lid, first)
+    assert post(env, first, lid, "pick", command_id="pick-one-00001", pid=one)["ok"]
+    seen = get(env, "host", lid, "/poll")
+    assert post(env, "host", lid, "pause")["ok"] and post(env, "host", lid, "undo")["ok"] and post(env, "host", lid, "resume")["ok"]
+    two = next(p["id"] for p in get(env, first, lid)["best"]["items"] if p["fits"] and p["id"] != one)
+    assert post(env, first, lid, "pick", command_id="pick-two-00001", pid=two)["ok"]
+    after = get(env, "host", lid, "/poll", since=seen["seq"], have=1)
+    assert after["picks_from"] == 0 and len(after["picks"]) == 1 and after["picks_made"] == 1
+    same = get(env, "host", lid, "/poll", since=after["seq"], have=1)
+    assert same["changed"] is False
+    at(env, GO + timedelta(seconds=30))
+    second, _ = on_clock_user(env, lid, users)
+    assert post(env, second, lid, "pick", command_id="pick-thr-00001", pid=best_fit(env, lid, second))["ok"]
+    more = get(env, "host", lid, "/poll", since=after["seq"], have=1)
+    assert more["picks_from"] == 1 and len(more["picks"]) == 1
+
+
+def best_fit_any(env, lid):
+    return next(iter(core.get_snapshot(env.store, lid).players))
+
+
 def test_a_person_who_misses_two_picks_in_a_row_goes_on_autopick_until_they_come_back():
     env, lid, users = draft_league(people=2, teams=12)
     away = "u1"

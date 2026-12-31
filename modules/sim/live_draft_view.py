@@ -89,7 +89,8 @@ def _head(state: GameState, snap: GameSnapshot, now: datetime) -> dict[str, Any]
 
 def poll(store: LeagueStore, league_id: str, user_id: str, since: Any, now: datetime, have: Any = None) -> dict[str, Any]:
     """The light read: three reads when nothing changed (the league, the caller's seat, the log's tail). ``since`` is the ``seq`` the page last had;
-    ``have`` (optional) is how many picks it holds, so only the new ones come back."""
+    ``have`` (optional) is how many picks it holds, so only the new ones come back. ``picks_from`` is where the returned picks start: 0 replaces the
+    whole list, which is what a page gets after a pick it already had was taken back."""
 
     league, me, miss = live.gate(store, league_id, user_id)
     if miss:
@@ -106,10 +107,22 @@ def poll(store: LeagueStore, league_id: str, user_id: str, since: Any, now: date
     out = reply(**_head(state, snap, now), changed=not _same(since, state.seq))
     if out["changed"]:
         start = max(0, int(have)) if isinstance(have, int) and not isinstance(have, bool) else 0
+        if not _after(since, state.room.get("undo_seq")):  # a pick was taken back since that read: the same count can hold another player
+            start = 0
+        out["picks_from"] = start
         out["picks"] = [_pick_row(snap, p) for p in state.picks[start:]]
         out["my_queue"] = _my_queue(snap, state, me)
         out["you"] = {"team_id": str(me["tid"]) if me.get("tid") else None, "auto": bool(state.room["auto"].get(str(me.get("tid") or "")))}
     return out
+
+
+def _after(since: Any, undo_seq: Any) -> bool:
+    if undo_seq is None:
+        return True
+    try:
+        return int(since) > int(undo_seq)
+    except (TypeError, ValueError):
+        return False
 
 
 def _same(since: Any, seq: int) -> bool:

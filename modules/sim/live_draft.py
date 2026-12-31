@@ -215,9 +215,10 @@ def catch_up(em: Emitter, snap: GameSnapshot, league: Mapping[str, Any], now_s: 
                 return False
             em.emit(0, "engine", "draft_go", at=int(room["start_at"]))
         elif room["state"] == "paused":
-            if now_s < room["paused_at"] + room_rules.PAUSE_CAP_S:
+            ends = room_rules.pause_ends(room)
+            if now_s < ends:
                 return False
-            em.emit(0, "engine", "draft_resume", at=int(room["paused_at"] + room_rules.PAUSE_CAP_S))
+            em.emit(0, "engine", "draft_resume", at=ends)
         elif room["state"] == "live":
             due = room["due"]
             if due is None or now_s < due:
@@ -321,7 +322,9 @@ def open_room(store: LeagueStore, league: Mapping[str, Any], now: datetime, pool
     em = Emitter(state, snap)
     for i, m in enumerate(members):
         em.emit(0, "engine", "seat_join", tid=str(i + 1))
-    em.emit(0, "engine", "draft_open", seconds=cfg["seconds"], start_at=draft_config.epoch(cfg["start_at"]), ai_pause=room_rules.AI_PAUSE,
+    kickoff = first_kickoff(store, league)  # a real league: the draft is over when the season's first game starts, whatever was paused or added
+    stop = {} if kickoff is None else {"finish_by": epoch(kickoff)}
+    em.emit(0, "engine", "draft_open", **stop, seconds=cfg["seconds"], start_at=draft_config.epoch(cfg["start_at"]), ai_pause=room_rules.AI_PAUSE,
             order=initial_order(league, len(members), len(snap.tids)))
     for i, m in enumerate(members):
         store.set_member(lid, str(m["user_id"]), {"tid": str(i + 1)})
