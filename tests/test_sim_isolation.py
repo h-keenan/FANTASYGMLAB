@@ -37,6 +37,7 @@ FILE_EXTRA_THIRD_PARTY = {
     "game_api.py": {"fastapi", "pydantic"},
     "league_api.py": {"fastapi"},
     "daily_api.py": {"fastapi"},
+    "real_league_api.py": {"fastapi"},
     "backend.py": {"requests"},
 }
 FILE_REAL_MODULES = {
@@ -56,6 +57,9 @@ EXTERNAL_IMPORTERS = {
     # the real NFL week tests drive the league clock, worker and the 2025 replay against the in-memory store (no network, no real data)
     "tests/real_week_support.py": {
         "modules.sim.inputs", "modules.sim.inputs.PlayerPool", "modules.sim.league_core", "modules.sim.league_store", "modules.sim.league_store.EPOCH", "modules.sim.league_store.InMemoryLeagueBackend", "modules.sim.league_store.LeagueStore", "modules.sim.league_store.iso", "modules.sim.real_clock", "modules.sim.real_data", "modules.sim.real_data.FileSource",
+    },
+    "tests/test_real_league_create.py": {
+        "modules.sim.age_check", "modules.sim.api", "modules.sim.friend_commissioner", "modules.sim.friend_rules", "modules.sim.friend_settings", "modules.sim.game_types", "modules.sim.game_types.GameSettings", "modules.sim.game_types.TEAM_COUNTS", "modules.sim.league_chat", "modules.sim.league_core", "modules.sim.league_store", "modules.sim.league_store.CHAT_BLOCKS", "modules.sim.league_store.InMemoryLeagueBackend", "modules.sim.league_store.LeagueStore", "modules.sim.league_store.NFL_ROSTERS", "modules.sim.league_worker", "modules.sim.lobby", "modules.sim.real_clock", "modules.sim.real_data", "modules.sim.real_league", "modules.sim.real_week", "modules.sim.store", "modules.sim.store.InMemoryBackend",
     },
     "tests/test_real_clock.py": {
         "modules.sim.real_clock", "modules.sim.real_data", "modules.sim.real_data.FileSource",
