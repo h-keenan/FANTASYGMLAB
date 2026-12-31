@@ -62,8 +62,8 @@ export default function RecapCard({ model, extras, testID = 'recap-card' }: { mo
   return (
     <AccentCard accent={colors.accent} compact>
       <View testID={testID} style={styles.stack}>
-        <View style={styles.head}>
-          <AppText style={styles.kicker}>{model.kicker}</AppText>
+        {model.kicker || model.badge ? <View style={styles.head}>
+          {model.kicker ? <AppText style={styles.kicker}>{model.kicker}</AppText> : <View />}
           {model.badge && simGradeIndex(model.badge) >= 0 ? (
             <LetterGrade grade={{ grade: model.badge as SimGradeLetter }} size="sm" />
           ) : model.badge ? (
@@ -71,7 +71,7 @@ export default function RecapCard({ model, extras, testID = 'recap-card' }: { mo
               <AppText style={styles.badgeText}>{model.badge}</AppText>
             </View>
           ) : null}
-        </View>
+        </View> : null}
         <View style={styles.stack}>
           {model.rows.map((row) => (
             <Row key={row.key} row={row} extra={extras?.[row.key]} />

@@ -73,10 +73,10 @@ export function RecapCard({ model, extras, testId = "recap-card" }: { model: Rec
   const id = useId();
   return (
     <AccentCard accent="var(--color-accent)" as="section" compact data-testid={testId}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-caption font-extrabold " style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      {model.kicker || model.badge ? <div className="flex items-center justify-between gap-2">
+        {model.kicker ? <span className="text-caption font-extrabold " style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
           {model.kicker}
-        </span>
+        </span> : <span />}
         {model.badge && simGradeIndex(model.badge) >= 0 ? (
           <span data-testid="recap-card-badge"><LetterGrade grade={{ grade: model.badge as SimGradeLetter }} size="sm" /></span>
         ) : model.badge ? (
@@ -88,7 +88,7 @@ export function RecapCard({ model, extras, testId = "recap-card" }: { model: Rec
             {model.badge}
           </span>
         ) : null}
-      </div>
+      </div> : null}
       <div className="flex flex-col gap-2">
         {model.rows.map((row) => (
           <Row key={row.key} row={row} extra={extras?.[row.key]} />
