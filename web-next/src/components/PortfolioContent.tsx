@@ -519,7 +519,6 @@ export function PortfolioContent({
   windowSize = Number.MAX_SAFE_INTEGER,
   archivedLeagues = [],
   onArchiveChange,
-  savedLeagueCount,
   refreshStrip,
   onRetryIndex,
 }: {
@@ -528,9 +527,6 @@ export function PortfolioContent({
   /** The "could not refresh, Retry" strip (RefreshFailedStrip) shown above data that stayed on screen after a failed refresh. */
   refreshStrip?: React.ReactNode;
   data: PortfolioResponse;
-  /** How many leagues the account has saved, when the page knows. 0 means a Free account with nothing to upgrade yet:
-   * it gets the start choices, not the Pro box (the server sends that upsell to every Free account). */
-  savedLeagueCount?: number;
   /** Saved-league order (progressive loading); defaults to data.leagues' own order. */
   order?: string[];
   /** Saved leagues whose row hasn't arrived yet — rendered as skeleton cards in place. */
@@ -641,11 +637,7 @@ export function PortfolioContent({
       <main className="page-shell">
         {refreshStrip}
         <PageTitle page="Your leagues" />
-        <div id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
-          <PortfolioFreeStanding noLeagues={savedLeagueCount === 0} />
-        </div>
-        {/* No league yet: the start choices above are the next step, not Pro. */}
-        {savedLeagueCount === 0 ? null : (
+        <PortfolioFreeStanding>
           <PremiumUpsellCard
             bare
             kicker="Portfolio"
@@ -653,7 +645,7 @@ export function PortfolioContent({
             fallbackTitle="See every league at a glance"
             fallbackBody="Portfolio is a Pro feature. Free accounts keep one saved league, so there's nothing to aggregate yet. Upgrade to Pro to save every league you're in and see your record, rank, and top need or opportunity across all of them in one place."
           />
-        )}
+        </PortfolioFreeStanding>
       </main>
     );
   }
