@@ -222,3 +222,42 @@ describe("where it shows", () => {
     assert.equal(meNeedsName(null), false);
   });
 });
+
+describe("one press, one action", () => {
+  it("a second tap while the first is still being looked at does nothing", async () => {
+    let answer: (needed: boolean) => void = () => undefined;
+    let ran = 0;
+    const gate = createGate({ needsUsername: () => new Promise((r) => (answer = r)), ask: async () => true });
+    const first = gate(() => ++ran, "Save and join");
+    assert.deepEqual(await gate(() => ++ran, "Save and join"), { ran: false });
+    answer(false);
+    assert.equal((await first).ran, true);
+    assert.equal(ran, 1);
+    const next = gate(() => ++ran, "Save and join");
+    answer(false);
+    await next;
+    assert.equal(ran, 2);
+  });
+
+  it("closing the popup frees the button for the next tap", async () => {
+    let ran = 0;
+    let save = false;
+    const gate = createGate({ needsUsername: async () => true, ask: async () => save });
+    assert.equal((await gate(() => ++ran, "Save and join")).ran, false);
+    save = true;
+    assert.equal((await gate(() => ++ran, "Save and join")).ran, true);
+    assert.equal(ran, 1);
+  });
+
+  it("a slow username service never holds the action up", async () => {
+    let ran = 0;
+    const gate = createGate({ needsUsername: () => new Promise(() => undefined), ask: async () => false }, 5);
+    assert.equal((await gate(() => ++ran, "Save and join")).ran, true);
+    assert.equal(ran, 1);
+  });
+
+  it("too many checks leave the Save button usable", () => {
+    const view = viewFromCheck("MapleRidge", { ok: false, reason: "rate_limited" });
+    assert.equal(canSave("MapleRidge", view), true);
+  });
+});

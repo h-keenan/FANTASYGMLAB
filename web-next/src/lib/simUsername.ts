@@ -109,11 +109,11 @@ export function localView(text: string): CheckView {
 
 /** How the server's answer to a check reads. A missing answer (service down) is "unavailable": it never blocks anything. */
 export function viewFromCheck(text: string, answer: UsernameCheck | null | undefined): CheckView {
-  if (!answer || answer.reason === "unavailable") return { kind: "unavailable", message: "", suggestions: [] };
+  // Too many checks never stops a person from saving: saving has its own limit and the server judges the name again.
+  if (!answer || answer.reason === "unavailable" || answer.reason === "rate_limited") return { kind: "unavailable", message: "", suggestions: [] };
   if (answer.available) return { kind: "free", message: freeText(answer.username || text), suggestions: [] };
   const suggestions = (answer.suggestions ?? []).slice(0, 3);
   if (answer.reason === "taken") return { kind: "taken", message: answer.message || "That name is taken.", suggestions };
-  if (answer.reason === "rate_limited") return { kind: "waiting", message: answer.message || "Too many tries. Wait a minute and try again.", suggestions: [] };
   return { kind: "invalid", message: answer.message || "That name can't be used. Please pick another.", suggestions: [] };
 }
 
@@ -168,27 +168,43 @@ export type GateDeps = {
 
 export type GateResult<T> = { ran: boolean; value?: T };
 
+/** How long a tap waits for the username service before the action just goes ahead. */
+export const GATE_SLOW_MS = 2500;
+
+function neededInTime(deps: GateDeps, slowMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), slowMs);
+    const answer = (needed: boolean) => {
+      clearTimeout(timer);
+      resolve(needed);
+    };
+    deps.needsUsername().then(answer, () => answer(false));
+  });
+}
+
 /**
  * The one gate for multiplayer and social actions: `requireUsername(action, buttonLabel)`. Runs the action at once when no name is needed;
  * otherwise opens the popup and, once a username is saved, runs the action exactly once without another tap. Closing the popup cancels the
- * action quietly (`ran: false`). If the username service fails, the action goes ahead.
+ * action quietly (`ran: false`). If the username service fails or is slow, the action goes ahead. A second tap while the first is still being
+ * looked at does nothing, so one press never joins or creates twice.
  */
-export function createGate(deps: GateDeps) {
+export function createGate(deps: GateDeps, slowMs: number = GATE_SLOW_MS) {
+  let deciding = false;
   return async function requireUsername<T>(action: () => T | Promise<T>, buttonLabel: string): Promise<GateResult<T>> {
-    let needed = false;
+    if (deciding) return { ran: false };
+    deciding = true;
     try {
-      needed = await deps.needsUsername();
-    } catch {
-      needed = false;
-    }
-    if (needed) {
-      let saved = false;
-      try {
-        saved = await deps.ask(buttonLabel);
-      } catch {
-        saved = true; // the popup could not open: never block the action
+      if (await neededInTime(deps, slowMs)) {
+        let saved = false;
+        try {
+          saved = await deps.ask(buttonLabel);
+        } catch {
+          saved = true; // the popup could not open: never block the action
+        }
+        if (!saved) return { ran: false };
       }
-      if (!saved) return { ran: false };
+    } finally {
+      deciding = false;
     }
     return { ran: true, value: await action() };
   };

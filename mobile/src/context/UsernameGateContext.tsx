@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, type ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { useAuth } from './AuthContext';
 import { UsernamePopup } from '../components/UsernamePopup';
 import { api } from '../lib/api';
 import { createGate, createUsernameSession, type GateResult } from '../lib/simUsername';
@@ -34,6 +35,9 @@ export function UsernameGateProvider({ children }: { children: ReactNode }) {
     };
     return { take, session, gate: createGate({ needsUsername: () => session.needs(), ask }) };
   });
+  // Another person on this device is asked on their own account, never judged by the last one.
+  const userId = useAuth().session?.user?.id ?? null;
+  useEffect(() => core.session.reset(), [core, userId]);
   const done = (saved: boolean) => {
     if (saved) core.session.saved();
     const resolve = core.take();

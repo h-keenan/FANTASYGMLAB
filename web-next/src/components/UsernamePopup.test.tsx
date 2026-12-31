@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UsernameGateProvider, useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session: { user: { id: "u1" } } }) }));
 vi.mock("@/lib/api", () => ({
   api: {
     getMyUsername: vi.fn(),
