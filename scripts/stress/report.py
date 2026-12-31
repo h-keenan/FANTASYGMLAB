@@ -44,6 +44,7 @@ def render(title: str, meter: Meter, infra: Infra, *, seconds: float, people: in
     L.append("- store calls by kind: " + ", ".join(f"{k} {v}" for k, v in top_calls))
     L.append(f"- fake store process: cpu {fk.get('cpu_s', '?')} s of {seconds:.0f} s wall (if near the wall time the harness store, not the product, is the limit); bytes sent by table (MB): {fk.get('bytes_out_mb')}")
     L.append("- as the app saw it, per process: store call p50/p95/p99 ms " + " | ".join(str(s.get("store_ms")) for s in apps) + "; event loop lateness p50/p95/p99/max ms " + " | ".join(str(s.get("loop_lag_ms")) for s in apps))
+    L.append("- thread limiter per process (max threads in use of 40, max waiting, mean waiting): " + " | ".join(str(s.get("thread_limiter")) for s in apps))
     L.append("- processes: " + "; ".join(f"#{s['idx']} pid {s['pid']} rss now {s['rss_now']} MB, peak {s['rss_mb_peak']} MB, cpu {s['cpu_s']} s" for s in apps))
     if infra.passes:
         L.append("- timer passes: " + "; ".join(f"{p.get('wall_s')} s" + (" KILLED at 300 s" if p.get("killed_by_timeout") else "") + (f" (errors {len(p['errors'])})" if p.get("errors") else "") for p in infra.passes[-12:])

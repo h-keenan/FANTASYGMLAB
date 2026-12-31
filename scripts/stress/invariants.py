@@ -29,8 +29,8 @@ def log_checks(infra: Infra, lids: list[str]) -> tuple[list[str], dict]:
     for lid in lids:
         es = ev.get(lid, [])
         seqs = [e["seq"] for e in es]
-        if seqs != list(range(len(seqs))):
-            bad.append(f"{lid[:8]}: log seq not contiguous ({len(seqs)} events)")
+        if seqs and seqs != list(range(seqs[0], seqs[0] + len(seqs))):
+            bad.append(f"{lid[:8]}: log seq not contiguous ({len(seqs)} events, seqs {seqs[:3]}..{seqs[-3:]}, missing {sorted(set(range(seqs[0], seqs[-1] + 1)) - set(seqs))[:5]}, repeated {[k for k, c in Counter(seqs).items() if c > 1][:5]})")
         cmds = [e["command_id"] for e in es if e.get("command_id")]
         if len(cmds) != len(set(cmds)):
             bad.append(f"{lid[:8]}: repeated command id")

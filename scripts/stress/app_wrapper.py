@@ -58,7 +58,8 @@ def shifted_now():
 
 
 STORE_MS: list = []  # how long each store call took as the app saw it
-LAG: list = []  # how late the event loop ran a 100 ms tick
+LAG: list = []
+LIM: list = []  # (threads in use, requests waiting for a thread) of the 40-thread limiter, every 100 ms  # how late the event loop ran a 100 ms tick
 
 
 async def _lag_probe():
@@ -67,6 +68,12 @@ async def _lag_probe():
         t = time.perf_counter()
         await asyncio.sleep(0.1)
         LAG.append(round((time.perf_counter() - t - 0.1) * 1000, 1))
+        try:
+            import anyio.to_thread
+            st = anyio.to_thread.current_default_thread_limiter().statistics()
+            LIM.append((st.borrowed_tokens, st.tasks_waiting))
+        except Exception:  # noqa: BLE001
+            pass
 
 
 CALLS: contextvars.ContextVar = contextvars.ContextVar("stress_calls", default=None)
@@ -144,7 +151,7 @@ def stats():
     sm, lg = sorted(STORE_MS), sorted(LAG)
     q = lambda xs, f: xs[min(len(xs) - 1, int(f * len(xs)))] if xs else 0  # noqa: E731
     return JSONResponse({"pid": os.getpid(), "rss_mb_peak": round(rss, 1), "routes": out,
-                         "store_ms": [q(sm, .5), q(sm, .95), q(sm, .99)], "loop_lag_ms": [q(lg, .5), q(lg, .95), q(lg, .99), lg[-1] if lg else 0]})
+                         "store_ms": [q(sm, .5), q(sm, .95), q(sm, .99)], "thread_limiter": [max([x[0] for x in LIM] or [0]), max([x[1] for x in LIM] or [0]), round(sum(x[1] for x in LIM) / max(len(LIM), 1), 1)], "loop_lag_ms": [q(lg, .5), q(lg, .95), q(lg, .99), lg[-1] if lg else 0]})
 
 
 @app.post("/__stress/reset")
@@ -153,6 +160,7 @@ def reset():
         REC.clear()
     STORE_MS.clear()
     LAG.clear()
+    LIM.clear()
     return {"ok": True}
 
 
