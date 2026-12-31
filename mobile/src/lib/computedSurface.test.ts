@@ -172,6 +172,9 @@ describe("GM plan, portfolio, roundup", () => {
     expect(quietReasonLine("Nothing today.", true)).toBe("Nothing today.");
     expect(quietReasonLine("Nothing today.", false)).toBeNull();
     expect(quietReasonLine("  ", true)).toBeNull();
+    // An older server sent its reason code here: never drawn as a sentence.
+    expect(quietReasonLine("empty_roster", true)).toBeNull();
+    expect(quietReasonLine("no_sleeper_username_linked", true)).toBeNull();
   });
   it("formats the roster-value rank and total value", () => {
     expect(rosterValueRankLabel(3, false)).toBe("Roster value #3");

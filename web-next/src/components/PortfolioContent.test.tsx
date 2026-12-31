@@ -592,6 +592,17 @@ describe("PortfolioContent league archive", () => {
     expect(api.archiveSavedLeague).not.toHaveBeenCalled();
   });
 
+  it("an imported league's row has the same archive menu and leaves the list when archived", async () => {
+    const imported = { league_id: "espn:42654852:2026", league_name: "FFLR", reason: "espn_not_supported" };
+    render(<PortfolioContent data={{ ...TWO, failed_leagues: [imported] }} />);
+    fireEvent.click(screen.getByRole("button", { name: /League options for FFLR/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Archive league" }));
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(api.archiveSavedLeague).toHaveBeenCalledWith("espn:42654852:2026"));
+    await waitFor(() => expect(screen.queryByRole("link", { name: /FFLR/ })).not.toBeInTheDocument());
+    expect(screen.getByText("Archived (1)")).toBeInTheDocument();
+  });
+
   it("archiving removes the card at once, shows the Undo toast and files it under Archived (1)", async () => {
     render(<PortfolioContent data={TWO} />);
     await archiveFirst();

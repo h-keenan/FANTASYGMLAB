@@ -82,7 +82,7 @@ import { PageTitle } from "@/components/PageTitle";
 import { MultiTeamTradeContent, TradeModeToggle, type TradeMode } from "@/components/MultiTeamTradeContent";
 import { TradeValueBar } from "@/components/TradeValueBar";
 import { dealSizeFor, valueDirectionLabel } from "@/lib/tradeValueBands.generated";
-import { isEspnLeagueId } from "@/lib/leaguePlatform";
+import { importedPlatformLabel, isEspnLeagueId } from "@/lib/leaguePlatform";
 import { useLatestGate } from "@/lib/useLatestGate";
 import type { MultiTransfer } from "@/lib/multiTeamTrade";
 
@@ -615,7 +615,7 @@ export function TradeAnalyzerContent({
   /** Tells the page who is in the trade, so a re-read also asks for held players ranked below the top window. */
   onHeldPlayerIds?: (ids: string[]) => void;
 }) {
-  const reasonMessage = myRoster.reason ? tradeAnalyzerReasonMessage(myRoster.reason) : null;
+  const reasonMessage = myRoster.reason ? tradeAnalyzerReasonMessage(myRoster.reason, importedPlatformLabel(leagueId)) : null;
   const myRosterId = String((myRoster.roster?.roster_id as string | number | undefined) ?? "");
   const myRosterIds = useMemo(() => {
     const players = Array.isArray(myRoster.roster?.players) ? (myRoster.roster!.players as unknown[]) : [];
@@ -915,7 +915,7 @@ export function TradeAnalyzerContent({
       } else {
         const wall = limitWallForReason(result.reason, { info: result.limit, isGuest });
         if (wall) setLimitWall(wall);
-        else setAnalyzeError(analyzeFailureMessage(result.reason));
+        else setAnalyzeError(analyzeFailureMessage(result.reason, importedPlatformLabel(leagueId)));
       }
     } catch (err) {
       if (isCurrent()) setAnalyzeError(toUserErrorMessage(err, "Could not analyze this trade."));

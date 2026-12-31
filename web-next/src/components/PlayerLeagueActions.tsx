@@ -9,6 +9,7 @@ import { leagueActionLayout, type LeagueActionKey } from "@/lib/playerHeroView";
 import { trackFeatureUse } from "@/lib/analytics";
 import { gamePlanTileHref } from "@/lib/gamePlanPresentation";
 import { canBuildOffer, offerBuilderHref } from "@/lib/tradeOffer";
+import { leaguePageAvailable } from "@/lib/leaguePlatform";
 import {
   playerLeagueStatus,
   playerLeagueStatusLabel,
@@ -198,7 +199,8 @@ export function PlayerLeagueActions({
   const ready = loadedFor === key;
   const shortcuts = ready ? tradeShortcutsFor(playerId, ownership) : { canAddToTrade: false, canFindTrades: false };
 
-  const showBuildOffer = ready && !hideAddToTrade && canBuildOffer(playerId, ownership);
+  // Offers and trade ideas need routes an imported league's platform cannot answer: not offered, so no button lands on a "Not available" page.
+  const showBuildOffer = ready && !hideAddToTrade && canBuildOffer(playerId, ownership) && leaguePageAvailable("trade-offer", leagueId);
 
   const leagueStatus = ready ? playerLeagueStatus(playerId, ownership, teamNames) : null;
 
@@ -206,7 +208,7 @@ export function PlayerLeagueActions({
   const available: LeagueActionKey[] = [
     ...(showBuildOffer ? (["build_offer"] as const) : []),
     ...(shortcuts.canAddToTrade && !hideAddToTrade ? (["add_to_trade"] as const) : []),
-    ...(ready && shortcuts.canFindTrades ? (["find_trades"] as const) : []),
+    ...(ready && shortcuts.canFindTrades && leaguePageAvailable("trade-finder", leagueId) ? (["find_trades"] as const) : []),
     ...(showWatch ? (["watch"] as const) : []),
   ];
   const { primary, secondary } = leagueActionLayout(available);

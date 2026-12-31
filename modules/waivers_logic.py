@@ -99,7 +99,10 @@ def _build_waiver_free_agent_pool_cached(
         valued, score_column=score_field
     )
 
-    rosters = sleeper.get_rosters(league_id)
+    # A roster read that failed raises a retryable ProviderError (never cached) instead of reading as "nobody is rostered",
+    # which would list every rostered player as a free agent for the whole league for the cache window. A league that
+    # really has empty rosters still answers [] and works.
+    rosters = sleeper.get_rosters_checked(league_id)
     roster_player_map = {
         str(roster.get("roster_id")): tuple(
             str(pid) for pid in (roster.get("players") or []) if pid is not None

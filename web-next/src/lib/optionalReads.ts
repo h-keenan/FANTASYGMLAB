@@ -3,6 +3,8 @@
  * silent. `readOptional` keeps the fallback AND says it failed, so the page can show the shared RefreshFailedStrip with Retry
  * (lib/loadState.ts) instead of quietly dropping a module.
  */
+import { leagueServes } from "./leaguePlatform";
+
 export type OptionalRead<T> = { value: T; failed: boolean };
 
 export async function readOptional<T>(read: () => Promise<T>, fallback: T): Promise<OptionalRead<T>> {
@@ -11,6 +13,15 @@ export async function readOptional<T>(read: () => Promise<T>, fallback: T): Prom
   } catch {
     return { value: fallback, failed: true };
   }
+}
+
+/**
+ * `readOptional` for a read the league's platform may not serve (lib/leaguePlatform.ts leagueServes): when it does not, the
+ * read is not made and is not "failed" either, so no strip offers a Try again that cannot work.
+ */
+export async function readOptionalIfServed<T>(leagueId: string, route: string, read: () => Promise<T>, fallback: T): Promise<OptionalRead<T>> {
+  if (!leagueServes(leagueId, route)) return { value: fallback, failed: false };
+  return readOptional(read, fallback);
 }
 
 /** Plain-words strip text naming what did not load, e.g. "Draft picks and rosters did not load." */

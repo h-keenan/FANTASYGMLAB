@@ -3,6 +3,7 @@ import { EXPORT_DATA_LABEL } from '../lib/pageCopy';
 import { withSimLeaguesSetting } from '../lib/simAlerts';
 import Constants from 'expo-constants';
 import { getLastLeague } from '../lib/lastLeague';
+import { firstLeagueFor } from '../lib/leaguePlatform';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import { useNotice } from '../components/NoticeToast';
@@ -519,22 +520,23 @@ export default function MoreScreen({ navigation, route }: Props) {
 
   // The league a league-scoped row opens for: the one being viewed, else the last one used, else the first saved one; none at all leads to Add league.
   const promptNoLeague = useNoLeaguePrompt();
-  const leagueForRow = async (what: string) => {
+  // Imported leagues are skipped for a screen their platform cannot open (lib/leaguePlatform.ts firstLeagueFor).
+  const leagueForRow = async (what: string, screen: string) => {
     const open = currentLeagueContext() ?? (await getLastLeague().catch(() => null));
-    const first = savedLeagues[0];
-    const league = open ?? (first ? { leagueId: first.league_id, leagueName: first.league_name || 'League' } : null);
-    if (!league) promptNoLeague(what);
+    const saved = savedLeagues.map((league) => ({ leagueId: league.league_id, leagueName: league.league_name || 'League' }));
+    const league = firstLeagueFor(screen, [open, ...saved]);
+    if (!league) promptNoLeague(what, saved.length > 0 || Boolean(open));
     return league;
   };
   const onOpenTeamStance = async () => {
-    const league = await leagueForRow('GM Plan');
+    const league = await leagueForRow('GM Plan', 'GmPlan');
     if (league) navigation.navigate('GmPlan', { ...league, initialTab: 'overview' });
   };
 
   // League-scoped entry point (Guess the Player leaderboard)
   // resolve the league the user last opened, same as the GM Plan row above.
   const onOpenLeagueScreen = async (screen: 'GuessThePlayerLeaderboard', what: string) => {
-    const league = await leagueForRow(what);
+    const league = await leagueForRow(what, screen);
     if (league) navigation.navigate(screen, league);
   };
 

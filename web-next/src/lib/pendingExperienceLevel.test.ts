@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { flushPendingExperienceLevel, parsePendingExperienceLevel } from "./pendingExperienceLevel";
+import { flushPendingExperienceLevel, parsePendingExperienceLevel, saveSetupExperienceLevel } from "./pendingExperienceLevel";
 
 function deps(over: Partial<Parameters<typeof flushPendingExperienceLevel>[0]> & { pending?: unknown } = {}) {
   const { pending, ...rest } = over;
@@ -43,6 +43,12 @@ describe("flushPendingExperienceLevel", () => {
     expect(d.clear).not.toHaveBeenCalled();
   });
 
+  it("treats a save that answers ok:false as failed and keeps the pending value", async () => {
+    const d = deps({ save: vi.fn(async () => ({ ok: false })) });
+    expect(await flushPendingExperienceLevel(d)).toEqual({ status: "failed" });
+    expect(d.clear).not.toHaveBeenCalled();
+  });
+
   it("treats an unreadable store as nothing pending", async () => {
     const d = deps({ read: vi.fn(() => { throw new Error("denied"); }) });
     expect(await flushPendingExperienceLevel(d)).toEqual({ status: "none" });
@@ -53,5 +59,33 @@ describe("parsePendingExperienceLevel", () => {
   it("accepts only the three levels", () => {
     expect(parsePendingExperienceLevel("new_to_fantasy")).toBe("new_to_fantasy");
     expect(parsePendingExperienceLevel("x")).toBeNull();
+  });
+});
+
+describe("saveSetupExperienceLevel", () => {
+  const make = (save: () => Promise<unknown>) => {
+    const kept: string[] = [];
+    let forgotten = 0;
+    return { kept, forgotten: () => forgotten, deps: { save, keep: (l: string) => void kept.push(l), forget: () => void (forgotten += 1) } };
+  };
+
+  it("clears anything kept after a save that worked", async () => {
+    const t = make(async () => ({ ok: true }));
+    expect(await saveSetupExperienceLevel("beginner", t.deps as never)).toBe("saved");
+    expect(t.kept).toEqual([]);
+    expect(t.forgotten()).toBe(1);
+  });
+
+  it("keeps the answer when the save is rejected", async () => {
+    const t = make(async () => Promise.reject(new Error("offline")));
+    expect(await saveSetupExperienceLevel("new_to_fantasy", t.deps as never)).toBe("kept");
+    expect(t.kept).toEqual(["new_to_fantasy"]);
+    expect(t.forgotten()).toBe(0);
+  });
+
+  it("keeps the answer when the save answers ok:false", async () => {
+    const t = make(async () => ({ ok: false }));
+    expect(await saveSetupExperienceLevel("new_to_fantasy", t.deps as never)).toBe("kept");
+    expect(t.kept).toEqual(["new_to_fantasy"]);
   });
 });

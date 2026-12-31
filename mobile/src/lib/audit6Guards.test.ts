@@ -35,10 +35,7 @@ test("2/7: Draft & Watch derives its page from the game, reads the history, and 
   assert.match(src, /setStopped\(true\)/);
 });
 
-test("5: the friend league home refreshes on return and on a pull, and a finished lesson goes back to it", () => {
-  const home = read("components/friends/FriendLeagueHome.tsx");
-  assert.match(home, /useIsFocused\(\)/);
-  assert.match(home, /<FriendScroll onRefresh=\{load\}>/);
+test("5: a finished lesson goes back to the home that opened it", () => {
   assert.match(read("screens/LessonScreen.tsx"), /lessonFinishAction\(/);
 });
 

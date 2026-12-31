@@ -30,7 +30,7 @@ import CollegeFootballInterestPrompt from '../components/CollegeFootballInterest
 import { HeaderBack } from '../components/AppHeader';
 import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import { clearLastLeague } from '../lib/lastLeague';
-import { isEspnLeagueId, leagueRecapAvailable } from '../lib/leaguePlatform';
+import { importedPlatformLabel, isEspnLeagueId, leagueRecapAvailable, leagueServes, notAvailableMessage } from '../lib/leaguePlatform';
 import { isStaleLeagueError } from '../lib/launchRoute';
 import GridBackground from '../components/GridBackground';
 import InsightRow from '../components/InsightRow';
@@ -295,12 +295,13 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const simQuery = useQuery({
     queryKey: queryKeys.seasonSim(leagueId, lens),
     queryFn: () => api.getGamesSeasonSim(leagueId, { lens }),
-    enabled: gates.belowFold,
+    // Reads an imported league's platform cannot answer are skipped, not tried (lib/leaguePlatform.ts leagueServes).
+    enabled: gates.belowFold && leagueServes(leagueId, '/games/season-sim'),
   });
   const guillotineQuery = useQuery({
     queryKey: queryKeys.guillotine(leagueId, lens),
     queryFn: () => api.getLeagueGuillotine(leagueId, { lens }),
-    enabled: gates.belowFold,
+    enabled: gates.belowFold && leagueServes(leagueId, '/guillotine'),
   });
   const guillotine = guillotineQuery.data?.is_guillotine ? guillotineQuery.data : null;
   // The team-strength rings read the needs model's slot ranks (older servers send none: the section hides).
@@ -345,7 +346,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const waiversQuery = useQuery({
     queryKey: queryKeys.waivers(leagueId, lens),
     queryFn: () => api.getLeagueWaivers(leagueId, { lens }),
-    enabled: gates.belowFold,
+    enabled: gates.belowFold && leagueServes(leagueId, '/waivers'),
   });
 
   // The roster-news feed: read once for the News row and its "all alerts" panel.
@@ -561,7 +562,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       >
         <NotReadyState
           reason={notReadyReason}
-          message={todayReasonMessage(notReadyReason) ?? "Couldn't build Today for this league."}
+          message={todayReasonMessage(notReadyReason, importedPlatformLabel(leagueId)) ?? "Couldn't build Today for this league."}
           onRetry={() => void refreshToday()}
         />
         <TodayHero
@@ -635,7 +636,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       openSlots: matchup?.open_slots?.length ?? 0,
       roster: matchup?.my_team?.starters ?? null,
     },
-    waiver: { decision: waiverDecision, bid: waiverBidLine(waiversQuery.data, waiverDecision?.players[0]?.id), verdict: waiverVerdictFor(waiversQuery.data, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiversQuery.data), board: boardTile(waiversQuery.data?.waiver_board), readState: waiversQuery.data ? 'ready' : waiversQuery.isError ? 'unavailable' : 'pending' },
+    waiver: { decision: waiverDecision, bid: waiverBidLine(waiversQuery.data, waiverDecision?.players[0]?.id), verdict: waiverVerdictFor(waiversQuery.data, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiversQuery.data), board: boardTile(waiversQuery.data?.waiver_board), readState: waiversQuery.data ? 'ready' : waiversQuery.isError ? 'unavailable' : 'pending', unavailableReason: leagueServes(leagueId, '/waivers') ? null : notAvailableMessage(leagueId) },
     trade: { idea: deadlinePassed ? null : idea, ideasLoading: tradeIdeasLoading, ideasFailed: tradeIdeasFailed, tradeWindow: dashboardData?.trade_window },
     news: { items: rosterAlerts.items, unavailableReason: rosterAlerts.loading ? 'Reading your news' : rosterAlerts.unavailable, nowMs: Date.now() },
     nextWeek: { currentWeek: dashboardData?.this_week?.week ?? dashboardData?.trade_window?.current_week ?? null, byes: byeEntries(watchItems) },

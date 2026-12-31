@@ -292,6 +292,21 @@ describe("ESPN import in the Connect League flow", () => {
     expect(api.previewEspnLeague).toHaveBeenCalledTimes(1);
   });
 
+  it("a saved login ESPN refuses opens the login form for fresh values, and never says it is connected", async () => {
+    vi.mocked(api.getEspnCredentialStatus).mockResolvedValueOnce({ ok: true, available: true, saved: true });
+    vi.mocked(api.previewEspnLeague).mockResolvedValue({ ok: false, reason: "espn_login_rejected", message: "x", can_connect: true });
+    openEspn();
+    fireEvent.change(screen.getByLabelText(/espn league id/i), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText(/espn login connected/i);
+    fireEvent.click(screen.getByRole("button", { name: /find my espn league/i }));
+    expect(await screen.findByText(/didn't accept your saved login\. Paste fresh values/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("espn_s2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Use a different league" }));
+    expect(screen.getByText("ESPN didn't accept your saved login.")).toBeInTheDocument();
+    expect(screen.queryByText(/espn login connected/i)).toBeNull();
+  });
+
   it("shows a saved ESPN login and removes it", async () => {
     vi.mocked(api.getEspnCredentialStatus).mockResolvedValueOnce({ ok: true, available: true, saved: true });
     vi.mocked(api.deleteEspnCredentials).mockResolvedValue({ ok: true, saved: false });

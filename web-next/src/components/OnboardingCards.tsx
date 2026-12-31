@@ -8,7 +8,7 @@ import { Button, ButtonLink } from "@/components/Button";
 import { GUIDE_CARD_CTA, GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
 import { OnboardingPlans } from "@/components/OnboardingPlans";
 import { ModeChoice } from "@/components/friends/ModeChoice";
-import { useFriendOptions } from "@/components/friends/useFriendOptions";
+import { useFriendLeaguesOn } from "@/components/friends/useFriendLeaguesOn";
 import { MODE_BODY, MODE_TITLE } from "@/lib/friendLeagues";
 import { exampleForTeam } from "@/lib/beginnerLessons";
 import { PhotoCard } from "@/components/ui/PhotoCard";
@@ -106,10 +106,14 @@ export function OnboardingCards({
   const steps = stepsForPath(path);
   const key: OnboardingStepKey = steps[Math.min(step, steps.length - 1)];
   const isLast = step >= steps.length - 1;
-  // Friends leagues: only when the server answers that they are on. Anything else leaves the practice card exactly as it was.
-  const friends = useFriendOptions(key !== "welcome");
-  const friendsOn = friends.status === "ready";
-  const modeCard = key === "practice" && friendsOn;
+  // Friends leagues: only when the Fantasy Sim lobbies answer that they are on (the read the Sim home uses). Anything else (off, slow, failed, signed
+  // out) leaves the practice card exactly as it was. The how to play step keeps what it first showed: an answer that arrives later never swaps the
+  // card under the person (the read starts on the first step, so a normal answer is long in by then).
+  const friends = useFriendLeaguesOn(key !== "welcome");
+  const friendsOn = friends.status === "on";
+  const [modeAtEntry, setModeAtEntry] = useState<{ key: OnboardingStepKey; on: boolean }>({ key, on: friendsOn });
+  if (modeAtEntry.key !== key) setModeAtEntry({ key, on: friendsOn });
+  const modeCard = key === "practice" && (modeAtEntry.key === key ? modeAtEntry.on : friendsOn);
 
   useEffect(() => {
     trackOnboardingStepViewed(key, stepIndexFor(path, key));
@@ -133,8 +137,9 @@ export function OnboardingCards({
     if (key === "level") {
       if (!path) return;
       trackOnboarding("completed", { step: "level", step_index: PRE_LEVEL_STEPS.indexOf("level"), experience: bucketForPath(path) });
-      // Saved through ExperienceLevelContext so the answer applies right away. Best effort: a failed write never blocks.
-      void Promise.resolve(saveExperienceLevel(levelForPath(path))).catch(() => undefined);
+      // Saved through ExperienceLevelContext so the answer applies right away. A failed save never blocks: the choice stays
+      // applied and is kept for this account until it is saved (setup option).
+      void Promise.resolve(saveExperienceLevel(levelForPath(path), { setup: true })).catch(() => undefined);
     }
     if (isLast) {
       finish();

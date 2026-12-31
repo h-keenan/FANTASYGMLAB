@@ -152,6 +152,20 @@ def test_private_espn_league_with_the_login_removed_says_private_league(api):
     assert len(calls) == first
 
 
+def test_player_search_of_a_private_espn_league_needs_the_callers_own_login(api):
+    """Search answers a private imported league only through the caller's own login binding: somebody else's private league
+    (no saved login here) is the same 409 as every other league route, with no players in it."""
+
+    calls: list[dict] = []
+    api.mp.setattr(espn_leagues, "league_factory_provider", lambda: _private_factory(calls))
+    api.mp.setattr(api.svc, "_resolve_espn_login", lambda token: None)
+    for query in ("q=anyone", "ids=9221", "q=anyone&available_only=true"):
+        response = api.client.get(f"/v1/leagues/{ESPN_KEY}/players/search?{query}", headers=_auth())
+        body = response.json()
+        assert response.status_code == 409, query
+        assert body["reason"] == "private_league" and "players" not in body
+
+
 def test_private_espn_league_with_a_rejected_login_says_so(api):
     calls: list[dict] = []
     creds = espn_credentials.normalize("AEB" + "x" * 60 + "%2Fabc", "{12345678-ABCD-4EF0-9876-0123456789AB}")

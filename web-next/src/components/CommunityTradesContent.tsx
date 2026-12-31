@@ -29,6 +29,7 @@ import type { SharedCommunityTrade } from "@/lib/api";
 import { Toggle } from "@/components/Toggle";
 import { AccentCard } from "@/components/AccentCard";
 import { AnonymousTeamPair, NetEdgeBar } from "@/components/TradeOutcomeHeader";
+import { CHANGE_NOT_SAVED } from "@/lib/changeNotSaved";
 
 /**
  * Social/community layer (docs/roadmap.md), coridian_ 2026-10-19: an
@@ -138,7 +139,8 @@ export function CommunityTradesContent({
   reactionEmoji: string[];
   optedOut: boolean;
   onReact: (outcomeId: string, emoji: string, active: boolean) => void;
-  onToggleOptOut: (nextOptedOut: boolean) => void;
+  /** Rejects when the change could not be saved (the switch is then already back); the row says so. */
+  onToggleOptOut: (nextOptedOut: boolean) => void | Promise<unknown>;
   /** Opt-in shared trades; omitted or available=false hides the section. */
   shared?: {
     available: boolean;
@@ -151,6 +153,7 @@ export function CommunityTradesContent({
   };
 }) {
   const [togglingOptOut, setTogglingOptOut] = useState(false);
+  const [optOutNotSaved, setOptOutNotSaved] = useState(false);
 
   const Shell = embedded ? "div" : "main";
   return (
@@ -179,10 +182,18 @@ export function CommunityTradesContent({
             stateLabel={optedOut ? "Off" : "On"}
             onChange={(show) => {
               setTogglingOptOut(true);
-              Promise.resolve(onToggleOptOut(!show)).finally(() => setTogglingOptOut(false));
+              setOptOutNotSaved(false);
+              Promise.resolve(onToggleOptOut(!show))
+                .catch(() => setOptOutNotSaved(true))
+                .finally(() => setTogglingOptOut(false));
             }}
           />
         </div>
+        {optOutNotSaved ? (
+          <p role="status" className="mt-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
+            {CHANGE_NOT_SAVED}
+          </p>
+        ) : null}
         </AccentCard>
       </header>
 

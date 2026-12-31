@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { espnUnavailableLeagueId, importedPlatformLabel, isEspnLeagueId, leagueHomePath, leagueRecapAvailable, notAvailableMessage, rosterNewsAvailable } from "./leaguePlatform";
+import { ESPN_SUPPORTED_SEGMENTS, IMPORTED_LEAGUE_ROUTES, LEAGUE_PAGE_ROUTE, availableLeagueHref, espnUnavailableLeagueId, importedPlatformLabel, leagueServes, leaguePageAvailable, isEspnLeagueId, leagueHomePath, leagueRecapAvailable, notAvailableMessage, rosterNewsAvailable } from "./leaguePlatform";
 
 const ESPN_ID = "espn:42654852:2026";
 const ENCODED = encodeURIComponent(ESPN_ID);
@@ -95,5 +95,25 @@ describe("rosterNewsAvailable", () => {
   it("is false for every imported league and for no league", () => {
     expect(rosterNewsAvailable("123")).toBe(true);
     for (const id of ["espn:1:2026", "yahoo:1:2026", "mfl:1:2026", "fleaflicker:1:2026", "", null]) expect(rosterNewsAvailable(id)).toBe(false);
+  });
+});
+
+describe("the one list of what an imported league serves", () => {
+  it("opens exactly the pages whose route the platform serves", () => {
+    for (const [segment, route] of Object.entries(LEAGUE_PAGE_ROUTE)) {
+      expect(ESPN_SUPPORTED_SEGMENTS.has(segment), segment).toBe(IMPORTED_LEAGUE_ROUTES.includes(route));
+      expect(leaguePageAvailable(segment, ESPN_ID), segment).toBe(leagueServes(ESPN_ID, route));
+      expect(leaguePageAvailable(segment, "1180112345678901234"), segment).toBe(true);
+    }
+    expect(availableLeagueHref(`/trade-offer/${ENCODED}`)).toBeNull();
+    expect(availableLeagueHref(`/dashboard/${ENCODED}`)).not.toBeNull();
+  });
+
+  it("answers every route for Sleeper and only the listed ones for an imported league", () => {
+    expect(leagueServes("123", "/waivers")).toBe(true);
+    for (const id of [ESPN_ID, "yahoo:1:2026", "mfl:1:2026", "fleaflicker:1:2026"]) {
+      for (const route of ["/dashboard", "/players/search", "/players/9221/rank", "/archive", "/restore"]) expect(leagueServes(id, route), `${id} ${route}`).toBe(true);
+      for (const route of ["/waivers", "/idp/values", "/games/season-sim", "/guillotine", "/keepers", "/playoff-odds", "/teams/3/sheet", "/trade-target"]) expect(leagueServes(id, route), `${id} ${route}`).toBe(false);
+    }
   });
 });
