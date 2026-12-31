@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskGrid } from "@/components/ui/DeskColumns";
 import { useCallback, useState } from "react";
 
 import { Button } from "@/components/Button";
@@ -357,20 +358,20 @@ export function SimLeagueCommissioner({ id }: { id: string }) {
     COMMISSIONER_LOAD_ERROR,
     id,
   );
-  if (res.state === "off") return <main className="page-shell"><EmptyState title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} centered /></main>;
-  if (res.state === "loading") return <main className="page-shell page-shell-desk flex flex-col gap-4"><SkeletonCard lines={5} /><SkeletonCard lines={4} /></main>;
-  if (res.state === "error" || !res.data) return <main className="page-shell"><ErrorState compact message={res.error || COMMISSIONER_LOAD_ERROR} onRetry={res.reload} /></main>;
+  if (res.state === "off") return <main className="page-shell page-shell-desk"><EmptyState title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} centered /></main>;
+  if (res.state === "loading") return <main className="page-shell page-shell-desk flex flex-col gap-4"><DeskGrid className="gap-4"><SkeletonCard lines={5} /><SkeletonCard lines={4} /></DeskGrid></main>;
+  if (res.state === "error" || !res.data) return <main className="page-shell page-shell-desk"><ErrorState compact message={res.error || COMMISSIONER_LOAD_ERROR} onRetry={res.reload} /></main>;
   if (leagueScreen(res.data) === "gone") {
-    return <main className="page-shell"><EmptyState title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason || "league_not_found")} centered /></main>;
+    return <main className="page-shell page-shell-desk"><EmptyState title={leagueGoneTitle(res.data.reason)} subtitle={leagueReasonMessage(res.data.reason || "league_not_found")} centered /></main>;
   }
   const friend = res.data.friend ?? null;
   const page = commissionerPage(friend);
   const name = (res.data.league as { name?: string } | undefined)?.name ?? "";
   if (page === "off" || !friend?.commissioner) {
-    return <main className="page-shell"><EmptyState title={COMMISSIONER_NOT_AVAILABLE.title} subtitle={COMMISSIONER_NOT_AVAILABLE.subtitle} centered /></main>;
+    return <main className="page-shell page-shell-desk"><EmptyState title={COMMISSIONER_NOT_AVAILABLE.title} subtitle={COMMISSIONER_NOT_AVAILABLE.subtitle} centered /></main>;
   }
   if (page === "not_you") {
-    return <main className="page-shell"><EmptyState title={COMMISSIONER_NOT_YOU.title} subtitle={COMMISSIONER_NOT_YOU.subtitle} centered /></main>;
+    return <main className="page-shell page-shell-desk"><EmptyState title={COMMISSIONER_NOT_YOU.title} subtitle={COMMISSIONER_NOT_YOU.subtitle} centered /></main>;
   }
   return (
     <main className="page-shell page-shell-desk flex flex-col gap-4">
