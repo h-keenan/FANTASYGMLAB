@@ -31,7 +31,7 @@ def render(title: str, meter: Meter, infra: Infra, *, seconds: float, people: in
     import time as _t
     lg = sorted(GEN["lag"])
     if lg:
-        L.append(f"- load generator loop lateness p50/p95/max: {lg[len(lg) // 2]:.0f}/{lg[int(len(lg) * .95)]:.0f}/{lg[-1]:.0f} ms, cpu {_t.process_time():.0f} s (whole run)")
+        L.append(f"- load generator loop lateness p50/p95/max: {lg[len(lg) // 2]:.0f}/{lg[int(len(lg) * .95)]:.0f}/{lg[-1]:.0f} ms, cpu {_t.process_time():.0f} s in this process, {GEN.get('child_cpu', 0):.0f} s in the shard processes (whole run)")
     from .core import PARTS
     if PARTS["server"]:
         L.append("- where a request's time went (client side, p50/p95 ms): " + ", ".join(f"{k} {pct(v, .5) * 1000:.0f}/{pct(v, .95) * 1000:.0f}" for k, v in PARTS.items()))

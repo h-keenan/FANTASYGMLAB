@@ -122,7 +122,47 @@ async def pick(net: Net, c: Ctx, lid: str, user: str, users: list[str], room: di
         await asyncio.gather(*tasks)
 
 
-async def run(size: int, *, window: int = 330, procs: int = 4, delay_ms: float = 40, kill_server: bool = True, out_dir=None) -> str:
+class _Stub:
+    def __init__(self, ports):
+        self.ports, self.n, self.up = ports, len(ports), [True] * len(ports)
+
+    def port(self, i):
+        return self.ports[i]
+
+
+def _child(ports, group, t_end, q) -> None:
+    """One load-generator process (the people of some leagues). One Python process cannot drive 350+ people: its own event loop becomes the queue."""
+    from .core import PARTS
+
+    async def go():
+        meter = Meter()
+        net = Net(_Stub(ports), meter)
+        c = Ctx()
+        await asyncio.gather(*[person(net, c, m["lid"], u, m["users"], random.Random(hash((m["lid"], u)) & 0xffff), t_end) for m in group for u in m["users"]], return_exceptions=True)
+        await asyncio.sleep(2)
+        await net.http.aclose()
+        return meter, c
+
+    meter, c = asyncio.run(go())
+    q.put(({k: v for k, v in meter.t.items()}, dict(meter.kinds), {k: dict(v) for k, v in meter.by_route_kind.items()}, dict(PARTS),
+           (c.picks_ok, c.dups, dict(c.refused), c.unsent), time.process_time()))
+
+
+def _run_children(infra, leagues, t_end, shards):
+    import multiprocessing as mp
+    ctx = mp.get_context("spawn")
+    q = ctx.Queue()
+    groups = [leagues[i::shards] for i in range(shards)]
+    ps = [ctx.Process(target=_child, args=([infra.port(i) for i in range(infra.n)], g, t_end, q)) for g in groups if g]
+    for p in ps:
+        p.start()
+    out = [q.get() for _ in ps]
+    for p in ps:
+        p.join()
+    return out
+
+
+async def run(size: int, *, window: int = 330, procs: int = 4, delay_ms: float = 40, kill_server: bool = True, shards: int = 3, out_dir=None) -> str:
     infra = Infra(procs=procs, delay_ms=delay_ms, jitter_ms=delay_ms / 2)
     infra.start()
     meter = Meter()
@@ -167,20 +207,35 @@ async def run(size: int, *, window: int = 330, procs: int = 4, delay_ms: float =
 
         async def killer():
             await asyncio.sleep(window * 0.5)
-            infra.kill_app(0)
+            await asyncio.to_thread(infra.kill_app, 0)
             c.kills += 1
             await asyncio.sleep(4)
-            infra.start_app(0)
+            await asyncio.to_thread(infra.start_app, 0)
 
-        people = [asyncio.create_task(person(net, c, m["lid"], u, m["users"], random.Random(hash((m["lid"], u)) & 0xffff), t_end)) for m in leagues for u in m["users"]]
+        people = [asyncio.create_task(asyncio.to_thread(_run_children, infra, leagues, t_end, shards))]
         side = [asyncio.create_task(host_start(m)) for m in leagues] + [asyncio.create_task(timer())]
         if kill_server and procs > 1:
             side.append(asyncio.create_task(killer()))
-        await asyncio.gather(*people)
+        results = (await asyncio.gather(*people))[0]
+        from .core import GEN, PARTS
+        for t, kinds, brk, parts, (ok, dups, refused, unsent), cpu in results:
+            for k, v in t.items():
+                meter.t[k].extend(v)
+            meter.kinds.update(kinds)
+            for k, v in brk.items():
+                meter.by_route_kind[k].update(v)
+            for k, v in parts.items():
+                PARTS[k].extend(v)
+            c.picks_ok += ok
+            c.dups += dups
+            c.refused.update(refused)
+            c.unsent += unsent
+            GEN["child_cpu"] = GEN.get("child_cpu", 0) + cpu
         c.stop = True
         await asyncio.gather(*side, return_exceptions=True)
         elapsed = time.time() - t0
         await infra.worker_pass()  # a last pass, so what the clock owed is written
+        await asyncio.to_thread(infra.stop_apps)  # nothing may move the logs while they are checked
         lids = [m["lid"] for m in leagues]
         bad_logs, st = inv.log_checks(infra, lids)
         replay = await inv.replay_checks(infra, lids)

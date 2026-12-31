@@ -135,6 +135,8 @@ class Infra:
                 self.sync.post(f"http://127.0.0.1:{self.port(i)}/__stress/reset")
 
     def app_stats(self) -> list[dict]:
+        if getattr(self, "_cache", None) is not None:
+            return self._cache
         out = []
         for i in range(self.n):
             if self.up[i]:
@@ -166,6 +168,11 @@ class Infra:
         res["at"] = time.time()
         self.passes.append(res)
         return res
+
+    def stop_apps(self) -> None:
+        self._cache = self.app_stats()
+        for i in range(self.n):
+            self.kill_app(i)
 
     def stop(self) -> None:
         kill_mine()
