@@ -1,0 +1,17 @@
+# The Fantasy Sim league clock: starts leagues, plays the nights that are due, settles trades. Fired every minute by
+# fantasydesk-sim-leagues.timer. See docs/sim-leagues-turn-on.md.
+#
+# Runs inside the live API container, so it always has the same code and the same settings (.env) as the site. With every
+# league switch off it does nothing. A run that overlaps a deploy fails once and the next minute picks the work up again.
+
+[Unit]
+Description=FantasyDesk Fantasy Sim league clock
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/fantasygmlab
+ExecStart=/usr/bin/docker compose exec -T mobile-api python -m modules.sim.league_worker
+TimeoutStartSec=300
+Nice=5
