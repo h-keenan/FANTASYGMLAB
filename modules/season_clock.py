@@ -259,6 +259,18 @@ def sleeper_lookup_seasons(today: date | None = None) -> list[int]:
     return [clock.season + 1, clock.season, clock.season - 1]
 
 
+def import_season_candidates(today: date | None = None) -> list[int]:
+    """Seasons to try, in order, for an imported league (ESPN, MFL, Fleaflicker) when the person did not pick one.
+
+    Those platforms roll leagues over during the offseason, so outside the regular season the next season is tried first and
+    the season just played second. During the regular season there is only one: no extra outside call."""
+
+    clock = season_clock(today)
+    if clock.phase == PHASE_REGULAR:
+        return [clock.season]
+    return [clock.season + 1, clock.season]
+
+
 def prior_season(today: date | None = None) -> int:
     return current_season(today) - 1
 

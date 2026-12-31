@@ -2729,31 +2729,11 @@ class SaveLeagueRequest(BaseModel):
 
 class EspnLeaguePreviewRequest(BaseModel):
     league_id: str
-    season: int
+    # None: the person did not pick a season, so the likely ones are tried in order. A number is used exactly.
+    season: int | None = None
 
 
-@app.post("/v1/espn/leagues/preview")
-def preview_espn_league(
-    body: EspnLeaguePreviewRequest,
-    user: dict[str, Any] = Depends(require_user),
-) -> dict[str, Any]:
-    """Load an ESPN league and show what importing it would give.
-
-    Read-only (saves nothing): league name, every team (so the user can
-    pick theirs), how many roster players matched FantasyDesk's player
-    list, and which features work for ESPN leagues today
-    (modules.espn_leagues.ESPN_FEATURE_SUPPORT). The returned
-    `league.league_key` is what POST /v1/leagues/save takes as league_id.
-
-    Public leagues load as-is. A private league loads with the caller's saved
-    ESPN login (POST /v1/espn/credentials); without one it answers
-    `private_league`, and a saved login ESPN no longer accepts answers
-    `espn_login_rejected`; both carry `can_connect`. Everyday failures are a 200 with `ok: false` and a
-    `reason`, like GET /v1/sleeper/leagues."""
-
-    league_key = espn_leagues.build_espn_league_key(body.league_id, body.season)
-    if not league_key:
-        return {"ok": False, "reason": "invalid_input", "message": espn_leagues.ERROR_MESSAGES["invalid_input"]}
+def _espn_preview_for_key(league_key: str, user: dict[str, Any]) -> dict[str, Any]:
     try:
         snapshot = espn_leagues.load_league_snapshot(league_key)
     except espn_leagues.ESPNLeagueError as exc:
@@ -2786,12 +2766,58 @@ def preview_espn_league(
     return espn_leagues.preview_payload(snapshot)
 
 
+def _first_found_season(season: int | None, attempt: Callable[[int], dict[str, Any]]) -> dict[str, Any]:
+    """Run ``attempt(season)``. A season the person picked is used exactly. With none picked the likely seasons are tried in
+    order (``season_clock.import_season_candidates``) and only a plain "league not found" moves on to the next: a private
+    league, a rejected login, a rate limit or an outage is the answer for that season and is returned as is, never mistaken
+    for "not found". The season that answered is in ``league.season`` of the payload."""
+
+    if season:
+        return attempt(int(season))
+    answer: dict[str, Any] = {}
+    for candidate in season_clock.import_season_candidates():
+        answer = attempt(candidate)
+        if answer.get("ok") or answer.get("reason") != "league_not_found":
+            return answer
+    return answer
+
+
+@app.post("/v1/espn/leagues/preview")
+def preview_espn_league(
+    body: EspnLeaguePreviewRequest,
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
+    """Load an ESPN league and show what importing it would give.
+
+    Read-only (saves nothing): league name, every team (so the user can
+    pick theirs), how many roster players matched FantasyDesk's player
+    list, and which features work for ESPN leagues today
+    (modules.espn_leagues.ESPN_FEATURE_SUPPORT). The returned
+    `league.league_key` is what POST /v1/leagues/save takes as league_id.
+
+    Public leagues load as-is. A private league loads with the caller's saved
+    ESPN login (POST /v1/espn/credentials); without one it answers
+    `private_league`, and a saved login ESPN no longer accepts answers
+    `espn_login_rejected`; both carry `can_connect`. Everyday failures are a 200 with `ok: false` and a
+    `reason`, like GET /v1/sleeper/leagues.
+
+    Without a `season` the likely seasons are tried in order (see `_first_found_season`)."""
+
+    def attempt(season: int) -> dict[str, Any]:
+        league_key = espn_leagues.build_espn_league_key(body.league_id, season)
+        if not league_key:
+            return {"ok": False, "reason": "invalid_input", "message": espn_leagues.ERROR_MESSAGES["invalid_input"]}
+        return _espn_preview_for_key(league_key, user)
+
+    return _first_found_season(body.season, attempt)
+
+
 class EspnCredentialsRequest(BaseModel):
     espn_s2: str = Field(default="", max_length=8192)
     swid: str = Field(default="", max_length=256)
     # Optional: prove the login works by loading this league before saving.
     league_id: str = ""
-    season: int = 0
+    season: int = 0  # 0: the likely seasons are tried, as in the preview
 
 
 @app.get("/v1/espn/credentials")
@@ -2831,13 +2857,20 @@ def save_espn_credentials(
     except espn_credentials.EspnCredentialError as exc:
         return {"ok": False, "reason": exc.reason, "message": exc.message}
     if body.league_id:
-        league_key = espn_leagues.build_espn_league_key(body.league_id, body.season)
-        if not league_key:
-            return {"ok": False, "reason": "invalid_input", "message": espn_leagues.ERROR_MESSAGES["invalid_input"]}
-        try:
-            espn_leagues.load_league_snapshot(league_key, credentials)
-        except espn_leagues.ESPNLeagueError as exc:
-            return {"ok": False, "reason": exc.reason, "message": exc.message}
+
+        def prove(season: int) -> dict[str, Any]:
+            league_key = espn_leagues.build_espn_league_key(body.league_id, season)
+            if not league_key:
+                return {"ok": False, "reason": "invalid_input", "message": espn_leagues.ERROR_MESSAGES["invalid_input"]}
+            try:
+                espn_leagues.load_league_snapshot(league_key, credentials)
+            except espn_leagues.ESPNLeagueError as exc:
+                return {"ok": False, "reason": exc.reason, "message": exc.message}
+            return {"ok": True}
+
+        proof = _first_found_season(body.season, prove)
+        if not proof.get("ok"):
+            return proof
     config = auth_supabase.get_supabase_config()
     try:
         espn_credentials.save(
@@ -3007,7 +3040,8 @@ def preview_yahoo_league(
 class ImportLeaguePreviewRequest(BaseModel):
     platform: str
     league_id: str
-    season: int
+    # None: the person did not pick a season, so the likely ones are tried in order. A number is used exactly.
+    season: int | None = None
 
 
 @app.post("/v1/import/preview")
@@ -3026,7 +3060,7 @@ def preview_imported_league(
     platform = str(body.platform or "").strip().lower()
     if platform not in external_leagues.IMPORT_PLATFORMS:
         raise HTTPException(status_code=422, detail="Unsupported league platform.")
-    return external_leagues.preview_league(platform, body.league_id, body.season)
+    return _first_found_season(body.season, lambda season: external_leagues.preview_league(platform, body.league_id, season))
 
 
 # --- typed-in teams (modules.manual_leagues) -------------------------------------------------------
