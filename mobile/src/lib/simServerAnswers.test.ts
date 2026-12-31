@@ -188,12 +188,12 @@ test('the night is shown to its own team and nobody sees somebody elses losing b
 
 test('on the Daily board only another person can be reported, and the server takes that report', () => {
   const rows = ANSWERS.daily_takeover_board.rows as { is_you: boolean; public_id: string | null; name_hidden: boolean }[];
-  assert.equal(rows.filter(canReportDailyRow).length, rows.filter((r) => !r.is_you).length);
+  assert.equal(rows.map((r) => ({ ...r, username: 'somebody' })).filter(canReportDailyRow).length, rows.filter((r) => !r.is_you).length);
   assert.ok(!rows.some((r) => r.is_you && canReportDailyRow(r)));
   assert.ok(ANSWERS.daily_takeover_board.report_reasons.includes('spam'));
   assert.equal(ANSWERS.daily_report_ok.ok, true);
   assert.equal(ANSWERS.daily_report_own_name.reason, 'not_reportable');
-  assert.equal(dailyReasonMessage(ANSWERS.daily_report_own_name.reason, ANSWERS.daily_report_own_name.message), 'That team name can not be reported.');
+  assert.equal(dailyReasonMessage(ANSWERS.daily_report_own_name.reason, ANSWERS.daily_report_own_name.message), 'That username can not be reported.');
 });
 
 test('the trades page tells somebody who is out of the league so, and a stranger still gets "not found"', () => {

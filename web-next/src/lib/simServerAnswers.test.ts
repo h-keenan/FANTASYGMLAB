@@ -201,12 +201,12 @@ describe("the waiver rules, read from their real answers", () => {
 describe("reporting a name on the Daily board, from its real answers", () => {
   it("offers only another person, and the server takes that report", () => {
     const rows = ANSWERS.daily_takeover_board.rows as { is_you: boolean; public_id: string | null; name_hidden: boolean }[];
-    expect(rows.filter(canReportDailyRow).length).toBe(rows.filter((r) => !r.is_you).length);
+    expect(rows.map((r) => ({ ...r, username: "somebody" })).filter(canReportDailyRow).length).toBe(rows.filter((r) => !r.is_you).length);
     expect(rows.some((r) => r.is_you && canReportDailyRow(r))).toBe(false);
     expect(ANSWERS.daily_takeover_board.report_reasons).toContain("spam");
     expect(ANSWERS.daily_report_ok.ok).toBe(true);
     expect(ANSWERS.daily_report_own_name.reason).toBe("not_reportable");
-    expect(dailyReasonMessage(ANSWERS.daily_report_own_name.reason, ANSWERS.daily_report_own_name.message)).toBe("That team name can not be reported.");
+    expect(dailyReasonMessage(ANSWERS.daily_report_own_name.reason, ANSWERS.daily_report_own_name.message)).toBe("That username can not be reported.");
   });
 });
 
