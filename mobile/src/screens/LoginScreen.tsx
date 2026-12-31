@@ -35,7 +35,11 @@ import { continueWithEmail, PASSWORD_HINT } from '../lib/emailSignIn';
 import { useGoogleSignIn } from '../lib/useGoogleSignIn';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
+import JoinWithCode from '../components/JoinWithCode';
+import { Sheet } from '../components/Sheet';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
+import { closeOverlaysThen } from '../lib/afterOverlays';
+import { JOIN_LEAGUE_COPY } from '../lib/simLobby';
 import Input from '../components/Input';
 
 const LEGAL_PAGES = legalPagesFor(legalContent as LegalContentFile<{ title: string; sections: ContentSection[] }>, Platform.OS);
@@ -66,7 +70,7 @@ export default function LoginScreen() {
   const { signIn, signUp, resetPassword, sessionEnded } = useAuth();
   const { colors, isDark } = useThemeMode();
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation<{ navigate: (name: string) => void }>();
+  const navigation = useNavigation<{ navigate: (name: string, params?: object) => void }>();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -75,6 +79,7 @@ export default function LoginScreen() {
   // First screen: a large visual, one headline, one line, "Get started" and a plain account link. Nothing at the top.
   const [welcome, setWelcome] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
   const [resetMode, setResetMode] = useState(false);
   const [resetSubmitting, setResetSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -219,6 +224,18 @@ export default function LoginScreen() {
         <AppText style={styles.legalLink}>Privacy Policy</AppText>
       </Pressable>
     </View>
+  );
+
+  // A friend's code needs no account to look at: the invite screen shows the league first.
+  const codeSheet = (
+    <Sheet open={codeOpen} onClose={() => setCodeOpen(false)} title={JOIN_LEAGUE_COPY.signedOut} description={JOIN_LEAGUE_COPY.signedOutLine} size="sm" testID="login-code">
+      <JoinWithCode
+        onFind={(code) => {
+          setCodeOpen(false);
+          closeOverlaysThen(() => navigation.navigate('FriendInvite', { code }));
+        }}
+      />
+    </Sheet>
   );
 
   const legalModal = (
@@ -369,6 +386,7 @@ export default function LoginScreen() {
             <Button label="Continue" variant="secondary" onPress={() => setStep('password')} disabled={!email.trim()} style={styles.button} />
             {/* A way to look around above the fold: no account wall before any value (first-time-user audit F2). */}
             <TextLink label={SAMPLE_TRY_LABEL} onPress={() => navigation.navigate('SampleLeague')} />
+            <TextLink label={JOIN_LEAGUE_COPY.signedOut} onPress={() => setCodeOpen(true)} />
           </>
         ) : step === 'check-email' ? (
           <>
@@ -418,6 +436,7 @@ export default function LoginScreen() {
         </ScrollView>
       </KeyboardAvoid>
 
+      {codeSheet}
       {legalModal}
     </View>
   );

@@ -176,6 +176,16 @@ export function lobbyShareMessage(lobby: Pick<SimLobby, "name" | "code">): strin
 }
 
 /** Cleans a typed or pasted code: upper case, letters and digits only, at most six (a real league's code starts with 0 and is longer). */
+/** Finding a league to play in: a friend's code first, then the ones anyone can join. The same words on both platforms. */
+export const JOIN_LEAGUE_COPY = {
+  title: "Join a league",
+  codeLabel: "Have a friend's code?",
+  find: "Find league",
+  open: "Open to everyone",
+  signedOut: "Have a league code?",
+  signedOutLine: "Type the code a friend sent you. You see the league before you make an account.",
+};
+
 export function lobbyNormalizeCode(raw: string): string {
   const clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
   return clean.slice(0, isRealCode(clean) ? REAL_CODE_LENGTH : LOBBY_CODE_LENGTH);
