@@ -7,7 +7,7 @@
 import { dailyCardKind, type DailyToday, type DailyTodayResponse } from "./simDaily.ts";
 import { asGauntlet, type GauntletStateResponse } from "./simGauntlet.ts";
 import { simGameLiteLine, type SimGameLite } from "./simGame.ts";
-import { leagueFinishLine, leaguesUnavailable, type LeagueHomeResponse, type LeagueListResponse, type LeagueSummary } from "./simLeagues.ts";
+import { awayWarning, leagueFinishLine, leaguesUnavailable, type LeagueAway, type LeagueHomeResponse, type LeagueListResponse, type LeagueSummary } from "./simLeagues.ts";
 import type { SimLobby, SimLobbyEnvelope } from "./simLobby.ts";
 
 export const HOME_LIST_SHOWN = 5;
@@ -34,7 +34,9 @@ export type HomeTarget =
   | { type: "league"; id: string }
   | { type: "lobby"; code: string }
   | { type: "trades"; id: string }
-  | { type: "lineup"; id: string };
+  | { type: "lineup"; id: string }
+  /** "I'm here": the one tap that counts as being there for a person who missed a week (the league's check_in command). */
+  | { type: "here"; id: string; week: number };
 
 export interface HomeTurnItem {
   key: string;
@@ -71,6 +73,8 @@ export interface HomeSources {
   offers: Record<string, number>;
   /** League id to the number of your starting slots that are empty, hurt or on a bye (the league home carries it). */
   gaps: Record<string, number>;
+  /** League id to what the league home said about a missed week, and the week to check in for. Only leagues where it said something. */
+  away: Record<string, { away: LeagueAway; week: number }>;
 }
 
 export const EMPTY_SOURCES: HomeSources = {
@@ -82,6 +86,7 @@ export const EMPTY_SOURCES: HomeSources = {
   myLobbies: { status: "pending" },
   offers: {},
   gaps: {},
+  away: {},
 };
 
 export interface HomeModel {
@@ -145,7 +150,7 @@ export function homeRows(games: SimGameLite[], s: HomeSources): HomeRow[] {
   return [...lobbies.map(lobbyRow), ...live.map(leagueRow), ...solo.map(gameRow), ...done.map(leagueRow)];
 }
 
-/** What waits for you, from what the reads already carry: a draft you have not finished and trade offers sent to you. */
+/** What waits for you, from what the reads already carry: a draft you have not finished, a week you missed, trade offers sent to you and empty starting spots. */
 export function homeTurn(games: SimGameLite[], s: HomeSources): HomeTurnItem[] {
   const out: HomeTurnItem[] = [];
   for (const g of games) {
@@ -154,6 +159,8 @@ export function homeTurn(games: SimGameLite[], s: HomeSources): HomeTurnItem[] {
   if (s.leagues.status === "on") {
     for (const l of s.leagues.data) {
       const n = s.offers[l.id] ?? 0;
+      const warn = l.is_member ? awayWarning(s.away[l.id]?.away) : null;
+      if (warn) out.push({ key: `away:${l.id}`, title: l.name, line: `${warn.title}. ${warn.short}.`, button: warn.button, target: { type: "here", id: l.id, week: s.away[l.id].week } });
       if (l.is_member && n > 0) out.push({ key: `trade:${l.id}`, title: l.name, line: n === 1 ? "1 trade offer for you" : `${n} trade offers for you`, button: "Review", target: { type: "trades", id: l.id } });
       const gaps = s.gaps[l.id] ?? 0;
       if (l.is_member && gaps > 0) out.push({ key: `lineup:${l.id}`, title: l.name, line: gaps === 1 ? "1 starting spot needs a player" : `${gaps} starting spots need a player`, button: "Set lineup", target: { type: "lineup", id: l.id } });
@@ -217,13 +224,18 @@ export function startHomeReads(calls: HomeCalls, onChange: (s: HomeSources) => v
       playing.map(async (l) => {
         try {
           const home = await calls.leagueHome(l.id);
-          return [l.id, home.ok ? home.trades?.incoming ?? 0 : 0, home.ok ? home.you?.lineup_gaps ?? 0 : 0] as const;
+          const week = home.ok ? (home.league as { week?: number } | undefined)?.week ?? 0 : 0;
+          return [l.id, home.ok ? home.trades?.incoming ?? 0 : 0, home.ok ? home.you?.lineup_gaps ?? 0 : 0, home.ok ? home.you?.away ?? null : null, week] as const;
         } catch {
-          return [l.id, 0, 0] as const;
+          return [l.id, 0, 0, null, 0] as const;
         }
       }),
     );
-    put({ offers: Object.fromEntries(counts.filter(([, n]) => n > 0).map(([id, n]) => [id, n])), gaps: Object.fromEntries(counts.filter(([, , g]) => g > 0).map(([id, , g]) => [id, g])) });
+    put({
+      offers: Object.fromEntries(counts.filter(([, n]) => n > 0).map(([id, n]) => [id, n])),
+      gaps: Object.fromEntries(counts.filter(([, , g]) => g > 0).map(([id, , g]) => [id, g])),
+      away: Object.fromEntries(counts.filter(([, , , a]) => a !== null).map(([id, , , a, week]) => [id, { away: a as LeagueAway, week }])),
+    });
   });
   return () => {
     cancelled = true;

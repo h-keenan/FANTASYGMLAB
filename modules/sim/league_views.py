@@ -14,7 +14,7 @@ from typing import Any, Mapping
 from modules.sim import game_grades, game_wire
 from modules.sim import league_final, league_twists
 from modules.sim.game_engine import standing_rows
-from modules.sim.game_state import GameState, best_lineup_for
+from modules.sim.game_state import AUTOPILOT_AFTER, GameState, ai_runs, best_lineup_for, switch_on
 from modules.sim.game_types import GameSnapshot, headshot_id
 from modules.sim.league_core import CUTOFF_MINUTES, SEASON_DAYS, signup_order
 from modules.sim.league_store import iso, parse_time
@@ -47,6 +47,26 @@ def _gaps_part(row: Mapping[str, Any], snap: GameSnapshot, state: GameState, tid
         return {}
     gaps = lineup_gaps(snap, state, tid)
     return {"lineup_gaps": gaps} if gaps else {}
+
+
+def away_info(row: Mapping[str, Any], state: GameState, tid: str | None, seat: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """A person in a friends league who has missed a week (or whose team an AI GM already runs) is told so, with what it means: how many weeks they have
+    missed in a row, after how many an AI GM takes the team over, and whether the commissioner's "AI GM takes over" switch is on. Only then, so every
+    other answer is unchanged. What counts as being here is any change a person makes (a lineup, a claim, a cut, a trade, or the "I'm here" tap, the
+    ``check_in`` command); only looking at the league does not. Any of those puts ``missed`` back to 0 at once (``seat_set`` in game_state.py)."""
+
+    if tid is None or seat is None or row.get("variant") != "private" or state.status not in ("in_season", "playoffs"):
+        return None
+    missed = int(seat.get("missed") or 0)
+    if seat["mode"] == "human" and missed < 1:
+        return None
+    return {"missed": missed, "after": AUTOPILOT_AFTER, "takeover": switch_on(state, "ai_takeover"), "ai_runs": ai_runs(state, tid),
+            "taken_over": seat["mode"] == "autopilot"}
+
+
+def away_part(row: Mapping[str, Any], state: GameState, tid: str | None, seat: Mapping[str, Any] | None) -> dict[str, Any]:
+    found = away_info(row, state, tid, seat)
+    return {"away": found} if found else {}
 
 
 def _twist_part(row: Mapping[str, Any]) -> dict[str, Any]:
@@ -179,7 +199,7 @@ def home(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: str,
                 "name_hidden": bool(mine and mine.get("name_review") == "hidden"),
                 "mode": seat["mode"] if seat else None, "roster_size": len(state.rosters[tid]) if tid else 0,
                 "record": next((s for s in standings if s["is_you"]), None),
-                **_gaps_part(row, snap, state, tid, seat)},
+                **_gaps_part(row, snap, state, tid, seat), **away_part(row, state, tid, seat)},
         "tonight": tonight,
         "last_result": _last_result(state, tid, names) if tid else None,
         "standings": standings,

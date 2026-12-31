@@ -46,7 +46,8 @@ import {
   LEAGUES_TITLE,
   MY_LEAGUES_EMPTY,
   MY_LEAGUES_TITLE,
-  LEAGUE_AI_RUNNING,
+  awayTakenText,
+  awayWarning,
   LEAGUE_FIND_PLAYERS,
   LEAGUE_JOIN_NOTE,
   LEAGUE_LOAD_ERROR,
@@ -432,13 +433,14 @@ function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: L
   const opp = day.tonight?.opponent ?? null;
   const you = day.you;
   const ai = you.mode === "autopilot";
+  const warning = ai ? null : awayWarning(you.away);
   const rx = useReactions(id, day.reactions, reload);
   const lastWeek = day.last_result?.week ?? null;
 
   const takeBack = async () => {
     const out = await cmd.run({ kind: "check_in" }, day.league.week);
     if (!out) return;
-    if (out.kind === "done") toast.say("You are back in control.", "success");
+    if (out.kind === "done") toast.say(ai ? "You are back in control." : "Got it. You are here.", "success");
     else toast.say(out.message, "error");
     if (out.kind !== "retry") reload();
   };
@@ -477,11 +479,20 @@ function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: L
                 {you.name_hidden ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{LEAGUE_NAME_HIDDEN_NOTE}</p> : null}
                 {ai ? (
                   <div className="flex flex-col gap-2" data-testid="ai-seat">
-                    <p className="text-sm" role="status">{LEAGUE_AI_RUNNING}</p>
+                    <p className="text-sm" role="status">{awayTakenText(you.away)}</p>
                     <Button fullWidth loading={cmd.busy} disabled={closed} disabledReason={closed ? "Moves are closed until game time passes." : undefined} onClick={takeBack}>{LEAGUE_TAKE_BACK}</Button>
                   </div>
                 ) : (
-                  <p className="text-sm" style={muted} role={closed ? "status" : undefined}>{mates ? friendLineupStatus(false, closed) : lineupStatusLine(day, closed)}</p>
+                  <>
+                    {warning ? (
+                      <div className="flex flex-col gap-2" data-testid="away-warning">
+                        <p className="text-base font-semibold">{warning.title}</p>
+                        <p className="text-sm" role="status">{warning.line}</p>
+                        <Button fullWidth loading={cmd.busy} disabled={closed} disabledReason={closed ? "Moves are closed until game time passes." : undefined} onClick={takeBack}>{warning.button}</Button>
+                      </div>
+                    ) : null}
+                    <p className="text-sm" style={muted} role={closed ? "status" : undefined}>{mates ? friendLineupStatus(false, closed) : lineupStatusLine(day, closed)}</p>
+                  </>
                 )}
                 <ButtonLink href={`/sim-leagues/${id}/lineup`} variant={ai ? "secondary" : "primary"} fullWidth>{LEAGUE_REVIEW_LINEUP}</ButtonLink>
                 {ai ? null : <ButtonLink href={`/sim-leagues/${id}/players`} variant="secondary" fullWidth>{LEAGUE_FIND_PLAYERS}</ButtonLink>}

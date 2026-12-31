@@ -47,6 +47,7 @@ export default function SimHub({
   onDelete,
   onStart,
   onCustomize,
+  onCheckIn,
 }: {
   games: SimGameLite[];
   options: SimGameOptionsResponse | null;
@@ -68,7 +69,10 @@ export default function SimHub({
   onDelete: (id: string) => Promise<boolean>;
   onStart: (body: SimGameCreateBody) => void;
   onCustomize: (seed: SimSetupState) => void;
+  /** "I'm here" on a missed-week item: sends the league's check_in (the screen says how it went and clears the item). */
+  onCheckIn?: (leagueId: string, week: number) => Promise<void>;
 }) {
+  const [checkingIn, setCheckingIn] = useState<string | null>(null);
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -80,7 +84,13 @@ export default function SimHub({
   const model = useMemo(() => simHomeModel(games, home, expanded), [games, home, expanded]);
 
   const go = (target: HomeTarget) => {
-    if (target.type === 'game') onOpen(target.id);
+    if (target.type === 'here') {
+      if (!onCheckIn) onNavigate(`/sim-leagues/${encodeURIComponent(target.id)}`);
+      else if (checkingIn === null) {
+        setCheckingIn(target.id);
+        void onCheckIn(target.id, target.week).finally(() => setCheckingIn(null));
+      }
+    } else if (target.type === 'game') onOpen(target.id);
     else if (target.type === 'league') onNavigate(`/sim-leagues/${encodeURIComponent(target.id)}`);
     else if (target.type === 'trades') onNavigate(`/sim-leagues/${encodeURIComponent(target.id)}/trades`);
     else if (target.type === 'lineup') onNavigate(`/sim-leagues/${encodeURIComponent(target.id)}/lineup`);
@@ -105,7 +115,7 @@ export default function SimHub({
               <AppText style={styles.rowName} numberOfLines={1}>{item.title}</AppText>
               <AppText style={styles.muted}>{item.line}</AppText>
             </View>
-            <Button label={item.button} size="sm" accessibilityLabel={`${item.button}: ${item.title}`} onPress={() => go(item.target)} />
+            <Button label={item.button} size="sm" loading={item.target.type === 'here' && checkingIn === item.target.id} accessibilityLabel={`${item.button}: ${item.title}`} onPress={() => go(item.target)} />
           </View>
         ))}
       </Surface>
