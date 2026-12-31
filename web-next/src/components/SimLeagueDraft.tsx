@@ -13,7 +13,7 @@ import { SimDraftGlyph } from "@/components/SimDraftGlyphs";
 import { SimDraftGrid } from "@/components/SimDraftGrid";
 import { SimDraftOverview, SimFullBoardSheet, SimRecentStrip } from "@/components/SimDraftOverview";
 import { SimDraftRecapView } from "@/components/SimGameDraft";
-import { SimIconButton, SimPlayerChip, SimPlayerLine, SimToneBadge } from "@/components/SimGameParts";
+import { SimIconButton, SimPlayerChip, SimPlayerLine, SimSectionTitle, SimToneBadge } from "@/components/SimGameParts";
 import { useLeagueToast } from "@/components/SimLeagueHooks";
 import { RoomDraftCard } from "@/components/SimDraftCard";
 import { SimLeagueDraftCommissioner, SimLeagueDraftTeams, SimLeagueScheduled } from "@/components/SimLeagueDraftParts";
@@ -369,7 +369,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
 
   const queuePanel = (
     <section className="flex flex-col gap-2" aria-label="Your queue">
-      <SectionHeading note={`${DRAFT_AUTO_NOTE} ${queue.ids.length}/${SIM_QUEUE_MAX}`}>Queue</SectionHeading>
+      <SimSectionTitle glyph="checklist" note={`${DRAFT_AUTO_NOTE} ${queue.ids.length}/${SIM_QUEUE_MAX}`}>Queue</SimSectionTitle>
       {queued.length === 0 ? (
         <EmptyState title="Nothing queued" subtitle="Tap Queue on any player to line up your picks." />
       ) : (
@@ -560,7 +560,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
               {failedStrip}
               {queuePanel}
               <section className="flex flex-col gap-2" aria-label="Players">
-                <SectionHeading note="Tap Queue to line up your first picks.">Players</SectionHeading>
+                <SimSectionTitle glyph="people" note="Tap Queue to line up your first picks.">Players</SimSectionTitle>
                 {board}
               </section>
             </>

@@ -7,12 +7,13 @@ import CompactModule from './CompactModule';
 import ConfirmInPlace from './ConfirmInPlace';
 import Surface from './GlassCard';
 import ListRow from './ListRow';
-import SectionHeading from './SectionHeading';
-import { createSimStyles } from './SimGameParts';
+import { createSimStyles, SimSectionTitle } from './SimGameParts';
 import { AiSeatMark } from './SimLeagueViews';
+import { GlyphChip, InfoCard } from './SimSetupParts';
 import { SimTeamLogo } from './SimTeamIdentity';
 import Tag from './Tag';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { spacing } from '../theme';
 import {
   DRAFT_AUTO_ALL_CONFIRM,
   DRAFT_AUTO_ALL_PROMPT,
@@ -87,9 +88,8 @@ export function SimLeagueDraftCommissioner({ room, busy, onRun, missing = null, 
   if (controls.length === 0) return null;
   const why = controls.filter((c) => !c.enabled && c.why);
   return (
-    <Surface>
+    <InfoCard glyph="shield" title="Commissioner" summary="Only you see these controls" testID="draft-commissioner-card">
       <View style={common.stack} testID="draft-commissioner">
-        <AppText style={common.bodyStrong}>Commissioner</AppText>
         {missing && missing.length > 0 ? (
           <View style={common.stack} testID="draft-start-anyway">
             <AppText style={common.small} accessibilityRole="alert">{draftStartWithoutPrompt(missing)}</AppText>
@@ -123,7 +123,7 @@ export function SimLeagueDraftCommissioner({ room, busy, onRun, missing = null, 
           <AppText key={c.key} style={common.muted}>{c.label}: {c.why}</AppText>
         ))}
       </View>
-    </Surface>
+    </InfoCard>
   );
 }
 
@@ -139,17 +139,23 @@ export function SimLeagueScheduled({ room, offsetMs, now, commissioner, queue }:
   return (
     <View style={common.stack} testID="draft-scheduled">
       <Surface primary>
-        <View style={common.tight} testID="draft-countdown" accessibilityRole="header">
-          <AppText style={common.muted}>Draft room</AppText>
-          <AppText style={common.title}>{manual ? DRAFT_WAITING : toStart && toStart > 0 ? `${DRAFT_STARTS_IN} ${countdownText(toStart)}` : DRAFT_WAITING}</AppText>
-          <AppText style={common.small} testID="draft-when">{room.draft.when_text ?? room.draft.start_text}</AppText>
-          {room.draft.start_at ? <AppText style={common.small}>{manual ? 'By itself, your time' : 'Your time'}: {draftStartLocalText(room.draft.start_at)}</AppText> : null}
-          <AppText style={common.small}>{room.draft.seconds} seconds a pick. AI teams pick for empty seats.</AppText>
+        <View style={common.stack} testID="draft-countdown">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <GlyphChip glyph="draft" />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AppText style={common.muted}>Draft room</AppText>
+              <AppText style={common.title} accessibilityRole="header">{manual ? DRAFT_WAITING : toStart && toStart > 0 ? `${DRAFT_STARTS_IN} ${countdownText(toStart)}` : DRAFT_WAITING}</AppText>
+            </View>
+          </View>
+          <View style={common.tight}>
+            <AppText style={common.bodyStrong} testID="draft-when">{room.draft.when_text ?? room.draft.start_text}</AppText>
+            <AppText style={common.small}>{room.draft.start_at ? `${manual ? 'By itself, your time' : 'Your time'}: ${draftStartLocalText(room.draft.start_at)}. ` : ''}{room.draft.seconds} seconds a pick.</AppText>
+          </View>
         </View>
       </Surface>
       {commissioner}
       <View style={common.stack}>
-        <SectionHeading title="Draft order" caption="Snake order: the order turns around every round." />
+        <SimSectionTitle glyph="shuffle" title="Draft order" caption="Snake order: the order turns around every round." />
         <Surface padding="none">
           <View testID="draft-order">
             {order.map((o) => {

@@ -109,8 +109,10 @@ describe("the entry on the league home", () => {
     apiMock.getLeagueHome.mockResolvedValue(HOME_WITH_TRADES);
     render(<SimLeagueDetail id={ID} />);
     const rules = await screen.findByTestId("friend-rules");
-    expect(rules).toHaveTextContent("Trade deadline: After week 10");
-    expect(rules).toHaveTextContent("Trade review: The commissioner can approve or veto every trade");
+    expect(rules).toHaveTextContent("Trade deadlineAfter week 10");
+    expect(rules).toHaveTextContent("Trade reviewCommissioner");
+    fireEvent.click(screen.getByTestId("rule-row-trade_review-toggle"));
+    expect(screen.getByTestId("rule-detail-trade_review")).toHaveTextContent("The commissioner can approve or veto every trade");
   });
 
   it("stands above the table, so an offer that waits is seen first, and tags the number waiting", async () => {
@@ -634,7 +636,7 @@ describe("the lobby's trade rules, before the start", () => {
     apiMock.getSimLobbyOptions.mockResolvedValue(FRIEND_LOBBY_OPTIONS);
     apiMock.editSimLobbySettings.mockResolvedValue({ ok: true, reason: "", changed: [], lobby: LOBBY_TRADES_AS_HOST });
     render(<SimLobbyDetail code="K7QX2M" />);
-    expect(await screen.findByTestId("friend-rules")).toHaveTextContent("Trade deadline: After week 10");
+    expect(await screen.findByTestId("friend-rules")).toHaveTextContent("Trade deadlineAfter week 10");
     fireEvent.click(await screen.findByRole("button", { name: "Edit settings" }));
     const deadline = await screen.findByRole("tablist", { name: "Trade deadline" });
     expect(within(deadline).getAllByRole("tab").map((t) => t.textContent)).toEqual(["6", "8", "10", "12", "None"]);
@@ -654,8 +656,10 @@ describe("the lobby's trade rules, before the start", () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_TRADES_AS_MEMBER));
     render(<SimLobbyDetail code="K7QX2M" />);
     const rules = await screen.findByTestId("friend-rules");
-    expect(rules).toHaveTextContent("Trade deadline: After week 8");
-    expect(rules).toHaveTextContent("Trade review: The commissioner can approve or veto every trade");
+    expect(rules).toHaveTextContent("Trade deadlineAfter week 8");
+    expect(rules).toHaveTextContent("Trade reviewCommissioner");
+    fireEvent.click(screen.getByTestId("rule-row-trade_review-toggle"));
+    expect(screen.getByTestId("rule-detail-trade_review")).toHaveTextContent("The commissioner can approve or veto every trade");
     expect(screen.queryByRole("button", { name: "Edit settings" })).toBeNull();
   });
 

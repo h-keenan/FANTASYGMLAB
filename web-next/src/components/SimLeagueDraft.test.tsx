@@ -183,6 +183,8 @@ describe("the room before the first pick", () => {
     const card = screen.getByTestId("draft-card");
     expect(card).toHaveTextContent("Live draft");
     expect(screen.getAllByText(MANUAL_WHEN)).toHaveLength(1);  // said once, in the room's header
+    for (const key of ["type", "starts", "per_pick", "order"]) expect(within(card).queryByTestId(`rule-row-${key}`)).toBeNull();  // the header says when and the clock; the card does not say it again
+    expect(screen.getByTestId("draft-countdown")).toHaveTextContent("90 seconds a pick.");
     expect(within(card).queryByRole("button", { name: "Change" })).toBeNull();  // everyone else sees the card without the button
     expect(screen.queryByTestId("draft-commissioner")).toBeNull();
   });

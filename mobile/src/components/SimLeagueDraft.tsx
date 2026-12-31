@@ -16,7 +16,7 @@ import { SimDraftBoard, SimDraftIconButton } from './SimDraftBoard';
 import { SimDraftGrid } from './SimDraftGrid';
 import { SimDraftOverview, SimFullBoardSheet, SimRecentStrip } from './SimDraftOverview';
 import { SimDraftRecapView } from './SimGameDraft';
-import { SimPlayerChip, SimPlayerLine, SimToneBadge, createSimStyles } from './SimGameParts';
+import { SimPlayerChip, SimPlayerLine, SimSectionTitle, SimToneBadge, createSimStyles } from './SimGameParts';
 import { LeagueScroll } from './SimLeagueChrome';
 import { useDraftRoom, useTicker } from './SimLeagueDraftHooks';
 import { RoomDraftCard } from './SimDraftCard';
@@ -354,7 +354,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
 
   const queuePanel = (
     <View style={common.stack}>
-      <SectionHeading title="Queue" caption={`${DRAFT_AUTO_NOTE} ${queue.ids.length}/${SIM_QUEUE_MAX}`} />
+      <SimSectionTitle glyph="checklist" title="Queue" caption={`${DRAFT_AUTO_NOTE} ${queue.ids.length}/${SIM_QUEUE_MAX}`} />
       {queued.length === 0 ? (
         <EmptyState icon="list-outline" title="Nothing queued" subtitle="Tap Queue on any player to line up your picks." />
       ) : (
@@ -519,7 +519,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh, onOpenLeague }: 
             <View style={common.stack}>
               {failedStrip}
               {queuePanel}
-              <SectionHeading title="Players" caption="Tap Queue to line up your first picks." />
+              <SimSectionTitle glyph="people" title="Players" caption="Tap Queue to line up your first picks." />
               {board}
             </View>
           }

@@ -22,6 +22,19 @@ export const SIM_GLYPH_ICONS: Record<SimGlyphName, IconName> = {
   alert: 'warning-outline',
   spark: 'sparkles',
   trophy: 'trophy-outline',
+  clock: 'time-outline',
+  calendar: 'calendar-outline',
+  people: 'people-outline',
+  shuffle: 'shuffle',
+  robot: 'hardware-chip-outline',
+  shield: 'shield-checkmark-outline',
+  gavel: 'hammer-outline',
+  scoring: 'calculator-outline',
+  bench: 'albums-outline',
+  lock: 'lock-closed-outline',
+  link: 'link-outline',
+  settings: 'options-outline',
+  draft: 'grid-outline',
 };
 
 export default function SimGlyph({ name, color, size = 16 }: { name: SimGlyphName; color: string; size?: number }) {
