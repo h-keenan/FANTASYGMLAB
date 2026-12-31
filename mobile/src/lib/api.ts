@@ -54,6 +54,7 @@ import type {
   ManagerTendenciesDetailResponse,
   ManagerTendenciesSummaryResponse,
 } from './managerTendencies';
+import type { UsernameCheck, UsernameMe, UsernameSuggestions } from './simUsername';
 
 /**
  * Client for services/mobile_api_service.py. Every call attaches the current
@@ -4844,6 +4845,20 @@ export const api = {
   listMyLeagues: () => authorizedRequest<LeagueListResponse>("/v1/sim/leagues/mine"),
   listOpenLeagues: () => authorizedRequest<LeagueListResponse>("/v1/sim/leagues"),
   getLeagueHome: (id: string) => authorizedRequest<LeagueHomeResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}`),
+  // Usernames (lib/simUsername.ts). getMyUsername is null when the feature is off or the service is down: the popup is then never asked.
+  getMyUsername: async (): Promise<UsernameMe | null> => {
+    try {
+      const out = await authorizedRequest<UsernameMe>('/v1/sim/usernames/me');
+      return out && out.ok ? out : null;
+    } catch {
+      return null;
+    }
+  },
+  checkUsername: (name: string) => authorizedRequest<UsernameCheck>(`/v1/sim/usernames/check?name=${encodeURIComponent(name)}`),
+  getUsernameSuggestions: () => authorizedRequest<UsernameSuggestions>("/v1/sim/usernames/suggestions"),
+  setUsername: (username: string) => authorizedRequest<UsernameMe>('/v1/sim/usernames/me', { method: 'POST', jsonBody: { username } }),
+  reportUsername: (target: { public_id: string } | { league_id: string; team_id: string }, reason: string) =>
+    authorizedRequest<{ ok: boolean; reason: string; message?: string }>('/v1/sim/usernames/report', { method: 'POST', jsonBody: { ...target, reason } }),
   joinLeague: (id: string, teamName: string) =>
     authorizedRequest<LeagueJoinResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/join`, { method: "POST", jsonBody: { team_name: teamName } }),
   leaveLeague: (id: string) => authorizedRequest<LeagueEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/leave`, { method: "POST", jsonBody: {} }),

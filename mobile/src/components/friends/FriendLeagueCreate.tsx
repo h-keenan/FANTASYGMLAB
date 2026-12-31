@@ -33,10 +33,12 @@ import {
 } from '../../lib/friendLeagues';
 import { BirthdayCheck, FriendScroll, FriendUpsell, failureText, useFriendStyles } from './FriendParts';
 import { useFriendOptions } from './useFriendOptions';
+import { useRequireUsername } from '../../context/UsernameGateContext';
 
 /** Step 4 of the approved flow: name the league, pick how many friends, pick the rules, create it. Web twin: web-next/src/components/friends/FriendLeagueCreate.tsx. */
 export function FriendLeagueCreate({ onCreated }: { onCreated: (code: string) => void }) {
   const styles = useFriendStyles();
+  const requireUsername = useRequireUsername();
   const state = useFriendOptions();
   const [name, setName] = useState('');
   const [firstName, setFirstName] = useState('');
@@ -174,7 +176,7 @@ export function FriendLeagueCreate({ onCreated }: { onCreated: (code: string) =>
         </View>
       </Surface>
       {error ? <ErrorState compact message={error} /> : null}
-      <Button label={CREATE_CTA} loading={busy} disabled={Boolean(block) || blockedAge || Boolean(upsell)} disabledReason={blockedAge ? friendReasonMessage('age_blocked') : (block ?? undefined)} onPress={press} />
+      <Button label={CREATE_CTA} loading={busy} disabled={Boolean(block) || blockedAge || Boolean(upsell)} disabledReason={blockedAge ? friendReasonMessage('age_blocked') : (block ?? undefined)} onPress={() => void requireUsername(() => press(), 'Save and create')} />
     </FriendScroll>
   );
 }

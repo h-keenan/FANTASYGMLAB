@@ -38,6 +38,7 @@ import {
   type GauntletNightResponse,
   type GauntletNightRow,
 } from "@/lib/simGauntlet";
+import { subtitleWith } from "@/lib/simUsername";
 import { isLeaguesOff } from "@/lib/simLeagues";
 import { simErrorText } from "@/lib/simErrorText";
 import { useLatestGate } from "@/lib/useLatestGate";
@@ -52,7 +53,7 @@ function Row({ row }: { row: GauntletNightRow }) {
       <ListRow
         avatar={<SimTeamLogo name={row.name} size="row" />}
         title={`${row.rank}. ${row.name}`}
-        subtitle={nightRowSubtitle(row)}
+        subtitle={subtitleWith(row.username, nightRowSubtitle(row))}
         trailing={<span className="text-sm font-bold tabular-nums">{nightScoreText(row.score)}</span>}
         chevron={false}
         ariaLabel={nightRowAria(row)}

@@ -1384,7 +1384,7 @@ day page (`SimLeaguesContent.tsx`, `SimLeagueViews.tsx`).
 
 ## Usernames (`USERNAMES_ENABLED`, default off; `docs/supabase_usernames.sql`, NOT RUN anywhere yet)
 
-`modules/sim/usernames.py`, `username_rules.py` (routes in `league_api.py`). Server side only: no page asks for one yet. Off (the default): the routes
+`modules/sim/usernames.py`, `username_rules.py` (routes in `league_api.py`). The website and the app now ask (below); the server still enforces nothing. Off (the default): the routes
 below answer 404 and no existing answer changes by a byte. With the tables missing, the routes answer `unavailable` and every other answer is served
 without the field.
 
@@ -1423,6 +1423,15 @@ Where `username` appears (only with the flag on, and only for people who have on
 leaderboard (entries and `you`), the lobby seats, the standings and the commissioner seat list of a league, the Daily board rows and the Gauntlet night board
 rows. One read of `sim_usernames` serves a whole answer (plus one small read of the viewer's own reports), whatever the number of people; if it fails the
 answer is served without usernames. Chat can use `usernames.lookup(store, viewer, user_ids)` the same way.
+
+### The popup (web-next and mobile)
+
+Text and logic live in one twin file, `lib/simUsername.ts` (same bytes on both sides). `requireUsername(action, buttonLabel)` (`useRequireUsername()`)
+wraps the buttons that join or create a league with other people (ranked, friend, Gauntlet entry, an open seat, an invite link). With the flag off, or
+when `GET /v1/sim/usernames/me` fails or answers 404, the action runs at once and nothing is shown. When `needs_username` is true the popup "Pick a
+username" opens (a bottom sheet on a phone, a centered dialog on a computer); once a name is saved the same action carries on, exactly once, without a
+second tap. Closing the popup cancels the action quietly. The server does NOT refuse a join without a username: the popup only asks. The profile has a
+row to pick or change it (button "Save"), and `@username` shows under team names wherever the server sends `username`.
 
 ## The Gauntlet (`SIM_GAUNTLET_ENABLED`, default off; `docs/supabase_sim_gauntlet.sql`, NOT RUN anywhere yet)
 

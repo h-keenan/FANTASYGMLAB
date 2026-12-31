@@ -99,6 +99,8 @@ export interface BoardEntry {
   points: number;
   titles: number;
   is_you: boolean;
+  /** The person's username when USERNAMES_ENABLED and they have one; "Player" when it is hidden for you. */
+  username?: string;
   /** The card style this person wears (only while card styles are on). */
   card?: { id: string; name: string } | null;
 }
@@ -128,6 +130,8 @@ export interface PublicProfile {
   public_id: string;
   team_name: string;
   name_hidden: boolean;
+  /** The person's username when USERNAMES_ENABLED and they have one; "Player" when it is hidden for you. */
+  username?: string;
   is_you: boolean;
   member_since: string;
   leagues_finished: number;

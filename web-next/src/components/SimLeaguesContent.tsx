@@ -22,6 +22,7 @@ import { DeskColumns } from "@/components/ui/DeskColumns";
 import { ListRow } from "@/components/ui/ListRow";
 import { Surface } from "@/components/ui/Surface";
 import { Tag } from "@/components/ui/Tag";
+import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 import { simErrorText } from "@/lib/simErrorText";
 import {
@@ -83,6 +84,7 @@ import {
 import { GAUNTLET_PATH, GAUNTLET_TITLE, isGauntletPool, poolChipLines, poolTonightTitle } from "@/lib/simGauntlet";
 import type { LeagueResult } from "@/lib/simLeagueRanks";
 import type { TradeCounters } from "@/lib/simFriendTrades";
+import { subtitleWith } from "@/lib/simUsername";
 
 /**
  * Shared ("ranked") Fantasy Sim leagues: the home, then one league as a lobby, a league day or a final page. Mobile twin:
@@ -105,6 +107,7 @@ function NotOpen() {
 
 export function SimLeaguesHome() {
   const router = useRouter();
+  const requireUsername = useRequireUsername();
   const now = useNow();
   const toast = useLeagueToast();
   const [name, setName] = useState("");
@@ -125,7 +128,7 @@ export function SimLeaguesHome() {
   const week = groups.open.find((l) => l.status === "open") ?? null;
   const block = week ? joinBlock(week, now) : null;
 
-  const join = async (league: LeagueSummary) => {
+  const joinNow = async (league: LeagueSummary) => {
     if (busy) return;
     setBusy(true);
     setJoinError("");
@@ -142,6 +145,8 @@ export function SimLeaguesHome() {
       setBusy(false);
     }
   };
+
+  const join = (league: LeagueSummary) => requireUsername(() => joinNow(league), "Save and join"); // asks for a username first, only when one is needed
 
   return (
     <Shell>
@@ -281,7 +286,7 @@ function FriendDraftingView({ data, friend, reload }: { data: LeagueLobbyRespons
             <Surface padding="none">
               {lobby.seats.map((seat) =>
                 seat.kind === "person" ? (
-                  <ListRow key={seat.seat} avatar={<SimTeamLogo name={seat.name ?? `Team ${seat.seat}`} size="row" />} title={seat.name ?? `Team ${seat.seat}`} subtitle={seat.is_you ? "You" : undefined} />
+                  <ListRow key={seat.seat} avatar={<SimTeamLogo name={seat.name ?? `Team ${seat.seat}`} size="row" />} title={seat.name ?? `Team ${seat.seat}`} subtitle={subtitleWith(seat.username, seat.is_you ? "You" : undefined)} />
                 ) : (
                   <ListRow key={seat.seat} avatar={<AiSeatMark />} title="AI GM" subtitle="Holds an empty seat" />
                 ),
@@ -296,6 +301,7 @@ function FriendDraftingView({ data, friend, reload }: { data: LeagueLobbyRespons
 
 function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLobbyResponse; cancelled: boolean; reload: () => void }) {
   const router = useRouter();
+  const requireUsername = useRequireUsername();
   const now = useNow();
   const toast = useLeagueToast();
   const [name, setName] = useState("");
@@ -306,7 +312,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
   const block = joinBlock(league, now);
   const mine = lobby.seats.find((s) => s.is_you);
 
-  const join = async () => {
+  const joinNow = async () => {
     if (busy) return;
     setBusy(true);
     setError("");
@@ -320,6 +326,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
       setBusy(false);
     }
   };
+  const join = () => requireUsername(() => joinNow(), "Save and join");
   const leave = async () => {
     const out = await api.leaveLeague(id);
     if (!out.ok) {
@@ -382,7 +389,7 @@ function LobbyView({ id, data, cancelled, reload }: { id: string; data: LeagueLo
               <Surface padding="none">
                 {lobby.seats.map((seat) =>
                   seat.kind === "person" ? (
-                    <ListRow key={seat.seat} avatar={<SimTeamLogo name={seat.name ?? `Team ${seat.seat}`} size="row" />} title={seat.name ?? `Team ${seat.seat}`} subtitle={seat.is_you ? "You" : undefined} trailing={seat.is_you && seat.name_hidden ? <Tag label="Name hidden" tone="caution" /> : undefined} />
+                    <ListRow key={seat.seat} avatar={<SimTeamLogo name={seat.name ?? `Team ${seat.seat}`} size="row" />} title={seat.name ?? `Team ${seat.seat}`} subtitle={subtitleWith(seat.username, seat.is_you ? "You" : undefined)} trailing={seat.is_you && seat.name_hidden ? <Tag label="Name hidden" tone="caution" /> : undefined} />
                   ) : (
                     <ListRow key={seat.seat} avatar={<AiSeatMark />} title="Open seat" subtitle="An AI GM fills it at the start" trailing={<Tag label="AI GM" />} />
                   ),

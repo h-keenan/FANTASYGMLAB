@@ -87,6 +87,7 @@ import Icon from '../components/Icon';
 import ReportProblemSheet from '../components/ReportProblemSheet';
 import { REPORT_COPY } from '../lib/reportProblem';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
+import { UsernameProfileRow } from '../components/UsernameProfileRow';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'More'>;
 type IconName = React.ComponentProps<typeof IconCircle>['name'];
@@ -624,6 +625,7 @@ export default function MoreScreen({ navigation, route }: Props) {
               {me?.sleeper_username && (me.email || session?.user?.email) ? (
                 <AppText style={styles.rowDescription} numberOfLines={1}>{me.email || session?.user?.email}</AppText>
               ) : null}
+              <UsernameProfileRow />
             </View>
             <AppText style={[styles.planBadgeText, plan === 'pro' && { color: colors.premium }]}>{planName}</AppText>
           </View>

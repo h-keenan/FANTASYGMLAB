@@ -27,6 +27,7 @@ import {
 import { takePendingJoin, setPendingJoin } from '../../lib/pendingJoin';
 import { BirthdayCheck, FriendScroll, NoteRow, PracticeNote, failureText, useFriendStyles } from './FriendParts';
 import Icon from '../Icon';
+import { useRequireUsername } from '../../context/UsernameGateContext';
 
 /** Reasons that mean "this is not a friends league code": the screen then shows `fallback` (the ordinary Fantasy Sim lobby), exactly as before. */
 function notAFriendLeague(p: FriendPreview): boolean {
@@ -40,6 +41,7 @@ function notAFriendLeague(p: FriendPreview): boolean {
  */
 export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: string; onJoined: (code: string) => void; onNotFriend: () => void; onSignIn?: () => void }) {
   const styles = useFriendStyles();
+  const requireUsername = useRequireUsername();
   const { colors } = useThemeMode();
   const { session, signInAsGuest } = useAuth();
   const [preview, setPreview] = useState<FriendPreview | null>(null);
@@ -195,7 +197,7 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
       <PracticeNote />
       <NoteRow glyph="shield">{NO_MONEY_NOTE}</NoteRow>
       {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
-      <Button label={`Join ${leagueName}`} loading={busy} disabled={needAge} onPress={() => void join()} />
+      <Button label={`Join ${leagueName}`} loading={busy} disabled={needAge} onPress={() => void requireUsername(() => join(), 'Save and join')} />
       {session || !onSignIn ? null : <Button label={JOIN_SIGN_IN} variant="ghost" onPress={onSignIn} />}
     </FriendScroll>
   );

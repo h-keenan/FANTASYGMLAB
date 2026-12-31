@@ -77,6 +77,8 @@ export interface LeagueSeat {
   name: string | null;
   is_you: boolean;
   name_hidden: boolean;
+  /** The person's username when USERNAMES_ENABLED and they have one; "Player" when it is hidden for you. */
+  username?: string;
 }
 
 export interface LeagueLobby {
@@ -99,6 +101,8 @@ export interface LeagueStanding {
   playoff_status: string | null;
   is_you: boolean;
   is_person: boolean;
+  /** The person's username when USERNAMES_ENABLED and they have one; "Player" when it is hidden for you. */
+  username?: string;
 }
 
 export interface LeagueDayInfo {
