@@ -279,7 +279,8 @@ def add_league_routes(
             raise HTTPException(status_code=404, detail="Not Found")
         try:
             return call(store())
-        except SimStoreError:
+        except SimStoreError as exc:
+            raise_if_busy(exc)  # a service that is busy for a moment is a retry, not chat being off
             return league_chat.say("chat_unavailable")
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
