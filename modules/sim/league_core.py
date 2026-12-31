@@ -12,6 +12,7 @@ ranked league opens for sign-up every Monday; AI GMs hold the empty seats so it 
 
 from __future__ import annotations
 
+import logging
 import dataclasses
 import hashlib
 import os
@@ -400,7 +401,7 @@ def _ai_trade_step(name: str, store: LeagueStore, league: Mapping[str, Any], now
 
         getattr(friend_ai_trades, name)(store, league, now)
     except Exception:  # noqa: BLE001 - the week matters more than an offer
-        pass
+        logging.getLogger(__name__).exception("AI trade step %s failed league=%s", name, league.get("id"))
 
 
 def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> str:
