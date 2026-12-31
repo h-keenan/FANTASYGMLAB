@@ -89,13 +89,14 @@ def test_the_lineup_route_gives_each_player_a_kickoff_and_a_lock_and_the_command
     assert out["ok"] is False and out["reason"] == "player_locked" and out["message"] and no_dashes(out["message"]), out
 
 
-def test_a_trade_of_a_started_player_is_refused_when_offered_and_when_accepted():
+def test_a_trade_of_a_started_player_is_refused_when_offered_and_held_until_the_week_settles_when_accepted():
     env, lid, kicks = real_league()
     made = offer(env, lid, "ann", "ben")
     assert made["ok"], made  # before kickoff
     env.clock[0] = T0 + 2 * H
-    refused = tpost(env, "ben", lid, f"{made['trade_id']}/accept")
-    assert refused["reason"] == "player_locked" and "can not be traded" in refused["message"] and status_of(env, lid, made["trade_id"]) == "open"
+    held = tpost(env, "ben", lid, f"{made['trade_id']}/accept")
+    assert held["ok"] and held["status"] == "held" and held["held_until"] and "already played this week" in held["held_text"] and no_dashes(held["held_text"])
+    assert status_of(env, lid, made["trade_id"]) == "review"  # agreed, waiting for the settle: nobody moves before it
     again = offer(env, lid, "ann", "ben")
     assert again["reason"] == "player_locked"
     assert not [e for e in env.store.load_events(lid, 0) if e["type"] == "trade" and e["payload"].get("source") == "people"]

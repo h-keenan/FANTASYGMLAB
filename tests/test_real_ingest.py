@@ -232,4 +232,4 @@ def test_only_out_doubtful_and_reserve_count_as_out_and_questionable_does_not():
     rosters = [{"gsis_id": "a", "team": "KC", "status": "ACT"}, {"gsis_id": "b", "team": "KC", "status": "RES"}, {"gsis_id": "c", "team": "", "status": "CUT"}]
     status = [{"gsis_id": "a", "status": "Questionable"}, {"gsis_id": "d", "status": "Doubtful"}, {"gsis_id": "e", "status": "Out"}, {"gsis_id": "f", "status": ""}]
     info = real_data.public_from_rows(rosters, status)
-    assert info.out == {"b": "Reserve", "d": "Doubtful", "e": "Out"} and info.teams == {"a": "KC", "b": "KC"}
+    assert info.out == {"b": "Reserve", "d": "Doubtful", "e": "Out"} and info.teams == {"a": "KC", "b": "KC", "c": ""}  # a cut player is kept, with no team
