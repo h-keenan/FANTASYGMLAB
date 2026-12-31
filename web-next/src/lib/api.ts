@@ -30,6 +30,7 @@ import type { VerdictAssumptions, VerdictFeedbackReason, VerdictReportContext } 
 import type { reportBody } from "@/lib/reportProblem";
 import { supabase } from "./supabase";
 import { simDynastyPaths } from "./simPaths";
+import { simBase, simLeagueIdOf, simLeagueWrites } from "./simSource";
 import type * as SimGameTypes from "./simGame";
 import type { SimForecastResponse } from "./simPresentation";
 import type { CandidateCompare, MoveRange } from "./startSitRange";
@@ -5808,7 +5809,7 @@ export const api = {
   listSimGames: () => authorizedRequest<SimGameTypes.SimGameEnvelope & { games?: SimGameTypes.SimGameLite[]; max_games?: number }>("/v1/sim/games"),
   createSimGame: (body: SimGameTypes.SimGameCreateBody) =>
     authorizedRequest<SimGameTypes.SimGameResponse>("/v1/sim/games", { method: "POST", jsonBody: body }),
-  getSimGame: (gameId: string) => authorizedRequest<SimGameTypes.SimGameResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}`),
+  getSimGame: (gameId: string) => authorizedRequest<SimGameTypes.SimGameResponse>(simBase(gameId)),
   deleteSimGame: (gameId: string) =>
     authorizedRequest<SimGameTypes.SimGameEnvelope>(`/v1/sim/games/${encodeURIComponent(gameId)}`, { method: "DELETE" }),
   getSimDraft: (gameId: string, query: string, signal?: AbortSignal) =>
@@ -5827,29 +5828,53 @@ export const api = {
   putSimDraftQueue: (gameId: string, playerIds: string[]) =>
     authorizedRequest<SimGameTypes.SimGameEnvelope & { queue?: string[] }>(`/v1/sim/games/${encodeURIComponent(gameId)}/draft/queue`, { method: "PUT", jsonBody: { player_ids: playerIds } }),
   getSimGamePlayers: (gameId: string, query: string, signal?: AbortSignal) =>
-    authorizedRequest<SimGameTypes.SimGamePlayersResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/players?${query}`, { signal }),
+    authorizedRequest<SimGameTypes.SimGamePlayersResponse>(`${simBase(gameId)}/players?${query}`, { signal }),
   getSimGamePlayer: (gameId: string, playerId: string) =>
-    authorizedRequest<SimGameTypes.SimPlayerDetailResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/players/${encodeURIComponent(playerId)}`),
+    authorizedRequest<SimGameTypes.SimPlayerDetailResponse>(`${simBase(gameId)}/players/${encodeURIComponent(playerId)}`),
   getSimPlayerHistory: (gameId: string, playerId: string) =>
-    authorizedRequest<SimGameTypes.SimPlayerHistoryResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/players/${encodeURIComponent(playerId)}/history`),
+    authorizedRequest<SimGameTypes.SimPlayerHistoryResponse>(`${simBase(gameId)}/players/${encodeURIComponent(playerId)}/history`),
   getSimTeamHistory: (gameId: string, teamId: string) =>
-    authorizedRequest<SimGameTypes.SimTeamHistoryResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/teams/${encodeURIComponent(teamId)}/history`),
+    authorizedRequest<SimGameTypes.SimTeamHistoryResponse>(`${simBase(gameId)}/teams/${encodeURIComponent(teamId)}/history`),
   getSimGameTeam: (gameId: string, teamId: string) =>
-    authorizedRequest<SimGameTypes.SimTeamRosterResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/teams/${encodeURIComponent(teamId)}`),
-  getSimHome: (gameId: string) => authorizedRequest<SimGameTypes.SimHomeResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/home`),
-  getSimLineup: (gameId: string) => authorizedRequest<SimGameTypes.SimLineupResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/lineup`),
-  putSimLineup: (gameId: string, body: { slots: { slot: SimGameTypes.SimSlot; player_id: string | null }[] }) =>
-    authorizedRequest<SimGameTypes.SimLineupResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/lineup`, { method: "PUT", jsonBody: body }),
-  setSimAutoManage: (gameId: string, on: boolean) =>
-    authorizedRequest<SimGameTypes.SimLineupResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/auto-manage`, { method: "PUT", jsonBody: { on } }),
-  autoSimLineup: (gameId: string) =>
-    authorizedRequest<SimGameTypes.SimLineupResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/lineup/auto`, { method: "POST", jsonBody: {} }),
-  claimSimWaiver: (gameId: string, body: { add: string; drop: string | null; start_slot: SimGameTypes.SimSlot | null }) =>
-    authorizedRequest<SimGameTypes.SimWaiverResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/waivers`, { method: "POST", jsonBody: body }),
-  cancelSimWaiver: (gameId: string, claimId: string) =>
-    authorizedRequest<SimGameTypes.SimWaiverResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/waivers/${encodeURIComponent(claimId)}`, { method: "DELETE" }),
-  cutSimPlayer: (gameId: string, playerId: string) =>
-    authorizedRequest<SimGameTypes.SimCutResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/cut`, { method: "POST", jsonBody: { player_id: playerId } }),
+    authorizedRequest<SimGameTypes.SimTeamRosterResponse>(`${simBase(gameId)}/teams/${encodeURIComponent(teamId)}`),
+  getSimHome: (gameId: string) => authorizedRequest<SimGameTypes.SimHomeResponse>(`${simBase(gameId)}/home`),
+  getSimLineup: (gameId: string) => authorizedRequest<SimGameTypes.SimLineupResponse>(`${simBase(gameId)}/lineup`),
+  putSimLineup: (gameId: string, body: { slots: { slot: SimGameTypes.SimSlot; player_id: string | null }[] }) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? simLeagueWrites(authorizedRequest, league).putLineup(body)
+      : authorizedRequest<SimGameTypes.SimLineupResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/lineup`, { method: "PUT", jsonBody: body });
+  },
+  setSimAutoManage: (gameId: string, on: boolean) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? Promise.resolve(simLeagueWrites(authorizedRequest, league).notAvailable())
+      : authorizedRequest<SimGameTypes.SimLineupResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/auto-manage`, { method: "PUT", jsonBody: { on } });
+  },
+  autoSimLineup: (gameId: string) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? simLeagueWrites(authorizedRequest, league).autoLineup()
+      : authorizedRequest<SimGameTypes.SimLineupResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/lineup/auto`, { method: "POST", jsonBody: {} });
+  },
+  claimSimWaiver: (gameId: string, body: { add: string; drop: string | null; start_slot: SimGameTypes.SimSlot | null; bid?: number }) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? simLeagueWrites(authorizedRequest, league).claim(body)
+      : authorizedRequest<SimGameTypes.SimWaiverResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/waivers`, { method: "POST", jsonBody: body });
+  },
+  cancelSimWaiver: (gameId: string, claimId: string) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? simLeagueWrites(authorizedRequest, league).cancelClaim(claimId)
+      : authorizedRequest<SimGameTypes.SimWaiverResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/waivers/${encodeURIComponent(claimId)}`, { method: "DELETE" });
+  },
+  cutSimPlayer: (gameId: string, playerId: string) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? simLeagueWrites(authorizedRequest, league).cut(playerId)
+      : authorizedRequest<SimGameTypes.SimCutResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/cut`, { method: "POST", jsonBody: { player_id: playerId } });
+  },
   previewSimTrade: (gameId: string, body: { partner: string; give: string[]; get: string[] }) =>
     authorizedRequest<SimGameTypes.SimTradeResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/trades/preview`, { method: "POST", jsonBody: body }),
   sendSimTrade: (gameId: string, body: { partner: string; give: string[]; get: string[] }) =>
@@ -5870,11 +5895,11 @@ export const api = {
     authorizedRequest<SimGameTypes.SimRealismResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/realism-upgrade`, { method: "POST", jsonBody: {} }),
   revertSimWeek: (gameId: string) =>
     authorizedRequest<SimGameTypes.SimGameResponse & { reverted?: number }>(`/v1/sim/games/${encodeURIComponent(gameId)}/revert-week`, { method: "POST", jsonBody: {} }),
-  getSimLeague: (gameId: string) => authorizedRequest<SimGameTypes.SimLeagueResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/league`),
+  getSimLeague: (gameId: string) => authorizedRequest<SimGameTypes.SimLeagueResponse>(`${simBase(gameId)}/league`),
   getSimBlock: (gameId: string) => authorizedRequest<SimGameTypes.SimBlockResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/block`),
   putSimBlock: (gameId: string, body: { asset_id: string; on: boolean; looking_for?: SimGameTypes.SimPos | null }) =>
     authorizedRequest<SimGameTypes.SimBlockResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/block`, { method: "PUT", jsonBody: body }),
-  getSimLeagueRosters: (gameId: string) => authorizedRequest<SimGameTypes.SimLeagueRostersResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/league/rosters`),
+  getSimLeagueRosters: (gameId: string) => authorizedRequest<SimGameTypes.SimLeagueRostersResponse>(`${simBase(gameId)}/league/rosters`),
   getSimGameResult: (gameId: string) => authorizedRequest<SimGameTypes.SimGameResultResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/result`),
   // Season Wrapped: the card deck (see lib/wrapped.ts normalizeWrappedDeck). Sim: complete or so-far; real league: season end or so-far.
   // Draft & Watch report card (see lib/simWatch.ts normalizeWatchReport).

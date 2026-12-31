@@ -8,6 +8,7 @@ import pytest
 
 from modules.sim import league_game_view as gview
 from modules.sim import league_core as core
+from modules.sim.league_store import parse_time
 from tests.test_sim_commissioner import cmd
 from tests.test_sim_friend_leagues import hdr, state_of, tid_of
 from tests.test_sim_friend_waivers import claim, free, league, tick
@@ -139,3 +140,18 @@ def test_reads_write_nothing_and_only_members_read(bidding):
     assert env.client.get(f"/v1/sim/leagues/{lid}/game/players?pos=XX", headers=hdr("ann")).status_code == 422
     assert env.client.get(f"/v1/sim/leagues/{lid}/game/players/nobody", headers=hdr("ann")).status_code == 404
     assert env.client.get(f"/v1/sim/leagues/{lid}/game/teams/nobody", headers=hdr("ann")).status_code == 404
+
+
+def test_auto_set_is_the_leagues_own_lineup_command(bidding):
+    env, lid = bidding
+    changed, _ = worst_starter_swap(env, lid, "ann")
+    assert changed["ok"]
+    best = env.client.post(f"/v1/sim/leagues/{lid}/game/lineup/auto", headers=hdr("ann")).json()
+    assert best["ok"], best
+    state = state_of(env, lid)
+    assert state.lineups[tid_of(env, lid, "ann")] == gview.best_lineup_slots(
+        gview.open_view(lid, env.store.get(lid), core.get_snapshot(env.store, lid), state, tid_of(env, lid, "ann"), {}))
+    assert env.client.post(f"/v1/sim/leagues/{lid}/game/lineup/auto", headers=hdr("stranger")).json()["reason"] == "league_not_found"
+    env.clock[0] = parse_time(env.store.get(lid)["next_due_at"])
+    assert env.client.post(f"/v1/sim/leagues/{lid}/game/lineup/auto", headers=hdr("ann")).json()["reason"] == "week_locked"
+    assert get(env, lid, "ann", "")["capabilities"]["can_auto_manage"] is False

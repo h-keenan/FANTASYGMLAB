@@ -70,6 +70,7 @@ import { MotionIn } from "@/components/Motion";
 import { simHubPresets } from "@/lib/simHubPresets";
 import { addressHistoryState, simGameAddressStep } from "@/lib/simGameAddress";
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from "@/lib/simQueuedClaims";
+import { SOLO_CAPS } from "@/lib/simSource";
 import { SIM_DIFFICULTY_FOOTNOTE, SIM_SETUP_STEPS, SIM_SETUP_TABS, simSetupCardSummaries, simSetupChips, simSetupHeadline, type SimSetupTab } from "@/lib/simSetupView";
 import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { overlayStack } from "@/lib/overlayStack";
@@ -506,6 +507,7 @@ export function SimGameContent({ quickStart = false, openGameId = "" }: { quickS
         ? {
             gameId: game.id,
             game,
+            caps: SOLO_CAPS,
             preview,
             call,
             setGame,

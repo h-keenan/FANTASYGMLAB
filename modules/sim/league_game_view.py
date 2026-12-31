@@ -148,7 +148,7 @@ def capabilities(row: Mapping[str, Any], seen: Seen, now: datetime, *, people_tr
     mode = snap.settings.waiver_mode
     seat = state.seats.get(tid) or {}
     out: dict[str, Any] = {
-        "kind": "league", "can_advance": False, "can_undo": False, "can_skip": False, "can_revert": False,
+        "kind": "league", "can_advance": False, "can_undo": False, "can_skip": False, "can_revert": False, "can_auto_manage": False,
         "waiver_kind": WAIVER_KIND.get(mode, "claims"), "waiver_mode": mode,
         "next_game_at": due, "commands_close_at": closes.isoformat().replace("+00:00", "Z") if closes else None,
         "closed": bool(closes and now >= closes), "week_hours": int(row.get("cadence_hours") or 0) or None,
@@ -250,3 +250,10 @@ def player_history(seen: Seen, load_events: Callable[[], list[Mapping[str, Any]]
 
 def team_history(seen: Seen, load_events: Callable[[], list[Mapping[str, Any]]], tid: str) -> dict[str, Any]:
     return memo(seen, ("thist", tid), lambda: hist.team_history(seen.snap.root, safe_events(load_events(), seen.tid), tid))
+
+
+def best_lineup_slots(seen: Seen) -> list[list[Any]]:
+    """The best lineup this member's roster can field this week, as the [slot, player] pairs the ``lineup`` command takes."""
+
+    state = seen.state
+    return [list(r) for r in Evaluator(seen.snap, state).best_lineup(state.rosters[seen.tid], max(state.week, 1))[0]]

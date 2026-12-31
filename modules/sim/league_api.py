@@ -8,6 +8,7 @@ to join: nothing here is behind Pro. The member's team always comes from the mem
 from __future__ import annotations
 
 import functools
+import secrets
 from datetime import datetime, timezone
 from typing import Any, Callable
 
@@ -422,6 +423,22 @@ def add_league_routes(
         if seen.state.status == "drafting":
             return game_env(reason="wrong_phase", phase="draft")
         return {**game_env(), **gview.lineup_payload(seen)}
+
+    @router.post("/leagues/{league_id}/game/lineup/auto")
+    @guarded
+    def league_game_lineup_auto(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        """"Auto-set best lineup": the solo button, answered by the league's own ``lineup`` command (so it is refused after the cutoff, for a
+        stale week and on a real league exactly like a hand-set lineup, and counts as being here)."""
+
+        got = game_seen(league_id, user)
+        if isinstance(got, dict):
+            return got
+        s, seen = got[0], got[3]
+        if seen.state.status not in ("in_season", "playoffs"):
+            return game_env(reason="wrong_phase")
+        body = {"kind": "lineup", "slots": gview.best_lineup_slots(seen), "command_id": f"auto-{secrets.token_hex(8)}", "expected_week": seen.state.week}
+        out = core.run_command(s, league_id, uid_of(user), body, now())
+        return out if not out.get("ok") else {**game_env(), "duplicate": bool(out.get("duplicate"))}
 
     @router.get("/leagues/{league_id}/game/players")
     @guarded

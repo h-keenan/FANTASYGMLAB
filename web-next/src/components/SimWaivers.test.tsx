@@ -13,6 +13,8 @@ const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 
 const apiMock = vi.hoisted(() => ({
+  // These tests are about today's league pages: the solo screens answer "not available", so the page draws as it always did.
+  getSimGame: () => Promise.resolve({ ok: true, reason: "not_available" }),
   getLeagueHome: vi.fn(),
   getLeagueLineup: vi.fn(),
   getLeagueFreeAgents: vi.fn(),

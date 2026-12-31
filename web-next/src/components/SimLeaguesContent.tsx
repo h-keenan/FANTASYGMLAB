@@ -90,6 +90,7 @@ import type { LeagueResult } from "@/lib/simLeagueRanks";
 import type { TradeCounters } from "@/lib/simFriendTrades";
 import type { ChatAvailability } from "@/lib/simChat";
 import { SimChatEntry } from "@/components/SimChat";
+import { SimLeagueScreens } from "@/components/SimLeagueGame";
 import { subtitleWith } from "@/lib/simUsername";
 
 /**
@@ -441,18 +442,9 @@ function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: L
     if (out.kind !== "retry") reload();
   };
 
-  return (
+  // Today's home cards: drawn for a league the solo screens cannot show (real NFL players); everything else reads the solo Home.
+  const legacyCards = (
     <>
-      <h1 className="text-xl font-extrabold">{day.league.name}</h1>
-      <div className="flex flex-wrap gap-2" data-testid="day-chips">
-        {(pool ? poolChipLines(day) : mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? "accent" : "neutral"} />)}
-      </div>
-      <TwistLine twist={day.league.twist} tagged />
-      <DeskColumns
-        sideSize="wide"
-        main={
-          <>
-            <FriendPausedBanner league={day.league} friend={friend} />
             <Surface variant="primary">
               <div className="flex flex-col gap-3" data-testid="tonight-card">
                 <div className="flex items-center justify-between gap-2">
@@ -499,6 +491,33 @@ function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: L
                 </div>
               </Surface>
             ) : null}
+    </>
+  );
+  // What only a league has beside the solo Home: the name note, where the lineup stands, and a quick reaction before and after a game.
+  const leagueExtras = (
+    <Surface>
+      <div className="flex flex-col gap-3" data-testid="league-extras">
+        {you.name_hidden ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{LEAGUE_NAME_HIDDEN_NOTE}</p> : null}
+        {ai ? null : <p className="text-sm" style={muted} role={closed ? "status" : undefined}>{mates ? friendLineupStatus(false, closed) : lineupStatusLine(day, closed)}</p>}
+        {day.tonight?.kind === "game" && opp ? <ReactionRow rx={rx} week={day.league.week} when="before" opponent={opp.name} opponentIsPerson={opp.is_person} /> : null}
+        {last ? <ReactionRow rx={rx} week={lastWeek} when="after" opponent={day.last_result?.you?.opponent ?? "your opponent"} opponentIsPerson /> : null}
+      </div>
+    </Surface>
+  );
+
+  return (
+    <>
+      <h1 className="text-xl font-extrabold">{day.league.name}</h1>
+      <div className="flex flex-wrap gap-2" data-testid="day-chips">
+        {(pool ? poolChipLines(day) : mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? "accent" : "neutral"} />)}
+      </div>
+      <TwistLine twist={day.league.twist} tagged />
+      <DeskColumns
+        sideSize="wide"
+        main={
+          <>
+            <FriendPausedBanner league={day.league} friend={friend} />
+            <SimLeagueScreens id={id} screen="home" fallback={legacyCards} aside={leagueExtras} />
           </>
         }
         side={

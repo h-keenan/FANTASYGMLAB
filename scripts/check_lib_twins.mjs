@@ -240,6 +240,7 @@ export const IDENTICAL = [
   "simCrest.ts",
   "simGame.ts",
   "simPaths.ts",
+  "simSource.ts",
   "simMove.ts",
   "simHistory.ts",
   "simStory.ts",

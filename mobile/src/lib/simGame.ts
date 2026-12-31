@@ -1445,6 +1445,8 @@ export interface SimGameResultResponse extends SimGameEnvelope {
 
 export interface SimGameResponse extends SimGameEnvelope {
   game?: SimGame;
+  /** A shared league's read of its game says what it cannot do (lib/simSource.ts); a solo game sends none. */
+  capabilities?: import("./simSource").SimCaps;
   draft?: SimDraftState;
 }
 
