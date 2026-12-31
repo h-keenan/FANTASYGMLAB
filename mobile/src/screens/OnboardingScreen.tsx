@@ -77,6 +77,8 @@ import {
 import { GUIDE_APP_ROUTE, GUIDE_CARD_CTA } from '../lib/firstLeagueGuide';
 import OnboardingPlans from '../components/OnboardingPlans';
 import { onboardingBackTarget } from '../lib/onboardingBack';
+import { parseResume, resumeIndex, serializeResume } from '../lib/onboardingResume';
+import { userStorage } from '../lib/userStorage';
 import { leaveOnboarding } from '../lib/onboardingExit';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -217,6 +219,9 @@ function isReplayRoute(route: Props['route'] | undefined): boolean {
   return route?.params?.replay === true;
 }
 
+/** Per-account place in the welcome cards (see lib/onboardingResume.ts); dropped when they end. */
+const ONBOARDING_RESUME_KEY = 'fgl:onboarding-resume';
+
 export default function OnboardingScreen({ navigation, route }: Props) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -237,6 +242,10 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     prevIndex.current = index;
   }, [index]);
   const [path, setPath] = useState<OnboardingPath | null>(null);
+  // Closed half-way and back: the card they left and the level they answered come back (never asked twice).
+  // `resumeRead` is false until the saved place has been looked at, so the first card cannot overwrite it.
+  const [resumeRead, setResumeRead] = useState(isReplay);
+  const [restoredTo, setRestoredTo] = useState<number | null>(null);
   const [team, setTeam] = useState<string | null>(null);
   const [connectMode, setConnectMode] = useState<ConnectMode>('connect');
 
@@ -244,6 +253,38 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     if (isReplay) return;
     void readFavoriteTeam().then(setTeam);
   }, [isReplay]);
+
+  useEffect(() => {
+    if (isReplay) return;
+    let cancelled = false;
+    userStorage
+      .get(ONBOARDING_RESUME_KEY)
+      .then((raw) => {
+        const resume = parseResume(raw, stepsForPath);
+        if (cancelled || !resume) return;
+        // Only if the person has not moved yet while the place was being read.
+        setPath((current) => current ?? resume.path);
+        setIndex((current) => (current === startIndex ? resumeIndex(resume, stepsForPath) : current));
+        setRestoredTo(resumeIndex(resume, stepsForPath));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setResumeRead(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isReplay, startIndex]);
+
+  // The pager is a scroll view: put it on the restored card once that card's page exists, without animation.
+  useEffect(() => {
+    if (restoredTo === null) return;
+    const handle = requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ x: restoredTo * width, animated: false });
+      setRestoredTo(null);
+    });
+    return () => cancelAnimationFrame(handle);
+  }, [restoredTo, width]);
 
   // Replay: feature slides only. No path, no preference written, no funnel events, onboarding-complete untouched.
   const stepKeys: readonly StepKey[] = isReplay ? FEATURES.map((f) => f.key) : stepsForPath(path);
@@ -256,6 +297,12 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const [modeAtEntry, setModeAtEntry] = useState<{ key: StepKey; on: boolean }>({ key: currentKey, on: friendsOn });
   if (modeAtEntry.key !== currentKey) setModeAtEntry({ key: currentKey, on: friendsOn });
   const modeCard = !isReplay && currentKey === 'practice' && (modeAtEntry.key === currentKey ? modeAtEntry.on : friendsOn);
+
+  // Remember the card and the answer, so closing the app half-way does not start over.
+  useEffect(() => {
+    if (isReplay || !resumeRead) return;
+    void userStorage.set(ONBOARDING_RESUME_KEY, serializeResume(path, currentKey));
+  }, [currentKey, path, isReplay, resumeRead]);
 
   // One step_viewed per step per session (deduped in the helper).
   useEffect(() => {
@@ -302,6 +349,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
       leaveOnboarding(navigation, { isReplay: true });
       return;
     }
+    void userStorage.remove(ONBOARDING_RESUME_KEY);
     trackOnboarding('skipped', { step: currentKey, step_index: index });
     // One tap out; the level stays unanswered (beginner-lite help), never "veteran". Always names a destination
     // (Home) so the tap never looks dead; see lib/onboardingExit (App Review 2.1(a), build 62).
@@ -317,6 +365,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     }
     // The user reached the end of the flow (the early feature_use onboarding/completed on the level step is kept for
     // Founder reports). Same named event as web's finish().
+    void userStorage.remove(ONBOARDING_RESUME_KEY);
     trackEvent('onboarding_completed', path ? { experience: bucketForPath(path) } : undefined);
     leaveOnboarding(navigation, { isReplay: false, complete });
   };

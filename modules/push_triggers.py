@@ -39,7 +39,7 @@ from modules import injury_status as injury_table
 from modules import live_injury
 from modules import notification_decider, notification_events, notification_prefs, partner_context
 from modules import playoff_bracket, roster_ownership
-from modules import web_push
+from modules import push_delivery, web_push
 from modules import acquisition_status, alert_presentation, app_config, dashboard_engine, faab, gm_targets, league_calendar, league_recaps, league_value_settings, nfl_schedule, player_eligibility, push_tokens, rankings, roster_value_model, sleeper, sleeper_leagues, team_stance, weekly_roundup
 
 
@@ -248,32 +248,73 @@ def fetch_archived_league_ids(config: PushTriggerConfig, user_ids: list[str]) ->
     return archived
 
 
-def fan_out_web_push(config: PushTriggerConfig, user_id: str, *, title: str, body: str, data: dict[str, Any]) -> None:
-    """Best-effort browser delivery alongside the Expo send. No-op unless web push is
-    enabled; never raises and never affects the Expo result or dedup logging."""
+def fetch_web_push_subscriptions(config: PushTriggerConfig) -> dict[str, list[dict[str, str]]]:
+    """user_id -> that account's browser subscriptions (service-role). {} without a request unless web push is switched
+    on, so with it off the sweep reads and sends exactly what it always did."""
 
-    if not web_push.enabled() or not config.configured or not user_id:
-        return
+    if not web_push.enabled() or not config.configured:
+        return {}
     try:
         response = supabase_http.get(
             f"{config.url}/rest/v1/{web_push.SUBSCRIPTIONS_TABLE}",
             headers=_headers(config),
-            params={"select": "endpoint,p256dh,auth", "user_id": f"eq.{user_id}"},
+            params={"select": "user_id,endpoint,p256dh,auth"},
             timeout=15,
         )
         if response.status_code >= 400:
-            return
-        subs = [r for r in response.json() if isinstance(r, dict)]
-        result = web_push.send_web_push(subs, title=title, body=body, data=data)
-        for endpoint in result.get("expired") or []:
+            return {}
+        rows = response.json()
+    except Exception:
+        return {}
+    subs: dict[str, list[dict[str, str]]] = {}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, Mapping):
+            continue
+        user_id = _safe_text(row.get("user_id"))
+        sub = {key: _safe_text(row.get(key)) for key in ("endpoint", "p256dh", "auth")}
+        if user_id and all(sub.values()):
+            subs.setdefault(user_id, []).append(sub)
+    return subs
+
+
+def fan_out_web_push(config: PushTriggerConfig, subscriptions: Any, *, title: str, body: str, data: Mapping[str, Any]) -> dict[str, Any]:
+    """The browser channel of a delivery: send, then forget the endpoints the push service says are gone."""
+
+    result = web_push.send_web_push(list(subscriptions), title=title, body=body, data=data)
+    for endpoint in result.get("expired") or []:
+        try:
             supabase_http.delete(
                 f"{config.url}/rest/v1/{web_push.SUBSCRIPTIONS_TABLE}",
                 headers=_headers(config, prefer="return=minimal"),
                 params={"endpoint": f"eq.{endpoint}"},
                 timeout=15,
             )
-    except Exception:
-        return
+        except Exception:
+            continue
+    return result
+
+
+def deliver_push(
+    config: PushTriggerConfig,
+    user_id: str,
+    tokens: list[str],
+    web_subscriptions: list[dict[str, str]] | None,
+    *,
+    title: str,
+    body: str,
+    data: Mapping[str, Any],
+) -> dict[str, Any]:
+    """The one way a sweep sends to a person: phone and browser together (modules.push_delivery.deliver)."""
+
+    return push_delivery.deliver(
+        tokens,
+        web_subscriptions or [],
+        title=title,
+        body=body,
+        data=data,
+        send_expo=push_tokens.send_expo_push_notifications,
+        send_web=lambda subs, **kw: fan_out_web_push(config, subs, **kw),
+    )
 
 
 def fetch_sleeper_usernames(config: PushTriggerConfig, user_ids: list[str]) -> dict[str, str]:
@@ -1823,6 +1864,10 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
         return stats
 
     recipients = fetch_push_recipients(config)
+    # Browser subscriptions count as recipients too (a person with no phone app still gets alerts); {} when web push is off.
+    web_subscriptions = fetch_web_push_subscriptions(config)
+    for web_user in web_subscriptions:
+        recipients.setdefault(web_user, [])
     if shards > 1:
         recipients = {uid: toks for uid, toks in recipients.items() if user_shard(uid, shards) == shard_index}
     if not recipients:
@@ -2109,7 +2154,7 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
             continue
 
         now = _utcnow()
-        tz_name = user_prefs.get("timezone") or timezones.get(user_id, "")
+        tz_name = notification_prefs.resolve_timezone(timezones.get(user_id, ""), user_prefs.get("timezone"))
         tz_known = bool(tz_name)
         tz_name = tz_name or DEFAULT_TIMEZONE
         sent_count_holder: dict[str, int | None] = {}
@@ -2154,18 +2199,18 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
             item["deep_link"] = notification_decider.deep_link_for(item)
         batch_id = notification_events.new_batch_id()
         title, body, notification_data = build_batched_message(allowed, notification_id=batch_id)
-        result = push_tokens.send_expo_push_notifications(
-            tokens, title=title, body=body, data=notification_data
+        result = deliver_push(
+            config, user_id, tokens, web_subscriptions.get(user_id), title=title, body=body, data=notification_data
         )
-        fan_out_web_push(config, user_id, title=title, body=body, data=notification_data)
         if result.get("invalid_tokens"):
             delete_invalid_push_tokens(config, list(result["invalid_tokens"]))
-        # Expo can accept the request yet reject every device ticket (all
-        # tokens dead): that is NOT a delivery, so it must not be dedup-logged.
-        accepted = int(result.get("sent") or 0) - len(result.get("ticket_errors") or [])
-        if result.get("ok") and accepted > 0:
-            # Only dedup-log a delivered push: a transient Expo outage must
-            # not permanently swallow these notifications.
+        # Delivered when ANY channel (phone or browser) accepted it. Expo can accept the request yet reject every
+        # device ticket (all tokens dead): that is NOT a delivery, so it must not be dedup-logged.
+        if result.get("ok") and int(result.get("accepted") or 0) > 0:
+            # Only dedup-log a delivered push: a transient outage must not permanently swallow these notifications.
+            # A browser push that went out is logged even when the phone one failed, so nothing repeats.
+            if result.get("phone") == push_delivery.CHANNEL_FAILED:
+                stats["errors"].append(f"{user_id}: phone push failed ({result.get('phone_error')}); browser push delivered")
             record_notifications(
                 config,
                 user_id=user_id,
@@ -2299,6 +2344,7 @@ def run_trade_outcome_followup_sweep(*, environ: dict | None = None, secrets: An
         return stats
 
     recipients = fetch_push_recipients(config)
+    web_subscriptions = fetch_web_push_subscriptions(config)
     fetched_settings = fetch_push_settings(config, [_safe_text(r.get("user_id")) for r in pending])
     if fetched_settings is None:
         # Fail closed: nothing is sent or marked, the next run retries.
@@ -2315,7 +2361,7 @@ def run_trade_outcome_followup_sweep(*, environ: dict | None = None, secrets: An
         if not outcome_id or not user_id:
             continue
         tokens = recipients.get(user_id) or []
-        if not tokens:
+        if not tokens and not web_subscriptions.get(user_id):
             mark_trade_outcome_followup_pushed(config, outcome_id=outcome_id)
             continue
         if not push_item_allowed(preferences, user_id=user_id, category="trade_followup"):
@@ -2324,7 +2370,7 @@ def run_trade_outcome_followup_sweep(*, environ: dict | None = None, secrets: An
             continue
         user_prefs = user_notification_prefs.get(user_id) or notification_prefs.default_prefs()
         now = _utcnow()
-        tz_name = user_prefs.get("timezone") or timezones.get(user_id, "")
+        tz_name = notification_prefs.resolve_timezone(timezones.get(user_id, ""), user_prefs.get("timezone"))
         tz_known = bool(tz_name)
         tz_name = tz_name or DEFAULT_TIMEZONE
 
@@ -2357,8 +2403,11 @@ def run_trade_outcome_followup_sweep(*, environ: dict | None = None, secrets: An
         # Generic copy: the partner team name is not put in push text (no
         # server-side privacy flag exists; see INCLUDE_LEAGUE_NAMES_IN_PUSH_TEXT).
         try:
-            result = push_tokens.send_expo_push_notifications(
+            result = deliver_push(
+                config,
+                user_id,
                 tokens,
+                web_subscriptions.get(user_id),
                 title=PUSH_TITLE_BY_CATEGORY["trade_followup"],
                 body="You shared a trade recently. Tell us if it went through.",
                 data={
@@ -2372,10 +2421,9 @@ def run_trade_outcome_followup_sweep(*, environ: dict | None = None, secrets: An
         except Exception as exc:
             stats["errors"].append(f"{user_id}: trade outcome push failed ({exc})")
             continue  # not marked: a failed delivery is retried at the next sweep
-        accepted = int(result.get("sent") or 0) - len(result.get("ticket_errors") or [])
         if result.get("invalid_tokens"):
             delete_invalid_push_tokens(config, list(result["invalid_tokens"]))
-        if result.get("ok") and accepted > 0:
+        if result.get("ok") and int(result.get("accepted") or 0) > 0:
             mark_trade_outcome_followup_pushed(config, outcome_id=outcome_id)
             stats["pushes_sent"] += 1
             sent_counts[user_id] = sent_this_week + 1

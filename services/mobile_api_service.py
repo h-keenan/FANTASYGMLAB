@@ -146,6 +146,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import contextvars
 import dataclasses
 import functools
 import hashlib
@@ -167,11 +168,15 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Res
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from modules import api_request_timing
+from modules import locked_words
+from modules import push_delivery
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
+
+from starlette.concurrency import run_in_threadpool
 
 import pandas as pd
 import requests
@@ -824,6 +829,36 @@ app.add_middleware(
     # Lets the browser read Retry-After on 429/503 (cross-origin hides it otherwise).
     expose_headers=["Retry-After", "Server-Timing"],
 )
+
+
+_CLIENT_PLATFORM: contextvars.ContextVar[str] = contextvars.ContextVar("dgm_client_platform", default=locked_words.PLATFORM_UNKNOWN)
+
+
+class _ClientPlatformMiddleware:
+    """Notes who is asking (the app says so in ``X-Dgm-Client``; a browser is known by its Origin) for the words of
+    locked cards (modules.locked_words). Pure ASGI; a request that does not say gets ``unknown``."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        wanted = {b"x-dgm-client": "", b"origin": ""}
+        for key, value in scope.get("headers") or ():
+            if key in wanted:
+                wanted[key] = value.decode("latin-1")
+        token = _CLIENT_PLATFORM.set(
+            locked_words.client_platform(wanted[b"x-dgm-client"], wanted[b"origin"], _WEB_APP_ORIGINS)
+        )
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _CLIENT_PLATFORM.reset(token)
+
+
+app.add_middleware(_ClientPlatformMiddleware)
 
 
 class _ServerTimingMiddleware:
@@ -3682,7 +3717,7 @@ _FREE_LEAGUE_CAP_UPSELL = {
     "title": "Your Free plan includes one league",
     "body": (
         "Free accounts keep one league. This one isn't it, so its data is "
-        "locked. Upgrade to Pro to use all of your leagues."
+        "locked."
     ),
 }
 
@@ -3691,25 +3726,28 @@ class FreeLeagueLocked(Exception):
     """Raised by `require_league_access`; the handler below turns it into the
     standard locked payload (HTTP 200, like every other soft gate)."""
 
-    def __init__(self, league_id: str) -> None:
+    def __init__(self, league_id: str, user: dict[str, Any] | None = None) -> None:
         super().__init__(league_id)
         self.league_id = league_id
+        self.user = user
 
 
-def free_league_locked_payload(league_id: str = "") -> dict[str, Any]:
+def free_league_locked_payload(league_id: str = "", user: dict[str, Any] | None = None) -> dict[str, Any]:
     return {
         "ok": True,
         "reason": FREE_LEAGUE_CAP_REASON,
         "league_locked": True,
         "league_id": league_id,
         "is_premium": False,
-        "upsell": dict(_FREE_LEAGUE_CAP_UPSELL),
+        "upsell": _locked_upsell(_FREE_LEAGUE_CAP_UPSELL, user, "use all of your leagues"),
     }
 
 
 @app.exception_handler(FreeLeagueLocked)
 async def _free_league_locked_handler(_request: Request, exc: FreeLeagueLocked):
-    return JSONResponse(status_code=200, content=free_league_locked_payload(exc.league_id))
+    # The words read the person's own account (a profile read), so they run off the event loop.
+    content = await run_in_threadpool(free_league_locked_payload, exc.league_id, exc.user)
+    return JSONResponse(status_code=200, content=content)
 
 
 def _league_access_allowed(user: dict[str, Any], league_id: str) -> bool:
@@ -3755,7 +3793,7 @@ def require_league_access(
         allowed = _league_access_allowed(user, league_id)
         memo[league_id] = allowed
     if not allowed:
-        raise FreeLeagueLocked(league_id)
+        raise FreeLeagueLocked(league_id, user)
     return league_id
 
 
@@ -4716,7 +4754,7 @@ def get_league_playoff_odds(
             "reason": "premium_required",
             "teams": [],
             "is_premium": False,
-            "upsell": _PLAYOFF_ODDS_UPSELL,
+            "upsell": _locked_upsell(_PLAYOFF_ODDS_UPSELL, user),
         }
 
     result = _shared_playoff_odds(league_id, lens)
@@ -4774,7 +4812,7 @@ def get_games_season_sim(
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
     is_premium = _profile_is_pro(profile)
-    base = {"ok": True, "is_premium": is_premium, "upsell": None if is_premium else _GAMES_WHAT_IF_UPSELL}
+    base = {"ok": True, "is_premium": is_premium, "upsell": None if is_premium else _locked_upsell(_GAMES_WHAT_IF_UPSELL, user)}
 
     odds = _shared_playoff_odds(league_id, lens)
     if odds.get("reason"):
@@ -4860,7 +4898,7 @@ def post_games_what_if(
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
     if not _profile_is_pro(profile):
-        return {"ok": True, "reason": "", "is_premium": False, "upsell": _GAMES_WHAT_IF_UPSELL}
+        return {"ok": True, "reason": "", "is_premium": False, "upsell": _locked_upsell(_GAMES_WHAT_IF_UPSELL, user)}
 
     def not_ready(reason: str) -> dict[str, Any]:
         return {"ok": True, "reason": reason, "is_premium": True, "upsell": None}
@@ -5124,7 +5162,7 @@ def post_trade_odds_effect(
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
     if not _profile_is_pro(profile):
-        return {"ok": True, "reason": "premium_required", "is_premium": False, "upsell": _TRADE_ODDS_UPSELL, "results": []}
+        return {"ok": True, "reason": "premium_required", "is_premium": False, "upsell": _locked_upsell(_TRADE_ODDS_UPSELL, user), "results": []}
 
     def not_ready(reason: str) -> dict[str, Any]:
         return {"ok": True, "reason": reason, "is_premium": True, "upsell": None, "results": []}
@@ -5441,7 +5479,7 @@ def get_league_draft_center(
             "decision_cards": [],
             "partner_cards": [],
             "is_premium": False,
-            "upsell": _DRAFT_CENTER_UPSELL,
+            "upsell": _locked_upsell(_DRAFT_CENTER_UPSELL, user),
         }
 
     players_df = rankings.load_players(PLAYERS_DB_PATH)
@@ -6062,7 +6100,7 @@ def get_league_live_draft_discovery(
         "drafts": drafts,
         "active_draft_id": live_draft.safe_text(active.get("draft_id")),
         "is_premium": is_premium,
-        "upsell": None if is_premium else _LIVE_DRAFT_UPSELL,
+        "upsell": None if is_premium else _locked_upsell(_LIVE_DRAFT_UPSELL, user),
     }
 
 
@@ -6353,7 +6391,7 @@ def get_league_live_draft_state(
     # work below, so a Free caller never pays for the live-draft poll's
     # real cost just to be told to upgrade.
     if not _profile_is_pro(profile):
-        return {"ok": True, "reason": "", "state": None, "is_premium": False, "upsell": _LIVE_DRAFT_UPSELL}
+        return {"ok": True, "reason": "", "state": None, "is_premium": False, "upsell": _locked_upsell(_LIVE_DRAFT_UPSELL, user)}
 
     settings = league_value_settings.detect_league_value_settings_from_payload(league)
     score_field = league_value_settings.valuation_score_field(lens)
@@ -6551,7 +6589,7 @@ def get_live_draft_trade_evaluator_options(
     if not _manager_tendencies_gate(_user):
         return {
             "ok": True, "reason": "", "pick_data_stale": False, "pick_options": [],
-            "is_premium": False, "upsell": _LIVE_DRAFT_UPSELL,
+            "is_premium": False, "upsell": _locked_upsell(_LIVE_DRAFT_UPSELL, _user),
         }
     picks, pick_error = live_draft.fetch_sleeper_draft_picks(draft_id)
     if pick_error:  # without the made picks every slot looks open: say so instead of offering picks that are gone
@@ -6662,7 +6700,7 @@ def post_live_draft_trade_evaluator(
     if not _manager_tendencies_gate(_user):
         return {
             "ok": True, "reason": "premium_required", "stale_pick_keys": [], "verdict": None,
-            "is_premium": False, "upsell": _LIVE_DRAFT_UPSELL,
+            "is_premium": False, "upsell": _locked_upsell(_LIVE_DRAFT_UPSELL, _user),
         }
     picks, pick_error = live_draft.fetch_sleeper_draft_picks(draft_id)
     if pick_error and (body.send_pick_keys or body.receive_pick_keys):  # nobody can tell which of these picks are gone: never score them as open
@@ -8734,7 +8772,7 @@ _MULTI_TEAM_IDEAS_UPSELL = {
     "title": "See 3-team trade ideas",
     "body": (
         "Pro finds three-way deals where your surplus players and picks fill one team's need, theirs fills another's, "
-        "and every team still comes out fair. Start your free trial to unlock them."
+        "and every team still comes out fair."
     ),
 }
 
@@ -8844,7 +8882,7 @@ def get_multi_team_trade_ideas(
         "ideas": ideas if pro else [],
         "idea_count": len(ideas),
         "locked": bool(ideas) and not pro,
-        "upsell": None if pro or not ideas else _MULTI_TEAM_IDEAS_UPSELL,
+        "upsell": None if pro or not ideas else _locked_upsell(_MULTI_TEAM_IDEAS_UPSELL, user, "unlock them"),
         "is_premium": bool(pro),
         "search": result.get("search"),
         "trade_window": trade_window,
@@ -9138,7 +9176,7 @@ def get_league_roundup(
         "ok": True,
         **payload,
         "is_premium": bool(is_pro),
-        "upsell": None if is_pro else _ROUNDUP_UPSELL,
+        "upsell": None if is_pro else _locked_upsell(_ROUNDUP_UPSELL, user),
     }
 
 
@@ -9322,7 +9360,7 @@ _MANAGER_TENDENCIES_UPSELL = {
     "body": (
         "Manager Tendencies is a Pro feature: each manager's real trade "
         "and waiver history across past seasons, with the trades behind "
-        "every read. Upgrade to Pro to unlock it."
+        "every read."
     ),
 }
 
@@ -9349,6 +9387,33 @@ def _caller_plan(user: dict[str, Any]) -> str:
     return plan
 
 
+def _lock_state(user: dict[str, Any]) -> str:
+    """The caller's own state for the words of a locked card (modules.locked_words): guest, new, trial used, Pro ended.
+    One profile read per request (memoized on the request's user dict); an unreadable profile is "unknown"."""
+
+    cached = user.get("_lock_state")
+    if cached in locked_words.STATES:
+        return cached
+    if user.get("is_anonymous"):
+        state = locked_words.STATE_GUEST
+    else:
+        try:
+            profile, ok = _fetch_trial_profile(user)
+        except Exception:
+            profile, ok = {}, False
+        state = locked_words.lock_state(is_guest=False, profile=profile, profile_ok=ok)
+    user["_lock_state"] = state
+    return state
+
+
+def _locked_upsell(base: dict[str, Any], user: dict[str, Any] | None, action: str = "unlock it") -> dict[str, str]:
+    """The upsell of every Pro-locked body: the base text plus the closing sentence and button word that are true for
+    this person (their own state) and this client (the website has no trial; only the app does)."""
+
+    state = _lock_state(user) if isinstance(user, dict) else locked_words.STATE_UNKNOWN
+    return locked_words.locked_upsell(base, state, _CLIENT_PLATFORM.get(), action)
+
+
 def _manager_tendencies_gate(user: dict[str, Any]) -> bool:
     """Premium (PRO) gate, same tier and same check as GM Plan / Live Draft
     / the full League Pulse and Trade Hub lists. Checked before any Sleeper
@@ -9368,23 +9433,21 @@ _PLAYOFF_ODDS_UPSELL = {
     "body": (
         "Playoff Odds is a Pro feature: a rest-of-season simulation of your "
         "league's real schedule, every team's playoff chance and projected "
-        "seed. Start your free trial to unlock it."
+        "seed."
     ),
 }
 _DRAFT_CENTER_UPSELL = {
     "title": "Know where you stand on draft capital",
     "body": (
         "Draft Center is a Pro feature: your draft posture, league-wide "
-        "pick decision signals and the best trade partners for your picks. "
-        "Start your free trial to unlock it."
+        "pick decision signals and the best trade partners for your picks."
     ),
 }
 _COLLEGE_SCOUTING_UPSELL = {
     "title": "Scout the next rookie class",
     "body": (
         "Grading prospects and following them are Pro features: your own scouting "
-        "reports and watchlist. The prospect list, stats and projected scores are free. "
-        "Start your free trial to unlock grading and following."
+        "reports and watchlist. The prospect list, stats and projected scores are free."
     ),
 }
 
@@ -9519,7 +9582,7 @@ def get_league_manager_tendencies(
             "ok": True,
             "reason": "",
             "is_premium": False,
-            "upsell": _MANAGER_TENDENCIES_UPSELL,
+            "upsell": _locked_upsell(_MANAGER_TENDENCIES_UPSELL, user),
             "managers": [],
             "seasons": [],
         }
@@ -9555,7 +9618,7 @@ def get_manager_tendencies(
             "ok": True,
             "reason": "",
             "is_premium": False,
-            "upsell": _MANAGER_TENDENCIES_UPSELL,
+            "upsell": _locked_upsell(_MANAGER_TENDENCIES_UPSELL, user),
             "manager": None,
             "transactions": {},
         }
@@ -13835,7 +13898,7 @@ def get_scouting_prospects(
         # means "unknown", not "none", so the clients pause following and grading until a re-read works.
         "own_lists_available": not (watchlist_error or my_reports_error),
         "is_premium": is_pro,
-        "upsell": None if is_pro else _COLLEGE_SCOUTING_UPSELL,
+        "upsell": None if is_pro else _locked_upsell(_COLLEGE_SCOUTING_UPSELL, user, "unlock grading and following"),
     }
 
 
@@ -13907,7 +13970,7 @@ def submit_scouting_report(
         )
 
     if not _require_pro(user):
-        return {"ok": False, "reason": "premium_required", "is_premium": False, "upsell": _COLLEGE_SCOUTING_UPSELL}
+        return {"ok": False, "reason": "premium_required", "is_premium": False, "upsell": _locked_upsell(_COLLEGE_SCOUTING_UPSELL, user, "unlock grading and following")}
 
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
@@ -13969,7 +14032,7 @@ def add_prospect_to_watchlist(
     """Follow a prospect on the caller's personal watchlist. Idempotent."""
 
     if not _require_pro(user):
-        return {"ok": False, "reason": "premium_required", "is_premium": False, "upsell": _COLLEGE_SCOUTING_UPSELL}
+        return {"ok": False, "reason": "premium_required", "is_premium": False, "upsell": _locked_upsell(_COLLEGE_SCOUTING_UPSELL, user, "unlock grading and following")}
 
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
@@ -14137,21 +14200,21 @@ def send_test_push(user: dict[str, Any] = Depends(require_user)) -> dict[str, An
         web_subs, _web_error = web_push.fetch_subscriptions_for_user(config, access_token, user_id=user_id)
     if not tokens and not web_subs:
         return {"ok": False, "reason": "no_registered_tokens"}
-    if not tokens:
-        web_result = web_push.send_web_push(
-            web_subs,
-            title="FantasyDesk",
-            body="Push notifications are working. You'll hear from us when your roster needs attention.",
-            data={"kind": "test"},
-        )
-        return {"ok": bool(web_result.get("ok")), "reason": "" if web_result.get("ok") else "delivery_failed", "sent": web_result.get("sent", 0)}
-    result = push_tokens.send_expo_push_notifications(
+    # Phone and browser together, through the same delivery every alert uses.
+    result = push_delivery.deliver(
         tokens,
+        web_subs,
         title="FantasyDesk",
-        body="Push notifications are working: you'll hear from us when your roster needs attention.",
+        body="Push notifications are working. You'll hear from us when your roster needs attention.",
         data={"kind": "test"},
+        send_expo=push_tokens.send_expo_push_notifications,
+        send_web=web_push.send_web_push,
     )
-    return {"ok": bool(result.get("ok")), "reason": "" if result.get("ok") else "delivery_failed", "sent": result.get("sent", 0)}
+    return {
+        "ok": bool(result.get("ok")),
+        "reason": "" if result.get("ok") else "delivery_failed",
+        "sent": result.get("accepted", 0) if not tokens else result.get("sent", 0),
+    }
 
 
 class WebPushRegisterRequest(BaseModel):
@@ -15631,9 +15694,7 @@ _PORTFOLIO_UPSELL = {
     "title": "See every league at a glance",
     "body": (
         "Portfolio is a Pro feature. Free accounts keep one saved league, "
-        "so there's nothing to aggregate yet. Upgrade to Pro to save every "
-        "league you're in and see your record, rank, and top need or "
-        "opportunity across all of them in one place."
+        "so there's nothing to aggregate yet."
     ),
 }
 
@@ -15646,15 +15707,14 @@ _GM_PLAN_UPSELL = {
     "body": (
         "GM Plan is a Pro feature: where you stand, your best trade "
         "paths, and your roster construction, framed by your declared "
-        "Team Situation. Upgrade to Pro to unlock it."
+        "Team Situation."
     ),
 }
 _TRADE_FINDER_UPSELL = {
     "title": "Build and search for a trade",
     "body": (
         "Trade Finder is a Pro feature: build a custom package and "
-        "search every roster in your league for a real match. Upgrade to "
-        "Pro to unlock it."
+        "search every roster in your league for a real match."
     ),
 }
 
@@ -15667,7 +15727,7 @@ _LIVE_DRAFT_UPSELL = {
     "body": (
         "Live Draft is a Pro feature: Best Available/Best Fit picks, "
         "a live roster-strength board, and positional-run alerts while "
-        "your draft is actually happening. Upgrade to Pro to unlock it."
+        "your draft is actually happening."
     ),
 }
 
@@ -15915,7 +15975,7 @@ def _portfolio_context(lens: str, user: dict[str, Any]) -> tuple[dict[str, Any] 
             "lens": lens,
             "leagues": [],
             "failed_leagues": [],
-            "upsell": _PORTFOLIO_UPSELL,
+            "upsell": _locked_upsell(_PORTFOLIO_UPSELL, user, "save every league you're in and see your record, rank, and top need or opportunity across all of them in one place"),
         }, {}
 
     if not user_id or saved_rows_future is None:
@@ -16142,7 +16202,7 @@ _PORTFOLIO_EXPOSURE_UPSELL = {
     "body": (
         "Exposure is a Pro feature: which players you own across every league, "
         "how much of your portfolio value rides on a few of them, and your "
-        "position mix. Upgrade to Pro to unlock it."
+        "position mix."
     ),
 }
 
@@ -16179,7 +16239,7 @@ def get_portfolio_exposure(lens: str = "Dynasty", user: dict[str, Any] = Depends
             "lens": lens,
             "exposure": None,
             "skipped_leagues": [],
-            "upsell": _PORTFOLIO_EXPOSURE_UPSELL,
+            "upsell": _locked_upsell(_PORTFOLIO_EXPOSURE_UPSELL, user),
         }
 
     base = {"ok": True, "is_premium": True, "lens": lens, "upsell": None}
@@ -16795,7 +16855,7 @@ def _leagues_glance_core(lens: str, user: dict[str, Any]) -> tuple[dict[str, Any
     }
     # Free accounts keep the upsell (old clients render it) and now also get their own saved league(s), up to the Free
     # cap, with the Pro engines left out. Without a user id there is nothing to look up.
-    base_free = {**base, "upsell": _LEAGUE_GLANCE_UPSELL}
+    base_free = base if is_premium else {**base, "upsell": _locked_upsell(_LEAGUE_GLANCE_UPSELL, user)}
     if not user_id:
         return (base_free if not is_premium else base), []
 
@@ -17379,7 +17439,7 @@ def get_gm_plan(
             "focus_areas": [],
             "reason": "",
             "is_premium": False,
-            "upsell": _GM_PLAN_UPSELL,
+            "upsell": _locked_upsell(_GM_PLAN_UPSELL, user),
         }
 
     league = sleeper.get_league(league_id)
@@ -18552,8 +18612,7 @@ _COMMISSIONER_UPSELL = {
     "title": "Spot tanking and lineup problems early",
     "body": (
         "League integrity is a Pro feature: per-team lineup efficiency, tanking signals "
-        "with the evidence behind them, repeated lopsided trades and inactive managers. Start your free "
-        "trial to unlock it."
+        "with the evidence behind them, repeated lopsided trades and inactive managers."
     ),
 }
 
@@ -18577,7 +18636,7 @@ def get_commissioner_integrity(
         raise HTTPException(status_code=422, detail="draft_order must be one of: " + ", ".join(league_integrity.DRAFT_RULES))
     if not _require_pro(user):
         return {"ok": True, "reason": "premium_required", "is_premium": False,
-                "teams": [], "collusion": [], "inactive": [], "upsell": _COMMISSIONER_UPSELL}
+                "teams": [], "collusion": [], "inactive": [], "upsell": _locked_upsell(_COMMISSIONER_UPSELL, user)}
     if external_leagues.is_external_league_key(league_id):
         return {"ok": True, "reason": "unsupported_platform", "is_premium": True, "teams": [],
                 "collusion": [], "inactive": [], "upsell": None}
@@ -18610,7 +18669,7 @@ def get_commissioner_lineups(
     base: dict[str, Any] = {"ok": True, "is_premium": True, "upsell": None, "reason": "", "week": None,
                             "projection_ready": False, "teams": [], "limits": commissioner_lineups.LIMITS}
     if not _require_pro(user):
-        return {**base, "is_premium": False, "reason": "premium_required", "upsell": _COMMISSIONER_UPSELL}
+        return {**base, "is_premium": False, "reason": "premium_required", "upsell": _locked_upsell(_COMMISSIONER_UPSELL, user)}
     if external_leagues.is_external_league_key(league_id):
         return {**base, "reason": "unsupported_platform"}
     league = sleeper.get_league(league_id)
@@ -18711,7 +18770,7 @@ def post_commissioner_veto_check(
             detail="lens must be one of: " + ", ".join(league_value_settings.VALUATION_LENS_TO_SCORE_FIELD),
         )
     if not _require_pro(user):
-        return {"ok": True, "status": "locked", "is_premium": False, "upsell": _COMMISSIONER_UPSELL}
+        return {"ok": True, "status": "locked", "is_premium": False, "upsell": _locked_upsell(_COMMISSIONER_UPSELL, user)}
     if external_leagues.is_external_league_key(league_id):
         return {"ok": True, "status": "unsupported_platform", "is_premium": True, "upsell": None}
     try:
@@ -22027,7 +22086,7 @@ def get_trade_finder_ideas(
     # this feature at all, regardless of what they selected.
     is_premium = _profile_is_pro(profile)
     if not is_premium:
-        return {"ok": True, "ideas": [], "reason": "", "is_premium": False, "upsell": _TRADE_FINDER_UPSELL}
+        return {"ok": True, "ideas": [], "reason": "", "is_premium": False, "upsell": _locked_upsell(_TRADE_FINDER_UPSELL, user)}
 
     selected_ids = tuple(sorted({pid.strip() for pid in player_ids.split(",") if pid.strip()}))
     selected_pick_ids = tuple(dict.fromkeys(pid.strip() for pid in pick_ids.split(",") if pid.strip()))
@@ -22175,7 +22234,7 @@ _TRADE_TARGET_UPSELL = {
     "body": (
         "Pick a player on another team and Pro builds the offer for you: "
         "what to send, what they should add back, and how likely they are to "
-        "say yes. Upgrade to Pro to unlock it."
+        "say yes."
     ),
 }
 
@@ -22212,7 +22271,7 @@ def get_trade_target_offers(
     user_id = str(user.get("id") or "")
     profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or "")) if user_id else {}
     if not _profile_is_pro(profile):
-        return {"ok": True, "status": "locked", "offers": [], "is_premium": False, "upsell": _TRADE_TARGET_UPSELL}
+        return {"ok": True, "status": "locked", "offers": [], "is_premium": False, "upsell": _locked_upsell(_TRADE_TARGET_UPSELL, user)}
 
     my_roster, reason = _resolve_my_roster(user, league_id, profile=profile)
     if my_roster is None or my_roster.get("roster_id") is None:

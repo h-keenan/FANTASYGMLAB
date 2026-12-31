@@ -271,6 +271,7 @@ function WhatIf({ leagueId, lens, data, colors, styles }: Omit<Shared, 'refreshR
     return (
       <PremiumLock
         title={data.upsell?.title ?? 'See how a move changes your season'}
+        cta={data.upsell?.cta}
         description={
           data.upsell?.body ?? 'Add or drop players and see the change in your playoff odds before you make the move.'
         }

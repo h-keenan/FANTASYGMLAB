@@ -20,7 +20,7 @@ export interface ManagerTendencySummaryRow {
 export interface ManagerTendenciesSummaryResponse {
   ok: boolean;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   managers: ManagerTendencySummaryRow[];
 }
 
@@ -61,7 +61,7 @@ export function tradeDateLabel(date: string | null | undefined, week?: number | 
 export interface ManagerTendenciesDetailResponse {
   ok: boolean;
   is_premium: boolean;
-  upsell: { title: string; body: string } | null;
+  upsell: { title: string; body: string; cta?: string } | null;
   manager: {
     team_name: string | null;
     headline: string | null;

@@ -71,7 +71,7 @@ export default function LeaguesGlanceSection({
   reloadToken: number;
   /** Saved leagues on this screen: one skeleton card is drawn per league until real cards exist. */
   savedLeagueCount?: number;
-  upsellFallback?: { title: string; body: string };
+  upsellFallback?: { title: string; body: string; cta?: string };
 }) {
   const navigation = useNavigation<Navigation>();
   const { colors } = useThemeMode();
@@ -159,7 +159,7 @@ export default function LeaguesGlanceSection({
             <TeaserCard styles={styles} />
           </View>
         </View>
-        <PremiumLock title={upsell.title} description={upsell.body} />
+        <PremiumLock title={upsell.title} description={upsell.body} cta={upsell.cta} />
       </View>
     );
   }

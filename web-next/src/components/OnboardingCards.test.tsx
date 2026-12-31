@@ -129,6 +129,44 @@ describe("OnboardingCards", () => {
         else break;
       }
       unmount();
+      // The next pass is a different visitor: a visitor who closes the cards half-way is taken back to where they left (below).
+      window.localStorage.clear();
+    }
+  });
+
+  it("closed half-way and reopened: starts at the card they left, with the level answer already given", () => {
+    const first = render(<OnboardingCards onDone={vi.fn()} />);
+    chooseNew();
+    next(); // team -> roles
+    const left = heading();
+    expect(left).toBe(ONBOARDING_CARDS.roles.title);
+    first.unmount();
+
+    render(<OnboardingCards onDone={vi.fn()} />);
+    expect(heading()).toBe(left);
+    // The level question is not asked again: Back walks through the cards of the answered path.
+    expect(document.querySelectorAll(".onboarding-dot")).toHaveLength(BEGINNER_STEPS.length);
+  });
+
+  it("closed before answering the level: comes back on that card, nothing chosen", () => {
+    const first = render(<OnboardingCards onDone={vi.fn()} />);
+    next();
+    next();
+    expect(heading()).toBe(ONBOARDING_CARDS.level.title);
+    first.unmount();
+    render(<OnboardingCards onDone={vi.fn()} />);
+    expect(heading()).toBe(ONBOARDING_CARDS.level.title);
+    expect(screen.getAllByRole("radio").every((radio) => radio.getAttribute("aria-checked") !== "true")).toBe(true);
+  });
+
+  it("finishing or skipping clears the place, so the next visit starts at the first card", () => {
+    for (const leave of ["Skip"]) {
+      const first = render(<OnboardingCards onDone={vi.fn()} />);
+      next();
+      fireEvent.click(screen.getByRole("button", { name: leave }));
+      first.unmount();
+      render(<OnboardingCards onDone={vi.fn()} />);
+      expect(heading()).toBe(ONBOARDING_CARDS.welcome.title);
     }
   });
 

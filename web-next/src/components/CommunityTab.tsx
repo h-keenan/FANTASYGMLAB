@@ -27,6 +27,8 @@ export function CommunityTab() {
 
   const [shared, setShared] = useState<SharedCommunityTradesResponse>({ ok: true, available: false, trades: [] });
   const [sharedReactError, setSharedReactError] = useState(false);
+  // A reaction on the craziest feed that did not save was undone: say so once, like the app does.
+  const [reactError, setReactError] = useState(false);
   // Local edits on top of what was read: reactions flip in place, the opt-out switch is optimistic.
   const [edits, setEdits] = useState<{ source: CommunityRead | null; trades: CommunityTradesResponse["trades"] | null; optedOut: boolean | null }>({ source: null, trades: null, optedOut: null });
 
@@ -73,6 +75,7 @@ export function CommunityTab() {
     const key = `${outcomeId}:${emoji}`;
     if (inFlight.current.has(key)) return;
     inFlight.current.add(key);
+    setReactError(false);
     const flip = () =>
       setEdits((current) => {
         const base = current.source === read ? current : { source: read, trades: null, optedOut: null };
@@ -83,9 +86,15 @@ export function CommunityTab() {
     api
       .reactToCommunityTrade(outcomeId, emoji, active ? "remove" : "add")
       .then((result) => {
-        if (reactionFailed(result)) flip();
+        if (reactionFailed(result)) {
+          flip();
+          setReactError(true);
+        }
       })
-      .catch(flip)
+      .catch(() => {
+        flip();
+        setReactError(true);
+      })
       .finally(() => inFlight.current.delete(key));
   }, [read]);
 
@@ -157,6 +166,7 @@ export function CommunityTab() {
       trades={data.trades}
       reactionEmoji={data.reaction_emoji}
       optedOut={optedOut}
+      reactError={reactError}
       onReact={handleReact}
       onToggleOptOut={handleToggleOptOut}
       shared={{

@@ -46,7 +46,7 @@ export interface MultiTeamIdeasResponse {
   /** Ideas found, also for Free (who sees only the count). */
   idea_count: number;
   locked: boolean;
-  upsell?: { title?: string; body?: string } | null;
+  upsell?: { title?: string; body?: string; cta?: string } | null;
   is_premium?: boolean;
   search?: {
     partners?: number;
