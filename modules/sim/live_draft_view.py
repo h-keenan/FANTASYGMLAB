@@ -65,7 +65,11 @@ def _times(now: datetime) -> dict[str, Any]:
 
 def _config(room: Mapping[str, Any]) -> dict[str, Any]:
     start = datetime.fromtimestamp(room["start_at"], tz=timezone.utc)
-    return {"seconds": room["seconds"], "start_at": iso(start), "start_text": draft_config.eastern_text(start), "text": f"Live draft, {draft_config.eastern_text(start)}, {room['seconds']} seconds a pick"}
+    manual = bool(room.get("manual"))
+    shown = draft_config.say({"type": "live", "start_at": iso(start), "seconds": room["seconds"], "manual": manual or None})
+    return {"seconds": room["seconds"], "start_at": iso(start), "start_text": draft_config.eastern_text(start), "text": shown,
+            "when": "manual" if manual else "set",
+            "when_text": draft_config.manual_text(iso(start)) if manual else f"Starts {draft_config.eastern_text(start)}."}
 
 
 def _shape(snap: GameSnapshot) -> dict[str, Any]:
@@ -77,9 +81,9 @@ def _shape(snap: GameSnapshot) -> dict[str, Any]:
 
 def _unopened(league: Mapping[str, Any], now: datetime) -> dict[str, Any]:
     cfg = draft_config.stored_of(league)
-    start = draft_config.parse_time(cfg["start_at"])
-    return reply(state="scheduled", opened=False, draft={"seconds": cfg["seconds"], "start_at": cfg["start_at"], "start_text": draft_config.eastern_text(start),
-                                                          "text": draft_config.say(cfg)}, message="The draft room opens in a moment.", **_times(now))
+    shown = draft_config.view(league)
+    return reply(state="scheduled", opened=False, draft={k: shown[k] for k in ("seconds", "start_at", "start_text", "text", "when", "when_text")},
+                 message="The draft room opens in a moment.", **_times(now))
 
 
 def _needs(snap: GameSnapshot, state: GameState, tid: str) -> dict[str, Any]:
@@ -189,7 +193,7 @@ def room(store: LeagueStore, league_id: str, user_id: str, now: datetime, *, q: 
     out["commissioner"] = {"is_host": host, "can": {
         "pause": host and r["state"] == "live", "resume": host and r["state"] == "paused", "undo": host and r["state"] == "paused" and bool(state.picks),
         "add_time": host and r["state"] in ("live", "paused") and r["extra_n"] != state.pick_index, "start_now": host and r["state"] == "scheduled",
-        "settings": host and r["state"] == "scheduled"}}
+        "settings": host and r["state"] == "scheduled", "auto_all": host and r["state"] == "scheduled"}}
     out["league_started"] = state.status != "drafting"
     return out
 

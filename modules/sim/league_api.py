@@ -247,8 +247,13 @@ def add_league_routes(
 
     @router.post("/leagues/{league_id}/draft/start")
     @guarded
-    def draft_start(league_id: str, user: dict[str, Any] = Depends(require_user)):
-        return draft_call(league_id, user, lambda s: live_draft.start_now(s, league_id, uid_of(user), now()), write=True)
+    def draft_start(league_id: str, body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft.start_now(s, league_id, uid_of(user), now(), body or {}), write=True)
+
+    @router.post("/leagues/{league_id}/draft/auto-all")
+    @guarded
+    def draft_auto_all(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        return draft_call(league_id, user, lambda s: live_draft.auto_all(s, league_id, uid_of(user), now()), write=True)
 
     @router.post("/leagues/{league_id}/join")
     @guarded

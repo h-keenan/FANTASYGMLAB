@@ -325,6 +325,8 @@ def open_room(store: LeagueStore, league: Mapping[str, Any], now: datetime, pool
     friend_rules.emit_switches(em, league)
     kickoff = first_kickoff(store, league)  # a real league: the draft is over when the season's first game starts, whatever was paused or added
     stop = {} if kickoff is None else {"finish_by": epoch(kickoff)}
+    if cfg.get("manual"):  # the commissioner starts it; the league's start_at is only when it starts by itself
+        stop["manual"] = True
     em.emit(0, "engine", "draft_open", **stop, seconds=cfg["seconds"], start_at=draft_config.epoch(cfg["start_at"]), ai_pause=room_rules.AI_PAUSE,
             order=initial_order(league, len(members), len(snap.tids)))
     for i, m in enumerate(members):
@@ -689,32 +691,72 @@ def add_time(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str
     return out
 
 
-def start_now(store: LeagueStore, league_id: str, user_id: str, now: datetime) -> dict[str, Any]:
-    """Start before the start time, when every person in the league is in the room (seen in the last ``HERE_SECONDS`` seconds)."""
+def _absent(store: LeagueStore, lid: str, user_id: str, now: datetime) -> list[Mapping[str, Any]]:
+    """The people who are in the league but not in the room (seen in the last ``HERE_SECONDS`` seconds); the caller counts as there.
+    Empty when presence cannot be read (the table is missing)."""
 
+    members = [m for m in store.members([lid])[lid] if m.get("status", "active") not in GONE]
+    seen = here_now(store, lid, now)
+    if seen is None:
+        return []
+    seen = seen | {user_id}
+    return [m for m in members if str(m["user_id"]) not in seen]
+
+
+def _join_text(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def start_now(store: LeagueStore, league_id: str, user_id: str, now: datetime, body: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Start before the start time, when every person in the league is in the room (seen in the last ``HERE_SECONDS`` seconds). With
+    ``anyway: true`` the commissioner starts without the people who are missing: their seats are on autopick (the existing miss rules) until
+    they take part, and the answer says who. Without it a missing person still refuses with ``not_everyone_here``."""
+
+    anyway = (body or {}).get("anyway", False)
+    if not isinstance(anyway, bool):
+        raise ValueError("anyway must be true or false.")
     league, me, miss = gate(store, league_id, user_id, host=True)
     if miss:
         return miss
     lid = str(league["id"])
     if _not_open(store, lid):
         return say("draft_not_open")
-    members = [m for m in store.members([lid])[lid] if m.get("status", "active") not in GONE]
-    seen = here_now(store, lid, now)
-    if seen is not None:
-        seen = seen | {user_id}
-        absent = [str(m["team_name"]) for m in members if str(m["user_id"]) not in seen]
-        if absent:
-            return say("not_everyone_here", waiting_for=absent)
+    away = _absent(store, lid, user_id, now)
+    if away and not anyway:
+        return say("not_everyone_here", waiting_for=[str(m["team_name"]) for m in away])
+    gone = {str(m["tid"]) for m in away if m.get("tid")}
+    names = [str(m["team_name"]) for m in away]
 
     def build(state, snap, em, at):
         if state.room["state"] != "scheduled":
             return "already_started"
+        for tid in sorted(gone & set(state.seats)):  # the people who are not here: the computer picks for them until they take part
+            em.emit(0, tid, "draft_auto", at=at, tid=tid, on=True, why="absent")
         em.emit(0, "engine", "draft_go", at=max(at, 0), early=True)
-        return reply(started=True)
+        return reply(started=True, without=names)
 
     out = _host_event(store, league_id, user_id, now, build)
     if out.get("ok"):
-        _log(store, league_id, "draft_started", user_id, "The commissioner started the draft early.", now)
+        _log(store, league_id, "draft_started", user_id, f"The commissioner started the draft early without {_join_text(names)}." if names else "The commissioner started the draft early.", now)
+    return out
+
+
+def auto_all(store: LeagueStore, league_id: str, user_id: str, now: datetime) -> dict[str, Any]:
+    """Before the first pick the commissioner lets the computer draft for everyone: every seat goes on autopick (each person's saved queue first) and
+    the draft starts now."""
+
+    def build(state, snap, em, at):
+        if state.room["state"] != "scheduled":
+            return "already_started"
+        for tid in sorted(state.seats):
+            if not state.room["auto"].get(tid):
+                em.emit(0, tid, "draft_auto", at=at, tid=tid, on=True, why="commissioner")
+        em.emit(0, "engine", "draft_go", at=max(at, 0), early=True)
+        return reply(started=True, auto_all=True)
+
+    out = _host_event(store, league_id, user_id, now, build)
+    if out.get("ok"):
+        _log(store, league_id, "draft_auto_all", user_id, "The commissioner let the computer draft for everyone.", now)
     return out
 
 
@@ -729,8 +771,11 @@ def settings(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str
     if _not_open(store, lid):
         return say("draft_not_open")
     for key in body:
-        if key not in ("seconds", "start_at", "start_local", "draft_order"):
-            raise ValueError("You can change seconds, start_at, start_local and draft_order.")
+        if key not in ("seconds", "when", "start_at", "start_local", "draft_order"):
+            raise ValueError("You can change seconds, when, start_at, start_local and draft_order.")
+    when = body.get("when")
+    if when is not None and when not in draft_config.WHENS:
+        raise ValueError("when must be manual or set.")
     snap = core.get_snapshot(store, lid)
     kickoff = first_kickoff(store, league)
     lines: list[str] = []
@@ -744,16 +789,30 @@ def settings(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str
         if isinstance(seconds, bool) or seconds not in draft_config.SECONDS_CHOICES:
             raise ValueError("seconds must be one of: " + ", ".join(str(s) for s in draft_config.SECONDS_CHOICES) + ".")
         start = draft_config.parse_start(body)
-        start_s = int(start.timestamp()) if start is not None else int(room["start_at"])
+        if when == "manual" and start is not None:
+            raise ValueError("A draft you start yourself has no start time.")
+        was_manual = bool(room.get("manual"))
+        manual = when == "manual" or (when is None and start is None and was_manual)
+        if when == "set" and start is None and was_manual:
+            raise ValueError(draft_config.MESSAGES["draft_time_required"])
+        if manual and not was_manual:  # the old set time must not start it: it gets a fresh day, like a league made with no time
+            start_s = int(draft_config.concrete_start(now, teams=int(snap.settings.teams), rounds=int(snap.settings.rounds), seconds=int(seconds),
+                                                      kickoff=kickoff).timestamp())
+        else:
+            start_s = int(start.timestamp()) if start is not None and not manual else int(room["start_at"])
         lines.clear()
-        if int(seconds) != room["seconds"] or start_s != room["start_at"]:
+        if int(seconds) != room["seconds"] or start_s != room["start_at"] or manual != was_manual:
             why = draft_config.check_start(datetime.fromtimestamp(start_s, now.tzinfo), now=now, teams=int(snap.settings.teams), rounds=int(snap.settings.rounds),
-                                           seconds=int(seconds), kickoff=kickoff, lead=draft_config.MIN_LEAD_SECONDS if start is not None else 0)
+                                           seconds=int(seconds), kickoff=kickoff,
+                                           lead=draft_config.MIN_LEAD_SECONDS if start is not None and not manual else 0)
             if why:
                 raise ValueError(draft_config.MESSAGES[why])
             payload = {k: v for k, v in (("seconds", int(seconds)), ("start_at", start_s)) if v != room.get(k)}
+            if manual != was_manual:
+                payload["manual"] = manual
             em.emit(0, "engine", "draft_config", **payload)
-            lines.append(f"The commissioner changed the draft to {draft_config.eastern_text(datetime.fromtimestamp(start_s, now.tzinfo))}, {int(seconds)} seconds a pick.")
+            when_text = "to start when the commissioner starts it" if manual else f"to {draft_config.eastern_text(datetime.fromtimestamp(start_s, now.tzinfo))}"
+            lines.append(f"The commissioner changed the draft {when_text}, {int(seconds)} seconds a pick.")
         if "draft_order" in body:
             order = _order_from(store, lid, league, snap, body["draft_order"])
             if order != room["order"]:
@@ -781,5 +840,5 @@ def _order_from(store: LeagueStore, lid: str, league: Mapping[str, Any], snap: G
     return people + sorted([t for t in teams if t not in people], key=lambda t: _lot(league["seed"], t))
 
 
-__all__ = ["pick", "queue", "set_auto", "pause", "resume", "undo", "add_time", "start_now", "settings", "step", "evaluate", "catch_up", "touch", "here_now",
+__all__ = ["pick", "queue", "set_auto", "pause", "resume", "undo", "add_time", "start_now", "auto_all", "settings", "step", "evaluate", "catch_up", "touch", "here_now",
            "Limiter", "READ_LIMIT", "WRITE_LIMIT", "clear", "say", "gate", "load_room", "finish_live", "open_room"]

@@ -37,6 +37,7 @@ const apiMock = vi.hoisted(() => ({
   editSimLobbySettings: vi.fn(),
   getSimLobbyDraftQueue: vi.fn(),
   putSimLobbyDraftQueue: vi.fn(),
+  getLeagueDraftOptions: vi.fn(),
   getSimPoolPlayers: vi.fn(),
   listMySimLobbies: vi.fn(),
   leaveSimLobby: vi.fn(),
@@ -59,6 +60,7 @@ beforeEach(() => {
   Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
   apiMock.getSimPoolPlayers.mockResolvedValue({ ok: true, reason: "", players: [], total: 0, page: 1, page_size: 20 });
   apiMock.getSimLobbyDraftQueue.mockResolvedValue({ ok: true, reason: "", pids: [], locked: false });
+  apiMock.getLeagueDraftOptions.mockResolvedValue({ ok: true, reason: "", types: [{ id: "live", text: "l" }, { id: "auto", text: "a" }], default_type: "live", whens: [{ id: "manual", text: "m" }, { id: "set", text: "s" }], default_when: "manual", seconds: [{ id: 60, text: "60" }, { id: 90, text: "90" }], default_seconds: 90 });
 });
 
 async function open(home: object = HOME_COMMISSIONER_NORMAL) {
@@ -385,7 +387,7 @@ describe("the teams", () => {
 describe("the lobby's rules, before the start", () => {
   const lobbyAnswer = (l: object) => ({ ok: true, reason: "", lobby: l });
 
-  it("the host picks playoff teams and sets the draft order by moving people", async () => {
+  it("the host picks playoff teams in Edit settings, and the draft order is not there any more", async () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_RULES_AS_HOST));
     apiMock.getSimLobbyOptions.mockResolvedValue(FRIEND_LOBBY_OPTIONS);
     apiMock.editSimLobbySettings.mockResolvedValue({ ok: true, reason: "", changed: [], lobby: LOBBY_RULES_AS_HOST });
@@ -393,21 +395,36 @@ describe("the lobby's rules, before the start", () => {
     expect(await screen.findByTestId("friend-rules")).toHaveTextContent("Playoff teams: 6 teams");
     fireEvent.click(await screen.findByRole("button", { name: "Edit settings" }));
     fireEvent.click(within(await screen.findByRole("tablist", { name: "Playoff teams" })).getByRole("tab", { name: "8" }));
-    fireEvent.click(within(screen.getByRole("tablist", { name: "Draft order" })).getByRole("tab", { name: "Set the order" }));
-    fireEvent.click(screen.getByRole("button", { name: "Move Blitz Bros up" }));
+    expect(screen.queryByRole("tablist", { name: "Draft order" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     await waitFor(() => expect(apiMock.editSimLobbySettings).toHaveBeenCalled());
     const body = apiMock.editSimLobbySettings.mock.calls[0][1];
     expect(body.playoff_teams).toBe(8);
-    expect(body.draft_order).toEqual({ mode: "set", order: ["ref-bbbb2", "ref-aaaa1", "ref-cccc3"] });
+    expect(body.draft_order).toBeUndefined();
+    expect(body.draft).toBeUndefined();
   });
 
-  it("a member sees both rules in the settings summary and cannot edit them", async () => {
+  it("the host sets the draft order by moving people in the draft card's sheet, and only that is sent", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_RULES_AS_HOST));
+    apiMock.editSimLobbySettings.mockResolvedValue({ ok: true, reason: "", changed: [], lobby: LOBBY_RULES_AS_HOST });
+    render(<SimLobbyDetail code="K7QX2M" />);
+    const card = await screen.findByTestId("draft-card");
+    fireEvent.click(within(card).getByRole("button", { name: "Change" }));
+    fireEvent.click(within(await screen.findByRole("tablist", { name: "Draft order" })).getByRole("tab", { name: "Set the order" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move Blitz Bros up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(apiMock.editSimLobbySettings).toHaveBeenCalled());
+    expect(apiMock.editSimLobbySettings.mock.calls[0][1]).toEqual({ draft_order: { mode: "set", order: ["ref-bbbb2", "ref-aaaa1", "ref-cccc3"] } });
+  });
+
+  it("a member sees the playoff rule in the summary and the draft in its own card, and cannot edit them", async () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_RULES_AS_MEMBER));
     render(<SimLobbyDetail code="K7QX2M" />);
     const rules = await screen.findByTestId("friend-rules");
     expect(rules).toHaveTextContent("Playoff teams: 6 teams");
-    expect(rules).toHaveTextContent("Draft order: Set by the commissioner: Blitz Bros, Sunday Crew, Hail Mary FC");
+    expect(rules).not.toHaveTextContent("Draft order");  // the draft card holds it
+    expect(screen.getByTestId("draft-card-order")).toHaveTextContent("Order: Set by the commissioner: Blitz Bros, Sunday Crew, Hail Mary FC");
+    expect(within(screen.getByTestId("draft-card")).queryByRole("button", { name: "Change" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit settings" })).toBeNull();
   });
 });

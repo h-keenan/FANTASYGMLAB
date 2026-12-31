@@ -197,6 +197,32 @@ def bracket_slots(seeds: Sequence[str]) -> list[str | None]:
     return [seeds[s - 1] if s <= len(seeds) else None for s in order]
 
 
+def play_round(
+    alive_before: Sequence[str | None], scores: Mapping[str, float], seeds: Sequence[str], rnd: int, total_rounds: int,
+) -> tuple[list[dict[str, Any]], list[str | None], dict[str, str]]:
+    """One playoff round: ``(games, alive_next, eliminated)``. A team paired with None has a bye; a tie goes to the better seed.
+    The one rule for a bracket round, used by the weekly run and by the season's what-if answers (game_counterfactual)."""
+
+    games: list[dict[str, Any]] = []
+    alive_next: list[str | None] = []
+    eliminated: dict[str, str] = {}
+    for i in range(0, len(alive_before), 2):
+        a, b = alive_before[i], alive_before[i + 1]
+        if a is None or b is None:
+            alive_next.append(a or b)
+            continue
+        sa, sb = scores[a], scores[b]
+        winner = a if (sa > sb or (sa == sb and seeds.index(a) < seeds.index(b))) else b
+        loser = b if winner == a else a
+        games.append({"home": a, "away": b, "home_pts": sa, "away_pts": sb, "winner": winner})
+        alive_next.append(winner)
+        eliminated[loser] = (
+            "runner_up" if rnd == total_rounds else
+            "semifinal" if rnd == total_rounds - 1 and total_rounds >= 2 else f"lost_round_{rnd}"
+        )
+    return games, alive_next, eliminated
+
+
 def standing_rows(snap: GameSnapshot, state: GameState) -> list[dict[str, Any]]:
     order = rank_teams(snap, state)
     s = snap.settings
@@ -837,22 +863,7 @@ def _close_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, ev
         for home, away in snap.schedule[W - 1]:
             games.append({"home": home, "away": away, "home_pts": scores[home], "away_pts": scores[away], "winner": None})
     else:
-        seeds = state.playoff["seeds"]
-        total_rounds = S.playoff_weeks
-        for i in range(0, len(alive_before), 2):
-            a, b = alive_before[i], alive_before[i + 1]
-            if a is None or b is None:
-                alive_next.append(a or b)
-                continue
-            sa, sb = scores[a], scores[b]
-            winner = a if (sa > sb or (sa == sb and seeds.index(a) < seeds.index(b))) else b
-            loser = b if winner == a else a
-            games.append({"home": a, "away": b, "home_pts": sa, "away_pts": sb, "winner": winner})
-            alive_next.append(winner)
-            eliminated[loser] = (
-                "runner_up" if rnd == total_rounds else
-                "semifinal" if rnd == total_rounds - 1 and total_rounds >= 2 else f"lost_round_{rnd}"
-            )
+        games, alive_next, eliminated = play_round(alive_before, scores, state.playoff["seeds"], rnd, S.playoff_weeks)
     your_game = _your_game(snap, ev, state, user, games, lineups, played, pts, status_of, ros_before, alive_before, kind, auto_filled)
     injuries = [
         {"player": _brief(snap, pid, state.view_no), "weeks": weeks, "team_id": owners.get(pid), "is_yours": owners.get(pid) == user, **({"injury": kinds[pid]} if pid in kinds else {})}

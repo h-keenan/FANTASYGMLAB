@@ -76,6 +76,10 @@ export interface RoomConfig {
   start_at: string;
   start_text: string;
   text: string;
+  /** "manual": the commissioner starts it, and `start_at` is only when it starts by itself if nobody does. */
+  when?: DraftWhen;
+  /** The room's own words for it, Eastern time included. */
+  when_text?: string;
   slots?: SimSlot[];
   rounds?: number;
   roster_limit?: number;
@@ -97,7 +101,7 @@ export interface RoomYou {
 
 export interface RoomCommissioner {
   is_host: boolean;
-  can: { pause: boolean; resume: boolean; undo: boolean; add_time: boolean; start_now: boolean; settings: boolean };
+  can: { pause: boolean; resume: boolean; undo: boolean; add_time: boolean; start_now: boolean; settings: boolean; auto_all?: boolean };
 }
 
 export interface RoomBest {
@@ -111,6 +115,8 @@ export interface DraftEnvelope {
   ok: boolean;
   reason: string;
   message?: string;
+  /** With `not_everyone_here`: the teams of the people who are not in the room. */
+  waiting_for?: string[];
 }
 
 export interface DraftRoom extends DraftEnvelope {
@@ -160,9 +166,14 @@ export interface DraftPickAnswer extends DraftEnvelope {
   waiting_for?: string[];
 }
 
+export type DraftWhen = "manual" | "set";
+
 export interface DraftOptions extends DraftEnvelope {
   types: { id: "auto" | "live"; text: string }[];
   default_type: "auto" | "live";
+  /** Only a server that can start a live draft without a time sends these. */
+  whens?: { id: DraftWhen; text: string }[];
+  default_when?: DraftWhen;
   seconds: { id: number; text: string }[];
   default_seconds: number;
   first_kickoff_at?: string | null;
@@ -175,6 +186,9 @@ export interface DraftPlan {
   seconds: number;
   start_at: string | null;
   start_text: string | null;
+  /** "manual": no time was chosen, the commissioner starts it. Null for an automatic draft; missing from an older server. */
+  when?: DraftWhen | null;
+  when_text?: string | null;
   editable?: boolean;
   room?: string;
 }
@@ -204,8 +218,24 @@ export const DRAFT_PICK_LIMITED = "Too many tries. Wait a moment and try again."
 export const DRAFT_CHOICE_LABEL = "Draft";
 export const DRAFT_CHOICE_AUTO = "Automatic draft";
 export const DRAFT_CHOICE_LIVE = "Live draft";
-export const DRAFT_CHOICE_AUTO_NOTE = "The whole draft runs at once when the league starts, from everyone's draft list.";
-export const DRAFT_CHOICE_LIVE_NOTE = "Everyone drafts in a room, one pick at a time, with a pick clock. AI GMs fill empty seats.";
+export const DRAFT_CHOICE_AUTO_NOTE = "The computer drafts every team for you in seconds when the league starts.";
+export const DRAFT_CHOICE_LIVE_NOTE = "Everyone picks their own players in a draft room, one at a time. AI teams fill empty seats.";
+export const DRAFT_WHEN_LABEL = "When it starts";
+export const DRAFT_WHEN_MANUAL = "When I start it";
+export const DRAFT_WHEN_SET = "At a set time";
+export const DRAFT_WHEN_MANUAL_NOTE = "You start it from the draft room. If you do not, it starts by itself a day after the league starts.";
+export const DRAFT_CARD_TITLE = "Draft";
+export const DRAFT_CARD_CHANGE = "Change";
+export const DRAFT_CARD_AUTO = "Automatic draft";
+export const DRAFT_CARD_LIVE = "Live draft";
+export const DRAFT_SHEET_SAVE = "Save draft";
+export const DRAFT_SHEET_NOTE = "You can change this until the first pick.";
+export const DRAFT_SHEET_NOTHING = "Change something to save.";
+export const DRAFT_AUTO_ALL = "Let the computer draft for everyone";
+export const DRAFT_AUTO_ALL_PROMPT = "The computer drafts every team now, using each person's list first. The draft starts right away.";
+export const DRAFT_AUTO_ALL_CONFIRM = "Start the computer draft";
+export const DRAFT_START_ANYWAY_CONFIRM = "Start anyway";
+export const DRAFT_START_ANYWAY_KEEP = "Wait";
 export const DRAFT_SECONDS_LABEL = "Time per pick";
 export const DRAFT_START_LABEL = "Draft starts";
 export const DRAFT_NEEDS_TIME = "Pick a day and time for the draft.";
@@ -757,7 +787,7 @@ export type PickGate = ReturnType<typeof createPickGate>;
 
 // ----------------------------------------------------------------------------------------------- commissioner
 
-export type CommissionerKey = "start" | "pause" | "resume" | "undo" | "add30" | "add60";
+export type CommissionerKey = "start" | "startAnyway" | "autoAll" | "pause" | "resume" | "undo" | "add30" | "add60";
 
 export interface CommissionerControl {
   key: CommissionerKey;
@@ -771,12 +801,13 @@ export interface CommissionerControl {
  * The commissioner's controls, and ONLY for the commissioner. The server decides what is allowed (`can`); the page shows what it says. Undo
  * stays shown while live so the rule (pause first) is visible, but off.
  */
-export function commissionerControls(room: Pick<DraftRoom, "commissioner" | "state"> | null | undefined, everyoneHere?: boolean | null): CommissionerControl[] {
+export function commissionerControls(room: Pick<DraftRoom, "commissioner" | "state"> | null | undefined): CommissionerControl[] {
   const c = room?.commissioner;
   if (!c || !c.is_host) return [];
   const out: CommissionerControl[] = [];
   if (room?.state === "scheduled") {
-    out.push({ key: "start", label: "Start now", enabled: c.can.start_now, why: everyoneHere === false ? REASONS.not_everyone_here : undefined });
+    out.push({ key: "start", label: "Start now", enabled: c.can.start_now });
+    if (c.can.auto_all) out.push({ key: "autoAll", label: DRAFT_AUTO_ALL, enabled: true });
     return out;
   }
   if (room?.state === "complete") return out;
@@ -788,10 +819,25 @@ export function commissionerControls(room: Pick<DraftRoom, "commissioner" | "sta
   return out;
 }
 
+/** "Sam", "Sam and Jo", "Sam, Jo and Al". */
+export function draftNamesText(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** What the commissioner is asked before the draft starts with people missing from the room. */
+export function draftStartWithoutPrompt(names: string[]): string {
+  return `Start without ${draftNamesText(names)}? The computer picks for them until they join.`;
+}
+
 export function commissionerRoute(key: CommissionerKey): { route: string; body?: Record<string, unknown> } {
   switch (key) {
     case "start":
       return { route: "start" };
+    case "startAnyway":
+      return { route: "start", body: { anyway: true } };
+    case "autoAll":
+      return { route: "auto-all" };
     case "pause":
       return { route: "pause" };
     case "resume":
@@ -809,23 +855,57 @@ export function commissionerRoute(key: CommissionerKey): { route: string; body?:
 
 export interface DraftChoice {
   type: "auto" | "live";
+  /** Only for a live draft: "manual" starts it from the room, "set" at `startAt`. */
+  when: DraftWhen;
   seconds: number;
   /** ISO time in UTC, or "" when none is chosen yet. */
   startAt: string;
 }
 
-export const DRAFT_CHOICE_DEFAULT: DraftChoice = { type: "auto", seconds: 90, startAt: "" };
+/** What a new league starts with: a live draft that the commissioner starts. */
+export const DRAFT_CHOICE_DEFAULT: DraftChoice = { type: "live", when: "manual", seconds: 90, startAt: "" };
 
-/** The settings body for the commissioner's choice. An automatic draft sends only its type. */
-export function draftChoiceBody(choice: DraftChoice): { draft: { type: "auto" } | { type: "live"; seconds: number; start_at: string } } {
+/** The pill choices in the order shown: live first, then automatic. */
+export function draftTypeChoices(options: Pick<DraftOptions, "types">): { id: "live" | "auto"; label: string }[] {
+  const has = (id: string) => options.types.some((t) => t.id === id);
+  return [...(has("live") ? [{ id: "live" as const, label: DRAFT_CHOICE_LIVE }] : []), ...(has("auto") ? [{ id: "auto" as const, label: DRAFT_CHOICE_AUTO }] : [])];
+}
+
+/** Can this server start a live draft without a time? An older one cannot, so the choice of "when" is not drawn and a time is asked for. */
+export function draftSupportsManual(options: Pick<DraftOptions, "whens"> | null | undefined): boolean {
+  return Boolean(options?.whens?.some((w) => w.id === "manual"));
+}
+
+/** The create form starts here: live when the server offers it, and "when I start it" when it can. */
+export function draftChoiceNew(options: Pick<DraftOptions, "types" | "default_seconds" | "whens"> | null | undefined): DraftChoice {
+  const seconds = options?.default_seconds ?? DRAFT_CHOICE_DEFAULT.seconds;
+  const live = !options || options.types.some((t) => t.id === "live");
+  return { type: live ? "live" : "auto", when: draftSupportsManual(options) || !options ? "manual" : "set", seconds, startAt: "" };
+}
+
+/** The choice as the server in front of us can take it: an older one has no "when I start it", so a live draft there is at a set time. */
+export function draftChoiceEffective(options: Pick<DraftOptions, "types" | "whens"> | null | undefined, choice: DraftChoice): DraftChoice {
+  if (!options) return choice;
+  const type = choice.type === "live" && !options.types.some((t) => t.id === "live") ? "auto" : choice.type;
+  return { ...choice, type, when: draftSupportsManual(options) ? choice.when : "set" };
+}
+
+/**
+ * The body for the commissioner's choice, for the create call and for the lobby's settings. An automatic draft sends only its type; a live one
+ * sends `when` only for "When I start it" (an older server does not know the word, and a set time is the shape it always had).
+ */
+export type DraftChoiceBody = { type: "auto" } | { type: "live"; when: "manual"; seconds: number } | { type: "live"; seconds: number; start_at: string };
+
+export function draftChoiceBody(choice: DraftChoice): { draft: DraftChoiceBody } {
   if (choice.type === "auto") return { draft: { type: "auto" } };
+  if (choice.when === "manual") return { draft: { type: "live", when: "manual", seconds: choice.seconds } };
   return { draft: { type: "live", seconds: choice.seconds, start_at: choice.startAt } };
 }
 
-/** What the lobby already says, as the choice the editor starts from. */
+/** What the lobby already says, as the choice the editor starts from. A lobby with no draft in its answer is an automatic one. */
 export function draftChoiceStart(plan: DraftPlan | null | undefined, options?: Pick<DraftOptions, "default_seconds"> | null): DraftChoice {
-  if (plan && plan.type === "live") return { type: "live", seconds: plan.seconds, startAt: plan.start_at ?? "" };
-  return { ...DRAFT_CHOICE_DEFAULT, seconds: options?.default_seconds ?? DRAFT_CHOICE_DEFAULT.seconds };
+  if (plan && plan.type === "live") return { type: "live", when: plan.when === "manual" || (plan.when === undefined && !plan.start_at) ? "manual" : "set", seconds: plan.seconds, startAt: plan.when === "manual" ? "" : plan.start_at ?? "" };
+  return { type: "auto", when: "manual", seconds: options?.default_seconds ?? plan?.seconds ?? DRAFT_CHOICE_DEFAULT.seconds, startAt: "" };
 }
 
 /** Has the choice changed from what is saved? (Saving nothing is not offered.) */
@@ -833,13 +913,52 @@ export function draftChoiceChanged(choice: DraftChoice, plan: DraftPlan | null |
   const saved = draftChoiceStart(plan);
   if (choice.type !== saved.type) return true;
   if (choice.type === "auto") return false;
-  return choice.seconds !== saved.seconds || choice.startAt !== saved.startAt;
+  if (choice.when !== saved.when) return true;
+  return choice.seconds !== saved.seconds || (choice.when === "set" && choice.startAt !== saved.startAt);
 }
 
-/** The refusal to show before sending: a live draft needs a time. Everything else (too soon, too far, too late for kickoff) is the server's to say. */
+/** The refusal to show before sending: a draft at a set time needs a time. Everything else (too soon, too far, too late for kickoff) is the server's to say. */
 export function draftChoiceProblem(choice: DraftChoice): string {
-  if (choice.type === "live" && !choice.startAt) return DRAFT_NEEDS_TIME;
+  if (choice.type === "live" && choice.when === "set" && !choice.startAt) return DRAFT_NEEDS_TIME;
   return "";
+}
+
+/** The body for the room's own settings: only what changed (seconds, when, and a time). Empty when nothing did. */
+export function draftRoomSettingsBody(choice: DraftChoice, room: Pick<RoomConfig, "seconds" | "when" | "start_at"> | undefined): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  if (!room) return body;
+  const was: DraftWhen = room.when === "manual" ? "manual" : "set";
+  if (choice.seconds !== room.seconds) body.seconds = choice.seconds;
+  if (choice.when === "manual") {
+    if (was !== "manual") body.when = "manual";
+  } else if (was === "manual" || choice.startAt !== room.start_at) {
+    body.when = "set";
+    if (choice.startAt) body.start_at = choice.startAt;
+  }
+  return body;
+}
+
+/** The room's saved choice, for the sheet to start from. */
+export function draftChoiceOfRoom(room: Pick<RoomConfig, "seconds" | "when" | "start_at">): DraftChoice {
+  return room.when === "manual" ? { type: "live", when: "manual", seconds: room.seconds, startAt: "" } : { type: "live", when: "set", seconds: room.seconds, startAt: room.start_at };
+}
+
+/** The room's saved choice as a plan, so the same card can show it. */
+export function draftPlanOfRoom(room: RoomConfig): DraftPlan {
+  return { type: "live", text: room.text, seconds: room.seconds, start_at: room.start_at, start_text: room.start_text, when: room.when ?? "set", when_text: room.when_text ?? `Starts ${room.start_text}.` };
+}
+
+/** The draft card's words: the current choice in plain language. */
+export function draftCardLines(plan: DraftPlan | null | undefined): { headline: string; lines: string[] } {
+  if (!plan || plan.type !== "live") return { headline: DRAFT_CARD_AUTO, lines: [DRAFT_CHOICE_AUTO_NOTE] };
+  const when = plan.when_text ?? (plan.start_text ? `Starts ${plan.start_text}.` : "");
+  return { headline: DRAFT_CARD_LIVE, lines: [when, `${plan.seconds} seconds a pick.`].filter(Boolean) };
+}
+
+/** What the start button asks before it starts the league, by the kind of draft the league has. */
+export function draftStartPrompt(plan: DraftPlan | null | undefined): string {
+  if (plan && plan.type === "live") return "Start now? Your league moves to its draft room, and nobody else can join after this.";
+  return "Start now? The computer drafts every team right away, and nobody else can join after this.";
 }
 
 export interface DayChoice {
@@ -907,7 +1026,7 @@ export function draftPlanLine(plan: DraftPlan | null | undefined): string {
 }
 
 export function planIsLive(plan: DraftPlan | null | undefined): plan is DraftPlan {
-  return Boolean(plan && plan.type === "live" && plan.start_at);
+  return Boolean(plan && plan.type === "live");
 }
 
 /** Where the draft room lives for a league. */

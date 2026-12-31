@@ -13,11 +13,16 @@ import { ListRow } from "@/components/ui/ListRow";
 import { Surface } from "@/components/ui/Surface";
 import { Tag } from "@/components/ui/Tag";
 import {
+  DRAFT_AUTO_ALL_CONFIRM,
+  DRAFT_AUTO_ALL_PROMPT,
+  DRAFT_START_ANYWAY_CONFIRM,
+  DRAFT_START_ANYWAY_KEEP,
   DRAFT_STARTS_IN,
   DRAFT_WAITING,
   commissionerControls,
   countdownText,
   draftStartLocalText,
+  draftStartWithoutPrompt,
   secondsToStart,
   teamLabel,
   teamTag,
@@ -77,39 +82,49 @@ export function SimLeagueDraftTeams({ room }: { room: DraftRoom }) {
   );
 }
 
-/** The commissioner's controls, and nobody else's. The server says which of them work right now. */
-export function SimLeagueDraftCommissioner({ room, busy, onRun }: { room: DraftRoom; busy: CommissionerKey | null; onRun: (key: CommissionerKey) => void }) {
-  const everyoneHere = room.teams ? room.teams.filter((t) => t.is_person).every((t) => t.here !== false) : null;
-  const controls = commissionerControls(room, everyoneHere);
+/** The commissioner's controls, and nobody else's. The server says which of them work right now. `missing` is set when Start now found people who are not in the room: the commissioner is asked, naming them, before the draft starts without them. */
+export function SimLeagueDraftCommissioner({ room, busy, onRun, missing = null, onCancelStart }: { room: DraftRoom; busy: CommissionerKey | null; onRun: (key: CommissionerKey) => void; missing?: string[] | null; onCancelStart?: () => void }) {
+  const controls = commissionerControls(room);
   if (controls.length === 0) return null;
   return (
     <Surface>
       <div className="flex flex-col gap-3" data-testid="draft-commissioner">
         <h2 className="text-base font-bold">Commissioner</h2>
-        <div className="flex flex-wrap gap-2">
-          {controls.map((c) =>
-            c.key === "undo" && c.enabled ? (
-              <ConfirmInPlace key={c.key} label={c.label} mode="ask" prompt="Take back the last pick?" confirmLabel="Take back" keepLabel="Keep it" onConfirm={() => onRun(c.key)} />
-            ) : (
-              <Button
-                key={c.key}
-                size="sm"
-                variant={c.key === "start" || c.key === "resume" ? "primary" : "secondary"}
-                loading={busy === c.key}
-                disabled={!c.enabled || (busy !== null && busy !== c.key)}
-                onClick={() => onRun(c.key)}
-              >
-                {c.label}
-              </Button>
-            ),
-          )}
-        </div>
+        {missing && missing.length > 0 ? (
+          <div className="flex flex-col gap-2" data-testid="draft-start-anyway">
+            <p className="m-0 text-sm" role="alert">{draftStartWithoutPrompt(missing)}</p>
+            <div className="flex gap-2">
+              <Button size="sm" loading={busy === "startAnyway"} onClick={() => onRun("startAnyway")}>{DRAFT_START_ANYWAY_CONFIRM}</Button>
+              <Button size="sm" variant="ghost" disabled={busy === "startAnyway"} onClick={() => onCancelStart?.()}>{DRAFT_START_ANYWAY_KEEP}</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {controls.map((c) =>
+              c.key === "undo" && c.enabled ? (
+                <ConfirmInPlace key={c.key} label={c.label} mode="ask" prompt="Take back the last pick?" confirmLabel="Take back" keepLabel="Keep it" onConfirm={() => onRun(c.key)} />
+              ) : c.key === "autoAll" ? (
+                <ConfirmInPlace key={c.key} label={c.label} mode="ask" prompt={DRAFT_AUTO_ALL_PROMPT} confirmLabel={DRAFT_AUTO_ALL_CONFIRM} keepLabel="Keep it" buttonVariant="secondary" size="sm" onConfirm={() => onRun(c.key)} />
+              ) : (
+                <Button
+                  key={c.key}
+                  size="sm"
+                  variant={c.key === "start" || c.key === "resume" ? "primary" : "secondary"}
+                  loading={busy === c.key}
+                  disabled={!c.enabled || (busy !== null && busy !== c.key)}
+                  onClick={() => onRun(c.key)}
+                >
+                  {c.label}
+                </Button>
+              ),
+            )}
+          </div>
+        )}
         {controls.some((c) => !c.enabled && c.why) ? (
           <ul className="m-0 flex list-none flex-col gap-1 p-0 text-caption" style={muted}>
             {controls.filter((c) => !c.enabled && c.why).map((c) => <li key={c.key}>{c.label}: {c.why}</li>)}
           </ul>
         ) : null}
-        {room.state === "scheduled" && everyoneHere === false ? <p className="m-0 text-caption" style={muted}>Start now works once everybody is in the room.</p> : null}
       </div>
     </Surface>
   );
@@ -118,6 +133,7 @@ export function SimLeagueDraftCommissioner({ room, busy, onRun }: { room: DraftR
 /** Before the draft: when it starts (a countdown by the server's clock), the order, who is here, and your queue. */
 export function SimLeagueScheduled({ room, offsetMs, now, commissioner, queue }: { room: DraftRoom; offsetMs: number; now: number; commissioner: ReactNode; queue: ReactNode }) {
   const toStart = secondsToStart(room.draft.start_at, offsetMs, now);
+  const manual = room.draft.when === "manual";
   const you = room.you?.team_id;
   const order = room.order ?? [];
   const byId = Object.fromEntries((room.teams ?? []).map((t) => [t.team_id, t]));
@@ -130,10 +146,10 @@ export function SimLeagueScheduled({ room, offsetMs, now, commissioner, queue }:
           <Surface variant="primary">
             <div className="flex flex-col gap-2" data-testid="draft-countdown" role="status">
               <span className="text-label font-semibold" style={muted}>Draft room</span>
-              <h1 className="text-title font-extrabold">{toStart && toStart > 0 ? `${DRAFT_STARTS_IN} ${countdownText(toStart)}` : DRAFT_WAITING}</h1>
-              <p className="m-0 text-sm" style={muted}>{room.draft.start_text}</p>
-              {room.draft.start_at ? <p className="m-0 text-sm" style={muted}>Your time: {draftStartLocalText(room.draft.start_at)}</p> : null}
-              <p className="m-0 text-sm" style={muted}>{room.draft.seconds} seconds a pick. AI GMs pick for empty seats.</p>
+              <h1 className="text-title font-extrabold">{manual ? DRAFT_WAITING : toStart && toStart > 0 ? `${DRAFT_STARTS_IN} ${countdownText(toStart)}` : DRAFT_WAITING}</h1>
+              <p className="m-0 text-sm" style={muted} data-testid="draft-when">{room.draft.when_text ?? room.draft.start_text}</p>
+              {room.draft.start_at ? <p className="m-0 text-sm" style={muted}>{manual ? "By itself, your time" : "Your time"}: {draftStartLocalText(room.draft.start_at)}</p> : null}
+              <p className="m-0 text-sm" style={muted}>{room.draft.seconds} seconds a pick. AI teams pick for empty seats.</p>
             </div>
           </Surface>
           {commissioner}

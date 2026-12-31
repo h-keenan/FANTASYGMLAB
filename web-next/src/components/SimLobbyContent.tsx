@@ -14,6 +14,7 @@ import { InviteFriendsSheet } from "@/components/friends/InviteFriendsSheet";
 import { useFriendsCount } from "@/components/friends/useFriends";
 import { FriendOpenSeats } from "@/components/SimFriendSeats";
 import { DraftChoiceField, useDraftOptions } from "@/components/SimDraftChoice";
+import { LobbyDraftCard } from "@/components/SimDraftCard";
 import { FriendDraftList } from "@/components/SimFriendDraftList";
 import { FriendDrafting } from "@/components/SimFriendLeagueParts";
 import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary } from "@/components/SimFriendSettings";
@@ -24,7 +25,7 @@ import { Tag } from "@/components/ui/Tag";
 import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 import { simErrorText } from "@/lib/simErrorText";
-import { DRAFT_CHOICE_DEFAULT, draftChoiceBody, draftChoiceProblem, draftPlanLine, draftRoomPath, type DraftChoice } from "@/lib/simLeagueDraft";
+import { DRAFT_CHOICE_DEFAULT, draftChoiceBody, draftChoiceEffective, draftChoiceProblem, draftPlanLine, draftRoomPath, draftStartPrompt, type DraftChoice } from "@/lib/simLeagueDraft";
 import { INVITE_BUTTON } from "@/lib/simFriends";
 import {
   FRIEND_CREATE_NOTE,
@@ -221,7 +222,8 @@ export function SimLobbyCreate() {
   const settingValues = friend ? (settings ?? friendInitialValues(friend)) : {};
 
   const createNow = async () => {
-    const choiceProblem = friend && draftOptions ? draftChoiceProblem(draftChoice) : "";
+    const sent = draftChoiceEffective(draftOptions, draftChoice);
+    const choiceProblem = friend && draftOptions ? draftChoiceProblem(sent) : "";
     if (choiceProblem) {
       setRefusal({ byField: { draft: choiceProblem }, general: "" });
       return;
@@ -234,13 +236,10 @@ export function SimLobbyCreate() {
       const res: SimLobbyEnvelope = await api.createSimLobby({
         name: name.trim(), visibility, week_hours: weekHours, teams: seatCount, team_name: teamName.trim() || undefined,
         ...(Object.keys(chosen).length ? { settings: chosen } : {}),
+        // The draft choice travels WITH the create call, so a refused or lost second call can never leave the league with the wrong draft.
+        ...(friend && draftOptions ? draftChoiceBody(sent) : {}),
       });
-      if (res.ok && res.lobby) {
-        // The create route has no draft field: a live draft is saved through the lobby's settings, right after. If that is refused, the
-        // commissioner lands in the lobby with the automatic draft and can choose again in its settings.
-        if (friend && draftOptions && draftChoice.type === "live") await api.editSimLobbySettings(res.lobby.code, draftChoiceBody(draftChoice)).catch(() => undefined);
-        router.replace(`/sim-lobby/${res.lobby.code}`);
-      }
+      if (res.ok && res.lobby) router.replace(`/sim-lobby/${res.lobby.code}`);
       else {
         const refused = friend ? friendRefusal(res, null, friend.fields) : null;
         if (refused && (refused.general || Object.keys(refused.byField).length)) setRefusal(refused);
@@ -483,7 +482,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
   const mainIsStart = friendLobby && friendMainAction(lobby) === "start";
   const startNode = confirmStart ? (
     <div className="mt-3">
-      <p className="text-sm" role="alert">{friendLobby ? `Start now? The draft runs by itself from everyone's list, and nobody else can join after this.` : `Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</p>
+      <p className="text-sm" role="alert">{friendLobby ? draftStartPrompt(lobby.rules?.draft) : `Start now? ${lobbyStatusNote(lobby)} Nobody else can join after this.`}</p>
       <div className="mt-3 flex gap-2">
         <Button fullWidth loading={busy} onClick={() => { setConfirmStart(false); openDraft(() => api.startSimLobby(lobby.code)); }}>Start the league</Button>
         <Button fullWidth variant="ghost" onClick={() => setConfirmStart(false)}>Keep waiting</Button>
@@ -589,10 +588,11 @@ export function SimLobbyDetail({ code }: { code: string }) {
               onSaved={(next) => { if (next) setLobby(next); else void reloadLobby(); setEditing("closed"); }}
               onStale={(message) => { setEditing("closed"); setEditError(message); void reloadLobby(); }} />
           ) : (
-            <FriendSettingsSummary view={lobby.settings} rules={ruleLines(lobby.rules, lobby.members)}
+            <FriendSettingsSummary view={lobby.settings} rules={ruleLines(lobby.rules, lobby.members).filter((r) => r.key !== "draft" && r.key !== "draft_order")}
               action={lobby.is_host && stage === "before" && lobby.settings.editable ? <Button size="sm" variant="secondary" loading={editing === "loading"} onClick={() => void startEdit()}>{FRIEND_SETTINGS_EDIT}</Button> : undefined} />
           )}
           {editError ? <p role="alert" className="text-sm" style={muted}>{editError}</p> : null}
+          {stage === "before" ? <LobbyDraftCard lobby={lobby} orderText={ruleLines(lobby.rules, lobby.members).find((r) => r.key === "draft_order")?.text} onSaved={(next) => { if (next) setLobby(next); else void reloadLobby(); }} /> : null}
           {lobby.is_member && stage === "before" ? <FriendDraftList code={lobby.code} scoring={friendPoolScoring(lobby)} locked={false} live={lobby.rules?.draft?.type === "live"} /> : null}
           {lobby.is_member ? <FriendChanges changes={lobby.changes} /> : null}
         </>

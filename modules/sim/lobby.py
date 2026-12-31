@@ -173,7 +173,7 @@ class LobbyStore:
         return len(self._rows(LOBBIES, filters={"host_user_id": user_id}))
 
     def create(self, host_id: str, *, name: str, visibility: str, week_hours: int, teams: int, team_name: str,
-               settings: Mapping[str, Any] | None = None) -> dict[str, Any]:
+               settings: Mapping[str, Any] | None = None, rules: Mapping[str, Any] | None = None) -> dict[str, Any]:
         for _ in range(8):
             row = {"id": str(uuid.uuid4()), "code": new_code(), "host_user_id": host_id, "name": name,
                    "visibility": visibility, "week_hours": week_hours, "teams": teams,
@@ -181,6 +181,8 @@ class LobbyStore:
             if settings is not None:  # the host's league settings (friend_league.py); absent on every lobby made without them
                 row["settings"] = dict(settings)
                 row["settings_rev"] = 0
+            if rules:  # the draft choice sent with the create call (friend_league.parse_create_draft); absent on every lobby that made none
+                row["rules"] = dict(rules)
             ok, err = self.b.insert(LOBBIES, row)
             if ok:
                 self.add_member(row["id"], host_id, team_name)
@@ -206,12 +208,13 @@ class LobbyStore:
         if not ok:
             raise SimStoreError(err)
 
-    def claim_start(self, lobby_id: str, seed: int, engine: str | None = None) -> bool:
+    def claim_start(self, lobby_id: str, seed: int, engine: str | None = None, at: datetime | None = None) -> bool:
         """Lock the lobby and fix the league's seed. True only for the one caller that flips it, so a double tap
-        (or two hosts' devices) can never start the league twice. ``engine`` ("shared") is written in the same flip."""
+        (or two hosts' devices) can never start the league twice. ``engine`` ("shared") is written in the same flip; ``at`` is the moment
+        it started (the league's own clock), the wall clock when not given."""
 
         rows, err = self.b.update(LOBBIES, filters={"id": lobby_id, "started_at": "is.null"},
-                                  values={"started_at": datetime.now(timezone.utc).isoformat(), "seed": seed,
+                                  values={"started_at": (at or datetime.now(timezone.utc)).isoformat(), "seed": seed,
                                           **({"engine": engine} if engine else {})})
         if err:
             raise SimStoreError(err)

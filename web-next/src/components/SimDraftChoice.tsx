@@ -6,18 +6,22 @@ import { PillRow } from "@/components/PillRow";
 import { SetupField } from "@/components/SimSetupParts";
 import { api } from "@/lib/api";
 import {
-  DRAFT_CHOICE_AUTO,
   DRAFT_CHOICE_AUTO_NOTE,
   DRAFT_CHOICE_LABEL,
-  DRAFT_CHOICE_LIVE,
   DRAFT_CHOICE_LIVE_NOTE,
   DRAFT_SECONDS_LABEL,
   DRAFT_START_LABEL,
+  DRAFT_WHEN_LABEL,
+  DRAFT_WHEN_MANUAL,
+  DRAFT_WHEN_MANUAL_NOTE,
+  DRAFT_WHEN_SET,
   draftDayChoices,
   draftOptionsUsable,
   draftPartsOf,
   draftStartIso,
   draftStartLocalText,
+  draftSupportsManual,
+  draftTypeChoices,
   type DraftChoice,
   type DraftOptions,
   type TimeParts,
@@ -39,11 +43,12 @@ const HOURS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MINUTES = [0, 15, 30, 45] as const;
 
 /**
- * The commissioner's draft choice: an automatic draft (the default) or a live draft with a start time and seconds a pick. The same control in
- * the create form and in the lobby's settings editor. The day and time are the person's own clock; the server turns them into Eastern text.
+ * The commissioner's draft choice: a live draft (the default, listed first) that starts when the commissioner starts it or at a set time, with
+ * seconds a pick, or an automatic draft. The same control in the create form and in the draft card's sheet (`liveOnly` leaves out the type choice
+ * once a league is in its draft room). The day and time are the person's own clock; the server turns them into Eastern text.
  * Mobile twin: mobile/src/components/SimDraftChoice.tsx. Words and rules: lib/simLeagueDraft.ts.
  */
-export function DraftChoiceField({ options, choice, onChange, error }: { options: DraftOptions; choice: DraftChoice; onChange: (next: DraftChoice) => void; error?: string }) {
+export function DraftChoiceField({ options, choice, onChange, error, liveOnly = false }: { options: DraftOptions; choice: DraftChoice; onChange: (next: DraftChoice) => void; error?: string; liveOnly?: boolean }) {
   const [days] = useState(() => draftDayChoices(Date.now()));
   const [parts, setParts] = useState<TimeParts>(() => draftPartsOf(choice.startAt) ?? { day: "", hour: 8, minute: 0, pm: true });
   const live = choice.type === "live";
@@ -52,28 +57,43 @@ export function DraftChoiceField({ options, choice, onChange, error }: { options
     setParts(merged);
     onChange({ ...choice, startAt: draftStartIso(merged) });
   };
-  const hasLive = options.types.some((t) => t.id === "live");
+  const types = draftTypeChoices(options);
+  const manualOk = draftSupportsManual(options);
+  const when = manualOk ? choice.when : "set";
   return (
     <SetupField label={DRAFT_CHOICE_LABEL}>
       <div className="flex flex-col gap-3" data-testid="draft-choice">
-        <PillRow
-          ariaLabel={DRAFT_CHOICE_LABEL}
-          variant="fill"
-          options={[{ label: DRAFT_CHOICE_AUTO, value: "auto" }, ...(hasLive ? [{ label: DRAFT_CHOICE_LIVE, value: "live" }] : [])]}
-          active={choice.type}
-          onSelect={(value) => onChange({ ...choice, type: value === "live" ? "live" : "auto" })}
-        />
-        <p className="text-sm" style={muted}>{live ? DRAFT_CHOICE_LIVE_NOTE : DRAFT_CHOICE_AUTO_NOTE}</p>
+        {liveOnly ? null : (
+          <>
+            <PillRow
+              ariaLabel={DRAFT_CHOICE_LABEL}
+              variant="fill"
+              options={types.map((t) => ({ label: t.label, value: t.id }))}
+              active={choice.type}
+              onSelect={(value) => onChange({ ...choice, type: value === "auto" ? "auto" : "live" })}
+            />
+            <p className="text-sm" style={muted}>{live ? DRAFT_CHOICE_LIVE_NOTE : DRAFT_CHOICE_AUTO_NOTE}</p>
+          </>
+        )}
         {live ? (
           <>
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-semibold">{DRAFT_START_LABEL}</span>
-              <PillRow ariaLabel="Draft day" variant="scroll" options={days.map((d) => ({ label: d.label, value: d.key }))} active={parts.day} onSelect={(value) => setPart({ day: value })} />
-              <PillRow ariaLabel="Draft hour" variant="scroll" options={HOURS.map((h) => ({ label: String(h), value: String(h) }))} active={String(parts.hour)} onSelect={(value) => setPart({ hour: Number(value) })} />
-              <PillRow ariaLabel="Draft minute" variant="fill" options={MINUTES.map((m) => ({ label: `:${String(m).padStart(2, "0")}`, value: String(m) }))} active={String(parts.minute)} onSelect={(value) => setPart({ minute: Number(value) as TimeParts["minute"] })} />
-              <PillRow ariaLabel="Morning or evening" variant="fill" options={[{ label: "AM", value: "am" }, { label: "PM", value: "pm" }]} active={parts.pm ? "pm" : "am"} onSelect={(value) => setPart({ pm: value === "pm" })} />
-              {choice.startAt ? <p className="text-sm font-semibold" data-testid="draft-choice-time">{draftStartLocalText(choice.startAt)} (your time)</p> : null}
-            </div>
+            {manualOk ? (
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-semibold">{DRAFT_WHEN_LABEL}</span>
+                <PillRow ariaLabel={DRAFT_WHEN_LABEL} variant="fill" options={[{ label: DRAFT_WHEN_MANUAL, value: "manual" }, { label: DRAFT_WHEN_SET, value: "set" }]} active={when} onSelect={(value) => onChange({ ...choice, when: value === "set" ? "set" : "manual" })} />
+                {when === "manual" ? <p className="text-sm" style={muted} data-testid="draft-choice-manual-note">{DRAFT_WHEN_MANUAL_NOTE}</p> : null}
+              </div>
+            ) : null}
+            {when === "set" ? (
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-semibold">{DRAFT_START_LABEL}</span>
+                <PillRow ariaLabel="Draft day" variant="scroll" options={days.map((d) => ({ label: d.label, value: d.key }))} active={parts.day} onSelect={(value) => setPart({ day: value })} />
+                <PillRow ariaLabel="Draft hour" variant="scroll" options={HOURS.map((h) => ({ label: String(h), value: String(h) }))} active={String(parts.hour)} onSelect={(value) => setPart({ hour: Number(value) })} />
+                <PillRow ariaLabel="Draft minute" variant="fill" options={MINUTES.map((m) => ({ label: `:${String(m).padStart(2, "0")}`, value: String(m) }))} active={String(parts.minute)} onSelect={(value) => setPart({ minute: Number(value) as TimeParts["minute"] })} />
+                <PillRow ariaLabel="Morning or evening" variant="fill" options={[{ label: "AM", value: "am" }, { label: "PM", value: "pm" }]} active={parts.pm ? "pm" : "am"} onSelect={(value) => setPart({ pm: value === "pm" })} />
+                {choice.startAt ? <p className="text-sm font-semibold" data-testid="draft-choice-time">{draftStartLocalText(choice.startAt)} (your time)</p> : null}
+              </div>
+            ) : null}
             <div className="flex flex-col gap-2">
               <span className="text-sm font-semibold">{DRAFT_SECONDS_LABEL}</span>
               <PillRow ariaLabel={DRAFT_SECONDS_LABEL} variant="fill" options={options.seconds.map((s) => ({ label: String(s.id), value: String(s.id) }))} active={String(choice.seconds)} onSelect={(value) => onChange({ ...choice, seconds: Number(value) })} />

@@ -137,9 +137,11 @@ def test_a_tied_playoff_game_goes_to_the_better_seed_and_the_recap_says_so_while
 def test_the_engine_itself_gives_a_tied_playoff_game_to_the_better_seed():
     from modules.sim import game_engine
 
-    # the rule the recap text describes is the one the engine plays: seeds.index(a) < seeds.index(b) wins a tie
+    # the rule the recap text describes is the one the engine plays: seeds.index(a) < seeds.index(b) wins a tie.
+    # It lives in play_round now (one rule for the weekly run and the season's what-if answers); the weekly run must call it.
     import inspect
-    assert "seeds.index(a) < seeds.index(b)" in inspect.getsource(game_engine._close_week)
+    assert "seeds.index(a) < seeds.index(b)" in inspect.getsource(game_engine.play_round)
+    assert "play_round(" in inspect.getsource(game_engine._close_week)
 
 
 # ------------------------------------------------------------------------------- moved games

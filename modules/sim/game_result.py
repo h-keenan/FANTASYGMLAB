@@ -3,10 +3,11 @@
 ``replay_game`` re-runs a whole game from its frozen snapshot, seed and the
 user's own commands (every event with ``actor == "user"``), regenerating all AI
 behavior, scoring and injuries. With nothing vetoed it reproduces the original
-state exactly (the determinism test). With one user decision skipped it is a
-counterfactual: every random draw is keyed by (seed, week, stream, player/team),
-so the alternate season shares all unaffected dice with the real one and the
-difference is attributable to that decision.
+state exactly (the determinism test); it proves the event log is complete. It is
+NOT how "decisions that mattered" are measured: a whole-league replay changes
+every other team's trades, waivers and lineups too, and credits that luck to the
+decision. Those answers come from ``game_counterfactual`` (your own team without
+the move, everybody else's season as it happened), which costs no replay.
 """
 
 from __future__ import annotations
@@ -17,13 +18,14 @@ from modules.sim import game_actions as act
 from modules.sim.analysis import CURVE_BASE, CURVE_SLOPE, PLAYOFF_LABEL, PLAYOFF_VALUE, letter_for
 from modules.sim.game_ai import TradeDesk
 from modules.sim.game_draft import DraftContext, draft_recap, run_ai_picks, set_queue, user_pick
+from modules.sim.game_counterfactual import MADE_PLAYOFFS, gone_and_back, record_tape, without_move
 from modules.sim.game_engine import _brief, advance, finish_draft, standing_rows, start_from_league
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_review import build_review
 from modules.sim.game_state import Emitter, GameState
 from modules.sim.game_types import GAME_ENGINE_VERSION, GameError, GameSnapshot
 
-MAX_REPLAYS = 6
+DECISIONS_VERSION = 2  # 1 (no key) = decisions measured by replaying the whole league; 2 = what your own team would have done (game_counterfactual)
 MAX_DECISIONS = 4
 
 
@@ -183,63 +185,108 @@ def _decision_candidates(snap: GameSnapshot, state: GameState, events: Sequence[
     return trades, waivers
 
 
-def _impact(base: Mapping[str, Any], alt: Mapping[str, Any], games: int) -> dict[str, Any]:
+def _impact(change: Mapping[str, Any], base: Mapping[str, Any], games: int) -> dict[str, Any]:
+    """The decision's impact object. The first five keys are what every app build reads; the rest are additions (older builds ignore them)."""
+
     games = max(1, games)
     return {
-        "season_value": round(outcome_value(base) - outcome_value(alt), 2),
-        "wins": round(base["wins"] - alt["wins"], 1),
-        "points_per_game": round((base["pf"] - alt["pf"]) / games, 2),
+        "season_value": round(change["season_value"], 2),
+        "wins": round(change["wins"], 1),
+        "points_per_game": round(change["pf"] / games, 2),
         "playoff_result_with": base["playoff_result"],
-        "playoff_result_without": alt["playoff_result"],
+        "playoff_result_without": change["label"],
+        "ties": round(change["ties"], 1),
+        "seed_with": change["real_seed"],
+        "seed_without": change["seed"],
+        "flipped_weeks": [{"week": f["week"], "delta": f["delta"]} for f in change["flips"]],
     }
+
+
+def _playoffs_differ(impact: Mapping[str, Any]) -> bool:
+    """Is there a playoff difference that is actually known? "Made the playoffs" (depth unknown) against a real run is not one."""
+
+    with_, without = impact["playoff_result_with"], impact["playoff_result_without"]
+    if with_ == without:
+        return False
+    return not (without == MADE_PLAYOFFS and with_ != "missed")
+
+
+def _moved(impact: Mapping[str, Any]) -> bool:
+    """Did the move change wins, points (to a visible tenth of a point per game) or the playoff outcome?"""
+
+    return bool(impact["wins"] or impact["ties"] or round(impact["points_per_game"], 1) or _playoffs_differ(impact))
 
 
 def _verb(value: float) -> str:
     return "helped" if value >= 0.25 else "hurt" if value <= -0.25 else "barely moved the needle on"
 
 
+def _weeks(weeks: Sequence[int]) -> str:
+    names = [str(w) for w in weeks]
+    return "Week " + names[0] if len(names) == 1 else "Weeks " + ", ".join(names[:-1]) + " and " + names[-1]
+
+
 def _impact_text(impact: Mapping[str, Any]) -> str:
-    wins = impact["wins"]
-    sign = "+" if wins > 0 else ""
-    return (
-        f"{sign}{wins:g} wins, {impact['points_per_game']:+.1f} points per game, "
-        f"{PLAYOFF_LABEL.get(impact['playoff_result_with'], impact['playoff_result_with'])} vs "
-        f"{PLAYOFF_LABEL.get(impact['playoff_result_without'], impact['playoff_result_without'])} without it"
-    )
+    """The numbers of a decision in plain words. A part that is zero is left out; a change of results names the weeks."""
+
+    parts = []
+    for key, noun in (("wins", "win"), ("ties", "tie")):
+        n = impact[key]
+        if n:
+            parts.append(f"{n:+g} {noun}" + ("" if abs(n) == 1 else "s"))
+    if round(impact["points_per_game"], 1):
+        parts.append(f"{impact['points_per_game']:+.1f} points per game")
+    text = f" ({', '.join(parts)})" if parts else ""
+    flips = impact.get("flipped_weeks") or []
+    won = [f["week"] for f in flips if f["delta"] > 0]
+    lost = [f["week"] for f in flips if f["delta"] < 0]
+    notes = []
+    if won and len(won) <= 3:
+        notes.append(f"It won you {_weeks(won)}.")
+    if lost and len(lost) <= 3:
+        notes.append(f"It cost you {_weeks(lost)}.")
+    if _playoffs_differ(impact):
+        without = impact["playoff_result_without"]
+        notes.append("Without it you would have made the playoffs." if without == MADE_PLAYOFFS
+                     else f"Without it you would have {PLAYOFF_LABEL.get(without, without)}.")
+    return text + "." + "".join(" " + n for n in notes)
 
 
-def evaluate_decisions(
-    snap: GameSnapshot, seed: int, events: Sequence[Mapping[str, Any]], final: GameState
-) -> list[dict[str, Any]]:
+def evaluate_decisions(snap: GameSnapshot, events: Sequence[Mapping[str, Any]], final: GameState) -> list[dict[str, Any]]:
+    """Each trade and waiver pickup of the user, answered as "what would YOUR team have done without it, with everybody else's
+    season exactly as it happened" (see game_counterfactual). A decision that changed neither wins, points nor the playoff outcome is
+    not listed. No replay: this is a pass over the log and some arithmetic."""
+
     user = snap.user_team.tid
     base = season_summary(snap, final)
     games = int(base["wins"] + base["losses"] + base["ties"]) or 1
     trades, waivers = _decision_candidates(snap, final, events)
-    chosen: list[tuple[str, Mapping[str, Any], Mapping[str, Any]]] = [("trade", t, t) for t in trades]
-
-    def produced(add_event: tuple[Mapping[str, Any], Mapping[str, Any]]) -> float:
-        claim_event, result_event = add_event
-        pid = result_event["payload"]["add"]
-        return sum(p for p in (final.points.get(pid) or [])[int(result_event["week"]) - 1:] if p is not None)
-
-    waivers.sort(key=lambda w: (-produced(w), int(w[0]["seq"])))
-    chosen += [("waiver", c, r) for c, r in waivers]
+    moves = [("trade", t, t) for t in trades] + [("waiver", c, r) for c, r in waivers]
+    if not moves:
+        return []
+    sets = [gone_and_back(snap, kind, cmd, res) for kind, cmd, res in moves]
+    tape = record_tape(snap, events, final, set().union(*(back for _, back in sets)), min(int(res["week"]) for _, _, res in moves))
     decisions: list[dict[str, Any]] = []
-    for kind, cmd, res in chosen[:MAX_REPLAYS]:
-        alt = season_summary(snap, replay_game(snap, seed, events, veto=[int(cmd["seq"])]))
-        impact = _impact(base, alt, games)
+    for (kind, cmd, res), (gone, back) in zip(moves, sets):
         week = int(res["week"])
+        change = without_move(snap, final, tape, week, gone, back)
+        if change is None:
+            continue
+        impact = _impact(change, base, games)
+        if not _moved(impact):
+            continue
         if kind == "trade":
             p = cmd["payload"]
             sent, got = (p["give"], p["get"]) if p["team_a"] == user else (p["get"], p["give"])
             names = lambda ids: ", ".join(snap.players[i].name for i in ids) or "nothing"
             title = f"Week {week} trade: sent {names(sent)}, got {names(got)}"
-            detail = f"That deal {_verb(impact['season_value'])} your season ({_impact_text(impact)})."
+            what = "deal"
         else:
             p = res["payload"]
             drop = f", dropped {snap.players[p['drop']].name}" if p.get("drop") else ""
             title = f"Week {week} waiver: added {snap.players[p['add']].name}{drop}"
-            detail = f"That pickup {_verb(impact['season_value'])} your season ({_impact_text(impact)})."
+            what = "pickup"
+        detail = f"That {what} {_verb(impact['season_value'])} your season{_impact_text(impact)}"
         if kind == "trade":
             players = [{**_brief(snap, i), "role": "get"} for i in got] + [{**_brief(snap, i), "role": "give"} for i in sent]
         else:
@@ -323,19 +370,29 @@ def grade_game(
     }
 
 
+def all_decisions(
+    snap: GameSnapshot, events: Sequence[Mapping[str, Any]], final: GameState, worst: list[dict[str, Any]] | None = None, *, explain: bool = True,
+) -> list[dict[str, Any]]:
+    """Every decision that moved the season plus the lineup misses, strongest first (the grade reads all of them, the page shows four)."""
+
+    if worst is None:
+        worst = _efficiency(final)[1]
+    decisions = evaluate_decisions(snap, events, final) if explain else []
+    decisions += _lineup_decisions(worst, final, snap)
+    decisions.sort(key=lambda d: (-abs(d["impact"]["season_value"]), d["kind"], d.get("week") or 0, d["title"]))
+    return decisions
+
+
 def build_result(
     snap: GameSnapshot, seed: int, events: Sequence[Mapping[str, Any]], final: GameState, *, explain: bool = True
 ) -> dict[str, Any]:
-    """The stored end-of-season result. ``explain`` runs the counterfactual
-    replays (about one season-sim each)."""
+    """The stored end-of-season result. ``explain`` works out the decisions that mattered (cheap: no replay)."""
 
     draft = next((e["payload"]["recap"] for e in events if e["type"] in ("draft_complete", "league_start", "midseason_start")), None)
     if draft is None:
         draft = _draft_from_state(snap, final)
     efficiency, worst = _efficiency(final)
-    decisions = evaluate_decisions(snap, seed, events, final) if explain else []
-    decisions += _lineup_decisions(worst, final, snap)
-    decisions.sort(key=lambda d: (-abs(d["impact"]["season_value"]), d["kind"], d.get("week") or 0, d["title"]))
+    decisions = all_decisions(snap, events, final, worst, explain=explain)
     grade = grade_game(snap, final, decisions, draft)
     rows = standing_rows(snap, final)
     for r in rows:
@@ -353,7 +410,7 @@ def build_result(
         "final_standings": rows, "user": {**season_summary(snap, final), "team_id": user,
                                           "lineup_efficiency": round(efficiency, 4),
                                           "expected_wins": round(_expected_wins(snap, final), 2)},
-        "grade": grade, "decisions_that_mattered": decisions[:MAX_DECISIONS],
+        "grade": grade, "decisions_that_mattered": decisions[:MAX_DECISIONS], "decisions_version": DECISIONS_VERSION,
         "draft": {"grade": draft["your_team"]["grade"], "rank": draft["your_team"]["rank"],
                   "best_pick": draft["your_team"]["best_pick"], "worst_pick": draft["your_team"]["worst_pick"]},
         "weeks": weeks,
@@ -366,5 +423,6 @@ def _draft_from_state(snap: GameSnapshot, final: GameState) -> dict[str, Any]:
 
 
 __all__ = [
-    "replay_game", "season_summary", "outcome_value", "evaluate_decisions", "grade_game", "build_result",
+    "replay_game", "season_summary", "outcome_value", "evaluate_decisions", "all_decisions", "grade_game", "build_result",
+    "DECISIONS_VERSION",
 ]

@@ -7,7 +7,7 @@ Events (written by modules/sim/live_draft.py, folded here; ``draft_pick`` and ``
 
 * ``draft_open``    {seconds, start_at, order, ai_pause, finish_by?}  the room exists, state ``scheduled``; ``order`` is round one's team ids, first
   pick first; ``finish_by`` (real leagues: the first kickoff) is a moment no clock and no pause runs past, however often the draft was paused
-* ``draft_config``  {seconds?, start_at?}                    the commissioner changed the clock or the start time (scheduled only)
+* ``draft_config``  {seconds?, start_at?, manual?}                the commissioner changed the clock or the start time (scheduled only)
 * ``draft_order``   {order}                                  the commissioner set the order (scheduled only)
 * ``draft_go``      {at}                                     the draft starts: pick 1 goes on the clock
 * ``draft_pick``    {n, round, team, pid, auto, at, via}     via is ``user``, ``clock`` (time ran out), ``auto`` (autopick) or ``ai`` (an AI GM)
@@ -89,6 +89,8 @@ def on_open(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
                   "missed": {}, "auto": {}, "meta": []}
     if p.get("finish_by") is not None:
         state.room["finish_by"] = int(p["finish_by"])
+    if p.get("manual"):  # the commissioner starts it; ``start_at`` is only the time it starts by itself if nobody does
+        state.room["manual"] = True
 
 
 def on_config(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
@@ -97,6 +99,11 @@ def on_config(state: Any, snap: Any, p: Mapping[str, Any]) -> None:
         room["seconds"] = int(p["seconds"])
     if "start_at" in p:
         room["start_at"] = int(p["start_at"])
+    if "manual" in p:
+        if p["manual"]:
+            room["manual"] = True
+        else:
+            room.pop("manual", None)
 
 
 def on_order(state: Any, snap: Any, p: Mapping[str, Any]) -> None:

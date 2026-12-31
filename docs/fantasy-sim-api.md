@@ -206,10 +206,22 @@ Deletes the world, snapshot and result.
 Notes for UI:
 - Grade is on a curve (a typical manager is about a C); `score` is the raw
   weighted score, `grade_points` the curved one the letter comes from.
-- `decisions_that_mattered` come from counterfactual replays with the same dice
-  (one decision removed or flipped). They are single-season what-ifs, not
-  probabilities; a decision can "hurt" while showing more wins when it changed
-  playoff luck downstream. `season_value` = wins + playoff depth.
+- `decisions_that_mattered` answer "what would YOUR team have done without this trade or
+  pickup, with everybody else's season exactly as it happened" (`modules/sim/game_counterfactual.py`,
+  no replay). Every other team's real scores, the real schedule and every player's real weekly
+  points stay fixed. From the week the move took effect the lineup the user really started loses the
+  players the move brought in, gets back the players it sent away or dropped, and only the open
+  starting spots are filled, from that week's pre-week projection (never the actual points);
+  a returned player projected above the weakest starter he could replace takes that spot. Wins,
+  points, seed and the playoff outcome are then recomputed with the engine's own standings and bracket
+  rules; where the bracket without the move is not the real one the playoff part says only what is known
+  (`playoff_result_without` is `made_playoffs` or `missed`). A move that changed neither wins, points nor
+  the playoff outcome is not listed. `impact` keeps `season_value`, `wins`, `points_per_game`,
+  `playoff_result_with`, `playoff_result_without` and adds `ties`, `seed_with`, `seed_without`,
+  `flipped_weeks` (`[{week, delta}]`, +1 the move won that game, -1 it cost one). They are single-season
+  what-ifs, not probabilities. `season_value` = wins + playoff depth. The result carries
+  `decisions_version` (2); a result stored without it had its decisions measured by replaying the whole league
+  (other teams' luck credited to the move) and has them recomputed once on read, grade letter and score untouched.
 - `luck_wins` = actual wins minus all-play expected wins (positive = lucky).
 - `playoff_result` for non-playoff teams is `missed`.
 
@@ -637,7 +649,7 @@ of the week. No undo across an Advance. -> `{"game": game, "reverted": n}`.
 
 ### League and result
 `GET .../league` -> `{"standings": [{"rank","team_id","name","owner","is_you","persona_id","wins","losses","ties","pf","pa","streak","seed","playoff_status": "in|out|clinched|..."}], "schedule": [{"week", "kind", "games": [{"home","away","home_pts": null|n,"away_pts": null|n,"winner"}]}], "transactions": [...last 60], "teams": [{"team_id","name","owner","persona": {"id","label","blurb"},"is_you","power_rank","avg_age"}], "playoffs": null | {"seeds": [...], "rounds": [...], "champion": null}}`.
-`GET .../result` (when complete; else `reason: "not_complete"`) -> `{"result": {"champion", "final_standings": [...with playoff_result], "grade": {"letter","score","grade_points","components","summary"}, "decisions_that_mattered": [...], "draft": {"grade","picks_value"...}, "user": {...}}}`. Computed once at the end (counterfactual replays) and stored. `result.review` (Season in Review, `modules/sim/game_review.py`, pure and read-only, no replays; results stored before it existed are backfilled on read) carries `awards` (best/worst trade, best waiver pickup, best/worst draft pick, boom, bust, injury cost, each `{key,kind,tone,label,headline,players,delta,detail,outcome}`), `season_stats`, `injuries`, `leaders` (`league` by position, `yours` by stat), `games` (closest yours/league), `rank_journey`, `champion_path`, `your_path`. Every key is optional for clients; decisions also carry `players`.
+`GET .../result` (when complete; else `reason: "not_complete"`) -> `{"result": {"champion", "final_standings": [...with playoff_result], "grade": {"letter","score","grade_points","components","summary"}, "decisions_that_mattered": [...], "draft": {"grade","picks_value"...}, "user": {...}}}`. Computed once at the end (no replays) and stored. `result.review` (Season in Review, `modules/sim/game_review.py`, pure and read-only, no replays; results stored before it existed are backfilled on read) carries `awards` (best/worst trade, best waiver pickup, best/worst draft pick, boom, bust, injury cost, each `{key,kind,tone,label,headline,players,delta,detail,outcome}`), `season_stats`, `injuries`, `leaders` (`league` by position, `yours` by stat), `games` (closest yours/league), `rank_journey`, `champion_path`, `your_path`. Every key is optional for clients; decisions also carry `players`.
 `DELETE .../{id}` deletes the game and its events/checkpoints.
 
 ### `GET /v1/sim/preview/players` (signed-out)
@@ -678,13 +690,13 @@ Internals worth knowing:
   latest checkpoint + later events, replay = all events; both are tested to be
   byte-identical, including through JSON storage. A week's outcome is a function
   of `(seed, week, state)`; every draw is keyed by `(seed, week, stream, player or
-  team)`, so a counterfactual (the "decisions that mattered" replays, one user
-  trade/waiver removed) shares every unaffected die.
+  team)`, so the whole-league `replay_game` (user commands only; used by the tests to prove the log is complete)
+  shares every unaffected die. "Decisions that mattered" no longer replay anything.
 - Writes are one insert of the whole command's events; `(game_id, seq)` is the
   primary key, so a racing writer gets HTTP 409 `conflict` and nothing is lost.
-- `GET result` computes the grade and the counterfactual replays once (about 1-2
-  season-sims each, at most 6) under the sim's compute pool and stores them in
-  `sim_games.result`.
+- `GET result` computes the grade and the decisions that mattered once (a pass over the event log,
+  well under a second; it used to replay the season once per move, 6 to 21 s each) under the sim's compute pool
+  and stores them in `sim_games.result`.
 - Weekly scoring goes through `modules/sim/game_scoring.py`. `player_model`
   (`draw_season_profile` / `draw_week_points`) is used when `modules/sim/player_model.py`
   exists, else a labelled mean/sd fallback. The model id is stored per game
@@ -2205,3 +2217,24 @@ requests limits hold under two requests at once: the API inserts, reads the pers
 adds a locked trigger as a second guard. Account deletion: every key to the account is `on delete cascade`, so no row naming the person is left;
 `friends.on_account_deleted` writes the same out for tests. A username hidden by review (or reported by the viewer) never appears here: people with such names are left out of
 every list and are not found.
+
+## The draft choice of a friend or real league (live is the default)
+
+`GET /v1/sim/leagues/draft/options` (and `/v1/sim/real-leagues/draft-options`): `types` (live first, then auto, each with plain text), `default_type` `live`,
+`whens` (`manual` = "When I start it", `set` = "At a set time"), `default_when` `manual`, `seconds` and `default_seconds` (90).
+
+The choice is a `draft` object: `{"type": "auto"}` or `{"type": "live", "when": "manual" | "set", "seconds": 30|60|90|120, "start_local"|"start_at": ...}`.
+It is accepted by the create call itself (`POST /v1/sim/lobbies`, `POST /v1/sim/real-leagues`; a bad choice refuses the whole create, so there is never a
+lobby with the wrong draft) and by the lobby edit route (`POST .../settings`, with `draft_order` beside it), until the lobby starts. A body with no `draft`
+keeps the automatic draft. Only a live draft is stored (`rules.draft`); a live draft with `when: manual` has `start_at: null` in the LOBBY. When the
+lobby starts the league gets a concrete `start_at` (the lobby's `started_at` plus 24 hours, for a real league early enough to finish before kickoff) and
+`manual: true`: the commissioner starts it from the room, and if nobody does it starts by itself then.
+
+Lobby answers always carry `rules.draft` `{type, text, seconds, when, when_text, start_at, start_text, editable}` (`type: auto` when nothing was chosen).
+The room answer's `draft` carries `when` and `when_text` ("Starts when the commissioner starts it. If nobody does, it starts by itself ..."), and
+`commissioner.can` gains `auto_all`.
+
+In the room, until the first pick, the commissioner has: `POST /v1/sim/leagues/{id}/draft/settings` (`seconds`, `when`, `start_at`/`start_local`,
+`draft_order`), `POST .../draft/start` (`{"anyway": true}` starts without the people who are not in the room: their seats go on autopick; without it the
+call refuses with `not_everyone_here` and `waiting_for`) and `POST .../draft/auto-all` (every seat on autopick, the draft starts now). All three answer
+`already_started` once the draft has begun.
