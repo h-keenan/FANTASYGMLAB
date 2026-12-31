@@ -32,6 +32,7 @@ export type BadgeKind =
   | "new"
   | "captain"
   | "yours"
+  | "untouchable"
   | "fillin"
   | "backup";
 
@@ -62,6 +63,7 @@ export const BADGES: Readonly<Record<BadgeKind, BadgeSpec>> = {
   target: { kind: "target", glyph: "◎", tone: "accent", label: "Trade target", legend: "A player you are targeting.", order: 42 },
   captain: { kind: "captain", glyph: "C", tone: "action", label: "Captain", legend: "Your captain (bonus scoring).", order: 43 },
   yours: { kind: "yours", glyph: "★", tone: "accent", label: "Your player", legend: "On your team.", order: 44 },
+  untouchable: { kind: "untouchable", glyph: "U", tone: "accent", label: "Untouchable", legend: "Untouchable: his manager keeps him. No cut, no AI trade, no offers.", order: 45 },
   starter: { kind: "starter", glyph: "S", tone: "success", label: "Starter", legend: "In your starting lineup.", order: 50 },
   fillin: { kind: "fillin", glyph: "F", tone: "accent", label: "Fill-in starter", legend: "Filling in for an injured starter.", order: 51 },
   bench: { kind: "bench", glyph: "BN", tone: "muted", label: "Bench", legend: "On your bench.", order: 52 },
@@ -157,6 +159,7 @@ export function badgeFromTag(tag: { key?: string; label?: string }): BadgeInput 
   if (key === "new" || lower === "new") return { kind: "new" };
   if (key === "target") return { kind: "target" };
   if (key === "captain") return { kind: "captain" };
+  if (key === "untouchable") return { kind: "untouchable" };
   if (key === "out" || /^out\b/.test(lower)) {
     const weeks = /(\d+)\s*w/.exec(lower);
     return { kind: "out", detail: weeks ? `${weeks[1]} ${weeks[1] === "1" ? "wk" : "wks"}` : null };

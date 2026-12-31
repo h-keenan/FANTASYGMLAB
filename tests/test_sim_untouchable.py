@@ -270,3 +270,28 @@ def test_every_league_read_of_a_marked_player_says_so_and_nobody_else_does():
         assert hits == [pid], who
         sheet = env.client.get(f"/v1/sim/leagues/{lid}/game/players/{pid}", headers=hdr(who)).json()
         assert (sheet.get("player") or sheet).get("untouchable") is True
+
+
+def test_a_claim_whose_drop_was_marked_later_is_refused_when_it_settles():
+    env, code, lid = started()
+    ann = tid_of(env, lid, "ann")
+    snap = core.get_snapshot(env.store, lid)
+    state = state_of(env, lid)
+    drop = roster(env, lid, "ann")[-1]
+    free = next(p for p in snap.pids if p not in state.owner_map() and not state.no_team(p) and state.out.get(p, 0) == 0)
+    assert cmd(env, "ann", lid, "claim", add=free, drop=drop)["ok"]
+    assert mark(env, "ann", lid, drop)["ok"]
+    next_week(env, lid)
+    results = [e["payload"] for e in env.store.load_events(lid, 0) if e["type"] == "waiver_result" and e["payload"]["team"] == ann and e["payload"].get("claim_id")]
+    assert results and results[-1]["ok"] is False and results[-1]["reason"] == "untouchable"
+    assert drop in roster(env, lid, "ann") and free not in roster(env, lid, "ann")
+
+
+def test_a_finished_league_no_longer_sends_the_settings_so_screens_hide_them():
+    env, code, lid = started()
+    assert "my_settings" in game_caps(env, "ann", lid)
+    from tests.test_sim_my_settings import play_out
+    play_out(env, lid)
+    assert env.store.get(lid)["status"] == "complete"
+    caps = env.client.get(f"/v1/sim/leagues/{lid}/game", headers=hdr("ann")).json().get("capabilities")
+    assert caps is None or "my_settings" not in caps

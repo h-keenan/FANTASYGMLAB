@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { badgeFromTag, BADGES } from './playerBadges.ts';
 import { simUntouchableTag } from './simGame.ts';
-import { hasMySettings, mySettingsRows, mySettingsSummary, untouchableLine, type SimMySettings } from './simMySettings.ts';
+import { hasMySettings, mySettingsRows, mySettingsSummary, untouchableBuilderNote, untouchableLine, type SimMySettings } from './simMySettings.ts';
 
 const ON = { on: true, by_commissioner: false };
 const ALL: SimMySettings = { ai_cover: ON, ai_trades: ON, best_lineup: ON, ai_running: false };
@@ -33,4 +34,16 @@ test('untouchable players: the line and the chip', () => {
   assert.equal(untouchableLine({}), '');
   assert.equal(simUntouchableTag({ untouchable: true })?.label, 'Untouchable');
   assert.equal(simUntouchableTag({}), null);
+});
+
+test('the shield badge: label, tag mapping and the builder line', () => {
+  assert.equal(BADGES.untouchable.label, 'Untouchable');
+  const marked = { untouchable: true };
+  const plain = {};
+  const tag = simUntouchableTag(marked);
+  assert.deepEqual(badgeFromTag(tag!), { kind: 'untouchable' });
+  assert.equal(simUntouchableTag(plain), null);
+  assert.equal(untouchableBuilderNote([marked, plain]), '1 player is untouchable');
+  assert.equal(untouchableBuilderNote([marked, marked]), '2 players are untouchable');
+  assert.equal(untouchableBuilderNote([plain]), '');
 });

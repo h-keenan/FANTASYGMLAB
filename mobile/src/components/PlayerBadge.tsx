@@ -6,6 +6,7 @@ import PositionBadge from './PositionBadge';
 
 import AppText from './AppText';
 import { Sheet } from './Sheet';
+import SimGlyph from './SimGlyph';
 import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { BADGES, badgeKeyAnchor, badgeKeyEntries, badgeKeyFocus, badgeKeyTapLabel, badgeTitle, badgesAriaLabel, resolveBadges, type BadgeInput, type BadgeKeyId, type BadgeKind, type BadgeTone } from '../lib/playerBadges';
@@ -41,7 +42,7 @@ export function PlayerBadge({ kind, detail, showDetail = false, keyable = true }
       testID="player-badge"
       style={[styles.badge, showDetail && detail ? styles.withDetail : null]}
     >
-      <AppText style={[styles.glyph, { color }]} importantForAccessibility="no">{spec.glyph}</AppText>
+      {kind === 'untouchable' ? <SimGlyph name="shield" color={color} size={12} /> : <AppText style={[styles.glyph, { color }]} importantForAccessibility="no">{spec.glyph}</AppText>}
       {showDetail && detail ? <AppText style={[styles.detail, { color }]} importantForAccessibility="no">{detail}</AppText> : null}
     </View>
   );

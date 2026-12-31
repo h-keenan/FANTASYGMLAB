@@ -419,3 +419,26 @@ def test_other_people_never_see_a_choice_and_no_answer_names_an_account():
     ev = env.store.load_events(lid, 0)
     assert any(e["type"] == "seat_prefs" for e in safe_events(ev, ann))
     assert not any(e["type"] == "seat_prefs" for e in safe_events(ev, tid_of(env, lid, "ben")))
+
+
+def test_with_trades_off_the_covered_seat_still_makes_claims_over_many_weeks():
+    env, code, lid = started()
+    for _ in range(2):
+        next_week(env, lid)
+    snap = core.get_snapshot(env.store, lid)
+    base = state_of(env, lid).clone()
+    ann = tid_of(env, lid, "ann")
+    for tid in sorted(base.seats):
+        Emitter(base, snap).emit(base.week, "engine", "seat_set", tid=tid, mode="autopilot")
+    Emitter(base, snap).emit(base.week, ann, "seat_prefs", tid=ann, set={"ai_trades": False})
+    assert no_ai_trades(base) == {ann}
+    claims = 0
+    for seed in range(60):
+        for week in range(base.week, 10):
+            state = base.clone()
+            state.week = week
+            em = Emitter(state, snap)
+            eng._week_moves(em, snap, state, (seed + 1) * 2654435761 * 4093, week, set(), True)
+            claims += sum(1 for e in em.events if e["type"] == "waiver_result" and e["payload"]["team"] == ann and e["payload"]["ok"])
+            assert not [e for e in em.events if e["type"] == "trade" and ann in (e["payload"]["team_a"], e["payload"]["team_b"])]
+    assert claims > 0

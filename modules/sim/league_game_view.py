@@ -191,7 +191,7 @@ def capabilities(row: Mapping[str, Any], seen: Seen, now: datetime, *, people_tr
         "people_trades": bool(people_trades), "ai_trades": bool(people_trades), "block": bool(people_trades and snap.settings.block), "chat": dict(chat) if chat else None, "ranked": bool(row.get("ranked")),
         "variant": row.get("variant"), "seat_mode": seat.get("mode"), "paused": bool(row.get("paused_at")),
     }
-    if row.get("variant") == "private":  # a friend league's own-seat choices (never anyone else's); absent in ranked, Gauntlet and solo
+    if row.get("variant") == "private" and row.get("status") != "complete":  # a friend league's own-seat choices (never anyone else's; none once the season is over); absent in ranked, Gauntlet and solo
         out["my_settings"] = seat_settings(state, tid)
         everyone = sorted({p for seat in state.seats.values() for p in seat.get("untouchable") or ()})
         if everyone:  # public on purpose: people must know not to ask for them

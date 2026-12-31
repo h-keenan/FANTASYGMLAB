@@ -34,6 +34,12 @@ export function untouchableLine(settings: Pick<SimMySettings, "untouchable">): s
   return n === 0 ? "" : `${n} untouchable ${n === 1 ? "player" : "players"}`;
 }
 
+/** One short line over the trade builder when the team has marked players, so a missing name is explained: "2 players are untouchable". */
+export function untouchableBuilderNote(players: ReadonlyArray<{ untouchable?: boolean | null }>): string {
+  const n = players.filter((p) => p.untouchable).length;
+  return n === 0 ? "" : n === 1 ? "1 player is untouchable" : `${n} players are untouchable`;
+}
+
 export const MY_SETTINGS_WHEN = "A change counts from the next game that runs.";
 export const MY_SETTINGS_AWAY_NO_AI = "You were away. Your team stays as you left it, because the AI does not run it while you are away. Take back control to make moves.";
 
