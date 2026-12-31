@@ -705,7 +705,7 @@ export function PortfolioContent({
 
       {/* Home (2026-11-16: Home + Portfolio became one): the league list below is both the switcher and your standing
           across every league. The heading is the target of /portfolio's redirect (#standing). */}
-      <SectionTitle id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
+      <SectionTitle id="standing" icon="standings" topic="portfolio" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
         Your standing across every league
       </SectionTitle>
 
@@ -728,7 +728,7 @@ export function PortfolioContent({
       ) : activeCards.length > 0 || pendingCards.length > 0 ? (
         <div className="desk-grid flex flex-col gap-4">
           {activeCards.length >= 2 ? <div className="desk-span"><ContinueInHero league={firstLoadedLeague(activeCards, order)} /></div> : null}
-          <div className="desk-span"><SectionTitle>{LEAGUE_ROW_COPY.allLeagues}</SectionTitle></div>
+          <div className="desk-span"><SectionTitle icon="leagues" topic="portfolio">{LEAGUE_ROW_COPY.allLeagues}</SectionTitle></div>
           <div className="desk-span flex items-center">
             <span className="text-xs font-semibold" style={{ color: "var(--color-text-muted)" }}>
               Roster Power

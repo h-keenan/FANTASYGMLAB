@@ -364,7 +364,7 @@ function IntegrityBody({
 
       {flagged.length ? (
         <View style={styles.stack}>
-          <SectionHeading title="Worth a look" />
+          <SectionHeading title="Worth a look" icon="eye-outline" topic="commissioner" />
           <IntegrityRows accent={colors.warning} testID="integrity-flagged">
             {flagged.map((team) => (
               <TeamRow key={team.roster_id} leagueId={leagueId} leagueName={leagueName} team={team} toneColor={toneColor} colors={colors} styles={styles} />
@@ -377,6 +377,8 @@ function IntegrityBody({
         <View style={styles.stack}>
           <SectionHeading
             title="Repeated trades worth a look"
+            icon="swap-horizontal-outline"
+            topic="commissioner"
             info={
               <InfoMark
                 label="repeated trades"
@@ -394,7 +396,7 @@ function IntegrityBody({
 
       {data.inactive.length ? (
         <View style={styles.stack}>
-          <SectionHeading title="Possibly inactive" />
+          <SectionHeading title="Possibly inactive" icon="moon-outline" topic="commissioner" />
           <IntegrityRows accent={colors.warning} testID="integrity-inactive">
             {data.inactive.map((m) => (
               <InactiveRow key={m.roster_id} leagueId={leagueId} leagueName={leagueName} manager={m} teams={data.teams} accent={colors.warning} infoColor={topicColor(colors, 'commissioner')} styles={styles} />
@@ -405,7 +407,7 @@ function IntegrityBody({
 
       {rest.length ? (
         <View style={styles.stack}>
-          <SectionHeading title={flagged.length ? 'Everyone else' : 'Team lineups'} />
+          <SectionHeading title={flagged.length ? 'Everyone else' : 'Team lineups'} icon="people-outline" topic="commissioner" />
           <AccentCard accent={colors.success}>
             <View style={styles.cardHead}>
               <View style={styles.flex}>
@@ -462,7 +464,7 @@ function CalendarCard({
       : null;
   return (
     <View style={styles.bullets}>
-      <SectionHeading title="League calendar" />
+      <SectionHeading title="League calendar" icon="calendar-outline" topic="commissioner" />
       <View style={styles.tileRow}>
         {now ? (
           <MetricCard style={styles.tile} topic="commissioner" icon="calendar-outline" label="Now" value={now.value} note={now.note} />

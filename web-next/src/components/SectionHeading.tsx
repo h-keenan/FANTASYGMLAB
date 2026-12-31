@@ -1,5 +1,10 @@
 import type { ReactNode } from "react";
 
+import { TabGlyph } from "@/components/TabGlyph";
+import { topicVar } from "@/lib/destinationAccent";
+import type { TabIconName } from "@/lib/tabIcons";
+import { TILE_GLYPH, type Topic } from "@/lib/topicColors";
+
 /**
  * Uppercase page-section title (`--type-section-title`), with an optional
  * accent kicker above it and a muted note below it. Extracted from five
@@ -25,6 +30,8 @@ export function SectionHeading({
   action,
   help,
   sentenceCase = false,
+  icon,
+  topic,
 }: {
   children: ReactNode;
   /** Small accent label above the title (e.g. "Head-to-Head"). */
@@ -40,6 +47,10 @@ export function SectionHeading({
   help?: ReactNode;
   /** Sentence-case, accent-colored label ("Also today") instead of the  title. */
   sentenceCase?: boolean;
+  /** A registry glyph (lib/tabIcons.ts) before the title, in the topic colour. Only for a title that stands alone or heads a card; never beside a player photo, never on a small field label. */
+  icon?: TabIconName;
+  /** The page topic (lib/topicColors.ts) that colours `icon`. */
+  topic?: Topic;
 }) {
   const font = "var(--type-app-section-title)";
   const title = (
@@ -48,7 +59,16 @@ export function SectionHeading({
       className={sentenceCase ? undefined : ""}
       style={sentenceCase ? { font, letterSpacing: 0, color: "var(--color-accent)" } : { font, letterSpacing: "0.02em" }}
     >
-      {children}
+      {icon ? (
+        <span className="inline-flex items-center gap-2">
+          <span aria-hidden="true" className="inline-flex shrink-0" style={{ color: topicVar(topic ?? "today") }}>
+            <TabGlyph name={icon} size={TILE_GLYPH} />
+          </span>
+          {children}
+        </span>
+      ) : (
+        children
+      )}
     </h2>
   );
   const titled = help ? (

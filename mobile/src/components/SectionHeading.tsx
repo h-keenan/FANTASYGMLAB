@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
+import { topicColor } from '../lib/destinationAccent';
+import { TILE_GLYPH, type Topic } from '../lib/topicColors';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors, FS } from '../theme';
 
@@ -20,6 +22,7 @@ export default function SectionHeading({
   title,
   icon,
   iconColor,
+  topic,
   caption,
   right,
   info,
@@ -30,6 +33,8 @@ export default function SectionHeading({
   icon?: IconName;
   /** Tint for the icon (a semantic theme color); defaults to the accent. */
   iconColor?: string;
+  /** The page topic (lib/topicColors.ts) that colours the icon; an explicit `iconColor` wins. */
+  topic?: Topic;
   caption?: string | null;
   right?: React.ReactNode;
   /** The module's one InfoMark ("?"), rendered inline directly after the title. */
@@ -43,7 +48,7 @@ export default function SectionHeading({
   return (
     <View style={[styles.wrap, { marginTop: topGap }]}>
       <View style={styles.row}>
-        {icon ? <Ionicons name={icon} size={16} color={iconColor ?? colors.accent} style={styles.icon} /> : null}
+        {icon ? <Ionicons name={icon} size={TILE_GLYPH} color={iconColor ?? (topic ? topicColor(colors, topic) : colors.accent)} style={styles.icon} /> : null}
         <AppText style={[styles.title, sentenceCase && styles.titleSentence]} numberOfLines={1} accessibilityRole="header">
           {title}
         </AppText>
