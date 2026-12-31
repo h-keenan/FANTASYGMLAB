@@ -207,7 +207,7 @@ def pytest_configure(config):
 
 
 def pytest_collection_modifyitems(config, items):
-    """CI runs a quarter of the suite per machine (PYTEST_SHARD); without the variable everything runs."""
+    """CI runs one share of the suite per machine (PYTEST_SHARD); without the variable everything runs."""
 
     shard = parse_shard(os.environ.get("PYTEST_SHARD"))
     if shard is None:
