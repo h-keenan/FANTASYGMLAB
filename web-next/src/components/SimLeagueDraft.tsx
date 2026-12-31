@@ -480,7 +480,7 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
           {unsent ? (
             <div role="alert" className="flex flex-col gap-1" data-testid="pick-unsent">
               <p className="m-0 text-sm" style={{ color: "var(--color-warning)" }}>{unsent.message}</p>
-              <Button size="sm" variant="secondary" loading={pickBusy === unsent.player.id} onClick={() => void pick(unsent.player)}>Try again: {unsent.player.name}</Button>
+              <Button size="sm" variant="secondary" loading={pickBusy === unsent.player.id} onClick={() => void pick(unsent.player)}>{`Try again: ${unsent.player.name}`}</Button>
             </div>
           ) : null}
           <div className="flex items-center justify-between gap-2" data-testid="auto-draft-bar">
@@ -651,7 +651,7 @@ function LeaguePlayerSheet({
           </dl>
           {player.fits === false ? <p className="m-0 text-sm" style={muted}>Your team cannot take him right now. It still has to be able to fill its starting lineup.</p> : null}
           {onClock && onDraft ? (
-            <Button fullWidth loading={busy} disabled={player.fits === false} onClick={() => onDraft(player)}>Draft {player.name}</Button>
+            <Button fullWidth loading={busy} disabled={player.fits === false} onClick={() => onDraft(player)}>{`Draft ${player.name}`}</Button>
           ) : null}
           {onToggleQueue ? (
             <Button fullWidth variant="secondary" onClick={() => onToggleQueue(player)}>{queued ? "Remove from queue" : "Add to queue"}</Button>

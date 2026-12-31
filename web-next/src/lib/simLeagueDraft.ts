@@ -740,8 +740,9 @@ export function createPickGate(send: (pid: string, commandId: string) => Promise
         if (f.status >= 400 && f.status < 500) {
           ids.settle(intent);
           unsent = null;
-          const e = error as { message?: string };
-          return { kind: "refused", reason: "failed", message: draftReasonMessage("failed", e.message) };
+          // A refused call (4xx) is an ApiError whose message is the server's plain sentence (same rule as errorMessages.toUserErrorMessage).
+          const said = (error as { [key: string]: unknown })["message"];
+          return { kind: "refused", reason: "failed", message: draftReasonMessage("failed", typeof said === "string" ? said : undefined) };
         }
         unsent = pid;
         return { kind: "unsent", message: DRAFT_PICK_UNSENT };
