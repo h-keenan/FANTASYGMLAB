@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
@@ -84,6 +83,7 @@ import { REPORT_DONE, REPORT_OPEN, REPORT_PICK_TEAM, isLeaguesOff } from "@/lib/
 import { simErrorText } from "@/lib/simErrorText";
 import { useLatestGate } from "@/lib/useLatestGate";
 import { subtitleWith } from "@/lib/simUsername";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * The Daily Season on the web: the card on the Fantasy Sim start page, the finished result (also shown on the finished daily game) and the

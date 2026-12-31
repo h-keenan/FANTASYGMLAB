@@ -1,11 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { useAuth } from "@/context/AuthContext";
 import { socialTabPath } from "@/lib/simSocial";
+import { useRouter } from "@/lib/useAppRouter";
 
 // Community is now the third tab of the Social page. Old links keep working: signed in, this opens that tab; signed out it goes home, as before.
 export default function CommunityPage() {

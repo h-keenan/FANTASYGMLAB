@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
@@ -10,6 +9,7 @@ import { ErrorState, reloadPage } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { onTradeOutcomeAnswered } from "@/lib/tradeOutcomeEvents";
 import { toUserErrorMessage } from "@/lib/errorMessages";
+import { useRouter } from "@/lib/useAppRouter";
 
 // Like Portfolio, Trade History has no [leagueId] segment — the real
 // current page (modules/trade_outcomes_page.py) and GET

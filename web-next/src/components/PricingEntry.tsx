@@ -1,11 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { PublicPricingContent } from "@/components/PublicPricingContent";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * /pricing body. Signed-out visitors (and the server render) get the same public pricing

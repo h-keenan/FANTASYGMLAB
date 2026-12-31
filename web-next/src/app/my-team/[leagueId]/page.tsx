@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect, useState } from "react";
 
@@ -15,6 +15,7 @@ import { ErrorState } from "@/components/ErrorState";
 import { SkeletonModule, SkeletonRegion, SkeletonStatusHeader } from "@/components/Skeleton";
 import { PageTitle } from "@/components/PageTitle";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
+import { useRouter } from "@/lib/useAppRouter";
 
 /** Reserves the final page's block heights so the content doesn't jump. */
 function MyTeamSkeleton({ leagueName }: { leagueName: string }) {

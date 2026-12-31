@@ -1,7 +1,6 @@
 "use client";
 
 import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { LoadingScreen } from "@/components/LoadingScreen";
@@ -10,6 +9,7 @@ import { api } from "@/lib/api";
 import { dashboardRedirectTarget, type SavedLeagueRef } from "@/lib/dashboardRedirect";
 import { maskSavedLeagueRows } from "@/lib/privacy";
 import { supabase } from "@/lib/supabase";
+import { useRouter } from "@/lib/useAppRouter";
 
 /** /dashboard with no league id: send the user to their last/primary league's dashboard instead of a 404. */
 export default function DashboardIndexPage() {
