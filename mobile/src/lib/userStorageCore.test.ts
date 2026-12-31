@@ -160,3 +160,15 @@ test('the first-league trial offer flag is per account: it moves to the signed-i
   assert.equal(await storage.get('fgl:trial-offer-pending'), null);
   assert.equal(DEVICE_LEVEL_KEYS.some((k) => k.key === 'fgl:trial-offer-pending'), false);
 });
+
+test('an experience level that could not be saved belongs to its account: it survives that account\'s sign-out and never reaches another account', async () => {
+  const store = memoryStore();
+  const storage = createUserStorage(store);
+  await storage.applyUser('user-a');
+  await storage.set('fgl:unsaved-experience-level', 'new_to_fantasy');
+  await storage.purge();
+  await storage.applyUser('user-b');
+  assert.equal(await storage.get('fgl:unsaved-experience-level'), null);
+  await storage.applyUser('user-a');
+  assert.equal(await storage.get('fgl:unsaved-experience-level'), 'new_to_fantasy');
+});
