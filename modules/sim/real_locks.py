@@ -202,9 +202,9 @@ def new_players(snap: GameSnapshot, state: GameState, public: PublicInfo | None,
     rows they enter the league with. Nothing about them is known but the roster row, so they are valued at the replacement level of their position
     (never by hype, a draft slot or a result). The first roster read is the baseline: everybody on it is the league's starting universe, not a signing."""
 
-    if public is None or not public.ok or season < 1 or state.real_seen is None:
+    if public is None or not public.ok or season < 1:
         return {}
-    seen = set(state.real_seen)
+    seen = set(state.real_seen or ())
     by_pos: dict[str, list[GamePlayer]] = {}
     for p in snap.players.values():
         by_pos.setdefault(p.pos, []).append(p)
@@ -232,11 +232,13 @@ def announce(em: Emitter, snap: GameSnapshot, state: GameState, public: PublicIn
     teams = {p: t for p, t in teams.items() if p in state.real_teams or t != snap.players[p].nfl_team}  # only the players whose team moved
     locks = Locks.from_games(list(games or ()), week, now, teams, teams) if games and now is not None else None
     locked = {p for p in snap.players if locks is not None and locks.player_locked(snap, p)}
-    baseline = public is not None and public.ok and state.real_seen is None
-    signed = new_players(snap, state, public, int(games[0]["season"]) if games else 0)
+    baseline = public is not None and public.ok and bool(public.rows) and state.real_seen is None  # an empty roster file says nothing: it is not the first read
+    outside = outside_pool(snap, public) if baseline and public is not None else []
+    # the first roster read with players outside the pool: they are the starting universe, nobody on it is a signing
+    signed = {} if baseline else new_players(snap, state, public, int(games[0]["season"]) if games else 0)
     locked |= {p for p, r in signed.items() if locks is not None and r["nfl_team"] in locks.started}
     payload: dict[str, Any] = {"now": teams, "opened": True, "locked": sorted(locked), **({"signed": signed} if signed else {}),
-                                **({"seen": outside_pool(snap, public)} if baseline and public is not None else {})}
+                                **({"seen": outside} if baseline else {})}
     if public is not None and public.ok and (public.out or state.real_out):  # an empty list changes nothing, so it is not written (a file source and a table source then write the same log)
         payload["out"] = {p: v for p, v in public.out.items() if p in snap.players}
     em.emit(week, "engine", "real_teams", **payload)

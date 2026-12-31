@@ -588,7 +588,8 @@ def with_rows(rows):
 
 
 def test_a_player_who_signs_mid_season_is_claimable_from_the_next_settle_never_earlier_and_a_replay_needs_nothing_else():
-    rows = {3: [roster_row(FLACCO, "Joe Flacco", "QB", "CLE")]}  # the roster file as it read when week 3 opened
+    known = roster_row("00-0023459", "Aaron Rodgers", "QB", "PIT")  # a player the pool has: the roster file of week 2 is the first one the league reads
+    rows = {2: [known], 3: [known, roster_row(FLACCO, "Joe Flacco", "QB", "CLE")]}  # the roster file as it read when week 3 opened
     lg = League(source_factory=with_rows(rows))
     assert FLACCO not in lg.snap.players
     lg.settle(1)
@@ -822,7 +823,8 @@ def test_registering_a_signing_builds_new_maps_so_a_reader_of_the_old_ones_never
 
 
 def test_a_viewer_snapshot_taken_before_a_signing_is_made_again_and_two_leagues_of_one_season_never_share_one():
-    lg = League(source_factory=with_rows({3: [roster_row(FLACCO, "Joe Flacco", "QB", "CLE")]}))
+    known = roster_row("00-0023459", "Aaron Rodgers", "QB", "PIT")
+    lg = League(source_factory=with_rows({2: [known], 3: [known, roster_row(FLACCO, "Joe Flacco", "QB", "CLE")]}))
     other = League()
     tid = lg.tid("ann")
     lg.settle(1)
