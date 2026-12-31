@@ -212,35 +212,50 @@ export function createGate(deps: GateDeps, slowMs: number = GATE_SLOW_MS) {
 
 /**
  * Remembers what the server said about this person for the session, so the gate asks the server once, not at every tap.
- * `fetchMe` returns null when the feature is off or the service is down (never throws). A person who has a username is remembered for good;
+ * `fetchMe` returns null when the feature is off or the service is down (never throws), or `{ ok: false, reason: "no_session" }` when nobody is signed in. A person who has a username is remembered for good;
  * "off" or "down" is remembered for a minute; a person who needs a name is asked again every time, until they save one.
  */
 export function createUsernameSession(fetchMe: () => Promise<UsernameMe | null>, now: () => number = Date.now) {
   let hasName = false;
   let offUntil = 0;
+  // Bumped by `reset`: an answer that comes back after the account changed belongs to the old account and is dropped.
+  let account = 0;
+  /** One read of the server. "changed" when the account changed while it ran (the answer is dropped and asked again). */
+  async function ask(): Promise<boolean | "changed"> {
+    if (hasName || now() < offUntil) return false;
+    const mine = account;
+    let me: UsernameMe | null = null;
+    try {
+      me = await fetchMe();
+    } catch {
+      me = null;
+    }
+    if (mine !== account) return "changed";
+    // Nobody is signed in yet (an invite opened signed out): nothing to judge, and not "service off", so the next ask is a real one.
+    if (me && me.reason === "no_session") return false;
+    if (!me || !me.ok) {
+      offUntil = now() + 60_000;
+      return false;
+    }
+    if (!meNeedsName(me)) {
+      hasName = true;
+      return false;
+    }
+    return true;
+  }
   return {
     async needs(): Promise<boolean> {
-      if (hasName || now() < offUntil) return false;
-      let me: UsernameMe | null = null;
-      try {
-        me = await fetchMe();
-      } catch {
-        me = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const answer = await ask();
+        if (answer !== "changed") return answer;
       }
-      if (!me || !me.ok) {
-        offUntil = now() + 60_000;
-        return false;
-      }
-      if (!meNeedsName(me)) {
-        hasName = true;
-        return false;
-      }
-      return true;
+      return false;
     },
     saved(): void {
       hasName = true;
     },
     reset(): void {
+      account += 1;
       hasName = false;
       offUntil = 0;
     },

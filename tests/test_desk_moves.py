@@ -340,12 +340,12 @@ def test_a_check_off_expires_after_the_week_rolls_over():
     a = "m_" + "a" * 12
     sunday = NOW_MS
     stored = dm.mark_done(None, a, now_ms=sunday)
-    assert dm.week_end_ms(sunday) == int(datetime(2026, 11, 10, 12, tzinfo=timezone.utc).timestamp() * 1000)
+    assert dm.week_end_ms(sunday) == int(datetime(2026, 11, 10, 11, tzinfo=timezone.utc).timestamp() * 1000)
     assert a in dm.done_ids(stored, now_ms=dm.week_end_ms(sunday) - 1)
     assert a not in dm.done_ids(stored, now_ms=dm.week_end_ms(sunday))
-    # Marked on a Tuesday after noon: lasts to the NEXT Tuesday, never zero-length.
+    # Marked on a Tuesday after the rollover: lasts to the NEXT Tuesday, never zero-length.
     tue = int(datetime(2026, 11, 10, 18, tzinfo=timezone.utc).timestamp() * 1000)
-    assert dm.week_end_ms(tue) == int(datetime(2026, 11, 17, 12, tzinfo=timezone.utc).timestamp() * 1000)
+    assert dm.week_end_ms(tue) == int(datetime(2026, 11, 17, 11, tzinfo=timezone.utc).timestamp() * 1000)
 
 
 def test_bad_stored_input_is_ignored_and_bad_ids_are_refused():

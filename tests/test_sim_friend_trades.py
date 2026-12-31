@@ -97,6 +97,17 @@ def tick(env, lid):
     return due
 
 
+def be_here(env, lid, user, partner):
+    """The person does something this week (an offer they take back), so their seat is theirs and no AI GM touches the roster."""
+
+    made = offer(env, lid, user, partner)
+    assert made["ok"] and tpost(env, user, lid, f"{made['trade_id']}/cancel")["ok"], made
+
+
+def seat_of(env, lid, user):
+    return state_of(env, lid).seats[tid_of(env, lid, user)]
+
+
 def people_trades(env, lid):
     """The trades between people in the league log (the AI GMs trade among themselves in the same log)."""
 
@@ -393,6 +404,43 @@ def test_strangers_and_people_who_left_get_the_same_answer_as_for_a_league_that_
     assert centre(env, "ann", lid)["reason"] == "league_not_found"
 
 
+@pytest.mark.parametrize("how", ["offer", "counter", "decline", "cancel", "agree"])
+def test_every_trade_command_gives_a_returning_person_their_team_back(how):
+    """An AI GM runs both seats after weeks away. A person who comes back through the trade desk is back: before this an AI GM went on running
+    the team and could drop or trade the player they had just offered."""
+
+    env, code, lid = league(review="commissioner" if how == "agree" else None, people=(("ann", "Ann FC"), ("ben", "Ben FC")))
+    waiting = None
+    for _ in range(3):
+        tick(env, lid)
+    assert seat_of(env, lid, "ann")["mode"] == seat_of(env, lid, "ben")["mode"] == "autopilot"
+    waiting = offer(env, lid, "ann", "ben")
+    assert waiting["ok"] and seat_of(env, lid, "ann")["mode"] == "human" and seat_of(env, lid, "ann")["active_week"] == week(env, lid)
+    who, path = {"offer": ("ann", None), "counter": ("ben", "counter"), "decline": ("ben", "decline"), "cancel": ("ann", "cancel"), "agree": ("ben", "accept")}[how]
+    if path:
+        body = {"give": pids(env, lid, "ben"), "get": pids(env, lid, "ann")} if path == "counter" else {}
+        out = tpost(env, who, lid, f"{waiting['trade_id']}/{path}", **body)
+        assert out["ok"], out
+        assert seat_of(env, lid, who)["mode"] == "human"
+    ben = seat_of(env, lid, "ben")["mode"]
+    assert ben == ("human" if who == "ben" else "autopilot")  # nobody else's seat changes hands
+    tick(env, lid)
+    assert seat_of(env, lid, who)["missed"] == 0
+    if how == "offer":  # and the AI GM left the offered player alone
+        assert holder(env, lid, trade_rows(env, lid)[0]["give"][0]) == tid_of(env, lid, "ann")
+
+
+def test_a_repeated_offer_and_an_answer_in_the_cutoff_write_nothing_to_the_log():
+    env, code, lid = league()
+    first = offer(env, lid, "ann", "ben", command_id="same-offer-1")
+    seq = state_of(env, lid).seq
+    again = offer(env, lid, "ann", "ben", command_id="same-offer-1")
+    assert again["duplicate"] is True and again["trade_id"] == first["trade_id"] and state_of(env, lid).seq == seq
+    env.clock[0] = parse_time(env.store.get(lid)["next_due_at"]) - timedelta(minutes=1)
+    assert tpost(env, "ben", lid, f"{first['trade_id']}/decline")["ok"]
+    assert state_of(env, lid).seq == seq and seat_of(env, lid, "ben")["active_week"] != week(env, lid)
+
+
 def test_trades_are_closed_in_the_playoffs_and_after_the_deadline():
     env, code, lid = league(deadline=6)
     for _ in range(5):
@@ -400,6 +448,7 @@ def test_trades_are_closed_in_the_playoffs_and_after_the_deadline():
     assert week(env, lid) == 6
     late = offer(env, lid, "ann", "ben")
     assert late["ok"]
+    be_here(env, lid, "ben", "ann")  # both people are back, so no AI GM moves either player before the game
     tick(env, lid)
     assert week(env, lid) == 7
     assert status_of(env, lid, late["trade_id"]) in ("open", "expired")  # nothing read it yet

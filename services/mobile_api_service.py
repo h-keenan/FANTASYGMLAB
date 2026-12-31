@@ -11440,16 +11440,19 @@ def _quick_view_bye(team: str | None, *, today: date | None = None) -> tuple[int
 
     if not team:
         return None, False
-    today = today or datetime.now(timezone.utc).date()
-    if today.month < 3:
+    # An explicit ``today`` pins the calendar rule (tests). Otherwise "now" is the one week clock: the Eastern rollover day, never the
+    # UTC date (which rolls the week on Monday evening, during Monday Night Football).
+    calendar_day = today or season_clock.clock_today()
+    if calendar_day.month < 3:
         return None, False
     try:
-        bye = nfl_schedule.team_bye_week(team, today.year)
+        bye = nfl_schedule.team_bye_week(team, calendar_day.year)
     except Exception:
         return None, False
     if bye is None:
         return None, False
-    return bye, season_clock.nfl_week(today) == bye
+    this_week = season_clock.nfl_week(today) if today is not None else season_clock.nfl_week()
+    return bye, this_week == bye
 
 
 def _quick_view_identity(player_id: str, row: pd.Series | None) -> dict[str, Any]:
@@ -15262,13 +15265,17 @@ def _compute_dashboard_body(
 def _external_week_state(league_id: str, league: dict[str, Any]) -> dict[str, Any] | None:
     """The platform's current-week state for an imported league, or None.
 
-    None when the platform can't be read or the league's season is not the NFL
+    None when the platform can't be read, the league's season is not the NFL
     season we have schedules, stats and projections for (an older imported
-    season has no "this week" to speak of)."""
+    season has no "this week" to speak of), or it is not the regular season."""
 
     try:
         season = int(league.get("season") or 0)
         if not season or season != sleeper.default_player_stats_season():
+            return None
+        # Between seasons the platform still reports the last week it played (ESPN keeps `current_week` at 17), and an imported league
+        # always says "in_season": only the one season clock can say there is no week now (the Sleeper path reads the league's own status).
+        if season_clock.nfl_week() <= 0:
             return None
         state = external_matchups.week_state(league_id)
         return state if state and int(state.get("week") or 0) > 0 else None
@@ -15289,6 +15296,9 @@ def _external_dashboard_context(
 
     state = _external_week_state(league_id, league)
     if state is None:
+        if season_clock.nfl_week() <= 0 and (league.get("settings") or {}).get("leg"):
+            # Between seasons the platform's snapshot still carries the last week played (ESPN: 17) and says "in_season": no week now.
+            return {**league, "settings": {**(league.get("settings") or {}), "leg": 0}}, my_roster
         return league, my_roster
     league = {**league, "settings": {**(league.get("settings") or {}), "leg": int(state["week"])}}
     try:

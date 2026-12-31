@@ -719,7 +719,9 @@ def weekly_stats_ttl(season: int, week: int, now: time.struct_time | None = None
     if season_i > active:
         return WEEKLY_STATS_CURRENT_WEEK_TTL_SECONDS
     try:
-        nfl_week = season_clock.nfl_week(date(current.tm_year, current.tm_mon, current.tm_mday))
+        # An explicit ``now`` pins the calendar rule (tests); otherwise the one week clock (Sleeper's state, Eastern rollover fallback),
+        # never the server's own date, which rolls the week on Monday evening and cached live stats for 12 hours.
+        nfl_week = season_clock.nfl_week(date(current.tm_year, current.tm_mon, current.tm_mday)) if now is not None else season_clock.nfl_week()
     except Exception:
         nfl_week = 0
     # Calendar estimate 0 = offseason (or post-season): every week is complete.
