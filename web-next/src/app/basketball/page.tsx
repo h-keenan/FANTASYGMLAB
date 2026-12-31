@@ -11,10 +11,10 @@ import { BB_COPY } from "@/lib/basketballView";
 // not-available body and the content shows the unavailable state, so there is nothing to see with the flag off.
 export default function BasketballPage() {
   const { session, loading } = useAuth();
-  if (loading) return <LoadingScreen label="My week" layout="list" />;
+  if (loading) return <LoadingScreen label="My week" layout="list" wide />;
   if (!session) {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-desk">
         <EmptyState title={BB_COPY.signIn} centered>
           <ButtonLink href="/">Sign in</ButtonLink>
         </EmptyState>
