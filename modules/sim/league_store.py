@@ -46,6 +46,7 @@ GAUNTLET_SCORES = "sim_gauntlet_scores"
 GAUNTLET_CUTS = "sim_gauntlet_cuts"
 GAUNTLET_RESULTS = "sim_gauntlet_results"
 GAUNTLET_TABLES = (GAUNTLETS, GAUNTLET_ENTRANTS, GAUNTLET_SCORES, GAUNTLET_CUTS, GAUNTLET_RESULTS)
+CARD_STYLES = "sim_card_styles"  # earned card styles (card_styles.py): not in ALL_TABLES, a missing one only hides the feature
 RESULTS = "sim_rank_results"
 PROFILES = "sim_rank_profiles"
 RANK_TABLES = (RESULTS, PROFILES)  # kept apart from ALL_TABLES: a worker without them still plays the leagues
@@ -111,7 +112,7 @@ class InMemoryLeagueBackend:
             REACTIONS: ("league_id", "week", "tid"), REACTION_PREFS: ("user_id",),
             CHAT_MESSAGES: ("id",), CHAT_REPORTS: ("message_id", "reporter_id"), CHAT_BLOCKS: ("blocker_id", "blocked_id"), CHAT_PREFS: ("user_id",),
             CHAT_STATE: ("league_id", "user_id"), CHAT_MUTES: ("league_id", "user_id"), CHAT_RATE: ("user_id",),
-            RESULTS: ("kind", "source_key", "user_id"), PROFILES: ("user_id",),
+            RESULTS: ("kind", "source_key", "user_id"), PROFILES: ("user_id",), CARD_STYLES: ("user_id",),
             NFL_GAMES: ("game_id",), NFL_WEEK_STATS: ("season", "week", "fingerprint"), NFL_PLAYER_STATUS: ("season", "week", "gsis_id"),
             GAUNTLETS: ("id",), GAUNTLET_ENTRANTS: ("gauntlet_id", "user_id"), GAUNTLET_SCORES: ("gauntlet_id", "night", "pool_no", "tid"),
             GAUNTLET_CUTS: ("gauntlet_id", "night"), GAUNTLET_RESULTS: ("gauntlet_id", "user_id")}

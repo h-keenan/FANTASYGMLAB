@@ -1835,6 +1835,21 @@ next passes (leases lapse and are re-claimed, ticks are idempotent), it never do
 Known limit: the cut waits for EVERY pool. A pool that never plays its night (a stuck runner) holds the whole Gauntlet at that night until it does; the worker pass shows it as
 `waiting`. There is deliberately no timeout that would cut without it.
 
+## Earned card styles (`SIM_CARD_STYLES_ENABLED`, default off; `docs/supabase_sim_card_styles.sql`, NOT RUN anywhere yet)
+
+Looks only: a style never changes play, a rank, a result or a price. Nothing is sold, no store, no packs. The card is the person's own Sim team (generated crest and
+team name); AI GMs never have a style. The server alone decides what is unlocked (`modules/sim/card_styles.py`, one `STYLES` table); the client only sends the id it wants.
+
+* Styles: `starter` (everyone), `bronze`, `steel` (Silver), `gold_edge` (Gold), `platinum`, `diamond` (the BEST total ever reached, so the season reset never takes one back),
+  `gold_foil` (Pro, while Pro is active), `daily_champion` (a counted Daily Season result with finish `champion`), `gauntlet_champion` (a stored Gauntlet result with finish `champion`).
+* The card shows the saved choice while it is unlocked, otherwise the best EARNED style. If Pro ends, Gold foil falls back to that and returns with Pro (the choice is kept).
+  Other people's cards use the plan as the server last verified it (`sim_card_styles.pro`, refreshed when the owner reads or sets), because a plan is not readable across accounts.
+* `GET /v1/sim/leagues/card-styles`: `{ok, styles:[{id, name, how, need, state: chosen|unlocked|locked, pro_only}], chosen, saved, looks_only, label, plan_checked}`.
+* `POST /v1/sim/leagues/card-styles {style_id}`: idempotent. `style_locked` (with the plain reason in `message`), `unknown_style`, `plan_unverified` (a plan that cannot be read is never read as Free).
+* Both answer 404 with the flag off, `card_styles_unavailable` when the table is missing (the section hides), `card_styles_failed` when a read fails (say so, Try again).
+* With the flag on: the public profile gains `card: {id, name}` and, for a Gauntlet title, a `gauntlet_champion` badge; leaderboard entries gain `card` (two batched reads per page, never one per
+  row); the Gauntlet state gains `prize`. With the flag off none of these keys exist and every answer is unchanged.
+
 ## Real NFL weeks (`REAL_LEAGUES_ENABLED`, default off; `docs/supabase_real_leagues.sql`, NOT RUN anywhere yet)
 
 Slice 1 of leagues with friends on real NFL scores: a shared league whose weeks are the NFL's, scored from real stat lines, server only. There is no route and no screen

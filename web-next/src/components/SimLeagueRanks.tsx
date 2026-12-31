@@ -12,6 +12,7 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { ReportReasonChips, muted } from "@/components/SimLeagueParts";
 import { useLeagueLoad, useNow } from "@/components/SimLeagueHooks";
 import { GradeRing, MoveChip, RankBar, RankShield } from "@/components/SimRankParts";
+import { CardNameTag, CardRing, CardSkin, CardStylePicker } from "@/components/SimCardStyles";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { DeskColumns } from "@/components/ui/DeskColumns";
 import { Icon } from "@/components/ui/Icon";
@@ -22,6 +23,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Surface } from "@/components/ui/Surface";
 import { api } from "@/lib/api";
 import { simErrorText } from "@/lib/simErrorText";
+import { cardLook, hasAccent, type CardStyleRef } from "@/lib/simCardStyles";
 import { useLatestGate } from "@/lib/useLatestGate";
 import { LEAGUES_NOT_OPEN, REPORT_DONE, isLeaguesOff, leagueReasonMessage, leaguesUnavailable, type LeagueSummary } from "@/lib/simLeagues";
 import type { SimGradeInput } from "@/lib/simGrade";
@@ -264,7 +266,7 @@ function NextLeague() {
 function BoardRow({ entry, onOpen }: { entry: BoardEntry; onOpen: (e: BoardEntry) => void }) {
   return (
     <ListRow
-      avatar={<SimTeamLogo name={entry.team_name} size="row" />}
+      avatar={<CardRing card={entry.card}><SimTeamLogo name={entry.team_name} size="row" /></CardRing>}
       title={`${entry.place}. ${entry.team_name}`}
       subtitle={entrySubtitle(entry)}
       trailing={
@@ -384,7 +386,7 @@ export function SimLeagueLeaderboard() {
 
 // ------------------------------------------------------------------------------------------------------ the profile
 
-const BADGE_ICON: Record<string, "star-filled" | "check" | "star"> = { champion: "star-filled", best_draft: "check" };
+const BADGE_ICON: Record<string, "star-filled" | "check" | "star"> = { champion: "star-filled", best_draft: "check", gauntlet_champion: "star-filled" };
 
 function BadgeMark({ badge }: { badge: ProfileBadge }) {
   const rank = rankFromLabel(badge.rank);
@@ -446,6 +448,9 @@ function ReportProfileSheet({ publicId, open, onClose, onSent }: { publicId: str
 function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () => void }) {
   const [expanded, setExpanded] = useState(false);
   const [reporting, setReporting] = useState(false);
+  // A style picked below shows on the card at once. It is tied to this profile answer, so a newer one from the server wins.
+  const [picked, setPicked] = useState<{ from: PublicProfile; card: CardStyleRef } | null>(null);
+  const card = picked?.from === profile ? picked.card : profile.card;
   const shown = visibleBadges(profile.badges, expanded);
   const stats = profileStats(profile);
   const dailyStats = profileDailyStats(profile);
@@ -455,14 +460,16 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
       sideSize="wide"
       main={
         <>
-          <Surface variant="primary">
-            <div className="flex flex-col gap-4" data-testid="profile-card">
+          <Surface variant="primary" style={{ position: "relative" }}>
+            {hasAccent(card) ? <CardSkin look={cardLook(card!.id)} radius="var(--radius-panel)" /> : null}
+            <div className="relative flex flex-col gap-4" data-testid="profile-card" data-card-style={card?.id}>
               <div className="flex items-center gap-3">
                 <SimTeamLogo name={profile.team_name} size="hero" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   {/* team-tap-exempt: a made-up Fantasy Sim team, it has no team sheet to open */}
                   <h2 className="text-lg font-extrabold">{profile.team_name}</h2>
                   <p className="text-sm" style={muted}>{[profile.rank.label, sinceText(profile.member_since)].filter(Boolean).join(" · ")}</p>
+                  <CardNameTag card={card} />
                 </div>
                 <RankShield rank={profile.rank} size={44} />
               </div>
@@ -505,6 +512,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
           {profile.badges.length > BADGE_PREVIEW ? (
             <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => !v)}>{expanded ? "Show fewer" : `Show all ${profile.badges.length}`}</Button>
           ) : null}
+          {profile.is_you && profile.card ? <CardStylePicker teamName={profile.team_name} onWorn={(worn) => setPicked({ from: profile, card: worn })} /> : null}
         </>
       }
     />
