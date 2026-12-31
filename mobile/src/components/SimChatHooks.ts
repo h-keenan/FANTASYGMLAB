@@ -75,5 +75,6 @@ export function useChatStore(leagueId: string) {
     retry: controller.retry,
     discard: controller.discard,
     wake: controller.wake,
+    pollNow: () => void controller.poll(),
   };
 }

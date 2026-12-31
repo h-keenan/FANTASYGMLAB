@@ -420,7 +420,7 @@ export function SimLeagueChat({ id }: { id: string }) {
   return (
     <main className="page-shell flex flex-col gap-3" data-testid="chat-page">
       {header}
-      {notice ? <RefreshFailedStrip text={notice} onRetry={() => store.wake()} /> : null}
+      {notice ? <RefreshFailedStrip text={notice} onRetry={store.pollNow} /> : null}
       {state.off ? (
         <EmptyState title={CHAT_OFF_TITLE} subtitle={CHAT_OFF_NOTE} centered>
           <Button onClick={() => void turnOn()} data-testid="chat-turn-on">{CHAT_TURN_ON}</Button>

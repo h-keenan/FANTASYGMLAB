@@ -968,7 +968,7 @@ export function createChatController(deps: ChatDeps) {
       ids.settle(key);
       dispatch({ type: "removePending", key });
     },
-    /** A poll is due again now (after a send, or Try again on the quiet strip). */
+    /** A poll is due again now (after a send). */
     wake(): void {
       schedule();
     },

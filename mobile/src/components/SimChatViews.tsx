@@ -417,7 +417,7 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
   return frame(
     <>
       {header}
-      {notice ? <RefreshFailedStrip text={notice} onRetry={() => store.wake()} /> : null}
+      {notice ? <RefreshFailedStrip text={notice} onRetry={store.pollNow} /> : null}
       {state.off ? (
         <EmptyState icon="chatbubble-outline" title={CHAT_OFF_TITLE} subtitle={CHAT_OFF_NOTE} actionLabel={CHAT_TURN_ON} onPressAction={() => void turnOn()} />
       ) : (
