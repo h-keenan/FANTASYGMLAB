@@ -12,9 +12,15 @@ export interface ReferralProgress extends ReferralRule {
   referrals_needed_for_next_month: number;
 }
 
-/** "Invite 5 friends, get 1 free month of Pro. Up to 3 free months." */
+/** What counts, said once for the card and everything else that talks about the invite. */
+export const REFERRAL_COUNTS_WHEN = "friends who connect a Sleeper league";
+
+/** The card's count label. */
+export const REFERRAL_COUNTED_LABEL = "Friends counted";
+
+/** "Invite 5 friends who connect a Sleeper league, get 1 free month of Pro. Up to 3 free months." */
 export function referralRewardCopy(r: ReferralRule): string {
-  return `Invite ${r.referrals_per_comp_month} friends, get 1 free month of Pro. Up to ${r.max_comp_months} free months.`;
+  return `Invite ${r.referrals_per_comp_month} ${REFERRAL_COUNTS_WHEN}, get 1 free month of Pro. Up to ${r.max_comp_months} free months.`;
 }
 
 /** "2 of 5 friends toward your next free month", or a done line at the cap. */
