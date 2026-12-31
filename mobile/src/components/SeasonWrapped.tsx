@@ -416,7 +416,7 @@ export function SeasonWrapped(props: { deck: WrappedDeck; visible: boolean; onCl
 }
 
 /** A button that loads a deck and opens the story. `load` resolves the /wrapped body's deck (or null: nothing to wrap yet). */
-export function SeasonWrappedLauncher({ label, load, variant = 'secondary' }: { label: string; load: () => Promise<unknown>; variant?: 'primary' | 'secondary' }) {
+export function SeasonWrappedLauncher({ label, load, variant = 'secondary', fullWidth = false }: { label: string; load: () => Promise<unknown>; variant?: 'primary' | 'secondary'; fullWidth?: boolean }) {
   const { colors } = useThemeMode();
   const [deck, setDeck] = useState<WrappedDeck | null>(null);
   const [busy, setBusy] = useState(false);
@@ -436,8 +436,8 @@ export function SeasonWrappedLauncher({ label, load, variant = 'secondary' }: { 
   };
   const close = useCallback(() => setDeck(null), []);
   return (
-    <View style={{ gap: 4 }}>
-      <Button label={label} variant={variant} onPress={open} loading={busy} />
+    <View style={fullWidth ? { gap: 4, alignSelf: 'stretch' } : { gap: 4 }}>
+      <Button label={label} variant={variant} onPress={open} loading={busy} style={fullWidth ? { alignSelf: 'stretch' } : undefined} />
       {note ? <AppText style={{ color: colors.textTertiary, fontSize: FS.caption }}>{note}</AppText> : null}
       <HoldWhileClosing>{deck ? <SeasonWrapped deck={deck} visible onClose={close} /> : null}</HoldWhileClosing>
     </View>

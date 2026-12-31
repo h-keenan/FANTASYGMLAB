@@ -370,9 +370,9 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         <div className="flex flex-wrap items-center gap-2">
           {/* One primary action: Play again, on its own row. Everything else is secondary and sits below it. */}
           {game.daily || league ? null : <Button fullWidth onClick={onNewGame}>Play again</Button>}
-          <Button fullWidth={league} variant={league ? "primary" : "secondary"} onClick={onHub}>{league ? "League results" : "All games"}</Button>
-          <SimReviewShareButton model={shareModel} sections={sections} gameId={gameId} />
-          <SeasonWrappedLauncher label="Season Wrapped" itemId={gameId} variant="secondary" load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />
+          <Button fullWidth={league || !wide} variant={league ? "primary" : "secondary"} onClick={onHub}>{league ? "League results" : "All games"}</Button>
+          <SimReviewShareButton model={shareModel} sections={sections} gameId={gameId} fullWidth={!wide} />
+          <SeasonWrappedLauncher label="Season Wrapped" itemId={gameId} variant="secondary" fullWidth={!wide} load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />
         </div>
       </AccentCard>
       )}
