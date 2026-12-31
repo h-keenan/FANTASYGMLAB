@@ -4438,13 +4438,26 @@ export interface CommunityTradesResponse {
 export interface SharedCommunityTrade {
   id: string;
   display_name: string;
-  send: Array<{ asset_type: "player" | "pick"; name: string; position?: string; player_id?: string }>;
-  receive: Array<{ asset_type: "player" | "pick"; name: string; position?: string; player_id?: string }>;
+  send: SharedCommunityTradeAsset[];
+  receive: SharedCommunityTradeAsset[];
   grade: "ACCEPT" | "DECLINE" | "COUNTER" | "FAIR" | string;
   band: string;
   why: string;
   created_at: string | null;
   mine: boolean;
+  /** Emoji -> count (reactions_available only). Never who reacted. */
+  reactions: Record<string, number>;
+  /** Which of reaction_emoji the SIGNED-IN viewer has used on this trade. */
+  my_reactions: string[];
+}
+
+export interface SharedCommunityTradeAsset {
+  asset_type: "player" | "pick";
+  name: string;
+  position?: string;
+  player_id?: string;
+  /** Current NFL team abbreviation when known. */
+  team?: string;
 }
 
 /** available=false means the storage migration has not been applied: hide
@@ -4453,6 +4466,9 @@ export interface SharedCommunityTradesResponse {
   ok: boolean;
   available: boolean;
   trades: SharedCommunityTrade[];
+  /** false until the reactions storage exists: show no reaction buttons then. */
+  reactions_available?: boolean;
+  reaction_emoji?: string[];
 }
 
 export interface ShareCommunityTradeBody {
@@ -6015,6 +6031,11 @@ export const api = {
     ),
   getSharedCommunityTrades: (limit = 30) =>
     authorizedRequest<SharedCommunityTradesResponse>(`/v1/community/shared-trades?limit=${limit}`).then(normalizeSharedCommunityTrades),
+  reactToSharedCommunityTrade: (tradeId: string, emoji: string, action: "add" | "remove") =>
+    authorizedRequest<{ ok: boolean; reason: string }>(
+      `/v1/community/shared-trades/${encodeURIComponent(tradeId)}/react`,
+      { method: "POST", jsonBody: { emoji, action } },
+    ),
   shareCommunityTrade: (body: ShareCommunityTradeBody) =>
     authorizedRequest<{ ok: boolean; available?: boolean; trade?: SharedCommunityTrade }>(
       "/v1/community/shared-trades",

@@ -23,7 +23,8 @@ import {
 import { toCommunityTradeAssets, formatCommunityTradeDate } from "@/lib/communityTradesPresentation";
 import { verdictDetailText, verdictToneColorVar } from "@/lib/tradeHistoryPresentation";
 import { ValuesCredit } from "@/components/ValuesCredit";
-import { SharedTradesFeed } from "@/components/SharedTradesFeed";
+import { ReactionRow } from "@/components/ReactionRow";
+import { SharedTradesFeed, type SharedReactions } from "@/components/SharedTradesFeed";
 import type { SharedCommunityTrade } from "@/lib/api";
 import { Toggle } from "@/components/Toggle";
 import { AccentCard } from "@/components/AccentCard";
@@ -46,47 +47,9 @@ import { AnonymousTeamPair, NetEdgeBar } from "@/components/TradeOutcomeHeader";
  *
  * Reactions are emoji-only, a fixed small set, no comments/replies —
  * deliberately so this feature needs no moderation layer. No existing
- * emoji-reaction UI precedent exists anywhere else in this app (checked
- * before building this), so this is a fresh, minimal "tap to react, see a
- * count" row.
+ * emoji-reaction UI precedent existed when this was built, so ReactionRow
+ * is a minimal "tap to react, see a count" row; SharedTradesFeed reuses it.
  */
-
-function ReactionRow({
-  item,
-  reactionEmoji,
-  onReact,
-}: {
-  item: CommunityTradeItem;
-  reactionEmoji: string[];
-  onReact: (emoji: string, active: boolean) => void;
-}) {
-  return (
-    <div className="flex flex-wrap gap-1.5 pt-1">
-      {reactionEmoji.map((emoji) => {
-        const count = item.reactions[emoji] ?? 0;
-        const active = item.my_reactions.includes(emoji);
-        return (
-          <button
-            key={emoji}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onReact(emoji, active)}
-            className="flex items-center justify-center gap-1 px-3 min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] text-xs font-bold"
-            style={{
-              borderRadius: "var(--radius-pill)",
-              border: `var(--border-width-default) solid ${active ? "var(--color-accent)" : "var(--color-border)"}`,
-              background: active ? "color-mix(in srgb, var(--color-accent) 15%, transparent)" : "transparent",
-              color: active ? "var(--color-accent)" : "var(--color-text-secondary)",
-            }}
-          >
-            <span>{emoji}</span>
-            {count > 0 ? <span>{count}</span> : null}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 function CommunityTradeCard({
   item,
@@ -148,11 +111,14 @@ function CommunityTradeCard({
         />
       </div>
 
-      <ReactionRow
-        item={item}
-        reactionEmoji={reactionEmoji}
-        onReact={(emoji, active) => onReact(item.id, emoji, active)}
-      />
+      <div className="pt-1">
+        <ReactionRow
+          emoji={reactionEmoji}
+          reactions={item.reactions}
+          myReactions={item.my_reactions}
+          onReact={(emoji, active) => onReact(item.id, emoji, active)}
+        />
+      </div>
     </AccentCard>
   );
 }
@@ -176,6 +142,9 @@ export function CommunityTradesContent({
     trades: SharedCommunityTrade[];
     onDelete: (id: string) => void | boolean | Promise<unknown>;
     onReport: (id: string) => void | boolean | Promise<unknown>;
+    /** Reaction buttons under each shared trade; omitted until the server says reactions are available. */
+    reactions?: SharedReactions;
+    reactError?: boolean;
   };
 }) {
   const [togglingOptOut, setTogglingOptOut] = useState(false);

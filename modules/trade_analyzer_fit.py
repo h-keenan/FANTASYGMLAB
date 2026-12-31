@@ -1079,7 +1079,7 @@ def evaluate_trade_analyzer_fit(
     if consolidation_adjustment < 0:
         negatives.append("breaks up the best asset in the deal for depth")
     if exposed_needs:
-        negatives.append(f"moves from a weak {' / '.join(exposed_needs[:2])} room")
+        negatives.append(f"gives up players from a weak {' / '.join(exposed_needs[:2])} room")
     if depth_losses:
         negatives.append(f"thins {' / '.join(depth_losses[:2])} depth")
     if send_pick_value > receive_pick_value:
@@ -1130,7 +1130,7 @@ def evaluate_trade_analyzer_fit(
             " ".join(f"{w['headline']}. {w['detail']}" for w in lineup_warnings[:2]) + " " if lineup_warnings else ""
         )
         lineup_summary = (warning_prefix + lineup_model["explanation"]).strip()
-        explanation = f"{explanation} {lineup_model['explanation']}"
+        explanation = f"{explanation} {lineup_model['explanation']}".strip()
     wk = (lineup_model or {}).get("weeks") or {}
     posture_note = (
         trade_posture.posture_sentence(

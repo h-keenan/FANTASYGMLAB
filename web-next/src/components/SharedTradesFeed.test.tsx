@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SharedTradesFeed } from "./SharedTradesFeed";
@@ -27,6 +27,8 @@ function trade(overrides: Partial<SharedCommunityTrade> = {}): SharedCommunityTr
     why: "Value gain at a spot of need.",
     created_at: "2026-10-22T00:00:00Z",
     mine: false,
+    reactions: {},
+    my_reactions: [],
     ...overrides,
   };
 }
@@ -67,6 +69,81 @@ describe("SharedTradesFeed", () => {
     expect(onDelete).not.toHaveBeenCalled();
     fireEvent.click(screen.getAllByRole("button", { name: "Delete" }).at(-1)!);
     expect(onDelete).toHaveBeenCalledWith("t1");
+  });
+});
+
+describe("SharedTradesFeed reactions", () => {
+  const emoji = ["🔥", "😂", "😱", "💀", "📈"];
+
+  it("shows the same five emoji with counts, the viewer's own pressed, with plain accessible names", () => {
+    render(
+      <SharedTradesFeed
+        available
+        trades={[trade({ reactions: { "🔥": 3 }, my_reactions: ["🔥"] })]}
+        onDelete={vi.fn()}
+        onReport={vi.fn()}
+        reactions={{ emoji, onReact: vi.fn() }}
+      />,
+    );
+    const fire = screen.getByRole("button", { name: "🔥 3, you reacted. Tap to remove" });
+    expect(fire).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "😂. Tap to react" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed"))).toHaveLength(5);
+  });
+
+  it("calls back with the trade and emoji on a tap", () => {
+    const onReact = vi.fn();
+    render(<SharedTradesFeed available trades={[trade()]} onDelete={vi.fn()} onReport={vi.fn()} reactions={{ emoji, onReact }} />);
+    fireEvent.click(screen.getByRole("button", { name: "💀. Tap to react" }));
+    expect(onReact).toHaveBeenCalledWith("t1", "💀");
+  });
+
+  it("shows no reaction buttons when reactions are unavailable or have no emoji", () => {
+    const { rerender } = render(<SharedTradesFeed available trades={[trade()]} onDelete={vi.fn()} onReport={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /Tap to react/ })).toBeNull();
+    rerender(<SharedTradesFeed available trades={[trade()]} onDelete={vi.fn()} onReport={vi.fn()} reactions={{ emoji: [], onReact: vi.fn() }} />);
+    expect(screen.queryByRole("button", { name: /Tap to react/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Report" })).toBeInTheDocument();
+  });
+
+  it("puts reactions and Report in one row, and Delete in that row for the owner", () => {
+    const { rerender } = render(
+      <SharedTradesFeed available trades={[trade()]} onDelete={vi.fn()} onReport={vi.fn()} reactions={{ emoji, onReact: vi.fn() }} />,
+    );
+    const row = screen.getByTestId("shared-trade-actions");
+    expect(within(row).getByRole("button", { name: "🔥. Tap to react" })).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Report" })).toBeInTheDocument();
+    rerender(<SharedTradesFeed available trades={[trade({ mine: true })]} onDelete={vi.fn()} onReport={vi.fn()} reactions={{ emoji, onReact: vi.fn() }} />);
+    expect(within(screen.getByTestId("shared-trade-actions")).getByRole("button", { name: "Delete" })).toBeInTheDocument();
+  });
+
+  it("says once that a reaction did not save", () => {
+    render(<SharedTradesFeed available trades={[trade()]} onDelete={vi.fn()} onReport={vi.fn()} reactError />);
+    expect(screen.getByRole("status")).toHaveTextContent("Could not save your reaction. It was undone.");
+  });
+});
+
+describe("SharedTradesFeed assets", () => {
+  it("shows the team under a player, nothing when the team is unknown, and no 'Player' filler", () => {
+    render(
+      <SharedTradesFeed
+        available
+        trades={[
+          trade({
+            send: [
+              { asset_type: "player", name: "Sender Guy", position: "WR", player_id: "100", team: "PHI" },
+              { asset_type: "player", name: "Unknown Guy", position: "RB", player_id: "101" },
+            ],
+            receive: [{ asset_type: "pick", name: "2027 1st" }],
+          }),
+        ]}
+        onDelete={vi.fn()}
+        onReport={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("PHI")).toBeInTheDocument();
+    expect(screen.queryByText("Player")).toBeNull();
+    expect(screen.getByText("2027 1st")).toBeInTheDocument();
   });
 });
 

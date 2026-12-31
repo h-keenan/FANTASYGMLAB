@@ -24,6 +24,7 @@ import pytest
 import test_drop_candidates as tdc
 import test_performance_equivalence as tpe
 from modules import roster_value_model as rvm
+from tests.frozen_reason_wording import old_wording
 
 GOLDEN = Path(__file__).parent / "fixtures" / "lineup_solve_golden.json"
 
@@ -85,7 +86,8 @@ def _snapshot():
 
 
 def test_lineup_solve_sharing_leaves_every_number_unchanged():
-    got = _snapshot()
+    with old_wording():  # the file pins the numbers together with the words of its day
+        got = _snapshot()
     if os.environ.get("LINEUP_GOLDEN_REGEN"):
         GOLDEN.parent.mkdir(exist_ok=True)
         GOLDEN.write_text(json.dumps(got, sort_keys=True, indent=0))

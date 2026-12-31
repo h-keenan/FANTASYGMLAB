@@ -60,7 +60,7 @@ export function TradeAssetRow({
         injuryStatus={asset.injury_status}
         disableQuickView={disableQuickView}
       >
-        {[asset.team, asset.age ? `Age ${asset.age}` : null].filter(Boolean).join(" · ") || "Player"}
+        {[asset.team, asset.age ? `Age ${asset.age}` : null].filter(Boolean).join(" · ") || null}
       </PlayerIdentity>
       {asset.score !== null && asset.score !== undefined ? (
         <div className="ml-auto flex items-center gap-2 shrink-0">
