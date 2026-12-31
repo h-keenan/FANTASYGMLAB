@@ -140,7 +140,7 @@ function SimLeaguePlayersClassic({ id }: { id: string }) {
     }
   };
 
-  if (phase === "off" || home.state === "off") return <main className="page-shell"><EmptyState title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} centered /></main>;
+  if (phase === "off" || home.state === "off") return <main className="page-shell page-shell-desk"><EmptyState title={LEAGUES_NOT_OPEN.title} subtitle={LEAGUES_NOT_OPEN.subtitle} centered /></main>;
   const ai = home.data?.ok && !home.data.lobby ? (home.data as LeagueDayResponse).you.mode === "autopilot" : false;
 
   return (

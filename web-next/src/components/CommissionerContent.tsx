@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { PageTitle } from "@/components/PageTitle";
@@ -12,6 +13,7 @@ import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { ModuleErrorBoundary } from "@/components/ModuleErrorBoundary";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { PillRow } from "@/components/PillRow";
+import { topicVar } from "@/lib/destinationAccent";
 import { IconRow, type IconRowIcon } from "@/components/IconRow";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { SectionHeading } from "@/components/SectionHeading";
@@ -132,7 +134,7 @@ function Bullets({ title, items, icon, color }: { title: string; items: string[]
   );
 }
 
-const INNOCENT_COLOR = "var(--color-information)";
+const INNOCENT_COLOR = topicVar("commissioner");
 
 /** The grouped surface every flagged-item list shares (one glass card, hairline dividers, one row per team or pair). */
 function IntegrityRows({ children, testId }: { children: ReactNode; testId?: string }) {
@@ -155,10 +157,12 @@ export function IntegrityTeamRow({ team, leagueId }: { team: IntegrityTeam; leag
       // team-tap-exempt: the whole row is one expand toggle; the team sheet opens from the "Open team" link inside it
       leading={<TeamAvatar avatarUrl={team.avatar_url} name={team.team_name} size={32} />}
       title={team.team_name}
-      caption={caption || undefined}
-      chips={
-        expandable && interpretation ? (
-          <ToneBadge label={`${interpretation} · ${CONFIDENCE_LABEL[team.confidence]}`} color="var(--color-text-muted)" size="xs" />
+      caption={
+        caption || (expandable && interpretation) ? (
+          <>
+            {caption}
+            {expandable && interpretation ? <span className="block">{`${interpretation} · ${CONFIDENCE_LABEL[team.confidence]}`}</span> : null}
+          </>
         ) : undefined
       }
       action={<ToneBadge label={BAND_LABEL[team.band]} color={bandColor(team.band)} />}
@@ -258,13 +262,14 @@ function CalendarCard({ calendar }: { calendar: IntegrityCalendar | null | undef
       : null;
   return (
     <section className="flex flex-col gap-2" aria-label="League calendar" data-testid="integrity-calendar">
-      <SectionHeading>League calendar</SectionHeading>
+      <SectionHeading icon="schedule" topic="commissioner">League calendar</SectionHeading>
       <div className="grid grid-cols-3 gap-2">
         {now ? (
-          <SnapshotTile compact glyph="age" label="Now" value={now.value} note={now.note ?? undefined} />
+          <SnapshotTile compact topic="commissioner" glyph="age" label="Now" value={now.value} note={now.note ?? undefined} />
         ) : null}
         <SnapshotTile
           compact
+          topic="commissioner"
           glyph="record"
           label="Trade deadline"
           value={d == null ? "None" : `Wk ${d}`}
@@ -272,7 +277,7 @@ function CalendarCard({ calendar }: { calendar: IntegrityCalendar | null | undef
           tone={calendar.deadline_phase === "final_week" ? "risk" : "neutral"}
         />
         {calendar.playoff_week_start ? (
-          <SnapshotTile compact glyph="power" label="Playoffs" value={`Wk ${calendar.playoff_week_start}`} note="Start" />
+          <SnapshotTile compact topic="commissioner" glyph="power" label="Playoffs" value={`Wk ${calendar.playoff_week_start}`} note="Start" />
         ) : null}
       </div>
       {progress !== null ? (
@@ -299,7 +304,10 @@ export function CommissionerView({
   leagueId,
   updating = false,
   saveFailed = false,
+  after,
 }: {
+  /** More modules for the end of the right column (the lineup check and veto tools), after Possibly inactive and the team lineups. */
+  after?: ReactNode;
   leagueId?: string;
   data: CommissionerIntegrityResponse;
   draftOrder: DraftOrderRule;
@@ -313,6 +321,10 @@ export function CommissionerView({
   const [showRest, setShowRest] = useState(false);
   return (
     <div className="flex flex-col" style={{ gap: "var(--page-gap)", opacity: updating ? 0.6 : 1 }} aria-busy={updating} data-testid="commissioner-view">
+      <DeskColumns
+        sideSize="half"
+        main={
+      <>
       <div className="flex items-center">
         <p className="text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="integrity-summary">
           {integritySummaryLine(data)}
@@ -330,7 +342,7 @@ export function CommissionerView({
             lines={["Worst record means the worst team picks first; Lottery covers any other order. Sleeper does not publish this, so it changes how a flagged team is described, not the lineup math."]}
           />
         </div>
-        <PillRow
+        <PillRow topic="commissioner"
           options={DRAFT_ORDER_OPTIONS.map((o) => ({ label: o.label, value: o.value }))}
           active={draftOrder}
           onSelect={(value) => onDraftOrder(value as DraftOrderRule)}
@@ -346,7 +358,7 @@ export function CommissionerView({
 
       {flagged.length ? (
         <section className="flex flex-col gap-3">
-          <SectionHeading>Worth a look</SectionHeading>
+          <SectionHeading icon="insights" topic="commissioner">Worth a look</SectionHeading>
           <IntegrityRows testId="integrity-flagged">
             {flagged.map((team) => (
               <IntegrityTeamRow key={team.roster_id} team={team} leagueId={leagueId} />
@@ -358,6 +370,8 @@ export function CommissionerView({
       {data.collusion.length ? (
         <section className="flex flex-col gap-3">
           <SectionHeading
+            icon="trades"
+            topic="commissioner"
             help={
               <InfoMark
                 label="repeated trades"
@@ -375,9 +389,13 @@ export function CommissionerView({
         </section>
       ) : null}
 
+      </>
+        }
+        side={
+      <>
       {data.inactive.length ? (
         <section className="flex flex-col gap-3">
-          <SectionHeading>Possibly inactive</SectionHeading>
+          <SectionHeading icon="watching" topic="commissioner">Possibly inactive</SectionHeading>
           <IntegrityRows testId="integrity-inactive">
             {data.inactive.map((m) => (
               <InactiveRow key={m.roster_id} manager={m} teams={data.teams} leagueId={leagueId} />
@@ -388,7 +406,7 @@ export function CommissionerView({
 
       {rest.length ? (
         <section className="flex flex-col gap-3">
-          <SectionHeading>{flagged.length ? "Everyone else" : "Team lineups"}</SectionHeading>
+          <SectionHeading icon="roster" topic="commissioner">{flagged.length ? "Everyone else" : "Team lineups"}</SectionHeading>
           <div className="glass-surface p-4 flex items-center justify-between gap-3" data-testid="integrity-rest-summary">
             <IconRow icon="check" color="var(--color-success)" textClassName="text-sm font-bold">
               <span style={{ color: "var(--color-success)" }}>{restSummary(data.teams, flagged.length)}</span>
@@ -412,6 +430,10 @@ export function CommissionerView({
           </Collapse>
         </section>
       ) : null}
+      {after}
+      </>
+        }
+      />
     </div>
   );
 }
@@ -452,12 +474,12 @@ export function CommissionerContent({ leagueId, leagueName, lens }: { leagueId: 
   };
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       <header className="flex flex-col gap-1">
         <PageTitle page="Commissioner" leagueName={leagueName} />
       </header>
       {draftOrder === null ? (
-        <LoadingScreen label="league lineups" layout="list" />
+        <LoadingScreen label="league lineups" layout="list" wide />
       ) : (
         <CommissionerBody
           leagueId={leagueId}
@@ -498,12 +520,20 @@ function CommissionerBody({
     draftOrder,
     (err) => toUserErrorMessage(err, "Could not load League integrity."),
   );
-  if (load.state.status === "loading") return <LoadingScreen label="league lineups" layout="list" />;
+  if (load.state.status === "loading") return <LoadingScreen label="league lineups" layout="list" wide />;
   if (load.state.status === "error") return <ErrorState bare message={load.state.message} onRetry={load.retry} />;
   const { data, rule } = load.state.data;
   // True while `data` is the previous rule's read: it stays visible but dimmed, never passed off as the new rule's.
   const updating = rule !== draftOrder;
-  return (
+  const tools = data.is_premium !== false ? (
+    <>
+      <LineupCheck leagueId={leagueId} leagueName={leagueName} lens={lens} />
+      <VetoCalculator leagueId={leagueId} lens={lens} />
+    </>
+  ) : null;
+  const showsView = data.is_premium !== false && !data.reason;
+  // The report view splits itself into two columns (its right column ends with the tools); every other state keeps the tools as the right column.
+  const body = (
     <>
       {load.state.refreshFailed ? <RefreshFailedStrip onRetry={load.retry} /> : null}
       {data.is_premium === false ? (
@@ -517,11 +547,11 @@ function CommissionerBody({
         />
       ) : data.reason ? (
         <>
-          <EmptyState title="Nothing to show yet" subtitle={integrityReasonMessage(data.reason)} />
+          <EmptyState topic="commissioner" title="Nothing to show yet" subtitle={integrityReasonMessage(data.reason)} />
           <CalendarCard calendar={data.calendar} />
         </>
       ) : (
-        <ModuleErrorBoundary name="commissioner_integrity">
+        <ModuleErrorBoundary name="commissioner_integrity" keep={tools}>
           <CommissionerView
             leagueId={leagueId}
             data={data}
@@ -529,11 +559,11 @@ function CommissionerBody({
             onDraftOrder={onDraftOrder}
             updating={updating}
             saveFailed={saveFailed}
+            after={tools}
           />
         </ModuleErrorBoundary>
       )}
-      {data.is_premium !== false ? <LineupCheck leagueId={leagueId} leagueName={leagueName} lens={lens} /> : null}
-      {data.is_premium !== false ? <VetoCalculator leagueId={leagueId} lens={lens} /> : null}
     </>
   );
+  return showsView ? body : <DeskColumns sideSize="half" main={body} side={tools} />;
 }

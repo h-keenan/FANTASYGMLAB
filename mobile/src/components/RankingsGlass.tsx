@@ -139,7 +139,7 @@ export function TopAndYouList({ teams, view, myRosterId, avatarIdByRoster, onOpe
   );
   return (
     <View style={{ gap: spacing.sm }} testID="top-and-you">
-      <SectionTitle right={<AppText style={styles.count}>{teamsCountLabel(total)}</AppText>}>{RANKINGS_COPY.topAndYou}</SectionTitle>
+      <SectionTitle icon="standings" topic="rankings" right={<AppText style={styles.count}>{teamsCountLabel(total)}</AppText>}>{RANKINGS_COPY.topAndYou}</SectionTitle>
       <GlassCard padding="sm">
         {head.map((team, i) => renderRow(team, i < head.length - 1 || open))}
         {canExpand ? <Collapse open={open}>{rest.map((team, i) => renderRow(team, i < rest.length - 1))}</Collapse> : null}

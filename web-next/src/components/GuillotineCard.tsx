@@ -97,7 +97,7 @@ export function GuillotineCard({ data }: { data: GuillotineResponse | null }) {
         </span>
         <ToneBadge label={view.badge.label} color={color} />
       </div>
-      <StatStrip
+      <StatStrip topic="leagues"
         columns={view.items.length > 3 ? 4 : 3}
         items={view.items.map((item, i) => ({ ...item, glyph: GLYPHS[i] }))}
       />

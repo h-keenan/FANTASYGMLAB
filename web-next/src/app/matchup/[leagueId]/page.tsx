@@ -37,7 +37,7 @@ export default function MatchupPage() {
 
   if (authLoading || (!matchup && !error)) {
     return (
-      <LoadingScreen label="Matchup" layout="detail" family="team" />
+      <LoadingScreen label="Matchup" layout="detail" family="team" app />
     );
   }
 

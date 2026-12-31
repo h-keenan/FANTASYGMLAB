@@ -38,7 +38,7 @@ import type { CandidateCompare, MoveRange } from './startSitRange';
 import type { OpponentProfileResponse } from './opponentProfile';
 import { previewAnswer } from './friendLeagues';
 import { invitePreviewAnswer, type SimInvitePreview } from './simInvite';
-import type { AgeCheckEnvelope, FriendCreateBody, FriendEnvelope, FriendOptions, FriendPreview, FriendReportBody, LearnProgressEnvelope } from './friendLeagues';
+import type { AgeCheckEnvelope, FriendEnvelope, FriendOptions, FriendPreview, LearnProgressEnvelope } from './friendLeagues';
 import { env } from './env';
 import { maskShowcaseFields, setShowcaseModeEnabled, unmaskShowcaseFields } from './showcaseMode';
 import { withBackgroundRetry } from './backgroundRetry';
@@ -4997,23 +4997,8 @@ export const api = {
   // `friend_leagues_unavailable` until the feature is on, and the screens then show nothing new.
   getFriendOptions: () => authorizedRequest<FriendOptions>("/v1/sim/friend-leagues/options"),
   getMyFriendLeagues: () => authorizedRequest<FriendEnvelope>("/v1/sim/friend-leagues/mine"),
-  createFriendLeague: (body: FriendCreateBody) => authorizedRequest<FriendEnvelope>("/v1/sim/friend-leagues", { method: "POST", jsonBody: body }),
-  getFriendLeague: (code: string) => authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}`),
   joinFriendLeague: (code: string, body: { team_name?: string; fav_team?: string }) =>
     authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/join`, { method: "POST", jsonBody: body }),
-  leaveFriendLeague: (code: string) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/leave`, { method: "POST", jsonBody: {} }),
-  closeFriendLeague: (code: string) => authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}`, { method: "DELETE" }),
-  removeFriendMember: (code: string, seat: number) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/members/${seat}`, { method: "DELETE" }),
-  practiceFriendLeague: (code: string) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/practice`, { method: "POST", jsonBody: {} }),
-  reportFriendLeague: (code: string, body: FriendReportBody) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/report`, { method: "POST", jsonBody: body }),
-  blockFriendMember: (code: string, seat: number) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/blocks/${seat}`, { method: "POST", jsonBody: {} }),
-  unblockFriendMember: (code: string, seat: number) =>
-    authorizedRequest<FriendEnvelope>(`/v1/sim/friend-leagues/${encodeURIComponent(code)}/blocks/${seat}`, { method: "DELETE" }),
   // Only the month and year are sent. The server stores the result (13 or older, or not), never the birthday.
   postAgeCheck: (body: { birth_month: number; birth_year: number }) => authorizedRequest<AgeCheckEnvelope>("/v1/sim/age-check", { method: "POST", jsonBody: body }),
   getLearnProgress: () => authorizedRequest<LearnProgressEnvelope>("/v1/sim/learn-progress"),

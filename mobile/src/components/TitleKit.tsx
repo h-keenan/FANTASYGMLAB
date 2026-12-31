@@ -1,3 +1,7 @@
+import TabIcon from './TabIcon';
+import { topicColor } from '../lib/destinationAccent';
+import type { TabIconName } from '../lib/tabIcons';
+import { TILE_GLYPH, type Topic } from '../lib/topicColors';
 import React, { useMemo } from 'react';
 import { StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 
@@ -24,14 +28,17 @@ export function LargeTitle({ children, style }: { children: React.ReactNode; sty
  * Sentence-case section heading ("All leagues") with an optional right slot (a count, a link). The older
  * SectionHeading stays for screens not yet migrated; this is the default for new and restyled screens.
  */
-export function SectionTitle({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+export function SectionTitle({ children, right, icon, topic }: { children: React.ReactNode; right?: React.ReactNode; /** A registry glyph before the title, in the topic colour. Only for a title that stands alone or heads a card; never beside a player photo. */ icon?: TabIconName; /** The page topic (lib/topicColors.ts) that colours `icon`. */ topic?: Topic }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.sectionRow}>
-      <AppText testID={PRIMITIVE_TEST_IDS.sectionTitle} style={styles.sectionTitle} accessibilityRole="header">
-        {children}
-      </AppText>
+      <View style={styles.titleWrap}>
+        {icon ? <TabIcon name={icon} color={topicColor(colors, topic ?? 'today')} size={TILE_GLYPH} /> : null}
+        <AppText testID={PRIMITIVE_TEST_IDS.sectionTitle} style={styles.sectionTitle} accessibilityRole="header">
+          {children}
+        </AppText>
+      </View>
       {right ? <View style={styles.right}>{right}</View> : null}
     </View>
   );
@@ -42,6 +49,7 @@ function createStyles(colors: ThemeColors) {
     largeTitle: { fontSize: FS.display, lineHeight: 40, fontWeight: '700', letterSpacing: -0.6, color: colors.textPrimary },
     sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     sectionTitle: { flexShrink: 1, fontSize: FS.title, lineHeight: 26, fontWeight: '700', letterSpacing: -0.2, color: colors.textPrimary },
+    titleWrap: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     right: { marginLeft: 'auto' },
   });
 }

@@ -113,6 +113,7 @@ function SideCard({ side, hurt, otherName, styles, leagueId }: { side: VetoSide;
       <AssetChips label="Gives" items={side.sends} fromTeam={side.team_name} styles={styles} />
       <AssetChips label="Gets" items={side.receives} fromTeam={otherName} styles={styles} />
       <DashboardStatRow
+        topic="commissioner"
         items={[
           { label: 'Market value', icon: 'pricetag-outline', value: formatSigned(side.market_delta), tone: vetoTileTone(side.market_delta) },
           { label: 'Lineup pts/wk', icon: 'pulse-outline', value: formatSigned(side.points_per_week, 1), tone: vetoTileTone(side.points_per_week) },
@@ -509,6 +510,8 @@ export default function VetoCalculator({ leagueId, lens }: { leagueId: string; l
     <View style={styles.section}>
       <SectionHeading
         title="Trade veto calculator"
+        icon="calculator-outline"
+        topic="commissioner"
         caption="Enter a proposed trade and see how lopsided it reads for each team's whole roster, at that team's own direction. A decision aid: the league's rules decide."
       />
       {body}

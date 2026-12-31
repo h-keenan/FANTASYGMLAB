@@ -73,7 +73,7 @@ export function SocialChats() {
   }
   const now = new Date();
   return (
-    <Surface padding="none" testId="social-chats">
+    <Surface padding="none" className="desk-rows" testId="social-chats">
       {data.chats.map((c) => {
         const unread = chatUnreadLabel(c.unread);
         const time = data.terms_needed || !c.last ? "" : chatTimeLabel(c.at, now);

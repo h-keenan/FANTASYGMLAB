@@ -266,7 +266,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
         {error && hasData ? <RefreshFailedStrip onRetry={retry} /> : null}
         {!error && (picksFailed || rosterFailed) ? <RefreshFailedStrip onRetry={retry} text={picksFailed ? "Couldn't load the draft picks." : "Couldn't load your roster, so your picks can't be shown."} testID="draft-picks-failed-strip" /> : null}
         <View style={styles.scopeRow}>
-          {!discoveryDone ? <View style={styles.tabPlaceholder} /> : <SegmentedTabBar<DraftTab>
+          {!discoveryDone ? <View style={styles.tabPlaceholder} /> : <SegmentedTabBar<DraftTab> topic="draft"
             options={[
               { key: 'overview', label: 'Overview', glyph: 'overview' },
               ...(locked ? [] : [{ key: 'picks' as const, label: 'Picks', glyph: 'picks' as const }]),

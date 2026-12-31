@@ -346,6 +346,7 @@ function TeamSnapshotSection({
             return (
               <MetricCard
                 key={metric.key}
+                topic="team"
                 label={metric.label}
                 icon={metric.icon}
                 value={metric.rank != null ? formatRank(metric.rank, metric.tied) : null}

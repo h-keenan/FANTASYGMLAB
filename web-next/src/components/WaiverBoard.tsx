@@ -274,7 +274,7 @@ function PickList({ category, label, items, count }: { category: BoardCategory; 
   const top = topCountLabel(total);
   return (
     <section className="flex flex-col gap-2" data-testid={`board-card-${category}`} aria-label={label}>
-      <SectionTitle right={<span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{open && canExpand ? `all ${total}` : (top ?? String(count))}</span>}>{label}</SectionTitle>
+      <SectionTitle icon="addDrop" topic="waivers" right={<span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{open && canExpand ? `all ${total}` : (top ?? String(count))}</span>}>{label}</SectionTitle>
       <p className="m-0 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{BOARD_CATEGORY_BLURB[category]}</p>
       <div className="enter-list flex flex-col gap-3">
         {head.map((item) => <PickCard key={item.player_id} item={item} maxGain={maxGain} />)}

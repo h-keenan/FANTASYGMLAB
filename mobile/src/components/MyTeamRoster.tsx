@@ -130,7 +130,7 @@ export function RosterSection({
   };
   return (
     <View style={styles.section} testID={testID}>
-      <SectionTitle right={label ? <AppText style={styles.count}>{open && canExpand ? `all ${players.length}` : label}</AppText> : null}>{title}</SectionTitle>
+      <SectionTitle icon="roster" topic="team" right={label ? <AppText style={styles.count}>{open && canExpand ? `all ${players.length}` : label}</AppText> : null}>{title}</SectionTitle>
       {notes}
       <GlassCard padding="sm">
         {head.map((player, i) => renderRow(player, !canExpand && i === head.length - 1))}

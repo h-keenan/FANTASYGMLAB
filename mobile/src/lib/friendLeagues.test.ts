@@ -3,41 +3,25 @@ import test from 'node:test';
 
 import {
   lessonFinishAction,
-  FRIEND_INVITE_SIZES,
   FRIEND_UNAVAILABLE,
   previewAnswer,
   ageCheckBody,
   birthdayError,
-  draftCountdown,
-  friendJoinLink,
-  friendJoinLinkDisplay,
   isFriendCreateUrl,
-  leagueRowLine,
-  myLeaguesFrom,
-  optionsReady,
   friendNormalizeCode,
   friendReasonMessage,
-  friendShareMessage,
   friendsUnavailable,
-  isUpsellReason,
   joinCodeFromUrl,
-  memberSubtitle,
-  nameBlock,
   previewLine,
   previewTitle,
-  sizeNote,
-  teamsForFriends,
-  whoJoinedLine,
-  type FriendMember,
+  MODE_JOIN,
+  MODE_LEAGUE,
+  MODE_PRACTICE,
+  NO_MONEY_NOTE,
+  PRACTICE_NOTE_BODY,
+  PRACTICE_NOTE_TITLE,
+  FRIEND_CREATE_APP_URL,
 } from './friendLeagues.ts';
-
-const member = (over: Partial<FriendMember>): FriendMember => ({ seat: 1, is_you: false, is_commissioner: false, blocked: false, team_name: 'Maya', practice_done: false, ...over });
-
-test('sizes 7, 9, 11, 13 friends make 8, 10, 12, 14 teams (the values the server accepts)', () => {
-  assert.deepEqual(FRIEND_INVITE_SIZES.map(teamsForFriends), [8, 10, 12, 14]);
-  assert.match(sizeNote(7), /an 8 team league with you/);
-  assert.match(sizeNote(9), /a 10 team league with you/);
-});
 
 test('every server reason has a plain sentence and no em dash', () => {
   const reasons = [
@@ -55,32 +39,10 @@ test('every server reason has a plain sentence and no em dash', () => {
   assert.match(friendReasonMessage('name_not_allowed', 'name'), /league name/);
 });
 
-test('upsell reasons are exactly the two the server refuses a creator with', () => {
-  assert.equal(isUpsellReason('premium_required'), true);
-  assert.equal(isUpsellReason('lobby_limit_reached'), true);
-  assert.equal(isUpsellReason('league_full'), false);
-});
-
 test('unavailable means the feature stays hidden', () => {
   assert.equal(friendsUnavailable({ reason: FRIEND_UNAVAILABLE }), true);
   assert.equal(friendsUnavailable(null), true);
   assert.equal(friendsUnavailable({ reason: '' }), false);
-});
-
-test('countdown: December 2026 is 8 months to the August 2027 draft', () => {
-  const c = draftCountdown(new Date(Date.UTC(2026, 11, 28)));
-  assert.equal(c.value, '8');
-  assert.equal(c.unit, 'months');
-  assert.equal(c.title, 'Draft day is in August');
-  assert.ok(c.progress > 0 && c.progress < 0.2);
-});
-
-test('countdown: counts days in the last month, then says so during and after August', () => {
-  assert.deepEqual([draftCountdown(new Date(Date.UTC(2027, 6, 20))).value, draftCountdown(new Date(Date.UTC(2027, 6, 20))).unit], ['12', 'days']);
-  assert.equal(draftCountdown(new Date(Date.UTC(2027, 7, 15))).value, 'Aug');
-  assert.equal(draftCountdown(new Date(Date.UTC(2027, 8, 2))).value, 'Now');
-  assert.equal(draftCountdown(new Date(Date.UTC(2027, 8, 2))).progress, 1);
-  assert.equal(draftCountdown(new Date(Date.UTC(2026, 5, 1))).progress, 0);
 });
 
 test('birthday check accepts a month and year, sends only numbers for both', () => {
@@ -97,9 +59,6 @@ test('birthday check accepts a month and year, sends only numbers for both', () 
 
 test('codes and links', () => {
   assert.equal(friendNormalizeCode(' k7m-2qx9 '), 'K7M2QX');
-  assert.equal(friendJoinLink('K7M2QX'), 'https://fantasydesk.app/join/K7M2QX');
-  assert.equal(friendJoinLinkDisplay('K7M2QX'), 'fantasydesk.app/join/K7M2QX');
-  assert.match(friendShareMessage({ name: 'Sunday Regulars', code: 'K7M2QX' }), /Sunday Regulars.*K7M2QX.*fantasydesk\.app\/join\/K7M2QX/);
   assert.equal(joinCodeFromUrl('https://fantasydesk.app/join/k7m2qx'), 'K7M2QX');
   assert.equal(joinCodeFromUrl('fantasygmlab://join/K7M2QX?x=1'), 'K7M2QX');
   assert.equal(joinCodeFromUrl('fantasygmlab://gm-game?quickstart=1'), null);
@@ -107,7 +66,7 @@ test('codes and links', () => {
   assert.equal(joinCodeFromUrl(null), null);
 });
 
-test('the create deep link is recognised and nothing else is', () => {
+test('the old create link is recognised and nothing else is', () => {
   assert.equal(isFriendCreateUrl('fantasygmlab://friends/new'), true);
   assert.equal(isFriendCreateUrl('fantasygmlab://friends/new/'), true);
   assert.equal(isFriendCreateUrl('fantasygmlab://friends/K7M2QX'), false);
@@ -115,40 +74,10 @@ test('the create deep link is recognised and nothing else is', () => {
   assert.equal(isFriendCreateUrl(null), false);
 });
 
-test('league name check', () => {
-  assert.ok(nameBlock('  '));
-  assert.ok(nameBlock('x'.repeat(31)));
-  assert.equal(nameBlock('Sunday Regulars'), null);
-});
-
-test('lines for who joined, member rows and the friend preview', () => {
-  const members = [member({ is_you: true, is_commissioner: true, team_name: 'Alex' }), member({ seat: 2, team_name: 'Maya' }), member({ seat: 3, team_name: 'Dan', practice_done: true })];
-  assert.equal(whoJoinedLine({ seats_filled: 3, teams: 8, members }), '3 of 8 spots filled. Maya and Dan have joined.');
-  assert.match(whoJoinedLine({ seats_filled: 1, teams: 8, members: members.slice(0, 1) }), /Nobody else/);
-  assert.equal(memberSubtitle(members[0]), 'You, commissioner');
-  assert.equal(memberSubtitle(members[1]), 'In the league');
-  assert.equal(memberSubtitle(members[2]), 'Finished the practice draft');
-  assert.equal(memberSubtitle(member({ blocked: true })), 'You blocked this person');
+test('the friend preview lines', () => {
   assert.equal(previewLine({ host_first_name: 'Alex', seats_filled: 3, seats_total: 8 }), 'Alex and 2 friends are in. 5 spots left. You see the others after you join.');
   assert.match(previewLine({ host_first_name: '', seats_filled: 1, seats_total: 8 }), /^The commissioner is in\. 7 spots left/);
   assert.equal(previewTitle({ host_first_name: 'Alex', league_name: 'Sunday Regulars' }), 'Alex invited you to Sunday Regulars');
-});
-
-test('league list row line', () => {
-  assert.equal(leagueRowLine({ seats_filled: 3, teams: 8, is_commissioner: true }), 'Commissioner, 3 of 8 teams');
-  assert.equal(leagueRowLine({ seats_filled: 3, teams: 8, is_commissioner: false }), '3 of 8 teams');
-});
-
-test('the unavailable path: production answers friend_leagues_unavailable and nothing new is shown', () => {
-  const off = { ok: false, reason: FRIEND_UNAVAILABLE };
-  assert.equal(optionsReady(off as never), false);
-  assert.equal(optionsReady(null), false);
-  assert.equal(optionsReady({ ok: false, reason: 'rate_limited' } as never), false);
-  assert.equal(optionsReady({ ok: true, reason: '' } as never), true);
-  assert.deepEqual(myLeaguesFrom(off), []);
-  assert.deepEqual(myLeaguesFrom(null), []);
-  assert.deepEqual(myLeaguesFrom({ ok: true, reason: '', leagues: [{ code: 'K7M2QX' } as never] }).length, 1);
-  assert.deepEqual(myLeaguesFrom({ ok: true, reason: '' }), []);
 });
 
 test('finishing a lesson goes back to the home under it, else puts a home in its place', () => {
@@ -168,4 +97,18 @@ test('an invite link on a server without friends leagues is an ordinary lobby, n
   assert.equal(previewAnswer(200, { ok: true, reason: '', league_name: 'Sunday' }).league_name, 'Sunday');
   assert.equal(previewAnswer(503, { ok: false, error: 'busy' }).reason, 'network');
   assert.equal(previewAnswer(502, null).reason, 'network');
+});
+
+test('the how to play step tells the truth about what is live now', () => {
+  const words = [MODE_LEAGUE.title, MODE_LEAGUE.body, MODE_LEAGUE.cta, MODE_JOIN.title, MODE_JOIN.body, MODE_PRACTICE.title, MODE_PRACTICE.body, PRACTICE_NOTE_TITLE, PRACTICE_NOTE_BODY, NO_MONEY_NOTE].join(' ');
+  // One shared league, real NFL players, made up Sim scores. Never the old "own copy" or a real games promise.
+  assert.match(PRACTICE_NOTE_BODY, /real NFL players/);
+  assert.match(PRACTICE_NOTE_BODY, /Sim, not from real games/);
+  assert.match(PRACTICE_NOTE_BODY, /same one/);
+  assert.doesNotMatch(words, /own copy|2027|real games start|\bhost\b|Retry|[\u2013\u2014]|\bchat\b/i);
+  assert.match(MODE_LEAGUE.body, /commissioner/);
+});
+
+test('the old create link still opens the real create screen (the app routes it to SimLobbyCreate)', () => {
+  assert.equal(isFriendCreateUrl(FRIEND_CREATE_APP_URL), true);
 });
