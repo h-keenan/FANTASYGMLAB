@@ -104,3 +104,25 @@ def test_a_real_leagues_settings_in_words_have_no_week_length():
     assert "24-hour weeks" in plain["headline"]
     assert "hour" not in real["headline"] and "NFL weeks" in real["headline"]
     assert "week_hours" not in {i["key"] for i in real["items"]} and "week_hours" not in real["current"]
+
+
+def test_home_to_do_counts_the_offers_waiting_for_this_person():
+    from datetime import timedelta
+
+    from modules.sim import league_core as core
+    from modules.sim.league_store import InMemoryLeagueBackend
+    from tests.test_real_league_create import hdr
+    from tests.test_sim_real_league_game_view import week_cal
+
+    env, _, lid = real_env(backend=InMemoryLeagueBackend(trades=True))
+    cal = week_cal(env, 1)
+    snap = core.get_snapshot(env.store, lid)
+    state = env.store.load_state(lid, snap)
+    ann, ben = tid(env, lid, "ann"), tid(env, lid, "ben")
+    late = lambda t: max((p for p in state.rosters[t] if snap.players[p].pos not in ("K", "DEF") and snap.players[p].nfl_team in cal.kickoffs), key=lambda p: cal.kickoffs[snap.players[p].nfl_team])
+    env.clock[0] = cal.first_kickoff - timedelta(days=1)
+    made = env.client.post(f"/v1/sim/leagues/{lid}/trades/offer", json={"command_id": "offer-0001", "expected_week": 1, "partner": ben, "give": [late(ann)], "get": [late(ben)]}, headers=hdr("ann")).json()
+    assert made["ok"], made
+    offers = lambda user: next(c for c in get(env, lid, user, "/home")["checklist"] if c["id"] == "offers")
+    assert offers("ben")["done"] is False and offers("ben")["detail"] == "1 offer waiting for you."
+    assert offers("ann")["done"] is True  # the one who made it has nothing to answer

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { simAccordionRowModel, simMoveNotes, simMoveSpecs } from "./simMove";
-import { simClaimsNote, simClaimsShort, SOLO_CAPS, simCapsFrom } from "./simSource";
+import { simAddLabel, simClaimsNote, simClaimsShort, SOLO_CAPS, simCapsFrom } from "./simSource";
 import type { SimGamePlayer } from "./simGame";
 import {
   isRealCode,
@@ -100,5 +100,16 @@ describe("the week in one line, in the viewer's own time", () => {
     expect(realClaimsText(state as never)).not.toMatch(/Eastern/);
     expect(realWeekShort({ ...state, phase: "before_kickoff", first_kickoff_at: "2027-09-10T00:20:00Z" } as never)).toContain(realKickoffText("2027-09-10T00:20:00Z"));
     expect(realWeekLines(state as never).join(" ")).not.toMatch(/Eastern/);
+  });
+});
+
+describe("the button on a free agent", () => {
+  it("says Claim when his game has started or he was just released, Add otherwise, and always Add outside a real league", () => {
+    const caps = { ...SOLO_CAPS, real: true, pickups: true };
+    expect(simAddLabel(caps, {})).toBe("Add");
+    expect(simAddLabel(caps, { locked: true })).toBe("Claim");
+    expect(simAddLabel(caps, { on_waivers: true })).toBe("Claim");
+    expect(simAddLabel({ ...caps, pickups: false }, {})).toBe("Claim");
+    expect(simAddLabel(SOLO_CAPS, { locked: true })).toBe("Add");
   });
 });

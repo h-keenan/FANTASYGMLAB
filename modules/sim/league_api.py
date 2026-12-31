@@ -386,7 +386,19 @@ def add_league_routes(
         s, row, _, seen = got
         if not real_locks.is_real(row):
             return out
-        return real_week.decorate(out, kind=kind, seen=seen, ctx=real_week.context(s, row, seen.snap, seen.raw, seen.tid, now()))
+        shaped = real_week.decorate(out, kind=kind, seen=seen, ctx=real_week.context(s, row, seen.snap, seen.raw, seen.tid, now()))
+        if kind == "home" and isinstance(shaped.get("checklist"), list):
+            # the solo checklist counts the AI inbox; in a real league the offers are the people's, so it counts the ones waiting for this person
+            mine = next((str(m["user_id"]) for m in _members if str(m.get("tid") or "") == seen.tid), "") if (_members := got[2]) else ""
+            try:
+                waiting = len(trades.rows_of(s, str(row["id"]), statuses=[trades.OPEN], to_user=mine)) if mine and trades.table_ready(s) else 0
+            except SimStoreError:
+                waiting = 0
+            for item in shaped["checklist"]:
+                if isinstance(item, dict) and item.get("id") == "offers":
+                    item.update({"done": waiting == 0, "severity": "accent" if waiting else "ok",
+                                 "detail": f"{waiting} offer{'s' if waiting != 1 else ''} waiting for you." if waiting else "No offers waiting."})
+        return shaped
 
     def game_seen(league_id: str, user: dict[str, Any]):
         """``(store, row, members, Seen)`` or the reply to send instead."""
