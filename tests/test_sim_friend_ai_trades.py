@@ -20,7 +20,7 @@ from tests.test_sim_friend_trades import (H, RacingBackend, centre, league, offe
                                           people_trades)
 
 
-SEED = 3279841119549992039  # a league seed under which AI teams make offers in the first week (a league's seed is otherwise drawn at random)
+SEED = 3707335824179062392  # a league seed under which AI teams make offers in the first week (a league's seed is otherwise drawn at random)
 
 
 @pytest.fixture(autouse=True)
