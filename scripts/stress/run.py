@@ -26,6 +26,9 @@ def main() -> None:
     elif a.scenario == "s4":
         from . import s4_races
         coro = s4_races.run(a.size, procs=a.procs, delay_ms=a.delay_ms)
+    elif a.scenario == "s1b":
+        from . import s1b_finish
+        coro = s1b_finish.run(a.size, procs=2, delay_ms=a.delay_ms)
     elif a.scenario == "s5":
         from . import s5_gauntlet
         coro = s5_gauntlet.run(a.size, procs=2, delay_ms=a.delay_ms)
