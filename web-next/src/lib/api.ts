@@ -3238,6 +3238,12 @@ export interface ScheduleResponse {
   ok: true;
   team: string | null;
   season?: number;
+  /** "current" (this or the coming season), "finished" (last season, the next is not out), "not_published". */
+  season_state?: "current" | "finished" | "not_published";
+  /** The season in words, e.g. "2026 season (finished)". */
+  heading?: string;
+  /** Plain line under the heading, e.g. "The 2027 schedule is not out yet." Empty when there is nothing to add. */
+  notice?: string;
   weeks: ScheduleWeek[];
 }
 
@@ -4165,8 +4171,10 @@ export interface TradeOutcomeSummary {
 }
 
 export interface TradeOutcomeResultSummary {
-  status: "ready" | "insufficient_data";
+  status: "ready" | "insufficient_data" | "waiting";
   reason: string;
+  /** Plain words for a "waiting" result (no games since the trade yet). */
+  message?: string;
   verdict: "worked_out" | "didnt_pan_out" | "mixed" | "neutral" | null;
   verdict_label?: string;
   confidence?: "low" | "medium" | "high";
@@ -4399,6 +4407,9 @@ export interface TradeOutcomeHistoryResponse {
   outcomes: PastTradeOutcome[];
   /** True when the server could not read the table: the empty list is not an answer. */
   could_not_read?: boolean;
+  /** Older trades remain: ask again with `next_offset`. */
+  has_more?: boolean;
+  next_offset?: number | null;
 }
 
 /** Community Trade Feed (Social/community layer, docs/roadmap.md) — an
@@ -6049,8 +6060,8 @@ export const api = {
   // trade_outcomes row for the signed-in user across ALL their leagues, same
   // GET /v1/trade-outcomes/history mobile's TradeHistoryScreen.tsx calls.
   // League-independent like getPortfolio/getNews above: no leagueId param.
-  getTradeOutcomeHistory: () =>
-    authorizedRequest<TradeOutcomeHistoryResponse>("/v1/trade-outcomes/history"),
+  getTradeOutcomeHistory: (offset = 0) =>
+    authorizedRequest<TradeOutcomeHistoryResponse>(`/v1/trade-outcomes/history${offset > 0 ? `?offset=${offset}` : ""}`),
   // Decision Memory: "Your track record" (basic free, advanced Pro) and the
   // decision log write (fails soft server-side before the SQL is applied).
   getTrackRecord: () => authorizedRequest<TrackRecordResponse>("/v1/decisions/track-record"),

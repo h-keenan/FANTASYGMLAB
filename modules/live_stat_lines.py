@@ -38,7 +38,7 @@ def _scoreboard_live(week: int) -> bool:
     from modules import live_scoreboard
 
     board = live_scoreboard.current_board()
-    if not board or (board.get("week") is not None and int(board["week"]) != week):
+    if not board or live_scoreboard.fantasy_week(board) != week:
         return False
     return any(t.get("state") == "in" for t in (board.get("teams") or {}).values())
 

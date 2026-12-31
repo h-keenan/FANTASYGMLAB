@@ -248,6 +248,8 @@ from modules import (
     news_intelligence,
     news_signal,
     nfl_schedule,
+    nflverse_advanced_stats,
+    player_schedule,
     trade_grade,
     player_awards,
     player_background_profile,
@@ -313,6 +315,7 @@ from modules import account_acquisition
 from modules import external_ad_api
 from modules import age_profile
 from modules import decision_log
+from modules import trade_outcome_results
 from modules import derived_cache
 from modules import swr_cache
 from modules import dashboard_swr
@@ -9780,7 +9783,13 @@ def get_league_alerts(
 
     news_cache.schedule_news_cache_refresh()
     pool = news_cache.load_cached_news_pool()
-    filtered = my_news.filter_news_for_players(pool, player_names, roster_teams)
+    filtered = my_news.filter_news_for_players(
+        pool,
+        player_names,
+        roster_teams,
+        roster_players=mine[["player_id", "name", "team", "position"]].to_dict("records"),
+        players_df=players_df,
+    )
     curated = my_news.curate_player_news(filtered, max_items=limit)
 
     config = auth_supabase.get_supabase_config()
@@ -10765,7 +10774,7 @@ def answer_trade_outcome(
 
 def _project_trade_outcome_history(row: dict[str, Any]) -> dict[str, Any]:
     summary = row.get("trade_summary") if isinstance(row.get("trade_summary"), dict) else {}
-    result_summary = row.get("result_summary") if isinstance(row.get("result_summary"), dict) else None
+    result_summary = trade_outcome_results.current_result_summary(row.get("result_summary"))
     return {
         "id": str(row.get("id") or ""),
         "league_id": str(row.get("league_id") or ""),
@@ -10783,8 +10792,16 @@ def _project_trade_outcome_history(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+TRADE_OUTCOME_HISTORY_PAGE = 50
+TRADE_OUTCOME_HISTORY_MAX_OFFSET = 1000
+
+
 @app.get("/v1/trade-outcomes/history")
-def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+def get_trade_outcome_history(
+    limit: int = TRADE_OUTCOME_HISTORY_PAGE,
+    offset: int = 0,
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
     """This user's answered trades (yes/no/didn't send), newest first, with
     the quiet "did it work out?" result folded in once computed.
 
@@ -10793,7 +10810,16 @@ def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> d
     this automatically and nothing here triggers a push or a popup; the
     result itself is computed out-of-band by modules.trade_outcome_results's
     standalone sweep and simply read back here.
+
+    Pages of `limit` (at most 50) from `offset`; `has_more` / `next_offset` say
+    whether older trades remain, so a user with more than 50 answered trades
+    can reach them.
     """
+
+    if not 1 <= limit <= TRADE_OUTCOME_HISTORY_PAGE:
+        raise HTTPException(status_code=422, detail=f"limit must be between 1 and {TRADE_OUTCOME_HISTORY_PAGE}.")
+    if not 0 <= offset <= TRADE_OUTCOME_HISTORY_MAX_OFFSET:
+        raise HTTPException(status_code=422, detail=f"offset must be between 0 and {TRADE_OUTCOME_HISTORY_MAX_OFFSET}.")
 
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
@@ -10805,7 +10831,7 @@ def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> d
         f"user_id=eq.{user_id}&outcome=neq.pending"
         "&select=id,league_id,partner_team_name,trade_summary,outcome,shared_at,"
         "outcome_recorded_at,result_summary,result_computed_at"
-        "&order=shared_at.desc&limit=50"
+        f"&order=shared_at.desc&limit={limit + 1}&offset={offset}"
     )
     url = auth_supabase.rest_api_url(config, TRADE_OUTCOMES_TABLE, query)
     try:
@@ -10820,7 +10846,12 @@ def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> d
         return dict(_TRADE_OUTCOMES_UNREAD)
     if not isinstance(rows, list):
         return dict(_TRADE_OUTCOMES_UNREAD)
-    return {"ok": True, "outcomes": [_project_trade_outcome_history(row) for row in rows if isinstance(row, dict)]}
+    page = [row for row in rows if isinstance(row, dict)]
+    has_more = len(rows) > limit
+    body: dict[str, Any] = {"ok": True, "outcomes": [_project_trade_outcome_history(row) for row in page[:limit]]}
+    if has_more:
+        body.update({"has_more": True, "next_offset": offset + limit})
+    return body
 
 
 class RecordDecisionRequest(BaseModel):
@@ -11877,8 +11908,16 @@ def get_player_schedule(
     if not team:
         return {"ok": True, "team": None, "weeks": []}
 
-    season = sleeper.default_player_stats_season()
-    weeks = nfl_schedule.team_schedule(str(team), season)
+    clock = season_clock.season_clock()
+    view = player_schedule.build_player_schedule(
+        team=str(team),
+        clock_season=clock.season,
+        regular_season_now=clock.phase == season_clock.PHASE_REGULAR,
+        schedule_for=nfl_schedule.team_schedule,
+        team_by_week=lambda year: _player_team_by_week(player_id, year),
+    )
+    season = int(view["season"])
+    weeks = view["weeks"]
     # Real points-allowed-based defense strength (see nfl_schedule's own
     # docstring) attached per week for display only — never a scoring
     # input, same "context only" contract as the rest of this schedule.
@@ -11897,6 +11936,9 @@ def get_player_schedule(
     # — see `_weekly_projection_for_player`'s own docstring for why that
     # matters.
     projectable_weeks = [week for week in weeks if not week.get("bye") and not week.get("played")]
+    if season > clock.season:
+        # A season the clock has not started has no stats to project from (and nothing to fetch).
+        projectable_weeks = []
     if not projectable_weeks:
         for week in weeks:
             week["projection"] = None
@@ -11938,7 +11980,28 @@ def get_player_schedule(
             for week in weeks:
                 week.setdefault("projection", None)
 
-    return {"ok": True, "team": str(team), "season": season, "weeks": weeks}
+    return {
+        "ok": True,
+        "team": str(team),
+        "season": season,
+        "season_state": view["season_state"],
+        "heading": view["heading"],
+        "notice": view["notice"],
+        "weeks": weeks,
+    }
+
+
+def _player_team_by_week(player_id: str, season: int) -> dict[int, str] | None:
+    """The team a player played each week of a season for (nflverse weekly rows; RB/WR/TE only), or None."""
+
+    try:
+        data = nflverse_advanced_stats.weekly_for_sleeper_id(player_id, season)
+    except Exception:
+        return None
+    if not data.get("available"):
+        return None
+    out = {int(week): str((row or {}).get("team") or "").strip().upper() for week, row in (data.get("weeks") or {}).items()}
+    return {week: team for week, team in out.items() if team} or None
 
 
 # ---------------------------------------------------------------------------
@@ -16884,12 +16947,21 @@ def get_desk_live(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any
         clock_week = int(season_clock.nfl_week())
     except Exception:  # noqa: BLE001
         clock_week = 0
-    week = int((board or {}).get("week") or 0) or clock_week
+    # ESPN's week number restarts in the preseason and the postseason: only a regular-season board is a fantasy week.
+    week = live_scoreboard.fantasy_week(board, clock_week=clock_week)
     season = int((board or {}).get("season") or 0) or int(sleeper.default_player_stats_season())
     updated_at = now_dt.isoformat(timespec="seconds")
     if week <= 0:
-        return {"ok": True, "updated_at": updated_at, "state": "offseason", "message": _DESK_LIVE_MESSAGES["offseason"],
-                "week": None, "games": [], "events": [], "withdrawn_ids": [], "skipped_leagues": [], "poll_hint_seconds": None}
+        phase = live_scoreboard.board_phase(board) or "offseason"
+        round_text = live_scoreboard.round_label(board)
+        message = _DESK_LIVE_MESSAGES["offseason"]
+        if phase == live_scoreboard.PHASE_POSTSEASON:
+            message = f"The NFL playoffs are on ({round_text}). Fantasy weeks are over." if round_text else "The NFL playoffs are on. Fantasy weeks are over."
+        elif phase == live_scoreboard.PHASE_PRESEASON:
+            message = "NFL preseason. Fantasy weeks start with the regular season."
+        return {"ok": True, "updated_at": updated_at, "state": "offseason", "phase": phase, "round": round_text,
+                "message": message, "week": None, "games": [], "events": [], "withdrawn_ids": [], "skipped_leagues": [],
+                "poll_hint_seconds": None}
     teams_info = (board or {}).get("teams") or {}
     live = any(t.get("state") == "in" for t in teams_info.values()) or live_policy.is_live(now_dt)
 
@@ -18206,10 +18278,29 @@ def get_league_keepers(
         "estimate_note": (
             "Sleeper has no machine-readable keeper cost rule. Cost round is the player's last draft round "
             "(or the round a keeper pick was assigned), shifted by your round penalty; surplus is estimated "
-            "against the typical player taken at that round."
+            "against the typical player taken at that round. "
+            + _keeper_cost_basis_note(league, previous_picks)
         ),
         **report,
     }
+
+
+def _keeper_cost_basis_note(league: dict[str, Any], previous_picks: list[dict]) -> str:
+    """Which season's draft the cost rounds are read from: the previous league's. Before the league is renewed
+    for next season that is the draft before the one just played, so say the season instead of leaving it implied."""
+
+    previous_id = str(league.get("previous_league_id") or "")
+    season = ""
+    if previous_id and previous_id != "0":
+        try:
+            season = str((sleeper.get_league(previous_id) or {}).get("season") or "").strip()
+        except Exception:  # noqa: BLE001 - the season is context; never fail the keeper report for it
+            season = ""
+    if not previous_picks:
+        return "No earlier draft was found, so players show no cost round yet."
+    renewed = str(league.get("status") or "").strip().lower() != "complete"
+    base = f"Cost rounds are read from the {season} draft." if season else "Cost rounds are read from the previous season's draft."
+    return base if renewed else f"{base} This league has not rolled into a new season yet, so they may change once it does."
 
 
 def _keeper_draft_picks(league_id: str, league: dict[str, Any]) -> tuple[list[dict], list[dict]]:
