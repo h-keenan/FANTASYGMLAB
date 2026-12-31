@@ -265,7 +265,7 @@ def test_feed_keeps_a_draft_pick_only_in_the_exact_label_our_code_writes():
             {"name": "2027 Round 1 plus visit example.test"},
             {"name": "Round 3"},
             {"name": "2027 Round 0"},
-            {"name": "2027 Round 2 (a) (b)"},
+            {"name": "2027 Round 2 (a) visit example.test"},
         ],
         [{"name": "x", "player_id": "200"}],
     )
@@ -298,5 +298,5 @@ def test_clean_player_id_and_value_score():
 
 
 def test_a_pick_from_a_team_with_brackets_in_its_name_is_kept_without_the_name():
-    shown = community_trades._anonymized_assets([{"name": "2027 Round 2 (The (Other) Guys)", "position": "PICK"}], {})
+    shown = ct._anonymized_assets([{"name": "2027 Round 2 (The (Other) Guys)", "position": "PICK"}], {})
     assert shown == [{"name": "2027 Round 2", "position": "PICK"}]
