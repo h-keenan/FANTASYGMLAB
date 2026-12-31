@@ -394,14 +394,14 @@ def test_the_game_cutoff_and_a_stale_week_close_offers_and_accepts_but_not_a_dec
     assert tpost(env, "ann", lid, "offer", partner=tid_of(env, lid, "ben"), give=pids(env, lid, "ann"), get=pids(env, lid, "ben"), expected_week=2)["reason"] == "week_mismatch"
 
 
-def test_strangers_and_people_who_left_get_the_same_answer_as_for_a_league_that_does_not_exist():
+def test_strangers_get_the_same_answer_as_for_a_league_that_does_not_exist_and_people_who_left_are_told_so():
     env, code, lid = league()
     ghost = tpost(env, "nobody", lid, "offer", partner="1", give=["a"], get=["b"], expected_week=1)
     assert ghost["reason"] == "league_not_found" and env.client.get(f"/v1/sim/leagues/{lid}/trades", headers=hdr("nobody")).json()["reason"] == "league_not_found"
     missing = "00000000-0000-4000-8000-000000000000"
     assert tpost(env, "ann", missing, "offer", partner="1", give=["a"], get=["b"], expected_week=1)["reason"] == "league_not_found"
     assert leave(env, code, "ann")["ok"]
-    assert centre(env, "ann", lid)["reason"] == "league_not_found"
+    assert centre(env, "ann", lid)["reason"] == "left_league"  # somebody who was in the league is told, a stranger is not
 
 
 @pytest.mark.parametrize("how", ["offer", "counter", "decline", "cancel", "agree"])

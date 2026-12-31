@@ -24,7 +24,7 @@ from __future__ import annotations
 import os
 import secrets
 from datetime import datetime
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from modules.sim import friend_rules
 from modules.sim import friend_settings as fs
@@ -383,9 +383,19 @@ def leave_started(leagues: LeagueStore, league_id: str, user_id: str, now: datet
 # ------------------------------------------------------------------------- views
 
 
-def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[dict[str, Any]], user_id: str, leagues: LeagueStore | None) -> dict[str, Any]:
+def preload(leagues: LeagueStore, rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The league rows and seats of every started shared league in ``rows``, in two reads however many there are (a list page passes this to
+    ``decorate`` so it costs the same for one league as for eight)."""
+
+    ids = [str(r["id"]) for r in rows if r.get("started_at") and is_shared(r)]
+    return {"leagues": {str(l["id"]): l for l in leagues.by_ids(ids)}, "members": leagues.members(ids)} if ids else {"leagues": {}, "members": {}}
+
+
+def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[dict[str, Any]], user_id: str, leagues: LeagueStore | None,
+             loaded: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """A lobby view with the friend-league parts added (only called with the flag on). Settings are in the preview anyone with the code
-    sees; the change log, and the league id, only a member gets."""
+    sees; the change log, and the league id, only a member gets. With ``loaded`` (see ``preload``) the league and its seats are not read
+    again and the change log is left empty: a list does not show it, the lobby page does."""
 
     out = dict(view)
     t = fs.terms(row)
@@ -416,7 +426,7 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
     out["changes"] = []
     lid = str(row["id"])
     if not (row.get("started_at") and is_shared(row)):
-        if view["is_member"] and leagues is not None:
+        if view["is_member"] and leagues is not None and loaded is None:
             try:
                 out["changes"] = read_changes(leagues, lid, lobby_members, user_id)
             except SimStoreError:
@@ -424,8 +434,8 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
         return out
     if leagues is None:
         return out
-    league = leagues.get(lid)
-    everyone = leagues.members([lid])[lid]
+    league = loaded["leagues"].get(lid) if loaded is not None else leagues.get(lid)
+    everyone = loaded["members"].get(lid, []) if loaded is not None else leagues.members([lid])[lid]
     members = [m for m in everyone if m.get("status", "active") not in GONE]
     gone = any(str(m["user_id"]) == user_id and m.get("status") in GONE for m in everyone)
     host = str(league["host_user_id"]) if league and league.get("host_user_id") else ""
@@ -441,7 +451,7 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
         "league_id": lid if mine is not None else None,
         "league_status": ({"open": "drafting"}.get(league["status"], league["status"]) if league else "starting"),
     })
-    if mine is not None:
+    if mine is not None and loaded is None:
         try:
             out["changes"] = read_changes(leagues, lid, members, user_id, everyone)
         except SimStoreError:

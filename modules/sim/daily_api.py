@@ -16,7 +16,18 @@ from typing import Any, Callable
 from fastapi import APIRouter, Body, Depends, HTTPException
 
 from modules.sim import daily_play as play
-from modules.sim.store import SimStoreError
+from modules.sim.store import BUSY_CODES, BUSY_MESSAGE, SimStoreError
+
+
+def raise_if_busy(exc: SimStoreError) -> None:
+    """Storage that is down for a moment is not "not set up": answer 503 so a page says "try again" and reads again on its own.
+
+    The pages read ``sim_storage_unavailable`` as "this feature is switched off" (they hide, or say it is not open yet, and stop
+    reading), which is right for tables that are missing and wrong for a timeout or a 5xx that is gone a second later. The league,
+    lobby and daily routers share this one."""
+
+    if getattr(exc, "code", "") in BUSY_CODES:
+        raise HTTPException(status_code=503, detail=BUSY_MESSAGE, headers={"Retry-After": "5"}) from None
 
 
 def add_daily_routes(router: APIRouter, *, require_user: Callable[..., dict[str, Any]], ctx_factory: Callable[[], play.DailyCtx]) -> None:
@@ -25,7 +36,8 @@ def add_daily_routes(router: APIRouter, *, require_user: Callable[..., dict[str,
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             try:
                 return fn(*args, **kwargs)
-            except SimStoreError:
+            except SimStoreError as exc:
+                raise_if_busy(exc)
                 return play.unavailable()
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from None

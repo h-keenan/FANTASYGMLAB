@@ -59,6 +59,10 @@ def classify_store_error(message: str) -> str:
 TRANSIENT_CODES = frozenset({"timeout", "http_5xx", "unreachable"})
 
 
+BUSY_MESSAGE = "The simulator is busy. Try again in a moment."
+BUSY_CODES = TRANSIENT_CODES | {"log_inconsistent"}  # a write may be retried on TRANSIENT_CODES only; a read answers "busy" on these too
+
+
 class SimStoreError(Exception):
     """Storage is unreachable or the sim_* tables are not set up.
 
