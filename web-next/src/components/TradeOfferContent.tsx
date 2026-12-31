@@ -9,6 +9,7 @@ import { useLatestGate } from "@/lib/useLatestGate";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 
 import { ButtonLink } from "@/components/Button";
+import { DeskGrid } from "@/components/ui/DeskColumns";
 import { EmptyState } from "@/components/EmptyState";
 import { TradeCompactCard } from "@/components/ui/TradeCompactCard";
 import { tradeCardAsset } from "@/components/TradeIdeaCard";
@@ -78,12 +79,12 @@ export function TradeOfferContent({
 
   if (error) {
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-desk">
         <EmptyState title="Could not build an offer." subtitle={error} actionLabel="Try again" onAction={load} />
       </main>
     );
   }
-  if (!result) return <LoadingScreen label="your offers" layout="cards" />;
+  if (!result) return <LoadingScreen label="your offers" layout="cards" wide />;
 
   if (result.status === "locked") {
     return (
@@ -99,7 +100,7 @@ export function TradeOfferContent({
 
   const target = result.target;
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       <header className="flex flex-col gap-1">
         <PageTitle page="Build an Offer" leagueName={leagueName} />
         {result.offers.length > 0 ? (
@@ -123,11 +124,14 @@ export function TradeOfferContent({
           }
         />
       ) : (
-        <div className="flex flex-col gap-4">
-          {result.offers.map((offer) => (
-            <OfferCard key={offer.rank} offer={offer} leagueId={leagueId} leagueName={leagueName} />
+        <DeskGrid className="gap-4">
+          {result.offers.map((offer, index) => (
+            // An odd last offer takes the whole row from 1440px, so a card is never left beside a hole.
+            <div key={offer.rank} className={index === result.offers.length - 1 && index % 2 === 0 && index > 0 ? "desk-span" : undefined}>
+              <OfferCard offer={offer} leagueId={leagueId} leagueName={leagueName} />
+            </div>
           ))}
-        </div>
+        </DeskGrid>
       )}
     </main>
   );

@@ -915,7 +915,7 @@ export function MatchupContent({
   if (guillotine) {
     // No head-to-head in guillotine leagues: survival replaces win probability.
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-app">
         {leagueId ? <PageTabBar family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} /> : null}
         <MatchupHeader week={guillotine.week ?? matchup.week} live={false} leagueName={leagueName} />
         <GuillotineCard data={guillotine} />
@@ -931,7 +931,7 @@ export function MatchupContent({
       return router.push(`/dashboard/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`);
     };
     return (
-      <main className="page-shell">
+      <main className="page-shell page-shell-app">
         {leagueId ? <PageTabBar family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} /> : null}
         <MatchupHeader week={matchup.week} live={false} leagueName={leagueName} />
         <EmptyState

@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import { ValueStat } from "@/components/ValueStat";
 import { CompactModule } from "@/components/ui/CompactModule";
+import { DeskColumns } from "@/components/ui/DeskColumns";
 import { AdpDetailLine, AdpFaceSignals } from "@/components/ui/AdpSignals";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { Collapse } from "@/components/ui/Presence";
@@ -502,7 +503,7 @@ export function LiveDraftContent({
 
   const Shell: "main" | "div" = embedded ? "div" : "main";
   return (
-    <Shell className={embedded ? "flex flex-col gap-3" : "page-shell"}>
+    <Shell className={embedded ? "flex flex-col gap-3" : "page-shell page-shell-desk"}>
       {embedded ? null : (
         <header className="flex flex-col gap-1">
           <PageTitle page="Live Draft" leagueName={leagueName} />
@@ -587,6 +588,10 @@ export function LiveDraftContent({
                 </p>
               ) : null}
 
+              <DeskColumns
+                sideSize="half"
+                main={
+                  <>
               <CompactModule
                 id="live-draft.clock"
                 title="On the clock"
@@ -673,7 +678,10 @@ export function LiveDraftContent({
               </CompactModule>
 
               <RankingsBoard rows={state.rankings} leagueId={leagueId} leagueName={leagueName} adpSource={state.adp_source} estNote={state.adp_est_sf_note} />
-
+                  </>
+                }
+                side={
+                  <>
               <CompactModule
                 id="live-draft.teams"
                 title="Live Team Rankings"
@@ -733,6 +741,10 @@ export function LiveDraftContent({
                 )}
               </CompactModule>
 
+                  </>
+                }
+                foot={
+                  <>
               {state.status === "drafting" || state.status === "paused" ? (
                 <LiveDraftTradeEvaluator
                   leagueId={leagueId}
@@ -755,6 +767,9 @@ export function LiveDraftContent({
                   Last updated: {state.last_updated} · Polls every 12s
                 </span>
               </div>
+                  </>
+                }
+              />
             </>
           )}
         </>

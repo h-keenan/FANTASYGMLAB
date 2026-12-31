@@ -7,6 +7,6 @@ import { SkeletonPage, type SkeletonLayout } from "@/components/Skeleton";
  * `label` is the page's name and becomes the one screen-reader status ("Loading Players"). Mobile twin:
  * mobile/src/screens/LoadingScreen.tsx. The pieces live in components/Skeleton.tsx (docs/ui-patterns.md, "Loading identity").
  */
-export function LoadingScreen({ label = "page", layout = "dashboard", family, wide = false }: { label?: string; layout?: SkeletonLayout; family?: PageTabFamilyKey; wide?: boolean }) {
-  return <SkeletonPage label={label} layout={layout} family={family} wide={wide} />;
+export function LoadingScreen({ label = "page", layout = "dashboard", family, wide = false, app = false }: { label?: string; layout?: SkeletonLayout; family?: PageTabFamilyKey; wide?: boolean; app?: boolean }) {
+  return <SkeletonPage label={label} layout={layout} family={family} wide={wide} app={app} />;
 }
