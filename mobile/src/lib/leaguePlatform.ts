@@ -122,6 +122,14 @@ export function rosterNewsAvailable(leagueId: string | null | undefined): boolea
   return Boolean(leagueId) && !isEspnLeagueId(leagueId);
 }
 
+/**
+ * The first league that can open `routeName`: an imported league is skipped for a screen its platform cannot serve, so a row that
+ * picks "the league you used last" never lands on a "Not available" page. Null when no candidate can.
+ */
+export function firstLeagueFor<T extends { leagueId: string }>(routeName: string, candidates: ReadonlyArray<T | null | undefined>): T | null {
+  return candidates.find((league): league is T => Boolean(league) && (!isEspnLeagueId(league!.leagueId) || espnRouteSupported(routeName))) ?? null;
+}
+
 export function espnRouteSupported(routeName: string): boolean {
   return ESPN_SUPPORTED_ROUTES.has(routeName);
 }

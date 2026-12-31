@@ -95,14 +95,15 @@ export function RankingsHero({ teams, myRosterId, playoffTeams, weekLabel, stand
   );
 }
 
-function TeamRow({ team, view, total, myRosterId, avatarId, onOpen, divider, styles, colors }: { team: TeamRanking; view: RankingsView; total: number; myRosterId: string; avatarId: string | undefined; onOpen: (team: TeamRanking) => void; divider: boolean; styles: Styles; colors: ThemeColors }) {
+function TeamRow({ team, view, total, myRosterId, avatarId, onOpen, divider, styles, colors }: { team: TeamRanking; view: RankingsView; total: number; myRosterId: string; avatarId: string | undefined; onOpen?: (team: TeamRanking) => void; divider: boolean; styles: Styles; colors: ThemeColors }) {
   const row = rankingsRowView(team, view, total, myRosterId);
   const signals = rankingsRowSignals(team);
   return (
     <PressableScale
-      onPress={() => onOpen(team)}
-      accessibilityRole="button"
-      accessibilityLabel={`${row.name}, ${row.rankText}, ${row.metric} ${row.metricLabel}. Open manager profile`}
+      onPress={onOpen ? () => onOpen(team) : undefined}
+      disabled={!onOpen}
+      accessibilityRole={onOpen ? 'button' : undefined}
+      accessibilityLabel={`${row.name}, ${row.rankText}, ${row.metric} ${row.metricLabel}${onOpen ? '. Open manager profile' : ''}`}
       testID={`rankings-row-${team.roster_id}`}
       style={[styles.row, divider && styles.rowDivider, row.mine && styles.rowMine]}
     >
@@ -125,7 +126,7 @@ function TeamRow({ team, view, total, myRosterId, avatarId, onOpen, divider, sty
 }
 
 /** "Top 3 and you": the leaders and your own row, with a "See all N teams" row that expands the rest in place. */
-export function TopAndYouList({ teams, view, myRosterId, avatarIdByRoster, onOpenTeam }: { teams: TeamRanking[]; view: RankingsView; myRosterId: string; avatarIdByRoster: Record<string, string>; onOpenTeam: (team: TeamRanking) => void }) {
+export function TopAndYouList({ teams, view, myRosterId, avatarIdByRoster, onOpenTeam }: { teams: TeamRanking[]; view: RankingsView; myRosterId: string; avatarIdByRoster: Record<string, string>; onOpenTeam?: (team: TeamRanking) => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [open, setOpen] = useState(false);

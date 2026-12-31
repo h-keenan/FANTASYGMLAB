@@ -11,6 +11,7 @@ import PhotoCard from '../components/desk/PhotoCard';
 import { usePanel } from '../components/desk/DeskParts';
 import { footerClearance } from '../lib/appFooter';
 import { getLastLeague } from '../lib/lastLeague';
+import { firstLeagueFor } from '../lib/leaguePlatform';
 import { useDeskState } from '../lib/useDesk';
 import { FS, fontWeights, spacing } from '../theme';
 import Icon from '../components/Icon';
@@ -38,9 +39,11 @@ export default function PlayScreen() {
   const promptNoLeague = useNoLeaguePrompt();
   const withLeague = async (route: 'Games' | 'GuessThePlayerLeaderboard') => {
     const last = await getLastLeague().catch(() => null);
-    const target = last ?? (firstLeague ? { leagueId: firstLeague.league_id, leagueName: firstLeague.league_name } : null);
+    const saved = (state.snapshot.glance?.leagues ?? []).map((league) => ({ leagueId: league.league_id, leagueName: league.league_name }));
+    // The league last used, else the first saved one, skipping imported leagues the screen cannot open for.
+    const target = firstLeagueFor(route, [last, ...saved]);
     if (target) navigation.navigate(route, target);
-    else promptNoLeague(route === 'Games' ? 'Games' : 'The leaderboard');
+    else promptNoLeague(route === 'Games' ? 'Games' : 'The leaderboard', saved.length > 0 || Boolean(last));
   };
 
   const rows: Row[] = [
