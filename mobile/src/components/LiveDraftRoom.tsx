@@ -13,7 +13,7 @@ import { adpContext } from '../lib/adpPresentation';
 import AppText from './AppText';
 import { AdpDetailLine, AdpFaceSignals } from './AdpSignals';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
-import { adpSignals, mySlotLabel, teamValueLine } from '../lib/dataSurface';
+import { adpSignals, liveDraftFacts, teamValueLine } from '../lib/dataSurface';
 import CompactModule from './CompactModule';
 import CompactPlayerCard from './CompactPlayerCard';
 import { SegmentedControl } from './kit';
@@ -394,25 +394,9 @@ function DraftBoard({
   refreshing: boolean;
   refreshFailed: boolean;
 }) {
-  const chips = [
-    state.status,
-    `${state.picks_made} picks logged`,
-    `${state.rounds} rounds`,
-    `${state.teams} teams`,
-    state.league_settings.scoring_format,
-    state.league_settings.qb_format,
-    state.league_settings.league_format,
-    state.score_label,
-    mySlotLabel(state.my_slot),
-  ].filter(Boolean);
-
   return (
     <View style={styles.board}>
-      <View style={styles.chipRow}>
-        {chips.map((chip, index) => (
-          <ToneBadge key={index} label={String(chip)} color={colors.textSecondary} size="xs" />
-        ))}
-      </View>
+      <AppText style={[styles.note, { color: colors.textSecondary }]}>{liveDraftFacts(state)}</AppText>
 
       {state.pick_data_stale ? (
         <AppText style={[styles.note, { color: colors.premium }]}>

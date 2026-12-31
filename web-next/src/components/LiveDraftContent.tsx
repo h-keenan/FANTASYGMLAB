@@ -11,7 +11,7 @@ import { DeskColumns } from "@/components/ui/DeskColumns";
 import { AdpDetailLine, AdpFaceSignals } from "@/components/ui/AdpSignals";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { Collapse } from "@/components/ui/Presence";
-import { adpSignals, mySlotLabel, teamValueLine } from "@/lib/dataSurface";
+import { adpSignals, liveDraftFacts, teamValueLine } from "@/lib/dataSurface";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -551,31 +551,9 @@ export function LiveDraftContent({
             <SkeletonList label="the live draft board" count={6} />
           ) : (
             <>
-              <div className="flex flex-wrap gap-2">
-                {[
-                  state.status,
-                  `${state.picks_made} picks logged`,
-                  `${state.rounds} rounds`,
-                  `${state.teams} teams`,
-                  state.league_settings.scoring_format,
-                  state.league_settings.qb_format,
-                  state.league_settings.league_format,
-                  state.score_label,
-                  mySlotLabel(state.my_slot),
-                ].filter((chip): chip is string => Boolean(chip)).map((chip, index) => (
-                  <span
-                    key={index}
-                    className="px-2 py-1 text-xs font-bold "
-                    style={{
-                      background: "var(--color-surface-muted)",
-                      color: "var(--color-text-secondary)",
-                      letterSpacing: "0.03em",
-                    }}
-                  >
-                    {chip}
-                  </span>
-                ))}
-              </div>
+              <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="live-draft-facts">
+                {liveDraftFacts(state)}
+              </p>
 
               {state.pick_data_stale ? (
                 <p className="text-xs" style={{ color: "var(--color-warning)" }}>
