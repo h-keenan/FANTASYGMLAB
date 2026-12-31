@@ -79,7 +79,7 @@ function Visual({ visual, styles, colors }: { visual: FeatureVisual; styles: Ret
             </View>
           ))}
         </View>
-        <View style={styles.verdict}><AppText style={[styles.vLabel, { color: colors.success, textAlign: 'center' }]}>{visual.verdict}</AppText></View>
+        <View style={styles.callout}><AppText style={[styles.vLabel, { color: colors.success, textAlign: 'center' }]}>{visual.callout}</AppText></View>
       </View>
     );
   }
@@ -225,7 +225,7 @@ export function SimInviteSignedOut({ code, onAccount }: { code: string; onAccoun
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     section: { gap: spacing.md },
-    eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase', color: colors.accent },
+    eyebrow: { fontSize: FS.caption, fontWeight: '800', color: colors.accent },
     h1: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, flexShrink: 1 },
     h1b: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary, flexShrink: 1 },
     h2: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
@@ -244,7 +244,7 @@ function createStyles(colors: ThemeColors) {
     vRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
     vLabel: { flex: 1, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     vNote: { fontSize: FS.caption, fontWeight: '600', color: colors.textTertiary },
-    verdict: { borderRadius: radii.md, borderWidth: 1, borderColor: colors.success, paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
+    callout: { borderRadius: radii.md, borderWidth: 1, borderColor: colors.success, paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
     scoreRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.sm },
     points: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     bar: { height: spacing.sm, borderRadius: radii.pill, backgroundColor: colors.hairline, overflow: 'hidden' },

@@ -164,7 +164,7 @@ export interface FeatureRow {
 
 export type FeatureVisual =
   | { kind: "rows"; rows: FeatureRow[] }
-  | { kind: "trade"; give: { pos: string; label: string }; get: { pos: string; label: string }; verdict: string }
+  | { kind: "trade"; give: { pos: string; label: string }; get: { pos: string; label: string }; callout: string }
   | { kind: "score"; you: { label: string; points: string }; them: { label: string; points: string }; middle: string; chance: number; chanceText: string };
 
 export interface InviteFeature {
@@ -192,7 +192,7 @@ export const INVITE_FEATURES: readonly InviteFeature[] = [
     key: "trade",
     title: "Check a trade first",
     body: "See who wins it and what it does for your team before you send it.",
-    visual: { kind: "trade", give: { pos: "RB", label: "You give" }, get: { pos: "WR", label: "You get" }, verdict: "Good for you: fills your WR need" },
+    visual: { kind: "trade", give: { pos: "RB", label: "You give" }, get: { pos: "WR", label: "You get" }, callout: "Good for you: fills your WR need" },
   },
   {
     key: "season",

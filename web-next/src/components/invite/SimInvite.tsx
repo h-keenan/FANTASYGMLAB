@@ -141,7 +141,7 @@ export function SimInviteSignedOut({ code }: { code: string }) {
   const card = showCard ? (
     <Surface variant="primary" padding="lg" className="flex flex-col gap-4" testId="invite-card">
       <div className="flex flex-col gap-1">
-        <span className="text-xs font-extrabold uppercase tracking-widest" style={{ color: "var(--color-accent)" }}>{INVITE_COPY.eyebrow}</span>
+        <span className="text-sm font-extrabold" style={{ color: "var(--color-accent)" }}>{INVITE_COPY.eyebrow}</span>
         <h1 className="break-words text-3xl font-extrabold" data-testid="invite-title">{inviteLeagueName(invite)}</h1>
         <p className="break-words text-base" style={muted}>{inviteHostLine(invite)}</p>
       </div>

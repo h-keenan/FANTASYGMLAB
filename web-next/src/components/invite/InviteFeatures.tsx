@@ -34,7 +34,7 @@ function Visual({ visual }: { visual: FeatureVisual }) {
           ))}
         </div>
         <div className="rounded-xl px-3 py-2 text-center text-sm font-semibold" style={{ color: "var(--color-success)", border: "1px solid color-mix(in srgb, var(--color-success) 45%, transparent)", background: "color-mix(in srgb, var(--color-success) 12%, transparent)" }}>
-          {visual.verdict}
+          {visual.callout}
         </div>
       </div>
     );
