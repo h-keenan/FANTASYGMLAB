@@ -45,6 +45,7 @@ export const ALLOWED = {
   "mobile/src/components/StartHereCard.tsx": "keyed: fd:start-here:v1:<user>",
   "web-next/src/lib/onboardingProgress.ts": "keyed: fgl:onboarding:<step>:<user>",
   "web-next/src/app/leagues/page.tsx": "keyed: portfolio snapshot fd:portfolio:v1:<user>:<lens>, purged on sign-out",
+  "web-next/src/components/PlaceSwitcher.tsx": "keyed: only READS the Your leagues snapshot fd:portfolio:v1:<user>:<lens> (written and purged by app/leagues/page.tsx and sign-out) to show record and place in the switcher rows; it writes nothing",
   "mobile/src/lib/alertReads.ts": "keyed: AsyncStorage binding of the pending alert reads (scope = user:league inside the store)",
   "mobile/src/lib/effectsPrefs.ts": "device: AsyncStorage binding of the effects preferences",
   "mobile/src/lib/analytics.ts": "device: AsyncStorage binding of the anonymous analytics ids and queue",

@@ -95,6 +95,11 @@ export const IDENTICAL = [
   "headerContext.model.ts",
   "headerPlace.ts",
   "placeSwitcher.ts",
+  "deskTypes.ts", // the Desk wire shapes (moves, live games, game key players): the website reads the same endpoints as the app
+  "deskStore.ts", // the Desk store (check-off queue, 404 means missing); the website's Moves page runs on it
+  "deskView.ts", // the Desk view model (games, moves, where a move opens)
+  "gameKeyPlayers.ts", // the game page's Key players plan
+  "leaguesGlance.ts", // types and wording of the leagues glance (deskView uses its ordinal)
   "simSignals.ts",
   "friendsCountStore.ts",
   "leagueCrest.ts",
