@@ -26,6 +26,7 @@ import { requestSimPlayerSearchFocus } from '../lib/simSearchFocus';
 import { barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { simHubPresets } from '../lib/simHubPresets';
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from '../lib/simQueuedClaims';
+import { SOLO_CAPS } from '../lib/simSource';
 import SimActionBar from '../components/SimActionBar';
 import { SimGameHeader, SimStatusChips } from '../components/SimGameHeader';
 import { SimNotificationBell, useSimNotifications } from '../components/SimNotificationBell';
@@ -559,6 +560,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
         ? {
             gameId: game.id,
             game,
+            caps: SOLO_CAPS,
             preview,
             call,
             setGame,

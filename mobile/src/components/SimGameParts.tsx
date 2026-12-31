@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import type { SimCaps } from '../lib/simSource';
 import { PickOpenContext, PlayerOpenContext, TapScopeContext, type PickTapRef } from './PlayerOpenContext';
 import PressableScale from './PressableScale';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -73,6 +74,8 @@ export const SIM_PLAYER_ROW_HEIGHT = 76;
 export interface SimCtx {
   gameId: string;
   game: SimGame;
+  /** What this game can do (a shared league cannot advance, undo or skip); a solo game can do everything. */
+  caps: SimCaps;
   preview: SimGamePreview | null;
   call: <T extends SimGameEnvelope>(fn: () => Promise<T>) => Promise<T | null>;
   setGame: (game: SimGame) => void;

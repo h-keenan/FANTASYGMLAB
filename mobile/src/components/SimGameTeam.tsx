@@ -1,4 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { SimBidField } from './SimBidField';
+import { bidFrom } from '../lib/simFriendWaivers';
+import { simClaimQueuedLine, simClaimsNote, simClaimsShort } from '../lib/simSource';
 import { createConfirmedValue, createLatestGate } from '../lib/latestRequest';
 import { StyleSheet, View } from 'react-native';
 
@@ -284,12 +287,14 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
         defaultOpen
         action={<Button label={saving ? 'Setting...' : 'Auto-set'} variant="secondary" size="sm" loading={saving} disabled={saving || lineup.locked} onPress={auto} accessibilityLabel="Auto-set best lineup" />}
       >
+        {ctx.caps.can_auto_manage ? (
         <ListRow
           title="Auto-manage my lineup"
           subtitle={simAutoManageNote(Boolean(lineup.auto_manage), Boolean(lineup.lineup_edited))}
           trailing={<Toggle value={Boolean(lineup.auto_manage)} onValueChange={(next) => void toggleAutoManage(next)} disabled={lineup.locked} label="Auto-manage my lineup" />}
           testID="sim-auto-manage"
         />
+        ) : null}
         {slots.map((slot, index) => (
           <LineupRow key={`${slot.slot}-${index}`} week={game.week} slotLabel={labels[index]} slot={slot.slot} player={slot.player} locked={lineup.locked} onOpen={ctx.openPlayer} onPick={() => setPickSlot(index)} handleFor={handleFor} />
         ))}
@@ -432,7 +437,13 @@ export function ClaimSheet({
   const [busy, setBusy] = useState(false);
   const mustDrop = simNeedsDrop(roster.length, game.settings.roster_limit);
   const eligibleSlots = Array.from(new Set(game.settings.slots)).filter((s) => simSlotAccepts(s, player.pos));
-  const payload = simClaimPayload({ add: player, drop: roster.find((p) => p.id === dropId) ?? null, startSlot: (slot || null) as SimSlot | null });
+  const [bidText, setBidText] = useState('0');
+  const bidding = ctx.caps.waiver_kind === 'bidding';
+  const bidMax = Math.max(0, ctx.caps.budget_left ?? 0);
+  const bid = bidFrom(bidText, bidMax).value;
+  const bidOk = !bidding || bid !== null;
+  const base = simClaimPayload({ add: player, drop: roster.find((p) => p.id === dropId) ?? null, startSlot: (slot || null) as SimSlot | null });
+  const payload = base && bidding && bid !== null ? { ...base, bid } : base;
 
   async function submit() {
     if (!payload) return;
@@ -442,7 +453,7 @@ export function ClaimSheet({
     const body = await ctx.call(() => api.claimSimWaiver(ctx.gameId, payload));
     setBusy(false);
     if (body) {
-      ctx.notify(`Claim queued for ${player.name}. It resolves when you advance the week.`, 'success');
+      ctx.notify(simClaimQueuedLine(ctx.caps, player.name), 'success');
       onClaimed(body.claims ?? []);
       void ctx.reloadGame();
       onClose();
@@ -454,7 +465,7 @@ export function ClaimSheet({
   return (
     <SimSheet title={`Claim ${player.name}`} onClose={onClose}>
       <SimPlayerChip player={player} size={40} nonInteractive="Header of the claim sheet for this same player" />
-      <AppText style={common.muted}>Claims resolve when you advance, before games are scored, worst record first. A claimed player can start that same week. Another team may get him first.</AppText>
+      <AppText style={common.muted}>{simClaimsNote(ctx.caps)}</AppText>
       <View style={common.stack}>
         <AppText style={common.bodyStrong}>{mustDrop ? 'Drop (your roster is full)' : 'Drop (optional)'}</AppText>
         {!mustDrop ? (
@@ -488,7 +499,8 @@ export function ClaimSheet({
             />
           </View>
         ) : null}
-        <Button label="Queue claim" loading={busy} disabled={mustDrop && !dropId} onPress={submit} />
+        {bidding ? <SimBidField value={bidText} max={bidMax} onChange={setBidText} /> : null}
+        <Button label="Queue claim" loading={busy} disabled={(mustDrop && !dropId) || !bidOk} onPress={submit} />
       </View>
     </SimSheet>
   );
@@ -564,7 +576,7 @@ export function SimPlayersTab({
       />
       {mode === 'waivers' && claims.length > 0 ? (
         <View style={common.stack}>
-          <SimSectionTitle glyph="waiver" title="Queued claims" caption="Resolve at Advance, worst record first." />
+          <SimSectionTitle glyph="waiver" title="Queued claims" caption={simClaimsShort(ctx.caps)} />
           {claims.map((claim) => (
             <AccentCard key={claim.id} accent={colors.success} compact>
               <View style={common.rowBetween}>
