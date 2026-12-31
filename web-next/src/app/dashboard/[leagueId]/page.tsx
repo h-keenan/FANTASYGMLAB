@@ -140,7 +140,9 @@ function DashboardPageBody() {
     let settingsTimer: ReturnType<typeof setTimeout> | undefined;
     const settingsRead = new Promise<SettingsCheck | null>((resolve) => {
       settingsTimer = setTimeout(() => resolve(null), SETTINGS_WAIT_MS);
-      api.getLeagueSettingsCheck(leagueId).then(resolve, () => resolve(null));
+      Promise.resolve()
+        .then(() => api.getLeagueSettingsCheck(leagueId))
+        .then(resolve, () => resolve(null));
     });
     void settingsRead.then((check) => {
       clearTimeout(settingsTimer);
