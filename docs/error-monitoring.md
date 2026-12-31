@@ -15,7 +15,9 @@ stack traces are minified). To enable later: add the `@sentry/react-native` conf
 
 ## Mobile resilience
 - Root `AppErrorBoundary` (`mobile/src/components/AppErrorBoundary.tsx`): friendly recovery screen, "Try again" remounts the tree.
-- Minimum-version gate: `GET /v1/app-config` (public) returns `min_app_version.{ios,android}` and `store_urls`.
-  Set `MIN_APP_VERSION_IOS` / `MIN_APP_VERSION_ANDROID` (e.g. `1.2.0`) in the API env to force an update;
+- Minimum-build gate: `GET /v1/app-config` (public) returns `min_build.{ios,android}` and `store_urls`. The app compares its
+  BUILD NUMBER (iOS build / Android version code), not the 1.0.0 version, which is the same for many builds.
+  Set `MIN_BUILD_IOS` / `MIN_BUILD_ANDROID` (a whole number, e.g. `75`) in the API env to force an update;
+  `min_app_version` (`MIN_APP_VERSION_*`) is still sent for old installed builds and current builds ignore it, so leave it unset;
   set `APP_STORE_URL_IOS` once the iOS app is live (Android defaults to the Play listing). Unset = no gate;
   network failure = app runs (fail open). The gate only works for builds that include this code.

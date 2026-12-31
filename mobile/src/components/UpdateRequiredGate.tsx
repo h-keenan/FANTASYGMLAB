@@ -2,14 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import Constants from 'expo-constants';
 
-import { fetchGate, type GateDecision } from '../lib/appVersionGate';
+import { currentBuildNumber, fetchGate, type GateDecision } from '../lib/appVersionGate';
 import { env } from '../lib/env';
 import StandaloneNoticeScreen from './StandaloneNoticeScreen';
 
 /**
- * Checks the server-provided minimum app version once on launch. Renders the
+ * Checks the server-provided minimum build number once on launch. Renders the
  * app immediately (fail open) and swaps to a blocking "Update required"
- * screen only if the server says this build is below the floor.
+ * screen only if the server says this build is below the floor (the build number, not the 1.0.0 version).
  */
 export default function UpdateRequiredGate({ children }: { children: React.ReactNode }) {
   const [gate, setGate] = useState<GateDecision>({ updateRequired: false, storeUrl: '' });
@@ -19,7 +19,12 @@ export default function UpdateRequiredGate({ children }: { children: React.React
     void fetchGate({
       apiBaseUrl: env.apiBaseUrl,
       platform: Platform.OS,
-      currentVersion: Constants.expoConfig?.version ?? '',
+      currentBuild: currentBuildNumber({
+        platform: Platform.OS,
+        nativeBuild: Constants.nativeBuildVersion,
+        iosBuildNumber: Constants.expoConfig?.ios?.buildNumber,
+        androidVersionCode: Constants.expoConfig?.android?.versionCode,
+      }),
     }).then((decision) => {
       if (!cancelled) setGate(decision);
     });
