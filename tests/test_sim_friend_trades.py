@@ -427,7 +427,9 @@ def test_every_trade_command_gives_a_returning_person_their_team_back(how):
     tick(env, lid)
     assert seat_of(env, lid, who)["missed"] == 0
     if how == "offer":  # and the AI GM left the offered player alone
-        assert holder(env, lid, trade_rows(env, lid)[0]["give"][0]) == tid_of(env, lid, "ann")
+        # by id: an AI team may have made an offer of its own, and that row can come first
+        mine = next(r for r in trade_rows(env, lid) if r["id"] == waiting["trade_id"])
+        assert holder(env, lid, mine["give"][0]) == tid_of(env, lid, "ann")
 
 
 def test_a_repeated_offer_and_an_answer_in_the_cutoff_write_nothing_to_the_log():
