@@ -1037,6 +1037,16 @@ season (no previous season, no rookies) and gets the same single-season badges. 
 Known limit: the open season's user trades / claims come from the incremental cache (exact after one cold fold); a fresh
 process without the cache reads the log once.
 
+### `GET /v1/sim/lobbies/preview/{code}` (signed out: the invite card)
+
+No sign-in, no writes. The page behind a shared link (`/join/CODE`, `fantasygmlab://join/CODE`) reads it before the person has an account. A plain 404 when the simulator is off, like every `/v1/sim/*` route.
+Answer: `{"ok": true, "reason": "", "invite": {status, league_name, host_team, teams, seats_filled, seats: [{team_name}], starts_text, week_hours, week_text, season_text}}`.
+`status` is `open`, `full` or `started`. Only team names are shown (never an email, user id or real name); a name under review, or one that fails the name filter, is `null`
+(the league name too). An unknown code, a code that cannot be one, and a lobby whose host seat is gone ("closed") all answer `{"ok": false, "reason": "lobby_not_found", "invite": {"status": "not_found"}}`, alike
+on purpose. Storage down: `sim_storage_unavailable`. Reads: the lobby, its seats and the two lists of hidden names (four, none when report storage is missing).
+Rate limit (`services/mobile_api_service.py`, scope `invite`): 20 per minute per address (`RATE_LIMIT_INVITE_MAX`, `RATE_LIMIT_INVITE_WINDOW_SECONDS`), keyed on the address alone so a made-up Authorization header buys nothing; over it is a 429 with `Retry-After`.
+Clients: `web-next/src/lib/simInvite.ts` and `mobile/src/lib/simInvite.ts` (byte-identical twins) hold the words for every state.
+
 ## Friend leagues on the shared engine (`SIM_FRIEND_SHARED_ENABLED`, off by default)
 
 Off: every `/v1/sim/lobbies*` route behaves exactly as before (starting gives each member their own save) and no settings are shown.

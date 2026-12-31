@@ -19,6 +19,7 @@ import type { DailyBoardResponse, DailyTodayResponse, DailyWhich } from "./simDa
 import type { ChatBlocksResponse, ChatEnvelope, ChatReadResponse, ChatSendResponse, ChatTermsResponse } from "./simChat";
 import type { GauntletEnterResponse, GauntletLeaveResponse, GauntletNightResponse, GauntletResultsResponse, GauntletStateResponse } from "./simGauntlet";
 import { previewAnswer } from "@/lib/friendLeagues";
+import { invitePreviewAnswer, type SimInvitePreview } from "@/lib/simInvite";
 import type { AgeCheckEnvelope, FriendCreateBody, FriendEnvelope, FriendOptions, FriendPreview, FriendReportBody, LearnProgressEnvelope } from "@/lib/friendLeagues";
 import { env } from "./env";
 import { recordServerOutcome } from "./serverReachability";
@@ -5726,6 +5727,19 @@ export const api = {
     try {
       const response = await fetch(`${env.apiBaseUrl}/v1/sim/friend-leagues/preview/${encodeURIComponent(code)}`, { signal: controller.signal });
       return previewAnswer(response.status, await response.json().catch(() => null));
+    } catch {
+      return { ok: false, reason: "network" };
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  },
+  // The signed-out invite card of a Fantasy Sim league (lib/simInvite.ts): no sign-in, the server limits it per address. Never throws.
+  previewSimInvite: async (code: string): Promise<SimInvitePreview> => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), PUBLIC_READ_TIMEOUT_MS);
+    try {
+      const response = await fetch(`${env.apiBaseUrl}/v1/sim/lobbies/preview/${encodeURIComponent(code)}`, { signal: controller.signal });
+      return invitePreviewAnswer(response.status, await response.json().catch(() => null));
     } catch {
       return { ok: false, reason: "network" };
     } finally {

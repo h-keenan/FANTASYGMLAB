@@ -211,3 +211,116 @@ def test_public_list_still_shows_a_started_public_league_the_caller_is_in():
         row["started_at"] = "2024-01-02T00:00:00+00:00"
     assert [lob["code"] for lob in client.get("/v1/sim/lobbies", headers=hdr("friend")).json()["lobbies"]] == [code]
     assert client.get("/v1/sim/lobbies", headers=hdr("fan")).json()["lobbies"] == []
+
+
+# ------------------------------------------------------------------ the signed-out invite card (GET /lobbies/preview/{code})
+
+
+def _invite(client, code):
+    return client.get(f"/v1/sim/lobbies/preview/{code}")  # no Authorization header: this is the signed-out read
+
+
+def test_invite_card_reads_without_sign_in_and_shows_only_the_public_facts():
+    client, _, _ = make_app()
+    code = make(client, teams=10, name="Sunday Crew", team_name="Harbor Foxes").json()["lobby"]["code"]
+    client.post(f"/v1/sim/lobbies/{code}/join", json={"team_name": "Pine Wolves"}, headers=hdr("u2"))
+    res = _invite(client, code.lower())
+    assert res.status_code == 200
+    body = res.json()
+    assert body["ok"] and body["reason"] == ""
+    assert body["invite"] == {
+        "status": "open", "league_name": "Sunday Crew", "host_team": "Harbor Foxes", "teams": 10, "seats_filled": 2,
+        "seats": [{"team_name": "Harbor Foxes"}, {"team_name": "Pine Wolves"}],
+        "starts_text": "Starts when the commissioner starts it", "week_hours": 48, "week_text": "A new week every 2 days",
+        "season_text": "Full season with playoffs",
+    }
+
+
+def test_invite_card_carries_nothing_private():
+    client, backend, _ = make_app()
+    code = make(client).json()["lobby"]["code"]
+    client.post(f"/v1/sim/lobbies/{code}/join", json={"team_name": "Joiner"}, headers=hdr("u2"))
+    backend.tables[lobby.MEMBERS][0].update(email="host@example.com", real_name="Pat Smith")
+    text = _invite(client, code).text
+    for secret in ("pro", "u2", "host@example.com", "Pat Smith", "user_id", "host_user_id", "email", "game_id", "settings", "visibility"):
+        # "pro" and "u2" are the user ids the test app uses; the names above are team names, so they never match
+        if secret in ("pro", "u2"):
+            assert f'"{secret}"' not in text
+        else:
+            assert secret not in text
+    assert set(_invite(client, code).json()["invite"]) == {
+        "status", "league_name", "host_team", "teams", "seats_filled", "seats", "starts_text", "week_hours", "week_text", "season_text"}
+
+
+def test_invite_card_statuses_open_full_started_and_not_found():
+    client, backend, _ = make_app()
+    code = make(client, teams=8).json()["lobby"]["code"]
+    assert _invite(client, code).json()["invite"]["status"] == "open"
+    for i in range(7):
+        client.post(f"/v1/sim/lobbies/{code}/join", json={"team_name": f"T{i}"}, headers=hdr(f"m{i}"))
+    full = _invite(client, code).json()
+    assert full["ok"] and full["invite"]["status"] == "full" and full["invite"]["seats_filled"] == 8
+    backend.tables[lobby.LOBBIES][0]["started_at"] = "2026-01-01T00:00:00+00:00"
+    started = _invite(client, code).json()
+    assert started["ok"] and started["invite"]["status"] == "started" and started["invite"]["starts_text"] == "Already started"
+    unknown = _invite(client, "ZZZZZZ").json()
+    assert unknown == {"ok": False, "reason": "lobby_not_found", "invite": {"status": "not_found"}}
+    assert _invite(client, "x").json() == unknown  # a code that cannot even be one answers the same
+
+
+def test_a_closed_lobby_answers_exactly_like_a_code_that_does_not_exist():
+    client, backend, _ = make_app()
+    code = make(client).json()["lobby"]["code"]
+    backend.tables[lobby.MEMBERS].clear()  # the host seat is gone: it can never start
+    assert _invite(client, code).json() == _invite(client, "ZZZZZZ").json()
+
+
+def test_invite_card_hides_names_under_review_and_names_that_fail_the_filter():
+    from modules.sim.league_store import InMemoryLeagueBackend, MEMBERS as LEAGUE_MEMBERS
+
+    leagues = InMemoryLeagueBackend()
+    lobbies = lobby.InMemoryLobbyBackend()
+    app = FastAPI()
+    sim_api.mount(
+        app,
+        sim_api.SimApiDeps(
+            require_user=lambda: {"id": "x"}, is_pro=lambda u: True, sleeper_username=lambda u: "", backend_for=lambda u: InMemoryBackend(),
+            lobby_backend=lambda: lobbies, league_backend=lambda: leagues),
+        environ={"SIM_ENABLED": "1"},
+    )
+    client = TestClient(app)
+    host = lobbies.tables.setdefault(lobby.LOBBIES, [])
+    store = lobby.LobbyStore(lobbies)
+    row = store.create("host1", name="Sunday Crew", visibility="invite", week_hours=48, teams=8, team_name="Harbor Foxes")
+    store.add_member(row["id"], "u2", "Under Review")
+    store.add_member(row["id"], "u3", "Pine Wolves")
+    leagues.tables.setdefault(LEAGUE_MEMBERS, []).append({"league_id": "L", "user_id": "u2", "team_name": "Under Review", "name_review": "hidden"})
+    assert host  # the lobby is stored
+    seats = _invite(client, row["code"]).json()["invite"]["seats"]
+    assert [s["team_name"] for s in seats] == ["Harbor Foxes", None, "Pine Wolves"]
+
+
+def test_invite_card_makes_a_few_reads_and_no_writes():
+    client, backend, _ = make_app()
+    code = make(client).json()["lobby"]["code"]
+    before = {t: [dict(r) for r in rows] for t, rows in backend.tables.items()}
+    calls: list[str] = []
+    original = backend.select
+    backend.select = lambda table, **kw: (calls.append(table), original(table, **kw))[1]
+    backend.insert = backend.update = backend.delete = lambda *a, **k: (_ for _ in ()).throw(AssertionError("a write"))
+    assert _invite(client, code).status_code == 200
+    assert len(calls) <= 2
+    assert backend.tables == before
+
+
+def test_invite_card_is_a_plain_404_when_the_simulator_is_off():
+    app = FastAPI()
+    sim_api.mount(app, sim_api.SimApiDeps(require_user=lambda: {}, is_pro=lambda u: False, sleeper_username=lambda u: "",
+                                          backend_for=lambda u: InMemoryBackend()), environ={})
+    assert TestClient(app).get("/v1/sim/lobbies/preview/ABCDEF").status_code == 404
+
+
+def test_invite_card_when_storage_is_down_says_so_instead_of_not_found():
+    client, _, _ = make_app(lobby_backend=lobby.InMemoryLobbyBackend(fail=True))
+    body = _invite(client, "ABCDEF").json()
+    assert body["ok"] is False and body["reason"] == "sim_storage_unavailable"

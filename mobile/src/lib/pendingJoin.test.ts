@@ -10,3 +10,11 @@ test('a pending join is taken once and holds only the code and team name', () =>
   assert.deepEqual(takePendingJoin(), { code: 'K7M2QX', teamName: 'Waffle Kings' });
   assert.equal(takePendingJoin(), null);
 });
+
+test('the lobby ask is carried only when it was made, and is gone once taken', () => {
+  setPendingJoin({ code: 'ABC234', teamName: '', lobby: true });
+  assert.equal(takePendingJoin()?.lobby, true);
+  setPendingJoin({ code: 'ABC234', teamName: '' });
+  assert.equal(takePendingJoin()?.lobby, undefined);
+  assert.equal(peekPendingJoin(), null);
+});

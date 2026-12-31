@@ -7,7 +7,8 @@ const src = (path: string) => readFileSync(fileURLToPath(new URL(path, import.me
 
 test('an ordinary league invite opened signed out offers sign-in and comes back; it never opens a page the signed-out app does not have', () => {
   const invite = src('../components/friends/FriendInvite.tsx');
-  assert.match(invite, /else if \(session\) \{\s*takePendingJoin\(\);[^\n]*\n\s*onNotFriend\(\);\s*\} else setLobbyNeedsSignIn\(true\);/);
-  assert.match(invite, /setPendingJoin\(\{ code, teamName: '' \}\);\s*onSignIn\?\.\(\);/);
+  // Signed in: the pending ask is taken once and only a lobby ask joins; any other arrival just opens the lobby. Signed out: the invite screen.
+  assert.match(invite, /else if \(session\) \{[^}]*const pending = takePendingJoin\(\);\s*if \(pending && pending\.code === code && pending\.lobby\) void joinLobbyOnce\(\);\s*else onNotFriend\(\);\s*\} else setLobbyNeedsSignIn\(true\);/);
+  assert.match(invite, /setPendingJoin\(\{ code, teamName: '', \.\.\.\(asked \? \{ lobby: true \} : \{\}\) \}\);\s*onSignIn\?\.\(\);/);
   assert.match(src('../screens/FriendInviteScreen.tsx'), /onSignIn=/);
 });

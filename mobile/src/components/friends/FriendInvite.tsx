@@ -6,7 +6,6 @@ import Button from '../Button';
 import EmptyState from '../EmptyState';
 import Input from '../Input';
 import LeagueCrest from '../LeagueCrest';
-import { SkeletonCard } from '../Skeleton';
 import { Surface } from '../kit';
 import { useAuth } from '../../context/AuthContext';
 import { useThemeMode } from '../../context/ThemeModeContext';
@@ -25,6 +24,8 @@ import {
   type FriendPreview,
 } from '../../lib/friendLeagues';
 import { takePendingJoin, setPendingJoin } from '../../lib/pendingJoin';
+import { SimInviteSignedOut, InviteSkeleton } from '../SimInvite';
+import { INVITE_COPY, inviteTeamName } from '../../lib/simInvite';
 import { BirthdayCheck, FriendScroll, NoteRow, PracticeNote, failureText, useFriendStyles } from './FriendParts';
 import Icon from '../Icon';
 import { useRequireUsername } from '../../context/UsernameGateContext';
@@ -59,15 +60,36 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
       if (cancelled) return;
       if (!notAFriendLeague(p)) setPreview(p);
       else if (session) {
-        takePendingJoin(); // back from signing in for this link: the lobby page takes it from here
-        onNotFriend();
-      } else setLobbyNeedsSignIn(true); // an ordinary Sim league: its page only exists for an account
+        // Back from making an account for this link: join once if they asked to (a plain open joins nobody), then the lobby page takes over.
+        const pending = takePendingJoin();
+        if (pending && pending.code === code && pending.lobby) void joinLobbyOnce();
+        else onNotFriend();
+      } else setLobbyNeedsSignIn(true); // an ordinary Sim league: signed out, the invite screen shows it and asks for an account
     });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one preview per code (and per "Try again")
   }, [code, attempt]);
+
+  // The ask made on the Fantasy Sim invite screen, finished after the account: the username step first when usernames are on, one join
+  // request, then the lobby. A refused or cancelled join ends on a plain screen with the lobby one tap away (the invite is not lost).
+  const [lobbyJoinFailed, setLobbyJoinFailed] = useState(false);
+  const joinLobbyOnce = async () => {
+    try {
+      const gated = await requireUsername(async () => {
+        const me = await api.getMyUsername().catch(() => null);
+        return api.joinSimLobby(code, inviteTeamName(me?.username));
+      }, 'Save and join');
+      if (gated.ran && gated.value && (gated.value.ok || gated.value.reason === 'already_joined')) {
+        onNotFriend();
+        return;
+      }
+    } catch {
+      // falls through to the plain screen below
+    }
+    setLobbyJoinFailed(true);
+  };
 
   // The join request itself (the person has an account by now, and a username when one was asked for).
   const sendJoin = async (name: string, passed: boolean): Promise<boolean> => {
@@ -122,23 +144,27 @@ export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once when session and preview are both ready
   }, [session, preview]);
 
+  if (lobbyJoinFailed) {
+    return (
+      <FriendScroll>
+        <EmptyState icon="people-outline" title={INVITE_COPY.joinFailed} subtitle="Open the league to see why and take your seat from there." actionLabel="Open the league" onPressAction={onNotFriend} />
+      </FriendScroll>
+    );
+  }
   if (lobbyNeedsSignIn) {
     return (
       <FriendScroll>
-        <EmptyState
-          icon="people-outline"
-          title="Sign in to join this league"
-          subtitle="Leagues follow your account. Sign in or make one, and we bring you back to this invite."
-          actionLabel="Sign in"
-          onPressAction={() => {
-            setPendingJoin({ code, teamName: '' });
+        <SimInviteSignedOut
+          code={code}
+          onAccount={(asked) => {
+            setPendingJoin({ code, teamName: '', ...(asked ? { lobby: true } : {}) });
             onSignIn?.();
           }}
         />
       </FriendScroll>
     );
   }
-  if (!preview) return <FriendScroll><SkeletonCard /></FriendScroll>;
+  if (!preview) return <FriendScroll><InviteSkeleton /></FriendScroll>;
   if (!preview.ok) {
     // A dropped connection can be retried right here; the other reasons (no such league, full, closed) cannot change by asking again.
     const retryable = preview.reason === 'network';
