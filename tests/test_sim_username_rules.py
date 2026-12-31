@@ -83,3 +83,53 @@ def test_every_suggestion_word_pair_is_valid_lower_case_and_fits():
 def test_candidates_are_distinct_and_valid():
     got = rules.candidates(12)
     assert len(got) == len(set(got)) == 12 and all(rules.validate(n) == (n, "") for n in got)
+
+
+# Bad words stuck to other words (the team name filter only judges many of them as whole words), also in look-alike spellings.
+GLUED_BAD = [
+    "shithead", "sh1thead", "bigdick", "dickhead", "hitlerfan", "killjews", "kkkfan", "rapelover", "pedobear", "slutty", "cocksucker", "fuk_you",
+    "fvckyou", "phuck", "fuckface", "shitshow", "dumbshit", "shitstain", "dickwad", "dickface", "bigcock", "cockhead", "cockring", "huge_cock",
+    "hitler_youth", "mini_hitler", "kkk_member", "rapeface", "rapebait", "rape_fan", "pedofan", "pedo_van", "slutface", "sluts_r_us", "cuntface",
+    "fukboy", "fvck_off", "phuckyou", "phukyou", "f_vck", "analsex", "analking", "anal_king", "nazifan", "nazi_pig", "pornking", "gasjews",
+    "killalljews", "d1ckhead", "shithe4d", "Sh1tHead", "BigD1ck", "FvckYou", "PhUck", "dumb_shit1", "c0cksucker",
+]
+ORDINARY = [
+    "peacock", "Hancock_H", "hitchcock", "dickens", "Dickson_D", "dickerson", "grape_soda", "draper", "scrape_it", "therapist", "torpedo", "apex_fan",
+    "canal_st", "analyst_al", "shiitake", "Scunthorpe", "Cockney_K", "cocktail_hr", "cockpit_pete", "Dickey_D", "benedick", "drape_king", "trapeze_tom",
+    "grapevine", "serape_sam", "pedometer_p", "Fukuoka_F", "Fukui_K", "Shiitake_S", "Slutsky_S", "Nazir_N", "Nazario", "Hanalei_H", "banal_ben",
+    "analog_al", "Canalside", "Ana_Lopez", "Dana_Lynn", "Danalee", "Roddick_R", "Dickinson_D", "grapes_run", "skyscraper", "therapy_t", "Phuket_P",
+    "Shuttlecock", "Woodcock_W", "Wilcock_W", "cockatoo_c", "cockroach_k", "cocker_dog", "Drapery_D", "Scraper_S", "rapper_rob", "Rapids_Fan",
+    "ripe_pear", "Pedro_P", "Speedo_S", "Titan_Tom", "Kansas_Fan", "classic_ken", "Sussex_S", "Hitch_Hiker", "Hitchens_H",
+    "Cockburn_C", "Analytics_A", "Analysis_A", "Fukuda_F", "Nazim_N", "Mishit_M", "Dickman_D", "pass_rusher", "grape_ape", "paper_plane",
+]
+
+
+@pytest.mark.parametrize("name", GLUED_BAD)
+def test_bad_words_glued_to_other_words_or_spelled_with_look_alikes_are_refused(name):
+    assert rules.validate(name) == ("", "not_allowed"), name
+
+
+@pytest.mark.parametrize("name", ORDINARY)
+def test_ordinary_names_with_a_tricky_part_still_pass(name):
+    assert rules.validate(name) == (name, ""), name
+
+
+def test_the_glued_tables_are_big_enough():
+    assert len(set(GLUED_BAD)) >= 40 and len(set(ORDINARY)) >= 60
+
+
+@pytest.mark.parametrize("name", ["theme", "newsteam", "Theme_Park", "themed", "thehelper", "myhelp", "usnews", "thenfl", "teamwork", "newsroom", "appleseed"])
+def test_an_affix_is_only_taken_off_at_a_joint_or_when_stuck_to_a_long_reserved_word(name):
+    assert rules.validate(name) == (name, ""), name
+
+
+@pytest.mark.parametrize("name", ["xadmin", "theadmin", "adminteam", "the_admin", "TheAdmin", "Admin99", "Real_Support", "myadmin", "official_staff"])
+def test_the_affix_rule_still_catches_dressed_up_reserved_names(name):
+    assert rules.validate(name) == ("", "not_allowed"), name
+
+
+def test_the_team_name_filter_itself_is_not_changed_by_the_username_rules():
+    from modules.sim.names import name_allowed
+
+    for text in ("Dickens United", "Hancock FC", "Peacock Squad"):
+        assert name_allowed(text)

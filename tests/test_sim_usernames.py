@@ -233,38 +233,49 @@ def test_checks_are_limited_per_person_per_minute_and_the_count_is_shared_betwee
     backend, store = fresh()
     other_process = LeagueStore(backend)
     oks = 0
-    for i in range(30):
+    for i in range(80):
         s = store if i % 2 else other_process
         out = un.check(s, "ann", f"name_{i}x", T0)
         oks += 1 if out["ok"] else 0
         if not out["ok"]:
             assert out["reason"] == "rate_limited" and out["available"] is False
-    assert oks == 20
+    assert oks == 60
     assert un.check(store, "ben", "free_name", T0)["ok"]  # somebody else is not held back
     assert un.check(store, "ann", "next_minute", T0 + timedelta(seconds=61))["ok"]
 
 
 def test_the_limit_holds_when_many_requests_arrive_together():
     backend, store = fresh()
-    got = _race(lambda i: un.check(LeagueStore(backend), "ann", f"burst_{i}", T0), 40)
-    assert sum(1 for g in got if g["ok"]) == 20
+    got = _race(lambda i: un.check(LeagueStore(backend), "ann", f"burst_{i}", T0), 90)
+    assert sum(1 for g in got if g["ok"]) == 60
     slots = sorted(r["n"] for r in backend.tables[USERNAME_LIMITS] if r["scope"] == "check")
     assert slots == sorted(set(slots))  # every slot handed out once
 
 
-def test_a_day_has_a_limit_too_and_setting_and_suggesting_count_as_tries():
+def test_a_day_has_a_limit_too(monkeypatch):
+    monkeypatch.setattr(un, "CHECK_LIMITS", (("check", 60, 60), ("check_day", 86400, 100)))
     backend, store = fresh()
-    for minute in range(15):
-        now = T0 + timedelta(minutes=minute)
-        for i in range(20):
-            assert un.check(store, "ann", f"try_{minute}_{i}"[:15], now)["ok"]
-    assert un.check(store, "ann", "one_more", T0 + timedelta(minutes=16))["reason"] == "rate_limited"
+    for minute in range(2):
+        for i in range(60 if minute == 0 else 40):
+            assert un.check(store, "ann", f"try_{minute}_{i}", T0 + timedelta(minutes=minute))["ok"]
+    assert un.check(store, "ann", "one_more", T0 + timedelta(minutes=3))["reason"] == "rate_limited"
+
+
+def test_typing_in_the_popup_can_never_use_up_the_tries_to_save_and_each_action_has_its_own_limit():
     backend, store = fresh()
-    for _ in range(10):
-        un.suggestions(store, "ann", T0)
+    for i in range(60):
+        assert un.check(store, "ann", f"typing_{i}", T0)["ok"]
+    assert un.check(store, "ann", "typing_x", T0)["reason"] == "rate_limited"
+    assert un.suggestions(store, "ann", T0)["ok"]  # asking for ideas has its own count
+    assert pick(store, "ann", "Saved_Fine")["username"] == "Saved_Fine"
+    backend, store = fresh()
+    for _ in range(20):
+        assert un.suggestions(store, "ann", T0)["ok"]
+    assert un.suggestions(store, "ann", T0)["reason"] == "rate_limited" and un.check(store, "ann", "still_free", T0)["ok"]
     for _ in range(10):
         un.set_username(store, "ann", "ab", T0)
-    assert un.suggestions(store, "ann", T0)["reason"] == "rate_limited"
+    assert un.set_username(store, "ann", "Saved_Late", T0)["reason"] == "rate_limited"
+    assert un.check(store, "ann", "check_ok", T0)["ok"] and un.set_username(store, "ann", "Saved_Late", T0 + timedelta(seconds=61))["ok"]
 
 
 def test_reports_are_limited_too():

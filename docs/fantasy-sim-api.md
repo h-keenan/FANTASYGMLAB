@@ -1412,7 +1412,7 @@ does not start). A hidden name can always be changed. The old name stays reserve
 Only the capitals of the same name can be changed at any time.
 
 Storage: one row per name (`sim_usernames`, primary key the name without capitals), so two people at once means exactly one insert wins; a reserved name is
-claimed with one conditional update. Rate limits (20 tries a minute, 300 a day for check, suggestions and set; 10 reports an hour) are rows with a unique
+claimed with one conditional update. Rate limits, each its own count (check 60 a minute and 1000 a day, suggestions 20 and 200, saving 10 and 100, reports 10 an hour) are rows with a unique
 slot key, so several API processes share one count. Account deletion: `user_id` is `on delete set null` and a trigger turns the row into a 90 day reservation
 with no `user_id`, no `reserved_for`, no capitals and no dates, so it cannot be linked to the person; nobody can take the name at once.
 

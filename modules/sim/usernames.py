@@ -40,7 +40,10 @@ MAX_IDS = 100  # one read covers this many people; the biggest answer (a leaderb
 SUGGESTIONS = 3
 PUBLIC_ID = re.compile(r"[A-Za-z0-9_-]{8,32}")
 # (scope, window in seconds, tries in the window)
-CHECK_LIMITS = (("check", 60, 20), ("check_day", 86400, 300))
+# Checking while typing, asking for ideas and saving each have their own count, so typing in the popup can never use up the tries to save.
+CHECK_LIMITS = (("check", 60, 60), ("check_day", 86400, 1000))
+SUGGEST_LIMITS = (("suggest", 60, 20), ("suggest_day", 86400, 200))
+SAVE_LIMITS = (("save", 60, 10), ("save_day", 86400, 100))
 REPORT_LIMITS = (("report", 3600, 10),)
 
 MESSAGES = {
@@ -271,7 +274,7 @@ def check(store: LeagueStore, user_id: str, raw: object, now: datetime) -> dict[
 
 
 def suggestions(store: LeagueStore, user_id: str, now: datetime) -> dict[str, Any]:
-    if not take_slot(store, user_id, CHECK_LIMITS, now):
+    if not take_slot(store, user_id, SUGGEST_LIMITS, now):
         return say("rate_limited", suggestions=[])
     return say(suggestions=suggest(store, user_id, now))
 
@@ -291,7 +294,7 @@ def _drop_reports(store: LeagueStore, folded: str) -> None:
 def set_username(store: LeagueStore, user_id: str, raw: object, now: datetime) -> dict[str, Any]:
     """Choose the first username, change it, correct it (free within 24 hours of the first choice), or take an old name back."""
 
-    if not take_slot(store, user_id, CHECK_LIMITS, now):
+    if not take_slot(store, user_id, SAVE_LIMITS, now):
         return say("rate_limited")
     name, reason = rules.validate(raw)
     if reason:

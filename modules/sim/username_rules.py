@@ -96,37 +96,79 @@ def _is_reserved_word(word: str) -> bool:
     return word in _RESERVED or _squash(word) in _RESERVED_SQUASHED
 
 
-def _strip_affixes(word: str) -> Iterable[str]:
-    """The word, then the word with known affixes taken off either end one at a time (``the_real_admin`` becomes ``admin``)."""
+def _parts(name: str) -> list[str]:
+    """The pieces of a name at its natural joints: underscores, digits and capital letters (``The_Real2Admin`` is the, real, admin)."""
 
-    seen = {word}
-    todo = [word]
-    while todo:
-        w = todo.pop()
-        yield w
-        for a in _AFFIXES:
-            for cut in ((w[len(a):] if w.startswith(a) else ""), (w[:-len(a)] if w.endswith(a) else "")):
-                if len(cut) >= 2 and cut not in seen:
-                    seen.add(cut)
-                    todo.append(cut)
+    return [p.lower() for p in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", name)]
+
+
+_GLUED_MIN = 5  # an affix stuck straight onto a reserved word is only taken off when that word has at least this many letters ("theme" is fine, "xadmin" is not)
+_STRONG_PARTS = {"admin", "moderator", "support", "official", "staff", "fantasydesk", "commissioner"}
 
 
 def is_reserved(name: str) -> bool:
-    """True for a reserved name or a look-alike or common variant of one."""
+    """True for a reserved name or a look-alike or common variant of one. An affix ("the", "real", "team"...) is taken off only at a joint
+    (underscore, digit or capital letter), or when it is stuck on a reserved word of 5 letters or more, so ordinary words are left alone."""
 
+    parts = _parts(name)
+    kept = [p for p in parts if p not in _AFFIXES]
+    joined = {"".join(parts), "".join(kept)} - {""}
+    for text in (name, *joined):
+        for v in _variants(text):
+            if any(c in v for c in _CONTAINS) or _is_reserved_word(v):
+                return True
     for v in _variants(name):
-        if any(c in v for c in _CONTAINS):
-            return True
-        if any(_is_reserved_word(w) for w in _strip_affixes(v)):
-            return True
-    # words split by underscores or digits: "admin_team", "support2", "the_nfl"
-    parts = [p for p in re.split(r"[_\d]+", name.lower()) if p]
-    if len(parts) > 1:
-        kept = [p for p in parts if _squash(p) not in _AFFIX_SQUASHED and p not in _AFFIXES]
-        if len(kept) <= 1 and kept and any(_is_reserved_word(v) for v in _variants(kept[0])):
-            return True
-        if any(len(p) >= 3 and p in _RESERVED and p in ("admin", "moderator", "support", "official", "staff", "fantasydesk", "commissioner") for p in parts):
-            return True
+        for a in _AFFIXES:
+            for rest in ((v[len(a):] if v.startswith(a) else ""), (v[:-len(a)] if v.endswith(a) else "")):
+                if len(rest) >= _GLUED_MIN and _is_reserved_word(rest):
+                    return True
+    if len(parts) > 1 and any(p in _STRONG_PARTS for p in parts):
+        return True
+    return False
+
+
+# ------------------------------------------------------------------ glued bad words
+# The team name filter judges many words only as whole words (so "dick" is fine inside "dickens"). A username is one short token, so here
+# the same words are also refused when they are glued to others ("bigdick", "shithead"). Read over the look-alike spellings (digits for
+# letters, "ph" for "f", "v" for "u"), with ordinary words that contain a tricky part taken out first. The team name rule is not touched.
+
+_GLUED = (
+    "shit", "dick", "cock", "hitler", "kkk", "rape", "pedo", "slut", "fuck", "fuk", "fvck", "fck", "phuk", "cunt", "porn", "nazi",
+    "alljew", "killjew", "gasjew", "hatejew", "jewkill", "kikes", "faggot", "nigg", "whore", "bitch", "twat", "wank", "dildo", "blowjob", "jizz",
+)
+_GLUED_ENDS = ("anal",)  # at the start or the end of a piece only: "danalee" is a name, "canal" and "analyst" are words
+# Ordinary words and names that contain one of the above. Taken out before looking.
+_EXCEPTIONS = (
+    "peacock", "hancock", "hitchcock", "shuttlecock", "woodcock", "babcock", "alcock", "wilcock", "willcocks", "cocktail", "cockpit", "cockatoo",
+    "cockatiel", "cockney", "cockroach", "cockerel", "cockle", "cockburn", "cockcroft", "cocksure", "cockerspaniel", "cocker",
+    "dickens", "dickinson", "dickson", "dickerson", "dickey", "dickie", "dickel", "benedick", "roddick", "haddick", "maddick", "dickman",
+    "grape", "draper", "drape", "scrape", "scraper", "trapeze", "serape", "crape", "skyscraper", "drapery",
+    "therapist", "therapy", "torpedo", "pedometer", "apex", "canal", "banal", "analyst", "analysis", "analog", "analytic", "analyze", "analyse",
+    "shiitake", "shiitakes", "mishit", "slutsky", "scunthorpe", "fukushima", "fukuoka", "fukui", "fukuda", "fukuyama", "fukuzawa", "phuket",
+    "nazir", "nazim", "nazia", "nazario", "nazish", "hanalei", "porne", "pornelle", "cuntz",
+)
+_EXC_RE = re.compile("|".join(sorted(_EXCEPTIONS, key=len, reverse=True)))
+_SPELL = str.maketrans({"0": "o", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b", "$": "s", "@": "a", "!": "i", "|": "i", "v": "u"})
+
+
+def contains_bad(name: str) -> bool:
+    """True when a refused word is inside the name, also glued and also in a look-alike spelling. Ordinary words that contain a part are fine."""
+
+    low = name.lower()
+    pieces = [p for p in re.split(r"_+", low) if p]
+    for glued in {_EXC_RE.sub("|", low.replace("_", ""))} | {_EXC_RE.sub("|", p) for p in pieces}:
+        for ones in ("i", "l"):
+            spell = glued.translate(_SPELL).replace("1", ones).replace("ph", "f")
+            for text in {spell, glued.replace("1", ones).replace("ph", "f"), re.sub(r"\d+", "", glued)}:
+                text = _EXC_RE.sub("|", text)
+                if any(w in text for w in _GLUED):
+                    return True
+    for piece in pieces:
+        for ones in ("i", "l"):
+            text = _EXC_RE.sub("|", piece.translate(_SPELL).replace("1", ones))
+            for tok in re.split(r"\d+|\|", text):
+                if tok and any(tok.startswith(w) or tok.endswith(w) for w in _GLUED_ENDS):
+                    return True
     return False
 
 
@@ -177,7 +219,7 @@ def validate(value: object) -> tuple[str, str]:
     name, reason = check_shape(value)
     if reason:
         return "", reason
-    if is_reserved(name) or not _filter_ok(name):
+    if is_reserved(name) or not _filter_ok(name) or contains_bad(name):
         return "", "not_allowed"
     return name, ""
 
