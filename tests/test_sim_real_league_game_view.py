@@ -289,3 +289,66 @@ def test_the_whole_season_ends_with_a_result_and_a_closed_league():
         assert body["ok"] is True or body["reason"] == "wrong_phase", (path, body.get("reason"))
     assert not get(env, lid, "ann", "/league").get("real_week")
     assert not NO_DASHES.search(json.dumps(result, ensure_ascii=False))
+
+
+# ------------------------------------------------------------------ answers for the page tests (scripts/sim_page_fixtures.py writes them out)
+
+
+def real_answers() -> dict:
+    """What one member's pages read from a real league at three moments (before kickoff, mid week with a game final and some players locked,
+    after the settle) and at the season's end. The caller sets REAL_LEAGUES_ENABLED and the season (the autouse fixture does it for the tests)."""
+    core.clear_caches()
+    out: dict[str, dict] = {}
+    env, _, lid = real_env()
+    cal = week_cal(env, 1)
+
+    def record(moment: str, user: str = "ann", extra: dict | None = None) -> None:
+        answers = {"game": get(env, lid, user, ""), "home": get(env, lid, user, "/home"), "lineup": get(env, lid, user, "/lineup"),
+                   "players": get(env, lid, user, "/players?page_size=12"), "league": get(env, lid, user, "/league"),
+                   "rosters": get(env, lid, user, "/league/rosters"), "recap": get(env, lid, user, "/recap")}
+        mine = tid(env, lid, user)
+        opp = answers["home"].get("matchup", {}).get("opponent", {}).get("team_id") if answers["home"].get("matchup") else None
+        other = opp or next(t["team_id"] for t in answers["league"]["standings"] if t["team_id"] != mine)
+        answers["team"] = get(env, lid, user, f"/teams/{other}")
+        pid = next(p["id"] for p in answers["players"]["items"])
+        answers["player"] = get(env, lid, user, f"/players/{pid}")
+        answers["trades"] = env.client.get(f"/v1/sim/leagues/{lid}/trades", headers=hdr(user)).json()
+        answers.update(extra or {})
+        out[moment] = answers
+
+    env.clock[0] = cal.first_kickoff - timedelta(days=1)
+    record("before")
+    first = min((g for g in env.source.games(SEASON) if int(g["week"]) == 1), key=lambda g: g["kickoff_at"])
+    for g in env.league.tables[NFL_GAMES]:
+        if int(g["week"]) == 1:
+            g["status"] = "final" if g["game_id"] == first["game_id"] else "scheduled"
+    real_data.save_week_stats(env.league, env.source.week_snapshot(SEASON, 1), final=False)
+    env.clock[0] = cal.first_kickoff + timedelta(hours=5)
+    record("mid")
+    for g in env.league.tables[NFL_GAMES]:
+        if int(g["week"]) == 1:
+            g["status"] = "final"
+    settle(env, lid, 1)
+    record("settled")
+    for week in range(2, 18):
+        if env.store.get(lid)["status"] == "complete":
+            break
+        settle(env, lid, week)
+    out["ended"] = {"game": get(env, lid, "ann", ""), "home": get(env, lid, "ann", "/home"), "result": get(env, lid, "ann", "/result"),
+                    "wrapped": get(env, lid, "ann", "/wrapped"), "league": get(env, lid, "ann", "/league"), "recap": get(env, lid, "ann", "/recap")}
+    return out
+
+
+def test_the_real_league_answers_the_page_tests_read_are_what_the_routes_answer_now():
+    import importlib.util
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("sim_page_fixtures", root / "scripts" / "sim_page_fixtures.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    text = script.generate_real()
+    for target in script.REAL_TARGETS:
+        assert target.read_text() == text, f"{target.relative_to(root)} is out of date: run python scripts/sim_page_fixtures.py"
+    assert not NO_DASHES.search(text) and "sleeper" not in text.lower()
+    assert len(text) < 700_000

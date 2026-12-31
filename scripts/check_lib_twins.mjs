@@ -126,6 +126,7 @@ export const IDENTICAL = [
   "simFriendTrades.ts",
   "simFriendTradesFixtures.ts",
   "simServerAnswers.ts",
+  "realServerAnswers.ts",
   "simDaily.ts",
   "simDailyFixtures.ts",
   "simGauntlet.ts",
