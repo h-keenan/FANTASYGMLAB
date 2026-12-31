@@ -582,35 +582,43 @@ class LeagueStore:
 
     def load_state(self, league_id: str, snapshot: GameSnapshot) -> GameState:
         """The latest checkpoint plus the events after it (every event from the start without one). A process keeps the last state it read of
-        each league (league_core._STATES) and then reads only the events written since: the log only ever grows, so that is the same state, and
-        a page costs one small read instead of the whole checkpoint."""
+        each league (league_core._STATES) and then reads only the events written since, so a page costs one small read instead of the whole
+        checkpoint. The last event of the kept state is read along and must still be the same: a log that is shorter or different (a database
+        restored from a backup) is read in full again."""
 
         from modules.sim import league_core  # late: it reads this module
         from modules.sim.game_state import fold
 
         kept = league_core._STATES.get(league_id)
-        cp = None if kept is not None else self.latest_checkpoint(league_id)
+        state = None
         if kept is not None:
-            state = GameState.unpacked(kept[1])
-            from_seq = kept[0]
-        elif cp is not None:
-            state = GameState.from_dict(snapshot, cp["state"])
-            from_seq = int(cp["event_seq"])
-            if state.seq != from_seq:
-                raise SimStoreError("checkpoint is inconsistent")
-        else:
-            state, from_seq = GameState(snapshot), 0
-        events = self.load_events(league_id, from_seq)
-        if events and int(events[0]["seq"]) != from_seq:
+            seq, last, packed = kept
+            events = self.load_events(league_id, seq - 1)
+            if events and events[0] == last:
+                state, events = GameState.unpacked(packed), events[1:]
+        if state is None:
+            kept = None
+            cp = self.latest_checkpoint(league_id)
+            if cp is not None:
+                state = GameState.from_dict(snapshot, cp["state"])
+                seq = int(cp["event_seq"])
+                if state.seq != seq:
+                    raise SimStoreError("checkpoint is inconsistent")
+            else:
+                state, seq = GameState(snapshot), 0
+            events = self.load_events(league_id, max(0, seq - 1))
+            last = events.pop(0) if seq and events and int(events[0]["seq"]) == seq - 1 else None
+        if events and int(events[0]["seq"]) != seq:
             raise SimStoreError("event log has a gap")
         fold(snapshot, events, state)
         if state.real_added:  # players who signed after the pool froze exist in every snapshot of this league, however it was loaded
             from modules.sim.game_state import register_players
 
             register_players(snapshot, state.real_added)
-        if kept is None or events:
+        last = events[-1] if events else last
+        if last is not None and (kept is None or events):
             try:
-                league_core._STATES.put(league_id, (state.seq, state.packed()))
+                league_core._STATES.put(league_id, (state.seq, last, state.packed()))
             except ValueError:  # something marshal cannot carry: this league is simply read in full again next time
                 pass
         return state

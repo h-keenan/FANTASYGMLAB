@@ -113,8 +113,8 @@ class _Lru:
 # a league that is not kept costs a read of about 120 KB and 25 ms of work each time. About half a MB each, so 100 MB when full.
 LEAGUES_IN_MEMORY = 200
 _SNAPSHOTS = _Lru(LEAGUES_IN_MEMORY)
-# league id -> (log length, GameState.packed()): the last state this process read of a league (LeagueStore.load_state), under 100 KB each. Only an
-# accelerator: the events written since are always read, so what somebody else just did is there.
+# league id -> (log length, its last event, GameState.packed()): the last state this process read of a league (LeagueStore.load_state), under
+# 100 KB each. Only an accelerator: the events written since are always read, so what somebody else just did is there.
 _STATES = _Lru(LEAGUES_IN_MEMORY)
 _VIEWERS = _Lru(48)
 
