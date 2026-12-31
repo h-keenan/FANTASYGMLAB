@@ -40,6 +40,7 @@ from modules.sim.game_types import GameSnapshot
 from modules.sim.game_wrapped import build_wrapped
 from modules.sim.league_core import CUTOFF_MINUTES, viewer_snapshot
 from modules.sim.league_store import parse_time
+from modules.sim.league_views import away_info
 
 PRIVATE_EVENTS = recaps.PRIVATE_EVENTS  # what one person queues for the coming week: another person's copy never reaches a view
 
@@ -195,6 +196,9 @@ def capabilities(row: Mapping[str, Any], seen: Seen, now: datetime, *, people_tr
         "people_trades": bool(people_trades), "ai_trades": bool(people_trades), "block": bool(people_trades and snap.settings.block), "chat": dict(chat) if chat else None, "ranked": bool(row.get("ranked")),
         "variant": row.get("variant"), "seat_mode": seat.get("mode"), "paused": bool(row.get("paused_at")),
     }
+    away = away_info(row, state, tid, state.seats.get(tid))  # only a friends league's person who missed a week or is covered by an AI GM; else no key
+    if away is not None:
+        out["away"] = away
     if in_trade is not None:
         out["in_trade"] = sorted(str(p) for p in in_trade if p in seen.raw.holdings(tid))  # his own players only: nobody learns who is in another pair's deal
     if mode == "bidding":

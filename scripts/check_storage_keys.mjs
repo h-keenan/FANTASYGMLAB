@@ -34,6 +34,7 @@ export const ALLOWED = {
   "mobile/src/context/AuthContext.tsx": "auth: auth-scope marker, drives the purge",
   "web-next/src/lib/protectedRouteReturn.ts": "purged: return path written before sign-in (fd_protected_route_return_path)",
   "web-next/src/lib/simJoinIntent.ts": "purged: a Fantasy Sim invite the person asked to join, written before the account exists (fd_sim_join_intent, one hour)",
+  "mobile/src/lib/pendingJoinStorage.ts": "purged: the Fantasy Sim invite the person asked to join, kept across an app kill (fd_sim_join_intent, code and time, one hour; the web twin is simJoinIntent.ts)",
   "web-next/src/lib/tradeBridge.ts": "purged: trade handed from the public analyzer to sign-in (fd_pending_bridge_trade_v1)",
   "web-next/src/context/ValuationLensContext.tsx": "purged: detected lens per league, read by an inline script (fgl.detectedLens.v1)",
   "web-next/src/context/ExperienceLevelContext.tsx": "purged: experience-level answer given before sign-in, flushed to the account after it (fgl:pending-experience-level)",

@@ -1073,6 +1073,7 @@ def test_export_my_data_returns_every_table(monkeypatch):
         "community_shared_trade_reactions",
     }
     assert body["tables"]["profiles"] == [{"user_id": "user-123"}]
+    assert set(body["fantasy_sim"]) >= {"username", "friends_leagues", "chat_messages", "trade_offers", "daily_results", "age_answer"}
 
 
 def test_export_my_data_reports_a_per_table_error_instead_of_failing_the_whole_request(monkeypatch):
@@ -7773,27 +7774,6 @@ def test_submit_scouting_report_can_opt_out_of_anonymity(monkeypatch):
                 headers={"Authorization": "Bearer good-token"},
             )
     assert mock_post.call_args.kwargs["json"]["anonymous"] is False
-
-
-def test_lookup_sleeper_leagues_referral_is_not_credited_to_a_guest_account(monkeypatch):
-    client = _client(monkeypatch)
-    from modules import referrals
-    from modules import sleeper_leagues
-
-    code = referrals.referral_code_for_user("22222222-2222-4222-8222-222222222222")
-    auth_user_response = Mock(status_code=200)
-    auth_user_response.json.return_value = {"id": "11111111-1111-4111-8111-111111111111", "is_anonymous": True}
-    lookup = sleeper_leagues.LeagueLookupResult([], "no_leagues")
-    with patch_http("get", side_effect=[auth_user_response]):
-        with patch_http("post") as mock_post:
-            with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup):
-                response = client.get(
-                    f"/v1/sleeper/leagues?username=gm_dynasty&referral_code={code}",
-                    headers={"Authorization": "Bearer good-token"},
-                )
-    referral = response.json()["referral"]
-    assert referral["pending_verification"] is True and referral["ok"] is False
-    mock_post.assert_not_called()
 
 
 def test_add_and_remove_prospect_watchlist(monkeypatch):
@@ -15556,112 +15536,111 @@ def test_lookup_sleeper_leagues_without_referral_code_never_touches_referrals(mo
     assert "referral" not in response.json()
 
 
-def test_lookup_sleeper_leagues_with_referral_code_records_attribution_and_fails_soft_on_credit(monkeypatch):
-    """Integration-level redemption: a successful Sleeper lookup carrying a
-    pending `?ref=` code records the referred user's own attribution marker
-    (an own-row write, always possible) and attempts the referrer's credit.
+REFERRER_ID = "11111111-1111-4111-8111-111111111111"
+FRIEND_ID = "22222222-2222-4222-8222-222222222222"
 
-    This service deliberately runs with no SUPABASE_SERVICE_ROLE_KEY (see
-    render.yaml's "no service-role key on this process" comment on
-    fantasygm-lab-mobile-api) -- modules.referrals.grant_referral_credit
-    needs exactly that to credit a DIFFERENT user's row, so in this
-    environment it fails soft by design, exactly as documented. This test
-    pins that real, current behavior rather than assuming it works.
-    """
+
+_REDEEM_TOKENS = iter(range(10**6))
+
+
+def _redeem(monkeypatch, *, friend=None, settings=None, league_rows=(), code=None, grant=(True, "")):
+    from modules import referrals
 
     client = _client(monkeypatch)
-    from modules import referrals
-    from modules import sleeper_leagues
-
-    referrer_id = "11111111-1111-4111-8111-111111111111"
-    referred_id = "22222222-2222-4222-8222-222222222222"
-    code = referrals.referral_code_for_user(referrer_id)
+    from services import mobile_api_service as svc
 
     auth_user_response = Mock(status_code=200)
-    auth_user_response.json.return_value = {"id": referred_id, "email": "gm@example.com", "email_confirmed_at": "2026-01-01T00:00:00Z"}
-    settings_response = Mock(status_code=200)
-    settings_response.json.return_value = []
-    upsert_response = Mock(status_code=200)
-    lookup = sleeper_leagues.LeagueLookupResult([], "no_leagues")
+    auth_user_response.json.return_value = friend if friend is not None else {
+        "id": FRIEND_ID, "email": "gm@example.com", "email_confirmed_at": "2026-01-01T00:00:00Z"}
+    monkeypatch.setattr(svc.account_store, "fetch_user_settings", lambda *a, **k: ({"settings": settings or {}}, ""))
+    monkeypatch.setattr(svc.account_store, "fetch_saved_leagues", lambda *a, **k: (list(league_rows), ""))
+    calls = {"grant": [], "marker": []}
 
-    with patch_http("get", side_effect=[auth_user_response, settings_response]):
-        with patch_http("post", return_value=upsert_response) as mock_post:
-            with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup):
-                response = client.get(
-                    f"/v1/sleeper/leagues?username=gm_dynasty&referral_code={code}",
-                    headers={"Authorization": "Bearer good-token"},
-                )
+    def fake_grant(**kw):
+        calls["grant"].append(kw)
+        return grant
 
+    def fake_upsert(config, token, payload):
+        calls["marker"].append(payload)
+        return True, ""
+
+    monkeypatch.setattr(referrals, "grant_referral_credit", fake_grant)
+    monkeypatch.setattr(referrals.account_store, "upsert_user_settings", fake_upsert)
+    with patch_http("get", side_effect=[auth_user_response]):
+        response = client.post(
+            "/v1/referrals/redeem", json={"code": code if code is not None else referrals.referral_code_for_user(REFERRER_ID)},
+            headers={"Authorization": f"Bearer redeem-token-{next(_REDEEM_TOKENS)}"})
     assert response.status_code == 200
-    body = response.json()
-    assert body["ok"] is False  # the Sleeper lookup itself is "no_leagues"
-    referral = body["referral"]
-    assert referral["attempted"] is True
-    assert referral["ok"] is False
-    assert referral["message"]
-    mock_post.assert_called_once()
-    written_settings = mock_post.call_args.kwargs["json"]["settings"]
-    assert written_settings[referrals.REFERRAL_ATTRIBUTION_KEY]["referrer_user_id"] == referrer_id
+    return response.json(), calls
 
 
-def test_lookup_sleeper_leagues_ignores_self_referral_code(monkeypatch):
+def test_redeem_credits_a_real_account_with_a_sleeper_league_once_and_marks_after_the_credit(monkeypatch):
+    body, calls = _redeem(monkeypatch, league_rows=[{"league_id": "1234567890123456789"}])
+    assert body["status"] == "counted" and body["settled"] is True
+    assert [c["referrer_user_id"] for c in calls["grant"]] == [REFERRER_ID] and calls["grant"][0]["referred_user_id"] == FRIEND_ID
+    assert calls["marker"][0]["settings"]["referral_attribution"]["referrer_user_id"] == REFERRER_ID
+
+
+def test_redeem_keeps_the_code_for_a_guest_a_friend_without_a_sleeper_league_and_a_failed_credit(monkeypatch):
+    guest, calls = _redeem(monkeypatch, friend={"id": FRIEND_ID, "is_anonymous": True}, league_rows=[{"league_id": "1"}])
+    assert guest["status"] == "not_real" and guest["settled"] is False and not calls["grant"]
+    none, calls = _redeem(monkeypatch)
+    assert none["status"] == "no_league" and none["settled"] is False and not calls["grant"]
+    other, calls = _redeem(monkeypatch, league_rows=[{"league_id": "espn:1:2026"}, {"league_id": "yahoo:9"}, {"league_id": "manual:ab"}])
+    assert other["status"] == "no_league" and not calls["grant"]
+    failed, calls = _redeem(monkeypatch, league_rows=[{"league_id": "1"}], grant=(False, "HTTP 500"))
+    assert failed["status"] == "error" and failed["settled"] is False and not calls["marker"]  # no marker without a credit
+
+
+def test_redeem_never_counts_yourself_a_bad_code_or_a_friend_already_counted(monkeypatch):
+    from modules import referrals
+
+    own, calls = _redeem(monkeypatch, league_rows=[{"league_id": "1"}], code=referrals.referral_code_for_user(FRIEND_ID))
+    assert own["status"] == "self" and own["settled"] is True and not calls["grant"]
+    bad, calls = _redeem(monkeypatch, league_rows=[{"league_id": "1"}], code="not a code!")
+    assert bad["status"] == "invalid" and bad["settled"] is True and not calls["grant"]
+    marked = referrals.with_attribution_recorded(None, referrer_user_id=REFERRER_ID, code="x")["settings"]
+    again, calls = _redeem(monkeypatch, league_rows=[{"league_id": "1"}], settings=marked)
+    assert again["status"] == "already" and again["settled"] is True and not calls["grant"]
+
+
+def _lookup_with_code(monkeypatch, *, leagues, friend=None, grant=(True, "")):
+    """What an app build from before the redeem call does: it sends the code with the lookup, once, and forgets it unless told to wait."""
+
     client = _client(monkeypatch)
-    from modules import referrals
-    from modules import sleeper_leagues
-
-    user_id = "11111111-1111-4111-8111-111111111111"
-    code = referrals.referral_code_for_user(user_id)
+    from modules import referrals, sleeper_leagues
+    from services import mobile_api_service as svc
 
     auth_user_response = Mock(status_code=200)
-    auth_user_response.json.return_value = {"id": user_id, "email": "gm@example.com", "email_confirmed_at": "2026-01-01T00:00:00Z"}
-    settings_response = Mock(status_code=200)
-    settings_response.json.return_value = []
-    lookup = sleeper_leagues.LeagueLookupResult([], "no_leagues")
-
-    with patch_http("get", side_effect=[auth_user_response, settings_response]):
-        with patch_http("post") as mock_post:
-            with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup):
-                response = client.get(
-                    f"/v1/sleeper/leagues?username=gm_dynasty&referral_code={code}",
-                    headers={"Authorization": "Bearer good-token"},
-                )
-
+    auth_user_response.json.return_value = friend or {"id": FRIEND_ID, "email": "gm@example.com", "email_confirmed_at": "2026-01-01T00:00:00Z"}
+    monkeypatch.setattr(svc.account_store, "fetch_user_settings", lambda *a, **k: ({"settings": {}}, ""))
+    monkeypatch.setattr(referrals.account_store, "upsert_user_settings", lambda *a, **k: (True, ""))
+    granted = Mock(return_value=grant)
+    monkeypatch.setattr(referrals, "grant_referral_credit", granted)
+    monkeypatch.setattr(sleeper_leagues, "lookup_user_leagues",
+                        lambda *a, **k: sleeper_leagues.LeagueLookupResult(leagues, "ok" if leagues else "no_leagues"))
+    code = referrals.referral_code_for_user(REFERRER_ID)
+    with patch_http("get", side_effect=[auth_user_response]):
+        response = client.get(f"/v1/sleeper/leagues?username=gm_dynasty&referral_code={code}",
+                              headers={"Authorization": f"Bearer lookup-token-{next(_REDEEM_TOKENS)}"})
     assert response.status_code == 200
-    referral = response.json()["referral"]
-    assert referral["attempted"] is True
-    assert referral["ok"] is True  # self-referral is a clean no-op, never an error
-    mock_post.assert_not_called()
+    return response.json()["referral"], granted
 
 
-def test_lookup_sleeper_leagues_referral_redemption_is_idempotent_once_already_attributed(monkeypatch):
-    client = _client(monkeypatch)
-    from modules import referrals
-    from modules import sleeper_leagues
+def test_older_app_builds_still_earn_the_invite_with_the_lookup(monkeypatch):
+    answer, granted = _lookup_with_code(monkeypatch, leagues=[{"league_id": "1234567890123456789", "name": "A league"}])
+    assert answer == {"attempted": True, "ok": True, "message": ""}
+    assert granted.call_args.kwargs["referrer_user_id"] == REFERRER_ID and granted.call_count == 1
 
-    referrer_id = "11111111-1111-4111-8111-111111111111"
-    referred_id = "22222222-2222-4222-8222-222222222222"
-    code = referrals.referral_code_for_user(referrer_id)
-    already_attributed = referrals.with_attribution_recorded(None, referrer_user_id=referrer_id, code=code)["settings"]
 
-    auth_user_response = Mock(status_code=200)
-    auth_user_response.json.return_value = {"id": referred_id, "email": "gm@example.com", "email_confirmed_at": "2026-01-01T00:00:00Z"}
-    settings_response = Mock(status_code=200)
-    settings_response.json.return_value = [{"user_id": referred_id, "settings": already_attributed}]
-    lookup = sleeper_leagues.LeagueLookupResult([], "no_leagues")
-
-    with patch_http("get", side_effect=[auth_user_response, settings_response]):
-        with patch_http("post") as mock_post:
-            with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup):
-                response = client.get(
-                    f"/v1/sleeper/leagues?username=gm_dynasty&referral_code={code}",
-                    headers={"Authorization": "Bearer good-token"},
-                )
-
-    assert response.status_code == 200
-    referral = response.json()["referral"]
-    assert referral["attempted"] is True
-    assert referral["ok"] is True
-    mock_post.assert_not_called()
+def test_older_app_builds_keep_their_code_until_the_invite_is_settled(monkeypatch):
+    league = [{"league_id": "1234567890123456789", "name": "A league"}]
+    guest, granted = _lookup_with_code(monkeypatch, leagues=league, friend={"id": FRIEND_ID, "is_anonymous": True})
+    assert guest["pending_verification"] is True and not granted.called
+    no_league, granted = _lookup_with_code(monkeypatch, leagues=[])
+    assert no_league["pending_verification"] is True and not granted.called
+    failed, granted = _lookup_with_code(monkeypatch, leagues=league, grant=(False, "HTTP 500"))
+    assert failed["pending_verification"] is True and failed["ok"] is False and granted.called
 
 
 def test_referrals_my_code_requires_auth(monkeypatch):

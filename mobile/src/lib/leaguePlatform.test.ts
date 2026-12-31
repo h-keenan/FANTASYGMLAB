@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, ESPN_SUPPORTED_ROUTES, IMPORTED_LEAGUE_ROUTES, LEAGUE_SCREEN_ROUTE, espnCredentialFailureMessage, espnRouteSupported, espnSeasonOptions, importDefaultSeason, firstLeagueFor, leagueServes, importedPlatformLabel, isEspnLeagueId, leagueHomeRoute, leagueRecapAvailable, leaguePlatformName, leaguePlatformUrl, notAvailableMessage, rosterNewsAvailable } from './leaguePlatform.ts';
+import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, ESPN_SUPPORTED_ROUTES, IMPORTED_LEAGUE_ROUTES, LEAGUE_SCREEN_ROUTE, espnCredentialFailureMessage, espnRouteSupported, espnSeasonOptions, firstLeagueFor, leagueServes, importedPlatformLabel, isEspnLeagueId, leagueHomeRoute, leagueRecapAvailable, leaguePlatformName, leaguePlatformUrl, notAvailableMessage, rosterNewsAvailable } from './leaguePlatform.ts';
 import { glanceEspnNote, glanceFailedNote } from './leaguesGlance.ts';
 
 test('recognises ESPN league ids by their prefix', () => {
@@ -161,10 +161,7 @@ test('League Rankings rows are not tappable, and no odds section is drawn, when 
   assert.equal(leagueServes('123', '/teams/0/sheet'), true);
 });
 
-test('the import season picker defaults to the season in effect and still offers others', () => {
-  assert.equal(importDefaultSeason(new Date(2027, 0, 1)), 2026);
-  assert.equal(importDefaultSeason(new Date(2027, 7, 31)), 2026);
-  assert.equal(importDefaultSeason(new Date(2027, 8, 9)), 2027);
+test('the import season picker lists seasons newest first, with next season once the new year has started', () => {
   assert.deepEqual(espnSeasonOptions(new Date(2026, 11, 31)), [2026, 2025, 2024]);
   assert.deepEqual(espnSeasonOptions(new Date(2027, 0, 1)), [2027, 2026, 2025, 2024]);
   assert.deepEqual(espnSeasonOptions(new Date(2027, 8, 10)), [2027, 2026, 2025]);

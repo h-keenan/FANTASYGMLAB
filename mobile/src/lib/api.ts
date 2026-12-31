@@ -297,7 +297,6 @@ export interface SleeperLeagueLookupResponse {
   partial?: boolean;
   partial_message?: string;
   /** Present only when a pending ref code was sent. `pending_verification`: guest/unverified, keep the code. */
-  referral?: { attempted?: boolean; ok?: boolean; pending_verification?: boolean; message?: string };
 }
 
 export type SaveLeagueReason =
@@ -858,6 +857,9 @@ export interface RookieAdpBoard {
   rows: RookieAdpBoardRow[];
   source: AdpSource | null;
   est_sf_note?: string | null;
+  /** True before the NFL draft: the listed rookies would be last season's class, so none are sent. */
+  class_pending?: boolean;
+  class_year?: number | null;
 }
 
 export interface QuickViewAdp {
@@ -5489,13 +5491,9 @@ export const api = {
     authorizedFetch<CareerResponse>(`/v1/players/${encodeURIComponent(playerId)}/career`),
   getPlayerSchedule: (playerId: string) =>
     authorizedFetch<ScheduleResponse>(`/v1/players/${encodeURIComponent(playerId)}/schedule`),
-  // `referralCode`: pending invite code (lib/referralCapture.ts); the server
-  // credits the referrer when the username resolves.
-  lookupSleeperLeagues: (username: string, referralCode?: string) => {
-    const params: string[] = [];
-    if (username) params.push(`username=${encodeURIComponent(username)}`);
-    if (referralCode) params.push(`referral_code=${encodeURIComponent(referralCode)}`);
-    const query = params.length ? `?${params.join('&')}` : '';
+  // A read: it saves nothing and credits nobody (an invite is redeemed by `redeemReferral`).
+  lookupSleeperLeagues: (username: string) => {
+    const query = username ? `?username=${encodeURIComponent(username)}` : '';
     return authorizedFetch<SleeperLeagueLookupResponse>(`/v1/sleeper/leagues${query}`);
   },
   // Cap-enforced server-side (free vs. premium) — check `reason === 'at_cap'`
@@ -5519,7 +5517,7 @@ export const api = {
     authorizedFetch<import('./leagueWarmup').WarmupStatus>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/warmup-status`,
     ),
-  previewImportedLeague: (platform: 'fleaflicker' | 'mfl', leagueId: string, season: number) =>
+  previewImportedLeague: (platform: 'fleaflicker' | 'mfl', leagueId: string, season: number | null) =>
     authorizedPost<EspnLeaguePreviewResponse>('/v1/import/preview', { platform, league_id: leagueId, season }),
   getYahooStatus: () => authorizedFetch<YahooStatusResponse>('/v1/yahoo/status'),
   /** Yahoo's authorize URL for the signed-in user (signed state). 'app' returns to the fantasygmlab://yahoo deep link. */
@@ -5539,7 +5537,7 @@ export const api = {
       season: input.season ?? 0,
     }),
   deleteEspnCredentials: () => authorizedDelete<EspnCredentialsResponse>('/v1/espn/credentials'),
-  previewEspnLeague: (leagueId: string, season: number) =>
+  previewEspnLeague: (leagueId: string, season: number | null) =>
     authorizedPost<EspnLeaguePreviewResponse>('/v1/espn/leagues/preview', { league_id: leagueId, season }),
   getGmTargets: (leagueId: string) =>
     authorizedFetch<GmTargetsResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/gm-targets`),
@@ -5843,6 +5841,9 @@ export const api = {
       { outcome },
     ),
   getMyReferralCode: () => authorizedFetch<ReferralStatusResponse>('/v1/referrals/my-code'),
+  /** Credit the inviter for this account (POST /v1/referrals/redeem). `settled` true: the stored code may be forgotten. */
+  redeemReferral: (code: string) =>
+    authorizedPost<{ ok: boolean; status: string; settled: boolean; message: string }>('/v1/referrals/redeem', { code }),
   getGuessThePlayerLeaderboard: (leagueId: string) =>
     authorizedFetch<GuessThePlayerLeaderboardResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/guess-the-player/leaderboard`,

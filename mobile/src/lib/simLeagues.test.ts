@@ -3,6 +3,8 @@ import { describe, it } from 'node:test';
 
 import {
   assignSlot,
+  awayTakenText,
+  awayWarning,
   canReportRow,
   commandBody,
   commandOutcome,
@@ -12,6 +14,8 @@ import {
   gameTimeLabel,
   groupLeagues,
   isLeaguesOff,
+  LEAGUE_AI_RUNNING,
+  LEAGUE_HELD,
   leagueScreen,
   leaguesEntryVisible,
   lineupDirty,
@@ -21,6 +25,7 @@ import {
   nextFreeAgentPage,
   ordinal,
   refreshDelay,
+  sendOnce,
   signupClosed,
   slotCandidates,
   type LeagueDayResponse,
@@ -112,6 +117,40 @@ describe("commands", () => {
     assert.notEqual((ids.idFor("cut:y")), (first));
     ids.settle("cut:x");
     assert.notEqual((ids.idFor("cut:x")), (first));
+  });
+  it("sends a retried write under the id of the first try until the server answers", async () => {
+    let n = 0;
+    const ids = createCommandIds(() => `id-number-${++n}`);
+    const seen: string[] = [];
+    const lost = () => Object.assign(new Error("Failed to fetch"), { status: 0 });
+    await assert.rejects(sendOnce("accept:t1", async (id) => { seen.push(id); throw lost(); }, ids));
+    await assert.rejects(sendOnce("accept:t1", async (id) => { seen.push(id); throw Object.assign(new Error("Server error"), { status: 503 }); }, ids));
+    assert.deepEqual(await sendOnce("accept:t1", async (id) => { seen.push(id); return { ok: true }; }, ids), { ok: true });
+    assert.equal(new Set(seen).size, 1); // three tries, one id
+    await sendOnce("accept:t1", async (id) => { seen.push(id); return { ok: true }; }, ids);
+    assert.notEqual(seen[3], seen[0]); // an answer ended it: the next tap is a new action
+    await assert.rejects(sendOnce("cut:p", async (id) => { seen.push(id); throw Object.assign(new Error("no"), { status: 422 }); }, ids));
+    await sendOnce("cut:p", async (id) => { seen.push(id); return { ok: true }; }, ids);
+    assert.notEqual(seen[4], seen[5]); // a 4xx is an answer too
+    await sendOnce("claim:x", async (id) => { seen.push(id); return { ok: false, reason: "busy" }; }, ids);
+    await sendOnce("claim:x", async (id) => { seen.push(id); return { ok: true }; }, ids);
+    assert.equal(seen[6], seen[7]); // "busy" asks to be tried again with the same id
+  });
+  it("warns after a missed week, calmly and truthfully, and says what the AI GM does once it runs the team", () => {
+    const away = { missed: 1, after: 2, takeover: true, ai_runs: false, taken_over: false };
+    const warn = awayWarning(away)!;
+    assert.equal(warn.title, "You missed a week");
+    assert.ok(warn.line.includes("One more missed week and an AI GM runs your team"));
+    for (const word of ["lineup", "claims and drops", "injured list", "trade"]) assert.ok(warn.line.includes(word));
+    assert.equal(warn.button, "I'm here");
+    assert.equal(awayWarning({ ...away, missed: 0 }), null);
+    assert.equal(awayWarning({ ...away, takeover: false }), null); // the commissioner switched it off: nothing is lost by being away
+    assert.equal(awayWarning({ ...away, taken_over: true, ai_runs: true }), null);
+    assert.equal(awayWarning(undefined), null); // an older server says nothing
+    assert.ok(awayTakenText({ ai_runs: true }).includes("injured list"));
+    assert.ok(awayTakenText({ ai_runs: false }).includes("Nobody is running your team"));
+    assert.equal(awayTakenText(undefined), LEAGUE_AI_RUNNING);
+    for (const t of [warn.line, LEAGUE_AI_RUNNING, LEAGUE_HELD]) assert.doesNotMatch(t, /[\u2014\u2013]/);
   });
   it("sends the week and the id", () => {
     assert.deepEqual(commandBody({ kind: "cut", player: "p1" }, 4, "abcdefgh"), { kind: "cut", player: "p1", command_id: "abcdefgh", expected_week: 4 });

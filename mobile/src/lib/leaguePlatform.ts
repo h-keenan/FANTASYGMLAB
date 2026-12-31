@@ -142,16 +142,14 @@ export function leagueHomeRoute(_leagueId: string): 'Dashboard' {
   return 'Dashboard';
 }
 
-/** The season an imported league is read for by default: the NFL season in effect (it flips at kickoff, not on January 1),
- * the same rule the server's season clock uses. */
-export function importDefaultSeason(now: Date = new Date()): number {
-  return nflSeason(now);
-}
+/** Value of the season picker's first option: the person picked nothing, so the server tries the likely seasons in order
+ * and the preview says which one it found. Any other value is a season the person picked, used exactly. */
+export const IMPORT_SEASON_AUTO = 'auto';
 
-/** Seasons offered in the import's season picker, newest first. The next season is offered too once the new calendar year
- * has started (platforms roll leagues over in the offseason), but never as the default. */
+/** Seasons offered in the import's season picker after "Latest", newest first. The next season is listed too once the new
+ * calendar year has started (platforms roll leagues over in the offseason). */
 export function espnSeasonOptions(now: Date = new Date()): number[] {
-  const season = importDefaultSeason(now);
+  const season = nflSeason(now);
   const options = [season, season - 1, season - 2];
   return now.getFullYear() > season ? [season + 1, ...options] : options;
 }

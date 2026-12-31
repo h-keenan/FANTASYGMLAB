@@ -9,7 +9,7 @@ import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { useAuth } from "@/context/AuthContext";
 import { trackFeatureUse } from "@/lib/analytics";
 import { trackImportCompleted, trackImportFailed, trackImportStarted } from "@/lib/importAnalytics";
-import { clearPendingReferralCode, getPendingReferralCode } from "@/lib/attribution";
+import { redeemWaitingReferral } from "@/lib/referralRedeemWeb";
 import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
 import { describeSleeperConnectError, isConnectivityFailure, type SleeperConnectError } from "@/lib/sleeperConnectErrors";
 import { EspnImportForm, PlatformHelp } from "@/components/EspnImportForm";
@@ -243,7 +243,7 @@ function SleeperUsernameImport({
   sampleCtaBelow: boolean;
   onStartSession?: () => void;
 }) {
-  const { signInAsGuest, session } = useAuth();
+  const { signInAsGuest, session, isGuest } = useAuth();
   const [username, setUsername] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "saving" | "error">("idle");
   const [message, setMessage] = useState<string | null>(null);
@@ -279,6 +279,7 @@ function SleeperUsernameImport({
       trackImportFailed("sleeper", saved?.reason || "unavailable");
       return false;
     }
+    void redeemWaitingReferral(isGuest); // a Sleeper league is now saved: a waiting invite code can count (the server decides)
     return true;
   };
 
@@ -317,12 +318,7 @@ function SleeperUsernameImport({
         }
       }
 
-      // Redeem a captured /?ref=CODE invite on the first username that
-      // resolves (the server only credits it once and ignores bad codes).
-      const pendingRef = getPendingReferralCode();
-      const result = pendingRef ? await api.lookupSleeperLeagues(clean, pendingRef) : await api.lookupSleeperLeagues(clean);
-      // A guest/unverified account is not credited yet: keep the code so it redeems after the account verifies.
-      if (pendingRef && result.ok && !result.referral?.pending_verification) clearPendingReferralCode();
+      const result = await api.lookupSleeperLeagues(clean);
       if (result.ok) {
         // Mirrors app.py: the username itself resolved on Sleeper's side
         // (even a zero-leagues account counts here, same as lookup.status
@@ -409,6 +405,7 @@ function SleeperUsernameImport({
   const settleSaves = (outcomes: SaveOutcome[]) => {
     const summary = summarizeSaves(outcomes);
     const failed = retryableFailures(outcomes);
+    if (summary.open) void redeemWaitingReferral(isGuest);
     // Single flight: once a league opened, "saving" stays on (button busy) until the route changes.
     if (!summary.open || summary.atCap || failed.length > 0) setStatus("idle");
     if (summary.atCap) {

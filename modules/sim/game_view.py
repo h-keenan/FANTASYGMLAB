@@ -497,7 +497,7 @@ def game_view(
         "can_trade": trade_window(snap, state) is None,
         "trade_deadline_week": snap.settings.trade_deadline_week,
         "dynasty": dynasty_block(snap, state),
-        "grade_letter": row.get("grade_letter"), "notes": list(snap.notes),
+        "grade_letter": row.get("grade_letter") if state.status == "complete" else None, "notes": list(snap.notes),
         "created_at": row.get("created_at"), "updated_at": row.get("updated_at"),
         **({"daily": True} if row.get("daily") else {}),  # only a Daily Season game says so: the screens hide replay tools, a second season and Pro offers
     }

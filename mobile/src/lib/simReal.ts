@@ -146,12 +146,15 @@ export function realLayoutFor(options: RealOptions, teams: number, playoffTeams?
 /** Why a real league cannot be made right now, in plain words (null when it can). */
 export function realCreateBlock(options: RealOptions): string | null {
   if (!options.open) return options.message || "A real NFL league cannot be made right now.";
-  if (!options.can_create) return "Making a real NFL league needs Pro. Joining one is free.";
+  if (!options.can_create) return options.why_not === "lobby_limit_reached" && options.message ? options.message : "Making a real NFL league needs Pro. Joining one is free.";
   return null;
 }
 
 /** The create card of a real league: Pro makes it, joining is free. */
-export function realCreateCard(options: Pick<RealOptions, "can_create" | "upsell">): { title: string; note: string; line: string | null; needsPro: boolean } {
+export function realCreateCard(options: Pick<RealOptions, "can_create" | "upsell"> & Partial<Pick<RealOptions, "why_not" | "message" | "is_premium">>): { title: string; note: string; line: string | null; needsPro: boolean } {
+  if (options.why_not === "lobby_limit_reached") {
+    return { title: "You run the most leagues your plan allows", note: options.message || "Finish a league, hand the Commissioner role on, or delete one that has not started.", line: null, needsPro: !options.is_premium };
+  }
   if (options.can_create) return { title: "Create a league", note: "Pro makes the league. Joining is free for everyone.", line: null, needsPro: false };
   return { title: "Creating a league needs Pro", note: "Joining is free. Making a real NFL league needs Pro.", line: options.upsell?.body ?? null, needsPro: true };
 }

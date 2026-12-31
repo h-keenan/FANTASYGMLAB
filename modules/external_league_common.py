@@ -304,12 +304,20 @@ def preview_payload(
     }
 
 
-def features_for(label: str, template: tuple[dict[str, str], ...], base_message: str) -> tuple[dict[str, str], ...]:
-    """ESPN's feature list with the platform name swapped into the refusals."""
+def features_for(
+    label: str, template: tuple[dict[str, str], ...], base_message: str, *, players_note: str | None = None
+) -> tuple[dict[str, str], ...]:
+    """ESPN's feature list with the platform name swapped into the refusals. ``players_note`` replaces the Players row's note
+    for a platform that does not read everything ESPN's sentence promises (what the values are really based on)."""
 
     message = f"Not available for {label} leagues yet."
     return tuple(
-        {**item, "note": message if item.get("note") == base_message else item.get("note", "")} for item in template
+        {
+            **item,
+            "note": players_note if players_note is not None and item.get("feature") == "Players"
+            else message if item.get("note") == base_message else item.get("note", ""),
+        }
+        for item in template
     )
 
 

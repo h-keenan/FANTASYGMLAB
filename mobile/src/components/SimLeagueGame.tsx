@@ -41,7 +41,7 @@ import {
 } from '../lib/simGame';
 import type { SimTab } from '../lib/simGameFlow';
 import type { TradeLink } from '../lib/simFriendTrades';
-import { LEAGUE_AI_RUNNING, LEAGUE_TAKE_BACK, commandsClosed, gameTimeLabel } from '../lib/simLeagues';
+import { LEAGUE_TAKE_BACK, awayTakenText, awayWarning, commandsClosed, gameTimeLabel } from '../lib/simLeagues';
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from '../lib/simQueuedClaims';
 import { SOLO_CAPS, simCapsFrom, simLeagueGameId, type SimCaps } from '../lib/simSource';
 import { useSimGameRequest } from '../lib/useSimGameRequest';
@@ -75,17 +75,23 @@ function useSimStyles() {
   return useMemo(() => createSimStyles(colors), [colors]);
 }
 
-/** While an AI GM plays this seat: say so, and give the seat back with one tap (any move does the same). */
+/**
+ * Two notes about being away, each with one tap that counts as being here (any move does the same; only looking at the league does not):
+ * after a missed week, a calm warning that an AI GM takes the team after one more; once an AI GM runs the seat, what it does and the way back.
+ */
 function SimLeagueSeatNote({ id, week, caps, onBack }: { id: string; week: number; caps: SimCaps; onBack: () => void }) {
   const cmd = useLeagueCommand(id);
   const common = useSimStyles();
-  if (caps.seat_mode !== 'autopilot') return null;
+  const taken = caps.seat_mode === 'autopilot';
+  const warn = taken ? null : awayWarning(caps.away);
+  if (!taken && !warn) return null;
   return (
     <Surface primary>
-      <View style={common.stack} testID="ai-seat">
-        <AppText style={common.muted} accessibilityLiveRegion="polite">{LEAGUE_AI_RUNNING}</AppText>
+      <View style={common.stack} testID={taken ? 'ai-seat' : 'away-warning'}>
+        {warn ? <AppText style={common.bodyStrong}>{warn.title}</AppText> : null}
+        <AppText style={common.small} accessibilityLiveRegion="polite">{warn ? warn.line : awayTakenText(caps.away)}</AppText>
         <Button
-          label={LEAGUE_TAKE_BACK}
+          label={warn ? warn.button : LEAGUE_TAKE_BACK}
           loading={cmd.busy}
           disabled={caps.closed}
           disabledReason={caps.closed ? 'Moves are closed until game time passes.' : undefined}

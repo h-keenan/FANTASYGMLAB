@@ -12,7 +12,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { api, type ReferralStatusResponse } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { referralShareContent } from '../lib/referralShare';
-import { referralHasData, referralProgressCopy, referralRewardCopy } from '../lib/referralCopy';
+import { REFERRAL_COUNTED_LABEL, referralHasData, referralProgressCopy, referralRewardCopy } from '../lib/referralCopy';
 import { spacing, type ThemeColors, FS, radii } from '../theme';
 
 /**
@@ -83,7 +83,7 @@ export default function ReferralCard() {
             </View>
             <Button label="Share invite link" onPress={onShare} />
             <View style={styles.statRow}>
-              <AppText style={styles.label}>Friends joined</AppText>
+              <AppText style={styles.label}>{REFERRAL_COUNTED_LABEL}</AppText>
               <AppText style={styles.value}>
                 {referral.connected_count === 0 ? 'None yet, share your link' : referral.connected_count}
               </AppText>

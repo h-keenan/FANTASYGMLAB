@@ -82,6 +82,8 @@ export async function lobbyActionAnswer(res: SimLobbyEnvelope, read: () => Promi
 export interface SimLobbyOptions extends SimLobbyEnvelope {
   free_season_used: boolean;
   can_create: boolean;
+  /** "lobby_limit_reached" when the person already runs the most leagues their plan allows (then `message` says what they can do). Sent only then. */
+  why_not?: string;
   week_hours: { hours: number; label: string; season_days: number }[];
   default_week_hours: number;
   team_counts: number[];
@@ -203,12 +205,15 @@ export function lobbyPremiumNote(): string {
  * What the "create" card says, true for the plan the person is on (the server's `can_create`: Pro, or a Free account whose one
  * free sim season is still unused). Only a Free account that has used it is told creating needs Pro and shown the Pro tag and button.
  */
-export function lobbyCreateCard(options: Pick<SimLobbyOptions, "is_premium" | "free_season_used" | "can_create"> | null): {
+export function lobbyCreateCard(options: Pick<SimLobbyOptions, "is_premium" | "free_season_used" | "can_create" | "why_not" | "message"> | null): {
   title: string;
   note: string;
   line: string | null;
   needsPro: boolean;
 } {
+  if (options?.why_not === "lobby_limit_reached") {
+    return { title: "You run the most leagues your plan allows", note: options.message || lobbyReasonMessage("lobby_limit_reached"), line: null, needsPro: !options.is_premium };
+  }
   if (options?.is_premium) return { title: "Create a league", note: "Included with Pro. Joining is free for everyone.", line: null, needsPro: false };
   if (options?.can_create) return { title: "Create a league", note: lobbyPremiumNote(), line: lobbyFreeSeasonLine(options), needsPro: false };
   return { title: "Creating a league needs Pro", note: "Joining is free. Your free sim season is used, so creating another league needs Pro.", line: lobbyFreeSeasonLine(options), needsPro: true };
@@ -233,7 +238,7 @@ const REASONS: Record<string, string> = {
   not_member: "You need a seat in this league first.",
   game_limit_reached: "You have the most saved sim games your plan allows. Delete one to open this league.",
   sim_busy: "The simulator is busy. Try again in a moment.",
-  lobby_limit_reached: "You already run the most leagues your plan allows. Delete one to create another.",
+  lobby_limit_reached: "You already run the most leagues your plan allows. A league stops counting when its season ends. You can also hand the Commissioner role on, or delete a league that has not started.",
   premium_required: "Creating a league needs Pro. Joining is free.",
   sim_storage_unavailable: "Friend leagues are not available yet. Try again later.",
   friend_leagues_unavailable: "Friend leagues are not available right now. Try again later.",
@@ -245,6 +250,12 @@ const REASONS: Record<string, string> = {
   no_open_seats: "This league has no open teams.",
   removed_from_league: "You were removed from this league. The commissioner can invite you back.",
 };
+
+/** Why the create form is blocked (null when it is not): the server's own words at the hosting limit, else the Pro line. */
+export function lobbyCreateWhy(options: Pick<SimLobbyOptions, "can_create" | "why_not" | "message">): string | null {
+  if (options.can_create) return null;
+  return options.why_not === "lobby_limit_reached" ? options.message || lobbyReasonMessage("lobby_limit_reached") : lobbyReasonMessage("premium_required");
+}
 
 export function lobbyReasonMessage(reason: string): string {
   return REASONS[reason] ?? "Something went wrong. Try again.";

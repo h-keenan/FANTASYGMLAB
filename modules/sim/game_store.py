@@ -437,9 +437,9 @@ class GameStore:
 
     def save_result(self, user_id: str, game_id: str, result: Mapping[str, Any], grade_letter: str | None) -> None:
         self._update(GAMES, user_id, {"id": game_id}, {
-            "result": dict(result), "grade_letter": grade_letter, "updated_at": _now(),
-        })
-        STATES.drop(game_id)  # the row's version moved without a new event: reload rather than guess
+            "result": dict(result), "grade_letter": grade_letter,
+        })  # updated_at stays: it is the version of the game's state (and a Daily Season's finish time), which a result is not part of
+        STATES.drop(game_id)  # reload rather than guess
 
     def touch(self, user_id: str, game_id: str, *, status: str, week: int, event_count: int,
               updated_at: str | None = None) -> str:
@@ -532,9 +532,23 @@ class GameStore:
                 return out
             cursor = int(rows[-1]["seq"]) + 1
 
+    def event_stamps(self, user_id: str, game_id: str, from_seq: int = 0) -> dict[int, str]:
+        """When each event from ``from_seq`` on was written (``created_at``), by seq. Empty where the table keeps no stamp (the
+        Daily Season tables) or the read fails: a caller treats that as "no stamps", never as an error."""
+
+        try:
+            rows = self._select(EVENTS, user_id, filters={"game_id": game_id, "seq": f"gte.{from_seq}"}, columns="seq,created_at",
+                                order="seq.asc", limit=EVENT_PAGE)
+        except SimStoreError:
+            return {}
+        return {int(r["seq"]): str(r["created_at"]) for r in rows if r.get("created_at") and r.get("seq") is not None}
+
     def delete_events_from(self, user_id: str, game_id: str, seq: int) -> None:
+        """The one place events are deleted. The stored season result and grade describe the log as it was, so they go with
+        it (a caller cannot forget): the result is rebuilt from the log the next time it is opened."""
         STATES.drop(game_id)
         self._delete(EVENTS, user_id, {"game_id": game_id, "seq": f"gte.{seq}"})
+        self._update(GAMES, user_id, {"id": game_id}, {"result": None, "grade_letter": None})
 
     def delete_checkpoints_after(self, user_id: str, game_id: str, seq: int) -> None:
         """Drop checkpoints taken after event ``seq`` (going back past them): a checkpoint must never describe events that no
@@ -659,6 +673,8 @@ def public_game_row(row: Mapping[str, Any]) -> dict[str, Any]:
     )
     out = {k: row.get(k) for k in keys}
     out["status"] = effective_status(row)
+    if out["status"] != "complete":
+        out["grade_letter"] = None  # a season grade only exists for a finished season (an older undo left one behind)
     return out
 
 

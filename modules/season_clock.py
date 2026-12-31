@@ -259,6 +259,18 @@ def sleeper_lookup_seasons(today: date | None = None) -> list[int]:
     return [clock.season + 1, clock.season, clock.season - 1]
 
 
+def import_season_candidates(today: date | None = None) -> list[int]:
+    """Seasons to try, in order, for an imported league (ESPN, MFL, Fleaflicker) when the person did not pick one.
+
+    Those platforms roll leagues over during the offseason, so outside the regular season the next season is tried first and
+    the season just played second. During the regular season there is only one: no extra outside call."""
+
+    clock = season_clock(today)
+    if clock.phase == PHASE_REGULAR:
+        return [clock.season]
+    return [clock.season + 1, clock.season]
+
+
 def prior_season(today: date | None = None) -> int:
     return current_season(today) - 1
 
@@ -276,6 +288,19 @@ def upcoming_draft_year(today: date | None = None) -> int:
     if when.year == clock.season + 1 and when.month >= DRAFT_COMPLETE_MONTH:
         return clock.season + 2
     return clock.season + 1
+
+
+def coming_rookie_class(today: date | None = None) -> tuple[int, bool]:
+    """``(class year, is_in)``: the rookie class a league's next rookie draft selects from, and whether it is in the NFL yet.
+
+    Until the NFL kickoff the coming class is this calendar year's (it is drafted in late April); after kickoff it is next
+    year's. The class is "in" once the NFL draft has happened (``DRAFT_COMPLETE_MONTH`` of its year). Before that, players
+    Sleeper still lists as rookies are last season's class, not the coming one. Calendar rule only, so it does not depend on
+    which source the season clock is reading."""
+
+    when = today or _clock_today()
+    year = when.year if when < nfl_kickoff(when.year) else when.year + 1
+    return year, when >= date(year, DRAFT_COMPLETE_MONTH, 1)
 
 
 def nfl_week(today: date | None = None) -> int:
