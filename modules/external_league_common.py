@@ -32,6 +32,7 @@ import pandas as pd
 
 from modules.player_identity import normalize_player_id
 from modules.platforms.espn import ESPNPlatformAdapter
+from modules import league_settings_check
 from modules.coerce import float_or_default
 
 MAPPING_BLOCK_THRESHOLD = 0.60
@@ -144,6 +145,7 @@ def build_snapshot(
     sleeper_players: dict[str, Any] | None,
     crosswalk: dict[str, str] | None,
     league_settings: dict[str, Any] | None = None,
+    provenance: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     adapter = IdCrosswalkAdapter(platform, crosswalk or {}, df_players, sleeper_players)
     rosters: list[dict[str, Any]] = []
@@ -248,6 +250,9 @@ def build_snapshot(
         "scoring_settings": dict(league.scoring_settings),
         "roster_positions": list(league.roster_positions),
     }
+    if provenance:
+        # Settings this provider had to assume ("guess"); see modules.league_settings_check.raw_kinds.
+        payload["settings_provenance"] = dict(provenance)
     return {
         "league_key": league_key,
         "league": payload,
@@ -301,6 +306,8 @@ def preview_payload(
         "teams": list(snapshot["teams"]),
         "diagnostics": dict(snapshot["diagnostics"]),
         "features": [dict(item) for item in features],
+        # What was read from the provider and what was guessed, so the person can check it before adding the league.
+        "settings_check": league_settings_check.build_check(league, include_league_id=False, label=label),
     }
 
 

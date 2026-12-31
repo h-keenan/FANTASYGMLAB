@@ -184,12 +184,11 @@ def detect_league_value_settings_from_payload(league: dict | None) -> dict:
         settings["_sources"]["scoring_format"] = "Sleeper"
         settings["_detected_scoring"]["rec"] = rec_score
 
+    # Only a bonus per RECEPTION is a tight end premium. A first-down bonus pays on a different play and is not one.
     te_bonus_keys = [
         "bonus_rec_te",
         "rec_bonus_te",
         "te_rec_bonus",
-        "bonus_fd_te",
-        "te_fd_bonus",
     ]
     te_bonus_present = any(key in scoring for key in te_bonus_keys)
     settings["te_premium"] = any(
@@ -350,6 +349,34 @@ def detect_league_value_settings_from_payload(league: dict | None) -> dict:
     if 0 < deadline < 18:
         settings["trade_deadline_week"] = deadline
         settings["_sources"]["trade_deadline_week"] = "Sleeper"
+    return _label_sources(settings, league)
+
+
+def _label_sources(settings: dict, league: dict) -> dict:
+    """Name the real provider as the source of what it gave us, and keep a per-setting kind (read, guess or you).
+
+    A plain Sleeper payload (no platform, no provenance) is returned untouched, so its settings, and every cache key built
+    from them, are exactly what they were."""
+
+    if not (league.get("platform") or league.get("settings_provenance")):
+        return settings
+    from modules import league_settings_check
+
+    sources = settings["_sources"]
+    if league.get("platform"):
+        label = league_settings_check.platform_label(None, league)
+        for key, value in list(sources.items()):
+            if value == "Sleeper":
+                sources[key] = label
+    raw = league_settings_check.raw_kinds(league)
+    kinds = {}
+    for answer_key, detector_key in league_settings_check.DETECTOR_KEY.items():
+        kinds[detector_key] = raw[answer_key]
+        if raw[answer_key] == league_settings_check.SOURCE_YOU:
+            sources[detector_key] = "you"
+        elif raw[answer_key] == league_settings_check.SOURCE_GUESS and sources.get(detector_key) not in (None, "default"):
+            sources[detector_key] = "inferred"
+    settings["_source_kinds"] = kinds
     return settings
 
 
@@ -922,6 +949,12 @@ def _valued_players_frame_cache_bucket() -> int:
     return int(time.time() // VALUED_PLAYERS_FRAME_TTL_SECONDS)
 
 
+def _answers_key_parts(league_id: str) -> tuple[str, ...]:
+    from modules import league_settings_check
+
+    return league_settings_check.key_parts(league_id)
+
+
 def _valued_players_inputs_fingerprint(league_id: str, players_db_path: str) -> str:
     """Content fingerprint of everything the valued frame is a function of: the league payload (scoring/roster settings) and the
     versions of the players db, Sleeper metadata, FantasyCalc values, season stats and reconciled-valuation disk caches."""
@@ -940,7 +973,8 @@ def _valued_players_inputs_fingerprint(league_id: str, players_db_path: str) -> 
         )
     except Exception:  # Unfingerprintable input, or an unreadable file/season probe
         # An input with no stable content identity: fall back to the old clock bucket (fresh window only, never stale).
-        return f"bucket:{_valued_players_frame_cache_bucket()}"
+        # A bucket says nothing about the league, so a person's own answers must still tell the entries apart.
+        return f"bucket:{_valued_players_frame_cache_bucket()}" + "".join(_answers_key_parts(league_id))
 
 
 _VALUED_PLAYERS_FRAME_LOCK_TIMEOUT_SECONDS = 15.0
@@ -988,7 +1022,7 @@ def league_state_fingerprint(league_id: str, players_db_path: str) -> str:
         return derived_cache.fingerprint("league_state", base, rosters, picks)
     except Exception:
         # Anything unreadable or without a stable identity: clock bucket (fresh window only, never stale).
-        return f"bucket:{_valued_players_frame_cache_bucket()}"
+        return f"bucket:{_valued_players_frame_cache_bucket()}" + "".join(_answers_key_parts(league_id))
 
 
 def build_valued_players_frame_cached(
