@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import AppText from './AppText';
@@ -32,8 +32,8 @@ export function useDraftOptions(): DraftOptions | null {
   const [options, setOptions] = useState<DraftOptions | null>(null);
   useEffect(() => {
     let off = false;
-    api
-      .getLeagueDraftOptions()
+    Promise.resolve()
+      .then(() => api.getLeagueDraftOptions())
       .then((res) => !off && setOptions(draftOptionsUsable(res) ? res : null))
       .catch(() => !off && setOptions(null));
     return () => {
@@ -49,7 +49,7 @@ export function useDraftOptions(): DraftOptions | null {
  */
 export function DraftChoiceField({ options, choice, onChange, error }: { options: DraftOptions; choice: DraftChoice; onChange: (next: DraftChoice) => void; error?: string }) {
   const { colors } = useThemeMode();
-  const days = useMemo(() => draftDayChoices(Date.now()), []);
+  const [days] = useState(() => draftDayChoices(Date.now()));
   const [parts, setParts] = useState<TimeParts>(() => draftPartsOf(choice.startAt) ?? { day: '', hour: 8, minute: 0, pm: true });
   const live = choice.type === 'live';
   const setPart = (next: Partial<TimeParts>) => {

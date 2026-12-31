@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { PillRow } from "@/components/PillRow";
 import { SetupField } from "@/components/SimSetupParts";
@@ -28,7 +28,7 @@ export function useDraftOptions(): DraftOptions | null {
   const [options, setOptions] = useState<DraftOptions | null>(null);
   useEffect(() => {
     let off = false;
-    api.getLeagueDraftOptions().then((res) => !off && setOptions(draftOptionsUsable(res) ? res : null)).catch(() => !off && setOptions(null));
+    Promise.resolve().then(() => api.getLeagueDraftOptions()).then((res) => !off && setOptions(draftOptionsUsable(res) ? res : null)).catch(() => !off && setOptions(null));
     return () => { off = true; };
   }, []);
   return options;
@@ -44,7 +44,7 @@ const MINUTES = [0, 15, 30, 45] as const;
  * Mobile twin: mobile/src/components/SimDraftChoice.tsx. Words and rules: lib/simLeagueDraft.ts.
  */
 export function DraftChoiceField({ options, choice, onChange, error }: { options: DraftOptions; choice: DraftChoice; onChange: (next: DraftChoice) => void; error?: string }) {
-  const days = useMemo(() => draftDayChoices(Date.now()), []);
+  const [days] = useState(() => draftDayChoices(Date.now()));
   const [parts, setParts] = useState<TimeParts>(() => draftPartsOf(choice.startAt) ?? { day: "", hour: 8, minute: 0, pm: true });
   const live = choice.type === "live";
   const setPart = (next: Partial<TimeParts>) => {

@@ -72,7 +72,7 @@ T("refused seats are said in plain words", () => {
 });
 
 describe("the draft line of the lobby rules", () => {
-  const base = LOBBY_RULES_AS_MEMBER.rules;
+  const base = { ...LOBBY_RULES_AS_MEMBER.rules } as unknown as Parameters<typeof ruleLines>[0] & object;
   T("shows when the draft is live, so everyone sees the draft time", () => {
     const lines = ruleLines({ ...base, draft: { type: "live", text: "Live draft, Saturday at 8:00 PM ET", seconds: 90, start_at: "2027-08-29T00:00:00Z", start_text: "Saturday at 8:00 PM ET" } }, LOBBY_RULES_AS_MEMBER.members);
     EQ(lines.find((l) => l.key === "draft")?.text, "Live draft, Saturday at 8:00 PM ET");

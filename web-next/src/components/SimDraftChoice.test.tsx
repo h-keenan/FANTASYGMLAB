@@ -38,13 +38,14 @@ describe("the draft choice", () => {
   });
 
   it("a live draft asks for a time and the seconds a pick, and sends them", () => {
-    let body: { draft: { type: string; seconds?: number; start_at?: string } } | null = null;
-    render(<Harness onBody={(b) => (body = b as typeof body)} />);
+    const seen: { draft: { type: string; seconds?: number } }[] = [];
+    render(<Harness onBody={(b) => seen.push(b as (typeof seen)[number])} />);
     fireEvent.click(screen.getByRole("tab", { name: "Live draft" }));
     expect(screen.getByText("Time per pick")).toBeTruthy();
     fireEvent.click(screen.getAllByRole("tab", { name: "60" })[0]);
-    expect(body?.draft.type).toBe("live");
-    expect(body?.draft.seconds).toBe(60);
+    const last = seen[seen.length - 1];
+    expect(last.draft.type).toBe("live");
+    expect(last.draft.seconds).toBe(60);
   });
 
   it("hides the choice when the options route answers 404", async () => {

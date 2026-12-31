@@ -116,11 +116,11 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
   const [fullBoard, setFullBoard] = useState(false);
   const [sheet, setSheet] = useState<RoomRowPlayer | null>(null);
   const [queue, dispatchQueue] = useReducer(simQueueReducer, { ids: [] });
-  const [players, setPlayers] = useState<Record<string, RoomRowPlayer>>({});
+  const [added, setPlayers] = useState<Record<string, RoomRowPlayer>>({});
   const [queueStatus, setQueueStatus] = useState<QueueSaveStatus>("saved");
   const [pickBusy, setPickBusy] = useState<string | null>(null);
   const [unsent, setUnsent] = useState<{ player: RoomRowPlayer; message: string } | null>(null);
-  const [optimistic, setOptimistic] = useState<string | null>(null);
+  const [optimisticPick, setOptimistic] = useState<string | null>(null);
   const [autoBusy, setAutoBusy] = useState(false);
   const [command, setCommand] = useState<CommissionerKey | null>(null);
   const saver = useRef<QueueSaver | null>(null);
@@ -133,17 +133,18 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
   const onClock = isOnTheClock(room);
   const draft = useMemo(() => roomToDraftState(room, queue.ids), [room, queue.ids]);
   const taken = useMemo(() => new Set((room.picks ?? []).map((p) => p.player.id)), [room.picks]);
+  // A pick on screen as drafted stops being "picking" once the room says so.
+  const optimistic = optimisticPick && !taken.has(optimisticPick) ? optimisticPick : null;
 
-  // Remember every player the room has shown (the queue, the board and the sheet draw from here).
-  useEffect(() => {
-    setPlayers((prev) => {
-      const next = { ...prev };
-      for (const p of room.my_queue ?? []) next[p.id] = roomPlayer(p);
-      for (const p of room.best?.items ?? []) next[p.id] = roomPlayer(p);
-      for (const p of room.picks ?? []) next[p.player.id] = roomPlayer(p.player);
-      return next;
-    });
+  // Every player the room has shown (the queue, the best list and the picks), plus the ones the board and the sheet added.
+  const shown = useMemo(() => {
+    const next: Record<string, RoomRowPlayer> = {};
+    for (const p of room.my_queue ?? []) next[p.id] = roomPlayer(p);
+    for (const p of room.best?.items ?? []) next[p.id] = roomPlayer(p);
+    for (const p of room.picks ?? []) next[p.player.id] = roomPlayer(p.player);
+    return next;
   }, [room.my_queue, room.best, room.picks]);
+  const players = useMemo(() => ({ ...added, ...shown }), [added, shown]);
 
   // The queue is saved one request at a time (lib/draftQueueSaver.ts); the server's copy only replaces the screen's when nothing is waiting to save.
   useEffect(() => {
@@ -200,10 +201,6 @@ function DraftRoomView({ id, room, offsetMs, behind, onRefresh }: { id: string; 
     },
     [gate, onRefresh, toast],
   );
-  // A pick that is on screen as drafted stops being "picking" once the room says so.
-  useEffect(() => {
-    if (optimistic && taken.has(optimistic)) setOptimistic(null);
-  }, [optimistic, taken]);
 
   const setAuto = useCallback(
     async (on: boolean) => {
@@ -664,4 +661,3 @@ function LeaguePlayerSheet({
     </Sheet>
   );
 }
-
