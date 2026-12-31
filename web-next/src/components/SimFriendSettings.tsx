@@ -4,8 +4,9 @@ import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
 import { PillRow } from "@/components/PillRow";
-import { SetupField, SetupToggleGroup, SetupToggleRow } from "@/components/SimSetupParts";
-import { SectionHeading } from "@/components/SectionHeading";
+import { SimSectionTitle } from "@/components/SimGameParts";
+import { RuleRows } from "@/components/SimRuleRows";
+import { InfoCard, SetupField, SetupToggleGroup, SetupToggleRow } from "@/components/SimSetupParts";
 import { Sheet } from "@/components/ui/Sheet";
 import { ExpandRow } from "@/components/ui/ExpandRow";
 import { Surface } from "@/components/ui/Surface";
@@ -40,7 +41,7 @@ import {
   type FriendSettingsView,
   type FriendValue,
 } from "@/lib/simFriendLeague";
-import { RULES_AFTER_TEAMS, RULES_PLAYOFF_LABEL, rulesBody, switchList, switchesStart, type RefMember } from "@/lib/simFriendRules";
+import { RULES_AFTER_TEAMS, RULES_PLAYOFF_LABEL, friendRuleRows, friendSettingRows, ruleLines, rulesBody, switchList, switchesStart, type RefMember } from "@/lib/simFriendRules";
 import { TRADES_DEADLINE_LABEL, TRADES_REVIEW_LABEL, deadlinePillLabel, reviewPillLabel } from "@/lib/simFriendTrades";
 import { WAIVER_BUDGET_LABEL, WAIVER_BUDGET_NOTE, WAIVER_LABEL, waiverDetail, waiverPillLabel, waiverStart, type WaiverMode } from "@/lib/simFriendWaivers";
 import type { SimLobby } from "@/lib/simLobby";
@@ -153,7 +154,7 @@ function NotAvailable({ options }: { options: FriendOptions }) {
   );
 }
 
-/** The create form's block: one line while folded, the controls when opened. */
+/** The create form's block: one card with its summary line while folded, the controls when opened. */
 export function FriendSettingsBlock({
   options,
   values,
@@ -174,54 +175,38 @@ export function FriendSettingsBlock({
   const [open, setOpen] = useState(false);
   const shown = open || Object.values(errors).some(Boolean) || Boolean(general);
   return (
-    <Surface>
-      <div className="flex flex-col gap-3" data-testid="friend-settings-block">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-base font-bold">{FRIEND_SETTINGS_TITLE}</h2>
-          <p className="text-sm" style={muted} data-testid="friend-settings-line">{friendSummaryLine(options, values, teams, hours)}</p>
-        </div>
-        {shown ? (
-          <>
-        <FriendSettingsFields options={options} values={values} errors={errors} onChange={onChange} />
-            <Problem text={general} />
-            <NotAvailable options={options} />
-          </>
-        ) : null}
-        <Button variant="ghost" aria-expanded={shown} onClick={() => setOpen(!shown)}>{shown ? FRIEND_SETTINGS_HIDE : FRIEND_SETTINGS_SHOW}</Button>
-      </div>
-    </Surface>
+    <InfoCard glyph="settings" title={FRIEND_SETTINGS_TITLE} summary={friendSummaryLine(options, values, teams, hours)} testId="friend-settings-block" summaryTestId="friend-settings-line">
+      {shown ? (
+        <>
+          <FriendSettingsFields options={options} values={values} errors={errors} onChange={onChange} />
+          <Problem text={general} />
+          <NotAvailable options={options} />
+        </>
+      ) : null}
+      <Button variant="ghost" aria-expanded={shown} onClick={() => setOpen(!shown)}>{shown ? FRIEND_SETTINGS_HIDE : FRIEND_SETTINGS_SHOW}</Button>
+    </InfoCard>
   );
 }
 
-/** The settings anyone with the code can read: one headline, the full list one tap away. */
-export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, action, rules }: { view: FriendSettingsView; title?: string; action?: ReactNode; rules?: { key: string; label: string; text: string }[] }) {
+/**
+ * The settings anyone with the code can read, ONE design wherever they show (waiting room, invite page, running league, commissioner page):
+ * a card with its headline, rows of glyph + short name + short value (the server's sentence one tap away), and "All settings" with the rest in
+ * the same rows. `skip` leaves out rules another card owns (the lobby's draft card owns "draft" and "draft_order").
+ */
+export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, action, rules, members, skip }: { view: FriendSettingsView; title?: string; action?: ReactNode; rules?: Parameters<typeof ruleLines>[0]; members?: RefMember[]; skip?: string[] }) {
+  const settings = friendSettingRows(view);
+  const rows = [...settings.main, ...friendRuleRows(rules, members, skip)];
   return (
-    <Surface>
-      <div className="flex flex-col gap-2" data-testid="friend-settings-summary">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-bold">{title}</h2>
-          {action}
-        </div>
-        <p className="text-sm" style={muted}>{view.headline}</p>
-        {rules?.length ? (
-          <ul className="flex flex-col gap-1 text-sm" style={muted} data-testid="friend-rules">
-            {rules.map((r) => <li key={r.key}>{r.label}: {r.text}</li>)}
-          </ul>
-        ) : null}
+    <InfoCard glyph="settings" title={title} summary={view.headline} testId="friend-settings-summary" action={action}>
+      <RuleRows rows={rows} ariaLabel={title} testId="friend-rules" />
+      {settings.rest.length ? (
         <ul className="m-0 flex list-none flex-col p-0">
           <ExpandRow title="All settings" label="All settings" testId="friend-all-settings">
-            <dl className="flex flex-col gap-2 text-sm">
-              {view.items.map((i) => (
-                <div key={i.key} className="flex flex-col">
-                  <dt className="text-label font-semibold" style={muted}>{i.label}</dt>
-                  <dd>{i.text}</dd>
-                </div>
-              ))}
-            </dl>
+            <RuleRows rows={settings.rest} ariaLabel="All settings" testId="friend-all-rows" />
           </ExpandRow>
         </ul>
-      </div>
-    </Surface>
+      ) : null}
+    </InfoCard>
   );
 }
 
@@ -284,9 +269,8 @@ export function FriendSettingsEditor({
   };
 
   return (
-    <Surface>
-      <div className="flex flex-col gap-4" data-testid="friend-settings-editor">
-        <h2 className="text-base font-bold">{FRIEND_SETTINGS_EDIT}</h2>
+    <InfoCard glyph="settings" title={FRIEND_SETTINGS_EDIT} testId="friend-settings-editor">
+      <div className="flex flex-col gap-4">
         <SetupField label="Teams">
           <PillRow ariaLabel="Teams" variant="fill" options={teamCounts.map((n) => ({ label: String(n), value: String(n) }))} active={String(teams)} onSelect={(k) => setTeams(Number(k))} />
         </SetupField>
@@ -342,7 +326,7 @@ export function FriendSettingsEditor({
         <Button fullWidth loading={busy} disabled={nothing} disabledReason={nothing ? "Change something to save." : undefined} onClick={save}>{FRIEND_SETTINGS_SAVE}</Button>
         <Button variant="ghost" onClick={onClose}>{FRIEND_SETTINGS_CANCEL}</Button>
       </div>
-    </Surface>
+    </InfoCard>
   );
 }
 
@@ -353,7 +337,7 @@ export function FriendChanges({ changes }: { changes: FriendChange[] | undefined
   const lines = shown;
   return (
     <section className="flex flex-col gap-2" aria-label={FRIEND_CHANGES_TITLE} data-testid="friend-changes">
-      <SectionHeading>{FRIEND_CHANGES_TITLE}</SectionHeading>
+      <SimSectionTitle glyph="checklist">{FRIEND_CHANGES_TITLE}</SimSectionTitle>
       <Surface padding="none">
         {lines.length === 0 ? (
           <p className="p-4 text-sm" style={muted}>{FRIEND_CHANGES_EMPTY}</p>

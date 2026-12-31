@@ -188,6 +188,87 @@ describe("a lobby before the start: Invite friends", () => {
   });
 });
 
+describe("the create form is four cards and a settings card", () => {
+  it("shows Who can join, Your league, Pace and League settings, each with a glyph, a title and a summary that follows the choices", async () => {
+    apiMock.getSimLobbyOptions.mockResolvedValue(FRIEND_LOBBY_OPTIONS);
+    render(<SimLobbyCreate />);
+    const who = await screen.findByTestId("lobby-card-who");
+    const mine = screen.getByTestId("lobby-card-league");
+    const pace = screen.getByTestId("lobby-card-pace");
+    const settings = screen.getByTestId("friend-settings-block");
+    for (const [card, title] of [[who, "Who can join"], [mine, "Your league"], [pace, "Pace"], [settings, "League settings"]] as const) {
+      expect(within(card).getByRole("heading", { name: title })).toBeInTheDocument();
+      expect(within(card).getByTestId("glyph-chip")).toHaveAttribute("aria-hidden", "true");
+    }
+    // Reading order is the order of the cards, and nothing but the create button follows them.
+    const order = [who, mine, pace, settings];
+    order.slice(1).forEach((card, i) => expect(order[i].compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+    expect(who).toHaveTextContent("Invite only");
+    expect(mine).toHaveTextContent("No name yet, your team, 12 teams");
+    expect(pace).toHaveTextContent("Standard, 48-hour weeks");
+    fireEvent.click(within(who).getByRole("tab", { name: "Public lobby" }));
+    expect(who).toHaveTextContent("Public lobby");
+    fireEvent.change(screen.getByPlaceholderText("Sunday Scaries"), { target: { value: "Sunday Scaries" } });
+    fireEvent.change(screen.getByPlaceholderText("Your Team"), { target: { value: "Blitz Bros" } });
+    fireEvent.click(within(mine).getByRole("tab", { name: "10" }));
+    expect(mine).toHaveTextContent("Sunday Scaries, Blitz Bros, 10 teams");
+    fireEvent.click(within(pace).getByRole("tab", { name: "24 hours" }));
+    expect(pace).toHaveTextContent("24-hour weeks");
+    // Every control is still there and still sends the same call.
+    apiMock.createSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
+    fireEvent.click(screen.getByRole("button", { name: "Create league" }));
+    await waitFor(() => expect(apiMock.createSimLobby).toHaveBeenCalled());
+    expect(apiMock.createSimLobby.mock.calls[0][0]).toEqual({ name: "Sunday Scaries", visibility: "public", week_hours: 24, teams: 10, team_name: "Blitz Bros" });
+  });
+});
+
+describe("the waiting room is cards and rows", () => {
+  it("fills the seat bar with people, names the AI, and keeps Start in the Seats card", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    const seats = await screen.findByTestId("lobby-seats-card");
+    expect(within(seats).getByRole("heading", { name: "Seats" })).toBeInTheDocument();
+    const segments = within(seats).getAllByTestId("seat-bar")[0].children;
+    expect(segments).toHaveLength(12);
+    expect(Array.from(segments).filter((n) => n.getAttribute("data-filled") === "true")).toHaveLength(3);
+    expect(seats).toHaveTextContent("3 of 12 seats filled");
+    expect(screen.getByTestId("lobby-seats-legend")).toHaveTextContent("3 people, 9 AI");
+    expect(within(seats).getByRole("button", { name: "Start league" })).toBeEnabled();
+    expect(screen.getByTestId("lobby-seats-card").querySelector("[data-testid=seat-bar]")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("lists the league settings as glyph, short name and short value rows, with the server's sentence one tap away", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer({ ...LOBBY_AS_HOST, rules: { ...LOBBY_RULES, trade_deadline: { current: 10, text: "After week 10", editable: true, choices: [] }, trade_review: { current: "none", text: "No trade review", editable: true, choices: [] } } as SimLobby["rules"] }));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    const rules = await screen.findByTestId("friend-rules");
+    expect(rules).toHaveTextContent("Teams12");
+    expect(rules).toHaveTextContent("Week48 hours");
+    expect(rules).toHaveTextContent("ScoringPPR");
+    expect(rules).toHaveTextContent("Playoffs6 teams");
+    expect(rules).toHaveTextContent("Trade deadlineAfter week 10");
+    expect(rules).toHaveTextContent("Trade reviewNo review");
+    expect(within(rules).getAllByTestId("glyph-chip").length).toBeGreaterThanOrEqual(6);
+    // Tap Scoring: the server's full sentence appears, and only then.
+    expect(screen.queryByTestId("rule-detail-scoring")).toBeNull();
+    fireEvent.click(screen.getByTestId("rule-row-scoring-toggle"));
+    expect(screen.getByTestId("rule-detail-scoring")).toHaveTextContent("PPR (a point per catch)");
+    // "All settings" keeps the rest in the same rows.
+    fireEvent.click(screen.getByRole("button", { name: /All settings/ }));
+    expect(screen.getByTestId("friend-all-rows")).toHaveTextContent("Bench6 spots");
+  });
+
+  it("puts section titles with a glyph on Who is in, Players you want and Changes, and the destructive choice under its own title", async () => {
+    apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
+    render(<SimLobbyDetail code="K7QX2M" />);
+    expect(await screen.findByRole("heading", { name: "Who is in" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("friend-draft-list")).getByRole("heading", { name: "Players you want" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("friend-changes")).getByRole("heading", { name: "Changes" })).toBeInTheDocument();
+    const end = screen.getByTestId("lobby-end");
+    expect(within(end).getByRole("heading", { name: "Delete league" })).toBeInTheDocument();
+    expect(within(end).getByRole("button", { name: "Delete league" })).toBeInTheDocument();
+  });
+});
+
 describe("a lobby before the start", () => {
   it("shows the host the settings, who is in, the draft rule, Edit settings and Start as the main button", async () => {
     // Nothing chosen: the server sends no draft rule at all (the answer is what it always was) and the card reads that as the automatic draft.
@@ -216,7 +297,7 @@ describe("a lobby before the start", () => {
     const start = await screen.findByRole("button", { name: "Start league" });
     expect(start.className).toContain("btn-secondary");
     expect(screen.getByRole("button", { name: "Share link" }).className).toContain("btn-primary");
-    expect(screen.getByText("Seats filled").closest("section, div")?.parentElement).toContainElement(start);
+    expect(screen.getByTestId("lobby-seats-card")).toContainElement(start);
     unmount();
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_AS_HOST));
     render(<SimLobbyDetail code="K7QX2M" />);

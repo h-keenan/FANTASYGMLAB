@@ -3,12 +3,13 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
-import SectionHeading from './SectionHeading';
 import ListRow from './ListRow';
 import SegmentedTabBar from './SegmentedTabBar';
 import { ExpandRow } from './ExpandRow';
 import { Sheet } from './Sheet';
-import { SetupField, SetupToggleGroup, SetupToggleRow } from './SimSetupParts';
+import { SimSectionTitle } from './SimGameParts';
+import { RuleRows } from './SimRuleRows';
+import { InfoCard, SetupField, SetupToggleGroup, SetupToggleRow } from './SimSetupParts';
 import Surface from './GlassCard';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
@@ -42,7 +43,7 @@ import {
   type FriendSettingsView,
   type FriendValue,
 } from '../lib/simFriendLeague';
-import { RULES_AFTER_TEAMS, RULES_PLAYOFF_LABEL, rulesBody, switchList, switchesStart, type RefMember } from '../lib/simFriendRules';
+import { RULES_AFTER_TEAMS, RULES_PLAYOFF_LABEL, friendRuleRows, friendSettingRows, rulesBody, switchList, switchesStart, type RefMember, type ruleLines } from '../lib/simFriendRules';
 import { TRADES_DEADLINE_LABEL, TRADES_REVIEW_LABEL, deadlinePillLabel, reviewPillLabel } from '../lib/simFriendTrades';
 import { WAIVER_BUDGET_NOTE, WAIVER_LABEL, waiverDetail, waiverPillLabel, waiverStart, type WaiverMode } from '../lib/simFriendWaivers';
 import type { SimLobby } from '../lib/simLobby';
@@ -135,54 +136,39 @@ function NotAvailable({ options }: { options: FriendOptions }) {
 }
 
 export function FriendSettingsBlock({ options, values, teams, hours, errors, general, onChange }: { options: FriendOptions; values: Record<string, FriendValue>; teams: number; hours: number; errors: FriendRefusal['byField']; general: string; onChange: (key: string, value: FriendValue) => void }) {
-  const styles = useFriendStyles();
   const [open, setOpen] = useState(false);
   const shown = open || Object.values(errors).some(Boolean) || Boolean(general);
   return (
-    <Surface>
-      <View style={styles.stack} testID="friend-settings-block">
-        <AppText style={styles.cardTitle} accessibilityRole="header">{FRIEND_SETTINGS_TITLE}</AppText>
-        <AppText style={styles.body} testID="friend-settings-line">{friendSummaryLine(options, values, teams, hours)}</AppText>
-        {shown ? (
-          <>
-            <FriendSettingsFields options={options} values={values} errors={errors} onChange={onChange} />
-            <Problem text={general} />
-            <NotAvailable options={options} />
-          </>
-        ) : null}
-        <Button label={shown ? FRIEND_SETTINGS_HIDE : FRIEND_SETTINGS_SHOW} variant="ghost" expanded={shown} onPress={() => setOpen(!shown)} />
-      </View>
-    </Surface>
+    <InfoCard glyph="settings" title={FRIEND_SETTINGS_TITLE} summary={friendSummaryLine(options, values, teams, hours)} testID="friend-settings-block" summaryTestID="friend-settings-line">
+      {shown ? (
+        <>
+          <FriendSettingsFields options={options} values={values} errors={errors} onChange={onChange} />
+          <Problem text={general} />
+          <NotAvailable options={options} />
+        </>
+      ) : null}
+      <Button label={shown ? FRIEND_SETTINGS_HIDE : FRIEND_SETTINGS_SHOW} variant="ghost" expanded={shown} onPress={() => setOpen(!shown)} />
+    </InfoCard>
   );
 }
 
-export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, action, rules }: { view: FriendSettingsView; title?: string; action?: ReactNode; rules?: { key: string; label: string; text: string }[] }) {
-  const styles = useFriendStyles();
+/**
+ * The settings anyone with the code can read, ONE design wherever they show (waiting room, invite page, running league, commissioner page):
+ * a card with its headline, rows of glyph + short name + short value (the server's sentence one tap away), and "All settings" with the rest in
+ * the same rows. `skip` leaves out rules another card owns (the lobby's draft card owns "draft" and "draft_order"). Web twin: SimFriendSettings.tsx.
+ */
+export function FriendSettingsSummary({ view, title = FRIEND_SETTINGS_TITLE, action, rules, members, skip }: { view: FriendSettingsView; title?: string; action?: ReactNode; rules?: Parameters<typeof ruleLines>[0]; members?: RefMember[]; skip?: string[] }) {
+  const settings = friendSettingRows(view);
+  const rows = [...settings.main, ...friendRuleRows(rules, members, skip)];
   return (
-    <Surface>
-      <View style={styles.stack} testID="friend-settings-summary">
-        <View style={styles.between}>
-          <AppText style={styles.cardTitle} accessibilityRole="header">{title}</AppText>
-          {action}
-        </View>
-        <AppText style={styles.body}>{view.headline}</AppText>
-        {rules?.length ? (
-          <View style={styles.tight} testID="friend-rules">
-            {rules.map((r) => <AppText key={r.key} style={styles.body}>{r.label}: {r.text}</AppText>)}
-          </View>
-        ) : null}
+    <InfoCard glyph="settings" title={title} summary={view.headline} testID="friend-settings-summary" action={action}>
+      <RuleRows rows={rows} ariaLabel={title} testID="friend-rules" />
+      {settings.rest.length ? (
         <ExpandRow title="All settings" label="All settings" testID="friend-all-settings">
-          <View style={styles.stack}>
-            {view.items.map((i) => (
-              <View key={i.key} style={styles.tight}>
-                <AppText style={styles.label}>{i.label}</AppText>
-                <AppText style={styles.text}>{i.text}</AppText>
-              </View>
-            ))}
-          </View>
+          <RuleRows rows={settings.rest} ariaLabel="All settings" testID="friend-all-rows" />
         </ExpandRow>
-      </View>
-    </Surface>
+      ) : null}
+    </InfoCard>
   );
 }
 
@@ -231,9 +217,8 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
   };
 
   return (
-    <Surface>
-      <View style={styles.stackLg} testID="friend-settings-editor">
-        <AppText style={styles.cardTitle} accessibilityRole="header">{FRIEND_SETTINGS_EDIT}</AppText>
+    <InfoCard glyph="settings" title={FRIEND_SETTINGS_EDIT} testID="friend-settings-editor">
+      <View style={styles.stackLg}>
         <SetupField label="Teams">
           <SegmentedTabBar<string> options={teamCounts.map((n) => ({ key: String(n), label: String(n) }))} active={String(teams)} onChange={(k) => setTeams(Number(k))} />
         </SetupField>
@@ -289,7 +274,7 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
         <Button label={FRIEND_SETTINGS_SAVE} loading={busy} disabled={nothing} disabledReason={nothing ? 'Change something to save.' : undefined} onPress={() => void save()} />
         <Button label={FRIEND_SETTINGS_CANCEL} variant="ghost" onPress={onClose} />
       </View>
-    </Surface>
+    </InfoCard>
   );
 }
 
@@ -299,7 +284,7 @@ export function FriendChanges({ changes }: { changes: FriendChange[] | undefined
   const { shown: lines, hidden } = friendChangesShown(friendChangeLines(changes), all);
   return (
     <View style={styles.stack} testID="friend-changes">
-      <SectionHeading title={FRIEND_CHANGES_TITLE} />
+      <SimSectionTitle glyph="checklist" title={FRIEND_CHANGES_TITLE} />
       <Surface>
         {lines.length === 0 ? (
           <AppText style={styles.body}>{FRIEND_CHANGES_EMPTY}</AppText>
