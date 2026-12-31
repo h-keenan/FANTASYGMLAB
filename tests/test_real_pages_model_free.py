@@ -91,3 +91,16 @@ def test_the_season_review_and_wrapped_have_no_steal_reach_boom_bust_or_projecti
     cards = get(env, lid, "ann", "/wrapped")["wrapped"]["cards"]
     assert "consistency" not in {c["id"] for c in cards}
     assert not [c for c in cards if "projection" in str(c.get("sub") or "")]
+
+
+def test_a_real_leagues_settings_in_words_have_no_week_length():
+    from modules.sim import friend_league
+    from modules.sim.league_store import InMemoryLeagueBackend, LeagueStore
+
+    base = {"id": "L1", "cadence_hours": 24, "host_user_id": "h", "status": "playing", "settings": {}, "rules": {}, "variant": "private", "teams": 8}
+    store = LeagueStore(InMemoryLeagueBackend())
+    plain = friend_league.league_extras(base, [], "h", store)["settings"]
+    real = friend_league.league_extras({**base, "real_season": 2025}, [], "h", store)["settings"]
+    assert "24-hour weeks" in plain["headline"]
+    assert "hour" not in real["headline"] and "NFL weeks" in real["headline"]
+    assert "week_hours" not in {i["key"] for i in real["items"]} and "week_hours" not in real["current"]

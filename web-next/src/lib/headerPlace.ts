@@ -93,7 +93,7 @@ export interface PlaceButtonInfo {
   sportLabel?: string | null;
   /** A shared Sim league's name and kind, when the Sim reads have answered. */
   simName?: string | null;
-  simKind?: "friends" | "ranked" | null;
+  simKind?: "friends" | "ranked" | "real" | null;
 }
 
 export interface PlaceButtonModel {
@@ -130,7 +130,7 @@ export function placeButton(place: Place, info: PlaceButtonInfo = {}): PlaceButt
       break;
     case "simLeague":
       title = info.simName || "Sim league";
-      line = info.simKind === "friends" ? "Fantasy Sim, friends" : info.simKind === "ranked" ? "Fantasy Sim, ranked" : SIM_TITLE;
+      line = info.simKind === "real" ? "Real NFL league" : info.simKind === "friends" ? "Fantasy Sim, friends" : info.simKind === "ranked" ? "Fantasy Sim, ranked" : SIM_TITLE;
       crest = { kind: "sim", seed: info.simName || place.id };
       break;
     case "solo":

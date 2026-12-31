@@ -550,26 +550,30 @@ def week_state(snap: GameSnapshot, state: GameState, league: Mapping[str, Any], 
     """The open week in plain words: where it is, when claims run and the week settles, and why it is still waiting if it is."""
 
     W = state.week
-    out: dict[str, Any] = {"week": W, "attribution": ATTRIBUTION, "points_note": POINTS_NOTE, "live_scores": False}
+    out: dict[str, Any] = {"week": W, "attribution": ATTRIBUTION, "points_note": POINTS_NOTE, "live_scores": False, "season": int(league["real_season"])}
     if cal is None or cal.first_kickoff is None:
-        return {**out, "phase": "schedule_pending", "text": f"The schedule for week {W} is not loaded yet.", "waiting": [real_clock.explain("no_schedule")]}
+        return {**out, "phase": "schedule_pending", "text": f"The schedule for week {W} is not loaded yet.", "short": f"Week {W} schedule is not out yet.", "waiting": [real_clock.explain("no_schedule")]}
     games = [g for g in cal.games if g not in cal.postponed and g.get("status") != "cancelled"]
     unfinished = [g for g in games if g.get("status") != "final"]
     if now < cal.first_kickoff:
-        phase, text = "before_kickoff", f"Week {W} starts on {real_clock.eastern_text(cal.first_kickoff)}. Each player locks when his own game kicks off."
+        phase, short = "before_kickoff", f"Week {W} starts {real_clock.eastern_text(cal.first_kickoff)}. Players lock at their own kickoff."
+        text = f"Week {W} starts on {real_clock.eastern_text(cal.first_kickoff)}. Each player locks when his own game kicks off."
     elif cal.last_kickoff is not None and (now < cal.last_kickoff or (unfinished and now < cal.last_kickoff + timedelta(hours=4))):
-        phase, text = "games", f"Week {W} games are being played. Points appear after each game is final, not during it."
+        phase, short = "games", f"Week {W} games are on. Points show after each game."
+        text = f"Week {W} games are being played. Points appear after each game is final, not during it."
     elif cal.settle_at is not None and now < cal.settle_at:
-        phase, text = "waiting_for_settle", f"All of week {W}'s games are over. Points are provisional until it settles on {real_clock.eastern_text(cal.settle_at)}."
+        phase, short = "waiting_for_settle", f"Week {W} games are done. Points are not final yet."
+        text = f"All of week {W}'s games are over. Points are provisional until it settles on {real_clock.eastern_text(cal.settle_at)}."
     else:
-        phase, text = "settling", f"Week {W} is settling. It closes as soon as every game and every stat line is in."
+        phase, short = "settling", f"Week {W} is closing."
+        text = f"Week {W} is settling. It closes as soon as every game and every stat line is in."
     waiting: list[str] = []
     reason = str(league.get("real_phase") or "")
     if reason.startswith("waiting:") and cal.settle_at is not None and now >= cal.settle_at:
         what = reason.split(":", 1)[1]
         if what:
             waiting.append(real_clock.explain(what))
-    return {**out, "phase": phase, "text": text, "first_kickoff_at": iso(cal.first_kickoff), "last_kickoff_at": iso(cal.last_kickoff) if cal.last_kickoff else None,
+    return {**out, "phase": phase, "text": text, "short": short, "first_kickoff_at": iso(cal.first_kickoff), "last_kickoff_at": iso(cal.last_kickoff) if cal.last_kickoff else None,
             "settles_at": iso(cal.settle_at) if cal.settle_at else None, "waiting": waiting, **{k: v for k, v in (claims or {}).items() if k.startswith("claims_run")},
             "free_pickups": bool((claims or {}).get("free_pickups")), "byes": list(cal.byes)}
 

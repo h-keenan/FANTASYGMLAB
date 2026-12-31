@@ -12,7 +12,10 @@ import {
   realOptionsOn,
   realPointsLine,
   realStartLine,
+  realClaimsText,
+  realKickoffText,
   realWeekLines,
+  realWeekShort,
   type RealBlock,
   type RealLobbyRaw,
   type RealPlayerWeek,
@@ -84,5 +87,18 @@ describe("real week words", () => {
   });
   it("adds no dashes", () => {
     for (const t of [simClaimsNote(caps), realStartLine(block), realLockLine(player({ locked: true }))!]) expect(NO_DASH.test(t)).toBe(false);
+  });
+});
+
+describe("the week in one line, in the viewer's own time", () => {
+  const state = { week: 6, phase: "games", text: "Week 6 games are being played.", short: "Week 6 games are on. Points show after each game.", points_note: "No live play-by-play.", attribution: "", live_scores: false, waiting: [], claims_run_at: "2027-10-13T10:00:00Z", claims_run_text: "Claims run on Wednesday, October 13 at 6:00 AM Eastern." } as const;
+  it("says one short line about right now", () => {
+    expect(realWeekShort(state as never)).toBe("Week 6 games are on. Points show after each game.");
+  });
+  it("writes kickoff and claims times from the moment, not from the server's Eastern text", () => {
+    expect(realClaimsText(state as never)).toContain(realKickoffText(state.claims_run_at));
+    expect(realClaimsText(state as never)).not.toMatch(/Eastern/);
+    expect(realWeekShort({ ...state, phase: "before_kickoff", first_kickoff_at: "2027-09-10T00:20:00Z" } as never)).toContain(realKickoffText("2027-09-10T00:20:00Z"));
+    expect(realWeekLines(state as never).join(" ")).not.toMatch(/Eastern/);
   });
 });

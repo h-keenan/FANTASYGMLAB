@@ -647,7 +647,7 @@ function FinalView({ id, day, friend, trades, chat, onChat, result, reload, onLe
           {pool ? null : <AppText style={styles.cardTitle}>{championLine(day)}</AppText>}
           <AppText style={styles.strong} testID="your-finish">{finishLine(day)}</AppText>
           {day.you.name_hidden ? <AppText style={styles.warn} accessibilityLiveRegion="polite">{LEAGUE_NAME_HIDDEN_NOTE}</AppText> : null}
-          {mates && !pool ? <AppText style={styles.body}>{FRIEND_NOT_RANKED}</AppText> : null}
+          {mates && !pool && !day.league.real ? <AppText style={styles.body}>{FRIEND_NOT_RANKED}</AppText> : null}
           {pool || !onSeason ? null : <Button label="Your season in review" onPress={onSeason} />}
           <Button label={pool ? GAUNTLET_TITLE : mates ? FRIEND_BACK_LABEL : LEAGUES_TITLE} variant="secondary" onPress={pool ? onOpenGauntlet : onLeft} />
         </View>

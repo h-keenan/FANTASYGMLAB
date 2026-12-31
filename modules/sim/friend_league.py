@@ -568,6 +568,10 @@ def league_extras(league: Mapping[str, Any], members: list[Mapping[str, Any]], u
     out = {"kind": "friends", "is_host": host == user_id, "host_team": _name(host_row, user_id),
            "settings": {**fs.summary(t), "current": t, "editable": False}, "changes": changes,
            "rules": rules_view(league, state, editable=host == user_id and league.get("status") == "playing")}
+    if league.get("real_season") is not None:  # the NFL's own weeks: the sim's week length is not a setting of this league
+        shown = out["settings"]
+        out["settings"] = {**shown, "items": [i for i in shown["items"] if i["key"] != "week_hours"], "headline": shown["headline"].replace(f"{t['week_hours']}-hour weeks", "NFL weeks"),
+                           "current": {k: v for k, v in t.items() if k != "week_hours"}}
     if snap is not None and state is not None and now is not None:
         from modules.sim import friend_commissioner  # late: it reads this module
 
