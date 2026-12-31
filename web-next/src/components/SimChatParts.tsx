@@ -51,6 +51,7 @@ import {
   countText,
   messageActions,
   overLimit,
+  personActions,
   profilePath,
   reasonText,
   sendsOnKey,
@@ -100,6 +101,7 @@ export function ChatMessageRow({
   mutedKnown,
   onAction,
   onHold,
+  onPerson,
 }: {
   row: ChatRowMessage;
   commissioner: boolean;
@@ -108,6 +110,8 @@ export function ChatMessageRow({
   onAction: (key: ChatActionKey, message: ChatMessage) => void;
   /** Hold the bubble on a touch screen: the page opens the actions sheet. */
   onHold: (message: ChatMessage) => void;
+  /** Tap their name or crest: who they are, with their profile. */
+  onPerson: (message: ChatMessage) => void;
 }) {
   const m = row.message;
   const who = authorLine(m);
@@ -123,18 +127,22 @@ export function ChatMessageRow({
     };
   });
   return (
-    <div className="sim-chat-row" data-mine={row.mine} data-head={row.head} data-mid={m.id} data-testid="chat-message">
+    <div className="sim-chat-row" data-mine={row.mine} data-head={row.head} data-tail={row.tail} data-stamp={row.stamp} data-mid={m.id} data-testid="chat-message">
       {row.mine ? null : (
-        <span className="sim-chat-side" aria-hidden="true">
-          {row.tail ? <SimTeamLogo name={who.name} size="row" /> : null}
+        <span className="sim-chat-side">
+          {row.tail ? (
+            <button type="button" className="sim-chat-face" onClick={() => onPerson(m)} aria-label={`About ${who.name}`} data-testid="chat-face">
+              <SimTeamLogo name={who.name} size="row" />
+            </button>
+          ) : null}
         </span>
       )}
       <div className="sim-chat-col">
         {row.head && !row.mine ? (
-          <span className="sim-chat-who">
+          <button type="button" className="sim-chat-who" onClick={() => onPerson(m)} data-testid="chat-who">
             <b>{who.name}</b>
             {who.handle ? <span>{who.handle}</span> : null}
-          </span>
+          </button>
         ) : null}
         <div className="sim-chat-line">
           <div className="sim-chat-bubblebox">
@@ -145,8 +153,8 @@ export function ChatMessageRow({
               </span>
             ) : null}
           </div>
-          {row.tail ? <span className="sim-chat-time">{row.time}</span> : null}
         </div>
+        <span className={row.stamp ? "sim-chat-time" : "sim-chat-sr"}>{row.time}</span>
       </div>
     </div>
   );
@@ -163,7 +171,13 @@ export function ChatActionSheet({
   mutedKnown,
   onClose,
   onAction,
+  person = false,
+  place = "",
 }: {
+  /** Opened from a name or crest: about the person (profile, mute, block), not about one message. */
+  person?: boolean;
+  /** Their place in this league, "2nd place, 3-1". */
+  place?: string;
   message: ChatMessage | null;
   commissioner: boolean;
   mutedTeams: ReadonlySet<string>;
@@ -181,7 +195,7 @@ export function ChatActionSheet({
   }
   const m = message ?? held;
   const who = m ? authorLine(m) : { name: "", handle: null };
-  const keys = m ? messageActions(m, { commissioner, muted: mutedTeams, mutedKnown }) : [];
+  const keys = m ? (person ? personActions : messageActions)(m, { commissioner, muted: mutedTeams, mutedKnown }) : [];
   const choose = (key: ChatActionKey) => {
     if (!m) return;
     if (key === "delete" && !confirming) {
@@ -197,7 +211,7 @@ export function ChatActionSheet({
     onAction(key, m);
   };
   return (
-    <Sheet open={message !== null} onClose={onClose} title={who.name || CHAT_MESSAGE_MENU} hideTitle size="sm" testId="chat-action-sheet"
+    <Sheet open={message !== null} onClose={onClose} title={who.name || CHAT_MESSAGE_MENU} hideTitle size="sm" testId={person ? "chat-person-sheet" : "chat-action-sheet"}
       footer={<Button fullWidth variant="secondary" onClick={onClose} data-testid="chat-action-cancel">{CHAT_BLOCK_KEEP}</Button>}>
       {m ? (
         <div className="flex flex-col gap-3">
@@ -206,6 +220,7 @@ export function ChatActionSheet({
             <span className="min-w-0">
               <b className="block">{who.name}</b>
               {who.handle ? <span className="block text-sm" style={muted}>{who.handle}</span> : null}
+              {place ? <span className="block text-sm" style={muted} data-testid="chat-person-place">{place}</span> : null}
             </span>
           </div>
           <Surface padding="none">

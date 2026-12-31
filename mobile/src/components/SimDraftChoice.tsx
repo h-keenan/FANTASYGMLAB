@@ -1,0 +1,90 @@
+import React, { useEffect, useState } from 'react';
+import { View } from 'react-native';
+
+import AppText from './AppText';
+import SegmentedTabBar from './SegmentedTabBar';
+import { SetupField } from './SimSetupParts';
+import { useThemeMode } from '../context/ThemeModeContext';
+import { api } from '../lib/api';
+import {
+  DRAFT_CHOICE_AUTO,
+  DRAFT_CHOICE_AUTO_NOTE,
+  DRAFT_CHOICE_LABEL,
+  DRAFT_CHOICE_LIVE,
+  DRAFT_CHOICE_LIVE_NOTE,
+  DRAFT_SECONDS_LABEL,
+  DRAFT_START_LABEL,
+  draftDayChoices,
+  draftOptionsUsable,
+  draftPartsOf,
+  draftStartIso,
+  draftStartLocalText,
+  type DraftChoice,
+  type DraftOptions,
+  type TimeParts,
+} from '../lib/simLeagueDraft';
+
+const HOURS = Array.from({ length: 12 }, (_, i) => i + 1);
+const MINUTES = [0, 15, 30, 45] as const;
+
+/** The draft options, read once. Null while loading and for ANY failure (a 404 from an older server too): the choice is simply not drawn. */
+export function useDraftOptions(): DraftOptions | null {
+  const [options, setOptions] = useState<DraftOptions | null>(null);
+  useEffect(() => {
+    let off = false;
+    Promise.resolve()
+      .then(() => api.getLeagueDraftOptions())
+      .then((res) => !off && setOptions(draftOptionsUsable(res) ? res : null))
+      .catch(() => !off && setOptions(null));
+    return () => {
+      off = true;
+    };
+  }, []);
+  return options;
+}
+
+/**
+ * The commissioner's draft choice: an automatic draft (the default) or a live draft with a start time and seconds a pick. The same control in
+ * the create form and in the lobby's settings editor. The day and time are the person's own clock. Web twin: web-next/src/components/SimDraftChoice.tsx.
+ */
+export function DraftChoiceField({ options, choice, onChange, error }: { options: DraftOptions; choice: DraftChoice; onChange: (next: DraftChoice) => void; error?: string }) {
+  const { colors } = useThemeMode();
+  const [days] = useState(() => draftDayChoices(Date.now()));
+  const [parts, setParts] = useState<TimeParts>(() => draftPartsOf(choice.startAt) ?? { day: '', hour: 8, minute: 0, pm: true });
+  const live = choice.type === 'live';
+  const setPart = (next: Partial<TimeParts>) => {
+    const merged = { ...parts, ...next };
+    setParts(merged);
+    onChange({ ...choice, startAt: draftStartIso(merged) });
+  };
+  const hasLive = options.types.some((t) => t.id === 'live');
+  return (
+    <SetupField label={DRAFT_CHOICE_LABEL}>
+      <View style={{ gap: 12 }} testID="draft-choice">
+        <SegmentedTabBar<string>
+          options={[{ key: 'auto', label: DRAFT_CHOICE_AUTO }, ...(hasLive ? [{ key: 'live', label: DRAFT_CHOICE_LIVE }] : [])]}
+          active={choice.type}
+          onChange={(key) => onChange({ ...choice, type: key === 'live' ? 'live' : 'auto' })}
+        />
+        <AppText style={{ color: colors.textSecondary }}>{live ? DRAFT_CHOICE_LIVE_NOTE : DRAFT_CHOICE_AUTO_NOTE}</AppText>
+        {live ? (
+          <>
+            <View style={{ gap: 8 }}>
+              <AppText style={{ color: colors.textPrimary, fontWeight: '600' }}>{DRAFT_START_LABEL}</AppText>
+              <SegmentedTabBar<string> scrollable options={days.map((d) => ({ key: d.key, label: d.label }))} active={parts.day} onChange={(key) => setPart({ day: key })} />
+              <SegmentedTabBar<string> scrollable options={HOURS.map((h) => ({ key: String(h), label: String(h) }))} active={String(parts.hour)} onChange={(key) => setPart({ hour: Number(key) })} />
+              <SegmentedTabBar<string> options={MINUTES.map((m) => ({ key: String(m), label: `:${String(m).padStart(2, '0')}` }))} active={String(parts.minute)} onChange={(key) => setPart({ minute: Number(key) as TimeParts['minute'] })} />
+              <SegmentedTabBar<string> options={[{ key: 'am', label: 'AM' }, { key: 'pm', label: 'PM' }]} active={parts.pm ? 'pm' : 'am'} onChange={(key) => setPart({ pm: key === 'pm' })} />
+              {choice.startAt ? <AppText style={{ color: colors.textPrimary, fontWeight: '600' }} testID="draft-choice-time">{draftStartLocalText(choice.startAt)} (your time)</AppText> : null}
+            </View>
+            <View style={{ gap: 8 }}>
+              <AppText style={{ color: colors.textPrimary, fontWeight: '600' }}>{DRAFT_SECONDS_LABEL}</AppText>
+              <SegmentedTabBar<string> options={options.seconds.map((s) => ({ key: String(s.id), label: String(s.id) }))} active={String(choice.seconds)} onChange={(key) => onChange({ ...choice, seconds: Number(key) })} />
+            </View>
+          </>
+        ) : null}
+        {error ? <AppText style={{ color: colors.warning }} accessibilityRole="alert">{error}</AppText> : null}
+      </View>
+    </SetupField>
+  );
+}

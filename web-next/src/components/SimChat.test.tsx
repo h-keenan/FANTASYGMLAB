@@ -475,6 +475,16 @@ describe("message actions", () => {
     fireEvent.click(menuOf(screen.getAllByTestId("chat-message")[1]!));
     expect(await find(() => screen.getByRole("menuitem", { name: "View profile" }))).toHaveAttribute("href", "/sim-leagues/profile/pub1");
   });
+  it("opens who they are from a tap on their name or crest, with their profile first", async () => {
+    await open(read([m(1, { from: { team_id: "t3", team_name: "Owls", public_id: "pub1" } })]));
+    for (const id of ["chat-who", "chat-face"]) {
+      fireEvent.click(screen.getByTestId(id));
+      const sheet = await find(() => screen.getByTestId("chat-person-sheet"));
+      expect(within(sheet).getAllByTestId(/^chat-action-(profile|block|report|delete)$/).map((b) => b.dataset.testid)).toEqual(["chat-action-profile", "chat-action-block"]);
+      fireEvent.click(within(sheet).getByTestId("chat-action-cancel"));
+      await flush();
+    }
+  });
   it("gives your own message only Delete", async () => {
     await open(read([m(1, { you: true })]));
     fireEvent.click(menuOf(screen.getAllByTestId("chat-message")[0]!));

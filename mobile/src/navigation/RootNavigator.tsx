@@ -189,6 +189,7 @@ export type RootStackParamList = {
   SimLeagueCommissioner: { id: string };
   SimLeagueTrades: { id: string };
   SimLeagueChat: { id: string };
+  SimLeagueDraft: { id: string };
   SimLeaguePlayers: { id: string };
   SimLobby: undefined;
   SimLobbyCreate: undefined;
@@ -480,6 +481,8 @@ export default function RootNavigator() {
   // The whole first-run flow (carousel + its trial-offer Paywall step) hides
   // the orb, not just the Onboarding route itself.
   const hideFloatingChrome = currentRouteName === 'Onboarding' || showOnboardingFirst;
+  // League chat fills the screen like a messages app: the typing bar sits where the footer would be.
+  const hideFooter = hideFloatingChrome || currentRouteName === 'SimLeagueChat';
 
   return (
     <PlayerQuickViewProvider>
@@ -504,9 +507,9 @@ export default function RootNavigator() {
           stackOptions={stackOptions}
           perPageOptions={perPageOptions}
         />
-        {hideFloatingChrome ? null : <MemoGmOrb />}
+        {hideFooter ? null : <MemoGmOrb />}
         {/* The smart footer pill (the orb lives inside it on phones); it hides itself on the Sim, modals and tablets. */}
-        <AppFooter routeName={currentRouteName} routeParams={currentRouteParams} hideChrome={hideFloatingChrome} />
+        <AppFooter routeName={currentRouteName} routeParams={currentRouteParams} hideChrome={hideFooter} />
         {hideFloatingChrome ? null : <MemoTradeOutcomePrompt />}
         {hideFloatingChrome ? null : <MemoPushKeepPrompt />}
         {/* Store says Pro, server says Free: ask the server to re-read this account's purchases (renders nothing). */}

@@ -18,6 +18,26 @@ export const COMMUNITY_EDGE_RIGHT = "Team A ahead";
 export const COMMUNITY_REACT_FAILED = "Could not save your reaction. It was undone.";
 export const COMMUNITY_REPORT_FAILED = "Could not send your report. Try again.";
 
+/** Structural slice of the shared-trades answer: reactions are offered only when the server says so. */
+export interface SharedReactionOffer {
+  reactions_available?: boolean;
+  reaction_emoji?: string[];
+}
+
+/**
+ * The emoji to show as buttons under shared trades. Empty (so no buttons at all) until the server says reactions
+ * are available, so a person never sees a button that cannot work.
+ */
+export function sharedReactionEmoji(answer: SharedReactionOffer | null | undefined): string[] {
+  if (!answer || answer.reactions_available !== true || !Array.isArray(answer.reaction_emoji)) return [];
+  return answer.reaction_emoji.filter((emoji) => typeof emoji === "string" && emoji.length > 0);
+}
+
+/** One request per trade and emoji at a time: the key that tracks the ones in flight. */
+export function reactionKey(tradeId: string, emoji: string): string {
+  return `${tradeId}:${emoji}`;
+}
+
 /** Structural slice of CommunityTradeItem this module needs (keeps the file import-free). */
 export interface ReactableTrade {
   reactions: Record<string, number>;
@@ -46,6 +66,41 @@ export function toggleReactionInList<T extends ReactableTrade & { id: string }>(
 /** The server action for the tap: remove when already reacted, else add. */
 export function reactionAction(item: ReactableTrade, emoji: string): "add" | "remove" {
   return item.my_reactions.includes(emoji) ? "remove" : "add";
+}
+
+/**
+ * Tap on a reaction in a list: flip it on screen at once, send it, and flip it back if it did not save.
+ * One request per trade and emoji at a time (a second tap while one is in flight does nothing).
+ * "ignored" = duplicate tap or unknown trade; "saved"; "undone" = the request failed and the flip was reverted.
+ */
+export async function reactOptimistically<T extends ReactableTrade & { id: string }>(opts: {
+  list: T[];
+  id: string;
+  emoji: string;
+  inFlight: Set<string>;
+  update: (change: (list: T[]) => T[]) => void;
+  send: (action: "add" | "remove") => Promise<{ ok?: boolean } | null | undefined>;
+}): Promise<"ignored" | "saved" | "undone"> {
+  const key = reactionKey(opts.id, opts.emoji);
+  const item = opts.list.find((trade) => trade.id === opts.id);
+  if (!item || opts.inFlight.has(key)) return "ignored";
+  opts.inFlight.add(key);
+  const action = reactionAction(item, opts.emoji);
+  const flip = () => opts.update((list) => toggleReactionInList(list, opts.id, opts.emoji));
+  flip();
+  try {
+    const result = await opts.send(action);
+    if (reactionFailed(result)) {
+      flip();
+      return "undone";
+    }
+    return "saved";
+  } catch {
+    flip();
+    return "undone";
+  } finally {
+    opts.inFlight.delete(key);
+  }
 }
 
 /** True when a react response means the write did not land (a thrown request is handled by the caller). */

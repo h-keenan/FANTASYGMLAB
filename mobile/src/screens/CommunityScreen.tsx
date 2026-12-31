@@ -10,6 +10,7 @@ import GridBackground from '../components/GridBackground';
 import InfoMark from '../components/InfoMark';
 import SectionHeading from '../components/SectionHeading';
 import SharedTradesFeed from '../components/SharedTradesFeed';
+import { useSharedTradeReactions } from '../lib/useSharedTradeReactions';
 import ValuesCredit from '../components/ValuesCredit';
 import CommunityTradesFeed from '../components/CommunityTradesFeed';
 import { api, type CommunityTradesResponse, type SharedCommunityTrade } from '../lib/api';
@@ -21,6 +22,7 @@ import {
   COMMUNITY_REACT_FAILED,
   reactionAction,
   reactionFailed,
+  sharedReactionEmoji,
   reportFailed,
   toggleReactionInList,
 } from '../lib/communityTrades';
@@ -48,7 +50,7 @@ export default function CommunityScreen({ navigation }: Props) {
   const headerHeight = useHeaderHeight();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [shared, setShared] = useState<{ available: boolean; trades: SharedCommunityTrade[] } | null>(null);
+  const [shared, setShared] = useState<{ available: boolean; trades: SharedCommunityTrade[]; reactionEmoji: string[] } | null>(null);
   const [feed, setFeed] = useState<CommunityTradesResponse | null>(null);
   const [reactError, setReactError] = useState(false);
   const inFlight = useRef<Set<string>>(new Set());
@@ -61,10 +63,10 @@ export default function CommunityScreen({ navigation }: Props) {
     try {
       // The shared-trades section fails soft (a missing table never blanks the screen); the craziest feed is the page.
       const [r, crazy] = await Promise.all([
-        api.getSharedCommunityTrades().catch(() => ({ available: false, trades: [] as SharedCommunityTrade[] })),
+        api.getSharedCommunityTrades().catch(() => ({ available: false, trades: [] as SharedCommunityTrade[], reactions_available: false, reaction_emoji: [] as string[] })),
         api.getCommunityTrades(),
       ]);
-      setShared({ available: Boolean(r.available), trades: r.trades });
+      setShared({ available: Boolean(r.available), trades: r.trades, reactionEmoji: sharedReactionEmoji(r) });
       setFeed(crazy);
     } catch {
       setFailed(true);
@@ -102,6 +104,11 @@ export default function CommunityScreen({ navigation }: Props) {
       .catch(revert)
       .finally(() => inFlight.current.delete(key));
   }, [feed]);
+
+  const setSharedTrades = useCallback((change: (list: SharedCommunityTrade[]) => SharedCommunityTrade[]) => {
+    setShared((cur) => (cur ? { ...cur, trades: change(cur.trades) } : cur));
+  }, []);
+  const sharedReactions = useSharedTradeReactions(shared?.trades ?? [], setSharedTrades);
 
   if (!shared && !failed) {
     return <SkeletonPage label="the Community feed" layout="list" topInset={headerHeight} />;
@@ -152,6 +159,8 @@ export default function CommunityScreen({ navigation }: Props) {
             <SharedTradesFeed
               available={shared.available}
               trades={shared.trades}
+              reactions={shared.reactionEmoji.length > 0 ? { emoji: shared.reactionEmoji, onReact: sharedReactions.onReact } : undefined}
+              reactError={sharedReactions.error}
               onDelete={async (id) => {
                 // Remove from the list only once the server confirms, so a failed delete shows an error on the card.
                 try {

@@ -18,6 +18,7 @@ import {
   FRIEND_DRAFT_LIST_EMPTY,
   FRIEND_DRAFT_LIST_FULL,
   FRIEND_DRAFT_LIST_NOTE,
+  FRIEND_DRAFT_LIST_NOTE_LIVE,
   FRIEND_DRAFT_LIST_TITLE,
   FRIEND_DRAFT_LOCKED,
   FRIEND_DRAFT_SAVED,
@@ -43,7 +44,7 @@ function Photo({ p }: { p: FriendPoolPlayer }) {
   return <LeaguePlayerPhoto player={p as unknown as LeaguePlayer} />;
 }
 
-export function FriendDraftList({ code, scoring, locked }: { code: string; scoring: "ppr" | "half" | "std"; locked: boolean }) {
+export function FriendDraftList({ code, scoring, locked, live = false }: { code: string; scoring: "ppr" | "half" | "std"; locked: boolean; live?: boolean }) {
   const [open, setOpen] = useState(false);
   const [queue, dispatch] = useReducer(simQueueReducer, { ids: [] });
   const [players, setPlayers] = useState<Record<string, FriendPoolPlayer>>({});
@@ -157,7 +158,7 @@ export function FriendDraftList({ code, scoring, locked }: { code: string; scori
     <Surface>
       <div className="flex flex-col gap-3" data-testid="friend-draft-list">
         {header}
-        <p className="text-sm" style={muted}>{FRIEND_DRAFT_LIST_NOTE}</p>
+        <p className="text-sm" style={muted}>{live ? FRIEND_DRAFT_LIST_NOTE_LIVE : FRIEND_DRAFT_LIST_NOTE}</p>
         {!open ? (
           <Button variant="secondary" onClick={() => setOpen(true)}>{FRIEND_DRAFT_LIST_TITLE}</Button>
         ) : state === "loading" ? (

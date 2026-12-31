@@ -100,7 +100,15 @@ export function normalizeSharedCommunityTrades(raw: unknown): SharedCommunityTra
     ...r,
     ok: r.ok === true,
     available: r.available === true,
-    trades: rows<Rec>(r.trades).map((t) => ({ ...t, send: rows(t.send), receive: rows(t.receive) })),
+    reactions_available: r.reactions_available === true,
+    reaction_emoji: arr<unknown>(r.reaction_emoji).filter((e): e is string => typeof e === "string"),
+    trades: rows<Rec>(r.trades).map((t) => ({
+      ...t,
+      send: rows(t.send),
+      receive: rows(t.receive),
+      reactions: rec(t.reactions),
+      my_reactions: arr<unknown>(t.my_reactions).filter((e): e is string => typeof e === "string"),
+    })),
   } as unknown as SharedCommunityTradesResponse;
 }
 

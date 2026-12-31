@@ -3853,6 +3853,7 @@ def _team_fit_assessment(
     move_verb = "move" if is_you else "moves"
     use_verb = "use" if is_you else "uses"
     spend_verb = "spend" if is_you else "spends"
+    give_up_verb = "give" if is_you else "gives"
     add_verb = "add" if is_you else "adds"
 
     for pos in CORE_POSITIONS:
@@ -3872,7 +3873,7 @@ def _team_fit_assessment(
 
         if pos in needs and sent > received:
             score -= 26
-            negatives.append(f"{spend_verb} from a weak {pos} room")
+            negatives.append(f"{give_up_verb} up players from a weak {pos} room")
 
         if projected < minimum and net < 0:
             score -= 18 + (6 * max(1, minimum - projected))

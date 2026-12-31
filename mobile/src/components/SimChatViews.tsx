@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ViewToken } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -24,9 +24,10 @@ import { SimTeamLogo } from './SimTeamIdentity';
 import { SkeletonCard } from './Skeleton';
 import Tag from './Tag';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
-import { useOrbClearance } from '../lib/orbLayout';
 import { EMPTY_BIRTH, birthBody, type BirthPick } from '../lib/simBirth';
 import {
   CHAT_ACTION_FAILED,
@@ -97,6 +98,8 @@ import {
   entryLine,
   messageActions,
   overLimit,
+  personActions,
+  personPlace,
   placeholderFor,
   pollNotice,
   reasonText,
@@ -113,6 +116,7 @@ import {
 } from '../lib/simChat';
 import { isLeaguesOff, type LeagueHomeResponse } from '../lib/simLeagues';
 import { simErrorText } from '../lib/simErrorText';
+import { useKeyboardHeight } from '../lib/useKeyboardHeight';
 import { useReducedMotion } from '../lib/useMotion';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
@@ -192,7 +196,9 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
   const now = useNow(60000);
   const reduced = useReducedMotion();
   const headerHeight = useHeaderHeight();
-  const clearance = useOrbClearance();
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  const navigation = useNavigation();
   const { state, phase } = store;
 
   const league = home.data?.league as { name?: string; status?: string } | undefined;
@@ -206,6 +212,7 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
   const [reason, setReason] = useState('');
   const [calm, setCalm] = useState(false);
   const [target, setTarget] = useState<ChatMessage | null>(null);
+  const [about, setAbout] = useState(false);
   const [blockedOpen, setBlockedOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [termsOpen, setTermsOpen] = useState(true);
@@ -379,33 +386,41 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
     }
   };
 
-  const header = (
-    <View style={styles.headerRow}>
-      <View style={styles.flex}>
-        <AppText style={styles.pageTitle}>{CHAT_TITLE}</AppText>
-        {league?.name ? <AppText style={styles.sub}>{league.name}</AppText> : null}
-      </View>
-      {phase === 'ready' ? <Menu label={CHAT_MENU_LABEL} trigger={<View style={styles.menuHit}><Icon name="more" size="md" color={colors.textPrimary} /></View>} items={menuItems} testID="chat-page-menu" /> : null}
-    </View>
-  );
-  const frame = (children: React.ReactNode) => (
+  // The page's own header: the league's crest and name, and the chat menu. Its default title stays "League chat" until the league has loaded.
+  const leagueName = league?.name;
+  const ready = phase === 'ready';
+  const items = useRef(menuItems);
+  items.current = menuItems;
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerTitle: leagueName
+        ? () => (
+            <View style={styles.top} accessible accessibilityRole="header" accessibilityLabel={`${leagueName}, ${CHAT_TITLE}`}>
+              <SimTeamLogo name={leagueName} size="row" />
+              <AppText style={styles.topName} numberOfLines={1} maxFontSizeMultiplier={1.3}>{leagueName}</AppText>
+            </View>
+          )
+        : undefined,
+      headerRight: () => (ready ? <ChatMenu items={items.current} /> : null),
+    });
+  }, [navigation, leagueName, ready, styles]);
+  const frame = (children: React.ReactNode, padded = true) => (
     <View style={styles.root}>
       <GridBackground />
       <KeyboardAvoid style={styles.flex}>
-        <View style={[styles.page, { paddingTop: headerHeight + spacing.md, paddingBottom: clearance }]}>{children}</View>
+        <View style={[styles.flex, { paddingTop: headerHeight, paddingBottom: keyboard > 0 ? 0 : insets.bottom }, padded && styles.padded]}>{children}</View>
       </KeyboardAvoid>
     </View>
   );
 
   if (phase === 'absent') return frame(<EmptyState icon="chatbubble-outline" title={CHAT_UNAVAILABLE_TITLE} subtitle={CHAT_UNAVAILABLE_NOTE} />);
   if (phase === 'gone') return frame(<EmptyState icon="chatbubble-outline" title={CHAT_GONE_TITLE} subtitle={CHAT_GONE_NOTE} />);
-  if (phase === 'under_13') return frame(<>{header}<EmptyState icon="chatbubble-outline" title={CHAT_UNDER_13_TITLE} subtitle={store.error || reasonText({ reason: 'under_13' })} /></>);
-  if (phase === 'loading') return frame(<>{header}<SkeletonCard /></>);
-  if (phase === 'error') return frame(<>{header}<ErrorState compact message={store.error || CHAT_LOAD_ERROR} onRetry={store.reload} /></>);
+  if (phase === 'under_13') return frame(<><EmptyState icon="chatbubble-outline" title={CHAT_UNDER_13_TITLE} subtitle={store.error || reasonText({ reason: 'under_13' })} /></>);
+  if (phase === 'loading') return frame(<><SkeletonCard /></>);
+  if (phase === 'error') return frame(<><ErrorState compact message={store.error || CHAT_LOAD_ERROR} onRetry={store.reload} /></>);
   if (phase === 'terms') {
     return frame(
       <>
-        {header}
         <EmptyState icon="chatbubble-outline" title="Chat with your league" subtitle="Read the chat rules once, then you are in." actionLabel={CHAT_AGREE} onPressAction={() => setTermsOpen(true)} />
         <ChatTermsSheet open={termsOpen} onClose={() => setTermsOpen(false)} points={store.terms?.points ?? []} changed={store.terms?.changed ?? false} onAgree={agree} />
       </>,
@@ -416,12 +431,11 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
   const older = store.olderState;
   return frame(
     <>
-      {header}
-      {notice ? <RefreshFailedStrip text={notice} onRetry={store.pollNow} /> : null}
+      {notice ? <View style={styles.notice}><RefreshFailedStrip text={notice} onRetry={store.pollNow} /></View> : null}
       {state.off ? (
         <EmptyState icon="chatbubble-outline" title={CHAT_OFF_TITLE} subtitle={CHAT_OFF_NOTE} actionLabel={CHAT_TURN_ON} onPressAction={() => void turnOn()} />
       ) : (
-        <GlassCard padding="none" style={styles.panel} testID="chat-panel">
+        <View style={styles.flex} testID="chat-panel">
           <FlatList
             ref={list}
             style={styles.flex}
@@ -444,7 +458,7 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
               item.kind === 'day' ? (
                 <AppText style={styles.day} accessibilityRole="header">{item.label}</AppText>
               ) : item.kind === 'message' ? (
-                <ChatBubble row={item} onMenu={() => setTarget(item.message)} />
+                <ChatBubble row={item} onMenu={() => { setAbout(false); setTarget(item.message); }} onPerson={() => { setAbout(true); setTarget(item.message); }} />
               ) : (
                 <PendingBubble pending={item.pending} onRetry={() => void store.retry(item.pending.key)} onRemove={() => store.discard(item.pending.key)} />
               )
@@ -461,11 +475,13 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
           ) : (
             <Composer value={draft} onChange={setDraft} onSend={() => void sendDraft()} placeholder={placeholderFor(league?.name)} max={state.maxChars} reason={reason} calm={calm} />
           )}
-        </GlassCard>
+        </View>
       )}
       <View style={styles.sr} accessibilityLiveRegion="polite" accessible={announce !== ''} accessibilityLabel={announce} testID="chat-live" />
       <MessageSheet
         message={target}
+        person={about}
+        place={target ? personPlace(target, home.data?.standings) : ''}
         commissioner={commissioner}
         mutedTeams={mutedTeams}
         mutedKnown={mutedKnown}
@@ -479,28 +495,40 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
       <BlockedSheet open={blockedOpen} onClose={() => setBlockedOpen(false)} onChange={() => notify(CHAT_UNBLOCK_DONE, 'success')} />
       <RulesSheet open={rulesOpen} onClose={() => setRulesOpen(false)} />
     </>,
+    state.off,
   );
+}
+
+function ChatMenu({ items }: { items: MenuItem[] }) {
+  const styles = useChatStyles();
+  const { colors } = useThemeMode();
+  return <Menu label={CHAT_MENU_LABEL} trigger={<View style={styles.menuHit}><Icon name="more" size="md" color={colors.textPrimary} /></View>} items={items} testID="chat-page-menu" />;
 }
 
 // ------------------------------------------------------------------------------------------------- one message
 
-function ChatBubble({ row, onMenu }: { row: ChatRowMessage; onMenu: () => void }) {
+/** `onPerson`: a tap on their name or crest opens who they are, with their profile. */
+function ChatBubble({ row, onMenu, onPerson }: { row: ChatRowMessage; onMenu: () => void; onPerson: () => void }) {
   const styles = useChatStyles();
   const m = row.message;
   const who = authorLine(m);
   return (
     <View style={[styles.row, row.mine && styles.rowMine, row.head && styles.rowHead]} testID="chat-message">
-      {row.mine ? null : <View style={styles.side}>{row.tail ? <SimTeamLogo name={who.name} size="row" /> : null}</View>}
+      {row.mine ? null : <View style={[styles.side, row.stamp && styles.sideStamp]}>{row.tail ? (
+        <PressableScale onPress={onPerson} hitSlop={10} accessibilityRole="button" accessibilityLabel={`About ${who.name}`} testID="chat-face">
+          <SimTeamLogo name={who.name} size="row" />
+        </PressableScale>
+      ) : null}</View>}
       <View style={[styles.col, row.mine && styles.colMine]}>
         {row.head && !row.mine ? (
-          <View style={styles.who}>
+          <PressableScale style={styles.who} onPress={onPerson} hitSlop={10} accessibilityRole="button" accessibilityLabel={`About ${who.name}`} testID="chat-who">
             <AppText style={styles.whoName}>{who.name}</AppText>
             {who.handle ? <AppText style={styles.whoHandle}>{who.handle}</AppText> : null}
-          </View>
+          </PressableScale>
         ) : null}
         <View style={[styles.line, row.mine && styles.lineMine]}>
           <PressableScale
-            style={[styles.bubble, row.mine ? styles.bubbleMine : styles.bubbleOther]}
+            style={[styles.bubble, row.mine ? styles.bubbleMine : styles.bubbleOther, row.tail && (row.mine ? styles.tailMine : styles.tailOther)]}
             onLongPress={onMenu}
             delayLongPress={400}
             accessibilityRole="button"
@@ -511,8 +539,8 @@ function ChatBubble({ row, onMenu }: { row: ChatRowMessage; onMenu: () => void }
           >
             <AppText style={[styles.bubbleText, row.mine && styles.bubbleTextMine]}>{m.text}</AppText>
           </PressableScale>
-          {row.tail ? <AppText style={styles.time}>{row.time}</AppText> : null}
         </View>
+        {row.stamp ? <AppText style={styles.time}>{row.time}</AppText> : null}
       </View>
     </View>
   );
@@ -565,7 +593,7 @@ function Composer({ value, onChange, onSend, placeholder, max, reason, calm }: {
           testID="chat-input"
         />
         <PressableScale style={[styles.sendBtn, !ok && styles.sendOff]} disabled={!ok} onPress={onSend} accessibilityRole="button" accessibilityLabel={CHAT_SEND} accessibilityState={{ disabled: !ok }} testID="chat-send">
-          <Ionicons name="arrow-up" size={22} color={colors.onAccent} />
+          <Ionicons name="arrow-up" size={22} color={ok ? colors.onAccent : colors.textSecondary} />
         </PressableScale>
       </View>
       {reason ? <AppText style={styles.reason} accessibilityRole={calm ? undefined : 'alert'} accessibilityLiveRegion="polite" testID="chat-reason">{reason}</AppText> : null}
@@ -581,6 +609,8 @@ type SheetView = 'menu' | 'report' | 'block' | 'delete';
 /** Hold a message: who wrote it, then the actions. Report, Block and Delete ask for one more step on the same sheet. */
 function MessageSheet({
   message,
+  person,
+  place,
   commissioner,
   mutedTeams,
   mutedKnown,
@@ -592,6 +622,10 @@ function MessageSheet({
   onBlock,
 }: {
   message: ChatMessage | null;
+  /** Opened from a name or crest: about the person (profile, mute, block), not about one message. */
+  person: boolean;
+  /** Their place in this league, "2nd place, 3-1". */
+  place: string;
   commissioner: boolean;
   mutedTeams: ReadonlySet<string>;
   mutedKnown: boolean;
@@ -617,7 +651,7 @@ function MessageSheet({
   }, [message]);
   const m = message ?? held;
   const who = m ? authorLine(m) : { name: '', handle: null };
-  const keys = m ? messageActions(m, { commissioner, muted: mutedTeams, mutedKnown }) : [];
+  const keys = m ? (person ? personActions : messageActions)(m, { commissioner, muted: mutedTeams, mutedKnown }) : [];
   const run = async (key: string, task: () => Promise<string>) => {
     if (busy) return;
     setBusy(key);
@@ -652,6 +686,7 @@ function MessageSheet({
                 <View style={styles.flex}>
                   <AppText style={styles.whoName}>{who.name}</AppText>
                   {who.handle ? <AppText style={styles.whoHandle}>{who.handle}</AppText> : null}
+                  {person && place ? <AppText style={styles.whoHandle} testID="chat-person-place">{place}</AppText> : null}
                 </View>
               </View>
               <GlassCard padding="none">
@@ -831,19 +866,18 @@ function createStyles(colors: ThemeColors, mine: { fill: string; ink: string }) 
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: 'transparent' },
     flex: { flex: 1, minWidth: 0 },
-    page: { flex: 1, paddingHorizontal: spacing.lg, gap: spacing.md },
-    headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    padded: { paddingHorizontal: spacing.lg },
+    notice: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
+    top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
+    topName: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary, flexShrink: 1 },
     menuHit: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-    pageTitle: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
-    sub: { fontSize: FS.bodySm, color: colors.textSecondary },
-    // The shared card holds the messages, so every word reads over the stadium background in both themes.
-    panel: { flex: 1 },
     listContent: { padding: spacing.md, gap: 2 },
     day: { alignSelf: 'center', marginVertical: spacing.md, fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
     rowMine: { justifyContent: 'flex-end' },
     rowHead: { marginTop: spacing.sm },
     side: { width: spacing.xxl, alignItems: 'center', justifyContent: 'flex-end' },
+    sideStamp: { paddingBottom: Math.round(FS.caption * 1.5) },
     col: { maxWidth: '78%', gap: 2, flexShrink: 1 },
     colMine: { alignItems: 'flex-end' },
     who: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs, paddingHorizontal: spacing.xs },
@@ -856,19 +890,21 @@ function createStyles(colors: ThemeColors, mine: { fill: string; ink: string }) 
     bubbleMine: { backgroundColor: mine.fill },
     bubbleSending: { opacity: 0.5 },
     bubbleFailed: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong, backgroundColor: colors.accentMuted },
+    tailMine: { borderBottomRightRadius: radii.sm },
+    tailOther: { borderBottomLeftRadius: radii.sm },
     bubbleText: { fontSize: FS.body, color: colors.textPrimary, lineHeight: 22 },
     bubbleTextMine: { color: mine.ink },
-    time: { fontSize: FS.caption, color: colors.textSecondary },
+    time: { paddingHorizontal: spacing.sm, fontSize: FS.caption, color: colors.textSecondary },
     stateRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     stateText: { fontSize: FS.caption, color: colors.textSecondary },
     empty: { textAlign: 'center', padding: spacing.xl, fontSize: FS.body, color: colors.textSecondary },
     newWrap: { position: 'absolute', alignSelf: 'center', bottom: 96 },
     note: { padding: spacing.md, textAlign: 'center', fontSize: FS.caption, color: colors.textSecondary, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: colors.border },
-    compose: { gap: spacing.xs, paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.md, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: colors.border },
+    compose: { gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: colors.border },
     composeRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
-    input: { maxHeight: 120 },
+    input: { maxHeight: 120, borderRadius: radii.lg },
     sendBtn: { width: 44, height: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
-    sendOff: { opacity: 0.4 },
+    sendOff: { backgroundColor: colors.backgroundElevated },
     reason: { fontSize: FS.caption, color: colors.textSecondary },
     count: { fontSize: FS.caption, color: colors.textSecondary, textAlign: 'right' },
     countOver: { color: colors.textPrimary, fontWeight: '700' },

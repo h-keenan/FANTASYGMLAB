@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
@@ -8,8 +9,9 @@ import { ErrorState } from "@/components/ErrorState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SkeletonCard } from "@/components/Skeleton";
 import { ChatActionSheet, ChatBlockSheet, ChatBlockedSheet, ChatComposer, ChatGlyph, ChatMessageRow, ChatPendingRow, ChatReportSheet, ChatRulesSheet, ChatTermsSheet } from "@/components/SimChatParts";
-import { useChatStore } from "@/components/SimChatHooks";
+import { useChatStore, useVisibleTop } from "@/components/SimChatHooks";
 import { useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
+import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow } from "@/components/ui/ListRow";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
@@ -57,6 +59,7 @@ import {
   entryBadgeLabel,
   entryLine,
   placeholderFor,
+  personPlace,
   pollNotice,
   reasonText,
   unreadBadge,
@@ -146,6 +149,7 @@ export function SimLeagueChat({ id }: { id: string }) {
   const [reason, setReason] = useState("");
   const [calm, setCalm] = useState(false);
   const [holding, setHolding] = useState<ChatMessage | null>(null);
+  const [person, setPerson] = useState<ChatMessage | null>(null);
   const [reporting, setReporting] = useState<ChatMessage | null>(null);
   const [blocking, setBlocking] = useState<ChatMessage | null>(null);
   const [blockedOpen, setBlockedOpen] = useState(false);
@@ -155,6 +159,8 @@ export function SimLeagueChat({ id }: { id: string }) {
   const [announce, setAnnounce] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
 
+  const page = useRef<HTMLElement>(null);
+  useVisibleTop(page);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const anchor = useRef<{ height: number; top: number; firstId: number } | null>(null);
@@ -374,59 +380,60 @@ export function SimLeagueChat({ id }: { id: string }) {
   };
 
   const header = (
-    <div className="flex items-center justify-between gap-2">
-      <div className="min-w-0">
-        <h1 className="text-xl font-extrabold">{CHAT_TITLE}</h1>
-        {league?.name ? <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{league.name}</p> : null}
-      </div>
+    <header className="sim-chat-top">
+      <Link href={`/sim-leagues/${encodeURIComponent(id)}`} className="sim-chat-back" aria-label="Back to the league" data-testid="chat-back">
+        <Icon name="chevron-left" size="md" />
+      </Link>
+      <h1 className="sim-chat-title">
+        {league?.name ? <SimTeamLogo name={league.name} size="row" /> : null}
+        <span className="min-w-0 break-words">{league?.name || CHAT_TITLE}</span>
+        {league?.name ? <span className="sim-chat-sr">{CHAT_TITLE}</span> : null}
+      </h1>
       {phase === "ready" ? <Menu label={CHAT_MENU_LABEL} trigger={<Icon name="more" size="md" />} items={menuItems} testId="chat-page-menu" /> : null}
-    </div>
+    </header>
+  );
+  const inPage = (children: ReactNode, busy = false) => (
+    <main ref={page} className="sim-chat-page" aria-busy={busy || undefined}>
+      {header}
+      <div className="sim-chat-body">{children}</div>
+    </main>
   );
 
-  if (phase === "absent") {
-    return <main className="page-shell"><EmptyState title={CHAT_UNAVAILABLE_TITLE} subtitle={CHAT_UNAVAILABLE_NOTE} centered /></main>;
-  }
+  if (phase === "absent") return inPage(<EmptyState title={CHAT_UNAVAILABLE_TITLE} subtitle={CHAT_UNAVAILABLE_NOTE} centered />);
   if (phase === "gone") {
-    return (
-      <main className="page-shell">
-        <EmptyState title={CHAT_GONE_TITLE} subtitle={CHAT_GONE_NOTE} centered>
-          <ButtonLink href="/sim-leagues" variant="secondary">Leagues</ButtonLink>
-        </EmptyState>
-      </main>
+    return inPage(
+      <EmptyState title={CHAT_GONE_TITLE} subtitle={CHAT_GONE_NOTE} centered>
+        <ButtonLink href="/sim-leagues" variant="secondary">Leagues</ButtonLink>
+      </EmptyState>,
     );
   }
-  if (phase === "under_13") {
-    return <main className="page-shell flex flex-col gap-4">{header}<EmptyState title={CHAT_UNDER_13_TITLE} subtitle={store.error || reasonText({ reason: "under_13" })} centered /></main>;
-  }
-  if (phase === "loading") {
-    return <main className="page-shell flex flex-col gap-4" aria-busy="true">{header}<SkeletonCard lines={5} /></main>;
-  }
-  if (phase === "error") {
-    return <main className="page-shell flex flex-col gap-4">{header}<ErrorState compact message={store.error || CHAT_LOAD_ERROR} onRetry={store.reload} /></main>;
-  }
+  if (phase === "under_13") return inPage(<EmptyState title={CHAT_UNDER_13_TITLE} subtitle={store.error || reasonText({ reason: "under_13" })} centered />);
+  if (phase === "loading") return inPage(<SkeletonCard lines={5} />, true);
+  if (phase === "error") return inPage(<ErrorState compact message={store.error || CHAT_LOAD_ERROR} onRetry={store.reload} />);
   if (phase === "terms") {
-    return (
-      <main className="page-shell flex flex-col gap-4">
-        {header}
+    return inPage(
+      <>
         <EmptyState title="Chat with your league" subtitle="Read the chat rules once, then you are in." centered>
           <Button onClick={() => setTermsOpen(true)}>{CHAT_AGREE}</Button>
         </EmptyState>
         <ChatTermsSheet open={termsOpen} onClose={() => setTermsOpen(false)} points={store.terms?.points ?? []} changed={store.terms?.changed ?? false} onAgree={agree} />
-      </main>
+      </>,
     );
   }
 
   const notice = pollNotice(state.failures);
   return (
-    <main className="page-shell flex flex-col gap-3" data-testid="chat-page">
+    <main ref={page} className="sim-chat-page" data-testid="chat-page">
       {header}
-      {notice ? <RefreshFailedStrip text={notice} onRetry={store.pollNow} /> : null}
+      {notice ? <div className="sim-chat-notice"><RefreshFailedStrip text={notice} onRetry={store.pollNow} /></div> : null}
       {state.off ? (
-        <EmptyState title={CHAT_OFF_TITLE} subtitle={CHAT_OFF_NOTE} centered>
-          <Button onClick={() => void turnOn()} data-testid="chat-turn-on">{CHAT_TURN_ON}</Button>
-        </EmptyState>
+        <div className="sim-chat-body">
+          <EmptyState title={CHAT_OFF_TITLE} subtitle={CHAT_OFF_NOTE} centered>
+            <Button onClick={() => void turnOn()} data-testid="chat-turn-on">{CHAT_TURN_ON}</Button>
+          </EmptyState>
+        </div>
       ) : (
-        <section className="sim-chat relative" aria-label={CHAT_TITLE} data-testid="chat-panel">
+        <section className="sim-chat" aria-label={CHAT_TITLE} data-testid="chat-panel">
           <div ref={scroller} className="sim-chat-scroll" onScroll={onScroll} tabIndex={0} role="region" aria-label="Messages" data-testid="chat-scroll">
             {state.hasMore ? (
               <Button type="button" className="sim-chat-older" variant="ghost" size="sm" loading={store.olderState === "loading"} onClick={requestOlder} data-testid="chat-older">
@@ -438,7 +445,7 @@ export function SimLeagueChat({ id }: { id: string }) {
               r.kind === "day" ? (
                 <div key={r.key} className="sim-chat-day" role="separator" aria-label={r.label}>{r.label}</div>
               ) : r.kind === "message" ? (
-                <ChatMessageRow key={r.key} row={r} commissioner={commissioner} mutedTeams={mutedTeams} mutedKnown={mutedKnown} onAction={(k, m) => void act(k, m)} onHold={setHolding} />
+                <ChatMessageRow key={r.key} row={r} commissioner={commissioner} mutedTeams={mutedTeams} mutedKnown={mutedKnown} onAction={(k, m) => void act(k, m)} onHold={setHolding} onPerson={setPerson} />
               ) : (
                 <ChatPendingRow key={r.key} pending={r.pending} onRetry={() => void store.retry(r.pending.key)} onRemove={() => store.discard(r.pending.key)} />
               ),
@@ -457,6 +464,7 @@ export function SimLeagueChat({ id }: { id: string }) {
       )}
       <div className="sim-chat-sr" role="status" aria-live="polite" aria-atomic="true" aria-label={CHAT_LIVE_REGION} data-testid="chat-live">{announce}</div>
       <ChatActionSheet message={holding} commissioner={commissioner} mutedTeams={mutedTeams} mutedKnown={mutedKnown} onClose={() => setHolding(null)} onAction={(k, m) => void act(k, m)} />
+      <ChatActionSheet person place={person ? personPlace(person, home.data?.standings) : ""} message={person} commissioner={commissioner} mutedTeams={mutedTeams} mutedKnown={mutedKnown} onClose={() => setPerson(null)} onAction={(k, m) => void act(k, m)} />
       <ChatReportSheet open={reporting !== null} onClose={() => setReporting(null)} onReport={submitReport} />
       <ChatBlockSheet open={blocking !== null} onClose={() => setBlocking(null)} name={blocking?.from?.team_name ?? ""} onBlock={submitBlock} />
       <ChatBlockedSheet open={blockedOpen} onClose={() => setBlockedOpen(false)} onChange={() => toast.say(CHAT_UNBLOCK_DONE, "success")} />

@@ -651,7 +651,23 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
 }
 
 /** The draft recap: team grades with your best/worst pick, then "Start the season". */
-export function SimDraftRecapView({ recap, ctx, onStart }: { recap: SimDraftRecap | null; ctx: SimCtx; onStart: () => void }) {
+export function SimDraftRecapView({
+  recap,
+  ctx,
+  onStart,
+  youTeamId,
+  startLabel = "Start the season",
+  heading = "Your team is set for Week 1.",
+}: {
+  recap: SimDraftRecap | null;
+  /** The solo game's controller; a league draft has none and passes `youTeamId` instead. */
+  ctx?: SimCtx;
+  onStart: () => void;
+  youTeamId?: string | null;
+  startLabel?: string;
+  heading?: string;
+}) {
+  const youId = youTeamId ?? ctx?.game.you?.team_id;
   const teams = [...(recap?.teams ?? [])].sort((a, b) => b.starter_projection - a.starter_projection);
   const mine = recap?.your_team ?? teams.find((t) => t.is_you) ?? null;
   const nameOf = (pick: unknown) => (pick as { player?: SimGamePlayer } | null | undefined)?.player;
@@ -659,7 +675,7 @@ export function SimDraftRecapView({ recap, ctx, onStart }: { recap: SimDraftReca
     <div className="flex flex-col gap-3 enter-rise" data-testid="draft-recap">
       <AccentCard accent="var(--color-success)" as="section">
         <p className="text-xs  font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Draft complete</p>
-        <p className="text-lg font-extrabold">Your team is set for Week 1.</p>
+        <p className="text-lg font-extrabold">{heading}</p>
         {mine ? (
           <div className="flex items-center gap-3">
             <ToneBadge label={`Draft grade ${mine.grade}`} color="var(--color-success)" />
@@ -678,13 +694,13 @@ export function SimDraftRecapView({ recap, ctx, onStart }: { recap: SimDraftReca
             <SimPlayerChip player={nameOf(mine?.worst_pick)!} />
           </div>
         ) : null}
-        <Button onClick={onStart}>Start the season</Button>
+        <Button onClick={onStart}>{startLabel}</Button>
       </AccentCard>
       {teams.length > 0 ? (
         <section className="flex flex-col gap-2" aria-label="Team draft grades">
           <SectionHeading note="Graded on how strong each team's starting lineup projects.">How every team drafted</SectionHeading>
           {teams.map((team, index) => (
-            <AccentCard key={team.team_id} accent={team.is_you || team.team_id === ctx.game.you?.team_id ? "var(--color-accent)" : "var(--color-border-strong)"} compact as="div">
+            <AccentCard key={team.team_id} accent={team.is_you || team.team_id === youId ? "var(--color-accent)" : "var(--color-border-strong)"} compact as="div">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-bold break-words min-w-0">{index + 1}. {team.name}</span>
                 <span className="flex items-center gap-2 shrink-0">

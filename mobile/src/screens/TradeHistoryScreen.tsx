@@ -15,6 +15,8 @@ import GridBackground from '../components/GridBackground';
 import InfoMark from '../components/InfoMark';
 import SectionHeading from '../components/SectionHeading';
 import SharedTradesFeed from '../components/SharedTradesFeed';
+import { sharedReactionEmoji } from '../lib/communityTrades';
+import { useSharedTradeReactions } from '../lib/useSharedTradeReactions';
 import TrackRecordModule from '../components/TrackRecordModule';
 import VerdictScorecard from '../components/VerdictScorecard';
 import ValuesCredit from '../components/ValuesCredit';
@@ -81,10 +83,15 @@ export default function TradeHistoryScreen({ navigation, route }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [outcomes, setOutcomes] = useState<PastTradeOutcome[] | null>(null);
-  const [shared, setShared] = useState<{ available: boolean; trades: SharedCommunityTrade[] }>({
+  const [shared, setShared] = useState<{ available: boolean; trades: SharedCommunityTrade[]; reactionEmoji: string[] }>({
     available: false,
     trades: [],
+    reactionEmoji: [],
   });
+  const setSharedTrades = useCallback((change: (list: SharedCommunityTrade[]) => SharedCommunityTrade[]) => {
+    setShared((cur) => ({ ...cur, trades: change(cur.trades) }));
+  }, []);
+  const sharedReactions = useSharedTradeReactions(shared.trades, setSharedTrades);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +110,7 @@ export default function TradeHistoryScreen({ navigation, route }: Props) {
     // Fail soft: a missing shared-trades table must never break this screen. The pull waits for it so the spinner is honest.
     const sharedRead = api
       .getSharedCommunityTrades()
-      .then((r) => setShared({ available: Boolean(r.available), trades: r.trades }))
+      .then((r) => setShared({ available: Boolean(r.available), trades: r.trades, reactionEmoji: sharedReactionEmoji(r) }))
       .catch(() => {});
     try {
       const result = await api.getTradeOutcomeHistory();
@@ -193,6 +200,8 @@ export default function TradeHistoryScreen({ navigation, route }: Props) {
             <SharedTradesFeed
               available={shared.available}
               trades={shared.trades}
+              reactions={shared.reactionEmoji.length > 0 ? { emoji: shared.reactionEmoji, onReact: sharedReactions.onReact } : undefined}
+              reactError={sharedReactions.error}
               onDelete={(id) => {
                 const removed = shared.trades.find((t) => t.id === id);
                 setShared((cur) => ({ ...cur, trades: cur.trades.filter((t) => t.id !== id) }));

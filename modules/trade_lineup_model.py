@@ -43,7 +43,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 import pandas as pd
 
-from modules import age_profile, nfl_schedule, player_projections, posture_model, value_scale
+from modules import age_profile, nfl_schedule, player_projections, posture_model, trade_reason_text, value_scale
 from modules.frame_records import frame_records
 from modules.injury_status import category as injury_level, is_ruled_out
 from modules.rankings import age_multiplier
@@ -1217,14 +1217,11 @@ def explain(result: Mapping[str, Any], ctx: ModelContext) -> str:
         elif not ctx.waiver_provided:
             parts[-1] += " (no waiver data, replacement level assumed)"
         parts[-1] += "; "
-    sign = "+" if pts["ros_delta"] >= 0 else "-"
-    parts.append(f"net {sign}{abs(pts['ros_delta']):.0f} lineup pts over {span}")
-    if pts["this_week_delta"]:
-        tw = pts["this_week_delta"]
-        parts.append(f" ({'+' if tw >= 0 else '-'}{abs(tw):.1f} this week)")
-    parts.append(
-        f". Posture {result['posture'].replace('_', ' ')} weights real lineup points x{result['weights']['now']:.2f}."
-    )
+    sentence = trade_reason_text.lineup_points_sentence(pts["ros_delta"], pts["this_week_delta"], span)
+    if parts:
+        # The "You lose ..." clause ends the sentence it started, with or without a points sentence after it.
+        parts[-1] = parts[-1][:-2] + ". " if sentence else parts[-1][:-2] + "."
+    parts.append(sentence)
     return "".join(parts)
 
 

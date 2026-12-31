@@ -15,7 +15,7 @@ import { spacing, type ThemeColors, FS } from '../theme';
  * position and letter grade (ADP stays as the figure when the game has no grade). Tapping it opens the player. It is the
  * `preview` of the Sim draft-clock CompactModule. Cyan / neutral only; gold is the clock's.
  */
-export function SimDraftBar({ model, onOpen, grade, action }: { model: SimDraftBarModel; onOpen?: () => void; grade?: SimGradeInput | null; action?: React.ReactNode }) {
+export function SimDraftBar({ model, onOpen, grade, action, kicker = 'Best available' }: { model: SimDraftBarModel; onOpen?: () => void; grade?: SimGradeInput | null; action?: React.ReactNode; kicker?: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const body = (
@@ -26,12 +26,12 @@ export function SimDraftBar({ model, onOpen, grade, action }: { model: SimDraftB
           <AppText style={styles.name}>{model.name}</AppText>
           <PositionBadge position={model.position} />
         </View>
-        <AppText style={styles.meta}>{['Best available', model.adp, model.fit].filter(Boolean).join(' · ')}</AppText>
+        <AppText style={styles.meta}>{[kicker, model.adp, model.fit].filter(Boolean).join(' · ')}</AppText>
       </View>
       {grade?.grade ? <LetterGrade grade={grade} size="md" /> : null}
     </>
   );
-  const label = `Best available: ${model.name}, ${model.position}${model.grade ? `, grade ${model.grade}` : ''}. Open player`;
+  const label = `${kicker}: ${model.name}, ${model.position}${model.grade ? `, grade ${model.grade}` : ''}. Open player`;
   // ONE unit: photo, name, position, grade chip and the Draft button on a single row.
   return (
     <View style={styles.unit} testID="draft-bar">

@@ -40,4 +40,7 @@ test('grade tones and labels', () => {
   assert.equal(gradeTone('FAIR'), 'muted');
   assert.equal(assetLabel({ asset_type: 'player', name: 'A', position: 'WR' }), 'A · WR');
   assert.equal(assetLabel({ asset_type: 'pick', name: '2027 1st' }), '2027 1st');
+  assert.equal(assetLabel({ asset_type: 'player', name: 'A', position: 'WR', team: 'PHI' }), 'A · WR · PHI');
+  assert.equal(assetLabel({ asset_type: 'player', name: 'A', team: 'PHI' }), 'A · PHI');
+  assert.equal(assetLabel({ asset_type: 'player', name: 'A' }), 'A');
 });

@@ -15,6 +15,8 @@ from unittest.mock import patch
 
 import pandas as pd
 
+from tests.frozen_reason_wording import old_wording
+
 POSTURES = ("contender", "fringe_contender", "retool", "rebuild", "tank")
 STANCE = {
     "contender": "contending", "fringe_contender": "contending", "retool": "balanced",
@@ -265,11 +267,15 @@ def coherence_snapshot():
     })
 
 
-if __name__ == "__main__" and os.environ.get("POSTURE_GOLDEN_MODE") == "coherence":  # subprocess entry, flag ON
-    print("GOLDEN_JSON=" + json.dumps(coherence_snapshot(), sort_keys=True))
-elif __name__ == "__main__" and os.environ.get("POSTURE_GOLDEN_MODE") == "legacy":  # subprocess entry, flag OFF (pre-coherence goldens)
-    print("GOLDEN_JSON=" + json.dumps({
-        "tables": tables_snapshot(), "grade": grade_snapshot(), "engine": engine_snapshot(), "multi": multi_team_snapshot(),
-    }, sort_keys=True))
-elif __name__ == "__main__":  # subprocess entry: cheap snapshots under the caller's env flags
-    print("GOLDEN_JSON=" + json.dumps({"tables": tables_snapshot(), "grade": grade_snapshot()}, sort_keys=True))
+def _main() -> dict:
+    mode = os.environ.get("POSTURE_GOLDEN_MODE")
+    if mode == "coherence":  # flag ON
+        return coherence_snapshot()
+    if mode == "legacy":  # flag OFF (pre-coherence goldens)
+        return {"tables": tables_snapshot(), "grade": grade_snapshot(), "engine": engine_snapshot(), "multi": multi_team_snapshot()}
+    return {"tables": tables_snapshot(), "grade": grade_snapshot()}  # cheap snapshots under the caller's env flags
+
+
+if __name__ == "__main__":  # subprocess entry; the files pin the numbers together with the words of their day
+    with old_wording():
+        print("GOLDEN_JSON=" + json.dumps(_main(), sort_keys=True))

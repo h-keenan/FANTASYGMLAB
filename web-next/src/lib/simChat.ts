@@ -6,7 +6,7 @@
  * `now`. The text of a message is data on screen only; nothing here logs it, and no function here sends it anywhere.
  */
 
-import { createCommandIds } from "./simLeagues.ts";
+import { createCommandIds, ordinal, recordText } from "./simLeagues.ts";
 
 /** The one added field on the league answer: absent when the feature is off. */
 export interface ChatAvailability {
@@ -422,6 +422,8 @@ export function chatReduce(state: ChatState, action: ChatAction): ChatState {
 
 const FIVE_MIN_MS = 5 * 60 * 1000;
 export const GROUP_GAP_MS = FIVE_MIN_MS;
+/** A quiet spell this long gets a time on the message before it. */
+export const STAMP_GAP_MS = 3 * FIVE_MIN_MS;
 
 function parse(at: string): number {
   const t = Date.parse(at);
@@ -478,8 +480,10 @@ export interface ChatRowMessage {
   mine: boolean;
   /** The first of a run: its name (and crest) show once. */
   head: boolean;
-  /** The last of a run: its time shows. */
+  /** The last of a run: the crest sits beside it. */
   tail: boolean;
+  /** Its time shows: the newest message, and any message followed by a long quiet spell or another day. */
+  stamp: boolean;
   time: string;
 }
 
@@ -507,7 +511,7 @@ export function chatRows(messages: readonly ChatMessage[], pending: readonly Cha
     const sameRun = !newDay && prev !== null && authorKey(prev) === authorKey(m) && parse(m.at) - parse(prev.at) < GROUP_GAP_MS && parse(m.at) >= parse(prev.at);
     const next = entries[i + 1];
     const nextRun = next !== undefined && dayKey(next.at, opts) === key && authorKey(next) === authorKey(m) && parse(next.at) - parse(m.at) < GROUP_GAP_MS && parse(next.at) >= parse(m.at);
-    rows.push({ kind: "message", key: `m:${m.id}`, message: m, mine: !!m.you, head: !sameRun, tail: !nextRun, time: timeLabel(m.at, opts) });
+    rows.push({ kind: "message", key: `m:${m.id}`, message: m, mine: !!m.you, head: !sameRun, tail: !nextRun, stamp: next === undefined || dayKey(next.at, opts) !== key || parse(next.at) - parse(m.at) >= STAMP_GAP_MS, time: timeLabel(m.at, opts) });
     prev = m;
   });
   pending.forEach((p) => {
@@ -658,6 +662,19 @@ export function messageActions(m: ChatMessage, ctx: ChatMenuContext): ChatAction
     }
   }
   return out;
+}
+
+/** What a tap on a person's name or crest offers: their profile first (when they have one), then mute (commissioner) and block. */
+export function personActions(m: ChatMessage, ctx: ChatMenuContext): ChatActionKey[] {
+  const all = messageActions(m, ctx);
+  return (["profile", "mute", "unmute", "block"] as const).filter((k) => all.includes(k));
+}
+
+/** The person's place in this league, "2nd place, 3-1"; empty when the table does not list them yet. */
+export function personPlace(m: ChatMessage, standings: readonly { team_id: string; rank: number; wins: number; losses: number; ties: number }[] | null | undefined): string {
+  const row = standings?.find((r) => r.team_id === m.from?.team_id);
+  if (!row) return "";
+  return row.wins + row.losses + row.ties === 0 ? "No games played yet" : `${ordinal(row.rank)} place, ${recordText(row)}`;
 }
 
 export function actionLabel(key: ChatActionKey, m?: ChatMessage): string {
