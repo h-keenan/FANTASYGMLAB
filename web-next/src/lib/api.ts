@@ -5035,7 +5035,7 @@ export const api = {
       },
     }),
 
-  previewImportedLeague: (platform: "fleaflicker" | "mfl", leagueId: string, season: number) =>
+  previewImportedLeague: (platform: "fleaflicker" | "mfl", leagueId: string, season: number | null) =>
     authorizedRequest<EspnLeaguePreviewResponse>("/v1/import/preview", {
       method: "POST",
       jsonBody: { platform, league_id: leagueId, season },
@@ -5065,7 +5065,7 @@ export const api = {
 
   deleteEspnCredentials: () => authorizedRequest<EspnCredentialsResponse>("/v1/espn/credentials", { method: "DELETE" }),
 
-  previewEspnLeague: (leagueId: string, season: number) =>
+  previewEspnLeague: (leagueId: string, season: number | null) =>
     authorizedRequest<EspnLeaguePreviewResponse>("/v1/espn/leagues/preview", {
       method: "POST",
       jsonBody: { league_id: leagueId, season },
