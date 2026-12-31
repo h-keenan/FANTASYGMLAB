@@ -118,9 +118,18 @@ import { FS, radii, spacing, type ThemeColors } from '../theme';
 const NEAR_BOTTOM = 80;
 const VIEWABLE = { itemVisiblePercentThreshold: 90 } as const;
 
+/** `part` of colour `a` blended into colour `b` (both '#rrggbb' theme tokens). */
+function mixHex(a: string, b: string, part: number): string {
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [rgb(a), rgb(b)];
+  return `#${x.map((v, i) => Math.round(v * part + y[i]! * (1 - part)).toString(16).padStart(2, '0')).join('')}`;
+}
+
 function useChatStyles() {
-  const { colors } = useThemeMode();
-  return useMemo(() => createStyles(colors), [colors]);
+  const { colors, isDark } = useThemeMode();
+  // Your own bubbles: the calm deep teal. Dark: the accent blended into the panel (text 5:1 or better); light: the theme's own deep teal.
+  const mine = useMemo(() => (isDark ? { fill: mixHex(colors.accentStrong, colors.surface, 0.45), ink: colors.textPrimary } : { fill: colors.accentStrong, ink: colors.onAccent }), [isDark, colors]);
+  return useMemo(() => createStyles(colors, mine), [colors, mine]);
 }
 
 // ------------------------------------------------------------------------------------------------- the league card
@@ -187,12 +196,14 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
 
   const league = home.data?.league as { name?: string; status?: string } | undefined;
   const commissioner = Boolean(home.data?.friend?.is_host);
+  // The server tells the commissioner (only them) which teams are muted, so the menu shows exactly one of Mute and Let them chat again.
+  const mutedKnown = state.mutedTeams !== null;
+  const mutedTeams = useMemo<ReadonlySet<string>>(() => new Set(state.mutedTeams ?? []), [state.mutedTeams]);
   const finished = league?.status === 'complete';
 
   const [draft, setDraft] = useState('');
   const [reason, setReason] = useState('');
   const [calm, setCalm] = useState(false);
-  const [mutedTeams, setMutedTeams] = useState<ReadonlySet<string>>(new Set());
   const [target, setTarget] = useState<ChatMessage | null>(null);
   const [blockedOpen, setBlockedOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -280,12 +291,7 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
       try {
         const res = await api.muteLeagueChat(id, team, key === 'mute');
         if (res.ok) {
-          setMutedTeams((set) => {
-            const next = new Set(set);
-            if (key === 'mute') next.add(team);
-            else next.delete(team);
-            return next;
-          });
+          store.dispatch({ type: 'teamMuted', teamId: team, muted: key === 'mute' });
           notify(key === 'mute' ? CHAT_MUTE_DONE : CHAT_UNMUTE_DONE, 'success');
         } else notify(reasonText(res), 'error');
       } catch (e) {
@@ -461,6 +467,7 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
         message={target}
         commissioner={commissioner}
         mutedTeams={mutedTeams}
+        mutedKnown={mutedKnown}
         onClose={() => setTarget(null)}
         onAction={(k, m) => void act(k, m)}
         onProfile={onProfile}
@@ -494,12 +501,12 @@ function ChatBubble({ row, onMenu }: { row: ChatRowMessage; onMenu: () => void }
           <PressableScale
             style={[styles.bubble, row.mine ? styles.bubbleMine : styles.bubbleOther]}
             onLongPress={onMenu}
-            delayLongPress={350}
+            delayLongPress={400}
             accessibilityRole="button"
             accessibilityLabel={`${who.name}, ${row.time}: ${m.text ?? ''}`}
             accessibilityHint="Hold for message options"
-            accessibilityActions={[{ name: 'activate', label: CHAT_MESSAGE_MENU }]}
-            onAccessibilityAction={onMenu}
+            accessibilityActions={[{ name: 'messageOptions', label: CHAT_MESSAGE_MENU }]}
+            onAccessibilityAction={(e) => e.nativeEvent.actionName === 'messageOptions' && onMenu()}
           >
             <AppText style={[styles.bubbleText, row.mine && styles.bubbleTextMine]}>{m.text}</AppText>
           </PressableScale>
@@ -575,6 +582,7 @@ function MessageSheet({
   message,
   commissioner,
   mutedTeams,
+  mutedKnown,
   onClose,
   onAction,
   onProfile,
@@ -585,6 +593,7 @@ function MessageSheet({
   message: ChatMessage | null;
   commissioner: boolean;
   mutedTeams: ReadonlySet<string>;
+  mutedKnown: boolean;
   onClose: () => void;
   onAction: (key: ChatActionKey, m: ChatMessage) => void;
   onProfile: (publicId: string) => void;
@@ -607,7 +616,7 @@ function MessageSheet({
   }, [message]);
   const m = message ?? held;
   const who = m ? authorLine(m) : { name: '', handle: null };
-  const keys = m ? messageActions(m, { commissioner, muted: mutedTeams }) : [];
+  const keys = m ? messageActions(m, { commissioner, muted: mutedTeams, mutedKnown }) : [];
   const run = async (key: string, task: () => Promise<string>) => {
     if (busy) return;
     setBusy(key);
@@ -816,7 +825,7 @@ function BlockedSheet({ open, onClose, onChange }: { open: boolean; onClose: () 
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, mine: { fill: string; ink: string }) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: 'transparent' },
     flex: { flex: 1, minWidth: 0 },
@@ -833,7 +842,7 @@ function createStyles(colors: ThemeColors) {
     rowMine: { justifyContent: 'flex-end' },
     rowHead: { marginTop: spacing.sm },
     side: { width: spacing.xxl, alignItems: 'center', justifyContent: 'flex-end' },
-    col: { maxWidth: '80%', gap: 2, flexShrink: 1 },
+    col: { maxWidth: '78%', gap: 2, flexShrink: 1 },
     colMine: { alignItems: 'flex-end' },
     who: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs, paddingHorizontal: spacing.xs },
     whoName: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
@@ -842,11 +851,11 @@ function createStyles(colors: ThemeColors) {
     lineMine: { flexDirection: 'row-reverse' },
     bubble: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.lg, flexShrink: 1 },
     bubbleOther: { backgroundColor: colors.backgroundElevated, borderWidth: 1, borderColor: colors.border },
-    bubbleMine: { backgroundColor: colors.accent },
+    bubbleMine: { backgroundColor: mine.fill },
     bubbleSending: { opacity: 0.5 },
     bubbleFailed: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong, backgroundColor: colors.accentMuted },
     bubbleText: { fontSize: FS.body, color: colors.textPrimary, lineHeight: 22 },
-    bubbleTextMine: { color: colors.onAccent },
+    bubbleTextMine: { color: mine.ink },
     time: { fontSize: FS.caption, color: colors.textSecondary },
     stateRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     stateText: { fontSize: FS.caption, color: colors.textSecondary },

@@ -81,10 +81,6 @@ export function useLongPress(onHold: () => void) {
 /** The whole chat of one league as a hook: lib/simChat.ts createChatController does the work, this only subscribes and tells it when the page is in front. */
 export function useChatStore(leagueId: string) {
   const gate = useChatUsernameGate();
-  const gateRef = useRef(gate);
-  useEffect(() => {
-    gateRef.current = gate;
-  }, [gate]);
   const controller = useMemo(
     () =>
       createChatController({
@@ -96,7 +92,6 @@ export function useChatStore(leagueId: string) {
         nowIso: () => new Date().toISOString(),
         isOff: isLeaguesOff,
         errorText: simErrorText,
-        usernameGate: () => gateRef.current(),
       }),
     [leagueId],
   );
@@ -106,6 +101,9 @@ export function useChatStore(leagueId: string) {
     controller.start();
     return () => controller.stop();
   }, [controller]);
+  useEffect(() => {
+    controller.setGate(gate);
+  }, [controller, gate]);
   useEffect(() => {
     controller.setActive(active);
   }, [controller, active]);

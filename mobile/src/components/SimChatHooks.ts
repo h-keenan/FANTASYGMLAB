@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 
@@ -21,15 +21,16 @@ export function useChatActive(): boolean {
 }
 
 /**
- * THE place the username gate is called (web twin: components/SimChatHooks.ts). Another branch (feat/usernames) is building
- * `requireUsername(action, label)`; when it is on main this becomes `return requireUsername('chat', 'Save and chat')`. Until then everybody passes.
+ * THE place the username gate is called (web twin: components/SimChatHooks.ts). feat/usernames adds `useRequireUsername()`; when that branch is
+ * merged this returns `useRequireUsername()('chat', 'Save and chat')`. Until then everybody passes.
  */
-export async function chatUsernameGate(): Promise<boolean> {
-  return true;
+function useChatUsernameGate(): () => Promise<boolean> {
+  return useCallback(async () => true, []);
 }
 
 /** The whole chat of one league as a hook: lib/simChat.ts createChatController does the work, this only subscribes and tells it when the screen is in front. */
 export function useChatStore(leagueId: string) {
+  const gate = useChatUsernameGate();
   const controller = useMemo(
     () =>
       createChatController({
@@ -41,7 +42,6 @@ export function useChatStore(leagueId: string) {
         nowIso: () => new Date().toISOString(),
         isOff: isLeaguesOff,
         errorText: simErrorText,
-        usernameGate: chatUsernameGate,
       }),
     [leagueId],
   );
@@ -51,6 +51,9 @@ export function useChatStore(leagueId: string) {
     controller.start();
     return () => controller.stop();
   }, [controller]);
+  useEffect(() => {
+    controller.setGate(gate);
+  }, [controller, gate]);
   useEffect(() => {
     controller.setActive(active);
   }, [controller, active]);

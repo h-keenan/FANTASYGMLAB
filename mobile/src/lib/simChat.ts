@@ -759,6 +759,7 @@ export function createChatController(deps: ChatDeps) {
   let live = false;
   let seq = 0;
   const sending = new Set<string>();
+  let gate = deps.usernameGate; // the screen hands over the latest one (setGate): a hook's function can change between renders
   const ids = createCommandIds(deps.newId);
 
   const set = (patch: Partial<ChatSnapshot>) => {
@@ -944,7 +945,7 @@ export function createChatController(deps: ChatDeps) {
     async send(text: string): Promise<SendOutcome | null> {
       const body = text.trim();
       if (!body) return null;
-      if (deps.usernameGate && !(await deps.usernameGate())) return { kind: "declined", reason: "" }; // the ONE username gate call; the text is never dropped
+      if (gate && !(await gate())) return { kind: "declined", reason: "" }; // the ONE username gate call; the text is never dropped
       const key = `send:${++seq}`;
       const p = newPending(body, ids.idFor(key), deps.nowIso(), key);
       dispatch({ type: "addPending", pending: p });
@@ -961,6 +962,10 @@ export function createChatController(deps: ChatDeps) {
     /** A poll is due again now (after a send, or Try again on the quiet strip). */
     wake(): void {
       schedule();
+    },
+    /** The username step to run before a send (the screen's latest). */
+    setGate(next: (() => Promise<boolean>) | undefined): void {
+      gate = next;
     },
     setPhase(phase: ChatPhase): void {
       set({ phase });

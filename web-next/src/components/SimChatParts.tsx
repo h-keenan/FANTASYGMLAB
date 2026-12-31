@@ -173,12 +173,11 @@ export function ChatActionSheet({
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [held, setHeld] = useState<ChatMessage | null>(null);
-  useEffect(() => {
-    if (message) {
-      setHeld(message);
-      setConfirming(false);
-    }
-  }, [message]);
+  // Keep the last held message while the sheet closes (so it does not go blank), and start each hold on the plain list.
+  if (message && message !== held) {
+    setHeld(message);
+    setConfirming(false);
+  }
   const m = message ?? held;
   const who = m ? authorLine(m) : { name: "", handle: null };
   const keys = m ? messageActions(m, { commissioner, muted: mutedTeams, mutedKnown }) : [];
