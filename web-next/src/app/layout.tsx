@@ -8,6 +8,7 @@ import { DisplayPreferencesProvider } from "@/context/DisplayPreferencesContext"
 import { ExperienceLevelProvider } from "@/context/ExperienceLevelContext";
 import { OverlayRuntime } from "@/components/OverlayRuntime";
 import { PlayerQuickViewProvider } from "@/context/PlayerQuickViewContext";
+import { UsernameGateProvider } from "@/context/UsernameGateContext";
 import { ValuationLensProvider } from "@/context/ValuationLensContext";
 import { AppContentShell } from "@/components/AppContentShell";
 import { DesktopSidebar } from "@/components/DesktopSidebar";
@@ -84,6 +85,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <ValuationLensProvider>
               <OverlayRuntime />
               <PlayerQuickViewProvider>
+              <UsernameGateProvider>
                 {/* Desktop-width persistent left nav (coridian_, 2026-10-17:
                     "desktop side menu") — fixed-position, so it sits outside
                     this flex flow; AppContentShell pushes the real content
@@ -117,6 +119,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <PushKeepPrompt />
                 <PrivacyPill />
                 <PasswordRecoveryGate />
+              </UsernameGateProvider>
               </PlayerQuickViewProvider>
             </ValuationLensProvider>
             </DisplayPreferencesProvider>

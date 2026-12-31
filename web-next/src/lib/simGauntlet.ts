@@ -175,6 +175,8 @@ export interface GauntletNightRow {
   pool_rank: number;
   advanced: boolean | null;
   line: "advance" | "out" | string;
+  /** The person's username when USERNAMES_ENABLED and they have one; "Player" when it is hidden for you. */
+  username?: string;
 }
 
 export interface GauntletNightResponse extends LeagueEnvelope {

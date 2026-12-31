@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, SelectHTMLAttributes } from "react";
+import type { ComponentPropsWithRef, SelectHTMLAttributes } from "react";
 
 /**
  * The one text input and select: `.glass-input` look, `--radius-control`,
@@ -17,7 +17,7 @@ export function Input({
   className = "",
   style,
   ...rest
-}: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
+}: ComponentPropsWithRef<"input"> & { invalid?: boolean }) {
   return (
     <input
       aria-invalid={invalid || undefined}

@@ -25,6 +25,7 @@ from modules.sim.game_engine import standing_rows
 from modules.sim.game_state import GameState, apply_event
 from modules.sim.league_store import LeagueStore, iso, parse_time
 from modules.sim.daily_store import DailyStore
+from modules.sim import usernames
 from modules.sim.name_flags import load_flags
 from modules.sim.store import SimStoreError
 
@@ -388,6 +389,9 @@ def leaderboard(store: LeagueStore, user_id: str, scope: str, page: int, page_si
     if cards:  # one batched read for the whole page, only with SIM_CARD_STYLES_ENABLED
         for entry, uid in zip([*out["entries"], *([you] if you else [])], [e["user_id"] for e in shown] + ([mine["user_id"]] if you else [])):
             entry["card"] = cards.get(uid)
+    if usernames.enabled():  # one read for the whole page; without it (flag off, or the read fails) the answer is exactly as it was
+        found = usernames.lookup(store, user_id, wanted)
+        usernames.stamp(found, [*((e["user_id"], v) for e, v in zip(shown, out["entries"])), *(((mine["user_id"], you),) if you else ())])
     return out
 
 
@@ -488,6 +492,8 @@ def public_profile(store: LeagueStore, viewer: str, public_id: str, now: datetim
     }
     if card is not None:
         out["card"] = card
+    if usernames.enabled():
+        usernames.stamp(usernames.lookup(store, viewer, [user_id]), [(user_id, out)])
     return out
 
 

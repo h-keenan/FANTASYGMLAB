@@ -33,6 +33,9 @@ TRADES = "sim_league_trades"  # trades between people in friend leagues (friend_
 GONE = ("left", "removed")  # member statuses that no longer count as being in the league
 REACTIONS = "sim_league_reactions"  # quick reactions (league_reactions.py): not in ALL_TABLES, a missing one only hides the feature
 REACTION_PREFS = "sim_reaction_prefs"
+USERNAMES = "sim_usernames"  # usernames (usernames.py, docs/supabase_usernames.sql): not in ALL_TABLES, a missing one only hides the feature
+USERNAME_REPORTS = "sim_username_reports"
+USERNAME_LIMITS = "sim_username_limits"
 CHAT_MESSAGES = "sim_chat_messages"  # league chat (league_chat.py): not in ALL_TABLES, a missing one only hides the feature
 CHAT_REPORTS = "sim_chat_reports"
 CHAT_BLOCKS = "sim_chat_blocks"
@@ -110,13 +113,14 @@ class InMemoryLeagueBackend:
             CHECKPOINTS: ("league_id", "week"), SNAPSHOTS: ("league_id",),
             REPORTS: ("league_id", "reporter_id", "tid"), CHANGES: ("league_id", "seq"), TRADES: ("id",),
             REACTIONS: ("league_id", "week", "tid"), REACTION_PREFS: ("user_id",),
+            USERNAMES: ("folded",), USERNAME_REPORTS: ("folded", "reporter_id"), USERNAME_LIMITS: ("user_id", "scope", "bucket", "n"),
             CHAT_MESSAGES: ("id",), CHAT_REPORTS: ("message_id", "reporter_id"), CHAT_BLOCKS: ("blocker_id", "blocked_id"), CHAT_PREFS: ("user_id",),
             CHAT_STATE: ("league_id", "user_id"), CHAT_MUTES: ("league_id", "user_id"), CHAT_RATE: ("user_id",),
             RESULTS: ("kind", "source_key", "user_id"), PROFILES: ("user_id",), CARD_STYLES: ("user_id",),
             NFL_GAMES: ("game_id",), NFL_WEEK_STATS: ("season", "week", "fingerprint"), NFL_PLAYER_STATUS: ("season", "week", "gsis_id"),
             GAUNTLETS: ("id",), GAUNTLET_ENTRANTS: ("gauntlet_id", "user_id"), GAUNTLET_SCORES: ("gauntlet_id", "night", "pool_no", "tid"),
             GAUNTLET_CUTS: ("gauntlet_id", "night"), GAUNTLET_RESULTS: ("gauntlet_id", "user_id")}
-    UNIQUE = {LEAGUES: (("slot_key",),), EVENTS: (("league_id", "command_id"),), PROFILES: (("public_id",),), GAUNTLETS: (("season",),),
+    UNIQUE = {LEAGUES: (("slot_key",),), EVENTS: (("league_id", "command_id"),), PROFILES: (("public_id",),), USERNAMES: (("user_id",),), GAUNTLETS: (("season",),),
               CHAT_MESSAGES: (("league_id", "user_id", "command_id"),)}
     # ``create unique index ... where tid is not null and status = 'active'`` (docs/supabase_sim_commissioner.sql): a seat has one ACTIVE
     # holder, while people who left or were removed keep their old seat number on their row until somebody takes the seat over.

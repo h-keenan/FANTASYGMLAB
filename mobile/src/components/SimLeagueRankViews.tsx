@@ -15,7 +15,7 @@ import { Sheet } from './Sheet';
 import { SkeletonCard } from './Skeleton';
 import { SimTeamLogo } from './SimTeamIdentity';
 import Surface from './GlassCard';
-import { LeagueScroll, NotOpen, ReportReasonChips, useLeagueStyles } from './SimLeagueChrome';
+import { LeagueScroll, NotOpen, ReportReasonChips, ReportWhat, useLeagueStyles } from './SimLeagueChrome';
 import { useLeagueLoad, useNow } from './SimLeagueHooks';
 import { CardNameTag, CardRing, CardStylePicker, StyledCard } from './SimCardStyleViews';
 import { GradeRing, MoveChip, RankBar, RankShield } from './SimRankParts';
@@ -87,6 +87,7 @@ import {
   type PublicProfile,
 } from '../lib/simLeagueRanks';
 import { radii, spacing } from '../theme';
+import { USERNAME_COPY, subtitleWith, usernameLabel } from '../lib/simUsername';
 
 /**
  * Ranks for the ranked Fantasy Sim leagues, app side: the season-finished card on a finished league, "My rank" on the lobby page, the
@@ -251,7 +252,7 @@ function BoardRow({ entry, onOpen }: { entry: BoardEntry; onOpen: (publicId: str
     <ListRow
       avatar={<CardRing card={entry.card}><SimTeamLogo name={entry.team_name} size="row" /></CardRing>}
       title={`${entry.place}. ${entry.team_name}`}
-      subtitle={entrySubtitle(entry)}
+      subtitle={subtitleWith(entry.username, entrySubtitle(entry))}
       trailing={
         <View style={styles.row}>
           <RankShield rank={entry.rank} size={22} decorative />
@@ -389,13 +390,15 @@ function BadgeMark({ badge }: { badge: ProfileBadge }) {
   );
 }
 
-function ReportProfileSheet({ publicId, open, onClose, onSent }: { publicId: string; open: boolean; onClose: () => void; onSent: () => void }) {
+function ReportProfileSheet({ publicId, username, open, onClose, onSent }: { publicId: string; username?: string; open: boolean; onClose: () => void; onSent: () => void }) {
   const styles = useLeagueStyles();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [what, setWhat] = useState<'team' | 'username'>('team');
   const close = () => {
+    setWhat('team');
     setReason('');
     setError('');
     setDone(false);
@@ -406,7 +409,7 @@ function ReportProfileSheet({ publicId, open, onClose, onSent }: { publicId: str
     setBusy(true);
     setError('');
     try {
-      const res = await api.reportLeagueProfileName(publicId, reason);
+      const res = what === 'username' && username ? await api.reportUsername({ public_id: publicId }, reason) : await api.reportLeagueProfileName(publicId, reason);
       if (res.ok) {
         setDone(true);
         onSent();
@@ -421,14 +424,15 @@ function ReportProfileSheet({ publicId, open, onClose, onSent }: { publicId: str
     <Sheet
       open={open}
       onClose={close}
-      title={PROFILE_REPORT_OPEN}
-      description="Why is this name a problem?"
+      title={what === 'username' && username ? USERNAME_COPY.reportAction : PROFILE_REPORT_OPEN}
+      description={what === 'username' && username ? 'Why is this username a problem?' : 'Why is this name a problem?'}
       footer={done ? <Button label="Done" onPress={close} /> : <Button label="Send report" loading={busy} disabled={!reason} disabledReason="Pick a reason first." onPress={() => void send()} />}
     >
       {done ? (
         <AppText style={styles.body} accessibilityLiveRegion="polite">{REPORT_DONE}</AppText>
       ) : (
         <View style={styles.stack}>
+          {username ? <ReportWhat what={what} onPick={setWhat} /> : null}
           <View style={styles.wrap}>
             <ReportReasonChips reason={reason} onPick={setReason} />
           </View>
@@ -458,6 +462,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
             <View style={styles.flex}>
               {/* team-tap-exempt: a made-up Fantasy Sim team, it has no team sheet to open */}
               <AppText style={styles.cardTitle}>{profile.team_name}</AppText>
+              {profile.username ? <AppText style={styles.body} numberOfLines={1} testID="profile-username">{usernameLabel(profile.username)}</AppText> : null}
               <AppText style={styles.body}>{[profile.rank.label, sinceText(profile.member_since)].filter(Boolean).join(' · ')}</AppText>
               <CardNameTag card={card} />
             </View>
@@ -497,7 +502,7 @@ function ProfileBody({ profile, reload }: { profile: PublicProfile; reload: () =
       )}
       {profile.badges.length > BADGE_PREVIEW ? <Button label={expanded ? 'Show fewer' : `Show all ${profile.badges.length}`} size="sm" variant="ghost" onPress={() => setExpanded((v) => !v)} /> : null}
       {profile.is_you && profile.card ? <CardStylePicker teamName={profile.team_name} onWorn={(worn) => setPicked({ from: profile, card: worn })} /> : null}
-      <ReportProfileSheet publicId={profile.public_id} open={reporting} onClose={() => setReporting(false)} onSent={reload} />
+      <ReportProfileSheet publicId={profile.public_id} username={profile.username && profile.username !== 'Player' ? profile.username : undefined} open={reporting} onClose={() => setReporting(false)} onSent={reload} />
     </>
   );
 }

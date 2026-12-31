@@ -12,6 +12,7 @@ import { SkeletonCard } from "@/components/Skeleton";
 import { Icon } from "@/components/ui/Icon";
 import { Surface } from "@/components/ui/kit";
 import { useAuth } from "@/context/AuthContext";
+import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
 import { readFavoriteTeam } from "@/lib/favoriteTeam";
@@ -43,6 +44,7 @@ function notAFriendLeague(p: FriendPreview): boolean {
  */
 export function FriendInvite({ code, fallback }: { code: string; fallback: ReactNode }) {
   const router = useRouter();
+  const requireUsername = useRequireUsername();
   const { session, signInAsGuest } = useAuth();
   const [preview, setPreview] = useState<FriendPreview | null>(null);
   const [teamName, setTeamName] = useState("");
@@ -162,7 +164,7 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
       <PracticeNote />
       <NoteRow glyph="shield">{NO_MONEY_NOTE}</NoteRow>
       {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
-      <Button fullWidth loading={busy} disabled={needAge} onClick={() => void join()}>{`Join ${leagueName}`}</Button>
+      <Button fullWidth loading={busy} disabled={needAge} onClick={() => void requireUsername(() => join(), "Save and join")}>{`Join ${leagueName}`}</Button>
       {session ? null : (
         <Link href={LANDING_SIGNIN_PATH} onClick={() => rememberReturnPath()} className="min-h-11 content-center text-center text-sm font-semibold" style={{ color: "var(--color-accent)" }}>{JOIN_SIGN_IN}</Link>
       )}
