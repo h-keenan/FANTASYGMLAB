@@ -1,3 +1,4 @@
+import { DeskGrid } from "@/components/ui/DeskColumns";
 import {
   FOUNDER_ANALYTICS_WINDOWS,
   type FounderAnalyticsNamedCount,
@@ -76,7 +77,7 @@ export function FounderAnalyticsContent({
   const checkoutEntries = Object.entries(data.checkout_intervals);
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-desk">
       <header className="flex flex-col gap-1">
         <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
           Founder
@@ -87,9 +88,10 @@ export function FounderAnalyticsContent({
         </p>
       </header>
 
-      <PrivacyModeToggle />
+      <DeskGrid className="gap-[var(--page-gap)]">
+      <div className="desk-span"><PrivacyModeToggle /></div>
 
-      <div className="flex gap-2 flex-wrap" role="group" aria-label="Time window">
+      <div className="desk-span flex gap-2 flex-wrap" role="group" aria-label="Time window">
         {FOUNDER_ANALYTICS_WINDOWS.map((option) => {
           const active = option.value === windowKey;
           return (
@@ -118,7 +120,7 @@ export function FounderAnalyticsContent({
           first and prominently so a founder never mistakes a single-instance
           snapshot for the real cross-instance total. */}
       <div
-        className="glass-surface flex flex-col gap-1 p-4"
+        className="desk-span glass-surface flex flex-col gap-1 p-4"
         style={{ borderColor: isDurable ? "var(--color-success)" : "var(--color-warning)" }}
       >
         <span
@@ -138,7 +140,7 @@ export function FounderAnalyticsContent({
 
       {data.unavailable.length > 0 ? (
         <div
-          className="flex flex-col gap-1 px-3 py-2 text-sm"
+          className="desk-span flex flex-col gap-1 px-3 py-2 text-sm"
           style={{ background: "var(--color-warning-soft)", border: "var(--border-width-default) solid var(--color-warning)" }}
         >
           {data.unavailable.map((note, index) => (
@@ -147,7 +149,7 @@ export function FounderAnalyticsContent({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap gap-3">
+      <div className="desk-span flex flex-wrap gap-3">
         <SnapshotTile label="Events" value={data.event_count.toLocaleString()} />
         <SnapshotTile label="Sessions" value={data.sessions.toLocaleString()} />
         <SnapshotTile label="Likely bots (excluded)" value={(data.bot_filtered_sessions ?? 0).toLocaleString()} />
@@ -224,7 +226,7 @@ export function FounderAnalyticsContent({
       </section>
 
       {data.platforms ? (
-        <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="platform-split">
+        <p className="desk-span text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="platform-split">
           Events by platform:{" "}
           {Object.entries(data.platforms).map(([platform, count], index) => (
             <span key={platform}>
@@ -484,12 +486,13 @@ export function FounderAnalyticsContent({
       ) : null}
 
       {data.partial_notes.length > 0 ? (
-        <ul className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-muted)" }}>
+        <ul className="desk-span flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-muted)" }}>
           {data.partial_notes.map((note, index) => (
             <li key={index}>{note}</li>
           ))}
         </ul>
       ) : null}
+      </DeskGrid>
     </main>
   );
 }
