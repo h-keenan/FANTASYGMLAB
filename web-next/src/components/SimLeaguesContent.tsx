@@ -1,7 +1,6 @@
 "use client";
 
 import { draftPlanLine, draftRoomPath, type DraftPlan } from "@/lib/simLeagueDraft";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
@@ -93,6 +92,7 @@ import type { ChatAvailability } from "@/lib/simChat";
 import { SimChatEntry } from "@/components/SimChat";
 import { SimLeagueScreens } from "@/components/SimLeagueGame";
 import { subtitleWith } from "@/lib/simUsername";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * Shared ("ranked") Fantasy Sim leagues: the home, then one league as a lobby, a league day or a final page. Mobile twin:

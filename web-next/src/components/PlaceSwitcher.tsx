@@ -1,10 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
-import { FriendLeaguesSection } from "@/components/friends/FriendLeaguesSection";
 import { Input } from "@/components/Input";
 import { PlaceCrest } from "@/components/PlaceCrest";
 import { PillRow } from "@/components/PillRow";
@@ -19,6 +17,7 @@ import { markOverlayNavigating } from "@/lib/overlayHistory";
 import { pathForSwitch } from "@/lib/placeMemoryStore";
 import { useSavedLeagues } from "@/lib/useSavedLeagues";
 import { useSwitcherSources } from "@/lib/useSwitcherSources";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * THE switcher: one list, two groups. Real leagues ("All your leagues", then each league) and Fantasy Sim ("Fantasy Sim home", then your Sim
@@ -117,7 +116,6 @@ export function PlaceSwitcherBody({ place, onClose }: { place: Place; onClose: (
         <div className="flex flex-col gap-1">
           <Caption>Fantasy Sim</Caption>
           <Surface padding="none">{model.sim.map(renderRow)}</Surface>
-          <FriendLeaguesSection onNavigate={onClose} />
         </div>
       ) : null}
       {model.noMatch ? (

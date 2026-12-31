@@ -6,9 +6,8 @@ import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { FriendCrest } from "@/components/friends/FriendCrest";
-import { useFriendsStore } from "@/components/friends/useFriends";
+import { PersonCardSheet } from "@/components/friends/PersonCardSheet";
 import { Input } from "@/components/Input";
-import { PageTitle } from "@/components/PageTitle";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SimBirthFields } from "@/components/SimBirthFields";
 import { SkeletonList } from "@/components/Skeleton";
@@ -24,19 +23,17 @@ import { EMPTY_BIRTH, birthBody, type BirthPick } from "@/lib/simBirth";
 import { shareInvite } from "@/lib/shareInvite";
 import {
   FRIENDS_ACCEPT,
+  FRIENDS_ACTION_FAILED,
   FRIENDS_ADD,
   FRIENDS_ALLOW_LABEL,
   FRIENDS_ALLOW_OFF,
   FRIENDS_ALLOW_ON,
-  FRIENDS_BLOCK,
-  FRIENDS_BLOCK_PROMPT,
   FRIENDS_CANCEL,
   FRIENDS_DECLINE,
   FRIENDS_EMPTY_BODY,
   FRIENDS_EMPTY_TITLE,
   FRIENDS_FIND_BUTTON,
   FRIENDS_FIND_LABEL,
-  FRIENDS_INVITES,
   FRIENDS_KEEP,
   FRIENDS_LINK_COPIED,
   FRIENDS_LINK_NOTE,
@@ -45,28 +42,25 @@ import {
   FRIENDS_LINK_SHARE_TEXT,
   FRIENDS_LINK_TITLE,
   FRIENDS_LIST,
-  FRIENDS_NAME_PLACEHOLDER,
-  FRIENDS_REMOVE,
-  FRIENDS_REMOVE_PROMPT,
-  FRIENDS_REQUESTS,
   FRIENDS_SAVE_AND_ADD,
   FRIENDS_SENT,
   FRIENDS_SEE_MORE,
   FRIENDS_SHARE_LABEL,
-  FRIENDS_SUGGESTED,
-  FRIENDS_TITLE,
   FRIENDS_UNDER_13,
   FRIENDS_VIEW,
   friendFindAction,
   friendHandle,
+  friendReasonText,
   friendLinkUrl,
   friendSubLine,
   friendsTotalLine,
   type FriendLeagueInvite,
-  type FriendListRow,
   type FriendPerson,
 } from "@/lib/simFriends";
-import type { FriendsStore } from "@/lib/simFriendsStore";
+import type { FriendsSnapshot, FriendsStore } from "@/lib/simFriendsStore";
+import { SOCIAL_ADD_FRIEND, SOCIAL_BLOCKED, SOCIAL_BLOCKED_EMPTY, SOCIAL_BLOCKED_NOTE, SOCIAL_NEEDS_YOU, SOCIAL_PLAYED_WITH, SOCIAL_TITLE, SOCIAL_UNBLOCK } from "@/lib/simSocial";
+import { api } from "@/lib/api";
+import type { BlockedRow } from "@/lib/simSocial";
 
 const muted = { color: "var(--color-text-secondary)" } as const;
 
@@ -100,8 +94,7 @@ function AgeStep({ store, error }: { store: FriendsStore; error: string }) {
   const [busy, setBusy] = useState(false);
   const body = birthBody(birth);
   return (
-    <main className="page-shell flex flex-col gap-4">
-      <PageTitle page={FRIENDS_TITLE} />
+    <div className="flex flex-col gap-4">
       <Surface testId="friends-age">
         <form
           className="flex flex-col gap-3"
@@ -119,12 +112,12 @@ function AgeStep({ store, error }: { store: FriendsStore; error: string }) {
           <Button type="submit" fullWidth loading={busy} disabled={!body}>Continue</Button>
         </form>
       </Surface>
-    </main>
+    </div>
   );
 }
 
 /** Your link: share it, make a new one, and the switch for who can send you a request. */
-function LinkSheet({ open, onClose, store, link, allow, busy }: { open: boolean; onClose: () => void; store: FriendsStore; link: { token: string; path: string }; allow: boolean; busy: string[] }) {
+export function LinkSheet({ open, onClose, store, link, allow, busy }: { open: boolean; onClose: () => void; store: FriendsStore; link: { token: string; path: string }; allow: boolean; busy: string[] }) {
   const requireUsername = useRequireUsername();
   const [note, setNote] = useState("");
   const url = link.path ? friendLinkUrl(link.path) : "";
@@ -170,47 +163,6 @@ function LinkSheet({ open, onClose, store, link, allow, busy }: { open: boolean;
   );
 }
 
-/** A friend: remove or block, each asked in place. */
-function FriendSheet({ person, open, onClose, store }: { person: FriendListRow | null; open: boolean; onClose: () => void; store: FriendsStore }) {
-  const shown = person;
-  if (!shown) return null;
-  return (
-    <Sheet open={open} onClose={onClose} title={friendHandle(shown.username)} description={friendSubLine(shown) || undefined} size="sm" testId="friend-sheet">
-      <div className="flex flex-col gap-3">
-        <div className="flex justify-center"><FriendCrest person={shown} size={72} /></div>
-        <ConfirmInPlace
-          variant="row"
-          mode="ask"
-          label={FRIENDS_REMOVE}
-          prompt={FRIENDS_REMOVE_PROMPT}
-          confirmLabel={FRIENDS_REMOVE}
-          keepLabel={FRIENDS_KEEP}
-          onConfirm={async () => {
-            const ok = await store.remove(shown);
-            if (ok) onClose();
-            return ok;
-          }}
-          testId="friend-remove"
-        />
-        <ConfirmInPlace
-          variant="row"
-          mode="ask"
-          label={FRIENDS_BLOCK}
-          prompt={FRIENDS_BLOCK_PROMPT}
-          confirmLabel={FRIENDS_BLOCK}
-          keepLabel={FRIENDS_KEEP}
-          onConfirm={async () => {
-            const ok = await store.block(shown);
-            if (ok) onClose();
-            return ok;
-          }}
-          testId="friend-block"
-        />
-      </div>
-    </Sheet>
-  );
-}
-
 function InviteRow({ invite }: { invite: FriendLeagueInvite }) {
   return (
     <PersonRow
@@ -221,17 +173,68 @@ function InviteRow({ invite }: { invite: FriendLeagueInvite }) {
   );
 }
 
+/** The people you blocked, with Unblock. The same block list chat uses (one table), read through the friends routes so it works with chat off. */
+function BlockedSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [rows, setRows] = useState<BlockedRow[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    Promise.resolve()
+      .then(() => api.getFriendBlocks())
+      .then((res) => {
+        if (!live) return;
+        if (res.ok) setRows(res.blocks ?? []);
+        else setError(friendReasonText(res.reason, res.message));
+      })
+      .catch(() => live && setError(FRIENDS_ACTION_FAILED));
+    return () => {
+      live = false;
+    };
+  }, [open]);
+  const unblock = async (row: BlockedRow) => {
+    setError("");
+    try {
+      const res = await api.unblockFriend(row.id);
+      if (res.ok) setRows((list) => (list ?? []).filter((r) => r.id !== row.id));
+      else setError(friendReasonText(res.reason, res.message));
+    } catch {
+      setError(FRIENDS_ACTION_FAILED);
+    }
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title={SOCIAL_BLOCKED} description={SOCIAL_BLOCKED_NOTE} size="sm" testId="friends-blocked-sheet">
+      <div className="flex flex-col gap-3">
+        {rows === null && !error ? <p role="status" className="m-0 text-sm" style={muted}>Loading</p> : null}
+        {rows && rows.length === 0 ? <p className="m-0 text-sm" style={muted}>{SOCIAL_BLOCKED_EMPTY}</p> : null}
+        {rows && rows.length ? (
+          <Surface padding="none">
+            {rows.map((r) => (
+              <ListRow
+                key={r.id}
+                avatar={r.crest_seed ? <FriendCrest person={{ username: r.name, crest_seed: r.crest_seed }} /> : undefined}
+                title={r.crest_seed ? friendHandle(r.name) : r.name}
+                trailing={<Button size="sm" variant="secondary" onClick={() => void unblock(r)} aria-label={`${SOCIAL_UNBLOCK} ${r.name}`}>{SOCIAL_UNBLOCK}</Button>}
+              />
+            ))}
+          </Surface>
+        ) : null}
+        {error ? <p role="alert" className="m-0 text-sm" style={muted}>{error}</p> : null}
+      </div>
+    </Sheet>
+  );
+}
+
 /**
- * The Friends page: find by exact username, your link, requests, league invites, friends, requests you sent and suggestions. The words and
- * every rule come from lib/simFriends.ts and lib/simFriendsStore.ts, the same ones the app uses. Mobile twin: mobile/src/screens/FriendsScreen.tsx.
+ * The Friends tab of the Social page: find by exact username, "Needs you" (requests and league invites, only when there are any), friends,
+ * requests you sent, people you've played with and the blocked list. The words and every rule come from lib/simFriends.ts, lib/simSocial.ts and
+ * lib/simFriendsStore.ts, the same ones the app uses. Mobile twin: mobile/src/screens/FriendsScreen.tsx.
  */
-export function FriendsPage() {
-  const { store, snap } = useFriendsStore();
+export function FriendsTab({ store, snap, linkOpen, onLinkClose }: { store: FriendsStore; snap: FriendsSnapshot; linkOpen: boolean; onLinkClose: () => void }) {
   const requireUsername = useRequireUsername();
   const [name, setName] = useState("");
-  const [linkOpen, setLinkOpen] = useState(false);
-  const [picked, setPicked] = useState<FriendListRow | null>(null);
-  const [pickedOpen, setPickedOpen] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [blockedOpen, setBlockedOpen] = useState(false);
   const asked = useRef(false);
 
   // After the age answer comes the username step (once, when none is saved). Closing it is fine: the buttons ask again when used.
@@ -241,38 +244,10 @@ export function FriendsPage() {
     void requireUsername(() => true, FRIENDS_SAVE_AND_ADD);
   }, [snap.phase, requireUsername]);
 
-  if (snap.phase === "loading") {
-    return (
-      <main className="page-shell">
-        <PageTitle page={FRIENDS_TITLE} />
-        <SkeletonList label="Loading friends" count={4} />
-      </main>
-    );
-  }
-  if (snap.phase === "error") {
-    return (
-      <main className="page-shell">
-        <PageTitle page={FRIENDS_TITLE} />
-        <ErrorState bare message={snap.error} onRetry={() => void store.load()} />
-      </main>
-    );
-  }
-  if (snap.phase === "off") {
-    return (
-      <main className="page-shell">
-        <PageTitle page={FRIENDS_TITLE} />
-        <EmptyState title="Friends are not available yet" subtitle="Check back soon." centered />
-      </main>
-    );
-  }
-  if (snap.phase === "under_13") {
-    return (
-      <main className="page-shell">
-        <PageTitle page={FRIENDS_TITLE} />
-        <EmptyState title={FRIENDS_TITLE} subtitle={FRIENDS_UNDER_13} centered />
-      </main>
-    );
-  }
+  if (snap.phase === "loading") return <SkeletonList label="Loading friends" count={4} />;
+  if (snap.phase === "error") return <ErrorState bare message={snap.error} onRetry={() => void store.load()} />;
+  if (snap.phase === "off") return <EmptyState title="Friends are not available yet" subtitle="Check back soon." centered />;
+  if (snap.phase === "under_13") return <EmptyState title={SOCIAL_TITLE} subtitle={FRIENDS_UNDER_13} centered />;
   if (snap.phase === "age") return <AgeStep store={store} error={snap.ageError} />;
 
   const d = snap.data;
@@ -310,9 +285,6 @@ export function FriendsPage() {
             aria-label={FRIENDS_FIND_LABEL}
           />
         </label>
-        <button type="button" onClick={() => setLinkOpen(true)} aria-label={FRIENDS_SHARE_LABEL} className="glass-input inline-flex shrink-0 items-center justify-center" style={{ width: "var(--control-min-height)", height: "var(--control-min-height)", color: "var(--color-text-primary)" }} data-testid="friends-share">
-          <Icon name="share" size="md" />
-        </button>
         <button type="submit" hidden aria-hidden="true" tabIndex={-1}>{FRIENDS_FIND_BUTTON}</button>
       </form>
       {found.status === "busy" ? <p role="status" className="m-0 text-sm" style={muted}>Looking</p> : null}
@@ -342,13 +314,14 @@ export function FriendsPage() {
     </div>
   );
 
-  const requests = d.requests_in.length ? (
-    <SectionBlock title={FRIENDS_REQUESTS} testId="friends-requests">
+  const needs = d.requests_in.length || d.league_invites.length ? (
+    <SectionBlock title={SOCIAL_NEEDS_YOU} testId="friends-needs">
       <Surface padding="none">
         {d.requests_in.map((p) => (
           <PersonRow
-            key={p.username}
+            key={`r:${p.username}`}
             person={p}
+            line={p.sub || "Wants to be friends"}
             trailing={
               <span className="flex items-center gap-2">
                 <Button size="sm" loading={isBusy(`accept:${p.username.toLowerCase()}`)} onClick={() => void requireUsername(() => store.accept(p), FRIENDS_SAVE_AND_ADD)} aria-label={`${FRIENDS_ACCEPT} ${friendHandle(p.username)}`}>{FRIENDS_ACCEPT}</Button>
@@ -359,15 +332,8 @@ export function FriendsPage() {
             }
           />
         ))}
-      </Surface>
-    </SectionBlock>
-  ) : null;
-
-  const invites = d.league_invites.length ? (
-    <SectionBlock title={FRIENDS_INVITES} testId="friends-invites">
-      <Surface padding="none">
         {d.league_invites.map((i) => (
-          <InviteRow key={`${i.username}:${i.league.code}`} invite={i} />
+          <InviteRow key={`i:${i.username}:${i.league.code}`} invite={i} />
         ))}
       </Surface>
     </SectionBlock>
@@ -379,7 +345,7 @@ export function FriendsPage() {
         <>
           <Surface padding="none">
             {d.friends.items.map((p) => (
-              <PersonRow key={p.username} person={p} onPress={() => { setPicked(p); setPickedOpen(true); }} label={`${friendHandle(p.username)}, ${friendSubLine(p)}`} />
+              <PersonRow key={p.username} person={p} onPress={() => setPicked(p.username)} label={`${friendHandle(p.username)}, ${friendSubLine(p)}`} />
             ))}
           </Surface>
           {d.friends.has_more ? (
@@ -410,39 +376,38 @@ export function FriendsPage() {
   ) : null;
 
   const suggestions = snap.suggestions.length ? (
-    <SectionBlock title={FRIENDS_SUGGESTED} testId="friends-suggestions">
+    <SectionBlock title={SOCIAL_PLAYED_WITH} testId="friends-suggestions">
       <Surface padding="none">
         {snap.suggestions.map((p) => (
-          <PersonRow key={p.username} person={p} trailing={<Button size="sm" variant="secondary" loading={isBusy(`send:${p.username.toLowerCase()}`)} onClick={() => void requireUsername(() => store.send(p), FRIENDS_SAVE_AND_ADD)} aria-label={`${FRIENDS_ADD} ${friendHandle(p.username)}`}>{FRIENDS_ADD}</Button>} />
+          <PersonRow key={p.username} person={p} line={p.sub || undefined} onPress={() => setPicked(p.username)} trailing={<Button size="sm" variant="secondary" loading={isBusy(`send:${p.username.toLowerCase()}`)} onClick={() => void requireUsername(() => store.send(p), FRIENDS_SAVE_AND_ADD)} aria-label={`${FRIENDS_ADD} ${friendHandle(p.username)}`}>{FRIENDS_ADD}</Button>} />
         ))}
       </Surface>
     </SectionBlock>
   ) : null;
 
   return (
-    <main className="page-shell flex flex-col gap-4">
-      <PageTitle page={FRIENDS_TITLE} hideHeading />
-      <h1 className="text-xl font-extrabold">{FRIENDS_TITLE}</h1>
+    <div className="flex flex-col gap-4">
       {snap.notice ? <p role="alert" className="m-0 text-sm" style={muted} data-testid="friends-notice">{snap.notice}</p> : null}
       <DeskColumns
         sideSize="wide"
         main={
           <>
-            {findBlock}
-            {requests}
-            {invites}
+            {needs}
             {list}
+            <SectionBlock title={SOCIAL_ADD_FRIEND} testId="friends-add">{findBlock}</SectionBlock>
           </>
         }
         side={
           <>
             {sent}
             {suggestions}
+            <Button variant="ghost" fullWidth onClick={() => setBlockedOpen(true)} data-testid="friends-blocked-open">{SOCIAL_BLOCKED}</Button>
           </>
         }
       />
-      <LinkSheet open={linkOpen} onClose={() => setLinkOpen(false)} store={store} link={d.link} allow={d.allow_requests} busy={busy} />
-      <FriendSheet person={picked} open={pickedOpen} onClose={() => setPickedOpen(false)} store={store} />
-    </main>
+      <LinkSheet open={linkOpen} onClose={onLinkClose} store={store} link={d.link} allow={d.allow_requests} busy={busy} />
+      <PersonCardSheet username={picked} open={picked !== null} onClose={() => setPicked(null)} onRemove={(u) => store.remove({ username: u, crest_seed: "" })} onBlock={(u) => store.block({ username: u, crest_seed: "" })} />
+      <BlockedSheet open={blockedOpen} onClose={() => setBlockedOpen(false)} />
+    </div>
   );
 }

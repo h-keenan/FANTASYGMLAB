@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRouter, useSearchParams as useNextSearchParams } from "next/navigation";
+import { useSearchParams as useNextSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 const noopSubscribe = () => () => {};
@@ -19,6 +19,7 @@ import { toUserErrorMessage } from "@/lib/errorMessages";
 import { loadData } from "@/lib/loadState";
 import { rosterNewsAvailable } from "@/lib/leaguePlatform";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
+import { useRouter } from "@/lib/useAppRouter";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { SkeletonCard } from "@/components/Skeleton";
 

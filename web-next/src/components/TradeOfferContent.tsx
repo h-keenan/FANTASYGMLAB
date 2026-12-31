@@ -3,7 +3,6 @@
 import { GainSplit } from "@/components/ui/GainSplit";
 import { offerGainLines } from "@/lib/computedSurface";
 import { bandColorVar } from "@/lib/verdictToneCss";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { useLatestGate } from "@/lib/useLatestGate";
@@ -20,6 +19,7 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { api, type TradeTargetOffer, type TradeTargetResponse } from "@/lib/api";
 import { trackFeatureUse } from "@/lib/analytics";
 import { offerAnalyzerHref } from "@/lib/tradeOffer";
+import { useRouter } from "@/lib/useAppRouter";
 
 const ACCEPT_COLOR: Record<TradeTargetOffer["acceptance"]["label"], string> = {
   Likely: bandColorVar("good"),

@@ -1,7 +1,6 @@
 "use client";
 
 import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
-import { useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -28,6 +27,7 @@ import { LANDING_FRONT_DOOR } from "@/lib/landingFrontDoor";
 import { LANDING_CONNECT_EVENT, LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 import { landingEntryFromHash } from "@/lib/landingEntry";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * Reserves the sign-in card's slot while auth is still resolving (and as

@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useEffect } from "react";
 
 import { useSearchParams } from "@/lib/useSearchParams";
@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { CommissionerContent } from "@/components/CommissionerContent";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
+import { useRouter } from "@/lib/useAppRouter";
 
 export default function CommissionerPage() {
   const params = useParams<{ leagueId: string }>();

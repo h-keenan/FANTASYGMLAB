@@ -15,9 +15,9 @@ describe("placeMemoryStore", () => {
   it("switching back lands on the page last seen there, else the place's home", () => {
     expect(pathForSwitch(a)).toBe("/dashboard/L1?name=Corner%20Booth");
     rememberPage(a, "/waivers/L1?name=Corner%20Booth");
-    rememberPage({ kind: "simHome", page: "friends" }, "/friends");
+    rememberPage({ kind: "simHome", page: "leagues" }, "/sim-leagues");
     expect(pathForSwitch(a)).toBe("/waivers/L1?name=Corner%20Booth");
-    expect(pathForSwitch(sim)).toBe("/friends");
+    expect(pathForSwitch(sim)).toBe("/sim-leagues");
   });
 
   it("survives a reload of the page and ignores a stored page that no longer applies", async () => {

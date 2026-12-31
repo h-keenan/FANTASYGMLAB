@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
@@ -83,6 +82,7 @@ import {
   type GauntletStateResponse,
 } from "@/lib/simGauntlet";
 import { asDay, leagueReasonMessage, type LeagueHomeResponse } from "@/lib/simLeagues";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * The Gauntlet on the web: the entry card (Sim home and ranked leagues), and the page for every stage. Mobile twin:

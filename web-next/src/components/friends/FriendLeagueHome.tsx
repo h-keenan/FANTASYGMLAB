@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/Button";
@@ -32,6 +31,7 @@ import {
   whoJoinedLine,
   type FriendLeague,
 } from "@/lib/friendLeagues";
+import { useRouter } from "@/lib/useAppRouter";
 import { MemberRows, ReportPanel, type ReportTarget } from "./FriendMembers";
 import { FriendLeagueGone, MemberAvatar, PracticeNote, failureText, goneReason, muted, type FriendGoneReason } from "./FriendParts";
 

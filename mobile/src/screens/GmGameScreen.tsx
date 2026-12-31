@@ -47,7 +47,6 @@ import { SimNotice, SimOpenersProvider, SimPreviewBanner, SimRowAccordion, creat
 import { simNoticeStore } from '../lib/simMoments';
 import SimHub from '../components/SimHub';
 import { SimDailyCard } from '../components/SimDailyViews';
-import { FriendsIcon } from '../components/friends/FriendsEntry';
 import { EMPTY_SOURCES, startHomeReads, type HomeSources } from '../lib/simHomePage';
 import { publishHomeOffers } from '../lib/simSignals';
 import { simMenuHero, simRulesParts } from '../lib/simSummaries';
@@ -643,7 +642,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
   const ownHeader = flow.view === 'game' && Boolean(game);
   useLayoutEffect(() => {
     // The people icon (with its count) sits at the end of the Fantasy Sim header; it draws nothing while friends are off.
-    navigation.setOptions({ headerShown: !ownHeader, headerRight: ownHeader ? undefined : () => <FriendsIcon /> });
+    navigation.setOptions({ headerShown: !ownHeader });
   }, [navigation, ownHeader]);
   const topPad = ownHeader ? insets.top : headerHeight;
   const showBar =

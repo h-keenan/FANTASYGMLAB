@@ -1,5 +1,5 @@
 import { footerLeagueOf } from './appFooter.ts';
-import { placeBarActive, placeBarTabs, placeHome, samePlace, type BarOptions, type Place, type SimLeagueSection, type SimPage } from './headerPlace.ts';
+import { placeBarActive, placeBarTabs, placeHome, placeOfSocial, samePlace, type BarOptions, type Place, type SimLeagueSection, type SimPage } from './headerPlace.ts';
 import { espnRouteSupported, isEspnLeagueId, leagueHomeRoute } from './leaguePlatform.ts';
 
 /**
@@ -29,12 +29,6 @@ const SIM_HOME_ROUTES: Record<string, SimPage> = {
   SimDailyBoard: 'daily',
   SimGauntlet: 'gauntlet',
   SimGauntletNight: 'gauntlet',
-  Friends: 'friends',
-  FriendAdd: 'friends',
-  FriendInvite: 'friends',
-  FriendLeagueCreate: 'friends',
-  FriendLeagueInvite: 'friends',
-  FriendLeagueHome: 'friends',
 };
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
@@ -43,6 +37,8 @@ const text = (v: unknown): string | null => (typeof v === 'string' && v ? v : nu
 export function placeForRoute(routeName: string | null | undefined, params: object | null | undefined): Place | null {
   if (!routeName) return null;
   const p = (params ?? {}) as Record<string, unknown>;
+  // Social keeps the place it was opened from; with none carried it is like Account: the bar keeps the last league.
+  if (routeName === 'Friends') return placeOfSocial({ leagueId: text(p.leagueId), leagueName: text(p.leagueName), sim: text(p.sim) });
   const simSection = SIM_LEAGUE_ROUTES[routeName];
   if (simSection) {
     const id = text(p.id);
@@ -102,7 +98,7 @@ export function placeTabTarget(place: Place, key: string): RouteTarget | null {
     case 'all':
       return key === 'home' ? { name: 'Home' } : key === 'news' ? { name: 'News' } : null;
     case 'simHome':
-      return key === 'home' ? { name: 'GmGame' } : key === 'leagues' ? { name: 'SimLeagues' } : key === 'friends' ? { name: 'Friends' } : null;
+      return key === 'home' ? { name: 'GmGame' } : key === 'leagues' ? { name: 'SimLeagues' } : null;
     case 'simLeague': {
       const params = { id: place.id };
       return key === 'home' ? { name: 'SimLeagueDetail', params } : key === 'team' ? { name: 'SimLeagueLineup', params } : key === 'players' ? { name: 'SimLeaguePlayers', params } : key === 'trades' ? { name: 'SimLeagueTrades', params } : null;

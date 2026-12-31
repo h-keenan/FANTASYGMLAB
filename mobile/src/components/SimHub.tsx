@@ -25,7 +25,7 @@ import { disabledOpacity, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The Fantasy Sim home (the approved picture "Sim home"), native twin of web-next/src/components/SimHub.tsx: three parts. "Your turn" appears
- * only when something waits for you; "Play" is the tiles (Daily Season, Ranked, With friends, Solo game, and the Gauntlet while its season is
+ * only when something waits for you; "Play" is the tiles (Daily Season, Ranked, Friends leagues, Solo game, and the Gauntlet while its season is
  * open, each only when the server has it on); "Your leagues and games" is one list with a tag (Friends, Ranked, Solo) and See all past a
  * handful. With every switch off the page is the Solo tile and the saved games, so nothing anybody can reach today is lost. What is on, and
  * what waits, comes from lib/simHomePage.ts (byte-identical twin). The people icon sits in the header (GmGameScreen).

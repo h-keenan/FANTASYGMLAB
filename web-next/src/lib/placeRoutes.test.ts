@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { placeKey, rememberPlacePage, type Place } from "./headerPlace";
-import { barTabHref, homePathFor, landingPath, menuItemHref, placeForRoute, placeTabs, rememberedPageApplies } from "./placeRoutes";
+import { barTabHref, homePathFor, landingPath, menuItemHref, placeForRoute, placeTabs, rememberedPageApplies, socialHref } from "./placeRoutes";
 
 const q = (s = "") => new URLSearchParams(s);
 
@@ -21,8 +21,11 @@ describe("placeForRoute", () => {
     ["/sim-leagues/leaderboard", "", { kind: "simHome", page: "leagues" }],
     ["/sim-leagues/profile/abc", "", { kind: "simHome", page: "leagues" }],
     ["/sim-lobby/K7QX2M", "", { kind: "simHome", page: "leagues" }],
-    ["/friends", "", { kind: "simHome", page: "friends" }],
-    ["/friends/add/abc", "", { kind: "simHome", page: "friends" }],
+    ["/friends", "", { kind: "all" }],
+    ["/friends/add/abc", "", { kind: "all" }],
+    ["/friends", "tab=chats&league=L1&name=X", { kind: "league", leagueId: "L1", leagueName: "X" }],
+    ["/friends", "sim=home", { kind: "simHome", page: "friends" }],
+    ["/friends", "sim=S1", { kind: "simLeague", id: "S1", section: "home" }],
     ["/sim-daily/leaderboard", "", { kind: "simHome", page: "daily" }],
     ["/sim-gauntlet", "", { kind: "simHome", page: "gauntlet" }],
     ["/sim-leagues/S1", "", { kind: "simLeague", id: "S1", section: "home" }],
@@ -36,6 +39,24 @@ describe("placeForRoute", () => {
   it("the router's league param wins, and a Sim path never reads as a real league", () => {
     expect(placeForRoute("/players/L1/P9", q(), "L1")).toMatchObject({ kind: "league", leagueId: "L1" });
     expect(placeForRoute("/sim-leagues/S1/trades", q("league=L1"))).toMatchObject({ kind: "simLeague", id: "S1" });
+  });
+});
+
+describe("Social keeps the place you came from", () => {
+  it("its address carries the place, and reading it back gives the same place", () => {
+    const places: Place[] = [{ kind: "all" }, { kind: "league", leagueId: "L 1", leagueName: "Corner & Booth" }, { kind: "simHome", page: "daily" }, { kind: "simLeague", id: "S1", section: "trades" }];
+    for (const place of places) {
+      for (const tab of ["friends", "chats", "community"] as const) {
+        const [path, search = ""] = socialHref(tab, place).split("?");
+        expect(placeKey(placeForRoute(path, q(search)))).toBe(placeKey(place));
+        expect(q(search).get("tab")).toBe(tab === "friends" ? null : tab);
+      }
+    }
+    expect(socialHref("friends", { kind: "all" })).toBe("/friends");
+  });
+  it("switching back to a place never lands on Social", () => {
+    const league: Place = { kind: "league", leagueId: "L1", leagueName: "X" };
+    expect(rememberedPageApplies(league, "/friends?league=L1&name=X")).toBe(false);
   });
 });
 
@@ -53,7 +74,7 @@ describe("places and pages", () => {
     expect(rememberedPageApplies(league, "/my-team/L1?name=Corner%20Booth")).toBe(true);
     expect(rememberedPageApplies(league, "/my-team/L2?name=Other")).toBe(false);
     expect(rememberedPageApplies(league, "/gm-game")).toBe(false);
-    expect(rememberedPageApplies({ kind: "simHome", page: "home" }, "/friends")).toBe(true);
+    expect(rememberedPageApplies({ kind: "simHome", page: "home" }, "/sim-leagues")).toBe(true);
     expect(rememberedPageApplies({ kind: "simHome", page: "home" }, "/sim-leagues/S1")).toBe(false);
     expect(rememberedPageApplies({ kind: "simLeague", id: "S1", section: "home" }, "/sim-leagues/S1/trades")).toBe(true);
     expect(rememberedPageApplies({ kind: "simLeague", id: "S1", section: "home" }, "/sim-leagues/S2/trades")).toBe(false);
@@ -81,10 +102,10 @@ describe("the bar and side menu routes", () => {
   beforeEach(() => undefined);
   it("every bar tab but More is a link, and the Fantasy Sim bar goes where its labels say", () => {
     const home = { kind: "simHome", page: "home" } as const;
-    expect(placeTabs(home, { friendsOn: true }).map((t) => [t.label, t.href])).toEqual([["Home", "/gm-game"], ["Leagues", "/sim-leagues"], ["Friends", "/friends"], ["More", undefined]]);
-    expect(placeTabs({ kind: "all" }, { friendsOn: false }).map((t) => [t.label, t.href])).toEqual([["Your leagues", "/leagues"], ["News", "/news"], ["More", undefined]]);
-    expect(placeTabs({ kind: "simLeague", id: "S1", section: "home" }, { friendsOn: true }).map((t) => t.href)).toEqual(["/sim-leagues/S1", "/sim-leagues/S1/lineup", "/sim-leagues/S1/players", "/sim-leagues/S1/trades", undefined]);
-    expect(barTabHref(home, "friends", false)).toBe("/gm-game");
+    expect(placeTabs(home).map((t) => [t.label, t.href])).toEqual([["Home", "/gm-game"], ["Leagues", "/sim-leagues"], ["More", undefined]]);
+    expect(placeTabs({ kind: "all" }).map((t) => [t.label, t.href])).toEqual([["Your leagues", "/leagues"], ["News", "/news"], ["More", undefined]]);
+    expect(placeTabs({ kind: "simLeague", id: "S1", section: "home" }).map((t) => t.href)).toEqual(["/sim-leagues/S1", "/sim-leagues/S1/lineup", "/sim-leagues/S1/players", "/sim-leagues/S1/trades", undefined]);
+    expect(barTabHref(home, "friends")).toBe("/gm-game");
   });
   it("the side menu items are real pages", () => {
     expect(menuItemHref({ kind: "simHome", page: "home" }, "gauntlet")).toBe("/sim-gauntlet");

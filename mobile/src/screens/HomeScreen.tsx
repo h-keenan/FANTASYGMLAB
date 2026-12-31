@@ -1,4 +1,3 @@
-import { FriendLeaguesSection } from '../components/friends/FriendLeaguesSection';
 import ConfirmInPlace from '../components/ConfirmInPlace';
 import { useNotice } from '../components/NoticeToast';
 import { useOpenExternal } from '../components/useOpenExternal';
@@ -869,7 +868,6 @@ export default function HomeScreen({ navigation, route }: Props) {
               />
             )}
             <ArchivedLeaguesSection leagues={archivedLeagues} busyLeagueId={restoringId} onRestore={handleRestore} notice={restoreNotice} />
-            <FriendLeaguesSection onOpen={(code) => navigation.navigate('FriendLeagueHome', { code })} />
             {/* Portfolio, folded into Home (2026-11-16 nav consolidation): standing, exposure and free standing,
                 Pro-gated exactly as the page was. Only for people with leagues to compare. */}
             {leagues && leagues.length > 0 ? (

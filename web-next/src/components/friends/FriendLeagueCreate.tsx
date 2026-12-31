@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/Button";
@@ -33,6 +32,7 @@ import {
   teamsForFriends,
   type FriendRules,
 } from "@/lib/friendLeagues";
+import { useRouter } from "@/lib/useAppRouter";
 import { BirthdayCheck, FriendUpsell, failureText, muted } from "./FriendParts";
 import { useFriendOptions } from "./useFriendOptions";
 

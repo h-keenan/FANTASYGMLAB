@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect } from "react";
 
@@ -17,6 +17,7 @@ import { TradeHubSkeleton } from "@/components/TradeHubFilters";
 import { TradesTabBar } from "@/components/TradesTabBar";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { isEspnLeagueId } from "@/lib/leaguePlatform";
+import { useRouter } from "@/lib/useAppRouter";
 
 export default function TradeHubPage() {
   const params = useParams<{ leagueId: string }>();

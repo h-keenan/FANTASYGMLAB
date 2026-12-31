@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
@@ -27,6 +26,7 @@ import { ErrorState } from "@/components/ErrorState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { toUserErrorMessage } from "@/lib/errorMessages";
+import { useRouter } from "@/lib/useAppRouter";
 
 const PORTFOLIO_LENS = "Dynasty";
 
