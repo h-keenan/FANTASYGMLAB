@@ -156,11 +156,14 @@ export const dailyStartedNow: DailyTodayResponse = { ...dailyPlaying, created: t
 const NAMES = ["Pike Street Owls", "Harbor Foxes", "Lakeside Lumberjacks", "Copper Ridge Bison", "Granite Lake Otters", "Saltmarsh Kestrels", "Northgate Wolves", "Redwood Badgers"];
 const FINISHES: [string, string][] = [["champion", "Champion"], ["final", "Lost the final"], ["semifinal", "Semifinal"], ["playoffs", "Made the playoffs"], ["missed", "Missed the playoffs"]];
 
+const PEOPLE = ["pike_owl", "harborfox", "lakeside31", "copper_bison", "otterlake", "saltkestrel", "northwolf", "redbadger"];
+
 export function boardRow(place: number, over: Partial<DailyBoardRow> = {}): DailyBoardRow {
   const [finish, finish_label] = FINISHES[Math.min(4, Math.floor((place - 1) / 2))];
   return {
     place, name: NAMES[(place - 1) % NAMES.length] + (place > NAMES.length ? ` ${place}` : ""), finish, finish_label, wins: Math.max(2, 14 - Math.floor(place / 2)), losses: 3 + Math.floor(place / 2), ties: 0,
-    points: 2300 - place * 31.5, is_you: false, public_id: `pub-${place}`, name_hidden: false, ...over,
+    points: 2300 - place * 31.5, is_you: false, public_id: `pub-${place}`, name_hidden: false,
+    username: PEOPLE[(place - 1) % PEOPLE.length] + (place > PEOPLE.length ? `_${place}` : ""), ...over,
   };
 }
 
@@ -176,5 +179,5 @@ export function dailyBoard(over: Partial<DailyBoardResponse> = {}): DailyBoardRe
 
 export const dailyBoardPageOne = dailyBoard({ rows: Array.from({ length: 25 }, (_, i) => boardRow(i + 1)), page: 1, pages: 2, total: 40, you: boardRow(31, { is_you: true, name: "Lakeside Lumberjacks" }) });
 export const dailyBoardPageTwo = dailyBoard({ rows: Array.from({ length: 15 }, (_, i) => boardRow(i + 26, i === 5 ? { is_you: true, name: "Lakeside Lumberjacks" } : {})), page: 2, pages: 2, total: 40, you: boardRow(31, { is_you: true, name: "Lakeside Lumberjacks" }) });
-export const dailyBoardYesterday = dailyBoard({ which: "yesterday", day: YESTERDAY_DAY, closes_at: YESTERDAY_DAY.counts_until, scoring: null, rows: [boardRow(1), boardRow(2, { name_hidden: true, name: "Hidden name", public_id: null })], you: null, total: 2 });
+export const dailyBoardYesterday = dailyBoard({ which: "yesterday", day: YESTERDAY_DAY, closes_at: YESTERDAY_DAY.counts_until, scoring: null, rows: [boardRow(1), boardRow(2, { name_hidden: true, name: "Hidden name", username: "Player", public_id: null })], you: null, total: 2 });
 export const dailyBoardEmpty = dailyBoard({ rows: [], total: 0, you: null, page: 1, pages: 1, scoring: null });

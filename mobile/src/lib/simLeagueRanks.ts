@@ -4,6 +4,7 @@
 // finished-league result, and the words and view helpers the rank pages use. Pure, no React. Backend: modules/sim/league_ranks.py and
 // league_results.py. Only what the server sends is shown: there are no handles, usernames or emails anywhere in these answers.
 import { localDayTimeText, parseWhen, recordText, signupClosed, twistOf, type LeagueEnvelope, type LeagueSummary, type LeagueTwist } from "./simLeagues.ts";
+import { headedByUsername, usernameLabel } from "./simUsername.ts";
 
 // ----------------------------------------------------------------------------------------------------------- types
 
@@ -359,7 +360,7 @@ export function entrySubtitle(e: Pick<BoardEntry, "is_you" | "rank">): string {
 }
 
 export function entryAria(e: BoardEntry): string {
-  return `${e.place}. ${e.team_name}${e.is_you ? " (you)" : ""}, ${e.rank.label}, ${e.points} points`;
+  return `${e.place}. ${headedByUsername(e.team_name, e.username) ? usernameLabel(e.username) : e.team_name}${e.is_you ? " (you)" : ""}, ${e.rank.label}, ${e.points} points`;
 }
 
 export function boardNote(res: Pick<LeaderboardResponse, "scope" | "season">): string {

@@ -20,7 +20,10 @@ import {
   dailyReasonMessage,
   dailyResultLine,
   dailyResultState,
+  dailyNeedsUsername,
+  canReportDailyRow,
   dailyRowAria,
+  dailyRowName,
   dailyRowKey,
   dailyRowSubtitle,
   dayRolledOver,
@@ -157,32 +160,32 @@ describe('the finished result', () => {
 describe('starting', () => {
   const shown = TODAY_DAY;
   it('opens the game the server names', async () => {
-    const out = await startDailySeason({ shown, nowMs: NOW, teamName: '  My   Team ', start: (n) => ok({ ...dailyPlaying, created: true, you: { ...dailyPlaying.you!, team_name: n } }), read: () => ok(dailyPlaying) });
+    const out = await startDailySeason({ shown, nowMs: NOW, start: () => ok({ ...dailyPlaying, created: true }), read: () => ok(dailyPlaying) });
     assert.equal(out.kind, 'open');
     if (out.kind === 'open') {
       assert.equal(out.gameId, DAILY_GAME_ID);
-      assert.equal(out.today.you.team_name, 'My Team');
     }
   });
   it('ends in the same game for a double tap, a second device and a retry', async () => {
-    const calls: string[] = [];
-    const start = (n: string) => {
-      calls.push(n);
+    let calls = 0;
+    const start = () => {
+      calls += 1;
       return ok(dailyPlaying);
     };
-    const outs = await Promise.all([1, 2, 3].map(() => startDailySeason({ shown, nowMs: NOW, teamName: '', start, read: () => ok(dailyPlaying) })));
+    const outs = await Promise.all([1, 2, 3].map(() => startDailySeason({ shown, nowMs: NOW, start, read: () => ok(dailyPlaying) })));
     assert.deepEqual(outs.map((o) => (o.kind === 'open' ? o.gameId : o.kind)), [DAILY_GAME_ID, DAILY_GAME_ID, DAILY_GAME_ID]);
+    assert.equal(calls, 3);
     let n = 0;
     const flaky = () => (n++ === 0 ? Promise.reject(Object.assign(new Error('Failed to fetch'), { name: 'TypeError' })) : ok(dailyPlaying));
-    const first = await startDailySeason({ shown, nowMs: NOW, teamName: '', start: flaky, read: () => ok(dailyPlaying) });
+    const first = await startDailySeason({ shown, nowMs: NOW, start: flaky, read: () => ok(dailyPlaying) });
     assert.equal(first.kind, 'error');
-    const retry = await startDailySeason({ shown, nowMs: NOW, teamName: '', start: flaky, read: () => ok(dailyPlaying) });
+    const retry = await startDailySeason({ shown, nowMs: NOW, start: flaky, read: () => ok(dailyPlaying) });
     assert.equal(retry.kind === 'open' && retry.gameId, DAILY_GAME_ID);
   });
   it('reads again instead of starting when the day on screen is over', async () => {
     let started = 0;
     const out = await startDailySeason({
-      shown, nowMs: Date.parse(shown.next_opens_at) + 1000, teamName: '',
+      shown, nowMs: Date.parse(shown.next_opens_at) + 1000,
       start: () => { started += 1; return ok(dailyPlaying); }, read: () => ok(dailyNotStarted),
     });
     assert.equal(started, 0);
@@ -191,17 +194,17 @@ describe('starting', () => {
   });
   it('shows the new day when the answer is for another day', async () => {
     const next = { ...dailyPlaying, day: { ...TODAY_DAY, day_key: '2027-01-06' } };
-    const out = await startDailySeason({ shown, nowMs: NOW, teamName: '', start: () => ok(next), read: () => ok(next) });
+    const out = await startDailySeason({ shown, nowMs: NOW, start: () => ok(next), read: () => ok(next) });
     assert.equal(out.kind, 'moved');
   });
   it('says why when the server refuses, and hides on a 404', async () => {
-    const refused = await startDailySeason({ shown, nowMs: NOW, teamName: 'x', start: () => ok({ ok: false, reason: 'sim_busy' }), read: () => ok(dailyNotStarted) });
+    const refused = await startDailySeason({ shown, nowMs: NOW, start: () => ok({ ok: false, reason: 'sim_busy' }), read: () => ok(dailyNotStarted) });
     assert.deepEqual(refused, { kind: 'error', message: 'Busy right now. Try again.' });
-    const bad = await startDailySeason({ shown, nowMs: NOW, teamName: 'x', start: () => Promise.reject(Object.assign(new Error('That name is not allowed.'), { status: 422 })), read: () => ok(dailyNotStarted) });
+    const bad = await startDailySeason({ shown, nowMs: NOW, start: () => Promise.reject(Object.assign(new Error('That name is not allowed.'), { status: 422 })), read: () => ok(dailyNotStarted) });
     assert.deepEqual(bad, { kind: 'error', message: 'That name is not allowed.' });
-    const off = await startDailySeason({ shown, nowMs: NOW, teamName: '', start: () => Promise.reject(Object.assign(new Error('Not found'), { status: 404 })), read: () => ok(dailyNotStarted) });
+    const off = await startDailySeason({ shown, nowMs: NOW, start: () => Promise.reject(Object.assign(new Error('Not found'), { status: 404 })), read: () => ok(dailyNotStarted) });
     assert.deepEqual(off, { kind: 'off' });
-    const noGame = await startDailySeason({ shown, nowMs: NOW, teamName: '', start: () => ok(dailyNotStarted), read: () => ok(dailyNotStarted) });
+    const noGame = await startDailySeason({ shown, nowMs: NOW, start: () => ok(dailyNotStarted), read: () => ok(dailyNotStarted) });
     assert.equal(noGame.kind, 'error');
   });
 });
@@ -220,10 +223,27 @@ describe('the leaderboard', () => {
   it('writes the row words and the empty state', () => {
     const row = boardRow(1, { is_you: true });
     assert.equal(dailyRowSubtitle(row), 'You · Champion · 14-3');
-    assert.match(dailyRowAria(row), /^1\. Pike Street Owls \(you\), Champion, 14-3, 2,268.5 points$/);
+    assert.match(dailyRowAria(row), /^1\. @pike_owl \(you\), Champion, 14-3, 2,268.5 points$/);
     assert.equal(dailyBoardIsEmpty(dailyBoardEmpty), true);
     assert.equal(dailyBoardIsEmpty(dailyBoard()), false);
     assert.equal(dailyBoardYesterday.rows![1].name_hidden, true);
+  });
+  it('names people by username only, and offers one to a person who has none', () => {
+    assert.equal(dailyRowName({ username: 'river_cat' }), '@river_cat');
+    assert.equal(dailyRowName({}), 'Player');
+    assert.equal(dailyRowName({ username: 'Player' }), 'Player'); // hidden for you: no @ in front
+    const mine = boardRow(31, { is_you: true, username: undefined });
+    assert.equal(dailyNeedsUsername({ rows: [boardRow(1)], you: mine }), true);
+    assert.equal(dailyNeedsUsername({ rows: [mine], you: null }), true);
+    assert.equal(dailyNeedsUsername(dailyBoard()), false);
+    assert.equal(dailyNeedsUsername({ rows: [boardRow(1, { username: undefined })], you: null }), false);
+  });
+  it('lets you report a username, never yourself or somebody without one', () => {
+    assert.equal(canReportDailyRow(boardRow(1)), true);
+    assert.equal(canReportDailyRow(boardRow(1, { is_you: true })), false);
+    assert.equal(canReportDailyRow(boardRow(1, { username: undefined })), false);
+    assert.equal(canReportDailyRow(boardRow(1, { username: 'Player' })), false);
+    assert.equal(canReportDailyRow(boardRow(1, { public_id: null })), false);
   });
   it('says when ranking closes in the zone of the person', () => {
     assert.equal(boardClosesLine(TODAY_DAY.counts_until, NOW, 'en-US', 'UTC'), 'Ranking closes Thu, Jan 7 at 12:00 AM UTC.');

@@ -1350,6 +1350,9 @@ counts against the game cap, and opens no Pro feature (dynasty and "start from m
   `realism-upgrade` answer `reason: "not_in_daily_season"` for everyone. The game view (`game`) carries `daily: true` for a daily game only (the key is absent otherwise), so screens hide those tools, a second season and Pro offers.
 - Result order: finish (`champion` > `final` > `semifinal` > `playoffs` > `missed`), then wins, then points. Equal results share a place.
 
+The screens name people on the Daily board by `username` only ("Player" without one) and never ask for a team name; `name` stays in the answer for
+older app versions. Your own team inside your daily game carries your username. A username is reported with `POST /usernames/report`.
+
 `GET /daily`, `POST /daily/start` (body `{"team_name"?}`, 422 for a refused name) both return:
 `{ok, reason, day, mode:{key,label,blurb}, theme:{title,description,tier,strength:{rank,teams,points_per_week,league_average,points_vs_average}},
 you:{status: not_started|starting|playing|finished|abandoned, game_id, team_name, started_at, result:{finish,finish_label,wins,losses,ties,points,finished_at}|null},

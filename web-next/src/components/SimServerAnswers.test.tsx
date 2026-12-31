@@ -23,7 +23,7 @@ const apiMock = vi.hoisted(() => ({
   getSimPoolPlayers: vi.fn(),
   getDaily: vi.fn(),
   getDailyBoard: vi.fn(),
-  reportDailyName: vi.fn(),
+  reportUsername: vi.fn(),
   getGauntlet: vi.fn(),
   getGauntletNight: vi.fn(),
   getGauntletResults: vi.fn(),
@@ -178,38 +178,39 @@ describe("somebody who is out of a friend league is told why", () => {
   });
 });
 
-describe("a name on the Daily board can be reported", () => {
-  it("offers the report button only for another person, and sends the day and the opaque id the board gave", async () => {
-    apiMock.getDailyBoard.mockResolvedValue(A.daily_takeover_board);
-    apiMock.reportDailyName.mockResolvedValue(A.daily_report_ok);
+describe("a username on the Daily board can be reported", () => {
+  const board = { ...A.daily_takeover_board, rows: A.daily_takeover_board.rows!.map((r, i) => ({ ...r, username: `person_${i}` })) };
+  it("offers the report button only for another person, and sends the opaque id the board gave", async () => {
+    apiMock.getDailyBoard.mockResolvedValue(board);
+    apiMock.reportUsername.mockResolvedValue(A.daily_report_ok);
     const { container } = render(<SimDailyLeaderboard />);
-    fireEvent.click(await screen.findByRole("button", { name: "Report a team name" }));
-    const theirs = A.daily_takeover_board.rows!.find((r) => !r.is_you)!;
-    fireEvent.click(await screen.findByText(theirs.name, { selector: "[role=dialog] *" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Report a username" }));
+    const theirs = board.rows.find((r) => !r.is_you)!;
+    fireEvent.click(await screen.findByText(`@${theirs.username}`, { selector: "[role=dialog] *" }));
     fireEvent.click(await screen.findByRole("button", { name: "Spam" }));
     fireEvent.click(screen.getByRole("button", { name: "Send report" }));
-    await waitFor(() => expect(apiMock.reportDailyName).toHaveBeenCalledWith(A.daily_takeover_board.day!.day_key, theirs.public_id, "spam"));
+    await waitFor(() => expect(apiMock.reportUsername).toHaveBeenCalledWith({ public_id: theirs.public_id }, "spam"));
     await waitFor(() => expect(words(document.body)).toContain("You will not see that name again"));
     expect(words(container)).not.toContain("undefined");
   });
 
   it("says why when the server will not take the report, in plain words", async () => {
-    apiMock.getDailyBoard.mockResolvedValue(A.daily_takeover_board);
-    apiMock.reportDailyName.mockResolvedValue(A.daily_report_own_name);
+    apiMock.getDailyBoard.mockResolvedValue(board);
+    apiMock.reportUsername.mockResolvedValue(A.daily_report_own_name);
     render(<SimDailyLeaderboard />);
-    fireEvent.click(await screen.findByRole("button", { name: "Report a team name" }));
-    const theirs = A.daily_takeover_board.rows!.find((r) => !r.is_you)!;
-    fireEvent.click(await screen.findByText(theirs.name, { selector: "[role=dialog] *" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Report a username" }));
+    const theirs = board.rows.find((r) => !r.is_you)!;
+    fireEvent.click(await screen.findByText(`@${theirs.username}`, { selector: "[role=dialog] *" }));
     fireEvent.click(await screen.findByRole("button", { name: "Spam" }));
     fireEvent.click(screen.getByRole("button", { name: "Send report" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("That team name can not be reported.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("That username can not be reported.");
   });
 
   it("shows no report button on a board with only your own name", async () => {
     apiMock.getDailyBoard.mockResolvedValue(A.daily_draft_board);
     render(<SimDailyLeaderboard />);
     await waitFor(() => expect(screen.getAllByTestId("daily-row").length).toBeGreaterThan(0));
-    expect(screen.queryByRole("button", { name: "Report a team name" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Report a username" })).toBeNull();
   });
 });
 
