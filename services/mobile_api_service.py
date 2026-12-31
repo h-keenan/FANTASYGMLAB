@@ -169,6 +169,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from modules import api_request_timing
 from modules import locked_words
+from modules import push_delivery
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -14134,21 +14135,21 @@ def send_test_push(user: dict[str, Any] = Depends(require_user)) -> dict[str, An
         web_subs, _web_error = web_push.fetch_subscriptions_for_user(config, access_token, user_id=user_id)
     if not tokens and not web_subs:
         return {"ok": False, "reason": "no_registered_tokens"}
-    if not tokens:
-        web_result = web_push.send_web_push(
-            web_subs,
-            title="FantasyDesk",
-            body="Push notifications are working. You'll hear from us when your roster needs attention.",
-            data={"kind": "test"},
-        )
-        return {"ok": bool(web_result.get("ok")), "reason": "" if web_result.get("ok") else "delivery_failed", "sent": web_result.get("sent", 0)}
-    result = push_tokens.send_expo_push_notifications(
+    # Phone and browser together, through the same delivery every alert uses.
+    result = push_delivery.deliver(
         tokens,
+        web_subs,
         title="FantasyDesk",
-        body="Push notifications are working: you'll hear from us when your roster needs attention.",
+        body="Push notifications are working. You'll hear from us when your roster needs attention.",
         data={"kind": "test"},
+        send_expo=push_tokens.send_expo_push_notifications,
+        send_web=web_push.send_web_push,
     )
-    return {"ok": bool(result.get("ok")), "reason": "" if result.get("ok") else "delivery_failed", "sent": result.get("sent", 0)}
+    return {
+        "ok": bool(result.get("ok")),
+        "reason": "" if result.get("ok") else "delivery_failed",
+        "sent": result.get("accepted", 0) if not tokens else result.get("sent", 0),
+    }
 
 
 class WebPushRegisterRequest(BaseModel):
