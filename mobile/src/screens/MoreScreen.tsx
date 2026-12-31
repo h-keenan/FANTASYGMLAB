@@ -84,6 +84,8 @@ import {
   storeSubscriptionCopy,
 } from '../lib/accountDeletionCopy';
 import Icon from '../components/Icon';
+import { topicColor } from '../lib/destinationAccent';
+import type { Topic } from '../lib/topicColors';
 import ReportProblemSheet from '../components/ReportProblemSheet';
 import { REPORT_COPY } from '../lib/reportProblem';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
@@ -593,6 +595,7 @@ export default function MoreScreen({ navigation, route }: Props) {
     collegeInterestStatus === 'yes' ? (
       <SettingsRow
         icon="eye-off-outline"
+        topic="draft"
         iconColor={colors.textSecondary}
         label="Hide college scouting"
         description="You can turn it back on here."
@@ -602,6 +605,7 @@ export default function MoreScreen({ navigation, route }: Props) {
     ) : collegeInterestStatus === 'no' ? (
       <SettingsRow
         icon="school-outline"
+        topic="draft"
         iconColor={colors.textSecondary}
         label="Follow college football?"
         description="Tap to turn on prospect scouting"
@@ -761,6 +765,7 @@ export default function MoreScreen({ navigation, route }: Props) {
         <Surface padding="none" style={styles.groupCard}>
           <SettingsRow
             icon="school-outline"
+            topic="account"
             iconColor={colors.violet}
             label="Experience level"
             description="How much Today shows"
@@ -987,6 +992,7 @@ export default function MoreScreen({ navigation, route }: Props) {
         <Surface padding="none" style={styles.groupCard}>
           <SettingsRow
             icon="school-outline"
+            topic="help"
             iconColor={colors.violet}
             label="How We Evaluate"
             onPress={() => navigation.navigate('HowWeEvaluate')}
@@ -1070,7 +1076,7 @@ export default function MoreScreen({ navigation, route }: Props) {
                 <SettingsRow
                   key={item.pageKey}
                   icon={item.icon}
-                  iconColor={colors.textSecondary}
+                  topic="legal"
                   label={item.label}
                   onPress={() => navigation.navigate('LegalPage', { pageKey: item.pageKey })}
                   showDivider={index < LEGAL_ITEMS.length - 1}
@@ -1155,9 +1161,44 @@ function OptionCard({
  * Mirrors the AlertRow/LineupRow local-row convention already established
  * on AlertsScreen/MyTeamScreen for rows living inside a `groupCard`.
  */
+/** Each settings glyph's topic (lib/topicColors.ts): the colour its icon wears. A row passes `topic` to override (a school cap is college, experience or the method). */
+const ROW_ICON_TOPIC: Record<string, Topic> = {
+  'search-outline': 'today',
+  'grid-outline': 'today',
+  'newspaper-outline': 'news',
+  'person-add-outline': 'account',
+  'log-in-outline': 'account',
+  'person-outline': 'account',
+  'card-outline': 'account',
+  'compass-outline': 'plan',
+  'swap-horizontal-outline': 'trades',
+  'trophy-outline': 'games',
+  'basketball-outline': 'games',
+  'eye-off-outline': 'display',
+  'reader-outline': 'display',
+  'contrast-outline': 'display',
+  'phone-portrait-outline': 'display',
+  'contract-outline': 'display',
+  'notifications-outline': 'notifications',
+  'notifications-off-outline': 'notifications',
+  'paper-plane-outline': 'notifications',
+  'people-outline': 'social',
+  'videocam-outline': 'privacy',
+  'download-outline': 'export',
+  'trash-outline': 'account',
+  'play-circle-outline': 'help',
+  'apps-outline': 'help',
+  'flag-outline': 'help',
+  'help-circle-outline': 'help',
+  'help-buoy-outline': 'help',
+  'pricetag-outline': 'pro',
+  'document-text-outline': 'legal',
+};
+
 function SettingsRow({
   icon,
   iconColor,
+  topic,
   leading,
   label,
   description,
@@ -1169,6 +1210,8 @@ function SettingsRow({
   showDivider,
 }: {
   leading?: React.ReactNode;
+  /** The topic colour for the glyph; left out it comes from the icon (ROW_ICON_TOPIC). */
+  topic?: Topic;
   value?: string;
   chevronOpen?: boolean;
   icon?: IconName;
@@ -1198,8 +1241,11 @@ function SettingsRow({
         <Icon name={chevronOpen ? 'chevron-up' : 'chevron-right'} size="sm" color={colors.textSecondary} />
       </View>
     ) : undefined;
-  // Plain grouped rows: no coloured icon tile. A crest or a photo passed as `leading` still shows.
-  const leadingNode = leading ?? undefined;
+  // A bare glyph in its topic colour (no tile). A state colour passed as `iconColor` (Delete's red, the Pro plan's gold) wins;
+  // a crest or a photo passed as `leading` replaces it.
+  const stateColor = iconColor === colors.danger || iconColor === colors.premium || iconColor === colors.warning || iconColor === colors.success ? iconColor : undefined;
+  const glyphTopic = topic ?? (icon ? ROW_ICON_TOPIC[icon] : undefined);
+  const leadingNode = leading ?? (icon && (stateColor || glyphTopic) ? <IconCircle name={icon} size={28} iconSize={20} color={stateColor ?? topicColor(colors, glyphTopic as Topic)} /> : undefined);
   return (
     <ListRow
       avatar={leadingNode}
