@@ -894,6 +894,7 @@ function LineupComparison({
         <View style={styles.lineupControls}>
           <View style={{ flex: 1 }}>
             <SegmentedTabBar
+              topic="matchup"
               options={[
                 { key: 'suggested' as const, label: 'Suggested', glyph: 'suggested' as const },
                 { key: 'actual' as const, label: 'Actual', glyph: 'actual' as const },

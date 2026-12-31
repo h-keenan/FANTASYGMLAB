@@ -1875,7 +1875,17 @@ Rules:
   (`TOPIC_FOR_ICON`, for example `trades`, `picks`, `addDrop`).
 - In a page where every module would get the same glyph (the live draft room matched "live" and showed the football on every module),
   give each module its own fitting existing glyph and topic through `icon` and `topic`.
-- Tiles that already exist keep their soft tint, now in the topic colour. No new boxes, rings, glow or emoji.
+- **One icon tile** (`IconTileFrame`, web `ui/ExpandHeader.tsx`, app `ExpandHeader.tsx`): a rounded square of `TILE_SIZE` 32 with the glyph at
+  `TILE_GLYPH` 20, filled with `TILE_TINT` 24% of the colour and edged with a thin `TILE_BORDER` 40% line (`lib/topicColors.ts`; the grey tone keeps
+  the softer `TILE_TINT_NEUTRAL` 16% so its glyph still reaches 3:1). `IconTile`, the Account rows, the app More rows and the Sim setup chip all
+  draw through it: never a per-page size, tint or circle. It is no taller than the 40pt row slot or 52/58 expand rows, so rows do not grow;
+  at 320pt the 40pt slot plus 12pt gap leave 236pt for the text, as before.
+- **Headings carry a topic glyph** through the shared heading components (`SectionHeading`, `SectionTitle`: `icon` + `topic`, 20px, coloured
+  by topic, no tile). Only on a title that stands alone or heads a card: never on a small grey field label and never on a title beside a
+  player photo. Existing registry glyphs only.
+- **Tab strips** (`PillRow`, `SegmentedTabBar`; `topic` on the strip or an option): the glyph takes its topic colour selected or not, the
+  label keeps its own colours. Without a `topic` a glyph takes the topic of its own name. Page-family strips pass their family's topic.
 - Contrast: `topicColors.test.ts` (web, over `globals.css`) and `mobile/src/lib/topicColors.test.ts` (over `theme.ts`) check every topic
-  reaches 3:1 as a glyph, bare and under its own 16% tile tint, on every surface in dark and light.
+  reaches 3:1 as a glyph, bare and under its own tile tint (`TILE_TINT`), on every surface in dark and light; the state tones a tile can carry
+  are checked the same way.
 - The Account menu row keeps its neutral grey (its menu look is unchanged); the settings glyphs inside the page use the account topic.

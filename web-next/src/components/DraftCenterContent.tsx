@@ -167,7 +167,7 @@ export function DraftCenterContent({
         <PageTitle page="Draft" leagueName={leagueName} />
       </header>
 
-      <PillRow
+      <PillRow topic="draft"
         sticky
         fullWidth
         ariaLabel="Draft section"
