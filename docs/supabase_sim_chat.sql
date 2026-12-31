@@ -1,6 +1,6 @@
 -- League chat for shared Fantasy Sim leagues (SIM_CHAT_ENABLED; modules/sim/league_chat.py).
--- NOT RUN ANYWHERE YET: this file has never been applied to any database. Apply by hand after docs/supabase_sim_leagues.sql. Additive and safe to
--- re-run. Nothing else needs it: with these tables missing, league pages work exactly as before and chat is simply hidden.
+-- NOT RUN ANYWHERE YET: this file has never been applied to any database. Apply by hand after docs/supabase_sim_leagues.sql, and BEFORE
+-- docs/supabase_real_leagues.sql (which reads sim_age_checks and sim_chat_blocks from here). Additive and safe to re-run. Nothing else needs it: with these tables missing, league pages work exactly as before and chat is simply hidden.
 --
 -- Only the API's service role reads or writes these tables (row level security on, no policies, no grants to anon or authenticated).
 -- Timestamps are text in the one format the other sim tables use (UTC, whole seconds, a Z), so they sort as text.
@@ -89,6 +89,19 @@ create table if not exists public.sim_chat_rate (
 
 alter table public.sim_chat_messages enable row level security;
 alter table public.sim_chat_reports enable row level security;
+-- The age answer (the ONE answer for league chat and real leagues, which read this table too) and nothing else about it. The birth month and year are read in memory by the API, turned into one answer and dropped: they are
+-- never stored, logged or returned. under_13 is sticky (the API never lets a later date change it). rule_version is the version of the rule
+-- that gave the answer (modules/sim/age_check.py RULE_VERSION), so a stricter rule can ask a 13_plus account again.
+create table if not exists public.sim_age_checks (
+    user_id uuid primary key references auth.users(id) on delete cascade,
+    result text not null check (result in ('13_plus', 'under_13')),
+    checked_on date not null,
+    rule_version smallint not null default 1
+);
+
+alter table public.sim_age_checks enable row level security;
+revoke all on public.sim_age_checks from anon, authenticated;
+
 alter table public.sim_chat_blocks enable row level security;
 alter table public.sim_chat_prefs enable row level security;
 alter table public.sim_chat_state enable row level security;
@@ -107,7 +120,8 @@ revoke all on public.sim_chat_rate from anon, authenticated;
 --   sim_chat_messages.user_id    on delete cascade    their messages go (and with them the reports about those messages)
 --   sim_chat_messages.league_id  on delete cascade    a deleted league takes its chat
 --   sim_chat_reports.reporter_id on delete cascade    their reports go
---   sim_chat_blocks.*            on delete cascade    their blocks, and blocks of them, go
+--   sim_chat_blocks.*            on delete cascade    their blocks, and blocks of them, go (real leagues use this list too)
+--   sim_age_checks.user_id       on delete cascade    the answer goes with the account (it holds no birthday to anonymise)
 --   sim_chat_prefs, sim_chat_state, sim_chat_rate     on delete cascade   their terms, read points, switches and rate row go
 --   sim_chat_mutes.user_id       on delete cascade    a mute of them goes; by_user_id is set null (the commissioner who muted)
 -- A person who only LEAVES a league keeps their old messages there, shown under their team name.

@@ -16,6 +16,7 @@ import type { ReactionsResponse } from "./simReactions";
 import type { BoardScope, LeaderboardResponse, MyRankResponse, ProfileResponse } from "./simLeagueRanks";
 import type { CardStylesResponse } from "./simCardStyles";
 import type { DailyBoardResponse, DailyTodayResponse, DailyWhich } from "./simDaily";
+import type { ChatBlocksResponse, ChatEnvelope, ChatReadResponse, ChatSendResponse, ChatTermsResponse } from "./simChat";
 import type { GauntletEnterResponse, GauntletLeaveResponse, GauntletNightResponse, GauntletResultsResponse, GauntletStateResponse } from "./simGauntlet";
 import { previewAnswer } from "@/lib/friendLeagues";
 import type { AgeCheckEnvelope, FriendCreateBody, FriendEnvelope, FriendOptions, FriendPreview, FriendReportBody, LearnProgressEnvelope } from "@/lib/friendLeagues";
@@ -5646,6 +5647,30 @@ export const api = {
     authorizedRequest<TradeCentre>(`/v1/sim/leagues/${encodeURIComponent(id)}/trades${partner ? `?partner=${encodeURIComponent(partner)}` : ""}`),
   tradeAction: (id: string, route: string, body: object) =>
     authorizedRequest<TradeResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/trades/${route}`, { method: "POST", jsonBody: body }),
+  // League chat (modules/sim/league_chat.py, lib/simChat.ts): a 404 means the feature is off. Every answer is 200 with `ok` and a `reason`; message text is never logged.
+  getLeagueChat: (id: string, q: { before?: number; since?: number; limit?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (q.before) params.set("before", String(q.before));
+    if (q.since !== undefined) params.set("since", String(q.since));
+    if (q.limit) params.set("limit", String(q.limit));
+    const qs = params.toString();
+    return authorizedRequest<ChatReadResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/chat${qs ? `?${qs}` : ""}`);
+  },
+  sendLeagueChat: (id: string, text: string, commandId: string) =>
+    authorizedRequest<ChatSendResponse>(`/v1/sim/leagues/${encodeURIComponent(id)}/chat`, { method: "POST", jsonBody: { text, command_id: commandId } }),
+  markLeagueChatRead: (id: string, upTo: number) =>
+    authorizedRequest<ChatEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/chat/read`, { method: "POST", jsonBody: { up_to: upTo } }),
+  chatMessageAction: (id: string, messageId: number, action: "delete" | "report" | "block", reason?: string) =>
+    authorizedRequest<ChatEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/chat/${messageId}/${action}`, { method: "POST", jsonBody: action === "report" ? { reason } : {} }),
+  muteLeagueChat: (id: string, teamId: string, muted: boolean) =>
+    authorizedRequest<ChatEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/chat/mute`, { method: "POST", jsonBody: { team_id: teamId, muted } }),
+  setLeagueChatOff: (id: string, off: boolean) =>
+    authorizedRequest<ChatEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/chat/prefs`, { method: "POST", jsonBody: { off } }),
+  setAllChatsOff: (off: boolean) => authorizedRequest<ChatEnvelope>("/v1/sim/chat/prefs", { method: "POST", jsonBody: { off } }),
+  getChatTerms: () => authorizedRequest<ChatTermsResponse>("/v1/sim/chat/terms"),
+  acceptChatTerms: (version: string, birth?: { birth_month: number; birth_year: number } | null) => authorizedRequest<ChatTermsResponse>("/v1/sim/chat/terms/accept", { method: "POST", jsonBody: { version, ...(birth ?? {}) } }),
+  getChatBlocks: () => authorizedRequest<ChatBlocksResponse>("/v1/sim/chat/blocks"),
+  unblockChat: (blockId: number) => authorizedRequest<ChatEnvelope>(`/v1/sim/chat/blocks/${blockId}/remove`, { method: "POST", jsonBody: {} }),
   // Daily Season (modules/sim/daily_api.py): a 404 means the feature is off; start is safe to repeat (the same game comes back).
   getDaily: () => authorizedRequest<DailyTodayResponse>("/v1/sim/daily"),
   startDaily: (teamName: string) => authorizedRequest<DailyTodayResponse>("/v1/sim/daily/start", { method: "POST", jsonBody: teamName ? { team_name: teamName } : {} }),

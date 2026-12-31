@@ -123,6 +123,8 @@ export const IDENTICAL = [
   "simDailyFixtures.ts",
   "simGauntlet.ts",
   "simGauntletFixtures.ts",
+  "simChat.ts",
+  "simBirth.ts",
   "simCardStyles.ts",
   "simCardStylesFixtures.ts",
   "simUsername.ts",

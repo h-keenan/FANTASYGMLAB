@@ -38,7 +38,7 @@ USERNAME_REPORTS = "sim_username_reports"
 USERNAME_LIMITS = "sim_username_limits"
 CHAT_MESSAGES = "sim_chat_messages"  # league chat (league_chat.py): not in ALL_TABLES, a missing one only hides the feature
 CHAT_REPORTS = "sim_chat_reports"
-CHAT_BLOCKS = "sim_chat_blocks"
+CHAT_BLOCKS = "sim_chat_blocks"  # the ONE block list of the whole Sim: real leagues (user_blocks.py) use it too
 CHAT_PREFS = "sim_chat_prefs"
 CHAT_STATE = "sim_chat_state"
 CHAT_MUTES = "sim_chat_mutes"
@@ -57,6 +57,8 @@ RANK_TABLES = (RESULTS, PROFILES)  # kept apart from ALL_TABLES: a worker withou
 NFL_GAMES = "nfl_games"  # real NFL weeks (real_data.py, docs/supabase_real_leagues.sql): not in ALL_TABLES, a missing one only holds real leagues back
 NFL_WEEK_STATS = "nfl_week_stats"
 NFL_PLAYER_STATUS = "nfl_player_status"
+NFL_PLAYERS = "nfl_players"  # the real pool (real_pool.py): players and this season's rosters, from the nflverse files
+NFL_ROSTERS = "nfl_rosters"
 EVENT_PAGE = 1000
 EPOCH = "1970-01-01T00:00:00Z"
 NOT_READY = "Sim leagues are not available yet."
@@ -119,7 +121,7 @@ class InMemoryLeagueBackend:
             RESULTS: ("kind", "source_key", "user_id"), PROFILES: ("user_id",), CARD_STYLES: ("user_id",),
             NFL_GAMES: ("game_id",), NFL_WEEK_STATS: ("season", "week", "fingerprint"), NFL_PLAYER_STATUS: ("season", "week", "gsis_id"),
             GAUNTLETS: ("id",), GAUNTLET_ENTRANTS: ("gauntlet_id", "user_id"), GAUNTLET_SCORES: ("gauntlet_id", "night", "pool_no", "tid"),
-            GAUNTLET_CUTS: ("gauntlet_id", "night"), GAUNTLET_RESULTS: ("gauntlet_id", "user_id")}
+            GAUNTLET_CUTS: ("gauntlet_id", "night"), GAUNTLET_RESULTS: ("gauntlet_id", "user_id"), "sim_age_checks": ("user_id",)}
     UNIQUE = {LEAGUES: (("slot_key",),), EVENTS: (("league_id", "command_id"),), PROFILES: (("public_id",),), USERNAMES: (("user_id",),), GAUNTLETS: (("season",),),
               CHAT_MESSAGES: (("league_id", "user_id", "command_id"),)}
     # ``create unique index ... where tid is not null and status = 'active'`` (docs/supabase_sim_commissioner.sql): a seat has one ACTIVE

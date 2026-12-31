@@ -1939,13 +1939,16 @@ was removed, a league that does not exist, an id that is not an id) always gets 
 
 Rules: plain text, at most 300 characters, whitespace tidied; refused with a reason (`empty`, `too_long`, `no_links`, `no_contact`, `not_allowed`; never which word)
 for links, emails, phone numbers and abuse (the team name filter plus real names and places such as "Dick Butkus"). No direct messages, images or links.
-Terms (`GET /chat/terms`, `POST /chat/terms/accept {version, age_confirmed: true}`) come before the first read or write; the version and time are stored.
-`league_chat.can_chat` is the one check for whether a person may chat; today its age answer is the "I am at least 13" confirmation given with the terms (no age is
-stored on accounts). Rate limits, shared by every API process through one compare-and-set row per person: 1 message per 2 seconds (`slow_down`), 20 per 10 minutes (`too_many`).
+Terms (`GET /chat/terms`, `POST /chat/terms/accept {version, birth_month, birth_year}`) come before the first read or write; the version and time are stored.
+`league_chat.can_chat` is the one check for whether a person may chat. Age is the ONE answer per account in `age_check` (table `sim_age_checks`, the same one real
+leagues use; only the result, the date and the rule version are kept, never a birthday). Under 13 on file: never chat (`reason: "under_13"` on
+terms, read and send). 13 or older on file: no box and no date needed. Nothing on file: `GET /chat/terms` has `age: {status: "needed", fields: ["birth_month",
+"birth_year"], min_age: 13}` and `POST /chat/terms/accept` takes `birth_month` and `birth_year` (checked, stored as the one answer, 422 for an impossible date); a body
+without them, for an account with nothing on file, answers `age_needed` and stores nothing (no tick box any more). `GET /chat/terms` also answers `age: {status: "ok"|"under_13"|"needed", ...}`. Blocks are ONE list for the whole Sim (`sim_chat_blocks`): a block made in chat or in a real league counts in both. Rate limits, shared by every API process through one compare-and-set row per person: 1 message per 2 seconds (`slow_down`), 20 per 10 minutes (`too_many`).
 
 | Route | What |
 |---|---|
-| `GET /leagues/{id}/chat?before=&since=&limit=` | Newest page first (oldest first inside it), `next_before` cursor, `has_more`, `unread` (max 99, `unread_more`), `latest`, `can_send`, `muted`, `off`. `since=<latest>` answers only what is new, or `{unchanged: true}` with no messages read |
+| `GET /leagues/{id}/chat?before=&since=&limit=` | Newest page first (oldest first inside it), `next_before` cursor, `has_more`, `unread` (max 99, `unread_more`), `latest`, `can_send`, `muted`, `off`; for the commissioner only, on a full read, `muted_teams` (the team ids they muted). With `USERNAMES_ENABLED` each message's `from` also has `username` (as `usernames.lookup` reads it for the viewer; hidden names read `Player`) and `public_id` (when the person has a public profile; never for yourself): one username read and one profile read per page. `since=<latest>` answers only what is new, or `{unchanged: true}` with no messages read |
 | `POST /leagues/{id}/chat {text, command_id}` | Send. `command_id` is 8 to 64 of `A-Za-z0-9_-`; the same one again answers the first message with `duplicate: true` |
 | `POST /leagues/{id}/chat/read {up_to}` | Move the read point (forward only, never past the newest) |
 | `POST /leagues/{id}/chat/{message_id}/delete` | Your own message, or any message as the commissioner of a friend league (logged as a change, never the text) |

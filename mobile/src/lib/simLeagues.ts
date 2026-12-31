@@ -4,6 +4,7 @@
 // command ids, the page state mapping and the lineup editing rules. Pure, no React. Backend: modules/sim/league_*.py.
 // Only what the server sends is shown. Ranks, the leaderboard and public profiles live in simLeagueRanks.ts.
 import { simGradeCompare, type SimGradeInput } from "./simGrade.ts";
+import type { ChatAvailability } from "./simChat.ts";
 import type { FriendLeagueExtras } from "./simFriendLeague.ts";
 import type { LeagueWire } from "./simFriendWaivers.ts";
 import type { TradeCounters } from "./simFriendTrades.ts";
@@ -178,6 +179,8 @@ export interface LeagueHomeResponse extends LeagueEnvelope {
   /** Only on a friend league with trades between people on: offers to answer, offers out, trades waiting for the commissioner. */
   trades?: TradeCounters;
   reactions?: ReactionsBlock;
+  /** Only with league chat switched on: whether this league has a chat. Absent means nothing about chat is shown or asked. */
+  chat?: ChatAvailability;
 }
 
 export interface LeaguePlayer extends SimGradeInput {
