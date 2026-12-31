@@ -85,6 +85,13 @@ export class ApiError extends Error {
   }
 }
 
+/** The settings routes answer a retryable 503 when the row could not be read or saved. An older server may still answer 200
+ * with `ok: false`: that is the same failure, so it rejects here and every caller's failure path runs. Twin of web-next's requireSettingsOk. */
+export function requireSettingsOk<T extends { ok?: boolean }>(result: T): T {
+  if (result && result.ok === false) throw new ApiError(503, "We couldn't save that. Try again in a moment.", 'settings_unavailable');
+  return result;
+}
+
 // See backgroundRetry.ts for why this exists: a request mid-flight when the
 // app backgrounds can come back as a bare transport failure once the app
 // resumes, and nothing else re-triggers it (useFocusEffect is React
@@ -5606,9 +5613,9 @@ export const api = {
     authorizedPost<PushMutationResponse>('/v1/push/unregister', {
       expo_push_token: expoPushToken,
     }),
-  getCommunityPreferences: () => authorizedFetch<CommunityPreferencesResponse>('/v1/community/preferences'),
+  getCommunityPreferences: () => authorizedFetch<CommunityPreferencesResponse>('/v1/community/preferences').then(requireSettingsOk),
   updateCommunityPreferences: (optedOut: boolean) =>
-    authorizedPost<CommunityPreferencesResponse>('/v1/community/preferences', { opted_out: optedOut }),
+    authorizedPost<CommunityPreferencesResponse>('/v1/community/preferences', { opted_out: optedOut }).then(requireSettingsOk),
   /** Same endpoint as web-next's api.removeSavedLeague. Works for any saved
    * league regardless of plan (not Pro-gated, unlike Portfolio). */
   removeSavedLeague: (leagueId: string) =>
@@ -5625,9 +5632,9 @@ export const api = {
       sleeper_username: sleeperUsername,
     }),
   sendTestPush: () => authorizedPost<PushMutationResponse>('/v1/push/test', {}),
-  getPushPreferences: () => authorizedFetch<PushPreferencesResponse>('/v1/push/preferences'),
+  getPushPreferences: () => authorizedFetch<PushPreferencesResponse>('/v1/push/preferences').then(requireSettingsOk),
   updatePushPreference: (category: PushCategory, enabled: boolean) =>
-    authorizedPost<PushPreferencesResponse>('/v1/push/preferences', { category, enabled }),
+    authorizedPost<PushPreferencesResponse>('/v1/push/preferences', { category, enabled }).then(requireSettingsOk),
   getNotificationPreferences: () =>
     authorizedFetch<NotificationPreferencesResponse>('/v1/notifications/preferences'),
   updateNotificationPreferences: (patch: NotificationPrefsPatch) =>
@@ -5639,7 +5646,7 @@ export const api = {
   /** Set by the onboarding carousel's last step, same call as web-next's
    * OnboardingCarousel (`api.setExperienceLevel`). */
   setExperienceLevel: (level: ExperienceLevelValue) =>
-    authorizedPost<DevicePreferencesResponse>('/v1/preferences', { experience_level: level }),
+    authorizedPost<DevicePreferencesResponse>('/v1/preferences', { experience_level: level }).then(requireSettingsOk),
   updateDevicePreferences: (body: {
     uiDensity?: UiDensityValue;
     themeMode?: ThemeModeValue;
@@ -5798,7 +5805,11 @@ export const api = {
     ),
   getPendingTradeOutcomes: () => authorizedFetch<PendingTradeOutcomesResponse>('/v1/trade-outcomes/pending'),
   getCommunityTrades: () =>
-    authorizedFetch<CommunityTradesResponse>('/v1/community/trades').then((r) => normalizeCommunityTrades(r) as unknown as CommunityTradesResponse),
+    authorizedFetch<CommunityTradesResponse>('/v1/community/trades').then((r) => {
+      // "unavailable" = the feed could not be read safely (the opt-out list or the player directory): Try again, never "no trades yet".
+      if (r && r.ok === false) throw new ApiError(503, "We couldn't load the Community feed. Try again in a moment.", 'community_unavailable');
+      return normalizeCommunityTrades(r) as unknown as CommunityTradesResponse;
+    }),
   reactToCommunityTrade: (outcomeId: string, emoji: string, action: 'add' | 'remove') =>
     authorizedPost<{ ok: boolean; reason: string }>(`/v1/community/trades/${encodeURIComponent(outcomeId)}/react`, { emoji, action }),
   getSharedCommunityTrades: (limit = 30) =>

@@ -48,6 +48,7 @@ import { BB_COPY, BB_PATH } from "@/lib/basketballView";
 import { ReportProblemSheet } from "@/components/ReportProblemSheet";
 import { REPORT_COPY } from "@/lib/reportProblem";
 import { toUserErrorMessage } from "@/lib/errorMessages";
+import { CHANGE_NOT_SAVED } from "@/lib/changeNotSaved";
 
 /** Mirrors mobile/src/screens/MoreScreen.tsx's PUSH_CATEGORY_LABELS exactly
  * — same ten categories, same copy — so a user who's seen this in the app
@@ -251,9 +252,6 @@ function SettingsGroup({ id, title, children }: { id: string; title: string; chi
     </section>
   );
 }
-
-/** Said under a switch that was put back because the save failed (never a silent revert). */
-const CHANGE_NOT_SAVED = "Could not save that change, so it was set back. Try again.";
 
 /** One part of the page that did not load: what failed and its own Try again, in the warning tone (not red: nothing was lost). */
 function PartFailed({ title, message, onRetry, testId, bare = false }: { title: string; message: string; onRetry?: () => void; testId: string; bare?: boolean }) {

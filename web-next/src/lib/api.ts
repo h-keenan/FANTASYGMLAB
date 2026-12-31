@@ -79,6 +79,13 @@ export class ApiError extends Error {
   }
 }
 
+/** The settings routes answer a retryable 503 when the row could not be read or saved. An older server may still answer 200
+ * with `ok: false`: that is the same failure, so it rejects here and every caller's failure path runs (never a default shown or kept as saved). */
+export function requireSettingsOk<T extends { ok?: boolean }>(result: T): T {
+  if (result && result.ok === false) throw new ApiError(503, "We couldn't save that. Try again in a moment.", "settings_unavailable");
+  return result;
+}
+
 const REQUEST_TIMEOUT_MS = 30_000;
 /** The sign-in-free reads (an invite preview) give up after this long. */
 const PUBLIC_READ_TIMEOUT_MS = 8_000;
@@ -4961,7 +4968,7 @@ export const api = {
     authorizedRequest<DevicePreferencesResponse>("/v1/preferences", {
       method: "POST",
       jsonBody: body,
-    }),
+    }).then(requireSettingsOk),
 
   /** Written by the signup onboarding carousel's last step and by the
    * Account page's Explanations setting. Read back through
@@ -4972,7 +4979,7 @@ export const api = {
     authorizedRequest<DevicePreferencesResponse>("/v1/preferences", {
       method: "POST",
       jsonBody: { experience_level: level },
-    }),
+    }).then(requireSettingsOk),
 
   // Stripe web billing runs on Supabase Edge Functions (lib/billingClient.ts;
   // rollback to the deprecated FastAPI routes via NEXT_PUBLIC_BILLING_BACKEND=fastapi).
@@ -6117,7 +6124,12 @@ export const api = {
   // Community Trade Feed (Social/community layer) — same GET
   // /v1/community/trades every signed-in user reads (never scoped to one
   // league or gated on Premium), plus the react/opt-out mutations.
-  getCommunityTrades: () => authorizedRequest<CommunityTradesResponse>("/v1/community/trades").then((r) => normalizeCommunityTrades(r) as unknown as CommunityTradesResponse),
+  getCommunityTrades: () =>
+    authorizedRequest<CommunityTradesResponse>("/v1/community/trades").then((r) => {
+      // "unavailable" = the feed could not be read safely (the opt-out list or the player directory): Try again, never "no trades yet".
+      if (r && r.ok === false) throw new ApiError(503, "We couldn't load the Community feed. Try again in a moment.", "community_unavailable");
+      return normalizeCommunityTrades(r) as unknown as CommunityTradesResponse;
+    }),
   reactToCommunityTrade: (outcomeId: string, emoji: string, action: "add" | "remove") =>
     authorizedRequest<{ ok: boolean; reason: string }>(
       `/v1/community/trades/${encodeURIComponent(outcomeId)}/react`,
@@ -6145,21 +6157,21 @@ export const api = {
       jsonBody: { reason },
     }),
   getCommunityPreferences: () =>
-    authorizedRequest<CommunityPreferencesResponse>("/v1/community/preferences"),
+    authorizedRequest<CommunityPreferencesResponse>("/v1/community/preferences").then(requireSettingsOk),
   updateCommunityPreferences: (optedOut: boolean) =>
     authorizedRequest<CommunityPreferencesResponse>("/v1/community/preferences", {
       method: "POST",
       jsonBody: { opted_out: optedOut },
-    }),
+    }).then(requireSettingsOk),
 
   // Account page (2026-10-19) — per-category push toggles, same
   // user_settings-backed endpoints mobile's MoreScreen already calls.
-  getPushPreferences: () => authorizedRequest<PushPreferencesResponse>("/v1/push/preferences"),
+  getPushPreferences: () => authorizedRequest<PushPreferencesResponse>("/v1/push/preferences").then(requireSettingsOk),
   updatePushPreference: (category: PushCategory, enabled: boolean) =>
     authorizedRequest<PushPreferencesResponse>("/v1/push/preferences", {
       method: "POST",
       jsonBody: { category, enabled },
-    }),
+    }).then(requireSettingsOk),
 
   // Browser push (web only; flag-gated server side, see modules/web_push.py).
   getWebPushConfig: () => authorizedRequest<{ enabled: boolean; public_key: string }>("/v1/push/web/config"),
