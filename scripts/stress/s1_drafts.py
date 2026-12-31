@@ -13,6 +13,8 @@ from .report import render
 from .setup import humans_2_to_12, make_many
 
 K = client_constants()
+import os  # noqa: E402
+NEW_CLIENT = os.environ.get("STRESS_CLIENT", "new") == "new"  # new: the client after perf/draft-load (own pick or clock pick -> room read; player list re-read every 6 s)
 
 
 class Ctx:
@@ -29,6 +31,7 @@ class Ctx:
 async def person(net: Net, c: Ctx, lid: str, user: str, users: list[str], rng: random.Random, t_end: float) -> None:
     room: dict | None = None
     want_room, last_room, errors, my_tid, pending_n = True, -1e9, 0, None, -1
+    changed_picks, last_players = False, -1e9
     afk = rng.random() < 0.03
     away_at = time.time() + rng.uniform(20, 200) if rng.random() < 0.15 else None  # a reconnect: the app goes to the background
     await asyncio.sleep(rng.uniform(0, 5))
@@ -61,10 +64,19 @@ async def person(net: Net, c: Ctx, lid: str, user: str, users: list[str], rng: r
                 if fr > len(have) or (fr == 0 and len(have) > len(fresh)):
                     need = True
                 room["picks"] = (fresh if fr == 0 else have[:fr] + fresh)
-                if any(p.get("auto") or p.get("team_id") == my_tid for p in fresh):
+                if NEW_CLIENT:
+                    teams = {t.get("team_id"): t for t in (room.get("teams") or [])}
+                    made = lambda p: p.get("auto") and (p.get("team_id") not in teams or (not teams[p["team_id"]].get("is_ai") and not teams[p["team_id"]].get("auto")))  # noqa: E731
+                    if any(made(p) or p.get("team_id") == my_tid for p in fresh):
+                        need = True
+                    changed_picks = True
+                elif any(p.get("auto") or p.get("team_id") == my_tid for p in fresh):
                     need = True
             room.update(state=d.get("state"), seq=d.get("seq"), clock=d.get("clock"))
             want_room = need or t0 - last_room >= K["ROOM_READ_FULL_EVERY_MS"] / 1000
+        if NEW_CLIENT and changed_picks and t0 - last_players >= 6:  # the player list's own re-read: at most every 6 s when picks changed
+            last_players, changed_picks = t0, False
+            asyncio.create_task(net.call("GET", f"/v1/sim/leagues/{lid}/draft?page=1&page_size=25&only=players", user))
         state = room.get("state")
         if state == "complete":
             c.done_leagues.add(lid)
