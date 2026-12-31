@@ -87,6 +87,8 @@ function AutoDraftPreview({ state }: { state: LiveDraftStateResponse }) {
   return (
     <CompactModule
       id="live-draft.auto"
+      icon="moves"
+      topic="waivers"
       title={AUTO_DRAFT_COPY.title}
       persist={false}
       parts={[
@@ -406,6 +408,8 @@ function RankingsBoard({
   return (
     <CompactModule
       id="live-draft.rankings"
+      icon="standings"
+      topic="rankings"
       title="Available Player Rankings"
       persist={false}
       parts={[
@@ -572,6 +576,7 @@ export function LiveDraftContent({
                   <>
               <CompactModule
                 id="live-draft.clock"
+                icon="history"
                 title="On the clock"
                 persist={false}
                 defaultOpen
@@ -607,6 +612,8 @@ export function LiveDraftContent({
               {state.draft_context ? (
                 <CompactModule
                   id="live-draft.context"
+                  icon="roster"
+                  topic="team"
                   title="Your draft context"
                   persist={false}
                   parts={state.draft_context.parts.map((text, i) => ({ key: `c${i}`, text, strong: i === 0 }))}
@@ -621,6 +628,8 @@ export function LiveDraftContent({
 
               <CompactModule
                 id="live-draft.recs"
+                icon="recommended"
+                topic="players"
                 title="Who should I draft next?"
                 persist={false}
                 defaultOpen
@@ -662,6 +671,8 @@ export function LiveDraftContent({
                   <>
               <CompactModule
                 id="live-draft.teams"
+                icon="league"
+                topic="today"
                 title="Live Team Rankings"
                 persist={false}
                 parts={
@@ -693,6 +704,8 @@ export function LiveDraftContent({
 
               <CompactModule
                 id="live-draft.board"
+                icon="board"
+                topic="draft"
                 title="Draft Board"
                 persist={false}
                 parts={

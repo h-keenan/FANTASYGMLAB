@@ -15,6 +15,7 @@ import { AdpDetailLine, AdpFaceSignals } from './AdpSignals';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
 import { adpSignals, liveDraftFacts, teamValueLine } from '../lib/dataSurface';
 import CompactModule from './CompactModule';
+import { topicColor } from '../lib/destinationAccent';
 import CompactPlayerCard from './CompactPlayerCard';
 import { SegmentedControl } from './kit';
 import {
@@ -436,6 +437,8 @@ function DraftBoard({
       {state.draft_context ? (
         <CompactModule
           id="live-draft.context"
+          icon="roster"
+          topic="team"
           title="Your draft context"
           persist={false}
           parts={state.draft_context.parts.map((text, i) => ({ key: `c${i}`, text, strong: i === 0 }))}
@@ -450,7 +453,7 @@ function DraftBoard({
       ) : null}
 
       <View>
-        <SectionHeading title="Who should I draft next?" icon="sparkles-outline" />
+        <SectionHeading title="Who should I draft next?" icon="sparkles-outline" iconColor={topicColor(colors, 'players')} />
         {state.recommendations.length === 0 ? (
           <EmptyState icon="bulb-outline" title="No recommendations yet" subtitle="They appear once the board has enough data." />
         ) : (
@@ -483,6 +486,7 @@ function DraftBoard({
         <SectionHeading
           title="Live Team Rankings"
           icon="podium-outline"
+          iconColor={topicColor(colors, 'today')}
           caption="60% starter strength, 30% total roster value, 7% usable depth, 3% lineup coverage."
         />
         {state.team_rankings.length === 0 ? (
@@ -504,7 +508,7 @@ function DraftBoard({
       </View>
 
       <View>
-        <SectionHeading title="Draft Board" icon="list-outline" caption="Latest pick and your picks are highlighted." />
+        <SectionHeading title="Draft Board" icon="list-outline" iconColor={topicColor(colors, 'draft')} caption="Latest pick and your picks are highlighted." />
         {state.pick_rows.length === 0 ? (
           <EmptyState icon="list-outline" title="No picks logged yet" subtitle="This board fills as Sleeper reports selections." />
         ) : (
@@ -567,6 +571,8 @@ function AutoDraftPreview({ state, styles }: { state: LiveDraftStateResponse; st
   return (
     <CompactModule
       id="live-draft.auto"
+      icon="moves"
+      topic="waivers"
       title={AUTO_DRAFT_COPY.title}
       persist={false}
       parts={[
@@ -677,6 +683,7 @@ function RankingsBoard({
       <SectionHeading
         title="Available Players"
         icon="people-outline"
+        iconColor={topicColor(colors, 'rankings')}
         caption="Every undrafted player, reranked for this league and your roster. Tap a score for its breakdown."
         right={
           <FilterDropdownButton

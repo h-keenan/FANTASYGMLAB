@@ -1846,23 +1846,36 @@ One `Button` (web `components/Button.tsx`, app `components/Button.tsx`), four pl
 ## Topic colours (glyph icons)
 
 One map, `lib/topicColors.ts` (byte-identical web/app twin, `scripts/check_lib_twins.mjs`), gives every topic its glyph colour from the
-existing tokens. The side menu (`navDestinations.ts`, `pageTopicVar`), the app's GM orb (`pageTopicColor`), the features list and the icons
-inside pages all read it, so the same topic is the same colour everywhere. Web resolves it with `topicVar(topic)`, the app with
-`topicColor(colors, topic)` (`lib/destinationAccent.ts`).
+existing tokens. A destination topic has exactly the colour its side menu row has (`modules/destination_accents.py`, generated into
+`destinationAccents.generated.ts`), so the icons inside a page match its menu row; `topicColors.test.ts` (web and app) fails if any
+destination drifts. The menu, the orb and the features list are unchanged: they still read the generated accents. Web resolves a topic
+with `topicVar(topic)`, the app with `topicColor(colors, topic)` (`lib/destinationAccent.ts`).
 
-| Topic | Token | Topic | Token |
-| --- | --- | --- | --- |
-| today, players, leagues, news, account, display, session | accent | team, plan, social, privacy | success |
-| waivers, trades, games, sim, notifications, export | opportunity (teal) | matchup, rankings, draft, commissioner, help, legal | diagnostic (violet) |
-| pro | premium (gold) | | |
+| Colour | Topics |
+| --- | --- |
+| accent | today, trades, leagues, account, display, legal |
+| information (same hue as accent) | news |
+| success | team, plan, scouting, privacy |
+| opportunity (teal) | waivers, games, sim, notifications, export |
+| diagnostic (violet) | players, tradeHistory, commissioner, help, session |
+| danger (the menu's coral) | matchup, draft, liveDraft |
+| premium (the menu's gold) | rankings, portfolio, social, pro |
+| warning (amber) | alerts |
 
 Rules:
-- Gold is Pro only. Red is never a topic: it stays for injuries and destructive actions. Questionable stays yellow. A glyph that carries a
-  state (selected, warning, success, delete) keeps its state colour; the topic only colours a neutral glyph.
+- A topic glyph may wear the menu's coral or gold as its identity colour. Red and yellow chips, badges and text still mean injuries,
+  delete or Pro only; Questionable stays yellow. A glyph that carries a state (selected, warning, success, delete, injury) keeps its
+  state colour; the topic only colours a neutral glyph.
+- Settings topics (display, notifications, privacy, help, legal, export, session) are not destinations. They are spread over accent,
+  success, opportunity and diagnostic, never red or gold, so a settings list is not one colour.
 - Set the colour in the shared component with a `topic` prop, never with a one-off colour on a page: `IconTile`, `ExpandHeaderFace`,
-  `CompactModule`, `Collapsible`, `ExpandRow`, `EmptyState`, `SnapshotTile` (web), `MetricCard` (app), the settings rows (web `Glyph` in
-  `AccountContent`, app `SettingsRow` in `MoreScreen`) and the Sim setup `GlyphChip`. A `tone` (a state) wins over a `topic`. With neither,
-  a registry glyph takes the topic of its own name (`TOPIC_FOR_ICON`, for example `trades`, `picks`, `addDrop`).
+  `CompactModule`, `Collapsible`, `ExpandRow`, `EmptyState`, `SnapshotTile` and `StatStrip` (web), `MetricCard` and `DashboardStatRow`
+  (app), `SectionHeading` (`iconColor`), the settings rows (web `Glyph` in `AccountContent`, app `SettingsRow` in `MoreScreen`) and the
+  Sim setup `GlyphChip`. A `tone` (a state) wins over a `topic`. With neither, a registry glyph takes the topic of its own name
+  (`TOPIC_FOR_ICON`, for example `trades`, `picks`, `addDrop`).
+- In a page where every module would get the same glyph (the live draft room matched "live" and showed the football on every module),
+  give each module its own fitting existing glyph and topic through `icon` and `topic`.
 - Tiles that already exist keep their soft tint, now in the topic colour. No new boxes, rings, glow or emoji.
 - Contrast: `topicColors.test.ts` (web, over `globals.css`) and `mobile/src/lib/topicColors.test.ts` (over `theme.ts`) check every topic
   reaches 3:1 as a glyph, bare and under its own 16% tile tint, on every surface in dark and light.
+- The Account menu row keeps its neutral grey (its menu look is unchanged); the settings glyphs inside the page use the account topic.
