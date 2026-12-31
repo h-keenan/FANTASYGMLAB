@@ -795,8 +795,11 @@ def settings(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str
         manual = when == "manual" or (when is None and start is None and was_manual)
         if when == "set" and start is None and was_manual:
             raise ValueError(draft_config.MESSAGES["draft_time_required"])
-        # a draft the commissioner starts keeps its fallback time; a new time is checked like any other
-        start_s = int(start.timestamp()) if start is not None and not manual else int(room["start_at"])
+        if manual and not was_manual:  # the old set time must not start it: it gets a fresh day, like a league made with no time
+            start_s = int(draft_config.concrete_start(now, teams=int(snap.settings.teams), rounds=int(snap.settings.rounds), seconds=int(seconds),
+                                                      kickoff=kickoff).timestamp())
+        else:
+            start_s = int(start.timestamp()) if start is not None and not manual else int(room["start_at"])
         lines.clear()
         if int(seconds) != room["seconds"] or start_s != room["start_at"] or manual != was_manual:
             why = draft_config.check_start(datetime.fromtimestamp(start_s, now.tzinfo), now=now, teams=int(snap.settings.teams), rounds=int(snap.settings.rounds),
