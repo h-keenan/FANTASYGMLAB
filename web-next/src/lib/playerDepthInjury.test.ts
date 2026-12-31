@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { depthChange, depthChartParts, depthPlace, depthRowKind, injuryHistoryRows, injurySeasonUntracked, injurySummaryParts, SEASON_NOT_TRACKED_NOTE, weeksLabel, type DepthChartData, type InjuryRecordData } from "./playerDepthInjury";
 import { compactSummaryText } from "./compactModule";
@@ -66,5 +66,16 @@ describe("playerDepthInjury", () => {
     expect(injurySeasonUntracked({ ...ir, current_season_tracked: true })).toBe(false);
     expect(injurySeasonUntracked({ ...ir, current: null })).toBe(false);
     expect(injurySeasonUntracked(null)).toBe(false);
+  });
+});
+
+describe("injury season fallback", () => {
+  afterEach(() => vi.useRealTimers());
+  it("on January 1 with no season from the server it still means the season just played", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 0, 1, 12));
+    const ir = { ...record, current_season: undefined, seasons: [{ season: 2026, games_missed: 3, stints: [] }], current_season_tracked: false, current: { ...record.current!, unavailable: true, line: "Knee · Injured Reserve" } } as unknown as InjuryRecordData;
+    expect(injurySeasonUntracked(ir)).toBe(false); // 2026 has games missed on record: this season is tracked
+    expect(injurySeasonUntracked({ ...ir, seasons: [] })).toBe(true);
   });
 });
