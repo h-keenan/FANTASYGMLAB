@@ -47,7 +47,7 @@ def _session() -> Any:
                 from requests.adapters import HTTPAdapter
 
                 session = requests.Session()
-                adapter = HTTPAdapter(pool_connections=4, pool_maxsize=16)
+                adapter = HTTPAdapter(pool_connections=4, pool_maxsize=100)  # one per request thread (REQUEST_THREADS): past this every call opens and drops its own
                 session.mount("https://", adapter)
                 session.mount("http://", adapter)
                 _SESSION = session
