@@ -82,7 +82,47 @@ async def player(net: Net, lid: str, user: str, host: bool, week: int, stop: asy
         await asyncio.sleep(rng.uniform(8, 35))
 
 
-async def evening(net: Net, infra: Infra, size: int, *, duration: int, chatters: int = 200, draft_leagues: int = 3, schedule=None, tpl=None) -> dict:
+def _child(ports, copies, chat_users, week, duration, q) -> None:
+    """One load-generator process for some leagues (so the generator's own CPU cannot explain a slow tail)."""
+    import time as _t
+    from .core import PARTS
+    from .s1_drafts import _Stub
+
+    async def go():
+        meter = Meter()
+        net = Net(_Stub(ports), meter)
+        stop = asyncio.Event()
+        c: Counter = Counter()
+        ts = [asyncio.create_task(player(net, cp["lid"], u, k == 0, week, stop, random.Random(hash(u) & 0xffff), c)) for cp in copies for k, u in enumerate(cp["users"])]
+        ts += [asyncio.create_task(chatter(net, lid, u, stop, random.Random(hash(u) & 0xffff), c)) for lid, u in chat_users]
+        await asyncio.sleep(duration)
+        stop.set()
+        await asyncio.gather(*ts, return_exceptions=True)
+        await net.http.aclose()
+        return meter, c
+
+    meter, c = asyncio.run(go())
+    q.put(({k: v for k, v in meter.t.items()}, dict(meter.kinds), {k: dict(v) for k, v in meter.by_route_kind.items()}, dict(PARTS), dict(c), _t.process_time()))
+
+
+def _run_children(infra, copies, chat_users, week, duration, shards):
+    import multiprocessing as mp
+    ctx = mp.get_context("spawn")
+    q = ctx.Queue()
+    ps = []
+    for i in range(shards):
+        cps = copies[i::shards]
+        keep = {cp["lid"] for cp in cps}
+        ps.append(ctx.Process(target=_child, args=([infra.port(j) for j in range(infra.n)], cps, [x for x in chat_users if x[0] in keep], week, duration, q)))
+    for p in ps:
+        p.start()
+    out = [q.get() for _ in ps]
+    for p in ps:
+        p.join()
+    return out
+
+
+async def evening(net: Net, infra: Infra, size: int, *, duration: int, chatters: int = 200, draft_leagues: int = 3, schedule=None, tpl=None, shards: int = 1) -> dict:
     tpl = tpl or await build_template(net, infra)
     base = {r["id"]: r for r in infra.dump("sim_leagues")}[tpl["lid"]]
     tick0 = int(base["tick_no"])
@@ -106,11 +146,14 @@ async def evening(net: Net, infra: Infra, size: int, *, duration: int, chatters:
     t0 = time.time()
     tasks = []
     chat_users = [(cp["lid"], u) for cp in copies for u in cp["users"][:5]][:chatters]
-    for cp in copies:
-        for k, u in enumerate(cp["users"]):
-            tasks.append(asyncio.create_task(player(net, cp["lid"], u, k == 0, week, stop, random.Random(hash(u) & 0xffff), c)))
-    for lid, u in chat_users:
-        tasks.append(asyncio.create_task(chatter(net, lid, u, stop, random.Random(hash(u) & 0xffff), c)))
+    if shards > 1:
+        tasks.append(asyncio.create_task(asyncio.to_thread(_run_children, infra, copies, chat_users, week, duration, shards)))
+    else:
+        for cp in copies:
+            for k, u in enumerate(cp["users"]):
+                tasks.append(asyncio.create_task(player(net, cp["lid"], u, k == 0, week, stop, random.Random(hash(u) & 0xffff), c)))
+        for lid, u in chat_users:
+            tasks.append(asyncio.create_task(chatter(net, lid, u, stop, random.Random(hash(u) & 0xffff), c)))
     dctx = s1_drafts.Ctx()
     t_end = t0 + duration
     for m in drafts:
@@ -133,17 +176,29 @@ async def evening(net: Net, infra: Infra, size: int, *, duration: int, chatters:
     await asyncio.sleep(duration)
     stop.set()
     dctx.stop = True
-    await asyncio.gather(*tasks, return_exceptions=True)
+    res = await asyncio.gather(*tasks, return_exceptions=True)
     await asyncio.gather(*side, return_exceptions=True)
+    if shards > 1:
+        from .core import GEN, PARTS
+        for t, kinds, brk, parts, cc, cpu in res[0]:
+            for k, v in t.items():
+                meter.t[k].extend(v)
+            meter.kinds.update(kinds)
+            for k, v in brk.items():
+                meter.by_route_kind[k].update(v)
+            for k, v in parts.items():
+                PARTS[k].extend(v)
+            c.update(cc)
+            GEN["child_cpu"] = GEN.get("child_cpu", 0) + cpu
     return {"lids": lids, "drafts": drafts, "due": due, "tick0": tick0, "t0": t0, "elapsed": time.time() - t0, "counts": c, "people": sum(len(cp["users"]) for cp in copies) + sum(len(d["users"]) for d in drafts), "tpl": tpl, "draft_ctx": dctx}
 
 
-async def run(size: int, *, duration: int = 300, procs: int = 4, delay_ms: float = 40, chatters: int = 200) -> str:
+async def run(size: int, *, duration: int = 300, procs: int = 4, delay_ms: float = 40, chatters: int = 200, shards: int = 2) -> str:
     infra = Infra(procs=procs, delay_ms=delay_ms, jitter_ms=delay_ms / 2)
     infra.start()
     net = Net(infra, Meter())
     try:
-        r = await evening(net, infra, size, duration=duration, chatters=chatters)
+        r = await evening(net, infra, size, duration=duration, chatters=chatters, shards=shards)
         await infra.worker_pass()
         st = league_states(infra, r["lids"])
         moved = sum(1 for lid in r["due"] if int(st[lid]["tick_no"]) > r["tick0"])
