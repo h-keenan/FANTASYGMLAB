@@ -169,7 +169,7 @@ def test_a_person_under_13_gets_the_chat_refusal_everywhere_and_the_age_route_an
                  lambda: views.suggestions(rig.store, kid, T0), lambda: friends.open_link(rig.store, kid, "x" * 32, T0)):
         out = call()
         assert out["reason"] == "under_13" and out["message"] == age_check.MESSAGES["under_13"]
-    assert views.count(rig.store, rig.lobbies, kid) == friends.say(count=0, requests=0, league_invites=0)
+    assert views.count(rig.store, rig.lobbies, kid) == friends.say(count=0, requests=0, league_invites=0, chat_unread=0, total=0)
     old = rig.add("old", age=False)
     assert friends.send_request(rig.store, old, {"username": "Nightowl", "command_id": "cmd-00000002"}, T0)["reason"] == "age_needed"
     assert friends.set_age(rig.store, old, {"birth_month": 1, "birth_year": 1990}, T0)["ok"]
@@ -185,7 +185,7 @@ def test_send_accept_and_both_see_each_other_and_the_request_is_gone():
     assert sent["ok"] and sent["state"] == "requested" and sent["person"]["username"] == "Nightowl"
     assert [r["username"] for r in rig.page("ben")["requests_in"]] == ["Foxden"]
     assert [r["username"] for r in rig.page("ann")["requests_out"]] == ["Nightowl"]
-    assert rig.count("ben") == friends.say(count=1, requests=1, league_invites=0)
+    assert rig.count("ben") == friends.say(count=1, requests=1, league_invites=0, chat_unread=0, total=1)
     done = friends.accept_request(rig.store, IDS["ben"], {"username": "foxden"}, T0)
     assert done["ok"] and done["state"] == "friends"
     for who, other in (("ann", "Nightowl"), ("ben", "Foxden")):
@@ -670,7 +670,7 @@ def test_invites_end_when_the_league_starts_fills_closes_the_inviter_leaves_or_t
     assert rig.invite("ann", lobby, ["Nightowl", "Bisonbeth", "Otterpop", "Copperkid"])["invited"] == 4
     assert rig.count("ben")["league_invites"] == 1 and rig.page("ben")["league_invites"][0]["league"]["code"] == lobby["code"]
     rig.lobbies.add_member(lobby["id"], IDS["ben"], "Ben FC")  # the friend joins through the lobby: the invite is over for them
-    assert rig.count("ben") == friends.say(count=0, requests=0, league_invites=0) and not [r for r in rig.rows(FRIEND_INVITES) if r["invitee_id"] == IDS["ben"]]
+    assert rig.count("ben") == friends.say(count=0, requests=0, league_invites=0, chat_unread=0, total=0) and not [r for r in rig.rows(FRIEND_INVITES) if r["invitee_id"] == IDS["ben"]]
     rig.lobbies.remove_member(lobby["id"], IDS["fay"])  # somebody who is not the inviter leaving changes nothing
     assert rig.count("cy")["league_invites"] == 1
     rig.lobby_backend.update("sim_lobbies", filters={"id": lobby["id"]}, values={"started_at": "2027-03-01T12:00:00Z"})  # starts
@@ -760,7 +760,7 @@ def test_the_page_holds_everything_the_drawing_shows_in_one_answer():
     assert {f["username"] for f in page["friends"]["items"]} == {"Nightowl", "Bisonbeth", "Otterpop", "Mooseline"}
     assert page["friends"]["total"] == 4 and page["friends"]["page"] == 1 and page["friends"]["has_more"] is False and page["friends"]["max"] == 200
     assert all(set(f) >= {"username", "crest_seed", "sub", "leagues_together", "rank"} for f in page["friends"]["items"])
-    assert rig.count("ann") == friends.say(count=2, requests=1, league_invites=1)  # the icon and the page always agree
+    assert rig.count("ann") == friends.say(count=2, requests=1, league_invites=1, chat_unread=0, total=2)  # the icon and the page always agree
     rig.send("ann", "gus", at(10))
     assert [r["username"] for r in rig.page("ann", at(11))["requests_out"]] == ["Gusto_Tem"]
 
@@ -816,7 +816,7 @@ def test_friends_are_paged_and_the_page_read_costs_the_same_for_three_friends_an
 def test_the_count_read_is_light_and_does_not_grow_with_the_number_of_friends():
     rig = Rig("ann", "ben")
     log = reads(rig.backend)
-    assert rig.count("ann") == friends.say(count=0, requests=0, league_invites=0)
+    assert rig.count("ann") == friends.say(count=0, requests=0, league_invites=0, chat_unread=0, total=0)
     assert len(log) <= 4 and not [t for t in log if t in ("sim_leagues", "sim_league_members", "sim_usernames")]
     for i in range(30):
         rig.backend.tables.setdefault(FRIENDSHIPS, []).append({"id": i + 1, "a_id": f"a{i:03d}", "b_id": f"b{i:03d}", "created_at": "x"})
@@ -1014,7 +1014,8 @@ ROUTES = (
     ("post", "/friends/suggestions/hide"), ("post", "/friends/age"), ("post", "/friends/requests"), ("post", "/friends/requests/accept"),
     ("post", "/friends/requests/decline"), ("post", "/friends/requests/cancel"), ("post", "/friends/remove"), ("post", "/friends/block"),
     ("post", "/friends/settings"), ("post", "/friends/link/reset"), ("get", "/friends/link/" + "a" * 32), ("post", "/friends/link/" + "a" * 32 + "/add"),
-    ("get", "/friends/invite-sheet/ABCDEF"), ("post", "/friends/invites"), ("post", "/friends/invites/decline"),
+    ("get", "/friends/invite-sheet/ABCDEF"),
+    ("get", "/friends/person?username=Nightowl"), ("get", "/friends/blocks"), ("post", "/friends/report"), ("post", "/friends/blocks/remove"), ("get", "/social/chats"), ("post", "/friends/invites"), ("post", "/friends/invites/decline"),
 )
 
 
@@ -1054,7 +1055,7 @@ def test_the_routes_do_the_whole_journey_with_the_documented_shapes():
     assert found == {"ok": True, "reason": "", "person": {"username": "Nightowl", "crest_seed": friends.crest_seed("nightowl"), "state": "none"}}
     sent = call(env, "post", "/friends/requests", json={"username": "Nightowl", "command_id": "cmd-route001"}).json()
     assert sent["ok"] and sent["state"] == "requested"
-    assert call(env, "get", "/friends/count", "ben").json() == {"ok": True, "reason": "", "count": 1, "requests": 1, "league_invites": 0}
+    assert call(env, "get", "/friends/count", "ben").json() == {"ok": True, "reason": "", "count": 1, "requests": 1, "league_invites": 0, "chat_unread": 0, "total": 1}
     page = call(env, "get", "/friends?page=1&page_size=10", "ben").json()
     assert page["requests_in"][0]["username"] == "Foxden" and page["badge"] == 1 and page["link"]["path"].startswith("/friends/add/")
     assert call(env, "post", "/friends/requests/accept", "ben", json={"username": "Foxden"}).json()["state"] == "friends"

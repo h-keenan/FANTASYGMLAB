@@ -130,6 +130,13 @@ class GameState:
         # The live draft room of a friend or real league (modules/sim/draft_room.py): written only by ``draft_open`` and the draft events after it, so a
         # league that drafts in one step has None here and fingerprints exactly as before.
         self.room: dict[str, Any] | None = None
+        # The commissioner's live switches (modules/sim/league_rules.py), {key: False} for each one turned OFF. Written only by ``league_switch`` events, so
+        # a log that never carries one (every ranked league, the Daily, the Gauntlet, solo games and any friend league that kept the defaults) leaves it
+        # empty and out of the digest, and fingerprints exactly as before.
+        self.switches: dict[str, bool] = {}
+        # Real NFL leagues: the players released (cut, or dropped by a claim or a trade) since the last weekly run. They stay on waivers until the next run and
+        # can only be claimed (league_rules: free pickups). Derived from the log; display-grade, so it is never part of the digest.
+        self.waived: list[str] = []
 
     # --------------------------------------------------------------- views
 
@@ -227,6 +234,9 @@ class GameState:
             del raw["seats"]
         if not raw["wire"]:
             del raw["wire"]
+        if not raw["switches"]:
+            del raw["switches"]
+        del raw["waived"]  # derived from the log (the week's released players): never part of the fingerprint
         if raw["room"] is None:
             del raw["room"]
         if raw["auto_manage"] is None:
@@ -461,6 +471,7 @@ def _waiver_result(state, snap, week, p):
             _unblock(state, snap, [p["drop"]])
             state.rosters[tid].remove(p["drop"])
             _remove_from_lineups(state, tid, [p["drop"]])
+            state.waived.append(p["drop"])
         state.rosters[tid].append(p["add"])
         slot = p.get("start_slot")
         if slot:
@@ -480,6 +491,7 @@ def _cut(state, snap, week, p):
     _unblock(state, snap, [p["pid"]])
     state._drop_everywhere(p["team"], p["pid"])
     _remove_from_lineups(state, p["team"], [p["pid"]])
+    state.waived.append(p["pid"])
     _tx(state, week, "drop", team=p["team"], pid=p["pid"], reason=p.get("reason", "cut"))
 
 
@@ -788,7 +800,10 @@ def _seat_set(state, snap, week, p):
 
     seat = state.seats[str(p["tid"])]
     seat["mode"] = p["mode"]
+    if p["mode"] == "autopilot" and p.get("hand"):
+        seat["hand"] = True  # the commissioner handed it over while "AI GM takes over" was off: this AI GM runs it whatever the switch says
     if p["mode"] == "human":
+        seat.pop("hand", None)
         seat["missed"] = 0
         seat["active_week"] = int(week)  # they did something this week: not away
 
@@ -877,12 +892,50 @@ def _clock_shift(state, snap, week, p):
     """Marker only: a shared league's week was extended (the server missed its tick). The wall clock lives in the league row, never in the fold."""
 
 
+def switch_on(state: GameState, key: str) -> bool:
+    """A commissioner switch (modules/sim/league_rules.py): on unless the log turned it off. The log decides, so a replay reads the same value."""
+
+    return state.switches.get(key, True)
+
+
+def ai_runs(state: GameState, tid: str) -> bool:
+    """Does an AI GM move this seat (claims, drops, trades, its own lineup)? Yes for an autopilot seat unless the commissioner switched "AI GM takes over" off.
+    A seat the commissioner handed to an AI GM while the switch was off keeps its AI GM (``hand``). A team that never had a person is not a seat at all."""
+
+    seat = state.seats.get(tid)
+    return bool(seat) and seat["mode"] == "autopilot" and (switch_on(state, "ai_takeover") or bool(seat.get("hand")))
+
+
+def untouched(state: GameState, tid: str) -> bool:
+    """A seat nobody moves: its person is away or gone, and the commissioner switched "AI GM takes over" off. It stays exactly as it is."""
+
+    seat = state.seats.get(tid)
+    return bool(seat) and seat["mode"] == "autopilot" and not ai_runs(state, tid)
+
+
 def managed_tids(snap: GameSnapshot, state: GameState) -> set[str]:
-    """The teams a person runs this week (the AI never moves them): the user's in a single-player game, every ``human`` seat in a shared league."""
+    """The teams no AI moves this week: the user's in a single-player game; in a shared league every ``human`` seat, and every seat that nobody moves
+    (``untouched``). This is the one place that decides who plays a seat."""
 
     if state.seats:
-        return {tid for tid, seat in state.seats.items() if seat["mode"] == "human"}
+        return {tid for tid, seat in state.seats.items() if seat["mode"] == "human" or untouched(state, tid)}
     return {snap.user_team.tid}
+
+
+def best_lineup_for(state: GameState, tid: str) -> bool:
+    """Does the week's best lineup start for this seat when its person set none? On unless the commissioner switched "Best lineup every week" off,
+    in which case the last lineup stays. A lineup the person set for the week always wins (the caller checks ``manual_week``)."""
+
+    return switch_on(state, "best_lineup")
+
+
+def _league_switch(state, snap, week, p):
+    """The commissioner turned a switch off or on again (``key``, ``value``). From this event on, in the log, every decision reads the new value."""
+
+    if p["value"]:
+        state.switches.pop(str(p["key"]), None)
+    else:
+        state.switches[str(p["key"])] = False
 
 
 def _week_advanced(state, snap, week, p):
@@ -891,6 +944,7 @@ def _week_advanced(state, snap, week, p):
         state.awards.append({"season_no": state.season_no, "week": int(p["week"]), "items": copy.deepcopy(p["awards"])})
         del state.awards[:-MAX_AWARD_WEEKS]
     state.week = int(p["next_week"])
+    state.waived = []  # the weekly run starts here: what was released before it is up for claims in it, then free
     state.claims = []
     state.offer_keys = []
     state.offers = [o for o in state.offers if int(o.get("expires_week", 0)) >= state.week]
@@ -912,7 +966,7 @@ _HANDLERS = {
     "inbox_response": _inbox_response, "injury": _injury, "week_scored": _week_scored,
     "playoff_seeded": _playoff_seeded, "season_complete": _season_complete,
     "week_advanced": _week_advanced, "advance": _advance_requested,
-    "clock_shift": _clock_shift, "real_teams": _real_teams, "real_hold": real_hold, "real_recap": _real_recap, "seat_join": _seat_join, "seat_set": _seat_set, "lock_in": _lock_in,
+    "clock_shift": _clock_shift, "real_teams": _real_teams, "real_hold": real_hold, "real_recap": _real_recap, "seat_join": _seat_join, "seat_set": _seat_set, "league_switch": _league_switch, "lock_in": _lock_in,
     "slot_move": _slot_move, "block_set": _block_set, "realism_upgrade": _realism_upgrade, "posture": _posture, "rookie_draft_started": _rookie_draft_started, "rookie_pick": _rookie_pick,
     "rookie_draft_complete": _rookie_draft_complete, "season_started": _season_started, "depth_chart": _depth_chart,
 }

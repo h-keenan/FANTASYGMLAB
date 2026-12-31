@@ -27,6 +27,9 @@ import {
   COMMISSIONER_PAUSE_LABEL,
   COMMISSIONER_RENAME_LABEL,
   COMMISSIONER_RESUME_LABEL,
+  COMMISSIONER_RULES_LABEL,
+  COMMISSIONER_RULES_NOTE,
+  rulesRouteBody,
   COMMISSIONER_TEAMS_TITLE,
   COMMISSIONER_TIME_LABEL,
   COMMISSIONER_TITLE,
@@ -62,6 +65,8 @@ import {
   type SeatAction,
   type ToolKey,
 } from "@/lib/simFriendCommissioner";
+import { switchList } from "@/lib/simFriendRules";
+import { SetupToggleGroup, SetupToggleRow } from "@/components/SimSetupParts";
 import { LEAGUE_REFRESH_ERROR, leagueGoneTitle, leagueReasonMessage, leagueScreen, LEAGUES_NOT_OPEN } from "@/lib/simLeagues";
 
 /**
@@ -190,7 +195,27 @@ function PauseForm({ c, now, busy, submit, error }: FormProps) {
   );
 }
 
-const SHEET_TITLES: Record<ToolKey, string> = { rename: "League name", week_length: "Week length", game_time: "Game time", extend: "More time", pause: "Pause" };
+function RulesForm({ c, busy, submit, error }: FormProps) {
+  const list = switchList(c.switches);
+  const current = Object.fromEntries(list.map(({ key, sw }) => [key, sw.current]));
+  const [picked, setPicked] = useState<Record<string, boolean>>(current);
+  const body = rulesRouteBody(picked, current);
+  const same = Object.keys(body).length === 0;
+  return (
+    <div className="flex flex-col gap-4">
+      <SetupToggleGroup>
+        {list.map(({ key, sw }, i) => (
+          <SetupToggleRow key={key} first={i === 0} label={sw.label} note={sw.choices?.find((x) => x.id === picked[key])?.text ?? sw.text} checked={picked[key]} onChange={(v) => setPicked((cur) => ({ ...cur, [key]: v }))} />
+        ))}
+      </SetupToggleGroup>
+      <p className="text-sm" style={muted}>{COMMISSIONER_RULES_NOTE}</p>
+      <Problem text={error} />
+      <Button fullWidth loading={busy} disabled={same} disabledReason="Change a switch to save." onClick={() => submit("rules", body)}>{COMMISSIONER_RULES_LABEL}</Button>
+    </div>
+  );
+}
+
+const SHEET_TITLES: Record<ToolKey, string> = { rename: "League name", week_length: "Week length", game_time: "Game time", extend: "More time", pause: "Pause", rules: "League rules" };
 
 function ToolSheet({ k, c, now, runner, onClose }: { k: ToolKey; c: FriendCommissioner; now: number; runner: Runner; onClose: () => void }) {
   const [lines, setLines] = useState<string[] | null>(null);
@@ -216,6 +241,8 @@ function ToolSheet({ k, c, now, runner, onClose }: { k: ToolKey; c: FriendCommis
         <TimeForm {...form} />
       ) : k === "extend" ? (
         <MoreTimeForm {...form} />
+      ) : k === "rules" ? (
+        <RulesForm {...form} />
       ) : (
         <PauseForm {...form} />
       )}

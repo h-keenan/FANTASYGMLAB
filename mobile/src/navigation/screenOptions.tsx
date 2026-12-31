@@ -116,7 +116,7 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
     case 'FriendInvite':
       return { title: 'League invite' };
     case 'Friends':
-      return { title: 'Friends' };
+      return { title: 'Social' };
     case 'FriendAdd':
       return { title: 'Add a friend' };
     case 'Lesson':

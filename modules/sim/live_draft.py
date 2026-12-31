@@ -322,6 +322,7 @@ def open_room(store: LeagueStore, league: Mapping[str, Any], now: datetime, pool
     em = Emitter(state, snap)
     for i, m in enumerate(members):
         em.emit(0, "engine", "seat_join", tid=str(i + 1))
+    friend_rules.emit_switches(em, league)
     kickoff = first_kickoff(store, league)  # a real league: the draft is over when the season's first game starts, whatever was paused or added
     stop = {} if kickoff is None else {"finish_by": epoch(kickoff)}
     em.emit(0, "engine", "draft_open", **stop, seconds=cfg["seconds"], start_at=draft_config.epoch(cfg["start_at"]), ai_pause=room_rules.AI_PAUSE,

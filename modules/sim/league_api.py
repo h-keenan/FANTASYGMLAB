@@ -26,7 +26,7 @@ from modules.sim import league_reactions
 from modules.sim import league_results as results
 from modules.sim import league_views as views
 from modules.sim import real_locks, real_week
-from modules.sim import friend_invites, friends, friends_views
+from modules.sim import friend_invites, friends, friends_views, social_chats
 from modules.sim import usernames
 from modules.sim.lobby import LobbyStore
 from modules.sim.league_store import GONE, NOT_READY, LeagueStore
@@ -548,6 +548,26 @@ def add_league_routes(
     def friends_count(user: dict[str, Any] = Depends(require_user)):
         return friend_call(lambda s: friends_views.count(s, lobby_store(), uid_of(user)))
 
+    @router.get("/friends/person")
+    def friends_person(username: str = "", user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends_views.person(s, lobby_store(), uid_of(user), username, now()))
+
+    @router.post("/friends/report")
+    def friends_report(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends_views.report_name(s, lobby_store(), uid_of(user), body, now()))
+
+    @router.get("/friends/blocks")
+    def friends_blocks(user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends_views.blocked_list(s, uid_of(user)))
+
+    @router.post("/friends/blocks/remove")
+    def friends_unblock(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends_views.unblock(s, uid_of(user), body))
+
+    @router.get("/social/chats")
+    def social_chats_read(user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: social_chats.chats(s, uid_of(user)))
+
     @router.get("/friends/find")
     def friends_find(username: str = "", user: dict[str, Any] = Depends(require_user)):
         return friend_call(lambda s: friends.find(s, uid_of(user), username, now()))
@@ -641,6 +661,11 @@ def add_league_routes(
     @guarded
     def commissioner_rename(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
         return tool(lambda s: commissioner.rename(s, lobbies(), league_id, uid_of(user), body, now()))
+
+    @router.post("/leagues/{league_id}/commissioner/rules")
+    @guarded
+    def commissioner_rules(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return tool(lambda s: commissioner.set_switches(s, lobbies(), league_id, uid_of(user), body, now()))
 
     @router.post("/leagues/{league_id}/commissioner/week-length")
     @guarded

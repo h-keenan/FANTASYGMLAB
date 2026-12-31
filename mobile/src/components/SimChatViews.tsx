@@ -17,6 +17,7 @@ import { useNotice } from './NoticeToast';
 import PressableScale from './PressableScale';
 import RefreshFailedStrip from './RefreshFailedStrip';
 import { Sheet } from './Sheet';
+import { PersonCardSheet } from './friends/PersonCardSheet';
 import { SimBirthFields } from './SimBirthFields';
 import { useChatStore } from './SimChatHooks';
 import { useLeagueLoad, useNow } from './SimLeagueHooks';
@@ -31,6 +32,8 @@ import { api } from '../lib/api';
 import { EMPTY_BIRTH, birthBody, type BirthPick } from '../lib/simBirth';
 import {
   CHAT_ACTION_FAILED,
+  CHAT_ACTION_MUTE,
+  CHAT_ACTION_UNMUTE,
   CHAT_AGREE,
   CHAT_BLOCKS_EMPTY,
   CHAT_BLOCKS_NOTE,
@@ -478,8 +481,30 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
         </View>
       )}
       <View style={styles.sr} accessibilityLiveRegion="polite" accessible={announce !== ''} accessibilityLabel={announce} testID="chat-live" />
+      {/* A name or crest tap opens THE person card (lib/simSocial.ts); the commissioner's mute stays on it. A message with no username keeps the old sheet. */}
+      {about && target?.from?.username ? (
+        <PersonCardSheet
+          username={target.from.username}
+          open
+          onClose={() => setTarget(null)}
+          extra={
+            commissioner && !target.you && target.from.team_id ? (
+              <Button
+                label={mutedTeams.has(target.from.team_id) ? CHAT_ACTION_UNMUTE : CHAT_ACTION_MUTE}
+                variant="secondary"
+                onPress={() => {
+                  const m = target;
+                  setTarget(null);
+                  void act(mutedTeams.has(m.from?.team_id ?? '') ? 'unmute' : 'mute', m);
+                }}
+                testID="chat-person-mute"
+              />
+            ) : null
+          }
+        />
+      ) : null}
       <MessageSheet
-        message={target}
+        message={about && target?.from?.username ? null : target}
         person={about}
         place={target ? personPlace(target, home.data?.standings) : ''}
         commissioner={commissioner}

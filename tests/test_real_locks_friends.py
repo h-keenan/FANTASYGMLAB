@@ -73,17 +73,19 @@ def test_the_league_answer_says_which_commissioner_tools_apply():
 def test_the_lineup_route_gives_each_player_a_kickoff_and_a_lock_and_the_command_route_refuses_a_locked_move():
     env, lid, kicks = real_league()
     snap = core.get_snapshot(env.store, lid)
-    env.clock[0] = T0 + 2 * H  # Ann's first team has kicked off
+    state, tid = state_of(env, lid), tid_of(env, lid, "ann")
+    starters = [p for _, p in state.lineups[tid] if p]
+    # The draft is random, so the test picks its own pair: a starter whose game has begun and a bench player at his position whose game has not.
+    starter, bench = next((s, b) for s in starters for b in state.rosters[tid] if b not in starters
+                          and snap.players[b].pos == snap.players[s].pos and snap.players[b].nfl_team != snap.players[s].nfl_team)
+    kicks = {**{t: T0 + 5 * H for t in kicks}, snap.players[starter].nfl_team: T0 + 1 * H}
+    write_games(env, lid, kicks)
+    env.clock[0] = T0 + 2 * H  # the starter's team has kicked off
     got = env.client.get(f"/v1/sim/leagues/{lid}/lineup", headers=hdr("ann")).json()
     seen = [r["player"] for r in got["slots"] if r["player"]] + got["bench"]
     assert seen and all(p["kickoff_at"] == iso(kicks[p["team"]]) and p["locked"] is (kicks[p["team"]] <= env.clock[0]) for p in seen)
     assert any(p["locked"] for p in seen) and any(not p["locked"] for p in seen)
-    state = state_of(env, lid)
-    tid = tid_of(env, lid, "ann")
-    locked_starter = next((s, p) for s, p in state.lineups[tid] if p and kicks[snap.players[p].nfl_team] <= env.clock[0])
-    bench = next(p for p in state.rosters[tid] if p not in {x for _, x in state.lineups[tid]} and snap.players[p].pos in (snap.players[locked_starter[1]].pos,)
-                 and kicks[snap.players[p].nfl_team] > env.clock[0])
-    slots = [[s, bench if p == locked_starter[1] else p] for s, p in state.lineups[tid]]
+    slots = [[s, bench if p == starter else p] for s, p in state.lineups[tid]]
     out = env.client.post(f"/v1/sim/leagues/{lid}/commands", json={"kind": "lineup", "command_id": "lineup-api-0001", "expected_week": state.week, "slots": slots},
                           headers=hdr("ann")).json()
     assert out["ok"] is False and out["reason"] == "player_locked" and out["message"] and no_dashes(out["message"]), out

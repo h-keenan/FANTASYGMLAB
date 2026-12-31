@@ -223,7 +223,7 @@ def test_a_human_claim_queued_in_the_week_is_asked_again_when_the_next_week_open
     start(store, lid, source)
     waiting = core.run_pass(store, START_PLUS_A_DAY, make_loader(source), real_on=True, real_source=guarded)  # before week 1 settles: it waits
     assert waiting["ticked"][0]["result"] == "waiting" and waiting["ticked"][0]["why"][0].startswith("before_settle_time:")
-    assert store.get(lid)["next_due_at"] == "2025-09-10T14:00:00Z" and store.get(lid)["real_phase"].startswith("waiting:before_settle_time")
+    assert store.get(lid)["next_due_at"] == "2025-09-10T10:00:00Z" and store.get(lid)["real_phase"].startswith("waiting:before_settle_time")
     snap = core.get_snapshot(store, lid)
     state = store.load_state(lid, snap)
     free = min((p for p in snap.pids if p not in state.owner_map() and snap.players[p].pos == "WR"), key=lambda p: (snap.players[p].mean, p))

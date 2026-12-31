@@ -19,6 +19,7 @@ from datetime import datetime, timedelta
 from typing import Any, Mapping
 
 from modules.sim import league_core as core
+from modules.sim.game_state import switch_on
 from modules.sim.league_store import GONE, LEAGUES, LeagueStore, iso, parse_time
 from modules.sim.store import SimStoreError
 
@@ -182,3 +183,13 @@ def heal_seats(store: LeagueStore, league_id: str, em: Any, state: Any) -> list[
     for tid in healed:
         em.emit(state.week, "engine", "seat_set", tid=tid, mode="autopilot")
     return healed
+
+
+def open_untouched(store: LeagueStore, league_id: str, state: Any, tids: list[str]) -> None:
+    """After a week's events are in the log: a healed seat that no AI GM runs ("AI GM takes over" is off) is an open team, so a new manager can take it."""
+
+    from modules.sim import friend_commissioner  # late: it reads this module
+
+    for tid in tids:
+        if not switch_on(state, "ai_takeover"):
+            friend_commissioner._set_open(store, league_id, tid, add=True)

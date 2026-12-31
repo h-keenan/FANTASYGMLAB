@@ -57,7 +57,7 @@ REPEATS = frozenset({
     "lobby_visitor", "lobby_start_too_few", "daily_rescue_started", "daily_draft_started", "daily_rescue_start_again", "daily_draft_start_again",
     "daily_rescue_playing", "daily_rescue_board", "league_claim_again", "commissioner_extend_stale", "commissioner_pause_again",
     "waiver_lobby_rolling", "waiver_rolling_lineup", "waiver_bid_lineup_after", "league_home_playoffs", "trades_paused", "lobby_drafting_member",
-    "trades_in", "league_home_week1_host", "ranked_home_day1",
+    "trades_in", "league_home_week1_host", "ranked_home_day1", "league_lineup_with_claim", "ranked_lineup", "daily_next_day_yesterday",
 })
 
 

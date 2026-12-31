@@ -18,7 +18,7 @@ from typing import Any, Mapping, Sequence
 from modules.sim import real_clock, real_pool
 from modules.sim.real_data import PublicInfo, public_from_rows
 from modules.sim.game_eval import Evaluator
-from modules.sim.game_state import Emitter, GameState
+from modules.sim.game_state import Emitter, GameState, best_lineup_for, managed_tids
 from modules.sim.game_store import GameConflict
 from modules.sim.game_types import GameError, GamePlayer, GameSnapshot, slot_positions
 from modules.sim.league_store import LEAGUES, NFL_GAMES, NFL_ROSTERS, LeagueStore
@@ -28,7 +28,7 @@ WINDOW_MINUTES = 10  # the automatic lineup is looked at again in this long befo
 MAX_RETRIES = 3
 SCHEDULE_DOWN = "The NFL schedule is not available right now, so lineups cannot change. Try again in a minute."
 NFL_CALENDAR = "A real league follows the NFL calendar, so this tool does not apply."
-TOOLS_THAT_APPLY = ("rename", "remove_member", "hand_to_ai", "invite_back", "open_seat", "close_seat", "transfer")
+TOOLS_THAT_APPLY = ("rename", "remove_member", "hand_to_ai", "invite_back", "open_seat", "close_seat", "transfer", "rules")
 TOOLS_THAT_DO_NOT = ("pause", "resume", "extend", "week_length", "game_time")
 
 
@@ -157,6 +157,8 @@ def command_pids(kind: str, state: GameState, tid: str, body: Mapping[str, Any])
         return [str(body.get("player") or "")]
     if kind == "trade_offer":
         return [str(p) for p in [*(body.get("give") or []), *(body.get("get") or [])] if isinstance(p, str)]
+    if kind == "pickup":
+        return [str(p) for p in (body.get("add"), body.get("drop")) if p]
     return []
 
 
@@ -168,6 +170,12 @@ def check_command(kind: str, locks: Locks, snap: GameSnapshot, state: GameState,
         what = "Your lineup was not changed:"
     elif kind == "cut":
         pids = [str(body.get("player") or "")]
+        what = "You cannot drop a player whose game has started:"
+    elif kind == "pickup":
+        added = [str(body["add"])] if body.get("add") else []
+        if any(locks.player_locked(snap, p) for p in added):  # his game started: he is on waivers until the next weekly run, whoever dropped him or not
+            raise GameError("on_waivers", f"{_names(snap, added, locks)} already played this week, so he is on waivers until the next run and can only be claimed.", players=added)
+        pids = [str(body["drop"])] if body.get("drop") else []
         what = "You cannot drop a player whose game has started:"
     elif kind == "trade_offer":
         pids = [str(p) for p in (body.get("give") or []) if isinstance(p, str)] + [str(p) for p in (body.get("get") or []) if isinstance(p, str)]
@@ -278,9 +286,11 @@ def refresh_lineups(em: Emitter, snap: GameSnapshot, state: GameState, locks: Lo
 
     ev = Evaluator(snap, state)
     changed: list[str] = []
+    people = managed_tids(snap, state)
     for tid in sorted(snap.tids):
         seat = state.seats.get(tid)
-        by_hand = bool(seat and seat["mode"] == "human" and seat["manual_week"] == week)
+        # a lineup a person set for the week keeps every player in it; so does the last lineup of a person who set none when "Best lineup every week" is off
+        by_hand = bool(seat and seat["mode"] == "human" and seat["manual_week"] == week) or (tid in people and not best_lineup_for(state, tid))
         lineup = [list(r) for r in state.lineups[tid]]
         used = {pid for _, pid in lineup if pid}
         edited = False

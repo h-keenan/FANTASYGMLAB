@@ -12,6 +12,8 @@ import { headerShowsTitle, headerSlotsFor, headerTemplateFor, ribbonCollapsed, t
 import { useHeaderChips } from "@/lib/headerContext";
 import { headerContextFor, headerSportEntry, showSportSwitcher, staticChipsFor } from "@/lib/headerContext.model";
 import { PAGE_TITLE_BY_SEGMENT } from "@/lib/navDestinations";
+import { SIM_TITLE } from "@/lib/headerPlace";
+import { homePathFor } from "@/lib/placeRoutes";
 import { shellLeagueContext, shellParent } from "@/lib/shellNav";
 import { TERMS } from "@/lib/terms";
 import { usePlace } from "@/lib/usePlace";
@@ -71,7 +73,8 @@ export function ShellHeader({ actions }: { actions: ReactNode }) {
   if (!barVisible) return null;
   const segment = (pathname || "").split("/").filter(Boolean)[0] ?? "";
   const title = segment ? PAGE_TITLE_BY_SEGMENT[segment] ?? "" : TERMS.yourLeagues;
-  const parent = shellParent(pathname, { leagueId, leagueName: paramName });
+  // Social opened from a Fantasy Sim page goes back to that Sim place, which the address carries but a real-league context cannot say.
+  const parent = pathname === "/friends" && place.kind !== "all" && place.kind !== "league" ? { label: place.kind === "simLeague" ? "League" : SIM_TITLE, href: homePathFor(place) } : shellParent(pathname, { leagueId, leagueName: paramName });
   const template = headerTemplateFor(pathname);
   const showTitle = headerShowsTitle(pathname);
   const slots = headerSlotsFor(template);

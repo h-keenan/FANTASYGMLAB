@@ -101,7 +101,8 @@ def season_rules(regular: int, last: int) -> list[dict[str, str]]:
         {"key": "byes", "text": "A player on a bye scores 0. Your lineup shows a warning for every starter who is on a bye, and nothing is changed behind your back. "
                                 "An automatic lineup never starts a player on a bye when another player can start in his place."},
         {"key": "away", "text": f"A person who sets nothing for {after} weeks in a row during the regular season is replaced by an AI GM, who is always labelled. "
-                                f"Any command takes the seat back. Nobody is replaced during the playoffs (weeks {regular + 1} to {last})."},
+                                f"Any command takes the seat back. Nobody is replaced during the playoffs (weeks {regular + 1} to {last}). "
+                                "The commissioner can turn this off, and then nobody touches a team whose manager is away."},
         {"key": "corrections", "text": "Scores are final when a week settles. A stat correction after that never changes a finished week."},
         {"key": "season_end", "text": "After the final the league is closed. The champion, the final standings and the history stay, "
                                        "and claims and trades are refused."},
@@ -625,7 +626,8 @@ class RealLeagues:
                              "items": [i for i in summary["items"] if i["key"] != "week_hours"]},
                 "rules": {"waiver": friend_rules.waiver_text(friend_rules.waiver_of(row)), "playoff_teams": friend_rules.say("playoff_teams", rules["playoff_teams"]),
                           "trade_deadline": friend_rules.say("trade_deadline", rules["trade_deadline"]),
-                          "trade_review": friend_rules.say("trade_review", rules["trade_review"])}}
+                          "trade_review": friend_rules.say("trade_review", rules["trade_review"]),
+                          **{k: friend_rules.switch_text(k, on) for k, on in friend_rules.switches_of(row).items()}}}
 
     def mine(self, user_id: str, now: datetime) -> list[dict[str, Any]]:
         """The caller's real leagues, in a small summary each. Before a start the lobby says who is in; after it the league does (a person who took an

@@ -29,7 +29,7 @@ from typing import Any, Mapping, Sequence
 from modules.sim import draft_config, friend_rules
 from modules.sim import friend_settings as fs
 from modules.sim import league_core as core
-from modules.sim.game_state import Emitter
+from modules.sim.game_state import Emitter, switch_on
 from modules.sim.game_store import GameConflict
 from modules.sim.league_store import CHANGES, EPOCH, GONE, LEAGUES, LeagueStore, iso
 from modules.sim.lobby import MIN_START_MEMBERS, UPSELL_HOST, LobbyStore, reply
@@ -220,6 +220,12 @@ def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: 
         new["trade_deadline"] = friend_rules.default_trade_deadline(teams)
     if "trade_review" in body:
         new["trade_review"] = friend_rules.parse_trade_review(body["trade_review"])
+    real = row.get("real_season") is not None
+    switches_old = friend_rules.switches_of(row)
+    switches_new = {k: (friend_rules.parse_switch(k, body[k], real=real) if k in body else switches_old[k]) for k in friend_rules.SWITCHES}
+    for k in friend_rules.SWITCHES:
+        if switches_new[k] is False:  # stored only when OFF
+            new[k] = False
     draft_old = draft_config.stored_of(row)
     draft_new, draft_changed = draft_old, False
     if "draft" in body:
@@ -241,6 +247,10 @@ def _edit_rules(row: Mapping[str, Any], members: list[Mapping[str, Any]], body: 
     for key, label in (("trade_deadline", "Trade deadline"), ("trade_review", "Trade review")):
         if new[key] != old[key]:
             changes.append({"field": key, "label": label, "from_text": friend_rules.say(key, old[key]), "to_text": friend_rules.say(key, new[key])})
+    for k in friend_rules.SWITCHES:
+        if switches_new[k] != switches_old[k]:
+            changes.append({"field": k, "label": friend_rules.switch_label(k), "from_text": friend_rules.switch_text(k, switches_old[k]),
+                            "to_text": friend_rules.switch_text(k, switches_new[k])})
     if waiver_new != waiver_old:
         changes.append({"field": "waiver", "label": "Waiver rule", "from_text": friend_rules.waiver_text(waiver_old),
                         "to_text": friend_rules.waiver_text(waiver_new)})
@@ -396,6 +406,10 @@ def leave_started(leagues: LeagueStore, league_id: str, user_id: str, now: datet
                 continue
     if tid or league["status"] != "open":
         leagues.set_member(league_id, user_id, {"status": "left"})
+        if tid and league["status"] == "playing":  # "AI GM takes over" is off: nobody runs the team now, so it is open for a new manager as it stands
+            from modules.sim import friend_commissioner  # late: it reads this module
+
+            friend_commissioner.keep_open_if_untouched(leagues, league_id, tid)
     else:  # the seats are not dealt yet (the timer has not run the start): the person is simply not in it
         leagues.remove_member(league_id, user_id)
     settle_host(leagues, league, now)
@@ -438,6 +452,7 @@ def decorate(view: dict[str, Any], row: Mapping[str, Any], lobby_members: list[d
         "trade_review": {"current": rules["trade_review"], "text": friend_rules.say("trade_review", rules["trade_review"]), "editable": editable,
                          "choices": friend_rules.options(t["teams"])["trade_review"]["choices"]},
         "waiver": _waiver_view(row, editable=editable),
+        **friend_rules.switch_view(row, editable=editable),
         "locked": bool(view["started"]),
     }
     if draft_config.is_live(row):  # only a lobby whose commissioner chose a live draft says so; every other answer is unchanged
@@ -507,9 +522,10 @@ def _waiver_view(row: Mapping[str, Any], *, editable: bool | None = None) -> dic
     return {**out, "editable": editable, "choices": opts["choices"], "budgets": opts["budgets"]}
 
 
-def rules_view(league: Mapping[str, Any]) -> dict[str, Any]:
+def rules_view(league: Mapping[str, Any], state: Any = None, *, editable: bool = False) -> dict[str, Any]:
     r = friend_rules.stored(league)
-    return {"waiver": _waiver_view(league), "playoff_teams": {"current": r["playoff_teams"], "text": friend_rules.say("playoff_teams", r["playoff_teams"]), "locked": True},
+    live = {k: switch_on(state, k) for k in friend_rules.SWITCHES} if state is not None else None
+    return {"waiver": _waiver_view(league), **friend_rules.switch_view(league, editable=editable, current=live), "playoff_teams": {"current": r["playoff_teams"], "text": friend_rules.say("playoff_teams", r["playoff_teams"]), "locked": True},
             "draft_order": {"current": r["draft_order"]["mode"], "text": friend_rules.say("draft_order", r["draft_order"]), "locked": True},
             "trade_deadline": {"current": r["trade_deadline"], "text": friend_rules.say("trade_deadline", r["trade_deadline"]), "locked": True},
             "trade_review": {"current": r["trade_review"], "text": friend_rules.say("trade_review", r["trade_review"]), "locked": True}}
@@ -530,7 +546,8 @@ def league_extras(league: Mapping[str, Any], members: list[Mapping[str, Any]], u
     except SimStoreError:
         changes = []
     out = {"kind": "friends", "is_host": host == user_id, "host_team": _name(host_row, user_id),
-           "settings": {**fs.summary(t), "current": t, "editable": False}, "changes": changes, "rules": rules_view(league)}
+           "settings": {**fs.summary(t), "current": t, "editable": False}, "changes": changes,
+           "rules": rules_view(league, state, editable=host == user_id and league.get("status") == "playing")}
     if snap is not None and state is not None and now is not None:
         from modules.sim import friend_commissioner  # late: it reads this module
 

@@ -17,6 +17,8 @@ import { SimTeamLogo } from './SimTeamIdentity';
 import { SkeletonCard } from './Skeleton';
 import Surface from './GlassCard';
 import Tag from './Tag';
+import { SetupToggleGroup, SetupToggleRow } from './SimSetupParts';
+import { switchList } from '../lib/simFriendRules';
 import { api } from '../lib/api';
 import { createSingleFlight } from '../lib/latestRequest';
 import { simErrorText } from '../lib/simErrorText';
@@ -29,6 +31,9 @@ import {
   COMMISSIONER_PAUSE_LABEL,
   COMMISSIONER_RENAME_LABEL,
   COMMISSIONER_RESUME_LABEL,
+  COMMISSIONER_RULES_LABEL,
+  COMMISSIONER_RULES_NOTE,
+  rulesRouteBody,
   COMMISSIONER_TEAMS_TITLE,
   COMMISSIONER_TIME_LABEL,
   COMMISSIONER_TITLE,
@@ -196,7 +201,28 @@ function PauseForm({ c, now, busy, submit, error }: FormProps) {
   );
 }
 
-const SHEET_TITLES: Record<ToolKey, string> = { rename: 'League name', week_length: 'Week length', game_time: 'Game time', extend: 'More time', pause: 'Pause' };
+function RulesForm({ c, busy, submit, error }: FormProps) {
+  const styles = useLeagueStyles();
+  const list = switchList(c.switches);
+  const current = Object.fromEntries(list.map(({ key, sw }) => [key, sw.current]));
+  const [picked, setPicked] = useState<Record<string, boolean>>(current);
+  const body = rulesRouteBody(picked, current);
+  const same = Object.keys(body).length === 0;
+  return (
+    <View style={styles.stack}>
+      <SetupToggleGroup>
+        {list.map(({ key, sw }, i) => (
+          <SetupToggleRow key={key} first={i === 0} label={sw.label} note={sw.choices?.find((x) => x.id === picked[key])?.text ?? sw.text} value={picked[key]} onChange={(v) => setPicked((cur) => ({ ...cur, [key]: v }))} />
+        ))}
+      </SetupToggleGroup>
+      <AppText style={styles.body}>{COMMISSIONER_RULES_NOTE}</AppText>
+      <Problem text={error} />
+      <Button label={COMMISSIONER_RULES_LABEL} loading={busy} disabled={same} disabledReason="Change a switch to save." onPress={() => submit('rules', body)} />
+    </View>
+  );
+}
+
+const SHEET_TITLES: Record<ToolKey, string> = { rename: 'League name', week_length: 'Week length', game_time: 'Game time', extend: 'More time', pause: 'Pause', rules: 'League rules' };
 
 function ToolSheet({ k, c, now, runner, onClose }: { k: ToolKey; c: FriendCommissioner; now: number; runner: Runner; onClose: () => void }) {
   const [lines, setLines] = useState<string[] | null>(null);
@@ -212,7 +238,7 @@ function ToolSheet({ k, c, now, runner, onClose }: { k: ToolKey; c: FriendCommis
   const title = k === 'pause' && c.pause.paused ? 'Paused' : SHEET_TITLES[k];
   return (
     <Sheet open onClose={onClose} title={title} size="sm" testID="commissioner-sheet">
-      {lines ? <DoneNote lines={lines} onDone={onClose} /> : k === 'rename' ? <RenameForm {...form} /> : k === 'week_length' ? <WeekForm {...form} /> : k === 'game_time' ? <TimeForm {...form} /> : k === 'extend' ? <MoreTimeForm {...form} /> : <PauseForm {...form} />}
+      {lines ? <DoneNote lines={lines} onDone={onClose} /> : k === 'rename' ? <RenameForm {...form} /> : k === 'week_length' ? <WeekForm {...form} /> : k === 'game_time' ? <TimeForm {...form} /> : k === 'extend' ? <MoreTimeForm {...form} /> : k === 'rules' ? <RulesForm {...form} /> : <PauseForm {...form} />}
     </Sheet>
   );
 }

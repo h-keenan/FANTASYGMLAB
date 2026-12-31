@@ -17,7 +17,7 @@ export function PlaceTracker() {
   const { place } = usePlace(false);
   const query = search.toString();
   useEffect(() => {
-    if (!pathname || pathname === "/") return;
+    if (!pathname || pathname === "/" || pathname.startsWith("/friends")) return;
     const placeName = place.kind === "league" ? place.leagueName : "";
     const qs = query || (place.kind === "league" && placeName ? `name=${encodeURIComponent(placeName)}` : "");
     rememberPage(place, qs ? `${pathname}?${qs}` : pathname);

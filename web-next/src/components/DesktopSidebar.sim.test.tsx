@@ -10,8 +10,6 @@ vi.mock("next/navigation", () => ({ usePathname: () => at.path, useParams: () =>
 describe("DesktopSidebar on Fantasy Sim's own pages", () => {
   // The Sim place's own group (lib/headerPlace.ts placeMenuGroup) lights the section you are in; General's "Fantasy Sim" row steps aside there.
   it.each([
-    ["/friends", ["Fantasy Sim home"]],
-    ["/friends/add/abc", ["Fantasy Sim home"]],
     ["/sim-leagues/abc", ["League home"]],
     ["/sim-leagues/abc/chat", ["Chat"]],
     ["/sim-lobby/K7QX2M", ["Leagues"]],
