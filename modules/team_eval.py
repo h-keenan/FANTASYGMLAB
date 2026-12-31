@@ -193,6 +193,17 @@ def _empty_summary_row(
     }
 
 
+def _league_is_one_season(league: Any) -> bool:
+    """True for a redraft league (the one shared rule, modules.league_format_context). Anything undetectable is False."""
+
+    if not isinstance(league, dict) or not league:
+        return False
+    from modules import league_value_settings
+    from modules.league_format_context import one_season_for_settings
+
+    return one_season_for_settings(league_value_settings.detect_league_value_settings_from_payload(league))
+
+
 def _classify_team_strategy(
     score_percentile: float,
     avg_age,
@@ -200,6 +211,7 @@ def _classify_team_strategy(
     *,
     roster_record: Optional[Mapping[str, Any]] = None,
     season_progress: Optional[float] = None,
+    one_season: bool = False,
 ) -> str:
     """Classify a team's roster "posture" from a roster-value percentile
     (`score_percentile`, from `total_score`) blended with the team's REAL
@@ -230,7 +242,7 @@ def _classify_team_strategy(
 
     age_delta = 0.0
     try:
-        if pd.notna(avg_age) and pd.notna(age_median):
+        if not one_season and pd.notna(avg_age) and pd.notna(age_median):
             age_delta = float(avg_age) - float(age_median)
     except Exception:
         age_delta = 0.0
@@ -863,6 +875,7 @@ def build_league_summary(
     if df_summary.empty:
         return df_summary
 
+    one_season = _league_is_one_season(league)
     # Second pass: classify strategy using score percentile with age as a tie-breaker.
     score_percentiles = df_summary["total_score"].rank(pct=True, method="average")
     age_median = df_summary["avg_age"].median(skipna=True)
@@ -877,12 +890,15 @@ def build_league_summary(
             age_median,
             roster_record=roster_settings_by_id.get(row.get("roster_id")),
             season_progress=season_progress,
+            one_season=one_season,
         )
         strategies.append(strategy)
         strategy_labels.append(team_strategy_label(strategy))
         modes.append(team_strategy_mode(strategy))
 
     df_summary["mode"] = modes
+    if one_season:
+        df_summary["one_season"] = True  # read by refine_team_directions; absent (so no new column) for dynasty and keeper
     df_summary["strategy"] = strategies
     df_summary["strategy_label"] = strategy_labels
     df_summary = _attach_season_state(df_summary, league, roster_settings_by_id)
@@ -1091,6 +1107,140 @@ def _rank_strength(
     return pd.Series(0.5, index=df.index, dtype="float64")
 
 
+# One-season (redraft) wording for the archetypes a one-season league can land in. No picks, youth, title windows or
+# future flexibility: this season's lineup, depth, bye weeks and injuries only. Dynasty and keeper keep the profiles below.
+_ONE_SEASON_PROFILES: dict[str, dict] = {
+    "Juggernaut": {
+        "explanation": "This roster has the cleanest mix of weekly lineup punch and depth in the league.",
+        "strengths": [
+            "Top-tier starter strength drives weekly ceilings.",
+            "Depth is strong enough to absorb normal injuries.",
+            "The lineup is already good enough to win the league without a big move.",
+        ],
+        "risks": [
+            "A top-heavy roster can still feel thin if several starters go down.",
+            "Other managers will ask a lot for your best players.",
+        ],
+        "recommendations": [
+            "Protect starter depth before making luxury upgrades.",
+            "Only trade for difference-making weekly starters.",
+        ],
+    },
+    "Win-Now": {
+        "explanation": "This team is built to score as many points as it can this season.",
+        "strengths": [
+            "The starting lineup is strong enough to justify weekly upgrades.",
+            "Current power is ahead of the rest of the roster.",
+        ],
+        "risks": [
+            "Depth losses hit harder if a few starters get hurt.",
+            "A thin bench leaves little cover for bye weeks.",
+        ],
+        "recommendations": [
+            "Spend on weekly starter upgrades, not bench pieces.",
+            "Plan bye-week cover before the trade deadline.",
+        ],
+    },
+    "Balanced Contender": {
+        "explanation": "This contender has solid starters and enough depth to buy, hold or adjust.",
+        "strengths": [
+            "Starters, bench depth and health are reasonably aligned.",
+            "The roster can handle a bye week or an injury without a scramble.",
+        ],
+        "risks": [
+            "Without one elite edge, the team can drift into the playoff middle.",
+            "Depth that never becomes a starter upgrade does not win weeks.",
+        ],
+        "recommendations": [
+            "Turn surplus depth into one cleaner weekly advantage.",
+            "Check your playoff-week byes and matchups now.",
+        ],
+    },
+    "Retool Candidate": {
+        "explanation": "This team sits in the middle and needs a clearer plan for the rest of the season.",
+        "strengths": [
+            "There is enough roster value to move in either direction.",
+            "The team can still make the playoffs with a few good moves.",
+        ],
+        "risks": [
+            "Standing still can leave the team stuck in the middle.",
+            "Short-term patches can hide a bigger weak spot.",
+        ],
+        "recommendations": [
+            "Decide whether to buy starter points now or sell depth for a starter.",
+            "Use your weakest position room to guide your next trade.",
+        ],
+    },
+    "Asset Consolidator": {
+        "explanation": "This roster has more depth than starting-lineup edge, so it can trade depth for a better starter.",
+        "strengths": [
+            "The bench is stronger than the weekly lineup edge.",
+            "Depth creates several trade paths.",
+        ],
+        "risks": [
+            "Too much value is sitting on the bench instead of in the lineup.",
+            "Holding every extra piece leaves the lineup short on Sundays.",
+        ],
+        "recommendations": [
+            "Package depth into one better starter.",
+            "Trade from surplus instead of chipping away at core positions.",
+        ],
+    },
+    "One Move Away": {
+        "explanation": "The starting core is close enough that one targeted move could change the season.",
+        "strengths": [
+            "The top of the roster already looks competitive.",
+            "A focused trade can move this team from the middle into the race.",
+        ],
+        "risks": [
+            "Thin depth or one weak room can still cap weekly points.",
+            "Overpaying for the wrong upgrade can leave the roster stuck.",
+        ],
+        "recommendations": [
+            "Target the clearest lineup weakness instead of buying general depth.",
+            "Use two-for-one offers where the outgoing value is mostly bench.",
+        ],
+    },
+    "Productive Struggle": {
+        "explanation": "This team is behind in the race but still has enough lineup punch to win weeks.",
+        "strengths": [
+            "There is enough current value to make a useful trade.",
+            "The lineup can still win matchups while you decide.",
+        ],
+        "risks": [
+            "A few wins can make the team look closer to the race than it is.",
+            "Holding productive veterans too long can waste their trade value.",
+        ],
+        "recommendations": [
+            "Check your playoff odds before you buy or sell.",
+            "Move players who will not help you win this season for ones who will.",
+        ],
+    },
+    "Full Rebuild": {
+        "explanation": "This roster is well off the pace this season, so lineup fixes cost more than they return.",
+        "strengths": [
+            "Few of your starters are hard to replace from the waiver wire.",
+            "There is little reason to spend value on marginal lineup help.",
+        ],
+        "risks": [
+            "Weak current power makes it hard to catch the playoff line.",
+            "Waiting too long leaves less time to climb back into the race.",
+        ],
+        "recommendations": [
+            "Check your playoff odds before making a move.",
+            "Use waivers for starters and keep your trades value-neutral.",
+        ],
+    },
+}
+# A franchise-building archetype has no meaning in a one-season league: the closest season-only label stands in for it.
+_ONE_SEASON_ARCHETYPE = {
+    "Aging Contender": "Win-Now",
+    "Young Competitive Team": "Balanced Contender",
+    "Pick Hoarder": "Productive Struggle",
+    "Youth Movement": "Productive Struggle",
+}
+
+
 def _archetype_cutoffs(league_size: int) -> dict:
     league_size = max(int(league_size or 0), 1)
     top_cut = max(2, int(round(league_size * 0.33)))
@@ -1104,7 +1254,7 @@ def _archetype_cutoffs(league_size: int) -> dict:
     }
 
 
-def _archetype_profile(archetype: str, row: pd.Series, cutoffs: dict) -> dict:
+def _archetype_profile(archetype: str, row: pd.Series, cutoffs: dict, one_season: bool = False) -> dict:
     power_rank = _safe_int(row.get("power_rank"), 99)
     franchise_rank = _safe_int(row.get("franchise_rank"), 99)
     draft_rank = _safe_int(row.get("draft_capital_rank"), 99)
@@ -1299,6 +1449,8 @@ def _archetype_profile(archetype: str, row: pd.Series, cutoffs: dict) -> dict:
             ],
         },
     }
+    if one_season:
+        profiles = {**profiles, **_ONE_SEASON_PROFILES}
     profile = profiles.get(archetype, profiles["Retool Candidate"]).copy()
     profile["strengths"] = list(profile.get("strengths", []))
     profile["risks"] = list(profile.get("risks", []))
@@ -1307,13 +1459,15 @@ def _archetype_profile(archetype: str, row: pd.Series, cutoffs: dict) -> dict:
     if injury_burden >= 4 or injured_starters >= 2:
         profile["risks"].insert(0, f"{health_flag} is dragging more weekly value than this archetype usually wants.")
         profile["recommendations"].append("Add healthy cover before consolidating more depth away.")
+    if one_season:  # the draft-capital and franchise-value notes below do not apply
+        draft_rank, franchise_rank = 0, 99
     if draft_rank <= cutoffs["top"] and archetype in {"Juggernaut", "Balanced Contender", "Young Competitive Team", "Pick Hoarder"}:
         profile["strengths"].append("Above-average draft capital gives the roster more optionality than the label alone suggests.")
     if impact_tier_starters >= 4 and archetype in {"Juggernaut", "Balanced Contender", "Win-Now"}:
         profile["strengths"].append("Multiple impact-tier starters give the lineup more true weekly difference-makers.")
     if elite_tier_count <= 1 and archetype in {"One Move Away", "Productive Struggle", "Retool Candidate"}:
         profile["risks"].append("The roster may be short on true top-tier players even if the broader value base is workable.")
-    if draft_rank >= cutoffs["old"] and archetype in {"Win-Now", "Aging Contender", "One Move Away"}:
+    if draft_rank >= cutoffs["old"] and archetype in {"Win-Now", "Aging Contender", "One Move Away"} and not one_season:
         profile["risks"].append("Draft flexibility is light, so the margin for a failed buy is smaller.")
     if bench_rank >= cutoffs["bottom"] and archetype in {"Juggernaut", "Win-Now", "Aging Contender", "Balanced Contender", "One Move Away"}:
         profile["risks"].append("Bench depth is weaker than the current-team label implies.")
@@ -1328,7 +1482,7 @@ def _archetype_profile(archetype: str, row: pd.Series, cutoffs: dict) -> dict:
     return profile
 
 
-def _assign_team_archetype(row: pd.Series, league_size: int) -> dict:
+def _assign_team_archetype(row: pd.Series, league_size: int, one_season: bool = False) -> dict:
     cutoffs = _archetype_cutoffs(league_size)
     strategy = normalize_team_strategy(row.get("strategy") or row.get("mode"))
     power_rank = _safe_int(row.get("power_rank"), 99)
@@ -1385,7 +1539,9 @@ def _assign_team_archetype(row: pd.Series, league_size: int) -> dict:
         else:
             archetype = "Full Rebuild"
 
-    profile = _archetype_profile(archetype, row, cutoffs)
+    if one_season:
+        archetype = _ONE_SEASON_ARCHETYPE.get(archetype, archetype)
+    profile = _archetype_profile(archetype, row, cutoffs, one_season)
     return {
         "archetype": archetype,
         "archetype_label": archetype,
@@ -1406,6 +1562,9 @@ def refine_team_directions(df_summary: pd.DataFrame) -> pd.DataFrame:
         return df_summary
 
     refined = df_summary.copy()
+    # A redraft league's summary frame carries ``one_season`` (build_league_summary): age, pick and youth strength are neutral,
+    # so the classification reads only this season's roster, record and health.
+    one_season = "one_season" in refined.columns and bool(refined["one_season"].astype("boolean").fillna(False).any())
 
     total_strength = _rank_strength(refined, "rank", "total_score", raw_ascending=False)
     roster_strength = _rank_strength(refined, "current_roster_rank", "current_roster_score", raw_ascending=False)
@@ -1429,6 +1588,10 @@ def refine_team_directions(df_summary: pd.DataFrame) -> pd.DataFrame:
         + bench_strength * 0.18
         + roster_strength * 0.12
     )
+    if one_season:
+        youth_strength = youth_strength * 0.0 + 0.5
+        draft_strength = draft_strength * 0.0 + 0.5
+        future_strength = future_strength * 0.0 + 0.5
     fragility = (((1.0 - balance_strength) * 0.6) + ((1.0 - bench_strength) * 0.4)).clip(0.0, 1.0)
 
     order = ["tank", "rebuild", "retool", "fringe_contender", "contender"]
@@ -1466,6 +1629,8 @@ def refine_team_directions(df_summary: pd.DataFrame) -> pd.DataFrame:
             target = "fringe_contender"
             if weight < 0.5 and future < 0.36 and bench < 0.30 and (health < 0.25 or fragility_score > 0.72):
                 target = "retool"
+        elif current <= 0.26 and one_season:
+            target = "rebuild"  # there is no tank without a draft to tank for
         elif current <= 0.26:
             target = "rebuild" if (future >= 0.54 or draft >= 0.60 or youth >= 0.60) else "tank"
         elif current <= 0.42:
@@ -1515,6 +1680,7 @@ def refine_team_directions(df_summary: pd.DataFrame) -> pd.DataFrame:
             league_size=len(refined),
             future=float_or_default_any(row.get("_future_strength"), 0.5),
             weight=weight,
+            one_season=one_season,
         )
 
     refined["_total_strength"] = total_strength
@@ -1534,7 +1700,7 @@ def refine_team_directions(df_summary: pd.DataFrame) -> pd.DataFrame:
     refined["strategy_label"] = refined["strategy"].map(team_strategy_label)
     refined["mode"] = refined["strategy"].map(team_strategy_mode)
     league_size = len(refined)
-    archetype_profiles = refined.apply(lambda row: _assign_team_archetype(row, league_size), axis=1)
+    archetype_profiles = refined.apply(lambda row: _assign_team_archetype(row, league_size, one_season), axis=1)
     refined["archetype"] = archetype_profiles.apply(lambda item: item.get("archetype"))
     refined["archetype_label"] = archetype_profiles.apply(lambda item: item.get("archetype_label"))
     refined["archetype_explanation"] = archetype_profiles.apply(lambda item: item.get("archetype_explanation"))

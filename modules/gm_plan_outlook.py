@@ -283,6 +283,7 @@ def roles_item(
     lookup: Mapping[str, Mapping[str, Any]],
     usage_flags: Mapping[str, Mapping[str, Any]] | None,
     side: str,
+    one_season: bool = False,
 ) -> dict[str, Any] | None:
     """Handshake item 10: rising / shrinking roles on my roster (``usage_trends`` flags).
 
@@ -311,13 +312,15 @@ def roles_item(
     if down:
         bits.append(f"{len(shrinking)} shrinking")
         why.append(f"Role shrinking: {names(down)}. Snaps and looks are down over the last 4 games")
-    if down and side == "rebuild":
+    if down and side == "rebuild" and one_season:
+        why.append("A fading role costs you points each week, so a reason to replace him now")
+    elif down and side == "rebuild":
         why.append("On a rebuild, a fading role is a reason to sell before the value follows")
     elif down and side == "contend":
         why.append("Contending, a fading starter role is worth a backup plan or an upgrade")
     elif down:
         why.append("A fading role usually shows up in value later, so weigh selling or replacing him")
-    elif up and side == "rebuild":
+    elif up and side == "rebuild" and not one_season:
         why.append("A rising role raises a young player's value, a reason to hold")
     elif up:
         why.append("A rising role is production you can lean on, a reason to hold")
@@ -326,7 +329,7 @@ def roles_item(
     return item("roles", "Roles", " · ".join(bits), why, [*down, *up][:MAX_PLAYERS_PER_ITEM], "muted" if down and not up else "success")
 
 
-def waivers_item(adds: Sequence[Mapping[str, Any]], me: Mapping[str, Any], side: str) -> dict[str, Any] | None:
+def waivers_item(adds: Sequence[Mapping[str, Any]], me: Mapping[str, Any], side: str, one_season: bool = False) -> dict[str, Any] | None:
     if not adds:
         return None
     top = adds[0]
@@ -341,7 +344,7 @@ def waivers_item(adds: Sequence[Mapping[str, Any]], me: Mapping[str, Any], side:
     try:
         years = int(float(top.get("age")))
         phase = age_profile.phase(pos, years)
-        if phase:
+        if phase and not one_season:  # a career-stage line says nothing about this season's points
             why.append(f"Age {years}: {phase} for {pos}")
     except (TypeError, ValueError):
         pass
@@ -373,6 +376,7 @@ def call_items(
     side: str,
     idea_partners: Iterable[str] = (),
     odds_reads: Mapping[str, Mapping[str, Any]] | None = None,
+    one_season: bool = False,
 ) -> list[dict[str, Any]]:
     """The best trade partners to call, each with at least two reasons."""
 
@@ -418,7 +422,7 @@ def call_items(
             reasons.append("their playoff odds make them a buyer")
             score += 1
         firsts = int((team.get("picks") or {}).get("firsts") or 0)
-        if side == "rebuild" and firsts >= 2:
+        if side == "rebuild" and firsts >= 2 and not one_season:
             reasons.append(f"holds {firsts} firsts to pay with")
             score += 1
         tend = team.get("tendency") or {}
@@ -455,8 +459,10 @@ def build_outlook(
     odds_picks_block: Mapping[str, Any] | None = None,
     usage_flags: Mapping[str, Mapping[str, Any]] | None = None,
     my_player_ids: Iterable[Any] = (),
+    one_season: bool = False,
 ) -> list[dict[str, Any]]:
-    """The Team Outlook items, or [] when the profile is missing."""
+    """The Team Outlook items, or [] when the profile is missing. ``one_season`` (a redraft league) leaves out the age and
+    draft-capital items and the career-stage / youth lines; False keeps every item exactly as before."""
 
     teams = (profile or {}).get("teams") or {}
     me_id = str(my_roster_id)
@@ -467,9 +473,9 @@ def build_outlook(
     items = [
         built
         for built in (
-            age_item(me, teams, players_by_id, side, source),
+            None if one_season else age_item(me, teams, players_by_id, side, source),
             needs_item(me_id, me, teams, players_by_id),
-            picks_item(me_id, me, teams, side, odds_picks_block, (odds_reads or {}).get(me_id)),
+            None if one_season else picks_item(me_id, me, teams, side, odds_picks_block, (odds_reads or {}).get(me_id)),
             lean_item(me_id, me, odds_reads or {}, declared_stance) if odds_reads else None,
         )
         if built
@@ -478,13 +484,13 @@ def build_outlook(
         items.extend(
             b
             for b in (
-                roles_item(my_player_ids, players_by_id, usage_flags, side),
-                waivers_item(waiver_adds, me, side),
+                roles_item(my_player_ids, players_by_id, usage_flags, side, one_season),
+                waivers_item(waiver_adds, me, side, one_season),
                 byes_item(bye_tile),
             )
             if b
         )
-    items.extend(call_items(me_id, teams, players_by_id, side, idea_partners, odds_reads))
+    items.extend(call_items(me_id, teams, players_by_id, side, idea_partners, odds_reads, one_season))
     return items
 
 

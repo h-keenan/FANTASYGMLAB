@@ -133,7 +133,7 @@ def test_the_rule_is_fixed_at_the_draft_and_shown_in_the_league():
 def test_a_league_that_never_chose_keeps_exactly_the_rules_state_and_answers_it_always_had():
     env, code, lid = league()
     row = env.store.get(lid)
-    assert "waiver" not in (row["rules"] or {}) and row["settings"].keys() == {"scoring", "te_premium", "superflex", "wr_slots", "flex_type", "include_k", "include_def",
+    assert "waiver" not in (row["rules"] or {}) and row["settings"].keys() == {"oneseason_v", "scoring", "te_premium", "superflex", "wr_slots", "flex_type", "include_k", "include_def",
                                                                               "tiebreaker", "bench", "difficulty"}
     snap = snap_of(env, lid)
     assert snap.settings.waiver_mode == "worst" and "waiver_mode" not in snap.settings.to_dict() and "waiver_budget" not in snap.settings.to_dict()

@@ -136,8 +136,16 @@ def score_asset_value(asset) -> int:
         return 0
 
 
-def strategy_trade_result_note(strategy: str) -> str:
+def strategy_trade_result_note(strategy: str, one_season: bool = False) -> str:
     strategy_key = normalize_team_strategy(strategy)
+    if one_season:  # no next season: say what the lens weighs this season
+        if strategy_key == "contender":
+            return "Contender lens: prioritizes current points, elite starters, and useful consolidation."
+        if strategy_key == "fringe_contender":
+            return "Fringe contender lens: favors lineup upgrades that help in the race this season."
+        if strategy_key in {"rebuild", "tank"}:
+            return "Rebuild lens: this season's race looks out of reach, so lineup cost matters less and value gaps matter more."
+        return "Retool lens: balances this week's lineup against the rest of the season."
     if strategy_key == "contender":
         return "Contender lens: prioritizes current points, elite starters, and useful consolidation while discounting future picks slightly."
     if strategy_key == "fringe_contender":
@@ -714,6 +722,7 @@ def evaluate_trade_analyzer_fit(
             lineup_model = None
             model_status.add(engine_status, "lineup_model_failed")
     team_posture = dict(posture) if posture else trade_posture.posture_from_strategy(strategy_key)
+    one_season = bool(team_posture.get("one_season"))  # a redraft league: no next season, so no age, pick or future-value fit terms
     posture_assessment = trade_posture.assess(team_posture, lineup_model) if lineup_model is not None else None
     if lineup_model is not None:
         injury_value_adjustment = 0
@@ -872,7 +881,7 @@ def evaluate_trade_analyzer_fit(
         need_component = min(2, need_component + 1)
 
     age_component = 0
-    if age_delta is not None:
+    if age_delta is not None and not one_season:
         if strategy_key in {"rebuild", "tank"}:
             if age_delta <= age_profile.FIT_REBUILD_YOUNGER_STRONG_DELTA:
                 age_component = 2
@@ -894,7 +903,7 @@ def evaluate_trade_analyzer_fit(
                 age_component = -1
 
     draft_component = 0
-    if send_pick_count or receive_pick_count:
+    if (send_pick_count or receive_pick_count) and not one_season:
         pick_delta = receive_pick_value - send_pick_value
         if strategy_key in {"rebuild", "tank"}:
             if pick_delta > 0:
@@ -921,6 +930,9 @@ def evaluate_trade_analyzer_fit(
         if depth_losses or exposed_needs:
             strategy_component -= 2
         if receive_pick_count > send_pick_count and lineup_delta <= 0:
+            strategy_component -= 1
+    elif strategy_key in {"rebuild", "tank"} and one_season:
+        if lineup_delta <= -500:
             strategy_component -= 1
     elif strategy_key in {"rebuild", "tank"}:
         if receive_pick_value > send_pick_value:
@@ -1008,7 +1020,9 @@ def evaluate_trade_analyzer_fit(
         strategy_parts.append("Contender-friendly" if strategy_component >= 1 else "Mixed contender fit" if strategy_component >= 0 else "Poor contender fit")
         if filled_needs:
             strategy_parts.append(f"fills {' / '.join(filled_needs[:2])} need")
-        if send_pick_value > 0 and lineup_delta >= 120:
+        if one_season:
+            pass
+        elif send_pick_value > 0 and lineup_delta >= 120:
             strategy_parts.append("uses future capital to improve now")
         elif receive_pick_value > send_pick_value:
             strategy_parts.append("keeps more future flexibility")
@@ -1018,19 +1032,23 @@ def evaluate_trade_analyzer_fit(
             strategy_parts.append("takes on injured production")
     elif strategy_key in {"rebuild", "tank"}:
         strategy_parts.append("Rebuild-friendly" if strategy_component >= 1 else "Mixed rebuild fit" if strategy_component >= 0 else "Poor rebuild fit")
-        if receive_pick_value > send_pick_value:
+        if one_season:
+            pass
+        elif receive_pick_value > send_pick_value:
             strategy_parts.append("adds future draft capital")
-        if age_delta is not None and age_delta < 0:
+        if one_season:
+            pass
+        elif age_delta is not None and age_delta < 0:
             strategy_parts.append("gets the roster younger")
         elif age_delta is not None and age_delta > age_profile.FIT_NOTE_OLDER_DELTA:
             strategy_parts.append("pushes the roster older")
-        if incoming_major_injuries and receive_pick_value > send_pick_value:
+        if incoming_major_injuries and receive_pick_value > send_pick_value and not one_season:
             strategy_parts.append("can absorb a longer injury timeline")
     else:
         strategy_parts.append("Retool-friendly" if strategy_component >= 1 else "Mixed retool fit" if strategy_component >= 0 else "Poor retool fit")
         if filled_needs:
             strategy_parts.append(f"addresses {' / '.join(filled_needs[:2])}")
-        if age_delta is not None and age_delta < 0:
+        if age_delta is not None and age_delta < 0 and not one_season:
             strategy_parts.append("keeps the future outlook healthier")
         if injury_reinforcements:
             strategy_parts.append("stabilizes injury depth")
@@ -1043,7 +1061,7 @@ def evaluate_trade_analyzer_fit(
     if strategy_summary and not strategy_summary.endswith("."):
         strategy_summary += "."
     if not strategy_summary:
-        strategy_summary = strategy_trade_result_note(strategy)
+        strategy_summary = strategy_trade_result_note(strategy, one_season)
 
     positives = []
     negatives = []
@@ -1059,9 +1077,9 @@ def evaluate_trade_analyzer_fit(
         positives.append("improves the starting lineup")
     if filled_needs:
         positives.append(f"helps at {' / '.join(filled_needs[:2])}")
-    if receive_pick_value > send_pick_value:
+    if receive_pick_value > send_pick_value and not one_season:
         positives.append("adds future capital")
-    if age_delta is not None and age_delta < 0:
+    if age_delta is not None and age_delta < 0 and not one_season:
         positives.append("gets a bit younger")
     if injury_reinforcements or post_injured_starters < current_injured_starters:
         positives.append("improves injury cover")
@@ -1082,9 +1100,9 @@ def evaluate_trade_analyzer_fit(
         negatives.append(f"gives up players from a weak {' / '.join(exposed_needs[:2])} room")
     if depth_losses:
         negatives.append(f"thins {' / '.join(depth_losses[:2])} depth")
-    if send_pick_value > receive_pick_value:
+    if send_pick_value > receive_pick_value and not one_season:
         negatives.append("spends future draft capital")
-    if age_delta is not None and age_delta > age_profile.FIT_NEGATIVE_OLDER_DELTA:
+    if age_delta is not None and age_delta > age_profile.FIT_NEGATIVE_OLDER_DELTA and not one_season:
         negatives.append("ages the roster up")
     if incoming_major_injuries or incoming_moderate_injuries:
         negatives.append("brings back injured production")

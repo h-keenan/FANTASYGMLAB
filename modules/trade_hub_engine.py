@@ -31,6 +31,7 @@ from typing import Any, Mapping
 import pandas as pd
 
 from modules import keepers as keepers_module
+from modules import league_format_context
 from modules import league_prewarm
 from modules import league_rankings
 from modules import league_value_settings
@@ -1128,6 +1129,7 @@ def roster_posture(
         power_rank=power_rank,
         league_size=league_size,
         record=roster.get("settings"),
+        one_season=league_format_context.one_season_for_league_id(league_id),
     )
     if degraded_reason and posture.get("source") == "client":
         posture["degraded_reason"] = degraded_reason

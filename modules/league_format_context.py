@@ -52,6 +52,30 @@ def lead_with_franchise_construction(settings: Mapping[str, Any] | None) -> bool
     return competition_format(settings) in {KEEPER, DYNASTY}
 
 
+def one_season_for_settings(settings: Mapping[str, Any] | None) -> bool:
+    """True for a redraft league: nothing carries to next season, so advice talks about this season only.
+    The single inverse of ``lead_with_franchise_construction``; keeper and dynasty (and anything undetectable) are False."""
+
+    return not lead_with_franchise_construction(settings)
+
+
+def one_season_for_league_id(league_id: Any) -> bool:
+    """``one_season_for_settings`` for a league id the caller has no settings for. Reads the same cached league payload
+    every surface reads and fails to False (today's advice) on any lookup error or an unknown league."""
+
+    try:
+        from modules import league_value_settings, manual_leagues, sleeper
+
+        if manual_leagues.is_league_key(league_id):
+            return False  # a typed-in team has no stored league payload to read
+        league = sleeper.get_league(str(league_id or ""))
+        if not isinstance(league, dict) or not league:
+            return False
+        return one_season_for_settings(league_value_settings.detect_league_value_settings_from_payload(league))
+    except Exception:
+        return False
+
+
 def is_superflex(settings: Mapping[str, Any] | None) -> bool:
     """True for 2QB/Superflex leagues — single source of truth for the
     `QB` position-group context chip (My Team's Position Groups tile and

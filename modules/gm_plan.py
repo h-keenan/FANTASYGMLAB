@@ -193,6 +193,16 @@ STANCE_PLAN_CLAUSES: dict[str, str] = {
         "Your declared balanced stance means this plan weighs both immediate value and future flexibility."
     ),
 }
+# One-season leagues (redraft): no youth, picks or future flexibility to trade toward, so the same stances talk about this season only.
+ONE_SEASON_STANCE_PLAN_CLAUSES: dict[str, str] = {
+    team_stance_module.STANCE_REBUILDING: (
+        "Your declared rebuild means this plan leans toward selling players who will not help you this season."
+    ),
+    team_stance_module.STANCE_COMPETING: STANCE_PLAN_CLAUSES[team_stance_module.STANCE_COMPETING],
+    team_stance_module.STANCE_BALANCED: (
+        "Your declared balanced stance means this plan weighs this week's lineup and the rest of the season."
+    ),
+}
 NO_STANCE_PLAN_CLAUSE = (
     "Declare a Team Situation stance (Rebuilding, Competing, or Balanced) to sharpen this plan."
 )
@@ -201,6 +211,11 @@ TRADE_STANCE_EMPHASIS: dict[str, str] = {
     team_stance_module.STANCE_REBUILDING: "Prioritize offers that add youth and future draft capital.",
     team_stance_module.STANCE_COMPETING: "Prioritize offers that upgrade immediate starting production.",
     team_stance_module.STANCE_BALANCED: "Weigh offers on both immediate impact and future flexibility.",
+}
+ONE_SEASON_TRADE_STANCE_EMPHASIS: dict[str, str] = {
+    team_stance_module.STANCE_REBUILDING: "Prioritize offers that sell players who will not help you this season.",
+    team_stance_module.STANCE_COMPETING: TRADE_STANCE_EMPHASIS[team_stance_module.STANCE_COMPETING],
+    team_stance_module.STANCE_BALANCED: "Weigh offers on both this week's lineup and the rest of the season.",
 }
 NO_TRADE_STANCE_EMPHASIS = "Declare a Team Situation stance to sharpen how these are framed."
 
@@ -219,6 +234,7 @@ STANDING_NO_SIGNAL_WATCH_FOR = "No power rank data is available for this league 
 
 # Framing line of the Team Outlook area (handshake item 7).
 OUTLOOK_FRAMING = "Your ages, needs, picks and the league's trade partners, read together."
+ONE_SEASON_OUTLOOK_FRAMING = "Your needs, byes and the league's trade partners, read together."
 
 ROSTER_NO_SIGNAL_WATCH_FOR = "No roster construction ranking is available for this league yet."
 
@@ -229,9 +245,9 @@ ROSTER_NO_SIGNAL_WATCH_FOR = "No roster construction ranking is available for th
 INJURY_EXPOSURE_LABEL = "Injury Exposure"
 
 
-def _headline(stance: str, phase: str) -> str:
+def _headline(stance: str, phase: str, one_season: bool = False) -> str:
     phase_text = PHASE_HEADLINES.get(phase, PHASE_HEADLINES[PHASE_OFFSEASON_ADJACENT])
-    stance_text = STANCE_PLAN_CLAUSES.get(stance, NO_STANCE_PLAN_CLAUSE)
+    stance_text = (ONE_SEASON_STANCE_PLAN_CLAUSES if one_season else STANCE_PLAN_CLAUSES).get(stance, NO_STANCE_PLAN_CLAUSE)
     return f"{phase_text} {stance_text}"
 
 
@@ -313,6 +329,7 @@ def _standing_focus_area(
     total_teams: int | None,
     record: Mapping[str, Any] | None,
     playoff_odds: Mapping[str, Any] | None = None,
+    one_season: bool = False,
 ) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
 
@@ -321,7 +338,7 @@ def _standing_focus_area(
         power_fact["source"] = "modules.league_rankings.build_league_rankings_frame"
         items.append(power_fact)
 
-    capital_fact = _rank_fact(
+    capital_fact = None if one_season else _rank_fact(
         rankings_row, "draft_capital_rank", "draft_capital_rank_tied", total_teams, "Draft Capital Rank"
     )
     if capital_fact:
@@ -361,12 +378,14 @@ def _trade_focus_area(
     trade_ideas: Sequence[Mapping[str, Any]],
     max_ideas: int,
     trade_deadline_passed: bool = False,
+    one_season: bool = False,
 ) -> dict[str, Any]:
+    emphasis = TRADE_STANCE_EMPHASIS if not one_season else ONE_SEASON_TRADE_STANCE_EMPHASIS
     if trade_deadline_passed:
         return {
             "key": FOCUS_TRADE,
             "title": "Trade Opportunities",
-            "framing": TRADE_STANCE_EMPHASIS.get(stance, NO_TRADE_STANCE_EMPHASIS),
+            "framing": emphasis.get(stance, NO_TRADE_STANCE_EMPHASIS),
             "status": STATUS_NO_SIGNAL,
             "items": [],
             "watch_for": TRADE_DEADLINE_PASSED_WATCH_FOR,
@@ -433,7 +452,7 @@ def _trade_focus_area(
     return {
         "key": FOCUS_TRADE,
         "title": "Trade Opportunities",
-        "framing": TRADE_STANCE_EMPHASIS.get(stance, NO_TRADE_STANCE_EMPHASIS),
+        "framing": emphasis.get(stance, NO_TRADE_STANCE_EMPHASIS),
         "status": status,
         "items": items,
         "watch_for": "" if items else TRADE_NO_SIGNAL_WATCH_FOR,
@@ -528,10 +547,13 @@ def _roster_focus_area(
     rankings_row: Mapping[str, Any] | None,
     total_teams: int | None,
     injury_context: Mapping[str, Any] | None = None,
+    one_season: bool = False,
 ) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
     if rankings_row and total_teams:
         for rank_key, tie_key, label in ROSTER_RANK_FIELDS:
+            if one_season and rank_key == "age_rank":
+                continue  # roster age is a franchise-building number, not a weekly one
             fact = _rank_fact(rankings_row, rank_key, tie_key, total_teams, label)
             if not fact:
                 continue
@@ -569,6 +591,7 @@ def build_gm_plan(
     injury_context: Mapping[str, Any] | None = None,
     trade_deadline_passed: bool = False,
     outlook_items: Sequence[Mapping[str, Any]] | None = None,
+    one_season: bool = False,
 ) -> dict[str, Any]:
     """Assemble a GM Plan from already-computed signals.
 
@@ -594,24 +617,27 @@ def build_gm_plan(
     `outlook_items` (modules.gm_plan_outlook.build_outlook, handshake item 7)
     add a "Team Outlook" focus area read from the shared team profile; None or
     empty (or the kill switch off) leaves the plan exactly as before.
+    `one_season` (the league is redraft: ``not league_format_context.lead_with_franchise_construction``)
+    drops the youth / draft-capital / roster-age framing; False leaves every line exactly as before.
     """
 
     stance = team_stance_module.normalize_stance(team_stance)
     phase = season_phase if season_phase in SEASON_PHASES else PHASE_OFFSEASON_ADJACENT
 
     focus_areas = [
-        _standing_focus_area(rankings_row, total_teams, record, playoff_odds),
+        _standing_focus_area(rankings_row, total_teams, record, playoff_odds, one_season=one_season),
         _trade_focus_area(
-            stance, trade_ideas or [], max_trade_ideas, trade_deadline_passed=trade_deadline_passed
+            stance, trade_ideas or [], max_trade_ideas, trade_deadline_passed=trade_deadline_passed,
+            one_season=one_season,
         ),
-        _roster_focus_area(rankings_row, total_teams, injury_context),
+        _roster_focus_area(rankings_row, total_teams, injury_context, one_season=one_season),
     ]
     if outlook_items and gm_plan_outlook.enabled():
         focus_areas.append(
             {
                 "key": gm_plan_outlook.FOCUS_OUTLOOK,
                 "title": gm_plan_outlook.OUTLOOK_TITLE,
-                "framing": OUTLOOK_FRAMING,
+                "framing": ONE_SEASON_OUTLOOK_FRAMING if one_season else OUTLOOK_FRAMING,
                 "status": STATUS_SIGNAL_FOUND,
                 "items": [dict(item) for item in outlook_items],
                 "watch_for": "",
@@ -623,6 +649,6 @@ def build_gm_plan(
         "season_phase_label": phase_label(phase),
         "team_stance": stance,
         "team_stance_label": team_stance_module.STANCE_LABELS.get(stance, ""),
-        "headline": _headline(stance, phase),
+        "headline": _headline(stance, phase, one_season),
         "focus_areas": focus_areas,
     }
