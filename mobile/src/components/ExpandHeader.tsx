@@ -39,13 +39,13 @@ export function IconTile({ icon, tone = 'accent', size = 32, children }: { icon?
   );
 }
 
-/** The one value chip on the right of a row ("TE -13.7", "42%", "3/9"). */
-export function ValueChip({ children, tone }: { children: ReactNode; tone?: CompactTone }) {
+/** The one value chip on the right of a row ("TE -13.7", "42%", "3/9"). `wrap` is for words (a rule's value): the chip shares the line and the text wraps instead of being cut off. */
+export function ValueChip({ children, tone, wrap = false }: { children: ReactNode; tone?: CompactTone; wrap?: boolean }) {
   const { colors } = useThemeMode();
   const color = tone ? expandToneColor(tone, colors) : colors.textPrimary;
   return (
-    <View testID="expand-value" style={{ flexShrink: 0, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radii.pill, backgroundColor: colors.glassInset }}>
-      {typeof children === 'string' || typeof children === 'number' ? <AppText style={{ fontSize: FS.bodySm, fontWeight: '700', color }} numberOfLines={1}>{children}</AppText> : children}
+    <View testID="expand-value" style={wrap ? { flexShrink: 1, maxWidth: '55%', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radii.md, backgroundColor: colors.glassInset } : { flexShrink: 0, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radii.pill, backgroundColor: colors.glassInset }}>
+      {typeof children === 'string' || typeof children === 'number' ? <AppText style={{ fontSize: FS.bodySm, fontWeight: '700', color, textAlign: wrap ? 'right' : 'left' }} numberOfLines={wrap ? undefined : 1}>{children}</AppText> : children}
     </View>
   );
 }

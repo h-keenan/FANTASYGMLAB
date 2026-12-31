@@ -11,6 +11,7 @@ import { LeaguePlayerPhoto } from './SimLeagueViews';
 import { useFriendStyles } from './SimFriendSettings';
 import { SkeletonCard } from './Skeleton';
 import Surface from './GlassCard';
+import { InfoCard } from './SimSetupParts';
 import { api } from '../lib/api';
 import { createQueueSaver, type QueueSaveStatus, type QueueSaver } from '../lib/draftQueueSaver';
 import {
@@ -142,20 +143,14 @@ export function FriendDraftList({ code, scoring, locked, live = false }: { code:
     dispatch({ type: 'add', id: p.id });
   };
 
-  const header = (
-    <View style={styles.between}>
-      <AppText style={styles.cardTitle} accessibilityRole="header">{FRIEND_DRAFT_LIST_TITLE}</AppText>
-      {open && state === 'ready' ? <AppText style={styles.caption} accessibilityLiveRegion="polite">{status === 'saving' ? FRIEND_DRAFT_SAVING : status === 'failed' ? 'Not saved' : FRIEND_DRAFT_SAVED}</AppText> : null}
-    </View>
-  );
+  const saveStatus = open && state === 'ready' ? <AppText style={styles.label} accessibilityLiveRegion="polite">{status === 'saving' ? FRIEND_DRAFT_SAVING : status === 'failed' ? 'Not saved' : FRIEND_DRAFT_SAVED}</AppText> : null;
 
   if (locked) {
-    return <Surface><View style={styles.stack}>{header}<AppText style={styles.body}>{FRIEND_DRAFT_LOCKED}</AppText></View></Surface>;
+    return <InfoCard glyph="checklist" title={FRIEND_DRAFT_LIST_TITLE} action={saveStatus}><AppText style={styles.body}>{FRIEND_DRAFT_LOCKED}</AppText></InfoCard>;
   }
   return (
-    <Surface>
-      <View style={styles.stack} testID="friend-draft-list">
-        {header}
+    <InfoCard glyph="checklist" title={FRIEND_DRAFT_LIST_TITLE} action={saveStatus} testID="friend-draft-list">
+      <View style={styles.stack}>
         <AppText style={styles.body}>{live ? FRIEND_DRAFT_LIST_NOTE_LIVE : FRIEND_DRAFT_LIST_NOTE}</AppText>
         {!open ? (
           <Button label={FRIEND_DRAFT_LIST_OPEN} variant="secondary" onPress={() => setOpen(true)} />
@@ -216,6 +211,6 @@ export function FriendDraftList({ code, scoring, locked, live = false }: { code:
           </>
         )}
       </View>
-    </Surface>
+    </InfoCard>
   );
 }

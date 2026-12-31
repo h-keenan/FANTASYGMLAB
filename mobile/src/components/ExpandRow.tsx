@@ -22,6 +22,7 @@ export function ExpandRow({
   tone,
   value,
   valueTone,
+  valueWrap = false,
   leading,
   title,
   caption,
@@ -39,6 +40,8 @@ export function ExpandRow({
   /** The ONE value chip before the chevron. */
   value?: ReactNode;
   valueTone?: CompactTone;
+  /** The value is words ("Worst record first"): it wraps instead of staying on one line. */
+  valueWrap?: boolean;
   leading?: ReactNode;
   title: string;
   /** A short line (string) or a node (Today's add -> drop pair). */
@@ -76,11 +79,11 @@ export function ExpandRow({
               setOpen((v) => !v);
             }} style={styles.toggle} testID={testID ? `${testID}-toggle` : undefined}>
             {line}
-            {value != null && value !== '' ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}
+            {value != null && value !== '' ? <ValueChip tone={valueTone} wrap={valueWrap}>{value}</ValueChip> : null}
             <ExpandChevron open={open} />
           </PressableScale>
         ) : (
-          <View style={styles.toggle}>{line}{value != null && value !== '' ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}</View>
+          <View style={styles.toggle}>{line}{value != null && value !== '' ? <ValueChip tone={valueTone} wrap={valueWrap}>{value}</ValueChip> : null}</View>
         )}
         {action}
       </View>

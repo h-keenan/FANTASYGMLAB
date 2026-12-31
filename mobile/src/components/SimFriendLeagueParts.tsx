@@ -23,7 +23,6 @@ import {
   type FriendLeagueExtras,
 } from '../lib/simFriendLeague';
 import { COMMISSIONER_ENTRY_NOTE, COMMISSIONER_TITLE, commissionerEntryShown, friendPauseBanner } from '../lib/simFriendCommissioner';
-import { ruleLines } from '../lib/simFriendRules';
 import { TRADES_TITLE, tradesEntryBadge, tradesEntryLine, tradesEntryShown, type TradeCounters } from '../lib/simFriendTrades';
 
 /**
@@ -79,7 +78,7 @@ export function FriendLeagueInfo({ friend, onCommissioner }: { friend: FriendLea
           <ListRow title={COMMISSIONER_TITLE} subtitle={COMMISSIONER_ENTRY_NOTE} onPress={onCommissioner} divider={false} testID="commissioner-entry" />
         </Surface>
       ) : null}
-      <FriendSettingsSummary view={friend.settings} rules={ruleLines(friend.rules)} action={host ? <AppText style={styles.caption} testID="friend-host">{host}</AppText> : undefined} />
+      <FriendSettingsSummary view={friend.settings} rules={friend.rules} action={host ? <AppText style={styles.caption} testID="friend-host">{host}</AppText> : undefined} />
       <FriendChanges changes={friend.changes} />
     </>
   );
