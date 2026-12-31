@@ -33,7 +33,8 @@ export type HomeTarget =
   | { type: "game"; id: string }
   | { type: "league"; id: string }
   | { type: "lobby"; code: string }
-  | { type: "trades"; id: string };
+  | { type: "trades"; id: string }
+  | { type: "lineup"; id: string };
 
 export interface HomeTurnItem {
   key: string;
@@ -66,6 +67,8 @@ export interface HomeSources {
   myLobbies: SourceState<SimLobby[]>;
   /** League id to the number of trade offers waiting for you. */
   offers: Record<string, number>;
+  /** League id to the number of your starting slots that are empty, hurt or on a bye (the league home carries it). */
+  gaps: Record<string, number>;
 }
 
 export const EMPTY_SOURCES: HomeSources = {
@@ -76,6 +79,7 @@ export const EMPTY_SOURCES: HomeSources = {
   leagues: { status: "pending" },
   myLobbies: { status: "pending" },
   offers: {},
+  gaps: {},
 };
 
 export interface HomeModel {
@@ -149,6 +153,8 @@ export function homeTurn(games: SimGameLite[], s: HomeSources): HomeTurnItem[] {
     for (const l of s.leagues.data) {
       const n = s.offers[l.id] ?? 0;
       if (l.is_member && n > 0) out.push({ key: `trade:${l.id}`, title: l.name, line: n === 1 ? "1 trade offer for you" : `${n} trade offers for you`, button: "Review", target: { type: "trades", id: l.id } });
+      const gaps = s.gaps[l.id] ?? 0;
+      if (l.is_member && gaps > 0) out.push({ key: `lineup:${l.id}`, title: l.name, line: gaps === 1 ? "1 starting spot needs a player" : `${gaps} starting spots need a player`, button: "Set lineup", target: { type: "lineup", id: l.id } });
     }
   }
   return out.slice(0, HOME_TURN_MAX);
@@ -203,19 +209,19 @@ export function startHomeReads(calls: HomeCalls, onChange: (s: HomeSources) => v
   void readSource(calls.myLeagues, (r) => r.leagues ?? []).then(async (leagues) => {
     put({ leagues });
     if (leagues.status !== "on") return;
-    // Trade offers sit on the league page: ask for the few friend leagues in play, all at once, and only keep a number.
+    // Trade offers and lineup gaps sit on the league home: ask for the few friend leagues in play, all at once, and only keep two numbers.
     const playing = leagues.data.filter((l) => l.is_member && l.kind === "friends" && l.status === "playing").slice(0, 4);
     const counts = await Promise.all(
       playing.map(async (l) => {
         try {
           const home = await calls.leagueHome(l.id);
-          return [l.id, home.ok ? home.trades?.incoming ?? 0 : 0] as const;
+          return [l.id, home.ok ? home.trades?.incoming ?? 0 : 0, home.ok ? home.you?.lineup_gaps ?? 0 : 0] as const;
         } catch {
-          return [l.id, 0] as const;
+          return [l.id, 0, 0] as const;
         }
       }),
     );
-    put({ offers: Object.fromEntries(counts.filter(([, n]) => n > 0)) });
+    put({ offers: Object.fromEntries(counts.filter(([, n]) => n > 0).map(([id, n]) => [id, n])), gaps: Object.fromEntries(counts.filter(([, , g]) => g > 0).map(([id, , g]) => [id, g])) });
   });
   return () => {
     cancelled = true;

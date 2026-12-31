@@ -477,7 +477,7 @@ export function SeasonWrapped(props: { deck: WrappedDeck; itemId: string; onClos
 }
 
 /** A button that loads a deck and opens the story. `load` resolves the /wrapped body's deck (or null: nothing to wrap yet). */
-export function SeasonWrappedLauncher({ label, itemId, load, variant = "secondary" }: { label: string; itemId: string; load: () => Promise<unknown>; variant?: "primary" | "secondary" }) {
+export function SeasonWrappedLauncher({ label, itemId, load, variant = "secondary", fullWidth = false }: { label: string; itemId: string; load: () => Promise<unknown>; variant?: "primary" | "secondary"; fullWidth?: boolean }) {
   const [deck, setDeck] = useState<WrappedDeck | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -497,8 +497,8 @@ export function SeasonWrappedLauncher({ label, itemId, load, variant = "secondar
   const close = useCallback(() => setDeck(null), []);
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <Button variant={variant} onClick={open} loading={busy}>{label}</Button>
+      <div className={fullWidth ? "flex w-full flex-col gap-1" : "flex flex-col gap-1"}>
+        <Button variant={variant} fullWidth={fullWidth} onClick={open} loading={busy}>{label}</Button>
         {note ? <span role="status" className="text-xs" style={{ color: "var(--color-text-muted)" }}>{note}</span> : null}
       </div>
       {deck ? <SeasonWrapped deck={deck} itemId={itemId} onClose={close} /> : null}

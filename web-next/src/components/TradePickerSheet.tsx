@@ -8,6 +8,7 @@ import { Button } from "@/components/Button";
 import { PickRow } from "@/components/PickRow";
 import { PillRow } from "@/components/PillRow";
 import { PlayerIdentity } from "@/components/PlayerRow";
+import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SheetHandle } from "@/components/SheetHandle";
 import { ValueStat } from "@/components/ValueStat";
 import { OverlayBack } from "@/components/OverlayBack";
@@ -69,6 +70,7 @@ export function TradePickerSheet<T = unknown>({
   valueLabel,
   searching = false,
   searchFailed = false,
+  onRetrySearch,
 }: {
   title: string;
   subtitle?: string;
@@ -99,6 +101,8 @@ export function TradePickerSheet<T = unknown>({
   searching?: boolean;
   /** The caller's server search failed: an empty list says so instead of claiming nothing matches. */
   searchFailed?: boolean;
+  /** Reads the failed search again: the empty list then offers Try again. */
+  onRetrySearch?: () => void;
 }) {
   const [state, dispatch] = useReducer(sheetReducer, undefined, () => initialSheetState(initialSelected, firstTab(items, initialSelected), initialFilters));
   const titleId = useId();
@@ -279,7 +283,9 @@ export function TradePickerSheet<T = unknown>({
                 {state.tab === "players" && state.query && searching
                   ? <SkeletonText label="players" lines={2} />
                   : state.tab === "players" && state.query && searchFailed
-                    ? "Couldn't search every player. Check your connection and try again."
+                    ? onRetrySearch
+                      ? <RefreshFailedStrip text="Couldn't search every player." onRetry={onRetrySearch} testId="picker-search-failed" />
+                      : "Couldn't search every player. Try again."
                     : state.query || !filtersEmpty(state.filters)
                       ? `No matching ${state.tab}.`
                       : `No ${state.tab} available.`}

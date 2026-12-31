@@ -8,7 +8,7 @@ import { reviewShareLines, type ReviewSection, type ReviewShareModel } from "@/l
 import { useShareImage } from "@/lib/useShareImage";
 
 /** Share the Season in Review card (rendered in the browser ahead of the tap, see useShareImage). */
-export function SimReviewShareButton({ model, sections, gameId }: { model: ReviewShareModel; sections: readonly ReviewSection[]; gameId: string }) {
+export function SimReviewShareButton({ model, sections, gameId, fullWidth = false }: { model: ReviewShareModel; sections: readonly ReviewSection[]; gameId: string; fullWidth?: boolean }) {
   const text = useMemo(
     () => [`${[model.headline, model.record].filter(Boolean).join(", ")}. Grade ${model.letter}.`, ...reviewShareLines(sections), "Play Fantasy Sim on FantasyDesk."].join("\n"),
     [model, sections],
@@ -26,8 +26,8 @@ export function SimReviewShareButton({ model, sections, gameId }: { model: Revie
     leagueId: gameId,
   });
   return (
-    <div className="flex items-center gap-2">
-      <Button variant="secondary" onClick={share.onClick} disabled={share.busy}>{share.label("Share your season")}</Button>
+    <div className={fullWidth ? "flex w-full flex-col gap-1" : "flex items-center gap-2"}>
+      <Button variant="secondary" fullWidth={fullWidth} onClick={share.onClick} disabled={share.busy}>{share.label("Share your season")}</Button>
       {share.status ? <span role="status" className="text-xs" style={{ color: "var(--color-text-muted)" }}>{share.status}</span> : null}
     </div>
   );

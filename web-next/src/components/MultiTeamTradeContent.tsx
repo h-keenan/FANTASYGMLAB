@@ -391,7 +391,8 @@ export function MultiTeamTradeContent({
   const ordered = orderParticipants(participants, myRosterId);
 
   // Matches found while the sheet is open stay available, so a player found by search and picked is not lost when the text clears.
-  const pickerSearch = useAccumulatedPlayerSearch(leagueId, lens, search, picker !== null);
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const pickerSearch = useAccumulatedPlayerSearch(leagueId, lens, search, picker !== null, searchAttempt);
   const pool = useMemo(() => mergeSearchMatches(rankings, pickerSearch.players), [rankings, pickerSearch.players]);
   const playerById = useMemo(() => new Map(pool.map((p) => [p.player_id, p])), [pool]);
   const pickById = useMemo(() => new Map(picks.map((p) => [p.pick_id, p])), [picks]);
@@ -738,6 +739,7 @@ export function MultiTeamTradeContent({
           onSearch={setSearch}
           searching={pickerSearch.pending}
           searchFailed={pickerSearch.failed}
+          onRetrySearch={() => setSearchAttempt((n) => n + 1)}
           onInfo={(item) => openPlayer({ ...(item.ref as RankedPlayer), leagueId, leagueName, sourceLabel: "Trade Analyzer" })}
         />
       ) : null}

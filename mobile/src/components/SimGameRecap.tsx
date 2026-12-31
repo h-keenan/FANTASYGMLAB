@@ -381,10 +381,10 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         {/* One primary action: Play again, on its own row. Everything else is secondary and sits below it. A Daily Season has no second season: its card above holds the main button. */}
         {game.daily || league ? null : <Button label="Play again" onPress={onNewGame} style={{ alignSelf: 'stretch' }} />}
         {league ? <Button label="League results" onPress={onHub} style={{ alignSelf: 'stretch' }} /> : null}
-        <View style={common.wrapRow}>
-          {league ? null : <Button label="All games" variant="secondary" onPress={onHub} />}
-          <Button label="Share your season" variant="secondary" onPress={() => setSharing(true)} />
-          <SeasonWrappedLauncher label="Season Wrapped" load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />
+        <View style={common.stack}>
+          {league ? null : <Button label="All games" variant="secondary" onPress={onHub} style={{ alignSelf: 'stretch' }} />}
+          <Button label="Share your season" variant="secondary" onPress={() => setSharing(true)} style={{ alignSelf: 'stretch' }} />
+          <SeasonWrappedLauncher label="Season Wrapped" fullWidth load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />
         </View>
       </AccentCard>
       )}

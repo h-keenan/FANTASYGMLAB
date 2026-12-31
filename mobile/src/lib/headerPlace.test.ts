@@ -17,7 +17,7 @@ const game = (id: string, over: Partial<SimGameLite> = {}): SimGameLite =>
 const summary = (id: string, over: Partial<LeagueSummary> = {}): LeagueSummary =>
   ({ id, name: `Sim ${id}`, ranked: false, status: "playing", teams: 8, season_days: 17, cadence_hours: 24, people: 8, ai_seats: 0, seats_open: 0, opens_at: null, starts_at: null, game_time_utc: "01:00", is_member: true, team_name: null, name_hidden: false, day: 6, next_due_at: null, kind: "friends", week_label: "Week 6", ...over }) as LeagueSummary;
 const saved = (n: number): SavedLeagueLite[] => Array.from({ length: n }, (_, i) => ({ league_id: `L${i + 1}`, league_name: i === 0 ? "Corner Booth" : `Office ${i + 1}` }));
-const sources = (over: Partial<SwitcherSources> = {}): SwitcherSources => ({ leagues: { status: "on", data: [summary("S1")] }, games: { status: "on", data: [game("G1", { status: "drafting" }), game("G2", { status: "complete" })] }, offers: {}, ...over });
+const sources = (over: Partial<SwitcherSources> = {}): SwitcherSources => ({ leagues: { status: "on", data: [summary("S1")] }, games: { status: "on", data: [game("G1", { status: "drafting" }), game("G2", { status: "complete" })] }, offers: {}, leaguesFailed: false, ...over });
 const base = { place: league, leagues: saved(2), sources: sources(), query: "", sport: null as string | null };
 
 it("the header button says where you are", () => {
@@ -132,7 +132,7 @@ it("a dot marks a Sim league or solo game that needs you, from signals the Sim h
 });
 
 it("if the Fantasy Sim reads failed or are off, real leagues still work and only Fantasy Sim home shows", () => {
-  const off: SwitcherSources = { leagues: { status: "off" }, games: { status: "off" }, offers: {} };
+  const off: SwitcherSources = { leagues: { status: "off" }, games: { status: "off" }, leaguesFailed: false, offers: {} };
   const m = buildSwitcher({ ...base, sources: off });
   assert.deepEqual(m.real.map((r) => r.title), ["All your leagues", "Corner Booth", "Office 2"]);
   assert.deepEqual(m.sim.map((r) => r.title), ["Fantasy Sim home"]);
@@ -208,4 +208,24 @@ it("the Sim league's name and kind come from the list read, and the reads are tw
   stop2();
   assert.equal(broken.leagues.status, "off");
   assert.equal(broken.games.status, "off");
+});
+
+it("a failed Fantasy Sim leagues read says so; a switched off or missing one stays quiet", async () => {
+  const run = async (myLeagues: () => Promise<{ ok?: boolean; reason?: string; leagues?: ReturnType<typeof summary>[] }>) => {
+    let latest = EMPTY_SWITCHER_SOURCES;
+    const stop = startSwitcherReads({ myLeagues, games: async () => ({ ok: true, games: [] }) }, (s) => (latest = s));
+    await new Promise((r) => setTimeout(r, 5));
+    stop();
+    return latest;
+  };
+  const down = await run(async () => { throw new Error("down"); });
+  assert.equal(down.leagues.status, "off");
+  assert.equal(down.leaguesFailed, true);
+  assert.equal(buildSwitcher({ ...base, sources: down }).simFailed, true);
+  assert.equal((await run(async () => ({ ok: false, reason: "server_error" }))).leaguesFailed, true);
+  assert.equal((await run(async () => { throw Object.assign(new Error("gone"), { status: 404 }); })).leaguesFailed, false);
+  assert.equal((await run(async () => ({ ok: false, reason: "sim_storage_unavailable" }))).leaguesFailed, false);
+  const fine = await run(async () => ({ ok: true, leagues: [summary("S1")] }));
+  assert.equal(fine.leaguesFailed, false);
+  assert.equal(buildSwitcher({ ...base, sources: fine }).simFailed, false);
 });
