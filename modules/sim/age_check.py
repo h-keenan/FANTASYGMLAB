@@ -90,10 +90,11 @@ def stored(backend: Any, user_id: str) -> str | None:
 
 
 def _write(backend: Any, user_id: str, result: str, today: date) -> str:
-    """Store the answer. Only ever moves toward "under_13": a racing second call cannot undo it. Returns what is on file afterwards."""
+    """Store the answer. Only ever moves toward "under_13": a racing second call cannot undo it. The update is conditional on the very row that was
+    read (its answer and rule version), so a row that changed in between is read again instead of overwritten. Returns what is on file afterwards."""
 
     values = {"result": result, "checked_on": today.isoformat(), "rule_version": RULE_VERSION}
-    for _ in range(3):
+    for _ in range(5):
         row = _row(backend, user_id)
         if row is None:
             ok, err = backend.insert(TABLE, {"user_id": user_id, **values})
@@ -104,10 +105,12 @@ def _write(backend: Any, user_id: str, result: str, today: date) -> str:
             continue
         if row["result"] == UNDER or result == row["result"] and int(row.get("rule_version") or 0) >= RULE_VERSION:
             return str(row["result"])
-        _, err = backend.update(TABLE, filters={"user_id": user_id}, values=values)
+        changed, err = backend.update(TABLE, filters={"user_id": user_id, "result": str(row["result"]), "rule_version": str(int(row.get("rule_version") or 0))},
+                                      values=values)
         if err:
             raise SimStoreError(err)
-        return result
+        if changed:
+            return result
     raise SimStoreError("Could not save the age answer.")
 
 

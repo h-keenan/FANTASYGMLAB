@@ -75,8 +75,7 @@ class InMemoryLobbyBackend:
         self.fail = fail
         self._lock = threading.RLock()
 
-    _KEYS = {LOBBIES: ("id",), MEMBERS: ("lobby_id", "user_id"), "sim_age_checks": ("user_id",), "sim_blocks": ("blocker_id", "blocked_id"),
-             "sim_lobby_removed": ("lobby_id", "user_id")}
+    _KEYS = {LOBBIES: ("id",), MEMBERS: ("lobby_id", "user_id"), "sim_lobby_removed": ("lobby_id", "user_id"), "sim_age_checks": ("user_id",)}
     _UNIQUE = {LOBBIES: ("code",), MEMBERS: ("seat_key",)}  # a seat is held once; rows with no seat (every lobby but a real league's) never clash
     _DEFAULTS = {LOBBIES: {"settings_rev": 0}}  # a column default, so a row written before the column existed still answers it
 

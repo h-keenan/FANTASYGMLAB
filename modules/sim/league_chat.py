@@ -26,7 +26,7 @@ import re
 from datetime import datetime, timedelta
 from typing import Any, Mapping
 
-from modules.sim import chat_text
+from modules.sim import age_check, chat_text
 from modules.sim.league_store import (
     CHAT_BLOCKS, CHAT_MESSAGES, CHAT_MUTES, CHAT_PREFS, CHAT_RATE, CHAT_REPORTS, CHAT_STATE, GONE, MEMBERS, LeagueStore, _is_id, iso, parse_time,
 )
@@ -68,6 +68,8 @@ MESSAGES = {
     "terms_needed": "Accept the chat terms first.",
     "terms_changed": "The chat terms changed. Read them again.",
     "chat_off": "Chat is turned off for you.",
+    age_check.UNDER_REASON: age_check.MESSAGES[age_check.UNDER_REASON],
+    age_check.NEEDED: age_check.MESSAGES[age_check.NEEDED],
     "muted": "You can't send messages here right now.",
     "slow_down": "Slow down a little.",
     "too_many": "You have sent a lot of messages. Try again in a few minutes.",
@@ -137,8 +139,10 @@ def _upsert(store: LeagueStore, table: str, filters: Mapping[str, Any], values: 
 
 
 def _prefs(store: LeagueStore, user_id: str) -> dict[str, Any]:
+    """The person's chat settings plus ``age``: what the ONE age answer for the account says (``age_check``): "13_plus", "under_13" or None."""
+
     rows = _rows(store, CHAT_PREFS, filters={"user_id": user_id}, limit=1)
-    return rows[0] if rows else {}
+    return {**(rows[0] if rows else {}), "age": age_check.stored(store.b, user_id)}
 
 
 def _state(store: LeagueStore, league_id: str, user_id: str) -> dict[str, Any]:
@@ -170,8 +174,16 @@ def _in(ids: list[Any]) -> str:
 # ------------------------------------------------------------------ who may chat
 
 
+def _aged(prefs: Mapping[str, Any], kind: str) -> bool:
+    """Old enough: under 13 on the account never, 13 or older on the account always, else the tick box of the terms (``age_confirmed``)."""
+
+    if prefs.get("age") == age_check.UNDER:
+        return False
+    return prefs.get("age") == age_check.OK or int(prefs.get("age_confirmed") or 0) >= MIN_AGE.get(kind, 13)
+
+
 def terms_accepted(prefs: Mapping[str, Any], kind: str) -> bool:
-    return prefs.get("terms_version") == TERMS_VERSION and int(prefs.get("age_confirmed") or 0) >= MIN_AGE.get(kind, 13)
+    return prefs.get("terms_version") == TERMS_VERSION and _aged(prefs, kind)
 
 
 def can_chat(league: Mapping[str, Any], prefs: Mapping[str, Any], state: Mapping[str, Any], *, muted: bool = False, sending: bool = False) -> str:
@@ -182,8 +194,10 @@ def can_chat(league: Mapping[str, Any], prefs: Mapping[str, Any], state: Mapping
     kind = kind_of(league)
     if not enabled() or not available(league):
         return "chat_not_available"
+    if prefs.get("age") == age_check.UNDER:
+        return age_check.UNDER_REASON
     if not terms_accepted(prefs, kind):
-        return "terms_changed" if prefs.get("terms_version") and int(prefs.get("age_confirmed") or 0) >= MIN_AGE.get(kind, 13) else "terms_needed"
+        return "terms_changed" if prefs.get("terms_version") and _aged(prefs, kind) else "terms_needed"
     if prefs.get("off_all") or state.get("off"):
         return "chat_off"
     if sending and muted:
@@ -212,12 +226,28 @@ def _is_commissioner(league: Mapping[str, Any], user_id: str) -> bool:
 
 def terms(store: LeagueStore, user_id: str) -> dict[str, Any]:
     prefs = _prefs(store, user_id)
+    have = prefs.get("age")
     return say(version=TERMS_VERSION, points=list(TERMS), age_min=AGE_CONFIRMED, accepted=terms_accepted(prefs, "friend"),
-               off=bool(prefs.get("off_all")))
+               off=bool(prefs.get("off_all")),
+               age={"status": {age_check.OK: "ok", age_check.UNDER: "under_13"}.get(have, "needed"), "min_age": age_check.MIN_AGE,
+                    "fields": [] if have else ["birth_month", "birth_year"], **({"message": age_check.MESSAGES[age_check.UNDER_REASON]} if have == age_check.UNDER else {})})
 
 
 def accept_terms(store: LeagueStore, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
-    if body.get("age_confirmed") is not True:
+    """Accept the terms. The age comes from the account's one answer (``age_check``): under 13 on file never gets in, even with the box ticked; 13 or
+    older on file needs no box and no date; a birth month and year in the body are checked and stored that way (and an impossible date is a 422).
+    With nothing on file and no date, the tick box alone still counts (see the docs)."""
+
+    have = age_check.stored(store.b, user_id)
+    if have == age_check.UNDER:
+        return say(age_check.UNDER_REASON, version=TERMS_VERSION)
+    month, year = age_check.from_body(body)
+    if month is not None or year is not None:
+        decision = age_check.decide(store.b, user_id, month, year, now)
+        if not decision.allowed:
+            return say(decision.reason, version=TERMS_VERSION)
+        have = age_check.OK
+    if have != age_check.OK and body.get("age_confirmed") is not True:
         raise ValueError("age_confirmed must be true.")
     if body.get("version") != TERMS_VERSION:
         return say("terms_changed", version=TERMS_VERSION)

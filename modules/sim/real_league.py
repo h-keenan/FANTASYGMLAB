@@ -32,7 +32,7 @@ from modules.sim import age_check, friend_commissioner, friend_league, friend_ru
 from modules.sim import friend_settings as fs
 from modules.sim import lobby, real_clock, real_week
 from modules.sim.game_types import TEAM_COUNTS, GameSettings, playoff_rounds
-from modules.sim.league_store import GONE, NFL_ROSTERS, LeagueStore, iso
+from modules.sim.league_store import GONE, LEAGUES, NFL_ROSTERS, LeagueStore, iso
 from modules.sim.lobby import LOBBIES, MEMBERS, LobbyStore, reply
 from modules.sim.names import clean_name
 from modules.sim.real_data import TableSource
@@ -214,14 +214,52 @@ class MissLimiter:
 # ---------------------------------------------------------------------- the service
 
 
+@dataclass(frozen=True)
+class Roster:
+    """Who is in a league, decided in ONE place. Before the start the lobby's rows say; after the start the league's own members do (a person who took
+    an open seat exists only there, and a person who left or was removed still has a lobby row but is not in). ``host`` is the commissioner NOW
+    (the role can move after the start); ``everyone`` also holds the people who left or were removed."""
+
+    started: bool
+    members: list[dict[str, Any]]
+    everyone: list[dict[str, Any]]
+    host: str
+    league: Mapping[str, Any] | None = None
+
+    def has(self, user_id: str) -> bool:
+        return any(str(m["user_id"]) == user_id for m in self.members)
+
+    def status_of(self, user_id: str) -> str:
+        m = next((m for m in self.everyone if str(m["user_id"]) == user_id), None)
+        return "" if m is None else str(m.get("status", "active"))
+
+    def open_seats(self) -> int:
+        if not self.started or self.league is None or self.league.get("status") != "playing":
+            return 0
+        held = {str(m.get("tid") or "") for m in self.members}
+        return len([t for t in (self.league.get("open_seats") or []) if str(t) not in held])
+
+
 class RealLeagues:
     def __init__(self, lobby_backend: Any, league_backend: Any, *, seasons: tuple[int, ...] = SEASONS) -> None:
         self.b = lobby_backend
+        self.lb = league_backend  # the age answers and the blocks live with the league tables: league chat reads the same ones
         self.lobbies = LobbyStore(lobby_backend)
         self.leagues = LeagueStore(league_backend)
         self.source = TableSource(league_backend)
-        self.blocks = Blocks(lobby_backend)
+        self.blocks = Blocks(league_backend)
         self.seasons = tuple(seasons)
+
+    def roster(self, row: Mapping[str, Any], lobby_members: list[dict[str, Any]] | None = None) -> Roster:
+        lid = str(row["id"])
+        if row.get("started_at") and friend_league.is_shared(row):
+            league = self.leagues.get(lid)
+            if league is not None:
+                everyone = self.leagues.members([lid])[lid]
+                active = [m for m in everyone if m.get("status", "active") not in GONE]
+                return Roster(True, active, everyone, str(league.get("host_user_id") or ""), league)
+        members = lobby_members if lobby_members is not None else self.lobbies.members([lid])[lid]
+        return Roster(bool(row.get("started_at")), members, members, str(row["host_user_id"]))
 
     # ---- reads
     def schedule(self, season: int, now: datetime, *, rosters: bool = False) -> Schedule:
@@ -276,7 +314,7 @@ class RealLeagues:
     def create(self, user_id: str, body: Mapping[str, Any] | None, *, pro: bool, free_used: bool, now: datetime) -> dict[str, Any]:
         raw = dict(body or {})
         now = utc(now)
-        decision = age_check.decide(self.b, user_id, *age_check.from_body(raw), now)  # before anything about the league is read or stored
+        decision = age_check.decide(self.lb, user_id, *age_check.from_body(raw), now)  # before anything about the league is read or stored
         if not decision.allowed:
             return reply(decision.reason, message=decision.message)
         name = clean_name(raw.get("name"), lobby.NAME_MAX)
@@ -336,13 +374,14 @@ class RealLeagues:
         row = self.row_by_code(code)
         if row is None:
             return link_fails()
-        lid, host = str(row["id"]), str(row["host_user_id"])
-        if host != user_id and self.blocks.between(host, user_id):
+        lid = str(row["id"])
+        roster = self.roster(row)
+        members = roster.members
+        if roster.host != user_id and self.blocks.between(roster.host, user_id):
             return link_fails()  # never "you are blocked"
-        members = self.lobbies.members([lid])[lid]
-        if any(str(m["user_id"]) == user_id for m in members):
+        if roster.has(user_id):
             return say("already_joined", row=row)
-        if self.removed(lid, user_id):
+        if roster.status_of(user_id) == "removed" or self.removed(lid, user_id):
             return say("removed_from_league")
         if row.get("started_at"):
             return self._join_started(row, user_id, body, now)
@@ -351,7 +390,7 @@ class RealLeagues:
             return say(SEASON_STARTED if sched.status == "started" else NOT_PUBLISHED, row=row)
         if len(members) >= int(row["teams"]):
             return say("lobby_full", row=row)
-        decision = age_check.decide(self.b, user_id, *age_check.from_body(body), now)  # before the seat is stored
+        decision = age_check.decide(self.lb, user_id, *age_check.from_body(body), now)  # before the seat is stored
         if not decision.allowed:
             return reply(decision.reason, message=decision.message)
         team_name = clean_name((body or {}).get("team_name"), lobby.TEAM_NAME_MAX, default="", field="team_name")
@@ -365,7 +404,7 @@ class RealLeagues:
     def _join_started(self, row: Mapping[str, Any], user_id: str, body: Mapping[str, Any] | None, now: datetime) -> dict[str, Any]:
         """A started league takes a new person only into a seat its commissioner opened (friend_commissioner.take_open_seat)."""
 
-        decision = age_check.decide(self.b, user_id, *age_check.from_body(body), now)
+        decision = age_check.decide(self.lb, user_id, *age_check.from_body(body), now)
         if not decision.allowed:
             return reply(decision.reason, message=decision.message)
         out = friend_commissioner.take_open_seat(self.leagues, row, user_id, body, now)
@@ -376,7 +415,7 @@ class RealLeagues:
     # ---- start
     def start(self, row: Mapping[str, Any], user_id: str, *, pro: bool, game_store: Any, now: datetime) -> dict[str, Any]:
         now = utc(now)
-        if str(row["host_user_id"]) != user_id:
+        if self.roster(row).host != user_id:
             return say("not_host")
         if not row.get("started_at"):
             sched = self.schedule(int(row["real_season"]), now)
@@ -435,7 +474,7 @@ class RealLeagues:
         if not isinstance(ref, str) or not ref:
             raise ValueError("ref must be a member id from the league.")
         lid = str(row["id"])
-        pool = self.lobbies.members([lid])[lid] + [{**r, "team_name": r.get("team_name") or "A manager"} for r in self.removed_list(lid)]
+        pool = self.roster(row).members + [{**r, "team_name": r.get("team_name") or "A manager"} for r in self.removed_list(lid)]
         return next((m for m in pool if friend_rules.member_ref(lid, str(m["user_id"])) == ref), None)
 
     def remove(self, row: Mapping[str, Any], user_id: str, ref: Any, now: datetime) -> dict[str, Any]:
@@ -453,15 +492,19 @@ class RealLeagues:
             return reply("not_a_member", message="That person is not in this league.")
         if str(target["user_id"]) == user_id:
             return reply("cannot_remove_self", message=friend_commissioner.MESSAGES["cannot_remove_self"])
-        ok, err = self.b.insert(REMOVED, {"lobby_id": lid, "user_id": str(target["user_id"]), "team_name": str(target["team_name"])[:40],
-                                          "removed_at": now.isoformat()})
+        who = str(target["user_id"])
+        ok, err = self.b.insert(REMOVED, {"lobby_id": lid, "user_id": who, "team_name": str(target["team_name"])[:40], "removed_at": now.isoformat()})
         if not ok and err != CONFLICT:
             raise SimStoreError(err)
-        self.lobbies.remove_member(lid, str(target["user_id"]))
+        self.lobbies.remove_member(lid, who)
+        fresh = self.lobbies.by_id(lid)
+        if fresh is not None and fresh.get("started_at"):  # the start landed while this ran: the league's own tools do removals now, so take the row back
+            self.b.delete(REMOVED, filters={"lobby_id": lid, "user_id": who})
+            return say("lobby_started")
         return reply(removed=True)
 
     def invite_back(self, row: Mapping[str, Any], user_id: str, ref: Any) -> dict[str, Any]:
-        if str(row["host_user_id"]) != user_id:
+        if self.roster(row).host != user_id:
             return say("not_host")
         lid = str(row["id"])
         gone = next((r for r in self.removed_list(lid) if friend_rules.member_ref(lid, str(r["user_id"])) == ref), None) if isinstance(ref, str) else None
@@ -487,15 +530,15 @@ class RealLeagues:
         return reply(blocked=not undo)
 
     # ---- views
-    def view(self, row: Mapping[str, Any], user_id: str, now: datetime, *, members: list[dict[str, Any]] | None = None, sched: Schedule | None = None) -> dict[str, Any]:
+    def view(self, row: Mapping[str, Any], user_id: str, now: datetime, *, sched: Schedule | None = None) -> dict[str, Any]:
         """A member reads the whole lobby or league; a stranger gets ``preview`` (league facts, no names). Constant number of reads."""
 
         lid = str(row["id"])
-        members = members if members is not None else self.lobbies.members([lid])[lid]
-        member = any(str(m["user_id"]) == user_id for m in members)
+        roster = self.roster(row)
+        members = roster.members
         sched = sched or self.schedule(int(row["real_season"]), now)
-        if not member:
-            return self.preview(row, members, sched)
+        if not roster.has(user_id):
+            return self.preview(row, roster, sched)
         mine_blocked = self.blocks.blocked_by(user_id)
         out = friend_league.decorate(lobby.lobby_view(row, members, user_id), row, members, user_id, self.leagues)
         t = fs.terms(row)
@@ -512,10 +555,8 @@ class RealLeagues:
         out["ai_note"] = "Empty seats are played by AI GMs, and every AI GM is labelled."
         out["code"] = row["link_code"]
         refs = {}
-        if row.get("started_at") and friend_league.is_shared(row):
-            everyone = self.leagues.members([lid])[lid]
-            active = [m for m in everyone if m.get("status", "active") not in GONE]
-            for dm, m in zip(out["members"], active):
+        if roster.started and roster.league is not None:
+            for dm, m in zip(out["members"], roster.members):
                 dm["ref"] = friend_rules.member_ref(lid, str(m["user_id"]))
                 refs[dm["ref"]] = str(m["user_id"])
         else:
@@ -524,7 +565,7 @@ class RealLeagues:
         for dm in out["members"]:
             if refs.get(dm.get("ref")) in mine_blocked:
                 dm["team_name"], dm["blocked"] = BLOCKED_NAME, True
-        if str(row["host_user_id"]) == user_id and not row.get("started_at"):
+        if roster.host == user_id:
             out["removed"] = [{"ref": friend_rules.member_ref(lid, str(r["user_id"])), "team_name": r.get("team_name") or "A manager"} for r in self.removed_list(lid)]
         return out
 
@@ -539,7 +580,7 @@ class RealLeagues:
             out["message"] = "This league did not start before the season kicked off, so it will not start. Make a new league when the next schedule is out."
         return out
 
-    def preview(self, row: Mapping[str, Any], members: list[dict[str, Any]], sched: Schedule) -> dict[str, Any]:
+    def preview(self, row: Mapping[str, Any], roster: Roster, sched: Schedule) -> dict[str, Any]:
         """What anyone with the code and no ban sees: the league's rules and how full it is. No names and nobody's account."""
 
         t = fs.terms(row)
@@ -547,9 +588,15 @@ class RealLeagues:
         rules = friend_rules.stored(row)
         teams = int(row["teams"])
         block = self._real_block(row, rules, sched)
-        joinable = not row.get("started_at") and sched.open and len(members) < teams
-        why = "" if joinable else ("lobby_started" if row.get("started_at") else SEASON_STARTED if sched.status == "started" else NOT_PUBLISHED if sched.status == NOT_PUBLISHED else "lobby_full")
-        return {"code": row["link_code"], "name": row["name"], "is_member": False, "teams": teams, "seats_filled": len(members), "seats_open": max(0, teams - len(members)),
+        members = roster.members
+        if roster.started:  # a started league takes a person only into a seat its commissioner opened
+            open_n = roster.open_seats()
+            joinable, why, seats_open = open_n > 0, "" if open_n > 0 else "lobby_started", open_n
+        else:
+            joinable = sched.open and len(members) < teams
+            why = "" if joinable else (SEASON_STARTED if sched.status == "started" else NOT_PUBLISHED if sched.status == NOT_PUBLISHED else "lobby_full")
+            seats_open = max(0, teams - len(members))
+        return {"code": row["link_code"], "name": row["name"], "is_member": False, "teams": teams, "seats_filled": len(members), "seats_open": seats_open,
                 "ai_seats": max(0, teams - len(members)), "ai_label": AI_LABEL, "joinable": joinable, "why_not": why, "real": block,
                 "settings": {"headline": summary["headline"].replace(f"{t['week_hours']}-hour weeks", "NFL weeks"),
                              "items": [i for i in summary["items"] if i["key"] != "week_hours"]},
@@ -558,14 +605,31 @@ class RealLeagues:
                           "trade_review": friend_rules.say("trade_review", rules["trade_review"])}}
 
     def mine(self, user_id: str, now: datetime) -> list[dict[str, Any]]:
-        """The caller's real leagues, in a small summary each. A fixed number of reads however many leagues there are."""
+        """The caller's real leagues, in a small summary each. Before a start the lobby says who is in; after it the league does (a person who took an
+        open seat is only there, and one who left or was removed still has a lobby row). A fixed number of reads however many leagues there are."""
 
-        ids = [str(m["lobby_id"]) for m in self.lobbies.memberships(user_id)]
-        rows = [r for r in self.lobbies.by_ids(ids) if r.get("real_season") is not None]
-        mem = self.lobbies.members([str(r["id"]) for r in rows])
-        return [{"code": r["link_code"], "name": r["name"], "season": int(r["real_season"]), "teams": int(r["teams"]),
-                 "seats_filled": len(mem[str(r["id"])]), "started": bool(r.get("started_at")), "is_commissioner": str(r["host_user_id"]) == user_id,
-                 "league_id": str(r["id"]) if r.get("started_at") else None} for r in rows]
+        in_leagues = {str(m["league_id"]) for m in self.leagues.memberships(user_id) if m.get("status", "active") not in GONE}
+        lobby_ids = [str(m["lobby_id"]) for m in self.lobbies.memberships(user_id)]
+        rows = [r for r in self.lobbies.by_ids(list(dict.fromkeys(lobby_ids + sorted(in_leagues)))) if r.get("real_season") is not None]
+        ids = [str(r["id"]) for r in rows]
+        mem = self.lobbies.members(ids)
+        league_rows = {str(r["id"]): r for r in self.leagues._rows(LEAGUES, filters={"id": f"in.({','.join(ids)})"})} if ids else {}
+        league_mem = self.leagues.members(ids) if ids else {}
+        out = []
+        for r in rows:
+            lid = str(r["id"])
+            if r.get("started_at"):
+                league = league_rows.get(lid)
+                if lid not in in_leagues:
+                    continue
+                active = [m for m in league_mem.get(lid, []) if m.get("status", "active") not in GONE]
+                host = str(league.get("host_user_id") or "") if league else str(r["host_user_id"])
+                filled = len(active)
+            else:
+                host, filled = str(r["host_user_id"]), len(mem[lid])
+            out.append({"code": r["link_code"], "name": r["name"], "season": int(r["real_season"]), "teams": int(r["teams"]), "seats_filled": filled,
+                        "started": bool(r.get("started_at")), "is_commissioner": host == user_id, "league_id": lid if r.get("started_at") else None})
+        return out
 
 
 __all__ = ["SEASONS", "CODE_LENGTH", "LAST_WEEK", "AI_LABEL", "RealLeagues", "MissLimiter", "Schedule", "schedule_for", "season_layout", "parse_settings",

@@ -124,7 +124,7 @@ create table if not exists public.sim_lobby_removed (
     primary key (lobby_id, user_id)
 );
 
--- The age answer, and nothing else about it. The birth month and year are read in memory by the API, turned into one answer and dropped: they are
+-- The age answer (the ONE answer for real leagues and league chat, which reads this table too: run this section before turning chat on), and nothing else about it. The birth month and year are read in memory by the API, turned into one answer and dropped: they are
 -- never stored, logged or returned. under_13 is sticky (the API never lets a later date change it). rule_version is the version of the rule
 -- that gave the answer (modules/sim/age_check.py RULE_VERSION), so a stricter rule can ask a 13_plus account again.
 create table if not exists public.sim_age_checks (
@@ -134,22 +134,12 @@ create table if not exists public.sim_age_checks (
     rule_version smallint not null default 1
 );
 
--- One person blocks another. Private: the person blocked is never told, and sees only "This link does not work." on that commissioner's leagues.
-create table if not exists public.sim_blocks (
-    blocker_id uuid not null references auth.users(id) on delete cascade,
-    blocked_id uuid not null references auth.users(id) on delete cascade,
-    created_at timestamptz not null default now(),
-    primary key (blocker_id, blocked_id),
-    check (blocker_id <> blocked_id)
-);
-create index if not exists sim_blocks_blocked_idx on public.sim_blocks (blocked_id);
+-- Blocks: real leagues use the ONE block list of the whole Sim, public.sim_chat_blocks (docs/supabase_sim_chat.sql, run that file first). No table here.
 
 alter table public.sim_lobby_removed enable row level security;
 alter table public.sim_age_checks enable row level security;
-alter table public.sim_blocks enable row level security;
 revoke all on public.sim_lobby_removed from anon, authenticated;
 revoke all on public.sim_age_checks from anon, authenticated;
-revoke all on public.sim_blocks from anon, authenticated;
 
 -- Account deletion, for every column and table added in this section (the same rule as the other sim_* tables):
 --   sim_lobby_members.seat, seat_key  part of the member row, which cascades with the account (docs/supabase_sim_lobby.sql)
@@ -159,4 +149,4 @@ revoke all on public.sim_blocks from anon, authenticated;
 --   sim_lobby_removed.user_id         on delete cascade: the record about a deleted account goes with it
 --   sim_lobby_removed.lobby_id        on delete cascade: it goes with its lobby
 --   sim_age_checks.user_id            on delete cascade: the answer goes with the account (it holds no birthday to anonymise)
---   sim_blocks.blocker_id/blocked_id  on delete cascade: a block goes when either account goes
+--   sim_chat_blocks (shared)          cascades as docs/supabase_sim_chat.sql says: a block goes when either account goes

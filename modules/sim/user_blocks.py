@@ -1,4 +1,4 @@
-"""One person blocks another (``sim_blocks``). A block is private: the person blocked is never told.
+"""One person blocks another (``sim_chat_blocks``, shared with league chat). A block is private: the person blocked is never told.
 
 What a block does today: a person blocked by a league's commissioner, or who has blocked that commissioner, cannot open or join that
 commissioner's real leagues (``real_league``), and the one who blocked sees the other's team name as "Blocked member". League chat will read the
@@ -12,7 +12,7 @@ from typing import Any
 
 from modules.sim.store import CONFLICT, SimStoreError
 
-TABLE = "sim_blocks"
+TABLE = "sim_chat_blocks"  # the ONE block list: real leagues and league chat both read and write it (league_store.CHAT_BLOCKS)
 BLOCKED_NAME = "Blocked member"
 
 

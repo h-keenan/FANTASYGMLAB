@@ -199,7 +199,7 @@ def test_age_is_asked_on_create_and_on_join_and_only_the_answer_is_kept():
     needs = env.client.post(f"/v1/sim/real-leagues/{code}/join", json={"team_name": "Ann FC"}, headers=hdr("ann")).json()
     assert needs["reason"] == "age_needed" and len(env.lobby.tables["sim_lobby_members"]) == 1  # nothing stored for her yet
     assert join(env, code, "ann")["ok"]
-    rows = env.lobby.tables["sim_age_checks"]
+    rows = env.league.tables["sim_age_checks"]
     assert {r["user_id"] for r in rows} == {"host", "ann"}
     for r in rows:
         assert set(r) == {"user_id", "result", "checked_on", "rule_version"} and r["result"] == "13_plus" and r["checked_on"] == "2025-08-01" and r["rule_version"] == 1
@@ -225,7 +225,7 @@ def test_under_13_is_refused_kindly_on_create_and_on_join_and_before_anything_is
     code = code_of(env)
     out = join(env, code, "kid2", birth_month=1, birth_year=2018)
     assert out["reason"] == "under_13" and len(env.lobby.tables["sim_lobby_members"]) == 1
-    assert {(r["user_id"], r["result"]) for r in env.lobby.tables["sim_age_checks"]} >= {("kid", "under_13"), ("kid2", "under_13")}
+    assert {(r["user_id"], r["result"]) for r in env.league.tables["sim_age_checks"]} >= {("kid", "under_13"), ("kid2", "under_13")}
 
 
 def test_under_13_is_sticky_and_another_date_cannot_undo_it():
@@ -238,7 +238,7 @@ def test_under_13_is_sticky_and_another_date_cannot_undo_it():
         assert make(env, "kid", birth_month=month, birth_year=year)["reason"] == "under_13"
         posted = env.client.post("/v1/sim/real-leagues/age-check", json={"birth_month": month, "birth_year": year}, headers=hdr("kid")).json()
         assert posted["reason"] == "under_13"
-    assert [r["result"] for r in env.lobby.tables["sim_age_checks"] if r["user_id"] == "kid"] == ["under_13"]
+    assert [r["result"] for r in env.league.tables["sim_age_checks"] if r["user_id"] == "kid"] == ["under_13"]
     assert env.client.get("/v1/sim/real-leagues/age-check", headers=hdr("kid")).json()["over_13"] is False
 
 
@@ -617,7 +617,7 @@ def test_blocking_yourself_and_a_person_who_is_not_in_the_league_are_refused():
     res = env.client.post(f"/v1/sim/real-leagues/{code}/blocks", json={"ref": own}, headers=hdr("host"))
     assert res.status_code == 422
     assert post(env, code, "blocks", ref="nobody")["reason"] == "not_a_member"
-    assert env.lobby.tables.get("sim_blocks") is None
+    assert env.league.tables.get("sim_chat_blocks") is None
 
 
 def test_blocks_can_be_undone():
@@ -627,7 +627,7 @@ def test_blocks_can_be_undone():
     ref = ref_of(env, code, "host", "Ann FC")
     assert post(env, code, "blocks", ref=ref)["ok"] and get(env, code, "ann") == NEUTRAL
     assert env.client.delete(f"/v1/sim/real-leagues/{code}/blocks/{ref}", headers=hdr("host")).json()["blocked"] is False
-    assert get(env, code, "ann")["ok"] and "sim_blocks" in env.lobby.tables and env.lobby.tables["sim_blocks"] == []
+    assert get(env, code, "ann")["ok"] and env.league.tables["sim_chat_blocks"] == []
 
 
 # ------------------------------------------------------------------ settings and rules
@@ -786,7 +786,7 @@ def test_the_mine_list_reads_a_fixed_number_of_tables_however_many_leagues_there
         assert len(res["leagues"]) == leagues
         return env.lobby.selects[:], env.league.selects[:]
 
-    assert len(reads(1)[0]) == len(reads(6)[0]) and len(reads(1)[1]) == len(reads(6)[1]) == 0
+    assert len(reads(1)[0]) == len(reads(6)[0]) and len(reads(1)[1]) == len(reads(6)[1])
 
 
 # ------------------------------------------------------------------ the full path
@@ -873,3 +873,212 @@ def test_the_new_files_never_name_a_host_or_use_a_dash_in_what_people_read():
             assert "\u2014" not in text and "host" not in text.lower()
     opts = real_league.options()
     assert "host" not in repr(opts).lower().replace("host_", "")
+
+
+# ------------------------------------------------------------------ people after the start (one rule for who is in a league)
+
+
+def started(env, people=("ann", "ben", "cal")):
+    code = full_lobby(env, people)
+    lid = post(env, code, "start")["real_league"]["league_id"]
+    assert run_timer(env, T0)[0] == 0
+    return code, lid
+
+
+def tid_of(env, lid, user):
+    return env.store.member(lid, user)["tid"]
+
+
+def ai_tid(env, lid):
+    snap = core.get_snapshot(env.store, lid)
+    held = {str(m["tid"]) for m in env.store.members([lid])[lid] if m.get("tid") and m.get("status", "active") == "active"}
+    return sorted((t for t in snap.tids if t not in held), key=lambda t: (len(t), t))[0]
+
+
+def tool(env, user, lid, path, **body):
+    return env.client.post(f"/v1/sim/leagues/{lid}/commissioner/{path}", json=body, headers=hdr(user)).json()
+
+
+def open_one(env, lid):
+    tid = ai_tid(env, lid)
+    assert tool(env, "host", lid, f"teams/{tid}/open")["ok"]
+    return tid
+
+
+def mine_codes(env, user):
+    return [x["code"] for x in env.client.get("/v1/sim/real-leagues/mine", headers=hdr(user)).json()["leagues"]]
+
+
+def test_a_person_who_takes_an_open_seat_after_the_start_is_a_member_everywhere():
+    env = make_app()
+    code, lid = started(env)
+    tid = open_one(env, lid)
+    seen = get(env, code, "walker")["real_league"]
+    assert seen["is_member"] is False and seen["joinable"] is True and seen["seats_open"] == 1 and seen["why_not"] == ""  # the invite works for a stranger
+    taken = join(env, code, "walker", "Walker FC")
+    assert taken["ok"], taken
+    assert env.store.member(lid, "walker")["tid"] == tid
+    view = get(env, code, "walker")["real_league"]
+    assert view["is_member"] is True and view["league_id"] == lid and any(m["is_you"] for m in view["members"])
+    assert code in mine_codes(env, "walker")
+    assert post(env, code, "draft-queue", "walker", pids=[])["reason"] != "link_not_working"
+    assert join(env, code, "walker")["reason"] == "already_joined"
+    assert get(env, code, "other")["real_league"]["joinable"] is False  # the seat is taken
+    assert post(env, code, "leave", "walker")["ok"]
+
+
+def test_a_person_who_left_after_the_start_is_no_longer_a_member_and_may_only_come_back_to_an_open_seat():
+    env = make_app()
+    code, lid = started(env)
+    assert post(env, code, "leave", "ann")["ok"]
+    assert get(env, code, "ann")["real_league"]["is_member"] is False
+    assert code not in mine_codes(env, "ann")
+    assert post(env, code, "leave", "ann") == NEUTRAL and post(env, code, "draft-queue", "ann", pids=[]) == NEUTRAL
+    assert join(env, code, "ann")["reason"] == "lobby_started"  # no open seat
+    open_one(env, lid)
+    assert join(env, code, "ann")["ok"] and code in mine_codes(env, "ann")
+
+
+def test_a_person_removed_after_the_start_is_out_and_is_told_so_plainly():
+    env = make_app()
+    code, lid = started(env)
+    assert tool(env, "host", lid, f"teams/{tid_of(env, lid, 'ben')}/remove")["ok"]
+    assert get(env, code, "ben")["real_league"]["is_member"] is False and code not in mine_codes(env, "ben")
+    assert post(env, code, "settings", "ben", settings={}) == NEUTRAL
+    out = join(env, code, "ben")
+    assert out["reason"] == "removed_from_league" and "invite you back" in out["message"]
+    open_one(env, lid)
+    assert join(env, code, "ben")["reason"] == "removed_from_league"  # an open seat does not undo a removal
+
+
+def test_after_the_commissioner_role_moves_the_new_commissioner_is_the_one_who_counts():
+    env = make_app()
+    code, lid = started(env)
+    assert tool(env, "host", lid, f"teams/{tid_of(env, lid, 'ann')}/make-commissioner")["ok"]
+    mine = {x["code"]: x for x in env.client.get("/v1/sim/real-leagues/mine", headers=hdr("ann")).json()["leagues"]}
+    assert mine[code]["is_commissioner"] is True
+    assert next(x for x in env.client.get("/v1/sim/real-leagues/mine", headers=hdr("host")).json()["leagues"])["is_commissioner"] is False
+    assert get(env, code, "ann")["real_league"]["is_host"] is True and get(env, code, "host")["real_league"]["is_host"] is False
+    open_one_by(env, lid, "ann")
+    # a block by the OLD commissioner no longer closes the league to anybody
+    assert post(env, code, "blocks", "host", ref=ref_of(env, code, "host", "Ann FC"))["ok"]
+    assert get(env, code, "ann")["ok"] and get(env, code, "ann")["real_league"]["is_member"] is True
+    # a block by the NEW commissioner does
+    assert post(env, code, "blocks", "ann", ref=ref_of(env, code, "ann", "Ben FC"))["ok"]
+    assert join(env, code, "walker")["ok"]
+    walker = next(m["ref"] for m in get(env, code, "ann")["real_league"]["members"] if m["team_name"] == env.store.member(lid, "walker")["team_name"])
+    assert post(env, code, "blocks", "ann", ref=walker)["ok"]
+    assert get(env, code, "walker") == NEUTRAL
+
+
+def open_one_by(env, lid, user):
+    tid = ai_tid(env, lid)
+    assert tool(env, user, lid, f"teams/{tid}/open")["ok"]
+    return tid
+
+
+def test_the_started_league_reads_the_same_number_of_tables_whoever_asks_and_however_many_people_are_in():
+    def reads(people):
+        env = make_app(lobby_backend=Counting(lobby.InMemoryLobbyBackend()), league_backend=Counting(InMemoryLeagueBackend()))
+        code, lid = started(env, people)
+        out = {}
+        for name, call in (("member", lambda: get(env, code, "host")), ("stranger", lambda: get(env, code, "walker")),
+                           ("mine", lambda: env.client.get("/v1/sim/real-leagues/mine", headers=hdr("host")).json())):
+            env.lobby.selects.clear()
+            env.league.selects.clear()
+            assert call()["ok"]
+            out[name] = (len(env.lobby.selects), len(env.league.selects))
+        return out
+
+    assert reads(("ann",)) == reads(("ann", "ben", "cal", "dan", "eve"))
+
+
+def test_a_removal_that_loses_the_race_with_the_start_is_undone_and_says_the_league_started():
+    env = make_app()
+    code = full_lobby(env, ("ann",))
+    ref = ref_of(env, code, "host", "Ann FC")
+    real_delete = env.lobby.delete
+
+    def delete(table, *, filters):
+        out = real_delete(table, filters=filters)
+        if table == "sim_lobby_members":  # the start lands right after the person is taken out of the lobby
+            env.lobby.tables["sim_lobbies"][0]["started_at"] = "2025-08-01T12:00:00+00:00"
+        return out
+
+    env.lobby.delete = delete
+    out = post(env, code, "remove", ref=ref)
+    assert out["ok"] is False and out["reason"] == "lobby_started" and "already started" in out["message"]
+    assert env.lobby.tables.get("sim_lobby_removed", []) == []  # the removed row is taken back
+
+
+def test_a_renewed_old_answer_cannot_overwrite_an_under_13_stored_a_moment_earlier():
+    backend = lobby.InMemoryLobbyBackend()
+    backend.insert("sim_age_checks", {"user_id": "x", "result": "13_plus", "checked_on": "2020-01-01", "rule_version": 0})
+    real_update = backend.update
+    state = {"first": True}
+
+    def update(table, *, filters, values):
+        if state.pop("first", False):  # somebody stores under_13 just before this renewal writes
+            backend.tables["sim_age_checks"][0].update({"result": "under_13", "rule_version": 1})
+        return real_update(table, filters=filters, values=values)
+
+    backend.update = update
+    d = age_check.decide(backend, "x", 1, 1990, T0)
+    assert d.allowed is False and age_check.stored(backend, "x") == "under_13"
+
+
+# ------------------------------------------------------------------ one block list and one age answer with league chat
+
+
+def test_a_block_made_in_chat_closes_the_real_league_and_one_made_there_hides_in_chat():
+    from modules.sim import league_chat
+    from modules.sim.league_store import CHAT_BLOCKS
+    env = make_app()
+    code = code_of(env)
+    assert join(env, code, "ann", "Ann FC")["ok"] and join(env, code, "ben", "Ben FC")["ok"]
+    ok, err = env.league.insert(CHAT_BLOCKS, {"blocker_id": "dan", "blocked_id": "host", "created_at": "2027-03-01T00:00:00Z"})  # what chat's block writes
+    assert ok, err
+    assert get(env, code, "dan") == NEUTRAL  # a person who blocked the commissioner in chat cannot open the commissioner's league either
+    env.league.delete(CHAT_BLOCKS, filters={"blocker_id": "dan"})
+    ok, err = env.league.insert(CHAT_BLOCKS, {"blocker_id": "host", "blocked_id": "dan", "created_at": "2027-03-01T00:00:00Z"})
+    assert get(env, code, "dan") == NEUTRAL and join(env, code, "dan") == NEUTRAL
+    ref = ref_of(env, code, "host", "Ann FC")
+    assert post(env, code, "blocks", ref=ref)["ok"]  # made here ...
+    assert "ann" in league_chat.hidden_users(env.store, "host")  # ... counts in chat
+    assert "host" in league_chat.hidden_users(env.store, "ann")
+
+
+def test_chat_uses_the_one_age_answer(monkeypatch):
+    from modules.sim import league_chat
+    monkeypatch.setenv(league_chat.ENV_FLAG, "1")
+    env = make_app()
+    store, V = env.store, league_chat.TERMS_VERSION
+    old = {"version": V, "birth_month": 1, "birth_year": 2020}
+    out = league_chat.accept_terms(store, "kid", old, T0)  # a date that says under 13: never in, and the tick box cannot change it
+    assert out["ok"] is False and out["reason"] == "under_13"
+    assert league_chat.accept_terms(store, "kid", {"version": V, "age_confirmed": True}, T0)["reason"] == "under_13"
+    assert league_chat.accept_terms(store, "kid", {"version": V, "birth_month": 1, "birth_year": 1990, "age_confirmed": True}, T0)["reason"] == "under_13"
+    assert league_chat.terms(store, "kid")["accepted"] is False and league_chat.terms(store, "kid")["age"]["status"] == "under_13"
+    assert age_check.stored(env.league, "kid") == "under_13"
+    # an under-13 answer made by a real league join also blocks chat even after the terms were ticked before
+    league_chat._upsert(store, "sim_chat_prefs", {"user_id": "teen"}, {"terms_version": V, "age_confirmed": 13})
+    assert league_chat.terms(store, "teen")["accepted"] is True
+    assert age_check.decide(env.league, "teen", 1, 2020, T0).allowed is False
+    assert league_chat.terms(store, "teen")["accepted"] is False
+    league = {"variant": "private", "status": "playing", "host_user_id": "x"}
+    assert league_chat.can_chat(league, {**league_chat._prefs(store, "teen")}, {}) == "under_13"
+
+
+def test_an_account_that_passed_the_birth_check_needs_no_box_and_nothing_on_file_is_asked_for_a_month_and_year():
+    from modules.sim import league_chat
+    env = make_app()
+    store, V = env.store, league_chat.TERMS_VERSION
+    ask = league_chat.terms(store, "ann")["age"]
+    assert ask["status"] == "needed" and ask["fields"] == ["birth_month", "birth_year"] and ask["min_age"] == 13
+    assert age_check.decide(env.league, "ann", 1, 1990, T0).allowed
+    done = league_chat.terms(store, "ann")
+    assert done["age"]["status"] == "ok" and done["age"]["fields"] == []
+    assert league_chat.accept_terms(store, "ann", {"version": V}, T0)["accepted"] is True  # no box, no date: the account already answered
+    out = league_chat.accept_terms(store, "ben", {"version": V, "birth_month": 6, "birth_year": 1988}, T0)
+    assert out["accepted"] is True and age_check.stored(env.league, "ben") == "13_plus"  # a date in chat is the same one answer a real league reads
+    assert "birth" not in repr(env.league.tables.get("sim_chat_prefs", []))

@@ -66,13 +66,11 @@ def add_real_league_routes(
         """(row, None) for a league this person may open, else (None, the one neutral answer). Every miss counts toward the guess limit."""
 
         row = svc.row_by_code(code)
-        host = str(row["host_user_id"]) if row is not None else ""
-        if row is not None and host != uid and svc.blocks.between(host, uid):
+        roster = svc.roster(row) if row is not None else None
+        if roster is not None and roster.host != uid and svc.blocks.between(roster.host, uid):
             row = None
-        if row is not None and member_only:
-            lid = str(row["id"])
-            if not any(str(m["user_id"]) == uid for m in svc.lobbies.members([lid])[lid]):
-                row = None
+        if row is not None and member_only and not roster.has(uid):
+            row = None
         if row is None:
             misses.miss(uid)
             return None, real_league.link_fails()
@@ -86,14 +84,14 @@ def add_real_league_routes(
     @sub.get("/real-leagues/age-check")
     @guarded
     def get_age(user: dict[str, Any] = Depends(require_user)):
-        have = age_check.stored(service().b, uid_of(user))
+        have = age_check.stored(service().lb, uid_of(user))
         return lobby.reply(known=have is not None, over_13=have == age_check.OK, min_age=age_check.MIN_AGE,
                            **({"message": age_check.MESSAGES[age_check.UNDER_REASON]} if have == age_check.UNDER else {}))
 
     @sub.post("/real-leagues/age-check")
     @guarded
     def post_age(body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):
-        d = age_check.decide(service().b, uid_of(user), *age_check.from_body(body), clock())
+        d = age_check.decide(service().lb, uid_of(user), *age_check.from_body(body), clock())
         return lobby.reply("" if d.allowed else d.reason, **({"message": d.message} if d.message else {}), known=d.stored is not None,
                            over_13=d.stored == age_check.OK, min_age=age_check.MIN_AGE)
 
@@ -106,7 +104,7 @@ def add_real_league_routes(
         used = False if pro else bool(free_season_used(user))
         season = seasons[-1]
         sched = svc.schedule(season, clock(), rosters=True)
-        have = age_check.stored(svc.b, uid_of(user))
+        have = age_check.stored(svc.lb, uid_of(user))
         reason = "" if sched.open else (real_league.NOT_PUBLISHED if sched.status == real_league.NOT_PUBLISHED else real_league.SEASON_STARTED)
         return lobby.reply(
             season=season, seasons=list(seasons), open=sched.open, why_not=reason, message=MESSAGES.get(reason, ""), is_premium=pro,
