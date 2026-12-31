@@ -20,6 +20,8 @@ import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 import {
   CHAT_ACTION_FAILED,
   CHAT_AGREE,
+  CHAT_UNDER_13_TITLE,
+  UNDER_13_MARK,
   CHAT_BLOCK_DONE,
   CHAT_DELETE_DONE,
   CHAT_EMPTY,
@@ -63,6 +65,7 @@ import {
   type ChatMessage,
   type ChatReadResponse,
 } from "@/lib/simChat";
+import { birthBody, type BirthPick } from "@/lib/simBirth";
 import { isLeaguesOff, type LeagueHomeResponse } from "@/lib/simLeagues";
 import { simErrorText } from "@/lib/simErrorText";
 
@@ -359,9 +362,11 @@ export function SimLeagueChat({ id }: { id: string }) {
     { key: "rules", label: CHAT_MENU_RULES, onSelect: () => setRulesOpen(true) },
   ];
 
-  const agree = async (): Promise<string> => {
+  const agree = async (birth: BirthPick | null): Promise<string> => {
     try {
-      const res = await api.acceptChatTerms(store.terms?.version || (await api.getChatTerms()).version || "");
+      const version = store.terms?.version || (await api.getChatTerms()).version || "";
+      const res = await api.acceptChatTerms(version, birth ? birthBody(birth) : null);
+      if (res.reason === "under_13") return UNDER_13_MARK;
       if (!res.ok) return reasonText(res);
       store.reload();
       return "";
@@ -391,6 +396,9 @@ export function SimLeagueChat({ id }: { id: string }) {
         </EmptyState>
       </main>
     );
+  }
+  if (phase === "under_13") {
+    return <main className="page-shell flex flex-col gap-4">{header}<EmptyState title={CHAT_UNDER_13_TITLE} subtitle={store.error || reasonText({ reason: "under_13" })} centered /></main>;
   }
   if (phase === "loading") {
     return <main className="page-shell flex flex-col gap-4" aria-busy="true">{header}<SkeletonCard lines={5} /></main>;

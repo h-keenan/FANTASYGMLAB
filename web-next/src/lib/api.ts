@@ -5653,7 +5653,7 @@ export const api = {
     authorizedRequest<ChatEnvelope>(`/v1/sim/leagues/${encodeURIComponent(id)}/chat/prefs`, { method: "POST", jsonBody: { off } }),
   setAllChatsOff: (off: boolean) => authorizedRequest<ChatEnvelope>("/v1/sim/chat/prefs", { method: "POST", jsonBody: { off } }),
   getChatTerms: () => authorizedRequest<ChatTermsResponse>("/v1/sim/chat/terms"),
-  acceptChatTerms: (version: string) => authorizedRequest<ChatTermsResponse>("/v1/sim/chat/terms/accept", { method: "POST", jsonBody: { version, age_confirmed: true } }),
+  acceptChatTerms: (version: string, birth?: { birth_month: number; birth_year: number } | null) => authorizedRequest<ChatTermsResponse>("/v1/sim/chat/terms/accept", { method: "POST", jsonBody: { version, ...(birth ?? {}) } }),
   getChatBlocks: () => authorizedRequest<ChatBlocksResponse>("/v1/sim/chat/blocks"),
   unblockChat: (blockId: number) => authorizedRequest<ChatEnvelope>(`/v1/sim/chat/blocks/${blockId}/remove`, { method: "POST", jsonBody: {} }),
   // Daily Season (modules/sim/daily_api.py): a 404 means the feature is off; start is safe to repeat (the same game comes back).

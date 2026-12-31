@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
+import { SimBirthFields } from "@/components/SimBirthFields";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow } from "@/components/ui/ListRow";
@@ -12,7 +13,10 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Surface } from "@/components/ui/Surface";
 import { api } from "@/lib/api";
 import {
-  CHAT_AGE_LINE,
+  CHAT_REASON_TEXT,
+  CHAT_UNDER_13_TITLE,
+  UNDER_13_MARK,
+  ageAsked,
   CHAT_AGREE,
   CHAT_BLOCKS_EMPTY,
   CHAT_BLOCKS_NOTE,
@@ -48,11 +52,13 @@ import {
   reasonText,
   sendsOnKey,
   type ChatActionKey,
+  type ChatAge,
   type ChatBlockRow,
   type ChatMessage,
   type ChatPending,
   type ChatRowMessage,
 } from "@/lib/simChat";
+import { EMPTY_BIRTH, birthBody, type BirthPick } from "@/lib/simBirth";
 import { simErrorText } from "@/lib/simErrorText";
 
 import "./SimChat.css";
@@ -222,37 +228,64 @@ export function ChatComposer({
 
 // ------------------------------------------------------------------------------------------------- sheets
 
-/** First time, or the terms changed: the points come from the server, one button. */
-export function ChatTermsSheet({ open, onClose, points, changed, onAgree }: { open: boolean; onClose: () => void; points: string[]; changed: boolean; onAgree: () => Promise<string> }) {
+/** First time, or the terms changed: the rules from the server, then (only when the account has no age answer) birth month and year, one button. */
+export function ChatTermsSheet({ open, onClose, points, changed, onAgree }: { open: boolean; onClose: () => void; points: string[]; changed: boolean; onAgree: (birth: BirthPick | null) => Promise<string> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [age, setAge] = useState<ChatAge | null>(null);
+  const [rules, setRules] = useState<string[] | null>(null);
+  const [birth, setBirth] = useState<BirthPick>(EMPTY_BIRTH);
+  useEffect(() => {
+    if (!open || age) return;
+    let live = true;
+    api
+      .getChatTerms()
+      .then((res) => {
+        if (!live || !res.ok) return;
+        if (res.age) setAge(res.age);
+        if (res.points?.length) setRules(res.points);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [open, age]);
+  const asked = ageAsked(age);
+  const under = age?.status === "under_13";
+  const shown = rules ?? points;
+  const body = asked ? birthBody(birth) : null;
   const agree = async () => {
-    if (busy) return;
+    if (busy || (asked && !body)) return;
     setBusy(true);
     setError("");
-    const why = await onAgree();
+    const why = await onAgree(asked ? birth : null);
     setBusy(false);
-    if (why) setError(why);
+    if (why === UNDER_13_MARK) setAge({ status: "under_13", message: CHAT_REASON_TEXT.under_13 });
+    else if (why) setError(why);
   };
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title={changed ? CHAT_TERMS_CHANGED_TITLE : CHAT_TERMS_TITLE}
-      description={changed ? CHAT_TERMS_CHANGED_NOTE : undefined}
+      title={under ? CHAT_UNDER_13_TITLE : changed ? CHAT_TERMS_CHANGED_TITLE : CHAT_TERMS_TITLE}
+      description={under ? undefined : changed ? CHAT_TERMS_CHANGED_NOTE : undefined}
       size="sm"
-      footer={<Button fullWidth loading={busy} onClick={() => void agree()} data-testid="chat-agree">{CHAT_AGREE}</Button>}
+      footer={under ? undefined : <Button fullWidth loading={busy} disabled={asked && !body} onClick={() => void agree()} data-testid="chat-agree">{CHAT_AGREE}</Button>}
       testId="chat-terms-sheet"
     >
-      <div className="flex flex-col gap-3">
-        <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
-          {points.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
-        <p className="m-0 flex items-center gap-2 text-sm font-bold"><Icon name="check" size="sm" />{CHAT_AGE_LINE}</p>
-        {error ? <p role="alert" className="m-0 text-sm" style={muted}>{error}</p> : null}
-      </div>
+      {under ? (
+        <p className="m-0 text-sm" role="status" data-testid="chat-under-13">{age?.message || CHAT_REASON_TEXT.under_13}</p>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+            {shown.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+          {asked ? <SimBirthFields value={birth} onChange={setBirth} invalid={Boolean(error)} /> : null}
+          {error ? <p role="alert" className="m-0 text-sm" style={muted}>{error}</p> : null}
+        </div>
+      )}
     </Sheet>
   );
 }

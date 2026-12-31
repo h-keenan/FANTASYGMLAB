@@ -15,6 +15,7 @@ import {
   chatGone,
   chatReduce,
   chatRows,
+  createChatController,
   countText,
   dayKey,
   dayLabel,
@@ -22,6 +23,8 @@ import {
   dropTeam,
   entryLine,
   initialChat,
+  isUnder13,
+  ageAsked,
   isRateReason,
   mergeMessages,
   messageActions,
@@ -38,7 +41,10 @@ import {
   shouldPoll,
   timeLabel,
   unreadBadge,
+  type ChatDeps,
   type ChatMessage,
+  type ChatReadResponse,
+  type ChatSendResponse,
   type ChatState,
 } from "./simChat.ts";
 import { createCommandIds } from "./simLeagues.ts";
@@ -81,6 +87,17 @@ describe("league card", () => {
     assert.equal(entryLine({ ok: false, reason: "terms_needed" }), "Chat with your league.");
     assert.equal(entryLine({ ok: true, off: true, messages: [] }), "Chat is off");
     assert.equal(entryLine(null), "Chat with your league.");
+  });
+  it("treats a missing birth date like the terms step, and under 13 as its own calm answer", () => {
+    assert.equal(needsTerms("age_needed"), true);
+    assert.equal(isUnder13({ reason: "under_13" }), true);
+    assert.equal(isUnder13({ reason: "chat_off" }), false);
+    assert.equal(ageAsked(undefined), true);
+    assert.equal(ageAsked({ status: "needed" }), true);
+    assert.equal(ageAsked({ status: "ok" }), false);
+    assert.equal(ageAsked({ status: "under_13" }), false);
+    assert.equal(sendOutcome({ ok: false, reason: "under_13", message: "Thanks for telling us." }).kind, "closed");
+    assert.equal(sendOutcome({ ok: false, reason: "age_needed" }).kind, "terms");
   });
   it("tells terms, absent and gone answers apart", () => {
     assert.equal(needsTerms("terms_needed"), true);
@@ -392,5 +409,309 @@ describe("message menu", () => {
     assert.deepEqual(authorLine(msg(1, { from: { team_id: "t", team_name: "Owls", username: "nightowl" } })), { name: "Owls", handle: "@nightowl" });
     assert.deepEqual(authorLine(msg(1)), { name: "Harbor Foxes", handle: null });
     assert.deepEqual(authorLine(msg(1, { you: true })), { name: "You", handle: null });
+  });
+});
+
+// ------------------------------------------------------------------ the controller
+
+type Timer = { id: number; fn: () => void; ms: number };
+function harness(over: Partial<ChatDeps> = {}) {
+  const timers: Timer[] = [];
+  let next = 1;
+  const reads: Array<{ q: { before?: number; since?: number; limit?: number }; resolve: (r: ChatReadResponse) => void; reject: (e: unknown) => void }> = [];
+  const sends: Array<{ text: string; id: string; resolve: (r: ChatSendResponse) => void; reject: (e: unknown) => void }> = [];
+  const marks: number[] = [];
+  let ids = 0;
+  const deps: ChatDeps = {
+    read: (q) => new Promise((resolve, reject) => reads.push({ q, resolve, reject })),
+    send: (text, id) => new Promise((resolve, reject) => sends.push({ text, id, resolve, reject })),
+    markRead: async (n) => {
+      marks.push(n);
+      return { ok: true };
+    },
+    setTimer: (fn, ms) => {
+      const t = { id: next++, fn, ms };
+      timers.push(t);
+      return t.id;
+    },
+    clearTimer: (h) => {
+      const i = timers.findIndex((t) => t.id === h);
+      if (i >= 0) timers.splice(i, 1);
+    },
+    nowIso: () => "2027-01-05T23:00:00Z",
+    isOff: (e) => (e as { status?: number })?.status === 404,
+    errorText: (_e, fallback) => fallback,
+    newId: () => `c-id-${String(++ids).padStart(8, "0")}`,
+    ...over,
+  };
+  const c = createChatController(deps);
+  const settle = async () => {
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+  };
+  const answer = async (res: ChatReadResponse | Error) => {
+    await settle();
+    const r = reads.shift();
+    assert.ok(r, "a read was expected");
+    if (res instanceof Error) r.reject(res);
+    else r.resolve(res);
+    await settle();
+    return r.q;
+  };
+  const fire = async () => {
+    const t = timers.shift();
+    assert.ok(t, "a timer was expected");
+    t.fn();
+    await settle();
+    return t.ms;
+  };
+  const page = (messages: ChatMessage[], over: Partial<ChatReadResponse> = {}): ChatReadResponse => ({ ok: true, messages, gone: [], recent: [], latest: messages.at(-1)?.id ?? 0, can_send: true, has_more: false, next_before: null, ...over });
+  return { c, timers, reads, sends, marks, answer, fire, settle, page };
+}
+
+describe("the controller", () => {
+  it("loads the first page, then polls since the newest id after 5 seconds", async () => {
+    const h = harness();
+    h.c.start();
+    assert.equal(h.c.getSnapshot().phase, "loading");
+    await h.answer(h.page([msg(1), msg(2)]));
+    assert.equal(h.c.getSnapshot().phase, "ready");
+    assert.equal(h.timers.length, 1);
+    assert.equal(await h.fire(), 5000);
+    const q = await h.answer(h.page([], { unchanged: true, recent: [msg(1), msg(2)], latest: 2 }));
+    assert.deepEqual(q, { since: 2 });
+  });
+  it("merges a poll by id, drops gone, picks up a late lower id", async () => {
+    const h = harness();
+    h.c.start();
+    await h.answer(h.page([msg(10), msg(12)]));
+    await h.fire();
+    await h.answer(h.page([msg(13)], { recent: [msg(11), msg(12), msg(13)], gone: [10], latest: 13 }));
+    assert.deepEqual(h.c.getSnapshot().chat.messages.map((x) => x.id), [11, 12, 13]);
+    assert.equal(h.timers.length, 1);
+  });
+  it("slows to 15 then 30 seconds as polls bring nothing, and speeds up again when something comes", async () => {
+    const h = harness();
+    h.c.start();
+    await h.answer(h.page([msg(1)]));
+    const calm = () => h.page([], { unchanged: true, recent: [msg(1)], latest: 1 });
+    const delays: number[] = [];
+    for (let i = 0; i < 14; i++) {
+      delays.push(await h.fire());
+      await h.answer(calm());
+    }
+    assert.deepEqual(delays, [5000, 5000, 5000, 5000, 5000, 5000, 15000, 15000, 15000, 15000, 15000, 15000, 30000, 30000]);
+    await h.fire();
+    await h.answer(h.page([msg(2)], { recent: [msg(1), msg(2)], latest: 2 }));
+    assert.equal(await h.fire(), 5000);
+  });
+  it("stops in the background (no timer, no read) and reads once at once on return", async () => {
+    const h = harness();
+    h.c.start();
+    await h.answer(h.page([msg(1)]));
+    h.c.setActive(false);
+    assert.equal(h.timers.length, 0);
+    assert.equal(h.reads.length, 0);
+    h.c.setActive(true);
+    await h.settle();
+    assert.equal(h.reads.length, 1);
+    assert.deepEqual(h.reads[0]!.q, { since: 1 });
+    await h.answer(h.page([], { unchanged: true, recent: [msg(1)], latest: 1 }));
+    assert.equal(h.timers.length, 1);
+  });
+  it("never has two reads out at once", async () => {
+    const h = harness();
+    h.c.start();
+    await h.answer(h.page([msg(1)], { has_more: true, next_before: 1 }));
+    const first = h.c.poll();
+    void h.c.poll();
+    void h.c.loadOlder();
+    await h.settle();
+    assert.equal(h.reads.length, 1);
+    await h.answer(h.page([], { unchanged: true, recent: [msg(1)], latest: 1 }));
+    await first;
+  });
+  it("does not poll while it is not ready, and ignores answers after stop", async () => {
+    const h = harness();
+    h.c.start();
+    await h.c.poll();
+    assert.equal(h.reads.length, 1);
+    h.c.stop();
+    await h.answer(h.page([msg(1)]));
+    assert.equal(h.c.getSnapshot().phase, "loading");
+    assert.equal(h.timers.length, 0);
+  });
+  it("keeps messages through failed polls and counts them", async () => {
+    const h = harness();
+    h.c.start();
+    await h.answer(h.page([msg(1)]));
+    for (let i = 0; i < 3; i++) {
+      await h.fire();
+      await h.answer(new Error("offline"));
+    }
+    const s = h.c.getSnapshot();
+    assert.equal(s.chat.failures, 3);
+    assert.equal(pollNotice(s.chat.failures), CHAT_POLL_FAILED);
+    assert.equal(s.chat.messages.length, 1);
+    assert.equal(s.phase, "ready");
+  });
+  it("goes to the right screen for terms, under 13, absent, gone, error and a 404", async () => {
+    let h = harness();
+    h.c.start();
+    await h.answer({ ok: false, reason: "terms_changed", terms: { version: "v2", points: ["a"] } });
+    assert.equal(h.c.getSnapshot().phase, "terms");
+    assert.deepEqual(h.c.getSnapshot().terms, { version: "v2", points: ["a"], changed: true });
+    h = harness();
+    h.c.start();
+    await h.answer({ ok: false, reason: "under_13", message: "Thanks for telling us." });
+    assert.equal(h.c.getSnapshot().phase, "under_13");
+    assert.equal(h.c.getSnapshot().error, "Thanks for telling us.");
+    assert.equal(h.timers.length, 0);
+    h = harness();
+    h.c.start();
+    await h.answer({ ok: false, reason: "chat_not_available" });
+    assert.equal(h.c.getSnapshot().phase, "absent");
+    h = harness();
+    h.c.start();
+    await h.answer({ ok: false, reason: "league_not_found" });
+    assert.equal(h.c.getSnapshot().phase, "gone");
+    h = harness();
+    h.c.start();
+    await h.answer(Object.assign(new Error("x"), { status: 404 }));
+    assert.equal(h.c.getSnapshot().phase, "absent");
+    h = harness();
+    h.c.start();
+    await h.answer(new Error("boom"));
+    assert.equal(h.c.getSnapshot().phase, "error");
+    assert.equal(h.timers.length, 0);
+  });
+  it("loads older pages from the cursor and reports a failure without losing anything", async () => {
+    const h = harness();
+    h.c.start();
+    await h.answer(h.page([msg(10), msg(11)], { has_more: true, next_before: 10 }));
+    void h.c.loadOlder();
+    assert.equal(h.c.getSnapshot().older, "loading");
+    assert.deepEqual(await h.answer(new Error("offline")), { before: 10 });
+    assert.equal(h.c.getSnapshot().older, "failed");
+    void h.c.loadOlder();
+    await h.answer(h.page([msg(8), msg(9)], { has_more: false }));
+    assert.deepEqual(h.c.getSnapshot().chat.messages.map((x) => x.id), [8, 9, 10, 11]);
+    assert.equal(h.c.getSnapshot().older, "idle");
+  });
+  it("shows a sent message at once, then replaces it with the stored one", async () => {
+    const h = harness();
+    h.c.start();
+    await h.answer(h.page([msg(1)]));
+    const done = h.c.send("  Owls by 10 ");
+    await h.settle();
+    assert.equal(h.c.getSnapshot().chat.pending.length, 1);
+    assert.equal(h.c.getSnapshot().chat.pending[0]!.state, "sending");
+    assert.equal(h.sends[0]!.text, "Owls by 10");
+    h.sends[0]!.resolve({ ok: true, message: msg(9, { you: true, text: "Owls by 10" }) });
+    const out = await done;
+    assert.equal(out?.kind, "sent");
+    assert.equal(h.c.getSnapshot().chat.pending.length, 0);
+    assert.deepEqual(h.c.getSnapshot().chat.messages.map((x) => x.id), [1, 9]);
+    assert.equal(h.c.getSnapshot().chat.latest, 1);
+  });
+  it("sends nothing for an empty box, and a retry (even tapped twice) goes out under the same command id", async () => {
+    const h = harness();
+    h.c.start();
+    await h.answer(h.page([msg(1)]));
+    assert.equal(await h.c.send("   "), null);
+    assert.equal(h.sends.length, 0);
+    void h.c.send("hello");
+    await h.settle();
+    const key = h.c.getSnapshot().chat.pending[0]!.key;
+    h.sends[0]!.reject(new Error("offline"));
+    await h.settle();
+    assert.equal(h.c.getSnapshot().chat.pending[0]!.state, "failed");
+    void h.c.retry(key);
+    void h.c.retry(key);
+    await h.settle();
+    assert.equal(h.sends.length, 2);
+    assert.equal(h.sends[1]!.id, h.sends[0]!.id);
+    h.sends[1]!.resolve({ ok: true, duplicate: true, message: msg(9, { you: true, text: "hello" }) });
+    await h.settle();
+    assert.equal(h.c.getSnapshot().chat.pending.length, 0);
+    assert.equal(h.c.getSnapshot().chat.messages.length, 2);
+  });
+  it("two different messages get two different command ids", async () => {
+    const h = harness();
+    h.c.start();
+    await h.answer(h.page([]));
+    void h.c.send("one");
+    void h.c.send("two");
+    await h.settle();
+    assert.notEqual(h.sends[0]!.id, h.sends[1]!.id);
+  });
+  it("a refused text leaves the pending list and answers with the reason; a failed one can be removed", async () => {
+    const h = harness();
+    h.c.start();
+    await h.answer(h.page([]));
+    const done = h.c.send("see example.com");
+    await h.settle();
+    h.sends[0]!.resolve({ ok: false, reason: "no_links", message: "Links can't be sent in chat." });
+    const out = await done;
+    assert.deepEqual(out, { kind: "refused", reason: "Links can't be sent in chat.", calm: false, code: "no_links" });
+    assert.equal(h.c.getSnapshot().chat.pending.length, 0);
+    void h.c.send("x");
+    await h.settle();
+    h.sends[1]!.reject(new Error("offline"));
+    await h.settle();
+    h.c.discard(h.c.getSnapshot().chat.pending[0]!.key);
+    assert.equal(h.c.getSnapshot().chat.pending.length, 0);
+  });
+  it("sending asks for the terms again when the server says so, and shows the calm page for under 13", async () => {
+    let h = harness();
+    h.c.start();
+    await h.answer(h.page([]));
+    let done = h.c.send("hi");
+    await h.settle();
+    h.sends[0]!.resolve({ ok: false, reason: "terms_changed", message: "The chat terms changed. Read them again." });
+    assert.equal((await done)?.kind, "terms");
+    assert.equal(h.c.getSnapshot().phase, "loading");
+    await h.answer({ ok: false, reason: "terms_changed", terms: { version: "v3", points: ["p"] } });
+    assert.equal(h.c.getSnapshot().phase, "terms");
+    h = harness();
+    h.c.start();
+    await h.answer(h.page([]));
+    done = h.c.send("hi");
+    await h.settle();
+    h.sends[0]!.resolve({ ok: false, reason: "under_13", message: "Thanks for telling us." });
+    assert.equal((await done)?.kind, "closed");
+    await h.answer({ ok: false, reason: "under_13", message: "Thanks for telling us." });
+    assert.equal(h.c.getSnapshot().phase, "under_13");
+  });
+  it("the username gate stops a send when it says no", async () => {
+    const h = harness({ usernameGate: async () => false });
+    h.c.start();
+    await h.answer(h.page([]));
+    assert.equal(await h.c.send("hello"), null);
+    assert.equal(h.sends.length, 0);
+    assert.equal(h.c.getSnapshot().chat.pending.length, 0);
+  });
+  it("marks read only what was on screen, only forward, only in front, one at a time", async () => {
+    const h = harness();
+    h.c.start();
+    await h.answer(h.page([msg(1), msg(2), msg(3)]));
+    h.c.markVisible([1, 2]);
+    await h.settle();
+    h.c.markVisible([1, 2]);
+    await h.settle();
+    h.c.markVisible([2, 3]);
+    await h.settle();
+    assert.deepEqual(h.marks, [2, 3]);
+    h.c.setActive(false);
+    h.c.markVisible([9]);
+    await h.settle();
+    assert.deepEqual(h.marks, [2, 3]);
+  });
+  it("chat off stops the polling", async () => {
+    const h = harness();
+    h.c.start();
+    await h.answer(h.page([msg(1)]));
+    h.c.dispatch({ type: "setOff", off: true });
+    h.c.wake();
+    assert.equal(h.timers.length, 0);
   });
 });

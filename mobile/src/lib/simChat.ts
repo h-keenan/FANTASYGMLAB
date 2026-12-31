@@ -6,6 +6,8 @@
  * `now`. The text of a message is data on screen only; nothing here logs it, and no function here sends it anywhere.
  */
 
+import { createCommandIds } from "./simLeagues.ts";
+
 /** The one added field on the league answer: absent when the feature is off. */
 export interface ChatAvailability {
   available: boolean;
@@ -66,10 +68,19 @@ export interface ChatSendResponse {
   duplicate?: boolean;
 }
 
+/** What the account's one age answer says (server: modules/sim/age_check.py). Absent on an older server: treated as "needed". */
+export interface ChatAge {
+  status: "needed" | "ok" | "under_13";
+  min_age?: number;
+  fields?: string[];
+  message?: string;
+}
+
 export interface ChatTermsResponse extends ChatEnvelope {
   version?: string;
   points?: string[];
   age_min?: number;
+  age?: ChatAge;
   accepted?: boolean;
   off?: boolean;
 }
@@ -157,7 +168,9 @@ export const CHAT_TERMS_TITLE = "Before you chat";
 export const CHAT_TERMS_CHANGED_TITLE = "The chat rules changed";
 export const CHAT_TERMS_CHANGED_NOTE = "Please read them again.";
 export const CHAT_AGREE = "Agree and chat";
-export const CHAT_AGE_LINE = "I'm at least 13";
+/** What a terms submit answers with when the server says the account is under 13 (the sheet then shows its calm message and no inputs). */
+export const UNDER_13_MARK = "under_13";
+export const CHAT_UNDER_13_TITLE = "Chat is not open for this account";
 export const CHAT_SAVE_AND_CHAT = "Save and chat";
 export const CHAT_ACTION_FAILED = "That did not work. Try again.";
 export const CHAT_OFFLINE_SEND = "Not sent. Check your connection and try again.";
@@ -172,6 +185,8 @@ export const CHAT_REASON_TEXT: Record<string, string> = {
   no_contact: "Phone numbers, emails and other contact details can't be sent in chat.",
   swearing: "Keep it clean: swearing can't be sent.",
   not_allowed: "That message can't be sent.",
+  under_13: "Thanks for telling us. Chat is not open for your account.",
+  age_needed: "Tell us your birth month and year to go on.",
   muted: CHAT_MUTED_NOTE,
   slow_down: "Slow down a little.",
   too_many: "You have sent a lot of messages. Try again in a few minutes.",
@@ -220,9 +235,19 @@ export function entryBadgeLabel(badge: string | null): string {
   return badge === "99+" ? "More than 99 unread messages" : `${badge} unread ${badge === "1" ? "message" : "messages"}`;
 }
 
-/** Terms are asked (not an error) when a read answers these. */
+/** Terms are asked (not an error) when a read answers these. `age_needed` is the same step: the birth month and year are missing. */
 export function needsTerms(reason: string | undefined | null): boolean {
-  return reason === "terms_needed" || reason === "terms_changed";
+  return reason === "terms_needed" || reason === "terms_changed" || reason === "age_needed";
+}
+
+/** Under 13 on the account: a calm page with the server's message, no box, no other date to try. */
+export function isUnder13(res: { reason?: string } | null | undefined): boolean {
+  return !!res && res.reason === "under_13";
+}
+
+/** The sheet asks for the month and year unless the server says the account already has its answer. */
+export function ageAsked(age: ChatAge | null | undefined): boolean {
+  return !age || age.status === "needed";
 }
 
 /** The feature is off for this league or not built yet: nothing is shown. */
@@ -576,7 +601,7 @@ export function sendOutcome(res: ChatSendResponse): SendOutcome {
   if (res.ok && res.message && typeof res.message === "object") return { kind: "sent", message: res.message, duplicate: !!res.duplicate };
   const code = res.reason ?? "";
   if (needsTerms(code)) return { kind: "terms", reason: reasonText(res) };
-  if (code === "chat_off" || code === "league_not_found" || code === "chat_not_available" || code === "chat_unavailable") return { kind: "closed", reason: reasonText(res), code };
+  if (code === "under_13" || code === "chat_off" || code === "league_not_found" || code === "chat_not_available" || code === "chat_unavailable") return { kind: "closed", reason: reasonText(res), code };
   return { kind: "refused", reason: reasonText(res), calm: isRateReason(code), code };
 }
 
@@ -663,3 +688,269 @@ export function messageLabel(m: ChatMessage, time: string): string {
 export function placeholderFor(name: string | null | undefined): string {
   return name ? `Message ${name}` : CHAT_PLACEHOLDER_FALLBACK;
 }
+
+// ------------------------------------------------------------------ the controller
+
+export type ChatPhase = "loading" | "ready" | "error" | "terms" | "absent" | "gone" | "under_13";
+export type OlderState = "idle" | "loading" | "failed";
+
+export interface ChatTermsInfo {
+  version: string;
+  points: string[];
+  changed: boolean;
+}
+
+/** Everything a screen draws from one chat. */
+export interface ChatSnapshot {
+  chat: ChatState;
+  phase: ChatPhase;
+  error: string;
+  terms: ChatTermsInfo | null;
+  older: OlderState;
+  /** The screen is in front (visible and focused): only then is anything read again. */
+  active: boolean;
+}
+
+/** What the controller needs from the outside: the three calls, a timer, an id, and the one username gate. Nothing else. */
+export interface ChatDeps {
+  read: (q: { before?: number; since?: number; limit?: number }) => Promise<ChatReadResponse>;
+  send: (text: string, commandId: string) => Promise<ChatSendResponse>;
+  markRead: (upTo: number) => Promise<ChatEnvelope>;
+  setTimer: (fn: () => void, ms: number) => unknown;
+  clearTimer: (handle: unknown) => void;
+  nowIso: () => string;
+  /** A rejected call that means the feature is switched off (a 404). */
+  isOff: (error: unknown) => boolean;
+  /** The words for a failed read; never includes message text. */
+  errorText: (error: unknown, fallback: string) => string;
+  newId?: () => string;
+  /** THE username gate: resolves true when the person may go on. Absent: everybody passes. */
+  usernameGate?: () => Promise<boolean>;
+}
+
+/**
+ * The whole behaviour of one league chat, with no React and no network of its own: the first page, older pages, polling `since` (only while the
+ * screen is in front, 5 then 15 then 30 seconds, never two reads at once, one read at once on return), sending with a stable `command_id`,
+ * and marking read what was on screen. The web hook and the app hook only subscribe to it. Message text lives in the snapshot and nowhere else.
+ */
+export function createChatController(deps: ChatDeps) {
+  let snap: ChatSnapshot = { chat: initialChat(), phase: "loading", error: "", terms: null, older: "idle", active: true };
+  const listeners = new Set<() => void>();
+  let timer: unknown = null;
+  let ticket = 0;
+  let reading = false;
+  let lastRead = 0;
+  let marking = false;
+  let live = false;
+  let seq = 0;
+  const sending = new Set<string>();
+  const ids = createCommandIds(deps.newId);
+
+  const set = (patch: Partial<ChatSnapshot>) => {
+    snap = { ...snap, ...patch };
+    listeners.forEach((l) => l());
+  };
+  const dispatch = (action: ChatAction) => set({ chat: chatReduce(snap.chat, action) });
+
+  const clear = () => {
+    if (timer !== null) deps.clearTimer(timer);
+    timer = null;
+  };
+  /** The next poll: about every 5 seconds, slower when nothing happens; none in the background. */
+  const schedule = () => {
+    clear();
+    if (!live || snap.phase !== "ready" || !shouldPoll(snap.active, snap.active, snap.chat.off)) return;
+    timer = deps.setTimer(() => {
+      timer = null;
+      void poll();
+    }, pollDelay(snap.chat.quiet));
+  };
+
+  /** Where an answer sends the screen, or null when it is an ordinary answer. */
+  const stopFor = (res: ChatReadResponse): Partial<ChatSnapshot> | null => {
+    if (chatAbsent(res)) return { phase: "absent" };
+    if (chatGone(res)) return { phase: "gone" };
+    if (isUnder13(res)) return { phase: "under_13", error: reasonText(res) };
+    if (needsTerms(res.reason)) return { phase: "terms", terms: { version: res.terms?.version ?? "", points: res.terms?.points ?? [], changed: res.reason === "terms_changed" } };
+    return null;
+  };
+
+  async function first(): Promise<void> {
+    const mine = ++ticket;
+    reading = true;
+    try {
+      const res = await deps.read({});
+      if (mine !== ticket) return;
+      const stop = stopFor(res);
+      if (stop) set(stop);
+      else if (!res.ok) set({ phase: "error", error: reasonText(res, CHAT_LOAD_ERROR) });
+      else {
+        snap = { ...snap, chat: chatReduce(initialChat(), { type: "first", res }), phase: "ready", error: "", older: "idle" };
+        lastRead = 0;
+        set({});
+      }
+    } catch (e) {
+      if (mine !== ticket) return;
+      if (deps.isOff(e)) set({ phase: "absent" });
+      else set({ phase: "error", error: deps.errorText(e, CHAT_LOAD_ERROR) });
+    } finally {
+      if (mine === ticket) {
+        reading = false;
+        schedule();
+      }
+    }
+  }
+
+  async function poll(): Promise<void> {
+    if (!live || reading || snap.phase !== "ready") return;
+    const mine = ++ticket;
+    reading = true;
+    try {
+      const res = await deps.read({ since: snap.chat.latest });
+      if (mine !== ticket) return;
+      const stop = stopFor(res);
+      if (stop) set(stop);
+      else if (!res.ok) dispatch({ type: "pollFailed" });
+      else dispatch({ type: "poll", res });
+    } catch (e) {
+      if (mine !== ticket) return;
+      if (deps.isOff(e)) set({ phase: "absent" });
+      else dispatch({ type: "pollFailed" });
+    } finally {
+      if (mine === ticket) {
+        reading = false;
+        schedule();
+      }
+    }
+  }
+
+  async function loadOlder(): Promise<void> {
+    const s = snap.chat;
+    if (!live || !s.hasMore || s.nextBefore === null || reading || snap.phase !== "ready") return; // never two reads at once: the next scroll or tap asks again
+    const mine = ++ticket;
+    reading = true;
+    set({ older: "loading" });
+    try {
+      const res = await deps.read({ before: s.nextBefore });
+      if (mine !== ticket) return;
+      if (!res.ok) set({ older: "failed" });
+      else {
+        dispatch({ type: "older", res });
+        set({ older: "idle" });
+      }
+    } catch {
+      if (mine === ticket) set({ older: "failed" });
+    } finally {
+      if (mine === ticket) {
+        reading = false;
+        schedule();
+      }
+    }
+  }
+
+  async function post(p: ChatPending): Promise<SendOutcome | null> {
+    if (sending.has(p.key)) return null;
+    sending.add(p.key);
+    dispatch({ type: "pendingState", key: p.key, state: "sending" });
+    try {
+      const out = sendOutcome(await deps.send(p.text, p.command_id));
+      ids.settle(p.key);
+      if (out.kind === "sent") dispatch({ type: "sent", key: p.key, message: out.message });
+      else dispatch({ type: "removePending", key: p.key });
+      if (out.kind === "terms" || out.kind === "closed") void reload();
+      return out;
+    } catch (e) {
+      if (deps.isOff(e)) {
+        ids.settle(p.key);
+        dispatch({ type: "removePending", key: p.key });
+        set({ phase: "absent" });
+        return null;
+      }
+      // A network failure: it stays with "Not sent", and Try again uses the same command_id, so it is stored once.
+      dispatch({ type: "pendingState", key: p.key, state: "failed" });
+      return { kind: "refused", reason: CHAT_OFFLINE_SEND, calm: true, code: "offline" };
+    } finally {
+      sending.delete(p.key);
+      schedule();
+    }
+  }
+
+  function reload(): Promise<void> {
+    set({ phase: "loading" });
+    return first();
+  }
+
+  return {
+    getSnapshot: (): ChatSnapshot => snap,
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    /** Start reading (the first page). Safe to call again after `stop` (a screen that remounts). */
+    start(): void {
+      live = true;
+      void reload();
+    },
+    /** Stop everything: no timer, and answers still on their way are ignored. */
+    stop(): void {
+      live = false;
+      ticket += 1;
+      reading = false;
+      clear();
+    },
+    reload,
+    poll,
+    loadOlder,
+    dispatch,
+    /** The screen came to the front or went to the background. Coming back reads once at once. */
+    setActive(active: boolean): void {
+      if (active === snap.active) return;
+      set({ active });
+      if (active && live && snap.phase === "ready") void poll();
+      else schedule();
+    },
+    /** Tell the server what was really on screen: the highest id in view past the read point. Only while the screen is in front. */
+    markVisible(visibleIds: readonly number[]): void {
+      if (!live || !snap.active || snap.phase !== "ready" || marking) return;
+      const point = readPoint(visibleIds, lastRead);
+      if (point === null) return;
+      marking = true;
+      deps
+        .markRead(point)
+        .then((res) => {
+          if (res.ok) lastRead = Math.max(lastRead, point);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          marking = false;
+        });
+    },
+    /** Show the message at once as sending, then send it. Resolves with how it went (null when ignored). */
+    async send(text: string): Promise<SendOutcome | null> {
+      const body = text.trim();
+      if (!body) return null;
+      if (deps.usernameGate && !(await deps.usernameGate())) return null; // the ONE username gate call
+      const key = `send:${++seq}`;
+      const p = newPending(body, ids.idFor(key), deps.nowIso(), key);
+      dispatch({ type: "addPending", pending: p });
+      return post(p);
+    },
+    retry(key: string): Promise<SendOutcome | null> {
+      const p = snap.chat.pending.find((x) => x.key === key);
+      return p ? post(p) : Promise.resolve(null);
+    },
+    discard(key: string): void {
+      ids.settle(key);
+      dispatch({ type: "removePending", key });
+    },
+    /** A poll is due again now (after a send, or Try again on the quiet strip). */
+    wake(): void {
+      schedule();
+    },
+    setPhase(phase: ChatPhase): void {
+      set({ phase });
+    },
+  };
+}
+
+export type ChatController = ReturnType<typeof createChatController>;
