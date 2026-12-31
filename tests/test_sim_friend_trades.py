@@ -119,7 +119,10 @@ def holder(env, lid, pid):
 
 
 def trade_rows(env, lid):
-    return [r for r in env.league.tables.get(TRADES, []) if r["league_id"] == lid]
+    """The offers people made, oldest first. AI teams send offers of their own (no ``from_user``), and which ones they send differs from league to
+    league, so a test that counts or takes the first row must not see them."""
+
+    return [r for r in env.league.tables.get(TRADES, []) if r["league_id"] == lid and r["from_user"] is not None]
 
 
 def status_of(env, lid, trade_id):
@@ -486,7 +489,7 @@ def test_an_offer_lives_through_one_game_and_is_gone_when_the_second_has_been_pl
     tick(env, lid)
     assert [o for o in centre(env, "ben", lid)["incoming"] if "ai" not in o] == [] and status_of(env, lid, made["trade_id"]) == "expired"
     assert tpost(env, "ben", lid, f"{made['trade_id']}/accept")["reason"] == "offer_closed"
-    assert [o["closed_text"] for o in centre(env, "ben", lid)["recent"]] == ["The offer ran out."]
+    assert [o["closed_text"] for o in centre(env, "ben", lid)["recent"] if "ai" not in o] == ["The offer ran out."]
 
 
 def test_a_paused_league_takes_and_answers_offers_and_nothing_runs_out_by_the_clock():
