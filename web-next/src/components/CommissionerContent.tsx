@@ -156,10 +156,12 @@ export function IntegrityTeamRow({ team, leagueId }: { team: IntegrityTeam; leag
       // team-tap-exempt: the whole row is one expand toggle; the team sheet opens from the "Open team" link inside it
       leading={<TeamAvatar avatarUrl={team.avatar_url} name={team.team_name} size={32} />}
       title={team.team_name}
-      caption={caption || undefined}
-      chips={
-        expandable && interpretation ? (
-          <ToneBadge label={`${interpretation} · ${CONFIDENCE_LABEL[team.confidence]}`} color="var(--color-text-muted)" size="xs" />
+      caption={
+        caption || (expandable && interpretation) ? (
+          <>
+            {caption}
+            {expandable && interpretation ? <span className="block">{`${interpretation} · ${CONFIDENCE_LABEL[team.confidence]}`}</span> : null}
+          </>
         ) : undefined
       }
       action={<ToneBadge label={BAND_LABEL[team.band]} color={bandColor(team.band)} />}
@@ -300,7 +302,10 @@ export function CommissionerView({
   leagueId,
   updating = false,
   saveFailed = false,
+  after,
 }: {
+  /** More modules for the end of the right column (the lineup check and veto tools), after Possibly inactive and the team lineups. */
+  after?: ReactNode;
   leagueId?: string;
   data: CommissionerIntegrityResponse;
   draftOrder: DraftOrderRule;
@@ -314,6 +319,10 @@ export function CommissionerView({
   const [showRest, setShowRest] = useState(false);
   return (
     <div className="flex flex-col" style={{ gap: "var(--page-gap)", opacity: updating ? 0.6 : 1 }} aria-busy={updating} data-testid="commissioner-view">
+      <DeskColumns
+        sideSize="half"
+        main={
+      <>
       <div className="flex items-center">
         <p className="text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="integrity-summary">
           {integritySummaryLine(data)}
@@ -376,6 +385,10 @@ export function CommissionerView({
         </section>
       ) : null}
 
+      </>
+        }
+        side={
+      <>
       {data.inactive.length ? (
         <section className="flex flex-col gap-3">
           <SectionHeading>Possibly inactive</SectionHeading>
@@ -413,6 +426,10 @@ export function CommissionerView({
           </Collapse>
         </section>
       ) : null}
+      {after}
+      </>
+        }
+      />
     </div>
   );
 }
@@ -504,10 +521,15 @@ function CommissionerBody({
   const { data, rule } = load.state.data;
   // True while `data` is the previous rule's read: it stays visible but dimmed, never passed off as the new rule's.
   const updating = rule !== draftOrder;
-  return (
-    <DeskColumns
-      sideSize="half"
-      main={
+  const tools = data.is_premium !== false ? (
+    <>
+      <LineupCheck leagueId={leagueId} leagueName={leagueName} lens={lens} />
+      <VetoCalculator leagueId={leagueId} lens={lens} />
+    </>
+  ) : null;
+  const showsView = data.is_premium !== false && !data.reason;
+  // The report view splits itself into two columns (its right column ends with the tools); every other state keeps the tools as the right column.
+  const body = (
     <>
       {load.state.refreshFailed ? <RefreshFailedStrip onRetry={load.retry} /> : null}
       {data.is_premium === false ? (
@@ -533,19 +555,11 @@ function CommissionerBody({
             onDraftOrder={onDraftOrder}
             updating={updating}
             saveFailed={saveFailed}
+            after={tools}
           />
         </ModuleErrorBoundary>
       )}
     </>
-      }
-      side={
-        data.is_premium !== false ? (
-          <>
-            <LineupCheck leagueId={leagueId} leagueName={leagueName} lens={lens} />
-            <VetoCalculator leagueId={leagueId} lens={lens} />
-          </>
-        ) : null
-      }
-    />
   );
+  return showsView ? body : <DeskColumns sideSize="half" main={body} side={tools} />;
 }

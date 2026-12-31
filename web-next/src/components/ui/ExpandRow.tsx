@@ -81,7 +81,7 @@ export function ExpandRow({
   );
   return (
     <li id={id} className={className ? `flex flex-col ${className}` : "flex flex-col"} style={id ? { scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" } : undefined} data-testid={testId}>
-      <div className="flex items-center gap-2" data-press={hasBody ? "card" : undefined} style={{ minHeight: EXPAND_ROW_MIN_HEIGHT }}>
+      <div className="flex items-center gap-2 py-2" data-press={hasBody ? "card" : undefined} style={{ minHeight: EXPAND_ROW_MIN_HEIGHT }}>
         {hasBody ? (
           <button type="button" onClick={() => {
               onToggle?.(!open);
