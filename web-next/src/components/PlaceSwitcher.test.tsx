@@ -243,7 +243,7 @@ describe("switching and Back", () => {
 
   it("switching is one push (one step back), to the page last seen in that place", async () => {
     rememberPage({ kind: "league", leagueId: "L2", leagueName: "Office League" }, "/waivers/L2?name=Office%20League");
-    rememberPage({ kind: "simHome", page: "friends" }, "/friends");
+    rememberPage({ kind: "simHome", page: "leagues" }, "/sim-leagues");
     render(<ShellHeader actions={null} />);
     fireEvent.click(button());
     await waitFor(() => expect(rows().length).toBeGreaterThan(3));
@@ -300,7 +300,7 @@ describe("computers: the same button at the start of the top bar, opening a menu
   });
 
   it("switching from the menu is one push to the place's remembered page", async () => {
-    rememberPage({ kind: "simHome", page: "friends" }, "/friends");
+    rememberPage({ kind: "simHome", page: "leagues" }, "/sim-leagues");
     render(<AppHeader />);
     const control = screen.getAllByTestId("wide-place-control")[0] as HTMLElement;
     fireEvent.click(within(control).getByTestId("league-identity"));
@@ -308,6 +308,6 @@ describe("computers: the same button at the start of the top bar, opening a menu
     await waitFor(() => expect(within(menu).getAllByTestId("place-row").length).toBeGreaterThan(3));
     fireEvent.click(within(menu).getAllByTestId("place-row").find((r) => /Fantasy Sim home/.test(r.textContent ?? "")) as HTMLElement);
     expect(nav.push).toHaveBeenCalledTimes(1);
-    expect(nav.push).toHaveBeenCalledWith("/friends");
+    expect(nav.push).toHaveBeenCalledWith("/sim-leagues");
   });
 });

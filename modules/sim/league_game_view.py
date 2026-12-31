@@ -61,7 +61,7 @@ def is_supported(row: Mapping[str, Any]) -> bool:
     return row.get("real_season") is None and row.get("variant") != "gauntlet"
 
 
-def viewer_state(snap: GameSnapshot, state: GameState, tid: str, names: Mapping[str, str] | None = None) -> GameState:
+def viewer_state(snap: GameSnapshot, state: GameState, tid: str, names: Mapping[str, str] | None = None, book_owner: str | None = None) -> GameState:
     """``state`` with everything private to the other seats taken out. A shallow copy: nothing in ``state`` itself is changed, and the
     builders only read."""
 
@@ -84,7 +84,20 @@ def viewer_state(snap: GameSnapshot, state: GameState, tid: str, names: Mapping[
                 lineups[t] = [list(r) for r in ev.best_lineup(state.rosters[t], week)[0]]
         new.lineups = lineups
     new.recaps = {k: light_recap(r, tid, names or {}) for k, r in state.recaps.items()}
+    new.awards = [{**w, "items": [_named_item(i, names or {}) for i in w.get("items") or []]} for w in state.awards]
+    if book_owner is not None and tid != book_owner:  # the head-to-head book is kept for one seat (the stored snapshot's own); it is not this member's
+        new.h2h_user, new.h2h_since = {}, None
     return new
+
+
+def _named_item(item: Mapping[str, Any], names: Mapping[str, str]) -> dict[str, Any]:
+    """One award with each team under the name this member may see (an award keeps the name it was given when the week was played)."""
+
+    out = dict(item)
+    for field, owner in (("team_name", "team_id"), ("opponent_name", "opponent_id")):
+        if out.get(owner) in names:
+            out[field] = names[out[owner]]
+    return out
 
 
 def light_recap(recap: Mapping[str, Any], tid: str, names: Mapping[str, str]) -> dict[str, Any]:
@@ -132,7 +145,7 @@ def game_row(row: Mapping[str, Any]) -> dict[str, Any]:
 
 def open_view(league_id: str, row: Mapping[str, Any], snap: GameSnapshot, state: GameState, tid: str, names: Mapping[str, str]) -> Seen:
     mine = viewer_snap(snap, league_id, tid, names, state)
-    return Seen(league_id, row, game_row(row), mine, viewer_state(mine, state, tid, names), tid, dyn.season_seed(int(row["seed"]), state.view_no))
+    return Seen(league_id, row, game_row(row), mine, viewer_state(mine, state, tid, names, snap.user_team.tid), tid, dyn.season_seed(int(row["seed"]), state.view_no))
 
 
 # ---------------------------------------------------------------- what the screens may ask the server
@@ -195,7 +208,7 @@ def home_payload(seen: Seen) -> dict[str, Any]:
 
 
 def lineup_payload(seen: Seen) -> dict[str, Any]:
-    return memo(seen, ("lineup",), lambda: view.lineup_view(seen.snap, seen.state))
+    return memo(seen, ("lineup",), lambda: view.lineup_view(seen.snap, seen.state, seen.seed))
 
 
 def players_payload(seen: Seen, *, q: str, pos: str, status: str, team: str, sort: str, page: int, page_size: int) -> dict[str, Any]:

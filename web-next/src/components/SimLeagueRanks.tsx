@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
@@ -88,6 +87,7 @@ import {
   type ProfileBadge,
   type PublicProfile,
 } from "@/lib/simLeagueRanks";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * Ranks for the ranked Fantasy Sim leagues: the season-finished card on a finished league, "My rank" on the lobby page, the

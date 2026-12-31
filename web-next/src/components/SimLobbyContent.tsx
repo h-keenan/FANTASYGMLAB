@@ -1,7 +1,6 @@
 "use client";
 
 import { inviteShareNote, shareInvite } from "@/lib/shareInvite";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLatestGate } from "@/lib/useLatestGate";
 
@@ -84,6 +83,7 @@ import {
   type SimLobbyTab,
   type SimLobbyVisibility,
 } from "@/lib/simLobby";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * Fantasy Sim friend lobbies (invite and public), built from the UI kit. Mobile twin: mobile/src/screens/SimLobby*.tsx. Copy and logic:

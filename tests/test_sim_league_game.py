@@ -8,6 +8,7 @@ import pytest
 
 from modules.sim import league_game_view as gview
 from modules.sim import league_core as core
+from modules.sim.game_eval import Evaluator
 from modules.sim.league_store import parse_time
 from tests.test_sim_commissioner import cmd
 from tests.test_sim_friend_leagues import hdr, state_of, tid_of
@@ -123,7 +124,9 @@ def test_the_other_persons_lineup_is_their_best_one_not_the_one_they_chose(biddi
     state = state_of(env, lid)
     ben = tid_of(env, lid, "ben")
     seen = gview.viewer_state(snap, state, tid_of(env, lid, "ann"), {})
-    assert state.lineups[ben] != seen.lineups[ben]  # what he chose is in the log, not in what ann's screens are built from
+    # What he chose is in the log, not in what ann's screens are built from: they hold his best lineup, whatever he set.
+    best = [list(r) for r in Evaluator(snap, state).best_lineup(state.rosters[ben], max(state.week, 1))[0]]
+    assert seen.lineups[ben] == best
     assert seen.lineups[tid_of(env, lid, "ann")] == state.lineups[tid_of(env, lid, "ann")]
     assert seen.claims == [] and seen.offers == []
 
@@ -176,3 +179,38 @@ def test_a_reported_name_goes_away_at_once_though_no_week_was_played(bidding):
     for path in ("/home", "/league", "/league/rosters", f"/teams/{tid}"):
         assert "Ben FC" not in json.dumps(get(env, lid, "ann", path)), path
     assert "Ben FC" in json.dumps(get(env, lid, "ben", "/league"))
+
+
+def test_the_team_sheet_offers_a_trade_by_the_leagues_own_rule(bidding):
+    env, lid = bidding
+    other = get(env, lid, "ann", f"/teams/{tid_of(env, lid, 'ben')}")
+    assert other["trade"] == {"open": True, "reason": None}
+
+
+def test_the_head_to_head_book_is_only_kept_for_the_seat_it_was_written_for(bidding):
+    env, lid = bidding
+    snap = core.get_snapshot(env.store, lid)
+    state = state_of(env, lid)
+    owner = snap.user_team.tid
+    for user in ("ann", "ben"):
+        tid = tid_of(env, lid, user)
+        seen = gview.viewer_state(gview.viewer_snap(snap, lid, tid, {}, state), state, tid, {}, owner)
+        assert seen.h2h_user == (state.h2h_user if tid == owner else {})
+
+
+def test_every_page_shows_the_same_projection_for_this_weeks_game(bidding):
+    """Home, Team and the game summary add up the lineup the opponent is about to start, not the one it started last week."""
+
+    env, lid = bidding
+    checked = 0
+    for _ in range(5):
+        for user in ("ann", "ben"):
+            game = get(env, lid, user, "")["game"]["this_week"]
+            match, team = get(env, lid, user, "/home")["matchup"], get(env, lid, user, "/lineup")
+            if match["bye"]:
+                continue
+            checked += 1
+            assert team["opponent"]["projection"] == match["opp_projection"] == game["opponent_projection"]
+            assert team["projected_total"] == match["you_projection"] == game["your_projection"]
+        tick(env, lid)
+    assert checked >= 5

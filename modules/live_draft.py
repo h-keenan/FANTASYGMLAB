@@ -13,6 +13,7 @@ import pandas as pd
 import requests
 
 from modules import age_profile, live_draft_context, performance, player_tier_identity, player_tiers
+from modules.league_format_context import one_season_for_settings
 from modules.player_eligibility import filter_current_fantasy_players
 from modules.sleeper import SLEEPER_BASE
 from modules.coerce import float_nan_to_default_blank
@@ -568,11 +569,12 @@ def build_live_draft_recommendations(
     if not need_pool.empty:
         need = need_pool.iloc[0]
         recs.append(row_to_rec("Best Fit", need, f"Addresses {safe_text(need.get('position')).upper()} while staying near the top of the board."))
+    one_season = one_season_for_settings(league_settings)  # a redraft league: age is not a draft reason, so no Safe / Upside picks
     safe_pool = pool[pool.get("age", pd.Series(dtype=float)).apply(lambda age: safe_int(age, 99) <= 27)]
-    if not safe_pool.empty:
+    if not safe_pool.empty and not one_season:
         recs.append(row_to_rec("Safe Pick", safe_pool.iloc[0], "Young enough to preserve dynasty value without forcing a reach."))
     upside_pool = pool[pool.get("age", pd.Series(dtype=float)).apply(lambda age: safe_int(age, 99) <= 24)]
-    if not upside_pool.empty:
+    if not upside_pool.empty and not one_season:
         recs.append(row_to_rec("Upside Pick", upside_pool.iloc[0], "Younger profile with room to gain market value if role expands."))
     if needs:
         position_need = needs[0]
@@ -727,6 +729,7 @@ def build_live_draft_rankings(
     settings = league_settings or {}
     league_format = safe_text(settings.get("league_format"), "Dynasty").casefold()
     dynasty = "dynasty" in league_format or "keeper" in league_format
+    one_season = one_season_for_settings(settings)
     qb_format = safe_text(settings.get("qb_format"), "1QB").casefold()
     superflex = "super" in qb_format or "2qb" in qb_format or safe_int(settings.get("superflex_slots"), 0) > 0
     te_premium = _setting_truthy(settings, "te_premium", "tep") or float(settings.get("te_reception_bonus") or 0) > 0
@@ -844,10 +847,10 @@ def build_live_draft_rankings(
     if unlabelled:
         safe_idx = max(unlabelled, key=lambda idx: (board.loc[idx, "base_value"], -abs(board.loc[idx, "age_strategy_adjustment"])))
         board.loc[safe_idx, ["recommendation_label", "recommendation_reason"]] = [
-            "Safe Pick", "High baseline value with limited strategy or age downside."
+            "Safe Pick", "High baseline value with limited downside." if one_season else "High baseline value with limited strategy or age downside."
         ]
     unlabelled = board.index[board["recommendation_label"] == ""].tolist()
-    if unlabelled:
+    if unlabelled and not one_season:
         upside_idx = min(unlabelled, key=lambda idx: (safe_int(board.loc[idx, "age"], 99), -board.loc[idx, "base_value"]))
         board.loc[upside_idx, ["recommendation_label", "recommendation_reason"]] = [
             "Upside Pick", "Youth and role runway add upside without overriding the base tier."

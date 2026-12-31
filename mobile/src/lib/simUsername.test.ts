@@ -43,6 +43,23 @@ describe("the gate", () => {
     assert.deepEqual(labels, ["Save and create"]);
   });
 
+  it("somebody without an account creates one before the username, and closing that step cancels", async () => {
+    const order: string[] = [];
+    let made = true;
+    const gate = createGate({
+      needsAccount: () => true,
+      askAccount: async () => (order.push("account"), made),
+      needsUsername: async () => true,
+      ask: async () => (order.push("username"), true),
+    });
+    await gate(() => order.push("join"), "Save and join");
+    assert.deepEqual(order, ["account", "username", "join"]);
+    order.length = 0;
+    made = false;
+    assert.deepEqual(await gate(() => order.push("join"), "Save and join"), { ran: false });
+    assert.deepEqual(order, ["account"]);
+  });
+
   it("closing the popup cancels the action quietly", async () => {
     let ran = 0;
     const gate = createGate({ needsUsername: async () => true, ask: async () => false });

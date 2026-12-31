@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import AppText from '../components/AppText';
-import { SkeletonPage } from '../components/Skeleton';
+import { SkeletonList, SkeletonPage } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
 import GridBackground from '../components/GridBackground';
 import InfoMark from '../components/InfoMark';
@@ -34,7 +35,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import ErrorState from '../components/ErrorState';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Community'>;
+type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 /**
  * Community: the anonymized craziest trades this week (with emoji reactions, same GET /v1/community/trades as web)
@@ -44,7 +45,18 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Community'>;
  * four taps deep (UX audit 2026-11-03). This screen is that feed on its own,
  * reachable from the orb. Trade History keeps its copy at the bottom.
  */
-export default function CommunityScreen({ navigation }: Props) {
+export default function CommunityScreen() {
+  const navigation = useNavigation<Nav>();
+  // Community is the third tab of Social now; an old link or row lands there.
+  useEffect(() => {
+    navigation.replace('Friends', { tab: 'community' });
+  }, [navigation]);
+  return null;
+}
+
+/** The Community feed, as the third tab of Social (screens/FriendsScreen.tsx). `header` is the Social title and tab row. */
+export function CommunityBody({ header }: { header?: React.ReactNode }) {
+  const navigation = useNavigation<Nav>();
   const lastLeague = useLastLeague();
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
@@ -111,7 +123,16 @@ export default function CommunityScreen({ navigation }: Props) {
   const sharedReactions = useSharedTradeReactions(shared?.trades ?? [], setSharedTrades);
 
   if (!shared && !failed) {
-    return <SkeletonPage label="the Community feed" layout="list" topInset={headerHeight} />;
+    if (!header) return <SkeletonPage label="the Community feed" layout="list" topInset={headerHeight} />;
+    return (
+      <View style={styles.root}>
+        <GridBackground />
+        <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance }]}>
+          {header}
+          <SkeletonList label="the Community feed" count={4} />
+        </ScrollView>
+      </View>
+    );
   }
 
   return (
@@ -122,6 +143,7 @@ export default function CommunityScreen({ navigation }: Props) {
         contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
       >
+        {header}
         {feed ? (
           <>
             <SectionHeading title={COMMUNITY_FEED_TITLE} info={<InfoMark label="craziest trades" lines={[COMMUNITY_FEED_INFO]} />} />

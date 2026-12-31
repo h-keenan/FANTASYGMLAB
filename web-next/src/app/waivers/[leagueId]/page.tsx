@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect } from "react";
 
@@ -15,6 +15,7 @@ import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
+import { useRouter } from "@/lib/useAppRouter";
 
 export default function WaiversPage() {
   const params = useParams<{ leagueId: string }>();

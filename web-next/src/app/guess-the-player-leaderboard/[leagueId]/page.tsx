@@ -1,11 +1,12 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useEffect } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { GuessThePlayerLeaderboardContent } from "@/components/GuessThePlayerLeaderboardContent";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { useRouter } from "@/lib/useAppRouter";
 
 export default function GuessThePlayerLeaderboardPage() {
   const params = useParams<{ leagueId: string }>();

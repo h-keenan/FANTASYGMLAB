@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { loadData } from "@/lib/loadState";
@@ -12,6 +11,7 @@ import { AccountContent } from "@/components/AccountContent";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { LeagueTypeControl, useGuillotineState } from "@/components/GuillotineCard";
 import { toUserErrorMessage } from "@/lib/errorMessages";
+import { useRouter } from "@/lib/useAppRouter";
 
 /** League settings (moved here from My Team): the league-type override for the league My Team linked from. */
 function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; leagueName: string | null }) {
@@ -41,7 +41,7 @@ function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; lea
  */
 export default function AccountPage() {
   const router = useRouter();
-  const { session, loading: authLoading, signOut, deleteAccount } = useAuth();
+  const { session, isGuest, loading: authLoading, signOut, deleteAccount } = useAuth();
 
   // Every part loads and fails on its own, each with its own Try again (lib/loadState.ts): one failed read never takes the page,
   // Sign out or Delete account away. Until auth settles the reads wait (a never-answering promise keeps them "loading").
@@ -155,6 +155,7 @@ export default function AccountPage() {
   const meData = loadData(meLoad.state);
   return (
     <AccountContent
+      guest={isGuest}
       user={meData ? meData.user : null}
       userError={meLoad.state.status === "error" ? meLoad.state.message : null}
       onRetryUser={meLoad.retry}

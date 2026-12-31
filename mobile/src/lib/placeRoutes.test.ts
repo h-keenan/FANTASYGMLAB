@@ -21,12 +21,16 @@ test('a route is in one place, or in none', () => {
     ['GmGame', { gameId: 'G1' }, { kind: 'solo', gameId: 'G1' }],
     ['SimLeagues', undefined, { kind: 'simHome', page: 'leagues' }],
     ['SimLobbyDetail', { code: 'K7QX2M' }, { kind: 'simHome', page: 'leagues' }],
-    ['Friends', undefined, { kind: 'simHome', page: 'friends' }],
-    ['FriendLeagueHome', { code: 'ABC' }, { kind: 'simHome', page: 'friends' }],
+    // Social keeps the place it was opened from; with none carried it is like More and Account.
+    ['Friends', undefined, null],
+    ['Friends', { tab: 'chats', ...L }, league],
+    ['Friends', { sim: 'home' }, { kind: 'simHome', page: 'friends' }],
+    ['Friends', { sim: 'S1' }, { kind: 'simLeague', id: 'S1', section: 'home' }],
     ['SimDailyBoard', undefined, { kind: 'simHome', page: 'daily' }],
     ['SimGauntlet', undefined, { kind: 'simHome', page: 'gauntlet' }],
     ['SimLeagueDetail', { id: 'S1' }, { kind: 'simLeague', id: 'S1', section: 'home' }],
     ['SimLeagueLineup', { id: 'S1' }, { kind: 'simLeague', id: 'S1', section: 'lineup' }],
+    ['SimLeagueFeed', { id: 'S1' }, { kind: 'simLeague', id: 'S1', section: 'league' }],
     ['SimLeagueChat', { id: 'S1' }, { kind: 'simLeague', id: 'S1', section: 'chat' }],
     ['SimLeagueDetail', undefined, null],
     ['More', undefined, null],
@@ -37,7 +41,7 @@ test('a route is in one place, or in none', () => {
 });
 
 test('every route name that names a Sim page is in the app\'s route table', () => {
-  for (const name of ['GmGame', 'SimLeagues', 'SimLeagueDetail', 'SimLeagueLineup', 'SimLeaguePlayers', 'SimLeagueTrades', 'SimLeagueChat', 'SimLeagueCommissioner', 'Friends', 'Home', 'News']) assert.ok(ALL_ROUTES.includes(name), name);
+  for (const name of ['GmGame', 'SimLeagues', 'SimLeagueDetail', 'SimLeagueLineup', 'SimLeaguePlayers', 'SimLeagueFeed', 'SimLeagueTrades', 'SimLeagueChat', 'SimLeagueCommissioner', 'Friends', 'Home', 'News']) assert.ok(ALL_ROUTES.includes(name), name);
 });
 
 test('only a place\'s own root pages carry the whole header button', () => {
@@ -53,7 +57,7 @@ test('each place opens its home, and the bar tabs of a Sim place go to real page
   assert.deepEqual(homeRouteFor({ kind: 'solo', gameId: 'G1' }), { name: 'GmGame', params: { gameId: 'G1' } });
   const places: Place[] = [{ kind: 'all' }, { kind: 'simHome', page: 'home' }, { kind: 'simLeague', id: 'S1', section: 'home' }];
   for (const place of places) {
-    for (const tab of placeBarTabs(place, { friendsOn: true })) {
+    for (const tab of placeBarTabs(place)) {
       if (tab.key === 'more') continue;
       const target = placeTabTarget(place, tab.key);
       assert.ok(target && ALL_ROUTES.includes(target.name), `${placeKey(place)} ${tab.key} leads somewhere`);
@@ -62,7 +66,7 @@ test('each place opens its home, and the bar tabs of a Sim place go to real page
     }
   }
   assert.equal(placeTabTarget({ kind: 'simHome', page: 'home' }, 'more'), null);
-  assert.equal(placeBarActive({ kind: 'simHome', page: 'friends' }), 'friends');
+  assert.equal(placeBarActive({ kind: 'simHome', page: 'friends' }), 'home');
 });
 
 test('last page memory: back to where you were in that place, else its home', () => {
@@ -70,9 +74,9 @@ test('last page memory: back to where you were in that place, else its home', ()
   const sim: Place = { kind: 'simHome', page: 'home' };
   assert.deepEqual(routeForSwitch(league), { name: 'Dashboard', params: L });
   rememberRoute(league, 'Waivers', { ...L });
-  rememberRoute({ kind: 'simHome', page: 'friends' }, 'Friends', undefined);
+  rememberRoute(sim, 'SimLeagues', undefined);
   assert.deepEqual(routeForSwitch(league), { name: 'Waivers', params: L });
-  assert.deepEqual(routeForSwitch(sim), { name: 'Friends', params: {} });
+  assert.deepEqual(routeForSwitch(sim), { name: 'SimLeagues', params: {} });
   // A page that no longer applies falls back to the home.
   rememberRoute({ kind: 'simLeague', id: 'S1', section: 'home' }, 'SimLeagueTrades', { id: 'S9' });
   assert.deepEqual(routeForSwitch({ kind: 'simLeague', id: 'S1', section: 'home' }), { name: 'SimLeagueDetail', params: { id: 'S1' } });

@@ -8,6 +8,7 @@ rows. Every player is made up.
 from __future__ import annotations
 
 import re
+import time
 from types import SimpleNamespace
 from urllib.parse import quote
 
@@ -203,6 +204,8 @@ def test_parse_limits_and_rate_limit(world, monkeypatch):
 
     monkeypatch.setenv("DYNASTYGM_FORCE_RATE_LIMIT", "1")
     monkeypatch.setattr(manual_leagues, "PARSE_RATE_LIMIT", (3, 60))
+    # The limiter counts per clock minute: hold its clock still, so the calls can never fall on both sides of a minute.
+    monkeypatch.setattr(world.svc, "time", SimpleNamespace(**{**vars(time), "time": lambda: 1_800_000_000.0}))
     world.svc._rate_limiter.reset()
     try:
         statuses = [world.call("POST", "/v1/manual-leagues/parse", json={"text": "Rex Vandermeer"}).status_code for _ in range(5)]

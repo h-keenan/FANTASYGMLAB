@@ -1,15 +1,16 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/useAppRouter";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { ErrorState } from "@/components/ErrorState";
 import { SimOpenersProvider, SimNotice, SimRowAccordion, type SimCtx } from "@/components/SimGameParts";
 import { SimHomeTab } from "@/components/SimGameHome";
-import { SimPickSheet, SimPlayerSheet, SimPlayersTab, SimTeamSheet, SimTeamTab } from "@/components/simLazy";
+import { SimPickSheet, SimPlayerSheet, SimLeagueTab, SimPlayersTab, SimTeamSheet, SimTeamTab } from "@/components/simLazy";
 import { useNow } from "@/components/SimLeagueHooks";
 import { SkeletonCard } from "@/components/Skeleton";
-import { Button } from "@/components/Button";
+import { Button, ButtonLink } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
 import { Surface } from "@/components/ui/Surface";
 import { Tag } from "@/components/ui/Tag";
 import { useLeagueCommand } from "@/components/SimLeagueHooks";
@@ -36,12 +37,12 @@ import { useSimDeltaReload, useSimGameCall } from "@/lib/useSimGameCall";
  * through lib/simSource.ts to the league's own routes (and commands). What a league cannot do arrives as `caps`, never as a branch in a
  * screen. Mobile twin: mobile/src/components/SimLeagueGame.tsx.
  */
-export type LeagueScreen = "home" | "team" | "players";
+export type LeagueScreen = "home" | "team" | "players" | "league";
 
-/** The route of each solo tab inside a league. Tabs a league does not have (the league tab is inside Home) land on Home. */
+/** The route of each solo tab inside a league. Tabs a league does not have land on Home. */
 export function leagueTabPath(id: string, tab: SimTab): string {
   const base = `/sim-leagues/${encodeURIComponent(id)}`;
-  return tab === "team" ? `${base}/lineup` : tab === "players" ? `${base}/players` : tab === "trades" ? `${base}/trades` : base;
+  return tab === "team" ? `${base}/lineup` : tab === "players" ? `${base}/players` : tab === "trades" ? `${base}/trades` : tab === "league" ? `${base}/league` : base;
 }
 
 /** The line that replaces Advance and Sim to: when the next game is, and whether moves are closed until then. */
@@ -166,7 +167,9 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false }:
           <SimLeagueSeatNote id={id} week={game.week} caps={caps} onBack={() => { void fetchGame(); setTick((n) => n + 1); }} />
           <SimNotice message={notice?.message ?? ""} tone={notice?.tone} onDismiss={() => setNotice(null)} />
           {aside}
+          {screen === "league" && shell ? <h1 className="text-xl font-extrabold">League</h1> : null}
           {screen === "home" ? <SimHomeTab ctx={ctx} setClaims={setClaims} onTab={onTab} /> : null}
+          {screen === "league" ? <SimLeagueTab ctx={ctx} /> : null}
           {screen === "team" ? <SimTeamTab ctx={ctx} onTrade={() => onTab("trades")} /> : null}
           {screen === "players" ? (
             <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={() => onTab("trades")} />
@@ -180,3 +183,20 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false }:
   );
 }
 
+
+/** The league page of a shared league (standings, scores, feed, teams, players): the solo league tab on the league's own reads. */
+export function SimLeagueFeedPage({ id }: { id: string }) {
+  return (
+    <SimLeagueScreens
+      id={id}
+      screen="league"
+      shell
+      fallback={
+        <main className="page-shell page-shell-desk flex flex-col gap-4">
+          <EmptyState title="No league page here" subtitle="This league keeps its standings on the league home." />
+          <ButtonLink href={`/sim-leagues/${encodeURIComponent(id)}`} variant="secondary" fullWidth>Back to the league</ButtonLink>
+        </main>
+      }
+    />
+  );
+}

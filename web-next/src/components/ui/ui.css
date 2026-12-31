@@ -1657,6 +1657,9 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   font-weight: var(--font-weight-bold);
   color: var(--color-text-primary);
 }
+.kit-row-value[data-short] {
+  white-space: nowrap;
+}
 .kit-row-value[data-tone="money"] {
   color: var(--color-success);
 }

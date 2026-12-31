@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
@@ -38,6 +37,7 @@ import {
   type FriendFound,
   type FriendLinkView,
 } from "@/lib/simFriends";
+import { useRouter } from "@/lib/useAppRouter";
 
 const muted = { color: "var(--color-text-secondary)" } as const;
 

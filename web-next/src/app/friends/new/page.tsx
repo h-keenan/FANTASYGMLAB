@@ -1,12 +1,16 @@
 "use client";
 
-import { FriendLeagueCreate } from "@/components/friends/FriendLeagueCreate";
-import { SimLobbyGate } from "@/components/SimLobbyGate";
+import { useEffect } from "react";
 
-export default function NewFriendLeaguePage() {
-  return (
-    <SimLobbyGate>
-      <FriendLeagueCreate />
-    </SimLobbyGate>
-  );
+import { LoadingScreen } from "@/components/LoadingScreen";
+import { useRouter } from "@/lib/useAppRouter";
+
+// The old friend-leagues backend does not exist (the server answers friend_leagues_unavailable), so an old or shared link here lands on Social.
+// Real friends leagues live under /sim-leagues.
+export default function OldFriendLeagueLink() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace("/friends");
+  }, [router]);
+  return <LoadingScreen label="Social" layout="list" />;
 }

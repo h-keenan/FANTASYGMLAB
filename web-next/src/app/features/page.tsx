@@ -1,7 +1,6 @@
 "use client";
 
 import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
-import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 import { FeaturesContent } from "@/components/FeaturesContent";
@@ -12,6 +11,7 @@ import type { FeatureLeague } from "@/lib/featureCatalog";
 import { supabase } from "@/lib/supabase";
 import { useIsPro } from "@/lib/useIsPro";
 import { useSearchParams } from "@/lib/useSearchParams";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * "What FantasyDesk can do" (feature map for users). Not league-scoped in the

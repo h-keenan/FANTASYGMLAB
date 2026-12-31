@@ -43,6 +43,13 @@ describe("Surface", () => {
 });
 
 describe("ListRow", () => {
+  it("keeps a short value on one line and lets a long one wrap", () => {
+    const { container, rerender } = render(<ListRow title="Team" value="4-1" />);
+    expect(container.querySelector(".kit-row-value")).toHaveAttribute("data-short");
+    rerender(<ListRow title="Team" value="Two first round picks" />);
+    expect(container.querySelector(".kit-row-value")).not.toHaveAttribute("data-short");
+  });
+
   it("shows title, subtitle, value and its label", () => {
     render(<ListRow title="J. Chase" subtitle="WR, CIN" value="91" valueLabel="OVR" />);
     expect(screen.getByText("J. Chase")).toBeInTheDocument();

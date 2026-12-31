@@ -10,9 +10,9 @@ import { USERNAME_BUTTONS, USERNAME_COPY, nextChangeText, usernameLabel, type Us
 
 /**
  * Your username on your profile: "@name" with Change, or "Pick a username" when you have none, in the same popup (button "Save"), and when it can
- * be changed next. Shows nothing at all while the feature is off or the service is down. Twin: mobile/src/components/UsernameProfileRow.tsx.
+ * be changed next. Shows nothing at all for a guest (a username needs an account), while the feature is off or the service is down. Twin: mobile/src/components/UsernameProfileRow.tsx.
  */
-export function UsernameProfileRow() {
+export function UsernameProfileRow({ guest = false }: { guest?: boolean }) {
   const [me, setMe] = useState<UsernameMe | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -22,7 +22,7 @@ export function UsernameProfileRow() {
       live = false;
     };
   }, []);
-  if (!me) return null;
+  if (!me || guest) return null;
   const name = me.hidden ? "" : me.username || "";
   const wait = nextChangeText(me);
   return (

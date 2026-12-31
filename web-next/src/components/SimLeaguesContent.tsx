@@ -1,7 +1,6 @@
 "use client";
 
 import { draftPlanLine, draftRoomPath, type DraftPlan } from "@/lib/simLeagueDraft";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
@@ -17,6 +16,7 @@ import { SimGauntletCard } from "@/components/SimGauntlet";
 import { SimRankCard, SeasonResult } from "@/components/SimLeagueRanks";
 import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner, FriendTradesRow } from "@/components/SimFriendLeagueParts";
 import { ReactionRow, useReactions } from "@/components/SimReactions";
+import { reactionDraws } from "@/lib/simReactions";
 import { SimTeamIdentity, SimTeamLogo } from "@/components/SimTeamIdentity";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { DeskColumns } from "@/components/ui/DeskColumns";
@@ -92,6 +92,7 @@ import type { ChatAvailability } from "@/lib/simChat";
 import { SimChatEntry } from "@/components/SimChat";
 import { SimLeagueScreens } from "@/components/SimLeagueGame";
 import { subtitleWith } from "@/lib/simUsername";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * Shared ("ranked") Fantasy Sim leagues: the home, then one league as a lobby, a league day or a final page. Mobile twin:
@@ -442,9 +443,19 @@ function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: L
     if (out.kind !== "retry") reload();
   };
 
+  const quickBlock = (
+    <div className="flex flex-col gap-3 min-[1440px]:hidden" data-testid="league-quick">
+      <SimChatEntry leagueId={id} chat={chat} />
+      {friend ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} /> : null}
+    </div>
+  );
   // Today's home cards: drawn for a league the solo screens cannot show (real NFL players); everything else reads the solo Home.
   const legacyCards = (
     <>
+      {pool ? null : quickBlock}
+      <div className="flex flex-wrap gap-2" data-testid="day-chips">
+        {(pool ? poolChipLines(day) : mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? "accent" : "neutral"} />)}
+      </div>
             <Surface variant="primary">
               <div className="flex flex-col gap-3" data-testid="tonight-card">
                 <div className="flex items-center justify-between gap-2">
@@ -494,23 +505,29 @@ function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: L
     </>
   );
   // What only a league has beside the solo Home: the name note, where the lineup stands, and a quick reaction before and after a game.
+  const drawsBefore = Boolean(day.tonight?.kind === "game" && opp) && reactionDraws(rx.block, day.league.week, "before", Boolean(opp?.is_person));
+  const drawsAfter = Boolean(last) && reactionDraws(rx.block, lastWeek, "after", true);
+  const extrasShow = Boolean(you.name_hidden) || !ai || drawsBefore || drawsAfter;
+  // Phones and mid-width pages: the chat entry and the trades row sit right above the solo screen. From 1440px they sit in the side column (one copy at a time: the other is display none).
   const leagueExtras = (
-    <Surface>
-      <div className="flex flex-col gap-3" data-testid="league-extras">
-        {you.name_hidden ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{LEAGUE_NAME_HIDDEN_NOTE}</p> : null}
-        {ai ? null : <p className="text-sm" style={muted} role={closed ? "status" : undefined}>{mates ? friendLineupStatus(false, closed) : lineupStatusLine(day, closed)}</p>}
-        {day.tonight?.kind === "game" && opp ? <ReactionRow rx={rx} week={day.league.week} when="before" opponent={opp.name} opponentIsPerson={opp.is_person} /> : null}
-        {last ? <ReactionRow rx={rx} week={lastWeek} when="after" opponent={day.last_result?.you?.opponent ?? "your opponent"} opponentIsPerson /> : null}
-      </div>
-    </Surface>
+    <>
+      {quickBlock}
+      {extrasShow ? (
+        <Surface>
+          <div className="flex flex-col gap-3" data-testid="league-extras">
+            {you.name_hidden ? <p className="text-sm" role="status" style={{ color: "var(--color-warning)" }}>{LEAGUE_NAME_HIDDEN_NOTE}</p> : null}
+            {ai ? null : <p className="text-sm" style={muted} role={closed ? "status" : undefined}>{mates ? friendLineupStatus(false, closed) : lineupStatusLine(day, closed)}</p>}
+            {drawsBefore && opp ? <ReactionRow rx={rx} week={day.league.week} when="before" opponent={opp.name} opponentIsPerson={opp.is_person} /> : null}
+            {drawsAfter ? <ReactionRow rx={rx} week={lastWeek} when="after" opponent={day.last_result?.you?.opponent ?? "your opponent"} opponentIsPerson /> : null}
+          </div>
+        </Surface>
+      ) : null}
+    </>
   );
 
   return (
     <>
       <h1 className="text-xl font-extrabold">{day.league.name}</h1>
-      <div className="flex flex-wrap gap-2" data-testid="day-chips">
-        {(pool ? poolChipLines(day) : mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? "accent" : "neutral"} />)}
-      </div>
       <TwistLine twist={day.league.twist} tagged />
       <DeskColumns
         sideSize="wide"
@@ -522,8 +539,10 @@ function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: L
         }
         side={
           <>
-            <SimChatEntry leagueId={id} chat={chat} />
-            {friend ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} /> : null}
+            <div className={pool ? "flex flex-col gap-3" : "hidden flex-col gap-3 min-[1440px]:flex"} data-testid="league-quick-side">
+              <SimChatEntry leagueId={id} chat={chat} />
+              {friend ? <FriendTradesRow friend={friend} leagueId={id} trades={trades} /> : null}
+            </div>
             {pool ? (
               <ButtonLink href={GAUNTLET_PATH} variant="secondary" fullWidth>{GAUNTLET_TITLE}</ButtonLink>
             ) : null}

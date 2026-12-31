@@ -64,6 +64,7 @@ MESSAGES = {
     "request_not_found": "That request is not there anymore.",
     "not_friends": "You are not friends with that person.",
     "cannot_block_self": "You can't block yourself.",
+    "block_not_found": "Block not found.",
     "lobby_not_found": "League not found.",
     "league_started": "That league already started.",
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
@@ -59,6 +58,7 @@ import {
   type DraftRoom,
   type RoomRowPlayer,
 } from "@/lib/simLeagueDraft";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * The live draft room of a friend or real league. It is the SOLO draft's screens (grid, pinned bar, recent strip, board, queue, roster, recap)

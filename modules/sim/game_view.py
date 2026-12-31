@@ -13,7 +13,8 @@ from modules.sim.game_story import depth_chart_view
 from modules.sim.injuries import out_label
 from modules.sim.game_actions import lineup_warnings
 from modules.sim.game_state import auto_manage_on
-from modules.sim.game_ai import trade_window
+from modules.sim.game_ai import ai_lineup, trade_window
+from modules.sim.game_dynasty import season_seed
 from modules.sim.game_draft import DraftContext, advice_reason, auto_draft_view, best_for_user, clock_view, hint_reason
 from modules.sim.game_engine import rank_teams, standing_rows
 from modules.sim.game_eval import Evaluator
@@ -345,7 +346,7 @@ def _stats_for(state: GameState, pid: str, week: int) -> dict[str, float] | None
 # -------------------------------------------------------------------- lineup
 
 
-def lineup_view(snap: GameSnapshot, state: GameState) -> dict[str, Any]:
+def lineup_view(snap: GameSnapshot, state: GameState, seed: int = 0) -> dict[str, Any]:
     ev = Evaluator(snap, state)
     owners = state.owner_map()
     user = snap.user_team.tid
@@ -364,10 +365,10 @@ def lineup_view(snap: GameSnapshot, state: GameState) -> dict[str, Any]:
         "week": week, "slots": slots, "bench": bench,
         # Auto-manage my lineup: the switch, and whether this week's lineup was set by hand (so the engine leaves it).
         "auto_manage": auto_manage_on(snap, state), "lineup_edited": state.manual_lineup_week == week,
-        "projected_total": round(ev.lineup_projection(lineup, week), 1),
+        "projected_total": shown_total(ev, lineup, week),
         "warnings": lineup_warnings(ev, lineup, week) if state.status in ("in_season", "playoffs") else [],
         "roster_size": len(state.rosters[user]), "roster_limit": snap.settings.roster_limit,
-        "opponent": _opponent(snap, state, ev, week), "locked": state.status in ("complete", "offseason"),
+        "opponent": _opponent(snap, state, ev, week, seed), "locked": state.status in ("complete", "offseason"),
         **reserve_block(snap, state, ev, user, owners, week),
     }
 
@@ -384,7 +385,17 @@ def reserve_block(snap: GameSnapshot, state: GameState, ev: Evaluator, tid: str,
     }
 
 
-def _opponent(snap: GameSnapshot, state: GameState, ev: Evaluator, week: int) -> dict[str, Any] | None:
+def shown_total(ev: Evaluator, lineup: Sequence[Sequence], week: int) -> float:
+    """The displayed total: the sum of the per-slot numbers the user sees (each rounded to a tenth), counting
+    what scores this week (an out or bye starter counts 0). Summing the exact values and rounding once made
+    the total differ from the visible slots by a tenth or two (123.1 total over slots adding to 122.9)."""
+
+    return round(sum(round(ev.proj(row[1], week), 1) for row in lineup if row[1]), 1)
+
+
+def _opponent(snap: GameSnapshot, state: GameState, ev: Evaluator, week: int, seed: int) -> dict[str, Any] | None:
+    """This week's opponent. Its projection adds up the lineup it is about to start (what the matchup card shows), not the one it started last week."""
+
     user = snap.user_team.tid
     opp = None
     if state.status == "in_season" and 1 <= week <= snap.settings.regular_weeks:
@@ -401,7 +412,7 @@ def _opponent(snap: GameSnapshot, state: GameState, ev: Evaluator, week: int) ->
     team = snap.team(opp)
     return {
         "team_id": opp, "name": team.name, "persona_id": team.persona_id,
-        "projection": round(ev.lineup_projection(state.lineups[opp], week), 1),
+        "projection": shown_total(ev, ai_lineup(ev, opp, week, seed), week),
     }
 
 
@@ -456,7 +467,7 @@ def game_view(
     standings = standing_rows(snap, state) if state.status != "drafting" else []
     me = next((r for r in standings if r["team_id"] == user), None)
     week = max(state.week, 1)
-    opp = _opponent(snap, state, ev, week) if state.status in ("in_season", "playoffs") else None
+    opp = _opponent(snap, state, ev, week, season_seed(int(row["seed"]), state.view_no)) if state.status in ("in_season", "playoffs") else None
     phase = {"drafting": "draft", "in_season": "regular_season", "playoffs": "playoffs", "offseason": "offseason",
              "complete": "complete"}[state.status]
     user_roster = state.rosters[user]
@@ -465,7 +476,7 @@ def game_view(
     if opp is not None or state.status in ("in_season", "playoffs"):
         this_week = {
             "week": state.week, "opponent": {k: opp[k] for k in ("team_id", "name", "persona_id")} if opp else None,
-            "bye": opp is None, "your_projection": round(ev.lineup_projection(state.lineups[user], week), 1),
+            "bye": opp is None, "your_projection": shown_total(ev, state.lineups[user], week),
             "opponent_projection": opp["projection"] if opp else None,
         }
     return {

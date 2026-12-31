@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useEffect } from "react";
 
 import { useSearchParams } from "@/lib/useSearchParams";
@@ -9,6 +9,7 @@ import { GamesContent } from "@/components/GamesContent";
 import { parseGamesTab } from "@/lib/pageTabs";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
+import { useRouter } from "@/lib/useAppRouter";
 
 export default function GamesPage() {
   const params = useParams<{ leagueId: string }>();

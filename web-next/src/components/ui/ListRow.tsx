@@ -11,6 +11,9 @@ import { PRIMITIVE_TEST_IDS } from "@/lib/uiPrimitives";
 
 import "./ui.css";
 
+/** A value this short ("4-1", "+3.0", "$12") never breaks over two lines; a longer one may wrap. Same number in the app's row. */
+const SHORT_VALUE = 10;
+
 /**
  * THE list row (kit foundation; twin of mobile/src/components/ListRow.tsx, same props). Avatar slot, title, subtitle, a
  * trailing value (with a small label under it) or any trailing node such as a Tag or InjuryChip, an optional chevron, 44px
@@ -91,7 +94,7 @@ export function ListRow({
         <span className="kit-row-trailing">
           {trailing ?? (
             <>
-              <span className="kit-row-value" data-tone={valueTone}>
+              <span className="kit-row-value" data-tone={valueTone} data-short={(value?.length ?? 0) <= SHORT_VALUE || undefined}>
                 {value}
               </span>
               {valueLabel ? <span className="kit-row-value-label">{valueLabel}</span> : null}

@@ -222,7 +222,7 @@ export function SimPlayerChip({
   return (
     <button
       type="button"
-      className="block min-w-0 text-left"
+      className={`block text-left ${className}`}
       style={{ minHeight: "var(--touch-target-min)" }}
       onClick={(event) => {
         event.stopPropagation();

@@ -5,7 +5,7 @@ import { shellLeagueContext } from "@/lib/shellNav";
 import Image from "next/image";
 import { OPEN_SEARCH_EVENT } from "@/lib/orbSearch";
 import Link from "next/link";
-import { usePathname, useParams, useRouter } from "next/navigation";
+import { usePathname, useParams } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { Suspense, useEffect, useRef, useState } from "react";
 
@@ -20,12 +20,14 @@ import { Menu } from "@/components/ui/Menu";
 import { LANDING_SIGNIN_PATH, rememberReturnPath } from "@/lib/landingEntry";
 import { pathOwnsPhoneChrome } from "@/lib/bottomNav";
 import { PlaceButton } from "@/components/PlaceButton";
+import { SocialIcon } from "@/components/friends/SocialIcon";
 import { PlaceSwitcherPopover } from "@/components/PlaceSwitcher";
 import { PlaceTracker } from "@/components/PlaceTracker";
 import { ShellHeader } from "@/components/ShellHeader";
 import { headerSlotsFor, headerTemplateFor, headerTitleFor } from "@/lib/appHeader";
 import { useShellNav } from "@/lib/useShellNav";
 import { usePlace } from "@/lib/usePlace";
+import { useRouter } from "@/lib/useAppRouter";
 
 const LEGAL_LINKS: { pageKey: string; label: string }[] = [
   { pageKey: "about_disclaimer", label: "About / Disclaimer" },
@@ -120,7 +122,7 @@ const ICON_BUTTON_STYLE = {
 } as const;
 
 /**
- * Search and alerts, level with the page title. Search opens the GM orb's
+ * The people icon (Social), search and alerts, level with the page title. Search opens the GM orb's
  * destination and player search (no second search UI); the bell opens an
  * alerts dropdown (AlertsDropdown.tsx) that links to the Alerts section of Today. Alerts only exists inside a league, so the bell is
  * hidden elsewhere. Rendered only when signed in.
@@ -138,6 +140,7 @@ export function HeaderIconActions() {
   const svg = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
   return (
     <>
+      <SocialIcon style={ICON_BUTTON_STYLE} />
       <button
         type="button"
         aria-label="Search players and pages"

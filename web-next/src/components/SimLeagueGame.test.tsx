@@ -15,11 +15,12 @@ vi.mock("@/components/simLazy", () => ({
   SimPickSheet: () => null,
   SimPlayerSheet: () => null,
   SimPlayersTab: () => <p data-testid="solo-players" />,
+  SimLeagueTab: ({ ctx }: { ctx: { gameId: string } }) => <p data-testid="solo-league">{ctx.gameId}</p>,
   SimTeamSheet: () => null,
   SimTeamTab: ({ ctx }: { ctx: { caps: { can_advance: boolean } } }) => <p data-testid="solo-team">{String(ctx.caps.can_advance)}</p>,
 }));
 
-import { SimLeagueScreens } from "./SimLeagueGame";
+import { SimLeagueScreens, leagueTabPath } from "./SimLeagueGame";
 
 const GAME = { id: "L1", status: "in_season", week: 3, settings: { start_year: 2027 }, you: { team_id: "t1", name: "Ann FC" } };
 const LEAGUE_CAPS = { ...SOLO_CAPS, kind: "league", can_advance: false, can_undo: false, can_skip: false, can_auto_manage: false, next_game_at: new Date(Date.now() + 3_600_000).toISOString(), commands_close_at: null };
@@ -63,5 +64,21 @@ describe("a shared league on the solo screens", () => {
     apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: { ...LEAGUE_CAPS, seat_mode: "autopilot" } });
     render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} />);
     expect(await screen.findByTestId("ai-seat")).toBeInTheDocument();
+  });
+
+  it("draws the solo league tab on its own page, with the title League", async () => {
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: LEAGUE_CAPS });
+    render(<SimLeagueScreens id="L1" screen="league" shell fallback={<p>classic</p>} />);
+    expect(await screen.findByTestId("solo-league")).toHaveTextContent("league:L1");
+    expect(screen.getByRole("heading", { name: "League" })).toBeInTheDocument();
+  });
+
+  it("sends every solo tab to a page the league has", () => {
+    expect(leagueTabPath("L 1", "league")).toBe("/sim-leagues/L%201/league");
+    expect(leagueTabPath("L1", "team")).toBe("/sim-leagues/L1/lineup");
+    expect(leagueTabPath("L1", "players")).toBe("/sim-leagues/L1/players");
+    expect(leagueTabPath("L1", "trades")).toBe("/sim-leagues/L1/trades");
+    expect(leagueTabPath("L1", "home")).toBe("/sim-leagues/L1");
+    expect(leagueTabPath("L1", "more")).toBe("/sim-leagues/L1");
   });
 });

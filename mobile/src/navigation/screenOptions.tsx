@@ -101,6 +101,8 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
       return { title: 'Draft room' };
     case 'SimLeaguePlayers':
       return { title: 'Players' };
+    case 'SimLeagueFeed':
+      return { title: 'League' };
     case 'SimLobby':
       return { title: 'Leagues' };
     case 'SimLobbyCreate':
@@ -116,7 +118,7 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
     case 'FriendInvite':
       return { title: 'League invite' };
     case 'Friends':
-      return { title: 'Friends' };
+      return { title: 'Social' };
     case 'FriendAdd':
       return { title: 'Add a friend' };
     case 'Lesson':

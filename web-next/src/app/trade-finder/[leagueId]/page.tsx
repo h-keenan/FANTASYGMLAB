@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect } from "react";
 
@@ -14,6 +14,7 @@ import { LoadingScreen } from "@/components/LoadingScreen";
 import { toUserErrorMessage } from "@/lib/errorMessages";
 import { useRefreshableLoad } from "@/lib/useRefreshableLoad";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
+import { useRouter } from "@/lib/useAppRouter";
 
 export default function TradeFinderPage() {
   const params = useParams<{ leagueId: string }>();

@@ -62,6 +62,7 @@ from modules.sim.game_store import GameConflict, GameLimitReached, GameStore, pu
 from modules.sim.game_mode import DEFAULT_ROOKIE_ROUNDS, DEFAULT_SEASONS, PICK_YEARS, ROOKIE_ROUNDS, SEASON_CHOICES, mode_options
 from modules.sim.game_types import (
     DEFAULT_WATCH_TRADES,
+    ONESEASON_VERSION,
     DEFAULT_WATCH_WAIVERS,
     WATCH_TRADES,
     WATCH_WAIVERS,
@@ -700,7 +701,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                 raw["user_slot"] = int(WorldRng(seed).stream(0, "gsetup", 7).integers(1, n + 1))
             if raw.get("mode") == "dynasty" and not raw.get("start_year"):
                 raw["start_year"] = default_start_year()
-            settings = GameSettings.parse(raw)
+            settings = GameSettings.parse({**raw, "oneseason_v": ONESEASON_VERSION})  # a new one-season game: its AI drafts ignore age
         if not pro and (current or (picked.mode if start == START_LEAGUE else settings.mode) == "dynasty"):
             return _premium(None, UPSELL_PRO_START)  # Free's one season is a standard league from the preseason
         store = ctx.store_for(user)
@@ -1016,13 +1017,13 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
     @guarded
     def get_lineup(game_id: str, user: dict[str, Any] = Depends(require_user)):
         pro = ctx.is_pro(user)
-        _, _, _, snap, state = load(user, _gid(game_id))
+        _, _, row, snap, state = load(user, _gid(game_id))
         if state.status == "drafting":
             return {**_env(pro, state, "wrong_phase"), "phase": "draft"}
-        return {**_env(pro, state), **_memo_view(state, ("lineup",), lambda: view.lineup_view(snap, state))}
+        return {**_env(pro, state), **_memo_view(state, ("lineup",), lambda: view.lineup_view(snap, state, seedof(row, state)))}
 
-    def _mutate(user, game_id, action, *, checkpoint=False, respond=None):
-        """Load, gate, run ``action(em, snap, state, row, seed)``, persist, reply."""
+    def _mutate(user, game_id, action, *, checkpoint=False, respond=None, lineup=False):
+        """Load, gate, run ``action(em, snap, state, row, seed)``, persist, reply. ``lineup``: the reply is the lineup page as it now stands."""
 
         pro = ctx.is_pro(user)
         gid = _gid(game_id)
@@ -1034,31 +1035,29 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
             extra = action(em, snap, state, row, seedof(row, state))
             snap = em.snap  # a command that changed the game's rules hands back the updated snapshot
             pending = commit(store, uid, gid, snap, state, em, checkpoint=checkpoint, defer=True)
-            out = {**_env(pro, state), **(respond(snap, state) if respond else {}), **(extra or {}),
+            shown = view.lineup_view(snap, state, seedof(row, state)) if lineup else respond(snap, state) if respond else {}
+            out = {**_env(pro, state), **shown, **(extra or {}),
                    "delta": view.game_delta(snap, state)}
             pending.finish()
             return out
-
-    def _lineup_resp(snap, state):
-        return view.lineup_view(snap, state)
 
     @router.put("/games/{game_id}/lineup")
     @guarded
     def put_lineup(game_id: str, body: LineupBody, user: dict[str, Any] = Depends(require_user)):
         slots = [[s.slot, s.player_id] for s in body.slots]
-        return _mutate(user, game_id, lambda em, *_: act.set_lineup(em, slots), respond=_lineup_resp)
+        return _mutate(user, game_id, lambda em, *_: act.set_lineup(em, slots), lineup=True)
 
     @router.post("/games/{game_id}/lineup/auto")
     @guarded
     def auto_lineup(game_id: str, user: dict[str, Any] = Depends(require_user)):
-        return _mutate(user, game_id, lambda em, *_: act.auto_lineup(em), respond=_lineup_resp)
+        return _mutate(user, game_id, lambda em, *_: act.auto_lineup(em), lineup=True)
 
     @router.put("/games/{game_id}/auto-manage")
     @guarded
     def put_auto_manage(game_id: str, body: AutoManageBody, user: dict[str, Any] = Depends(require_user)):
         """The "Auto-manage my lineup" switch. It only changes the game's own state; a real league lineup is never touched."""
 
-        return _mutate(user, game_id, lambda em, *_: act.set_auto_manage(em, body.on), respond=_lineup_resp)
+        return _mutate(user, game_id, lambda em, *_: act.set_auto_manage(em, body.on), lineup=True)
 
     # ------------------------------------------------------ waivers and cuts
 
@@ -1357,10 +1356,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
     @router.post("/games/{game_id}/roster/move")
     @guarded
     def roster_move(game_id: str, body: MoveBody, user: dict[str, Any] = Depends(require_user)):
-        def resp(snap, state):
-            return {**view.lineup_view(snap, state)}
-
-        return _mutate(user, game_id, lambda em, *_: {"move": act.move_player(em, body.player_id, body.to, body.make_room, body.make_room_to)}, respond=resp)
+        return _mutate(user, game_id, lambda em, *_: {"move": act.move_player(em, body.player_id, body.to, body.make_room, body.make_room_to)}, lineup=True)
 
     @router.get("/games/{game_id}/picks")
     @guarded

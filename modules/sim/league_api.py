@@ -29,7 +29,7 @@ from modules.sim import league_results as results
 from modules.sim import league_views as views
 from modules.sim import league_game_view as gview
 from modules.sim import real_locks, real_week
-from modules.sim import friend_invites, friends, friends_views
+from modules.sim import friend_invites, friends, friends_views, social_chats
 from modules.sim import usernames
 from modules.sim.lobby import LobbyStore
 from modules.sim.league_store import GONE, NOT_READY, LeagueStore
@@ -489,7 +489,12 @@ def add_league_routes(
             return got
         if team_id not in got[3].snap.tids:
             raise HTTPException(status_code=404, detail="Team not found.")
-        return {**game_env(), **gview.team_payload(got[3], team_id)}
+        out = {**game_env(), **gview.team_payload(got[3], team_id)}
+        # "Make an offer" goes to this league's own trades page, so it is open when people can trade here (not by the solo game's window).
+        if isinstance(out.get("trade"), dict):
+            people = friend_on() and got[1].get("variant") == "private"
+            out["trade"] = {"open": bool(people), "reason": None if people else "people_trades_off"}
+        return out
 
     @router.get("/leagues/{league_id}/game/teams/{team_id}/history")
     @guarded
@@ -686,21 +691,26 @@ def add_league_routes(
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
 
+    def is_guest(user: dict[str, Any]) -> bool:
+        """"Continue as guest": signed in, but without an account. A username belongs to an account."""
+
+        return user.get("is_anonymous") is True
+
     @router.get("/usernames/me")
     def username_me(user: dict[str, Any] = Depends(require_user)):
         return username_call(lambda s: usernames.view_me(s, uid_of(user), now()))
 
     @router.get("/usernames/check")
     def username_check(name: str = "", user: dict[str, Any] = Depends(require_user)):
-        return username_call(lambda s: usernames.check(s, uid_of(user), name, now()))
+        return username_call(lambda s: usernames.say("account_required", available=False) if is_guest(user) else usernames.check(s, uid_of(user), name, now()))
 
     @router.get("/usernames/suggestions")
     def username_suggestions(user: dict[str, Any] = Depends(require_user)):
-        return username_call(lambda s: usernames.suggestions(s, uid_of(user), now()))
+        return username_call(lambda s: usernames.say("account_required", suggestions=[]) if is_guest(user) else usernames.suggestions(s, uid_of(user), now()))
 
     @router.post("/usernames/me")
     def username_set(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
-        return username_call(lambda s: usernames.set_username(s, uid_of(user), body.get("username"), now()))
+        return username_call(lambda s: usernames.say("account_required") if is_guest(user) else usernames.set_username(s, uid_of(user), body.get("username"), now()))
 
     @router.post("/usernames/report")
     def username_report(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
@@ -731,6 +741,26 @@ def add_league_routes(
     @router.get("/friends/count")
     def friends_count(user: dict[str, Any] = Depends(require_user)):
         return friend_call(lambda s: friends_views.count(s, lobby_store(), uid_of(user)))
+
+    @router.get("/friends/person")
+    def friends_person(username: str = "", user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends_views.person(s, lobby_store(), uid_of(user), username, now()))
+
+    @router.post("/friends/report")
+    def friends_report(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends_views.report_name(s, lobby_store(), uid_of(user), body, now()))
+
+    @router.get("/friends/blocks")
+    def friends_blocks(user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends_views.blocked_list(s, uid_of(user)))
+
+    @router.post("/friends/blocks/remove")
+    def friends_unblock(body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: friends_views.unblock(s, uid_of(user), body))
+
+    @router.get("/social/chats")
+    def social_chats_read(user: dict[str, Any] = Depends(require_user)):
+        return friend_call(lambda s: social_chats.chats(s, uid_of(user)))
 
     @router.get("/friends/find")
     def friends_find(username: str = "", user: dict[str, Any] = Depends(require_user)):

@@ -157,8 +157,10 @@ def resolve_posture(
     power_rank: Any = None,
     league_size: Any = None,
     record: Mapping[str, Any] | None = None,
+    one_season: bool = False,
 ) -> dict[str, Any]:
-    """The ONE posture for the user's team.
+    """The ONE posture for the user's team. ``one_season`` (a redraft league) is carried on the posture so every
+    card that words it can leave out next-season ideas; False leaves the dict exactly as before.
 
     Order: declared Team Situation (the user said so) > auto classification
     (``team_eval``: roster strength + real record + age + draft capital) >
@@ -211,7 +213,8 @@ def resolve_posture(
         why = (
             f"Auto: {reason}"
             if reason
-            else "From your roster strength, record and age curve" + (f" ({standing_text})" if standing_text else "")
+            else ("From your roster strength and record" if one_season else "From your roster strength, record and age curve")
+            + (f" ({standing_text})" if standing_text else "")
         )
     else:
         why = "Default lens; set Team Situation to make this exact"
@@ -231,6 +234,8 @@ def resolve_posture(
     # Additive and only for an auto posture that has one, so the declared/client posture shape is unchanged.
     if source == "auto" and str(auto_reason or "").strip():
         out["factors"] = str(auto_reason).strip()
+    if one_season:
+        out["one_season"] = True
     return out
 
 
@@ -296,6 +301,8 @@ def assess(posture: Mapping[str, Any], lineup_model: Mapping[str, Any] | None) -
     direction_term = -DIRECTION_RATE * misaligned
     direction_min = DIRECTION_MIN_VALUE * value_scale.scale()
     direction = "toward_present" if conversion > direction_min else "toward_future" if conversion < -direction_min else "neutral"
+    if (posture or {}).get("one_season"):  # present vs future value is a next-season idea: only the lineup and the window count
+        misaligned, direction_term, direction = 0.0, 0.0, "neutral"
 
     share = max(0.0, -ros_delta) / ros_before
     costly = win_weight >= WINDOW_WIN_WEIGHT["fringe_contender"] and (
@@ -341,11 +348,12 @@ def posture_sentence(posture: Mapping[str, Any], assessment: Mapping[str, Any], 
     pts = abs(float_or_default(assessment.get("lineup_points")))
     wins = abs(float_or_default(assessment.get("wins_delta")))
     span = f" {weeks_text}" if weeks_text else ""
+    one_season = bool(posture.get("one_season"))
     if assessment.get("lineup_costly"):
         sentence = f"{who}: this costs ~{pts:.0f} lineup points{span}"
         if wins >= 0.1:
             sentence += f" (about {wins:.1f} fewer wins)"
-        if assessment.get("direction") == "toward_future":
+        if assessment.get("direction") == "toward_future" and not one_season:
             sentence += " and trades your present for future value, a step toward a rebuild"
         return sentence + "."
     if assessment.get("direction_misaligned") and assessment.get("direction") == "toward_future" and group == "contender":
@@ -353,7 +361,7 @@ def posture_sentence(posture: Mapping[str, Any], assessment: Mapping[str, Any], 
     if assessment.get("direction_misaligned") and assessment.get("direction") == "toward_present" and group == "rebuild":
         return f"{who}: this spends future value on win-now players, away from your rebuild."
     ros = float_or_default(assessment.get("lineup_points"))
-    if group == "rebuild" and ros <= -5:
+    if group == "rebuild" and ros <= -5 and not one_season:
         return f"{who}: the ~{abs(ros):.0f} lineup points it costs{span} matter little to your timeline."
     return ""
 
@@ -394,6 +402,8 @@ def tradeoff_tag(posture: Mapping[str, Any] | None, assessment: Mapping[str, Any
     misaligned = bool(assessment.get("direction_misaligned"))
     if assessment.get("lineup_costly"):
         return "Costs your lineup"
+    if (posture or {}).get("one_season"):
+        return ""
     if group == "contender" and misaligned and direction == "toward_future":
         return "Moves you toward a rebuild"
     if group == "rebuild" and misaligned and direction == "toward_present":
@@ -501,6 +511,8 @@ def sort_rank(idea: Mapping[str, Any]) -> tuple[int, int]:
 def public_posture(posture: Mapping[str, Any]) -> dict[str, Any]:
     keys = ("key", "group", "label", "source", "confidence", "confidence_label", "rank", "league_size", "record", "standing", "why")
     pub = {k: posture.get(k) for k in keys}
+    if posture.get("one_season"):
+        pub["one_season"] = True  # redraft only: later cards re-word from the stored posture
     if posture.get("degraded_reason"):
         # The posture is a default because its lookup failed (see
         # trade_hub_engine.roster_posture); clients show a "limited data" note.
@@ -524,9 +536,9 @@ def stamp_records(records: list[dict[str, Any]], posture: Mapping[str, Any] | No
         new["posture"] = pub
         assessment = new.get("posture_assessment")
         if isinstance(assessment, Mapping):
-            note = posture_sentence(pub, assessment, weeks_text=str(new.get("analyzer_weeks_text") or ""))
+            note = posture_sentence(posture, assessment, weeks_text=str(new.get("analyzer_weeks_text") or ""))
             new["posture_note"] = note
-            new["posture_alignment"] = alignment(pub, assessment)
+            new["posture_alignment"] = alignment(posture, assessment)
         out.append(new)
     return out
 
@@ -549,7 +561,7 @@ def young_core_for_picks_caution(
     out-add one young starter on the value chart while rarely producing one."""
 
     key = normalize_team_strategy(str((posture or {}).get("key") or ""))
-    if key not in {"rebuild", "tank"}:
+    if key not in {"rebuild", "tank"} or (posture or {}).get("one_season"):
         return ""
     sent = [a for a in send_assets or () if isinstance(a, Mapping)]
     got = [a for a in receive_assets or () if isinstance(a, Mapping)]

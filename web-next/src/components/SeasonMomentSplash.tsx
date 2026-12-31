@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
@@ -27,6 +26,7 @@ import {
   type StanceValue,
 } from "@/lib/seasonMomentsView";
 import { normalizeWrappedDeck, type WrappedDeck } from "@/lib/wrapped";
+import { useRouter } from "@/lib/useAppRouter";
 
 /**
  * One season-moment splash (lib/seasonMomentsView.ts decides which one is due): the halfway direction question, the

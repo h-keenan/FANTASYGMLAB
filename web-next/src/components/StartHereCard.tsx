@@ -2,7 +2,6 @@
 
 import { StatusMark } from "@/components/ui/StatusMark";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
@@ -22,6 +21,7 @@ import {
 import { featuresPageHref } from "@/lib/featureCatalog";
 import { thisWeekHref } from "@/lib/thisWeek";
 import { useFirstRunPrompt } from "@/lib/useFirstRunPrompt";
+import { useRouter } from "@/lib/useAppRouter";
 import { StructuredRow } from "@/components/ui/StructuredRow";
 
 const startHereListeners = new Set<() => void>();

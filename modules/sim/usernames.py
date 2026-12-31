@@ -48,6 +48,7 @@ REPORT_LIMITS = (("report", 3600, 10),)
 
 MESSAGES = {
     **rules.MESSAGES,
+    "account_required": "Create a free account first, then pick a username.",
     "rate_limited": "Too many tries. Wait a minute and try again.",
     "unavailable": "Usernames are not available yet.",
     "busy": "That did not go through. Try again.",

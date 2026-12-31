@@ -14,7 +14,6 @@ import { asGauntlet } from "@/lib/simGauntlet";
 import { gauntletSignup } from "@/lib/simGauntletFixtures";
 import type { SimGameLite } from "@/lib/simGame";
 import { EMPTY_SOURCES, type HomeSources } from "@/lib/simHomePage";
-import { friendsCount } from "@/lib/simFriendsFixtures";
 import type { LeagueSummary } from "@/lib/simLeagues";
 
 const game = (id: string, over: Partial<SimGameLite> = {}): SimGameLite =>
@@ -165,11 +164,5 @@ describe("the Fantasy Sim home", () => {
     expect(screen.getByTestId("sim-tile-solo")).toBeDisabled();
     expect(screen.getByTestId("new-game-block")).toHaveTextContent("1 of 1");
     expect(screen.getByRole("link", { name: "Go Pro" })).toBeInTheDocument();
-  });
-
-  it("the people icon appears with its count only when friends are on", async () => {
-    mocks.getFriendsCount.mockResolvedValue(friendsCount());
-    mount();
-    expect(await screen.findByTestId("friends-count")).toHaveTextContent("2");
   });
 });

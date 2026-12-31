@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -23,6 +23,7 @@ import { toUserErrorMessage } from "@/lib/errorMessages";
 import { TodayUpdatingPill } from "@/components/TodayUpdatingPill";
 import { OFFLINE_SNAPSHOT_MAX_AGE_MS, setTodayShownAt } from "@/lib/offlineToday";
 import { useOnline } from "@/lib/useOnline";
+import { useRouter } from "@/lib/useAppRouter";
 
 export default function DashboardPage() {
   const params = useParams<{ leagueId: string }>();
