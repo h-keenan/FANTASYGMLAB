@@ -221,6 +221,19 @@ function SleeperHelp() {
   );
 }
 
+/** The leagues that were not saved, each with its reason. */
+function NotSavedList({ failed }: { failed: SaveOutcome[] }) {
+  return (
+    <div role="alert" className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+      {failed.map((f) => (
+        <p key={f.leagueId}>
+          <strong>{f.leagueName}</strong> was not saved. {saveFailureMessage(f.reason ?? undefined)}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function SleeperUsernameImport({
   onLeagueChosen,
   sampleCtaBelow,
@@ -247,10 +260,11 @@ function SleeperUsernameImport({
   // data; shows real progress until it is ready, then continues.
   const [warming, setWarming] = useState<{ leagueId: string; name: string } | null>(null);
 
-  // Set when the server refuses a save because the plan's league cap is hit. `open` is the league that DID save (if any).
   // Set when some leagues saved and others did not (not the plan cap): the outcomes, and the league that opens on Continue.
   const [partialSave, setPartialSave] = useState<{ outcomes: SaveOutcome[]; open: { leagueId: string; leagueName: string; warming: boolean } } | null>(null);
-  const [atCap, setAtCap] = useState<{ open: { leagueId: string; leagueName: string } | null } | null>(null);
+  // Set when the server refuses a save because the plan's league cap is hit. `open` is the league that DID save (if any), `failed` the ones
+  // that did not save for another reason.
+  const [atCap, setAtCap] = useState<{ open: { leagueId: string; leagueName: string } | null; failed?: SaveOutcome[] } | null>(null);
 
   // Returns false (and never opens the league) unless the server saved it.
   const finishSave = (saved: SaveLeagueResponse): boolean => {
@@ -398,7 +412,8 @@ function SleeperUsernameImport({
     // Single flight: once a league opened, "saving" stays on (button busy) until the route changes.
     if (!summary.open || summary.atCap || failed.length > 0) setStatus("idle");
     if (summary.atCap) {
-      setAtCap({ open: summary.open ? { leagueId: summary.open.leagueId, leagueName: summary.open.leagueName } : null });
+      setPartialSave(null); // a second try that hits the limit shows the limit, not the old list
+      setAtCap({ open: summary.open ? { leagueId: summary.open.leagueId, leagueName: summary.open.leagueName } : null, failed });
       return;
     }
     if (!summary.open) {
@@ -439,13 +454,7 @@ function SleeperUsernameImport({
     return (
       <div className="flex flex-col gap-3" data-testid="partial-save">
         <h2 style={{ font: "var(--font-card-title)" }}>{partialSaveLine(partialSave.outcomes.filter((o) => o.ok).length, partialSave.outcomes.length)}</h2>
-        <div role="alert" className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-          {failed.map((f) => (
-            <p key={f.leagueId}>
-              <strong>{f.leagueName}</strong> was not saved. {saveFailureMessage(f.reason ?? undefined)}
-            </p>
-          ))}
-        </div>
+        <NotSavedList failed={failed} />
         <Button loading={status === "saving"} onClick={() => void retryFailed()}>Try again</Button>
         <Button variant="secondary" onClick={() => onLeagueChosen(partialSave.open.leagueId, partialSave.open.leagueName)}>Continue to {partialSave.open.leagueName}</Button>
       </div>
@@ -456,6 +465,7 @@ function SleeperUsernameImport({
     return (
       <div className="flex flex-col gap-3">
         <PremiumUpsellCard bare kicker="Saved leagues" upsell={LEAGUE_CAP_UPSELL} fallbackTitle={LEAGUE_CAP_UPSELL.title} fallbackBody={LEAGUE_CAP_UPSELL.body} />
+        {atCap.failed?.length ? <NotSavedList failed={atCap.failed} /> : null}
         {atCap.open ? (
           <Button onClick={() => onLeagueChosen(atCap.open!.leagueId, atCap.open!.leagueName)}>Continue to {atCap.open.leagueName}</Button>
         ) : null}
