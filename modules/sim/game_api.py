@@ -1892,22 +1892,30 @@ def add_lobby_routes(
             s.add_member(lid, uid, team_name)
         except SimStoreError:
             fresh = s.by_code(clean)  # a shared lobby's seats freeze at the start: a join that lost that race is "started", not an outage
+            now_in = s.members([lid])[lid]
+            if any(str(m["user_id"]) == uid for m in now_in):  # a double tap: the other one got the seat
+                return lobby.reply("already_joined", lobby=view_of(fresh or row, now_in, uid))
             if fresh is not None and fresh.get("started_at"):
-                return lobby.reply("lobby_started", lobby=view_of(fresh, existing, uid))
+                return lobby.reply("lobby_started", lobby=view_of(fresh, now_in, uid))
+            if len(now_in) >= int(row["teams"]):  # the database's own seat rule: the last seat went to somebody else
+                return lobby.reply("lobby_full", lobby=view_of(row, now_in, uid))
             raise
         after = s.members([lid])[lid]
-        if len(after) > int(row["teams"]):  # lost a race for the last seat: give it back
-            s.remove_member(lid, uid)
-            return lobby.reply("lobby_full", lobby=view_of(row, [m for m in after if str(m["user_id"]) != uid], uid))
-        same = [m for m in after if name_key(m["team_name"]) == name_key(team_name)]
-        if len(same) > 1 and min(same, key=lambda m: (str(m.get("joined_at") or ""), str(m["user_id"])))["user_id"] != uid:  # two joins with one name at once: the earlier keeps it
-            s.remove_member(lid, uid)
-            others = [m for m in after if str(m["user_id"]) != uid]
-            if asked:
-                return lobby.reply("team_name_taken", message=TEAM_NAME_TAKEN, lobby=view_of(row, others, uid))
-            retry = free_variant("Your Team", {name_key(m["team_name"]) for m in others}, lobby.TEAM_NAME_MAX)
-            s.add_member(lid, uid, retry)
+        for _ in range(5):  # normally one look; more only when several people took the same name at the same moment
+            kept = lobby.seated(after, int(row["teams"]))
+            if not any(str(m["user_id"]) == uid for m in kept):  # lost a race for the last seat: give it back
+                s.remove_member(lid, uid)
+                return lobby.reply("lobby_full", lobby=view_of(row, kept, uid))
+            name = lobby.name_for(kept, uid, "Your Team")
+            if name == team_name:
+                break
+            if asked:  # two joins with one name at once: the earlier keeps it
+                s.remove_member(lid, uid)
+                return lobby.reply("team_name_taken", message=TEAM_NAME_TAKEN, lobby=view_of(row, [m for m in kept if str(m["user_id"]) != uid], uid))
+            team_name = name
+            s.set_member_name(lid, uid, team_name)
             after = s.members([lid])[lid]
+        after = lobby.seated(after, int(row["teams"]))
         return lobby.reply(lobby=view_of(row, after, uid))
 
     @router.post("/lobbies/{code}/leave")

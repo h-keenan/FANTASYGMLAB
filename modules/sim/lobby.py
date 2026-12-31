@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Mapping, Protocol
 
 from modules.sim.game_types import MAX_GAMES_PRO, TEAM_COUNTS
+from modules.sim.names import free_variant, name_key
 from modules.sim.store import CONFLICT, SimStoreError
 
 LOBBIES = "sim_lobbies"
@@ -86,6 +87,8 @@ def _match(row_value: Any, expr: str) -> bool:
 class InMemoryLobbyBackend:
     """Test/dev backend with the same contract as the service-role one."""
 
+    seats_enforced = True  # the database's seat rule (docs/supabase_sim_lobby_seats.sql); False = a database where it is not run yet
+
     def __init__(self, *, fail: bool = False) -> None:
         self.tables: dict[str, list[dict[str, Any]]] = {}
         self.fail = fail
@@ -119,6 +122,9 @@ class InMemoryLobbyBackend:
             if table == MEMBERS and any(  # the twin of the trigger in docs/supabase_sim_lobby.sql: a shared lobby's seats freeze at the start
                     r["id"] == row.get("lobby_id") and r.get("started_at") and r.get("engine") == "shared" for r in self.tables.get(LOBBIES, [])):
                 return False, "lobby_started"
+            if table == MEMBERS and self.seats_enforced and any(
+                    r["id"] == row.get("lobby_id") and r.get("teams") and sum(m["lobby_id"] == r["id"] for m in rows) >= int(r["teams"]) for r in self.tables.get(LOBBIES, [])):
+                return False, "lobby_full"
             for keys in (self._KEYS.get(table, ()), self._UNIQUE.get(table, ())):
                 if keys and all(row.get(k) is not None for k in keys) and any(all(r.get(k) == row.get(k) for k in keys) for r in rows):
                     return False, CONFLICT
@@ -161,6 +167,30 @@ def normalize_code(raw: Any, length: int = CODE_LENGTH) -> str:
     if len(code) != length or any(ch not in CODE_ALPHABET for ch in code):
         return ""
     return code
+
+
+def seated(members: list[dict[str, Any]], teams: int) -> list[dict[str, Any]]:
+    """The members who hold a seat: the first ``teams`` to join (a tie goes by user id). Everybody who joins at the same moment works out the
+    same list, so exactly the free seats fill and only the people after them step back."""
+
+    return sorted(members, key=lambda m: (str(m.get("joined_at") or ""), str(m["user_id"])))[:teams]
+
+
+def name_for(kept: list[dict[str, Any]], user_id: str, fallback: str) -> str:
+    """The team name this member ends up with: their own when no earlier member has it, else the next free "``fallback`` 2". Worked out for
+    everybody in joining order, so people who picked the same name at the same moment each get a different one."""
+
+    used = {name_key(m["team_name"]) for m in kept}
+    held: set[str] = set()
+    for m in kept:
+        name, key = str(m["team_name"]), name_key(m["team_name"])
+        if key in held:
+            name = free_variant(fallback, used, TEAM_NAME_MAX)
+            used.add(name_key(name))
+        held.add(name_key(name))
+        if str(m["user_id"]) == user_id:
+            return name
+    return ""
 
 
 class LobbyStore:
@@ -252,6 +282,11 @@ class LobbyStore:
         ok, err = self.b.insert(MEMBERS, {"lobby_id": lobby_id, "user_id": user_id, "team_name": team_name,
                                           "joined_at": datetime.now(timezone.utc).isoformat()})
         if not ok:
+            raise SimStoreError(err)
+
+    def set_member_name(self, lobby_id: str, user_id: str, team_name: str) -> None:
+        _, err = self.b.update(MEMBERS, filters={"lobby_id": lobby_id, "user_id": user_id}, values={"team_name": team_name})
+        if err:
             raise SimStoreError(err)
 
     def remove_member(self, lobby_id: str, user_id: str) -> None:
