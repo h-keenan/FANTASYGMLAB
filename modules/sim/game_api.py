@@ -47,7 +47,7 @@ from modules.sim.game_ai import TradeDesk
 from modules.sim.game_rules import rules_info
 from modules.sim.game_engine import advance, ensure_rank_movement, finish_draft, start_from_league
 from modules.sim.game_eval import Evaluator
-from modules.sim.game_result import _draft_from_state, build_result
+from modules.sim.game_result import DECISIONS_VERSION, MAX_DECISIONS, _draft_from_state, all_decisions, build_result
 from modules.sim.game_wrapped import build_wrapped
 from modules.sim.game_watch_report import build_watch_report
 from modules.sim.game_review import build_review
@@ -1549,6 +1549,19 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                     store.save_result(uid, gid, result, (result.get("grade") or {}).get("letter"))
                 except Exception:  # noqa: BLE001 - the grade still ships without it
                     _log.warning("sim review backfill failed game=%s", gid, exc_info=True)
+            if "decisions_version" not in result:
+                # Stored when "decisions that mattered" replayed the whole league (other teams' luck was credited to the move): measure
+                # them again as what your own team would have done. Cheap (no replay). The stored grade letter and score stay exactly
+                # as they were; anything that fails serves the stored result.
+                try:
+                    events = store.load_events(uid, gid, 0)
+                    fresh = {**result, "decisions_that_mattered": all_decisions(snap, events, state)[:MAX_DECISIONS],
+                             "decisions_version": DECISIONS_VERSION}
+                    json.dumps(fresh, allow_nan=False)
+                    store.save_result(uid, gid, fresh, (fresh.get("grade") or {}).get("letter"))
+                    result = fresh
+                except Exception:  # noqa: BLE001 - the stored decisions still ship
+                    _log.warning("sim decisions backfill failed game=%s", gid, exc_info=True)
             letter = (result.get("grade") or {}).get("letter")
             return {**_env(pro, state), "result": result, "game": game_json(
                 {**row, "grade_letter": letter}, snap, state, pro), "achievements": _ach(store, uid, gid, snap, state)}

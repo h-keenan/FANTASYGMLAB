@@ -39,6 +39,7 @@ export const IDENTICAL = [
   "simDraftBest.ts",
   "simSetupDraft.ts",
   "simErrorText.ts",
+  "gradingRetry.ts",
   "transportError.ts",
   "errorMessages.ts",
   "useRefreshableLoad.ts",

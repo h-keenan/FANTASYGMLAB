@@ -274,7 +274,11 @@ export function reviewDecisionCard(raw: unknown, index: number): ReviewCard | nu
     const left = /(\d+(?:\.\d+)?) points sat/.exec(str(d.title));
     delta = left ? { text: `-${left[1]} pts`, tone: "warning" } : null;
   } else if (wins != null && ppg != null) {
-    delta = { text: `${wins > 0 ? "+" : wins < 0 ? "-" : ""}${reviewFmt(Math.abs(wins))} W · ${ppg >= 0 ? "+" : "-"}${reviewFmt(Math.abs(ppg))} PPG`, tone: reviewToneForSign(value ?? wins, 0.1) };
+    // Never draw a zero part: "+0 W" or "+0 PPG" says nothing, and a win with no points behind it makes no sense.
+    const parts: string[] = [];
+    if (wins !== 0) parts.push(`${wins > 0 ? "+" : "-"}${reviewFmt(Math.abs(wins))} W`);
+    if (Math.round(Math.abs(ppg) * 10) > 0) parts.push(`${ppg >= 0 ? "+" : "-"}${reviewFmt(Math.abs(ppg))} PPG`);
+    delta = parts.length ? { text: parts.join(" · "), tone: reviewToneForSign(value ?? wins, 0.1) } : null;
   }
   const tone: ReviewTone = kind === "lineup" ? "warning" : value == null ? "accent" : value >= 0.25 ? "success" : value <= -0.25 ? "warning" : "muted";
   const outcomeRaw = str(impact?.playoff_result_with);

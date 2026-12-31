@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -29,6 +29,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
+import { GRADING_LINE, gradingRetryPause } from '../lib/gradingRetry';
 import {
   simFmtPts,
   normalizeSimResult,
@@ -258,16 +259,20 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
   const [failed, setFailed] = useState(false);
   const [failMessage, setFailMessage] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [grading, setGrading] = useState(false);
+  const autoAsks = useRef(0);
   const [sharing, setSharing] = useState(false);
   const [tab, setTab] = useState<SimReviewView>('overview');
   const [achievements, setAchievements] = useState<SimAchievementsPayload | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     api
       .getSimGameResult(gameId)
       .then((body) => {
         if (cancelled) return;
+        setGrading(false);
         if (body.result) {
           setResult(body.result);
           setAchievements(body.achievements ?? null);
@@ -276,11 +281,22 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
           setFailed(true);
         }
       })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        // Only slow or busy: the server finishes and saves the grade, so keep loading and ask again with a growing pause.
+        const pause = gradingRetryPause(error, autoAsks.current);
+        if (pause === null) {
+          setGrading(false);
+          setFailed(true);
+          return;
+        }
+        autoAsks.current += 1;
+        setGrading(true);
+        timer = setTimeout(() => setAttempt((n) => n + 1), pause);
       });
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
     };
   }, [gameId, attempt]);
 
@@ -290,6 +306,7 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
         title={SIM_LOAD_ERROR.finalResult}
         message={failMessage || 'Your season is saved. Try again in a moment.'}
         onRetry={() => {
+          autoAsks.current = 0;
           setFailed(false);
           setFailMessage('');
           setAttempt((n) => n + 1);
@@ -300,6 +317,11 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
   if (!result) {
     return (
       <View style={common.stack}>
+        {grading ? (
+          <AppText style={common.muted} accessibilityLiveRegion="polite">
+            {GRADING_LINE}
+          </AppText>
+        ) : null}
         <SkeletonCard rows={2} />
         <SkeletonCard rows={4} />
       </View>
