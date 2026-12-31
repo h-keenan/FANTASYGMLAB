@@ -113,5 +113,5 @@ def test_a_new_frame_never_gets_the_old_frames_directory():
         return pd.DataFrame([{"player_id": "1", "name": "Pat Example", "team": team, "position": "QB"}])
 
     for team in ("KC", "BUF", "DAL", "KC"):
-        found = news_identity.namesake_directory(frame(team)).by_canon["pat example"]
+        found = news_identity.namesake_directory(frame(team)).by_canon[news_identity.canon_name("Pat Example")]
         assert [p.team for p in found] == [team]
