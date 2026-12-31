@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 
 import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
@@ -127,4 +127,22 @@ export function useChatStore(leagueId: string) {
     pollNow: () => void controller.poll(),
     setPhase: controller.setPhase,
   };
+}
+
+/**
+ * iPhone Safari slides the whole page up when the keyboard opens instead of making it shorter. The chat page is pinned to the screen, so it moves
+ * its top edge down by that slide (`--chat-top`) and the league's name stays in view; the bottom edge follows the keyboard through `--kb-inset`.
+ */
+export function useVisibleTop(page: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return undefined;
+    const set = () => page.current?.style.setProperty("--chat-top", `${Math.max(0, Math.round(vv.offsetTop))}px`);
+    vv.addEventListener("resize", set);
+    vv.addEventListener("scroll", set);
+    return () => {
+      vv.removeEventListener("resize", set);
+      vv.removeEventListener("scroll", set);
+    };
+  }, [page]);
 }
