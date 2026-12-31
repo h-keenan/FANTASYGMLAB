@@ -1,5 +1,5 @@
 import type { NavGlyphName } from "@/components/NavDestinationGlyph";
-import { pageTopicVar as accentVar } from "@/lib/destinationAccent";
+import { accentVar } from "@/lib/destinationAccent";
 
 /**
  * "What FantasyDesk can do": the one grouped list of everything a user can

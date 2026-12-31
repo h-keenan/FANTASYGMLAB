@@ -1,35 +1,45 @@
 // The one topic -> colour map for glyph icons (docs/ui-patterns.md, "Topic colours"). Byte-identical in web-next/src/lib
 // and mobile/src/lib (scripts/check_lib_twins.mjs); no imports, so each platform resolves the token with its own palette.
-// Same topic, same colour on every page, in the side menu and in the app. Existing tokens only. Red is never a topic
-// (injuries and destructive actions only), Questionable yellow is a state, and gold (`premium`) is Pro alone.
+// Same topic, same colour on every page, in the side menu and in the app. Existing tokens only. Red and gold chips,
+// badges and text still mean injuries, delete and Pro only; a topic glyph may wear the menu's coral or gold as identity.
 
-export type TopicToken = "accent" | "success" | "opportunity" | "diagnostic" | "premium";
+export type TopicToken = "accent" | "success" | "warning" | "danger" | "opportunity" | "diagnostic" | "information" | "premium";
 
+/**
+ * Destination topics carry the identity colour the side menu has always shown (modules/destination_accents.py, generated into
+ * destinationAccents.generated.ts; topicColors.test.ts pins every destination to it), so a page's icons match its menu row.
+ * Settings topics are not destinations: they are spread over the non-red, non-gold colours so a settings list is not one colour.
+ */
 export const TOPIC_TOKEN = {
   today: "accent",
+  alerts: "warning",
   team: "success",
-  matchup: "diagnostic",
+  matchup: "danger",
   waivers: "opportunity",
-  rankings: "diagnostic",
-  players: "accent",
-  trades: "opportunity",
+  rankings: "premium",
+  players: "diagnostic",
+  trades: "accent",
+  tradeHistory: "diagnostic",
   plan: "success",
-  draft: "diagnostic",
+  draft: "danger",
+  liveDraft: "danger",
+  scouting: "success",
   games: "opportunity",
   commissioner: "diagnostic",
   leagues: "accent",
+  portfolio: "premium",
   sim: "opportunity",
-  news: "accent",
-  social: "success",
+  news: "information",
+  social: "premium",
   account: "accent",
   pro: "premium",
   display: "accent",
   notifications: "opportunity",
   privacy: "success",
   help: "diagnostic",
-  legal: "diagnostic",
+  legal: "accent",
   export: "opportunity",
-  session: "accent",
+  session: "diagnostic",
 } as const satisfies Record<string, TopicToken>;
 
 export type Topic = keyof typeof TOPIC_TOKEN;
@@ -43,7 +53,7 @@ export function topicToken(topic: Topic): TopicToken {
 /** Catalog page key (lib/navCatalog.ts, destinationAccents) to its topic. */
 export const TOPIC_FOR_PAGE: Readonly<Record<string, Topic>> = {
   dashboard: "today",
-  alerts: "today",
+  alerts: "alerts",
   "my-team": "team",
   matchup: "matchup",
   waivers: "waivers",
@@ -53,11 +63,11 @@ export const TOPIC_FOR_PAGE: Readonly<Record<string, Topic>> = {
   "trade-hub": "trades",
   "trade-finder": "trades",
   "trade-analyzer": "trades",
-  "trade-history": "trades",
+  "trade-history": "tradeHistory",
   "gm-plan": "plan",
   "draft-center": "draft",
-  "live-draft": "draft",
-  "college-scouting": "draft",
+  "live-draft": "liveDraft",
+  "college-scouting": "scouting",
   games: "games",
   commissioner: "commissioner",
   "gm-game": "sim",
@@ -65,7 +75,7 @@ export const TOPIC_FOR_PAGE: Readonly<Record<string, Topic>> = {
   news: "news",
   "league-recaps": "news",
   community: "social",
-  portfolio: "leagues",
+  portfolio: "portfolio",
 };
 
 /** A registry glyph (lib/tabIcons.ts name) to its topic. Glyphs not listed keep their tone (state or neutral). */
@@ -73,7 +83,7 @@ export const TOPIC_FOR_ICON: Readonly<Record<string, Topic>> = {
   home: "today",
   today: "today",
   dashboard: "today",
-  alerts: "today",
+  alerts: "alerts",
   team: "team",
   roster: "team",
   core: "team",
@@ -88,7 +98,7 @@ export const TOPIC_FOR_ICON: Readonly<Record<string, Topic>> = {
   hub: "trades",
   finder: "trades",
   analyzer: "trades",
-  history: "trades",
+  history: "tradeHistory",
   suggested: "trades",
   league: "rankings",
   standings: "rankings",
@@ -107,14 +117,14 @@ export const TOPIC_FOR_ICON: Readonly<Record<string, Topic>> = {
   picks: "draft",
   board: "draft",
   queue: "draft",
-  scouting: "draft",
-  prospects: "draft",
+  scouting: "scouting",
+  prospects: "scouting",
   games: "games",
   pickem: "games",
   sim: "sim",
   fantasySim: "sim",
   leagues: "leagues",
-  exposure: "leagues",
+  exposure: "portfolio",
   overview: "leagues",
   news: "news",
   recaps: "news",

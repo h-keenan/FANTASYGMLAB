@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { TOPICS, TOPIC_FOR_ICON, TOPIC_FOR_PAGE, TOPIC_TOKEN, topicForIcon, topicToken, type TopicToken } from "./topicColors";
 import { TAB_ICONS } from "./tabIcons";
+import { ACCENT_BY_DESTINATION } from "./destinationAccents.generated";
 
 /**
  * The topic colour map (docs/ui-patterns.md, "Topic colours"): every topic's glyph colour reaches 3:1 against the real page,
@@ -46,11 +47,17 @@ describe("topic colour map", () => {
   it("covers every required topic", () => {
     for (const t of ["today", "team", "matchup", "waivers", "rankings", "players", "trades", "plan", "draft", "games", "commissioner", "leagues", "sim", "news", "social", "account", "pro", "display", "notifications", "privacy", "help", "legal", "export", "session"]) expect(TOPICS).toContain(t);
   });
-  it("never uses red, and gold belongs to Pro alone", () => {
-    for (const t of TOPICS) {
-      expect(topicToken(t)).not.toBe("danger");
-      expect(topicToken(t) === "premium", `${t} gold`).toBe(t === "pro");
+  it("gives every destination the colour its side menu row has (the generated destination accents), so they cannot drift", () => {
+    for (const [id, token] of Object.entries(ACCENT_BY_DESTINATION)) {
+      const topic = TOPIC_FOR_PAGE[id];
+      expect(topic, `${id} has a topic`).toBeDefined();
+      expect(topicToken(topic), id).toBe(token);
     }
+  });
+  it("spreads the settings topics over the non-red, non-gold colours", () => {
+    const settings = ["display", "notifications", "privacy", "help", "legal", "export", "session"] as const;
+    for (const t of settings) expect(["danger", "premium", "warning"], t).not.toContain(topicToken(t));
+    expect(new Set(settings.map(topicToken)).size).toBeGreaterThanOrEqual(4);
   });
   it("only points page and icon lookups at real topics and real glyphs", () => {
     for (const t of [...Object.values(TOPIC_FOR_PAGE), ...Object.values(TOPIC_FOR_ICON)]) expect(TOPICS).toContain(t);

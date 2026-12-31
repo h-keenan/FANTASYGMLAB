@@ -164,7 +164,7 @@ export function useNavDestinations(
   // MENU (Account) or from inside an upsell card (Pro). Not league-scoped.
   const accountDestinations: NavDestination[] = [
     { label: "Pro", path: "/premium", subtitle: "Plans and billing", glyph: "pro", color: topicVar("pro") },
-    { label: "Account", path: "/account", subtitle: "Sign-in, preferences, and settings", glyph: "account", color: topicVar("account") },
+    { label: "Account", path: "/account", subtitle: "Sign-in, preferences, and settings", glyph: "account", color: "var(--color-text-secondary)" },
   ];
 
   return { coreLeagueDestinations, gmToolsDestinations, generalDestinations, accountDestinations };

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 
 import { contrastRatio } from './glass.ts';
 import { TAB_ICONS } from './tabIcons.ts';
+import { ACCENT_BY_DESTINATION } from './destinationAccents.generated.ts';
 import { accentTokenColor, topicColor, type AccentPalette } from './destinationAccent.ts';
 import { TOPICS, TOPIC_FOR_ICON, TOPIC_FOR_PAGE, TOPIC_TOKEN, topicForIcon, topicToken } from './topicColors.ts';
 
@@ -31,11 +32,17 @@ const SURFACES = ['background', 'surface', 'backgroundElevated'];
 test('covers every required topic', () => {
   for (const t of ['today', 'team', 'matchup', 'waivers', 'rankings', 'players', 'trades', 'plan', 'draft', 'games', 'commissioner', 'leagues', 'sim', 'news', 'social', 'account', 'pro', 'display', 'notifications', 'privacy', 'help', 'legal', 'export', 'session']) assert.ok((TOPICS as string[]).includes(t), t);
 });
-test('never uses red, and gold belongs to Pro alone', () => {
-  for (const t of TOPICS) {
-    assert.notEqual(topicToken(t), 'danger');
-    assert.equal(topicToken(t) === 'premium', t === 'pro', `${t} gold`);
+test('gives every destination the colour its menu row has (the generated destination accents), so they cannot drift', () => {
+  for (const [id, token] of Object.entries(ACCENT_BY_DESTINATION)) {
+    const topic = TOPIC_FOR_PAGE[id];
+    assert.ok(topic, `${id} has a topic`);
+    assert.equal(topicToken(topic), token, id);
   }
+});
+test('spreads the settings topics over the non-red, non-gold colours', () => {
+  const settings = ['display', 'notifications', 'privacy', 'help', 'legal', 'export', 'session'] as const;
+  for (const t of settings) assert.ok(!['danger', 'premium', 'warning'].includes(topicToken(t)), t);
+  assert.ok(new Set(settings.map(topicToken)).size >= 4);
 });
 test('page and icon lookups point at real topics and real glyphs', () => {
   for (const t of [...Object.values(TOPIC_FOR_PAGE), ...Object.values(TOPIC_FOR_ICON)]) assert.ok((TOPICS as string[]).includes(t), t);
