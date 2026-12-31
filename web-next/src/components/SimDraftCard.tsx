@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Button } from "@/components/Button";
 import { PillRow } from "@/components/PillRow";
 import { DraftChoiceField, useDraftOptions } from "@/components/SimDraftChoice";
-import { SetupField } from "@/components/SimSetupParts";
+import { RuleRows } from "@/components/SimRuleRows";
+import { InfoCard, SetupField } from "@/components/SimSetupParts";
 import { Sheet } from "@/components/ui/Sheet";
 import { Surface } from "@/components/ui/Surface";
 import { api } from "@/lib/api";
@@ -17,6 +18,7 @@ import {
   DRAFT_SHEET_NOTHING,
   DRAFT_SHEET_SAVE,
   draftCardLines,
+  draftCardRows,
   draftChoiceBody,
   draftChoiceChanged,
   draftChoiceOfRoom,
@@ -36,6 +38,7 @@ import {
   RULES_ORDER_SET,
   RULES_ORDER_SET_NOTE,
   draftOrderBody,
+  draftOrderShort,
   draftOrderStart,
   moveRef,
   refName,
@@ -75,21 +78,20 @@ export function DraftOrderList({ order, members, onMove }: { order: string[]; me
   );
 }
 
-/** The card: the current choice in words (and the draft order), with Change for the commissioner only. */
-export function DraftCard({ plan, orderText, inRoom = false, canChange, onChange }: { plan: DraftPlan | null | undefined; orderText?: string; /** The room's own header already says when it starts and the pick clock. */ inRoom?: boolean; canChange: boolean; onChange: () => void }) {
-  const { headline, lines } = draftCardLines(plan);
+/** The card: glyph and title, the kind of draft in a line, then Type / Starts / Per pick / Order as rows, with Change for the commissioner only. */
+export function DraftCard({ plan, order, inRoom = false, canChange, onChange }: { plan: DraftPlan | null | undefined; order?: { value: string; detail: string }; /** The room's own header already says when it starts and the pick clock. */ inRoom?: boolean; canChange: boolean; onChange: () => void }) {
+  const { headline } = draftCardLines(plan);
   return (
-    <Surface>
-      <div className="flex flex-col gap-2" data-testid="draft-card">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-bold">{DRAFT_CARD_TITLE}</h2>
-          {canChange ? <Button size="sm" variant="secondary" onClick={onChange}>{DRAFT_CARD_CHANGE}</Button> : null}
-        </div>
-        <p className="text-sm font-semibold" data-testid="draft-card-headline">{headline}</p>
-        {(inRoom ? [] : lines).map((l) => <p key={l} className="text-sm" style={muted}>{l}</p>)}
-        {orderText ? <p className="text-sm" style={muted} data-testid="draft-card-order">Order: {orderText}</p> : null}
-      </div>
-    </Surface>
+    <InfoCard
+      glyph="draft"
+      title={DRAFT_CARD_TITLE}
+      summary={headline}
+      testId="draft-card"
+      summaryTestId="draft-card-headline"
+      action={canChange ? <Button size="sm" variant="secondary" onClick={onChange}>{DRAFT_CARD_CHANGE}</Button> : null}
+    >
+      <RuleRows rows={draftCardRows(plan, order, inRoom)} ariaLabel={DRAFT_CARD_TITLE} testId="draft-card-rows" />
+    </InfoCard>
   );
 }
 
@@ -157,7 +159,7 @@ function DraftSheet({ open, onClose, start, plan, canOrder, orderMode, orderMemb
 }
 
 /** The waiting room's draft card. The commissioner's Change saves the draft (and the order) to the lobby in one call. */
-export function LobbyDraftCard({ lobby, orderText, onSaved }: { lobby: SimLobby; orderText?: string; onSaved: (lobby: SimLobby | undefined) => void }) {
+export function LobbyDraftCard({ lobby, onSaved }: { lobby: SimLobby; onSaved: (lobby: SimLobby | undefined) => void }) {
   const [open, setOpen] = useState(false);
   const rules = lobby.rules as LobbyRules | undefined;
   const plan = rules?.draft;
@@ -183,7 +185,7 @@ export function LobbyDraftCard({ lobby, orderText, onSaved }: { lobby: SimLobby;
   };
   return (
     <>
-      <DraftCard plan={plan} orderText={orderText} canChange={canChange} onChange={() => setOpen(true)} />
+      <DraftCard plan={plan} order={draftOrderShort(rules?.draft_order, members)} canChange={canChange} onChange={() => setOpen(true)} />
       {canChange && open ? (
         <DraftSheet open onClose={() => setOpen(false)} start={draftChoiceStart(plan, null)} plan={plan} canOrder={canOrder} orderMode={rules?.draft_order.current === "set" && canOrder ? "set" : "lot"}
           orderMembers={members} orderStart={draftOrderStart(rules, members)} liveOnly={false} onSave={save} />

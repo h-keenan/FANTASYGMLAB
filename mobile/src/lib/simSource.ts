@@ -4,8 +4,9 @@
 // (`/v1/sim/games/{id}/...` for a solo game, `/v1/sim/leagues/{id}/game/...` for a shared league) and, for the few writes, into the right
 // call (a solo PUT, or a league command with its expected week). What a shared league cannot do (advance, undo, skip) is a small flag the
 // server sends (`capabilities`), never a branch on the kind in a screen.
-import type { SimGameEnvelope, SimLineupResponse, SimWaiverClaim, SimWaiverResponse, SimCutResponse, SimGamePlayer } from "./simGame";
+import type { SimBlockResponse, SimGameEnvelope, SimInboxResponse, SimLineupResponse, SimMakeRoomTo, SimPos, SimQueuedOffer, SimTradeResponse, SimWaiverClaim, SimWaiverResponse, SimCutResponse, SimGamePlayer } from "./simGame";
 import { commandBody, leagueReasonMessage, newCommandId } from "./simLeagues";
+import { tradeReasonMessage, type TradeResponse } from "./simFriendTrades";
 
 export const SIM_LEAGUE_ID_PREFIX = "league:";
 
@@ -47,6 +48,10 @@ export interface SimCaps {
   closed: boolean;
   /** Trades between people, and the league chat, are open in this league. */
   people_trades: boolean;
+  /** Trades with the AI teams are open (a league on simulated players). A solo game always has them. */
+  ai_trades: boolean;
+  /** The league has a trade block. A solo game reads its own setting. */
+  block: boolean;
   chat: { enabled?: boolean } | null;
   ranked: boolean;
   /** "autopilot" while an AI GM plays this seat; the league's commissioner paused the clock. */
@@ -70,12 +75,25 @@ export const SOLO_CAPS: SimCaps = {
   commands_close_at: null,
   closed: false,
   people_trades: false,
+  ai_trades: true,
+  block: true,
   chat: null,
   ranked: false,
 };
 
 export function simCapsFrom(raw: Partial<SimCaps> | null | undefined): SimCaps {
-  return raw && raw.kind === "league" ? { ...SOLO_CAPS, ...raw, kind: "league" } : SOLO_CAPS;
+  // A league server that sends neither trade flag has no trade routes for the solo screen to call.
+  return raw && raw.kind === "league" ? { ...SOLO_CAPS, ai_trades: false, block: false, ...raw, kind: "league" } : SOLO_CAPS;
+}
+
+/** An offer in a shared league is answered later (an AI team within hours, a person when they open the league); in a solo game it answers at once. */
+export function simAnswersLater(caps: SimCaps): boolean {
+  return !caps.can_advance;
+}
+
+/** A shared league names who is dropped when an offer leaves a roster over the limit; a solo game makes room with a cut, IR or taxi move instead. */
+export function simTradeNamesDrops(caps: SimCaps): boolean {
+  return !caps.can_advance;
 }
 
 export type SimRequest = <T>(path: string, init?: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; jsonBody?: unknown }) => Promise<T>;
@@ -134,6 +152,50 @@ export function simLeagueWrites(request: SimRequest, leagueId: string) {
     /** There is no auto-manage or revert in a shared league: the capability flags hide them, and a stray call is answered plainly. */
     notAvailable(): SimLineupResponse {
       return { ok: true, reason: "not_available", message: "Your league plays on its own clock, so this is not available.", is_premium: true, upsell: null, preview: null };
+    },
+  };
+}
+
+/** The solo trade screen's reads and writes, answered from a shared league's seat (docs/fantasy-sim-api.md, "Trading with the AI teams of a friend league"). */
+export function simLeagueTrades(request: SimRequest, leagueId: string) {
+  const id = encodeURIComponent(leagueId);
+  const base = `/v1/sim/leagues/${id}`;
+  const week = async (): Promise<number> => (await request<{ week?: number }>(`${base}/game/lineup`)).week ?? 0;
+  return {
+    preview: (body: { partner: string; give: string[]; get: string[] }) => request<SimTradeResponse>(`${base}/game/trades/preview`, { method: "POST", jsonBody: body }),
+    inbox: () => request<SimInboxResponse>(`${base}/game/inbox`),
+    respond: (itemId: string, action: "accept" | "decline", room?: { make_room: string; make_room_to: SimMakeRoomTo }) =>
+      request<SimInboxResponse>(`${base}/game/inbox/${encodeURIComponent(itemId)}/respond`, {
+        method: "POST",
+        jsonBody: { action, command_id: newCommandId(), ...(room ? { make_room: room.make_room } : {}) },
+      }),
+    block: () => request<SimBlockResponse>(`${base}/game/block`),
+    putBlock: (body: { asset_id: string; on: boolean; looking_for?: SimPos | null }) =>
+      request<SimBlockResponse>(`${base}/game/block`, { method: "PUT", jsonBody: { ...body, command_id: newCommandId() } }),
+    /** "Send offer": the league's own offer route. It answers `queued` (answered later), never an executed trade. */
+    async send(body: { partner: string; give: string[]; get: string[]; drops?: string[]; counter_of?: string }): Promise<SimTradeResponse> {
+      // A counter closes the offer it answers (`trades/{id}/counter`); anything else is a new offer.
+      const { counter_of: counterOf, partner, ...rest } = body;
+      const reply = await request<TradeResponse>(counterOf ? `${base}/trades/${encodeURIComponent(counterOf)}/counter` : `${base}/trades/offer`, {
+        method: "POST",
+        jsonBody: { ...(counterOf ? {} : { partner }), ...rest, command_id: newCommandId(), expected_week: await week() },
+      });
+      const env: SimTradeResponse = { ok: true, reason: reply.ok ? "" : reply.reason || "refused", is_premium: true, upsell: null, preview: null, executed: false };
+      if (!reply.ok) {
+        env.message = tradeReasonMessage(reply.reason ?? "", reply.message);
+        return env;
+      }
+      const queued: SimQueuedOffer = {
+        trade_id: reply.trade_id ?? "",
+        status: reply.status ?? "open",
+        duplicate: Boolean(reply.duplicate),
+        to_ai: Boolean(reply.to_ai),
+        answer_by: reply.answer_by ?? null,
+        paused: Boolean(reply.paused),
+        answer_text: reply.answer_text ?? "",
+        expires_after_week: reply.expires_after_week,
+      };
+      return { ...env, queued };
     },
   };
 }

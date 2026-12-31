@@ -10,7 +10,10 @@ import SegmentedTabBar from './SegmentedTabBar';
 import { SkeletonCard } from './Skeleton';
 import { SimPickLine, useSimPicks } from './SimGameDynastyParts';
 import { SimPlayerLine, SimSectionTitle, SimTeamLink, createSimStyles, type SimCtx } from './SimGameParts';
+import Tag from './Tag';
 import ToneBadge from './ToneBadge';
+import { TRADES_AI_TAG } from '../lib/simFriendTrades';
+import { simAnswersLater } from '../lib/simSource';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import { simListStats } from '../lib/simDraft';
@@ -114,7 +117,7 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
     <View style={common.stack} testID="sim-block">
       {failed ? <RefreshFailedStrip onRetry={() => { setFailed(false); setAttempt((n) => n + 1); }} /> : null}
       <View style={common.stack} accessibilityLabel="My block">
-        <SimSectionTitle glyph="trade" title="My block" caption="AI managers read your block when they write offers. Add a position you are looking for and they will try to send it." />
+        <SimSectionTitle glyph="trade" title="My block" caption={simAnswersLater(ctx.caps) ? 'The whole league can see your block, and AI teams read it when they write offers. Add a position you are looking for and they will try to send it.' : 'AI managers read your block when they write offers. Add a position you are looking for and they will try to send it.'} />
         <AppText style={common.small} testID="sim-block-summary">
           {mine.length} of {block.max_items ?? 8} on your block · {block.offers_from_block ?? 0} offer{block.offers_from_block === 1 ? '' : 's'} from your block this week
         </AppText>
@@ -161,16 +164,17 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
       </View>
 
       <View style={common.stack} accessibilityLabel="Around the league">
-        <SimSectionTitle glyph="league" title="Around the league" caption="AI teams shop different assets each week: contenders sell depth and picks, rebuilders sell vets." />
+        <SimSectionTitle glyph="league" title="Around the league" caption={simAnswersLater(ctx.caps) ? 'AI teams shop different assets each week: contenders sell depth and picks, rebuilders sell vets. Managers show the players they put on their block.' : 'AI teams shop different assets each week: contenders sell depth and picks, rebuilders sell vets.'} />
         {(block.league ?? []).length === 0 ? (
-          <AppText style={common.muted}>No AI team is shopping anyone this week.</AppText>
+          <AppText style={common.muted}>{simAnswersLater(ctx.caps) ? 'Nobody in the league is shopping anyone this week.' : 'No AI team is shopping anyone this week.'}</AppText>
         ) : (
           (block.league ?? []).map((t) => (
             <AccentCard key={t.team_id} accent={colors.borderStrong} compact>
               <View style={common.rowBetween}>
                 <SimTeamLink teamId={t.team_id} name={t.name} size='chip' />
                 <View style={common.row}>
-                  <ToneBadge label={t.stance} color={colors.premium} size="xs" />
+                  {t.is_ai ? <Tag label={TRADES_AI_TAG} /> : null}
+                  {t.stance ? <ToneBadge label={t.stance} color={colors.premium} size="xs" /> : null}
                   {t.looking_for ? <ToneBadge label={`Wants ${t.looking_for}`} color={colors.accent} size="xs" /> : null}
                 </View>
               </View>
@@ -181,7 +185,7 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
                   <AppText style={common.muted}>{i.why}</AppText>
                 </View>
               ))}
-              {ctx.game.can_trade && t.items.length > 0 ? <Button size="sm" variant="secondary" label={`Make an offer to ${t.name}`} onPress={() => onMakeOffer(t.team_id, t.items[0].asset.id)} /> : null}
+              {ctx.game.can_trade && t.items.length > 0 && (t.is_ai !== false || ctx.caps.people_trades) ? <Button size="sm" variant="secondary" label={`Make an offer to ${t.name}`} onPress={() => onMakeOffer(t.team_id, t.items[0].asset.id)} /> : null}
             </AccentCard>
           ))
         )}
@@ -194,7 +198,7 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
 export function SimBlockToggle({ ctx, player }: { ctx: SimCtx; player: SimGamePlayer }) {
   const [on, setOn] = useState<boolean | null>(player.block?.mine ? true : null);
   const [busy, setBusy] = useState(false);
-  const enabled = (ctx.game.settings.block_v ?? 0) >= 1;
+  const enabled = (ctx.game.settings.block_v ?? 0) >= 1 && ctx.caps.block;
   useEffect(() => {
     if (!enabled || player.block?.mine) return;
     let cancelled = false;

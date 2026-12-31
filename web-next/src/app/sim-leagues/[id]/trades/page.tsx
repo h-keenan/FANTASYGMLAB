@@ -2,14 +2,14 @@
 
 import { useParams } from "next/navigation";
 
-import { SimLeagueTrades } from "@/components/SimTrades";
+import { SimLeagueTradesPage } from "@/components/SimLeagueGame";
 import { SimLeaguesGate } from "@/components/SimLeaguesGate";
 
 export default function Page() {
   const params = useParams<{ id: string }>();
   return (
     <SimLeaguesGate>
-      <SimLeagueTrades id={decodeURIComponent(params.id)} />
+      <SimLeagueTradesPage id={decodeURIComponent(params.id)} />
     </SimLeaguesGate>
   );
 }

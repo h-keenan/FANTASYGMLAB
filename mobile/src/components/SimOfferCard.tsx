@@ -11,9 +11,11 @@ import GlassCard from './GlassCard';
 import { PlayerBadge } from './PlayerBadge';
 import { SimFaceTile } from './SimHomeParts';
 import { SimTeamLink, simToneColor } from './SimGameParts';
+import Tag from './Tag';
 import ToneBadge from './ToneBadge';
 import { TradeAssetCard, type TradeCardAsset } from './TradeCompactCard';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { TRADES_AI_TAG } from '../lib/simFriendTrades';
 import { simIsPick, simPickShortLabel, simPickViaLine, type SimGamePlayer, type SimInboxItem, type SimLeagueRosterTeam, type SimPickAsset, type SimTradeAsset } from '../lib/simGame';
 import { simFaceMeta, simOfferChips, simOfferExpiry, simOfferSideLine } from '../lib/simHomeView';
 import { simOfferButtonState } from '../lib/simOfferButtons';
@@ -26,8 +28,9 @@ function pickAsset(p: SimTradeAsset): TradeCardAsset {
 }
 
 /** One side of the expanded offer: sized to its content (no stretch), full width so a pick label never clips. */
-function Side({ label, tone, assets, onOpenPlayer, styles }: { label: string; tone: 'muted' | 'success'; assets: SimTradeAsset[]; onOpenPlayer: (p: SimGamePlayer) => void; styles: ReturnType<typeof createStyles> }) {
+export function SimOfferSide({ label, tone, assets, onOpenPlayer }: { label: string; tone: 'muted' | 'success'; assets: SimTradeAsset[]; onOpenPlayer: (p: SimGamePlayer) => void }) {
   const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const players = assets.filter((a) => !simIsPick(a));
   const picks = assets.filter((a) => simIsPick(a));
   return (
@@ -54,13 +57,18 @@ export function SimOfferCard({ item, week, me, partner, busy, busyAction = null,
   const [open, setOpen] = useState(defaultOpen);
   const btn = simOfferButtonState(busy, busyAction, canTrade);
   const chips = simOfferChips(item, me, partner);
-  const meta = partner ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(' · ') : null;
+  // A person's team has no AI persona: only an AI team (or a solo game's team) shows one.
+  const meta = partner && item.from.is_ai !== false ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(' · ') : null;
   return (
     <GlassCard open testID="sim-offer-card">
       <View style={styles.head}>
         <SimTeamLink teamId={item.from.team_id} name={item.from.name} size="card" hideName />
         <View style={styles.grow}>
-          <AppText style={styles.title}>{item.from.name}</AppText>
+          <View style={styles.nameRow}>
+            <AppText style={styles.title}>{item.from.name}</AppText>
+            {item.from.is_ai ? <Tag label={TRADES_AI_TAG} /> : null}
+            {item.kind === 'counter' ? <Tag label="Counter offer" tone="accent" /> : null}
+          </View>
           {meta ? <AppText style={styles.caption}>{meta}</AppText> : null}
         </View>
         <View style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -78,9 +86,9 @@ export function SimOfferCard({ item, week, me, partner, busy, busyAction = null,
       </Pressable>
       <Collapse open={open} testID="sim-offer-details">
         <View style={styles.details}>
-          <Side label="You give" tone="muted" assets={item.you_give} onOpenPlayer={onOpenPlayer} styles={styles} />
+          <SimOfferSide label="You give" tone="muted" assets={item.you_give} onOpenPlayer={onOpenPlayer} />
           <View style={styles.swap}><Icon name="swap" size="lg" color={colors.accent} /></View>
-          <Side label="You get" tone="success" assets={item.you_get} onOpenPlayer={onOpenPlayer} styles={styles} />
+          <SimOfferSide label="You get" tone="success" assets={item.you_get} onOpenPlayer={onOpenPlayer} />
         </View>
       </Collapse>
       {chips.length > 0 ? (
@@ -105,6 +113,7 @@ export function SimOfferCard({ item, week, me, partner, busy, busyAction = null,
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     grow: { flex: 1, minWidth: 0 },
+    nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     title: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     caption: { fontSize: FS.caption, color: colors.textTertiary, textAlign: 'center' },

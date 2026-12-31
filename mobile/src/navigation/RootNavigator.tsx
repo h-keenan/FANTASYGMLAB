@@ -187,7 +187,7 @@ export type RootStackParamList = {
   SimProfile: { publicId: string };
   SimLeagueLineup: { id: string };
   SimLeagueCommissioner: { id: string };
-  SimLeagueTrades: { id: string };
+  SimLeagueTrades: { id: string; partner?: string; get?: string; give?: string };
   SimLeagueChat: { id: string };
   SimLeagueDraft: { id: string };
   SimLeaguePlayers: { id: string };

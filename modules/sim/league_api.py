@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 
 from modules.sim import friend_commissioner as commissioner
 from modules.sim import friend_league
+from modules.sim import friend_ai_trades_view as ai_trades_view
 from modules.sim import friend_trades as trades
 from modules.sim import friend_trades_view as trades_view
 from modules.sim import card_styles, gauntlet_rules, gauntlet_views
@@ -999,3 +1000,37 @@ def add_league_routes(
     @guarded
     def trade_veto(league_id: str, trade_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
         return trade_call(lambda s: trades.veto(s, league_id, uid_of(user), trade_id, body, now()))
+
+    # ----------------------------------------- the solo trade screen's answers, for a league seat (trades with the AI teams)
+    # Same shapes as /v1/sim/games/{id}/trades/preview, /inbox and /block (modules/sim/friend_ai_trades_view.py). An offer to an AI team goes through
+    # ``POST /leagues/{id}/trades/offer`` as before and is answered later (``answer_by``); a real NFL league keeps to people (``ai_trades_not_available``).
+    previews = live_draft.Limiter(*live_draft.READ_LIMIT, clock=clock_s)
+
+    @router.post("/leagues/{league_id}/game/trades/preview")
+    @guarded
+    def league_trade_preview(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        if not friend_on():
+            return commissioner.say("friend_leagues_unavailable")
+        if not previews.allow(uid_of(user)):
+            return JSONResponse(status_code=429, content=live_draft.say("rate_limited"))
+        return {**game_env(), **ai_trades_view.preview(store(), league_id, uid_of(user), body, now())}
+
+    @router.get("/leagues/{league_id}/game/inbox")
+    @guarded
+    def league_inbox(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: {**game_env(), **ai_trades_view.inbox(s, league_id, uid_of(user), now())})
+
+    @router.post("/leagues/{league_id}/game/inbox/{item_id}/respond")
+    @guarded
+    def league_inbox_respond(league_id: str, item_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: {**game_env(), **ai_trades_view.respond(s, league_id, uid_of(user), item_id, body, now())})
+
+    @router.get("/leagues/{league_id}/game/block")
+    @guarded
+    def league_block(league_id: str, user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: {**game_env(), **ai_trades_view.block_view(s, league_id, uid_of(user), now())})
+
+    @router.put("/leagues/{league_id}/game/block")
+    @guarded
+    def league_block_set(league_id: str, body: dict[str, Any] = Body(...), user: dict[str, Any] = Depends(require_user)):
+        return trade_call(lambda s: {**game_env(), **ai_trades_view.set_block(s, league_id, uid_of(user), body, now())})

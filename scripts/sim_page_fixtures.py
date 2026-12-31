@@ -99,6 +99,9 @@ class Steady:
         patch(secrets, "choice", lambda seq: seq[next(codes) % len(seq)])
         tokens = itertools.count(1)
         patch(secrets, "token_urlsafe", lambda n=None: f"pid{next(tokens):06d}")
+        loaded = sys.modules.get("tests.test_sim_friend_trades")  # its command ids count up across a whole test run; the journeys must start from 1 every time
+        if loaded is not None:
+            patch(loaded, "_ids", itertools.count(1))
         return self
 
     def __exit__(self, *exc) -> None:

@@ -9,7 +9,7 @@ export default function SimLeagueFeedScreen({ navigation, route }: NativeStackSc
   return (
     <SimLeagueFeedView
       id={id}
-      go={{ onHome: () => navigation.navigate('SimLeagueDetail', { id }), onTeam: () => navigation.navigate('SimLeagueLineup', { id }), onPlayers: () => navigation.navigate('SimLeaguePlayers', { id }), onTrades: () => navigation.navigate('SimLeagueTrades', { id }), onLeague: () => undefined }}
+      go={{ onHome: () => navigation.navigate('SimLeagueDetail', { id }), onTeam: () => navigation.navigate('SimLeagueLineup', { id }), onPlayers: () => navigation.navigate('SimLeaguePlayers', { id }), onTrades: (link) => navigation.navigate('SimLeagueTrades', { id, ...(link ?? {}) }), onLeague: () => undefined }}
     />
   );
 }

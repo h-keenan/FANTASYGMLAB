@@ -10,6 +10,7 @@ import {
   EMPTY_DRAFT, acceptBody, acceptLines, approveBody, atLimit, canMakeOffer, canReview, counterBody, counterDraft, deadlinePillLabel, dropPool, dropsDisabledReason, dropsLine, dropsNeeded, dropsReady,
   expiresLineFor, joinNames, leaguePlayerOf, noOfferLine, offerBody, offerLine, offerRowLine, offerSideLists, offerSides, offerSheetTitle, offerTag, offerTitle, pruneDraft, reviewLine, reviewNote, reviewPillLabel,
   sideTotalText, simpleBody, startStep, stepAfter, summaryLines, toggleDrop, togglePlayer, tradeIntent, tradeOutcome, tradeReasonMessage, tradeRoute, tradeRulesLine, tradeSections, tradesBlocked,
+  TRADES_AI_TAG, aiAnswerLine, outgoingLine, queuedLines, tradeLedger, tradeLinkFrom, tradesPathWith,
   tradesClosedLine, tradesEmpty, tradesEntryBadge, tradesEntryLine, tradesEntryShown, tradesPath, tradesPausedLine,
 } from "./simFriendTrades";
 import { ruleLines, rulesBody } from "./simFriendRules";
@@ -378,4 +379,53 @@ describe("simFriendTrades", () => {
     EQ(rulesBody({ ...rules!, trade_deadline: undefined, trade_review: undefined }, members, { ...base, deadline: 6, review: "commissioner" }, false), {});
   });
 
+
+  T("an AI team's answer time is in the reader's own time, or says the league is paused", () => {
+    OK(/Jan 5.*10:10\sAM/.test(aiAnswerLine({ answer_by: "2027-01-05T15:10:00Z" }, EN, NY)));
+    EQ(aiAnswerLine({ answer_by: null, paused: true }), "The league is paused, so the answer comes after games start again.");
+    EQ(aiAnswerLine({ answer_by: null }), "");
+  });
+
+  T("an open offer says who has it and when the answer comes", () => {
+    const base = { to: { name: "Wolves" }, to_ai: true, answer_by: "2027-01-05T15:10:00Z", paused: false };
+    EQ(outgoingLine(base, EN, NY).replace(/\s/g, " "), "Wolves answers by Tue, Jan 5 at 10:10 AM EST.");
+    EQ(outgoingLine({ ...base, answer_by: null, paused: true }), "Wolves answers after the league starts again.");
+    EQ(outgoingLine({ ...base, to_ai: false, answer_by: null }), "Waiting for Wolves to answer.");
+  });
+
+  T("a sent offer to an AI team says when it answers; to a person it says nothing about a time", () => {
+    const ai = queuedLines({ to_ai: true, answer_by: "2027-01-05T15:10:00Z", answer_text: "Soon.", expires_after_week: 4 }, "Wolves", EN, NY);
+    EQ(ai.length, 4);
+    EQ(ai[0], "Offer sent to Wolves.");
+    EQ(ai[2], "Soon.");
+    EQ(queuedLines({ to_ai: false, expires_after_week: 4 }, "Pine Ridge"), ["Offer sent to Pine Ridge.", "It runs out after week 4."]);
+    EQ(queuedLines({ to_ai: true, duplicate: true, paused: true }, "Wolves")[0], "You already sent this offer to Wolves.");
+  });
+
+  T("the offer route's AI answer reaches the done lines", () => {
+    const out = tradeOutcome("offer", { ok: true, reason: "", trade_id: "t", to_ai: true, paused: true, expires_after_week: 3 }, null, { team: "Wolves" });
+    EQ(out.kind, "done");
+    OK(out.kind === "done" && out.lines.includes("The league is paused, so the answer comes after games start again."));
+  });
+
+  T("the inbox owns open offers; the ledger keeps the commissioner's queue, the league's trades and past offers", () => {
+    const keys = tradeLedger(CENTRE_REVIEW_COMMISSIONER).map((s) => s.key);
+    OK(keys.every((k) => k === "waiting" || k === "league" || k === "recent"));
+    OK(!tradeLedger(CENTRE_NORMAL).some((s) => s.key === "incoming" || s.key === "outgoing"));
+  });
+
+  T("a link preselects a partner and players and survives a round trip", () => {
+    EQ(tradesPathWith("L 1"), "/sim-leagues/L%201/trades");
+    EQ(tradesPathWith("L1", { partner: "2", get: "p9" }), "/sim-leagues/L1/trades?partner=2&get=p9");
+    const q = new URLSearchParams("partner=2&give=p1");
+    EQ(tradeLinkFrom((k) => q.get(k)), { partner: "2", get: undefined, give: "p1" });
+    EQ(tradeLinkFrom(() => null), null);
+    EQ(TRADES_AI_TAG, "AI");
+  });
+
+  T("the new refusals have words", () => {
+    EQ(tradeReasonMessage("ai_trades_not_available"), "Trades with AI teams are not open in real NFL leagues yet.");
+    EQ(tradeReasonMessage("partner_trade_limit"), "That team has made all the trades it will this season.");
+    EQ(tradeReasonMessage("duplicate_offer"), "You already made that offer this week.");
+  });
 });

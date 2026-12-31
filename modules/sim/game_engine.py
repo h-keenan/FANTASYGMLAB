@@ -15,7 +15,7 @@ Engine events: ``waiver_result``, ``trade`` (source ``ai_ai``), ``drop``,
 
 from __future__ import annotations
 
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Collection, Mapping, Sequence
 
 from modules.sim import depth_incumbency
 from modules.sim import game_dynasty as dyn
@@ -515,14 +515,15 @@ def _ai_trade_phase(em: Emitter, snap: GameSnapshot, state: GameState, seed: int
     return made
 
 
-def generate_offers(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, week: int) -> int:
+def generate_offers(em: Emitter, snap: GameSnapshot, state: GameState, seed: int, week: int, skip: Collection[str] = ()) -> int:
     """AI managers' offers to the user for ``week``: at most one per team and
     three league-wide, each one a deal the AI wants and the user is not robbed
     in. Unanswered offers expire at the next Advance.
 
     With a trade block (block_v 1+) and assets on it, a team first looks for a deal that asks for something blocked (and sends
     the position the user said they are looking for when it can), under the same rules as every offer; at most
-    ``MAX_BLOCK_OFFERS`` of the week's offers come from the block, and with nothing blocked this is exactly the original search."""
+    ``MAX_BLOCK_OFFERS`` of the week's offers come from the block, and with nothing blocked this is exactly the original search.
+    ``skip`` names teams that make no offer (a shared league's teams that people run); empty in every single-player game."""
 
     s = snap.settings
     if week > s.regular_weeks or week > s.trade_deadline_week or state.seats:  # a shared league has no single user to offer to
@@ -536,7 +537,7 @@ def generate_offers(em: Emitter, snap: GameSnapshot, state: GameState, seed: int
     found: list[tuple[float, str, list[str], list[str], list[str], str | None]] = []
     for ti in order:
         tid = snap.tids[int(ti)]
-        if tid == user:
+        if tid == user or tid in skip:
             continue
         params = team_params(snap, tid, state)
         if params.activity <= 0 or state.trades_made[tid] >= params.max_trades:

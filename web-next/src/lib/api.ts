@@ -31,7 +31,7 @@ import type { VerdictAssumptions, VerdictFeedbackReason, VerdictReportContext } 
 import type { reportBody } from "@/lib/reportProblem";
 import { supabase } from "./supabase";
 import { simDynastyPaths } from "./simPaths";
-import { simBase, simLeagueIdOf, simLeagueWrites } from "./simSource";
+import { simBase, simLeagueIdOf, simLeagueTrades, simLeagueWrites } from "./simSource";
 import type * as SimGameTypes from "./simGame";
 import type { SimForecastResponse } from "./simPresentation";
 import type { CandidateCompare, MoveRange } from "./startSitRange";
@@ -5881,15 +5881,31 @@ export const api = {
       ? simLeagueWrites(authorizedRequest, league).cut(playerId)
       : authorizedRequest<SimGameTypes.SimCutResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/cut`, { method: "POST", jsonBody: { player_id: playerId } });
   },
-  previewSimTrade: (gameId: string, body: { partner: string; give: string[]; get: string[] }) =>
-    authorizedRequest<SimGameTypes.SimTradeResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/trades/preview`, { method: "POST", jsonBody: body }),
-  sendSimTrade: (gameId: string, body: { partner: string; give: string[]; get: string[] }) =>
-    authorizedRequest<SimGameTypes.SimTradeResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/trades`, { method: "POST", jsonBody: body }),
+  previewSimTrade: (gameId: string, body: { partner: string; give: string[]; get: string[] }) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? simLeagueTrades(authorizedRequest, league).preview(body)
+      : authorizedRequest<SimGameTypes.SimTradeResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/trades/preview`, { method: "POST", jsonBody: body });
+  },
+  // In a shared league this is the league's own offer route: it answers `queued` (answered later), never an executed trade.
+  sendSimTrade: (gameId: string, body: { partner: string; give: string[]; get: string[]; drops?: string[]; counter_of?: string }) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? simLeagueTrades(authorizedRequest, league).send(body)
+      : authorizedRequest<SimGameTypes.SimTradeResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/trades`, { method: "POST", jsonBody: body });
+  },
   getSimNotifications: (gameId: string, since: number) =>
     authorizedRequest<SimNotificationsResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/notifications?since=${Math.max(0, Math.floor(since))}`),
-  getSimInbox: (gameId: string) => authorizedRequest<SimGameTypes.SimInboxResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/inbox`),
-  respondSimInbox: (gameId: string, itemId: string, action: "accept" | "decline", room?: { make_room: string; make_room_to: SimGameTypes.SimMakeRoomTo }) =>
-    authorizedRequest<SimGameTypes.SimInboxResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/inbox/${encodeURIComponent(itemId)}/respond`, { method: "POST", jsonBody: room ? { action, ...room } : { action } }),
+  getSimInbox: (gameId: string) => {
+    const league = simLeagueIdOf(gameId);
+    return league ? simLeagueTrades(authorizedRequest, league).inbox() : authorizedRequest<SimGameTypes.SimInboxResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/inbox`);
+  },
+  respondSimInbox: (gameId: string, itemId: string, action: "accept" | "decline", room?: { make_room: string; make_room_to: SimGameTypes.SimMakeRoomTo }) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? simLeagueTrades(authorizedRequest, league).respond(itemId, action, room)
+      : authorizedRequest<SimGameTypes.SimInboxResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/inbox/${encodeURIComponent(itemId)}/respond`, { method: "POST", jsonBody: room ? { action, ...room } : { action } });
+  },
   advanceSimGame: (gameId: string, week: number) =>
     authorizedRequest<SimGameTypes.SimAdvanceResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/advance`, { method: "POST", jsonBody: { week } }),
   getSimToOptions: (gameId: string) => authorizedRequest<SimGameTypes.SimToOptionsResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/sim-to/options`),
@@ -5902,9 +5918,16 @@ export const api = {
   revertSimWeek: (gameId: string) =>
     authorizedRequest<SimGameTypes.SimGameResponse & { reverted?: number }>(`/v1/sim/games/${encodeURIComponent(gameId)}/revert-week`, { method: "POST", jsonBody: {} }),
   getSimLeague: (gameId: string) => authorizedRequest<SimGameTypes.SimLeagueResponse>(`${simBase(gameId)}/league`),
-  getSimBlock: (gameId: string) => authorizedRequest<SimGameTypes.SimBlockResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/block`),
-  putSimBlock: (gameId: string, body: { asset_id: string; on: boolean; looking_for?: SimGameTypes.SimPos | null }) =>
-    authorizedRequest<SimGameTypes.SimBlockResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/block`, { method: "PUT", jsonBody: body }),
+  getSimBlock: (gameId: string) => {
+    const league = simLeagueIdOf(gameId);
+    return league ? simLeagueTrades(authorizedRequest, league).block() : authorizedRequest<SimGameTypes.SimBlockResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/block`);
+  },
+  putSimBlock: (gameId: string, body: { asset_id: string; on: boolean; looking_for?: SimGameTypes.SimPos | null }) => {
+    const league = simLeagueIdOf(gameId);
+    return league
+      ? simLeagueTrades(authorizedRequest, league).putBlock(body)
+      : authorizedRequest<SimGameTypes.SimBlockResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/block`, { method: "PUT", jsonBody: body });
+  },
   getSimLeagueRosters: (gameId: string) => authorizedRequest<SimGameTypes.SimLeagueRostersResponse>(`${simBase(gameId)}/league/rosters`),
   getSimGameResult: (gameId: string) => authorizedRequest<SimGameTypes.SimGameResultResponse>(`${simBase(gameId)}/result`),
   // A played week's recap on demand (a shared league's, caps.can_recap): a solo game gets its recaps back from Advance instead.

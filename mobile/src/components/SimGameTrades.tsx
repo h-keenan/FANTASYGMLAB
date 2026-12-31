@@ -1,8 +1,9 @@
-import React, { useContext, useEffect, useMemo, useReducer, useRef, useState, type Dispatch } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type Dispatch } from 'react';
 import Icon from './Icon';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import AccentCard from './AccentCard';
+import GlassCard from './GlassCard';
 import AppText from './AppText';
 import Button from './Button';
 import EmptyState from './EmptyState';
@@ -15,11 +16,14 @@ import { MotionIn } from './Motion';
 import SimGlyph from './SimGlyph';
 import { TapForWhyOff } from './TapForWhy';
 import { SimBlockView } from './SimTradeBlock';
-import { SimOfferCard } from './SimOfferCard';
+import { SimOfferCard, SimOfferSide } from './SimOfferCard';
+import { OfferSheet, TradeSectionList, useRunner, type Runner } from './SimTradesViews';
+import Tag from './Tag';
+import ToneBadge from './ToneBadge';
 import { SimTradeMarket } from './SimTradeMarket';
 import SimTeamCard from './SimTeamCard';
 import { useSimPicks } from './SimGameDynastyParts';
-import { SimPlayerLine, SimPopIn, SimTeamOpenContext, createSimStyles, type SimCtx } from './SimGameParts';
+import { SimPlayerLine, SimPopIn, SimTeamLink, SimTeamOpenContext, createSimStyles, type SimCtx } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import { simGroupByPosition, simTradeFit, type SimAssetGroup } from '../lib/simLayout';
@@ -27,6 +31,27 @@ import SimTradeWarning from './SimTradeWarning';
 import { simListStats } from '../lib/simDraft';
 import { simTeamsByPower } from '../lib/simLeagueRosters';
 import { simGroupsToSheetItems } from '../lib/simTradeSheet';
+import { simAnswersLater, simLeagueIdOf, simTradeNamesDrops } from '../lib/simSource';
+import {
+  TRADES_AI_PREVIEW_NOTE,
+  TRADES_AI_TAG,
+  TRADES_COUNTER_SEND_LABEL,
+  TRADES_PERSON_READ,
+  TRADES_SEND_LABEL,
+  TRADES_WAITING_TITLE,
+  TRADES_WITHDRAW_LABEL,
+  dropsLine,
+  dropsReady,
+  outgoingLine,
+  queuedLines,
+  simpleBody,
+  toggleDrop,
+  tradeLedger,
+  tradeRulesLine,
+  tradesPausedLine,
+  type TradeCentre,
+} from '../lib/simFriendTrades';
+import { simOfferExpiry } from '../lib/simHomeView';
 import { useSimLeagueRosters, type SimLeagueRostersState } from '../lib/useSimLeagueRosters';
 import { SimPlayerSheet } from './SimGamePlayers';
 import HoldWhileClosing from './HoldWhileClosing';
@@ -64,6 +89,8 @@ import {
   type SimMakeRoomTo,
   simOfferRoomSpots,
   type SimInboxItem,
+  type SimOutgoingOffer,
+  type SimTradeResponse,
   type SimLeagueRosterTeam,
   type SimPickAsset,
   type SimTradeAsset,
@@ -101,12 +128,112 @@ function tradeAsset(p: SimTradeAsset): TradeCardAsset {
 /** How long an answered offer stays as its "Trade completed" / "Declined" row before it collapses away. */
 const SIM_RESOLVED_LINGER_MS = 2000;
 
+/** What a shared league adds to the solo screen: its trade centre (who is an AI team, the rules, the commissioner's queue, the league's trades) and the runner for its writes. */
+export interface SimLeagueTradeKit {
+  leagueId: string;
+  centre: TradeCentre | null;
+  failed: boolean;
+  reload: () => void;
+  runner: Runner;
+}
+
+/** Null in a solo game. In a league: reads the trade centre again after every move (`ctx.tick`). Web twin: SimGameTrades.tsx. */
+function useLeagueTradeKit(ctx: SimCtx): SimLeagueTradeKit | null {
+  const leagueId = simLeagueIdOf(ctx.gameId);
+  const on = simAnswersLater(ctx.caps) && leagueId !== null;
+  const [read, setRead] = useState<{ key: string; centre: TradeCentre | null; failed: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const key = `${leagueId}:${ctx.tick}:${attempt}`;
+  useEffect(() => {
+    if (!on || !leagueId) return;
+    let cancelled = false;
+    api
+      .getLeagueTrades(leagueId)
+      .then((body) => {
+        if (!cancelled) setRead({ key, centre: body.ok ? body : null, failed: !body.ok });
+      })
+      .catch(() => {
+        if (!cancelled) setRead({ key, centre: null, failed: true });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [on, leagueId, key]);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const { bump } = ctx;
+  const runner = useRunner(leagueId ?? '', useCallback(() => bump(), [bump]));
+  if (!on || !leagueId) return null;
+  // The last good centre stays on screen while a newer read is on its way.
+  return { leagueId, centre: read?.centre ?? null, failed: read?.failed ?? false, reload, runner };
+}
+
+/** An AI team says so; a person is not labelled. In a solo game every team is AI, so nothing is labelled. */
+function aiTeamIds(kit: SimLeagueTradeKit | null): ReadonlySet<string> {
+  return new Set((kit?.centre?.partners ?? []).filter((p) => p.is_ai).map((p) => p.team_id));
+}
+
+/** Your open offers in a league: who has each, when the answer comes, and a way to take it back. */
+function OutgoingOffers({ ctx, items, kit }: { ctx: SimCtx; items: SimOutgoingOffer[]; kit: SimLeagueTradeKit }) {
+  const { colors } = useThemeMode();
+  const common = useMemo(() => createSimStyles(colors), [colors]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const withdraw = async (offer: SimOutgoingOffer) => {
+    if (busyId) return;
+    setBusyId(offer.id);
+    const out = await kit.runner.run('cancel', offer.id, null, simpleBody);
+    setBusyId(null);
+    if (!out) return;
+    ctx.notify(out.kind === 'done' ? `Offer to ${offer.to.name} withdrawn.` : out.message, out.kind === 'done' ? 'muted' : 'warning');
+  };
+  if (items.length === 0) return null;
+  return (
+    <View style={common.tight} accessibilityLabel={TRADES_WAITING_TITLE} testID="sim-outgoing">
+      <SectionHeading title={TRADES_WAITING_TITLE} />
+      {items.map((offer) => (
+        <GlassCard key={offer.id} open testID="sim-outgoing-card">
+          <View style={[common.row, { alignItems: 'center' }]}>
+            <SimTeamLink teamId={offer.to.team_id} name={offer.to.name} size="card" hideName />
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <View style={[common.row, { flexWrap: 'wrap' }]}>
+                <AppText style={{ fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary }}>{offer.to.name}</AppText>
+                {offer.to_ai ? <Tag label={TRADES_AI_TAG} /> : null}
+              </View>
+            </View>
+            <ToneBadge label={simOfferExpiry(offer.expires_week, ctx.game.week)} color={colors.warning} />
+          </View>
+          <AppText style={common.muted} testID="sim-outgoing-line">{outgoingLine(offer)}</AppText>
+          <SimOfferSide label="You give" tone="muted" assets={offer.you_give} onOpenPlayer={ctx.openPlayer} />
+          <SimOfferSide label="You get" tone="success" assets={offer.you_get} onOpenPlayer={ctx.openPlayer} />
+          <Button label={TRADES_WITHDRAW_LABEL} variant="secondary" loading={busyId === offer.id} onPress={() => void withdraw(offer)} />
+        </GlassCard>
+      ))}
+    </View>
+  );
+}
+
+/** The commissioner's queue, the league's trades and your past offers, folded under the inbox: the people-to-people parts of the league's trade page. */
+function TradeLedger({ kit }: { kit: SimLeagueTradeKit }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const centre = kit.centre;
+  if (!centre) return null;
+  const sections = tradeLedger(centre);
+  const offer = [...centre.waiting, ...centre.recent, ...centre.league].find((o) => o.id === open) ?? null;
+  return (
+    <>
+      <TradeSectionList sections={sections} onOpen={(o) => setOpen(o.id)} />
+      {offer ? <OfferSheet key={offer.id} offer={offer} centre={centre} runner={kit.runner} onClose={() => setOpen(null)} onCounter={() => setOpen(null)} /> : null}
+    </>
+  );
+}
+
 /** AI-proposed offers: accept or decline. They expire when the week advances. */
-function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: SimLeagueRosterTeam[] | undefined; onOffer: (partner: string, get?: string, give?: string) => void; onCounterOffer: (partner: string, give: string[], get: string[]) => void }) {
+function Inbox({ ctx, teams, kit, onOffer, onCounterOffer }: { ctx: SimCtx; teams: SimLeagueRosterTeam[] | undefined; kit: SimLeagueTradeKit | null; onOffer: (partner: string, get?: string, give?: string) => void; onCounterOffer: (partner: string, give: string[], get: string[], counterOf: string) => void }) {
   const { gameId, call } = ctx;
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const [items, setItems] = useState<SimInboxItem[] | null>(null);
+  // A shared league also lists your own open offers: each says when its answer comes.
+  const [outgoing, setOutgoing] = useState<SimOutgoingOffer[]>([]);
   const [failed, setFailed] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<'accept' | 'decline' | null>(null);
@@ -143,6 +270,7 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
       .then((body) => {
         if (cancelled) return;
         setItems(body.items ?? []);
+        setOutgoing(body.outgoing ?? []);
         setFailed(false);
       })
       .catch(() => {
@@ -156,11 +284,12 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
   // Accepting an offer that would push the roster past the limit asks who to cut or move first (the Make room sheet), and the
   // server does that and the trade in one call. The offer card already warned about it.
   const [roomFor, setRoomFor] = useState<{ item: SimInboxItem; roster: SimGamePlayer[]; state: SimReserveState } | null>(null);
-  const spotsFor = (item: SimInboxItem) => simOfferRoomSpots(item, ctx.game.pending?.roster_size, ctx.game.settings.roster_limit, (ctx.game.settings.limit_v ?? 0) >= 1);
+  // A league says how many players the roster must drop for this offer; the solo game works it out from its soft limit.
+  const spotsFor = (item: SimInboxItem) => (item.needs ? item.needs.drops_needed : simOfferRoomSpots(item, ctx.game.pending?.roster_size, ctx.game.settings.roster_limit, (ctx.game.settings.limit_v ?? 0) >= 1));
   async function answer(item: SimInboxItem, action: 'accept' | 'decline') {
     const spots = action === 'accept' ? spotsFor(item) : 0;
     if (spots > 1) {
-      ctx.notify(`This offer needs ${spots} open roster spots. Cut or move ${spots} players on your Team tab first.`, 'warning');
+      ctx.notify(`This offer needs ${spots} open roster spots. ${simTradeNamesDrops(ctx.caps) ? 'Cut' : 'Cut or move'} ${spots} players on your Team tab first.`, 'warning');
       return;
     }
     if (spots === 1) {
@@ -200,9 +329,11 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
     setBusyId(null);
     setBusyAction(null);
     if (body) {
-      if (action === 'accept') settleOffer(item, body.executed ? 'accepted' : 'declined', at);
+      if (action === 'accept') settleOffer(item, body.executed || body.status === 'review' ? 'accepted' : 'declined', at);
       setItems(body.items ?? []);
-      ctx.notify(action === 'accept' && body.executed ? `Trade completed with ${item.from.name}.` : `Declined ${item.from.name}'s offer.`, action === 'accept' ? 'success' : 'muted');
+      setOutgoing(body.outgoing ?? []);
+      if (action === 'accept' && body.status === 'review') ctx.notify(`You both agreed. The trade with ${item.from.name} now waits for the commissioner.`, 'success');
+      else ctx.notify(action === 'accept' && body.executed ? `Trade completed with ${item.from.name}.` : `Declined ${item.from.name}'s offer.`, action === 'accept' ? 'success' : 'muted');
       ctx.bump();
       void ctx.reloadGame();
     } else {
@@ -212,7 +343,10 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
       if (action === 'decline' && before) setItems(before);
       api
         .getSimInbox(gameId)
-        .then((b) => setItems(b.items ?? []))
+        .then((b) => {
+          setItems(b.items ?? []);
+          setOutgoing(b.outgoing ?? []);
+        })
         .catch(() => {});
     }
   }
@@ -235,7 +369,8 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
   if (shown.length === 0) {
     return (
       <View style={common.stack}>
-        <EmptyState icon="mail-outline" title="No offers right now" subtitle="AI managers send at most a few offers a week. They show up here and expire when you advance." />
+        {kit ? <OutgoingOffers ctx={ctx} items={outgoing} kit={kit} /> : null}
+        <EmptyState icon="mail-outline" title="No offers right now" subtitle={simAnswersLater(ctx.caps) ? 'Offers from AI teams and from other managers show up here. They run out after the week they were made.' : 'AI managers send at most a few offers a week. They show up here and expire when you advance.'} />
         <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />
       </View>
     );
@@ -249,7 +384,8 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
           <SimMakeRoomSheet
             incoming={roomFor.item.you_get.find((p) => !simIsPick(p)) as SimGamePlayer}
             title="Make room for this trade"
-            blurb={`Your roster is full. Pick who to cut or move and the trade with ${roomFor.item.from.name} goes through at the same time.`}
+            blurb={simTradeNamesDrops(ctx.caps) ? `Your roster is full. Pick who to cut and the trade with ${roomFor.item.from.name} goes through at the same time.` : `Your roster is full. Pick who to cut or move and the trade with ${roomFor.item.from.name} goes through at the same time.`}
+            cutOnly={simTradeNamesDrops(ctx.caps)}
             roster={roomFor.roster}
             state={roomFor.state}
             onClose={() => setRoomFor(null)}
@@ -265,9 +401,10 @@ function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: Si
         items={shown}
         getKey={(item) => item.id}
         render={(item, index) => (
-          <MotionIn index={index} count={shown.length}><OfferCard item={item} ctx={ctx} me={me} partner={teams?.find((t) => t.team_id === item.from.team_id)} busy={busyId === item.id} busyAction={busyId === item.id ? busyAction : null} canTrade={Boolean(ctx.game.can_trade)} roomSpots={spotsFor(item)} resolved={resolved[item.id]?.kind ?? null} onRespond={answer} onCounter={(o) => onCounterOffer(o.from.team_id, o.you_give.map((a) => a.id), o.you_get.map((a) => a.id))} /></MotionIn>
+          <MotionIn index={index} count={shown.length}><OfferCard item={item} ctx={ctx} me={me} partner={teams?.find((t) => t.team_id === item.from.team_id)} busy={busyId === item.id} busyAction={busyId === item.id ? busyAction : null} canTrade={Boolean(ctx.game.can_trade)} roomSpots={spotsFor(item)} resolved={resolved[item.id]?.kind ?? null} onRespond={answer} onCounter={(o) => onCounterOffer(o.from.team_id, o.you_give.map((a) => a.id), o.you_get.map((a) => a.id), o.id)} /></MotionIn>
         )}
       />
+      {kit ? <OutgoingOffers ctx={ctx} items={outgoing} kit={kit} /> : null}
       <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />
     </View>
   );
@@ -297,7 +434,7 @@ function OfferCard({ item, busy, busyAction, canTrade, roomSpots, resolved, onRe
  * decision itself is the scale's meter and "Take their counter" is the scale's primary action, so there is no second
  * meter, orphan pill or button here. Twin of web VerdictCard.
  */
-function VerdictCard({ verdict }: { verdict: SimTradeVerdict }) {
+function VerdictCard({ verdict, onUseCounter }: { verdict: SimTradeVerdict; onUseCounter?: () => void }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const chips = (verdict.chips ?? []).join(' \u00b7 ');
@@ -322,13 +459,14 @@ function VerdictCard({ verdict }: { verdict: SimTradeVerdict }) {
             {verdict.counter_note ? <AppText style={common.body} testID="counter-note">{verdict.counter_note}</AppText> : null}
           </TradeCompactCard>
         ) : null}
+        {onUseCounter && verdict.decision === 'counter' && verdict.counter ? <Button label="Use their counter" size="sm" variant="secondary" onPress={onUseCounter} /> : null}
       </View>
     </SimPopIn>
   );
 }
 
 /** Build an offer to any AI team, preview the (deterministic) verdict, then send it. */
-function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch }: { ctx: SimCtx; seed: SimTradeSeed | null; onSeedUsed: () => void; rosters: SimLeagueRostersState; onRetryTeams: () => void; draft: SimTradeDraft; dispatch: Dispatch<SimTradeAction> }) {
+function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch, kit }: { ctx: SimCtx; seed: SimTradeSeed | null; onSeedUsed: () => void; rosters: SimLeagueRostersState; onRetryTeams: () => void; draft: SimTradeDraft; dispatch: Dispatch<SimTradeAction>; kit: SimLeagueTradeKit | null }) {
   const { gameId, game, call } = ctx;
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
@@ -341,7 +479,11 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
   const [mine, setMine] = useState<SimGamePlayer[]>([]);
   // The verdict is stored with the offer it answers, so a changed offer
   // never shows the old verdict.
-  const [verdictFor, setVerdictFor] = useState<{ key: string; verdict: SimTradeVerdict | null } | null>(null);
+  const [verdictFor, setVerdictFor] = useState<{ key: string; verdict: SimTradeVerdict | null; answer: SimTradeResponse | null } | null>(null);
+  // A shared league: the offer is a counter to this offer of theirs, who you drop to stay within the roster limit, and the note that says it was sent.
+  const [counterOf, setCounterOf] = useState<string | null>(null);
+  const [dropsFor, setDropsFor] = useState<{ key: string; ids: string[] } | null>(null);
+  const [sent, setSent] = useState<string[] | null>(null);
   // The offer a preview read is running for: the skeleton shows only while that is still the offer on screen, so changing or
   // emptying the offer meanwhile never leaves it up.
   const [previewFor, setPreviewFor] = useState<string | null>(null);
@@ -359,7 +501,9 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
   const picks = useSimPicks(ctx);
 
   // Every partner's record, top assets, needs and depth from one request (the shared team card's data).
-  const teams = useMemo(() => (rosters.status === 'ready' ? rosters.teams.filter((t) => !t.is_you) : null), [rosters]);
+  const aiIds = useMemo(() => aiTeamIds(kit), [kit]);
+  const aiOpen = ctx.caps.ai_trades;
+  const teams = useMemo(() => (rosters.status === 'ready' ? rosters.teams.filter((t) => !t.is_you && (aiOpen || !aiIds.has(t.team_id))) : null), [rosters, aiIds, aiOpen]);
   const teamsFailed = rosters.status === 'error' ? (rosters.message ?? 'Check your connection and try again.') : null;
 
   useEffect(() => {
@@ -406,6 +550,8 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
     // Adding to a side that is already full changes nothing, so say so instead of failing silently.
     if (simSeedBlockedSide(draft, seed, maxPerSide)) ctx.notify(simTradeSideFullText(maxPerSide), 'warning');
     dispatch({ type: 'seed', seed, max: maxPerSide });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a seed from a link or the inbox decides which offer this one counters
+    setCounterOf(seed.counterOf ?? null);
     onSeedUsed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seed, onSeedUsed, maxPerSide]);
@@ -426,8 +572,9 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
       const body = await call(() => api.previewSimTrade(gameId, payload));
       if (!cancelled) {
         setPreviewFor((current) => (current === key ? null : current));
-        setVerdictFor({ key, verdict: body?.verdict ?? null });
-        if (!body?.verdict) setPreviewFailedFor(key);
+        setVerdictFor({ key, verdict: body?.verdict ?? null, answer: body ?? null });
+        // A person's team has no verdict, only the fairness read: that is an answer, not a failure.
+        if (!body?.verdict && !body?.fair) setPreviewFailedFor(key);
       }
     }, 300);
     return () => {
@@ -438,7 +585,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, closed, gameId, singletonMessage, previewAttempt]);
 
-  async function send(offer: { partner: string; give: string[]; get: string[] }) {
+  async function send(offer: { partner: string; give: string[]; get: string[]; drops?: string[]; counter_of?: string }) {
     if (sendingRef.current) return;
     sendingRef.current = true;
     setSending(true);
@@ -446,13 +593,19 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
     sendingRef.current = false;
     setSending(false);
     if (!body) return;
-    if (body.executed) {
+    if (body.queued) {
+      // A league never answers at once: say who has the offer and when the answer comes.
+      setSent(queuedLines(body.queued, teams?.find((t) => t.team_id === offer.partner)?.name ?? 'that team'));
+      dispatch({ type: 'clear' });
+      setCounterOf(null);
+      ctx.bump();
+    } else if (body.executed) {
       ctx.notify('Trade completed. The players are on their new rosters.', 'success');
       dispatch({ type: 'clear' });
       ctx.bump();
       void ctx.reloadGame();
     } else if (body.verdict) {
-      setVerdictFor({ key, verdict: body.verdict });
+      setVerdictFor({ key, verdict: body.verdict, answer: null });
     }
   }
 
@@ -493,6 +646,13 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
   };
   const toItems = (groups: SimAssetGroup<SimTradeAsset>[]) => simGroupsToSheetItems(groups, simHeadshotId, describePick);
   const sheetItems = sheetSide ? toItems(groupsFor(sheetSide === 'give' ? mine : partnerRoster, sheetSide === 'give' ? myPicks : theirPicks)) : [];
+  // A shared league answers later and names who is dropped; a solo game answers now and makes room with a cut, IR or taxi move.
+  const later = simAnswersLater(ctx.caps);
+  const answer = verdictFor && verdictFor.key === key ? verdictFor.answer : null;
+  const need = later ? answer?.needs?.drops_needed ?? 0 : 0;
+  const drops = dropsFor && dropsFor.key === key ? dropsFor.ids : [];
+  const dropPool = [...mine.filter((p) => !draft.give.includes(p.id)), ...partnerRoster.filter((p) => draft.get.includes(p.id))].filter((p) => (p.squad ?? 'roster') === 'roster');
+  const useCounter = later && verdict?.decision === 'counter' && verdict.counter ? verdict.counter : null;
   const toScaleAsset = (asset: SimTradeAsset): TradeCardAsset => {
     const a = simScaleAsset(asset);
     return { key: a.key, player: a.player, pickLabel: a.pickLabel, detail: a.detail, pickId: a.pickLabel ? asset.id : undefined, onPress: a.source ? () => setViewing(a.source!) : undefined };
@@ -500,20 +660,28 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
 
   return (
     <View style={common.stack}>
+      {sent ? (
+        <AccentCard accent={colors.success} compact>
+          <View style={common.stack} testID="trades-sent" accessibilityLiveRegion="polite">
+            {sent.map((line) => <AppText key={line} style={common.body}>{line}</AppText>)}
+            <Button label="Done" size="sm" variant="secondary" onPress={() => setSent(null)} />
+          </View>
+        </AccentCard>
+      ) : null}
       <View style={common.tight} accessibilityLabel="Trade partner">
         <SectionHeading title="Partner" caption={partner ? undefined : 'Pick a team to trade with.'} />
         {partner ? (
           <>
-            <SimTeamCard team={partner} selected />
+            <SimTeamCard team={partner} selected trailing={aiIds.has(partner.team_id) ? <Tag label={TRADES_AI_TAG} /> : undefined} />
             <View style={common.rowBetween}>
-              <Button label="Change partner" variant="secondary" onPress={() => dispatch({ type: 'partner', teamId: '' })} />
+              <Button label="Change partner" variant="secondary" onPress={() => { setCounterOf(null); dispatch({ type: 'partner', teamId: '' }); }} />
               <ScoutButton teamId={partner.team_id} name={partner.name} />
             </View>
           </>
         ) : (
           <View style={common.stack} accessibilityLabel="Teams">
             {teamOptions.map((team) => (
-              <SimTeamCard key={team.team_id} team={team} dense openLabel={`Trade with ${team.name}`} onOpen={(id) => dispatch({ type: 'partner', teamId: id })} />
+              <SimTeamCard key={team.team_id} team={team} dense openLabel={`Trade with ${team.name}`} trailing={aiIds.has(team.team_id) ? <Tag label={TRADES_AI_TAG} /> : undefined} onOpen={(id) => dispatch({ type: 'partner', teamId: id })} />
             ))}
           </View>
         )}
@@ -533,9 +701,9 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
             onAdd={(side) => setSheetSide(side)}
             onRemove={(side, assetKey) => dispatch({ type: 'toggle', side, id: assetKey, max: maxPerSide })}
             footer={
-              <AppText style={[common.muted, fit.blocked || (fit.over && !soft) ? { color: colors.warning } : null]} testID="trade-fit">
+              <AppText style={[common.muted, (fit.blocked && !later) || (fit.over && !soft) ? { color: colors.warning } : null]} testID="trade-fit">
                 Your roster after: {fit.after}/{game.settings.roster_limit}
-                {fit.blocked ? ': roster is full, so cut or trade someone first to add players' : fit.over ? (soft ? ` (over by ${fit.over})` : ` (cut ${fit.over} after the trade)`) : fit.room ? ` (${fit.room} open)` : ''}
+                {later && fit.over ? ` (name ${fit.over} to drop)` : fit.blocked ? ': roster is full, so cut or trade someone first to add players' : fit.over ? (soft ? ` (over by ${fit.over})` : ` (cut ${fit.over} after the trade)`) : fit.room ? ` (${fit.room} open)` : ''}
               </AppText>
             }
             verdict={
@@ -550,22 +718,58 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams, draft, dispatch
                   </View>
                 ) : null}
                 {verdict && !singletonMessage ? (
-                  <VerdictCard key={`${key}-${verdict.decision}`} verdict={verdict} />
+                  <VerdictCard
+                    key={`${key}-${verdict.decision}`}
+                    verdict={verdict}
+                    onUseCounter={useCounter ? () => dispatch({ type: 'load', give: useCounter.give.map((p) => p.id), get: useCounter.get.map((p) => p.id), max: maxPerSide }) : undefined}
+                  />
+                ) : null}
+                {later && verdict && answer && !singletonMessage ? (
+                  <AppText style={common.muted} testID="trade-answer-note">{`${TRADES_AI_PREVIEW_NOTE} ${answer.answer?.text ?? ''}`.trim()}</AppText>
+                ) : null}
+                {later && !verdict && answer?.fair && !singletonMessage ? (
+                  <View style={common.tight} testID="trade-fair">
+                    <AppText style={common.body}>{answer.fair.text}</AppText>
+                    <AppText style={common.muted}>{TRADES_PERSON_READ}</AppText>
+                  </View>
+                ) : null}
+                {later && need > 0 && !singletonMessage ? (
+                  <View style={common.tight} testID="trade-drops">
+                    <AppText style={common.body}>{dropsLine(need, answer?.needs?.must_drop_positions)}</AppText>
+                    {dropPool.map((p) => (
+                      <SimPlayerLine
+                        key={p.id}
+                        player={p}
+                        week={game.week}
+                        stats={simListStats(p, { adp: false })}
+                        onOpen={setViewing}
+                        selected={drops.includes(p.id)}
+                        trailing={<Button label={drops.includes(p.id) ? 'Dropping' : 'Drop'} size="sm" variant={drops.includes(p.id) ? 'primary' : 'secondary'} onPress={() => setDropsFor({ key, ids: toggleDrop(drops, p.id, need) })} />}
+                      />
+                    ))}
+                  </View>
                 ) : null}
               </View>
             }
             onSend={
-              verdict?.decision === 'accept'
-                ? () => {
-                    const payload = simTradePayload(draft);
-                    if (payload) void send(payload);
-                  }
-                : verdict?.decision === 'counter' && verdict.counter && draft.partner
-                  ? () => void send({ partner: draft.partner as string, give: verdict.counter!.give.map((p) => p.id), get: verdict.counter!.get.map((p) => p.id) })
+              later
+                ? answer
+                  ? () => {
+                      const payload = simTradePayload(draft);
+                      if (payload) void send({ ...payload, ...(drops.length ? { drops } : {}), ...(counterOf ? { counter_of: counterOf } : {}) });
+                    }
                   : undefined
+                : verdict?.decision === 'accept'
+                  ? () => {
+                      const payload = simTradePayload(draft);
+                      if (payload) void send(payload);
+                    }
+                  : verdict?.decision === 'counter' && verdict.counter && draft.partner
+                    ? () => void send({ partner: draft.partner as string, give: verdict.counter!.give.map((p) => p.id), get: verdict.counter!.get.map((p) => p.id) })
+                    : undefined
             }
-            sendLabel={verdict?.decision === 'counter' ? 'Take their counter' : undefined}
-            canSend={!fit.blocked && !singletonMessage}
+            sendLabel={later ? (counterOf ? TRADES_COUNTER_SEND_LABEL : TRADES_SEND_LABEL) : verdict?.decision === 'counter' ? 'Take their counter' : undefined}
+            canSend={(!fit.blocked || later) && !singletonMessage && (!later || dropsReady(drops, need))}
             sending={sending}
           />
         </>
@@ -639,7 +843,8 @@ export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: Sim
   const [draft, dispatch] = useReducer(simTradeReducer, SIM_TRADE_EMPTY);
   // "Make an offer" from the block view seeds the builder locally (partner + the asset asked for).
   const [blockSeed, setBlockSeed] = useState<SimTradeSeed | null>(null);
-  const hasBlock = (ctx.game.settings.block_v ?? 0) >= 1;
+  const hasBlock = (ctx.game.settings.block_v ?? 0) >= 1 && ctx.caps.block;
+  const kit = useLeagueTradeKit(ctx);
   const offers = ctx.game.pending?.inbox ?? 0;
   // One roster read feeds the offer chips (your needs, their needs) and the best fits under the inbox.
   const [teamsAttempt, setTeamsAttempt] = useState(0);
@@ -650,9 +855,19 @@ export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: Sim
     setPrevSeed(seed);
     setMode('build');
   }
+  // A league with no AI trades and no trades between people has nothing here to open.
+  if (!ctx.caps.ai_trades && !ctx.caps.people_trades) return <EmptyState icon="swap-horizontal-outline" title="Trades are not open yet" subtitle="Trades between managers will show up here." />;
+  const centre = kit?.centre ?? null;
   return (
     <TapForWhyOff>
     <View style={common.stack}>
+      {kit?.failed && !centre ? <RefreshFailedStrip text="Could not load the league's trade rules. Try again." onRetry={kit.reload} /> : null}
+      {centre ? (
+        <View style={common.tight} testID="trades-league-notes">
+          <AppText style={common.muted} testID="trades-rules">{tradeRulesLine(centre)}</AppText>
+          {tradesPausedLine(centre) ? <AppText style={common.muted} testID="trades-paused">{tradesPausedLine(centre)}</AppText> : null}
+        </View>
+      ) : null}
       <SegmentedTabBar<'inbox' | 'build' | 'block'>
         options={[
           { key: 'inbox', label: `Inbox${offers ? ` ${offers}` : ''}`, glyph: 'inbox' },
@@ -664,7 +879,7 @@ export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: Sim
       />
       {!ctx.game.can_trade && mode === 'inbox' ? <AppText style={common.muted}>{simTradeClosedReason(ctx.game)}</AppText> : null}
       {mode === 'inbox' ? (
-        <Inbox ctx={ctx} teams={rosterTeams} onOffer={(partner, get, give) => { setBlockSeed({ partner, get, give }); setMode('build'); }} onCounterOffer={(partner, give, get) => { setBlockSeed({ partner, fill: { give, get } }); setMode('build'); }} />
+        <Inbox ctx={ctx} teams={rosterTeams} onOffer={(partner, get, give) => { setBlockSeed({ partner, get, give }); setMode('build'); }} onCounterOffer={(partner, give, get, counterOf) => { setBlockSeed({ partner, fill: { give, get }, counterOf: kit ? counterOf : undefined }); setMode('build'); }} kit={kit} />
       ) : mode === 'block' ? (
         <SimBlockView
           ctx={ctx}
@@ -675,6 +890,7 @@ export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: Sim
         />
       ) : (
         <Builder
+          kit={kit}
           ctx={ctx}
           draft={draft}
           dispatch={dispatch}
@@ -687,6 +903,7 @@ export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: Sim
           }}
         />
       )}
+      {mode === 'inbox' && kit ? <TradeLedger kit={kit} /> : null}
     </View>
     </TapForWhyOff>
   );

@@ -6,7 +6,7 @@ thing this module adds is the strip: the shared state holds everybody's rows, so
 shallow copy in which
 
 * every other seat's queued lineup is replaced by that team's best lineup (the opponent's projection never shows what a person chose),
-* only the viewer's own waiver claims and bids remain, and nobody's AI offers, trade block or draft queue,
+* only the viewer's own waiver claims and bids remain, and nobody's AI offers or draft queue (the trade block is public and stays),
 * the weekly recaps keep the league-wide parts (scores, table), with a claim that lost shown only to its team; the viewer's own game, moves
   and rival line are the engine's own, derived from the log for their seat (``league_recaps``), and a week not derived yet shows a light
   version of the game read from the scores,
@@ -76,7 +76,7 @@ def viewer_state(snap: GameSnapshot, state: GameState, tid: str, names: Mapping[
     new.__dict__.update(state.__dict__)
     new.claims = [c for c in state.claims if c.get("team", tid) == tid]
     new.offers = []
-    new.block = {}
+    new.block = dict(state.block)  # the trade block is public: every seat sees whose players are on it (the solo builders read only the viewer's own as "yours")
     new.queue = []
     new.draft_clock = None
     new.auto_draft = None
@@ -188,7 +188,7 @@ def capabilities(row: Mapping[str, Any], seen: Seen, now: datetime, *, people_tr
         "waiver_kind": WAIVER_KIND.get(mode, "claims"), "waiver_mode": mode,
         "next_game_at": due, "commands_close_at": closes.isoformat().replace("+00:00", "Z") if closes else None,
         "closed": bool(closes and now >= closes), "week_hours": int(row.get("cadence_hours") or 0) or None,
-        "people_trades": bool(people_trades), "chat": dict(chat) if chat else None, "ranked": bool(row.get("ranked")),
+        "people_trades": bool(people_trades), "ai_trades": bool(people_trades), "block": bool(people_trades and snap.settings.block), "chat": dict(chat) if chat else None, "ranked": bool(row.get("ranked")),
         "variant": row.get("variant"), "seat_mode": seat.get("mode"), "paused": bool(row.get("paused_at")),
     }
     if mode == "bidding":

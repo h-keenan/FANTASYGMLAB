@@ -133,8 +133,8 @@ export function lobbyWhoNote(visibility: SimLobbyVisibility): string {
     : "Anyone can find this league in the public list and take a seat.";
 }
 
-export function lobbyWeekOptions(options: SimLobbyOptions | null): { key: string; label: string; hours: number; days: number }[] {
-  return (options?.week_hours ?? []).map((w) => ({ key: String(w.hours), label: `${w.hours}h ${w.label}`, hours: w.hours, days: w.season_days }));
+export function lobbyWeekOptions(options: SimLobbyOptions | null): { key: string; label: string; pace: string; hours: number; days: number }[] {
+  return (options?.week_hours ?? []).map((w) => ({ key: String(w.hours), label: `${w.hours} hours`, pace: w.label, hours: w.hours, days: w.season_days }));
 }
 
 export function lobbyWeekNote(hours: number, days: number): string {
@@ -153,6 +153,11 @@ export function lobbySeatsLine(lobby: Pick<SimLobby, "seats_open" | "teams"> & {
 
 export function lobbySeatsFilled(lobby: Pick<SimLobby, "seats_filled" | "teams">): string {
   return `${lobby.seats_filled} of ${lobby.teams}`;
+}
+
+/** Under the seat bar: who holds the seats, "3 people, 9 AI". */
+export function lobbySeatsLegend(lobby: Pick<SimLobby, "seats_filled" | "ai_seats">): string {
+  return `${lobby.seats_filled} ${lobby.seats_filled === 1 ? "person" : "people"}, ${lobby.ai_seats} AI`;
 }
 
 export function lobbyOpenSeatsLine(open: number): string {

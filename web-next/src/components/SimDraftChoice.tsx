@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { PillRow } from "@/components/PillRow";
 import { SetupField } from "@/components/SimSetupParts";
@@ -48,7 +48,7 @@ const MINUTES = [0, 15, 30, 45] as const;
  * once a league is in its draft room). The day and time are the person's own clock; the server turns them into Eastern text.
  * Mobile twin: mobile/src/components/SimDraftChoice.tsx. Words and rules: lib/simLeagueDraft.ts.
  */
-export function DraftChoiceField({ options, choice, onChange, error, liveOnly = false }: { options: DraftOptions; choice: DraftChoice; onChange: (next: DraftChoice) => void; error?: string; liveOnly?: boolean }) {
+export function DraftChoiceField({ options, choice, onChange, error, liveOnly = false, bare = false }: { options: DraftOptions; choice: DraftChoice; onChange: (next: DraftChoice) => void; error?: string; liveOnly?: boolean; /** Inside a card that already titles it: no "Draft" label above the controls. */ bare?: boolean }) {
   const [days] = useState(() => draftDayChoices(Date.now()));
   const [parts, setParts] = useState<TimeParts>(() => draftPartsOf(choice.startAt) ?? { day: "", hour: 8, minute: 0, pm: true });
   const live = choice.type === "live";
@@ -60,8 +60,9 @@ export function DraftChoiceField({ options, choice, onChange, error, liveOnly = 
   const types = draftTypeChoices(options);
   const manualOk = draftSupportsManual(options);
   const when = manualOk ? choice.when : "set";
+  const Wrap = bare ? Bare : SetupFieldLabelled;
   return (
-    <SetupField label={DRAFT_CHOICE_LABEL}>
+    <Wrap>
       <div className="flex flex-col gap-3" data-testid="draft-choice">
         {liveOnly ? null : (
           <>
@@ -102,6 +103,14 @@ export function DraftChoiceField({ options, choice, onChange, error, liveOnly = 
         ) : null}
         {error ? <p role="alert" className="text-sm" style={{ color: "var(--color-warning)" }}>{error}</p> : null}
       </div>
-    </SetupField>
+    </Wrap>
   );
+}
+
+function Bare({ children }: { children: ReactNode }) {
+  return <>{children}</>;
+}
+
+function SetupFieldLabelled({ children }: { children: ReactNode }) {
+  return <SetupField label={DRAFT_CHOICE_LABEL}>{children}</SetupField>;
 }

@@ -26,8 +26,9 @@ from modules.sim.game_scoring import PlayerWeek
 from modules.sim.game_state import GameState, apply_event
 from modules.sim.game_types import GameSnapshot
 
-# What one person queues for the coming week. Another person's copy of any of these never reaches a view.
-PRIVATE_EVENTS = frozenset({"lineup_set", "waiver_claim", "waiver_cancel", "draft_queue", "block_set", "auto_manage_set", "inbox_offer", "inbox_response"})
+# What one person queues for the coming week. Another person's copy of any of these never reaches a view. (The trade block is
+# not here: a block is public.)
+PRIVATE_EVENTS = frozenset({"lineup_set", "waiver_claim", "waiver_cancel", "draft_queue", "auto_manage_set", "inbox_offer", "inbox_response"})
 DRAFT_EVENTS = ("draft_complete", "league_start", "midseason_start")
 
 

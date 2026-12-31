@@ -38,7 +38,7 @@ import { SimGauntletCard, SimGauntletPage } from "./SimGauntlet";
 import { SimLeagueDetail } from "./SimLeaguesContent";
 import { SimLeagueLineup } from "./SimLeagueLineup";
 import { SimLobbyDetail } from "./SimLobbyContent";
-import { SimLeagueTrades } from "./SimTrades";
+import { SimLeagueTradesPeople } from "./SimTrades";
 import { SimLeagueCommissioner } from "./SimCommissioner";
 
 // What no page may print, whatever the server sent: a raw missing value, a code, a dash, the old word for the commissioner.
@@ -116,7 +116,7 @@ const TRADES = Object.keys(A).filter((k) => /^trades_/.test(k));
 describe("the trades page draws every real answer", () => {
   it.each(TRADES)("%s", async (name) => {
     apiMock.getLeagueTrades.mockResolvedValue((A as Record<string, unknown>)[name]);
-    const { container } = render(<SimLeagueTrades id="league-1" />);
+    const { container } = render(<SimLeagueTradesPeople id="league-1" />);
     await waitFor(() => expect(words(container).length).toBeGreaterThan(8));
     expectPlain(words(container), name);
   });

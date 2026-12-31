@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import AppText from './AppText';
@@ -25,6 +25,9 @@ import { LeaguePlayerPhoto, LeaguePlayerRow, LeagueScroll, useLeagueStyles } fro
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
 import { SimLeagueScreens } from './SimLeagueGame';
 import type { SimTab } from '../lib/simGameFlow';
+import type { TradeLink } from '../lib/simFriendTrades';
+import type { SimTradeSeed } from '../lib/simGame';
+import { SimLeagueTradesPeopleView } from './SimTradesViews';
 import { api } from '../lib/api';
 import { friendLineupTitle } from '../lib/simFriendLeague';
 import { OVER_COMMITTED_NOTE, bidFrom, bidMax, claimSubtitle, claimsStanding, overCommitted, wireLine } from '../lib/simFriendWaivers';
@@ -427,12 +430,12 @@ export interface LeagueTabGo {
   onHome: () => void;
   onTeam: () => void;
   onPlayers: () => void;
-  onTrades: () => void;
+  onTrades: (link?: TradeLink) => void;
   onLeague: () => void;
 }
 
-export function leagueTabHandler(go: LeagueTabGo): (tab: SimTab) => void {
-  return (tab) => (tab === 'team' ? go.onTeam() : tab === 'players' ? go.onPlayers() : tab === 'trades' ? go.onTrades() : tab === 'league' ? go.onLeague() : go.onHome());
+export function leagueTabHandler(go: LeagueTabGo): (tab: SimTab, link?: TradeLink) => void {
+  return (tab, link) => (tab === 'team' ? go.onTeam() : tab === 'players' ? go.onPlayers() : tab === 'trades' ? go.onTrades(link) : tab === 'league' ? go.onLeague() : go.onHome());
 }
 
 /** The solo game's Team screen for a shared league; today's page stays for a league the solo screens cannot show (real NFL players, not started). */
@@ -461,4 +464,16 @@ export function SimLeagueSeasonView({ id, onResults }: { id: string; onResults: 
       fallback={<EmptyState title="No season review yet" subtitle="Your season review opens when the league's season is over." actionLabel="Back to the league" onPressAction={onResults} />}
     />
   );
+}
+
+/**
+ * The trades page of a shared league: the solo trades screen (the builder with the AI's verdict preview, the inbox, the trade block, the market)
+ * on the league's own routes, for AI teams and for people alike. A link may preselect a partner and players. A league the solo screens cannot
+ * show keeps the people-only page. Web twin: SimLeagueTradesPage in SimLeagueGame.tsx.
+ */
+export function SimLeagueTradesView({ id, go, link }: { id: string; go: LeagueTabGo; link?: TradeLink | null }) {
+  const key = link ? JSON.stringify(link) : '';
+  const [used, setUsed] = useState<string | null>(null);
+  const seed = useMemo<SimTradeSeed | null>(() => (link && used !== key ? { partner: link.partner ?? '', get: link.get, give: link.give } : null), [link, key, used]);
+  return <SimLeagueScreens id={id} screen="trades" onTab={leagueTabHandler(go)} page fallback={<SimLeagueTradesPeopleView id={id} />} seed={seed} onSeedUsed={() => setUsed(key)} />;
 }

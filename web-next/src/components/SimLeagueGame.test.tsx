@@ -10,7 +10,8 @@ const apiMock = vi.hoisted(() => ({
   sendLeagueCommand: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const nav = vi.hoisted(() => ({ query: "", push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: nav.push }), useSearchParams: () => new URLSearchParams(nav.query) }));
 vi.mock("@/components/SimGameHome", () => ({ SimHomeTab: ({ ctx }: { ctx: { gameId: string } }) => <p data-testid="solo-home">{ctx.gameId}</p> }));
 vi.mock("@/components/simLazy", () => ({
   SimFinalView: ({ ctx }: { ctx: { gameId: string } }) => <p data-testid="solo-final">{ctx.gameId}</p>,
@@ -20,15 +21,19 @@ vi.mock("@/components/simLazy", () => ({
   SimPlayersTab: () => <p data-testid="solo-players" />,
   SimLeagueTab: ({ ctx }: { ctx: { gameId: string } }) => <p data-testid="solo-league">{ctx.gameId}</p>,
   SimTeamSheet: () => null,
+  SimBlockToggle: () => null,
+  SimLeagueTradesPeople: () => <p data-testid="people-trades" />,
+  SimTradesTab: ({ ctx, seed }: { ctx: { gameId: string }; seed: unknown }) => <p data-testid="solo-trades" data-seed={JSON.stringify(seed)}>{ctx.gameId}</p>,
   SimTeamTab: ({ ctx }: { ctx: { caps: { can_advance: boolean } } }) => <p data-testid="solo-team">{String(ctx.caps.can_advance)}</p>,
 }));
 
-import { SimLeagueScreens, leagueTabPath } from "./SimLeagueGame";
+import { SimLeagueScreens, SimLeagueTradesPage, leagueTabPath } from "./SimLeagueGame";
 
 const GAME = { id: "L1", status: "in_season", week: 3, settings: { start_year: 2027 }, you: { team_id: "t1", name: "Ann FC" } };
 const LEAGUE_CAPS = { ...SOLO_CAPS, kind: "league", can_advance: false, can_undo: false, can_skip: false, can_auto_manage: false, next_game_at: new Date(Date.now() + 3_600_000).toISOString(), commands_close_at: null };
 
 beforeEach(() => {
+  nav.query = "";
   apiMock.getSimGame.mockReset();
   apiMock.getSimGamePlayers.mockResolvedValue({ queued_claims: [] });
 });
@@ -127,5 +132,27 @@ describe("a shared league on the solo screens", () => {
     expect(leagueTabPath("L1", "trades")).toBe("/sim-leagues/L1/trades");
     expect(leagueTabPath("L1", "home")).toBe("/sim-leagues/L1");
     expect(leagueTabPath("L1", "more")).toBe("/sim-leagues/L1");
+  });
+
+  it("draws the solo trades screen for the league's game id", async () => {
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: LEAGUE_CAPS });
+    render(<SimLeagueTradesPage id="L1" />);
+    expect(await screen.findByTestId("solo-trades")).toHaveTextContent("league:L1");
+    expect(screen.getByTestId("solo-trades").getAttribute("data-seed")).toBe("null");
+  });
+
+  it("hands the trades screen the partner and player a link preselected", async () => {
+    nav.query = "partner=7&get=p9";
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: LEAGUE_CAPS });
+    render(<SimLeagueTradesPage id="L1" />);
+    const el = await screen.findByTestId("solo-trades");
+    expect(JSON.parse(el.getAttribute("data-seed") ?? "null")).toEqual({ partner: "7", get: "p9" });
+  });
+
+  it("keeps the people-only trades page for a league on real players", async () => {
+    apiMock.getSimGame.mockResolvedValue({ ok: true, reason: "not_available" });
+    render(<SimLeagueTradesPage id="L1" />);
+    expect(await screen.findByTestId("people-trades")).toBeInTheDocument();
+    expect(screen.queryByTestId("solo-trades")).toBeNull();
   });
 });

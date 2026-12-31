@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  lobbySeatsLegend,
   lobbyActionAnswer,
   LOBBY_TABS,
   lobbyCodeReady,
@@ -96,4 +97,10 @@ test('already joined with no lobby reads the lobby once; any other answer is lef
   assert.equal(await lobbyActionAnswer(joined, read), joined);
   const full = { ok: false, reason: 'lobby_full' };
   assert.equal(await lobbyActionAnswer(full, read), full);
+});
+
+test('the seat legend says how many people and how many AI hold the seats', () => {
+  assert.equal(lobbySeatsLegend({ seats_filled: 3, ai_seats: 9 }), '3 people, 9 AI');
+  assert.equal(lobbySeatsLegend({ seats_filled: 1, ai_seats: 11 }), '1 person, 11 AI');
+  assert.equal(lobbySeatsLegend({ seats_filled: 12, ai_seats: 0 }), '12 people, 0 AI');
 });

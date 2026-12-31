@@ -16,6 +16,8 @@ import type { PickTapRef } from './PlayerOpenContext';
 import { SimPlayerSheet } from './SimGamePlayers';
 import { SimLeagueTab } from './SimGameLeague';
 import { SimPlayersTab, SimTeamTab } from './SimGameTeam';
+import { SimTradesTab } from './SimGameTrades';
+import { SimBlockToggle } from './SimTradeBlock';
 import { useLeagueCommand, useNow } from './SimLeagueHooks';
 import { LeagueScroll } from './SimLeagueChrome';
 import { SimPickSheet } from './SimPickSheet';
@@ -28,6 +30,8 @@ import {
   simActionFailureMessage,
   simApplyDelta,
   simSeasonText,
+  simTradeSeedFor,
+  type SimTradeSeed,
   type SimGame,
   type SimGameDelta,
   type SimGameGate,
@@ -35,6 +39,7 @@ import {
   type SimGameTone,
 } from '../lib/simGame';
 import type { SimTab } from '../lib/simGameFlow';
+import type { TradeLink } from '../lib/simFriendTrades';
 import { LEAGUE_AI_RUNNING, LEAGUE_TAKE_BACK, commandsClosed, gameTimeLabel } from '../lib/simLeagues';
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from '../lib/simQueuedClaims';
 import { SOLO_CAPS, simCapsFrom, simLeagueGameId, type SimCaps } from '../lib/simSource';
@@ -46,7 +51,7 @@ import { useSimGameRequest } from '../lib/useSimGameRequest';
  * through lib/simSource.ts to the league's own routes (and commands). What a league cannot do arrives as `caps`, never as a branch in a
  * screen. Web twin: web-next/src/components/SimLeagueGame.tsx.
  */
-export type LeagueScreen = 'home' | 'team' | 'players' | 'league' | 'season';
+export type LeagueScreen = 'home' | 'team' | 'players' | 'league' | 'trades' | 'season';
 
 /** The line that replaces Advance and Sim to: when the next game is, and whether moves are closed until then. */
 export function SimLeagueClock({ caps }: { caps: SimCaps }) {
@@ -96,17 +101,20 @@ function SimLeagueSeatNote({ id, week, caps, onBack }: { id: string; week: numbe
 interface HostProps {
   id: string;
   screen: LeagueScreen;
-  /** Opens another tab of the league (Team, Players, Trades; Home for any other). */
-  onTab: (tab: SimTab) => void;
+  /** Opens another tab of the league (Team, Players, Trades; Home for any other). Trades may carry a partner and players to preselect. */
+  onTab: (tab: SimTab, link?: TradeLink) => void;
   /** Drawn when the league is not one the solo screens can show (real NFL players, not started): today's page. */
   fallback: React.ReactNode;
   /** League-only things that sit beside the solo screen (banners, invite, commissioner tools, chat, trades row). */
   aside?: React.ReactNode;
   /** Draw our own scrolling page (a whole screen); false when the caller already scrolls. */
   page?: boolean;
+  /** The trades screen: a partner and players a link preselected (as "Trade for" does in the solo game), and the call that says they were used. */
+  seed?: SimTradeSeed | null;
+  onSeedUsed?: () => void;
 }
 
-export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = false }: HostProps) {
+export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = false, seed = null, onSeedUsed }: HostProps) {
   const frame = (node: React.ReactNode) => (page ? <LeagueScroll>{node}</LeagueScroll> : <>{node}</>);
   const gameId = useMemo(() => simLeagueGameId(id), [id]);
   const [phase, setPhase] = useState<'loading' | 'unsupported' | 'error' | 'ready'>('loading');
@@ -212,13 +220,39 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
           {screen === 'season' ? <SimFinalView ctx={ctx} onNewGame={() => onTab('home')} onHub={() => onTab('home')} /> : null}
           {screen === 'league' ? <SimLeagueTab ctx={ctx} /> : null}
           {screen === 'team' ? <SimTeamTab ctx={ctx} onTrade={() => onTab('trades')} /> : null}
-          {screen === 'players' ? <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={() => onTab('trades')} /> : null}
+          {screen === 'players' ? <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={(player) => onTab('trades', { partner: player.owner?.team_id ?? undefined, get: player.id })} /> : null}
+          {screen === 'trades' ? <SimTradesTab ctx={ctx} seed={seed} onSeedUsed={onSeedUsed ?? (() => undefined)} /> : null}
         </View>
         <HoldWhileClosing>
-          {sheetPlayer ? <SimPlayerSheet gameId={gameId} startYear={game.settings.start_year} seasonLabel={game.dynasty ? simSeasonText(game.dynasty) : null} player={sheetPlayer} onClose={() => setSheetPlayer(null)} /> : null}
+          {sheetPlayer ? (
+            <SimPlayerSheet
+              gameId={gameId}
+              startYear={game.settings.start_year}
+              seasonLabel={game.dynasty ? simSeasonText(game.dynasty) : null}
+              player={sheetPlayer}
+              onClose={() => setSheetPlayer(null)}
+              actions={
+                <>
+                  {game.can_trade && simTradeSeedFor(sheetPlayer, game.settings) ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      label="Add to trade"
+                      onPress={() => {
+                        const link = simTradeSeedFor(sheetPlayer, game.settings);
+                        setSheetPlayer(null);
+                        if (link) onTab('trades', { partner: link.partner || undefined, get: link.get, give: link.give });
+                      }}
+                    />
+                  ) : null}
+                  {caps.block ? <SimBlockToggle ctx={ctx} player={sheetPlayer} /> : null}
+                </>
+              }
+            />
+          ) : null}
         </HoldWhileClosing>
         <HoldWhileClosing>{sheetPick ? <SimPickSheet pick={sheetPick} onClose={() => setSheetPick(null)} /> : null}</HoldWhileClosing>
-        <HoldWhileClosing>{sheetTeam ? <SimTeamSheet ctx={ctx} teamId={sheetTeam} onClose={() => setSheetTeam(null)} onTrade={() => { setSheetTeam(null); onTab('trades'); }} /> : null}</HoldWhileClosing>
+        <HoldWhileClosing>{sheetTeam ? <SimTeamSheet ctx={ctx} teamId={sheetTeam} onClose={() => setSheetTeam(null)} onTrade={(partner) => { setSheetTeam(null); onTab('trades', { partner }); }} /> : null}</HoldWhileClosing>
       </SimOpenersProvider>
     </SimRowAccordion>,
   );

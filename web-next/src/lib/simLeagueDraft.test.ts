@@ -13,6 +13,8 @@ import {
   createPickGate,
   DRAFT_CHOICE_DEFAULT,
   draftCardLines,
+  draftCardRows,
+  draftChoiceSummary,
   draftChoiceBody,
   draftChoiceChanged,
   draftChoiceEffective,
@@ -469,4 +471,24 @@ test("the recap ranks teams by their starters' public projection and names a bes
   assert.equal((recap.your_team?.worst_pick as { player: { id: string } }).player.id, "b1");
   assert.equal(letterForRank(0, 12), "A+");
   assert.equal(letterForRank(11, 12), "D-");
+});
+
+test("the draft card as rows: type, start, pick clock and order, and only the type inside the room", () => {
+  const manual = { type: "live" as const, text: "t", seconds: 90, start_at: null, start_text: null, when: "manual" as const, when_text: "Starts when the commissioner starts it." };
+  const rows = draftCardRows(manual, { value: "Drawn by lot", detail: "Drawn by lot when the league starts" });
+  assert.deepEqual(rows.map((r) => [r.key, r.label, r.value]), [["type", "Type", "Live"], ["starts", "Starts", "When the commissioner starts it"], ["per_pick", "Per pick", "90 seconds"], ["order", "Order", "Drawn by lot"]]);
+  assert.deepEqual(rows.map((r) => r.glyph), ["draft", "calendar", "clock", "shuffle"]);
+  const set = { ...manual, when: "set" as const, start_at: "2027-01-04T14:00:00Z", start_text: "Monday, Jan 4 at 9:00 AM ET", seconds: 60 };
+  assert.deepEqual(draftCardRows(set).map((r) => [r.key, r.value]), [["type", "Live"], ["starts", "Monday, Jan 4 at 9:00 AM ET"], ["per_pick", "60 seconds"]]);
+  assert.deepEqual(draftCardRows(set, { value: "Drawn by lot", detail: "" }, true), []);  // the card's line says the type, the room's header the rest
+  assert.deepEqual(draftCardRows(null, { value: "Drawn by lot", detail: "" }).map((r) => [r.key, r.value]), [["type", "Automatic"], ["order", "Drawn by lot"]]);
+  assert.equal(draftCardRows(null)[0].detail, "The computer drafts every team for you in seconds when the league starts.");
+});
+
+test("the create form's draft summary follows the choice", () => {
+  assert.equal(draftChoiceSummary({ type: "live", when: "manual", seconds: 90, startAt: "" }), "Live, you start it, 90 seconds a pick");
+  assert.equal(draftChoiceSummary({ type: "live", when: "set", seconds: 60, startAt: "" }), "Live, pick a time, 60 seconds a pick");
+  assert.match(draftChoiceSummary({ type: "live", when: "set", seconds: 60, startAt: "2027-01-04T14:00:00Z" }), /^Live, \w{3}, \w{3} \d+ at \d+:\d{2} [AP]M, 60 seconds a pick$/);
+  assert.equal(draftChoiceSummary({ type: "live", when: "manual", seconds: 60, startAt: "" }, false), "Live, pick a time, 60 seconds a pick");  // a server without "when I start it"
+  assert.equal(draftChoiceSummary({ type: "auto", when: "manual", seconds: 90, startAt: "" }), "Automatic, the computer drafts");
 });

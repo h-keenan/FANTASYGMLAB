@@ -1090,29 +1090,87 @@ export function simCounterDeltaLine(delta: SimCounterDelta | null | undefined): 
   return `${head}. Rosters after: you ${delta.your_roster_after}/${delta.roster_limit}, them ${delta.their_roster_after}/${delta.roster_limit}.`;
 }
 
+/** An offer a shared league took and will answer later (`POST /leagues/{id}/trades/offer`): never an instant trade. */
+export interface SimQueuedOffer {
+  trade_id: string;
+  status: string;
+  duplicate: boolean;
+  /** True when an AI team will answer; a person answers when they open the league. */
+  to_ai: boolean;
+  /** When the AI team answers (ISO time), or null when the league is paused. */
+  answer_by: string | null;
+  paused: boolean;
+  answer_text: string;
+  expires_after_week?: number;
+}
+
+/** The fairness read of an offer in a shared league (the only thing known about a person's team). */
+export interface SimTradeFair {
+  read: string;
+  favors_team_id: string | null;
+  text: string;
+}
+
 export interface SimTradeResponse extends SimGameEnvelope {
-  verdict?: SimTradeVerdict;
+  /** Null for a person's team in a shared league: the preview shows the fairness read and never guesses their answer. */
+  verdict?: SimTradeVerdict | null;
+  /** Shared league previews: who the partner is, how even the offer is, what it does to the rosters, when the AI answers. */
+  partner?: SimTradeWho;
+  fair?: SimTradeFair;
+  needs?: { team_id: string; drops_needed: number; over_by: number; must_drop_positions: string[] };
+  answer?: { expected_hours: { min: number; max: number }; text: string };
+  /** Set when a shared league took the offer to answer later. */
+  queued?: SimQueuedOffer;
   executed?: boolean;
   trade?: unknown;
   roster?: SimGamePlayer[];
   pending?: SimGamePending;
 }
 
+/** A team as a shared league names it: `is_ai` is true for a seat nobody holds. */
+export interface SimTradeWho {
+  team_id: string;
+  name: string;
+  persona_id?: string | null;
+  is_ai?: boolean;
+}
+
 export interface SimInboxItem {
   id: string;
   type: "trade_offer";
-  from: { team_id: string; name: string; persona_id?: string };
+  from: SimTradeWho;
   you_give: SimTradeAsset[];
   you_get: SimTradeAsset[];
   message: string;
   expires_week: number;
   /** The offer asks for something on your trade block. */
   via_block?: boolean;
+  /** Shared leagues: a counter to an offer of yours, and what accepting needs of your roster. */
+  kind?: "offer" | "counter";
+  needs?: { team_id: string; drops_needed: number; over_by: number; must_drop_positions: string[] };
+}
+
+/** One of your own open offers in a shared league, waiting for an answer. */
+export interface SimOutgoingOffer {
+  id: string;
+  type: "trade_offer_out";
+  to: SimTradeWho;
+  you_give: SimTradeAsset[];
+  you_get: SimTradeAsset[];
+  expires_week: number;
+  to_ai: boolean;
+  answer_by: string | null;
+  paused: boolean;
 }
 
 export interface SimInboxResponse extends SimGameEnvelope {
   items?: SimInboxItem[];
+  /** Shared leagues only: your open offers. */
+  outgoing?: SimOutgoingOffer[];
   executed?: boolean;
+  /** "review" when an accepted trade waits for the commissioner. */
+  status?: string;
+  auto_at?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -2139,6 +2197,8 @@ export interface SimTradeSeed {
   get?: string;
   /** Counter an offer: replaces both sides with exactly these ids (their offer, ready to edit). */
   fill?: { give: string[]; get: string[] };
+  /** Shared leagues: the offer being countered, so the answer closes it. */
+  counterOf?: string;
 }
 
 /**
@@ -3058,7 +3118,10 @@ export interface SimBlockItem {
 export interface SimTeamBlock {
   team_id: string;
   name: string;
-  stance: "contending" | "rebuilding" | "balanced";
+  /** Null for a person's team in a shared league (they set no stance). */
+  stance: "contending" | "rebuilding" | "balanced" | null;
+  /** Shared leagues: false for a person's team. Absent in a solo game (every team is AI). */
+  is_ai?: boolean;
   looking_for: SimPos | null;
   needs: SimPos[];
   items: SimBlockItem[];
@@ -3340,7 +3403,20 @@ export type SimGlyphName =
   | "check"
   | "alert"
   | "spark"
-  | "trophy";
+  | "trophy"
+  | "clock"
+  | "calendar"
+  | "people"
+  | "shuffle"
+  | "robot"
+  | "shield"
+  | "gavel"
+  | "scoring"
+  | "bench"
+  | "lock"
+  | "link"
+  | "settings"
+  | "draft";
 
 export function simWinChanceLabel(prob: number | null | undefined): string {
   if (prob == null || Number.isNaN(prob)) return "-";
