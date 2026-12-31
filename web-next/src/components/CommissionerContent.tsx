@@ -264,10 +264,11 @@ function CalendarCard({ calendar }: { calendar: IntegrityCalendar | null | undef
       <SectionHeading>League calendar</SectionHeading>
       <div className="grid grid-cols-3 gap-2">
         {now ? (
-          <SnapshotTile compact glyph="age" label="Now" value={now.value} note={now.note ?? undefined} />
+          <SnapshotTile compact topic="commissioner" glyph="age" label="Now" value={now.value} note={now.note ?? undefined} />
         ) : null}
         <SnapshotTile
           compact
+          topic="commissioner"
           glyph="record"
           label="Trade deadline"
           value={d == null ? "None" : `Wk ${d}`}
@@ -275,7 +276,7 @@ function CalendarCard({ calendar }: { calendar: IntegrityCalendar | null | undef
           tone={calendar.deadline_phase === "final_week" ? "risk" : "neutral"}
         />
         {calendar.playoff_week_start ? (
-          <SnapshotTile compact glyph="power" label="Playoffs" value={`Wk ${calendar.playoff_week_start}`} note="Start" />
+          <SnapshotTile compact topic="commissioner" glyph="power" label="Playoffs" value={`Wk ${calendar.playoff_week_start}`} note="Start" />
         ) : null}
       </div>
       {progress !== null ? (
@@ -543,7 +544,7 @@ function CommissionerBody({
         />
       ) : data.reason ? (
         <>
-          <EmptyState title="Nothing to show yet" subtitle={integrityReasonMessage(data.reason)} />
+          <EmptyState topic="commissioner" title="Nothing to show yet" subtitle={integrityReasonMessage(data.reason)} />
           <CalendarCard calendar={data.calendar} />
         </>
       ) : (

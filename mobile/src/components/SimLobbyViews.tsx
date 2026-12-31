@@ -190,7 +190,7 @@ export function SimLobbyHubView({ onOpen, onCreate, onOpenLeague }: { onOpen: (c
       ) : lobbies === null ? (
         <SkeletonCard />
       ) : lobbies.length === 0 ? (
-        <EmptyState icon="people-outline" title={empty.title} subtitle={empty.subtitle} actionLabel="Create a league" onPressAction={onCreate} />
+        <EmptyState icon="people-outline" topic="sim" title={empty.title} subtitle={empty.subtitle} actionLabel="Create a league" onPressAction={onCreate} />
       ) : (
         <Surface open padding="none">
           {lobbies.map((lobby) => (

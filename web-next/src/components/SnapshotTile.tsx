@@ -1,6 +1,8 @@
 import { compactValueFontSize } from "@/lib/snapshotTileSizing";
 import { SnapshotTileGlyph, type SnapshotGlyphName } from "@/components/SnapshotTileGlyph";
 import { Money } from "@/components/Money";
+import { topicVar } from "@/lib/destinationAccent";
+import type { Topic } from "@/lib/topicColors";
 import { ProgressFill } from "@/components/Motion";
 
 function formatRank(rank: number | null, tied: boolean): string {
@@ -59,6 +61,7 @@ export function SnapshotTile({
   tone = "neutral",
   note,
   glyph,
+  topic,
   wrapNote = false,
   compact = false,
   dense = false,
@@ -82,6 +85,8 @@ export function SnapshotTile({
    * and no icon at all before this. Optional so a caller with no sensible
    * glyph (rare) can omit it. */
   glyph?: SnapshotGlyphName;
+  /** The page topic (lib/topicColors.ts) that colours the glyph of a neutral tile; a risk / positive / premium tone keeps its state colour. */
+  topic?: Topic;
   /** Caps the tile's width so a longer caption (e.g. beginner helper text
    * from lib/experienceCopy.ts) wraps instead of stretching the tile
    * across the whole row. Off by default, so existing callers keep their
@@ -138,7 +143,7 @@ export function SnapshotTile({
         style={{ color: "var(--color-text-muted)" }}
       >
         {glyph ? (
-          <span className={compact ? "shrink-0" : undefined} style={{ color: tone === "neutral" ? GLYPH_ACCENT[glyph] : toneColor }}>
+          <span className={compact ? "shrink-0" : undefined} style={{ color: tone === "neutral" ? (topic ? topicVar(topic) : GLYPH_ACCENT[glyph]) : toneColor }}>
             <SnapshotTileGlyph name={glyph} />
           </span>
         ) : null}

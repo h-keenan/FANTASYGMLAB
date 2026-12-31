@@ -8,6 +8,7 @@ import AppText from './AppText';
 import GlassCard from './GlassCard';
 import { MotionIn } from './Motion';
 import SimGlyph from './SimGlyph';
+import { topicColor } from '../lib/destinationAccent';
 import { SimTeamLogo } from './SimTeamIdentity';
 import Toggle from './Toggle';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -29,14 +30,15 @@ function useStyles() {
 /** The tinted glyph chip that leads every card and row title (decorative: the text beside it always says the same). */
 export function GlyphChip({ glyph, size = 36 }: { glyph: SimGlyphName; size?: number }) {
   const { colors } = useThemeMode();
+  const color = topicColor(colors, 'sim');
   return (
     <View
       testID="glyph-chip"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{ width: size, height: size, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.accent }}
+      style={{ width: size, height: size, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: /^#[0-9a-fA-F]{6}$/.test(color) ? `${color}29` : colors.accentMuted, borderWidth: 1, borderColor: color }}
     >
-      <SimGlyph name={glyph} color={colors.accent} size={Math.round(size / 2)} />
+      <SimGlyph name={glyph} color={color} size={Math.round(size / 2)} />
     </View>
   );
 }

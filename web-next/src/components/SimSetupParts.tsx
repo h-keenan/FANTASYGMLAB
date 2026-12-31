@@ -5,6 +5,7 @@ import { useId, type ReactNode } from "react";
 import { MotionIn } from "@/components/Motion";
 import { SimMoreNote } from "@/components/SimMoreNote";
 import { SimGlyph } from "@/components/SimGlyph";
+import { topicVar } from "@/lib/destinationAccent";
 import { Toggle } from "@/components/Toggle";
 import { SIM_DIFFICULTY_COPY, type SimDifficulty, type SimGlyphName } from "@/lib/simGame";
 import { SIM_DIFFICULTY_CARDS, SIM_SETUP_CARDS, SIM_SETUP_STEPS, simSetupStepLabel, type SimSetupCardId } from "@/lib/simSetupView";
@@ -29,9 +30,9 @@ export function GlyphChip({ glyph, size = 36 }: { glyph: SimGlyphName; size?: nu
         width: size,
         height: size,
         borderRadius: "var(--radius-control)",
-        color: "var(--color-accent)",
-        background: "color-mix(in srgb, var(--color-accent) 14%, transparent)",
-        border: "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
+        color: topicVar("sim"),
+        background: `color-mix(in srgb, ${topicVar("sim")} 14%, transparent)`,
+        border: `1px solid color-mix(in srgb, ${topicVar("sim")} 30%, transparent)`,
       }}
     >
       <SimGlyph name={glyph} size={Math.round(size / 2)} />
