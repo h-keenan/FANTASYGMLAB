@@ -320,6 +320,11 @@ class LeagueStore:
     def by_ids(self, ids: Sequence[str]) -> list[dict[str, Any]]:
         return self._rows(LEAGUES, filters={"id": f"in.({','.join(ids)})"}, order="created_at.desc") if ids else []
 
+    def running_hosted(self, user_id: str) -> list[dict[str, Any]]:
+        """The leagues this person is the commissioner of right now: still drafting or in season (finished ones are not)."""
+
+        return self._rows(LEAGUES, filters={"host_user_id": user_id, "status": "in.(open,playing)"})
+
     def open_ranked(self) -> list[dict[str, Any]]:
         return self._rows(LEAGUES, filters={"status": "open", "ranked": "true"}, order="starts_at.asc", limit=50)
 

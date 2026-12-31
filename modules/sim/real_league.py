@@ -374,11 +374,22 @@ class RealLeagues:
             return say(NOT_PUBLISHED if sched.status == NOT_PUBLISHED else SEASON_STARTED, season=int(season))
         if not pro and free_used:
             return say("premium_required", is_premium=False, upsell=lobby.UPSELL_HOST)
-        if self.lobbies.hosted_count(user_id) >= (lobby.MAX_HOSTED_PRO if pro else lobby.MAX_HOSTED_FREE):
-            return reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST)
+        if self.hosting_left(user_id, pro) <= 0:
+            return reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST, message=lobby.limit_message(pro))
         start_rules = friend_league.parse_create_draft(raw, int(teams), host_settings, now, sched.first_kickoff)  # the draft choice, in the same call
         row = self._insert_lobby(user_id, name, int(teams), team_name, host_settings, int(season), now, start_rules)
+        if self.lobbies.lost_hosting_race(str(row["id"]), user_id, pro, self.leagues):  # two creates at once both passed the count: the later one gives way
+            self.lobbies.delete_lobby(str(row["id"]))
+            return reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST, message=lobby.limit_message(pro))
         return reply(row=row, is_premium=pro)
+
+    def hosting_left(self, user_id: str, pro: bool) -> int:
+        """How many more leagues this person may make: the same count the friends lobby uses (lobby.LobbyStore.hosting_left)."""
+
+        try:
+            return self.lobbies.hosting_left(user_id, pro, self.leagues)
+        except SimStoreError:  # the league tables are down: every started lobby counts, the answer before this rule
+            return self.lobbies.hosting_left(user_id, pro, None)
 
     def _insert_lobby(self, host: str, name: str, teams: int, team_name: str, settings: Mapping[str, Any], season: int, now: datetime,
                       rules: Mapping[str, Any] | None = None) -> dict[str, Any]:

@@ -177,7 +177,7 @@ const REASONS: Record<string, string> = {
   age_check_required: "We need your birth month and year first.",
   age_blocked: "You must be 13 or older to make or join a league.",
   premium_required: "Making a league needs Pro. Joining is free.",
-  lobby_limit_reached: "You already run the most leagues your plan allows. Close one to make another.",
+  lobby_limit_reached: "You already run the most leagues your plan allows. A league stops counting when its season ends. You can also hand the Commissioner role on, or delete a league that has not started.",
   league_not_found: "That code does not match a league. Check it and try again.",
   not_member: "You need a seat in this league first.",
   already_joined: "You already have a seat in this league.",
