@@ -157,6 +157,7 @@ export function LiveDraftTradeEvaluator({
   const [evalError, setEvalError] = useState<string | null>(null);
   // Picks that came off the trade because they were made while the panel was open.
   const [droppedNotice, setDroppedNotice] = useState<string | null>(null);
+  const haveOptionsFor = useRef<string | null>(null);
   const picksRef = useRef({ send: sendPickKeys, receive: receivePickKeys, labels: {} as Record<string, string> });
 
   useEffect(() => {
@@ -178,11 +179,13 @@ export function LiveDraftTradeEvaluator({
           setDroppedNotice(stalePicksNotice(gone.map((key) => labels[key] ?? key)));
         }
         setPickOptions(response.pick_options);
+        haveOptionsFor.current = draftId;
         setOptionsError(null);
         setPickOptionsLoadedFor(draftId);
       })
       .catch((err) => {
         if (cancelled) return;
+        if (haveOptionsFor.current === draftId) return; // the list on screen stays; the server checks every pick again when a trade is sent
         setOptionsError(toUserErrorMessage(err, "Could not load the remaining picks."));
         setPickOptionsLoadedFor(draftId);
       });
