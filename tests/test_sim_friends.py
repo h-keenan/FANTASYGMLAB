@@ -307,6 +307,30 @@ def test_decline_forgotten_after_30_days_stops_counting_against_the_sender():
     assert rig.page("ann", at(1, 31))["requests_out"] == [] and not rig.rows(FRIEND_REQUESTS)
 
 
+def test_cancelling_a_declined_request_is_not_a_way_to_ask_again_sooner():
+    rig = Rig("ann", "ben")
+    rig.send("ann", "ben")
+    friends.decline_request(rig.store, IDS["ben"], {"username": "Foxden"}, at(1))
+    cancel = lambda t: friends.cancel_request(rig.store, IDS["ann"], {"username": "Nightowl"}, t)  # noqa: E731
+    assert cancel(at(2))["ok"] and rig.page("ann", at(3))["requests_out"] == []  # to the sender it is gone, as for any request
+    assert friends.find(rig.store, IDS["ann"], "Nightowl", at(4))["person"]["state"] == "none"
+    assert cancel(at(5))["reason"] == "request_not_found"
+    again = rig.send("ann", "ben", at(6))
+    assert again["ok"] and again["state"] == "requested" and "duplicate" not in again  # reads like a first request
+    assert rig.page("ben", at(7))["requests_in"] == [] and rig.count("ben")["count"] == 0  # and the person who declined is left alone
+    assert [r["username"] for r in rig.page("ann", at(7))["requests_out"]] == ["Nightowl"]
+    assert cancel(at(8))["ok"] and rig.send("ann", "ben", at(9, 31))["ok"]
+    assert [r["username"] for r in rig.page("ben", at(10, 31))["requests_in"]] == ["Foxden"]  # 30 days after the decline it is a real request again
+
+
+def test_a_request_cancelled_after_a_decline_does_not_make_friends_when_the_other_person_asks():
+    rig = Rig("ann", "ben")
+    rig.send("ann", "ben")
+    friends.decline_request(rig.store, IDS["ben"], {"username": "Foxden"}, at(1))
+    friends.cancel_request(rig.store, IDS["ann"], {"username": "Nightowl"}, at(2))
+    assert rig.send("ben", "ann", at(3))["state"] == "requested" and not rig.rows(FRIENDSHIPS)
+
+
 def test_cancel_remove_and_nothing_to_cancel():
     rig = Rig("ann", "ben", "cy")
     rig.send("ann", "ben")
@@ -1121,3 +1145,15 @@ def test_no_new_module_of_the_friends_list_uses_real_league_data_or_an_em_dash()
         assert chr(0x2014) not in text, name
         assert not re.search(r"^\s*(?:from|import) modules\.(?!sim)", text, re.M), name
         assert "sleeper" not in text.lower() and "espn" not in text.lower(), name
+
+
+def test_ranks_read_every_result_when_there_are_more_than_one_page(monkeypatch):
+    from modules.sim import friends_views
+
+    rig = Rig("ann", "ben", "cy")
+    for i in range(7):
+        put_result(rig.store, IDS["ben"], points=10, season=2, source=f"B{i}")
+    put_result(rig.store, IDS["cy"], points=310, season=2, source="C1")  # the newest row: past the first page
+    whole = friends_views.ranks_of(rig.store, [IDS["ben"], IDS["cy"]], T0)
+    monkeypatch.setattr(friends_views, "EVENT_PAGE", 3)
+    assert friends_views.ranks_of(rig.store, [IDS["ben"], IDS["cy"]], T0) == whole and whole[IDS["cy"]] == "Silver III"

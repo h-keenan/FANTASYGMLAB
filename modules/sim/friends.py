@@ -45,6 +45,7 @@ SEND_LIMITS = (("friend_send", 60, 10), ("friend_send_day", 86400, 40))
 LINK_TOKEN = re.compile(r"[A-Za-z0-9_-]{20,64}")
 LINK_PATH = "/friends/add/"
 CHUNK = 100  # ids in one ``in.(...)`` read
+WAITING = "in.(open,declined)"  # what a sender reads as waiting; ``withdrawn`` is a declined request the sender then cancelled
 
 MESSAGES = {
     age_check.UNDER_REASON: age_check.MESSAGES[age_check.UNDER_REASON],
@@ -252,7 +253,9 @@ def friendship(store: LeagueStore, a: str, b: str) -> dict[str, Any] | None:
 
 
 def request_row(store: LeagueStore, sender: str, receiver: str) -> dict[str, Any] | None:
-    found = rows(store, FRIEND_REQUESTS, filters={"from_id": sender, "to_id": receiver}, limit=1)
+    """The request the sender sees as waiting (open, or declined without their knowing). One they cancelled is not there any more."""
+
+    found = rows(store, FRIEND_REQUESTS, filters={"from_id": sender, "to_id": receiver, "status": WAITING}, limit=1)
     return found[0] if found else None
 
 
@@ -260,13 +263,13 @@ def expire_declined(store: LeagueStore, sender: str, now: datetime) -> None:
     """A declined request is forgotten 30 days after it was declined: the sender may ask again, and it stops counting as waiting."""
 
     cut = iso(now - timedelta(days=DECLINE_DAYS))
-    write(store.b.delete(FRIEND_REQUESTS, filters={"from_id": sender, "status": "declined", "declined_at": f"lt.{cut}"}))
+    write(store.b.delete(FRIEND_REQUESTS, filters={"from_id": sender, "status": "in.(declined,withdrawn)", "declined_at": f"lt.{cut}"}))
 
 
 def out_rows(store: LeagueStore, sender: str) -> list[dict[str, Any]]:
     """Requests this person sent that still count as waiting (a declined one counts too: they are not told), oldest first."""
 
-    return rows(store, FRIEND_REQUESTS, filters={"from_id": sender}, order="id.asc", limit=ROWS_MAX)
+    return rows(store, FRIEND_REQUESTS, filters={"from_id": sender, "status": WAITING}, order="id.asc", limit=ROWS_MAX)
 
 
 def clear_requests(store: LeagueStore, a: str, b: str) -> None:
@@ -334,6 +337,8 @@ def send_request(store: LeagueStore, user_id: str, body: Mapping[str, Any], now:
         return say("user_not_found")
     if len(out_rows(store, user_id)) >= MAX_OUT:
         return say("too_many_requests")
+    if write(store.b.update(FRIEND_REQUESTS, filters={"from_id": user_id, "to_id": target.user_id, "status": "withdrawn"}, values={"status": "declined"})):
+        return say(state="requested", person=target.card())  # declined less than 30 days ago, cancelled, asked again: it stays declined and says nothing
     ok, err = store.b.insert(FRIEND_REQUESTS, {"from_id": user_id, "to_id": target.user_id, "status": "open", "command_id": command,
                                                "created_at": iso(now), "declined_at": None})
     if not ok and err != CONFLICT:
@@ -380,10 +385,14 @@ def decline_request(store: LeagueStore, user_id: str, body: Mapping[str, Any], n
 
 
 def cancel_request(store: LeagueStore, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
+    """Take a request back. One that was declined is kept as ``withdrawn`` for its 30 days, so cancelling is not a way to ask again sooner."""
+
     target = find_person(store, body.get("username"))
     if target is None or request_row(store, user_id, target.user_id) is None:
         return say("request_not_found")
-    write(store.b.delete(FRIEND_REQUESTS, filters={"from_id": user_id, "to_id": target.user_id}))
+    pair_of = {"from_id": user_id, "to_id": target.user_id}
+    write(store.b.delete(FRIEND_REQUESTS, filters={**pair_of, "status": "open"}))
+    write(store.b.update(FRIEND_REQUESTS, filters={**pair_of, "status": "declined"}, values={"status": "withdrawn"}))
     return say()
 
 

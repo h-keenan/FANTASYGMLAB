@@ -28,12 +28,13 @@ create table if not exists public.sim_friendships (
 create index if not exists sim_friendships_b_idx on public.sim_friendships (b_id);
 
 -- A request: one row per (sender, receiver). 'declined' rows are kept for 30 days so the sender cannot ask again sooner and is never told; the API
--- forgets them after that (delete where status = 'declined' and declined_at < now - 30 days).
+-- forgets them after that (delete where status in ('declined', 'withdrawn') and declined_at < now - 30 days). 'withdrawn' is a declined request the
+-- sender then cancelled: gone for both people, kept only so cancelling is not a way to ask again sooner.
 create table if not exists public.sim_friend_requests (
     id bigint generated always as identity primary key,
     from_id uuid not null references auth.users(id) on delete cascade,
     to_id uuid not null references auth.users(id) on delete cascade,
-    status text not null default 'open' check (status in ('open', 'declined')),
+    status text not null default 'open' check (status in ('open', 'declined', 'withdrawn')),
     command_id text check (command_id is null or char_length(command_id) between 8 and 64),
     created_at text not null,
     declined_at text,
@@ -88,7 +89,7 @@ create trigger sim_friendships_limit before insert on public.sim_friendships
 create or replace function public.sim_friend_requests_limit() returns trigger language plpgsql as $$
 begin
     perform pg_advisory_xact_lock(hashtextextended('sim_friend_requests:' || new.from_id::text, 0));
-    if (select count(*) from public.sim_friend_requests where from_id = new.from_id) >= 20 then
+    if (select count(*) from public.sim_friend_requests where from_id = new.from_id and status <> 'withdrawn') >= 20 then
         raise exception 'request limit' using errcode = '23505';
     end if;
     return new;

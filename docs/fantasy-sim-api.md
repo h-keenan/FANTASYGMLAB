@@ -1992,7 +1992,7 @@ older reason for it). The friend link PAGE is `/friends/add/<token>`; its API is
 | `POST /friends/requests` `{username, command_id}` | `state: "requested"` (and `duplicate: true` for a repeat, also for a request they declined: the sender is never told), or `state: "friends"` when they had asked you too. Reasons: `user_not_found`, `cannot_add_self`, `already_friends`, `too_many_requests` (20 waiting), `friends_full` / `friends_full_them` (200), `rate_limited` (10 a minute, 40 a day). A declined request can be sent again only after 30 days |
 | `POST /friends/requests/accept` `{username}` | `state: "friends"`, or `request_not_found`, `friends_full`, `friends_full_them` |
 | `POST /friends/requests/decline` `{username}` | `{ok}`; silent: it vanishes for the receiver and still reads as waiting for the sender for 30 days |
-| `POST /friends/requests/cancel` `{username}` | `{ok}` or `request_not_found` |
+| `POST /friends/requests/cancel` `{username}` | `{ok}` or `request_not_found`. Cancelling a request they had declined does not start the 30 days over: asking again reads as waiting and they are not asked |
 | `POST /friends/remove` `{username}` | `{ok}` or `not_friends`; also drops invites between the two |
 | `POST /friends/block` `{username}` | `{ok, blocked: true}`, the same for a name nobody holds; `cannot_block_self`. Writes the ONE block table (`sim_chat_blocks`) and ends the friendship, requests and league invites both ways, silently. A block made in chat does the same. Unblock with the chat route |
 | `POST /friends/settings` `{allow_requests: bool}` | `{allow_requests}`. Off: strangers and people who blocked you get `user_not_found`; existing friends and requests are untouched; the link stops working |

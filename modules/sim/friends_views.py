@@ -55,7 +55,8 @@ def shared_leagues(store: LeagueStore, user_id: str) -> dict[str, Any]:
 
 
 def ranks_of(store: LeagueStore, user_ids: Sequence[str], now: datetime) -> dict[str, str]:
-    """``{person: "Gold II"}`` for the people who have a public rank profile and at least one result. Three reads at most; nothing for the rest."""
+    """``{person: "Gold II"}`` for the people who have a public rank profile and at least one result. A few reads whatever the
+    number of people (one more per 1000 results); nothing for the rest."""
 
     from modules.sim import league_core as core
     from modules.sim import league_ranks as ranks
@@ -67,8 +68,15 @@ def ranks_of(store: LeagueStore, user_ids: Sequence[str], now: datetime) -> dict
     if not public:
         return {}
     by_user: dict[str, list[dict[str, Any]]] = {}
-    for r in friends.read_in(store, RESULTS, "user_id", sorted(public), order="id.asc", limit=EVENT_PAGE):
-        by_user.setdefault(str(r["user_id"]), []).append(r)
+    for part in friends.chunks(sorted(public)):
+        cursor = 0
+        while True:  # a daily season is a result a day, so a few people can fill a page: read on, or a rank would be made from old rows only
+            found = friends.rows(store, RESULTS, filters={"user_id": f"in.({','.join(part)})", "id": f"gt.{cursor}"}, order="id.asc", limit=EVENT_PAGE)
+            for r in found:
+                by_user.setdefault(str(r["user_id"]), []).append(r)
+            if len(found) < EVENT_PAGE:
+                break
+            cursor = int(found[-1]["id"])
     if not by_user:
         return {}
     calendar = ranks.season_of(core.week_start(now))
