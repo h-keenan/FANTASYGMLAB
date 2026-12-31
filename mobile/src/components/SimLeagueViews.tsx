@@ -47,6 +47,8 @@ import {
 } from '../lib/simFriendLeague';
 import {
   LEAGUES_TITLE,
+  MY_LEAGUES_EMPTY,
+  MY_LEAGUES_TITLE,
   LEAGUE_AI_RUNNING,
   LEAGUE_FIND_PLAYERS,
   LEAGUE_JOIN_NOTE,
@@ -230,7 +232,7 @@ export function ReportNameSheet({ leagueId, rows, open, onClose, onSent }: { lea
 // ---------------------------------------------------------------------------------------------------------- home
 
 /** `gauntletSlot` is The Gauntlet's card (the screen passes it; it draws nothing when the feature is off). */
-export function SimLeaguesHomeView({ onOpen, onLeaderboard, gauntletSlot = null }: { onOpen: (id: string) => void; onLeaderboard: () => void; gauntletSlot?: React.ReactNode }) {
+export function SimLeaguesHomeView({ onOpen, onLeaderboard, onFriends, gauntletSlot = null }: { onOpen: (id: string) => void; onLeaderboard: () => void; onFriends?: () => void; gauntletSlot?: React.ReactNode }) {
   const styles = useLeagueStyles();
   const requireUsername = useRequireUsername();
   const now = useNow();
@@ -239,7 +241,7 @@ export function SimLeaguesHomeView({ onOpen, onLeaderboard, gauntletSlot = null 
   const [joinError, setJoinError] = useState('');
   const load = useCallback(async () => {
     const [mine, open] = await Promise.all([api.listMyLeagues(), api.listOpenLeagues()]);
-    return { ok: mine.ok && open.ok, reason: mine.reason || open.reason, mine: mine.leagues ?? [], open: open.leagues ?? [] };
+    return { ok: mine.ok && open.ok, reason: mine.reason || open.reason, mine: mine.leagues ?? [], open: open.leagues ?? [], ranked: open.ranked_open !== false };
   }, []);
   const res = useLeagueLoad(load, () => null, LEAGUE_LOAD_ERROR, 'home');
 
@@ -272,9 +274,9 @@ export function SimLeaguesHomeView({ onOpen, onLeaderboard, gauntletSlot = null 
 
   return (
     <LeagueScroll onRefresh={res.reload}>
-      <AppText style={styles.pageTitle} accessibilityRole="header">{LEAGUES_TITLE}</AppText>
+      <AppText style={styles.pageTitle} accessibilityRole="header">{res.data.ranked ? LEAGUES_TITLE : MY_LEAGUES_TITLE}</AppText>
       {res.refreshFailed ? <RefreshFailedStrip text={LEAGUE_REFRESH_ERROR} onRetry={res.reload} /> : null}
-      <SimRankCard onOpen={onLeaderboard} />
+      {res.data.ranked ? <SimRankCard onOpen={onLeaderboard} /> : null}
       {gauntletSlot}
       {week ? (
         <Surface primary>
@@ -299,11 +301,15 @@ export function SimLeaguesHomeView({ onOpen, onLeaderboard, gauntletSlot = null 
           </View>
         </Surface>
       ) : groups.current.length === 0 ? (
-        <EmptyState icon="trophy-outline" title="No league open right now" subtitle="A new ranked league opens for sign-up every Monday." />
+        res.data.ranked ? (
+          <EmptyState icon="trophy-outline" title="No league open right now" subtitle="A new ranked league opens for sign-up every Monday." />
+        ) : (
+          <EmptyState icon="people-outline" title={MY_LEAGUES_EMPTY.title} subtitle={MY_LEAGUES_EMPTY.subtitle} actionLabel={onFriends ? MY_LEAGUES_EMPTY.action : undefined} onPressAction={onFriends} />
+        )
       ) : null}
       {groups.current.length > 0 ? (
         <>
-          <SectionHeading title="Your leagues" />
+          {res.data.ranked ? <SectionHeading title="Your leagues" /> : null}
           <LeagueList leagues={groups.current} now={now} onOpen={onOpen} />
         </>
       ) : null}

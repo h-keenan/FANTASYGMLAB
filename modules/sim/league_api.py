@@ -39,9 +39,18 @@ def add_league_routes(
     router: APIRouter, *, require_user: Callable[..., dict[str, Any]], backend_factory: Callable[[], Any] | None = None,
     now: Callable[[], datetime] = _now, friend_enabled: Callable[[], bool] | None = None, lobby_backend_factory: Callable[[], Any] | None = None,
     gauntlet_enabled: Callable[[], bool] | None = None, is_pro: Callable[[dict[str, Any]], bool] | None = None,
+    ranked_enabled: Callable[[], bool] | None = None,
 ) -> None:
     friend_on = friend_enabled or friend_league.enabled
     gauntlet_on = gauntlet_enabled or gauntlet_rules.enabled
+    ranked_on = ranked_enabled or core.leagues_enabled
+
+    def only_ranked() -> None:
+        """These routes are also mounted for friends leagues alone. What belongs to Ranked then does not exist, so no page offers it."""
+
+        if not ranked_on():
+            raise HTTPException(status_code=404, detail="Not Found")
+
     def store() -> LeagueStore:
         if backend_factory is None:
             raise SimStoreError(NOT_READY)
@@ -86,6 +95,7 @@ def add_league_routes(
     @router.get("/leagues/options")
     @guarded
     def league_options(user: dict[str, Any] = Depends(require_user)):
+        only_ranked()
         return core.reply(season_days=core.SEASON_DAYS, cadence_hours=core.CADENCE_HOURS, teams=core.TEAMS,
                           game_time_utc=f"{core.GAME_HOUR_UTC:02d}:00", commands_close_minutes=core.CUTOFF_MINUTES,
                           team_name_max=core.TEAM_NAME_MAX, report_reasons=list(core.REPORT_REASONS), free=True)
@@ -101,6 +111,8 @@ def add_league_routes(
     @router.get("/leagues")
     @guarded
     def open_leagues(user: dict[str, Any] = Depends(require_user)):
+        if not ranked_on():
+            return core.reply(leagues=[], ranked_open=False)  # the page then lists your leagues and promises no Monday sign-up
         uid, s = uid_of(user), store()
         rows = s.open_ranked()
         mem = s.members([str(r["id"]) for r in rows])
@@ -109,6 +121,7 @@ def add_league_routes(
     @router.get("/leagues/rank")
     @guarded
     def my_rank(user: dict[str, Any] = Depends(require_user)):
+        only_ranked()
         return core.reply(**results.my_rank(store(), uid_of(user), now()))
 
     # Card styles (modules/sim/card_styles.py): 404 unless SIM_CARD_STYLES_ENABLED. A missing table answers a plain "not available" (the
@@ -135,6 +148,7 @@ def add_league_routes(
     @router.get("/leagues/leaderboard")
     @guarded
     def leaderboard(scope: str = "season", page: int = 1, page_size: int = 25, user: dict[str, Any] = Depends(require_user)):
+        only_ranked()
         return core.reply(**results.leaderboard(store(), uid_of(user), scope, page, page_size, now()))
 
     @router.get("/leagues/profile/{public_id}")

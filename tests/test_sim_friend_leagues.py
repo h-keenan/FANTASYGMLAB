@@ -757,6 +757,15 @@ def test_missing_or_down_storage_answers_plainly_and_flips_nothing():
     assert create(down)["reason"] == "sim_storage_unavailable"
 
 
+def test_with_only_friends_leagues_on_nothing_of_ranked_is_offered():
+    env, _code, lid = started()
+    for path in ("options", "rank", "leaderboard"):
+        assert env.client.get(f"/v1/sim/leagues/{path}", headers=hdr("ann")).status_code == 404, path
+    assert env.client.get("/v1/sim/leagues", headers=hdr("ann")).json() == {"ok": True, "reason": "", "leagues": [], "ranked_open": False}
+    mine = env.client.get("/v1/sim/leagues/mine", headers=hdr("ann")).json()
+    assert [row["id"] for row in mine["leagues"]] == [lid]
+
+
 def test_the_worker_with_only_the_friend_flag_does_not_open_a_ranked_league():
     import io
 

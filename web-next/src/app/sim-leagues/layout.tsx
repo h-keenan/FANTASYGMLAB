@@ -5,7 +5,7 @@ import { BRAND_NAME } from "@/lib/brand";
 
 // Signed-in pages for one account's seats and lineups: generic title, out of search.
 export const metadata: Metadata = {
-  title: `Ranked leagues · ${BRAND_NAME}`,
+  title: `Leagues · ${BRAND_NAME}`,
   robots: { index: false, follow: false },
 };
 

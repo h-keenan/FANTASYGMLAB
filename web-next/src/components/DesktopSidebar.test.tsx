@@ -102,3 +102,16 @@ describe("DesktopSidebar owns section navigation from 1024 (the page tab strips 
     expect(screen.getByText("My Team").closest("a")).toBeInTheDocument();
   });
 });
+
+describe("DesktopSidebar on Fantasy Sim's own pages", () => {
+  it.each(["/friends", "/sim-leagues/abc", "/sim-lobby/K7QX2M", "/gm-game"])("keeps Fantasy Sim lit on %s and nothing else", async (path) => {
+    vi.resetModules();
+    vi.doMock("next/navigation", () => ({ usePathname: () => path, useParams: () => ({}), useSearchParams: () => new URLSearchParams() }));
+    const { DesktopSidebar: Sidebar } = await import("./DesktopSidebar");
+    const { useAuth: auth } = await import("@/context/AuthContext");
+    vi.mocked(auth).mockReturnValue({ session: { user: { id: "u1", app_metadata: {} } }, loading: false } as never);
+    const { container } = render(<Sidebar />);
+    const lit = [...container.querySelectorAll('[aria-current="page"]')].map((el) => el.textContent);
+    expect(lit).toEqual(["Fantasy Sim"]);
+  });
+});

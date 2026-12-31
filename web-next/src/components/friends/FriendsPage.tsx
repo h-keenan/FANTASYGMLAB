@@ -421,7 +421,8 @@ export function FriendsPage() {
 
   return (
     <main className="page-shell flex flex-col gap-4">
-      <PageTitle page={FRIENDS_TITLE} />
+      <PageTitle page={FRIENDS_TITLE} hideHeading />
+      <h1 className="text-xl font-extrabold">{FRIENDS_TITLE}</h1>
       {snap.notice ? <p role="alert" className="m-0 text-sm" style={muted} data-testid="friends-notice">{snap.notice}</p> : null}
       <DeskColumns
         sideSize="wide"
