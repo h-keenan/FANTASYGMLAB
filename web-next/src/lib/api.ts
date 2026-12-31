@@ -55,6 +55,7 @@ import type { MultiTeamTradeResponse, MultiTransfer } from "./multiTeamTrade";
 import type { MultiTeamIdeasResponse } from "./multiTeamIdeas";
 import { isServerBusyError, parseRetryAfterSeconds, withServerBusyRetry } from "./busyRetry";
 import { earlyOrFetch, takeEarlyFetch } from "./earlyFetch";
+import { usableCheck, type SettingsCheck, type SettingValue } from "./leagueSettingsCheck";
 import { clearRequestCache, coalesceRead, hasTabSnapshot, isCacheablePath, isTabPath } from "./requestCache";
 import type { UsernameCheck, UsernameMe, UsernameSuggestions } from "@/lib/simUsername";
 
@@ -500,6 +501,8 @@ export interface EspnLeaguePreviewResponse {
     unmapped_players?: Array<{ name: string; position: string; team: string; fantasy_team: string; reason: string }>;
   };
   features?: EspnFeatureSupport[];
+  /** Questions the platform could not answer (lib/leagueSettingsCheck.ts). Absent on an older server. */
+  settings_check?: SettingsCheck;
 }
 
 /** /v1/espn/credentials. The API never returns the cookie values, only whether a login is saved. */
@@ -5030,6 +5033,8 @@ export const api = {
     makeDefault?: boolean;
     /** ESPN leagues only: the team the user picked as theirs. */
     rosterId?: string;
+    /** Imported leagues: the answers to the import step's settings questions (lib/leagueSettingsCheck.ts). */
+    settingsAnswers?: Record<string, SettingValue>;
   }) =>
     authorizedRequest<SaveLeagueResponse>("/v1/leagues/save", {
       method: "POST",
@@ -5039,6 +5044,7 @@ export const api = {
         league_name: input.leagueName ?? "",
         make_default: input.makeDefault ?? false,
         roster_id: input.rosterId ?? "",
+        ...(input.settingsAnswers ? { settings_answers: input.settingsAnswers } : {}),
       },
     }),
 
@@ -5179,6 +5185,25 @@ export const api = {
   getGuillotine: (leagueId: string, lens: string) =>
     authorizedRequest<GuillotineResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/guillotine?lens=${encodeURIComponent(lens)}`,
+    ),
+
+  /** The league settings check. A 404 or a body without rows (an older server) answers null: show nothing. Other failures throw. */
+  getLeagueSettingsCheck: async (leagueId: string): Promise<SettingsCheck | null> => {
+    try {
+      return usableCheck(await authorizedRequest<unknown>(`/v1/leagues/${encodeURIComponent(leagueId)}/settings-check`));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  },
+
+  /** Saves answers (a null clears one) or "not now" (`later`), and answers the fresh check. */
+  saveLeagueSettingsCheck: async (leagueId: string, input: { answers: Record<string, SettingValue | null>; later?: boolean }): Promise<SettingsCheck | null> =>
+    usableCheck(
+      await authorizedRequest<unknown>(`/v1/leagues/${encodeURIComponent(leagueId)}/settings-check`, {
+        method: "POST",
+        jsonBody: { answers: input.answers, later: input.later === true },
+      }),
     ),
 
   setLeagueType: (leagueId: string, leagueType: "guillotine" | "standard" | "auto") =>

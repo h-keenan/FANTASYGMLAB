@@ -25,11 +25,18 @@ export default function SegmentedControl<T extends string>({
   active,
   onChange,
   testID = PRIMITIVE_TEST_IDS.segmented,
+  radio = false,
+  accessibilityLabel,
 }: {
   options: Array<SegmentedControlOption<T>>;
-  active: T;
+  /** null: nothing chosen yet (a question not answered): no pill. */
+  active: T | null;
   onChange: (key: T) => void;
   testID?: string;
+  /** A question with one answer (radio group of radios) instead of a view switch (tablist of tabs). */
+  radio?: boolean;
+  /** Names the group for a screen reader (the question). */
+  accessibilityLabel?: string;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -37,7 +44,8 @@ export default function SegmentedControl<T extends string>({
   const [inner, setInner] = useState(0);
   const slide = useRef(new Animated.Value(0)).current;
   const placed = useRef(false);
-  const index = Math.max(0, options.findIndex((option) => option.key === active));
+  const found = options.findIndex((option) => option.key === active);
+  const index = Math.max(0, found);
   const pill = segmentedPill(options.length, index);
   const pillWidth = (inner * pill.widthPct) / 100;
   const target = (inner * pill.offsetPct) / 100;
@@ -53,9 +61,9 @@ export default function SegmentedControl<T extends string>({
   }, [inner, target, reduceMotion, slide]);
 
   return (
-    <View testID={testID} style={styles.track} accessibilityRole="tablist">
+    <View testID={testID} style={styles.track} accessibilityRole={radio ? 'radiogroup' : 'tablist'} accessibilityLabel={accessibilityLabel}>
       <View style={styles.inner} onLayout={(event: LayoutChangeEvent) => setInner(event.nativeEvent.layout.width)}>
-        {inner ? <Animated.View pointerEvents="none" style={[styles.pill, { width: pillWidth, transform: [{ translateX: slide }] }]} /> : null}
+        {inner && found >= 0 ? <Animated.View pointerEvents="none" style={[styles.pill, { width: pillWidth, transform: [{ translateX: slide }] }]} /> : null}
         {options.map((option) => {
           const selected = option.key === active;
           return (
@@ -64,8 +72,8 @@ export default function SegmentedControl<T extends string>({
               style={[styles.segment, selected && !inner && styles.segmentSelected]}
               onPress={() => onChange(option.key)}
               hitSlop={{ top: 2, bottom: 2 }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
+              accessibilityRole={radio ? 'radio' : 'tab'}
+              accessibilityState={radio ? { checked: selected } : { selected }}
               accessibilityLabel={option.label}
             >
               <AppText style={[styles.label, selected && styles.labelSelected]}>{option.label}</AppText>
