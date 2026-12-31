@@ -193,3 +193,21 @@ def test_round_penalty_never_raises_adjusted_value_and_is_clamped():
     pen = keepers.keeper_adjusted_values(**kwargs, round_penalty=3)
     assert pen["p0"] <= base["p0"]
     assert keepers.clamp_round_penalty(99) == keepers.MAX_ROUND_PENALTY
+
+
+def test_keepers_endpoint_says_which_season_the_cost_rounds_come_from(monkeypatch):
+    body = _get_keepers_with_settings(monkeypatch, ({"settings": {}}, "")).json()
+    assert "Cost rounds are read from the" in body["estimate_note"]
+    assert "draft." in body["estimate_note"]
+
+
+def test_cost_basis_note_names_the_draft_season_and_the_unrenewed_case(monkeypatch):
+    from services import mobile_api_service as svc
+
+    monkeypatch.setattr(svc.sleeper, "get_league", lambda lid: {"season": "2025"})
+    picks = [{"player_id": "a", "round": 2}]
+    renewed = svc._keeper_cost_basis_note({"previous_league_id": "p", "status": "pre_draft"}, picks)
+    assert renewed == "Cost rounds are read from the 2025 draft."
+    unrenewed = svc._keeper_cost_basis_note({"previous_league_id": "p", "status": "complete"}, picks)
+    assert unrenewed.startswith("Cost rounds are read from the 2025 draft.") and "not rolled into a new season" in unrenewed
+    assert "No earlier draft" in svc._keeper_cost_basis_note({"previous_league_id": "0"}, [])

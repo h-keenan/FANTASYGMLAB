@@ -4407,6 +4407,9 @@ export interface TradeOutcomeHistoryResponse {
   outcomes: PastTradeOutcome[];
   /** True when the server could not read the table: the empty list is not an answer. */
   could_not_read?: boolean;
+  /** Older trades remain: ask again with `next_offset`. */
+  has_more?: boolean;
+  next_offset?: number | null;
 }
 
 /** Community Trade Feed (Social/community layer, docs/roadmap.md) — an
@@ -6057,8 +6060,8 @@ export const api = {
   // trade_outcomes row for the signed-in user across ALL their leagues, same
   // GET /v1/trade-outcomes/history mobile's TradeHistoryScreen.tsx calls.
   // League-independent like getPortfolio/getNews above: no leagueId param.
-  getTradeOutcomeHistory: () =>
-    authorizedRequest<TradeOutcomeHistoryResponse>("/v1/trade-outcomes/history"),
+  getTradeOutcomeHistory: (offset = 0) =>
+    authorizedRequest<TradeOutcomeHistoryResponse>(`/v1/trade-outcomes/history${offset > 0 ? `?offset=${offset}` : ""}`),
   // Decision Memory: "Your track record" (basic free, advanced Pro) and the
   // decision log write (fails soft server-side before the SQL is applied).
   getTrackRecord: () => authorizedRequest<TrackRecordResponse>("/v1/decisions/track-record"),

@@ -10790,8 +10790,16 @@ def _project_trade_outcome_history(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+TRADE_OUTCOME_HISTORY_PAGE = 50
+TRADE_OUTCOME_HISTORY_MAX_OFFSET = 1000
+
+
 @app.get("/v1/trade-outcomes/history")
-def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+def get_trade_outcome_history(
+    limit: int = TRADE_OUTCOME_HISTORY_PAGE,
+    offset: int = 0,
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
     """This user's answered trades (yes/no/didn't send), newest first, with
     the quiet "did it work out?" result folded in once computed.
 
@@ -10800,7 +10808,16 @@ def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> d
     this automatically and nothing here triggers a push or a popup; the
     result itself is computed out-of-band by modules.trade_outcome_results's
     standalone sweep and simply read back here.
+
+    Pages of `limit` (at most 50) from `offset`; `has_more` / `next_offset` say
+    whether older trades remain, so a user with more than 50 answered trades
+    can reach them.
     """
+
+    if not 1 <= limit <= TRADE_OUTCOME_HISTORY_PAGE:
+        raise HTTPException(status_code=422, detail=f"limit must be between 1 and {TRADE_OUTCOME_HISTORY_PAGE}.")
+    if not 0 <= offset <= TRADE_OUTCOME_HISTORY_MAX_OFFSET:
+        raise HTTPException(status_code=422, detail=f"offset must be between 0 and {TRADE_OUTCOME_HISTORY_MAX_OFFSET}.")
 
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
@@ -10812,7 +10829,7 @@ def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> d
         f"user_id=eq.{user_id}&outcome=neq.pending"
         "&select=id,league_id,partner_team_name,trade_summary,outcome,shared_at,"
         "outcome_recorded_at,result_summary,result_computed_at"
-        "&order=shared_at.desc&limit=50"
+        f"&order=shared_at.desc&limit={limit + 1}&offset={offset}"
     )
     url = auth_supabase.rest_api_url(config, TRADE_OUTCOMES_TABLE, query)
     try:
@@ -10827,7 +10844,12 @@ def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> d
         return dict(_TRADE_OUTCOMES_UNREAD)
     if not isinstance(rows, list):
         return dict(_TRADE_OUTCOMES_UNREAD)
-    return {"ok": True, "outcomes": [_project_trade_outcome_history(row) for row in rows if isinstance(row, dict)]}
+    page = [row for row in rows if isinstance(row, dict)]
+    has_more = len(rows) > limit
+    body: dict[str, Any] = {"ok": True, "outcomes": [_project_trade_outcome_history(row) for row in page[:limit]]}
+    if has_more:
+        body.update({"has_more": True, "next_offset": offset + limit})
+    return body
 
 
 class RecordDecisionRequest(BaseModel):
@@ -18254,10 +18276,29 @@ def get_league_keepers(
         "estimate_note": (
             "Sleeper has no machine-readable keeper cost rule. Cost round is the player's last draft round "
             "(or the round a keeper pick was assigned), shifted by your round penalty; surplus is estimated "
-            "against the typical player taken at that round."
+            "against the typical player taken at that round. "
+            + _keeper_cost_basis_note(league, previous_picks)
         ),
         **report,
     }
+
+
+def _keeper_cost_basis_note(league: dict[str, Any], previous_picks: list[dict]) -> str:
+    """Which season's draft the cost rounds are read from: the previous league's. Before the league is renewed
+    for next season that is the draft before the one just played, so say the season instead of leaving it implied."""
+
+    previous_id = str(league.get("previous_league_id") or "")
+    season = ""
+    if previous_id and previous_id != "0":
+        try:
+            season = str((sleeper.get_league(previous_id) or {}).get("season") or "").strip()
+        except Exception:  # noqa: BLE001 - the season is context; never fail the keeper report for it
+            season = ""
+    if not previous_picks:
+        return "No earlier draft was found, so players show no cost round yet."
+    renewed = str(league.get("status") or "").strip().lower() != "complete"
+    base = f"Cost rounds are read from the {season} draft." if season else "Cost rounds are read from the previous season's draft."
+    return base if renewed else f"{base} This league has not rolled into a new season yet, so they may change once it does."
 
 
 def _keeper_draft_picks(league_id: str, league: dict[str, Any]) -> tuple[list[dict], list[dict]]:

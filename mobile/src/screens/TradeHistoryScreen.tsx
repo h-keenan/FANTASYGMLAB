@@ -34,6 +34,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import ErrorState from '../components/ErrorState';
+import Button from '../components/Button';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TradeHistory'>;
 
@@ -101,6 +102,28 @@ export default function TradeHistoryScreen({ navigation, route }: Props) {
   outcomesRef.current = outcomes;
   // A re-read that failed with rows on screen: the rows stay under a small strip with Retry (lib/loadState.ts).
   const [refreshFailed, setRefreshFailed] = useState(false);
+  // "Show more": older trades past the first page, added under the ones on screen.
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [moreBusy, setMoreBusy] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  const showMore = useCallback(async () => {
+    if (nextOffset === null) return;
+    setMoreBusy(true);
+    setMoreFailed(false);
+    try {
+      const result = await api.getTradeOutcomeHistory(nextOffset);
+      if (result.could_not_read) {
+        setMoreFailed(true);
+        return;
+      }
+      setOutcomes((cur) => [...(cur ?? []), ...result.outcomes.filter((o) => !(cur ?? []).some((c) => c.id === o.id))]);
+      setNextOffset(result.has_more ? (result.next_offset ?? null) : null);
+    } catch {
+      setMoreFailed(true);
+    } finally {
+      setMoreBusy(false);
+    }
+  }, [nextOffset]);
   const load = useCallback(async (mode: 'first' | 'pull' | 'quiet') => {
     // Pull and quiet re-reads keep what is on screen; only the first load shows the skeleton, only a pull shows the spinner.
     if (mode === 'pull') setRefreshing(true);
@@ -121,6 +144,8 @@ export default function TradeHistoryScreen({ navigation, route }: Props) {
         return;
       }
       setOutcomes(result.outcomes);
+      setNextOffset(result.has_more ? (result.next_offset ?? null) : null);
+      setMoreFailed(false);
       loadedAt.current = Date.now();
       if (mode === 'pull') await sharedRead;
     } catch (err) {
@@ -196,6 +221,12 @@ export default function TradeHistoryScreen({ navigation, route }: Props) {
         }
         ListFooterComponent={
           <>
+            {nextOffset !== null ? (
+              <View style={styles.showMore}>
+                {moreFailed ? <AppText style={styles.verdictDetail}>Couldn't load older trades. Try again.</AppText> : null}
+                <Button label="Show more" variant="ghost" loading={moreBusy} onPress={() => void showMore()} />
+              </View>
+            ) : null}
             {error ? <ErrorState compact title="Couldn't load Trade History" message={error} onRetry={() => void load('first')} /> : null}
             <SharedTradesFeed
               available={shared.available}
@@ -360,6 +391,7 @@ function createStyles(colors: ThemeColors) {
       marginTop: spacing.xs,
     },
     verdictTextGroup: { flexShrink: 1, gap: 2 },
+    showMore: { gap: spacing.xs, paddingVertical: spacing.sm },
     verdictLabel: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     verdictDetail: { fontSize: FS.label, color: colors.textSecondary },
     exchangeGroup: { marginTop: spacing.xs, gap: 2 },

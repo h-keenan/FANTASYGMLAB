@@ -2697,6 +2697,9 @@ export interface TradeOutcomeHistoryResponse {
   outcomes: PastTradeOutcome[];
   /** True when the server could not read the table: the empty list is not an answer. */
   could_not_read?: boolean;
+  /** Older trades remain: ask again with `next_offset`. */
+  has_more?: boolean;
+  next_offset?: number | null;
 }
 
 export interface RecapTradeAsset {
@@ -5823,7 +5826,8 @@ export const api = {
     authorizedDelete<{ ok: boolean }>(`/v1/community/shared-trades/${encodeURIComponent(id)}`),
   reportSharedCommunityTrade: (id: string, reason = '') =>
     authorizedPost<{ ok: boolean }>(`/v1/community/shared-trades/${encodeURIComponent(id)}/report`, { reason }),
-  getTradeOutcomeHistory: () => authorizedFetch<TradeOutcomeHistoryResponse>('/v1/trade-outcomes/history'),
+  getTradeOutcomeHistory: (offset = 0) =>
+    authorizedFetch<TradeOutcomeHistoryResponse>(`/v1/trade-outcomes/history${offset > 0 ? `?offset=${offset}` : ''}`),
   // Decision Memory: "Your track record" (basic free, advanced Pro) + decision log write (fails soft server-side).
   getTrackRecord: () => authorizedFetch<TrackRecordResponse>('/v1/decisions/track-record'),
   recordDecision: (body: RecordDecisionBody) =>

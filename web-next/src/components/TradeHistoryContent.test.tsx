@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { TradeHistoryContent } from "./TradeHistoryContent";
 import type { PastTradeOutcome, TradeOutcomeHistoryResponse } from "@/lib/api";
@@ -31,6 +31,18 @@ function outcome(overrides: Partial<PastTradeOutcome>): PastTradeOutcome {
 }
 
 describe("TradeHistoryContent", () => {
+  it("offers Show more only when older trades remain, and calls back when pressed", () => {
+    const data: TradeOutcomeHistoryResponse = { ok: true, outcomes: [outcome({})], has_more: true, next_offset: 50 };
+    const { rerender } = render(<TradeHistoryContent data={data} />);
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    const onShowMore = vi.fn();
+    rerender(<TradeHistoryContent data={data} onShowMore={onShowMore} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(onShowMore).toHaveBeenCalledTimes(1);
+    rerender(<TradeHistoryContent data={data} onShowMore={onShowMore} moreFailed />);
+    expect(screen.getByText(/Couldn.t load older trades\. Try again\./)).toBeInTheDocument();
+  });
+
   it("shows the no-history empty state", () => {
     const data: TradeOutcomeHistoryResponse = { ok: true, outcomes: [] };
     render(<TradeHistoryContent data={data} />);

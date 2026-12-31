@@ -1,3 +1,4 @@
+import { Button } from "@/components/Button";
 import { TradesTabBar } from "@/components/TradesTabBar";
 import { PageTitle } from "@/components/PageTitle";
 import type { PastTradeOutcome, TradeOutcomeHistoryResponse } from "@/lib/api";
@@ -107,7 +108,22 @@ function TradeHistoryRow({ outcome }: { outcome: PastTradeOutcome }) {
   );
 }
 
-export function TradeHistoryContent({ data, leagueId, leagueName }: { data: TradeOutcomeHistoryResponse; leagueId?: string | null; leagueName?: string }) {
+export function TradeHistoryContent({
+  data,
+  leagueId,
+  leagueName,
+  onShowMore,
+  moreBusy = false,
+  moreFailed = false,
+}: {
+  data: TradeOutcomeHistoryResponse;
+  leagueId?: string | null;
+  leagueName?: string;
+  /** Set when older trades remain: draws the "Show more" button. */
+  onShowMore?: () => void;
+  moreBusy?: boolean;
+  moreFailed?: boolean;
+}) {
   return (
     <main className="page-shell page-shell-desk">
       {leagueId ? <TradesTabBar leagueId={leagueId} leagueName={leagueName || "League"} active="trade_history" /> : null}
@@ -139,6 +155,18 @@ export function TradeHistoryContent({ data, leagueId, leagueName }: { data: Trad
           {data.outcomes.map((outcome) => (
             <TradeHistoryRow key={outcome.id} outcome={outcome} />
           ))}
+          {onShowMore ? (
+            <div className="flex flex-col items-start gap-1">
+              {moreFailed ? (
+                <p className="m-0 text-xs" role="alert" style={{ color: "var(--color-text-secondary)" }}>
+                  Couldn&apos;t load older trades. Try again.
+                </p>
+              ) : null}
+              <Button variant="secondary" loading={moreBusy} onClick={onShowMore}>
+                Show more
+              </Button>
+            </div>
+          ) : null}
         </DeskGrid>
       )}
       <ValuesCredit />
