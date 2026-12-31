@@ -786,22 +786,28 @@ def after_week(leagues: LeagueStore, league: Mapping[str, Any], done: Sequence[d
 
 
 def sweep(leagues: LeagueStore, now: datetime) -> int:
-    """Timer step: settle every playing friend league that has trade rows still alive (expiry, seat changes, due reviews). Returns the leagues done."""
+    """Timer step: settle every playing friend league that has trade rows still alive (expiry, seat changes, due reviews), several side by side like
+    the weeks themselves (it is mostly waiting for the database). One league failing never stops the others. Returns the leagues done."""
 
-    n = 0
     try:
         # Trades with a clock of their own (a review that is due, a claim to finish) are read apart, so many open offers never crowd them out.
         live = [r for statuses in ("review,applying", "open")
                 for r in leagues._rows(TRADES, filters={"status": f"in.({statuses})"}, order="created_at.asc", limit=EVENT_PAGE)]
     except SimStoreError:
         return 0
-    for lid in sorted({str(r["league_id"]) for r in live}):
-        league = leagues.get(lid)
-        if league is None or league.get("variant") != "private" or league["status"] != "playing" or not clock.available(league):
-            continue
-        settle(load_ctx(leagues, league), now, apply=True)
-        n += 1
-    return n
+
+    def one(lid: str) -> int:
+        try:
+            league = leagues.get(lid)
+            if league is None or league.get("variant") != "private" or league["status"] != "playing" or not clock.available(league):
+                return 0
+            settle(load_ctx(leagues, league), now, apply=True)
+            return 1
+        except Exception:  # noqa: BLE001 - the next pass, a minute later, tries this league again
+            logging.getLogger(__name__).exception("trade sweep failed league=%s", lid)
+            return 0
+
+    return sum(core._side_by_side(one, sorted({str(r["league_id"]) for r in live}), core.PASS_WORKERS))
 
 
 # ---------------------------------------------------------------------- commands

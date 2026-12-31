@@ -1230,6 +1230,18 @@ def test_a_review_trade_claimed_by_a_timer_that_lost_the_race_goes_through_at_th
     assert ft.sweep(env.store, env.clock[0]) in (0, 1) and len(people_trades(env, lid)) == 1  # a second pass changes nothing
 
 
+def test_one_league_that_fails_does_not_stop_the_trades_of_the_others(monkeypatch):
+    env, code, lid = league(review="commissioner")
+    made = offer(env, lid, "ann", "ben")
+    row = claimed_by_a_timer_that_then_lost(env, lid, made, monkeypatch)
+    real_rows, real_get = env.store._rows, env.store.get
+    with monkeypatch.context() as m:
+        m.setattr(env.store, "_rows", lambda table, **kw: real_rows(table, **kw) + ([{"league_id": "0-broken"}] if table == ft.TRADES and "league_id" not in kw["filters"] else []))
+        m.setattr(env.store, "get", lambda x: real_get(x) if x != "0-broken" else 1 / 0)
+        assert ft.sweep(env.store, env.clock[0]) == 1
+    assert row["status"] == "accepted" and len(people_trades(env, lid)) == 1
+
+
 def test_a_claim_is_left_alone_while_a_timer_may_own_it(monkeypatch):
     env, code, lid = league(review="commissioner")
     made = offer(env, lid, "ann", "ben")

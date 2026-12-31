@@ -581,12 +581,19 @@ class LeagueStore:
         return rows[0] if rows else None
 
     def load_state(self, league_id: str, snapshot: GameSnapshot) -> GameState:
-        """The latest checkpoint plus the events after it (every event from the start without one)."""
+        """The latest checkpoint plus the events after it (every event from the start without one). A process keeps the last state it read of
+        each league (league_core._STATES) and then reads only the events written since: the log only ever grows, so that is the same state, and
+        a page costs one small read instead of the whole checkpoint."""
 
+        from modules.sim import league_core  # late: it reads this module
         from modules.sim.game_state import fold
 
-        cp = self.latest_checkpoint(league_id)
-        if cp is not None:
+        kept = league_core._STATES.get(league_id)
+        cp = None if kept is not None else self.latest_checkpoint(league_id)
+        if kept is not None:
+            state = GameState.unpacked(kept[1])
+            from_seq = kept[0]
+        elif cp is not None:
             state = GameState.from_dict(snapshot, cp["state"])
             from_seq = int(cp["event_seq"])
             if state.seq != from_seq:
@@ -601,6 +608,11 @@ class LeagueStore:
             from modules.sim.game_state import register_players
 
             register_players(snapshot, state.real_added)
+        if kept is None or events:
+            try:
+                league_core._STATES.put(league_id, (state.seq, state.packed()))
+            except ValueError:  # something marshal cannot carry: this league is simply read in full again next time
+                pass
         return state
 
     # ---------------------------------------------------------------- ticks
