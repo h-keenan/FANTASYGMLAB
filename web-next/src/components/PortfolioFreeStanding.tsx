@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { ButtonLink } from "@/components/Button";
@@ -19,12 +19,27 @@ import { useSavedLeagues } from "@/lib/useSavedLeagues";
 
 /**
  * Portfolio's Free state: the first (only) saved league's real standing from the same Today snapshot, then the Pro part
- * locked and named. Renders nothing until the standing loads (the upsell card below is always the fallback); a failed load
- * shows a compact retry row instead of silently vanishing. A brand-new account with no saved league gets the connect / sample-league next step
- * (first-time-user audit 2026-11-17: it used to see only the Pro upsell and no way forward).
+ * locked and named, then `children` (the Pro box). A failed load shows a compact retry row instead of silently vanishing.
+ * Whether the account has a league comes only from its own saved_leagues read: the Portfolio index answers a Free account
+ * with an empty list whatever it has saved (that list is Pro's), so a count from it told every Free account it had none. A brand-new account with no saved league gets the connect / sample-league next step
+ * (first-time-user audit 2026-11-17: it used to see only the Pro upsell and no way forward), and
+ * not the Pro box: there is nothing to upgrade yet. Neither shows until that read has answered.
  */
-export function PortfolioFreeStanding({ noLeagues = false }: { /** The page already knows there are none: show the next step without waiting. */ noLeagues?: boolean } = {}) {
-  const { rows, status } = useSavedLeagues(true);
+export function PortfolioFreeStanding({ children }: { children?: ReactNode }) {
+  const saved = useSavedLeagues(true);
+  const known = saved.status === "ready" || saved.status === "error";
+  const none = saved.status === "ready" && saved.rows.length === 0;
+  return (
+    <>
+      <div id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
+        <Standing {...saved} />
+      </div>
+      {known && !none ? children : null}
+    </>
+  );
+}
+
+function Standing({ rows, status, reload }: ReturnType<typeof useSavedLeagues>) {
   const first = rows[0] ?? null;
   // Ranks are read under the league's own lens; an answer for another lens never shows.
   const { lens, lensReady } = useValuationLens(first?.league_id ?? "");
@@ -48,7 +63,8 @@ export function PortfolioFreeStanding({ noLeagues = false }: { /** The page alre
       cancelled = true;
     };
   }, [first, lens, lensReady, readKey, attempt]);
-  if (noLeagues || (status === "ready" && !first)) {
+  if (status === "error" && !first) return <ErrorState compact onRetry={reload} message="Could not load your saved leagues" />;
+  if (status === "ready" && !first) {
     return (
       <EmptyState title="No saved league yet" subtitle="Connect a league to see your record and rank here, or look around a sample league first.">
         <div className="mt-2 flex flex-col items-start gap-1">

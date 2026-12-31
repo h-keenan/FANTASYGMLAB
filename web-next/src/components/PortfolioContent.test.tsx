@@ -8,6 +8,9 @@ import { api, type BriefingItem, type PortfolioLeague, type PortfolioResponse } 
 vi.mock("@/context/ValuationLensContext", () => ({
   useValuationLens: () => ({ lens: "Dynasty", setLens: () => {}, lensReady: true }),
 }));
+// A Free account's own saved leagues (PortfolioFreeStanding): one league unless a test empties it.
+const saved = vi.hoisted(() => ({ rows: [{ league_id: "1", league_name: "Test League" }] }));
+vi.mock("@/lib/useSavedLeagues", () => ({ useSavedLeagues: () => ({ rows: saved.rows, status: "ready", reload: () => {} }) }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return {
@@ -436,15 +439,16 @@ describe("PortfolioContent", () => {
   });
 
   it("a Free account with zero saved leagues gets the start choices, not the Pro box", () => {
+    saved.rows = [];
     render(
       <PortfolioContent
         data={{ ...BASE_RESPONSE, is_premium: false, leagues: [], upsell: { title: "See every league at a glance", body: "Pro." } }}
-        savedLeagueCount={0}
       />,
     );
     expect(screen.getByRole("link", { name: "Connect a league" })).toHaveAttribute("href", "/connect-league");
     expect(screen.getByTestId("sample-league-link")).toBeInTheDocument();
     expect(screen.queryByText("See every league at a glance")).not.toBeInTheDocument();
+    saved.rows = [{ league_id: "1", league_name: "Test League" }];
   });
 
   it("shows free accounts the upsell (their upgrade path), not the add link", () => {
