@@ -146,7 +146,7 @@ def pick_is_actionable_capital(
         return False
     current = int(current_pick_year or 0)
     try:
-        calendar_year = int(as_of_year) if as_of_year is not None else int(season_clock.calendar_year())
+        calendar_year = int(as_of_year) if as_of_year is not None else int(season_clock.current_season())
     except (TypeError, ValueError):
         calendar_year = 0
     if year <= 0:

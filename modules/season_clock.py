@@ -231,8 +231,10 @@ def season_clock(today: date | None = None) -> SeasonClock:
 
 
 def calendar_year(today: date | None = None) -> int:
-    """The calendar year, from the one injectable "today" (UTC) for callers that
-    need a year rather than a season (pick years, fallbacks). Use this instead of
+    """The calendar year, from the one injectable "today" (UTC), for the few callers
+    that really mean the calendar (an external API's year parameter). Anything that
+    means "which season is it" uses ``current_season`` instead: the calendar year
+    flips on January 1, the season at kickoff. Use this instead of
     ``datetime.now().year`` so tests can freeze the date."""
 
     return (today or _today_utc()).year
@@ -240,6 +242,21 @@ def calendar_year(today: date | None = None) -> int:
 
 def current_season(today: date | None = None) -> int:
     return season_clock(today).season
+
+
+def sleeper_lookup_seasons(today: date | None = None) -> list[int]:
+    """League years to ask Sleeper for, newest first.
+
+    Sleeper lists next season's leagues from the offseason on, so outside the
+    regular season the next season is asked for too (an empty answer is cheap);
+    the two seasons before it stay in so a league that has not rolled over, or
+    skipped a season, is still found.
+    """
+
+    clock = season_clock(today)
+    if clock.phase == PHASE_REGULAR:
+        return [clock.season, clock.season - 1]
+    return [clock.season + 1, clock.season, clock.season - 1]
 
 
 def prior_season(today: date | None = None) -> int:

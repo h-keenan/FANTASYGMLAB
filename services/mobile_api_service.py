@@ -5418,7 +5418,9 @@ def get_league_draft_center(
     )
     intel_frame["strategy_display"] = intel_frame.get("strategy_label", "")
 
-    draft_workspace = league_rankings.build_draft_workspace_frame(draft_capital_summary, intel_frame)
+    draft_workspace = league_rankings.build_draft_workspace_frame(
+        draft_capital_summary, intel_frame, draft_year=league_value_settings._safe_positive_int(league.get("season"), 0) or None
+    )
     if draft_workspace.empty:
         return {
             "ok": True,
