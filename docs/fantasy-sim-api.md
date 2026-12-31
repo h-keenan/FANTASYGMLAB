@@ -1875,3 +1875,46 @@ yet; a real league is a `sim_leagues` row with `real_season` set (created by a l
   creating and joining a real league, the live draft room, screens.
 
 Proof: `tests/test_real_week_replay.py` replays 2025 weeks 1 to 17 for a 12 team league with a fake clock from a small attributed nflverse fixture (`tests/fixtures/real_week/`).
+
+## League chat (`SIM_CHAT_ENABLED`, default off)
+
+`modules/sim/league_chat.py`, `chat_text.py` (what a message may say), `league_chat_moderation.py` (founders), routes in `league_api.py`,
+`docs/supabase_sim_chat.sql` (NOT RUN anywhere yet). Server only: no web or app page uses it yet. Friend leagues first; ranked leagues and
+Gauntlet pools are separate switches (`league_chat.KIND_ON`, both off).
+
+Off (the default): every route below answers 404, `GET /leagues/{id}` has no `chat` field, and no other answer changes. Missing tables answer
+`chat_unavailable`. Every answer is `{ok, reason, message?, ...}`; 422 for a malformed body. A person who is not an active member (a stranger, someone who left or
+was removed, a league that does not exist, an id that is not an id) always gets the same `league_not_found`.
+
+Rules: plain text, at most 300 characters, whitespace tidied; refused with a reason (`empty`, `too_long`, `no_links`, `no_contact`, `not_allowed`; never which word)
+for links, emails, phone numbers and abuse (the team name filter plus real names and places such as "Dick Butkus"). No direct messages, images or links.
+Terms (`GET /chat/terms`, `POST /chat/terms/accept {version, age_confirmed: true}`) come before the first read or write; the version and time are stored.
+`league_chat.can_chat` is the one check for whether a person may chat; today its age answer is the "I am at least 13" confirmation given with the terms (no age is
+stored on accounts). Rate limits, shared by every API process through one compare-and-set row per person: 1 message per 2 seconds (`slow_down`), 20 per 10 minutes (`too_many`).
+
+| Route | What |
+|---|---|
+| `GET /leagues/{id}/chat?before=&since=&limit=` | Newest page first (oldest first inside it), `next_before` cursor, `has_more`, `unread` (max 99, `unread_more`), `latest`, `can_send`, `muted`, `off`. `since=<latest>` answers only what is new, or `{unchanged: true}` with no messages read |
+| `POST /leagues/{id}/chat {text, command_id}` | Send. `command_id` is 8 to 64 of `A-Za-z0-9_-`; the same one again answers the first message with `duplicate: true` |
+| `POST /leagues/{id}/chat/read {up_to}` | Move the read point (forward only, never past the newest) |
+| `POST /leagues/{id}/chat/{message_id}/delete` | Your own message, or any message as the commissioner of a friend league (logged as a change, never the text) |
+| `POST /leagues/{id}/chat/{message_id}/report {reason}` | `offensive, sexual, hate, harassment, threat, spam, other`. Hidden for the reporter at once, for everyone after 3 different people, until a founder keeps or removes it |
+| `POST /leagues/{id}/chat/{message_id}/block` | Block the author, in every league. Their messages and quick reactions are hidden from you and yours from them |
+| `GET /chat/blocks`, `POST /chat/blocks/{id}/remove` | The list (by team name, no account) and unblock |
+| `POST /leagues/{id}/chat/mute {team_id, muted}` | Commissioner of a friend league: a muted person can read but not write (`muted`). A founder mute cannot be lifted by the commissioner |
+| `POST /leagues/{id}/chat/prefs {off}`, `POST /chat/prefs {off}` | Chat off in one league, or everywhere: no messages in any answer, none sent (`chat_off`) |
+
+A message is `{id, deleted, text, at, you, from: {team_id, team_name}}`; a deleted one is `{id, deleted: true, at}` with no text. Team names follow the hidden-name rules ("Team N").
+A deleted message keeps its text in the table for 30 days for moderation, then the worker (`league_chat.purge`, a step of `league_worker`) empties it for good.
+Account deletion removes the person's messages, reports, blocks, terms, read points, switches and rate row (`on delete cascade`, see the SQL file). Founders:
+`python -m modules.sim.league_moderation chat list|keep <id>|remove <id>|mute <league> <team>|unmute <league> <team>`.
+Reads are a constant number whatever the number of members or messages. Message text never appears in a log, an error or an event.
+
+Polling: every read answers `gone`, the ids among the newest 50 messages the viewer must no longer show (deleted, hidden by reports, or by a block), and a poll
+(`since`) also answers `recent`, the newest 10 shown messages again. Clients merge `messages` and `recent` by id and drop every id in `gone`: removed abuse leaves
+the screen without a reload, and a message that committed late with a lower id than one already read is picked up. The calm answer stays `{unchanged: true, messages: []}`.
+In a friend league the commissioner still sees messages from people who blocked them (only their own blocks hide people from them), and can delete and mute them.
+A message that a person sends with a `command_id` another request already stored answers that message with `duplicate: true`, never `slow_down`.
+
+Founders: with chat on, the worker's printed result has `chat_reports: {open, oldest_hours}` (reports on messages nobody has kept or removed, and how long the oldest has
+waited). A report must be handled within 24 hours (`chat list`, then `keep` or `remove`); no outside call is made, so someone has to read that line.

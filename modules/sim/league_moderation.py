@@ -4,6 +4,10 @@
     python -m modules.sim.league_moderation hide <league id> <team id>
     python -m modules.sim.league_moderation keep <league id> <team id>
 
+    python -m modules.sim.league_moderation chat list|keep <message id>|remove <message id>|mute <league id> <team id>|unmute <league id> <team id>
+
+``chat`` is for league chat messages (modules/sim/league_chat_moderation.py): a summary of the last day, then reported messages.
+
 Daily Season names are listed too, as league ``daily:<day>`` and team ``<public id>``; hide and keep take those two values the same way.
 
 ``hide`` replaces the name for everyone; ``keep`` puts it back and further reports no longer hide it.
@@ -55,6 +59,10 @@ def decide(store: LeagueStore, league_id: str, tid: str, action: str) -> bool:
 
 def main(argv: list[str] | None = None, *, store: LeagueStore | None = None, out: Any = None) -> int:
     args, out = list(sys.argv[1:] if argv is None else argv), out or sys.stdout
+    if args[:1] == ["chat"]:
+        from modules.sim import league_chat_moderation
+
+        return league_chat_moderation.main(args[1:], store=store, out=out)
     if not (args == ["list"] or (len(args) == 3 and args[0] in REVIEW)):
         print(__doc__, file=out)
         return 2
