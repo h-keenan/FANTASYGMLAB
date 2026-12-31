@@ -28,6 +28,7 @@ from modules.sim.analysis import run_world
 from modules.sim.forecast import build_forecast
 from modules.sim import backend as sim_backend
 from modules.sim import friend_league
+from modules.sim import friends
 from modules.sim import game_api
 from modules.sim import league_core
 from modules.sim import daily_core
@@ -321,7 +322,7 @@ def build_router(deps: SimApiDeps) -> APIRouter:
         return {"ok": False, "reason": "friend_leagues_unavailable"}
 
     # The league routes also serve friend leagues (SIM_FRIEND_SHARED_ENABLED): a friend league is only ever shown to its members.
-    if (deps.leagues_enabled or league_core.leagues_enabled)() or friend_on() or gauntlet_rules.enabled():
+    if (deps.leagues_enabled or league_core.leagues_enabled)() or friend_on() or gauntlet_rules.enabled() or friends.enabled():
         add_league_routes(router, require_user=deps.require_user, backend_factory=league_backend, friend_enabled=friend_on,
                           lobby_backend_factory=lobby_backend, is_pro=deps.is_pro, **({"now": deps.league_now} if deps.league_now else {}))
 

@@ -1972,3 +1972,55 @@ A message that a person sends with a `command_id` another request already stored
 
 Founders: with chat on, the worker's printed result has `chat_reports: {open, oldest_hours}` (reports on messages nobody has kept or removed, and how long the oldest has
 waited). A report must be handled within 24 hours (`chat list`, then `keep` or `remove`); no outside call is made, so someone has to read that line.
+
+## Friends (`FRIENDS_ENABLED`, default off; needs `USERNAMES_ENABLED` too; `docs/supabase_friends.sql`, NOT RUN anywhere yet)
+
+`modules/sim/friends.py` (people, requests, link, blocks), `friend_invites.py` (league invites), `friends_views.py` (the page, the count, suggestions, the invite
+sheet); routes in `league_api.py`, all under `/v1/sim/friends`. Off, or with usernames off, every route answers 404. A missing table answers
+`{ok: false, reason: "friends_unavailable", message}` (the pages hide); storage busy for a moment is a 503 with `Retry-After: 5`. Every answer is
+`{ok, reason, message?, ...}`; a malformed body (no `command_id`, a name list that is not a list, `allow_requests` not a boolean) is a 422. People are shown only
+as `{username, crest_seed}`: the crest seed is a short hash of the lower case username, so the same name always draws the same crest. No answer has an account
+id, an email, a team name or a private setting. Friends features need the same 13+ answer as chat (`age_check`): under 13 answers `under_13`, nothing on file
+`age_needed`; finding, sending, accepting, linking and inviting also need a username (`needs_username`, the field `/usernames/me` already uses; the server has no
+older reason for it). The friend link PAGE is `/friends/add/<token>`; its API is `/friends/link/<token>`.
+
+| Route | Answer |
+|---|---|
+| `GET /friends?page=1&page_size=25` (max 50) | ONE read for the page: `requests_in` and `requests_out` (`[{username, crest_seed, sub}]`), `league_invites` (`[{username, crest_seed, league: {name, code, seats_total, seats_filled, seats_open}, sub}]`, `sub` is `Thursday Lights, 6 of 10 seats`), `friends: {items: [{username, crest_seed, sub, leagues_together, rank}], total, page, page_size, has_more, max}`, `link: {token, path}` (made on first read), `allow_requests`, `badge` (requests in plus invites), `limits: {max_friends: 200, max_requests: 20}`. Friends are ordered by leagues together, then newest |
+| `GET /friends/count` | the light read for the icon: `{count, requests, league_invites}`; the same rows as the page, so they always agree. Under 13 or no age on file: zeros |
+| `GET /friends/find?username=` | `person: {username, crest_seed, state}`, `state` one of `none`, `friends`, `requested`, `requested_you`, `you`. EXACT name only (case and a leading `@` ignored); no partial search, no list. Unknown, blocked either way, requests turned off, hidden by review and a malformed name are ONE answer: `user_not_found` ("We could not find that username."). 20 a minute, 300 a day (`rate_limited`) |
+| `POST /friends/requests` `{username, command_id}` | `state: "requested"` (and `duplicate: true` for a repeat, also for a request they declined: the sender is never told), or `state: "friends"` when they had asked you too. Reasons: `user_not_found`, `cannot_add_self`, `already_friends`, `too_many_requests` (20 waiting), `friends_full` / `friends_full_them` (200), `rate_limited` (10 a minute, 40 a day). A declined request can be sent again only after 30 days |
+| `POST /friends/requests/accept` `{username}` | `state: "friends"`, or `request_not_found`, `friends_full`, `friends_full_them` |
+| `POST /friends/requests/decline` `{username}` | `{ok}`; silent: it vanishes for the receiver and still reads as waiting for the sender for 30 days |
+| `POST /friends/requests/cancel` `{username}` | `{ok}` or `request_not_found` |
+| `POST /friends/remove` `{username}` | `{ok}` or `not_friends`; also drops invites between the two |
+| `POST /friends/block` `{username}` | `{ok, blocked: true}`, the same for a name nobody holds; `cannot_block_self`. Writes the ONE block table (`sim_chat_blocks`) and ends the friendship, requests and league invites both ways, silently. A block made in chat does the same. Unblock with the chat route |
+| `POST /friends/settings` `{allow_requests: bool}` | `{allow_requests}`. Off: strangers and people who blocked you get `user_not_found`; existing friends and requests are untouched; the link stops working |
+| `GET /friends/link/<token>` | who the link belongs to: `person: {username, crest_seed, state}`; changes nothing. A reset, made up, blocked or switched off link is ONE answer: `link_not_found` |
+| `POST /friends/link/<token>/add` `{command_id}` | friends at once (the owner shared the link; open requests between the two go): `state: "friends"`. `already_friends`, `cannot_add_self`, `friends_full(_them)`, `link_not_found` |
+| `POST /friends/link/reset` | `link: {token, path}`; the old one stops working. The token is 32 random url-safe characters, never the account id |
+| `GET /friends/suggestions` | up to 10 `[{username, crest_seed, sub, leagues_together, rank?}]`: people you finished or are playing a league with (friends and ranked leagues, never a Gauntlet pool), not you, not blocked, not friends, nobody asked either way, nobody you hid, only people who allow requests. Most leagues together first |
+| `POST /friends/suggestions/hide` `{username}` | `{ok}` (a name nobody holds answers the same) |
+| `POST /friends/age` `{birth_month, birth_year}` | the same one 13+ answer chat uses; an impossible date is a 422 |
+| `GET /friends/invite-sheet/<code>` | for one lobby you are in: `lobby: {name, code, seats_total, seats_filled, seats_open}`, `friends: [{username, crest_seed, state, sub}]` with `state` `can_invite`, `invited` (anybody's invite stands) or `in` (`sub` is `Already in this league`, listed last), and `suggestions` as above. `lobby_not_found` (also for a stranger), `league_started` |
+| `POST /friends/invites` `{code, usernames: [..1 to 20], command_id}` | `results: [{username, result}]` with `result` one of `invited`, `already_in`, `already_invited`, `league_full`, `not_allowed` (not a friend, blocked, or nobody by that name: one answer), plus `invited` (a count) and `lobby`. A repeated `command_id` answers as the first time. Top level `lobby_not_found`, `league_started`, `rate_limited` (10 a minute, 100 a day) |
+| `POST /friends/invites/decline` `{code}` | `{ok}`; the inviter is not told |
+
+League invites: any member of a lobby that has not started can invite their friends. The invited person joins through the normal `POST /lobbies/{code}/join` (a seat,
+the start, everything that route checks); an invite only gives them the lobby `code` and never skips a rule. An invite ends when the league starts, fills or is closed,
+when the inviter leaves and when the friend joins: every read checks the lobby (two reads for all invites) and deletes the ones that ended.
+
+Reads are constant: the page is 13 to 20 reads of the league store whatever the number of friends, requests and leagues (the age answer, settings, requests, invites,
+blocks, friendships, one username read per 100 people, the shared leagues in three reads, ranks in at most four); the count is 3 reads when nothing waits and at most 8 when
+something does. Sub lines use only data both people already see: the leagues they are in
+together (`In 2 leagues with you`, a request names the league: `In Sunday Crew`) or the rank of a public profile (`Gold II`).
+
+Alerts: NOT wired. The alerts feed (`/v1/leagues/{id}/alerts`) is per real league and built from roster news; it has no entry point for a person-to-person item. Requests and
+invites reach people through `badge` and `/friends/count` (the icon) and the page instead.
+
+Storage (`docs/supabase_friends.sql`): `sim_friend_prefs`, `sim_friendships` (one row per pair, smaller id first), `sim_friend_requests`, `sim_friend_invites`, `sim_friend_hides`.
+Blocks are `sim_chat_blocks` and rate limits are `sim_username_limits` rows (scopes `friend_find`, `friend_send`, `friend_invite` and their day windows). The 200 friends and 20
+requests limits hold under two requests at once: the API inserts, reads the person's rows in id order and takes its row back out when it is not among the first N, and the SQL
+adds a locked trigger as a second guard. Account deletion: every key to the account is `on delete cascade`, so no row naming the person is left;
+`friends.on_account_deleted` writes the same out for tests. A username hidden by review (or reported by the viewer) never appears here: people with such names are left out of
+every list and are not found.
