@@ -206,7 +206,8 @@ export function SimLeagueScreens({ id, screen, onTab, fallback, aside, page = fa
   if (phase === 'loading' || !game || !ctx) return frame(<SkeletonCard />);
   // The season in review is the one screen that opens when the season is over; every other screen needs a season in play.
   const over = game.status === 'complete' && caps.can_review;
-  if (screen === 'season' ? !over : !playing) return <>{fallback}</>;
+  // A finished real league keeps its League page: the final standings, never a dead end.
+  if (screen === 'season' ? !over : screen === 'league' && game.status === 'complete' && caps.real ? false : !playing) return <>{fallback}</>;
   if (screen === 'trades' && caps.real) return <>{fallback}</>; // a real league trades with people only: the people-only page
 
   return frame(

@@ -167,7 +167,8 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, s
   if (phase === "loading" || !game || !ctx) return frame(<SkeletonCard lines={6} />);
   // The season in review is the one screen that opens when the season is over; every other screen needs a season in play.
   const over = game.status === "complete" && caps.can_review;
-  if (screen === "season" ? !over : !playing) return <>{fallback}</>;
+  // A finished real league keeps its League page: the final standings, never a dead end.
+  if (screen === "season" ? !over : screen === "league" && game.status === "complete" && caps.real ? false : !playing) return <>{fallback}</>;
 
   const onTab = (tab: SimTab) => router.push(leagueTabPath(id, tab));
   // Trading with one player or team in mind: the trades screen opens with the partner (and the player) already chosen, as in the solo game.
