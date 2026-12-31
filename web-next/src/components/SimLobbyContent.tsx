@@ -1,7 +1,7 @@
 "use client";
 
 import { inviteShareNote, shareInvite } from "@/lib/shareInvite";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLatestGate } from "@/lib/useLatestGate";
 
 import { Button, ButtonLink } from "@/components/Button";
@@ -9,12 +9,13 @@ import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { Input } from "@/components/Input";
 import { LeagueCrest } from "@/components/LeagueCrest";
-import { SectionHeading } from "@/components/SectionHeading";
 import { InviteFriendsSheet } from "@/components/friends/InviteFriendsSheet";
 import { useFriendsCount } from "@/components/friends/useFriends";
 import { FriendOpenSeats } from "@/components/SimFriendSeats";
 import { DraftChoiceField, useDraftOptions } from "@/components/SimDraftChoice";
 import { LobbyDraftCard } from "@/components/SimDraftCard";
+import { SimSectionTitle } from "@/components/SimGameParts";
+import { InfoCard, SeatBar } from "@/components/SimSetupParts";
 import { FriendDraftList } from "@/components/SimFriendDraftList";
 import { FriendDrafting } from "@/components/SimFriendLeagueParts";
 import { FriendChanges, FriendSettingsBlock, FriendSettingsEditor, FriendSettingsSummary } from "@/components/SimFriendSettings";
@@ -25,7 +26,7 @@ import { Tag } from "@/components/ui/Tag";
 import { useRequireUsername } from "@/context/UsernameGateContext";
 import { api } from "@/lib/api";
 import { simErrorText } from "@/lib/simErrorText";
-import { DRAFT_CHOICE_DEFAULT, draftChoiceBody, draftChoiceEffective, draftChoiceProblem, draftPlanLine, draftRoomPath, draftStartPrompt, type DraftChoice } from "@/lib/simLeagueDraft";
+import { DRAFT_CHOICE_DEFAULT, draftChoiceBody, draftChoiceEffective, draftChoiceProblem, draftChoiceSummary, draftPlanLine, draftRoomPath, draftStartPrompt, draftSupportsManual, type DraftChoice } from "@/lib/simLeagueDraft";
 import { INVITE_BUTTON } from "@/lib/simFriends";
 import {
   FRIEND_CREATE_NOTE,
@@ -51,7 +52,7 @@ import {
   type FriendRefusal,
   type FriendValue,
 } from "@/lib/simFriendLeague";
-import { ruleLines, seatJoinBody, visitorSeatStage } from "@/lib/simFriendRules";
+import { seatJoinBody, visitorSeatStage } from "@/lib/simFriendRules";
 import {
   LOBBY_OPEN_LABEL,
   LOBBY_START_LABEL,
@@ -69,6 +70,7 @@ import {
   lobbyGoneCopy,
   lobbyReasonMessage,
   lobbySeatsFilled,
+  lobbySeatsLegend,
   lobbySeatsLine,
   lobbyShareMessage,
   lobbyStatusChip,
@@ -94,6 +96,16 @@ const muted = { color: "var(--color-text-secondary)" } as const;
 
 function failureText(error: unknown): string {
   return simErrorText(error, "Could not reach Fantasy Sim. Try again.");
+}
+
+/** The end of the page: the destructive choice under its own title, same section style as the rest. */
+function LobbyEnd({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2" data-testid="lobby-end">
+      <SimSectionTitle glyph="alert" tone="danger" note={note}>{title}</SimSectionTitle>
+      {children}
+    </section>
+  );
 }
 
 function LobbyRow({ lobby, onOpen }: { lobby: SimLobby; onOpen: () => void }) {
@@ -259,38 +271,38 @@ export function SimLobbyCreate() {
   return (
     <main className="page-shell flex flex-col gap-4">
       <h1 className="text-xl font-extrabold">New sim league</h1>
-      <div className="flex flex-col gap-2">
-        <SectionHeading>Who can join</SectionHeading>
+      <InfoCard glyph="people" title="Who can join" summary={LOBBY_WHO.find((w) => w.key === visibility)?.label} index={0} count={friend ? 5 : 3} testId="lobby-card-who">
         <SegmentedControl ariaLabel="Who can join" options={LOBBY_WHO} active={visibility} onChange={setVisibility} />
         <p className="text-sm" style={muted}>{lobbyWhoNote(visibility)}</p>
-      </div>
-      <div className="flex flex-col gap-2">
-        <SectionHeading>Week length</SectionHeading>
+      </InfoCard>
+      <InfoCard glyph="league" title="Your league" summary={`${name.trim() || "No name yet"}, ${teamName.trim() || "your team"}, ${seatCount} teams`} index={1} count={friend ? 5 : 3} testId="lobby-card-league">
+        <label className="flex flex-col gap-2 text-sm font-semibold">
+          League name
+          <Input value={name} maxLength={options.name_max} placeholder="Sunday Scaries" onChange={(e) => setName(e.target.value)} />
+          <span className="self-end text-label" style={muted}>{name.length}/{options.name_max}</span>
+        </label>
+        <label className="flex flex-col gap-2 text-sm font-semibold">
+          Your team name
+          <Input value={teamName} maxLength={options.team_name_max} placeholder="Your Team" onChange={(e) => setTeamName(e.target.value)} />
+        </label>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-semibold">Teams</span>
+          <SegmentedControl ariaLabel="Teams" options={options.team_counts.map((n) => ({ key: String(n), label: String(n) }))} active={String(seatCount)} onChange={(key) => setTeams(Number(key))} />
+        </div>
+      </InfoCard>
+      <InfoCard glyph="clock" title="Pace" summary={`${weekHours}-hour weeks`} index={2} count={friend ? 5 : 3} testId="lobby-card-pace">
         <SegmentedControl ariaLabel="Week length" options={weekOptions.map((w) => ({ key: w.key, label: w.label }))} active={String(weekHours)} onChange={(key) => setHours(Number(key))} />
         {week ? <p className="text-sm" style={muted}>{friend ? FRIEND_WEEK_NOTE(week.hours) : lobbyWeekNote(week.hours, week.days)}</p> : null}
-      </div>
-      <Surface>
-        <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-2 text-sm font-semibold">
-            League name
-            <Input value={name} maxLength={options.name_max} placeholder="Sunday Scaries" onChange={(e) => setName(e.target.value)} />
-            <span className="self-end text-caption" style={muted}>{name.length}/{options.name_max}</span>
-          </label>
-          <label className="flex flex-col gap-2 text-sm font-semibold">
-            Your team name
-            <Input value={teamName} maxLength={options.team_name_max} placeholder="Your Team" onChange={(e) => setTeamName(e.target.value)} />
-          </label>
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-semibold">Teams</span>
-            <SegmentedControl ariaLabel="Teams" options={options.team_counts.map((n) => ({ key: String(n), label: String(n) }))} active={String(seatCount)} onChange={(key) => setTeams(Number(key))} />
-          </div>
-        </div>
-      </Surface>
+      </InfoCard>
       {friend ? (
         <>
+          {draftOptions ? (
+            <InfoCard glyph="draft" title="Draft" summary={draftChoiceSummary(draftChoiceEffective(draftOptions, draftChoice), draftSupportsManual(draftOptions))} index={3} count={5} testId="lobby-card-draft">
+              <DraftChoiceField bare options={draftOptions} choice={draftChoice} error={refusal.byField.draft} onChange={(next) => { setDraftChoice(next); setRefusal((r) => ({ ...r, byField: { ...r.byField, draft: "" } })); }} />
+            </InfoCard>
+          ) : null}
           <FriendSettingsBlock options={friend} values={settingValues} teams={seatCount} hours={weekHours} errors={refusal.byField} general={refusal.general}
             onChange={(key, value) => { setSettings({ ...settingValues, [key]: value }); setRefusal((r) => ({ ...r, byField: { ...r.byField, [key]: "" } })); }} />
-          {draftOptions ? <DraftChoiceField options={draftOptions} choice={draftChoice} error={refusal.byField.draft} onChange={(next) => { setDraftChoice(next); setRefusal((r) => ({ ...r, byField: { ...r.byField, draft: "" } })); }} /> : null}
           <p className="text-sm" style={muted}>{FRIEND_CREATE_NOTE}</p>
         </>
       ) : null}
@@ -528,35 +540,37 @@ export function SimLobbyDetail({ code }: { code: string }) {
       {drafting ? <FriendDrafting room={lobby.rules?.draft?.type === "live" && lobby.league_id ? { href: draftRoomPath(lobby.league_id), when: draftPlanLine(lobby.rules.draft) } : undefined} /> : null}
       {visiting ? (seatsNode ?? joinNode) : null}
       {visiting ? errorNode : null}
-      {drafting || visiting ? null : <Surface variant="primary">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <span className="text-label font-semibold" style={muted}>Invite code</span>
-          <span className="text-4xl font-extrabold tabular-nums" style={{ letterSpacing: "0.18em" }} data-testid="lobby-code">{lobby.code}</span>
-          <span className="text-sm select-all" style={muted}>{lobbyJoinLink(lobby.code)}</span>
-          <div className="flex w-full gap-2">
-            {inviteFriends ? (
-              <Button className="flex-1" variant={startInSeats && mainIsStart ? "secondary" : "primary"} onClick={() => setInviteOpen(true)}>{INVITE_BUTTON}</Button>
-            ) : (
-              <Button className="flex-1" variant={startInSeats && mainIsStart ? "secondary" : "primary"} onClick={share}>Share link</Button>
-            )}
-            <Button variant="ghost" onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
+      {drafting || visiting ? null : (
+        <InfoCard glyph="link" title="Invite" summary={lobbyWhoNote(lobby.visibility)} testId="lobby-invite-card">
+          <div className="flex flex-col items-center gap-2 text-center">
+            <span className="text-label font-semibold" style={muted}>Invite code</span>
+            <span className="text-4xl font-extrabold tabular-nums" style={{ letterSpacing: "0.18em" }} data-testid="lobby-code">{lobby.code}</span>
+            <span className="text-sm select-all break-all" style={muted}>{lobbyJoinLink(lobby.code)}</span>
+            <div className="flex w-full gap-2">
+              {inviteFriends ? (
+                <Button className="flex-1" variant={startInSeats && mainIsStart ? "secondary" : "primary"} onClick={() => setInviteOpen(true)}>{INVITE_BUTTON}</Button>
+              ) : (
+                <Button className="flex-1" variant={startInSeats && mainIsStart ? "secondary" : "primary"} onClick={share}>Share link</Button>
+              )}
+              <Button variant="ghost" onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
+            </div>
           </div>
+        </InfoCard>
+      )}
+      <InfoCard glyph="people" title="Seats" summary={`${lobbySeatsFilled(lobby)} seats filled`} testId="lobby-seats-card">
+        <div className="flex flex-col gap-2">
+          <SeatBar people={lobby.seats_filled} total={lobby.teams} />
+          <p className="text-label" style={muted} data-testid="lobby-seats-legend">{lobbySeatsLegend(lobby)}</p>
         </div>
-      </Surface>}
-      <Surface>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-bold">Seats filled</h2>
-          <span className="text-base font-bold tabular-nums">{lobbySeatsFilled(lobby)}</span>
-        </div>
-        {friendLobby ? (drafting ? null : <p className="mt-1 text-sm" style={muted} data-testid="lobby-status-note">{lobby.is_member ? friendStatusNote(lobby) : friendLobbyWeekNote(lobby)}</p>) : (
-          <>
-            <p className="mt-1 text-sm" style={muted}>{lobbyWeekNote(lobby.week_hours, lobby.season_days)}</p>
-            {lobby.is_member ? <p className="mt-1 text-sm" style={muted} data-testid="lobby-status-note">{lobbyStatusNote(lobby)}</p> : null}
-          </>
+        {friendLobby ? (drafting ? null : <p className="text-sm" style={muted} data-testid="lobby-status-note">{lobby.is_member ? friendStatusNote(lobby) : friendLobbyWeekNote(lobby)}</p>) : (
+          <div className="flex flex-col gap-1">
+            <p className="text-sm" style={muted}>{lobbyWeekNote(lobby.week_hours, lobby.season_days)}</p>
+            {lobby.is_member ? <p className="text-sm" style={muted} data-testid="lobby-status-note">{lobbyStatusNote(lobby)}</p> : null}
+          </div>
         )}
         {startInSeats ? startNode : null}
-      </Surface>
-      <SectionHeading>Who is in</SectionHeading>
+      </InfoCard>
+      <SimSectionTitle glyph="people">Who is in</SimSectionTitle>
       <Surface padding="none">
         {shown.map((m, index) => (
           <ListRow
@@ -588,11 +602,11 @@ export function SimLobbyDetail({ code }: { code: string }) {
               onSaved={(next) => { if (next) setLobby(next); else void reloadLobby(); setEditing("closed"); }}
               onStale={(message) => { setEditing("closed"); setEditError(message); void reloadLobby(); }} />
           ) : (
-            <FriendSettingsSummary view={lobby.settings} rules={ruleLines(lobby.rules, lobby.members).filter((r) => r.key !== "draft" && r.key !== "draft_order")}
+            <FriendSettingsSummary view={lobby.settings} rules={lobby.rules} members={lobby.members} skip={["draft", "draft_order"]}
               action={lobby.is_host && stage === "before" && lobby.settings.editable ? <Button size="sm" variant="secondary" loading={editing === "loading"} onClick={() => void startEdit()}>{FRIEND_SETTINGS_EDIT}</Button> : undefined} />
           )}
           {editError ? <p role="alert" className="text-sm" style={muted}>{editError}</p> : null}
-          {stage === "before" ? <LobbyDraftCard lobby={lobby} orderText={ruleLines(lobby.rules, lobby.members).find((r) => r.key === "draft_order")?.text} onSaved={(next) => { if (next) setLobby(next); else void reloadLobby(); }} /> : null}
+          {stage === "before" ? <LobbyDraftCard lobby={lobby} onSaved={(next) => { if (next) setLobby(next); else void reloadLobby(); }} /> : null}
           {lobby.is_member && stage === "before" ? <FriendDraftList code={lobby.code} scoring={friendPoolScoring(lobby)} locked={false} live={lobby.rules?.draft?.type === "live"} /> : null}
           {lobby.is_member ? <FriendChanges changes={lobby.changes} /> : null}
         </>
@@ -602,20 +616,22 @@ export function SimLobbyDetail({ code }: { code: string }) {
       ) : lobby.started ? (
         <>
           <Button fullWidth loading={busy} onClick={() => lobby.game_id ? router.push(`/gm-game?game=${encodeURIComponent(lobby.game_id)}`) : openDraft(() => api.enterSimLobby(lobby.code))}>{LOBBY_OPEN_LABEL}</Button>
-          {lobby.is_host ? deleteControl : null}
+          {lobby.is_host ? <LobbyEnd title="Delete league" note="This removes it for everyone.">{deleteControl}</LobbyEnd> : null}
         </>
       ) : lobby.is_host ? (
         <>
           {friendLobby ? null : <Surface>{startNode}</Surface>}
-          {deleteControl}
+          <LobbyEnd title="Delete league" note="This removes it for everyone.">{deleteControl}</LobbyEnd>
         </>
       ) : (
-        <ConfirmInPlace variant="button" label="Leave league" mode="ask" prompt="Leave this league? Your team is removed and your seat opens up." confirmLabel="Leave" keepLabel="Stay" errorText="Could not leave the league."
-          onConfirm={async () => {
-            const res = await api.leaveSimLobby(lobby.code);
-            if (!res.ok) return false;
-            router.replace("/sim-lobby");
-          }} />
+        <LobbyEnd title="Leave league" note="Your team is removed and your seat opens up.">
+          <ConfirmInPlace variant="button" label="Leave league" mode="ask" prompt="Leave this league? Your team is removed and your seat opens up." confirmLabel="Leave" keepLabel="Stay" errorText="Could not leave the league."
+            onConfirm={async () => {
+              const res = await api.leaveSimLobby(lobby.code);
+              if (!res.ok) return false;
+              router.replace("/sim-lobby");
+            }} />
+        </LobbyEnd>
       )}
     </main>
   );

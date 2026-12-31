@@ -18,6 +18,7 @@ export function ExpandRow({
   tone,
   value,
   valueTone,
+  valueWrap = false,
   leading,
   title,
   caption,
@@ -37,6 +38,8 @@ export function ExpandRow({
   /** The ONE value chip before the chevron. */
   value?: ReactNode;
   valueTone?: CompactTone;
+  /** The value is words ("Worst record first"): it wraps instead of staying on one line. */
+  valueWrap?: boolean;
   leading?: ReactNode;
   /** The one short line (at most about six words). */
   title: ReactNode;
@@ -85,11 +88,11 @@ export function ExpandRow({
               setOpen((v) => !v);
             }} aria-expanded={open} aria-controls={bodyId} aria-label={`${label}. ${open ? "Hide" : "Show"} details`} className="flex min-w-0 flex-1 items-center gap-2 text-left" style={{ minHeight: EXPAND_ROW_MIN_HEIGHT, color: "inherit" }} data-testid={testId ? `${testId}-toggle` : undefined}>
             {line}
-            {value != null && value !== "" ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}
+            {value != null && value !== "" ? <ValueChip tone={valueTone} wrap={valueWrap}>{value}</ValueChip> : null}
             <ExpandChevron open={open} />
           </button>
         ) : (
-          <span className="flex min-w-0 flex-1 items-center gap-2">{line}{value != null && value !== "" ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-2">{line}{value != null && value !== "" ? <ValueChip tone={valueTone} wrap={valueWrap}>{value}</ValueChip> : null}</span>
         )}
         {action ? <span className="shrink-0">{action}</span> : null}
       </div>

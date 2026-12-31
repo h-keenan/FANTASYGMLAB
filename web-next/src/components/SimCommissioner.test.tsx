@@ -392,7 +392,7 @@ describe("the lobby's rules, before the start", () => {
     apiMock.getSimLobbyOptions.mockResolvedValue(FRIEND_LOBBY_OPTIONS);
     apiMock.editSimLobbySettings.mockResolvedValue({ ok: true, reason: "", changed: [], lobby: LOBBY_RULES_AS_HOST });
     render(<SimLobbyDetail code="K7QX2M" />);
-    expect(await screen.findByTestId("friend-rules")).toHaveTextContent("Playoff teams: 6 teams");
+    expect(await screen.findByTestId("friend-rules")).toHaveTextContent("Playoffs6 teams");
     fireEvent.click(await screen.findByRole("button", { name: "Edit settings" }));
     fireEvent.click(within(await screen.findByRole("tablist", { name: "Playoff teams" })).getByRole("tab", { name: "8" }));
     expect(screen.queryByRole("tablist", { name: "Draft order" })).toBeNull();
@@ -421,9 +421,11 @@ describe("the lobby's rules, before the start", () => {
     apiMock.getSimLobby.mockResolvedValue(lobbyAnswer(LOBBY_RULES_AS_MEMBER));
     render(<SimLobbyDetail code="K7QX2M" />);
     const rules = await screen.findByTestId("friend-rules");
-    expect(rules).toHaveTextContent("Playoff teams: 6 teams");
-    expect(rules).not.toHaveTextContent("Draft order");  // the draft card holds it
-    expect(screen.getByTestId("draft-card-order")).toHaveTextContent("Order: Set by the commissioner: Blitz Bros, Sunday Crew, Hail Mary FC");
+    expect(rules).toHaveTextContent("Playoffs6 teams");
+    expect(rules).not.toHaveTextContent("Order");  // the draft card holds it
+    expect(screen.getByTestId("rule-row-order")).toHaveTextContent("OrderBlitz Bros, Sunday Crew, Hail Mary FC");
+    fireEvent.click(screen.getByTestId("rule-row-order-toggle"));
+    expect(screen.getByTestId("rule-detail-order")).toHaveTextContent("Set by the commissioner: Blitz Bros, Sunday Crew, Hail Mary FC");  // the full sentence is behind the row
     expect(within(screen.getByTestId("draft-card")).queryByRole("button", { name: "Change" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit settings" })).toBeNull();
   });

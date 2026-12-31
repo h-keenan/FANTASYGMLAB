@@ -31,14 +31,14 @@ export function IconTile({ icon, tone = "accent", size = 34, children }: { icon?
   );
 }
 
-/** The one value chip on the right of a row ("TE -13.7", "42%", "3/9"): the number that matters, in a soft pill. */
-export function ValueChip({ children, tone }: { children: ReactNode; tone?: CompactTone }) {
+/** The one value chip on the right of a row ("TE -13.7", "42%", "3/9"): the number that matters, in a soft pill. `wrap` is for words (a rule's value): the chip shares the line, right-aligned, and the text wraps instead of being cut off. */
+export function ValueChip({ children, tone, wrap = false }: { children: ReactNode; tone?: CompactTone; wrap?: boolean }) {
   const color = tone ? EXPAND_TONE_COLOR[tone] : "var(--color-text-primary)";
   return (
     <span
       data-testid="expand-value"
-      className="shrink-0 whitespace-nowrap text-sm font-extrabold tabular-nums"
-      style={{ color, padding: "4px 10px", borderRadius: "var(--radius-pill, 999px)", background: "color-mix(in srgb, var(--color-text-primary) 7%, transparent)" }}
+      className={`${wrap ? "min-w-0 max-w-[55%] break-words text-right" : "shrink-0 whitespace-nowrap"} text-sm font-extrabold tabular-nums`}
+      style={{ color, padding: "4px 10px", borderRadius: wrap ? "var(--radius-control)" : "var(--radius-pill, 999px)", background: "color-mix(in srgb, var(--color-text-primary) 7%, transparent)" }}
     >
       {children}
     </span>

@@ -118,7 +118,8 @@ describe("lobby detail", () => {
     render(<SimLobbyDetail code="K7QX2M" />);
     expect(await screen.findByTestId("lobby-code")).toHaveTextContent("K7QX2M");
     expect(screen.getByText("https://fantasydesk.app/join/K7QX2M")).toBeInTheDocument();
-    expect(screen.getByText("1 of 12")).toBeInTheDocument();
+    expect(screen.getByText("1 of 12 seats filled")).toBeInTheDocument();
+    expect(screen.getByTestId("lobby-seats-legend")).toHaveTextContent("1 person, 11 AI");
     expect(screen.getByText("You, commissioner")).toBeInTheDocument();
     expect(screen.getByText("11 open seats")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Share link" })).toBeInTheDocument();

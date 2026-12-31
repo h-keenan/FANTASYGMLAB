@@ -1,12 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import { MotionIn } from "@/components/Motion";
 import { SimMoreNote } from "@/components/SimMoreNote";
 import { SimGlyph } from "@/components/SimGlyph";
 import { Toggle } from "@/components/Toggle";
-import { SIM_DIFFICULTY_COPY, type SimDifficulty } from "@/lib/simGame";
+import { SIM_DIFFICULTY_COPY, type SimDifficulty, type SimGlyphName } from "@/lib/simGame";
 import { SIM_DIFFICULTY_CARDS, SIM_SETUP_CARDS, SIM_SETUP_STEPS, simSetupStepLabel, type SimSetupCardId } from "@/lib/simSetupView";
 
 /**
@@ -18,35 +18,93 @@ import { SIM_DIFFICULTY_CARDS, SIM_SETUP_CARDS, SIM_SETUP_STEPS, simSetupStepLab
 
 const HELP_STYLE = { color: "var(--color-text-secondary)" } as const;
 
-/** A glass section: icon chip, title, a one-line summary that follows the options, then the controls. */
-export function SetupCard({ id, summary, index = 0, count = 1, children }: { id: SimSetupCardId; summary: string; index?: number; count?: number; children: ReactNode }) {
-  const card = SIM_SETUP_CARDS[id];
+/** The tinted glyph chip that leads every card and row title (decorative: the text beside it always says the same). */
+export function GlyphChip({ glyph, size = 36 }: { glyph: SimGlyphName; size?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex shrink-0 items-center justify-center"
+      data-testid="glyph-chip"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: "var(--radius-control)",
+        color: "var(--color-accent)",
+        background: "color-mix(in srgb, var(--color-accent) 14%, transparent)",
+        border: "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
+      }}
+    >
+      <SimGlyph name={glyph} size={Math.round(size / 2)} />
+    </span>
+  );
+}
+
+/** A glass section: glyph chip, bold title, a one-line accent summary that follows the choices, an optional action, then the content. */
+export function InfoCard({
+  glyph,
+  title,
+  summary,
+  testId,
+  summaryTestId,
+  headingId,
+  index = 0,
+  count = 1,
+  action,
+  children,
+}: {
+  glyph: SimGlyphName;
+  title: string;
+  summary?: string;
+  testId?: string;
+  summaryTestId?: string;
+  headingId?: string;
+  index?: number;
+  count?: number;
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
+  const autoId = useId();
+  const labelId = headingId ?? autoId;
   return (
     <MotionIn index={index} count={count}>
-      <section className="glass-surface flex flex-col gap-4 p-4 min-w-0" aria-labelledby={`sim-setup-${id}`} data-testid={`sim-setup-card-${id}`}>
+      <section className="glass-surface flex flex-col gap-4 p-4 min-w-0" aria-labelledby={labelId} data-testid={testId}>
         <header className="flex items-center gap-3 min-w-0">
-          <span
-            aria-hidden="true"
-            className="inline-flex shrink-0 items-center justify-center"
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: "var(--radius-control)",
-              color: "var(--color-accent)",
-              background: "color-mix(in srgb, var(--color-accent) 14%, transparent)",
-              border: "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
-            }}
-          >
-            <SimGlyph name={card.glyph} size={18} />
-          </span>
-          <div className="min-w-0 flex flex-col">
-            <h3 id={`sim-setup-${id}`} className="text-base font-extrabold leading-tight">{card.title}</h3>
-            <p className="text-label leading-snug truncate" style={{ color: "var(--color-accent)" }} data-testid={`sim-setup-summary-${id}`}>{summary}</p>
+          <GlyphChip glyph={glyph} />
+          <div className="min-w-0 flex flex-1 flex-col">
+            <h3 id={labelId} className="text-base font-extrabold leading-tight">{title}</h3>
+            {summary ? <p className="text-label leading-snug break-words" style={{ color: "var(--color-accent)" }} data-testid={summaryTestId}>{summary}</p> : null}
           </div>
+          {action ? <div className="shrink-0">{action}</div> : null}
         </header>
         {children}
       </section>
     </MotionIn>
+  );
+}
+
+/** A solo-setup card: the same InfoCard, its glyph, title and test ids from SIM_SETUP_CARDS. */
+export function SetupCard({ id, summary, index = 0, count = 1, children }: { id: SimSetupCardId; summary: string; index?: number; count?: number; children: ReactNode }) {
+  const card = SIM_SETUP_CARDS[id];
+  return (
+    <InfoCard glyph={card.glyph} title={card.title} summary={summary} index={index} count={count} headingId={`sim-setup-${id}`} testId={`sim-setup-card-${id}`} summaryTestId={`sim-setup-summary-${id}`}>
+      {children}
+    </InfoCard>
+  );
+}
+
+/** Seats as a bar: one segment a seat, people lit, AI dim. Decorative; the count and the legend are text beside it. */
+export function SeatBar({ people, total }: { people: number; total: number }) {
+  return (
+    <div className="flex gap-1" aria-hidden="true" data-testid="seat-bar">
+      {Array.from({ length: Math.max(total, 0) }, (_, i) => (
+        <span
+          key={i}
+          data-filled={i < people ? "true" : "false"}
+          className="flex-1"
+          style={{ height: 8, borderRadius: "var(--radius-pill)", background: i < people ? "var(--color-accent)" : "color-mix(in srgb, var(--color-text-primary) 14%, transparent)" }}
+        />
+      ))}
+    </div>
   );
 }
 
