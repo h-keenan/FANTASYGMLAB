@@ -612,7 +612,7 @@ function DayView({ id, day, friend, trades, chat, onChat, reload, onLineup, onPl
       </View>
       <TwistLine twist={day.league.twist} tagged />
       <FriendPausedBanner league={day.league} friend={friend} />
-      <SimLeagueScreens id={id} screen="home" onTab={(tab) => (tab === 'team' ? onLineup() : tab === 'players' ? onPlayers() : tab === 'trades' ? onTrades() : undefined)} fallback={legacyCards} aside={leagueExtras} />
+      {pool ? legacyCards : <SimLeagueScreens id={id} screen="home" onTab={(tab) => (tab === 'team' ? onLineup() : tab === 'players' ? onPlayers() : tab === 'trades' ? onTrades() : undefined)} fallback={legacyCards} aside={leagueExtras} />}
       <SimChatEntry leagueId={id} chat={chat} onOpen={onChat} />
       {friend ? <FriendTradesRow friend={friend} trades={trades} onTrades={onTrades} /> : null}
       {pool ? <Button label={GAUNTLET_TITLE} variant="secondary" onPress={onOpenGauntlet} /> : null}

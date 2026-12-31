@@ -517,7 +517,7 @@ function DayView({ id, day, friend, trades, chat, reload }: { id: string; day: L
         main={
           <>
             <FriendPausedBanner league={day.league} friend={friend} />
-            <SimLeagueScreens id={id} screen="home" fallback={legacyCards} aside={leagueExtras} />
+            {pool ? legacyCards : <SimLeagueScreens id={id} screen="home" fallback={legacyCards} aside={leagueExtras} />}
           </>
         }
         side={

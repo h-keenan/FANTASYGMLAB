@@ -155,3 +155,9 @@ def test_auto_set_is_the_leagues_own_lineup_command(bidding):
     env.clock[0] = parse_time(env.store.get(lid)["next_due_at"])
     assert env.client.post(f"/v1/sim/leagues/{lid}/game/lineup/auto", headers=hdr("ann")).json()["reason"] == "week_locked"
     assert get(env, lid, "ann", "")["capabilities"]["can_auto_manage"] is False
+
+
+def test_real_nfl_leagues_and_gauntlet_pools_keep_their_own_pages():
+    assert gview.is_supported({"real_season": None, "variant": "private"}) and gview.is_supported({"variant": None})
+    assert not gview.is_supported({"real_season": 2026, "variant": "private"})
+    assert not gview.is_supported({"real_season": None, "variant": "gauntlet"})

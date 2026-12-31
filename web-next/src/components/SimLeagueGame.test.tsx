@@ -1,0 +1,67 @@
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { SOLO_CAPS } from "@/lib/simSource";
+
+const apiMock = vi.hoisted(() => ({
+  getSimGame: vi.fn(),
+  getSimGamePlayers: vi.fn(),
+  sendLeagueCommand: vi.fn(),
+}));
+vi.mock("@/lib/api", () => ({ api: apiMock }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/components/SimGameHome", () => ({ SimHomeTab: ({ ctx }: { ctx: { gameId: string } }) => <p data-testid="solo-home">{ctx.gameId}</p> }));
+vi.mock("@/components/simLazy", () => ({
+  SimPickSheet: () => null,
+  SimPlayerSheet: () => null,
+  SimPlayersTab: () => <p data-testid="solo-players" />,
+  SimTeamSheet: () => null,
+  SimTeamTab: ({ ctx }: { ctx: { caps: { can_advance: boolean } } }) => <p data-testid="solo-team">{String(ctx.caps.can_advance)}</p>,
+}));
+
+import { SimLeagueScreens } from "./SimLeagueGame";
+
+const GAME = { id: "L1", status: "in_season", week: 3, settings: { start_year: 2027 }, you: { team_id: "t1", name: "Ann FC" } };
+const LEAGUE_CAPS = { ...SOLO_CAPS, kind: "league", can_advance: false, can_undo: false, can_skip: false, can_auto_manage: false, next_game_at: new Date(Date.now() + 3_600_000).toISOString(), commands_close_at: null };
+
+beforeEach(() => {
+  apiMock.getSimGame.mockReset();
+  apiMock.getSimGamePlayers.mockResolvedValue({ queued_claims: [] });
+});
+
+describe("a shared league on the solo screens", () => {
+  it("draws the solo Home for the league's game id, with the next game where Advance would be", async () => {
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: LEAGUE_CAPS });
+    render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} />);
+    expect(await screen.findByTestId("solo-home")).toHaveTextContent("league:L1");
+    expect(apiMock.getSimGame).toHaveBeenCalledWith("league:L1");
+    expect(screen.getByTestId("league-clock")).toHaveTextContent("Next game:");
+    expect(screen.queryByText("classic")).toBeNull();
+  });
+
+  it("hands the Team screen the league's capabilities, so it never offers Advance", async () => {
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: LEAGUE_CAPS });
+    render(<SimLeagueScreens id="L1" screen="team" fallback={<p>classic</p>} />);
+    expect(await screen.findByTestId("solo-team")).toHaveTextContent("false");
+  });
+
+  it("keeps today's page for a league the solo screens cannot show", async () => {
+    apiMock.getSimGame.mockResolvedValue({ ok: true, reason: "not_available" });
+    render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} />);
+    expect(await screen.findByText("classic")).toBeInTheDocument();
+    expect(screen.queryByTestId("solo-home")).toBeNull();
+  });
+
+  it("says so, with Try again, when the league cannot be read", async () => {
+    apiMock.getSimGame.mockRejectedValue(new Error("offline"));
+    render(<SimLeagueScreens id="L1" screen="players" fallback={<p>classic</p>} />);
+    expect(await screen.findByText("Could not load your league. Try again.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("tells a person an AI GM is playing their seat and offers it back", async () => {
+    apiMock.getSimGame.mockResolvedValue({ ok: true, game: GAME, capabilities: { ...LEAGUE_CAPS, seat_mode: "autopilot" } });
+    render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} />);
+    expect(await screen.findByTestId("ai-seat")).toBeInTheDocument();
+  });
+});
