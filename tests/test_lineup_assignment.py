@@ -133,3 +133,11 @@ def test_a_big_roster_with_overlapping_flex_is_fast():
     for _ in range(50):
         lineup_assignment.assign_to_slots(items, specs)
     assert (time.perf_counter() - started) / 50 < 0.05
+
+
+def test_solve_lineup_uses_a_player_listed_twice_only_once():
+    from modules import trade_lineup_model as tlm
+
+    cands = [("a", "WR", 14.0), ("a", "WR", 13.0), ("b", "WR", 12.0), ("q", "QB", 20.0)]
+    total, starters, open_slots = tlm.solve_lineup(cands, {"QB": 1, "WR": 1, "FLEX": 1})
+    assert [s[0] for s in starters] == ["q", "a", "b"] and total == 46.0 and open_slots == {}

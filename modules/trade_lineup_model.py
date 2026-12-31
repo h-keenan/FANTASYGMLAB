@@ -557,7 +557,13 @@ def solve_lineup(
     Returns (points, starters as
     (id, position, points, slot), open slot counts)."""
 
-    order = [c for c in sorted(candidates, key=lambda c: (-c[2], c[0])) if c[2] > 0]
+    order: list[tuple[str, str, float]] = []
+    seen_ids: set[str] = set()
+    for cand in sorted(candidates, key=lambda c: (-c[2], c[0])):
+        # A player counts once (his best row), as the earlier fill did.
+        if cand[2] > 0 and cand[0] not in seen_ids:
+            seen_ids.add(cand[0])
+            order.append(cand)
     slot_order = (*SCORED_POSITIONS, *_FLEX_ORDER)
     # The one lineup fill (a true best assignment even when flex slots overlap).
     filled = fill_lineup(((pid, pos) for pid, pos, _ in order), slots, slot_order)
