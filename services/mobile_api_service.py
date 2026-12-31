@@ -1473,9 +1473,12 @@ _LEAGUE_ANSWERS_SECONDS = 15.0  # without Redis: how long a change made on anoth
 _LEAGUE_ANSWERS_MARKED_SECONDS = 300.0  # with Redis the marker says at once when something changed
 
 
-def _answers_by_league_for_token(token: str) -> dict[str, dict[str, Any]]:
+def _answers_by_league_for_token(
+    token: str, on_row: Callable[[dict[str, Any]], None] | None = None
+) -> dict[str, dict[str, Any]]:
     """Bearer token -> this person's answers, {league_key: {setting: value}}. {} for anyone without a login or any answers.
-    A failed read keeps what was last known rather than silently dropping someone's answers."""
+    A failed read keeps what was last known rather than silently dropping someone's answers. ``on_row`` gets the settings row
+    when it was read just now (not when the answers were remembered)."""
 
     login = _resolve_manual_login(token)
     if not login:
@@ -1492,6 +1495,8 @@ def _answers_by_league_for_token(token: str) -> dict[str, dict[str, Any]]:
         return cached[2] if cached else {}
     if error:
         return cached[2] if cached else {}
+    if on_row is not None:
+        on_row(current)
     found = league_settings_check.answers_by_league(current.get("settings"))
     if len(_LEAGUE_ANSWERS_MEMO) > 512:
         _LEAGUE_ANSWERS_MEMO.clear()
@@ -1500,16 +1505,33 @@ def _answers_by_league_for_token(token: str) -> dict[str, dict[str, Any]]:
 
 
 class _RequestLeagueAnswers:
-    """Per-request lookup bound with league_settings_check.bind; resolved once, on first use."""
+    """Per-request lookup bound with league_settings_check.bind; resolved once, on first use, however many of the request's
+    league threads ask at the same moment. ``row`` is the settings row when resolving had to read it."""
 
     def __init__(self, token: str) -> None:
         self._token = token
+        self._lock = threading.Lock()
         self._found: dict[str, dict[str, Any]] | None = None
+        self.row: dict[str, Any] | None = None
+
+    def _keep_row(self, row: dict[str, Any]) -> None:
+        self.row = row
 
     def __call__(self, league_key: str) -> dict[str, Any] | None:
-        if self._found is None:
-            self._found = _answers_by_league_for_token(self._token)
+        with self._lock:
+            if self._found is None:
+                self._found = _answers_by_league_for_token(self._token, self._keep_row)
         return self._found.get(league_key)
+
+
+def _user_settings_once(config: dict, access_token: str, user_id: str) -> tuple[dict, str]:
+    """The caller's settings row for a read-only route: the one this request already read for the league answers, else a read."""
+
+    lookup = league_settings_check.bound_lookup()
+    row = getattr(lookup, "row", None)
+    if row is not None and str(row.get("user_id") or user_id) == user_id:
+        return row, ""
+    return account_store.fetch_user_settings(config, access_token, user_id=user_id)
 
 
 async def _bind_league_answers(authorization: str | None = Header(default=None)) -> None:
@@ -17186,9 +17208,7 @@ def get_desk_moves(lens: str = "Dynasty", user: dict[str, Any] = Depends(require
     done: dict[str, int] = {}
     done_available = True
     if user_id and results:
-        current, error = account_store.fetch_user_settings(
-            config, str(user.get("_access_token") or ""), user_id=user_id
-        )
+        current, error = _user_settings_once(config, str(user.get("_access_token") or ""), user_id)
         if error:
             done_available = False
         else:
