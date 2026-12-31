@@ -16,7 +16,7 @@ import { OFFLINE_ERROR_MESSAGE } from '../lib/badDayCopy';
 import YahooConnectStep from './YahooConnectStep';
 import { yahooNeedsConnect, yahooReasonMessage } from '../lib/yahooConnect';
 import { trackImport, trackUse } from '../lib/analytics';
-import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, ESPN_SAVE_FAILURE_COPY, espnImportFailureResult, espnSeasonOptions } from '../lib/leaguePlatform';
+import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, ESPN_SAVE_FAILURE_COPY, espnImportFailureResult, espnSeasonOptions, importDefaultSeason } from '../lib/leaguePlatform';
 
 export type ImportPlatform = 'espn' | 'fleaflicker' | 'mfl' | 'yahoo';
 
@@ -86,7 +86,7 @@ export default function EspnLeagueImport({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const seasons = useMemo(() => espnSeasonOptions(), []);
   const [leagueId, setLeagueId] = useState('');
-  const [season, setSeason] = useState(String(seasons[0]));
+  const [season, setSeason] = useState(String(importDefaultSeason()));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [preview, setPreview] = useState<EspnLeaguePreviewResponse | null>(null);

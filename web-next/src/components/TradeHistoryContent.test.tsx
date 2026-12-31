@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { TradeHistoryContent } from "./TradeHistoryContent";
 import type { PastTradeOutcome, TradeOutcomeHistoryResponse } from "@/lib/api";
@@ -31,6 +31,18 @@ function outcome(overrides: Partial<PastTradeOutcome>): PastTradeOutcome {
 }
 
 describe("TradeHistoryContent", () => {
+  it("offers Show more only when older trades remain, and calls back when pressed", () => {
+    const data: TradeOutcomeHistoryResponse = { ok: true, outcomes: [outcome({})], has_more: true, next_offset: 50 };
+    const { rerender } = render(<TradeHistoryContent data={data} />);
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    const onShowMore = vi.fn();
+    rerender(<TradeHistoryContent data={data} onShowMore={onShowMore} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(onShowMore).toHaveBeenCalledTimes(1);
+    rerender(<TradeHistoryContent data={data} onShowMore={onShowMore} moreFailed />);
+    expect(screen.getByText(/Older trades did not come through\. Try again\./)).toBeInTheDocument();
+  });
+
   it("shows the no-history empty state", () => {
     const data: TradeOutcomeHistoryResponse = { ok: true, outcomes: [] };
     render(<TradeHistoryContent data={data} />);
@@ -77,6 +89,31 @@ describe("TradeHistoryContent", () => {
     );
     expandAll();
 
+    expect(screen.queryByText(/edge since the trade/)).not.toBeInTheDocument();
+  });
+
+  it("says plainly that there is no verdict yet when no games were played since the trade", () => {
+    render(
+      <TradeHistoryContent
+        data={{
+          ok: true,
+          outcomes: [
+            outcome({
+              result_summary: {
+                status: "waiting",
+                reason: "no_games_since_trade",
+                verdict: null,
+                days_since_trade: 30,
+                message: "No verdict yet. None of these players has played a game since the trade. It is judged once 2 games are in.",
+              },
+            }),
+          ],
+        }}
+      />,
+    );
+    expandAll();
+
+    expect(screen.getByTestId("trade-waiting-line")).toHaveTextContent("No verdict yet");
     expect(screen.queryByText(/edge since the trade/)).not.toBeInTheDocument();
   });
 

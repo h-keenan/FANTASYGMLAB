@@ -7,6 +7,7 @@
 export const GAMES_REASON_MESSAGES: Record<string, string> = {
   offseason: 'Opens once the regular season starts.',
   no_playoff_format: 'This league has no playoff format set yet.',
+  guillotine: 'Guillotine leagues have no playoff race to simulate.',
   no_rankings_data: 'Not enough roster data for this league yet.',
   unavailable: 'Not available for this league right now.',
   no_sleeper_username_linked: 'Link your Sleeper username to play.',

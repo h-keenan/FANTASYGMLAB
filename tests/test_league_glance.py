@@ -124,7 +124,7 @@ def test_news_count_uses_the_alerts_feed_filter_and_counts_injured_players(monke
     )
     seen: dict = {}
 
-    def _filter(pool, names, teams):
+    def _filter(pool, names, teams, **_kwargs):
         seen["names"] = names
         seen["teams"] = teams
         return list(pool)
@@ -265,7 +265,7 @@ def test_build_league_glance_composes_all_five_fields(monkeypatch):
         "build_trade_tile",
         lambda idea, **_k: {"value": f"Headline for {idea['id']}", "presentation": {"partner_team_name": "Rivals"}},
     )
-    monkeypatch.setattr(league_glance.my_news, "filter_news_for_players", lambda pool, names, teams: list(pool))
+    monkeypatch.setattr(league_glance.my_news, "filter_news_for_players", lambda pool, names, teams, **_kwargs: list(pool))
     monkeypatch.setattr(league_glance.my_news, "curate_player_news", lambda items, max_items=12: items[:max_items])
 
     result = league_glance.build_league_glance(

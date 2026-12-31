@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import AppText from '../components/AppText';
 import GridBackground from '../components/GridBackground';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -9,6 +9,7 @@ import Button from '../components/Button';
 import { useOpenExternal } from '../components/useOpenExternal';
 import ContentSections, { type ContentSection } from '../components/ContentSections';
 import legalContent from '../data/legalContent.json';
+import { legalPagesFor, type LegalContentFile } from '../lib/legalPages';
 import { SUPPORT_EMAIL } from '../lib/support';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -24,7 +25,8 @@ interface LegalPage {
   sections: ContentSection[];
 }
 
-const PAGES = (legalContent as { lastUpdated: string; pages: Record<string, LegalPage> }).pages;
+// The iPhone app reads Apple's wording, Android Google's, the web the website's (lib/legalPages.ts).
+const PAGES = legalPagesFor(legalContent as LegalContentFile<LegalPage>, Platform.OS);
 const LAST_UPDATED = (legalContent as { lastUpdated: string }).lastUpdated;
 
 export default function LegalPageScreen({ route, navigation }: Props) {

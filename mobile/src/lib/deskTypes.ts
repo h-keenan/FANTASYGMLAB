@@ -181,6 +181,10 @@ export interface DeskLive {
   /** live | quiet | offseason | no_leagues */
   state?: string;
   message?: string;
+  /** Which part of the NFL year the scoreboard is in when state is offseason: preseason | postseason | offseason. */
+  phase?: string;
+  /** The playoff round in words when phase is postseason. */
+  round?: string | null;
   week?: number | null;
   games?: DeskGame[];
   events?: DeskEvent[];

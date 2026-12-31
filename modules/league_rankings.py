@@ -21,7 +21,7 @@ from typing import Any
 import pandas as pd
 from modules import prefetch
 
-from modules import experimental_graduation, league_value_settings, rankings, redis_cache, sleeper, swr_cache, trade_ideas
+from modules import experimental_graduation, league_value_settings, rankings, redis_cache, season_clock, sleeper, swr_cache, trade_ideas
 from modules.coerce import float_or_default_any
 from modules.league_value_settings import _safe_positive_int
 from modules.rank_tie_metadata import add_rank_tie_metadata
@@ -1012,7 +1012,9 @@ def build_draft_workspace_frame(
     if draft_capital_summary is None or draft_capital_summary.empty:
         return pd.DataFrame()
 
-    current_draft_year = _safe_positive_int(draft_year, datetime.now().year) or datetime.now().year
+    # The league's own season is the reference: its upcoming rookie class stays "future" capital until the league rolls over,
+    # not until January 1.
+    current_draft_year = _safe_positive_int(draft_year, 0) or season_clock.current_season()
     summary = draft_capital_summary.copy()
     for column in ["draft_capital", "pick_count", "first_rounders", "second_rounders", "third_rounders", "draft_capital_rank"]:
         if column not in summary.columns:

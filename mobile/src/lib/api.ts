@@ -2473,8 +2473,10 @@ export interface PendingTradeOutcomesResponse {
  * ever present once a real signal exists; `verdict`/`verdict_label` are null
  * whenever status is 'insufficient_data', never a fabricated call. */
 export interface TradeOutcomeResultSummary {
-  status: 'ready' | 'insufficient_data';
+  status: 'ready' | 'insufficient_data' | 'waiting';
   reason: string;
+  /** Plain words for a 'waiting' result (no games since the trade yet). */
+  message?: string;
   verdict: 'worked_out' | 'didnt_pan_out' | 'mixed' | 'neutral' | null;
   verdict_label?: string;
   confidence?: 'low' | 'medium' | 'high';
@@ -2695,6 +2697,9 @@ export interface TradeOutcomeHistoryResponse {
   outcomes: PastTradeOutcome[];
   /** True when the server could not read the table: the empty list is not an answer. */
   could_not_read?: boolean;
+  /** Older trades remain: ask again with `next_offset`. */
+  has_more?: boolean;
+  next_offset?: number | null;
 }
 
 export interface RecapTradeAsset {
@@ -3239,6 +3244,12 @@ export interface ScheduleResponse {
   ok: true;
   team: string | null;
   season?: number;
+  /** "current" (this or the coming season), "finished" (last season, the next is not out), "not_published". */
+  season_state?: "current" | "finished" | "not_published";
+  /** The season in words, e.g. "2026 season (finished)". */
+  heading?: string;
+  /** Plain line under the heading, e.g. "The 2027 schedule is not out yet." Empty when there is nothing to add. */
+  notice?: string;
   weeks: ScheduleWeek[];
 }
 
@@ -5815,7 +5826,8 @@ export const api = {
     authorizedDelete<{ ok: boolean }>(`/v1/community/shared-trades/${encodeURIComponent(id)}`),
   reportSharedCommunityTrade: (id: string, reason = '') =>
     authorizedPost<{ ok: boolean }>(`/v1/community/shared-trades/${encodeURIComponent(id)}/report`, { reason }),
-  getTradeOutcomeHistory: () => authorizedFetch<TradeOutcomeHistoryResponse>('/v1/trade-outcomes/history'),
+  getTradeOutcomeHistory: (offset = 0) =>
+    authorizedFetch<TradeOutcomeHistoryResponse>(`/v1/trade-outcomes/history${offset > 0 ? `?offset=${offset}` : ''}`),
   // Decision Memory: "Your track record" (basic free, advanced Pro) + decision log write (fails soft server-side).
   getTrackRecord: () => authorizedFetch<TrackRecordResponse>('/v1/decisions/track-record'),
   recordDecision: (body: RecordDecisionBody) =>

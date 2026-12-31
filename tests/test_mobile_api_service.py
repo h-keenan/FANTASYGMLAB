@@ -14737,7 +14737,7 @@ def test_trade_outcome_history_returns_answered_trades_with_results(monkeypatch)
             "outcome": "yes",
             "shared_at": "2026-08-01T00:00:00Z",
             "outcome_recorded_at": "2026-08-02T00:00:00Z",
-            "result_summary": {"status": "ready", "verdict": "worked_out"},
+            "result_summary": {"status": "ready", "verdict": "worked_out", "basis_version": 2},
             "result_computed_at": "2026-08-30T00:00:00Z",
         },
         {
@@ -14761,7 +14761,7 @@ def test_trade_outcome_history_returns_answered_trades_with_results(monkeypatch)
     assert body["ok"] is True
     assert len(body["outcomes"]) == 2
     assert body["outcomes"][0]["outcome"] == "yes"
-    assert body["outcomes"][0]["result_summary"] == {"status": "ready", "verdict": "worked_out"}
+    assert body["outcomes"][0]["result_summary"] == {"status": "ready", "verdict": "worked_out", "basis_version": 2}
     assert body["outcomes"][1]["outcome"] == "no"
     assert body["outcomes"][1]["result_summary"] is None
     history_url = mock_get.call_args_list[1].args[0]
@@ -17911,6 +17911,7 @@ def test_track_record_requires_auth_and_gates_advanced_on_pro(monkeypatch):
             "trade_summary": {"source": "advice", "confidence": "high"},
             "result_summary": {
                 "status": "ready",
+                "basis_version": 2,
                 "production": {"net_points_ppr": 34.0, "avg_net_per_week": 8.5, "weeks_counted": 4},
             },
         }
@@ -18331,3 +18332,46 @@ def test_waiver_pool_is_never_built_from_a_failed_roster_read(monkeypatch):
     monkeypatch.setattr("modules.sleeper.get_rosters", lambda _league_id: [])
     with pytest.raises(provider_errors.ProviderUnavailableError):
         waivers_logic._build_waiver_free_agent_pool_cached("abc", "dynasty", "players.db", 0)
+
+
+def _history_rows(n):
+    return [
+        {"id": f"o{i}", "league_id": "abc", "partner_team_name": "T", "trade_summary": {"send": [], "receive": []},
+         "outcome": "yes", "shared_at": "2026-08-01T00:00:00Z", "outcome_recorded_at": None,
+         "result_summary": None, "result_computed_at": None}
+        for i in range(n)
+    ]
+
+
+def test_trade_outcome_history_pages_past_fifty(monkeypatch):
+    client = _client(monkeypatch)
+    auth = Mock(status_code=200)
+    auth.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    first = Mock(status_code=200)
+    first.json.return_value = _history_rows(51)  # one extra row means older trades remain
+    with patch_http("get", side_effect=[auth, first]) as mock_get:
+        body = client.get("/v1/trade-outcomes/history", headers={"Authorization": "Bearer good-token"}).json()
+    assert len(body["outcomes"]) == 50 and body["has_more"] is True and body["next_offset"] == 50
+    url = mock_get.call_args_list[1].args[0]
+    assert "limit=51" in url and "offset=0" in url
+
+    auth2 = Mock(status_code=200)
+    auth2.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    second = Mock(status_code=200)
+    second.json.return_value = _history_rows(7)
+    with patch_http("get", side_effect=[auth2, second]) as mock_get:
+        body = client.get("/v1/trade-outcomes/history?offset=50", headers={"Authorization": "Bearer good-token-2"}).json()
+    assert len(body["outcomes"]) == 7 and "has_more" not in body
+    assert "offset=50" in mock_get.call_args_list[1].args[0]
+
+
+def test_trade_outcome_history_page_size_stays_sane(monkeypatch):
+    client = _client(monkeypatch)
+    auth = Mock(status_code=200)
+    auth.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    with patch_http("get", side_effect=[auth]):
+        assert client.get("/v1/trade-outcomes/history?limit=500", headers={"Authorization": "Bearer good-token"}).status_code == 422
+    auth2 = Mock(status_code=200)
+    auth2.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    with patch_http("get", side_effect=[auth2]):
+        assert client.get("/v1/trade-outcomes/history?offset=-1", headers={"Authorization": "Bearer good-token"}).status_code == 422

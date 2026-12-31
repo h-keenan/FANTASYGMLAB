@@ -146,6 +146,7 @@ def pick_is_actionable_capital(
         return False
     current = int(current_pick_year or 0)
     try:
+        # A spent class: last spring's picks stop being capital with the calendar year, long before the season flips at kickoff.
         calendar_year = int(as_of_year) if as_of_year is not None else int(season_clock.calendar_year())
     except (TypeError, ValueError):
         calendar_year = 0

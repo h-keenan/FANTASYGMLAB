@@ -6,7 +6,7 @@ Apple rejected the app under guideline 5.1.2(i) (privacy: App Privacy answers
 and the data the app actually collects must agree, and any tracking must be
 disclosed). This PR (a) audits real collection, (b) adds the full answer set as
 `mobile/fastlane/app_privacy_details.json`, (c) fixes
-`mobile/ios/FantasyGMLab/PrivacyInfo.xcprivacy` where it under-reported, and
+the privacy manifest where it under-reported (now in `mobile/app.json`), and
 (d) adds fastlane lanes so a human can upload the draft.
 
 No tracking: no ad SDKs, no IDFA/ATT, no cross-app data sharing (grep of
@@ -15,37 +15,37 @@ No tracking: no ad SDKs, no IDFA/ATT, no cross-app data sharing (grep of
 
 ## Data types
 
-All "tracking = no". Paths relative to repo root.
+All "tracking = no". Paths relative to repo root. This table, `mobile/fastlane/app_privacy_details.json` and
+`expo.ios.privacyManifests` in `mobile/app.json` must say the same thing:
+`mobile/src/lib/privacyLabels.test.ts` fails when they disagree (the first and second columns, linked, and purposes
+are compared; the last column is prose).
 
-| Data type (Apple) | Linked to identity | Purposes | Justification |
-|---|---|---|---|
-| Email Address | Yes | App Functionality | Supabase email/password `mobile/src/context/AuthContext.tsx:207` (sign in), `:216` (sign up); Sign in with Apple requests EMAIL scope `mobile/src/lib/appleAuth.ts:29-32` |
-| Name | Yes | App Functionality | Apple FULL_NAME scope `mobile/src/lib/appleAuth.ts:30`; user `display_name` on shared trades `mobile/src/lib/api.ts:4857` |
-| User ID | Yes | App Functionality | Supabase user id; also sent to RevenueCat `mobile/src/lib/revenuecat.ts:77` (`Purchases.logIn`); Sleeper username + league ids saved via `mobile/src/lib/api.ts:4561-4571` (`saveLeague`, `sleeper_username`) |
-| Device ID | Yes | App Functionality | Expo push token `mobile/src/lib/pushNotifications.ts:49`, registered with platform + timezone `:111` -> `mobile/src/lib/api.ts:4656` |
-| Purchase History | Yes | App Functionality | RevenueCat SDK `mobile/src/lib/revenuecat.ts:57` (`Purchases.configure`); entitlement/subscription state. Web purchases use Stripe (billing state kept server-side, `docs/supabase_stripe_billing.sql`); the app never collects card data |
-| Other User Content | Yes | App Functionality, Product Personalization | Scouting grades/notes `mobile/src/lib/api.ts:4614-4625`; shared community trades `:4851-4858`; saved leagues `:4561` |
-| Product Interaction | Yes | App Functionality, Analytics | Push-open events `mobile/src/lib/pushNotifications.ts:198` -> `mobile/src/lib/api.ts:4688`; decision log / trade-outcome answers `mobile/src/lib/api.ts:4862+`; verdict feedback `:4794` |
-| Crash Data | No | App Functionality | Sentry, conditional: `mobile/src/lib/errorReporter.ts:16` reads `EXPO_PUBLIC_SENTRY_DSN`; `mobile/src/lib/errorReporterCore.ts:29-41` inits Sentry only if a DSN exists, with `sendDefaultPii: false`, `tracesSampleRate: 0`, no `setUser`. Without a DSN errors only go to the console. Declared because the SDK ships and the DSN is a build-time env (`mobile/.env.example:46`) |
+| Category (fastlane id) | Manifest type | Linked | Purposes | Justification |
+|---|---|---|---|---|
+| `EMAIL_ADDRESS` | `EmailAddress` | yes | `APP_FUNCTIONALITY` | Supabase email/password sign-in and sign-up (`mobile/src/context/AuthContext.tsx`); Sign in with Apple requests the EMAIL scope only (`mobile/src/lib/appleAuth.ts`) |
+| `USER_ID` | `UserID` | yes | `APP_FUNCTIONALITY`, `ANALYTICS` | Supabase user id; sent to RevenueCat (`Purchases.logIn`); Sleeper username and league ids saved with the account; the signed-in account is attached (as a hashed id on our server) to analytics events |
+| `DEVICE_ID` | `DeviceID` | yes | `APP_FUNCTIONALITY`, `ANALYTICS` | Expo push token with platform and time zone (`mobile/src/lib/pushNotifications.ts`); random analytics id (`mobile/src/lib/analyticsCore.ts`) |
+| `PURCHASE_HISTORY` | `PurchaseHistory` | yes | `APP_FUNCTIONALITY` | RevenueCat SDK (`mobile/src/lib/revenuecat.ts`); entitlement and subscription state. Web purchases use Stripe (billing state kept server-side); the app never collects card data |
+| `OTHER_USER_CONTENT` | `OtherUserContent` | yes | `APP_FUNCTIONALITY`, `PRODUCT_PERSONALIZATION` | Scouting grades and notes, shared community trades, saved leagues, chat messages, feedback reports |
+| `PRODUCT_INTERACTION` | `ProductInteraction` | yes | `APP_FUNCTIONALITY`, `ANALYTICS` | Screen and feature events to `/v1/e`, push-open events, decision log and trade-outcome answers |
+| `CRASH_DATA` | `CrashData` | no | `APP_FUNCTIONALITY` | Sentry, only when a DSN is set in the build (`mobile/src/lib/errorReporterCore.ts`: `sendDefaultPii: false`, `tracesSampleRate: 0`, no `setUser`) |
+| `OTHER_DATA_TYPES` | `OtherDataTypes` | yes | `APP_FUNCTIONALITY` | ESPN login cookies and Yahoo connection tokens a person chooses to connect, stored encrypted on our server and removable |
 
-Not collected (verified absent): location, contacts, photos, health, audio,
-browsing/search history, advertising data, ATT. Checkout on web is Stripe-hosted.
+Name is not collected: Sign in with Apple used to request the full name, but nothing in the app or on our server reads
+it (display names on shared trades are typed by the person), so the scope was dropped and Name is not in the list.
 
-## Manifest cross-check (`PrivacyInfo.xcprivacy`)
+Not collected (verified absent): location, contacts, photos, health, audio, browsing/search history, advertising data,
+ATT. Checkout on web is Stripe-hosted.
 
-Before: Email, Name, User ID, Purchase History, Device ID (all linked, not
-tracking, App Functionality), tracking false.
+## Manifest (`expo.ios.privacyManifests` in `mobile/app.json`)
 
-MISMATCHES found and fixed in this PR (manifest under-reported vs. code):
-
-1. Other User Content (scouting notes, shared trades) missing, now added.
-2. Product Interaction (notification opens, decision log) missing, now added.
-3. Crash Data (Sentry SDK is bundled) missing, now added (not linked).
-
-Required-reason API entries were left unchanged. Note: `@sentry/react-native`
-and `react-native-purchases` ship their own privacy manifests which Xcode
-merges into the app report; the app-level manifest must still be a superset of
-what we send.
+The release lanes run `expo prebuild --clean`, which regenerates `ios/` from `app.json`; the committed `ios/` files are
+not what ships. So the manifest lives in `app.json`. Expo SDK 54's `withPrivacyInfo` (in `@expo/config-plugins`,
+`build/ios/PrivacyInfo.js`) merges it into the template's `PrivacyInfo.xcprivacy`: tracking is overwritten, required-reason
+API entries are unioned by category and reason, collected data types are unioned by type and purpose. Nothing the
+template already declares (file timestamp, user defaults, system boot time, disk space) is lost; the same four are repeated
+in `app.json` so they stay visible and the merge is a no-op for them. `@sentry/react-native` and
+`react-native-purchases` ship their own manifests, which Xcode merges into the app report.
 
 ## Account deletion
 
@@ -85,10 +85,10 @@ DRAFT (`skip_publish: true`). `privacy_labels_publish` is the same with
 
 > Thank you for the feedback. We reviewed our App Privacy answers against the
 > data the app actually collects and updated them. FantasyDesk collects email,
-> name (Sign in with Apple), user ID, push token (device ID), purchase history
+> user ID, push token (device ID), purchase history
 > (via RevenueCat/App Store), user content (scouting notes, shared trades) and
-> product interaction, all linked to the account and used only for app
+> product interaction, plus the ESPN/Yahoo connection tokens a person chooses to add, all linked to the account and used only for app
 > functionality, personalization and analytics. Crash data is collected not
 > linked to identity. We do not track users and do not use any advertising SDK
 > or the advertising identifier. Our privacy manifest has been updated to match.
-> Account deletion is available by request via support@fantasydesk.app.
+> Account deletion is available in the app under More, Delete account.
