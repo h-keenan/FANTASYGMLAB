@@ -183,7 +183,7 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
           }}
         />
       ) : null}
-      <SimRealismBanner ctx={ctx} />
+      {inLeague ? null : <SimRealismBanner ctx={ctx} />}
       <SimHomeHero model={hero} onOpen={() => onTab('team')} />
       {thisWeek ? <SimThisWeekCard model={thisWeek} youName={youName} onOpenPlayer={ctx.openPlayer} onSetLineup={() => onTab('team')} onMatchup={() => setMatchupOpen(true)} /> : null}
       <HoldWhileClosing>

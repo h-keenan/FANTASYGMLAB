@@ -212,7 +212,7 @@ export function SimHomeTab({
       <SimClaimBusyContext.Provider value={claimBusyId}>
       <div className="flex flex-col gap-3" data-testid="sim-home">
         {staleStrip}
-        <SimRealismBanner ctx={ctx} />
+        {inLeague ? null : <SimRealismBanner ctx={ctx} />}
         {heroNode}
         {weekNode}
         {feedNode}
@@ -244,7 +244,7 @@ export function SimHomeTab({
     <div className={`flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start ${inLeague ? "min-[1440px]:grid-cols-1" : ""}`} data-testid="sim-home">
       <div className="flex flex-col gap-4">
         {staleStrip}
-        <SimRealismBanner ctx={ctx} />
+        {inLeague ? null : <SimRealismBanner ctx={ctx} />}
         {heroNode}
         {weekNode}
         {milestoneNode}
