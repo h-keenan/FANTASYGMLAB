@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import KeyboardAvoid from '../components/KeyboardAvoid';
 import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
 
@@ -46,7 +46,8 @@ import { SimNotice, SimOpenersProvider, SimPreviewBanner, SimRowAccordion, creat
 import { simNoticeStore } from '../lib/simMoments';
 import SimHub from '../components/SimHub';
 import { SimDailyCard } from '../components/SimDailyViews';
-import { SimGauntletCard } from '../components/SimGauntletViews';
+import { FriendsIcon } from '../components/friends/FriendsEntry';
+import { EMPTY_SOURCES, startHomeReads, type HomeSources } from '../lib/simHomePage';
 import { simMenuHero, simRulesParts } from '../lib/simSummaries';
 import CompactModule from '../components/CompactModule';
 import { Hero } from '../components/ModuleTemplates';
@@ -64,7 +65,6 @@ import { MotionIn } from '../components/Motion';
 import { DifficultyTiles, SetupCard, SetupChoiceRow, SetupField, SetupNote, SetupStepper, SetupStickyBar, SetupSummaryCard, SetupToggleGroup, SetupToggleRow, useSetupBarStacked } from '../components/SimSetupParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
-import { leaguesEntryVisible } from '../lib/simLeagues';
 import { setPillBarPresent } from '../lib/bottomPillStore.ts';
 import { useOrbClearance } from '../lib/orbLayout';
 import { usePillState } from '../lib/useBottomPillContext.ts';
@@ -206,30 +206,24 @@ export default function GmGameScreen({ navigation, route }: Props) {
   const creatingRef = useRef(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
-  // "Play with friends" shows only when the server answers the lobby options call cleanly (a missing or switched-off feature hides it).
-  const [lobbiesOn, setLobbiesOn] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    Promise.resolve()
-      .then(() => api.getSimLobbyOptions())
-      .then((res) => !cancelled && setLobbiesOn(Boolean(res && res.ok)))
-      .catch(() => !cancelled && setLobbiesOn(false));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  // "Ranked leagues" shows only when the server answers its options call cleanly: a 404 (flag off), missing tables or a failure show nothing, asked once.
-  const [rankedOn, setRankedOn] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    Promise.resolve()
-      .then(() => api.getLeagueOptions())
-      .then((res) => !cancelled && setRankedOn(leaguesEntryVisible(res)))
-      .catch(() => !cancelled && setRankedOn(false));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // What the home shows besides your own saved games: each read is its own, a switched-off or failed one draws nothing (lib/simHomePage.ts).
+  const [homeSources, setHomeSources] = useState<HomeSources>(EMPTY_SOURCES);
+  useEffect(
+    () =>
+      startHomeReads(
+        {
+          daily: () => Promise.resolve(api.getDaily()),
+          gauntlet: () => Promise.resolve(api.getGauntlet()),
+          rankedOptions: () => Promise.resolve(api.getLeagueOptions()),
+          lobbyOptions: () => Promise.resolve(api.getSimLobbyOptions()),
+          myLeagues: () => Promise.resolve(api.listMyLeagues()),
+          myLobbies: () => Promise.resolve(api.listMySimLobbies()),
+          leagueHome: (id) => Promise.resolve(api.getLeagueHome(id)),
+        },
+        setHomeSources,
+      ),
+    [],
+  );
   const [setupSeed, setSetupSeed] = useState<SimSetupState | null>(null);
 
   const notify = useCallback((message: string, tone: SimGameTone = 'warning') => setNotice(message ? { message, tone } : null), []);
@@ -641,7 +635,8 @@ export default function GmGameScreen({ navigation, route }: Props) {
   // One header only: an open game draws its own (SimGameHeader: back, team, alerts, search, menu), so the app's bar steps aside.
   const ownHeader = flow.view === 'game' && Boolean(game);
   useLayoutEffect(() => {
-    navigation.setOptions({ headerShown: !ownHeader });
+    // The people icon (with its count) sits at the end of the Fantasy Sim header; it draws nothing while friends are off.
+    navigation.setOptions({ headerShown: !ownHeader, headerRight: ownHeader ? undefined : () => <FriendsIcon /> });
   }, [navigation, ownHeader]);
   const topPad = ownHeader ? insets.top : headerHeight;
   const showBar =
@@ -901,10 +896,9 @@ export default function GmGameScreen({ navigation, route }: Props) {
         creating={creating}
         onManage={() => setManaging(true)}
         onGoPro={goPaywall}
-        onRankedLeagues={rankedOn ? () => navigation.navigate('SimLeagues') : undefined}
-        onPlayWithFriends={lobbiesOn ? () => navigation.navigate('SimLobby') : undefined}
-        dailySlot={<SimDailyCard onOpenGame={(id) => void openGame(id)} onOpenBoard={() => navigation.navigate('SimDailyBoard')} />}
-        gauntletSlot={<SimGauntletCard onOpen={() => navigation.navigate('SimGauntlet')} />}
+        home={homeSources}
+        renderDaily={() => <SimDailyCard onOpenGame={(id) => closeOverlaysThen(() => void openGame(id))} onOpenBoard={() => closeOverlaysThen(() => navigation.navigate('SimDailyBoard'))} />}
+        onNavigate={(path) => openHomePath(navigation, path)}
         onOpen={(id) => void openGame(id)}
         onDelete={deleteSaved}
         onStart={(body) => void createGame(body)}
@@ -1474,4 +1468,17 @@ function createStyles(colors: ThemeColors) {
     link: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     simToBusy: { position: 'absolute', left: spacing.lg, right: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.backgroundElevated, zIndex: 20 },
   });
+}
+
+/** Where a path of the home page goes in the app (the web paths are the one vocabulary lib/simHomePage.ts speaks). */
+function openHomePath(navigation: NativeStackNavigationProp<RootStackParamList>, path: string): void {
+  const trades = /^\/sim-leagues\/([^/]+)\/trades$/.exec(path);
+  const league = /^\/sim-leagues\/([^/]+)$/.exec(path);
+  const lobby = /^\/sim-lobby\/([^/]+)$/.exec(path);
+  if (trades) navigation.navigate('SimLeagueTrades', { id: decodeURIComponent(trades[1]!) });
+  else if (league) navigation.navigate('SimLeagueDetail', { id: decodeURIComponent(league[1]!) });
+  else if (lobby) navigation.navigate('SimLobbyDetail', { code: decodeURIComponent(lobby[1]!) });
+  else if (path === '/sim-leagues') navigation.navigate('SimLeagues');
+  else if (path === '/sim-lobby') navigation.navigate('SimLobby');
+  else if (path === '/sim-gauntlet') navigation.navigate('SimGauntlet');
 }

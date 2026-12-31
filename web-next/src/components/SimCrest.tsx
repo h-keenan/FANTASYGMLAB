@@ -8,9 +8,9 @@ import { simCrestArt, simCrestLabel, simCrestSpec } from "@/lib/simCrest";
  * every surface. `label=false` hides it from screen readers when the team
  * name is printed right beside it.
  */
-export function SimCrest({ name, size = 28, label = false }: { name: string; size?: number; label?: boolean }) {
+export function SimCrest({ name, size = 28, label = false, letter }: { name: string; size?: number; label?: boolean; /** Draws this letter instead of the first letter of `name` (a person: the crest comes from the seed, the letter from the username). */ letter?: string }) {
   const clipId = useId();
-  const spec = useMemo(() => simCrestSpec(name), [name]);
+  const spec = useMemo(() => (letter ? { ...simCrestSpec(name), letter } : simCrestSpec(name)), [name, letter]);
   const art = useMemo(() => simCrestArt(spec), [spec]);
   return (
     <svg

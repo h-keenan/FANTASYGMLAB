@@ -28,6 +28,12 @@ describe("keyboardInset", () => {
     expect(keyboardInset(844, { height: 500, offsetTop: 0, scale: 2 })).toBe(0);
     expect(keyboardInset(844, null)).toBe(0);
   });
+  it("never takes the browser's own bars for a keyboard while a field is focused (iPhone Safari: 98px, the username popup's black gap)", () => {
+    expect(keyboardInset(874, { height: 776, offsetTop: 0, scale: 1 }, true)).toBe(0);
+    expect(keyboardInset(874, { height: 700, offsetTop: 40, scale: 1 }, true)).toBe(0);
+    expect(keyboardInset(874, { height: 538, offsetTop: 0, scale: 1 }, true)).toBe(336);
+    expect(keyboardInset(375, { height: 190, offsetTop: 0, scale: 1 }, true)).toBe(185); // a phone on its side
+  });
   it("scrolls text inputs in pop-ups into view, never other controls or page inputs", () => {
     const dlg = document.createElement("div");
     dlg.className = "ui-sheet";
