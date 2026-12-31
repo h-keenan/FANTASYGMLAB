@@ -1,10 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 
-import AppText from './AppText';
 import Button from './Button';
+import ErrorState from './ErrorState';
 import SimWeekRecapStory from './SimRecapStory';
-import { createSimStyles, type SimCtx } from './SimGameParts';
-import { useThemeMode } from '../context/ThemeModeContext';
+import type { SimCtx } from './SimGameParts';
 import { api } from '../lib/api';
 import { simPlayoffRoundLabel, type SimWeekRecap } from '../lib/simGame';
 
@@ -18,8 +17,6 @@ export function leagueRecapLabel(week: number, settings: Pick<SimCtx['game']['se
  * clock, so the same story is read on demand (`caps.can_recap`) from the member's own seat. Web twin: web-next/src/components/SimLeagueRecap.tsx.
  */
 export function SimLeagueRecapEntry({ ctx, onFixLineup }: { ctx: SimCtx; onFixLineup: () => void }) {
-  const { colors } = useThemeMode();
-  const common = useMemo(() => createSimStyles(colors), [colors]);
   const [recap, setRecap] = useState<SimWeekRecap | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -39,13 +36,13 @@ export function SimLeagueRecapEntry({ ctx, onFixLineup }: { ctx: SimCtx; onFixLi
       setBusy(false);
     }
   };
-  const close = () => setRecap(null);
+  const closeRecap = () => setRecap(null);
 
   return (
     <>
       <Button label={leagueRecapLabel(week, ctx.game.settings)} variant="secondary" loading={busy} onPress={open} style={{ alignSelf: 'stretch' }} />
-      {failed ? <AppText style={common.muted}>Could not load the recap. Try again.</AppText> : null}
-      {recap ? <SimWeekRecapStory recap={recap} index={0} total={1} ctx={ctx} onNext={close} onClose={close} onFixLineup={() => { close(); onFixLineup(); }} /> : null}
+      {failed ? <ErrorState compact message="Could not load the recap. Try again." onRetry={open} /> : null}
+      {recap ? <SimWeekRecapStory recap={recap} index={0} total={1} ctx={ctx} onNext={closeRecap} onClose={closeRecap} onFixLineup={() => { closeRecap(); onFixLineup(); }} /> : null}
     </>
   );
 }

@@ -93,6 +93,7 @@ describe("a shared league on the solo screens", () => {
     render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} />);
     fireEvent.click(await screen.findByRole("button", { name: "Week 2 recap" }));
     expect(await screen.findByText("Could not load the recap. Try again.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     cleanup();
     apiMock.getSimGame.mockResolvedValue({ ok: true, game: { ...GAME, week: 1, settings: { start_year: 2027, regular_weeks: 14, playoff_weeks: 3 } }, capabilities: { ...LEAGUE_CAPS, can_recap: true } });
     render(<SimLeagueScreens id="L1" screen="home" fallback={<p>classic</p>} />);

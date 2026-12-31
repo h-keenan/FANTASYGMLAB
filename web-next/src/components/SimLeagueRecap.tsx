@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/Button";
+import { ErrorState } from "@/components/ErrorState";
 import type { SimCtx } from "@/components/SimGameParts";
 import { SimWeekRecapStory } from "@/components/simLazy";
 import { api } from "@/lib/api";
@@ -42,7 +43,7 @@ export function SimLeagueRecapEntry({ ctx, onFixLineup }: { ctx: SimCtx; onFixLi
   return (
     <>
       <Button variant="secondary" fullWidth loading={busy} onClick={open}>{leagueRecapLabel(week, ctx.game.settings)}</Button>
-      {failed ? <p role="status" className="text-sm" style={{ color: "var(--color-text-muted)" }}>Could not load the recap. Try again.</p> : null}
+      {failed ? <ErrorState compact message="Could not load the recap. Try again." onRetry={open} /> : null}
       {recap ? <SimWeekRecapStory recap={recap} index={0} total={1} ctx={ctx} onNext={close} onClose={close} onFixLineup={() => { close(); onFixLineup(); }} /> : null}
     </>
   );
