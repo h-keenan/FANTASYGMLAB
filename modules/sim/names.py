@@ -98,4 +98,27 @@ def clean_name(value: object, limit: int, *, default: str = "", field: str = "na
     return text
 
 
-__all__ = ["REFUSED", "clean_name", "has_link", "has_phone", "name_allowed", "plain_text", "unleet"]
+TEAM_NAME_TAKEN = "Another team in this league already uses that name. Pick a different one."
+
+
+def name_key(value: object) -> str:
+    """What makes two team names the same: no capitals, no extra spaces."""
+
+    return " ".join(str(value or "").split()).casefold()
+
+
+def free_variant(wanted: str, taken: "set[str]", limit: int = 40) -> str:
+    """``wanted`` when nobody uses it, else the first of "wanted 2", "wanted 3", ... that nobody does (cut to fit ``limit``). ``taken`` holds name keys."""
+
+    if name_key(wanted) not in taken:
+        return wanted
+    n = 2
+    while True:
+        tail = f" {n}"
+        cand = wanted[: limit - len(tail)].rstrip() + tail
+        if name_key(cand) not in taken:
+            return cand
+        n += 1
+
+
+__all__ = ["TEAM_NAME_TAKEN", "name_key", "free_variant", "REFUSED", "clean_name", "has_link", "has_phone", "name_allowed", "plain_text", "unleet"]
