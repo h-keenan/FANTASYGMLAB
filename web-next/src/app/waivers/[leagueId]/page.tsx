@@ -16,6 +16,7 @@ import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { useRouter } from "@/lib/useAppRouter";
+import type { ValuationLens } from "@/lib/valuationLens";
 
 export default function WaiversPage() {
   const params = useParams<{ leagueId: string }>();
@@ -58,7 +59,7 @@ export default function WaiversPage() {
 }
 
 /** One read per league and lens: a later success clears an earlier failure, and Retry reads again in place. */
-function WaiversLoader({ leagueId, leagueName, lens, highlightPlayerId, initialTab }: { leagueId: string; leagueName: string; lens: string; highlightPlayerId?: string; initialTab?: ReturnType<typeof parseWaiverTab> }) {
+function WaiversLoader({ leagueId, leagueName, lens, highlightPlayerId, initialTab }: { leagueId: string; leagueName: string; lens: ValuationLens; highlightPlayerId?: string; initialTab?: ReturnType<typeof parseWaiverTab> }) {
   const { state, retry } = useRefreshableLoad<WaiversResponse>(
     (signal) => api.getLeagueWaivers(leagueId, lens, undefined, signal),
     `${leagueId}|${lens}`,
