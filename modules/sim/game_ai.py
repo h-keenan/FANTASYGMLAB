@@ -14,7 +14,7 @@ from itertools import combinations
 from typing import Any, Iterable, Sequence
 
 from modules.sim.game_eval import NEED_K, USER_PARAMS, Evaluator, convex, team_params
-from modules.sim.game_state import GameState
+from modules.sim.game_state import GameState, marks_of, untouchable
 from modules.sim.game_need import position_report
 from modules.sim.game_types import NON_TRADABLE, SINGLETON_POSITIONS, GameError, GameSnapshot, slot_positions
 from modules.sim.lineup import pick_lineup
@@ -109,7 +109,7 @@ def ai_waiver_claim(
     starters = {pid for _, pid in pick_lineup(ev.plan, ev.entries(roster, week, bye=False))[0] if pid}
     kept = {pos: sum(1 for p in roster if snap.players[p].pos == pos) for pos in SINGLETON_POSITIONS}
     droppable = sorted(
-        (p for p in roster if p not in starters and not (snap.players[p].pos in kept and kept[snap.players[p].pos] <= 1)),
+        (p for p in roster if p not in starters and not (snap.players[p].pos in kept and kept[snap.players[p].pos] <= 1) and not untouchable(state, tid, p)),
         key=lambda p: (ev.worth(params, p), p),
     )[:3]
     room = len(roster) < limit
@@ -307,7 +307,8 @@ class TradeDesk:
         out = [p for p in self.state.holdings(tid) if self.snap.players[p].pos not in NON_TRADABLE or (self.snap.settings.pos_rules and tid == self.snap.user_team.tid)]
         if self.snap.settings.policy.dynasty:
             out += self.state.picks_of(tid)
-        return out
+        marked = marks_of(self.state, tid)
+        return [p for p in out if p not in marked] if marked else out  # a player his person marked Untouchable is in no deal, asked for or sent
 
     # --------------------------------------------------------------- needs
 
@@ -581,8 +582,12 @@ class TradeDesk:
             combos: list[tuple[tuple[str, ...], tuple[str, ...]]] = [((g,), (r,)) for g in gives for r in gets]
             for a, b in combinations(range(len(gives)), 2):
                 combos.extend(((gives[a], gives[b]), (r,)) for r in gets[:2])
+            guarded = [t for t in (proposer, partner) if marks_of(self.state, t)]  # a seat with Untouchable players could not shed a forced drop: its roster must fit as it is
             for give, get in combos:
                 if want is not None and not (self.legal_for_counter(proposer, give, get) and self.legal_for_counter(partner, get, give)):
+                    continue
+                if guarded and any(self.roster_size_after(t, give if t == proposer else get, get if t == proposer else give) > snap.settings.roster_limit and
+                                   self.roster_size_after(t, give if t == proposer else get, get if t == proposer else give) > len(state.rosters[t]) for t in guarded):
                     continue
                 ui, _, _ = self.utility(proposer, give, get)
                 if ui < params.propose_min or self.linear_loss(proposer, give, get) > floor_tolerance(params):
@@ -612,6 +617,18 @@ def offer_message(snap: GameSnapshot, tid: str) -> str:
     return f"{snap.team(tid).name} {pitches.get(persona.pid, 'sent you an offer') if persona else 'sent an offer'}."
 
 
+def check_untouchable(snap: GameSnapshot, state: GameState, mine: str, partner: str, give: Sequence[str], get: Sequence[str]) -> None:
+    """No offer holds a player his person marked Untouchable, in either direction. The owner offering him is told to take the mark off first;
+    anyone asking for him is told he is untouchable. Raises ``GameError`` (a plain-words answer, 200)."""
+
+    for pid in give:
+        if not is_pick_id(pid) and untouchable(state, mine, pid):
+            raise GameError("untouchable_own", "Take Untouchable off first.", player=pid)
+    for pid in get:
+        if not is_pick_id(pid) and untouchable(state, partner, pid):
+            raise GameError("untouchable", f"{snap.players[pid].name} is untouchable.", player=pid)
+
+
 def validate_offer(snap: GameSnapshot, state: GameState, partner: str, give: Sequence[str], get: Sequence[str]) -> None:
     """Shape and ownership checks; raises ValueError (422) for client mistakes."""
 
@@ -624,6 +641,7 @@ def validate_offer(snap: GameSnapshot, state: GameState, partner: str, give: Seq
             raise ValueError(f"{label} must list 1-{side_max} assets.")
         if len(set(side)) != len(side):
             raise ValueError(f"{label} has duplicates.")
+    check_untouchable(snap, state, user, partner, give, get)
     for label, side, owner, who in (("give", give, user, "your"), ("get", get, partner, "that team's")):
         for pid in side:
             if is_pick_id(pid):

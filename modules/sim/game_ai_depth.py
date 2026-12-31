@@ -19,6 +19,7 @@ from typing import Any, Iterable, Sequence
 
 from modules.sim.game_caps import position_cap
 from modules.sim.game_eval import NEED_K, Evaluator, team_params
+from modules.sim.game_state import untouchable
 from modules.sim.game_types import SINGLETON_POSITIONS, GameSnapshot, slot_positions
 from modules.sim.lineup import pick_lineup
 from modules.sim.rng import WorldRng
@@ -188,7 +189,7 @@ def ai_waiver_claims(
             drops: list[str | None] = [None]
         else:
             lineup_ids = {pid for _, pid in pick_lineup(ev.plan, ev.entries(roster, week))[0] if pid}  # this week's starters stay
-            bench = [p for p in roster if p not in lineup_ids and not (snap.players[p].pos in SINGLETON_POSITIONS and counts[snap.players[p].pos] <= 1)]
+            bench = [p for p in roster if p not in lineup_ids and not (snap.players[p].pos in SINGLETON_POSITIONS and counts[snap.players[p].pos] <= 1) and not untouchable(state, tid, p)]
             scored = []
             for p in bench:
                 loss = base - horizon_value(ev, [q for q in roster if q != p], week, need)
@@ -251,7 +252,7 @@ def cut_order(ev: Evaluator, tid: str, roster: Sequence[str], week: int) -> list
         counts[snap.players[p].pos] = counts.get(snap.players[p].pos, 0) + 1
     scored = []
     for p in roster:
-        if p in lineup_ids:
+        if p in lineup_ids or untouchable(ev.state, tid, p):
             continue
         if snap.players[p].pos in SINGLETON_POSITIONS and counts[snap.players[p].pos] <= 1:
             continue

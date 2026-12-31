@@ -170,6 +170,9 @@ def capabilities(row: Mapping[str, Any], seen: Seen, now: datetime, *, people_tr
     }
     if row.get("variant") == "private":  # a friend league's own-seat choices (never anyone else's); absent in ranked, Gauntlet and solo
         out["my_settings"] = seat_settings(state, tid)
+        everyone = sorted({p for seat in state.seats.values() for p in seat.get("untouchable") or ()})
+        if everyone:  # public on purpose: people must know not to ask for them
+            out["untouchable"] = everyone
     if mode == "bidding":
         out["budget_total"], out["budget_left"] = snap.settings.waiver_budget, game_wire.left(snap, state, tid)
     return out

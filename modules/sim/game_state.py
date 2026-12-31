@@ -469,6 +469,7 @@ def _waiver_result(state, snap, week, p):
     if p["ok"]:
         if p.get("drop"):
             _unblock(state, snap, [p["drop"]])
+            _unmark(state, [p["drop"]])
             state.rosters[tid].remove(p["drop"])
             _remove_from_lineups(state, tid, [p["drop"]])
             state.waived.append(p["drop"])
@@ -489,6 +490,7 @@ def _waiver_result(state, snap, week, p):
 
 def _cut(state, snap, week, p):
     _unblock(state, snap, [p["pid"]])
+    _unmark(state, [p["pid"]])
     state._drop_everywhere(p["team"], p["pid"])
     _remove_from_lineups(state, p["team"], [p["pid"]])
     state.waived.append(p["pid"])
@@ -498,6 +500,7 @@ def _cut(state, snap, week, p):
 def _trade(state, snap, week, p):
     a, b = p["team_a"], p["team_b"]
     _unblock(state, snap, [*p["give"], *p["get"]])
+    _unmark(state, [*p["give"], *p["get"]])
     for pid in p["give"]:
         if is_pick_id(pid):
             state.pick_owner[pid] = b
@@ -681,6 +684,7 @@ def _season_complete(state, snap, week, p):
     state.seasons.append(copy.deepcopy(p["archive"]))
     gone = {str(x) for x in p.get("retired", ())}
     _unblock(state, snap, gone)
+    _unmark(state, gone)
     for tid in state.rosters:
         for squad in (state.rosters, state.ir, state.taxi):
             squad[tid] = [pid for pid in squad.get(tid, ()) if pid not in gone]
@@ -805,6 +809,17 @@ def _seat_prefs(state, snap, week, p):
     prefs = dict(seat.get("prefs") or {})
     if p.get("clear"):
         prefs = {}
+        seat.pop("untouchable", None)
+    if p.get("untouchable"):
+        marked = [x for x in seat.get("untouchable") or () if x not in set(p["untouchable"].get("remove") or ())]
+        for pid in p["untouchable"].get("add") or ():
+            if pid not in marked:
+                marked.append(str(pid))
+                state.block.pop(str(pid), None)  # a player nobody may ask for is not on the trade block
+        if marked:
+            seat["untouchable"] = sorted(marked)
+        else:
+            seat.pop("untouchable", None)
     for key, value in (p.get("set") or {}).items():
         if value:
             prefs.pop(str(key), None)
@@ -958,13 +973,56 @@ def seat_settings(state, tid: str) -> dict[str, Any]:
         league_off = key in SEAT_CHOICE_LEAGUE_SWITCH and not switch_on(state, SEAT_CHOICE_LEAGUE_SWITCH[key])
         out[key] = {"on": seat_pref(state, tid, key) and not league_off, "by_commissioner": league_off}
     out["ai_running"] = ai_runs(state, tid)
+    if marks_of(state, tid):  # the person's own marked players (everyone's are in ``capabilities.untouchable``)
+        out["untouchable"] = list(marks_of(state, tid))
     return out
+
+
+def marks_of(state: GameState, tid: str) -> tuple[str, ...]:
+    """The players this team's person marked Untouchable (public to the league). A throwaway copy made for a search may carry them aside in ``_marks``
+    (it empties ``seats`` so the solo search sees no people); everywhere else they live on the seat, which has the key only while any is marked."""
+
+    aside = state.__dict__.get("_marks")
+    if aside is not None:
+        return tuple(aside.get(tid, ()))
+    return tuple((state.seats.get(tid) or {}).get("untouchable") or ())
+
+
+def untouchable(state: GameState, tid: str, pid: str) -> bool:
+    """Is ``pid`` marked Untouchable by the person of team ``tid``? Never cut, never dropped by an AI GM, in no trade offer. Always False in a game without seats."""
+
+    return pid in marks_of(state, tid)
+
+
+def untouchable_anywhere(state: GameState, pid: str) -> str | None:
+    """The team whose person marked ``pid`` Untouchable, or None."""
+
+    aside = state.__dict__.get("_marks")
+    seats = aside if aside is not None else {t: v.get("untouchable") for t, v in state.seats.items()}
+    return next((t for t, marked in sorted(seats.items()) if marked and pid in marked), None)
+
+
+def _unmark(state, pids) -> None:
+    """A player who left a roster any way (cut, dropped, traded, retired) loses his Untouchable mark."""
+
+    if not state.seats:
+        return
+    gone = {str(p) for p in pids}
+    for seat in state.seats.values():
+        marked = seat.get("untouchable")
+        if marked and gone.intersection(marked):
+            left = [p for p in marked if p not in gone]
+            if left:
+                seat["untouchable"] = left
+            else:
+                del seat["untouchable"]
 
 
 def clear_seat_prefs(em: "Emitter", state: GameState, tid: str) -> bool:
     """The seat changes hands (its person left, was removed or was deleted, or a new manager takes it): the choices were the person's, so they go. True when there was any."""
 
-    if not (state.seats.get(tid) or {}).get("prefs"):
+    seat = state.seats.get(tid) or {}
+    if not (seat.get("prefs") or seat.get("untouchable")):
         return False
     em.emit(state.week, "engine", "seat_prefs", tid=tid, clear=True)
     return True

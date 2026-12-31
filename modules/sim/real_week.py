@@ -279,6 +279,7 @@ REASON_TEXT = {
     "roster_full": "Your roster was full, so {add} could not be added. Name a player to drop.",
     "over_budget": "Your bid was more than the budget you had left.",
     "no_team": "{add} is not on an NFL team right now, so he cannot be signed.",
+    "untouchable": "{drop} was marked Untouchable, so the claim did not run. Take Untouchable off first.",
     "drop_in_trade": "{drop} is in a trade you accepted that goes through when the week settles, so the claim did not run.",
 }
 

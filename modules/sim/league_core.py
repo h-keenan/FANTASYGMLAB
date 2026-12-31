@@ -33,7 +33,7 @@ from modules.sim.game_engine import finish_draft, run_week
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_scoring import default_model
 from modules.sim.game_setup import build_snapshot, pick_round
-from modules.sim.game_state import SEAT_CHOICES, SEAT_CHOICE_LEAGUE_SWITCH, Emitter, GameState, seat_pref, seat_settings, switch_on
+from modules.sim.game_state import SEAT_CHOICES, SEAT_CHOICE_LEAGUE_SWITCH, Emitter, GameState, marks_of, seat_pref, seat_settings, switch_on, untouchable
 from modules.sim.game_store import GameConflict
 from modules.sim.game_types import GameError, GameSettings, GameSnapshot, ONESEASON_VERSION
 from modules.sim.league_store import EPOCH, GONE, LeagueStore, iso, parse_time
@@ -57,7 +57,7 @@ MIN_START_HUMANS = 1
 REPORT_REASONS = ("offensive", "sexual", "hate", "harassment", "impersonation", "spam", "other")
 REPORTS_TO_HIDE = 3  # this many different people hide a name for everyone until a founder looks at it (league_moderation)
 DISABLED_COMMANDS = ("advance", "sim_to", "undo", "revert", "realism_upgrade")
-COMMANDS = ("check_in", "lineup", "claim", "cancel_claim", "cut", "trade_offer", "draft_queue", "pickup", "block", "my_settings")
+COMMANDS = ("check_in", "lineup", "claim", "cancel_claim", "cut", "trade_offer", "draft_queue", "pickup", "block", "my_settings", "untouchable")
 COMMAND_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")  # it goes into a storage filter: nothing that could change the query
 
 PoolLoader = Callable[[GameSettings], Any]
@@ -637,7 +637,24 @@ def _cmd_my_settings(em, snap, state, tid, seed, args):
     return {"settings": seat_settings(state, tid), "changed": sorted(change)}
 
 
-_COMMAND_FNS = {"my_settings": _cmd_my_settings, "block": _cmd_block, "check_in": _cmd_check_in, "cut": _cmd_cut, "lineup": _cmd_lineup, "claim": _cmd_claim, "pickup": _cmd_pickup, "cancel_claim": _cmd_cancel_claim, "trade_offer": _cmd_trade_offer}
+def _cmd_untouchable(em, snap, state, tid, seed, args):
+    """Mark one of your own players Untouchable (``on``) or take it off. Marking takes him off the trade block. A player not on your roster cannot be marked."""
+
+    pid = str(args.get("player") or "")
+    on = args.get("on")
+    if not isinstance(on, bool):
+        raise ValueError("on must be true or false.")
+    if pid not in snap.players:
+        raise ValueError("Unknown player.")
+    if on and state.where(tid, pid) is None:
+        raise GameError("not_your_player", "You can only mark players on your own roster.")
+    if untouchable(state, tid, pid) == on:
+        return {"untouchable": list(marks_of(state, tid)), "changed": False}
+    em.emit(state.week, tid, "seat_prefs", tid=tid, untouchable={"add": [pid] if on else [], "remove": [] if on else [pid]})
+    return {"untouchable": list(marks_of(state, tid)), "changed": True}
+
+
+_COMMAND_FNS = {"untouchable": _cmd_untouchable, "my_settings": _cmd_my_settings, "block": _cmd_block, "check_in": _cmd_check_in, "cut": _cmd_cut, "lineup": _cmd_lineup, "claim": _cmd_claim, "pickup": _cmd_pickup, "cancel_claim": _cmd_cancel_claim, "trade_offer": _cmd_trade_offer}
 
 
 def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
@@ -660,9 +677,9 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
         return reply("not_available", message="The trade block is only in friend leagues.")
     if kind == "pickup" and league.get("real_season") is None:  # free pickups are a real NFL league's: a simulated league's waivers run as they always did
         return reply("not_available", message="Free pickups are only in real NFL leagues. Put in a claim instead.")
-    if kind == "my_settings" and league.get("variant") != "private":  # a friend league's (real NFL friend leagues too); ranked, Gauntlet and solo games have none
+    if kind in ("my_settings", "untouchable") and league.get("variant") != "private":  # a friend league's (real NFL friend leagues too); ranked, Gauntlet and solo games have none
         return reply("not_available", message="Team settings are only in friend leagues.")
-    if kind == "my_settings" and league.get("status") == "complete":
+    if kind in ("my_settings", "untouchable") and league.get("status") == "complete":
         return reply("season_over", message="The season is over, so these settings can no longer change.")
     if kind == "draft_queue":
         if signup_closed(league, now):

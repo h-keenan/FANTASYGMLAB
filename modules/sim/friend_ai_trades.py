@@ -263,6 +263,7 @@ def _scratch(state: GameState) -> GameState:
 
     new = GameState.__new__(GameState)
     new.__dict__.update(state.__dict__)
+    new._marks = {t: list(seat["untouchable"]) for t, seat in state.seats.items() if seat.get("untouchable")}  # the search still sees who is Untouchable
     new.seats = {}  # the solo search offers to "the user" only when the game has no seats
     new.offers = []
     return new
