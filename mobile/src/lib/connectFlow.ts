@@ -129,6 +129,21 @@ export function summarizeSaves(outcomes: ReadonlyArray<SaveOutcome>): SaveSummar
   };
 }
 
+/** Saves that failed for a reason other than the plan cap: the ones "Try again" sends once more (the cap is not fixed by asking again). */
+export function retryableFailures<T extends Pick<SaveOutcome, "ok" | "reason">>(outcomes: ReadonlyArray<T>): T[] {
+  return outcomes.filter((o) => !o.ok && o.reason !== "at_cap");
+}
+
+/** "Connected 2 of 3." The line above the list of leagues that were not saved. */
+export function partialSaveLine(saved: number, total: number): string {
+  return `Connected ${saved} of ${total}.`;
+}
+
+/** Puts a second try's outcomes in place of the first try's, league by league. */
+export function mergeOutcomes<T extends Pick<SaveOutcome, "leagueId">>(before: ReadonlyArray<T>, again: ReadonlyArray<T>): T[] {
+  return before.map((o) => again.find((a) => a.leagueId === o.leagueId) ?? o);
+}
+
 export type ConnectMode = "connect" | "sample" | "sim";
 
 /** The connect step's three ways in (segments/tabs on web and in the app). Sim needs no league. */

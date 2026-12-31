@@ -55,7 +55,7 @@ def _compute_live_week(now: datetime) -> int | None:
         from modules import season_clock
 
         season = sleeper.default_player_stats_season()
-        week = season_clock.nfl_week(now.date())
+        week = season_clock.nfl_week_at(now)  # the Eastern rollover, not the UTC date (that rolls on Monday evening)
         if not week or week <= 0:
             return None
         import os

@@ -7,6 +7,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, back: vi.
 const guest = vi.hoisted(() => vi.fn().mockResolvedValue({ error: null }));
 const auth = vi.hoisted(() => ({ session: null as unknown }));
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session: auth.session, signInAsGuest: guest, loading: false }) }));
+const gate = vi.hoisted(() => ({ run: vi.fn(async (action: () => unknown) => ({ ran: true, value: await action() })) }));
+vi.mock("@/context/UsernameGateContext", () => ({ useRequireUsername: () => gate.run }));
 const mocks = vi.hoisted(() => ({
   getFriendOptions: vi.fn(),
   createFriendLeague: vi.fn(),
@@ -169,6 +171,30 @@ describe("the invite link", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/friends/K7M2QX"));
     expect(guest).toHaveBeenCalled();
     expect(mocks.joinFriendLeague.mock.calls[0][1]).toMatchObject({ team_name: "Waffle Kings" });
+  });
+
+  it("a signed-out friend gets the account first, then the username step once, then the join", async () => {
+    auth.session = null;
+    const order: string[] = [];
+    guest.mockImplementationOnce(async () => (order.push("account"), { error: null }));
+    gate.run.mockImplementationOnce(async (action: () => unknown) => (order.push("username"), { ran: true, value: await action() }));
+    mocks.previewFriendLeague.mockResolvedValue({ ok: true, reason: "", league_name: "Sunday Regulars", host_first_name: "Alex", seats_filled: 3, seats_total: 8 });
+    mocks.joinFriendLeague.mockImplementationOnce(async () => (order.push("join"), { ok: true, reason: "", league: league() }));
+    render(<FriendInvite code="K7M2QX" fallback={null} />);
+    fireEvent.click(await screen.findByRole("button", { name: /join sunday regulars/i }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/friends/K7M2QX"));
+    expect(order).toEqual(["account", "username", "join"]);
+    expect(gate.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("closing the username step cancels the join and gives the button back", async () => {
+    mocks.previewFriendLeague.mockResolvedValue({ ok: true, reason: "", league_name: "Sunday Regulars", host_first_name: "Alex", seats_filled: 3, seats_total: 8 });
+    gate.run.mockImplementationOnce(async () => ({ ran: false }));
+    render(<FriendInvite code="K7M2QX" fallback={null} />);
+    fireEvent.click(await screen.findByRole("button", { name: /join sunday regulars/i }));
+    await waitFor(() => expect(gate.run).toHaveBeenCalledTimes(1));
+    expect(mocks.joinFriendLeague).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole("button", { name: /join sunday regulars/i })).not.toBeDisabled());
   });
 
   it("asks for the birthday when the server needs it, then retries the join", async () => {

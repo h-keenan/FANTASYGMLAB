@@ -5607,7 +5607,9 @@ export const api = {
     try {
       const out = await authorizedRequest<UsernameMe>("/v1/sim/usernames/me");
       return out && out.ok ? out : null;
-    } catch {
+    } catch (error) {
+      // Nobody is signed in: not "the service is down" (the gate must not remember that as off).
+      if (error instanceof ApiError && error.status === 401) return { ok: false, reason: "no_session" };
       return null;
     }
   },

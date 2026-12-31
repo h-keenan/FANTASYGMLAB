@@ -90,6 +90,23 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
     );
   }
 
+  // The join request itself (the person has an account by now, and a username when one was asked for).
+  const sendJoin = async (passed: boolean): Promise<boolean> => {
+    const fav = readFavoriteTeam();
+    const res = await api.joinFriendLeague(code, { ...(teamName.trim() ? { team_name: teamName.trim() } : {}), ...(fav ? { fav_team: fav } : {}) });
+    if (res.ok || res.reason === "already_joined") {
+      router.replace(`/friends/${code}`);
+      return true;
+    }
+    if (res.reason === "age_check_required") {
+      if (passed) setError(AGE_RECHECK_MESSAGE);
+      else setNeedAge(true);
+    }
+    else setError(friendReasonMessage(res.reason, res.field));
+    return false;
+  };
+
+  // Order: the account (a guest one for a signed-out friend), then the username step (once, when usernames are on and none is saved), then the join.
   const join = async (passed = false) => {
     setBusy(true);
     setError(null);
@@ -102,17 +119,9 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
           return;
         }
       }
-      const fav = readFavoriteTeam();
-      const res = await api.joinFriendLeague(code, { ...(teamName.trim() ? { team_name: teamName.trim() } : {}), ...(fav ? { fav_team: fav } : {}) });
-      if (res.ok || res.reason === "already_joined") {
-        router.replace(`/friends/${code}`);
-        return;
-      }
-      if (res.reason === "age_check_required") {
-        if (passed) setError(AGE_RECHECK_MESSAGE);
-        else setNeedAge(true);
-      }
-      else setError(friendReasonMessage(res.reason, res.field));
+      const gated = await requireUsername(() => sendJoin(passed), "Save and join");
+      // Joined: the page changes and the button stays busy until it does. Anything else gives the button back.
+      if (gated.ran && gated.value) return;
     } catch (e) {
       setError(failureText(e));
     }
@@ -164,7 +173,7 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
       <PracticeNote />
       <NoteRow glyph="shield">{NO_MONEY_NOTE}</NoteRow>
       {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
-      <Button fullWidth loading={busy} disabled={needAge} onClick={() => void requireUsername(() => join(), "Save and join")}>{`Join ${leagueName}`}</Button>
+      <Button fullWidth loading={busy} disabled={needAge} onClick={() => void join()}>{`Join ${leagueName}`}</Button>
       {session ? null : (
         <Link href={LANDING_SIGNIN_PATH} onClick={() => rememberReturnPath()} className="min-h-11 content-center text-center text-sm font-semibold" style={{ color: "var(--color-accent)" }}>{JOIN_SIGN_IN}</Link>
       )}

@@ -39,7 +39,10 @@ import {
   defaultLeagueSelection,
   groupLeaguesBySeason,
   leagueMeta,
+  mergeOutcomes,
+  partialSaveLine,
   planSaves,
+  retryableFailures,
   summarizeSaves,
   toggleLeague,
   type SaveOutcome,
@@ -245,6 +248,8 @@ function SleeperUsernameImport({
   const [warming, setWarming] = useState<{ leagueId: string; name: string } | null>(null);
 
   // Set when the server refuses a save because the plan's league cap is hit. `open` is the league that DID save (if any).
+  // Set when some leagues saved and others did not (not the plan cap): the outcomes, and the league that opens on Continue.
+  const [partialSave, setPartialSave] = useState<{ outcomes: SaveOutcome[]; open: { leagueId: string; leagueName: string; warming: boolean } } | null>(null);
   const [atCap, setAtCap] = useState<{ open: { leagueId: string; leagueName: string } | null } | null>(null);
 
   // Returns false (and never opens the league) unless the server saved it.
@@ -364,14 +369,10 @@ function SleeperUsernameImport({
     }
   };
 
-  // Saves every checked league, newest season first. The first that saves opens; the plan's cap never blocks the ones that did.
-  const connectSelected = async () => {
-    const plan = planSaves(selected, leagues);
-    if (plan.length === 0) return;
-    setStatus("saving");
-    setMessage(null);
+  // Saves the given leagues one after the other, newest season first.
+  const saveEach = async (list: SleeperLeagueSummary[]): Promise<SaveOutcome[]> => {
     const outcomes: SaveOutcome[] = [];
-    for (const { league } of plan) {
+    for (const league of list) {
       try {
         const saved = await api.saveLeague({ leagueId: league.league_id, sleeperUsername: username.trim(), leagueName: league.name });
         if (isSaveFailure(saved)) {
@@ -386,9 +387,16 @@ function SleeperUsernameImport({
         trackImportFailed("sleeper", "exception", error);
       }
     }
+    return outcomes;
+  };
+
+  // What to do with the outcomes of a save: the plan's cap, leagues that did not save (said by name, with a Try again for only those),
+  // or open the first league that saved.
+  const settleSaves = (outcomes: SaveOutcome[]) => {
     const summary = summarizeSaves(outcomes);
+    const failed = retryableFailures(outcomes);
     // Single flight: once a league opened, "saving" stays on (button busy) until the route changes.
-    if (!summary.open || summary.atCap) setStatus("idle");
+    if (!summary.open || summary.atCap || failed.length > 0) setStatus("idle");
     if (summary.atCap) {
       setAtCap({ open: summary.open ? { leagueId: summary.open.leagueId, leagueName: summary.open.leagueName } : null });
       return;
@@ -399,8 +407,50 @@ function SleeperUsernameImport({
       setMessage(reason && reason !== "exception" && !reason.includes(" ") ? saveFailureMessage(reason) : reason || "Could not open that league.");
       return;
     }
+    if (failed.length > 0) {
+      setPartialSave({ outcomes, open: summary.open });
+      return;
+    }
+    setPartialSave(null);
     continueAfterSave({ ok: true, reason: "", cap: 0, warming: summary.open.warming } as SaveLeagueResponse, summary.open.leagueId, summary.open.leagueName);
   };
+
+  // Saves every checked league, newest season first. The first that saves opens; the plan's cap never blocks the ones that did.
+  const connectSelected = async () => {
+    const plan = planSaves(selected, leagues);
+    if (plan.length === 0) return;
+    setStatus("saving");
+    setMessage(null);
+    settleSaves(await saveEach(plan.map((p) => p.league)));
+  };
+
+  // Try again sends only the leagues that did not save; the ones that did stay saved.
+  const retryFailed = async () => {
+    if (!partialSave || status === "saving") return;
+    const failed = retryableFailures(partialSave.outcomes);
+    const list = failed.map((f) => leagues.find((l) => l.league_id === f.leagueId)).filter((l): l is SleeperLeagueSummary => Boolean(l));
+    if (list.length === 0) return;
+    setStatus("saving");
+    settleSaves(mergeOutcomes(partialSave.outcomes, await saveEach(list)));
+  };
+
+  if (partialSave) {
+    const failed = retryableFailures(partialSave.outcomes);
+    return (
+      <div className="flex flex-col gap-3" data-testid="partial-save">
+        <h2 style={{ font: "var(--font-card-title)" }}>{partialSaveLine(partialSave.outcomes.filter((o) => o.ok).length, partialSave.outcomes.length)}</h2>
+        <div role="alert" className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+          {failed.map((f) => (
+            <p key={f.leagueId}>
+              <strong>{f.leagueName}</strong> was not saved. {saveFailureMessage(f.reason)}
+            </p>
+          ))}
+        </div>
+        <Button loading={status === "saving"} onClick={() => void retryFailed()}>Try again</Button>
+        <Button variant="secondary" onClick={() => onLeagueChosen(partialSave.open.leagueId, partialSave.open.leagueName)}>Continue to {partialSave.open.leagueName}</Button>
+      </div>
+    );
+  }
 
   if (atCap) {
     return (

@@ -102,6 +102,32 @@ describe("the session", () => {
     assert.equal(calls, 2);
   });
 
+  it("nobody signed in is not 'service off': the next ask is a real one", async () => {
+    let signedIn = false;
+    let calls = 0;
+    const s = createUsernameSession(async () => (calls++, signedIn ? me() : { ok: false, reason: "no_session" }));
+    assert.equal(await s.needs(), false);
+    assert.equal(await s.needs(), false);
+    signedIn = true;
+    assert.equal(await s.needs(), true);
+    assert.equal(calls, 3);
+  });
+
+  it("an answer for the account that was just left is dropped and asked again for the new one", async () => {
+    let calls = 0;
+    let s: ReturnType<typeof createUsernameSession>;
+    s = createUsernameSession(async () => {
+      calls += 1;
+      if (calls === 1) {
+        s.reset();
+        return me({ needs_username: false });
+      }
+      return me();
+    });
+    assert.equal(await s.needs(), true);
+    assert.equal(calls, 2);
+  });
+
   it("a throwing fetch counts as down", async () => {
     const s = createUsernameSession(async () => { throw new Error("x"); });
     assert.equal(await s.needs(), false);

@@ -58,6 +58,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable, Mapping
 
+from modules import season_clock
 from modules.canonical_recommendation_narrative import complete_sentence_text
 from modules.player_names import short_player_name
 
@@ -403,14 +404,10 @@ def build_moves(
 
 # --- done state ------------------------------------------------------------------------------------------------------
 def week_end_ms(checked_at_ms: int) -> int:
-    """When a check-off stops counting: the next Tuesday 12:00 UTC after it was made (the NFL week rolls over then)."""
+    """When a check-off stops counting: the next NFL week rollover after it was made (the one clock, modules.season_clock)."""
 
     at = datetime.fromtimestamp(checked_at_ms / 1000, tz=timezone.utc)
-    days = (1 - at.weekday()) % 7
-    end = (at + timedelta(days=days)).replace(hour=12, minute=0, second=0, microsecond=0)
-    if end <= at:
-        end += timedelta(days=7)
-    return int(end.timestamp() * 1000)
+    return int(season_clock.next_week_rollover(at).timestamp() * 1000)
 
 
 def _clean_items(stored: Any, now_ms: int) -> dict[str, int]:

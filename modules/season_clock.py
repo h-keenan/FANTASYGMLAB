@@ -155,13 +155,46 @@ def _today_utc() -> date:
     return datetime.now(timezone.utc).date()
 
 
+def _now() -> datetime:
+    """The one wall clock of the week rule (tests freeze it here)."""
+
+    return datetime.now(timezone.utc)
+
+
 def _clock_today(now: datetime | None = None) -> date:
     """Calendar day the fantasy week is counted on: US Eastern, shifted so the
-    rollover hour (not midnight) starts the new day. Only the calendar fallback
-    uses it; Sleeper's own state is authoritative when reachable."""
+    rollover hour (not midnight, and not UTC midnight, which falls on Monday
+    evening in the US) starts the new day. Every caller that needs "which day /
+    week is it now" from an instant must use this, never ``now.date()``.
+    The calendar fallback and ``nfl_week_at`` use it; Sleeper's own state is
+    authoritative when reachable."""
 
-    moment = (now or datetime.now(timezone.utc)).astimezone(_EASTERN)
+    moment = (now or _now()).astimezone(_EASTERN)
     return (moment - timedelta(hours=WEEK_ROLLOVER_HOUR_ET)).date()
+
+
+def clock_today(now: datetime | None = None) -> date:
+    """Public name of ``_clock_today`` (the rule above); callers outside this module use this one."""
+
+    return _clock_today(now)
+
+
+def nfl_week_at(now: datetime) -> int:
+    """Regular-season week at an instant (deterministic calendar rule on the Eastern rollover), 0 outside the season."""
+
+    return nfl_week(_clock_today(now))
+
+
+def next_week_rollover(at: datetime) -> datetime:
+    """The first week rollover (Tuesday ``WEEK_ROLLOVER_HOUR_ET`` Eastern, either side of daylight saving) strictly after ``at``."""
+
+    local = at.astimezone(_EASTERN)
+    day = local.date() + timedelta(days=(WEEK_ROLLOVER_WEEKDAY - local.weekday()) % 7)
+    rollover = datetime(day.year, day.month, day.day, WEEK_ROLLOVER_HOUR_ET, tzinfo=_EASTERN)
+    if rollover <= local:
+        day += timedelta(days=7)
+        rollover = datetime(day.year, day.month, day.day, WEEK_ROLLOVER_HOUR_ET, tzinfo=_EASTERN)
+    return rollover.astimezone(timezone.utc)
 
 
 def season_clock(today: date | None = None) -> SeasonClock:
