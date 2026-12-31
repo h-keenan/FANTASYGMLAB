@@ -148,4 +148,13 @@ describe("TradeSideSummary", () => {
     expect(within(dialog).getByText(/Couldn't search every player/)).toBeInTheDocument();
     expect(within(dialog).queryByText("No matching players.")).not.toBeInTheDocument();
   });
+
+  it("offers Try again on a failed search and asks the caller to read it once more", () => {
+    const onRetrySearch = vi.fn();
+    const { dialog } = open({ searchFailed: true, onRetrySearch });
+    fireEvent.change(within(dialog).getByLabelText("Search players"), { target: { value: "zzz" } });
+    expect(within(dialog).getByText(/Couldn't search every player/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: /Try again/ }));
+    expect(onRetrySearch).toHaveBeenCalledTimes(1);
+  });
 });
