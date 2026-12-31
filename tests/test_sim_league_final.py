@@ -4,6 +4,7 @@ and harmless before docs/supabase_sim_league_final.sql has been run."""
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -34,7 +35,10 @@ def test_a_finished_league_keeps_its_final_from_the_season_reviews_table_and_the
     snap, state = core.get_snapshot(env.store, lid), state_of(env, lid)
     final = env.store.get(lid)["final"]
     table = standing_rows(snap, state)
-    assert final["ranks"] == {r["team_id"]: r["rank"] for r in table} and final["of"] == len(table) == 8
+    runner = final["runner_up"]["tid"]
+    rest = [r["team_id"] for r in table if r["team_id"] not in (state.champion, runner)]  # the table's own order after the two finalists
+    assert sorted(final["ranks"], key=final["ranks"].get) == [state.champion, runner, *rest]
+    assert sorted(final["ranks"].values()) == list(range(1, 9)) and final["of"] == len(table) == 8
     assert final["champion"] == {"tid": state.champion, "name": snap.team(state.champion).name}
     assert not any(k in json.dumps(final) for k in ("user", "@"))
     for user in ("host", "ann", "ben"):
@@ -117,3 +121,11 @@ def test_the_row_leaves_out_who_left_and_hides_a_reported_champion_name():
     assert league_final.finish(row, members, "b")["finish"] == {"place": 2, "of": 2, "champion": "Team t1", "won": False}
     assert league_final.finish(row, members, "c") == {} and league_final.finish(row, members, "z") == {}
     assert league_final.finish({**row, "status": "playing"}, members, "b") == {} and league_final.finish({"status": "complete"}, members, "b") == {}
+
+
+def test_a_top_seed_that_lost_the_final_finished_second_not_first(monkeypatch):
+    table = [{"team_id": t, "rank": i + 1} for i, t in enumerate(["t1", "t2", "t3", "t4"])]
+    monkeypatch.setattr(league_final, "standing_rows", lambda snap, state: table)
+    snap = SimpleNamespace(team=lambda tid: SimpleNamespace(name=f"Name {tid}"))
+    state = SimpleNamespace(status="complete", champion="t3", playoff={"results": {"t1": "runner_up", "t3": "champion"}})
+    assert league_final.compute(snap, state)["ranks"] == {"t3": 1, "t1": 2, "t2": 3, "t4": 4}

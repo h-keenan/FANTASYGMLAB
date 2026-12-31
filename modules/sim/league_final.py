@@ -1,8 +1,9 @@
 """How a friends league ended, kept on its own row so a list can say it without reading the log.
 
 ``sim_leagues.final`` (docs/supabase_sim_league_final.sql) holds seats and team names only, never a user id:
-``{"champion": {"tid", "name"}, "runner_up": {"tid", "name"} | null, "ranks": {tid: place}, "of": n}``. The places are the final table of the
-season review (``game_engine.standing_rows``), not a second ranking. It is written once, in the write that marks the league complete, and for a
+``{"champion": {"tid", "name"}, "runner_up": {"tid", "name"} | null, "ranks": {tid: place}, "of": n}``. The places are the champion, the
+runner-up, then everyone else in the order of the season's own table (``game_engine.standing_rows``): that table is the regular season's, so
+on its own it could call the team that lost the final "1st". It is written once, in the write that marks the league complete, and for a
 league that finished before the column existed, once, the first time a member opens it.
 
 Everything here is optional on purpose: a row without the key means the column is not there yet (nothing is read or written then), and
@@ -41,8 +42,10 @@ def compute(snap: GameSnapshot, state: GameState) -> dict[str, Any] | None:
         return {"tid": tid, "name": snap.team(tid).name}
 
     runner = next((r["team_id"] for r in rows if results.get(r["team_id"]) == "runner_up"), None)
+    top = [t for t in (state.champion, runner) if t]
+    order = top + [r["team_id"] for r in rows if r["team_id"] not in top]
     return {"champion": seat(state.champion), "runner_up": seat(runner) if runner else None,
-            "ranks": {r["team_id"]: int(r["rank"]) for r in rows}, "of": len(rows)}
+            "ranks": {tid: i + 1 for i, tid in enumerate(order)}, "of": len(order)}
 
 
 def completion_values(row: Mapping[str, Any], snap: GameSnapshot, state: GameState) -> dict[str, Any]:
@@ -94,4 +97,4 @@ def finish(row: Mapping[str, Any], members: list[Mapping[str, Any]], user_id: st
     if holder is not None and str(holder["user_id"]) != user_id and holder.get("name_review") == "hidden":
         name = f"Team {champ['tid']}"
     won = str(champ.get("tid")) == tid
-    return {"finish": {"place": 1 if won else place, "of": int(final.get("of") or len(final.get("ranks") or {})), "champion": name, "won": won}}
+    return {"finish": {"place": place, "of": int(final.get("of") or len(final.get("ranks") or {})), "champion": name, "won": won}}
