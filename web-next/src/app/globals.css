@@ -5810,151 +5810,8 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .success-check-mark { animation: none; stroke-dashoffset: 0; }
 }
 
-/* Simplified logged-out landing (app/page.tsx): headline, brief, three equal platform buttons, a "new to fantasy"
-   block and two text links. Reuses .onboarding-glass and the landing aurora; no new palette. */
-.lp.lpx {
-  max-width: 52.5rem;
-  min-width: 0;
-}
-.lpx-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-lg);
-  text-align: center;
-  padding-top: var(--space-lg);
-  min-width: 0;
-}
-@media (min-width: 768px) {
-  .lpx-hero {
-    gap: var(--space-xl);
-    padding-top: var(--space-3xl);
-  }
-}
-.lpx-h1 {
-  margin: 0;
-  font-size: clamp(1.75rem, 8vw, 3rem);
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  color: var(--color-text-primary);
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-.lpx-brief {
-  margin: 0;
-  max-width: 38rem;
-  font-size: var(--text-body-lg);
-  line-height: 1.5;
-  color: var(--color-text-secondary);
-}
-.lpx-platforms {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-md);
-  width: 100%;
-}
-@media (min-width: 640px) {
-  .lpx-platforms {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.lpx-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 0;
-  min-height: 4.5rem;
-  padding: 0 var(--space-md);
-  text-align: center;
-  text-decoration: none;
-  color: var(--color-text-primary);
-}
-@media (min-width: 640px) {
-  .lpx-btn {
-    min-height: 6rem;
-  }
-}
-.lpx-btn b {
-  font-size: var(--text-title-sm);
-  font-weight: 700;
-}
-.lpx-btn span {
-  font-size: var(--text-body-sm);
-  color: var(--color-text-muted);
-}
-.lpx-btn-web {
-  border-color: rgba(103, 232, 249, 0.55);
-}
-.lpx-btn-off {
-  opacity: 0.65;
-}
-.lpx-btn-off b {
-  color: var(--color-text-secondary);
-}
-.lpx-new {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  padding: var(--space-lg);
-  text-align: left;
-  min-width: 0;
-}
-.lpx-new-h {
-  margin: 0;
-  font-size: var(--text-body-sm);
-  font-weight: 700;
-  color: var(--color-text-secondary);
-}
-.lpx-two {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-md);
-}
-@media (min-width: 640px) {
-  .lpx-two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.lpx-opt {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  min-width: 0;
-  min-height: 3.5rem;
-  padding: var(--space-md);
-  border-radius: var(--radius-md);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--color-text-primary);
-  text-decoration: none;
-}
-.lpx-opt b {
-  font-size: var(--text-body-lg);
-  font-weight: 700;
-}
-.lpx-opt span {
-  font-size: var(--text-body-sm);
-  color: var(--color-text-muted);
-}
-.lpx-opt-off {
-  opacity: 0.65;
-}
-.lpx-sec {
-  margin: 0;
-  font-size: var(--text-body-sm);
-  line-height: 1.5;
-  color: var(--color-text-muted);
-}
-.lpx-sec a {
-  color: var(--color-accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
+/* Simplified logged-out landing (app/page.tsx): footer links only; the page itself is lv2 / lv3 below.
+   Reuses .onboarding-glass and the landing aurora; no new palette. */
 .lpx-footer-links {
   margin: 0;
   padding: 0;
@@ -6020,70 +5877,12 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   color: var(--color-text-primary);
   text-wrap: balance;
 }
-.lv2-h3 {
-  margin: 0;
-  font-size: var(--text-title);
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--color-text-primary);
-}
-.lv2-h3--sm {
-  font-size: var(--text-title);
-}
-.lv2-lede,
-.lv2-body {
+.lv2-lede {
   margin: 18px 0 0;
   max-width: 34rem;
   font-size: var(--text-title-sm);
   line-height: 1.5;
   color: var(--color-text-secondary);
-}
-.lv2-h2--icon {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.lv2-sim-glyph {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-}
-.lv2-game {
-  margin-top: 18px;
-  padding: 18px 16px 20px;
-  border-color: var(--color-accent-strong);
-}
-.lv2-game-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.lv2-game-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--text-title);
-  font-weight: 800;
-  color: var(--color-accent);
-}
-.lv2-game .lv2-lede--sec {
-  margin-top: 12px;
-}
-.lv2-lede--sec {
-  margin-top: 14px;
-}
-.lv2-eyebrow {
-  margin-bottom: 12px;
-  font-size: var(--text-caption);
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  color: var(--color-accent);
 }
 .lv2-fine {
   margin: 14px 0 0;
@@ -6094,192 +5893,12 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  gap: 12px;
   margin-top: 26px;
-}
-.lv2-cap {
-  margin: 14px 0 0;
-  font-size: var(--text-label);
-  text-align: center;
-  color: var(--color-text-muted);
-}
-.lv2-phone {
-  position: relative;
-  width: min(300px, 78vw);
-  margin: 0 auto;
-  padding: 9px;
-  border-radius: 40px;
-  background: linear-gradient(160deg, #2b3038, #0d0f12);
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-}
-.lv2-phone img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: var(--lv2-crop, auto);
-  object-fit: cover;
-  object-position: top;
-  border-radius: 32px;
-  background: #05070a;
 }
 .lv2-sec {
   padding: 0;
   min-width: 0;
-}
-.lv2-pgrid,
-.lv2-steps {
-  display: grid;
-  gap: 10px;
-  margin: 22px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.lv2-pl {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 12px;
-  align-items: center;
-  padding: 16px 18px;
-}
-.lv2-pl b {
-  font-size: var(--text-title-sm);
-  font-weight: 650;
-}
-.lv2-pl span {
-  grid-column: 1 / -1;
-  font-size: var(--text-body);
-  line-height: 1.4;
-  color: var(--color-text-secondary);
-}
-.lv2-dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  vertical-align: middle;
-}
-.lv2-dot-full {
-  background: var(--color-money);
-}
-.lv2-dot-part {
-  background: var(--color-accent);
-}
-.lv2-tag {
-  display: inline-block;
-  margin-top: 14px;
-  padding: 3px 11px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  font-size: var(--text-label);
-  color: var(--color-text-muted);
-}
-.lv2-step {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 20px;
-}
-.lv2-step p {
-  margin: 4px 0 0;
-  color: var(--color-text-secondary);
-}
-.lv2-step-n {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-  font-weight: 700;
-}
-.lv2-fine--center {
-  text-align: center;
-}
-.lv2-car-wrap {
-  margin-top: 8px;
-}
-.lv2-car {
-  display: flex;
-  gap: 16px;
-  margin: 0 calc(var(--space-lg) * -1);
-  padding: 30px var(--space-lg) 10px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-}
-.lv2-car::-webkit-scrollbar {
-  display: none;
-}
-.lv2-slide {
-  flex: none;
-  width: min(272px, 70vw);
-  margin: 0;
-  scroll-snap-align: center;
-  text-align: center;
-}
-.lv2-slide .lv2-phone {
-  width: 100%;
-}
-.lv2-slide figcaption b {
-  display: block;
-  margin-top: 18px;
-  font-size: var(--text-title-sm);
-  font-weight: 650;
-}
-.lv2-slide figcaption span {
-  display: block;
-  margin-top: 4px;
-  font-size: var(--text-body);
-  line-height: 1.4;
-  color: var(--color-text-secondary);
-}
-.lv2-car-nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-top: 16px;
-}
-.lv2-arrow {
-  display: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--color-text-secondary);
-  font-size: var(--text-title-sm);
-  cursor: pointer;
-}
-.lv2-arrow:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-.lv2-dots {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.lv2-dots i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.25);
-}
-.lv2-dots i.on {
-  width: 22px;
-  border-radius: 7px;
-  background: var(--color-accent);
-}
-.lv2-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 22px;
 }
 .lv2-chip {
   padding: 7px 14px;
@@ -6287,32 +5906,6 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.04);
   font-size: var(--text-body-sm);
-  color: var(--color-text-secondary);
-}
-.lv2-chip--gold {
-  border-color: rgba(224, 165, 38, 0.4);
-  color: var(--color-premium-fill);
-}
-.lv2-trust {
-  display: grid;
-  gap: 12px;
-  margin-top: 24px;
-}
-.lv2-trust-card {
-  padding: 20px;
-}
-.lv2-learn {
-  margin: 0;
-  font-size: var(--text-body-sm);
-  color: var(--color-text-secondary);
-}
-.lv2-learn a {
-  color: var(--color-accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.lv2-trust-card p {
-  margin: 6px 0 0;
   color: var(--color-text-secondary);
 }
 .lv2-cmp {
@@ -6339,13 +5932,10 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   color: var(--color-text-muted);
 }
 .lv2-cmp th.lv2-cmp-pro {
-  color: var(--color-premium-fill);
+  color: var(--color-premium);
 }
 .lv2-cmp td:last-child {
   color: var(--color-text-primary);
-}
-.lv2-final .lpx-platforms {
-  margin-top: 22px;
 }
 .lv2-sticky {
   position: fixed;
@@ -6385,35 +5975,194 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
     align-items: center;
     gap: 22px;
   }
-  .lv2-phone {
-    width: 310px;
-  }
-  .lv2-pgrid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .lv2-pl {
-    align-content: start;
-  }
-  .lv2-steps,
-  .lv2-trust {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .lv2-step {
-    flex-direction: column;
-  }
-  .lv2-car {
-    justify-content: flex-start;
-    margin: 0 -40px;
-    padding: 30px 40px 10px;
-  }
-  .lv2-slide {
-    width: 262px;
-  }
-  .lv2-arrow {
-    display: grid;
-  }
   .lv2-sticky {
     display: none;
+  }
+}
+
+/* Landing v3: the example advice, the two ways to play and one line of apps. */
+.lv3-sample {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  margin-top: 6px;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+.lv3-fine {
+  margin-top: 0;
+}
+.lv3-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.lv3-platform {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  border-color: var(--color-border);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.lv3-example {
+  min-width: 0;
+  margin: 0;
+}
+.lv3-caption {
+  margin-top: 8px;
+  font-size: var(--text-label);
+  text-align: right;
+  color: var(--color-text-muted);
+}
+.lv3-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+}
+.lv3-card > p {
+  margin: 0;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+.lv3-card--lead {
+  border-color: var(--color-accent-strong);
+}
+.lv3-eyebrow {
+  margin: 0;
+  font-size: var(--text-body-sm);
+  font-weight: 650;
+  color: var(--color-accent);
+}
+.lv3-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.lv3-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.lv3-row b,
+.lv3-row div > span {
+  display: block;
+}
+.lv3-row div > span {
+  font-size: var(--text-body-sm);
+  color: var(--color-text-muted);
+}
+.lv3-lead-title {
+  font-size: var(--text-title);
+  line-height: 1.2;
+}
+.lv3-initials {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--color-position-wr);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-position-wr) 22%, transparent);
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+.lv3-initials[data-tone="rb"] {
+  border-color: var(--color-position-rb);
+  background: color-mix(in srgb, var(--color-position-rb) 22%, transparent);
+}
+.lv3-good {
+  flex: none;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--color-success-soft);
+  font-size: var(--text-label);
+  font-style: normal;
+  font-weight: 650;
+  color: var(--color-success);
+}
+.lv3-meter {
+  width: 100%;
+}
+.lv3-meter > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.lv3-meter[data-strong] > div {
+  font-weight: 650;
+}
+.lv3-meter[data-strong] b {
+  color: var(--color-success);
+}
+.lv3-meter > i {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-muted-soft);
+}
+.lv3-meter > i > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-success);
+}
+.lv3-three,
+.lv3-two {
+  display: grid;
+  gap: 14px;
+}
+.lv3-three {
+  margin-top: 18px;
+}
+.lv3-play > :last-child {
+  margin-top: auto;
+}
+.lv3-card > .lv3-small {
+  font-size: var(--text-body-sm);
+  color: var(--color-text-muted);
+}
+.lv3-apps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 20px;
+  margin: 12px 0 0;
+  font-size: var(--text-body-sm);
+  color: var(--color-text-muted);
+}
+.lv3-apps a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  font-weight: 600;
+  color: var(--color-accent);
+}
+@media (min-width: 900px) {
+  .lv2-hero {
+    grid-template-columns: 1.1fr 1fr;
+    align-items: center;
+    gap: 56px;
+  }
+  .lv3-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lv3-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .lv3-card {
+    padding: 22px;
   }
 }
 
