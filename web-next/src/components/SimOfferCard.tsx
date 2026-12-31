@@ -5,6 +5,8 @@ import { SimFaceTile } from "@/components/SimHomeParts";
 import { SimTeamLink, simToneColor } from "@/components/SimGameParts";
 import { ToneBadge } from "@/components/ToneBadge";
 import { Button } from "@/components/Button";
+import { Tag } from "@/components/ui/Tag";
+import { TRADES_AI_TAG } from "@/lib/simFriendTrades";
 import { Delta } from "@/components/ui/Delta";
 import { TradeAssetCard, type TradeCardAsset } from "@/components/ui/TradeCompactCard";
 import { PlayerBadge } from "@/components/ui/PlayerBadge";
@@ -25,7 +27,7 @@ function pickAsset(p: SimTradeAsset): TradeCardAsset {
 }
 
 /** One side of the expanded offer: sized to its content (no stretch), full width so a pick label never clips. */
-function Side({ label, tone, assets, onOpenPlayer }: { label: string; tone: "muted" | "success"; assets: SimTradeAsset[]; onOpenPlayer: (p: SimGamePlayer) => void }) {
+export function SimOfferSide({ label, tone, assets, onOpenPlayer }: { label: string; tone: "muted" | "success"; assets: SimTradeAsset[]; onOpenPlayer: (p: SimGamePlayer) => void }) {
   const players = assets.filter((a) => !simIsPick(a));
   const picks = assets.filter((a) => simIsPick(a));
   return (
@@ -94,13 +96,18 @@ export function SimOfferCard({
   const bodyId = useId();
   const btn = simOfferButtonState(busy, busyAction, canTrade);
   const chips = simOfferChips(item, me, partner);
-  const meta = partner ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(" · ") : null;
+  // A person's team has no AI persona: only an AI team (or a solo game's team) shows one.
+  const meta = partner && item.from.is_ai !== false ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(" · ") : null;
   return (
     <div className="glass-surface flex flex-col gap-3 p-4" style={{ borderLeft: "var(--border-width-semantic) solid var(--color-accent)" }} data-testid="sim-offer-card">
       <div className="flex items-center gap-3">
         <SimTeamLink teamId={item.from.team_id} name={item.from.name} size="card" hideName />
         <span className="flex min-w-0 flex-1 flex-col leading-tight">
-          <span className="break-words text-title-sm font-extrabold">{item.from.name}</span>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="break-words text-title-sm font-extrabold">{item.from.name}</span>
+            {item.from.is_ai ? <Tag label={TRADES_AI_TAG} /> : null}
+            {item.kind === "counter" ? <Tag label="Counter offer" tone="accent" /> : null}
+          </span>
           {meta ? <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>{meta}</span> : null}
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
@@ -126,9 +133,9 @@ export function SimOfferCard({
       </button>
       <Collapse open={open} id={bodyId} testId="sim-offer-details">
         <div className="flex flex-col gap-2">
-          <Side label="You give" tone="muted" assets={item.you_give} onOpenPlayer={onOpenPlayer} />
+          <SimOfferSide label="You give" tone="muted" assets={item.you_give} onOpenPlayer={onOpenPlayer} />
           <span aria-hidden="true" className="flex justify-center text-title" style={{ color: "var(--color-accent)" }}><Icon name="swap" size="lg" /></span>
-          <Side label="You get" tone="success" assets={item.you_get} onOpenPlayer={onOpenPlayer} />
+          <SimOfferSide label="You get" tone="success" assets={item.you_get} onOpenPlayer={onOpenPlayer} />
         </div>
       </Collapse>
       {chips.length > 0 ? (

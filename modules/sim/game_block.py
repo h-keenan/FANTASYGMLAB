@@ -13,7 +13,7 @@ with at most ``MAX_BLOCK_OFFERS`` of the three coming from the block.
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from typing import Any, Collection, Mapping
 
 from modules.sim.game_ai import TradeDesk, trade_window
 from modules.sim.game_eval import USER_PARAMS, Evaluator, team_params
@@ -137,14 +137,16 @@ def ai_block(desk: TradeDesk, tid: str, seed: int) -> dict[str, Any] | None:
     return {"team_id": tid, "stance": stance, "looking_for": need_pos if short else None, "items": out}
 
 
-def league_blocks(snap: GameSnapshot, state: GameState, ev: Evaluator, seed: int) -> list[dict[str, Any]]:
-    """Every AI team that is shopping this week, best-known first (by team order)."""
+def league_blocks(snap: GameSnapshot, state: GameState, ev: Evaluator, seed: int, skip: Collection[str] = ()) -> list[dict[str, Any]]:
+    """Every AI team that is shopping this week, best-known first (by team order). ``skip``: teams that are not AI (a shared league's people)."""
 
     if not trading(snap, state):
         return []
     desk = TradeDesk(ev, seed, max(state.week, 1))
     found = []
     for tid in snap.tids:
+        if tid in skip:
+            continue
         b = ai_block(desk, tid, seed)
         if b is not None:
             found.append((_draw(snap, state, seed, tid), snap.tids.index(tid), b))
@@ -152,7 +154,7 @@ def league_blocks(snap: GameSnapshot, state: GameState, ev: Evaluator, seed: int
     return [b for _, _, b in sorted(found[:MAX_AI_BLOCKS_PER_WEEK], key=lambda f: f[1])]
 
 
-def block_index(snap: GameSnapshot, state: GameState, ev: Evaluator, seed: int) -> dict[str, dict[str, Any]]:
+def block_index(snap: GameSnapshot, state: GameState, ev: Evaluator, seed: int, skip: Collection[str] = ()) -> dict[str, dict[str, Any]]:
     """asset_id -> the little record a list row shows: ``{by, mine, looking_for, why}`` (empty when the game has no block)."""
 
     if not snap.settings.block:
@@ -161,7 +163,7 @@ def block_index(snap: GameSnapshot, state: GameState, ev: Evaluator, seed: int) 
     user = snap.user_team.tid
     for pid, v in user_block(snap, state).items():
         out[pid] = {"by": user, "mine": True, "looking_for": v.get("looking_for"), "why": "On your block"}
-    for b in league_blocks(snap, state, ev, seed):
+    for b in league_blocks(snap, state, ev, seed, skip):
         for it in b["items"]:
             out[it["id"]] = {"by": b["team_id"], "mine": False, "looking_for": b["looking_for"], "why": it["why"]}
     return out

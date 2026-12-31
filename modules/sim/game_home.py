@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 
 import math
-from typing import Any, Mapping, Sequence
+from typing import Any, Collection, Mapping, Sequence
 
 from modules.sim import game_block as blockmod
 from modules.sim import game_grades
@@ -665,7 +665,7 @@ __all__ = ["home_view", "team_detail", "bye_alerts"]
 # ----------------------------------------------------------------- trade block
 
 
-def block_view(snap: GameSnapshot, state: GameState, seed: int) -> dict[str, Any]:
+def block_view(snap: GameSnapshot, state: GameState, seed: int, skip: Collection[str] = ()) -> dict[str, Any]:
     """The Trades tab's block: yours (with the position hint), every AI team shopping this week with its stated needs, and how
     many of this week's offers came from your block."""
 
@@ -679,11 +679,11 @@ def block_view(snap: GameSnapshot, state: GameState, seed: int) -> dict[str, Any
         asset = pick_asset(snap, state, ev, pid) if is_pick_id(pid) else player_row(snap, state, ev, pid, owners, week=week)
         mine.append({"asset": asset, "looking_for": v.get("looking_for"), "since_week": v.get("week")})
     mine.sort(key=lambda m: (m["since_week"] or 0, m["asset"]["id"]))
-    bidx = blockmod.block_index(snap, state, ev, seed)
+    bidx = blockmod.block_index(snap, state, ev, seed, skip)
     blockmod.attach([m["asset"] for m in mine], bidx)
     report = _position_report(snap, ev)
     league = []
-    for b in blockmod.league_blocks(snap, state, ev, seed):
+    for b in blockmod.league_blocks(snap, state, ev, seed, skip):
         tid = b["team_id"]
         league.append({
             "team_id": tid, "name": snap.team(tid).name, "stance": b["stance"], "looking_for": b["looking_for"],

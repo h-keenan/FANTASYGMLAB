@@ -14,6 +14,8 @@ from typing import Any, Mapping
 from modules.sim import friend_rules
 from modules.sim import friend_trades as ft
 from modules.sim import game_grades, league_views
+from modules.sim.game_ai import AI_SEASON_TRADE_CAP, offer_message
+from modules.sim.friend_ai_trades import ANSWER_TEXT, MAX_HOURS, MIN_HOURS
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_state import GameState
 from modules.sim.game_types import headshot_id
@@ -52,8 +54,15 @@ def roster_view(ctx: ft.Ctx, state: GameState, ev: Evaluator, tid: str) -> dict[
     return {"team_id": tid, "size": len(state.rosters[tid]), "limit": snap.settings.roster_limit, "players": out}
 
 
-def _team(names: Mapping[str, str], tid: str) -> dict[str, Any]:
-    return {"team_id": tid, "name": names.get(tid, f"Team {tid}")}
+def _team(names: Mapping[str, str], tid: str, ctx: ft.Ctx | None = None) -> dict[str, Any]:
+    """A team as a page names it. With ``ctx``: also ``is_ai`` (nobody holds the seat) and, for an AI team only, its archetype (public in the solo game too)."""
+
+    out = {"team_id": tid, "name": names.get(tid, f"Team {tid}")}
+    if ctx is not None:
+        ai = ctx.held_by(tid) is None
+        out["is_ai"] = ai
+        out["persona_id"] = ctx.snap.team(tid).persona_id if ai else None
+    return out
 
 
 def offer_view(ctx: ft.Ctx, state: GameState, ev: Evaluator, row: Mapping[str, Any], viewer: str, names: Mapping[str, str], now: datetime,
@@ -69,7 +78,7 @@ def offer_view(ctx: ft.Ctx, state: GameState, ev: Evaluator, row: Mapping[str, A
     favors = str(read["favors_tid"]) if read.get("favors_tid") else None
     out: dict[str, Any] = {
         "id": str(row["id"]), "status": status, "direction": "outgoing" if me_out else "incoming" if me_in else "league", "week": int(row["week"]),
-        "from_team": _team(names, a), "to_team": _team(names, b), "give": pr(row["give"]), "get": pr(row["get"]),
+        "from_team": _team(names, a, ctx), "to_team": _team(names, b, ctx), "give": pr(row["give"]), "get": pr(row["get"]),
         "from_drops": pr(row.get("from_drops") or []), "to_drops": pr(row.get("to_drops") or []), "counter_of": row.get("counter_of"),
         "countered_by": row.get("countered_by"), "created_at": row["created_at"], "closed_at": row.get("closed_at"),
         "fair": {"read": read.get("read", "even"), "favors_team_id": favors, "text": ft.fair_text(read, names)},
@@ -87,6 +96,13 @@ def offer_view(ctx: ft.Ctx, state: GameState, ev: Evaluator, row: Mapping[str, A
                          "text": "Waiting for the commissioner. It goes through by itself if nobody answers in time."}
     if status == "accepted":
         out["review_result"] = row.get("review_result") or "none"
+    side = ft.ai_side(row)
+    if side:
+        out["ai"] = ai_block(ctx, row, side, status)
+        if side == "to":
+            out["answer_by"] = out["ai"]["answer_by"]  # when an offer to an AI team is answered (null while paused, and once it is answered)
+        if out["ai"].get("answer") and status == "declined" and closed_reason in ("declined", "countered"):
+            out["closed_text"] = out["ai"]["answer"]["reason"] + (" They countered." if closed_reason == "countered" else "")
     deal_open = ft.phase_closed(snap, state, ctx.rules) is None and ctx.league["status"] == "playing"
     host_may = bool(ctx.host == viewer and status == ft.REVIEW and not held and not me_out and not me_in)
     out["can"] = {"accept": bool(me_in and status == ft.OPEN and deal_open), "decline": bool(me_in and status == ft.OPEN),
@@ -96,6 +112,23 @@ def offer_view(ctx: ft.Ctx, state: GameState, ev: Evaluator, row: Mapping[str, A
         yours = ft.needs(snap, state, b if me_in else a, sends(row, me_in), receives(row, me_in))
         out["needs"] = {"drops_needed": yours["required"], "over_by": yours["over"], "must_drop_positions": sorted(yours["surplus"]),
                         "team_id": b if me_in else a, "named_drops": len(row.get("from_drops") or []) if me_out else 0}
+    return out
+
+
+def ai_block(ctx: ft.Ctx, row: Mapping[str, Any], side: str, status: str) -> dict[str, Any]:
+    """What a page needs for an offer with an AI team on one side. ``side`` is ``to`` (a person offered to an AI team: ``answer_by`` is when it
+    answers; ``answer`` is what it said) or ``from`` (an AI team made the offer: ``note`` is its pitch, ``via_block`` the blocked players it asked for)."""
+
+    from modules.sim import friend_ai_trades as fai  # late: it reads this module
+
+    fair = row.get("fair") or {}
+    out: dict[str, Any] = {"side": side, "team_id": str(row["to_tid"] if side == "to" else row["from_tid"])}
+    if side == "to":
+        at = fai.answer_at(ctx.league, row) if status == ft.OPEN else None
+        out |= {"answer_by": ft.iso(at) if at else None, "waiting": status == ft.OPEN, "paused": bool(ctx.league.get("paused_at")) and status == ft.OPEN,
+                "answer": fair.get("answer")}
+    else:
+        out |= {"note": fair.get("note") or offer_message(ctx.snap, str(row["from_tid"])), "via_block": fair.get("via_block")}
     return out
 
 
@@ -174,18 +207,21 @@ def centre(leagues: LeagueStore, league_id: str, viewer: str, partner: str, now:
         "you": {"team_id": mine, "team_name": names.get(mine), "roster": roster_view(ctx, state, ev, mine) if mine else None},
         "partners": [], "partner": None,
     }
-    for tid, m in sorted(ctx.by_tid.items(), key=lambda kv: (len(kv[0]), kv[0])):
-        if tid != mine:
+    ai_on = ctx.league.get("real_season") is None  # a real NFL league keeps to people
+    for tid in sorted(snap.tids, key=lambda t: (len(t), t)):  # every other team, people and AI teams, each says which
+        m = ctx.by_tid.get(tid)
+        if tid != mine and (m is not None or ai_on):
             between = sum(1 for r in live if r["status"] == ft.OPEN and {r["from_tid"], r["to_tid"]} == {mine, tid})
-            out["partners"].append({**_team(names, tid), "is_commissioner": str(m["user_id"]) == ctx.host, "open_between": between})
+            out["partners"].append({**_team(names, tid, ctx), "is_commissioner": bool(m) and str(m["user_id"]) == ctx.host, "open_between": between})
+    out["ai_trades"] = {"enabled": ai_on, "answer_hours": {"min": MIN_HOURS, "max": MAX_HOURS}, "season_cap": AI_SEASON_TRADE_CAP, "text": ANSWER_TEXT if ai_on else ft.MESSAGES["ai_trades_not_available"]}
     if partner:
         if partner == mine:
             return ft.say("same_team")
         if partner not in snap.tids:
             return ft.say("partner_not_found")
-        if partner not in ctx.by_tid:
-            return ft.say("partner_not_a_person")
-        out["partner"] = {**_team(names, partner), "roster": roster_view(ctx, state, ev, partner)}
+        if partner not in ctx.by_tid and not ai_on:
+            return ft.say("ai_trades_not_available")
+        out["partner"] = {**_team(names, partner, ctx), "roster": roster_view(ctx, state, ev, partner)}
 
     def view(r: Mapping[str, Any]) -> dict[str, Any]:
         return offer_view(ctx, state, ev, r, viewer, names, now, closed_reason=r.get("closed_reason") if r["status"] in ft.DONE else None)

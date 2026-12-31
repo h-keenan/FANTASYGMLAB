@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SimTradeMarket } from "./SimTradeMarket";
 import type { SimCtx } from "./SimGameParts";
+import { SOLO_CAPS } from "@/lib/simSource";
 import { api } from "@/lib/api";
 import type { SimLeagueRosterTeam } from "@/lib/simGame";
 
@@ -12,7 +13,7 @@ vi.mock("@/lib/api", async () => {
 });
 const mocked = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
 
-const ctx = { gameId: "g1", tick: 0, game: { settings: { block_v: 1 } }, openTeam: vi.fn() } as unknown as SimCtx;
+const ctx = { gameId: "g1", caps: SOLO_CAPS, tick: 0, game: { settings: { block_v: 1 } }, openTeam: vi.fn() } as unknown as SimCtx;
 const teams = [{ team_id: "7", name: "Rival Rovers", is_you: false, needs: ["QB"], surplus: [], players: [], positions: [], strengths: [], top_assets: [] }] as unknown as SimLeagueRosterTeam[];
 
 describe("Who is shopping", () => {

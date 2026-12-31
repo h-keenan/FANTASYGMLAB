@@ -27,6 +27,7 @@ const loaders = {
   watch: () => import("@/components/SimWatch"),
   realism: () => import("@/components/SimRealism"),
   block: () => import("@/components/SimTradeBlock"),
+  people: () => import("@/components/SimTrades"),
   offBar: () => import("@/components/SimOffseasonBar"),
 };
 
@@ -39,6 +40,7 @@ export const SimTeamTab = dynamic(() => loaders.team().then((m) => m.SimTeamTab)
 export const ClaimSheet = dynamic(() => loaders.team().then((m) => m.ClaimSheet), { loading: () => null });
 export const SimPlayersTab = dynamic(() => loaders.team().then((m) => m.SimPlayersTab), { loading });
 export const SimTradesTab = dynamic(() => loaders.trades().then((m) => m.SimTradesTab), { loading });
+export const SimLeagueTradesPeople = dynamic(() => loaders.people().then((m) => m.SimLeagueTradesPeople), { loading });
 export const SimLeagueTab = dynamic(() => loaders.league().then((m) => m.SimLeagueTab), { loading });
 export const SimToResultView = dynamic(() => loaders.simTo().then((m) => m.SimToResultView), { loading });
 export const SimToResultBar = dynamic(() => loaders.simTo().then((m) => m.SimToResultBar), { loading: () => null });

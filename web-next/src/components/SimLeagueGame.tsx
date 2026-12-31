@@ -1,12 +1,13 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/lib/useAppRouter";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { ErrorState } from "@/components/ErrorState";
 import { SimOpenersProvider, SimNotice, SimRowAccordion, type SimCtx } from "@/components/SimGameParts";
 import { SimHomeTab } from "@/components/SimGameHome";
-import { SimPickSheet, SimPlayerSheet, SimLeagueTab, SimPlayersTab, SimTeamSheet, SimTeamTab } from "@/components/simLazy";
+import { SimBlockToggle, SimLeagueTab, SimLeagueTradesPeople, SimPickSheet, SimPlayerSheet, SimPlayersTab, SimTeamSheet, SimTeamTab, SimTradesTab } from "@/components/simLazy";
 import { useNow } from "@/components/SimLeagueHooks";
 import { SkeletonCard } from "@/components/Skeleton";
 import { Button, ButtonLink } from "@/components/Button";
@@ -20,12 +21,15 @@ import { SIM_NEGATIVE_TONE } from "@/lib/simTone";
 import {
   simActionFailureMessage,
   simSeasonText,
+  simTradeSeedFor,
+  type SimTradeSeed,
   type SimGame,
   type SimGameGate,
   type SimGamePlayer,
   type SimGameTone,
 } from "@/lib/simGame";
 import type { SimTab } from "@/lib/simGameFlow";
+import { tradeLinkFrom, tradesPathWith } from "@/lib/simFriendTrades";
 import { LEAGUE_AI_RUNNING, LEAGUE_TAKE_BACK, commandsClosed, gameTimeLabel } from "@/lib/simLeagues";
 import { SIM_QUEUED_CLAIMS_QUERY, useSimQueuedClaims } from "@/lib/simQueuedClaims";
 import { SOLO_CAPS, simCapsFrom, simLeagueGameId, type SimCaps } from "@/lib/simSource";
@@ -37,7 +41,7 @@ import { useSimDeltaReload, useSimGameCall } from "@/lib/useSimGameCall";
  * through lib/simSource.ts to the league's own routes (and commands). What a league cannot do arrives as `caps`, never as a branch in a
  * screen. Mobile twin: mobile/src/components/SimLeagueGame.tsx.
  */
-export type LeagueScreen = "home" | "team" | "players" | "league";
+export type LeagueScreen = "home" | "team" | "players" | "league" | "trades";
 
 /** The route of each solo tab inside a league. Tabs a league does not have land on Home. */
 export function leagueTabPath(id: string, tab: SimTab): string {
@@ -83,9 +87,12 @@ interface HostProps {
   aside?: ReactNode;
   /** Draw our own page frame (a whole page); false when the caller already sits inside one. */
   shell?: boolean;
+  /** The trades screen: a partner and players a link preselected (as "Trade for" does in the solo game), and the call that says they were used. */
+  seed?: SimTradeSeed | null;
+  onSeedUsed?: () => void;
 }
 
-export function SimLeagueScreens({ id, screen, fallback, aside, shell = false }: HostProps) {
+export function SimLeagueScreens({ id, screen, fallback, aside, shell = false, seed = null, onSeedUsed }: HostProps) {
   const frame = (node: ReactNode) => (shell ? <main className="page-shell page-shell-desk flex flex-col gap-4">{node}</main> : node);
   const router = useRouter();
   const gameId = useMemo(() => simLeagueGameId(id), [id]);
@@ -159,6 +166,8 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false }:
   if (!playing) return <>{fallback}</>;
 
   const onTab = (tab: SimTab) => router.push(leagueTabPath(id, tab));
+  // Trading with one player or team in mind: the trades screen opens with the partner (and the player) already chosen, as in the solo game.
+  const onTradeWith = (link: { partner?: string; get?: string }) => router.push(tradesPathWith(id, link));
   return frame(
     <SimRowAccordion>
       <SimOpenersProvider ctx={ctx}>
@@ -172,17 +181,61 @@ export function SimLeagueScreens({ id, screen, fallback, aside, shell = false }:
           {screen === "league" ? <SimLeagueTab ctx={ctx} /> : null}
           {screen === "team" ? <SimTeamTab ctx={ctx} onTrade={() => onTab("trades")} /> : null}
           {screen === "players" ? (
-            <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={() => onTab("trades")} />
+            <SimPlayersTab ctx={ctx} claims={claims} setClaims={setClaims} onTradeFor={(player) => onTradeWith({ partner: player.owner?.team_id ?? undefined, get: player.id })} />
           ) : null}
+          {screen === "trades" ? <SimTradesTab ctx={ctx} seed={seed} onSeedUsed={onSeedUsed ?? (() => undefined)} /> : null}
         </div>
-        {sheetPlayer ? <SimPlayerSheet gameId={gameId} startYear={game.settings.start_year} seasonLabel={game.dynasty ? simSeasonText(game.dynasty) : null} player={sheetPlayer} onClose={() => setSheetPlayer(null)} /> : null}
+        {sheetPlayer ? (
+          <SimPlayerSheet
+            gameId={gameId}
+            startYear={game.settings.start_year}
+            seasonLabel={game.dynasty ? simSeasonText(game.dynasty) : null}
+            player={sheetPlayer}
+            onClose={() => setSheetPlayer(null)}
+            actions={
+              <>
+                {game.can_trade && simTradeSeedFor(sheetPlayer, game.settings) ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-label={`Add ${sheetPlayer.name} to trade`}
+                    onClick={() => {
+                      const link = simTradeSeedFor(sheetPlayer, game.settings);
+                      setSheetPlayer(null);
+                      if (link) router.push(tradesPathWith(id, { partner: link.partner || undefined, get: link.get, give: link.give }));
+                    }}
+                  >
+                    Add to trade
+                  </Button>
+                ) : null}
+                {caps.block ? <SimBlockToggle ctx={ctx} player={sheetPlayer} /> : null}
+              </>
+            }
+          />
+        ) : null}
         {sheetPick ? <SimPickSheet pick={sheetPick} onClose={() => setSheetPick(null)} /> : null}
-        {sheetTeam ? <SimTeamSheet ctx={ctx} teamId={sheetTeam} onClose={() => setSheetTeam(null)} onTrade={() => { setSheetTeam(null); onTab("trades"); }} /> : null}
+        {sheetTeam ? <SimTeamSheet ctx={ctx} teamId={sheetTeam} onClose={() => setSheetTeam(null)} onTrade={(partner) => { setSheetTeam(null); onTradeWith({ partner }); }} /> : null}
       </SimOpenersProvider>
     </SimRowAccordion>,
   );
 }
 
+
+/**
+ * The trades page of a shared league: the solo trades screen (the builder with the AI's verdict preview, the inbox, the trade block, the market)
+ * on the league's own routes, for AI teams and for people alike. A link may preselect a partner and players (`?partner=&get=&give=`). A league
+ * the solo screens cannot show keeps the people-only page.
+ */
+export function SimLeagueTradesPage({ id }: { id: string }) {
+  const params = useSearchParams();
+  const key = params?.toString() ?? "";
+  const [used, setUsed] = useState<string | null>(null);
+  const seed = useMemo<SimTradeSeed | null>(() => {
+    const link = tradeLinkFrom((k) => new URLSearchParams(key).get(k));
+    return link && used !== key ? { partner: link.partner ?? "", get: link.get, give: link.give } : null;
+  }, [key, used]);
+  return <SimLeagueScreens id={id} screen="trades" shell fallback={<SimLeagueTradesPeople id={id} />} seed={seed} onSeedUsed={() => setUsed(key)} />;
+}
 
 /** The league page of a shared league (standings, scores, feed, teams, players): the solo league tab on the league's own reads. */
 export function SimLeagueFeedPage({ id }: { id: string }) {

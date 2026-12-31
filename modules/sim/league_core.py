@@ -12,6 +12,7 @@ ranked league opens for sign-up every Monday; AI GMs hold the empty seats so it 
 
 from __future__ import annotations
 
+import logging
 import dataclasses
 import hashlib
 import os
@@ -56,7 +57,7 @@ MIN_START_HUMANS = 1
 REPORT_REASONS = ("offensive", "sexual", "hate", "harassment", "impersonation", "spam", "other")
 REPORTS_TO_HIDE = 3  # this many different people hide a name for everyone until a founder looks at it (league_moderation)
 DISABLED_COMMANDS = ("advance", "sim_to", "undo", "revert", "realism_upgrade")
-COMMANDS = ("check_in", "lineup", "claim", "cancel_claim", "cut", "trade_offer", "draft_queue", "pickup")
+COMMANDS = ("check_in", "lineup", "claim", "cancel_claim", "cut", "trade_offer", "draft_queue", "pickup", "block")
 COMMAND_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")  # it goes into a storage filter: nothing that could change the query
 
 PoolLoader = Callable[[GameSettings], Any]
@@ -392,6 +393,18 @@ def _bookkeep(store: LeagueStore, league: Mapping[str, Any], state: GameState, s
     store.set_league(lid, {**values, "next_due_at": None if done else iso(scheduled + timedelta(hours=int(league["cadence_hours"])))})
 
 
+def _ai_trade_step(name: str, store: LeagueStore, league: Mapping[str, Any], now: datetime) -> None:
+    """One step of AI trading (modules/sim/friend_ai_trades.py) around a week. It can never stop or repeat the week: whatever goes wrong here is
+    left for the next timer pass (every step is idempotent), and a league without the trades table does nothing."""
+
+    try:
+        from modules.sim import friend_ai_trades  # late: it reads this module
+
+        getattr(friend_ai_trades, name)(store, league, now)
+    except Exception:  # noqa: BLE001 - the week matters more than an offer
+        logging.getLogger(__name__).exception("AI trade step %s failed league=%s", name, league.get("id"))
+
+
 def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> str:
     """Play one sim week for a league that is due (the caller holds its lease). At most one week per call. Returns what happened:
     ``ran``, ``shifted`` (the runner was late: the week is extended instead of played), ``reconciled`` (a crashed tick had already
@@ -401,6 +414,8 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
     snap = get_snapshot(store, lid)
     scheduled = parse_time(league["next_due_at"])
     late = now - scheduled
+    if league.get("variant") == "private":
+        _ai_trade_step("answer_before_week", store, league, now)  # every offer to an AI team is answered before the week it was made in is played
     for _ in range(MAX_RETRIES):
         state = store.load_state(lid, snap)
         played = state.week - 1  # weeks in the log
@@ -410,6 +425,8 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
             return "complete"
         if played > tick_no:  # the log has ticks the league row never heard about (a runner died between the two writes)
             _bookkeep(store, league, state, scheduled, now, played, state.seq, 0)
+            if league.get("variant") == "private":
+                _ai_trade_step("offers_after_week", store, league, now)
             return "reconciled"
         if late > timedelta(seconds=LATE_GRACE_SECONDS):
             minutes = -(-int(late.total_seconds()) // 60)
@@ -448,6 +465,8 @@ def run_tick(store: LeagueStore, league: Mapping[str, Any], now: datetime) -> st
         if trades:
             friend_trades.after_week(store, league, trades, state, now)
         _bookkeep(store, league, state, scheduled, now, tick_no + 1, start_seq, 0)
+        if league.get("variant") == "private":
+            _ai_trade_step("offers_after_week", store, league, now)  # AI teams send their offers for the week that just opened
         return "ran"
     return "busy"
 
@@ -590,7 +609,17 @@ def _cmd_trade_offer(em, snap, state, tid, seed, args):
             "counter": verdict.counter, "traded": trade is not None}
 
 
-_COMMAND_FNS = {"check_in": _cmd_check_in, "cut": _cmd_cut, "lineup": _cmd_lineup, "claim": _cmd_claim, "pickup": _cmd_pickup, "cancel_claim": _cmd_cancel_claim, "trade_offer": _cmd_trade_offer}
+def _cmd_block(em, snap, state, tid, seed, args):
+    """Put one of your players on the trade block, or take him off (a friend league's block is public: the league log carries it)."""
+
+    from modules.sim import game_block as blockmod  # late: keeps this module's imports as they were
+
+    looking = args.get("looking_for")
+    blockmod.set_block(em, str(args.get("asset_id") or ""), bool(args.get("on")), str(looking) if looking else None)
+    return {}
+
+
+_COMMAND_FNS = {"block": _cmd_block, "check_in": _cmd_check_in, "cut": _cmd_cut, "lineup": _cmd_lineup, "claim": _cmd_claim, "pickup": _cmd_pickup, "cancel_claim": _cmd_cancel_claim, "trade_offer": _cmd_trade_offer}
 
 
 def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[str, Any], now: datetime) -> dict[str, Any]:
@@ -609,6 +638,8 @@ def run_command(store: LeagueStore, league_id: str, user_id: str, body: Mapping[
     member = store.member(league_id, user_id)
     if member is None:
         return reply("league_not_found" if league.get("variant") == "private" else "not_member")  # a friend league answers a stranger as if it did not exist
+    if kind == "block" and (league.get("real_season") is not None or league.get("variant") != "private"):  # the block is a friend league's: real leagues and ranked ones have none
+        return reply("not_available", message="The trade block is only in friend leagues.")
     if kind == "pickup" and league.get("real_season") is None:  # free pickups are a real NFL league's: a simulated league's waivers run as they always did
         return reply("not_available", message="Free pickups are only in real NFL leagues. Put in a claim instead.")
     if kind == "draft_queue":
