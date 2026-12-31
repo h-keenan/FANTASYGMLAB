@@ -24,7 +24,7 @@ IMAGE_SOURCE_TEXT = (
 )
 
 
-# FantasyDesk rebrand, 2026-10-17 — moved off support@fantasygmlab.com to
+# FantasyDesk rebrand, 2026-10-17, moved off support@fantasygmlab.com to
 # match the new product domain. The new mailbox needs to actually exist
 # and receive mail before this reaches real users (see the rebrand plan's
 # Stage 4), separate from the DNS/domain cutover itself.
@@ -107,7 +107,7 @@ def pro_benefit_bullets() -> tuple[str, ...]:
 
 def _each_provider(receipts: str) -> str:
     return (
-        f"Each provider receives only the information it needs to perform its function \u2014 for example, your email and authentication tokens with Supabase, your league and roster identifiers with Sleeper or ESPN, and purchase or receipt information with {receipts}. {brand_identity.PRODUCT_NAME} does not use any third-party advertising, analytics, or session-recording service, and does not sell your data. The one exception is optional crash and error monitoring: when enabled, technical error reports (error message, stack trace, app version, and device/OS type, without your name or email) are sent to Sentry solely to find and fix bugs."
+        f"Each provider receives only the information it needs to perform its function, for example your email and authentication tokens with Supabase, your league and roster identifiers with Sleeper or ESPN, and purchase or receipt information with {receipts}. {brand_identity.PRODUCT_NAME} does not use any third-party advertising, analytics, or session-recording service, and does not sell your data. The one exception is optional crash and error monitoring: when enabled, technical error reports (error message, stack trace, app version, and device/OS type, without your name or email) are sent to Sentry solely to find and fix bugs."
     )
 
 
@@ -125,7 +125,7 @@ _SOURCE_PAGES: dict[str, LegalPage] = {
                 f"About {brand_identity.PRODUCT_NAME}",
                 (
                     f"{brand_identity.PRODUCT_NAME} is an independent fantasy football analysis and roster-management tool. It organizes league, roster, player, trade, waiver, draft, injury, and news context to help users make their own decisions.",
-                    "For a plain-language explanation of what evaluations consider — without changing any values — see How We Evaluate.",
+                    "For a plain-language explanation of what evaluations consider, without changing any values, see How We Evaluate.",
                 ),
             ),
             LegalSection(
@@ -194,7 +194,7 @@ _SOURCE_PAGES: dict[str, LegalPage] = {
                     "The College Prospects feature lets any signed-in user submit a scouting "
                     "grade, optional round projection, and an optional short note on a college "
                     "prospect. These submissions are pooled into a shared aggregate and the "
-                    "individual grades and notes are visible to every signed-in user — this "
+                    "individual grades and notes are visible to every signed-in user, this "
                     "is a shared, crowdsourced feature, not a private one.",
                     "You retain ownership of any content you submit. By submitting a "
                     f"scouting grade, note, or other content, you grant {brand_identity.PRODUCT_NAME} "
@@ -225,7 +225,7 @@ _SOURCE_PAGES: dict[str, LegalPage] = {
                 (
                     f"{brand_identity.PRODUCT_NAME} may handle or store basic information needed to run the app, including a Sleeper username, selected league and roster identifiers, league or team names, user preferences, roster roles, untouchable-player choices, feedback reports, and app or session state.",
                     "Feedback reports may include the page or recommendation being reported, related player or team identifiers, league context, confidence or reason fields, and an optional user comment.",
-                    f"For signed-in accounts, this can also include college prospect scouting grades, round projections, and notes you submit and your prospect watchlist (College Prospects is a shared feature \u2014 see the User-generated content section of Terms of Use), trade outcome records you log, Decision Memory event and baseline history (a {PRO} feature), and notification read/dismiss state.",
+                    f"For signed-in accounts, this can also include college prospect scouting grades, round projections, and notes you submit and your prospect watchlist (College Prospects is a shared feature, see the User-generated content section of Terms of Use), trade outcome records you log, Decision Memory event and baseline history (a {PRO} feature), and notification read/dismiss state.",
                     f"Your account. You can sign in with an email and password, Sign in with Apple, or Google. We keep your email address and your account ID. {brand_identity.PRODUCT_NAME} asks Apple for your email only, not your name. If you choose a username, it is a public handle that other people can see and look up by typing it exactly; it is never taken from your email.",
                     f"Connections you choose to add. To read a private ESPN league you can paste your ESPN login cookies (espn_s2 and SWID), and to read a Yahoo league you sign in at Yahoo and we receive Yahoo's access tokens for your account. These are live logins for those accounts. They are encrypted before they are stored, are never sent back to the app, and are used only to read your leagues. You can remove them at any time in the app (Remove ESPN login, Disconnect Yahoo).",
                     "League chat, friends, reports and blocks. Where league chat is available in a Fantasy Sim league, we store the messages you send (up to 300 characters each), the team name shown with them, when they were sent, that you accepted the chat rules, which messages you have read, and your chat settings. If you use friends, we store your friend list, friend requests and your personal add link. If you report a message or block someone, we store the report (with the reason you pick) or the block, and the blocked person is hidden from you and you from them. A message you or a moderator deletes is hidden at once, and its text is emptied from our records 30 days later.",
@@ -255,7 +255,7 @@ _SOURCE_PAGES: dict[str, LegalPage] = {
             LegalSection(
                 "First-party product analytics",
                 (
-                    f"Separately from the third-party services above, {brand_identity.PRODUCT_NAME} also collects a first-party, pseudonymous analytics signal — for example, which screens or features are used and basic session timing — to diagnose problems and improve the product. If you arrive from an ad or a campaign link, we also record that link's campaign parameters (such as utm_source and utm_campaign) and any advertising click identifier in the link, so we can tell which campaigns bring people to the product.",
+                    f"Separately from the third-party services above, {brand_identity.PRODUCT_NAME} also collects a first-party, pseudonymous analytics signal, for example which screens or features are used and basic session timing, to diagnose problems and improve the product. If you arrive from an ad or a campaign link, we also record that link's campaign parameters (such as utm_source and utm_campaign) and any advertising click identifier in the link, so we can tell which campaigns bring people to the product.",
                     "These events are tied to a pseudonymous session identifier and a one-way hashed account identifier, never your name, email, or raw account ID, and are never shared with a third party or advertising network.",
                     "In the apps, the session identifier is a random ID created on your device and kept there. When you are signed in, events also carry the hashed account identifier. The league you are looking at is hashed before it is stored.",
                 ),
@@ -266,12 +266,12 @@ _SOURCE_PAGES: dict[str, LegalPage] = {
                     "You can manage your account data directly in the app, under More > Account:",
                 ),
                 bullets=(
-                    f"Export My Data — request a copy of the account data {brand_identity.PRODUCT_NAME} stores about you.",
-                    "Delete Account — permanently delete your account and the data associated with it.",
+                    f"Export My Data: request a copy of the account data {brand_identity.PRODUCT_NAME} stores about you.",
+                    "Delete Account: permanently delete your account and the data associated with it.",
                     "Remove connections: remove your saved ESPN login or disconnect Yahoo at any time.",
                     "Report and block: report a chat message or block a person, and they are hidden from you.",
                     Variants(
-                        web="Manage Subscription \u2014 if you subscribed through the mobile app, view or cancel it in Apple's or Google's own subscription settings; if you subscribed through the web app (billed via Stripe), manage or cancel it from your account settings there.",
+                        web="Manage Subscription: if you subscribed through the mobile app, view or cancel it in Apple's or Google's own subscription settings; if you subscribed through the web app (billed via Stripe), manage or cancel it from your account settings there.",
                         ios="Manage Subscription: view or cancel your subscription in Apple's own subscription settings on your iPhone.",
                         android="Manage Subscription: view or cancel your subscription in Google Play's own subscription settings.",
                     ),
@@ -483,7 +483,7 @@ LEGAL_PAGE_KEYS = tuple(LEGAL_PAGES)
 
 
 # The 4 standalone legal documents, consolidated behind the single "legal"
-# nav entry (structural web/mobile shell-parity pass, 2026-10-11) — matches
+# nav entry (structural web/mobile shell-parity pass, 2026-10-11), matches
 # mobile's one parametrized LegalPage screen. About/Disclaimer is
 # deliberately NOT in this list: it stays its own top-level destination,
 # same as on mobile (MoreScreen still lists it as a separate LegalPage
@@ -496,7 +496,7 @@ LEGAL_DOC_KEYS: tuple[str, ...] = (
 )
 
 
-# (label, page_key, doc_key) — doc_key is "" for a direct top-level page
+# (label, page_key, doc_key), doc_key is "" for a direct top-level page
 # (How We Evaluate, About/Disclaimer) and set for a consolidated-legal
 # sub-document, whose link now points at `?page=legal&doc=<doc_key>`
 # instead of its old standalone `?page=<doc_key>` link.
