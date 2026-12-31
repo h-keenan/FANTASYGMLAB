@@ -376,7 +376,7 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
     <View style={styles.headerRow}>
       <View style={styles.flex}>
         <AppText style={styles.pageTitle}>{CHAT_TITLE}</AppText>
-        {league?.name ? <AppText style={styles.sub} numberOfLines={1}>{league.name}</AppText> : null}
+        {league?.name ? <AppText style={styles.sub}>{league.name}</AppText> : null}
       </View>
       {phase === 'ready' ? <Menu label={CHAT_MENU_LABEL} trigger={<View style={styles.menuHit}><Icon name="more" size="md" color={colors.textPrimary} /></View>} items={menuItems} testID="chat-page-menu" /> : null}
     </View>
@@ -414,7 +414,7 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
       {state.off ? (
         <EmptyState icon="chatbubble-outline" title={CHAT_OFF_TITLE} subtitle={CHAT_OFF_NOTE} actionLabel={CHAT_TURN_ON} onPressAction={() => void turnOn()} />
       ) : (
-        <View style={styles.panel} testID="chat-panel">
+        <GlassCard padding="none" style={styles.panel} testID="chat-panel">
           <FlatList
             ref={list}
             style={styles.flex}
@@ -454,7 +454,7 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
           ) : (
             <Composer value={draft} onChange={setDraft} onSend={() => void sendDraft()} placeholder={placeholderFor(league?.name)} max={state.maxChars} reason={reason} calm={calm} />
           )}
-        </View>
+        </GlassCard>
       )}
       <View style={styles.sr} accessibilityLiveRegion="polite" accessible={announce !== ''} accessibilityLabel={announce} testID="chat-live" />
       <MessageSheet
@@ -486,8 +486,8 @@ function ChatBubble({ row, onMenu }: { row: ChatRowMessage; onMenu: () => void }
       <View style={[styles.col, row.mine && styles.colMine]}>
         {row.head && !row.mine ? (
           <View style={styles.who}>
-            <AppText style={styles.whoName} numberOfLines={1}>{who.name}</AppText>
-            {who.handle ? <AppText style={styles.whoHandle} numberOfLines={1}>{who.handle}</AppText> : null}
+            <AppText style={styles.whoName}>{who.name}</AppText>
+            {who.handle ? <AppText style={styles.whoHandle}>{who.handle}</AppText> : null}
           </View>
         ) : null}
         <View style={[styles.line, row.mine && styles.lineMine]}>
@@ -825,8 +825,8 @@ function createStyles(colors: ThemeColors) {
     menuHit: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     pageTitle: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     sub: { fontSize: FS.bodySm, color: colors.textSecondary },
-    // One calm opaque surface behind the messages, so every word reads over the stadium background in both themes.
-    panel: { flex: 1, backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+    // The shared card holds the messages, so every word reads over the stadium background in both themes.
+    panel: { flex: 1 },
     listContent: { padding: spacing.md, gap: 2 },
     day: { alignSelf: 'center', marginVertical: spacing.md, fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },

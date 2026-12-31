@@ -379,7 +379,7 @@ export function SimLeagueChat({ id }: { id: string }) {
     <div className="flex items-center justify-between gap-2">
       <div className="min-w-0">
         <h1 className="text-xl font-extrabold">{CHAT_TITLE}</h1>
-        {league?.name ? <p className="m-0 truncate text-sm" style={{ color: "var(--color-text-secondary)" }}>{league.name}</p> : null}
+        {league?.name ? <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{league.name}</p> : null}
       </div>
       {phase === "ready" ? <Menu label={CHAT_MENU_LABEL} trigger={<Icon name="more" size="md" />} items={menuItems} testId="chat-page-menu" /> : null}
     </div>
