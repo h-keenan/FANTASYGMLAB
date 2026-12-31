@@ -27,6 +27,7 @@ import type { ChatAvailability } from '../lib/simChat';
 import { FriendDrafting, FriendLeagueInfo, FriendLeaveControl, FriendPausedBanner, FriendTradesRow } from './SimFriendLeagueParts';
 import { useLeagueCommand, useLeagueLoad, useNow } from './SimLeagueHooks';
 import { ReactionRow, useReactions } from './SimReactions';
+import { reactionDraws } from '../lib/simReactions';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { GAUNTLET_TITLE, isGauntletPool, poolChipLines, poolTonightTitle } from '../lib/simGauntlet';
 import { draftPlanLine, type DraftPlan } from '../lib/simLeagueDraft';
@@ -544,6 +545,9 @@ function DayView({ id, day, friend, trades, chat, onChat, reload, onLineup, onPl
   // Today's home cards: drawn for a league the solo screens cannot show (real NFL players); everything else reads the solo Home.
   const legacyCards = (
     <>
+      <View style={styles.wrap} testID="day-chips">
+        {(pool ? poolChipLines(day) : mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? 'accent' : 'neutral'} />)}
+      </View>
       <Surface primary>
         <View style={styles.stack} testID="tonight-card">
           <View style={styles.between}>
@@ -593,28 +597,28 @@ function DayView({ id, day, friend, trades, chat, onChat, reload, onLineup, onPl
     </>
   );
   // What only a league has beside the solo Home: the name note, where the lineup stands, and a quick reaction before and after a game.
-  const leagueExtras = (
-    <Surface>
-      <View style={styles.stack} testID="league-extras">
-        {you.name_hidden ? <AppText style={styles.warn} accessibilityLiveRegion="polite">{LEAGUE_NAME_HIDDEN_NOTE}</AppText> : null}
-        {ai ? null : <AppText style={styles.body}>{mates ? friendLineupStatus(false, closed) : lineupStatusLine(day, closed)}</AppText>}
-        {day.tonight?.kind === 'game' && opp ? <ReactionRow rx={rx} week={day.league.week} when="before" opponent={opp.name} opponentIsPerson={opp.is_person} /> : null}
-        {last ? <ReactionRow rx={rx} week={lastWeek} when="after" opponent={day.last_result?.you?.opponent ?? 'your opponent'} opponentIsPerson /> : null}
-      </View>
-    </Surface>
-  );
+  const drawsBefore = Boolean(day.tonight?.kind === 'game' && opp) && reactionDraws(rx.block, day.league.week, 'before', Boolean(opp?.is_person));
+  const drawsAfter = Boolean(last) && reactionDraws(rx.block, lastWeek, 'after', true);
+  const leagueExtras =
+    you.name_hidden || !ai || drawsBefore || drawsAfter ? (
+      <Surface>
+        <View style={styles.stack} testID="league-extras">
+          {you.name_hidden ? <AppText style={styles.warn} accessibilityLiveRegion="polite">{LEAGUE_NAME_HIDDEN_NOTE}</AppText> : null}
+          {ai ? null : <AppText style={styles.body}>{mates ? friendLineupStatus(false, closed) : lineupStatusLine(day, closed)}</AppText>}
+          {drawsBefore && opp ? <ReactionRow rx={rx} week={day.league.week} when="before" opponent={opp.name} opponentIsPerson={opp.is_person} /> : null}
+          {drawsAfter ? <ReactionRow rx={rx} week={lastWeek} when="after" opponent={day.last_result?.you?.opponent ?? 'your opponent'} opponentIsPerson /> : null}
+        </View>
+      </Surface>
+    ) : null;
 
   return (
     <>
       <AppText style={styles.pageTitle} accessibilityRole="header">{day.league.name}</AppText>
-      <View style={styles.wrap} testID="day-chips">
-        {(pool ? poolChipLines(day) : mates ? friendChipLines(day) : chipLines(day)).map((c, i) => <Tag key={c} label={c} tone={i === 0 ? 'accent' : 'neutral'} />)}
-      </View>
       <TwistLine twist={day.league.twist} tagged />
       <FriendPausedBanner league={day.league} friend={friend} />
-      {pool ? legacyCards : <SimLeagueScreens id={id} screen="home" onTab={(tab) => (tab === 'team' ? onLineup() : tab === 'players' ? onPlayers() : tab === 'trades' ? onTrades() : undefined)} fallback={legacyCards} aside={leagueExtras} />}
       <SimChatEntry leagueId={id} chat={chat} onOpen={onChat} />
       {friend ? <FriendTradesRow friend={friend} trades={trades} onTrades={onTrades} /> : null}
+      {pool ? legacyCards : <SimLeagueScreens id={id} screen="home" onTab={(tab) => (tab === 'team' ? onLineup() : tab === 'players' ? onPlayers() : tab === 'trades' ? onTrades() : undefined)} fallback={legacyCards} aside={leagueExtras} />}
       {pool ? <Button label={GAUNTLET_TITLE} variant="secondary" onPress={onOpenGauntlet} /> : null}
       <SectionHeading title="Standings" caption={pool ? undefined : standingsNote(day)} />
       <LeagueStandings rows={day.standings} onReport={() => setReporting(true)} advanceAfter={pool ? poolAdvanceCount(day.standings) : undefined} advanceLabel={pool ? standingsNote(day) : undefined} highlightYou={pool} />

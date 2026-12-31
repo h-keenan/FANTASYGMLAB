@@ -205,6 +205,8 @@ export function SimHomeTab({
   // Phones: one scrolling column. The identity hero and this week's game first, then the league story, the arc and the
   // milestone, then every working module as one compact row (to-do, trade inbox, waivers, bye cover, injuries, achievements,
   // league). Desktop keeps one two-column page: identity + game on the left, the league story + arc on the right.
+  // A shared league draws this inside its own two columns (the league's side column is the second): the page is one column from 1440px, and the cards a league has no use for are left out.
+  const inLeague = ctx.caps.kind === "league";
   if (!wide) {
     return (
       <SimClaimBusyContext.Provider value={claimBusyId}>
@@ -219,14 +221,14 @@ export function SimHomeTab({
         {bridgeNode}
         {todoNode}
         <SimReservesStrip home={home} onTab={onTab} />
-        <SimInboxCard ctx={ctx} inbox={home.inbox} onTab={onTab} />
+        {inLeague ? null : <SimInboxCard ctx={ctx} inbox={home.inbox} onTab={onTab} />}
         <SimWaiverCard ctx={ctx} suggestions={home.waiver_suggestions ?? []} onClaim={claim} onTab={onTab} />
         <SimByeCard ctx={ctx} alerts={home.bye_alerts ?? []} onTab={onTab} onClaim={claim} />
         <SimInjuriesCard ctx={ctx} injuries={home.injuries ?? []} />
-        <SimAchievementsModule payload={home.achievements} seasonNo={ctx.game.dynasty?.season_no ?? 1} />
+        {inLeague ? null : <SimAchievementsModule payload={home.achievements} seasonNo={ctx.game.dynasty?.season_no ?? 1} />}
         <CompactModule id="home.league" testId="home-league-section" title="League" parts={simLeagueParts(home.standings, home.league?.recent.length ?? 0, home.hot_cold ? { hot: home.hot_cold.hot.length, cold: home.hot_cold.cold.length } : undefined)}>
           <div className="flex flex-col gap-3">
-            <SimStandingsCard ctx={ctx} standings={home.standings} onTab={onTab} />
+            {inLeague ? null : <SimStandingsCard ctx={ctx} standings={home.standings} onTab={onTab} />}
             <SimHotColdCard ctx={ctx} hotCold={home.hot_cold} onClaim={claim} />
             <SimLeagueMovesCard ctx={ctx} league={home.league} names={names} onTab={onTab} />
           </div>
@@ -239,7 +241,7 @@ export function SimHomeTab({
   }
   return (
     <SimClaimBusyContext.Provider value={claimBusyId}>
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start" data-testid="sim-home">
+    <div className={`flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start ${inLeague ? "min-[1440px]:grid-cols-1" : ""}`} data-testid="sim-home">
       <div className="flex flex-col gap-4">
         {staleStrip}
         <SimRealismBanner ctx={ctx} />
@@ -250,7 +252,7 @@ export function SimHomeTab({
         {todoNode}
         <SimReservesStrip home={home} onTab={onTab} />
         <SimInjuriesCard ctx={ctx} injuries={home.injuries ?? []} />
-        <SimStandingsCard ctx={ctx} standings={home.standings} onTab={onTab} />
+        {inLeague ? null : <SimStandingsCard ctx={ctx} standings={home.standings} onTab={onTab} />}
         <SimHotColdCard ctx={ctx} hotCold={home.hot_cold} onClaim={claim} />
       </div>
       <div className="flex flex-col gap-4">
@@ -258,8 +260,8 @@ export function SimHomeTab({
         {arcNode}
         <SimByeCard ctx={ctx} alerts={home.bye_alerts ?? []} onTab={onTab} onClaim={claim} />
         <SimWaiverCard ctx={ctx} suggestions={home.waiver_suggestions ?? []} onClaim={claim} onTab={onTab} />
-        <SimInboxCard ctx={ctx} inbox={home.inbox} onTab={onTab} />
-        <SimAchievementsModule payload={home.achievements} seasonNo={ctx.game.dynasty?.season_no ?? 1} />
+        {inLeague ? null : <SimInboxCard ctx={ctx} inbox={home.inbox} onTab={onTab} />}
+        {inLeague ? null : <SimAchievementsModule payload={home.achievements} seasonNo={ctx.game.dynasty?.season_no ?? 1} />}
         <SimLeagueMovesCard ctx={ctx} league={home.league} names={names} onTab={onTab} />
       </div>
       {sheet}
