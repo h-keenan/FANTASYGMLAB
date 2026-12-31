@@ -4,6 +4,7 @@
 // draft order in the lobby's settings, and taking an open team with the league code. Pure, no React. Backend: modules/sim/friend_rules.py
 // and friend_commissioner.take_open_seat (docs/fantasy-sim-api.md). With the server flag off none of it is sent and nothing is drawn.
 
+import type { DraftPlan } from "./simLeagueDraft.ts";
 import type { LeagueWaiver, LobbyWaiver, WaiverBody, WaiverMode } from "./simFriendWaivers.ts";
 import { waiverBody } from "./simFriendWaivers.ts";
 
@@ -19,6 +20,8 @@ export interface LobbyRules {
   trade_deadline?: { current: number | string; text: string; editable: boolean; choices: { id: number | string; text: string }[] };
   trade_review?: { current: string; text: string; editable: boolean; choices: { id: string; text: string }[] };
   waiver?: LobbyWaiver;
+  /** Only when the commissioner chose a live draft. */
+  draft?: DraftPlan;
   locked: boolean;
 }
 
@@ -41,6 +44,7 @@ export interface LobbyRulesBody extends WaiverBody {
   draft_order?: { mode: "lot" } | { mode: "set"; order: string[] };
   trade_deadline?: number | string;
   trade_review?: string;
+  draft?: { type: "auto" } | { type: "live"; seconds: number; start_at: string };
 }
 
 /** What a started lobby's view adds for somebody with the code. */
@@ -59,6 +63,7 @@ export interface RefMember {
 
 export const RULES_PLAYOFF_LABEL = "Playoff teams";
 export const RULES_ORDER_LABEL = "Draft order";
+export const RULES_DRAFT_LABEL = "Draft";
 export const RULES_DEADLINE_LABEL = "Trade deadline";
 export const RULES_REVIEW_LABEL = "Trade review";
 export const RULES_WAIVER_LABEL = "Waiver rule";
@@ -94,7 +99,7 @@ export function seatReasonMessage(reason: string, message?: string): string {
 // ----------------------------------------------------------------------------------------------------------- reading
 
 /** The two rules as lines, for the settings summary (members see both). Empty when the server sent none. */
-export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order" | "trade_deadline" | "trade_review" | "waiver"> | LeagueRules | null | undefined, members?: RefMember[]): { key: string; label: string; text: string }[] {
+export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order" | "trade_deadline" | "trade_review" | "waiver" | "draft"> | LeagueRules | null | undefined, members?: RefMember[]): { key: string; label: string; text: string }[] {
   if (!rules) return [];
   const order = rules.draft_order;
   const names = "order" in order ? orderNames(order.order, members) : [];
@@ -103,6 +108,8 @@ export function ruleLines(rules: Pick<LobbyRules, "playoff_teams" | "draft_order
     { key: "playoff_teams", label: RULES_PLAYOFF_LABEL, text: rules.playoff_teams.text },
     { key: "draft_order", label: RULES_ORDER_LABEL, text: orderText },
   ];
+  const draft = "draft" in rules ? rules.draft : undefined;
+  if (draft && draft.type === "live") lines.push({ key: "draft", label: RULES_DRAFT_LABEL, text: draft.text });
   if (rules.trade_deadline) lines.push({ key: "trade_deadline", label: RULES_DEADLINE_LABEL, text: rules.trade_deadline.text });
   if (rules.trade_review) lines.push({ key: "trade_review", label: RULES_REVIEW_LABEL, text: rules.trade_review.text });
   if (rules.waiver) lines.push({ key: "waiver", label: RULES_WAIVER_LABEL, text: rules.waiver.text });

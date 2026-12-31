@@ -1987,7 +1987,7 @@ Proof: `tests/test_real_week_replay.py` replays 2025 weeks 1 to 17 for a 12 team
 
 Proof: `tests/test_sim_real_playoffs.py` replays the full 2025 season for 8, 10 and 12 teams to a champion (and again from the log alone to the same digest), plus each rule above and a crash and restart at every playoff settle.
 
-### Real and friend leagues: the live draft room (slice 7, server only; `docs/supabase_real_draft.sql`, NOT RUN anywhere yet)
+### Real and friend leagues: the live draft room (slice 7; `docs/supabase_real_draft.sql`, NOT RUN anywhere yet)
 
 Behind the flags that already gate the league (`SIM_FRIEND_SHARED_ENABLED`, and `REAL_LEAGUES_ENABLED` for a real league), off by default. A ranked league never has a room (`league_not_found`); a league whose draft is `auto` answers
 `draft_not_available`. The automatic draft (queues, one step at the start) is unchanged and stays the default; a lobby that never chose a live draft stores nothing and every existing answer is byte for byte what it was.
@@ -2024,7 +2024,11 @@ kicker/defense rules apply. If nobody shows up, every pick is made by the clock 
 **Events** (`draft_room.py`): `draft_open`, `draft_config`, `draft_order`, `draft_go`, `draft_pick` (adds `at`, `via`), `draft_pause`, `draft_resume`, `draft_extra`, `draft_undo`, `draft_auto`. `GameState.room` is None (and out of the digest) in every league that drafts in one step. Commissioner actions also write a
 line to the change log. "Who is here" is a light heartbeat row (`sim_draft_presence`), not an event; without that table the room works and `here` is null.
 
-Not built: the web and mobile pages; a person who leaves during the draft keeps being played by the clock (2 misses, then autopick) until the season starts.
+Room rows (`best.items`, `my_queue`, the picks) also carry the public `age`, `projection` (points a game) and `bye_week`; a pick row carries `value_over_adp` (pick number minus ADP, rounded; never the ADP itself). `draft` also carries the roster shape the screens draw: `slots`, `rounds`, `roster_limit`, `bench`.
+
+The pages: the site draws the room at `/sim-leagues/{id}/draft` and the app at the `SimLeagueDraft` screen, both from the SOLO draft's parts through one adapter (`lib/simLeagueDraft.ts`, a byte-identical twin on both platforms). They use the server's `now` for the clock (not the device clock), read `/draft/poll` only while visible (2 s live, 4 s paused, slower before the start, doubling to 30 s on errors, at least 15 s after a 429), and send each pick once with its own `command_id`.
+
+Not built: a person who leaves during the draft keeps being played by the clock (2 misses, then autopick) until the season starts.
 
 Proof: `tests/test_sim_live_draft.py`.
 

@@ -111,6 +111,22 @@ def test_twelve_clients_draft_to_the_end_and_the_season_starts_like_after_an_aut
     assert not (set(keys_of(done)) & FORBIDDEN_KEYS)
 
 
+def test_the_room_rows_carry_the_public_numbers_and_the_roster_shape_a_page_draws_but_never_the_adp_or_hidden_value():
+    env, lid, users = draft_league()
+    at(env, GO + timedelta(seconds=5))
+    room = get(env, "host", lid)
+    snap = core.get_snapshot(env.store, lid)
+    assert room["draft"]["slots"] == list(snap.settings.slots) and room["draft"]["rounds"] == snap.settings.rounds
+    assert room["draft"]["roster_limit"] == snap.settings.roster_limit and room["draft"]["bench"] == snap.settings.bench
+    first = room["best"]["items"][0]
+    assert isinstance(first["age"], (int, float)) and isinstance(first["projection"], float) and "bye_week" in first
+    human_pick(env, lid, users, 0)
+    after = get(env, "host", lid)
+    pick = after["picks"][0]
+    assert isinstance(pick["value_over_adp"], float) and "projection" in pick["player"] and "age" in pick["player"]
+    assert not (set(keys_of(after)) & FORBIDDEN_KEYS)
+
+
 # ----------------------------------------------------------------------------------------------- helpers for clones
 
 

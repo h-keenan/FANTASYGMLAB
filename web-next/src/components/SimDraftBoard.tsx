@@ -114,8 +114,17 @@ export function SimDraftBoard({
   onItems,
   week = 0,
   draftedIds,
+  load,
+  hideIds,
+  showSort = true,
 }: {
   gameId: string;
+  /** Where the players come from when it is not a solo game: a league's draft room reads its own best available. Same answer shape. */
+  load?: (query: string, signal: AbortSignal) => Promise<{ items?: SimGamePlayer[]; total?: number }>;
+  /** Players taken since the list was read: left out at once, before the next read. */
+  hideIds?: ReadonlySet<string>;
+  /** A league draft has one order (best first), so it hides the sort. */
+  showSort?: boolean;
   /** Filter pills after "All" (simFilterPositionsFor): positions plus FLEX / SUPERFLEX. */
   positions: { label: string; value: SimPosFilter }[];
   week?: number;
@@ -172,8 +181,7 @@ export function SimDraftBoard({
     }
     setRefreshFailed(false);
     setPageBusy(filter.page > 1);
-    api
-      .getSimGamePlayers(gameId, query, controller.signal)
+    (load ? load(query, controller.signal) : api.getSimGamePlayers(gameId, query, controller.signal))
       .then((body) => {
         if (controller.signal.aborted) return;
         setPageBusy(false);
@@ -201,8 +209,9 @@ export function SimDraftBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId, query, refreshKey, attempt, pageRetry]);
 
-  const suppressed = simSuppressedBadges(items);
-  const rows = simWindow(items, wide ? items.length : visible);
+  const shownItems = hideIds && hideIds.size ? items.filter((p) => !hideIds.has(p.id)) : items;
+  const suppressed = simSuppressedBadges(shownItems);
+  const rows = simWindow(shownItems, wide ? shownItems.length : visible);
   return (
     <section className="flex flex-col gap-3" aria-label="Players">
       <div className="relative">
@@ -231,13 +240,13 @@ export function SimDraftBoard({
             onSelect={(value) => dispatch({ type: "pos", value: value as SimPosFilter | "" })}
           />
         </div>
-        <Select aria-label="Sort players" value={filter.sort} onChange={(event) => dispatch({ type: "sort", value: event.target.value as SimPlayerSort })} style={{ width: "auto", flexShrink: 0 }}>
+        {showSort ? <Select aria-label="Sort players" value={filter.sort} onChange={(event) => dispatch({ type: "sort", value: event.target.value as SimPlayerSort })} style={{ width: "auto", flexShrink: 0 }}>
           {SIM_DRAFT_SORTS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
-        </Select>
+        </Select> : null}
       </div>
       {state === "loading" && items.length === 0 ? (
         <SkeletonRows count={6} />

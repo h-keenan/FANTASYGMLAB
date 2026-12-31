@@ -100,7 +100,10 @@ def test_github_checks_report_a_stale_workflow(monkeypatch):
     def get(url, headers=None):
         if url.endswith("/commits/main"):
             return 200, json.dumps({"sha": "a" * 40, "commit": {"committer": {"date": _iso(5)}}}), 0.1
-        runs = [{"name": "News Ingest", "updated_at": _iso(20)}, {"name": "Push Trigger Sweep", "updated_at": _iso(1)}]
+        if "/players-db-refresh.yml/" in url:
+            return 502, "", 0.1
+        at = {"news-ingest": 20, "push-trigger-sweep": 1, "player-rating-snapshot": 20}
+        runs = [{"updated_at": _iso(hours)} for file, hours in at.items() if f"/workflows/{file}.yml/runs" in url]
         return 200, json.dumps({"workflow_runs": runs}), 0.1
 
     by_name = {r["name"]: r["status"] for r in ohc.run_github_checks(NOW, "bbbbbbbbbbbb", get)}
@@ -108,3 +111,14 @@ def test_github_checks_report_a_stale_workflow(monkeypatch):
     assert by_name["workflow_news_ingest"] == "fail"
     assert by_name["workflow_push_trigger_sweep"] == "ok"
     assert by_name["workflow_injury_status_sync"] == "fail"  # never ran in the sample
+    assert by_name["workflow_player_rating_snapshot"] == "ok"  # asked for by name, however many other jobs ran since
+    assert by_name["workflow_players_db_refresh"] == "skip"  # GitHub did not answer: not our outage
+
+
+def test_every_watched_workflow_is_a_real_file():
+    from pathlib import Path
+
+    folder = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+    for workflow in ohc.WORKFLOW_MAX_AGE_HOURS:
+        file = folder / f"{workflow.lower().replace(' ', '-')}.yml"
+        assert file.read_text().splitlines()[0] == f"name: {workflow}"

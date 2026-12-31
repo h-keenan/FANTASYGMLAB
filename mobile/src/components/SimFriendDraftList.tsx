@@ -18,6 +18,7 @@ import {
   FRIEND_DRAFT_LIST_EMPTY,
   FRIEND_DRAFT_LIST_FULL,
   FRIEND_DRAFT_LIST_NOTE,
+  FRIEND_DRAFT_LIST_NOTE_LIVE,
   FRIEND_DRAFT_LIST_TITLE,
   FRIEND_DRAFT_LOCKED,
   FRIEND_DRAFT_SAVED,
@@ -41,7 +42,7 @@ function Photo({ p }: { p: FriendPoolPlayer }) {
   return <LeaguePlayerPhoto player={p as unknown as LeaguePlayer} />;
 }
 
-export function FriendDraftList({ code, scoring, locked }: { code: string; scoring: 'ppr' | 'half' | 'std'; locked: boolean }) {
+export function FriendDraftList({ code, scoring, locked, live = false }: { code: string; scoring: 'ppr' | 'half' | 'std'; locked: boolean; live?: boolean }) {
   const styles = useFriendStyles();
   const [open, setOpen] = useState(false);
   const [queue, dispatch] = useReducer(simQueueReducer, { ids: [] });
@@ -154,7 +155,7 @@ export function FriendDraftList({ code, scoring, locked }: { code: string; scori
     <Surface>
       <View style={styles.stack} testID="friend-draft-list">
         {header}
-        <AppText style={styles.body}>{FRIEND_DRAFT_LIST_NOTE}</AppText>
+        <AppText style={styles.body}>{live ? FRIEND_DRAFT_LIST_NOTE_LIVE : FRIEND_DRAFT_LIST_NOTE}</AppText>
         {!open ? (
           <Button label={FRIEND_DRAFT_LIST_TITLE} variant="secondary" onPress={() => setOpen(true)} />
         ) : state === 'loading' ? (
