@@ -11,7 +11,9 @@ import { Sheet } from './Sheet';
 import { SetupField, SetupToggleGroup, SetupToggleRow } from './SimSetupParts';
 import Surface from './GlassCard';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { DraftChoiceField, useDraftOptions } from './SimDraftChoice';
 import { api } from '../lib/api';
+import { draftChoiceBody, draftChoiceChanged, draftChoiceProblem, draftChoiceStart } from '../lib/simLeagueDraft';
 import { simErrorText } from '../lib/simErrorText';
 import {
   FRIEND_CHANGES_EMPTY,
@@ -240,15 +242,24 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
   const [deadline, setDeadline] = useState<number | string>(rules?.trade_deadline?.current ?? '');
   const [review, setReview] = useState(rules?.trade_review?.current ?? '');
   const [waiver, setWaiver] = useState(() => waiverStart(rules));
+  const draftOptions = useDraftOptions();
+  const [choice, setChoice] = useState(() => draftChoiceStart(rules?.draft, null));
+  const [choiceTouched, setChoiceTouched] = useState(false);
+  const draftChanged = Boolean(draftOptions) && draftChoiceChanged(choice, rules?.draft);
   const teamsChanged = teams !== lobby.teams;
   const deadlineNote = rules?.trade_deadline?.choices.find((c) => c.id === deadline)?.text ?? '';
   const reviewNote = rules?.trade_review?.choices.find((c) => c.id === review)?.text ?? '';
   const playoffNote = rules?.playoff_teams.choices.find((c) => c.id === playoff)?.text ?? '';
-  const body = { ...friendEditBody(options, lobby, values, teams, hours), ...rulesBody(rules, refMembers, { playoff, mode, order, deadline, review, waiver }, teamsChanged) };
+  const body = { ...friendEditBody(options, lobby, values, teams, hours), ...rulesBody(rules, refMembers, { playoff, mode, order, deadline, review, waiver }, teamsChanged), ...(draftChanged ? draftChoiceBody(choice) : {}) };
+  const choiceProblem = draftOptions && choiceTouched ? draftChoiceProblem(choice) : '';
   const nothing = Object.keys(body).length === 0;
 
   const save = async () => {
     if (busy) return;
+    if (draftOptions && draftChoiceProblem(choice)) {
+      setChoiceTouched(true);
+      return;
+    }
     setBusy(true);
     setMessage('');
     setErrors({});
@@ -322,6 +333,7 @@ export function FriendSettingsEditor({ options, lobby, teamCounts, onSaved, onSt
             ) : null}
           </SetupField>
         ) : null}
+        {draftOptions ? <DraftChoiceField options={draftOptions} choice={choice} error={choiceProblem || errors.draft} onChange={(next) => { setChoice(next); setChoiceTouched(true); }} /> : null}
         <FriendSettingsFields options={options} values={values} errors={errors} onChange={(k, v) => setValues((cur) => ({ ...cur, [k]: v }))} />
         <Problem text={message} />
         <Button label={FRIEND_SETTINGS_SAVE} loading={busy} disabled={nothing} disabledReason={nothing ? 'Change something to save.' : undefined} onPress={() => void save()} />

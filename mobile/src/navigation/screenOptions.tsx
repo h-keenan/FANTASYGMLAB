@@ -97,6 +97,8 @@ export function pageOptions(name: RootRouteName, colors: ThemeColors): NativeSta
       return { title: 'Trades' };
     case 'SimLeagueChat':
       return { title: 'League chat' };
+    case 'SimLeagueDraft':
+      return { title: 'Draft room' };
     case 'SimLeaguePlayers':
       return { title: 'Players' };
     case 'SimLobby':
