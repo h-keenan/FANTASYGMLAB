@@ -1,7 +1,13 @@
 from dataclasses import dataclass
-from modules import brand_identity
+from modules import brand_identity, premium_benefits
 
-LAST_UPDATED = "October 21, 2026"
+LAST_UPDATED = "December 31, 2026"
+
+PRO = brand_identity.PRO_LABEL
+
+# The surfaces a legal page is shown on. "web" is the website (and the default `LEGAL_PAGES`); "ios" is the iPhone app,
+# which shows only Apple's wording; "android" is the Android app, which shows only Google's.
+PLATFORMS = ("web", "ios", "android")
 
 
 NO_AFFILIATION_TEXT = (
@@ -35,10 +41,28 @@ SUPPORT_EMAIL = "support@fantasydesk.app"
 
 
 @dataclass(frozen=True)
+class Variants:
+    """A paragraph or bullet worded per surface. A surface left out does not show it, so the iPhone app never reads Stripe,
+    Google Play or Android steps, Android never reads Apple's, and the website never reads the stores' steps."""
+
+    web: str = ""
+    ios: str = ""
+    android: str = ""
+
+    def for_platform(self, platform: str) -> str:
+        return getattr(self, platform)
+
+
+def _stores(text: str) -> Variants:
+    """The same text on both apps (a purchase made in an app), nothing on the web."""
+    return Variants(ios=text, android=text)
+
+
+@dataclass(frozen=True)
 class LegalSection:
     title: str
-    paragraphs: tuple[str, ...]
-    bullets: tuple[str, ...] = ()
+    paragraphs: tuple
+    bullets: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -50,7 +74,44 @@ class LegalPage:
     sections: tuple[LegalSection, ...]
 
 
-LEGAL_PAGES: dict[str, LegalPage] = {
+def _resolve(items: tuple, platform: str) -> tuple[str, ...]:
+    out = []
+    for item in items:
+        text = item.for_platform(platform) if isinstance(item, Variants) else item
+        if text:
+            out.append(text)
+    return tuple(out)
+
+
+def page_for_platform(page: LegalPage, platform: str) -> LegalPage:
+    """The page as one surface reads it: every `Variants` item resolved to that surface's wording (or dropped)."""
+    if platform not in PLATFORMS:
+        raise ValueError(f"unknown platform {platform!r}")
+    return LegalPage(
+        key=page.key,
+        title=page.title,
+        kicker=page.kicker,
+        note=page.note,
+        sections=tuple(
+            LegalSection(section.title, _resolve(section.paragraphs, platform), _resolve(section.bullets, platform))
+            for section in page.sections
+        ),
+    )
+
+
+def pro_benefit_bullets() -> tuple[str, ...]:
+    """What Pro includes today, one line per row of the shared list the apps and website paywalls also show
+    (modules/premium_benefits.premium_comparison, built from the enforced limits). Never hand-kept here."""
+    return tuple(f"{row['label']}: {row['pro']} (Free: {row['free']})" for row in premium_benefits.premium_comparison())
+
+
+def _each_provider(receipts: str) -> str:
+    return (
+        f"Each provider receives only the information it needs to perform its function \u2014 for example, your email and authentication tokens with Supabase, your league and roster identifiers with Sleeper or ESPN, and purchase or receipt information with {receipts}. {brand_identity.PRODUCT_NAME} does not use any third-party advertising, analytics, or session-recording service, and does not sell your data. The one exception is optional crash and error monitoring: when enabled, technical error reports (error message, stack trace, app version, and device/OS type, without your name or email) are sent to Sentry solely to find and fix bugs."
+    )
+
+
+_SOURCE_PAGES: dict[str, LegalPage] = {
     "about_disclaimer": LegalPage(
         key="about_disclaimer",
         title="About / Disclaimer",
@@ -164,7 +225,7 @@ LEGAL_PAGES: dict[str, LegalPage] = {
                 (
                     f"{brand_identity.PRODUCT_NAME} may handle or store basic information needed to run the app, including a Sleeper username, selected league and roster identifiers, league or team names, user preferences, roster roles, untouchable-player choices, feedback reports, and app or session state.",
                     "Feedback reports may include the page or recommendation being reported, related player or team identifiers, league context, confidence or reason fields, and an optional user comment.",
-                    "For signed-in accounts, this can also include college prospect scouting grades, round projections, and notes you submit and your prospect watchlist (College Prospects is a shared feature — see the User-generated content section of Terms of Use), trade outcome records you log, Decision Memory event and baseline history (a Premium feature), and notification read/dismiss state.",
+                    f"For signed-in accounts, this can also include college prospect scouting grades, round projections, and notes you submit and your prospect watchlist (College Prospects is a shared feature \u2014 see the User-generated content section of Terms of Use), trade outcome records you log, Decision Memory event and baseline history (a {PRO} feature), and notification read/dismiss state.",
                 ),
             ),
             LegalSection(
@@ -177,8 +238,12 @@ LEGAL_PAGES: dict[str, LegalPage] = {
             LegalSection(
                 "Third-party services and data",
                 (
-                    f"{brand_identity.PRODUCT_NAME} uses the following third-party services to operate: Supabase (account sign-in and app data storage), the Sleeper API and ESPN Fantasy API (public league, roster, and player data from the fantasy platform you connect), Apple Sign in with Apple and Google Sign-In (optional sign-in methods), RevenueCat and, on the web app, Stripe (subscription billing), the nflverse public data project (NFL schedule and game results), and Expo's push notification service (delivering app notifications to your device).",
-                    f"Each provider receives only the information it needs to perform its function — for example, your email and authentication tokens with Supabase, your league and roster identifiers with Sleeper or ESPN, and purchase or receipt information with RevenueCat or Stripe. {brand_identity.PRODUCT_NAME} does not use any third-party advertising, analytics, or session-recording service, and does not sell your data. The one exception is optional crash and error monitoring: when enabled, technical error reports (error message, stack trace, app version, and device/OS type, without your name or email) are sent to Sentry solely to find and fix bugs.",
+                    Variants(
+                        web=f"{brand_identity.PRODUCT_NAME} uses the following third-party services to operate: Supabase (account sign-in and app data storage), the Sleeper API and ESPN Fantasy API (public league, roster, and player data from the fantasy platform you connect), Apple Sign in with Apple and Google Sign-In (optional sign-in methods), RevenueCat and, on the web app, Stripe (subscription billing), the nflverse public data project (NFL schedule and game results), and Expo's push notification service (delivering app notifications to your device).",
+                        ios=f"{brand_identity.PRODUCT_NAME} uses the following third-party services to operate: Supabase (account sign-in and app data storage), the Sleeper API and ESPN Fantasy API (public league, roster, and player data from the fantasy platform you connect), Apple Sign in with Apple and Google Sign-In (optional sign-in methods), RevenueCat (subscription billing through the App Store), the nflverse public data project (NFL schedule and game results), and Expo's push notification service (delivering app notifications to your device).",
+                        android=f"{brand_identity.PRODUCT_NAME} uses the following third-party services to operate: Supabase (account sign-in and app data storage), the Sleeper API and ESPN Fantasy API (public league, roster, and player data from the fantasy platform you connect), Google Sign-In (an optional sign-in method), RevenueCat (subscription billing through Google Play), the nflverse public data project (NFL schedule and game results), and Expo's push notification service (delivering app notifications to your device).",
+                    ),
+                    Variants(web=_each_provider("RevenueCat or Stripe"), ios=_each_provider("RevenueCat"), android=_each_provider("RevenueCat")),
                     f"Third-party data may be incomplete, delayed, unavailable, or subject to separate terms. {brand_identity.PRODUCT_NAME} does not control those services.",
                 ),
             ),
@@ -197,7 +262,11 @@ LEGAL_PAGES: dict[str, LegalPage] = {
                 bullets=(
                     f"Export My Data — request a copy of the account data {brand_identity.PRODUCT_NAME} stores about you.",
                     "Delete Account — permanently delete your account and the data associated with it.",
-                    "Manage Subscription — if you subscribed through the mobile app, view or cancel it in Apple's or Google's own subscription settings; if you subscribed through the web app (billed via Stripe), manage or cancel it from your account settings there.",
+                    Variants(
+                        web="Manage Subscription \u2014 if you subscribed through the mobile app, view or cancel it in Apple's or Google's own subscription settings; if you subscribed through the web app (billed via Stripe), manage or cancel it from your account settings there.",
+                        ios="Manage Subscription: view or cancel your subscription in Apple's own subscription settings on your iPhone.",
+                        android="Manage Subscription: view or cancel your subscription in Google Play's own subscription settings.",
+                    ),
                 ),
             ),
             LegalSection(
@@ -223,60 +292,56 @@ LEGAL_PAGES: dict[str, LegalPage] = {
     "subscription_terms": LegalPage(
         key="subscription_terms",
         title="Subscription Terms",
-        kicker=f"{brand_identity.PREMIUM_LABEL} Subscription",
-        note=f"How {brand_identity.PRODUCT_NAME} Premium billing, renewal, and cancellation work.",
+        kicker=f"{PRO} Subscription",
+        note=f"How {brand_identity.PRODUCT_NAME} {PRO} billing, renewal, and cancellation work.",
         sections=(
             LegalSection(
                 "Auto-renewing subscription",
                 (
-                    f"{brand_identity.PRODUCT_NAME} Premium is offered as an auto-renewing subscription. "
-                    "In the mobile app, payment is charged to your Apple ID or Google Play account at "
-                    f"confirmation of purchase. On the web app, payment is processed by Stripe and charged "
-                    "to the card you provide at checkout.",
-                    "Your subscription automatically renews for the same length of time unless you cancel "
-                    "before the end of the current period. In the mobile app, auto-renew must be turned off "
-                    "at least 24 hours before renewal and you may be charged within that 24-hour window at "
-                    "the price you agreed to when subscribing. On the web app, canceling through your "
-                    "Stripe-billed account settings takes effect at the end of the current billing period.",
+                    Variants(
+                        web=f"{brand_identity.PRODUCT_NAME} {PRO} is offered as an auto-renewing subscription. Payment is processed by Stripe and charged to the card you provide at checkout.",
+                        ios=f"{brand_identity.PRODUCT_NAME} {PRO} is offered as an auto-renewing subscription. Payment is charged to your Apple ID at confirmation of purchase.",
+                        android=f"{brand_identity.PRODUCT_NAME} {PRO} is offered as an auto-renewing subscription. Payment is charged to your Google Play account at confirmation of purchase.",
+                    ),
+                    Variants(
+                        web="Your subscription automatically renews for the same length of time unless you cancel before the end of the current period. Canceling through your Stripe-billed account settings takes effect at the end of the current billing period.",
+                        ios="Your subscription automatically renews for the same length of time unless you cancel before the end of the current period. Auto-renew must be turned off at least 24 hours before renewal and you may be charged within that 24-hour window at the price you agreed to when subscribing.",
+                        android="Your subscription automatically renews for the same length of time unless you cancel before the end of the current period. Auto-renew must be turned off at least 24 hours before renewal and you may be charged within that 24-hour window at the price you agreed to when subscribing.",
+                    ),
                 ),
             ),
             LegalSection(
                 "Managing or canceling",
                 (
-                    "How you manage or cancel depends on where you subscribed:",
-                ),
-                bullets=(
-                    "Mobile app (Apple ID or Google Play billing) — manage or cancel in your device's own "
-                    "account settings: on iOS, under Settings > [your name] > Subscriptions; on Android, "
-                    "under the Google Play Store's Subscriptions page.",
-                    f"Web app (Stripe billing) — manage or cancel from your {brand_identity.PRODUCT_NAME} "
-                    "account settings on the web app, or contact "
-                    f"{SUPPORT_EMAIL} for help.",
+                    Variants(
+                        web="Manage or cancel your subscription from your " f"{brand_identity.PRODUCT_NAME} account settings on the web app, or contact {SUPPORT_EMAIL} for help.",
+                        ios="Manage or cancel your subscription in your device's own account settings: on iOS, under Settings > [your name] > Subscriptions.",
+                        android="Manage or cancel your subscription in your device's own account settings: on Android, under the Google Play Store's Subscriptions page.",
+                    ),
                 ),
             ),
             LegalSection(
                 "Refunds",
                 (
-                    "Canceling stops future renewals but does not refund the current billing period, "
-                    "regardless of whether you subscribed through the mobile app or the web app. A mobile "
-                    "app purchase is also subject to Apple's or Google's own refund policy, since they "
-                    "process that payment, not "
-                    f"{brand_identity.PRODUCT_NAME} directly.",
-                    "Current pricing and available plans (monthly, annual, or other terms) are shown on "
-                    f"the {brand_identity.PRODUCT_NAME} Premium screen before you subscribe, since pricing "
-                    "can vary by plan, region, and promotion.",
+                    Variants(
+                        web="Canceling stops future renewals but does not refund the current billing period.",
+                        ios="Canceling stops future renewals but does not refund the current billing period. Apple processes the payment, so a refund request goes through Apple's own refund policy, not " f"{brand_identity.PRODUCT_NAME} directly.",
+                        android="Canceling stops future renewals but does not refund the current billing period. Google processes the payment, so a refund request goes through Google's own refund policy, not " f"{brand_identity.PRODUCT_NAME} directly.",
+                    ),
+                    Variants(
+                        web=f"Current pricing and available plans (monthly, annual, or other terms) are shown on the {brand_identity.PRODUCT_NAME} {PRO} page before you subscribe, since pricing can vary by plan, region, and promotion.",
+                        ios=f"Current pricing and available plans (monthly, annual, or other terms) are shown on the {brand_identity.PRODUCT_NAME} {PRO} screen before you subscribe, since pricing can vary by plan, region, and promotion.",
+                        android=f"Current pricing and available plans (monthly, annual, or other terms) are shown on the {brand_identity.PRODUCT_NAME} {PRO} screen before you subscribe, since pricing can vary by plan, region, and promotion.",
+                    ),
                 ),
             ),
             LegalSection(
-                "What Premium includes",
+                f"What {PRO} includes",
                 (
-                    "Premium unlocks full player rankings, unlimited saved leagues, the complete "
-                    "Trade Analyzer and roster-analysis feature set, Decision Memory (durable "
-                    "cross-session history of material roster-priority changes), and the full GM "
-                    "Targets board. Feature availability may evolve as "
-                    f"{brand_identity.PRODUCT_NAME} develops; material reductions to paid functionality "
-                    "will be communicated where required by the app store you subscribed through.",
+                    f"{PRO} unlocks more of the following, as of today. The list is the same one shown when you choose a plan.",
+                    f"Feature availability may evolve as {brand_identity.PRODUCT_NAME} develops; material reductions to paid functionality will be communicated where required by the app store you subscribed through.",
                 ),
+                pro_benefit_bullets(),
             ),
             LegalSection(
                 "Related terms",
@@ -291,32 +356,39 @@ LEGAL_PAGES: dict[str, LegalPage] = {
     "refund": LegalPage(
         key="refund",
         title="Refunds and Cancellation",
-        kicker=f"{brand_identity.PREMIUM_LABEL} Subscription",
-        note=f"How cancellation and refunds work for {brand_identity.PRODUCT_NAME} Premium.",
+        kicker=f"{PRO} Subscription",
+        note=f"How cancellation and refunds work for {brand_identity.PRODUCT_NAME} {PRO}.",
         sections=(
             LegalSection(
                 "Canceling",
                 (
-                    "You can cancel at any time. Canceling stops future renewals. You keep Premium until the end of the billing period you already paid for.",
-                    "Where you cancel depends on where you subscribed:",
-                ),
-                bullets=(
-                    "Mobile app (Apple ID or Google Play billing): manage or cancel in your device's own account settings. On iOS, open Settings, tap your name, then Subscriptions. On Android, open the Subscriptions page in the Google Play Store. Auto-renew must be turned off at least 24 hours before renewal.",
-                    f"Web (Stripe billing): manage or cancel from your {brand_identity.PRODUCT_NAME} account settings on the web app. Canceling takes effect at the end of the current billing period.",
+                    f"You can cancel at any time. Canceling stops future renewals. You keep {PRO} until the end of the billing period you already paid for.",
+                    Variants(
+                        web=f"Manage or cancel from your {brand_identity.PRODUCT_NAME} account settings on the web app. Canceling takes effect at the end of the current billing period.",
+                        ios="Manage or cancel in your device's own account settings. On iOS, open Settings, tap your name, then Subscriptions. Auto-renew must be turned off at least 24 hours before renewal.",
+                        android="Manage or cancel in your device's own account settings. On Android, open the Subscriptions page in the Google Play Store. Auto-renew must be turned off at least 24 hours before renewal.",
+                    ),
                 ),
             ),
             LegalSection(
                 "Refunds",
                 (
-                    "Canceling does not refund the current billing period, whether you subscribed through the mobile app or the web.",
-                    "Mobile app purchases are charged and refunded by Apple or Google, so a refund request for one of those purchases goes through Apple's or Google's own refund process and policy.",
-                    f"For a web purchase billed through Stripe, {brand_identity.PRODUCT_NAME} has not published a separate refund window or guarantee. If you were charged in error, charged twice, or have another billing problem, contact {SUPPORT_EMAIL} and we will look into it.",
+                    "Canceling does not refund the current billing period.",
+                    Variants(
+                        web=f"For a web purchase billed through Stripe, {brand_identity.PRODUCT_NAME} has not published a separate refund window or guarantee. If you were charged in error, charged twice, or have another billing problem, contact {SUPPORT_EMAIL} and we will look into it.",
+                        ios=f"Purchases in the app are charged and refunded by Apple, so a refund request goes through Apple's own refund process and policy. If you were charged in error, charged twice, or have another billing problem, contact {SUPPORT_EMAIL} and we will look into it.",
+                        android=f"Purchases in the app are charged and refunded by Google, so a refund request goes through Google's own refund process and policy. If you were charged in error, charged twice, or have another billing problem, contact {SUPPORT_EMAIL} and we will look into it.",
+                    ),
                 ),
             ),
             LegalSection(
                 "Free trials and pricing",
                 (
-                    f"Current plans, prices and any free trial are shown on the {brand_identity.PRODUCT_NAME} pricing page and before you subscribe, since pricing can vary by plan, region, and promotion.",
+                    Variants(
+                        web=f"Current plans, prices and any free trial are shown on the {brand_identity.PRODUCT_NAME} pricing page and before you subscribe, since pricing can vary by plan, region, and promotion.",
+                        ios=f"Current plans, prices and any free trial are shown on the {brand_identity.PRODUCT_NAME} {PRO} screen before you subscribe, since pricing can vary by plan, region, and promotion.",
+                        android=f"Current plans, prices and any free trial are shown on the {brand_identity.PRODUCT_NAME} {PRO} screen before you subscribe, since pricing can vary by plan, region, and promotion.",
+                    ),
                 ),
             ),
             LegalSection(
@@ -367,6 +439,13 @@ LEGAL_PAGES: dict[str, LegalPage] = {
     ),
 }
 
+
+# What each surface reads: the website's wording is `LEGAL_PAGES` (every `Variants` item resolved to its web text);
+# the apps get their own wording from `LEGAL_PAGES_BY_PLATFORM`. A page that reads the same everywhere is the same object text.
+LEGAL_PAGES_BY_PLATFORM: dict[str, dict[str, LegalPage]] = {
+    platform: {key: page_for_platform(page, platform) for key, page in _SOURCE_PAGES.items()} for platform in PLATFORMS
+}
+LEGAL_PAGES: dict[str, LegalPage] = LEGAL_PAGES_BY_PLATFORM["web"]
 
 LEGAL_PAGE_KEYS = tuple(LEGAL_PAGES)
 
