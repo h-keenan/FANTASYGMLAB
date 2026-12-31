@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SkeletonCard } from "@/components/Skeleton";
+import { PersonCardSheet } from "@/components/friends/PersonCardSheet";
 import { ChatActionSheet, ChatBlockSheet, ChatBlockedSheet, ChatComposer, ChatGlyph, ChatMessageRow, ChatPendingRow, ChatReportSheet, ChatRulesSheet, ChatTermsSheet } from "@/components/SimChatParts";
 import { useChatStore, useVisibleTop } from "@/components/SimChatHooks";
 import { useLeagueLoad, useLeagueToast, useNow } from "@/components/SimLeagueHooks";
@@ -21,6 +22,8 @@ import { api } from "@/lib/api";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 import {
   CHAT_ACTION_FAILED,
+  CHAT_ACTION_MUTE,
+  CHAT_ACTION_UNMUTE,
   CHAT_AGREE,
   CHAT_UNDER_13_TITLE,
   UNDER_13_MARK,
@@ -464,7 +467,23 @@ export function SimLeagueChat({ id }: { id: string }) {
       )}
       <div className="sim-chat-sr" role="status" aria-live="polite" aria-atomic="true" aria-label={CHAT_LIVE_REGION} data-testid="chat-live">{announce}</div>
       <ChatActionSheet message={holding} commissioner={commissioner} mutedTeams={mutedTeams} mutedKnown={mutedKnown} onClose={() => setHolding(null)} onAction={(k, m) => void act(k, m)} />
-      <ChatActionSheet person place={person ? personPlace(person, home.data?.standings) : ""} message={person} commissioner={commissioner} mutedTeams={mutedTeams} mutedKnown={mutedKnown} onClose={() => setPerson(null)} onAction={(k, m) => void act(k, m)} />
+      {/* A name or crest tap opens THE person card (lib/simSocial.ts); the commissioner's mute stays on it. A message with no username keeps the old sheet. */}
+      {person?.from?.username ? (
+        <PersonCardSheet
+          username={person.from.username}
+          open
+          onClose={() => setPerson(null)}
+          extra={
+            commissioner && !person.you && person.from.team_id ? (
+              <Button variant="secondary" fullWidth onClick={() => { const m = person; setPerson(null); void act(mutedTeams.has(person.from?.team_id ?? "") ? "unmute" : "mute", m); }} data-testid="chat-person-mute">
+                {mutedTeams.has(person.from.team_id) ? CHAT_ACTION_UNMUTE : CHAT_ACTION_MUTE}
+              </Button>
+            ) : null
+          }
+        />
+      ) : (
+        <ChatActionSheet person place={person ? personPlace(person, home.data?.standings) : ""} message={person} commissioner={commissioner} mutedTeams={mutedTeams} mutedKnown={mutedKnown} onClose={() => setPerson(null)} onAction={(k, m) => void act(k, m)} />
+      )}
       <ChatReportSheet open={reporting !== null} onClose={() => setReporting(null)} onReport={submitReport} />
       <ChatBlockSheet open={blocking !== null} onClose={() => setBlocking(null)} name={blocking?.from?.team_name ?? ""} onBlock={submitBlock} />
       <ChatBlockedSheet open={blockedOpen} onClose={() => setBlockedOpen(false)} onChange={() => toast.say(CHAT_UNBLOCK_DONE, "success")} />

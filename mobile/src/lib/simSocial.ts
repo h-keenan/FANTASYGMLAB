@@ -23,7 +23,7 @@ export const SOCIAL_CHATS_ERROR = "We could not load your chats.";
 export const SOCIAL_CHATS_OFF = "Chat is not available yet.";
 export const SOCIAL_CHATS_TERMS_NOTE = "Open a chat to read the rules and join in.";
 export const SOCIAL_NO_MESSAGES = "No messages yet";
-export const SOCIAL_CHAT_ROUTE_NEW = "/sim-lobby";
+export const SOCIAL_CHAT_ROUTE_NEW = "/sim-lobby/new";
 
 export type SocialTab = "friends" | "chats" | "community";
 export const SOCIAL_TAB_LABEL: Record<SocialTab, string> = { friends: "Friends", chats: "Chats", community: "Community" };

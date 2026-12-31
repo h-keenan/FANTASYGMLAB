@@ -45,6 +45,11 @@ function onState(res: FriendsCountResponse): FriendsCountState {
 
 // Several places ask at the same moment (the phone header and the wide header both mount the icon): they share one request for a few seconds.
 let recent: { at: number; call: Promise<FriendsCountResponse> } | null = null;
+/** For tests: forget the shared read. */
+export function resetSharedCount(): void {
+  recent = null;
+}
+
 function sharedCount(): Promise<FriendsCountResponse> {
   const now = Date.now();
   if (recent && now - recent.at < 3000) return recent.call;

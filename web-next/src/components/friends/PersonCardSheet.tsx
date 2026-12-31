@@ -48,7 +48,7 @@ type View = "card" | "more" | "report" | "invite" | "trade";
  * unblock and report. `extra` is room beside those for a place's own tools (the chat's Mute for a commissioner). Mobile twin:
  * mobile/src/components/friends/PersonCardSheet.tsx.
  */
-export function PersonCardSheet({ username, open, onClose, extra, onChanged }: { username: string | null; open: boolean; onClose: () => void; extra?: ReactNode; onChanged?: () => void }) {
+export function PersonCardSheet({ username, open, onClose, extra, onChanged, onRemove, onBlock }: { username: string | null; open: boolean; onClose: () => void; extra?: ReactNode; onChanged?: () => void; /** A page that keeps its own list removes the person through it (so the list updates at once). */ onRemove?: (username: string) => Promise<boolean>; onBlock?: (username: string) => Promise<boolean> }) {
   const router = useRouter();
   const [card, setCard] = useState<PersonCardData | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -93,7 +93,6 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged }: {
 
   if (!username) return null;
   const handle = friendHandle(card?.username ?? username);
-  const person = card ?? { username, crest_seed: "" };
 
   const run = async (call: () => Promise<{ ok: boolean; reason: string; message?: string }>, after?: () => void) => {
     setBusy(true);
@@ -197,10 +196,26 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged }: {
       return (
         <div className="flex flex-col gap-3">
           {keys.includes("remove") ? (
-            <ConfirmInPlace variant="row" mode="ask" label={FRIENDS_REMOVE} prompt={PERSON_REMOVE_PROMPT} confirmLabel={FRIENDS_REMOVE} keepLabel={FRIENDS_KEEP} onConfirm={async () => { await run(() => api.removeFriend(card.username), onClose); return true; }} testId="person-remove" />
+            <ConfirmInPlace variant="row" mode="ask" label={FRIENDS_REMOVE} prompt={PERSON_REMOVE_PROMPT} confirmLabel={FRIENDS_REMOVE} keepLabel={FRIENDS_KEEP} onConfirm={async () => {
+              if (onRemove) {
+                const ok = await onRemove(card.username);
+                if (ok) onClose();
+                return ok;
+              }
+              await run(() => api.removeFriend(card.username), onClose);
+              return true;
+            }} testId="person-remove" />
           ) : null}
           {keys.includes("block") ? (
-            <ConfirmInPlace variant="row" mode="ask" label={FRIENDS_BLOCK} prompt={PERSON_BLOCK_PROMPT} confirmLabel={FRIENDS_BLOCK} keepLabel={FRIENDS_KEEP} onConfirm={async () => { await run(() => api.blockFriend(card.username), onClose); return true; }} testId="person-block" />
+            <ConfirmInPlace variant="row" mode="ask" label={FRIENDS_BLOCK} prompt={PERSON_BLOCK_PROMPT} confirmLabel={FRIENDS_BLOCK} keepLabel={FRIENDS_KEEP} onConfirm={async () => {
+              if (onBlock) {
+                const ok = await onBlock(card.username);
+                if (ok) onClose();
+                return ok;
+              }
+              await run(() => api.blockFriend(card.username), onClose);
+              return true;
+            }} testId="person-block" />
           ) : null}
           {keys.includes("unblock") ? <Button variant="secondary" fullWidth loading={busy} onClick={() => void unblock()} data-testid="person-unblock">{PERSON_UNBLOCK}</Button> : null}
           {keys.includes("report") ? <Button variant="secondary" fullWidth onClick={() => setView("report")} data-testid="person-report">{PERSON_REPORT}</Button> : null}
@@ -262,7 +277,6 @@ export function PersonCardSheet({ username, open, onClose, extra, onChanged }: {
         ) : null}
         {body()}
         {note && state === "ready" ? <p role="status" className="m-0 text-sm" style={muted} data-testid="person-note">{note}</p> : null}
-        {view === "card" ? <span hidden>{person.username}</span> : null}
       </div>
     </Sheet>
   );
