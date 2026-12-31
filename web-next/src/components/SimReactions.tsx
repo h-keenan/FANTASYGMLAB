@@ -22,6 +22,7 @@ import {
   choicesFor,
   currentBlock,
   myMatchup,
+  reactionDraws,
   reactionOutcome,
   reactionTags,
   showsControl,
@@ -99,9 +100,8 @@ export function useReactions(leagueId: string, fromPage: ReactionsBlock | undefi
 export function ReactionRow({ rx, week, when, opponent, opponentIsPerson }: { rx: ReactionsState; week: number | null | undefined; when: "before" | "after"; opponent: string; opponentIsPerson: boolean }) {
   const [open, setOpen] = useState(false);
   const block = rx.block;
-  if (!block) return null;
+  if (!block || !reactionDraws(block, week, when, opponentIsPerson)) return null;
   if (block.muted) {
-    if (when !== "before" || !opponentIsPerson) return null;
     return (
       <div className="flex flex-wrap items-center gap-2" data-testid="reactions-hidden">
         <span className="text-sm" style={muted}>{REACT_HIDDEN_NOTE}</span>
@@ -111,9 +111,9 @@ export function ReactionRow({ rx, week, when, opponent, opponentIsPerson }: { rx
     );
   }
   const m = myMatchup(block, week, when);
-  const tags = m ? reactionTags(m) : [];
+  if (!m) return null;
+  const tags = reactionTags(m);
   const can = showsControl(block, m);
-  if (!m || (tags.length === 0 && !can)) return null;
   const mine = m.mine?.id ?? null;
   const close = () => {
     setOpen(false);

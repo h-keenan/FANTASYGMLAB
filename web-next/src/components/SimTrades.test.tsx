@@ -45,6 +45,7 @@ const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 
 const apiMock = vi.hoisted(() => ({
+  getSimGame: () => Promise.resolve({ ok: true, reason: "not_available" }),
   getLeagueTrades: vi.fn(),
   tradeAction: vi.fn(),
   getLeagueHome: vi.fn(),

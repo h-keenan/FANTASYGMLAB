@@ -19,6 +19,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Surface } from "@/components/ui/Surface";
 import { Tag } from "@/components/ui/Tag";
 import { PositionBadge } from "@/components/PositionBadge";
+import { SimLeagueScreens } from "@/components/SimLeagueGame";
 import { api } from "@/lib/api";
 import { friendLineupTitle } from "@/lib/simFriendLeague";
 import { OVER_COMMITTED_NOTE, claimSubtitle, claimsStanding, overCommitted } from "@/lib/simFriendWaivers";
@@ -48,7 +49,7 @@ import {
 const CLOSED = "Moves are closed until game time passes.";
 
 /** Set your lineup by hand, see your waiver claims and cancel one, and cut a player. Mobile twin: SimLeagueViews.tsx (SimLeagueLineupView). */
-export function SimLeagueLineup({ id }: { id: string }) {
+function SimLeagueLineupClassic({ id }: { id: string }) {
   const now = useNow();
   const toast = useLeagueToast();
   const cmd = useLeagueCommand(id);
@@ -246,4 +247,9 @@ export function SimLeagueLineup({ id }: { id: string }) {
 
 function serverEdit(l: LeagueLineupResponse): LineupEdit {
   return { slots: l.slots.map((s) => ({ ...s })), bench: [...l.bench] };
+}
+
+/** The solo game's team screen for a shared league; today's page stays for a league the solo screens cannot show (real NFL players, not started). */
+export function SimLeagueLineup({ id }: { id: string }) {
+  return <SimLeagueScreens id={id} screen="team" fallback={<SimLeagueLineupClassic id={id} />} shell />;
 }

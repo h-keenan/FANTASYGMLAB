@@ -13,6 +13,7 @@ import { PickTap } from "@/components/ui/PickTap";
 import { simPickRowView } from "@/lib/simHomeView";
 import { EmptyState } from "@/components/EmptyState";
 import { Select } from "@/components/Input";
+import { SimBidField } from "@/components/SimBidField";
 import { PillRow } from "@/components/PillRow";
 import { PositionBadge } from "@/components/PositionBadge";
 import { SimGlyph } from "@/components/SimGlyph";
@@ -59,6 +60,8 @@ import {
 } from "@/lib/simGame";
 import { RefreshFailedStrip } from "@/components/RefreshFailedStrip";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
+import { bidFrom } from "@/lib/simFriendWaivers";
+import { simClaimQueuedLine, simClaimsNote, simClaimsShort } from "@/lib/simSource";
 
 /** Lineup, bench and this week's matchup. Every change saves at once (PUT /lineup). */
 /** Sim Players opens on the waiver wire (owner request); the last view picked is remembered for the rest of the session. */
@@ -270,12 +273,14 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
         }
       >
         <div className="flex min-w-0 flex-col gap-1">
-        <ListRow
-          title="Auto-manage my lineup"
-          subtitle={simAutoManageNote(Boolean(lineup.auto_manage), Boolean(lineup.lineup_edited))}
-          trailing={<Toggle checked={Boolean(lineup.auto_manage)} onChange={(next) => void toggleAutoManage(next)} disabled={lineup.locked} label="Auto-manage my lineup" />}
-          testId="sim-auto-manage"
-        />
+        {ctx.caps.can_auto_manage ? (
+          <ListRow
+            title="Auto-manage my lineup"
+            subtitle={simAutoManageNote(Boolean(lineup.auto_manage), Boolean(lineup.lineup_edited))}
+            trailing={<Toggle checked={Boolean(lineup.auto_manage)} onChange={(next) => void toggleAutoManage(next)} disabled={lineup.locked} label="Auto-manage my lineup" />}
+            testId="sim-auto-manage"
+          />
+        ) : null}
         {slots.map((slot, index) => (
           <LineupRow key={`${slot.slot}-${index}`} week={game.week} slotLabel={labels[index]} slot={slot.slot} player={slot.player} locked={lineup.locked} onOpen={ctx.openPlayer} onPick={() => setPickSlot(index)} handleFor={handleFor} />
         ))}
@@ -402,7 +407,13 @@ export function ClaimSheet({
   const mustDrop = simNeedsDrop(roster.length, game.settings.roster_limit);
   const eligibleSlots = Array.from(new Set(game.settings.slots)).filter((s) => simSlotAccepts(s, player.pos));
   const draft = { add: player, drop: roster.find((p) => p.id === dropId) ?? null, startSlot: (slot || null) as SimSlot | null };
-  const payload = simClaimPayload(draft);
+  const [bidText, setBidText] = useState("0");
+  const bidding = ctx.caps.waiver_kind === "bidding";
+  const bidMax = Math.max(0, ctx.caps.budget_left ?? 0);
+  const bid = bidFrom(bidText, bidMax).value;
+  const bidOk = !bidding || bid !== null;
+  const base = simClaimPayload(draft);
+  const payload = base && bidding && bid !== null ? { ...base, bid } : base;
 
   async function submit() {
     if (!payload) return;
@@ -412,7 +423,7 @@ export function ClaimSheet({
     const body = await ctx.call(() => api.claimSimWaiver(ctx.gameId, payload));
     setBusy(false);
     if (body) {
-      ctx.notify(`Claim queued for ${player.name}. It resolves when you advance the week.`, "success");
+      ctx.notify(simClaimQueuedLine(ctx.caps, player.name), "success");
       onClaimed(body.claims ?? []);
       void ctx.reloadGame();
       onClose();
@@ -426,7 +437,7 @@ export function ClaimSheet({
       <p className="text-lg font-extrabold pr-10">Claim {player.name}</p>
       <SimPlayerChip player={player} size={40} />
       <p className="text-xs pb-2" style={{ color: "var(--color-text-muted)" }}>
-        Claims resolve when you advance, before games are scored, worst record first. A claimed player can start that same week. Another team may get him first.
+        {simClaimsNote(ctx.caps)}
       </p>
       <div className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-muted)" }}>
@@ -459,7 +470,8 @@ export function ClaimSheet({
             </Select>
           </label>
         ) : null}
-        <Button loading={busy} disabled={mustDrop && !dropId} onClick={submit}>
+        {bidding ? <SimBidField value={bidText} max={bidMax} onChange={setBidText} /> : null}
+        <Button loading={busy} disabled={(mustDrop && !dropId) || !bidOk} onClick={submit}>
           Queue claim
         </Button>
       </div>
@@ -556,7 +568,7 @@ export function SimPlayersTab({
       />
       {mode === "waivers" && claims.length > 0 ? (
         <section className="flex flex-col gap-2" aria-label="Queued claims">
-          <SimSectionTitle glyph="waiver" tone="accent" note="Resolve at Advance, worst record first.">Queued claims</SimSectionTitle>
+          <SimSectionTitle glyph="waiver" tone="accent" note={simClaimsShort(ctx.caps)}>Queued claims</SimSectionTitle>
           {claims.map((claim) => (
             <AccentCard key={claim.id} accent="var(--color-success)" compact as="div">
               <div className="flex items-center justify-between gap-2">

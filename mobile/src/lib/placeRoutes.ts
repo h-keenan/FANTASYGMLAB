@@ -13,6 +13,7 @@ const SIM_LEAGUE_ROUTES: Record<string, SimLeagueSection> = {
   SimLeagueDetail: 'home',
   SimLeagueLineup: 'lineup',
   SimLeaguePlayers: 'players',
+  SimLeagueFeed: 'league',
   SimLeagueTrades: 'trades',
   SimLeagueChat: 'chat',
   SimLeagueCommissioner: 'commissioner',

@@ -156,7 +156,7 @@ describe("the invite link", () => {
     expect(screen.queryByText("ordinary sim lobby")).toBeNull();
   });
 
-  it("shows the logged-out preview with only the four facts, and joins through a guest session", async () => {
+  it("shows the logged-out preview with only the four facts, and joins through the one gate, never through a throwaway guest session", async () => {
     auth.session = null;
     mocks.previewFriendLeague.mockResolvedValue({ ok: true, reason: "", league_name: "Sunday Regulars", host_first_name: "Alex", seats_filled: 3, seats_total: 8 });
     mocks.joinFriendLeague.mockResolvedValue({ ok: true, reason: "", league: league() });
@@ -168,21 +168,21 @@ describe("the invite link", () => {
     fireEvent.change(screen.getByLabelText(/name your team/i), { target: { value: "Waffle Kings" } });
     fireEvent.click(screen.getByRole("button", { name: /join sunday regulars/i }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/friends/K7M2QX"));
-    expect(guest).toHaveBeenCalled();
+    expect(gate.run).toHaveBeenCalledTimes(1);
+    expect(guest).not.toHaveBeenCalled();
     expect(mocks.joinFriendLeague.mock.calls[0][1]).toMatchObject({ team_name: "Waffle Kings" });
   });
 
-  it("a signed-out friend gets the account first, then the username step once, then the join", async () => {
+  it("a signed-out friend goes through the gate (account, then username) once, and only then joins", async () => {
     auth.session = null;
     const order: string[] = [];
-    guest.mockImplementationOnce(async () => (order.push("account"), { error: null }));
-    gate.run.mockImplementationOnce(async (action: () => unknown) => (order.push("username"), { ran: true, value: await action() }));
+    gate.run.mockImplementationOnce(async (action: () => unknown) => (order.push("gate"), { ran: true, value: await action() }));
     mocks.previewFriendLeague.mockResolvedValue({ ok: true, reason: "", league_name: "Sunday Regulars", host_first_name: "Alex", seats_filled: 3, seats_total: 8 });
     mocks.joinFriendLeague.mockImplementationOnce(async () => (order.push("join"), { ok: true, reason: "", league: league() }));
     render(<FriendInvite code="K7M2QX" fallback={null} />);
     fireEvent.click(await screen.findByRole("button", { name: /join sunday regulars/i }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/friends/K7M2QX"));
-    expect(order).toEqual(["account", "username", "join"]);
+    expect(order).toEqual(["gate", "join"]);
     expect(gate.run).toHaveBeenCalledTimes(1);
   });
 

@@ -1,0 +1,73 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { SOLO_CAPS, simBase, simCapsFrom, simClaimsNote, simClaimsShort, simLeagueGameId, simLeagueIdOf, simLeagueWrites, type SimRequest } from "./simSource";
+
+describe("which game an id names", () => {
+  it("keeps a solo id as it is and addresses the solo routes", () => {
+    expect(simLeagueIdOf("g-1")).toBeNull();
+    expect(simBase("g-1")).toBe("/v1/sim/games/g-1");
+  });
+  it("addresses a shared league's own copy of the same payloads", () => {
+    const id = simLeagueGameId("abc");
+    expect(simLeagueIdOf(id)).toBe("abc");
+    expect(simBase(id)).toBe("/v1/sim/leagues/abc/game");
+  });
+});
+
+describe("capabilities", () => {
+  it("a solo game can do everything", () => {
+    expect(simCapsFrom(undefined)).toEqual(SOLO_CAPS);
+    expect(SOLO_CAPS.can_advance && SOLO_CAPS.can_undo && SOLO_CAPS.can_skip && SOLO_CAPS.can_auto_manage).toBe(true);
+  });
+  it("a league keeps what the server said", () => {
+    const caps = simCapsFrom({ kind: "league", can_advance: false, can_undo: false, can_skip: false, can_auto_manage: false, waiver_kind: "bidding" });
+    expect(caps.kind).toBe("league");
+    expect(caps.can_advance || caps.can_undo || caps.can_skip || caps.can_auto_manage).toBe(false);
+    expect(caps.waiver_kind).toBe("bidding");
+  });
+  it("words the claim rule for each way a game settles them", () => {
+    expect(simClaimsNote(SOLO_CAPS)).toMatch(/when you advance/);
+    const league = simCapsFrom({ kind: "league", can_advance: false, waiver_kind: "bidding" });
+    expect(simClaimsNote(league)).toMatch(/highest hidden bid/);
+    expect(simClaimsNote({ ...league, waiver_kind: "claims", waiver_mode: "rolling" })).toMatch(/rolling order/);
+    expect(simClaimsShort(league)).toBe("Settle at game time.");
+    for (const text of [simClaimsNote(league), simClaimsNote(SOLO_CAPS)]) expect(text).not.toMatch(/—|–/);
+  });
+});
+
+describe("a league's writes answer the way the solo routes do", () => {
+  const lineup = { week: 4, slots: [{ slot: "QB", player: { id: "p1" } }], bench: [{ id: "p2" }] };
+  function fake(reply: Record<string, unknown>) {
+    const calls: { path: string; body?: unknown }[] = [];
+    const request = vi.fn(async (path: string, init?: { jsonBody?: unknown }) => {
+      calls.push({ path, body: init?.jsonBody });
+      if (path.endsWith("/commands")) return reply;
+      if (path.includes("/game/players")) return { queued_claims: [{ id: "c1" }] };
+      return lineup;
+    }) as unknown as SimRequest;
+    return { request, calls };
+  }
+
+  it("sends a claim as a command with the week and its bid, then reads the queue back", async () => {
+    const { request, calls } = fake({ ok: true, claim_id: "c1" });
+    const out = await simLeagueWrites(request, "L1").claim({ add: "p9", drop: null, start_slot: null, bid: 12 });
+    const sent = calls.find((c) => c.path.endsWith("/commands"))!.body as Record<string, unknown>;
+    expect(sent).toMatchObject({ kind: "claim", add: "p9", bid: 12, expected_week: 4 });
+    expect(String(sent.command_id)).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    expect(out.reason).toBe("");
+    expect(out.claims).toEqual([{ id: "c1" }]);
+  });
+
+  it("turns a closed league into the solo error shape with the league's own words", async () => {
+    const { request } = fake({ ok: false, reason: "week_locked" });
+    const out = await simLeagueWrites(request, "L1").putLineup({ slots: [{ slot: "QB", player_id: "p1" }] });
+    expect(out.reason).toBe("week_locked");
+    expect(out.message).toBeTruthy();
+  });
+
+  it("hands back the whole roster after a cut", async () => {
+    const { request } = fake({ ok: true });
+    const out = await simLeagueWrites(request, "L1").cut("p2");
+    expect(out.roster?.map((p) => p.id)).toEqual(["p1", "p2"]);
+  });
+});

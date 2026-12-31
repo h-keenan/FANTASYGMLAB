@@ -90,6 +90,14 @@ export function showsControl(block: ReactionsBlock | null | undefined, m: Reacti
   return Boolean(block && !block.muted && m && m.can_react && choicesFor(block, m).length > 0);
 }
 
+/** Whether a reaction row draws anything for this game (the quiet "hidden" line, a tag, or the control). The row and the card around it use this one rule. */
+export function reactionDraws(block: ReactionsBlock | null | undefined, week: number | null | undefined, when: "before" | "after", opponentIsPerson: boolean): boolean {
+  if (!block) return false;
+  if (block.muted) return when === "before" && opponentIsPerson;
+  const m = myMatchup(block, week, when);
+  return Boolean(m && (reactionTags(m).length > 0 || showsControl(block, m)));
+}
+
 export type ReactionOutcome = { kind: "done"; block: ReactionsBlock } | { kind: "error"; message: string };
 
 export function reactionOutcome(res: ReactionsResponse | null | undefined): ReactionOutcome {

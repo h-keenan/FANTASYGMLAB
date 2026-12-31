@@ -45,7 +45,7 @@ function notAFriendLeague(p: FriendPreview): boolean {
 export function FriendInvite({ code, fallback }: { code: string; fallback: ReactNode }) {
   const router = useRouter();
   const requireUsername = useRequireUsername();
-  const { session, signInAsGuest } = useAuth();
+  const { session } = useAuth();
   const [preview, setPreview] = useState<FriendPreview | null>(null);
   const [teamName, setTeamName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,19 +106,11 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
     return false;
   };
 
-  // Order: the account (a guest one for a signed-out friend), then the username step (once, when usernames are on and none is saved), then the join.
+  // Order: the account (the gate asks a guest or a signed-out friend to create one), then the username step (once), then the join.
   const join = async (passed = false) => {
     setBusy(true);
     setError(null);
     try {
-      if (!session) {
-        const guest = await signInAsGuest();
-        if (guest.error) {
-          setError(guest.error);
-          setBusy(false);
-          return;
-        }
-      }
       const gated = await requireUsername(() => sendJoin(passed), "Save and join");
       // Joined: the page changes and the button stays busy until it does. Anything else gives the button back.
       if (gated.ran && gated.value) return;

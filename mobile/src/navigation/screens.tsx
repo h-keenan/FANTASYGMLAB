@@ -80,6 +80,7 @@ const SimLeagueTradesScreen = lazyScreen(() => require('../screens/SimLeagueTrad
 const SimLeagueChatScreen = lazyScreen(() => require('../screens/SimLeagueChatScreen'));
 const SimLeagueDraftScreen = lazyScreen(() => require('../screens/SimLeagueDraftScreen'));
 const SimLeaguePlayersScreen = lazyScreen(() => require('../screens/SimLeaguePlayersScreen'));
+const SimLeagueFeedScreen = lazyScreen(() => require('../screens/SimLeagueFeedScreen'));
 const SimLobbyScreen = lazyScreen(() => require('../screens/SimLobbyScreen'));
 const SimLobbyCreateScreen = lazyScreen(() => require('../screens/SimLobbyCreateScreen'));
 const SimLobbyDetailScreen = lazyScreen(() => require('../screens/SimLobbyDetailScreen'));
@@ -223,6 +224,7 @@ export const SCREEN_COMPONENTS: Record<RootRouteName, React.ComponentType<any>> 
   SimLeagueChat: withScreenBackground(SimLeagueChatScreen),
   SimLeagueDraft: withScreenBackground(SimLeagueDraftScreen),
   SimLeaguePlayers: withScreenBackground(SimLeaguePlayersScreen),
+  SimLeagueFeed: withScreenBackground(SimLeagueFeedScreen),
   SimLobby: withScreenBackground(SimLobbyScreen),
   SimLobbyCreate: withScreenBackground(SimLobbyCreateScreen),
   SimLobbyDetail: withScreenBackground(SimLobbyDetailScreen),

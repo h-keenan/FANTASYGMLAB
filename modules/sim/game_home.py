@@ -33,6 +33,7 @@ from modules.sim.game_view import (
     _tx_text,
     player_row,
     reserve_block,
+    shown_total,
     team_roster,
 )
 from modules.sim.lineup import pick_lineup
@@ -237,7 +238,7 @@ def league_rosters(snap: GameSnapshot, state: GameState, seed: int = 0) -> dict[
 def _matchup(snap: GameSnapshot, state: GameState, ev: Evaluator, rows: Sequence[Mapping[str, Any]], seed: int) -> dict[str, Any] | None:
     user = snap.user_team.tid
     week = max(state.week, 1)
-    opp = _opponent(snap, state, ev, week)
+    opp = _opponent(snap, state, ev, week, seed)
     if opp is None:
         return {"week": state.week, "bye": True, "kind": "regular", "opponent": None, "rows": []}
     owners = state.owner_map()
@@ -254,12 +255,6 @@ def _matchup(snap: GameSnapshot, state: GameState, ev: Evaluator, rows: Sequence
     you_mu = ev.lineup_projection(mine, week)
     opp_mu = ev.lineup_projection(theirs, week)
 
-    def shown_total(lineup: Sequence[Sequence]) -> float:
-        """The displayed total: the sum of the per-slot numbers the user sees (each rounded to a tenth), counting
-        what scores this week (an out or bye starter counts 0). Summing the exact values and rounding once made
-        the total differ from the visible slots by a tenth or two (123.1 total over slots adding to 122.9)."""
-        return round(sum(round(ev.proj(row[1], week), 1) for row in lineup if row[1]), 1)
-
     prob = _win_prob(you_mu, _lineup_sd(snap, ev, mine, week), opp_mu, _lineup_sd(snap, ev, theirs, week))
     opp_row = next((r for r in rows if r["team_id"] == opp["team_id"]), None)
     you_row = next((r for r in rows if r["team_id"] == user), None)
@@ -269,7 +264,7 @@ def _matchup(snap: GameSnapshot, state: GameState, ev: Evaluator, rows: Sequence
         "opponent": {**_team_ref(snap, opp["team_id"]), "record": _record(opp_row) if opp_row else None,
                      "persona": _persona(snap, opp["persona_id"])},
         "you_record": _record(you_row) if you_row else None,
-        "you_projection": shown_total(mine), "opp_projection": shown_total(theirs),
+        "you_projection": shown_total(ev, mine, week), "opp_projection": shown_total(ev, theirs, week),
         "win_prob": round(prob, 3),
         "rows": slot_rows, "you_flagged": flagged("you"), "opp_flagged": flagged("opp"),
     }
