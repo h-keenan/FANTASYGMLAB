@@ -837,7 +837,7 @@ def _build_roster_pick_assets(
             current_pick_year=current_pick_year,
             current_year_picks_active=current_year_picks_active,
             settings=league_settings,
-            as_of_year=season_clock.current_season(),
+            as_of_year=season_clock.calendar_year(),
         )
     }
     seasons: set[int] = set(traded_seasons)
@@ -906,7 +906,7 @@ def _build_roster_pick_assets(
             current_pick_year=current_pick_year,
             current_year_picks_active=current_year_picks_active,
             settings=league_settings,
-            as_of_year=season_clock.current_season(),
+            as_of_year=season_clock.calendar_year(),
         ):
             continue
         original_team = team_name_by_roster.get(original_roster_id, f"Team {original_roster_id}")
