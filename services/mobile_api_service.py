@@ -174,7 +174,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.gzip import GZipMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from starlette.concurrency import run_in_threadpool
 
@@ -230,6 +230,7 @@ from modules import (
     league_integrity,
     commissioner_lineups,
     league_rankings,
+    league_settings_check,
     league_warmup,
     league_recaps,
     league_standings,
@@ -1459,6 +1460,66 @@ async def _bind_manual_login(authorization: str | None = Header(default=None)) -
 
 
 app.router.dependencies.append(Depends(_bind_manual_login))
+
+
+# --- "Check your league settings": the caller's own answers, bound per request ----------------------------------------
+# modules.sleeper.get_league hands every engine a corrected copy of a league when the caller has answered for it
+# (modules.league_settings_check). The answers live in the caller's user_settings blob; they are read lazily (only when a
+# league is first read in the request) and remembered a few seconds per person, with a Redis marker so a change made on
+# one worker shows on all of them at once.
+
+_LEAGUE_ANSWERS_MEMO: dict[str, tuple[float, str, dict[str, dict[str, Any]]]] = {}
+_LEAGUE_ANSWERS_SECONDS = 15.0  # without Redis: how long a change made on another worker may take to show here
+_LEAGUE_ANSWERS_MARKED_SECONDS = 300.0  # with Redis the marker says at once when something changed
+
+
+def _answers_by_league_for_token(token: str) -> dict[str, dict[str, Any]]:
+    """Bearer token -> this person's answers, {league_key: {setting: value}}. {} for anyone without a login or any answers.
+    A failed read keeps what was last known rather than silently dropping someone's answers."""
+
+    login = _resolve_manual_login(token)
+    if not login:
+        return {}
+    user_id = login[0]
+    marker = league_settings_check.version(user_id)
+    now = time.time()
+    cached = _LEAGUE_ANSWERS_MEMO.get(user_id)
+    if cached and now - cached[0] < (_LEAGUE_ANSWERS_MARKED_SECONDS if marker else _LEAGUE_ANSWERS_SECONDS) and cached[1] == marker:
+        return cached[2]
+    try:
+        current, error = account_store.fetch_user_settings(auth_supabase.get_supabase_config(), token, user_id=user_id)
+    except Exception:
+        return cached[2] if cached else {}
+    if error:
+        return cached[2] if cached else {}
+    found = league_settings_check.answers_by_league(current.get("settings"))
+    if len(_LEAGUE_ANSWERS_MEMO) > 512:
+        _LEAGUE_ANSWERS_MEMO.clear()
+    _LEAGUE_ANSWERS_MEMO[user_id] = (now, marker, found)
+    return found
+
+
+class _RequestLeagueAnswers:
+    """Per-request lookup bound with league_settings_check.bind; resolved once, on first use."""
+
+    def __init__(self, token: str) -> None:
+        self._token = token
+        self._found: dict[str, dict[str, Any]] | None = None
+
+    def __call__(self, league_key: str) -> dict[str, Any] | None:
+        if self._found is None:
+            self._found = _answers_by_league_for_token(self._token)
+        return self._found.get(league_key)
+
+
+async def _bind_league_answers(authorization: str | None = Header(default=None)) -> None:
+    scheme, _, token = (authorization or "").strip().partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        return
+    league_settings_check.bind(_RequestLeagueAnswers(token.strip()))
+
+
+app.router.dependencies.append(Depends(_bind_league_answers))
 
 
 def optional_user(
@@ -2796,6 +2857,9 @@ class SaveLeagueRequest(BaseModel):
     # picked as theirs in the import step. Sleeper leagues resolve this
     # from the username instead.
     roster_id: str = ""
+    # Optional answers from the settings check in the import step ({league_type, points_per_catch, te_bonus, two_qbs}), stored
+    # with the save. Older app builds send nothing and get exactly the old behaviour.
+    settings_answers: dict[str, Any] | None = None
 
 
 class EspnLeaguePreviewRequest(BaseModel):
@@ -3389,6 +3453,10 @@ def save_league(
     league_id = saved_leagues.normalize_league_id(payload.league_id)
     if not league_id:
         raise HTTPException(status_code=422, detail="league_id is required.")
+    try:
+        settings_answers = league_settings_check.clean_answers(payload.settings_answers)
+    except league_settings_check.AnswerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     is_espn = external_leagues.is_external_league_key(league_id)
     espn_roster_id = str(payload.roster_id or "").strip()
@@ -3472,10 +3540,14 @@ def save_league(
     # it rather than adding a second allowed league.
     _forget_saved_leagues_cache(user_id)
     free_tier_ledger.release_league_claims(user_id)
+    answers_saved: bool | None = None
+    if payload.settings_answers is not None:
+        # The question was on screen: "I'm not sure" (nothing answered) is an answer too, so it does not come back on Today.
+        answers_saved = _store_league_answers(user, league_id, settings_answers, later=True) is not None
     warming = False
     if not is_espn:
         warming = _start_league_warmup(user_id, league_id, roster_id)
-    return {
+    result: dict[str, Any] = {
         "ok": True,
         "reason": "",
         "cap": cap,
@@ -3487,6 +3559,56 @@ def save_league(
             "platform": external_leagues.league_platform(league_id),
         },
     }
+    if answers_saved is not None:
+        result["settings_answers_saved"] = answers_saved
+    return result
+
+
+def _store_league_answers(
+    user: dict[str, Any], league_id: str, answers: dict[str, Any], *, later: bool
+) -> dict[str, Any] | None:
+    """Read-modify-write this person's answers for one league in their user_settings blob (under the same write lock the other
+    per-league settings use). The stored entry, or None when the settings could not be read or saved."""
+
+    config = auth_supabase.get_supabase_config()
+    access_token = str(user.get("_access_token") or "")
+    user_id = str(user.get("id") or "")
+    if not user_id:
+        return None
+    with account_store.user_settings_write_lock(user_id):
+        current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+        if error:
+            return None
+        settings = dict(current.get("settings") or {})
+        entry = league_settings_check.merge_entry(league_settings_check.stored_entry(settings, league_id), answers, later)
+        settings = league_settings_check.store_into(settings, league_id, entry)
+        payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+        ok, _ = account_store.upsert_user_settings(config, access_token, payload)
+    if not ok:
+        return None
+    # Every worker re-reads this person's answers, and their cached dashboard for the league is dropped.
+    _LEAGUE_ANSWERS_MEMO.pop(user_id, None)
+    league_settings_check.bump_version(user_id)
+    dashboard_swr.bump_version(user_id, league_id)
+    return entry or {"answers": {}, "later": False}
+
+
+def _settings_check_body(league_id: str, user: dict[str, Any], entry: dict[str, Any] | None = None) -> dict[str, Any]:
+    if entry is None:
+        config = auth_supabase.get_supabase_config()
+        current, error = account_store.fetch_user_settings(
+            config, str(user.get("_access_token") or ""), user_id=str(user.get("id") or "")
+        )
+        if error:
+            raise _settings_unavailable(SETTINGS_LOAD_FAILED_MESSAGE)
+        entry = league_settings_check.stored_entry(current.get("settings"), league_id)
+    with league_settings_check.unbound():  # the league as the provider gave it, before anyone's answers
+        raw = sleeper.get_league(league_id)
+    if not raw:
+        raise _league_missing_error(league_id)
+    return league_settings_check.build_check(
+        raw, league_key=league_id, answers=entry.get("answers") or {}, later=bool(entry.get("later"))
+    )
 
 
 def _build_warmup_steps(league_id: str, roster_id: Any) -> dict[str, Any]:
@@ -3808,6 +3930,45 @@ def require_league_access(
     if not allowed:
         raise FreeLeagueLocked(league_id, user)
     return league_id
+
+
+@app.get("/v1/leagues/{league_id}/settings-check")
+def get_league_settings_check(
+    league_id: str = Depends(require_league_access),
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
+    """What FantasyDesk read from the league's provider, what it had to guess, and what the caller chose.
+
+    `ask` is true only while a guessed setting is unanswered and not put off. Works for every platform key."""
+
+    return _settings_check_body(league_id, user)
+
+
+class SettingsCheckRequest(BaseModel):
+    # {league_type, points_per_catch, te_bonus, two_qbs}: a value sets it, null clears it, a missing key is left as it is.
+    answers: dict[str, Any] = Field(default_factory=dict)
+    # True: the person put the question off; `ask` stays false until they answer or ask again.
+    later: StrictBool = False
+
+
+@app.post("/v1/leagues/{league_id}/settings-check")
+def post_league_settings_check(
+    body: SettingsCheckRequest,
+    league_id: str = Depends(require_league_access),
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
+    """Save the caller's answers for this league (per person, never shared) and return the fresh settings check."""
+
+    try:
+        answers = league_settings_check.clean_answers(body.answers)
+    except league_settings_check.AnswerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if external_leagues.platform_of(league_id) == "manual":
+        raise HTTPException(status_code=422, detail="A typed-in team is changed where you set it up.")
+    entry = _store_league_answers(user, league_id, answers, later=bool(body.later))
+    if entry is None:
+        raise _settings_unavailable(SETTINGS_SAVE_FAILED_MESSAGE)
+    return _settings_check_body(league_id, user, entry)
 
 
 @app.delete("/v1/leagues/{league_id}/save")
@@ -5112,6 +5273,7 @@ def _trade_odds_effect_for_package(
         ",".join(sorted(send)),
         ",".join(sorted(receive)),
         playoff_simulator._playoff_odds_cache_bucket(),
+        *league_settings_check.key_parts(league_id),
     )
     computed = redis_cache.redis_single_flight_cache(
         cache_key=cache_key,
@@ -8753,7 +8915,9 @@ def post_trade_analyzer_multi(
             sort_keys=True,
         ).encode()
     ).hexdigest()[:32]
-    cache_key = redis_cache.build_cache_key("multi_team_trade", league_id, user_id, str(int(pro)), signature)
+    cache_key = redis_cache.build_cache_key(
+        "multi_team_trade", league_id, user_id, str(int(pro)), signature, *league_settings_check.key_parts(league_id)
+    )
     result = redis_cache.redis_single_flight_cache(
         cache_key=cache_key,
         ttl_seconds=MULTI_TEAM_CACHE_TTL_SECONDS,
@@ -8880,7 +9044,8 @@ def get_multi_team_trade_ideas(
     pro = _is_pro_caller(user)
     bucket = int(time.time() // MULTI_TEAM_IDEAS_CACHE_TTL_SECONDS)
     cache_key = redis_cache.build_cache_key(
-        "multi_team_ideas", league_id, user_id, str(my_roster.get("roster_id")), lens, str(bucket)
+        "multi_team_ideas", league_id, user_id, str(my_roster.get("roster_id")), lens, str(bucket),
+        *league_settings_check.key_parts(league_id),
     )
     result = redis_cache.redis_single_flight_cache(
         cache_key=cache_key,
@@ -9177,6 +9342,7 @@ def get_league_roundup(
     cache_key = redis_cache.build_cache_key(
         "weekly_roundup", league_id, str(my_roster.get("roster_id")), str(week or "latest"),
         str((league.get("settings") or {}).get("last_scored_leg", 0)),
+        *league_settings_check.key_parts(league_id),
     )
     built = redis_cache.redis_single_flight_cache(
         cache_key=cache_key,
@@ -15895,9 +16061,9 @@ def _build_portfolio_row_cached(
     try:
         inputs = _fetch_portfolio_row_inputs(config, user_id, access_token, league_id)
         stance, target_ids, untouchable_ids = inputs
-        fingerprint = portfolio_cache.inputs_fingerprint(
-            entitlement, row_sleeper_username, stance, sorted(target_ids), sorted(untouchable_ids)
-        )
+        fingerprint_parts = (entitlement, row_sleeper_username, stance, sorted(target_ids), sorted(untouchable_ids))
+        # This person's own answers to "Check your league settings" change the row; nothing is added without any.
+        fingerprint = portfolio_cache.inputs_fingerprint(*fingerprint_parts, *league_settings_check.key_parts(league_id))
         key = portfolio_cache.cache_key(user_id, league_id, lens, fingerprint)
     except Exception:
         return _build_portfolio_row(
@@ -16169,7 +16335,7 @@ def get_portfolio_league(
     executor = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="dgm-portfolio-league")
     try:
         future = executor.submit(
-            functools.partial(_build_portfolio_row_cached, defer_signals=signals == "defer"),
+            league_settings_check.carry(functools.partial(_build_portfolio_row_cached, defer_signals=signals == "defer")),
             context["config"],
             context["user_id"],
             context["access_token"],
@@ -16293,7 +16459,7 @@ def get_portfolio_exposure(lens: str = "Dynasty", user: dict[str, Any] = Depends
             max_workers=min(len(targets), _PORTFOLIO_FANOUT_MAX_WORKERS), thread_name_prefix="dgm-portfolio-exposure"
         )
         try:
-            futures = [executor.submit(_one, t) for t in targets]
+            futures = [executor.submit(league_settings_check.carry(_one), t) for t in targets]
             concurrent.futures.wait(futures, timeout=_PORTFOLIO_FANOUT_TIMEOUT_SECONDS)
             for (league_id, league_name, _), future in zip(targets, futures):
                 reason = "timed_out"
@@ -16405,7 +16571,7 @@ def _get_portfolio_impl(lens: str, user: dict[str, Any]) -> dict[str, Any]:
             max_workers=max_workers, thread_name_prefix="dgm-portfolio-fanout"
         )
         try:
-            futures = [executor.submit(worker, row) for row in saved_rows]
+            futures = [executor.submit(league_settings_check.carry(worker), row) for row in saved_rows]
             concurrent.futures.wait(futures, timeout=_PORTFOLIO_FANOUT_TIMEOUT_SECONDS)
             for row, future in zip(saved_rows, futures):
                 if future.done():
@@ -16634,7 +16800,8 @@ def _glance_desk_extras(
     try:
         return redis_cache.redis_single_flight_cache(
             cache_key=redis_cache.build_cache_key(
-                "league_glance_desk", user_id, league_id, lens, PLAYERS_DB_PATH
+                "league_glance_desk", user_id, league_id, lens, PLAYERS_DB_PATH,
+                *league_settings_check.key_parts(league_id),
             ),
             ttl_seconds=LEAGUE_GLANCE_DESK_TTL_SECONDS,
             compute=_compute,
@@ -16917,7 +17084,7 @@ def _leagues_glance_core(lens: str, user: dict[str, Any]) -> tuple[dict[str, Any
         # such orphaned thread finish on its own without holding this
         # response open for it. See _LEAGUE_GLANCE_FANOUT_TIMEOUT_SECONDS.
         try:
-            futures = [executor.submit(worker, row) for row in saved_rows]
+            futures = [executor.submit(league_settings_check.carry(worker), row) for row in saved_rows]
             concurrent.futures.wait(futures, timeout=_LEAGUE_GLANCE_FANOUT_TIMEOUT_SECONDS)
             for row, future in zip(saved_rows, futures):
                 if future.done():
@@ -17132,7 +17299,7 @@ def get_desk_live(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any
     if sleeper_rows:
         executor = concurrent.futures.ThreadPoolExecutor(max_workers=min(len(sleeper_rows), 4), thread_name_prefix="dgm-desk-live")
         try:
-            futures = [executor.submit(desk_live_feed.league_context, lid, name, uname, week) for lid, name, uname in sleeper_rows]
+            futures = [executor.submit(league_settings_check.carry(desk_live_feed.league_context), lid, name, uname, week) for lid, name, uname in sleeper_rows]
             concurrent.futures.wait(futures, timeout=_DESK_LIVE_LEAGUE_TIMEOUT_SECONDS)
             for (lid, name, _u), future in zip(sleeper_rows, futures):
                 try:

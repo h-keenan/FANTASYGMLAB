@@ -37,7 +37,7 @@ import time
 import uuid
 from typing import Any, Callable
 
-from modules import redis_cache
+from modules import league_settings_check, redis_cache
 
 logger = logging.getLogger("fantasygm.portfolio_cache")
 
@@ -129,7 +129,7 @@ def _refresh_in_background(client: Any, key: str, build: Callable[[], dict[str, 
                 _inflight.discard(key)
 
     try:
-        _refresh_pool.submit(run)
+        _refresh_pool.submit(league_settings_check.carry(run))
     except Exception:
         with _inflight_lock:
             _inflight.discard(key)

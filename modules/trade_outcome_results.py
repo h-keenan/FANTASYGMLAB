@@ -76,7 +76,7 @@ from typing import Any, Mapping
 import pandas as pd
 from modules import supabase_http
 
-from modules import app_config, league_value_settings, player_eligibility, rankings, season_clock, sleeper
+from modules import app_config, league_settings_check, league_value_settings, player_eligibility, rankings, season_clock, sleeper
 from modules.coerce import float_nan_to_none
 
 PLAYERS_DB_PATH = "data/players.db"
@@ -588,10 +588,20 @@ def run_trade_outcome_result_sweep(*, environ: dict | None = None, secrets: Any 
     if not pending:
         return stats
 
+    # Each person's own answers to "Check your league settings" decide how THEIR trade is graded. A failed read must not
+    # grade (and store, for good) a result as if nobody had answered: stop and let the next run try again.
+    answers_by_user = league_settings_check.fetch_answers_for_users(
+        config.url, _headers(config), [_safe_text(r.get("user_id")) for r in pending]
+    )
+    if answers_by_user is None:
+        stats["ok"] = False
+        stats["errors"].append("League setting answers could not be read; computed nothing this run.")
+        return stats
+
     current_season = season_clock.current_season()
     season_stats_cache: dict[int, Mapping[str, Any]] = {}
-    valued_cache: dict[tuple[str, str], tuple[pd.DataFrame, str]] = {}
-    league_payloads: dict[str, Any] = {}
+    valued_cache: dict[tuple[str, str, str], tuple[pd.DataFrame, str]] = {}
+    league_payloads: dict[tuple[str, str], Any] = {}
 
     for row in pending:
         stats["outcomes_checked"] += 1
@@ -640,18 +650,22 @@ def run_trade_outcome_result_sweep(*, environ: dict | None = None, secrets: Any 
                 continue
 
             league_id = _safe_text(row.get("league_id"))
-            if league_id not in league_payloads:
+            user_answers = (answers_by_user.get(_safe_text(row.get("user_id"))) or {}).get(league_id) or {}
+            answers_sig = league_settings_check.signature(user_answers)
+            payload_key = (league_id, answers_sig)
+            if payload_key not in league_payloads:
                 try:
-                    league_payloads[league_id] = sleeper.get_league(league_id) if league_id else None
+                    with league_settings_check.bound_answers({league_id: user_answers} if user_answers else None):
+                        league_payloads[payload_key] = sleeper.get_league(league_id) if league_id else None
                 except Exception:
-                    league_payloads[league_id] = None
-            league = league_payloads[league_id]
+                    league_payloads[payload_key] = None
+            league = league_payloads[payload_key]
             # A stored lens wins; otherwise the league's own default (redraft
             # leagues grade on the Non-Dynasty scale), never a blanket Dynasty.
             lens = _safe_text(trade_summary.get("valuation_lens")) or (
                 league_value_settings.default_lens_for_league(league) if league else DEFAULT_LENS
             )
-            cache_key = (league_id, lens)
+            cache_key = (league_id, lens, answers_sig)
             if cache_key not in valued_cache:
                 league_settings: dict[str, Any] = {}
                 if league:

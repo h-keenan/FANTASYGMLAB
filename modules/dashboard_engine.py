@@ -44,6 +44,7 @@ from modules import (
     dashboard_workflow,
     injury_ui,
     league_rankings,
+    league_settings_check,
     league_value_settings,
     news as news_cache,
     news_intelligence,
@@ -957,15 +958,23 @@ def _get_league_for_league_summary(league_id: str) -> dict[str, Any]:
     build_league_summary's own call -- see the module comment above."""
 
     cache_key = redis_cache.build_cache_key("league_summary_league", league_id)
+
+    def _shared_view() -> dict[str, Any]:
+        # The shared entry is the league as the provider gave it: nobody's answers are cached under a key that is
+        # the same for everyone. The caller's own answers are applied on the way out.
+        with league_settings_check.unbound():
+            return sleeper.get_league(league_id)
+
     try:
-        return redis_cache.redis_single_flight_cache(
+        shared = redis_cache.redis_single_flight_cache(
             cache_key=cache_key,
             ttl_seconds=_LEAGUE_SUMMARY_SLEEPER_TTL_SECONDS,
-            compute=lambda: sleeper.get_league(league_id),
+            compute=_shared_view,
             lock_timeout_seconds=_LEAGUE_SUMMARY_SLEEPER_LOCK_TIMEOUT_SECONDS,
         )
     except Exception:
         return sleeper.get_league(league_id)
+    return league_settings_check.overlay(league_id, shared)
 
 
 def _get_rosters_for_league_summary(league_id: str) -> list[dict[str, Any]]:

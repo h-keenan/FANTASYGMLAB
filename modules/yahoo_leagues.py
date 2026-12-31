@@ -342,6 +342,21 @@ def scoring_from_settings(settings: Any) -> dict[str, float]:
     return scoring
 
 
+def scoring_with_assumptions(settings: Any) -> tuple[dict[str, float], dict[str, str]]:
+    """``(scoring, provenance)``: the scoring Yahoo lists, plus what had to be assumed.
+
+    Yahoo lists only the stats a league pays for. Rules that list scoring but no reception line are read as "no points per
+    catch" (written into the scoring), so the player values and the weekly projections agree on that ONE assumption; it is
+    flagged as a guess so the person is asked. A tight end bonus is never read from Yahoo, so it is always a guess."""
+
+    scoring = scoring_from_settings(settings)
+    provenance = {"te_bonus": "guess"}
+    if scoring and "rec" not in scoring:
+        scoring["rec"] = 0.0
+        provenance["points_per_catch"] = "guess"
+    return scoring, provenance
+
+
 def _manager_name(team: dict[str, Any]) -> str:
     names = [
         safe_text(m.get("nickname"))
@@ -492,12 +507,13 @@ def load_league_snapshot(league_key: str, access_token: str, *, owner_user_id: s
     if not teams:
         raise ExternalLeagueError("no_teams", ERROR_MESSAGES["no_teams"])
 
+    scoring, provenance = scoring_with_assumptions(settings)
     league = NormalizedLeague(
         name=safe_text(league_meta.get("name")),
         season=season,
         teams=teams,
         roster_positions=roster_positions_from_settings(settings),
-        scoring_settings=scoring_from_settings(settings),
+        scoring_settings=scoring,
         ignored_players=ignored,
     )
     try:
@@ -522,6 +538,7 @@ def load_league_snapshot(league_key: str, access_token: str, *, owner_user_id: s
         sleeper_players=sleeper_players,
         crosswalk=crosswalk,
         league_settings={"scoring_type": safe_text(league_meta.get("scoring_type"))},
+        provenance=provenance,
     )
     snapshot["league"]["status"] = "complete" if safe_text(league_meta.get("is_finished")) == "1" else "in_season"
 
