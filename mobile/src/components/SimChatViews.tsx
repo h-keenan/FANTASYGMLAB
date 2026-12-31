@@ -397,7 +397,7 @@ export function SimLeagueChatView({ id, onProfile }: { id: string; onProfile: (p
         ? () => (
             <View style={styles.top} accessible accessibilityRole="header" accessibilityLabel={`${leagueName}, ${CHAT_TITLE}`}>
               <SimTeamLogo name={leagueName} size="row" />
-              <AppText style={styles.topName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.3}>{leagueName}</AppText>
+              <AppText style={styles.topName} numberOfLines={1} maxFontSizeMultiplier={1.3}>{leagueName}</AppText>
             </View>
           )
         : undefined,
