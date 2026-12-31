@@ -1,0 +1,223 @@
+// Twin file: web-next/src/lib/simHomePage.ts and mobile/src/lib/simHomePage.ts stay byte-identical (scripts/check_lib_twins.mjs).
+//
+// The Fantasy Sim home (the approved picture "Sim home"): three parts, "Your turn" (only when something waits), "Play" (tiles) and "Your leagues
+// and games" (one list with a tag). Everything here is pure: the page gives in what it has read and gets back what to draw. A tile whose
+// feature is switched off, still unknown or failed is simply not in the answer, so nothing flashes a loading box and then vanishes. With every
+// switch off the answer is the Solo tile and the saved games, the same things people reach today. Real NFL leagues are never part of this.
+import { dailyCardKind, type DailyToday, type DailyTodayResponse } from "./simDaily.ts";
+import { asGauntlet, type GauntletStateResponse } from "./simGauntlet.ts";
+import { simGameLiteLine, type SimGameLite } from "./simGame.ts";
+import { leaguesUnavailable, type LeagueHomeResponse, type LeagueListResponse, type LeagueSummary } from "./simLeagues.ts";
+import type { SimLobby, SimLobbyEnvelope } from "./simLobby.ts";
+
+export const HOME_LIST_SHOWN = 5;
+export const HOME_TURN_MAX = 3;
+export const HOME_TURN_TITLE = "Your turn";
+export const HOME_PLAY_TITLE = "Play";
+export const HOME_LIST_TITLE = "Your leagues and games";
+export const HOME_SEE_ALL = "See all";
+export const HOME_SEE_LESS = "Show fewer";
+
+export type HomeTag = "FRIENDS" | "RANKED" | "SOLO";
+export type HomeTileKey = "daily" | "ranked" | "friends" | "solo" | "gauntlet";
+export type HomeIcon = "calendar" | "trophy" | "people" | "flash" | "ribbon";
+
+export interface HomeTile {
+  key: HomeTileKey;
+  title: string;
+  line: string;
+  icon: HomeIcon;
+}
+
+export type HomeTarget =
+  | { type: "game"; id: string }
+  | { type: "league"; id: string }
+  | { type: "lobby"; code: string }
+  | { type: "trades"; id: string };
+
+export interface HomeTurnItem {
+  key: string;
+  title: string;
+  line: string;
+  button: string;
+  target: HomeTarget;
+}
+
+export interface HomeRow {
+  key: string;
+  tag: HomeTag;
+  title: string;
+  line: string;
+  /** What the crest is drawn from (a solo game carries its seed in the name so two games differ). */
+  crest: string;
+  target: HomeTarget;
+  /** Solo games only: the game, so the page can offer delete. */
+  game?: SimGameLite;
+}
+
+export type SourceState<T> = { status: "pending" } | { status: "off" } | { status: "on"; data: T };
+
+export interface HomeSources {
+  daily: SourceState<DailyToday>;
+  gauntlet: SourceState<NonNullable<ReturnType<typeof asGauntlet>>>;
+  ranked: SourceState<true>;
+  lobbies: SourceState<true>;
+  leagues: SourceState<LeagueSummary[]>;
+  myLobbies: SourceState<SimLobby[]>;
+  /** League id to the number of trade offers waiting for you. */
+  offers: Record<string, number>;
+}
+
+export const EMPTY_SOURCES: HomeSources = {
+  daily: { status: "pending" },
+  gauntlet: { status: "pending" },
+  ranked: { status: "pending" },
+  lobbies: { status: "pending" },
+  leagues: { status: "pending" },
+  myLobbies: { status: "pending" },
+  offers: {},
+};
+
+export interface HomeModel {
+  turn: HomeTurnItem[];
+  tiles: HomeTile[];
+  rows: HomeRow[];
+  /** Rows shown before "See all". */
+  shown: HomeRow[];
+  hasMore: boolean;
+}
+
+function tilesFor(s: HomeSources): HomeTile[] {
+  const tiles: HomeTile[] = [];
+  if (s.daily.status === "on") {
+    const kind = dailyCardKind(s.daily.data.you);
+    tiles.push({ key: "daily", title: "Daily Season", line: kind === "continue" ? "Keep playing" : kind === "finished" ? "See the board" : kind === "used" ? "Back tomorrow" : "New one today", icon: "calendar" });
+  }
+  if (s.ranked.status === "on") tiles.push({ key: "ranked", title: "Ranked", line: "Climb the ranks", icon: "trophy" });
+  if (s.lobbies.status === "on") tiles.push({ key: "friends", title: "With friends", line: "Start or join a league", icon: "people" });
+  tiles.push({ key: "solo", title: "Solo game", line: "Play at your pace", icon: "flash" });
+  if (s.gauntlet.status === "on" && ["signup", "waiting", "pool_stage", "knockout"].includes(s.gauntlet.data.stage)) {
+    tiles.push({ key: "gauntlet", title: "Gauntlet", line: s.gauntlet.data.stage === "signup" ? "Sign-up is open" : "In progress", icon: "ribbon" });
+  }
+  return tiles;
+}
+
+function leagueRow(l: LeagueSummary): HomeRow {
+  const friends = l.kind === "friends";
+  let line: string;
+  if (l.status === "open") line = `${l.people} of ${l.teams} seats taken`;
+  else if (l.status === "complete") line = "Finished";
+  else if (l.status === "cancelled") line = "Closed";
+  else line = l.week_label || (friends ? `Week ${l.day}` : `Day ${l.day}`);
+  return { key: `league:${l.id}`, tag: friends ? "FRIENDS" : "RANKED", title: l.name, line, crest: l.name, target: { type: "league", id: l.id } };
+}
+
+function lobbyRow(l: SimLobby): HomeRow {
+  return { key: `lobby:${l.code}`, tag: "FRIENDS", title: l.name, line: `${l.seats_filled} of ${l.teams} seats taken`, crest: l.name, target: { type: "lobby", code: l.code } };
+}
+
+/** "Redraft · 12 teams": the same name the saved-game rows have always had (lib/simHubPresets.ts simHubGameName). */
+function gameName(g: Pick<SimGameLite, "settings">): string {
+  return `${g.settings.mode === "dynasty" ? "Dynasty" : "Redraft"} · ${g.settings.teams ?? 12} teams`;
+}
+
+function gameRow(g: SimGameLite): HomeRow {
+  return { key: `game:${g.id}`, tag: "SOLO", title: gameName(g), line: simGameLiteLine(g), crest: `${gameName(g)} ${g.seed}`, target: { type: "game", id: g.id }, game: g };
+}
+
+/**
+ * Leagues that count here: the ones you are in, never a pool of The Gauntlet (those have their own page) and never a lobby that already
+ * became a league (the league row stands for it). A friend lobby that has not started is a row of its own.
+ */
+export function homeRows(games: SimGameLite[], s: HomeSources): HomeRow[] {
+  const leagues = s.leagues.status === "on" ? s.leagues.data.filter((l) => l.is_member && l.kind !== "gauntlet") : [];
+  const made = new Set(leagues.map((l) => l.id));
+  const lobbies = s.myLobbies.status === "on" ? s.myLobbies.data.filter((l) => l.is_member && !l.started && !(l.league_id && made.has(l.league_id))) : [];
+  const live = leagues.filter((l) => l.status !== "complete" && l.status !== "cancelled");
+  const done = leagues.filter((l) => l.status === "complete" || l.status === "cancelled");
+  const solo = games.slice().sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  return [...lobbies.map(lobbyRow), ...live.map(leagueRow), ...solo.map(gameRow), ...done.map(leagueRow)];
+}
+
+/** What waits for you, from what the reads already carry: a draft you have not finished and trade offers sent to you. */
+export function homeTurn(games: SimGameLite[], s: HomeSources): HomeTurnItem[] {
+  const out: HomeTurnItem[] = [];
+  for (const g of games) {
+    if (g.status === "drafting") out.push({ key: `pick:${g.id}`, title: gameName(g), line: "Your pick is waiting", button: "Draft", target: { type: "game", id: g.id } });
+  }
+  if (s.leagues.status === "on") {
+    for (const l of s.leagues.data) {
+      const n = s.offers[l.id] ?? 0;
+      if (l.is_member && n > 0) out.push({ key: `trade:${l.id}`, title: l.name, line: n === 1 ? "1 trade offer for you" : `${n} trade offers for you`, button: "Review", target: { type: "trades", id: l.id } });
+    }
+  }
+  return out.slice(0, HOME_TURN_MAX);
+}
+
+export function simHomeModel(games: SimGameLite[], s: HomeSources, expanded: boolean): HomeModel {
+  const rows = homeRows(games, s);
+  return { turn: homeTurn(games, s), tiles: tilesFor(s), rows, shown: expanded ? rows : rows.slice(0, HOME_LIST_SHOWN), hasMore: rows.length > HOME_LIST_SHOWN };
+}
+
+// ----------------------------------------------------------------------------------------------------------- reading the sources
+
+/** A read that answers 404, "unavailable" or fails for any reason is a source that is simply not there: no tile, no error, no box. */
+export async function readSource<R extends { ok?: boolean; reason?: string }, T>(read: () => Promise<R>, pick: (res: R) => T | null): Promise<SourceState<T>> {
+  try {
+    const res = await read();
+    if (!res || res.ok !== true || leaguesUnavailable(res)) return { status: "off" };
+    const data = pick(res);
+    return data === null ? { status: "off" } : { status: "on", data };
+  } catch {
+    return { status: "off" };
+  }
+}
+
+export interface HomeCalls {
+  daily: () => Promise<DailyTodayResponse>;
+  gauntlet: () => Promise<GauntletStateResponse>;
+  rankedOptions: () => Promise<{ ok?: boolean; reason?: string }>;
+  lobbyOptions: () => Promise<{ ok?: boolean; reason?: string }>;
+  myLeagues: () => Promise<LeagueListResponse>;
+  myLobbies: () => Promise<SimLobbyEnvelope>;
+  leagueHome: (id: string) => Promise<LeagueHomeResponse>;
+}
+
+/**
+ * The home's reads, each one on its own: the page draws whatever has answered, in the order it answers, and a slow or broken one never holds
+ * up the rest. `onChange` gets the new sources after each answer.
+ */
+export function startHomeReads(calls: HomeCalls, onChange: (s: HomeSources) => void): () => void {
+  let cancelled = false;
+  let sources: HomeSources = EMPTY_SOURCES;
+  const put = (patch: Partial<HomeSources>) => {
+    if (cancelled) return;
+    sources = { ...sources, ...patch };
+    onChange(sources);
+  };
+  void readSource(calls.daily, (r) => (r.ok && r.day ? (r as unknown as DailyToday) : null)).then((daily) => put({ daily }));
+  void readSource(calls.gauntlet, (r) => asGauntlet(r)).then((gauntlet) => put({ gauntlet }));
+  void readSource(calls.rankedOptions, () => true as const).then((ranked) => put({ ranked }));
+  void readSource(calls.lobbyOptions, () => true as const).then((lobbies) => put({ lobbies }));
+  void readSource(calls.myLobbies, (r) => r.lobbies ?? []).then((myLobbies) => put({ myLobbies }));
+  void readSource(calls.myLeagues, (r) => r.leagues ?? []).then(async (leagues) => {
+    put({ leagues });
+    if (leagues.status !== "on") return;
+    // Trade offers sit on the league page: ask for the few friend leagues in play, all at once, and only keep a number.
+    const playing = leagues.data.filter((l) => l.is_member && l.kind === "friends" && l.status === "playing").slice(0, 4);
+    const counts = await Promise.all(
+      playing.map(async (l) => {
+        try {
+          const home = await calls.leagueHome(l.id);
+          return [l.id, home.ok ? home.trades?.incoming ?? 0 : 0] as const;
+        } catch {
+          return [l.id, 0] as const;
+        }
+      }),
+    );
+    put({ offers: Object.fromEntries(counts.filter(([, n]) => n > 0)) });
+  });
+  return () => {
+    cancelled = true;
+  };
+}

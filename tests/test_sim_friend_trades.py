@@ -466,6 +466,7 @@ def test_with_no_deadline_trading_runs_to_the_last_regular_week_and_then_stops()
     assert week(env, lid) == 14 and centre(env, "ann", lid)["open"] is True
     last = offer(env, lid, "ann", "ben")
     assert last["ok"]
+    be_here(env, lid, "ben", "ann")  # both people are back, so no AI GM moves either player before the game
     tick(env, lid)
     assert state_of(env, lid).status == "playoffs"
     assert offer(env, lid, "ann", "ben")["reason"] == "trades_closed"

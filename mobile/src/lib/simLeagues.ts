@@ -66,6 +66,8 @@ export interface LeagueOptions extends LeagueEnvelope {
 
 export interface LeagueListResponse extends LeagueEnvelope {
   leagues?: LeagueSummary[];
+  /** false = Ranked is switched off here and only friends leagues run: no page may promise a sign-up. Absent while Ranked is on. */
+  ranked_open?: boolean;
 }
 
 export interface LeagueJoinResponse extends LeagueEnvelope {
@@ -281,6 +283,9 @@ export function asLobby(res: LeagueHomeResponse): LeagueLobbyResponse | null {
 // ------------------------------------------------------------------------------------------------------------- words
 
 export const LEAGUES_TITLE = "Ranked leagues";
+/** The list page while Ranked is switched off: only leagues with friends. */
+export const MY_LEAGUES_TITLE = "Your leagues";
+export const MY_LEAGUES_EMPTY = { title: "You're not in a league", subtitle: "Start one with friends, or join with a code.", action: "Play with friends" };
 export const LEAGUES_NOT_OPEN = { title: "Ranked leagues are not open yet", subtitle: "Check back soon." };
 export const LEAGUE_TEAM_NAME_MAX = 40;
 export const LEAGUE_TEAM_NAME_HINT = "Your Team";

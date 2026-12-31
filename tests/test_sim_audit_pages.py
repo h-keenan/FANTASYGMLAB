@@ -39,7 +39,7 @@ def test_a_storage_hiccup_is_a_503_try_again_not_unavailable(text, code):
     assert classify_store_error(text) == code and code in sim_store.BUSY_CODES
     backend = Flaky()
     backend.error = text
-    env = make_app(league_backend=backend)
+    env = make_app(ranked=True, league_backend=backend)
     backend.broken = True
     for path in ("/v1/sim/leagues/mine", "/v1/sim/leagues/rank", "/v1/sim/leagues/00000000-0000-4000-8000-000000000001"):
         r = env.client.get(path, headers=hdr("ann"))

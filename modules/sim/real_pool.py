@@ -188,14 +188,6 @@ def write_gz(path: str, rows: Sequence[Mapping[str, Any]], columns: Sequence[str
 # ---------------------------------------------------------------- history
 
 
-def _num(value: Any) -> float:
-    try:
-        x = float(value)
-    except (TypeError, ValueError):
-        return 0.0
-    return x if x == x else 0.0
-
-
 class Season:
     """One past season's weekly points under the league's scoring: ``pts`` and ``games`` per player, ``meta`` (name, position, team)."""
 

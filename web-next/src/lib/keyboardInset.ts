@@ -12,9 +12,14 @@ export function keyboardInset(
   if (!fieldFocused) return 0;
   if (!viewport || viewport.scale > 1.01) return 0; // pinch-zoom also shrinks the visual viewport: not a keyboard
   const covered = innerHeight - viewport.height - viewport.offsetTop;
-  if (covered <= 80) return 0; // ignore browser-chrome jitter under ~80px
+  // Browser bars (iOS Safari's floating address bar takes about 98px) shrink the visual viewport too, and a field can be focused with no keyboard on
+  // screen. Read as a keyboard, the bars lifted a sheet off the bottom and left a black gap. A real keyboard is never this small a share.
+  if (covered <= innerHeight * MIN_KEYBOARD_SHARE) return 0;
   return Math.round(Math.min(covered, innerHeight * MAX_KEYBOARD_SHARE)); // no keyboard covers more than ~60%: anything bigger is a bad reading, never a reason to crush a sheet
 }
+
+/** Below this share of the screen it is browser bars, not a keyboard (the smallest phone keyboards cover about 30%, a tablet's about 25%). */
+export const MIN_KEYBOARD_SHARE = 0.2;
 
 /** The largest share of the screen a keyboard is allowed to claim. */
 export const MAX_KEYBOARD_SHARE = 0.6;
